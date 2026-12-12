@@ -8,6 +8,18 @@ import type { V3 } from "./simulation";
 import { shellVoices } from "./shell-sound";
 import type { FortAcoustics } from "./fort-acoustics";
 import { TankAudio } from "./tank-audio";
+import { SoundBank } from "./sound-bank";
+import { farKey, rangeOf, shotKey, type BlastKey } from "./gun-voices";
+import type { Space } from "./gun-synth";
+
+// Shots, blasts, snaps and impacts from the sound bank: how far each is
+// heard at full level and how fast it falls away, how many far-off and
+// middle-distance voices may sound at once, and the echo's share.
+export const sampledRules = {
+  shotRef: 12, shotRolloff: 0.7, blastRef: 22, blastRolloff: 0.6,
+  maxFar: 8, maxMid: 16, maxFlames: 3,
+  wet: 0.36, wetReach: 60,
+};
 
 // Local synthesized effects and two bundled wordless co-op calls; no microphone or speech service.
 export class BattleAudio {
@@ -15,6 +27,12 @@ export class BattleAudio {
   readonly capture: MediaStreamAudioDestinationNode;
   private world: BiquadFilterNode;
   private worldGain: GainNode;
+  private duck: GainNode;
+  private bank?: SoundBank;
+  private spaces?: { send: GainNode; outdoor: ConvolverNode; outdoorOut: GainNode; trench: ConvolverNode; trenchOut: GainNode; kind: Space; loaded: Space | ""; trenchLoaded: boolean };
+  private ringing?: { gain: GainNode; oscillators: OscillatorNode[] };
+  private flames = new Map<number, { source: AudioBufferSourceNode; gain: GainNode; pan: PannerNode; last: number }>();
+  private tiers: Record<"far" | "mid", (() => void)[]> = { far: [], mid: [] };
   private master: GainNode;
   private noise: AudioBuffer;
   private voices = new Map<() => void, number>();
@@ -32,6 +50,8 @@ export class BattleAudio {
     occluded: 0,
     byKind: {} as Record<string, number>,
     voiceMissing: 0,
+    sampled: 0,
+    tierStolen: 0,
   };
   constructor() {
     const c = (this.context = new AudioContext());
@@ -47,9 +67,12 @@ export class BattleAudio {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.15;
-    this.world.connect(this.worldGain).connect(this.master).connect(limiter);
+    // A brief duck of the whole battle when a round snaps past close: the flinch.
+    this.duck = c.createGain();
+    this.world.connect(this.worldGain).connect(this.duck).connect(this.master).connect(limiter);
     limiter.connect(c.destination);
-    this.capture = c.createMediaStreamDestination();
+    // An offline render (the listening-clip harness) has no stream to capture.
+    this.capture = typeof (c as Partial<AudioContext>).createMediaStreamDestination === "function" ? c.createMediaStreamDestination() : ((c as BaseAudioContext).createGain() as unknown as MediaStreamAudioDestinationNode);
     limiter.connect(this.capture);
     this.noise = c.createBuffer(1, c.sampleRate * 8, c.sampleRate);
     const data = this.noise.getChannelData(0);
@@ -142,6 +165,63 @@ export class BattleAudio {
     bed.gain.gain.setTargetAtTime(Math.min(1, level) * 0.11, t, 0.4);
     [74, 37, 111.5].forEach((f, i) => bed.oscillators[i].frequency.setTargetAtTime(f * pitch, t, 0.3));
   }
+  // Start building the sound bank for a battle: the core sounds, the space
+  // it is heard in, and the voices of the weapons its soldiers carry.
+  prepare(space: Space, weaponIds: Iterable<string | undefined> = [], foleyPitches: Iterable<number> = []) {
+    this.bank ??= new SoundBank(this.context);
+    const rate = this.context.sampleRate;
+    this.bank.want(`space:${space}:${rate}`, `space:trench:${rate}`);
+    this.bank.core();
+    const groups = new Set<string>();
+    for (const id of weaponIds) {
+      if (!id) continue;
+      const key = shotKey("rifle", id);
+      groups.add(`shot:${key}`);
+      groups.add(`far:${farKey(key)}`);
+    }
+    for (const pitch of foleyPitches) groups.add(`foley:${pitch.toFixed(2)}`);
+    this.bank.want(...groups);
+    this.setupSpaces(space);
+    return this.bank.ready();
+  }
+  get bankStats() { return this.bank?.stats; }
+  // How shut in the listener is (0 open ground .. 1 deep in a trench or a
+  // crater): the trench's slap-back fades in and the open echo thins a little.
+  surroundings(enclosed: number) {
+    const s = this.spaces;
+    if (!s) return;
+    this.loadSpaces();
+    const t = this.context.currentTime, e = Math.max(0, Math.min(1, enclosed));
+    s.trenchOut.gain.setTargetAtTime(e * 0.9, t, 0.25);
+    s.outdoorOut.gain.setTargetAtTime(1 - e * 0.35, t, 0.25);
+  }
+  private setupSpaces(kind: Space) {
+    const c = this.context;
+    if (!this.spaces) {
+      const send = c.createGain(), outdoor = c.createConvolver(), trench = c.createConvolver();
+      const outdoorOut = c.createGain(), trenchOut = c.createGain();
+      outdoor.normalize = trench.normalize = false;
+      trenchOut.gain.value = 0;
+      send.connect(outdoor).connect(outdoorOut).connect(this.world);
+      send.connect(trench).connect(trenchOut).connect(this.world);
+      this.spaces = { send, outdoor, outdoorOut, trench, trenchOut, kind, loaded: "", trenchLoaded: false };
+    }
+    this.spaces.kind = kind;
+    this.loadSpaces();
+  }
+  // Hand the convolvers their impulse responses once the bank has them.
+  private loadSpaces() {
+    const s = this.spaces, bank = this.bank;
+    if (!s || !bank) return;
+    if (s.loaded !== s.kind) {
+      const ir = bank.take(`space:${s.kind}`, 0);
+      if (ir) { s.outdoor.buffer = ir; s.loaded = s.kind; }
+    }
+    if (!s.trenchLoaded) {
+      const ir = bank.take("space:trench", 0);
+      if (ir) { s.trench.buffer = ir; s.trenchLoaded = true; }
+    }
+  }
   // For effects synthesized elsewhere (src/charge-audio.ts): the spatial mix
   // bus, and whether the battle is running.
   get bus(): AudioNode { return this.world; }
@@ -190,7 +270,10 @@ export class BattleAudio {
       occluded: 0,
       byKind: {},
       voiceMissing: 0,
+      sampled: 0,
+      tierStolen: 0,
     };
+    for (const id of [...this.flames.keys()]) this.endFlame(id, 0);
     this.muffle(0);
     if (this.fort) {
       const { passage, cistern, wind } = this.fort;
@@ -205,6 +288,7 @@ export class BattleAudio {
   listener(at: V3, yaw: number, pitch: number) {
     const l = this.context.listener,
       t = this.context.currentTime;
+    for (const [id, flame] of this.flames) if (t - flame.last > 0.22) this.endFlame(id, t);
     l.positionX.setValueAtTime(at.x, t);
     l.positionY.setValueAtTime(at.y, t);
     l.positionZ.setValueAtTime(at.z, t);
@@ -223,6 +307,29 @@ export class BattleAudio {
       0.035,
     );
     this.worldGain.gain.setTargetAtTime(1 - amount * 0.28, t, 0.035);
+    this.ring(amount);
+  }
+  // The ears ringing after a close blast: two high tones beating against each
+  // other, in the head rather than the world, so the muffling never dulls them.
+  private ring(amount: number) {
+    const c = this.context;
+    if (amount < 0.04 && !this.ringing) return;
+    if (!this.ringing) {
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      gain.connect(this.master);
+      const oscillators = [3920, 3933, 7850].map((f, i) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        g.gain.value = i === 2 ? 0.15 : 0.5;
+        o.connect(g).connect(gain);
+        o.start();
+        return o;
+      });
+      this.ringing = { gain, oscillators };
+    }
+    this.ringing.gain.gain.setTargetAtTime(Math.pow(Math.max(0, amount - 0.03), 1.6) * 0.03, c.currentTime, amount > 0.5 ? 0.02 : 0.35);
   }
   fortRoom(mix: FortAcoustics) {
     const c = this.context;
@@ -279,6 +386,12 @@ export class BattleAudio {
   play(cue: SoundCue) {
     if (!this.running) return;
     if (cue.kind === "incoming") return this.incoming(cue);
+    if (this.bank && this.sampled(cue)) return;
+    // Until the bank has them, the new voices borrow the old synthesis.
+    if (cue.kind === "impact" || cue.kind === "ricochet") return;
+    if (cue.kind === "fieldGun" || cue.kind === "tankGun") cue = { ...cue, kind: "artillery" };
+    else if (cue.kind === "gasShell") cue = { ...cue, kind: "grenade" };
+    else if (cue.kind === "mortarLaunch") cue = { ...cue, kind: "grenade", volume: cue.volume * 0.4 };
     if (cue.kind === "churchBell") return this.churchBell(cue);
     const speech = cue.kind === "voice";
     const voiceVariant = Math.abs(cue.seed) % 2;
@@ -373,7 +486,7 @@ export class BattleAudio {
                       ? treeLandTime + 0.55
                       : 0.65);
     const delay = (cue.delay ?? 0) + (
-      cue.local || crack || foot || whistle
+      cue.local || crack || foot || whistle || cue.arrived
         ? 0
         : Math.min(0.35, cue.distance / 343));
     const start = c.currentTime + delay;
@@ -693,6 +806,235 @@ export class BattleAudio {
     noise.onended = stop;
     this.voices.set(stop, priority);
     this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
+  }
+  // Which bank sound a cue plays, or undefined to leave it to the old synthesis.
+  private bankSound(cue: SoundCue): { key: string; want?: string; tier: "near" | "mid" | "far"; blast: boolean; ref: number; rolloff: number; wet: number; priority: number } | undefined {
+    const bank = this.bank!, k = cue.kind;
+    const range = cue.local ? "near" : rangeOf(cue.distance);
+    const r = sampledRules;
+    const pick = (keys: string[]) => keys.find(key => bank.has(key));
+    if (k === "rifle" || k === "serviceRifle" || k === "machineGun" || k === "pistol" || k === "heavyGun") {
+      const own = shotKey(k, cue.weaponId), general = shotKey(k);
+      const key = range === "far" ? pick([`shot:${farKey(own)}:far`, `shot:${farKey(general)}:far`])
+        : pick([`shot:${own}:${range}`, `shot:${general}:${range}`]);
+      if (!key) return undefined;
+      return { key, want: range === "far" ? `far:${farKey(own)}` : `shot:${own}`, tier: range, blast: false, ref: r.shotRef, rolloff: r.shotRolloff, wet: 1, priority: cue.local ? 2 : range === "near" ? 1 : 0 };
+    }
+    if (k === "fieldGun" || k === "tankGun") {
+      const key = pick([`shot:${k}:${range}`]);
+      return key ? { key, tier: range, blast: true, ref: r.blastRef, rolloff: r.blastRolloff, wet: 1.2, priority: 2 } : undefined;
+    }
+    if (k === "artillery" || k === "grenade" || k === "gasShell") {
+      const kind: BlastKey = k === "gasShell" ? "gas" : cue.blast ?? (k === "artillery" ? "field" : "grenade");
+      const key = pick([`blast:${kind}:${range}`, `blast:${k === "artillery" ? "field" : "grenade"}:${range}`]);
+      return key ? { key, tier: range === "far" ? "far" : "near", blast: true, ref: r.blastRef, rolloff: r.blastRolloff, wet: 1.3, priority: 3 } : undefined;
+    }
+    if (k === "mortarLaunch") {
+      const key = pick([`launch:${cue.heavy ? 1 : 0}:${range}`]);
+      return key ? { key, tier: range, blast: true, ref: r.blastRef * 0.6, rolloff: r.blastRolloff, wet: 1, priority: 1 } : undefined;
+    }
+    if (k === "crack") {
+      const key = pick([cue.subsonic ? "whizz" : "crack", "crack"]);
+      return key ? { key, tier: "near", blast: false, ref: 2, rolloff: 1, wet: 0.25, priority: 2 } : undefined;
+    }
+    if (k === "impact") {
+      const key = pick([`impact:${cue.surface ?? "earth"}`]);
+      return key ? { key, tier: "near", blast: false, ref: 3, rolloff: 1, wet: 0.5, priority: 0 } : undefined;
+    }
+    if (k === "ricochet") {
+      const key = pick(["ricochet"]);
+      return key ? { key, tier: "near", blast: false, ref: 5, rolloff: 1, wet: 0.7, priority: 0 } : undefined;
+    }
+    if (k === "brass") {
+      const key = pick([cue.soft ? "brass:soft" : "brass:hard"]);
+      return key ? { key, tier: "near", blast: false, ref: 2, rolloff: 1, wet: 0.2, priority: 0 } : undefined;
+    }
+    if (k === "bolt" || k === "clip" || k === "equip" || k === "magazine") {
+      const pitch = shotVoice(cue.weaponId).toFixed(2);
+      const action = cue.action ?? (k === "bolt" ? "boltClose" : k === "equip" ? "draw" : k === "magazine" ? "magazineIn" : "clip");
+      const key = pick([`foley:${pitch}:${action}`, `foley:1.00:${action}`, `foley:1:${action}`]);
+      if (!bank.has(`foley:${pitch}:${action}`)) bank.want(`foley:${pitch}`);
+      return key ? { key, tier: "near", blast: false, ref: 2, rolloff: 1, wet: 0.3, priority: cue.local ? 2 : 0 } : undefined;
+    }
+    return undefined;
+  }
+  // Play a cue from the sound bank: one buffer through its level, the air's
+  // dulling, its place in the world and a send to the space it is heard in.
+  // Returns false to leave the cue to the old synthesis.
+  private sampled(cue: SoundCue): boolean {
+    if (cue.kind === "flame") return this.flame(cue);
+    const sound = this.bankSound(cue);
+    if (!sound) return false;
+    const bank = this.bank!;
+    if (sound.want) bank.want(sound.want);
+    const buffer = bank.take(sound.key, cue.seed);
+    if (!buffer) return false;
+    const ownShot = !!cue.local && ["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"].includes(cue.kind);
+    // Far and middle-distance reports have their own budget, so a battle
+    // raging out on the flanks never crowds out what is close. A new report
+    // cuts short the oldest one's roll rather than going unheard, so a
+    // distant gun's burst keeps its rhythm.
+    const tier = cue.local || sound.priority >= 3 ? undefined : sound.tier === "far" ? "far" : sound.tier === "mid" ? "mid" : undefined;
+    if (tier && this.tiers[tier].length >= (tier === "far" ? sampledRules.maxFar : sampledRules.maxMid)) {
+      this.tiers[tier].shift()!();
+      this.stats.tierStolen++;
+    }
+    if (this.voices.size >= (sound.priority >= 2 ? 40 : 28)) {
+      const victim = [...this.voices.entries()].sort((a, b) => a[1] - b[1]).find(([, rank]) => rank < sound.priority);
+      if (victim && (sound.priority >= 2 || ownShot)) {
+        victim[0]();
+        this.stats.stolen++;
+      } else {
+        this.stats.dropped++;
+        return true;
+      }
+    }
+    this.stats.played++;
+    this.stats.sampled++;
+    this.stats.byKind[cue.kind] = (this.stats.byKind[cue.kind] ?? 0) + 1;
+    this.stats.spatial += Number(!cue.local);
+    this.stats.occluded += Number(!!cue.occluded);
+    const c = this.context;
+    const instant = cue.local || cue.arrived || cue.kind === "crack" || cue.kind === "brass";
+    const start = c.currentTime + (cue.delay ?? 0) + (instant ? 0 : cue.distance / 343);
+    const source = c.createBufferSource(), gain = c.createGain();
+    source.buffer = buffer;
+    // No two reports alike: each take is played a shade higher or lower.
+    source.playbackRate.value = 0.955 + (Math.abs(Math.sin(cue.seed * 12.9898)) % 1) * 0.09;
+    const volume = cue.volume * (cue.occluded ? 0.55 : 1) * (sound.blast ? 1 : 1.15);
+    gain.gain.value = volume;
+    source.connect(gain);
+    const nodes: AudioNode[] = [source, gain];
+    let output: AudioNode = gain;
+    if (!cue.local) {
+      // The air takes the top off with distance, and a wall or a bank more.
+      if (sound.tier !== "far" || cue.occluded) {
+        const air = c.createBiquadFilter();
+        air.type = "lowpass";
+        air.Q.value = 0.5;
+        air.frequency.value = Math.min(18000 * Math.exp(-cue.distance / 110) + 1400, cue.occluded ? (sound.blast ? 1800 : 1200) : 20000);
+        output.connect(air);
+        output = air;
+        nodes.push(air);
+      }
+      const pan = c.createPanner();
+      pan.panningModel = "equalpower";
+      pan.distanceModel = "inverse";
+      pan.refDistance = sound.ref;
+      pan.rolloffFactor = sound.rolloff;
+      pan.maxDistance = 1000;
+      pan.positionX.value = cue.at.x;
+      pan.positionY.value = cue.at.y;
+      pan.positionZ.value = cue.at.z;
+      output.connect(pan).connect(this.world);
+      nodes.push(pan);
+    } else output.connect(this.world);
+    // The echo falls away far slower than the direct sound, which is most of
+    // what makes a far report sound far.
+    if (this.spaces && sound.wet > 0) {
+      const send = c.createGain();
+      send.gain.value = sampledRules.wet * sound.wet * Math.sqrt(sampledRules.wetReach / (sampledRules.wetReach + cue.distance)) * (cue.occluded ? 0.8 : 1);
+      gain.connect(send).connect(this.spaces.send);
+      nodes.push(send);
+    }
+    if (this.fort && cue.kind !== "crack" && (this.fort.mix.passage || this.fort.mix.cistern)) gain.connect(this.fort.send);
+    let cleaned = false;
+    const stop = () => {
+      if (cleaned) return;
+      cleaned = true;
+      source.onended = null;
+      try { source.stop(); } catch { /* not started */ }
+      for (const node of nodes) node.disconnect();
+      this.voices.delete(stop);
+      if (tier) { const list = this.tiers[tier], i = list.indexOf(fade); if (i >= 0) list.splice(i, 1); }
+    };
+    // Cut short without a click: a fast fade, then stop.
+    const fade = () => {
+      if (cleaned) return;
+      const now = c.currentTime;
+      if (now < start) return stop();
+      gain.gain.setTargetAtTime(0, now, 0.015);
+      source.onended = stop;
+      try { source.stop(now + 0.08); } catch { stop(); }
+      if (tier) { const list = this.tiers[tier], i = list.indexOf(fade); if (i >= 0) list.splice(i, 1); }
+    };
+    if (tier) this.tiers[tier].push(fade);
+    source.onended = stop;
+    source.start(start);
+    this.voices.set(stop, sound.priority);
+    this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
+    if (cue.kind === "crack" && cue.volume > 0.26) this.flinch(start);
+    return true;
+  }
+  private flinch(at: number) {
+    const g = this.duck.gain;
+    g.cancelScheduledValues(at);
+    g.setTargetAtTime(0.7, at + 0.012, 0.02);
+    g.setTargetAtTime(1, at + 0.09, 0.35);
+  }
+  // A flamethrower's roar, one looping voice per burning jet, kept going while
+  // its flame events keep coming and let die away a moment after they stop.
+  private flame(cue: SoundCue): boolean {
+    const bank = this.bank!, loop = bank.take("flame:loop", 0);
+    if (!loop) return false;
+    const c = this.context, t = c.currentTime, id = cue.actor ?? -1;
+    let flame = this.flames.get(id);
+    if (!flame) {
+      if (this.flames.size >= sampledRules.maxFlames) return true;
+      const source = c.createBufferSource(), gain = c.createGain(), pan = c.createPanner();
+      source.buffer = loop;
+      source.loop = true;
+      source.playbackRate.value = 0.94 + (Math.abs(id) % 5) * 0.03;
+      pan.panningModel = "equalpower";
+      pan.distanceModel = "inverse";
+      pan.refDistance = 4;
+      pan.rolloffFactor = 1;
+      gain.gain.value = 0;
+      source.connect(gain).connect(pan).connect(this.world);
+      if (this.spaces) {
+        const send = c.createGain();
+        send.gain.value = 0.25;
+        gain.connect(send).connect(this.spaces.send);
+      }
+      source.start(t, Math.abs(id * 0.37) % 1.2);
+      flame = { source, gain, pan, last: t };
+      this.flames.set(id, flame);
+      const ignite = bank.take("flame:ignite", cue.seed);
+      if (ignite) this.sampledOneShot(ignite, cue, 1.1);
+    }
+    flame.last = t;
+    const at = cue.local ? this.listenerAt() : cue.at;
+    flame.pan.positionX.setTargetAtTime(at.x, t, 0.03);
+    flame.pan.positionY.setTargetAtTime(at.y, t, 0.03);
+    flame.pan.positionZ.setTargetAtTime(at.z, t, 0.03);
+    flame.gain.gain.setTargetAtTime(cue.volume * (cue.local ? 2.2 : 2.6), t, 0.05);
+    return true;
+  }
+  private listenerAt() {
+    const l = this.context.listener;
+    return { x: l.positionX.value, y: l.positionY.value, z: l.positionZ.value };
+  }
+  private endFlame(id: number, t: number) {
+    const flame = this.flames.get(id);
+    if (!flame) return;
+    this.flames.delete(id);
+    flame.gain.gain.setTargetAtTime(0, t, 0.08);
+    try { flame.source.stop(t + 0.5); } catch { /* already stopped */ }
+    flame.source.onended = () => { flame.source.disconnect(); flame.gain.disconnect(); flame.pan.disconnect(); };
+  }
+  private sampledOneShot(buffer: AudioBuffer, cue: SoundCue, level: number) {
+    const c = this.context, source = c.createBufferSource(), gain = c.createGain(), pan = c.createPanner();
+    source.buffer = buffer;
+    gain.gain.value = cue.volume * level;
+    pan.panningModel = "equalpower";
+    pan.refDistance = 4;
+    const at = cue.local ? this.listenerAt() : cue.at;
+    pan.positionX.value = at.x;
+    pan.positionY.value = at.y;
+    pan.positionZ.value = at.z;
+    source.connect(gain).connect(pan).connect(this.world);
+    source.onended = () => { source.disconnect(); gain.disconnect(); pan.disconnect(); };
+    source.start();
   }
   // A shell or bomb on its way in (src/shell-sound.ts): a sweeping band of
   // torn air, a whistle or wail over it, a throb for tumbling bombs and a

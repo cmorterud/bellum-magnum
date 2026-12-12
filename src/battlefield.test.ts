@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   BattlefieldFeedback,
+  farFireRules,
+  impactRules,
   duckboards,
   footSurface,
   intactBoard,
@@ -363,12 +365,18 @@ describe("battlefield presentation", () => {
     expect(whistle.shell).toBe("field");
     expect(whistle.path![0].at.y).toBe(35);
     expect(whistle.at.y).toBeLessThan(35);
+    // Two hundred metres off a report is still heard, as a far one, with no cover check.
     const beforeDistantShot = cues.length;
     feedback.event(
       g,
       event({ type: "fire", actor: 9, from: { x: 200, y: 2, z: 0 } }),
     );
-    expect(cues.length).toBe(beforeDistantShot);
+    expect(cues.length).toBe(beforeDistantShot + 1);
+    expect(cues.at(-1)!.occluded).toBe(false);
+    expect(cues.at(-1)!.distance).toBeGreaterThan(200);
+    // Past a bullet's reach it is not.
+    feedback.event(g, event({ type: "fire", actor: 9, from: { x: 500, y: 2, z: 0 } }));
+    expect(cues.length).toBe(beforeDistantShot + 1);
   });
   it("plays cracks only for unobstructed simulation near-miss events belonging to the local listener, with a cooldown", () => {
     const { g, feedback, cues } = scene();
@@ -460,4 +468,51 @@ it("limits audible footsteps to eight nearby soldiers even in a crowded formatio
   }
   expect(cues.length).toBeGreaterThan(0);
   expect(cues.length).toBeLessThanOrEqual(8);
+});
+it("voices rounds striking near the listener by material, a few a step, with ricochets off stone and steel", () => {
+  const { g, p, feedback, cues } = scene(false);
+  Object.assign(p, { x: 0, y: 0, z: 0 });
+  for (let i = 0; i < 6; i++)
+    feedback.event(g, event({ type: "impact", id: 10 + i, actor: 5, projectile: i, at: { x: 3, y: 0, z: -4 }, target: null, hit: false }));
+  const impacts = cues.filter(c => c.kind === "impact");
+  expect(impacts).toHaveLength(impactRules.perStep);
+  expect(impacts[0].surface).toBeDefined();
+  // A round on a tank's plates rings like steel, and some go howling off.
+  g.tick++;
+  for (let i = 0; i < 40; i++) {
+    if (i % 3 === 0) g.tick++;
+    feedback.event(g, event({ type: "impact", id: 100 + i, actor: 5, projectile: i, at: { x: 2, y: 1, z: 2 }, target: null, hit: false, tank: 1 }));
+  }
+  expect(cues.filter(c => c.surface === "metal").length).toBeGreaterThan(10);
+  const ricochets = cues.filter(c => c.kind === "ricochet").length;
+  expect(ricochets).toBeGreaterThan(2);
+  expect(ricochets).toBeLessThan(20);
+  // Out of earshot, nothing.
+  const before = cues.length;
+  g.tick++;
+  feedback.event(g, event({ type: "impact", id: 999, actor: 5, projectile: 1, at: { x: 60, y: 0, z: 0 }, target: null, hit: false }));
+  expect(cues.length).toBe(before);
+});
+it("hears a trench mortar leave its tube, a tank gun's report and far shell bursts as their own voices", () => {
+  const { g, p, feedback, cues } = scene(false);
+  Object.assign(p, { x: 0, y: 0, z: 0 });
+  feedback.event(g, event({ type: "mortar", phase: "launch", actor: 3, owner: 3, at: { x: 10, y: 0, z: 0 }, from: { x: 10, y: 0.5, z: 0 } }));
+  expect(cues.at(-1)!.kind).toBe("mortarLaunch");
+  feedback.event(g, event({ type: "tank", phase: "cannon", at: { x: 0, y: 2, z: 200 } }));
+  expect(cues.at(-1)!.kind).toBe("tankGun");
+  feedback.event(g, event({ type: "artilleryImpact", actor: 1, mission: 1, shell: 1, at: { x: 0, y: 0, z: -300 }, radius: 8, hits: [], ambient: true }));
+  expect(cues.at(-1)!.kind).toBe("artillery");
+  expect(cues.at(-1)!.blast).toBe("heavy");
+  expect(cues.at(-1)!.occluded).toBe(false);
+  feedback.event(g, event({ type: "grenadeExplosion", actor: 1, grenade: 1, at: { x: 0, y: 0, z: -50 }, radius: 5, hits: [], mortar: true }));
+  expect(cues.at(-1)!.blast).toBe("mortar");
+});
+it("voices only a couple of far reports a step so a 64-a-side battle stays cheap", () => {
+  const { g, p, feedback, cues } = scene(false);
+  Object.assign(p, { x: 0, y: 0, z: 0 });
+  for (let i = 0; i < 10; i++) feedback.event(g, event({ type: "fire", id: i, actor: 9, weapon: "serviceRifle", from: { x: 0, y: 2, z: -250 } }));
+  expect(cues.filter(c => c.distance > 200)).toHaveLength(farFireRules.perStep);
+  g.tick++;
+  feedback.event(g, event({ type: "fire", id: 50, actor: 9, weapon: "serviceRifle", from: { x: 0, y: 2, z: -250 } }));
+  expect(cues.filter(c => c.distance > 200)).toHaveLength(farFireRules.perStep + 1);
 });

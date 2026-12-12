@@ -27,6 +27,9 @@ import type { Event, Game, V3 } from "./simulation";
 import { weaponDesign } from "./weapon-design";
 import { weaponProfile } from "./weapons";
 import { clipCues, clipPlan } from "./rifle-reload";
+import type { ImpactKind } from "./gun-synth";
+import { impactKind, shotKey, subsonic, type BlastKey } from "./gun-voices";
+import { impactSurface } from "./impact-surface";
 
 // Verdun's dawn chorus: a song every ~`every` s near standing crowns, hushed
 // for `hushSeconds` after a shell within `hushRange` m.
@@ -34,6 +37,12 @@ import { clipCues, clipPlan } from "./rifle-reload";
 // `stroke` ticks with a pause of `gap` after each round, silent for good once
 // a shell has landed anywhere.
 export const bellRules = { bells: 6, stroke: 8, gap: 8, volume: 0.5 };
+// Reports beyond 125 m: heard out to a bullet's reach, a couple a step.
+export const farFireRules = { range: 420, perStep: 2 };
+// Rounds striking within `range` m, at most `perStep` a step, and the share
+// off stone or steel that ricochet.
+export const impactRules = { range: 32, perStep: 3, volume: 0.2, ricochet: 0.22 };
+const softGround = (surface: string) => surface === "mud" || surface === "sludge" || surface === "splash" || surface === "leaves";
 export const dawnChorusRules = { every: 5, minCrowns: 4, volume: 0.05, hushRange: 70, hushSeconds: 25 };
 export type SoundKind =
   | "pistol"
@@ -79,7 +88,16 @@ export type SoundKind =
   | "birdsong"
   // A church bell struck once, synthesised in battle-audio (Nimy's Sunday peal).
   | "churchBell"
-  | "voice";
+  | "voice"
+  // Sound bank voices (src/gun-synth.ts): a field gun's or a tank gun's
+  // report, a trench mortar leaving its tube, a round striking something, a
+  // round howling off stone or steel, a gas shell's burst.
+  | "fieldGun"
+  | "tankGun"
+  | "mortarLaunch"
+  | "impact"
+  | "ricochet"
+  | "gasShell";
 // The two wordless co-op calls: the salute grunt and the "On me" whistle.
 export type CoopVoiceLine = "hold-line" | "on-me";
 export type SoundCue = {
@@ -98,6 +116,16 @@ export type SoundCue = {
   // An incoming shell's voice and the way it comes in, from the sound's start.
   shell?: ShellSound;
   path?: PathPoint[];
+  // Already timed to arrive at the listener: no speed-of-sound delay.
+  arrived?: boolean;
+  // What a round struck, the blast's size, a subsonic round, a case landing
+  // soft, a heavy mortar, the soldier making the sound (sound bank voices).
+  surface?: ImpactKind;
+  blast?: BlastKey;
+  subsonic?: boolean;
+  soft?: boolean;
+  heavy?: boolean;
+  actor?: number;
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -172,6 +200,10 @@ export class BattlefieldFeedback {
   private shock = { tick: -1000, strength: 0 };
   private boards: Vec[] = [];
   private nextCrack = 0;
+  private farTick = -1;
+  private farFires = 0;
+  private impactTick = -1;
+  private impacts = 0;
   private nextMechanism = 0;
   // Where each soldier's clip reload had got to on the last step.
   private reloads = new Map<number, { at: number; elapsed: number }>();
@@ -257,7 +289,7 @@ export class BattlefieldFeedback {
     occlusion = true,
     seed = g.tick,
     line?: CoopVoiceLine,
-    weapon?: {weaponId?:string;action?:string;delay?:number;shell?:ShellSound;path?:PathPoint[]},
+    weapon?: Partial<Pick<SoundCue, "weaponId" | "action" | "delay" | "shell" | "path" | "arrived" | "surface" | "blast" | "subsonic" | "soft" | "heavy" | "actor">>,
   ) {
     const p = g.localPlayer;
     const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
@@ -333,6 +365,19 @@ export class BattlefieldFeedback {
     }
     if (e.type === "overheat" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 40)
       this.cue(g, "steam", e.at, e.actor === g.localPlayerId ? 0.3 : 0.2, e.actor === g.localPlayerId, true, e.id);
+    // Rifle fire carries a long way: out to a bullet's reach a report is
+    // heard as a far pop and roll. Beyond 125 m only a couple a step are
+    // voiced, without the cover check, so a 64-a-side battle stays cheap.
+    const fireRange = e.type === "fire" ? Math.hypot(p.x - e.from.x, p.z - e.from.z) : 0;
+    if (e.type === "fire" && fireRange >= 125 && fireRange < farFireRules.range && e.actor !== g.localPlayerId && e.weapon !== "flamethrower") {
+      if (this.farTick !== g.tick) { this.farTick = g.tick; this.farFires = 0; }
+      if (this.farFires < farFireRules.perStep) {
+        this.farFires++;
+        const kind = e.emplacement !== undefined ? "heavyGun" : e.weapon === "pistol" ? "pistol" : e.weapon === "machineGun" ? "machineGun" : e.weapon === "serviceRifle" ? "serviceRifle" : "rifle";
+        this.cue(g, kind, e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, { weaponId: e.weaponId });
+        this.stats.distantRifles++;
+      }
+    }
     if (e.type === "fire" && Math.hypot(p.x - e.from.x, p.z - e.from.z) < 125) {
       this.cue(
         g,
@@ -352,7 +397,7 @@ export class BattlefieldFeedback {
       const round = e.projectile ?? 0;
       if (e.actor === g.localPlayerId && e.weapon !== "flamethrower" && e.weaponId !== "Webley Mk VI" && (e.weapon !== "machineGun" || round % 3 === 0))
         this.cue(g, "brass", { x: p.x, y: p.y + 0.1, z: p.z }, e.weapon === "machineGun" ? 0.07 : 0.09, true, false, e.id + 0.5, undefined,
-          { delay: 0.32 + (round % 5) * 0.045 + (e.weapon === "pistol" ? -0.08 : 0) });
+          { delay: 0.32 + (round % 5) * 0.045 + (e.weapon === "pistol" ? -0.08 : 0), soft: softGround(footSurface(p, g.map, this.boards)) });
       if (Math.hypot(p.x - e.from.x, p.z - e.from.z) > 35)
         this.stats.distantRifles++;
     }
@@ -376,7 +421,7 @@ export class BattlefieldFeedback {
           e.id,
         );
     }
-    if (e.type === "flame") this.cue(g,"flame",e.from,.17,e.actor === g.localPlayerId,false,e.id);
+    if (e.type === "flame") this.cue(g,"flame",e.from,.17,e.actor === g.localPlayerId,false,e.id,undefined,{actor:e.actor});
     if (e.type === "weaponAction") {
       const actor = g.players.find((q) => q.id === e.actor);
       // Clip-loaded rifles voice their own reload steps (clipReloads below).
@@ -400,6 +445,7 @@ export class BattlefieldFeedback {
       }
     }
     if (e.type === "nearMiss" && e.actor === g.localPlayerId && g.tick >= this.nextCrack) {
+      const shooter = g.players.find((q) => q.id === e.source);
       this.cue(
         g,
         "crack",
@@ -408,9 +454,36 @@ export class BattlefieldFeedback {
         false,
         false,
         e.id,
+        undefined,
+        { subsonic: !!shooter && subsonic(shotKey(shooter.weapon, shooter.weaponId)) },
       );
       this.nextCrack = g.tick + 4;
       this.stats.cracks++;
+    }
+    // Rounds striking near the listener: earth, timber, stone, steel, water.
+    // A few a step at most; some off stone or steel go howling away.
+    if (e.type === "impact") {
+      const d = Math.hypot(p.x - e.at.x, p.y - e.at.y, p.z - e.at.z);
+      if (d < impactRules.range && (e.target !== g.localPlayerId || e.actor === g.localPlayerId)) {
+        if (this.impactTick !== g.tick) { this.impactTick = g.tick; this.impacts = 0; }
+        if (this.impacts < impactRules.perStep) {
+          this.impacts++;
+          const material = impactSurface(g.map, e.at, { soldier: e.hit && e.target !== null, tank: e.tank !== undefined });
+          const surface = impactKind(material);
+          this.cue(g, "impact", e.at, impactRules.volume * (surface === "flesh" ? 0.8 : 1), false, d > 4, e.id, undefined, { surface });
+          if ((surface === "stone" || surface === "metal") && Math.abs(Math.sin(e.id * 91.7)) < impactRules.ricochet)
+            this.cue(g, "ricochet", e.at, impactRules.volume * 0.9, false, false, e.id + 0.3);
+        }
+      }
+    }
+    // A trench mortar's bomb leaving the tube: the hollow thoonk.
+    if (e.type === "mortar" && e.phase === "launch") {
+      const at = e.from ?? e.at;
+      if (Math.hypot(p.x - at.x, p.z - at.z) < 260) {
+        const shooter = g.players.find((q) => q.id === e.actor);
+        const sound = mortarSound(shooter?.weaponId);
+        this.cue(g, "mortarLaunch", at, e.actor === g.localPlayerId ? 0.5 : 0.4, e.actor === g.localPlayerId, true, e.id, undefined, { heavy: sound === "crapouillot" || sound === "garland" });
+      }
     }
     // A shell the battery plan does not follow (a boundary salvo, or any
     // shell while the plan is off) is heard from its launch over its drop.
@@ -430,23 +503,27 @@ export class BattlefieldFeedback {
       this.incoming(g, mortarSound(bomb?.weaponId), path, e.id, 0.7);
     }
     // A gas shell lands with a dull plop, not a blast.
-    if (e.type === "gasShellImpact" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 90)
-      this.cue(g, "grenade", e.at, 0.32, false, true, e.shell);
+    if (e.type === "gasShellImpact" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 160)
+      this.cue(g, "gasShell", e.at, 0.32, false, true, e.shell);
     // A tank gun's report at the muzzle; its shell's burst is a grenadeExplosion.
-    if (e.type === "tank" && e.phase === "cannon" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 140)
-      this.cue(g, "artillery", e.at, 0.5, false, true, e.id);
+    if (e.type === "tank" && e.phase === "cannon" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 320)
+      this.cue(g, "tankGun", e.at, 0.5, false, true, e.id);
     if (e.type === "grenadeExplosion" || e.type === "artilleryImpact") {
       const artillery = e.type === "artilleryImpact";
       const distance = Math.hypot(p.x - e.at.x, p.y + 1 - e.at.y, p.z - e.at.z);
-      if (distance < (artillery ? 140 : 90))
+      // Shell bursts are heard right across the battlefield; past 140 m
+      // as a far boom, without the cover check.
+      if (distance < (artillery ? 420 : 220))
         this.cue(
           g,
           artillery ? "artillery" : "grenade",
           e.at,
           artillery ? (e.ambient ? 1 : 0.85) : 0.65,
           false,
-          true,
+          distance < 140,
           e.id,
+          undefined,
+          { blast: artillery ? (e.ambient ? "heavy" : "field") : e.type === "grenadeExplosion" && e.mortar ? "mortar" : "grenade" },
         );
       const range = artillery ? (e.ambient ? 60 : 30) : 16;
       if (p.hp > 0 && distance < range) {
@@ -606,7 +683,7 @@ export class BattlefieldFeedback {
     for (const flash of distantFlashes(g.map, g.tick - 36, g.tick + 1)) {
       const delay = Math.round((Math.hypot(flash.x - p.x, flash.z - p.z) / 343) * 30);
       if (flash.tick + delay === g.tick)
-        this.cue(g, "distantBattle", { x: flash.x, y: flash.y + 3, z: flash.z }, 0.45, false, false, g.tick);
+        this.cue(g, "distantBattle", { x: flash.x, y: flash.y + 3, z: flash.z }, 0.45, false, false, g.tick, undefined, { arrived: true });
     }
   }
   // Wind keening through the boundary wire (louder near it), a machine gun
@@ -712,7 +789,7 @@ export class BattlefieldFeedback {
       if (late < 0) continue;
       this.heard.add(shot.key);
       if (late < 3 && distance < 340)
-        this.cue(g, "artillery", { ...guns[shot.gun], y: shot.muzzle.y }, 0.42, false, false, shot.fireTick * 3 + shot.gun);
+        this.cue(g, "fieldGun", { ...guns[shot.gun], y: shot.muzzle.y }, 0.42, false, false, shot.fireTick * 3 + shot.gun, undefined, { arrived: true });
     }
     if (this.heard.size > 64) for (const key of this.heard) if (!shots.some((s) => s.key === key)) this.heard.delete(key);
     if (this.voiced.size > 64) for (const key of this.voiced) if (!shots.some((s) => s.key === key)) this.voiced.delete(key);
@@ -742,7 +819,7 @@ export class BattlefieldFeedback {
     const p = g.localPlayer, path = overheadPass({ x: p.x, y: p.y, z: p.z }, n);
     this.incoming(g, "overhead", path, g.tick, 1.4);
     const far = path.at(-1)!.at;
-    this.cue(g, "artillery", { x: far.x * 1.4, y: 3, z: far.z }, 0.25, false, false, g.tick + 1, undefined, { delay: shellVoices.overhead.lead + 1.1 });
+    this.cue(g, "artillery", { x: far.x * 1.4, y: 3, z: far.z }, 0.25, false, false, g.tick + 1, undefined, { delay: shellVoices.overhead.lead + 1.1, arrived: true, blast: "heavy" });
   }
   // Whether the battery plan already voiced this shell: a fire mission's,
   // a gas strike's (negative mission ids) or a stray. Boundary salvos are not

@@ -43,7 +43,9 @@ class Node {
   disconnect() {
     this.disconnected = true;
   }
-  start() {}
+  startedAt: number[] = [];
+  buffer: unknown = null;
+  start(at = 0) { this.startedAt.push(at); }
   stop() {}
 }
 class Context {
@@ -215,7 +217,7 @@ it("disconnects all voices on pause and restart, cancels delayed sounds, and ign
   a.play(cue);
   a.play({ ...cue, kind: "grenade", distance: 85 });
   a.tone(500);
-  const voices = c.nodes.slice(5); // world, world gain, master, limiter and capture are persistent.
+  const voices = c.nodes.slice(6); // world, world gain, master, limiter, duck and capture are persistent.
   a.pause();
   expect(c.state).toBe("suspended");
   expect(voices.every((n) => n.disconnected)).toBe(true);
@@ -252,7 +254,7 @@ it("shares the limited game mix with capture and cleans up completed voice nodes
   a.play({ ...cue, occluded: true });
   expect(a.stats.occluded).toBe(1);
   expect(a.stats.spatial).toBe(1);
-  const nodes = c.nodes.slice(5);
+  const nodes = c.nodes.slice(6);
   const source = nodes.find((n) => n.onended)!;
   expect(source).toBeDefined();
   source.onended!();
@@ -362,4 +364,84 @@ it("delays a spent case's ring to land after its shot", () => {
   a.play({ ...cue, kind: "brass", local: true, delay: 0.4 });
   expect(a.stats.byKind.brass).toBe(1);
   expect(c.nodes.some((n) => n.gain.ramps.some((r) => r.time > 0.4 && r.time < 0.5))).toBe(true);
+});
+
+// The sound bank renders on idle slices here (no worker in node), once.
+async function banked() {
+  const { a, c } = setup();
+  await a.prepare("open", ["SMLE Mk III", "Webley Mk VI"], [1]);
+  return { a, c };
+}
+it("plays shots from the sound bank once it is built: one buffer, its place, its echo and the speed of sound", async () => {
+  const { a, c } = await banked();
+  expect(a.bankStats!.workerless).toBe(true);
+  expect(a.bankStats!.takes).toBeGreaterThan(100);
+  const first = c.nodes.length;
+  a.play({ ...cue, kind: "serviceRifle", weaponId: "SMLE Mk III", distance: 171.5, at: { x: 0, y: 2, z: -171.5 } });
+  const made = c.nodes.slice(first);
+  const source = made.find(n => n.buffer)!;
+  expect(source).toBeDefined();
+  expect(c.oscillators).toBe(0);
+  // Heard half a second after it was fired, from 170 m.
+  expect(source.startedAt[0]).toBeCloseTo(0.5, 2);
+  const pan = made.find(n => n.positionZ.value === -171.5)!;
+  expect(pan).toBeDefined();
+  expect(made.length).toBeLessThanOrEqual(5);
+  expect(a.stats.sampled).toBe(1);
+  // The player's own rifle is heard at once, in the head, with no panner.
+  const own = c.nodes.length;
+  a.play({ ...cue, kind: "serviceRifle", weaponId: "SMLE Mk III", local: true, distance: 0 });
+  expect(c.nodes.slice(own).find(n => n.buffer)!.startedAt[0]).toBe(0);
+  expect(c.nodes.slice(own).some(n => n.positionX.value === 10)).toBe(false);
+  // A cue already timed to arrive is not delayed again.
+  const timed = c.nodes.length;
+  a.play({ ...cue, kind: "fieldGun", distance: 200, arrived: true });
+  expect(c.nodes.slice(timed).find(n => n.buffer)!.startedAt[0]).toBe(0);
+}, 60000);
+
+it("keeps a distant battle within its own budget by cutting the oldest roll short, never the near fire", async () => {
+  const { a } = await banked();
+  for (let i = 0; i < 30; i++) a.play({ ...cue, kind: "rifle", distance: 300, seed: i });
+  expect(a.stats.tierStolen).toBe(30 - 8);
+  expect(a.stats.dropped).toBe(0);
+  for (let i = 0; i < 5; i++) a.play({ ...cue, kind: "rifle", distance: 8, seed: i });
+  expect(a.stats.tierStolen).toBe(22);
+  a.play({ ...cue, kind: "impact", surface: "metal", distance: 6 });
+  a.play({ ...cue, kind: "ricochet", distance: 6 });
+  a.play({ ...cue, kind: "crack", subsonic: true, distance: 1 });
+  a.play({ ...cue, kind: "mortarLaunch", heavy: true, distance: 30 });
+  a.play({ ...cue, kind: "artillery", blast: "heavy", distance: 260 });
+  expect(Object.keys(a.stats.byKind)).toEqual(expect.arrayContaining(["impact", "ricochet", "crack", "mortarLaunch", "artillery"]));
+}, 60000);
+
+it("keeps one roaring voice per flamethrower while its jet burns and lets it die away after", async () => {
+  const { a, c } = await banked();
+  const first = c.nodes.length;
+  for (let i = 0; i < 5; i++) a.play({ ...cue, kind: "flame", actor: 3, seed: i });
+  const loops = c.nodes.slice(first).filter(n => n.buffer && (n as unknown as { loop?: boolean }).loop);
+  expect(loops).toHaveLength(1);
+  c.currentTime = 1;
+  a.listener({ x: 0, y: 0, z: 0 }, 0, 0);
+  a.play({ ...cue, kind: "flame", actor: 3, seed: 9 });
+  expect(c.nodes.slice(first).filter(n => n.buffer && (n as unknown as { loop?: boolean }).loop)).toHaveLength(2);
+}, 60000);
+
+it("rings the ears after a close blast, in the head rather than the muffled world", () => {
+  const { a, c } = setup();
+  a.muffle(0.02);
+  expect(c.oscillators).toBe(0);
+  a.muffle(0.9);
+  expect(c.oscillators).toBe(3);
+  a.muffle(0.4);
+  expect(c.oscillators).toBe(3);
+});
+
+it("borrows the old synthesis for the new cues until the bank has them", () => {
+  const { a } = setup();
+  a.play({ ...cue, kind: "impact", surface: "wood" });
+  a.play({ ...cue, kind: "tankGun" });
+  a.play({ ...cue, kind: "mortarLaunch" });
+  expect(a.stats.byKind.impact).toBeUndefined();
+  expect(a.stats.byKind.artillery).toBe(1);
+  expect(a.stats.byKind.grenade).toBe(1);
 });
