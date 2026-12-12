@@ -1251,6 +1251,54 @@ function proneZone(victim: Soldier, at: V3, side: number): HitZone {
   if (ahead >= -0.4) return side > 0.24 ? "arms" : "chest";
   return ahead >= -0.8 ? "stomach" : "legs";
 }
+/**
+ * One tick of a hop under way: up, over and down again, stopped by anything
+ * overhead. Returns true on the tick it lands. Shared by the game and a
+ * co-op page's prediction (src/coop/prediction.ts), so both fly the same arc.
+ */
+export function hopStep(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier) {
+  const h = p.hop!;
+  const next = p.y + h.velocity / 30 - hopGravity / (2 * 30 * 30);
+  h.velocity -= hopGravity / 30;
+  const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, .45);
+  let height = Math.max(ground, next);
+  if (height > p.y) {
+    const from = { x: p.x, y: p.y + 1.9, z: p.z };
+    const to = { ...from, y: height + 1.9 };
+    const fraction = g.collision.ray(from, to);
+    if (fraction < 1) {
+      height = Math.max(p.y, p.y + (height - p.y) * fraction - 0.01);
+      h.velocity = Math.min(0, h.velocity);
+    }
+  }
+  h.height = Math.max(0, height - h.originY);
+  p.y = height;
+  p.mode = "Hop";
+  if (next <= ground && h.velocity < 0) {
+    p.hop = null;
+    p.nextHop = g.tick + 8;
+    p.landedAt = g.tick;
+    return true;
+  }
+  return false;
+}
+/** One tick of a fall under way; true on the tick it lands. Shared as hopStep is. */
+export function fallStep(g: Pick<Game, "tick" | "map">, p: Soldier) {
+  const fall = p.fall!;
+  const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, .45);
+  p.y += fall.velocity / 30 - hopGravity / (2 * 30 * 30);
+  fall.velocity -= hopGravity / 30;
+  p.mode = "Falling";
+  if (p.y <= ground) {
+    p.y = ground;
+    p.fall = null;
+    p.landedAt = g.tick;
+    p.mode = "Navigate";
+    p.nextHop = g.tick + 8;
+    return true;
+  }
+  return false;
+}
 export class Game {
   // Optional scenario director; ordinary matches always use the same bot AI.
   commandOverride?: (game: Game, soldier: Soldier) => Command | undefined;
@@ -2236,34 +2284,7 @@ export class Game {
     });
   }
   private advanceHop(p: Soldier) {
-    const h = p.hop!;
-    const next = p.y + h.velocity / 30 - hopGravity / (2 * 30 * 30);
-    h.velocity -= hopGravity / 30;
-    const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, .45);
-    let height = Math.max(ground, next);
-    if (height > p.y) {
-      const from = { x: p.x, y: p.y + 1.9, z: p.z };
-      const to = { ...from, y: height + 1.9 };
-      const fraction = this.collision.ray(from, to);
-      if (fraction < 1) {
-        height = Math.max(p.y, p.y + (height - p.y) * fraction - 0.01);
-        h.velocity = Math.min(0, h.velocity);
-      }
-    }
-    h.height = Math.max(0, height - h.originY);
-    p.y = height;
-    p.mode = "Hop";
-    if (next <= ground && h.velocity < 0) {
-      p.hop = null;
-      p.nextHop = this.tick + 8;
-      p.landedAt = this.tick;
-      this.emit({
-        type: "hop",
-        actor: p.id,
-        phase: "land",
-        at: { x: p.x, y: p.y, z: p.z },
-      });
-    }
+    if (hopStep(this, p)) this.emit({ type: "hop", actor: p.id, phase: "land", at: { x: p.x, y: p.y, z: p.z } });
   }
   private startFall(p: Soldier) {
     p.fall = { startTick: this.tick, velocity: 0 };
@@ -2275,24 +2296,7 @@ export class Game {
     });
   }
   private advanceFall(p: Soldier) {
-    const fall = p.fall!;
-    const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, .45);
-    p.y += fall.velocity / 30 - hopGravity / (2 * 30 * 30);
-    fall.velocity -= hopGravity / 30;
-    p.mode = "Falling";
-    if (p.y <= ground) {
-      p.y = ground;
-      p.fall = null;
-      p.landedAt = this.tick;
-      p.mode = "Navigate";
-      p.nextHop = this.tick + 8;
-      this.emit({
-        type: "fall",
-        actor: p.id,
-        phase: "land",
-        at: { x: p.x, y: p.y, z: p.z },
-      });
-    }
+    if (fallStep(this, p)) this.emit({ type: "fall", actor: p.id, phase: "land", at: { x: p.x, y: p.y, z: p.z } });
   }
   private startMantle(p: Soldier, c: Command): boolean {
     const direction =
