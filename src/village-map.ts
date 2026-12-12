@@ -142,6 +142,8 @@ const site = (key: SiteKey, id: string, home?: "blue" | "red") => {
 };
 
 export const villageMap: MapDefinition = {
+  // Domination here is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
+  botBrain: "hive",
   id: "village", name: "Nimy, Mons 1914", width, depth, navSpacing: 4, navigationPoints: [], buildings, streets,
   playArea: { width: playWidth, depth: playDepth }, boundary: { warningTicks: 5 * 30, wireDepth: 3 }, backdrop: true,
   canal: villageCanal,
@@ -297,8 +299,10 @@ for (const r of landingSteps) for (let x = -r.w / 2 - 2; x <= r.w / 2 + 3; x += 
 // heap in front of Mons. Britain falls back a line each time.
 export const villageOffensiveMap: MapDefinition = {
   ...villageMap,
-  // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
+  // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md),
+  // and so is capture the flag.
   botBrain: "hive",
+  modeBrain: { ctf: "hive" },
   canal: { ...villageCanal, crossings: villageCanal.crossings.map((c) => c.swing ? { ...c, swing: { ...c.swing, start: "open" as const } } : c) },
   sectors: [
     site("railwayBridge", "A", "blue"), site("swingBridge", "B", "blue"), site("lock", "C", "blue"),

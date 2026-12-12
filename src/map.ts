@@ -239,8 +239,9 @@ export interface MapDefinition {
   botBrain?: "legacy" | "hive";
   // The same for the domination layout made from this attack map by dropping
   // its plan (src/offensive.ts dominationMap). A map with an even layout of
-  // its own sets `botBrain` on that layout instead.
-  modeBrain?: { domination?: "legacy" | "hive" };
+  // its own sets `botBrain` on that layout instead. Capture the flag
+  // (src/ctf.ts ctfMap) is always named here, on the battlefield's own map.
+  modeBrain?: { domination?: "legacy" | "hive"; ctf?: "legacy" | "hive" };
   name: string;
   width: number;
   depth: number;

@@ -443,7 +443,7 @@ function build() {
     id: "spring-offensive", name: "Spring Offensive", width, depth, navSpacing: 4, scoring: "domination",
     // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
     botBrain: "hive",
-    modeBrain: { domination: "hive" },
+    modeBrain: { domination: "hive", ctf: "hive" },
     playArea: { width: playWidth, depth: playDepth }, boundary: { warningTicks: 5 * 30, wireDepth: 3 }, backdrop: true,
     // 64 a side is the target once frame time allows it; today's matches start at 50.
     defaultTeamSize: 64, maxTeamSize: 64,

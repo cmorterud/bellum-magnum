@@ -690,8 +690,9 @@ trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
 // the next.
 export const ypresMap: MapDefinition = {
   ...trenchMap,
-  // The attack stays on today's bots until its own hitches are down.
-  botBrain: "legacy",
+  // The attack plays the new brain as the even layout does (its hitches came
+  // down to 1.5 a ten minutes under either brain), and so does capture the flag.
+  modeBrain: { ctf: "hive" },
   // The attack sets its own owners and raids (src/offensive.ts).
   homesHeld: false,
   sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
