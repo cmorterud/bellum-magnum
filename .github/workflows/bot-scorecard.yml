@@ -32,6 +32,9 @@ on:
       ladder_brain:
         description: Brain both sides use in the ladder and stand-in matches (legacy or hive)
         default: legacy
+      shards:
+        description: Machines a map's matches are split across, by seed (1-8)
+        default: "4"
   pull_request:
     paths:
       - '.github/workflows/bot-scorecard.yml'
@@ -41,8 +44,11 @@ on:
       - 'src/bot-scorecard.ts'
       - 'src/stand-in-players.ts'
 
+# One run at a time for the same question on the same branch: a second run
+# with other maps, modes or brackets plays alongside instead of cancelling
+# the first (a measuring run used to hold its branch for up to 2.5 hours).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.maps }}-${{ inputs.modes }}-${{ inputs.brackets }}-${{ inputs.ladder_brain }}-${{ inputs.size }}
   cancel-in-progress: true
 
 permissions:
@@ -53,20 +59,28 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       maps: ${{ steps.maps.outputs.maps }}
+      shards: ${{ steps.maps.outputs.shards }}
     steps:
       - id: maps
         env:
           MAPS: ${{ github.event_name == 'workflow_dispatch' && inputs.maps || 'trenches' }}
-        run: echo "maps=$(jq -cn --arg m "$MAPS" '$m | split(",")')" >> "$GITHUB_OUTPUT"
+          SHARDS: ${{ github.event_name == 'workflow_dispatch' && inputs.shards || '1' }}
+        run: |
+          echo "maps=$(jq -cn --arg m "$MAPS" '$m | split(",")')" >> "$GITHUB_OUTPUT"
+          case "$SHARDS" in [1-8]) ;; *) SHARDS=1 ;; esac
+          echo "shards=$(jq -cn --argjson n "$SHARDS" '[range(0; $n)]')" >> "$GITHUB_OUTPUT"
   matches:
     needs: plan
-    name: Matches (${{ matrix.map }})
+    name: Matches (${{ matrix.map }}, ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
         map: ${{ fromJson(needs.plan.outputs.maps) }}
+        # Each machine plays its share of the seeds: four machines finish a
+        # map in a quarter of the time (a match is one process, four at once).
+        shard: ${{ fromJson(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -89,19 +103,38 @@ jobs:
           # A pull request only proves the tooling runs: two short minutes a match.
           SECONDS_CAP: ${{ github.event_name == 'workflow_dispatch' && '1200' || '120' }}
           STANDIN_SECONDS: ${{ github.event_name == 'workflow_dispatch' && '300' || '60' }}
+          SHARD: ${{ matrix.shard }}
+          SHARD_LIST: ${{ needs.plan.outputs.shards }}
         run: |
+          # This machine's share of a seed range "a-b": empty when the range
+          # has fewer seeds than there are machines and none falls to it.
+          machines=$(jq -n --argjson s "$SHARD_LIST" '$s | length')
+          share() {
+            local a=${1%-*} b=${1#*-}
+            local n=$(( b - a + 1 ))
+            local lo=$(( a + SHARD * n / machines )) hi=$(( a + (SHARD + 1) * n / machines - 1 ))
+            if [ "$hi" -ge "$lo" ]; then echo "$lo-$hi"; fi
+          }
+          mine=$(share "$SEEDS")
+          mine_standins=$(share "$STANDIN_SEEDS")
           picks=()
           case ",$BRACKETS," in *,ladder,*) ;; *) picks+=(--no-ladder) ;; esac
           case ",$BRACKETS," in *,standins,*) ;; *) picks+=(--no-standins) ;; esac
-          case ",$BRACKETS," in *,brains,*) picks+=(--brains) ;; esac
+          case ",$BRACKETS," in *,brains,*) if [ -n "$mine" ]; then picks+=(--brains); fi ;; esac
+          if [ -z "$mine" ]; then picks+=(--no-ladder); fi
+          if [ -z "$mine_standins" ]; then picks+=(--no-standins); fi
+          if [ -z "$mine" ] && [ -z "$mine_standins" ]; then echo "No seeds fall to this machine."; mkdir -p playtest-artifacts/bot-scorecard; exit 0; fi
+          SEEDS=${mine:-$SEEDS}
+          STANDIN_SEEDS=${mine_standins:-$STANDIN_SEEDS}
           case "$LADDER_BRAIN" in hive) picks+=(--ladder-brain hive) ;; esac
           node tools/difficulty-ladder.mjs --maps "$MAP" --modes "$MODES" --seeds "$SEEDS" \
             --standin-seeds "$STANDIN_SEEDS" ${SIZE:+--size "$SIZE"} --seconds "$SECONDS_CAP" \
             --standin-seconds "$STANDIN_SECONDS" --jobs 4 --out playtest-artifacts/bot-scorecard --no-report "${picks[@]}"
       - uses: actions/upload-artifact@v7
         with:
-          name: scorecard-${{ matrix.map }}
+          name: scorecard-${{ matrix.map }}-${{ matrix.shard }}
           path: playtest-artifacts/bot-scorecard/*.json
+          if-no-files-found: ignore
           retention-days: 14
   report:
     needs: matches
