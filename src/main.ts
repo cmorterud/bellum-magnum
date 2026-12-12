@@ -1681,7 +1681,7 @@ function handle(e: Event) {
     if (!heard && dist(listener, e.phase === "start" ? from : e.at) < 24) {
       if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
       else if (e.phase === "start") playThrust(audio, own ? null : from, e.kind === "butt");
-      else playBladeHit(audio, own || struck ? null : e.at, e.kind === "butt", !!e.killed);
+      else playBladeHit(audio, own || struck ? null : e.at, e.kind === "butt", !!e.killed, undefined, !!game.players.find((q) => q.id === e.target)?.strawDummy);
     }
   }
   if (e.type === "callout" && listener.hp > 0 && e.actor !== game.localPlayerId) {

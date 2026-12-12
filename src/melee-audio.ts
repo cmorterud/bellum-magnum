@@ -84,7 +84,7 @@ export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, vol
 
 // The blow landing: a blade's dull, wet thud into a body, or the crack of a
 // rifle butt, and the struck man's choked wordless grunt.
-export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, killed: boolean, volume = 0.16) {
+export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, killed: boolean, volume = 0.16, straw = false) {
   if (!audio.live) return;
   const c = audio.context, now = c.currentTime + 0.005;
   const { node, extra } = output(audio, at, 6);
@@ -115,8 +115,22 @@ export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, k
   hit.start(now);
   sources.push(hit);
   nodes.push(shape, wood, hitEnv);
-  // The struck man: a choked grunt, longer and lower when it kills him.
-  grunt(audio, node, now + 0.04, killed ? 150 : 175, killed ? 0.42 : 0.24, volume * 0.45, nodes, sources);
+  if (straw) {
+    // A straw sack: a dry crunch and rustle of straw, and no voice.
+    const rustle = c.createBufferSource(), dry = c.createBiquadFilter(), rustleEnv = c.createGain();
+    rustle.buffer = noise(c, 0.3);
+    dry.type = "highpass";
+    dry.frequency.value = 2600;
+    rustleEnv.gain.setValueAtTime(volume * 0.5, now + 0.01);
+    rustleEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    rustle.connect(dry).connect(rustleEnv).connect(node);
+    rustle.start(now + 0.01);
+    sources.push(rustle);
+    nodes.push(dry, rustleEnv);
+  } else {
+    // The struck man: a choked grunt, longer and lower when it kills him.
+    grunt(audio, node, now + 0.04, killed ? 150 : 175, killed ? 0.42 : 0.24, volume * 0.45, nodes, sources);
+  }
   cleanup(sources, nodes);
 }
 
