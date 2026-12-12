@@ -14,7 +14,7 @@ describe("heading-up minimap", () => {
     expect(far.edge).toBe(true);
     const dx = far.left - 50, dz = far.top - 50;
     expect(dx).toBeCloseTo(dz);
-    // Inside the circle, so the round frame never clips it away.
+    // Inside the frame, so it is never clipped away.
     expect(Math.hypot(dx, dz)).toBeLessThan(45);
     expect(Math.hypot(dx, dz)).toBeGreaterThan(40);
   });
