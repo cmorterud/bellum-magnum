@@ -7,6 +7,7 @@ import { coopMapRevision, coopProtocol, reconnectMs, type CoopSetup, type RoundI
 import { ReceivedCopies, readChange, readDrop } from "./protocol";
 import type { MapDefinition } from "../map";
 import { FirePrediction } from "./fire-prediction";
+import { MeleePrediction } from "./melee-prediction";
 import { Playout } from "./playout";
 import { walkStep, walkingFreely, type Movement } from "./prediction";
 import type { NetProbe } from "./net-profile";
@@ -137,6 +138,8 @@ export class CoopClient {
   private closed = false;
   /** The player's own shots, shown at the trigger (src/coop/fire-prediction.ts). */
   readonly fire = new FirePrediction();
+  /** The player's own thrust or charge, shown at the key press (src/coop/melee-prediction.ts). */
+  readonly melee = new MeleePrediction();
   /** The player's soldier as the last frame drew it, while walking freely. */
   drawn?: Soldier;
   /** Set while a profile records (src/coop/net-profile.ts); unset, it costs nothing. */
@@ -218,6 +221,7 @@ export class CoopClient {
       this.queue.length = 0;
       this.playout.reset();
       this.fire.reset();
+      this.melee.reset();
     }
     const wasEnded = this.ended;
     this.ended = packet.state.phase === "ended";
@@ -317,6 +321,7 @@ export class CoopClient {
     this.sentAt.clear();
     this.copies.clear();
     this.fire.reset();
+    this.melee.reset();
     this.ready = false;
     socket.close();
     this.probe?.mark("connection lost");
@@ -399,7 +404,9 @@ export class CoopClient {
     if (!local || this.shownTick < 0) return false;
     // The server takes one input a tick, so this one lands about as many
     // ticks after the shown snapshot as it is inputs after that one's last.
-    return this.fire.input(local, command, message.sequence, this.shownTick + (message.sequence - this.shownAck), this.viewTick ?? this.shownTick);
+    const serverTick = this.shownTick + (message.sequence - this.shownAck), viewTick = this.viewTick ?? this.shownTick;
+    this.melee.input(local, command, message.sequence, serverTick, viewTick);
+    return this.fire.input(local, command, message.sequence, serverTick, viewTick);
   }
 
   /**
@@ -462,6 +469,13 @@ export class CoopClient {
       this.predicted = undefined;
       return { ...base, yaw, pitch: Math.max(-0.5, Math.min(0.5, pitch)), command: { ...base.command, firstPerson } };
     }
+    // A thrust or charge: the server's lunge, drawn on the page's clock from
+    // the key press (src/coop/melee-prediction.ts).
+    const viewTick = this.viewTick ?? this.shownTick;
+    if (base.hp > 0 && base.melee && !base.downed) {
+      this.predicted = undefined;
+      return { ...base, melee: this.melee.drawn(base.melee, this.shownAck, viewTick), command: { ...base.command, firstPerson } };
+    }
     if (!walkingFreely(base)) { this.predicted = undefined; return; }
     const movement = { tick: game.tick, map: game.map, collision: game.collision, rain: game.rain, rainSince: game.rainSince };
     const walked = this.walk(movement, { ...base }, this.pending.slice(0, maxReplay), this.shownAck);
@@ -488,6 +502,8 @@ export class CoopClient {
     drawn.x = before.x + (player.x - before.x) * t + correction.x;
     drawn.y = before.y + (player.y - before.y) * t + correction.y;
     drawn.z = before.z + (player.z - before.z) * t + correction.z;
+    // V pressed and not yet taken: the thrust starts here at once.
+    drawn.melee = this.melee.drawn(null, this.shownAck, viewTick);
     this.drawn = drawn;
     return drawn;
   }
