@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Entity, Vec3 } from "playcanvas";
-import { Game, idle, TestCollision } from "./simulation";
+import { Game, idle, TestCollision, type V3 } from "./simulation";
 import { industrialMap, type MapDefinition } from "./map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
-import { firstPersonView, sighted, viewDirection, viewToWorld } from "./player-view";
+import { firstPersonView, sighted, viewDirection, viewToWorld, weaponPullback } from "./player-view";
 
 const map: MapDefinition = { ...industrialMap, boxes: [] };
 function scene() {
@@ -84,5 +84,43 @@ describe("first-person sight and projectile alignment", () => {
     expect(bomb.y).toBeGreaterThan(p.y + eyeHeightOf(p));
     p.hp = 0;
     expect(firstPersonView(p)).toBe(false);
+  });
+});
+
+// A parapet: earth 0.6-1.0 m ahead (+z forward is -z here), its top 1.55 m.
+function parapetRay(top: number) {
+  const min = { x: -5, y: -5, z: -1.0 }, max = { x: 5, y: top, z: -0.6 };
+  return (a: V3, b: V3) => {
+    let t0 = 0, t1 = 1;
+    for (const k of ["x", "y", "z"] as const) {
+      const d = b[k] - a[k];
+      if (Math.abs(d) < 1e-9) { if (a[k] < min[k] || a[k] > max[k]) return 1; continue; }
+      let lo = (min[k] - a[k]) / d, hi = (max[k] - a[k]) / d;
+      if (lo > hi) [lo, hi] = [hi, lo];
+      t0 = Math.max(t0, lo); t1 = Math.min(t1, hi);
+      if (t0 > t1) return 1;
+    }
+    return t0;
+  };
+}
+
+describe("weapon pullback over a parapet", () => {
+  const eye = { x: 0, y: 1.65, z: 0 }, forward = { x: 0, y: 0, z: -1 };
+  // In the sights the muzzle sits 1.1 m out, 8.75 cm under the eye's line.
+  const muzzle = { x: 0, y: 1.65 - 0.0875, z: -1.1 };
+
+  it("keeps the sights steady when the eye clears the lip the barrel meets", () => {
+    for (const lipBelowEye of [0.03, 0.06, 0.105]) {
+      const ray = parapetRay(1.65 - lipBelowEye);
+      // From the hip the rifle still draws back off the bank...
+      expect(weaponPullback(eye, muzzle, forward, ray, 0)).toBeGreaterThan(0.3);
+      // ...but aimed over it, the muzzle lifts over the lip instead.
+      expect(weaponPullback(eye, muzzle, forward, ray, 1)).toBe(0);
+    }
+  });
+
+  it("still pulls the rifle back when the eye's own line meets cover", () => {
+    const ray = parapetRay(1.7);
+    expect(weaponPullback(eye, muzzle, forward, ray, 1)).toBeCloseTo(1.1 - 0.6 + 0.06, 2);
   });
 });

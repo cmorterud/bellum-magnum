@@ -63,18 +63,28 @@ export function viewMuzzle(p: Soldier, tick: number): V3 {
 
 // Probe the visible barrel, including its thickness. Pullback is cosmetic;
 // authoritative rounds still sweep from the unchanged muzzle and hit cover.
+// `lift` (0 at the hip, 1 in the sights) moves the probe onto the eye's line:
+// a rifleman aiming over a parapet lifts his muzzle over the lip the sights
+// already clear (as the round does, see sightLine in simulation.ts), so only
+// cover the eye's own line meets short of the muzzle pulls the rifle back.
 export function weaponPullback(eye: V3, muzzle: V3, forward: V3,
-  ray: (from: V3, to: V3) => number) {
+  ray: (from: V3, to: V3) => number, lift = 0) {
+  const depth = (muzzle.x - eye.x) * forward.x + (muzzle.y - eye.y) * forward.y + (muzzle.z - eye.z) * forward.z;
+  const k = Math.max(0, Math.min(1, lift));
+  const tip = {
+    x: muzzle.x + (eye.x + forward.x * depth - muzzle.x) * k,
+    y: muzzle.y + (eye.y + forward.y * depth - muzzle.y) * k,
+    z: muzzle.z + (eye.z + forward.z * depth - muzzle.z) * k,
+  };
   let fraction = 1;
   for (const offset of [{ x: 0, y: 0, z: 0 },
     { x: 0.045, y: 0, z: 0 }, { x: -0.045, y: 0, z: 0 },
-    { x: 0, y: 0.045, z: 0 }, { x: 0, y: -0.045, z: 0 }]) {
+    { x: 0, y: 0.045, z: 0 }, { x: 0, y: -0.045 * (1 - k), z: 0 }]) {
     fraction = Math.min(fraction, ray(
       { x: eye.x + offset.x, y: eye.y + offset.y, z: eye.z + offset.z },
-      { x: muzzle.x + offset.x, y: muzzle.y + offset.y, z: muzzle.z + offset.z },
+      { x: tip.x + offset.x, y: tip.y + offset.y, z: tip.z + offset.z },
     ));
   }
   if (fraction >= 1) return 0;
-  const depth = (muzzle.x - eye.x) * forward.x + (muzzle.y - eye.y) * forward.y + (muzzle.z - eye.z) * forward.z;
   return Math.max(0, depth * (1 - Math.max(0, fraction)) + 0.06);
 }
