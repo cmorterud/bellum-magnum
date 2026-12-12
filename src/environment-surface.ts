@@ -62,20 +62,32 @@ export function* earthPixelsWork(size = 512, chalk = false): Work<{ diffuse: Uin
 // fully replaces the old grass/paving; existing vertical earth is soil too.
 export const exposedEarth = (cut: number, wall = false) => wall ? 1 : Math.max(0, Math.min(1, cut * 20));
 
+// Past `earthDiffuseFar.x` metres the triplanar earth (three reads, three
+// more for chalk) blends to one top-down read, reached by `.y`. At that range
+// a texel is smaller than a pixel, so nothing shows, and most of the screen's
+// ground is far ground. The branch is coherent across screen regions.
 const earthSampling = `
 uniform sampler2D earthDiffuse;
+uniform vec2 earthDiffuseFar;
+float earthFar() {
+  return smoothstep(earthDiffuseFar.x, earthDiffuseFar.y, gl_FragCoord.z / gl_FragCoord.w);
+}
 vec3 earthWeights() {
   vec3 w = pow(abs(dVertexNormalW), vec3(4.0));
   return w / max(dot(w, vec3(1.0)), 0.0001);
 }
-vec3 earthAlbedo() {
-  vec3 w = earthWeights();
+vec3 earthTriplanar(sampler2D map, float far) {
   vec3 p = vPositionW * 0.625;
+  vec3 top = texture2DBias(map, p.xz, -0.5 * (1.0 - far)).rgb;
+  if (far >= 1.0) return top;
+  vec3 w = earthWeights();
   // Both the atlas and earth albedo use sRGB textures. Samples are already
   // linear here; blend them once without a second gamma conversion.
-  return texture2DBias(earthDiffuse, p.zy, -0.5).rgb * w.x +
-    texture2DBias(earthDiffuse, p.xz, -0.5).rgb * w.y +
-    texture2DBias(earthDiffuse, p.xy, -0.5).rgb * w.z;
+  vec3 near = texture2DBias(map, p.zy, -0.5).rgb * w.x + top * w.y + texture2DBias(map, p.xy, -0.5).rgb * w.z;
+  return mix(near, top, far);
+}
+vec3 earthAlbedo(float far) {
+  return earthTriplanar(earthDiffuse, far);
 }
 `;
 // Below chalkLine (world height) a cut face is chalk rather than soil: a
@@ -90,20 +102,15 @@ uniform vec3 cutTint;
 uniform vec4 freshCraters[${craterMarkRules.freshSlots}];
 void getAlbedo() {
   vec3 painted = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).rgb;
-  vec3 soil = earthAlbedo();
+  float far = earthFar();
+  vec3 soil = earthAlbedo(far);
   float clumps = texture2DBias(earthDiffuse, vPositionW.xz * 0.21, 0.0).r;
   float chalky = 1.0 - smoothstep(chalkLine - 0.15, chalkLine + 0.15, vPositionW.y + (clumps - 0.5) * 0.5);
   // Vertex alpha above 1 is chalk thrown out of a crater (src/crater-marks.ts),
   // broken into clods by the same noise.
   float spray = smoothstep(clumps * 0.6 + 0.2, clumps * 0.6 + 0.45, vVertexColor.a - 1.0);
   chalky = max(chalky, spray);
-  if (chalky > 0.0) {
-    vec3 w = earthWeights();
-    vec3 p = vPositionW * 0.625;
-    vec3 chalk = texture2DBias(chalkDiffuse, p.zy, -0.5).rgb * w.x + texture2DBias(chalkDiffuse, p.xz, -0.5).rgb * w.y +
-      texture2DBias(chalkDiffuse, p.xy, -0.5).rgb * w.z;
-    soil = mix(soil, chalk, chalky);
-  }
+  if (chalky > 0.0) soil = mix(soil, earthTriplanar(chalkDiffuse, far), chalky);
   soil *= mix(vec3(1.0), cutTint, smoothstep(0.3, 0.75, 1.0 - abs(dVertexNormalW.y)) * (0.75 + clumps * 0.25));
   vec3 detail = mix(vec3(1.0), soil / vec3(0.50, 0.42, 0.30), 0.38);
   float cover = clamp(vVertexColor.a, 0.0, 1.0);
@@ -134,22 +141,36 @@ void getGlossiness() {
 // crater/trench faces. Geometric normals and the authored broad normal remain.
 export const earthNormalPS = `
 uniform sampler2D earthNormal;
+uniform vec2 earthNormalFar;
 float earthGlossiness;
 uniform float material_bumpiness;
 void getNormal() {
   vec3 broad = {STD_NORMAL_TEXTURE_DECODE}(texture2DBias({STD_NORMAL_TEXTURE_NAME}, {STD_NORMAL_TEXTURE_UV}, {STD_TEXTURE_BIAS}));
   vec3 n = normalize(dTBN * mix(vec3(0.0, 0.0, 1.0), broad, material_bumpiness * (1.0-clamp(vVertexColor.a, 0.0, 1.0))));
   vec3 p = vPositionW * 0.625;
+  // Far ground (src/environment-surface.ts earthSampling): one top-down read
+  // gives the gloss; the clod relief is below a pixel there and fades out.
+  float far = smoothstep(earthNormalFar.x, earthNormalFar.y, gl_FragCoord.z / gl_FragCoord.w);
+  vec4 ay = texture2DBias(earthNormal, p.xz, -0.5 * (1.0 - far));
+  if (far >= 1.0) {
+    earthGlossiness = ay.a;
+    dNormalW = n;
+    return;
+  }
   vec3 w = pow(abs(dVertexNormalW), vec3(4.0));
   w /= max(dot(w, vec3(1.0)), 0.0001);
   vec4 ax = texture2DBias(earthNormal, p.zy, -0.5);
-  vec4 ay = texture2DBias(earthNormal, p.xz, -0.5);
   vec4 az = texture2DBias(earthNormal, p.xy, -0.5);
-  earthGlossiness = ax.a*w.x + ay.a*w.y + az.a*w.z;
+  earthGlossiness = mix(ax.a*w.x + ay.a*w.y + az.a*w.z, ay.a, far);
   vec2 a = ax.rg * 2.0 - 1.0;
   vec2 b = ay.rg * 2.0 - 1.0;
   vec2 c = az.rg * 2.0 - 1.0;
   vec3 perturb = vec3(0.0,a.y,a.x)*w.x + vec3(b.x,0.0,b.y)*w.y + vec3(c.x,c.y,0.0)*w.z;
-  dNormalW = normalize(n + (perturb - n*dot(n,perturb)) * 0.48);
+  dNormalW = normalize(n + (perturb - n*dot(n,perturb)) * 0.48 * (1.0 - far));
 }
 `;
+
+// Where the earth's detail hands over to the cheap far read, in metres of view
+// depth: [starts, done]. Low starts sooner (it has no AO or grade to hide it).
+export const earthDetailRange = (quality: "low" | "medium" | "high"): [number, number] =>
+  quality === "low" ? [18, 26] : [30, 42];

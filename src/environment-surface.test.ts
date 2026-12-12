@@ -5,7 +5,7 @@ import { shaderChunksGLSL } from "../node_modules/playcanvas/build/playcanvas/sr
 import { Preprocessor } from "../node_modules/playcanvas/build/playcanvas/src/core/preprocessor.js";
 import { expect, it } from "vitest";
 import * as pc from "playcanvas";
-import { earthPixels, exposedEarth, earthDiffusePS, earthNormalPS, earthGlossPS } from "./environment-surface";
+import { earthPixels, exposedEarth, earthDiffusePS, earthNormalPS, earthGlossPS, earthDetailRange } from "./environment-surface";
 import { trenchRoots } from "./battlefield-dressing";
 import { trenchMap } from "./trench-map";
 import { villageMap } from "./village-map";
@@ -120,4 +120,17 @@ it("uploads and shares the actual earth material maps and all three engine shade
   expect(fragment).not.toMatch(/\{STD_|#include/);
   for (const t of r.textures.values()) t.destroy();
   m.destroy(); r.app.graphicsDevice.destroy();
+});
+
+it("hands far ground to one top-down read by a uniform range, sooner on Low", () => {
+  for (const q of ["low", "medium", "high"] as const) {
+    const [start, end] = earthDetailRange(q);
+    expect(start).toBeGreaterThan(10);
+    expect(end).toBeGreaterThan(start);
+  }
+  expect(earthDetailRange("low")[0]).toBeLessThan(earthDetailRange("high")[0]);
+  expect(earthDiffusePS).toContain("uniform vec2 earthDiffuseFar;");
+  expect(earthDiffusePS).toContain("if (far >= 1.0) return top;");
+  expect(earthNormalPS).toContain("uniform vec2 earthNormalFar;");
+  expect(earthNormalPS).toContain("if (far >= 1.0) {");
 });
