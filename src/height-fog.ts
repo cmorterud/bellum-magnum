@@ -1,3 +1,4 @@
+import { visualSwitch } from "./visual-switches";
 import * as pc from "playcanvas";
 import type { MapLook } from "./map-look";
 
@@ -20,8 +21,8 @@ import type { MapLook } from "./map-look";
 // inverse view-projection (uniforms set every frame), so every shader that
 // includes the fog chunk works, not only StandardMaterial. Vertex fog is left
 // as the engine had it. Cost: about 30 ALU per fogged pixel, no textures.
-// Switched by a uniform (bmFog.x), so `?heightfog=0` or a map without it
-// compiles nothing different. Presentation only: bots' sight is untouched.
+// Switched by a uniform (bmFog.x), so a map without it compiles nothing
+// different; `?heightfog=0` keeps the engine chunk for profiling. Presentation only: bots' sight is untouched.
 
 export interface HeightFog { falloff: number; ref: number; glow: number }
 
@@ -36,8 +37,7 @@ export function heightFogFor(look: MapLook, night: boolean, enabled = heightFogE
   return fog;
 }
 
-export const heightFogEnabled = () =>
-  typeof location === "undefined" || new URLSearchParams(location.search).get("heightfog") !== "0";
+export const heightFogEnabled = () => visualSwitch("heightfog");
 
 export const fogChunk = `
 float dBlendModeFogFactor = 1.0;
