@@ -3500,10 +3500,10 @@ function rememberedClosest(available: NavigationGraph, map: MapDefinition, p: Ve
     for (const old of answers.keys()) { answers.delete(old); if (--drop <= 0) break; }
   }
   // A bot's decision spends on this only what its tick has left (botCommand).
-  const limit = Number.isFinite(searchWork.room) ? Math.max(botWorkRules.searchFloor, searchWork.room) * botWorkRules.samplesPerUnit : Infinity;
+  const limit = Number.isFinite(searchWork.room) ? searchRoom() * botWorkRules.samplesPerUnit : Infinity;
   const began = walkWork.samples;
   const result = closestNode(nodes, p, map, limit, memo.unfinished?.get(key));
-  if (Number.isFinite(limit)) searchWork.room -= (walkWork.samples - began) / botWorkRules.samplesPerUnit;
+  if (Number.isFinite(limit)) spendSearchRoom((walkWork.samples - began) / botWorkRules.samplesPerUnit);
   if ("stage" in result) {
     if ((memo.unfinished ??= new Map()).size >= closestMemoSize) memo.unfinished.clear();
     memo.unfinished.set(key, result);
@@ -3562,10 +3562,10 @@ export function pathfind(
   // walker asks again from there.
   // Nor does a search take the tick past botWorkRules.ceiling: it gets what
   // room the tick has left, and never less than `searchFloor`.
-  const cap = deferred ? Math.min(botWorkRules.searchNodes, Math.max(botWorkRules.searchFloor, searchWork.room)) : Infinity;
+  const cap = deferred ? Math.min(botWorkRules.searchNodes, searchRoom()) : Infinity;
   const opened = searchWork.expanded;
   const found = searchGraph(nodes, edges, start, goal, swim && extra ? (u, v) => swim(u, v) + extra(u, v) : swim ?? extra, limit, cap);
-  if (deferred) searchWork.room -= searchWork.expanded - opened;
+  if (deferred) spendSearchRoom(searchWork.expanded - opened);
   if (!found) return [];
   const route: Vec[] = found.map((i) => nodes[i]);
   if (!searchWork.cut) route.push({ ...b });
@@ -3663,6 +3663,17 @@ export function carryCommand(c: Command, keepMoving = true): Command {
   // Arriving at the last point of its route, stand rather than step past it.
   return keepMoving ? { ...kept, grenade: false } : { ...kept, grenade: false, x: 0, z: 0, sprint: false };
 }
+// What the next search of a bot's decision may spend: the room its tick has
+// left, or the search floor while the decision's share of it lasts.
+export function searchRoom(): number {
+  if (searchWork.room >= botWorkRules.searchFloor) return searchWork.room;
+  return Math.max(searchWork.room, Math.min(botWorkRules.searchFloor, searchWork.floor), botWorkRules.searchCrumb);
+}
+export function spendSearchRoom(units: number) {
+  const past = units - Math.max(0, searchWork.room);
+  if (past > 0) searchWork.floor -= past;
+  searchWork.room -= units;
+}
 export function botCommand(g: Game, p: Soldier): Command {
   // Whole counts are taken apart before they are turned into units: the
   // running totals are shared by every game in the process, and a difference
@@ -3670,8 +3681,10 @@ export function botCommand(g: Game, p: Soldier): Command {
   const nodes = searchWork.expanded, samples = walkWork.samples;
   const start = battlePerformance.begin();
   searchWork.room = botWorkRules.ceiling - g.scheduler.usedAll(g.tick);
+  searchWork.floor = botWorkRules.decisionFloor;
   try { return pickBotCommand(g,p); } finally {
     searchWork.room = Infinity;
+    searchWork.floor = Infinity;
     g.scheduler.charge(g.tick, "think", searchWork.expanded - nodes + (walkWork.samples - samples) / botWorkRules.samplesPerUnit);
     battlePerformance.end("bots",start);
   }

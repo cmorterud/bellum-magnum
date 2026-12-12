@@ -40,8 +40,15 @@ export const botWorkRules = {
   // `searchFloor` nodes: enough to find a way round the next corner.
   // Both limits count every kind of bot work the tick has done (soldiers'
   // decisions, tank route plans, the shared picture).
-  ceiling: 5500,
+  ceiling: 5000,
   searchFloor: 300,
+  // A decision that searches many times (eight shelters under shellfire, a
+  // shortlist of posts) got the floor every time: 2,400 units past a full
+  // tick from one soldier (night raid, capture the flag, 2026-12-12). All
+  // the searches of one decision now share `decisionFloor` past the tick's
+  // room; with that spent each gets `searchCrumb`, a look at its own corner.
+  decisionFloor: 300,
+  searchCrumb: 40,
 };
 
 export type BotWorkKind =
