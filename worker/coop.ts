@@ -46,7 +46,11 @@ const profileHoldMs = 3_000;
 // The stats endpoint keeps five minutes of one-second windows; the log gets a line a minute.
 const keptWindows = 300, logEveryWindows = 60;
 const attached = (socket: WebSocket): Connection | null => socket.deserializeAttachment();
-const joinTimeoutMs = 5_000;
+// A new connection must send its join within this. A busy page (a slow
+// machine still building the battlefield and drawing its first frames) can
+// hold the socket's open event for several seconds before the join goes out,
+// so this is generous; maxPending and the join rate limit bound idle sockets.
+const joinTimeoutMs = 20_000;
 const lobbyTimeoutMs = 15 * 60 * 1000;
 const rematchTimeoutMs = 60_000;
 const maxPending = 2;

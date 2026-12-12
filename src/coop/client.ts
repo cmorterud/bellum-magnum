@@ -160,14 +160,17 @@ export class CoopClient {
   }
 
   private connect() {
-    const socket = this.socket = new WebSocket(this.endpoint);
     const resume = this.token;
+    // Built before the socket opens, so the open handler only sends: the
+    // room gives a new connection a bounded time to say who it is.
+    const join = JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(this.map), kit: this.kit,
+      resume, setup: this.setup, ...(this.listed ? { listed: true } : {}) });
+    const socket = this.socket = new WebSocket(this.endpoint);
     const remaining = this.retryUntil === undefined ? handshakeMs : this.retryUntil - Date.now();
     this.watchHandshake(socket, Math.max(0, Math.min(handshakeMs, remaining)));
     socket.addEventListener("open", () => {
       if (socket !== this.socket || this.closed) return;
-      socket.send(JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(this.map), kit: this.kit,
-        resume, setup: this.setup, ...(this.listed ? { listed: true } : {}) }));
+      socket.send(join);
     });
     socket.addEventListener("message", ({ data }) => {
       if (socket !== this.socket || this.closed) return;
