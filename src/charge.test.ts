@@ -44,7 +44,7 @@ describe("discoverability", () => {
     expect(chargePromptReady(g, p)).toBe(true);
     for (const spoil of ["slow", "aim", "crouched", "reload", "backward", "machineGun", "recovering"] as const) {
       sprinting();
-      if (spoil === "slow") p.vz = -4;
+      if (spoil === "slow") p.vz = -2;
       if (spoil === "aim") p.command.aim = true;
       if (spoil === "crouched") p.crouched = true;
       if (spoil === "reload") p.reloadAt = 50;

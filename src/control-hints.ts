@@ -40,7 +40,7 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   return [
     ...context,
     plain(`${move} MOVE`), plain(`${key("sprint")} SPRINT`), aim, fire,
-    plain(`${key("reload")} RELOAD`), plain(`${key("melee")} MELEE`), plain(`${key("sprint")} + ${key("melee")} BAYONET CHARGE`), plain(`${key("whistle")} WHISTLE`),
+    plain(`${key("reload")} RELOAD`), plain(`${key("melee")} BAYONET`), plain(`${key("sprint")} + ${key("melee")} BAYONET CHARGE`), plain(`${key("whistle")} WHISTLE SQUAD CHARGE`),
     plain(`${key("grenade")} GRENADE`), plain(`${key("smoke")} SMOKE`),
     plain(`${key("crouch")} CROUCH`), plain(`${key("prone")} PRONE`), plain(`${key("mantle")} HOP / MANTLE`), plain(`${key("view")} CHANGE VIEW`),
     plain(`${key("primary")} / ${key("sidearm")} WEAPONS`), plain(`${key("interact")} INTERACT`), ...(s.artillery ? [] : [plain(`${key("tactical")} TACTICAL MAP`)]),
