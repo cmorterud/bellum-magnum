@@ -5565,12 +5565,12 @@ export class Renderer implements CollisionWorld {
     this.showHeat(rig.heatGlow, hot, tick);
     if (hot > 0.18)
       this.fx().heat({ key: "first-person", at: this.fpMuzzle.at, dir: this.fpMuzzle.dir, length: 0.45, heat: hot, overheated: p.barrel.overheated, water: this.waterCooled(p.weaponId, false), near: true }, dt);
-    let needed = weaponPullback(eye, muzzle, this.camera.forward, (a, b) => this.ray(a, b));
+    let needed = weaponPullback(eye, muzzle, this.camera.forward, (a, b) => this.ray(a, b), rig.ads);
     if (p.weapon === "serviceRifle") {
       // The real point of this rifle's bayonet, wherever its muzzle puts it.
       const { blade } = bayonetMount(weaponDesign(p)?.muzzle ?? -0.7);
       const tip = rig.rifle.getWorldTransform().transformPoint(new pc.Vec3(0, blade.at[1], blade.at[2] - blade.size[1] / 2));
-      needed = Math.max(needed, weaponPullback(eye, tip, this.camera.forward, (a, b) => this.ray(a, b)));
+      needed = Math.max(needed, weaponPullback(eye, tip, this.camera.forward, (a, b) => this.ray(a, b), rig.ads));
     }
     // Respond immediately toward cover, settle smoothly away; no clipping lag.
     rig.pullback = Math.max(needed, rig.pullback * Math.exp(-14 * dt));
