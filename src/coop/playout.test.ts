@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { connectionText, linkQuality, mates } from "./hud";
-import { maxPlayoutDelayMs, Playout } from "./playout";
+import { bridgeTicks, maxPlayoutDelayMs, Playout } from "./playout";
 import { readClientMessage } from "./protocol";
 
 const tickMs = 1000 / 30;
@@ -22,7 +22,8 @@ function play(jitter: number, seconds = 6) {
     }
     const tick = playout.tick(now);
     if (Number.isFinite(tick)) {
-      expect(tick).toBeLessThanOrEqual(newest);
+      // A late snapshot is bridged for one gap at most (CoopClient.lead).
+      expect(tick).toBeLessThanOrEqual(newest + bridgeTicks);
       shown.push(tick);
     }
   }
@@ -52,11 +53,17 @@ describe("snapshot playout", () => {
     expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
   });
 
-  it("holds the last snapshot through a stall instead of running ahead", () => {
+  it("runs one snapshot gap past a late snapshot, then holds through a long stall", () => {
     const playout = new Playout();
     for (let tick = 0; tick <= 60; tick += 2) playout.arrive(tick, tick * tickMs);
     expect(playout.tick(60 * tickMs)).toBeLessThan(60);
-    expect(playout.tick(60 * tickMs + 400)).toBe(60);
+    // Just late: the clock carries on past the newest snapshot.
+    expect(playout.tick(60 * tickMs + 110)).toBeGreaterThan(60);
+    expect(playout.tick(60 * tickMs + 400)).toBe(60 + bridgeTicks);
+    // The late snapshot lands; the clock goes on from where it was.
+    playout.arrive(62, 60 * tickMs + 410);
+    const after = playout.tick(60 * tickMs + 420);
+    expect(after).toBeGreaterThanOrEqual(60 + bridgeTicks - .01);
   });
 });
 
