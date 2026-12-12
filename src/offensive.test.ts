@@ -54,7 +54,7 @@ describe("attack and defend", () => {
     expect(g.duration).toBe(offensiveDuration(plan) + 1);
     expect(offensiveClock(g)).toBe("05:00");
     // ANZAC gets three respawns a man; the Ottoman army is never counted.
-    expect(g.reinforcements.remaining.blue).toBe(18);
+    expect(g.reinforcements.remaining.blue).toBe(15);
     expect(reinforcementsLeft(g, "red")).toBe(true);
     expect(teamSpawn(g, "blue")).toEqual(gallipoliMap.spawn.blue);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[0].spawn!.red);
@@ -146,10 +146,10 @@ describe("attack and defend", () => {
     const g = still();
     const strip = offensiveStrip(g);
     expect(strip).toContain("PHASE 1 / 4");
-    expect(strip).toContain("ANZAC · 18 REINFORCEMENTS");
+    expect(strip).toContain("ANZAC · 15 REINFORCEMENTS");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
-    expect(offensiveBrief(gallipoliMap)).toContain("1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H)");
+    expect(offensiveBrief(gallipoliMap)).toContain("1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H, any one of them)");
   });
 
   it("sends the bots only to the open phase's flags", () => {
