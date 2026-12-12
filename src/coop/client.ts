@@ -463,7 +463,7 @@ export class CoopClient {
       return { ...base, yaw, pitch: Math.max(-0.5, Math.min(0.5, pitch)), command: { ...base.command, firstPerson } };
     }
     if (!walkingFreely(base)) { this.predicted = undefined; return; }
-    const movement = { tick: game.tick, map: game.map, collision: game.collision, rain: game.rain, rainSince: game.rainSince };
+    const movement = { tick: game.tick, map: game.map, collision: game.collision, rain: game.rain, rainSince: game.rainSince, tanks: game.tanks };
     const walked = this.walk(movement, { ...base }, this.pending.slice(0, maxReplay), this.shownAck);
     const { soldier: player, before } = walked;
     const last = this.predicted, correction = this.correction;
@@ -494,6 +494,9 @@ export class CoopClient {
 
   /** Walks a copy of the soldier through inputs until one only the server can play. */
   private walk(movement: Movement, soldier: Soldier, inputs: readonly RoundInput[], sequence: number) {
+    // A hop or fall in flight is stepped in place; the copy it came from keeps its own.
+    if (soldier.hop) soldier.hop = { ...soldier.hop };
+    if (soldier.fall) soldier.fall = { ...soldier.fall };
     let before = { x: soldier.x, y: soldier.y, z: soldier.z };
     for (const { command, sequence: s } of inputs) {
       const from = { x: soldier.x, y: soldier.y, z: soldier.z };
