@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "profile": "node tools/profile.mjs",
+    "profile:bisect": "node tools/profile-bisect.mjs",
     "profile:net": "node tools/net-profile.mjs",
     "sim:coop": "node tools/coop-sim.mjs",
     "stalls": "npx esbuild tools/stall-hunt.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/stall-hunt.mjs --log-level=warning && node playtest-artifacts/stall-hunt.mjs",
