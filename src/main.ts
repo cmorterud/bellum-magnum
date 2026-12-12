@@ -147,7 +147,7 @@ combatOverlay.id="combat-feedback";el("hud").append(combatOverlay);
 const battleSidebar = document.createElement("aside");
 battleSidebar.className = "battle-sidebar";
 battleSidebar.hidden = true;
-battleSidebar.innerHTML = '<div id="minimap" role="img" aria-label="North-up battlefield minimap"></div><ol id="kill-feed" aria-label="Kill feed"></ol>';
+battleSidebar.innerHTML = '<div id="minimap" role="img" aria-label="Battlefield minimap, turned to the way you face"></div><ol id="kill-feed" aria-label="Kill feed"></ol>';
 const killNotice = document.createElement("div");
 killNotice.className = "kill-notice";
 killNotice.setAttribute("role", "status");
@@ -1812,7 +1812,7 @@ function hud(now: number) {
   if (!battleSidebar.hidden) {
     if (!aimingScope && !periscopeView) {
       minimap.update(game, game.scoring !== "eliminations" && (!training || training.combat));
-      minimapGas.update(game, el("minimap"));
+      minimapGas.update(game, minimap.plane);
     }
     const feed = (game.ctf ? ctfAnnouncer.killFeed(game) : "") + combatFeedback.killFeed(game);
     if (feed !== displayedFeed) {
@@ -2487,6 +2487,9 @@ function runFrame(now: number) {
     );
     updateTrainingMarker();
     introOverlay(drawTick);
+    // The minimap turns with the view every frame, not at the HUD's 20 Hz.
+    // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
+    if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
     if (coopHud) {
       const player = game.localPlayer;
       const others = mates(player.id, coopHumans, coopConnected, coopPings);

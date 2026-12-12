@@ -354,8 +354,12 @@ try {
       !confirmation.textContent.includes(row.querySelector('b.red').textContent))throw Error('A real kill did not display the victim in the toast and red kill feed');
    const {player}=window.sectorRenderReview.state(), marker=document.querySelector('.minimap-player');
    const map=document.querySelector('#minimap'),canvas=map.querySelector('canvas');
-   if(!map.offsetWidth||!canvas.width||marker.hidden||!marker.style.transform.includes('rotate')||
-      player.x!==0||marker.style.left!=='50%'||!Number.isFinite(parseFloat(marker.style.top)))throw Error('The minimap did not track the player');
+   const plane=map.querySelector('.minimap-plane'), area=window.sectorRenderReview.playArea();
+   // Heading-up: the arrow stays in the middle and the battlefield slides under it.
+   const radius=area.width/(2*parseFloat(plane.style.width)/100);
+   const expectedLeft=50+(-area.width/2-player.x)/(2*radius)*100;
+   if(!map.offsetWidth||!canvas.width||marker.hidden||!map.style.getPropertyValue('--heading')||
+      Math.abs(parseFloat(plane.style.left)-expectedLeft)>0.01||!Number.isFinite(parseFloat(plane.style.top)))throw Error('The minimap did not track the player');
   })()`);
   await screenshot('combat-kill-hud');
   await key('Tab');

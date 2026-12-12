@@ -8,24 +8,67 @@ import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./simulation";
 
+// Heading-up minimap: the soldier stays in the middle with the arrow pointing
+// up, and the battlefield turns under them as they look around, so "ahead" on
+// the minimap is ahead on screen. It shows the ground within `minimapRadius`
+// metres (closer inside a fort or an airship, `minimapRadiusFor`); flags and drop points beyond that wait on the rim in their real
+// direction. Letters, symbols and the N mark turn back the other way, so they
+// always read upright.
+//
+// Position and markers follow the HUD's 20 Hz update; the turn itself follows
+// the view every frame (`turn`), so the map never lags the mouse.
+export const minimapRadius = 75;
+export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin">) => map.fort || map.zeppelin ? 36 : minimapRadius;
+// How far out (as a share of the radius) a marker on the rim sits.
+const rimShare = 0.86;
+
+// Where a point sits in the minimap's (unturned) frame, in percent, with the
+// player in the middle. A point beyond the rim is pulled in along its bearing.
+export function minimapPoint(centre: Vec, point: Vec, radius = minimapRadius) {
+  let dx = point.x - centre.x, dz = point.z - centre.z;
+  const distance = Math.hypot(dx, dz), rim = radius * rimShare, edge = distance > rim;
+  if (edge) { dx *= rim / distance; dz *= rim / distance; }
+  return { left: 50 + (dx / (2 * radius)) * 100, top: 50 + (dz / (2 * radius)) * 100, edge };
+}
+
 export class Minimap {
   private canvas = document.createElement("canvas");
+  // The rotor turns with the view around the minimap's middle; the plane is
+  // the whole battlefield inside it, slid so the player sits in the middle.
+  private rotor = document.createElement("div");
+  readonly plane = document.createElement("div");
   private flags: HTMLElement[] = [];
   // Capture the flag: each side's drop point, and each flag away from its stand.
   private drops: HTMLElement[] = [];
   private loose: HTMLElement[] = [];
   private player = document.createElement("i");
   private barrage = document.createElement("i");
+  private north = document.createElement("small");
   private map?: MapDefinition;
   private viewer?: Team;
   private terrainRevision = -1;
   private nextDraw = 0;
+  private centre: Vec = { x: 0, z: 0 };
+  private heading = NaN;
+  private radius = minimapRadius;
 
   constructor(private frame: HTMLElement) {
+    this.rotor.className = "minimap-rotor";
+    this.plane.className = "minimap-plane";
     this.player.className = "minimap-player";
     this.player.setAttribute("aria-hidden", "true");
     this.barrage.className = "minimap-barrage";
     this.barrage.setAttribute("aria-hidden", "true");
+    this.north.className = "minimap-north";
+    this.north.textContent = "N";
+    this.north.title = "North";
+  }
+
+  // Turn the map so the way the player looks (yaw 0 = north) points up.
+  turn(yaw: number) {
+    if (!Number.isFinite(yaw) || Math.abs(yaw - this.heading) < 0.002) return;
+    this.heading = yaw;
+    this.frame.style.setProperty("--heading", `${yaw.toFixed(4)}rad`);
   }
 
   update(g: Game, showFlags: boolean) {
@@ -35,9 +78,9 @@ export class Minimap {
       this.viewer = viewerOf(g);
       this.terrainRevision = -1;
       this.nextDraw = 0;
-      this.frame.style.setProperty("--map-aspect", String(playArea(map).width / playArea(map).depth));
-      const compass = document.createElement("small");
-      compass.textContent = "N";
+      const { width, depth } = playArea(map), radius = this.radius = minimapRadiusFor(map);
+      this.plane.style.width = `${(width / (2 * radius)) * 100}%`;
+      this.plane.style.height = `${(depth / (2 * radius)) * 100}%`;
       const routes = createTacticalRoutes(map, this.viewer);
       routes.classList.add("minimap-routes");
       this.flags = g.sectors.map((sector) => {
@@ -54,20 +97,33 @@ export class Minimap {
       };
       this.drops = g.ctf ? (["blue", "red"] as const).map((team) => marker(`minimap-drop ${hue(g, team)}`, "◆")) : [];
       this.loose = g.ctf?.flags.map((f) => marker(`minimap-loose ${hue(g, f.team)}`, "⚑")) ?? [];
-      this.frame.replaceChildren(this.canvas, routes, compass, ...this.flags, ...this.drops, ...this.loose, this.barrage, this.player);
+      // A gas overlay already on the plane stays there.
+      const gas = Array.from(this.plane.children).filter((e) => e.classList.contains("gas-map"));
+      this.plane.replaceChildren(this.canvas, routes, ...gas, this.barrage);
+      this.rotor.replaceChildren(this.plane, this.north, ...this.flags, ...this.drops, ...this.loose);
+      this.frame.replaceChildren(this.rotor, this.player);
     }
     const revision = map.destruction?.revision ?? 0;
     // Consecutive impacts can change terrain each tick. Redraw at most once a second.
+    // The default size shares the tactical map's cached relief.
     if (revision !== this.terrainRevision && tick >= this.nextDraw) {
-      drawTacticalTerrain(this.canvas, map, 208);
+      drawTacticalTerrain(this.canvas, map);
       this.terrainRevision = revision;
       this.nextDraw = tick + 30;
     }
+    const p = g.localPlayer;
+    // A dead soldier's minimap stays where they fell until they redeploy.
+    if (p.hp > 0) this.centre = { x: p.x, z: p.z };
+    this.player.hidden = p.hp <= 0;
+    const { width, depth } = playArea(map);
+    const radius = this.radius;
+    this.plane.style.left = `${50 + ((-width / 2 - this.centre.x) / (2 * radius)) * 100}%`;
+    this.plane.style.top = `${50 + ((-depth / 2 - this.centre.z) / (2 * radius)) * 100}%`;
     const position = (marker: HTMLElement, point: Vec) => {
-      // A soldier in the dead zone stays pinned to the minimap's edge.
-      const edge = (v: number) => Math.max(0, Math.min(100, (v + 0.5) * 100));
-      marker.style.left = `${edge(point.x / playArea(map).width)}%`;
-      marker.style.top = `${edge(point.z / playArea(map).depth)}%`;
+      const at = minimapPoint(this.centre, point, radius);
+      marker.style.left = `${at.left}%`;
+      marker.style.top = `${at.top}%`;
+      marker.classList.toggle("rim", at.edge);
     };
     this.flags.forEach((flag, i) => {
       const sector = g.sectors[i];
@@ -97,21 +153,17 @@ export class Minimap {
         marker.dataset.state = f.state;
       }
     });
+    // North sits on the rim, straight "up" the unturned map.
+    position(this.north, { x: this.centre.x, z: this.centre.z - radius * 2 });
     const band = activeBarrage(g);
     this.barrage.hidden = !band;
     if (band && g.offensive) {
-      const d = attackSign(g.offensive.attacker), width = playArea(map).width;
+      const d = attackSign(g.offensive.attacker);
       const a = band.near * d, b = band.far * d;
       const left = (Math.min(a, b) / width + 0.5) * 100, right = (Math.max(a, b) / width + 0.5) * 100;
       this.barrage.style.left = `${Math.max(0, left)}%`;
       this.barrage.style.width = `${Math.max(0.8, Math.min(100, right) - Math.max(0, left))}%`;
       this.barrage.classList.toggle("waiting", !band.firing);
-    }
-    const p = g.localPlayer;
-    this.player.hidden = p.hp <= 0;
-    if (p.hp > 0) {
-      position(this.player, p);
-      this.player.style.transform = `translate(-50%, -50%) rotate(${p.yaw}rad)`;
     }
   }
 }
