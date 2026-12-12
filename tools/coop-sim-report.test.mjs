@@ -45,3 +45,18 @@ test('history keeps the newest nights per map', () => {
   const rows = [1, 2, 3].map(n => ({ map: 'a', n })).concat([{ map: 'b', n: 9 }]);
   assert.deepEqual(appendHistory(rows, [{ map: 'a', n: 4 }], 2).map(r => r.n), [3, 9, 4]);
 });
+
+test('summary shows what each player felt when the pages carry motion', () => {
+  const r = result('trenches', 12);
+  const motion = (pulls, freezes) => ({
+    pulledBack: { perMinute: pulls, cm: stats(0, { max: 40 }) }, predictionMisses: 1, handovers: { 'predicted->server': 2 },
+    playout: { freezesPerMinute: freezes, freezeMs: stats(100) },
+  });
+  r.pages[0].motion = motion(0.5, 6);
+  r.pages[1].motion = motion(1.5, 9);
+  const text = summaryTable([r]);
+  assert.match(text, /\| trenches \| 0\.5 \(40\) @ 40, 1\.5 \(40\) @ 220 \| 1 \/ 1 \| 2 \/ 2 \| 6 \(100\), 9 \(100\) \|/);
+  const row = historyRow(r, { date: '2026-12-12', sha: '' });
+  assert.deepEqual(row.freezesPerMinute, [6, 9]);
+  assert.equal(row.freezeP95, 100);
+});
