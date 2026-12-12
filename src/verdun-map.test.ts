@@ -1,11 +1,12 @@
 import {test,expect} from "vitest";
-import {verdunMap,verdunOffensiveMap,verdunSites,fleuryRuins} from "./verdun-map";
+import {verdunMap,verdunOffensiveMap,verdunSites,fleuryRuins as ruins} from "./verdun-map";
 import {Game,TestCollision,pathfind,botCommand,idle} from "./simulation";
 import {groundHeight, hillHeight, walkSegment, blocked} from "./map";
 import { buildVerdunForest, woodlandDensity, verdunFlankX, woodZone, woodClump } from "./verdun-forest";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { treeHasCrown, foliageBlocks } from "./vegetation";
 import { groundField, groundSurfacePixels } from "./ground-surface";
+const fleuryRuins = ruins();
 test("Verdun initializes French and German rosters with seven reachable flags end to end",()=>{
  const g=new Game(new TestCollision(verdunMap),true,100,41,undefined,{map:verdunMap,ambientArtillery:false});
  expect(g.players).toHaveLength(100); expect(g.players[0].faction).toBe("french"); expect(g.players[50].faction).toBe("german");

@@ -1,5 +1,7 @@
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine, type Vec } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, mapWork, onceWork } from "./lazy-map";
+import { finish } from "./sliced-work";
 import { coastalRules } from "./coastal-scenery";
 import { gallipoliTurrets } from "./backdrop";
 import { gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
@@ -30,8 +32,11 @@ const sideOf = (team: Team) => (team === "blue" ? -1 : 1);
 // The hillside under everything, at the terrain's 2 m triangles. Ground on a
 // flat map stands at the bank height; here it stands at its height above the
 // sea, plus the sea's level.
+// Laid out on first use (src/lazy-map.ts).
+const gallipoli = onceWork(function* () {
 const spacing = 2, hillColumns = width / spacing + 1, hillRows = depth / spacing + 1;
 const hillValues = new Float32Array(hillColumns * hillRows);
+yield "map";
 for (let row = 0; row < hillRows; row++)
   for (let col = 0; col < hillColumns; col++)
     hillValues[row * hillColumns + col] = gallipoliHeight(col * spacing - width / 2, row * spacing - depth / 2) + coastalRules.seaLevel - bankHeight;
@@ -102,6 +107,7 @@ const lineSpecs: LineSpec[] = [
   { team: "red", x: 9, role: "front", z0: -10, z1: 16, floor: { offset: 1, half: 2 }, step: true, lengths: [9, 8, 9], jogs: [0, -1, 1] },
 ];
 const steps: { team: Team; s: number; x: number; z0: number; z1: number }[] = [];
+yield "map";
 for (const spec of lineSpecs) {
   const s = sideOf(spec.team), sections: TrenchLine["sections"] = [];
   for (let z = spec.z0, i = 0; z < spec.z1 - 2; i++) {
@@ -139,6 +145,7 @@ const [nekAnzac, nekOttoman, pineAnzac, pineOttoman, pineRear, baby700, summitNo
 
 // Ottoman communication trenches: from each front up through the lines behind
 // it to the summit, and out of the summit lines toward the spawn.
+yield "map";
 for (const [near, far, zs] of [
   [nekOttoman, baby700, [-48, -34]], [baby700, summitNorth, [-52, -27]],
   [pineOttoman, pineRear, [30, 50]], [pineRear, summitSouth, [34, 54]],
@@ -146,16 +153,19 @@ for (const [near, far, zs] of [
   const a = fit(near, z), b = fit(far, z + 3), mid = Math.round((a.x + b.x) / 2);
   route([b, { x: mid, z: b.z }, { x: mid, z: a.z }, a], "red");
 }
+yield "map";
 for (const [line, zs] of [[summitNorth, [-54, -30]], [summitSouth, [28, 52]], [quinnsOttoman, [-2, 8]]] as const) for (const target of zs) {
   const { x, z } = fit(line, target);
   ramp(x + 5.5, z, 9, 3, 0, bankHeight, 1);
 }
 // Ramps out of the rear of each ANZAC line, down toward Monash Valley, and
 // sally ramps forward out of every front line.
+yield "map";
 for (const [line, zs] of [[nekAnzac, [-50, -34]], [pineAnzac, [26, 44, 60]], [quinnsAnzac, [-4, 10]]] as const) for (const target of zs) {
   const { x, z } = fit(line, target);
   ramp(x - 5.5, z, 9, 3, 0, bankHeight, -1);
 }
+yield "map";
 for (const [line, zs] of [[nekAnzac, [-46, -38]], [nekOttoman, [-50, -34]], [pineAnzac, [34, 54]], [pineOttoman, [26, 58]], [pineRear, [44]], [baby700, [-55, -38]], [quinnsOttoman, [-5, 11]], [summitNorth, [-44, -36]]] as const)
   for (const target of zs) {
     const { x, z } = fit(line, target), s = sideOf(line.team);
@@ -163,6 +173,7 @@ for (const [line, zs] of [[nekAnzac, [-46, -38]], [nekOttoman, [-50, -34]], [pin
   }
 
 // A, G and H: shallow pits on the spur and knoll tops, with a ramp in from each side.
+yield "map";
 for (const id of ["A", "G", "H"]) {
   const { x, z } = flag(id);
   dig(x, z, 14, 12, 1.2);
@@ -177,6 +188,7 @@ for (const id of ["A", "G", "H"]) {
   ramp(x + 5.5, z, 9, 3, 0, bankHeight, 1);
 }
 // G and H join the summit line behind them.
+yield "map";
 for (const id of ["G", "H"]) {
   const { x, z } = flag(id), line = id === "H" ? summitSouth : summitNorth, a = fit(line, z - 4);
   route([a, { x: x - 7, z: a.z }], "red", 0, true);
@@ -246,7 +258,7 @@ const coast: Vec[] = [];
 for (let z = -100; z <= 100; z += 4) coast.push({ x: shoreX(z), z });
 coast.push({ x: 200, z: 100 }, { x: 200, z: -100 });
 
-export const gallipoliMap: MapDefinition = {
+const gallipoliMap: MapDefinition = {
   // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
   botBrain: "hive",
   modeBrain: { domination: "hive" },
@@ -537,3 +549,6 @@ for (let tries = 0; vegetation.length < 280 && tries < 5000; tries++) {
 for (const f of sectors) for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
 for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!]) for (const point of r.points) map.navigationPoints!.push({ ...point });
 for (const r of terrain.ramps.filter((q) => q.w > 2)) for (const x of [r.x - r.w / 2, r.x, r.x + r.w / 2]) map.navigationPoints!.push({ x, z: r.z });
+return gallipoliMap;
+});
+export const gallipoliMap: MapDefinition = lazyMap({ id: "gallipoli", name: "Gallipoli" }, gallipoli);

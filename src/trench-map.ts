@@ -2,6 +2,8 @@ import {buildFarmFront,farmDrainage} from "./farm-front";
 import { feldbahnWagons } from "./german-line";
 import { buildLandmarks } from "./landmarks";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, mapWork, onceWork } from "./lazy-map";
+import { finish, type Work } from "./sliced-work";
 import { vegetationFor } from "./vegetation";
 import {
   groundHeight,
@@ -21,7 +23,8 @@ import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, y
 // Ypres, built with its lines `gap` metres further out than the coordinates
 // below were authored in, and `rear` metres more ground behind each side's
 // lines (src/ypres-layout.ts).
-export function buildTrenchMap(gap: number, rear = 0): MapDefinition {
+// Yields between its long steps, so the page can build it in slices (src/lazy-map.ts).
+export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> {
   const widen = widenBy(gap),
     widened = widenedBy(gap);
   const bankHeight = 2.4;
@@ -498,7 +501,9 @@ export function buildTrenchMap(gap: number, rear = 0): MapDefinition {
     },
   };
 
+  yield "map";
   trenchMap.terrain!.banks = buildTrenchBanks(trenchMap);
+  yield "map";
   // The widened no man's land is filled: crater field, drowned Hanebeek and
   // the derelicts' shell holes (src/ypres-field.ts). The classic layout keeps
   // its six craters.
@@ -541,10 +546,12 @@ export function buildTrenchMap(gap: number, rear = 0): MapDefinition {
   ];
   // Hollows reach to three metres short of the front parapets, which stand
   // `ypresWiden` further out than the layout this was tuned on.
+  yield "map";
   trenchMap.terrain!.relief = buildTrenchRelief(trenchMap, [
     ...trenchMap.terrain!.shellScars,
     ...trenchMap.terrain!.depressions!,
   ], 16 + gap, field ? 1.3 : undefined);
+  yield "map";
   trenchMap.terrain!.elevation = buildTrenchElevation(trenchMap, 30 + gap, rear ? ypresRise : undefined, rear ? depthPlots : []);
 
   // Timber belongs against solid earth, never across a communication trench or ramp.
@@ -590,15 +597,18 @@ export function buildTrenchMap(gap: number, rear = 0): MapDefinition {
       kind: "sandbag",
     });
 
+  yield "map";
   const landmarkLayout = buildLandmarks(trenchMap);
   trenchMap.landmarks = landmarkLayout.landmarks;
   trenchMap.boxes.push(...landmarkLayout.parts);
   for (const sector of trenchMap.sectors)
     sector.name = trenchMap.landmarks.find((l) => l.id === sector.id)?.name;
+  yield "map";
   const farmLayout = buildFarmFront(trenchMap);
   trenchMap.farmland = farmLayout.farm;
   trenchMap.boxes.push(...farmLayout.parts);
   // The German field railway's wagons (src/german-line.ts) on the deeper Ypres.
+  yield "map";
   trenchMap.boxes.push(...feldbahnWagons(trenchMap));
   if (field) {
     // Ponds in every bowl that holds water, scattered litter across the
@@ -609,9 +619,11 @@ export function buildTrenchMap(gap: number, rear = 0): MapDefinition {
     trenchMap.wireBelts!.push(...standing.wire);
     trenchMap.derelicts = field.derelicts;
   }
+  yield "map";
   trenchMap.vegetation = vegetationFor(trenchMap);
   return trenchMap;
 }
+export const buildTrenchMap = (gap: number, rear = 0): MapDefinition => finish(buildTrenchMapWork(gap, rear));
 
 // Frezenberg stands on a low rise behind the German support trench: the
 // ground climbs about 2.4 m between the strongpoints and the village and
@@ -647,7 +659,8 @@ export const ypresRise = (x: number, z: number) => frezenbergRise(x, z) + railwa
 // reaching back to Frezenberg.
 // Ypres domination, and the night raid built on it (src/night-map.ts), are
 // fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
-export const trenchMap: MapDefinition = { ...buildTrenchMap(ypresWiden, ypresRear), botBrain: "hive" };
+const ypres = onceWork(function* () {
+const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, ypresRear)), botBrain: "hive" };
 // The front-trench flags the layout is built round (Plum Farm, Stump Wood,
 // Potsdam, Vampir): attack and defend opens on the German pair.
 const frontFlags = trenchMap.sectors.map((s) => ({ ...s }));
@@ -672,6 +685,10 @@ const ringClear = (b: { id?: string; x: number; z: number }) =>
   !/^(field-|old-wire-)/.test(b.id ?? "") || trenchMap.sectors.every((s) => Math.hypot(b.x - s.x, b.z - s.z) >= 10);
 trenchMap.boxes = trenchMap.boxes.filter(ringClear);
 trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
+return { trenchMap, frontFlags, flagAt };
+});
+// Built on first use (src/lazy-map.ts).
+export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () { return (yield* ypres()).trenchMap; });
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, 31 July 1917: Britain
 // goes over from its own lines behind a creeping barrage and fights its way
@@ -688,7 +705,10 @@ trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
 // or the bombardment would have nowhere to fall. As each line falls the
 // British come up into the ground just won and the Germans fall back behind
 // the next.
-export const ypresMap: MapDefinition = {
+export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () {
+  const { frontFlags, flagAt } = yield* ypres();
+  yield* mapWork(trenchMap);
+  return {
   ...trenchMap,
   // The attack plays the new brain as the even layout does (its hitches came
   // down to 1.5 a ten minutes under either brain), and so does capture the flag.
@@ -714,3 +734,4 @@ export const ypresMap: MapDefinition = {
     even: () => trenchMap,
   },
 };
+});

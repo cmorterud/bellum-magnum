@@ -16,7 +16,7 @@ export const battlefieldInfo = {
 };
 export function battlefieldCard(map: MapDefinition, href?: string) {
   const info = battlefieldInfo[map.id];
-  const roster = map.id === "fort-vaux" ? `Indoor ${map.defaultTeamSize}v${map.defaultTeamSize}. ` : map.sky ? `Airship ${map.defaultTeamSize}v${map.defaultTeamSize}. ` : "";
+  const roster = map.id === "fort-vaux" ? `Indoor ${map.defaultTeamSize}v${map.defaultTeamSize}. ` : map.id === "zeppelin" ? `Airship ${map.defaultTeamSize}v${map.defaultTeamSize}. ` : "";
   // Maps that field tanks say so on their card, over the preview image.
   const tanks = supportsTanks(map) ? `<em class="tank-badge">TANKS</em>` : "";
   const content = `${tanks}<img src="${publicAsset(`previews/${map.id}.jpg`)}" alt="${map.name} battlefield" width="320" height="180" loading="lazy"><strong>${map.name}</strong><small>${info.setting} · ${info.factions}</small><p>${roster}${info.description}</p>`;

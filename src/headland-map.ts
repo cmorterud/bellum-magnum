@@ -1,5 +1,7 @@
 import { coastDistance, groundHeight, type Box, type MapDefinition, type Vec } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, mapWork, onceWork } from "./lazy-map";
+import { finish } from "./sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { type VillageBuilding } from "./village-buildings";
 import { buildKitHouse, buildKitTerrace, type KitPlacement, type KitPlan } from "./house-kit";
@@ -70,7 +72,9 @@ const streets = [
   { width: 4.5, points: [at(300,420), at(300,250), at(330,180)] },
 ];
 
-export const headlandMap: MapDefinition = {
+// Laid out on first use (src/lazy-map.ts).
+const headland = onceWork(function* () {
+const headlandMap: MapDefinition = {
   // Fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
   botBrain: "hive",
   id: "headland", name: "Lighthouse point", width, depth, navSpacing: 4, navigationPoints: [],
@@ -92,17 +96,22 @@ export const headlandMap: MapDefinition = {
     trenchLines: [], communicationRoutes: [], lining: [], craters: [], shellScars: [] },
 };
 // The sea bed sits a full bank below the land, leaving a low cliff all round.
+yield "map";
 for (let row = 0; row < depth; row++) for (let col = 0; col < width; col++)
   if (coastDistance(col + 0.5 - width / 2, row + 0.5 - depth / 2, headlandMap) < 0) heights[row * width + col] = 0;
 
 const terrain = headlandMap.terrain!;
+yield "map";
 terrain.banks = buildTrenchBanks(headlandMap);
 // Whole foundations stay level without scanning every wall panel.
+yield "map";
 terrain.elevation = buildTrenchElevation({ ...headlandMap, boxes: [
   ...[...buildings, southRowFootprint].map(b => ({ x: b.x, z: b.z, w: b.w + 2, d: b.d + 2, h: 1, kind: "building" as const })),
   ...landmarksSolid.map(b => ({ x: b.x, z: b.z, w: b.w + 2, d: b.d + 2, h: 1, kind: "building" as const })),
 ] });
+yield "map";
 terrain.relief = buildTrenchRelief(headlandMap, []);
+yield "map";
 buildings.forEach((b, i) => {
   const kit = kitBuildings[b.id];
   buildKitHouse(headlandMap, kit.plan, { id: b.id, name: b.name, x: b.x, z: b.z, baseY: bankHeight, variant: i, turns: kit.turns, style: kit.style });
@@ -197,3 +206,6 @@ for (let i = 0, placed = 0; i < 900 && placed < 90; i++) {
 for (const flag of headlandMap.sectors) for (let x = -8; x <= 8; x += 2) for (let z = -8; z <= 8; z += 2)
   headlandMap.navigationPoints!.push({ x: flag.x + x, z: flag.z + z });
 for (const street of streets) for (const p of street.points) headlandMap.navigationPoints!.push({ ...p });
+return headlandMap;
+});
+export const headlandMap: MapDefinition = lazyMap({ id: "headland", name: "Lighthouse point" }, headland);

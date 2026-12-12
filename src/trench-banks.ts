@@ -1,4 +1,4 @@
-import { terrainResolution, type MapDefinition, type TrenchBanks } from "./map";
+import { rampsNear, terrainResolution, type MapDefinition, type TrenchBanks } from "./map";
 
 // Bake once, then use the same triangles for rendering, movement and Ammo.
 // Floor lanes are retained; only a narrow strip of earth outside them is scooped.
@@ -16,8 +16,9 @@ export function buildTrenchBanks(map: MapDefinition): TrenchBanks {
     col < 0 || row < 0 || col >= t.columns || row >= t.rows
       ? t.bankHeight
       : t.heights[row * t.columns + col];
+  // Only the ramps over this spot's grid cell (map.ts rampsNear), in the same order.
   const rampAt = (x: number, z: number) =>
-    t.ramps.find(
+    rampsNear(t.ramps, x, z).find(
       (r) => Math.abs(x - r.x) <= r.w / 2 && Math.abs(z - r.z) < r.d / 2,
     );
   for (let row = 0; row < rows; row++)

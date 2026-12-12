@@ -1,5 +1,7 @@
 import { groundHeight, type Box, type Canal, type MapDefinition, type TerrainElevation, type Vec } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, mapWork, onceWork } from "./lazy-map";
+import { finish } from "./sliced-work";
 import { buildTrenchElevation } from "./terrain-relief";
 import { addVillageOutdoors } from "./village-outdoors";
 import { addTerraces } from "./village-terraces";
@@ -65,10 +67,6 @@ export const landingSteps = [-28, 14, 32].flatMap((z) => [-1, 1].map((side) => {
   const edge = canalCentreX(z) + side * villageCanal.width / 2;
   return { id: `steps-${z}-${side < 0 ? "west" : "east"}`, x: edge - side * 1.7, z, w: 5.6, d: 3, low: villageCanal.bed, high: bankHeight, direction: side as 1 | -1 };
 }));
-for (let row = 0; row < depth; row++) for (let col = 0; col < width; col++) {
-  const x = col + 0.5 - width / 2, z = row + 0.5 - depth / 2;
-  if (canalDistance({ x, z }) < villageCanal.width / 2 && !onCrossing(x, z)) heights[row * width + col] = villageCanal.bed;
-}
 
 // Every place a flag stands in some mode. Flags take their letters per mode:
 // west to east in domination, in the order of the attack's phases.
@@ -141,7 +139,14 @@ const site = (key: SiteKey, id: string, home?: "blue" | "red") => {
   return { id, name: s.name, x: s.x, z: s.z, ...(home ? { home } : {}) };
 };
 
-export const villageMap: MapDefinition = {
+// Laid out on first use (src/lazy-map.ts).
+const village = onceWork(function* () {
+// The canal cut through the ground.
+for (let row = 0; row < depth; row++) for (let col = 0; col < width; col++) {
+  const x = col + 0.5 - width / 2, z = row + 0.5 - depth / 2;
+  if (canalDistance({ x, z }) < villageCanal.width / 2 && !onCrossing(x, z)) heights[row * width + col] = villageCanal.bed;
+}
+const villageMap: MapDefinition = {
   // Domination here is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
   botBrain: "hive",
   id: "village", name: "Nimy, Mons 1914", width, depth, navSpacing: 4, navigationPoints: [], buildings, streets,
@@ -185,12 +190,16 @@ export const villageMap: MapDefinition = {
   },
 };
 const terrain = villageMap.terrain!;
+yield "map";
 terrain.hill = buildSlagHeap();
+yield "map";
 terrain.banks = buildTrenchBanks(villageMap);
 // Level plots under the houses; the rest of the ground keeps its gentle roll.
+yield "map";
 terrain.elevation = buildTrenchElevation({ ...villageMap, boxes: [...buildings.map((b) => ({ x: b.x, z: b.z, w: b.w + 3, d: b.d + 3, h: 1, kind: "building" as const })),
   ...villageCanal.crossings.map((c) => ({ x: c.x, z: c.z, w: c.w + 6, d: c.d + 4, h: 1, kind: "building" as const }))] });
 
+yield "map";
 plots.forEach((p, i) => buildKitHouse(villageMap, p.plan, { id: p.id, name: p.name, x: p.x, z: p.z, baseY: bankHeight, flag: buildings[i].flag, variant: i,
   turns: p.turns, style: p.style, entrance: p.entrance, bell: p.bell, clock: p.clock }));
 
@@ -202,6 +211,7 @@ const add = (id: string, x: number, z: number, w: number, d: number, h: number, 
 
 // Stone quays along both banks: a low kerb the defenders lie behind, in 4 m
 // lengths, left open at each crossing.
+yield "map";
 for (let i = 1; i < villageCanal.points.length; i++) {
   const a = villageCanal.points[i - 1], b = villageCanal.points[i], length = Math.hypot(b.x - a.x, b.z - a.z);
   const nx = (b.z - a.z) / length, nz = -(b.x - a.x) / length;
@@ -220,6 +230,7 @@ for (let i = 1; i < villageCanal.points.length; i++) {
 // Each crossing: a deck over the cut and parapets down its two sides to the
 // water, so it reads as a bridge from the bank (girders and the swing span
 // come with the landmarks).
+yield "map";
 for (const c of villageCanal.crossings) {
   // The swing span is drawn on its own, turning on its pivot.
   if (c.swing) continue;
@@ -231,9 +242,11 @@ for (const c of villageCanal.crossings) {
 }
 
 // The swing span's gear on the Nimy bank: a cast-iron winch drum.
+yield "map";
 for (const c of villageCanal.crossings) if (c.swing) add(`${c.id}-winch`, c.swing.winch.x, c.swing.winch.z, 0.9, 0.9, 1.05, "concrete", { baseY: bankHeight });
 
 // Garden walls round the houses, broken by gates on every side.
+yield "map";
 for (const [index, b] of buildings.entries()) {
   const w = b.w / 2 + 4, d = b.d / 2 + 5;
   for (const side of [-1, 1]) for (let dz = -d; dz < d; dz += 3) {
@@ -247,6 +260,7 @@ for (const [index, b] of buildings.entries()) {
 }
 // Cover at the flags that stand in the open: sandbags on the bridgeheads and
 // the slag heap's crown, spoil tubs and rails at the station yard.
+yield "map";
 for (const [key, pieces] of Object.entries({
   railwayBridge: [[-4, -3, 0.7, 3], [4, 3, 0.7, 3], [0, 5, 3, 0.7]],
   swingBridge: [[-5, -5, 3, 0.7], [-5, 6, 3, 0.7], [3, -6, 0.7, 3], [3, 7, 0.7, 3]],
@@ -259,19 +273,23 @@ for (const [key, pieces] of Object.entries({
 
 // The woods the German attack forms up in, east of the canal: beech and oak,
 // kept off the road and the spawn ground.
+yield "map";
 for (let i = 0; i < 140; i++) {
   const x = 126 + ((i * 0.618034) % 1) * 34, z = -86 + ((i * 0.754877) % 1) * 172;
   if (Math.abs(z) < 7 || Math.hypot(x - 148, z) < 16 || canalDistance({ x, z }) < villageCanal.width / 2 + 8) continue;
   vegetation.push({ id: `tree-nimy-wood-${i}`, x, z, w: 0.7, d: 0.7, h: 6 + (i % 4) * 0.8, kind: "tree", baseY: groundHeight(x, z, villageMap) });
 }
 // Poplars along the towpath on the Nimy side.
+yield "map";
 for (let z = -84; z <= 84; z += 12) {
   const x = canalCentreX(z) - villageCanal.width / 2 - 5;
   if (villageCanal.crossings.some((c) => Math.abs(z - c.z) < c.d / 2 + 6)) continue;
   vegetation.push({ id: `tree-nimy-towpath-${z}`, x, z, w: 0.55, d: 0.55, h: 7.5, kind: "tree", treeStyle: "sparse", baseY: groundHeight(x, z, villageMap) });
 }
+yield "map";
 addVillageOutdoors(villageMap);
 // A landmark for every objective (src/nimy-landmarks.ts).
+yield "map";
 addNimyLandmarks(villageMap, add, {
   ...villageSites, canalWidth: villageCanal.width, bed: villageCanal.bed,
   railCrossing: villageCanal.crossings.find((c) => c.id === "railway-bridge")!,
@@ -283,7 +301,7 @@ addNimyLandmarks(villageMap, add, {
   villageMap.bells = { x: tower.x, y: (tower.baseY ?? 0) + tower.h - 2.5, z: tower.z };
 }
 // The brick terraces along the cross streets, clear of every flag and post.
-export const villageTerraces = addTerraces(villageMap, [...allSites, ...villageMap.ctfLayout!.pickups,
+const villageTerraces = addTerraces(villageMap, [...allSites, ...villageMap.ctfLayout!.pickups,
   villageMap.ctfLayout!.drops.blue, villageMap.ctfLayout!.drops.red]);
 
 // Fine waypoints round every flag and across each crossing, so routes find
@@ -292,12 +310,19 @@ for (const s of allSites) for (let x = -8; x <= 8; x += 2) for (let z = -8; z <=
 for (const c of villageCanal.crossings) for (let x = -c.w / 2 - 2; x <= c.w / 2 + 2; x += 2) villageMap.navigationPoints!.push({ x: c.x + x, z: c.z });
 // Down each flight of landing steps and across the water between them.
 for (const r of landingSteps) for (let x = -r.w / 2 - 2; x <= r.w / 2 + 3; x += 1) villageMap.navigationPoints!.push({ x: r.x + x * r.direction, z: r.z });
+return { villageMap, villageTerraces };
+});
+export const villageMap: MapDefinition = lazyMap({ id: "village", name: "Nimy, Mons 1914" }, function* () { return (yield* village()).villageMap; });
+// The brick terraces along the cross streets, clear of every flag and post.
+export const villageTerraces = () => finish(village()).villageTerraces;
 
 // The attack (the default): Germany comes out of the woods behind a short
 // bombardment and storms the canal crossings; then fights through Nimy (the
 // pottery works, the church, the town square); then the station and the slag
 // heap in front of Mons. Britain falls back a line each time.
-export const villageOffensiveMap: MapDefinition = {
+export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name: "Nimy, Mons 1914" }, function* () {
+  yield* mapWork(villageMap);
+  return {
   ...villageMap,
   // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md),
   // and so is capture the flag.
@@ -328,3 +353,4 @@ export const villageOffensiveMap: MapDefinition = {
     even: () => villageMap,
   },
 };
+});
