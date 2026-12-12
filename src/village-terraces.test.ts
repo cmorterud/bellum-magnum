@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import { villageMap, villageOffensiveMap, villageTerraces } from "./village-map";
+import { villageMap, villageOffensiveMap, villageTerraces as terraces } from "./village-map";
 import { terraceRules } from "./village-terraces";
 import { Game, TestCollision } from "./simulation";
 import { artilleryExplosionProfile } from "./destruction";
 import { architectureGeometry } from "./architecture-geometry";
+const villageTerraces = terraces();
 
 it("lines the cross streets with brick terraces, cheaply, clear of every flag", () => {
   expect(villageTerraces.length).toBeGreaterThanOrEqual(16);

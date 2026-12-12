@@ -153,12 +153,28 @@ export interface FrontEntry {
   current: boolean;
 }
 
-/** The order modes, said plainly, for the dossier. */
-export function modeNames(map: MapDefinition) {
+/** The order modes, said plainly, for the dossier, worked out from the map itself. */
+export function modeNamesOf(map: MapDefinition) {
   if (map.id === "training") return ["Ten guided exercises", "Free practice"];
   return battleModes(map).map(({ id, map: m }) => id === "ctf" ? "Capture the flag" : id === "domination" ? "Domination"
     : m.offensive ? "Attack and defend" : m.scoring === "domination" ? "Domination" : m.scoring === "eliminations" ? "Hold the line" : "Capture");
 }
+// The same, written out: working them out reads the whole map, which lays a
+// battlefield out (src/lazy-map.ts) and froze the page while a pin was only
+// hovered. fronts-map.test.ts keeps this in step with modeNamesOf.
+export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = {
+  "fort-vaux": ["Domination"],
+  zeppelin: ["Domination"],
+  training: ["Ten guided exercises", "Free practice"],
+  trenches: ["Attack and defend", "Domination", "Capture the flag"],
+  "night-raid": ["Domination", "Capture the flag"],
+  village: ["Attack and defend", "Domination", "Capture the flag"],
+  verdun: ["Attack and defend", "Domination", "Capture the flag"],
+  "spring-offensive": ["Attack and defend", "Domination", "Capture the flag"],
+  gallipoli: ["Attack and defend", "Domination"],
+  headland: ["Domination"],
+};
+export const modeNames = (map: MapDefinition): readonly string[] => battlefieldModeNames[map.id] ?? modeNamesOf(map);
 
 const medallion = 15;
 function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {

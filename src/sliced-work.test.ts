@@ -94,3 +94,16 @@ describe("baked textures as jobs", () => {
     expect(digest(...(await runSliced(skyCubemapFacesWork(look, sun, 16, 0.6), { budgetMs: 0 })))).toBe(recorded.sky);
   });
 });
+
+describe("work that waits on a worker", () => {
+  it("runSliced waits for a yielded promise; finish runs past it", async () => {
+    let arrived = false;
+    const job = function* (): Work<boolean> {
+      yield new Promise<void>((done) => setTimeout(() => { arrived = true; done(); }, 20));
+      return arrived;
+    };
+    expect(await runSliced(job())).toBe(true);
+    arrived = false;
+    expect(finish(job())).toBe(false);
+  });
+});

@@ -1,5 +1,6 @@
 import { groundHeight, hillHeight, type MapDefinition, type Vec, type Box, type WireSegment } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, once } from "./lazy-map";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildVerdunForest, verdunWoodland, verdunFlankX, woodlandDensity } from "./verdun-forest";
 import { buildVerdunHill } from "./verdun-relief";
@@ -18,6 +19,30 @@ import { buildVerdunLandmarks, verdunLandmarkClearings, rectGap } from "./verdun
 export const verdunRear = 48;
 const playWidth = 208 + verdunRear * 2, playDepth = 128, deadZone = 16, bankHeight = 2.4;
 const width = playWidth + deadZone * 2, depth = playDepth + deadZone * 2;
+// Overlapping drumfire craters laid over no man's land after the spaced scars.
+export const verdunCraterRules={drumfire:44};
+// Every place a flag stands in some mode, by landmark id. The first five are
+// the original field's (box.landmark keeps those letters); the rest stand in
+// the depth added behind each side. Flags take their letters per mode, west
+// to east in domination and in the order of the attack's phases.
+type Site=NonNullable<MapDefinition["landmarks"]>[number];
+export const verdunSites={
+ fleury:{id:"A",name:"Fleury",kind:"farmhouse",x:-45,z:25,radius:8},
+ chapitre:{id:"B",name:"Chapitre Wood",kind:"woodland",x:-42,z:-31,radius:10},
+ thiaumont:{id:"C",name:"Thiaumont",kind:"relay",x:0,z:0,radius:12},
+ dame:{id:"D",name:"Dame Ravine",kind:"gunpit",x:44,z:-17,radius:8},
+ hardaumont:{id:"E",name:"Hardaumont Work",kind:"bunker",x:49,z:29,radius:9},
+ cheminees:{id:"H",name:"Quatre Cheminées",kind:"bunker",x:-14,z:-40,radius:8},
+ poudriere:{id:"I",name:"The Poudrière",kind:"bunker",x:-47,z:-6,radius:8},
+ steFine:{id:"J",name:"Chapelle Sainte-Fine",kind:"farmhouse",x:-114,z:18,radius:8},
+ souville:{id:"K",name:"Souville glacis",kind:"bunker",x:-130,z:-26,radius:9},
+ caillette:{id:"L",name:"Caillette Wood",kind:"woodland",x:130,z:26,radius:9},
+} satisfies Record<string,Site>;
+const flag=(site:keyof typeof verdunSites,id:string,home?:"blue"|"red")=>{const l=verdunSites[site];return {id,name:l.name,x:l.x,z:l.z,...(home?{home}:{})};};
+const allSites:Site[]=Object.values(verdunSites);
+
+// Laid out on first use (src/lazy-map.ts).
+const verdun = once(() => {
 const heights = new Float32Array(width * depth).fill(bankHeight);
 const terrain: NonNullable<MapDefinition["terrain"]> = {
  bankHeight, cellSize:1, columns:width, rows:depth, heights,
@@ -91,28 +116,7 @@ for(const r of terrain.rectangles) for(let row=0;row<depth;row++) for(let col=0;
 // Dame (src/verdun-relief.ts), under everything authored above.
 terrain.hill=buildVerdunHill(width,depth);
 
-// Overlapping drumfire craters laid over no man's land after the spaced scars.
-export const verdunCraterRules={drumfire:44};
-// Every place a flag stands in some mode, by landmark id. The first five are
-// the original field's (box.landmark keeps those letters); the rest stand in
-// the depth added behind each side. Flags take their letters per mode, west
-// to east in domination and in the order of the attack's phases.
-type Site=NonNullable<MapDefinition["landmarks"]>[number];
-export const verdunSites={
- fleury:{id:"A",name:"Fleury",kind:"farmhouse",x:-45,z:25,radius:8},
- chapitre:{id:"B",name:"Chapitre Wood",kind:"woodland",x:-42,z:-31,radius:10},
- thiaumont:{id:"C",name:"Thiaumont",kind:"relay",x:0,z:0,radius:12},
- dame:{id:"D",name:"Dame Ravine",kind:"gunpit",x:44,z:-17,radius:8},
- hardaumont:{id:"E",name:"Hardaumont Work",kind:"bunker",x:49,z:29,radius:9},
- cheminees:{id:"H",name:"Quatre Cheminées",kind:"bunker",x:-14,z:-40,radius:8},
- poudriere:{id:"I",name:"The Poudrière",kind:"bunker",x:-47,z:-6,radius:8},
- steFine:{id:"J",name:"Chapelle Sainte-Fine",kind:"farmhouse",x:-114,z:18,radius:8},
- souville:{id:"K",name:"Souville glacis",kind:"bunker",x:-130,z:-26,radius:9},
- caillette:{id:"L",name:"Caillette Wood",kind:"woodland",x:130,z:26,radius:9},
-} satisfies Record<string,Site>;
-const flag=(site:keyof typeof verdunSites,id:string,home?:"blue"|"red")=>{const l=verdunSites[site];return {id,name:l.name,x:l.x,z:l.z,...(home?{home}:{})};};
-const allSites:Site[]=Object.values(verdunSites);
-export const verdunMap:MapDefinition={
+const verdunMap:MapDefinition={
  // Domination here is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
  botBrain:"hive",
  id:"verdun", name:"Verdun sector",width,depth,navSpacing:4,scoring:"domination",
@@ -238,7 +242,7 @@ vegetation.push(...forest.filter(b=>b.kind==="tree" || b.kind==="brush"));
 boxes.push(...forest.filter(b=>b.kind!=="tree" && b.kind!=="brush"));
 // One landmark at every flag site, laid after the woods and before the
 // Fleury ruins (which then keep clear of the church tower).
-export const verdunLandmarkBoxes=(()=>{
+const verdunLandmarkBoxes=(()=>{
  const {boxes:placed,missing}=buildVerdunLandmarks(verdunMap,allSites,vegetation);
  if(missing.length)throw Error(`Verdun landmarks found no room at ${missing.join(", ")}`);
  boxes.push(...placed);
@@ -250,7 +254,7 @@ export const verdunLandmarkBoxes=(()=>{
 // high enough to crouch behind) and a heap where the house came down; a well
 // ring stands at the old crossroads. Nothing goes within 8 m of the flag, near
 // a sap, ramp, trench or shell scar, or on other cover, so every approach stays open.
-export const fleuryRuins=(()=>{
+const fleuryRuins=(()=>{
  const flag=verdunSites.fleury,placed:Box[]=[];
  const hash=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
  const free=(x:number,z:number,w:number,d:number)=>{
@@ -337,6 +341,13 @@ for(const flag of allSites) for(let x=-8;x<=8;x+=2) for(let z=-8;z<=8;z+=2) verd
 for(const r of terrain.branchRoutes!) for(const point of r.points) verdunMap.navigationPoints!.push({...point});
 for(const r of terrain.ramps.filter(r=>r.low===1.5))
  for(const x of [r.x-r.w/2,r.x,r.x+r.w/2]) verdunMap.navigationPoints!.push({x,z:r.z});
+return { verdunMap, verdunLandmarkBoxes, fleuryRuins };
+});
+export const verdunMap: MapDefinition = lazyMap({ id: "verdun", name: "Verdun sector" }, () => verdun().verdunMap);
+// One landmark at every flag site.
+export const verdunLandmarkBoxes = () => verdun().verdunLandmarkBoxes;
+// Fleury's wall stumps and rubble heaps.
+export const fleuryRuins = () => verdun().fleuryRuins;
 
 // Verdun as it opens by default: attack and defend (?mode=domination for the
 // seven flags end to end, ?mode=ctf for the raids). Fleury, 23 June 1916:
@@ -349,7 +360,7 @@ for(const r of terrain.ramps.filter(r=>r.low===1.5))
 // in its support trench and may file up to the front trench before the
 // whistle; as each phase falls it comes up into the ground just won and France
 // falls back behind the next.
-export const verdunOffensiveMap: MapDefinition = {
+export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "Verdun sector" }, () => ({
   ...verdunMap,
   // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md):
   // measured at 19 attacker wins of 36 against itself, with next to no hitches.
@@ -388,4 +399,4 @@ export const verdunOffensiveMap: MapDefinition = {
     // Domination and capture the flag play the seven flags end to end.
     even: () => verdunMap,
   },
-};
+}));

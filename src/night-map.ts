@@ -4,10 +4,11 @@
 // same size as by day, 50 a side across the full 160 m sector.
 import type { MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
+import { lazyMap } from "./lazy-map";
 
-export const nightRaidMap: MapDefinition = {
+export const nightRaidMap: MapDefinition = lazyMap({ id: "night-raid", name: "Ypres at night" }, () => ({
   ...trenchMap,
   id: "night-raid",
   name: "Ypres at night",
   night: { sight: 15 },
-};
+}));

@@ -1,5 +1,6 @@
 import { coastDistance, groundHeight, type Box, type MapDefinition, type Vec } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, once } from "./lazy-map";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { type VillageBuilding } from "./village-buildings";
 import { buildKitHouse, buildKitTerrace, type KitPlacement, type KitPlan } from "./house-kit";
@@ -70,7 +71,9 @@ const streets = [
   { width: 4.5, points: [at(300,420), at(300,250), at(330,180)] },
 ];
 
-export const headlandMap: MapDefinition = {
+// Laid out on first use (src/lazy-map.ts).
+const headland = once(() => {
+const headlandMap: MapDefinition = {
   // Fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
   botBrain: "hive",
   id: "headland", name: "Lighthouse point", width, depth, navSpacing: 4, navigationPoints: [],
@@ -197,3 +200,6 @@ for (let i = 0, placed = 0; i < 900 && placed < 90; i++) {
 for (const flag of headlandMap.sectors) for (let x = -8; x <= 8; x += 2) for (let z = -8; z <= 8; z += 2)
   headlandMap.navigationPoints!.push({ x: flag.x + x, z: flag.z + z });
 for (const street of streets) for (const p of street.points) headlandMap.navigationPoints!.push({ ...p });
+return headlandMap;
+});
+export const headlandMap: MapDefinition = lazyMap({ id: "headland", name: "Lighthouse point" }, headland);

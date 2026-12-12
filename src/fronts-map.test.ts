@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
 import { eastLand, eastSheet, westLand, westSheet } from "./fronts-geography";
-import { frontPins, frontsSheetSVG, inset, modeNames, pinPoint, project } from "./fronts-map";
+import { battlefieldModeNames, frontPins, frontsSheetSVG, inset, modeNames, modeNamesOf, pinPoint, project } from "./fronts-map";
 
 const rings = (path: string) => path.split("M").filter(Boolean).map(ring => ring.replace("Z", "").split("L").map(point => point.split(" ").map(Number) as [number, number]));
 const onLand = (path: string, x: number, y: number) => {
@@ -58,4 +58,8 @@ describe("map of the fronts", () => {
     expect(modeNames(spring)).toEqual(expect.arrayContaining(["Attack and defend", "Domination"]));
     expect(modeNames(battlefields.find(map => map.id === "training")!)).toContain("Ten guided exercises");
   });
+});
+
+it("the written-out mode list matches every battlefield's modes", () => {
+  for (const map of battlefields) expect(battlefieldModeNames[map.id], map.id).toEqual(modeNamesOf(map));
 });

@@ -1,5 +1,6 @@
 import { groundHeight, hillHeight, type Box, type MapDefinition, type TrenchLine, type Vec } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, once } from "./lazy-map";
 import { coastalRules } from "./coastal-scenery";
 import { gallipoliTurrets } from "./backdrop";
 import { gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
@@ -30,6 +31,8 @@ const sideOf = (team: Team) => (team === "blue" ? -1 : 1);
 // The hillside under everything, at the terrain's 2 m triangles. Ground on a
 // flat map stands at the bank height; here it stands at its height above the
 // sea, plus the sea's level.
+// Laid out on first use (src/lazy-map.ts).
+const gallipoli = once(() => {
 const spacing = 2, hillColumns = width / spacing + 1, hillRows = depth / spacing + 1;
 const hillValues = new Float32Array(hillColumns * hillRows);
 for (let row = 0; row < hillRows; row++)
@@ -246,7 +249,7 @@ const coast: Vec[] = [];
 for (let z = -100; z <= 100; z += 4) coast.push({ x: shoreX(z), z });
 coast.push({ x: 200, z: 100 }, { x: 200, z: -100 });
 
-export const gallipoliMap: MapDefinition = {
+const gallipoliMap: MapDefinition = {
   // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
   botBrain: "hive",
   modeBrain: { domination: "hive" },
@@ -537,3 +540,6 @@ for (let tries = 0; vegetation.length < 280 && tries < 5000; tries++) {
 for (const f of sectors) for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
 for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!]) for (const point of r.points) map.navigationPoints!.push({ ...point });
 for (const r of terrain.ramps.filter((q) => q.w > 2)) for (const x of [r.x - r.w / 2, r.x, r.x + r.w / 2]) map.navigationPoints!.push({ x, z: r.z });
+return gallipoliMap;
+});
+export const gallipoliMap: MapDefinition = lazyMap({ id: "gallipoli", name: "Gallipoli" }, gallipoli);

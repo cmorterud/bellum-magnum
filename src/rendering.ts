@@ -89,6 +89,7 @@ import { periscopeLift, periscopeRaised, periscopeRules } from "./periscope";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "./environment-surface";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
+import { SurfaceBaker, battlefieldSurfaces, surfaceSize, type BakedSurface } from "./surface-bake";
 import { meleePose } from "./melee";
 import { meleeBody, parryFlinch } from "./melee-pose";
 import { characterGeometry, type CharacterShape } from "./character-geometry";
@@ -707,11 +708,15 @@ export class Renderer implements CollisionWorld {
     window.addEventListener("resize", () => this.app.resizeCanvas());
     // Simulation calls collision queries synchronously; no automatic physics advancement.
     this.app.systems.rigidbody!.timeScale = 0;
+    // A build behind the briefing has its surface textures baked by a worker
+    // meanwhile (src/surface-bake.ts); a build in one go bakes them itself.
+    if (options.deferBuild) this.surfaceBaker = new SurfaceBaker();
     const build = this.setUpSteps(quality);
     if (options.deferBuild) this.pendingBuild = build;
     else finish(build);
   }
   private pendingBuild?: Work;
+  private surfaceBaker?: SurfaceBaker;
   // See the constructor. It stays on in battle too: a shader the warm-up did
   // not cover (a first explosion, a burning wreck) then skips its draw for a
   // few frames instead of freezing the page while the driver links it
@@ -721,11 +726,14 @@ export class Renderer implements CollisionWorld {
   patientShaders = true;
   patientInBattle = true;
   private *setUpSteps(quality: Quality): Work {
+    this.surfaceBaker?.want(battlefieldSurfaces(!!this.map.fort));
     yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
+    this.surfaceBaker?.dispose();
+    this.surfaceBaker = undefined;
     this.app.start();
   }
   // Builds a renderer made with deferBuild in short slices, so the page keeps
@@ -764,6 +772,9 @@ export class Renderer implements CollisionWorld {
     while (this.terrainBlocks?.flush(4)) yield "terrain";
     if (map.terrain) yield* this.buildTrenchTerrain();
     this.fortRoof = undefined;
+    // Buildings, cover and trees follow: take in the surfaces the worker baked
+    // meanwhile (the build waits here, page idle, for any still baking).
+    yield* this.collectBakedSurfaces();
     if (map.fort) { this.buildFort(); yield "fort"; }
     if (map.zeppelin) { this.buildZeppelin(); yield "zeppelin"; }
     for (const b of map.boxes) {
@@ -3520,7 +3531,7 @@ export class Renderer implements CollisionWorld {
     if (!this.textures.has(`${kind}-diffuse`)) {
       const data = ground
         ? yield* groundSurfacePixelsWork(this.map, size)
-        : architectural ? architecturePixels(kind as ArchitecturalTexture,size) : surfacePixels(kind as SurfaceKind, size);
+        : this.surfaceBaker?.take(kind as BakedSurface) ?? (architectural ? architecturePixels(kind as ArchitecturalTexture,size) : surfacePixels(kind as SurfaceKind, size));
       for (const channel of ["diffuse", "normal", "gloss"] as const) {
         this.texture(
           `${kind}-${channel}`,
@@ -3553,6 +3564,22 @@ export class Renderer implements CollisionWorld {
     const kinds: (SurfaceKind | ArchitecturalTexture)[] = ["plaster", "floorboards", "wood",
       ...architecturalTextures.filter(kind => this.map.fort || !kind.startsWith("fort-"))];
     for (const kind of kinds) if (!this.textures.has(`${kind}-diffuse`)) { yield* this.prepareSurface(kind); yield "surfaces"; }
+  }
+  // Uploads the surfaces the worker baked during the terrain steps, one per
+  // step. Yielding the promise makes runSliced wait for the rest without
+  // holding the page; finish() runs straight on and bakes what is missing.
+  private *collectBakedSurfaces(): Work {
+    const baker = this.surfaceBaker;
+    if (!baker) return;
+    const kinds = battlefieldSurfaces(!!this.map.fort);
+    const waiting = baker.ready(kinds);
+    if (waiting) yield waiting;
+    for (const kind of kinds) {
+      const set = baker.take(kind);
+      if (!set || this.textures.has(`${kind}-diffuse`)) continue;
+      const size = surfaceSize(kind);
+      for (const channel of ["diffuse", "normal", "gloss"] as const) { this.texture(`${kind}-${channel}`, size, size, () => set[channel]); yield "surfaces"; }
+    }
   }
   private surfaceMaterial(kind: SurfaceKind | ArchitecturalTexture, tint: string) {
     const key = `surface-${kind}-${tint}`;

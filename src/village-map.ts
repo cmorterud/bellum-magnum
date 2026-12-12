@@ -1,5 +1,6 @@
 import { groundHeight, type Box, type Canal, type MapDefinition, type TerrainElevation, type Vec } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, once } from "./lazy-map";
 import { buildTrenchElevation } from "./terrain-relief";
 import { addVillageOutdoors } from "./village-outdoors";
 import { addTerraces } from "./village-terraces";
@@ -65,10 +66,6 @@ export const landingSteps = [-28, 14, 32].flatMap((z) => [-1, 1].map((side) => {
   const edge = canalCentreX(z) + side * villageCanal.width / 2;
   return { id: `steps-${z}-${side < 0 ? "west" : "east"}`, x: edge - side * 1.7, z, w: 5.6, d: 3, low: villageCanal.bed, high: bankHeight, direction: side as 1 | -1 };
 }));
-for (let row = 0; row < depth; row++) for (let col = 0; col < width; col++) {
-  const x = col + 0.5 - width / 2, z = row + 0.5 - depth / 2;
-  if (canalDistance({ x, z }) < villageCanal.width / 2 && !onCrossing(x, z)) heights[row * width + col] = villageCanal.bed;
-}
 
 // Every place a flag stands in some mode. Flags take their letters per mode:
 // west to east in domination, in the order of the attack's phases.
@@ -141,7 +138,14 @@ const site = (key: SiteKey, id: string, home?: "blue" | "red") => {
   return { id, name: s.name, x: s.x, z: s.z, ...(home ? { home } : {}) };
 };
 
-export const villageMap: MapDefinition = {
+// Laid out on first use (src/lazy-map.ts).
+const village = once(() => {
+// The canal cut through the ground.
+for (let row = 0; row < depth; row++) for (let col = 0; col < width; col++) {
+  const x = col + 0.5 - width / 2, z = row + 0.5 - depth / 2;
+  if (canalDistance({ x, z }) < villageCanal.width / 2 && !onCrossing(x, z)) heights[row * width + col] = villageCanal.bed;
+}
+const villageMap: MapDefinition = {
   // Domination here is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
   botBrain: "hive",
   id: "village", name: "Nimy, Mons 1914", width, depth, navSpacing: 4, navigationPoints: [], buildings, streets,
@@ -283,7 +287,7 @@ addNimyLandmarks(villageMap, add, {
   villageMap.bells = { x: tower.x, y: (tower.baseY ?? 0) + tower.h - 2.5, z: tower.z };
 }
 // The brick terraces along the cross streets, clear of every flag and post.
-export const villageTerraces = addTerraces(villageMap, [...allSites, ...villageMap.ctfLayout!.pickups,
+const villageTerraces = addTerraces(villageMap, [...allSites, ...villageMap.ctfLayout!.pickups,
   villageMap.ctfLayout!.drops.blue, villageMap.ctfLayout!.drops.red]);
 
 // Fine waypoints round every flag and across each crossing, so routes find
@@ -292,12 +296,17 @@ for (const s of allSites) for (let x = -8; x <= 8; x += 2) for (let z = -8; z <=
 for (const c of villageCanal.crossings) for (let x = -c.w / 2 - 2; x <= c.w / 2 + 2; x += 2) villageMap.navigationPoints!.push({ x: c.x + x, z: c.z });
 // Down each flight of landing steps and across the water between them.
 for (const r of landingSteps) for (let x = -r.w / 2 - 2; x <= r.w / 2 + 3; x += 1) villageMap.navigationPoints!.push({ x: r.x + x * r.direction, z: r.z });
+return { villageMap, villageTerraces };
+});
+export const villageMap: MapDefinition = lazyMap({ id: "village", name: "Nimy, Mons 1914" }, () => village().villageMap);
+// The brick terraces along the cross streets, clear of every flag and post.
+export const villageTerraces = () => village().villageTerraces;
 
 // The attack (the default): Germany comes out of the woods behind a short
 // bombardment and storms the canal crossings; then fights through Nimy (the
 // pottery works, the church, the town square); then the station and the slag
 // heap in front of Mons. Britain falls back a line each time.
-export const villageOffensiveMap: MapDefinition = {
+export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name: "Nimy, Mons 1914" }, () => ({
   ...villageMap,
   // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md),
   // and so is capture the flag.
@@ -327,4 +336,4 @@ export const villageOffensiveMap: MapDefinition = {
     // Domination and capture the flag play the seven flags end to end.
     even: () => villageMap,
   },
-};
+}));

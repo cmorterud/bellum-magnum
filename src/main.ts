@@ -58,6 +58,7 @@ import { armiesHTML, armyFor, startArmies } from "./armies";
 import { LandingShowcase, showcaseRefusal } from "./showcase";
 import { MatchIntro, facingYaw, fortPlanSVG, introRules, introText, introTitleHTML, planIntro, standToSeconds, type IntroHome } from "./match-intro";
 import { arrangeLandingPage } from "./landing-page";
+import { heroPitch, lastMapKey } from "./landing-shell";
 import { LandingSoundscape } from "./landing-sound";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
@@ -429,7 +430,6 @@ let reviewManual = false;
 let filmAnchor: { x: number; z: number } | null = null;
 const duration = Number(params.get("duration") ?? 480);
 // The battlefield you last deployed to opens the next visit (main.ts start()).
-const lastMapKey = "bellum-last-map";
 const lastMap = (() => { try { return localStorage.getItem(lastMapKey); } catch { return null; } })();
 const requestedMap = params.get("map") ?? (params.has("mode") ? null : lastMap);
 // Co-op fights on any battlefield but training; the room's first player picks it.
@@ -1409,7 +1409,7 @@ function landingHeroHTML(subtitle: string, facts: string) {
     <div class="hero-live-tag" hidden><span>LIVE</span> ${teamSize} v ${teamSize} · bots fighting in your browser right now</div>
     <div class="hero-text">
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
-      <div class="hero-pitch">Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.</div>
+      <div class="hero-pitch">${heroPitch}</div>
       <div class="hero-actions"><button type="button" class="hero-deploy" id="hero-deploy" disabled>Preparing battlefield…</button><div class="hero-links">${heroLinksHTML()}</div></div>
     </div>
     <aside class="hero-now" aria-label="Your battlefield">

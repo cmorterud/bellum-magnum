@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { springOffensiveMap, springOffensiveCtf } from "./spring-offensive-map";
+import { springOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
 import { dominationMap, flagStatus, objectiveOpen, teamSpawn } from "./offensive";
 import { blocked, groundHeight, walkSegment } from "./map";
 import { Game, TestCollision, pathfind, botCommand, prepareNavigation, resolveTeamSize } from "./simulation";
@@ -8,6 +8,7 @@ import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { ctfLayout, ctfMap } from "./ctf";
 import { supportsTanks } from "./tanks";
+const springOffensiveCtf = ctf();
 
 // Most of these play domination (?mode=domination) on the same ground and
 // flags as attack and defend, the default, which has its own tests at the end.

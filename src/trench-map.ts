@@ -2,6 +2,7 @@ import {buildFarmFront,farmDrainage} from "./farm-front";
 import { feldbahnWagons } from "./german-line";
 import { buildLandmarks } from "./landmarks";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, once } from "./lazy-map";
 import { vegetationFor } from "./vegetation";
 import {
   groundHeight,
@@ -647,7 +648,8 @@ export const ypresRise = (x: number, z: number) => frezenbergRise(x, z) + railwa
 // reaching back to Frezenberg.
 // Ypres domination, and the night raid built on it (src/night-map.ts), are
 // fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
-export const trenchMap: MapDefinition = { ...buildTrenchMap(ypresWiden, ypresRear), botBrain: "hive" };
+const ypres = once(() => {
+const trenchMap: MapDefinition = { ...buildTrenchMap(ypresWiden, ypresRear), botBrain: "hive" };
 // The front-trench flags the layout is built round (Plum Farm, Stump Wood,
 // Potsdam, Vampir): attack and defend opens on the German pair.
 const frontFlags = trenchMap.sectors.map((s) => ({ ...s }));
@@ -672,6 +674,10 @@ const ringClear = (b: { id?: string; x: number; z: number }) =>
   !/^(field-|old-wire-)/.test(b.id ?? "") || trenchMap.sectors.every((s) => Math.hypot(b.x - s.x, b.z - s.z) >= 10);
 trenchMap.boxes = trenchMap.boxes.filter(ringClear);
 trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
+return { trenchMap, frontFlags, flagAt };
+});
+// Built on first use (src/lazy-map.ts).
+export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, () => ypres().trenchMap);
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, 31 July 1917: Britain
 // goes over from its own lines behind a creeping barrage and fights its way
@@ -688,7 +694,9 @@ trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
 // or the bombardment would have nowhere to fall. As each line falls the
 // British come up into the ground just won and the Germans fall back behind
 // the next.
-export const ypresMap: MapDefinition = {
+export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, () => {
+  const { frontFlags, flagAt } = ypres();
+  return {
   ...trenchMap,
   // The attack plays the new brain as the even layout does (its hitches came
   // down to 1.5 a ten minutes under either brain), and so does capture the flag.
@@ -714,3 +722,4 @@ export const ypresMap: MapDefinition = {
     even: () => trenchMap,
   },
 };
+});

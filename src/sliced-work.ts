@@ -4,7 +4,10 @@
 // in short slices with the browser free to paint, scroll and take clicks in
 // between. Either way the job does exactly the same work in the same order,
 // so its result does not depend on how it was run.
-// A job may yield anything; a string names the stage it just worked on.
+// A job may yield anything; a string names the stage it just worked on, and a
+// promise (work running elsewhere, such as a worker) makes runSliced wait for
+// it with the page free. `finish` runs on past a promise, so a job that yields
+// one must cope with the awaited work not being there yet.
 export type Work<T = void> = Generator<unknown, T, void>;
 
 export function finish<T>(work: Work<T>): T {
@@ -61,6 +64,7 @@ export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): P
       }
       if (step.done) { onSlice?.(label); return step.value; }
       if (typeof step.value === "string") label = step.value;
+      else if (step.value instanceof Promise) { await step.value; break; }
       if (now() - sliceStart >= budgetMs) break;
     }
     onSlice?.(label);

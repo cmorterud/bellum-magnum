@@ -1,0 +1,78 @@
+// Surface textures (plaster, timber, brick, the fort's stone...) are pure
+// functions of their kind, but each takes 100-300 ms to work out. Baked on the
+// page they froze it while a battlefield was built behind the briefing, so a
+// worker bakes them in parallel instead, and the build picks them up.
+// Without a worker (tests, tools, old browsers) the renderer bakes on the page
+// as before: either way the pixels are the same.
+import { architecturalTextures, architecturePixels, type ArchitecturalTexture } from "./architecture-surfaces";
+import { surfacePixels, type SurfaceKind } from "./battlefield-look";
+
+export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
+export interface SurfaceSet { diffuse: Uint8Array; normal: Uint8Array; gloss: Uint8Array }
+
+const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (architecturalTextures as string[]).includes(kind);
+/** Pixels on a side: shared 1.6 m architectural tiles are small. */
+export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? 256 : 512);
+export function bakeSurface(kind: BakedSurface): SurfaceSet {
+  return architectural(kind) ? architecturePixels(kind, surfaceSize(kind)) : surfacePixels(kind, surfaceSize(kind));
+}
+/** Every surface a battlefield's buildings, cover and trees can use; the fort's only on Fort Vaux. */
+export const battlefieldSurfaces = (fort: boolean): BakedSurface[] =>
+  ["wood", "plaster", "floorboards", "bark", ...architecturalTextures.filter((kind) => fort || !kind.startsWith("fort-"))];
+
+export class SurfaceBaker {
+  private worker?: Worker;
+  private baked = new Map<BakedSurface, SurfaceSet>();
+  private asked = new Set<BakedSurface>();
+  private done = new Set<BakedSurface>();
+  private waiters: (() => void)[] = [];
+  constructor(useWorker = typeof Worker !== "undefined") {
+    if (!useWorker) return;
+    try {
+      this.worker = new Worker(new URL("./surface-bake.worker.ts", import.meta.url), { type: "module" });
+      this.worker.onmessage = (e: MessageEvent<{ kind: BakedSurface; set: SurfaceSet }>) => {
+        this.baked.set(e.data.kind, e.data.set);
+        this.done.add(e.data.kind);
+        this.wake();
+      };
+      this.worker.onerror = () => this.drop();
+    } catch {
+      this.worker = undefined;
+    }
+  }
+  /** Starts baking these, in order; without a worker this does nothing and the page bakes on demand. */
+  want(kinds: readonly BakedSurface[]) {
+    if (!this.worker) return;
+    for (const kind of kinds) {
+      if (this.asked.has(kind)) continue;
+      this.asked.add(kind);
+      this.worker.postMessage(kind);
+    }
+  }
+  /** The baked pixels, handed over once (the renderer keeps the texture). */
+  take(kind: BakedSurface): SurfaceSet | undefined {
+    const set = this.baked.get(kind);
+    this.baked.delete(kind);
+    return set;
+  }
+  /** Resolves once every asked one of these is baked, or the worker has gone; undefined when nothing is outstanding. */
+  ready(kinds: readonly BakedSurface[]): Promise<void> | undefined {
+    const outstanding = () => !!this.worker && kinds.some((kind) => this.asked.has(kind) && !this.done.has(kind));
+    if (!outstanding()) return undefined;
+    return new Promise((done) => {
+      const check = () => (outstanding() ? this.waiters.push(check) : done());
+      check();
+    });
+  }
+  private wake() {
+    const waiting = this.waiters;
+    this.waiters = [];
+    for (const check of waiting) check();
+  }
+  private drop() {
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.wake();
+  }
+  dispose() { this.worker?.terminate(); this.worker = undefined; this.wake(); }
+}

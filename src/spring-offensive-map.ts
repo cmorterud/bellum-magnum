@@ -1,5 +1,6 @@
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type Vec, type WireSegment } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
+import { lazyMap, once } from "./lazy-map";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildKitHouse, buildKitTerrace, kitBay, type KitBuilt, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house-kit-plans";
@@ -956,7 +957,8 @@ function build() {
 
 // One battlefield for every mode: attack and defend by default, domination
 // and capture the flag on the same ground.
-const built = build();
-export const springOffensiveMap: MapDefinition = built.map;
-export const springOffensiveVillage: KitBuilt[] = built.village;
-export const springOffensiveCtf = built.ctf;
+// Laid out on first use (src/lazy-map.ts).
+const built = once(build);
+export const springOffensiveMap: MapDefinition = lazyMap({ id: "spring-offensive", name: "Spring Offensive" }, () => built().map);
+export const springOffensiveVillage = (): KitBuilt[] => built().village;
+export const springOffensiveCtf = () => built().ctf;
