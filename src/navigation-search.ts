@@ -76,7 +76,9 @@ const popped = { node: -1, score: 0, seq: 0 };
 // `cut` says the last search stopped at its node cap.
 // `room` is how many nodes bots' searches may still open this tick (see
 // botWorkRules.ceiling); Infinity outside a bot's decision.
-export const searchWork = { expanded: 0, cut: false, room: Infinity };
+// `floor` is what one bot's decision may still spend past that room: the
+// floor each search is promised is shared by all the searches of a decision.
+export const searchWork = { expanded: 0, cut: false, room: Infinity, floor: Infinity };
 
 // The node indices from start to goal, or undefined when the goal cannot be
 // reached. `extra` is an optional non-negative cost added to each edge.
