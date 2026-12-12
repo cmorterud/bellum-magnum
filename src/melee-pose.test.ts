@@ -28,8 +28,18 @@ test("a butt-stroke winds across the body, drives the butt up through the strike
   expect(struck.rifleLift).toBeGreaterThan(.05);
   expect(follow.twist).toBeGreaterThan(20);
   expect(Math.abs(meleeBody(a, a.endTick).twist)).toBeLessThan(2);
-  // A charge keeps its own levelled-bayonet run.
-  expect(meleeBody({ ...attack("charge"), struck: true }, 110)).toEqual(meleeBody(attack("charge"), 100));
+});
+
+test("a charge runs low with the bayonet levelled, drives through the man at the strike, and recovers upright", () => {
+  const a = attack("charge");
+  const run = meleeBody(a, a.startTick + 20);
+  expect(run.lean).toBeGreaterThan(12);
+  expect(run.twist).toBeLessThan(-10);
+  expect(run.riflePitch).toBeLessThan(0);
+  const hit = { ...a, struck: true, strikeTick: 130, endTick: 160 };
+  expect(meleeBody(hit, 133).ahead).toBeGreaterThan(run.ahead + .15);
+  const done = meleeBody(hit, 160);
+  expect(Math.abs(done.ahead) + Math.abs(done.lean)).toBeLessThan(.5);
 });
 
 test("the struck man is rocked back with his rifle knocked across him, then recovers", () => {

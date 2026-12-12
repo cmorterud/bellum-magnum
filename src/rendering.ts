@@ -8405,7 +8405,7 @@ export class Renderer implements CollisionWorld {
       const ticks = (this.deathCauses?.get(e.actor)?.ticks ?? []).filter(t => g.tick - t <= deathStyleRules.burstTicks);
       if (e.kind === "bullet" || e.kind === undefined) ticks.push(g.tick);
       (this.deathCauses ??= new Map()).set(e.actor, {
-        kind: e.kind, zone: e.zone, ticks, recentHits: ticks.length,
+        kind: e.kind, weapon: e.weapon, zone: e.zone, ticks, recentHits: ticks.length,
         automatic: e.kind === "bullet" && shooter?.weapon === "machineGun",
         amount: e.amount, hpBefore: (victim?.hp ?? 0) + (e.amount ?? 0),
       });
