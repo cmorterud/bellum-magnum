@@ -14,6 +14,25 @@ const smooth = (t: number) => {
   return u * u * (3 - 2 * u);
 };
 
+type Rect = { x: number; z: number; w: number; d: number };
+// The rects within `margin` metres of a point, by an 8 m grid. Terrain bakes
+// ask this for every vertex; scanning every box and ramp each time made
+// Ypres's took over half a second. Farther rects can't change a result (their
+// `smooth` term is already 1), so the result is the same.
+export function rectsNear<T extends Rect>(rects: readonly T[], margin: number, cell = 8): (x: number, z: number) => readonly T[] {
+  const grid = new Map<number, T[]>(), none: T[] = [];
+  const key = (c: number, r: number) => (c + 32768) * 65536 + (r + 32768);
+  for (const rect of rects) {
+    const c0 = Math.floor((rect.x - rect.w / 2 - margin) / cell), c1 = Math.floor((rect.x + rect.w / 2 + margin) / cell);
+    const r0 = Math.floor((rect.z - rect.d / 2 - margin) / cell), r1 = Math.floor((rect.z + rect.d / 2 + margin) / cell);
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) {
+      const list = grid.get(key(c, r));
+      if (list) list.push(rect); else grid.set(key(c, r), [rect]);
+    }
+  }
+  return (x, z) => grid.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? none;
+}
+
 // A few broad lobes break the outline without creating sharp, unwalkable teeth.
 export function scarEdge(scar: Depression, angle: number) {
   if (!scar.irregularity) return 1;
@@ -76,6 +95,10 @@ export function buildTrenchElevation(map: MapDefinition, crestFrom = 30, rise?: 
       Math.max(0, Math.abs(x - rect.x) - rect.w / 2),
       Math.max(0, Math.abs(z - rect.z) - rect.d / 2),
     );
+  // Ramps matter within 6 m, boxes within 5 m, plots within 5 m (smooth reaches 1 there).
+  const rampsAt = rectsNear(terrain.ramps, 6.01),
+    boxesAt = rectsNear(map.boxes.filter((b) => !b.landmark), 5.01),
+    plotsAt = rectsNear(level, 5.01);
   for (let row = 0; row < rows; row++)
     for (let col = 0; col < columns; col++) {
       const x = originX + col * spacing,
@@ -110,17 +133,17 @@ export function buildTrenchElevation(map: MapDefinition, crestFrom = 30, rise?: 
           );
         }
       let protection = smooth((clearance - 3) / 4);
-      for (const ramp of terrain.ramps)
+      for (const ramp of rampsAt(x, z))
         protection = Math.min(
           protection,
           smooth((distanceToRect(x, z, ramp) - 2) / 4),
         );
-      for (const box of map.boxes.filter((b) => !b.landmark))
+      for (const box of boxesAt(x, z))
         protection = Math.min(
           protection,
           smooth((distanceToRect(x, z, box) - 2) / 3),
         );
-      for (const plot of level)
+      for (const plot of plotsAt(x, z))
         protection = Math.min(protection, smooth((distanceToRect(x, z, plot) - 1) / 4));
       for (const spawn of Object.values(map.spawn))
         protection = Math.min(
@@ -172,6 +195,8 @@ export function buildTrenchRelief(
     ...map,
     terrain: { ...map.terrain!, relief: undefined, elevation: undefined },
   };
+  // Boxes matter within 2.25 m of a cut (smooth reaches 1 there).
+  const boxesAt = rectsNear(map.boxes.filter((b) => !b.landmark), 2.26);
   for (const depression of depressions) {
     const rotation = depression.rotation ?? 0,
       c = Math.cos(rotation),
@@ -207,8 +232,7 @@ export function buildTrenchRelief(
         if (baseGroundHeight(x, z, authored) - hillHeight(x, z, authored) < map.terrain!.bankHeight - 0.01)
           continue;
         let protection = smooth((half - 1 - Math.abs(x)) / 3);
-        for (const box of map.boxes) {
-          if (box.landmark) continue;
+        for (const box of boxesAt(x, z)) {
           const distance = Math.hypot(
             Math.max(0, Math.abs(x - box.x) - box.w / 2),
             Math.max(0, Math.abs(z - box.z) - box.d / 2),

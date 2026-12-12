@@ -4,9 +4,11 @@
 // same size as by day, 50 a side across the full 160 m sector.
 import type { MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
-import { lazyMap } from "./lazy-map";
+import { lazyMap, mapWork } from "./lazy-map";
 
-export const nightRaidMap: MapDefinition = lazyMap({ id: "night-raid", name: "Ypres at night" }, () => ({
+export const nightRaidMap: MapDefinition = lazyMap({ id: "night-raid", name: "Ypres at night" }, function* () {
+  yield* mapWork(trenchMap);
+  return {
   ...trenchMap,
   id: "night-raid",
   name: "Ypres at night",
@@ -14,4 +16,5 @@ export const nightRaidMap: MapDefinition = lazyMap({ id: "night-raid", name: "Yp
   // Capture the flag by night plays the new brain too, now that a decision
   // shares one search floor (stall ticks fell from 8 in ten minutes to 0 or 1).
   modeBrain: { ctf: "hive" },
-}));
+};
+});

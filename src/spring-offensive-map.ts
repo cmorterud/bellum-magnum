@@ -1,6 +1,7 @@
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type Vec, type WireSegment } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
-import { lazyMap, once } from "./lazy-map";
+import { lazyMap, onceWork } from "./lazy-map";
+import { finish } from "./sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildKitHouse, buildKitTerrace, kitBay, type KitBuilt, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house-kit-plans";
@@ -115,7 +116,8 @@ function lineSections(spec: LineSpec) {
 // in the east, the British outpost line stands forward of the village, and
 // in attack and defend the assault runs west across the whole map in three
 // phases of three flags (src/offensive.ts).
-function build() {
+// Yields between its long steps, so the page can build it in slices (src/lazy-map.ts).
+function* build() {
   const heights = new Float32Array(width * depth).fill(bankHeight);
   const terrain: NonNullable<MapDefinition["terrain"]> = {
     bankHeight, cellSize: 1, columns: width, rows: depth, heights,
@@ -144,6 +146,7 @@ function build() {
   const steps: { team: Team; s: number; x: number; z0: number; z1: number }[] = [];
   const runs: { line: TrenchLine; sections: TrenchLine["sections"] }[] = [];
   const blocks: { x: number; z: number; w: number }[] = [];
+  yield "map";
   for (const spec of lineSpecs) {
     const s = sideOf(spec.team);
     const { sections, segments } = lineSections(spec);
@@ -196,6 +199,7 @@ function build() {
     blue: [[-50, -18, 30, 74], [-62, -20, 24, 76]],
     red: [[-52, -12, 28, 76], [-64, -18, 20, 78]],
   };
+  yield "map";
   for (const team of ["blue", "red"] as const) {
     const s = sideOf(team);
     for (const [n, zs] of commZ[team].entries()) {
@@ -250,6 +254,7 @@ function build() {
 
   // Every unbroken run of trench gets a way out: a run with no communication
   // trench or ramp of its own (an isolated outpost) gets a ramp up its rear wall.
+  yield "map";
   for (const run of runs) {
     const s = sideOf(run.line.team), half = run.line.floor!.half;
     const z0 = run.sections[0].z - run.sections[0].length / 2, z1 = run.sections.at(-1)!.z + run.sections.at(-1)!.length / 2;
@@ -365,6 +370,7 @@ function build() {
         heights[row * width + col] = raise ? h : Math.min(heights[row * width + col], h);
     }
   };
+  yield "map";
   for (const r of terrain.rectangles) bake(r, r.h);
   // A firing step never crosses the mouth of a communication trench or a sally ramp.
   const junctions = [
@@ -377,6 +383,7 @@ function build() {
   const atJunction = (x: number, z: number, margin: number) =>
     junctions.some((j) => Math.abs(j.x - x) < j.w / 2 + margin && Math.abs(j.z - z) < j.d / 2 + margin);
   // Split each firing step around any junction it would cross; keep pieces of 3 m or more.
+  yield "map";
   for (const step of steps) {
     let start: number | null = null;
     const finish = (end: number) => {
@@ -393,6 +400,7 @@ function build() {
     }
     finish(step.z1);
   }
+  yield "map";
   for (const p of platforms) bake(p, p.h, true);
 
   // ---------------------------------------------------------------------------
@@ -493,6 +501,7 @@ function build() {
     // No forward deployment: the spawns stand behind each side's trenches.
     deployments: [],
   };
+  yield "map";
   terrain.banks = buildTrenchBanks(map);
   // The houses stand on level plots: the rolling ground is flattened under them.
   // So do the tall landmarks, so each stage of a tower sits square on the one below.
@@ -501,6 +510,7 @@ function build() {
     { x: -5, z: 48, w: 4.8, d: 4.8 }, // tower mill
     { x: -97, z: 40, w: 3.8, d: 3.8 }, // railhead water tower
   ];
+  yield "map";
   terrain.elevation = buildTrenchElevation({ ...map, boxes: [...villageFootprints, ...landmarkPads].map((f) => ({ ...f, w: f.w + 3, d: f.d + 3, h: 1, kind: "building" as const })) });
 
   // ---------------------------------------------------------------------------
@@ -719,6 +729,7 @@ function build() {
   }
   // Alberich: the pioneers felled every orchard. Stumps cut at waist height
   // and the trunks left where they fell, south-west of the Grande Rue.
+  yield "map";
   for (const [i, [x, z, fallen]] of ([[-24, 22, 1], [-20, 25, 0], [-16, 22.5, 1], [-12, 26, 0], [-22, 29, 1], [-8, 29.5, 0], [-17, 31, 1]] as const).entries()) {
     add(`orchard-stump-${i}`, x, z, 0.45, 0.45, 0.85, "stump", { landmark: "E" });
     if (fallen) add(`orchard-trunk-${i}`, x + 2.4, z + (i % 2 ? 0.6 : -0.6), 3.6, 0.42, 0.42, "log", { landmark: "E" });
@@ -783,6 +794,7 @@ function build() {
   }
   // Rear-line bunkers and screens, as on Trench front; behind Germany's
   // support line.
+  yield "map";
   for (const team of ["blue", "red"] as const) {
     const s = sideOf(team), back = team === "red" ? 16 : 0;
     for (const z of [-66, 62 + 12, 14]) add(`${team}-bunker-${z}`, s * (122 + back), z, 8, 3, 1.8, "bunker");
@@ -791,6 +803,7 @@ function build() {
   }
   assaultWorks();
   // Scraps of cover across no-man's land: shallow scrapes and broken pickets.
+  yield "map";
   for (let i = 0; i < 22; i++) {
     const x = -26 + (i % 6) * 10 + (i % 2) * 3, z = -80 + Math.floor(i / 6) * 44 + ((i * 7) % 11);
     if (sectors.some((f) => Math.hypot(f.x - x, f.z - z) < 13)) continue;
@@ -798,6 +811,7 @@ function build() {
     add(`nml-${i}`, x, z, i % 3 ? 2.4 : 3.2, 0.8, i % 3 ? 0.7 : 0.6, i % 4 === 0 ? "log" : "sandbag");
   }
   // Sandbag blocks close every line at the boundary.
+  yield "map";
   for (const block of blocks) add(`trench-block-${block.x}-${block.z}`, block.x, block.z, block.w + 0.6, 1.1, 1.3, "sandbag", { baseY: 0 });
 
   // Shell scars: the bombardment fell heaviest on the British outpost line and in no-man's land.
@@ -809,6 +823,7 @@ function build() {
     !villageFootprints.some((b) => Math.abs(b.x - x) < b.w / 2 + r + 2 && Math.abs(b.z - z) < b.d / 2 + r + 2) &&
     !terrain.rectangles.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5) &&
     !terrain.ramps.some((q) => Math.abs(q.x - x) < q.w / 2 + r + 1.5 && Math.abs(q.z - z) < q.d / 2 + r + 1.5);
+  yield "map";
   for (let tries = 0, placed = 0; placed < 64 && tries < 900; tries++) {
     const x = (rand() * 2 - 1) * (tries % 3 ? 33 : 62), z = (rand() * 2 - 1) * (halfPlayZ - 6);
     const r = 2 + rand() * 1.8;
@@ -824,7 +839,9 @@ function build() {
     { x: -14, z: 70, radiusX: 16, radiusZ: 10, depth: 0.12 },
     { x: 20, z: -74, radiusX: 12, radiusZ: 10, depth: 0.15 },
   );
+  yield "map";
   terrain.relief = buildTrenchRelief(map, [...terrain.shellScars!, ...terrain.depressions!]);
+  yield "map";
   for (const b of boxes) b.baseY = groundHeight(b.x, b.z, map) - 0.03 + (b.baseY ?? 0);
   // Roof pieces carry their height above the ground in baseY; walls stand on it.
 
@@ -832,6 +849,7 @@ function build() {
   // highest ground under it, so no corner of the plot is buried.
   const villageClear = [...sectors.map((f) => ({ x: f.x, z: f.z, r: 3.2 })), ...map.streets!.flatMap((st) => st.points.map((p) => ({ ...p, r: 2.2 })))];
   const village: KitBuilt[] = [];
+  yield "map";
   for (const [i, plot] of plots.entries()) {
     const f = villageFootprints[i];
     let baseY = -Infinity;
@@ -849,6 +867,7 @@ function build() {
   }
 
   // Revetment along every dug wall, as on Verdun.
+  yield "map";
   for (const line of lines) {
     const half = line.floor!.half, s = sideOf(line.team);
     for (const section of line.sections) for (const edge of [-1, 1]) {
@@ -876,13 +895,16 @@ function build() {
     vegetation.push({ id: `tree-so-${trees}`, x, z, w: 0.65, d: 0.65, h, kind: "tree", treeStyle: styles[trees % 4], baseY: groundHeight(x, z, map) - 0.025 });
     trees++;
   };
+  yield "map";
   for (const [cx, cz, n] of [[-52, -74, 16], [118, -72, 14], [-124, 74, 10], [60, 80, 10], [-40, 80, 8]] as const)
     for (let i = 0; i < n; i++) {
       const a = i * 2.4, r = 2 + (i % 5) * 1.9;
       plant(cx + Math.cos(a) * r, cz + Math.sin(a) * r * 0.8, 3.4 + (i % 4) * 1.4);
     }
+  yield "map";
   for (const [x, z] of [[-22, -18], [21, -19], [-23, 18], [22, 18], [-10, 24], [12, -26], [-30, -10], [30, 10]]) plant(x, z, 4 + (Math.abs(x + z) % 3));
   let brush = 0;
+  yield "map";
   for (const p of sunkenRoad) for (const edge of [-1, 1]) {
     const x = p.x + edge * 4.2, z = p.z + (edge > 0 ? 2 : -2);
     if (Math.abs(z - (tankLane.z0 + tankLane.z1) / 2) < 7 || !plantClear(x, z, 0.6)) continue;
@@ -896,6 +918,7 @@ function build() {
   const wireBelts: WireSegment[] = [];
   const near = (b: { x: number; z: number; w: number; d: number }, x: number, z: number, w: number, d: number, margin: number) =>
     Math.abs(b.x - x) < (b.w + w) / 2 + margin && Math.abs(b.z - z) < (b.d + d) / 2 + margin;
+  yield "map";
   for (const line of lines.filter((_, i) => lineSpecs[i].wired)) {
     const s = sideOf(line.team), front = line.role === "front";
     for (const section of line.sections) {
@@ -912,17 +935,23 @@ function build() {
       }
     }
   }
+  yield "map";
   map.wireBelts = wireBelts;
   map.noMansLand = { width: 84, scarPonds: true };
 
   // Fine waypoints through the flag works and the village to the coarse field graph.
+  yield "map";
   for (const f of sectors) for (let x = -10; x <= 10; x += 2) for (let z = -10; z <= 10; z += 2) map.navigationPoints!.push({ x: f.x + x, z: f.z + z });
+  yield "map";
   for (const r of [...terrain.communicationRoutes!, ...terrain.branchRoutes!]) for (const point of r.points) map.navigationPoints!.push({ ...point });
+  yield "map";
   for (const r of terrain.ramps.filter((q) => q.w > 2)) for (const x of [r.x - r.w / 2, r.x, r.x + r.w / 2]) map.navigationPoints!.push({ x, z: r.z });
+  yield "map";
   for (const d of map.deployments!) map.navigationPoints!.push({ x: d.x, z: d.z });
   // The railway cutting is 6 m wide but the 4 m lattice puts one row in it, and
   // the wagons stand across that row: two lanes let soldiers walk round them and
   // out by the east ramp instead of being stranded at the west end.
+  yield "map";
   for (let x = -138; x <= -82; x += 2) for (const z of [flag("C").z - 1.6, flag("C").z + 1.6]) map.navigationPoints!.push({ x, z });
 
 
@@ -958,7 +987,7 @@ function build() {
 // One battlefield for every mode: attack and defend by default, domination
 // and capture the flag on the same ground.
 // Laid out on first use (src/lazy-map.ts).
-const built = once(build);
-export const springOffensiveMap: MapDefinition = lazyMap({ id: "spring-offensive", name: "Spring Offensive" }, () => built().map);
-export const springOffensiveVillage = (): KitBuilt[] => built().village;
-export const springOffensiveCtf = () => built().ctf;
+const built = onceWork(build);
+export const springOffensiveMap: MapDefinition = lazyMap({ id: "spring-offensive", name: "Spring Offensive" }, function* () { return (yield* built()).map; });
+export const springOffensiveVillage = (): KitBuilt[] => finish(built()).village;
+export const springOffensiveCtf = () => finish(built()).ctf;

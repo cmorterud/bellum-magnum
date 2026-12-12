@@ -9,6 +9,7 @@
 // spreads (`{ ...trenchMap, id: "night-raid" }`) and later writes behave as
 // they did for a plain object.
 import type { MapDefinition } from "./map";
+import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 
 // Every MapDefinition field. Typed as a Record so a field added to the
 // interface but not here fails to compile: a missing key would never build.
@@ -46,16 +47,25 @@ function fastProperties<T extends object>(o: T): T {
   return o;
 }
 
-export function lazyMap(head: MapHead, build: () => MapDefinition): MapDefinition {
+const drivers = new WeakMap<MapDefinition, () => Work<void>>();
+const isWork = (value: unknown): value is Work<MapDefinition> =>
+  typeof (value as Work<MapDefinition> | undefined)?.next === "function" && typeof (value as Work<MapDefinition>)[Symbol.iterator] === "function";
+
+/**
+ * A battlefield built on first use. `build` returns the map, or a job
+ * (src/sliced-work.ts) that yields between its long steps: then `prepareMap`
+ * can build it in slices with the page live, and a plain read still builds it
+ * at once.
+ */
+export function lazyMap(head: MapHead, build: () => MapDefinition | Work<MapDefinition>): MapDefinition {
   const map = { ...head } as MapDefinition;
-  let building = false;
-  const materialize = () => {
-    if (!pending.has(map)) return;
-    if (building) throw new Error(`Battlefield ${head.id} read its own fields while it was being built`);
-    building = true;
-    const start = performance.now();
-    let full: MapDefinition;
-    try { full = build(); } finally { building = false; }
+  let start = 0;
+  const work = onceWork(function* (): Work<MapDefinition> {
+    start = performance.now();
+    const made = build();
+    return isWork(made) ? yield* made : made;
+  });
+  const install = (full: MapDefinition) => {
     if (full.id !== head.id || full.name !== head.name) throw new Error(`Battlefield ${head.id}'s head does not match what it builds (${full.id}, ${full.name})`);
     for (const key of keys) if (!(key in head)) delete (map as unknown as Record<string, unknown>)[key];
     Object.assign(map, full);
@@ -63,6 +73,18 @@ export function lazyMap(head: MapHead, build: () => MapDefinition): MapDefinitio
     fastProperties(map);
     built.push(head.id);
     onBuild?.(head.id, performance.now() - start);
+  };
+  let reading = false;
+  const drive = function* (): Work<void> {
+    if (!pending.has(map)) return;
+    const full = yield* work();
+    if (pending.has(map)) install(full);
+  };
+  const materialize = () => {
+    if (!pending.has(map)) return;
+    if (reading) throw new Error(`Battlefield ${head.id} read its own fields while it was being built`);
+    reading = true;
+    try { finish(drive()); } finally { reading = false; }
   };
   for (const key of keys) {
     if (key in head) continue;
@@ -75,7 +97,37 @@ export function lazyMap(head: MapHead, build: () => MapDefinition): MapDefinitio
   }
   pending.add(map);
   made.push(map);
+  drivers.set(map, drive);
   return map;
+}
+
+/** Builds a battlefield as part of another job (a derived map's build); nothing for a built one. */
+export function* mapWork(map: MapDefinition): Work<void> {
+  const drive = drivers.get(map);
+  if (drive) yield* drive();
+}
+/** Builds a battlefield in short slices with the page live; resolves at once for a built one. */
+export async function prepareMap(map: MapDefinition, options: SliceOptions = {}): Promise<void> {
+  if (!pending.has(map)) return;
+  await runSliced(mapWork(map), options);
+}
+
+/**
+ * A job run once and shared: every caller's job steps the same run, and later
+ * ones get its result straight away. A plain read part-way through a sliced
+ * run (finish) carries the same run on to the end.
+ */
+export function onceWork<T>(make: () => Work<T>): () => Work<T> {
+  let running: Work<T> | undefined, done = false, value: T;
+  return function* () {
+    while (!done) {
+      running ??= make();
+      const step = running.next();
+      if (step.done) { done = true; value = step.value; running = undefined; break; }
+      yield step.value;
+    }
+    return value!;
+  };
 }
 
 /** A value computed on first call, then kept. */

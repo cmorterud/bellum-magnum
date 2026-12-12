@@ -1,6 +1,7 @@
 import { groundHeight, hillHeight, type MapDefinition, type Vec, type Box, type WireSegment } from "./map";
 import { buildTrenchBanks } from "./trench-banks";
-import { lazyMap, once } from "./lazy-map";
+import { lazyMap, mapWork, onceWork } from "./lazy-map";
+import { finish } from "./sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildVerdunForest, verdunWoodland, verdunFlankX, woodlandDensity } from "./verdun-forest";
 import { buildVerdunHill } from "./verdun-relief";
@@ -42,7 +43,7 @@ const flag=(site:keyof typeof verdunSites,id:string,home?:"blue"|"red")=>{const 
 const allSites:Site[]=Object.values(verdunSites);
 
 // Laid out on first use (src/lazy-map.ts).
-const verdun = once(() => {
+const verdun = onceWork(function* () {
 const heights = new Float32Array(width * depth).fill(bankHeight);
 const terrain: NonNullable<MapDefinition["terrain"]> = {
  bankHeight, cellSize:1, columns:width, rows:depth, heights,
@@ -59,6 +60,7 @@ function route(points:Vec[], team:"blue"|"red") {
  }
  terrain.communicationRoutes!.push({team,entrance:points[0],points});
 }
+yield "map";
 for(const team of ["blue","red"] as const) {
  const side=team==="blue"?-1:1;
  for(const role of ["rear","front"] as const) {
@@ -92,13 +94,17 @@ route([{x:45,z:40},{x:35,z:40},{x:35,z:47},{x:27,z:47},{x:27,z:41}],"red");
 terrain.ramps.push({x:22.5,z:41,w:9,d:3,low:0,high:bankHeight,direction:-1});
 // Shift the old home halves as intact trench systems, then excavate the new
 // central relay position. Bake the shared height field after all authoring.
+yield "map";
 for (const r of [...terrain.rectangles, ...terrain.ramps, ...terrain.shelterBays!]) r.x = verdunFlankX(r.x);
+yield "map";
 for (const line of terrain.trenchLines!) for (const section of line.sections) section.x = verdunFlankX(section.x);
+yield "map";
 for (const r of terrain.communicationRoutes!) {
   const points = r.points.map(p => ({...p,x:verdunFlankX(p.x)}));
   r.points = points; r.entrance = points[0];
 }
 dig(0,0,14,12,1.5);
+yield "map";
 for (const side of [-1,1] as const) for (const end of [-1,1]) {
   const z = end < 0 && side > 0 ? -10 : end * 9;
   const points = [{x:side*6,z:end*3},{x:side*10,z:end*3},{x:side*10,z},{x:side*15,z}];
@@ -109,11 +115,13 @@ for (const side of [-1,1] as const) for (const end of [-1,1]) {
   terrain.branchRoutes!.push({team:side<0?"blue":"red",entrance:points[0],points});
   terrain.ramps.push({x:side*18,z,w:6,d:3,low:1.5,high:bankHeight,direction:side});
 }
+yield "map";
 for(const r of terrain.rectangles) for(let row=0;row<depth;row++) for(let col=0;col<width;col++)
   if(Math.abs(col+.5-width/2-r.x)<r.w/2 && Math.abs(row+.5-depth/2-r.z)<r.d/2)
     heights[row*width+col]=r.h;
 // The Souville and Fleury ridges, the Hardaumont spur and the Ravin de la
 // Dame (src/verdun-relief.ts), under everything authored above.
+yield "map";
 terrain.hill=buildVerdunHill(width,depth);
 
 const verdunMap:MapDefinition={
@@ -135,6 +143,7 @@ const add=(id:string,x:number,z:number,w:number,d:number,h:number,kind:Box["kind
  const b:Box={id,x,z,w,d,h,kind};boxes.push(b);return b;
 };
 // Open tops and broken ends permit entry from several directions.
+yield "map";
 for(const flag of allSites.filter(s=>s.id!=="C")) {
  const heavy=flag.id==="E"||flag.id==="K";
  add(`${flag.id}-west`,flag.x-5,flag.z-1,.65,5,heavy?2:1.2,heavy?"concrete":"masonry");
@@ -164,19 +173,24 @@ relay("bags-west",-5,0,.6,2,.75,"sandbag");
 relay("bags-east",5,0,.6,2,.75,"sandbag");
 relay("bags-south-west",-2.5,4.7,3,.65,.7,"sandbag");
 relay("bags-south-east",3.3,4.8,2.1,.65,.65,"sandbag");
+yield "map";
 for (const side of [-1,1]) for (const z of [-14,14])
   add(`relay-approach-${side}-${z}`,side*29,z,2.7,.6,.7,"log");
 // Low broken cover anchors the exposed central route between the tree belts.
+yield "map";
 for(let i=0;i<12;i++) {
  const x=verdunFlankX(-33+(i%6)*12),z=-5+Math.floor(i/6)*14+(i%2)*3;
  if(allSites.some(f=>Math.hypot(x-f.x,z-f.z)<7))continue;
  add(`verdun-central-${i}`,x,z,2.3,.8,.75,i%3?"sandbag":"log");
 }
+yield "map";
 for(let i=0;i<17;i++) terrain.shellScars!.push({x:verdunFlankX(-31+(i%6)*12+(i%2)*2),z:-23+Math.floor(i/6)*19,radiusX:2.6+(i%3)*.5,radiusZ:2.3+(i%4)*.3,depth:.65+(i%3)*.18,rotation:i*.7,irregularity:.13,phase:i*1.4});
+yield "map";
 for (const [x,z] of [[-24,-3],[24,3],[-23,21],[24,-23],[0,-21],[3,22]])
  terrain.shellScars!.push({x,z,radiusX:3.2,radiusZ:2.8,depth:.7,rotation:x*.1,irregularity:.15,phase:z});
 // The ground each flag site's landmark will stand on (src/verdun-landmarks.ts):
 // no later crater cuts into it.
+yield "map";
 const landmarkGround=verdunLandmarkClearings(verdunMap,allSites);
 const onLandmark=(x:number,z:number,r:number)=>landmarkGround.some(g=>rectGap(g,{x,z})<r+1.2);
 // By June 1916 the ground between the lines was a field of overlapping craters.
@@ -231,17 +245,23 @@ const onLandmark=(x:number,z:number,r:number)=>landmarkGround.some(g=>rectGap(g,
   drum++;
  }
 }
+yield "map";
 terrain.banks=buildTrenchBanks(verdunMap);
+yield "map";
 terrain.elevation=buildTrenchElevation(verdunMap);
 // Every shell scar between the front lines is a real bowl, so the water that
 // stands in them pools below the rim (the cuts fade out short of the wire).
+yield "map";
 terrain.relief=buildTrenchRelief(verdunMap,terrain.shellScars!,56);
+yield "map";
 for(const b of [...boxes,...vegetation]) b.baseY=groundHeight(b.x,b.z,verdunMap)-.03+(b.baseY??0);
+yield "map";
 const forest = buildVerdunForest(verdunMap);
 vegetation.push(...forest.filter(b=>b.kind==="tree" || b.kind==="brush"));
 boxes.push(...forest.filter(b=>b.kind!=="tree" && b.kind!=="brush"));
 // One landmark at every flag site, laid after the woods and before the
 // Fleury ruins (which then keep clear of the church tower).
+yield "map";
 const verdunLandmarkBoxes=(()=>{
  const {boxes:placed,missing}=buildVerdunLandmarks(verdunMap,allSites,vegetation);
  if(missing.length)throw Error(`Verdun landmarks found no room at ${missing.join(", ")}`);
@@ -254,6 +274,7 @@ const verdunLandmarkBoxes=(()=>{
 // high enough to crouch behind) and a heap where the house came down; a well
 // ring stands at the old crossroads. Nothing goes within 8 m of the flag, near
 // a sap, ramp, trench or shell scar, or on other cover, so every approach stays open.
+yield "map";
 const fleuryRuins=(()=>{
  const flag=verdunSites.fleury,placed:Box[]=[];
  const hash=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
@@ -298,6 +319,7 @@ const fleuryRuins=(()=>{
   piece(`well-${i}`,well.x+ox,well.z+oz,w,d,.75,"masonry");
  return placed;
 })();
+yield "map";
 for(const line of terrain.trenchLines!) for(const s of line.sections) for(const side of [-1,1])
  for(let z=s.z-s.length/2+1;z<s.z+s.length/2;z+=2) {
   const x=s.x+side*1.15;
@@ -312,6 +334,7 @@ for(const line of terrain.trenchLines!) for(const s of line.sections) for(const 
 const wireBelts: WireSegment[] = [];
 const near = (b: {x:number;z:number;w:number;d:number}, x: number, z: number, w: number, d: number, margin: number) =>
  Math.abs(b.x - x) < (b.w + w) / 2 + margin && Math.abs(b.z - z) < (b.d + d) / 2 + margin;
+yield "map";
 for (const line of terrain.trenchLines!) {
  if (line.role !== "front") continue;
  const side = line.team === "blue" ? -1 : 1;
@@ -336,18 +359,21 @@ verdunMap.wireBelts = wireBelts;
 verdunMap.noMansLand = { width: 112, scarPonds: true };
 
 // Fine local waypoints connect narrow ruin entrances to the coarse field graph.
+yield "map";
 for(const flag of allSites) for(let x=-8;x<=8;x+=2) for(let z=-8;z<=8;z+=2) verdunMap.navigationPoints!.push({x:flag.x+x,z:flag.z+z});
 
+yield "map";
 for(const r of terrain.branchRoutes!) for(const point of r.points) verdunMap.navigationPoints!.push({...point});
+yield "map";
 for(const r of terrain.ramps.filter(r=>r.low===1.5))
  for(const x of [r.x-r.w/2,r.x,r.x+r.w/2]) verdunMap.navigationPoints!.push({x,z:r.z});
 return { verdunMap, verdunLandmarkBoxes, fleuryRuins };
 });
-export const verdunMap: MapDefinition = lazyMap({ id: "verdun", name: "Verdun sector" }, () => verdun().verdunMap);
+export const verdunMap: MapDefinition = lazyMap({ id: "verdun", name: "Verdun sector" }, function* () { return (yield* verdun()).verdunMap; });
 // One landmark at every flag site.
-export const verdunLandmarkBoxes = () => verdun().verdunLandmarkBoxes;
+export const verdunLandmarkBoxes = () => finish(verdun()).verdunLandmarkBoxes;
 // Fleury's wall stumps and rubble heaps.
-export const fleuryRuins = () => verdun().fleuryRuins;
+export const fleuryRuins = () => finish(verdun()).fleuryRuins;
 
 // Verdun as it opens by default: attack and defend (?mode=domination for the
 // seven flags end to end, ?mode=ctf for the raids). Fleury, 23 June 1916:
@@ -360,7 +386,9 @@ export const fleuryRuins = () => verdun().fleuryRuins;
 // in its support trench and may file up to the front trench before the
 // whistle; as each phase falls it comes up into the ground just won and France
 // falls back behind the next.
-export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "Verdun sector" }, () => ({
+export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "Verdun sector" }, function* () {
+  yield* mapWork(verdunMap);
+  return {
   ...verdunMap,
   // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md):
   // measured at 19 attacker wins of 36 against itself, with next to no hitches.
@@ -399,4 +427,5 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
     // Domination and capture the flag play the seven flags end to end.
     even: () => verdunMap,
   },
-}));
+};
+});

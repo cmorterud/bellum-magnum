@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { builtMaps, lazyMap, mapPending } from "./lazy-map";
+import { builtMaps, lazyMap, mapPending, onceWork, prepareMap } from "./lazy-map";
 import type { MapDefinition } from "./map";
+import { finish } from "./sliced-work";
 // This file checks what stays unbuilt (src/test-setup.ts).
 (globalThis as { keepMapsLazy?: boolean }).keepMapsLazy = true;
 
@@ -37,6 +38,36 @@ describe("lazyMap", () => {
   it("refuses a head that does not match the built map", () => {
     const map = lazyMap({ id: "verdun", name: "Wrong" }, plain);
     expect(() => map.width).toThrow(/head/);
+  });
+});
+
+describe("sliced builds", () => {
+  const sliced = (log: string[]) => function* () { log.push("start"); yield "half"; log.push("end"); return plain(); };
+  it("prepareMap builds a job in slices, then reads are plain", async () => {
+    const log: string[] = [];
+    const map = lazyMap({ id: "verdun", name: "Test" }, sliced(log));
+    await prepareMap(map, { budgetMs: 0 });
+    expect(log).toEqual(["start", "end"]);
+    expect(mapPending(map)).toBe(false);
+    expect(map.width).toBe(10);
+  });
+  it("a read part-way through finishes the same run", async () => {
+    const log: string[] = [];
+    const map = lazyMap({ id: "verdun", name: "Test" }, sliced(log));
+    const preparing = prepareMap(map, { budgetMs: 0, pause: () => Promise.resolve() });
+    expect(map.depth).toBe(20);
+    await preparing;
+    expect(log).toEqual(["start", "end"]);
+  });
+  it("onceWork runs its job once for every caller", () => {
+    let runs = 0;
+    const shared = onceWork(function* () { runs++; yield; return 7; });
+    const a = shared();
+    a.next();
+    expect(finish(shared())).toBe(7);
+    expect(a.next()).toEqual({ done: true, value: 7 });
+    expect(finish(shared())).toBe(7);
+    expect(runs).toBe(1);
   });
 });
 

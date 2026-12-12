@@ -59,6 +59,7 @@ import { LandingShowcase, showcaseRefusal } from "./showcase";
 import { MatchIntro, facingYaw, fortPlanSVG, introRules, introText, introTitleHTML, planIntro, standToSeconds, type IntroHome } from "./match-intro";
 import { arrangeLandingPage } from "./landing-page";
 import { heroPitch, lastMapKey } from "./landing-shell";
+import { prepareMap } from "./lazy-map";
 import { LandingSoundscape } from "./landing-sound";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
@@ -439,6 +440,10 @@ const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
 // battle, with the zero hour barrage and the match intro over it.
 const chosenMap = coopMode ? coopMapFor(requestedMap) ?? defaultCoopMap : [...battlefields, industrialMap].find(battlefield => battlefield.id === requestedMap) ?? springOffensiveMap;
+// Lay the battlefield out in short slices before anything reads it, so the
+// landing hero boot.ts painted (src/landing-shell.ts) stays live meanwhile:
+// nothing on the page waits on a map being built.
+await prepareMap(chosenMap, params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow map step: ${chosenMap.id} ${stage} ${ms.toFixed(0)} ms`) } : {});
 // ?mode=ctf plays capture the flag on a map that lays it out, and
 // ?mode=domination plain domination on a map that plans an attack
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
