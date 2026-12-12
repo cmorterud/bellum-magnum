@@ -39,7 +39,7 @@ function duel() {
 const swings = (e: Event[]) =>
   e.filter((e) => e.type === "melee" && e.phase === "start");
 
-it("winds up, damages once, blocks other actions, honors held input and recovery, then counts a kill normally", () => {
+it("winds up, kills with one clean thrust to the body, blocks other actions, honors held input and recovery", () => {
   const { g, p, q } = duel();
   const events: Event[] = [];
   const ammo = p.ammo;
@@ -54,20 +54,31 @@ it("winds up, damages once, blocks other actions, honors held input and recovery
     events.push(...g.events);
   }
   expect(swings(events)).toHaveLength(1);
-  expect(q.hp).toBe(35);
   expect(
     events.filter((e) => e.type === "melee" && e.phase === "strike"),
-  ).toMatchObject([{ tick: 8, damage: 65, target: q.id, killed: false }]);
+  ).toMatchObject([{ tick: 8, damage: 100, target: q.id, killed: true, zone: "body" }]);
+  expect(q.hp).toBeLessThanOrEqual(0);
   expect(p.ammo).toBe(ammo);
   expect(p.grenades).toBe(3);
-  expect(q.staggerUntil).toBe(17);
-  g.step(idle());
-  g.step({ ...idle(), melee: true });
-  for (let i = 0; i < 7; i++) g.step(idle());
-  expect(q.hp).toBe(0);
   expect(p.kills).toBe(1);
   expect(q.deaths).toBe(1);
   expect(g.scores.blue).toBe(0); // Domination/sector kills do not grant points.
+});
+
+it("does limb damage when only a limb is in clear reach past cover", () => {
+  const { g, p, q } = duel();
+  const torsoY = q.y + 1.1;
+  const ray = g.collision.ray.bind(g.collision);
+  // A parapet hides the torso; the head and legs stay in clear reach.
+  g.collision.ray = (a, b) => (Math.abs(b.y - torsoY) < 0.05 ? 0.5 : ray(a, b));
+  const events: Event[] = [];
+  for (let i = 0; i < 12; i++) {
+    g.step({ ...idle(), melee: i === 0 });
+    events.push(...g.events);
+  }
+  expect(events.find((e) => e.type === "melee" && e.phase === "strike")).toMatchObject({ damage: 65, zone: "limb", killed: false });
+  expect(q.hp).toBe(35);
+  expect(q.staggerUntil).toBe(17);
 });
 
 it("checks range, facing, height, cover, allies and spawn protection at the strike rather than locking on at input", () => {
@@ -438,4 +449,27 @@ it("lets the player look well down at a man in a trench during a thrust", () => 
   g.step({ ...idle(), melee: true, pitch: -0.9 });
   g.step({ ...idle(), pitch: -0.9 });
   expect(p.pitch).toBeCloseTo(-0.6);
+});
+
+it("steps a player's thrust onto an enemy off the crosshair and short of reach, and a thrust into air costs a longer recovery", () => {
+  const { g, p, q } = duel();
+  g.collision.move = (pos, step) => ({ x: pos.x + step.x, z: pos.z + step.z });
+  Object.assign(q, { x: 1.2, z: -2.4 }); // 2.7 m out, 0.46 rad off the crosshair
+  const events: Event[] = [];
+  for (let i = 0; i < 12; i++) {
+    g.step({ ...idle(), melee: i === 0 });
+    events.push(...g.events);
+  }
+  expect(events.find((e) => e.type === "melee" && e.phase === "strike")).toMatchObject({ target: q.id, killed: true });
+  const gap = Math.hypot(q.x - p.x, q.z - p.z);
+  expect(gap).toBeLessThan(1.8);
+  expect(gap).toBeGreaterThan(0.9);
+  const air = duel();
+  air.q.z = -6;
+  air.g.collision.move = (pos, step) => ({ x: pos.x + step.x, z: pos.z + step.z });
+  air.g.step({ ...idle(), melee: true });
+  for (let i = 0; i < 8; i++) air.g.step(idle());
+  expect(air.p.melee?.whiff).toBe(true);
+  expect(air.p.z).toBeLessThan(-0.3); // carried forward into air
+  expect(air.p.nextMelee - air.p.melee!.startTick).toBe(meleeRules.bayonet.duration + meleeRules.bayonet.rest + meleeRules.whiffRest);
 });

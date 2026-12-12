@@ -89,7 +89,8 @@ import { periscopeLift, periscopeRaised, periscopeRules } from "./periscope";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "./environment-surface";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
-import { meleePose } from "./melee";
+import { lungeTarget, meleePose } from "./melee";
+import { bladeView, heldTick, presentToward } from "./blade-view";
 import { meleeBody, parryFlinch } from "./melee-pose";
 import { characterGeometry, type CharacterShape } from "./character-geometry";
 import { kitOccluders, kitShade, shadedFigureShapes } from "./figure-geometry";
@@ -382,7 +383,9 @@ type FirstPersonRig = Pick<SoldierRig,
   // Holding a flag staff this frame, and its sway (src/flag-carry.ts).
   flagStaff?: boolean; flagBob?: [number, number];
   // Tick the weapon has been held still since (src/grip-shift.ts).
-  gripSince?: number };
+  gripSince?: number;
+  // 0..1 toward the presented bayonet (src/blade-view.ts).
+  blade?: number };
 // Where a clip reload holds the rifle in the first-person view, as offsets
 // from the hip position (metres) and angles (degrees) while the hands work.
 // Degrees the planted hands tip down from the line of sight.
@@ -5527,7 +5530,13 @@ export class Renderer implements CollisionWorld {
     // the frame where the clip work can't be seen.
     const present = loading?.plan ? loading.lower : 0;
     const lower = (loading?.lower ?? 0) - present;
-    const melee = p.melee ? meleePose(p.melee, tick) : null;
+    const melee = p.melee ? meleePose(p.melee, heldTick(p.melee, tick)) : null;
+    // The bayonet comes into view when a lunge would find a man, or a thrust starts.
+    const game = this.activeGame;
+    const bladeWanted = p.weapon === "serviceRifle" && p.hp > 0 && ((!!p.melee && p.melee.kind !== "charge") ||
+      (!p.melee && !p.command.aim && !p.reloadAt && !throwing && !!game && game.humanPlayerIds.includes(p.id) && !!lungeTarget(game, game.players[p.id] ?? p)));
+    rig.blade = presentToward(rig.blade ?? 0, bladeWanted ? 1 : 0, dt);
+    const blade = bladeView(p.melee, tick, (rig.blade ?? 0) * (1 - rig.ads), melee?.thrust ?? 0);
     const throwLower = throwing?.lower ?? 0;
     const sway = (1-rig.ads)*Math.sin(source.phase)*source.motion*.008;
     // The weapon's own kick: driven back, muzzle up, rolled, and for automatic
@@ -5547,6 +5556,13 @@ export class Renderer implements CollisionWorld {
       10 * lower + present * viewClipPose.yaw + charge.side + kick * feel.buzz * buzz * 0.9,
       20*change.lower -28 * lower + present * viewClipPose.roll - sprint * 18 - charge.ready * 5 + charge.side * 1.2 + kick * feel.roll * buzz,
     );
+    if (blade.x || blade.y || blade.z || blade.pitch || blade.roll) {
+      const at = rig.rifle.getLocalPosition();
+      rig.rifle.setLocalPosition(at.x + blade.x, at.y + blade.y, at.z + blade.z);
+      rig.rifle.rotateLocal(blade.pitch, blade.yaw, blade.roll);
+    }
+    if (blade.eyePush) this.camera.translateLocal(0, 0, -blade.eyePush);
+    if (blade.eyePitch || blade.eyeRoll) this.camera.rotateLocal(blade.eyePitch, 0, blade.eyeRoll);
     // Weight: the weapon trails fast turns, carries on when a run stops, and
     // the eye and weapon dip on landing (presentation only; gone in the sights).
     const weight = stepViewWeight(rig.weight ??= viewWeight(), {
@@ -5584,9 +5600,12 @@ export class Renderer implements CollisionWorld {
     if(toggle)toggle.setLocalRotation((source.bolt.findByName("Luger toggle front link") as pc.Entity).getLocalRotation());
     rig.reloadMagazine.setLocalScale(source.reloadMagazine.getLocalScale());
     this.showViewClips(rig, source, loading);
-    rig.arms[0].shoulder.setLocalPosition(-0.22, -0.3, -0.12 + rig.pullback);
+    // A thrust drives the shoulders forward with the rifle (the body lunges),
+    // so both hands stay on it at full stretch.
+    const lunge = blade.shoulders;
+    rig.arms[0].shoulder.setLocalPosition(-0.22, -0.3, -0.12 + rig.pullback - lunge);
     // A throw or a raised fist leaves the rifle: that arm stays out of a wall's pull-back.
-    rig.arms[1].shoulder.setLocalPosition(0.24, -0.3, -0.1 + (throwing ? 0 : rig.pullback * (1 - lift)));
+    rig.arms[1].shoulder.setLocalPosition(0.24, -0.3, -0.1 + (throwing ? 0 : rig.pullback * (1 - lift)) - lunge);
     // Now and then a hand loosens and settles again (src/grip-shift.ts).
     const gripStill = source.motion < .05 && !loading && !throwing && !melee && !charge.ready && !change.active && !lift
       && tick - p.lastShotAt > 30 && !boltMotion(p, tick) && p.weapon !== "flamethrower";
