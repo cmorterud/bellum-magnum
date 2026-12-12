@@ -1568,3 +1568,16 @@ b.behind, span.behind { color: #e0907e; }
   background: #ffffff14;
 }
 #training-action .training-sergeant { display: block; font-style: italic; color: #e8dfc2; max-width: 46ch; margin: 2px auto 4px; }
+/* The player's own death (src/death-sequence.ts): the edges close in, red at
+   the moment of the hit and black after; the death card waits for the fall. */
+#death-veil {
+  --death-red: 0;
+  --death-dark: 0;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 18%, rgb(70 6 4 / calc(var(--death-red) * 0.9)) 100%),
+    radial-gradient(ellipse at center, transparent 10%, rgb(4 3 2 / calc(var(--death-dark) * .55)) 55%, rgb(2 1 1 / calc(var(--death-dark) * .97)) 100%);
+}
+.death-card { opacity: var(--death-card, 1); }

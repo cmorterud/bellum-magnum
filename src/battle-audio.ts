@@ -1302,6 +1302,63 @@ export class BattleAudio {
     this.voices.set(stop, 2);
     this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
   }
+  // The player's own death (src/death-sequence.ts), heard inside the head so
+  // the world's muffling never dulls it. A heartbeat: a low "lub" and a
+  // softer "dub" a fifth of a second later, each a falling sine thump.
+  heartbeat(volume = 0.32) {
+    this.innerThumps([[0, 62, 38, 0.11, 1], [0.19, 54, 34, 0.09, 0.62]], volume, 0);
+  }
+  // The body hitting the ground: a dull thump with a scuff of earth.
+  bodyFall(volume = 0.4) {
+    this.innerThumps([[0, 88, 42, 0.16, 1], [0.07, 70, 40, 0.12, 0.45]], volume, 0.5);
+  }
+  private innerThumps(beats: [number, number, number, number, number][], volume: number, scuff: number) {
+    if (!this.running || this.voices.size >= 40) return;
+    const c = this.context, now = c.currentTime;
+    const out = c.createGain();
+    out.gain.value = volume;
+    out.connect(this.master);
+    const parts: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [out], ends: number[] = [];
+    for (const [at, from, to, length, level] of beats) {
+      const o = c.createOscillator(), g = c.createGain(), start = now + at;
+      o.type = "sine";
+      o.frequency.setValueAtTime(from, start);
+      o.frequency.exponentialRampToValueAtTime(to, start + length);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(level, start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      o.connect(g).connect(out);
+      o.start(start);
+      o.stop(start + length + 0.02);
+      parts.push(o);
+      nodes.push(g);
+      ends.push(at + length);
+    }
+    if (scuff > 0) {
+      const dirt = c.createBufferSource(), band = c.createBiquadFilter(), g = c.createGain();
+      dirt.buffer = this.noise;
+      band.type = "lowpass";
+      band.frequency.value = 900;
+      g.gain.setValueAtTime(scuff, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      dirt.connect(band).connect(g).connect(out);
+      dirt.start(now, Math.random() * 6, 0.24);
+      parts.push(dirt);
+      nodes.push(band, g);
+      ends.push(0.24);
+    }
+    let cleaned = false;
+    const stop = () => {
+      if (cleaned) return;
+      cleaned = true;
+      for (const p of parts) { p.onended = null; try { p.stop(); } catch { /* already stopped */ } p.disconnect(); }
+      for (const n of nodes) n.disconnect();
+      this.voices.delete(stop);
+    };
+    parts[ends.indexOf(Math.max(...ends))].onended = stop;
+    this.voices.set(stop, 2);
+    this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
+  }
   tone(freq: number, length = 0.08, volume = 0.04) {
     if (!this.running || this.voices.size >= 40) return;
     const c = this.context,
