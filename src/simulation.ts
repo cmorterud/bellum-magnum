@@ -121,6 +121,7 @@ import { hillHeight,
   type MapDefinition,
   trenchGround,
   swimmingAt,
+  canalDepthInto,
   walkWork,
 } from "./map";
 import {
@@ -308,10 +309,12 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   // files up to the launch points along its front trench instead, ready to
   // go over in waves at the whistle (src/assault.ts).
   if (g.offensive?.attacker === p.team && positions?.length) {
-    // Men already across fight along the enemy trench to the next flag, and
-    // once the side deploys across (a later phase) nobody waits to go over.
+    // Men already across fight along the enemy trench to the next flag. A man
+    // still on the home side when the side starts deploying across (he
+    // spawned a moment before the phase fell) goes to a launch point like any
+    // other: no walking route crosses, and without one he stood in the rear
+    // trench for the rest of his life.
     if ((p.team === "blue" ? p.x : -p.x) > 0) return undefined;
-    if ((p.team === "blue" ? 1 : -1) * teamSpawn(g, p.team).x > 0) return undefined;
     const front = g.map.terrain!.trenchLines?.find((l) => l.team === p.team && l.role === "front");
     if (!front?.sections.length) return undefined;
     // Eight men to a launch point, the points those facing the flags under
@@ -3523,6 +3526,7 @@ export function routesJoin(a: Vec, goals: readonly Vec[], map: MapDefinition): b
   const component = navigationComponents(available);
   return goals.some((b) => { const to = rememberedClosest(available, map, b); return to !== undefined && component[to] === component[from]; });
 }
+export const routeTrimReach = 30;
 export function pathfind(
   a: Vec,
   b: Vec,
@@ -3549,7 +3553,9 @@ export function pathfind(
   // A metre swum costs a planner several walked (src/swimming.ts).
   const swim = map.canal ? (u: Vec, v: Vec) => {
     const x = (u.x + v.x) / 2, z = (u.z + v.z) / 2;
-    return swimmingAt(x, z, groundHeight(x, z, map), map) ? dist(u, v) * (swimRules.routeCost - 1) : 0;
+    // The canal's baked field first: off the water no ground height is needed
+    // (it was a fifth of all bot time at Nimy, for edges nowhere near the canal).
+    return canalDepthInto(x, z, map) > -0.5 && swimmingAt(x, z, groundHeight(x, z, map), map) ? dist(u, v) * (swimRules.routeCost - 1) : 0;
   } : undefined;
   // Bots' searches (the deferred ones) open at most botWorkRules.searchNodes
   // nodes. One cut short leads toward the goal as far as it got, and the
@@ -3564,7 +3570,13 @@ export function pathfind(
   const route: Vec[] = found.map((i) => nodes[i]);
   if (!searchWork.cut) route.push({ ...b });
   // Do not walk back to a nearby lattice anchor when the next one is clear.
-  while (route.length > 1 && walkSegment(a, route[1], map)) route.shift();
+  // Only anchors within `routeTrimReach`: each test walks the whole line from
+  // `a` again, so on open ground with the route in view for 100 m this loop
+  // alone took up to 32,000 ground samples in one decision (Nimy, capture the
+  // flag). The walker asks again long before it gets that far.
+  // The first anchor is always tested, however far the next lies: it may be
+  // behind the walker.
+  for (let first = true; route.length > 1 && (first || dist(a, route[1]) <= routeTrimReach) && walkSegment(a, route[1], map); first = false) route.shift();
   return route;
 }
 export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
