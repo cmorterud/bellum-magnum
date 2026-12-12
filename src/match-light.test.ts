@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { lookFor, mapLooks } from "./map-look";
-import { matchLight, sunProgress } from "./match-light";
+import { fogAloft, fogLiftProgress, matchLight, sunProgress } from "./match-light";
 import { gatherMud, mudCover, mudLook } from "./uniform-mud";
 import { rainIntensity, showerRules } from "./weather";
 
@@ -76,5 +76,23 @@ describe("mud on uniforms", () => {
   test("chalk on Spring Offensive, none in the Zeppelin", () => {
     expect(mudLook({ id: "spring-offensive" })!.color).not.toBe(mudLook({ id: "trenches" })!.color);
     expect(gatherMud(0, 100, { id: "zeppelin" }, 1, 1)).toBe(0);
+  });
+});
+
+describe("fogLiftProgress", () => {
+  const lift = { seconds: 180 };
+  test("follows the clock for the player's own view", () => {
+    expect(fogLiftProgress(lift, 0)).toBe(0);
+    expect(fogLiftProgress(lift, 90)).toBeCloseTo(0.5);
+    expect(fogLiftProgress(lift, 400)).toBe(1);
+  });
+  test("lifts the fog for a filmed camera high over the field, and gives it back on the drop", () => {
+    expect(fogLiftProgress(lift, 0, fogAloft.full + 10)).toBe(1);
+    expect(fogLiftProgress(lift, 0, 1.6)).toBe(0);
+    const mid = fogLiftProgress(lift, 0, (fogAloft.from + fogAloft.full) / 2);
+    expect(mid).toBeGreaterThan(0.3);
+    expect(mid).toBeLessThan(0.7);
+    // Never thicker than the clock has it.
+    expect(fogLiftProgress(lift, 170, 1.6)).toBeCloseTo(fogLiftProgress(lift, 170));
   });
 });
