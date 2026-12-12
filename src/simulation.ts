@@ -154,8 +154,9 @@ import type { HitHistory, HitPose } from "./lag-compensation";
 import {
   advanceTactics, audible, checkCorners, collapseEscape, createTactics, dangerCost, formUp, grenadeCommand, heard, listen,
   observeTactics, overwatchHold, reloadCallout, reportContact, squadContact, squadObjective, stackAtDoor,
-  suppressiveFire, squadFeatures, threatScore, type CalloutLine, type Tactics,
+  suppressiveFire, squadFeatures, squadOf, threatScore, type CalloutLine, type Tactics,
 } from "./squads";
+import { flankPoint, flankUnreachable } from "./hive-section";
 import {
   advanceCharges, chargeCommand, chargeRules, charging, createChargeState, observeCharges, blowWhistle, startLoneCharge,
   type ChargeEvent, type ChargeState, type Shaken, type SoldierCharge,
@@ -3775,7 +3776,13 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     else if (station) p.path = pathfind(p, station, g.map, true);
     else if (ordered !== undefined) {
       p.objective = ordered;
-      if (usesVillageTactics(g.map))
+      // The flank party of a squad on its fix-and-flank drill walks round to
+      // the side of the flag first (src/hive-section.ts).
+      const round = g.ctf ? null : flankPoint(g, p, squadOf(g, p));
+      const way = round ? pathfind(p, round, g.map, true, dangerCost(g, p.team)) : [];
+      if (round && !way.length) flankUnreachable(p, squadOf(g, p));
+      if (way.length) p.path = way;
+      else if (usesVillageTactics(g.map))
         planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
     } else {

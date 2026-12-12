@@ -23,6 +23,7 @@ import { flagsToTake, objectiveOpen } from "./offensive";
 import { beliefWeight, type SidePicture } from "./hive-picture";
 import type { Game, Soldier, Team } from "./simulation";
 import type { Squad } from "./squads";
+import { flankUnderWay, leadSection } from "./hive-section";
 
 export const commandRules = {
   // Strength within this of a flag bears on it.
@@ -241,7 +242,11 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     let stuck = 0;
     for (const u of free()) {
       const old = board.missions[u.s.id];
-      if (!old || (old.kind !== "assault" && old.kind !== "fix") || g.tick - old.on >= commandRules.stickTicks) continue;
+      if (!old || (old.kind !== "assault" && old.kind !== "fix")) continue;
+      // A squad whose flank party is still on its way round keeps the flag
+      // for as long again: the walk round is the longer one.
+      const round = flankUnderWay(g, u.s, old.flag);
+      if (g.tick - old.on >= commandRules.stickTicks * (round ? 2 : 1)) continue;
       const flag = targets.find((f) => f.i === old.flag);
       if (!flag) continue;
       give(u, flag === main ? "assault" : "fix", flag.i);
@@ -280,6 +285,8 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     if (massed) u.s.assault ??= g.tick;
     else u.s.assault = null;
   }
+  // Each squad's leader turns its mission into a drill (src/hive-section.ts).
+  for (const u of units) if (u.n) leadSection(g, u.s, missions[u.s.id], u.at);
   board.missions = missions;
   board.plannedAt = g.tick;
   return true;
