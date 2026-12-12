@@ -117,14 +117,18 @@ export const supportsCtf = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layou
 // map's sectors so everything that reads objectives (labels, the minimap,
 // rings and the squad planner) sees them; Game.scoring "ctf" keeps the
 // domination capture rule off them.
-export function ctfMap(map: MapDefinition): MapDefinition {
+// `brain` is the battlefield's choice for this mode (MapDefinition.modeBrain):
+// it is read from the map the mode is asked of, since the even layout the
+// mode is played on is another map.
+export function ctfMap(map: MapDefinition, brain = map.modeBrain?.ctf): MapDefinition {
   const layout = ctfLayout(map);
   if (!layout) return map;
   // Capture the flag is played on the battlefield's even layout, where it has one.
-  if (map.offensive?.even) return ctfMap(map.offensive.even());
-  const { offensive: _, botBrain: _brain, ...rest } = map;
+  if (map.offensive?.even) return ctfMap(map.offensive.even(), brain);
+  const { offensive: _, botBrain: _brain, modeBrain: _modes, ...rest } = map;
   return {
     ...rest,
+    ...(brain ? { botBrain: brain } : {}),
     spawn: layout.spawn ?? rest.spawn,
     scoring: "ctf",
     sectors: layout.pickups.map(({ id, team, name, x, z }) => ({ id, name, x, z, home: team })),

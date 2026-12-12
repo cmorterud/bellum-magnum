@@ -6,11 +6,11 @@ import { Game, TestCollision, botSettingsFor } from "./simulation";
 // Flagging a map changes how the live game plays there, so this list is
 // changed on purpose, with the map's scorecard in hand (docs/BOT_BRAIN.md).
 const onHive: Record<string, string[]> = {
-  verdun: ["default", "domination"],
-  village: ["default"],
+  verdun: ["default", "domination", "ctf"],
+  village: ["default", "domination", "ctf"],
   gallipoli: ["default", "domination"],
-  "spring-offensive": ["default", "domination"],
-  trenches: ["domination"],
+  "spring-offensive": ["default", "domination", "ctf"],
+  trenches: ["default", "domination", "ctf"],
   "night-raid": ["default"],
   headland: ["default"],
 };
@@ -32,6 +32,7 @@ test("a flagged map starts both sides on the hive brain at every level, and a ma
   const brains = (m: typeof spring) => Object.fromEntries(battleModes(m).map((mode) => [mode.id, botSettingsFor(mode.map).brain]));
   expect(brains({ ...spring, botBrain: "hive", modeBrain: undefined })).toEqual({ default: "hive", domination: "legacy", ctf: "legacy" });
   expect(brains({ ...spring, botBrain: "legacy", modeBrain: { domination: "hive" } })).toEqual({ default: "legacy", domination: "hive", ctf: "legacy" });
+  expect(brains({ ...spring, botBrain: "legacy", modeBrain: { ctf: "hive" } })).toEqual({ default: "legacy", domination: "legacy", ctf: "hive" });
   const options = { map, teamSize: 8, humanPlayerIds: [], ambientArtillery: false };
   const g = new Game(new TestCollision(map), true, 9000, 7, undefined, options);
   expect([g.settingsOf("blue").brain, g.settingsOf("red").brain]).toEqual(["hive", "hive"]);
