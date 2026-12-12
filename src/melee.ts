@@ -21,8 +21,7 @@ export interface MeleeAttack {
 export const meleeRules = {
   // A clean thrust to the body kills; one that only finds a limb past cover
   // does `limbDamage` (Cody, 2026-12-12).
-  // Bots keep the old 65 (`botDamage`) until their own close-combat pass.
-  bayonet: { reach: 1.8, damage: 100, limbDamage: 65, botDamage: 65, windup: 7, duration: 24, rest: 8 },
+  bayonet: { reach: 1.8, damage: 100, limbDamage: 65, windup: 7, duration: 24, rest: 8 },
   charge: { reach: 1.9, damage: 100, limbDamage: 100, windup: 12, duration: 42, rest: 18 },
   butt: { reach: 1.25, damage: 45, limbDamage: 45, windup: 8, duration: 27, rest: 9 },
   halfAngle: 0.48,
@@ -41,19 +40,23 @@ export const meleeRules = {
   // `halfAngle` of the run draws the final lunge by itself: the charger
   // turns onto him at `turn` and surges at `surge`. A charge that ends
   // without striking anyone stumbles to a stop over `stumbleTicks`.
-  // Bots keep the old 6.8 m/s open-ended run until their own pass.
+  // Bots run their charge a little slower (`botSpeed`) so a machine gun in
+  // the open can still break a bot line; they share the rest.
   rush: { speed: 7.6, botSpeed: 6.8, maxTicks: 120, range: 2.6, halfAngle: 0.6, turn: 0.15, surge: 8.2, stumbleTicks: 15 },
   // Turning while committed, in radians a tick. A thrust follows the mouse
   // briskly; a fresh charge steers well and stiffens as it gathers speed
   // over `chargeSettle` ticks; a charge that has struck staggers on.
-  // Bots keep the old stiff charge (`bot`) until their own close-combat pass.
-  turn: { thrust: 0.1, chargeStart: 0.09, chargeFull: 0.05, recovery: 0.03, chargeSettle: 30, bot: 0.03 },
+  turn: { thrust: 0.1, chargeStart: 0.09, chargeFull: 0.05, recovery: 0.03, chargeSettle: 30 },
   // Up and down look stays open enough to stab a man in a trench below.
   pitch: 0.6,
   // Once sprinting forward this fast, V starts a charge rather than a thrust.
-  // Charging bots still wait for a full sprint before levelling bayonets.
   chargeSpeed: 2.5,
-  botChargeSpeed: 5.5,
+  // A bot sidesteps a thrust or charge it sees coming at it, this often by
+  // difficulty, from within `sidestepRange` (bayonet plan PR 6).
+  sidestep: { recruit: 0.15, regular: 0.35, veteran: 0.55 } as Record<string, number>,
+  sidestepRange: 3.2,
+  // An unloaded bot braces against a charge running at him from this close.
+  braceRange: 10,
 };
 const location = (p: Soldier) => ({
   x: p.x,
@@ -111,7 +114,7 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
     yaw: p.yaw,
     struck: false,
   };
-  if (kind !== "charge" && g.humanPlayerIds.includes(p.id)) {
+  if (kind !== "charge") {
     const lock = lungeTarget(g, p);
     if (lock) p.melee.lock = lock.id;
   }
@@ -153,7 +156,7 @@ function rushTarget(g: Game, p: Soldier, yaw: number) {
 
 // A player's charge that ended without striking anyone: he stumbles to a stop.
 function stumble(g: Game, p: Soldier) {
-  if (!g.humanPlayerIds.includes(p.id) || p.hp <= 0) return;
+  if (p.hp <= 0) return;
   p.staggerUntil = Math.max(p.staggerUntil, g.tick + meleeRules.rush.stumbleTicks);
 }
 
@@ -208,8 +211,6 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   const rate =
     a.kind !== "charge"
       ? turn.thrust
-      : !g.humanPlayerIds.includes(p.id)
-        ? turn.bot
       : a.struck
         ? turn.recovery
         : turn.chargeStart +
@@ -220,8 +221,7 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   c.pitch = Math.max(-meleeRules.pitch, Math.min(meleeRules.pitch, c.pitch));
   c.fire = c.reload = c.grenade = c.smoke = c.mantle = c.aim = false;
   c.crouch = p.crouched;
-  const human = g.humanPlayerIds.includes(p.id);
-  if (a.kind !== "charge" && human && !a.struck) {
+  if (a.kind !== "charge" && !a.struck) {
     const rules = meleeRules.lunge;
     const lock = a.lock !== undefined ? g.players.find((q) => q.id === a.lock) : undefined;
     const at = lock && lungeOpen(g, p, lock) ? seenBy(g, p)(lock) : undefined;
@@ -244,15 +244,15 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   if (a.kind !== "charge" && a.whiff) return 1.2;
   if (a.kind === "charge" && !a.struck) {
     const rush = meleeRules.rush;
-    if (!c.sprint || forwardIntent < 0.65 || (human && g.tick - a.startTick >= rush.maxTicks)) {
+    if (!c.sprint || forwardIntent < 0.65 || g.tick - a.startTick >= rush.maxTicks) {
       cancelMelee(g, p);
       stumble(g, p);
       return 1.4;
     }
     a.sweepFrom = location(p);
-    let speed = human ? rush.speed : rush.botSpeed;
+    let speed = g.humanPlayerIds.includes(p.id) ? rush.speed : rush.botSpeed;
     // The final lunge draws itself onto the man in front.
-    const prey = human ? rushTarget(g, p, a.yaw) : undefined;
+    const prey = rushTarget(g, p, a.yaw);
     if (prey) {
       a.yaw = turnToward(a.yaw, bearingTo(p, prey), rush.turn);
       c.yaw = a.yaw;
@@ -378,11 +378,8 @@ export function advanceMelee(
       g.tick >= target.protectedUntil;
     const zone = landed ? strikeZone(g, p, target!, a.kind) : undefined;
     const rule = meleeRules[a.kind];
-    const body = "botDamage" in rule && !g.humanPlayerIds.includes(p.id) ? rule.botDamage : rule.damage;
-    const amount = zone === "body" ? body : zone === "limb" ? Math.min(body, rule.limbDamage) : 0;
-    // Bots keep the old recovery and stagger until their own pass.
-    const human = g.humanPlayerIds.includes(p.id);
-    if (!target && a.kind !== "charge" && human) {
+    const amount = zone === "body" ? rule.damage : zone === "limb" ? rule.limbDamage : 0;
+    if (!target && a.kind !== "charge") {
       a.whiff = true;
       p.nextMelee += meleeRules.whiffRest;
     }
@@ -390,7 +387,7 @@ export function advanceMelee(
       a.landed = true;
       cancelMelee(g, target);
       target.staggerAt = g.tick;
-      target.staggerUntil = g.tick + (a.kind === "butt" && human ? meleeRules.buttStaggerTicks : meleeRules.staggerTicks);
+      target.staggerUntil = g.tick + (a.kind === "butt" ? meleeRules.buttStaggerTicks : meleeRules.staggerTicks);
       damage(target, amount, p.id, p.team, a.kind);
     }
     g.emit({
@@ -421,14 +418,71 @@ function strikeZone(g: Game, p: Soldier, q: Soldier, kind: MeleeKind): "body" | 
     : "limb";
 }
 
+// A bot that sees a thrust or a charge coming at it may step aside: once per
+// attack, decided by its side's difficulty, it sprints across the line of
+// the blade while it is still winding up or running in.
+function sidestep(g: Game, p: Soldier, c: Command) {
+  if (p.melee || p.mountedGun !== undefined || p.prone || p.downed || g.tick < p.staggerUntil) return false;
+  const chance = meleeRules.sidestep[g.settingsOf(p.team).difficulty] ?? 0;
+  if (!chance) return false;
+  for (const q of g.players) {
+    const a = q.melee;
+    if (!a || a.struck || q.team === p.team || q.hp <= 0) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d > meleeRules.sidestepRange || Math.abs(angleDelta(a.yaw, bearingTo(q, p))) > 0.6) continue;
+    if (a.kind !== "charge" && g.tick >= a.strikeTick) continue;
+    // Seen coming: the same roll for the whole attack.
+    const roll = Math.abs(Math.sin((q.id + 1) * 12.9898 + a.startTick * 78.233 + (p.id + 1) * 37.719) * 43758.5453) % 1;
+    if (roll >= chance) continue;
+    const across = angleDelta(a.yaw, bearingTo(q, p)) >= 0 ? 1 : -1;
+    const away = a.yaw + across * Math.PI / 2;
+    c.yaw = turnToward(p.yaw, bearingTo(p, q), 0.2);
+    c.x = Math.sin(away);
+    c.z = -Math.cos(away);
+    c.sprint = true;
+    c.fire = c.aim = c.melee = c.reload = false;
+    p.mode = "Sidestepping";
+    return true;
+  }
+  return false;
+}
+
+// A man with an empty rifle who sees a charge running at him stands his
+// ground with the bayonet levelled at it (aimed, rifle at the shoulder),
+// rather than turning his back, until it is close enough to thrust.
+function brace(g: Game, p: Soldier, c: Command, near: number) {
+  if (p.melee || p.mountedGun !== undefined || p.downed || !meleeReady(g, p)) return false;
+  for (const q of g.players) {
+    const a = q.melee;
+    if (a?.kind !== "charge" || a.struck || q.team === p.team || q.hp <= 0) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d > meleeRules.braceRange || d <= near && near <= meleeRules.bayonet.reach + 0.4) continue;
+    if (Math.abs(angleDelta(a.yaw, bearingTo(q, p))) > 0.5) continue;
+    c.yaw = turnToward(p.yaw, bearingTo(p, q), 0.2);
+    c.pitch = 0;
+    c.x = c.z = 0;
+    c.sprint = c.fire = c.melee = false;
+    c.aim = true;
+    p.mode = "Bracing";
+    return true;
+  }
+  return false;
+}
+
 export function botMeleeIntent(
   g: Game,
   p: Soldier,
   target: Soldier | undefined,
   c: Command,
 ) {
+  if (sidestep(g, p, c)) return true;
   const d = target ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity;
+  // A loaded rifle at point-blank is fired, as men did; the bayonet is for
+  // an empty or reloading rifle.
+  const loaded = p.ammo > 0 && !p.reloadAt && g.tick + 6 >= p.nextShot && p.weapon !== "flamethrower";
+  if (!loaded && brace(g, p, c, d)) return true;
   if (
+    loaded ||
     !target ||
     d > 2.5 ||
     !p.awareness.visible ||

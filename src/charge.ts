@@ -7,7 +7,7 @@
 import { objectiveOpen } from "./offensive";
 import { angleDelta, awarenessSample, turnToward } from "./awareness";
 import { hillHeight, beyondPlayArea, dist, mantleLanding, walkSegment, type Vec } from "./map";
-import { chargeStance, meleeReady, meleeRules } from "./melee";
+import { chargeStance, meleeReady } from "./melee";
 import { reactToThreat } from "./combat-reaction";
 import { smokeBlocks } from "./smoke";
 import { eyeHeightOf } from "./crouch";
@@ -26,8 +26,9 @@ export const chargeRules = {
   // Long enough to cross Ypres's 45 m of no man's land at a sprint.
   durationTicks: 7 * 30,
   arriveRadius: 2.5,
-  // Chargers lower bayonets for the final rush, inside this range of the goal or an enemy.
-  lungeRange: 20,
+  // Chargers lower bayonets for the final rush, inside this range of the goal
+  // or an enemy: from far enough out that the line reads as a bayonet charge.
+  lungeRange: 30,
   // Whistles carry: enemies this close hear one and look toward it.
   hearing: 60,
   // A bot out of ammunition, or caught reloading, may rush an enemy this close.
@@ -404,7 +405,7 @@ export function chargeCommand(g: Game, p: Soldier): Command | null {
   const blocked = g.players.some(
     (q) => q !== p && q.team === p.team && q.hp > 0 && dist(p, q) < 2.6 && Math.abs(angleDelta(c.yaw, bearing(p, q))) < 0.6,
   );
-  c.melee = near && !blocked && !c.mantle && !p.melee && !p.meleeHeld && meleeReady(g, p) && chargeStance(p, c, meleeRules.botChargeSpeed);
+  c.melee = near && !blocked && !c.mantle && !p.melee && !p.meleeHeld && meleeReady(g, p) && chargeStance(p, c);
   p.mode = p.melee?.kind === "charge" ? "Bayonet charge" : own.kind === "lone" ? "Rushing with bayonet" : "Over the top";
   return c;
 }
