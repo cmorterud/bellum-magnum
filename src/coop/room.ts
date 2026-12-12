@@ -257,7 +257,8 @@ export class CoopRoom {
 
   /** The whole history in its wire form, for a player who joins again. */
   historyJson() { return "[" + this.historyWire.join(",") + "]"; }
-  updateDue() { return this.game.tick % snapshotTicks === 0 || this.game.phase === "ended"; }
+  /** every: ticks between snapshots (the Worker doubles it while a player's link backs up). */
+  updateDue(every = snapshotTicks) { return this.game.tick % every === 0 || this.game.phase === "ended"; }
   ack(seat: Seat) { return this.inputs[seat].applied; }
   takeEvents() { return this.events.splice(0); }
   localSnapshot(seat: Seat) { return localSoldierSnapshot(this.game.players[seat]); }

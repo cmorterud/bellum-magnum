@@ -16,8 +16,10 @@ const column = (table, name) => {
 };
 const sum = values => values.reduce((a, b) => a + b, 0);
 
-// Snapshots go out every 2 ticks at 30 ticks a second.
-const snapshotTicks = 2, tickMs = 1000 / 30;
+// 30 ticks a second; snapshots every tick since December 2026 (every 2
+// before, and every 2 while a player's link backs up). A profile's own
+// commonest step between snapshots says which it recorded.
+const tickMs = 1000 / 30;
 const stallMs = 250;
 
 export function summarizeProfile(file) {
@@ -40,6 +42,9 @@ export function summarizeProfile(file) {
   const arrivals = file.arrivals, ticks = column(arrivals, 'tick'), gaps = column(arrivals, 'gapMs').slice(1);
   const bytes = column(arrivals, 'bytes');
   let skipped = 0;
+  const steps = new Map();
+  for (let i = 1; i < ticks.length; i++) steps.set(ticks[i] - ticks[i - 1], (steps.get(ticks[i] - ticks[i - 1]) ?? 0) + 1);
+  const snapshotTicks = [...steps].filter(([step]) => step > 0).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
   for (let i = 1; i < ticks.length; i++) {
     const step = ticks[i] - ticks[i - 1];
     if (step > snapshotTicks && step < 300) skipped += step / snapshotTicks - 1;
@@ -158,7 +163,7 @@ export function markdown(results, before) {
   row('Frame ms p50 / p95 / max', r => d(r.frames?.frameMs));
   row('Frames > 33 ms', r => r.frames ? `${r.frames.over33ms}%` : null);
   row('GPU ms p50 / p95 / max', r => d(r.frames?.gpuMs));
-  row('Snapshots a second (sent 15)', r => `${r.network.perSecond}${r.network.skipped ? `, ${r.network.skipped} missing` : ''}`);
+  row('Snapshots a second', r => `${r.network.perSecond} of ${r.network.expectedPerSecond}${r.network.skipped ? `, ${r.network.skipped} missing` : ''}`);
   row('Snapshot gap ms p50 / p95 / max', r => d(r.network.gapMs));
   row(`Gaps > ${stallMs} ms`, r => r.network.stalls);
   row('Jitter ms p50 / p95 / max', r => d(r.network.jitterMs));

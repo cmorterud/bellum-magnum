@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { connectionText, linkQuality, mates } from "./hud";
 import { bridgeTicks, maxPlayoutDelayMs, Playout } from "./playout";
-import { readClientMessage } from "./protocol";
+import { readClientMessage, snapshotTicks } from "./protocol";
 
 const tickMs = 1000 / 30;
+const snapshotMs = snapshotTicks * tickMs;
 
 // Deterministic jitter, so the test doesn't depend on Math.random.
 function noise(i: number) { return ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1; }
@@ -11,7 +12,7 @@ function noise(i: number) { return ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1
 function play(jitter: number, seconds = 6) {
   const playout = new Playout();
   const arrivals: [number, number][] = [];
-  for (let tick = 0; tick < seconds * 30; tick += 2) arrivals.push([tick, 40 + tick * tickMs + noise(tick) * jitter]);
+  for (let tick = 0; tick < seconds * 30; tick += snapshotTicks) arrivals.push([tick, 40 + tick * tickMs + noise(tick) * jitter]);
   arrivals.sort((a, b) => a[1] - b[1]);
   const shown: number[] = [];
   let next = 0, newest = -1;
@@ -36,15 +37,15 @@ function play(jitter: number, seconds = 6) {
 describe("snapshot playout", () => {
   it("draws one snapshot gap behind on a steady connection", () => {
     const { playout, held } = play(0);
-    expect(playout.delayMs).toBeGreaterThan(66);
-    expect(playout.delayMs).toBeLessThan(80);
+    expect(playout.delayMs).toBeGreaterThan(snapshotMs);
+    expect(playout.delayMs).toBeLessThan(snapshotMs + 14);
     expect(held).toBe(0);
   });
 
   it("widens the delay to cover jitter and keeps motion moving", () => {
     const { playout, held, shown } = play(90);
     expect(playout.jitterMs).toBeGreaterThan(60);
-    expect(playout.delayMs).toBeGreaterThan(130);
+    expect(playout.delayMs).toBeGreaterThan(snapshotMs + 60);
     expect(playout.delayMs).toBeLessThanOrEqual(maxPlayoutDelayMs);
     expect(held).toBeLessThan(shown.length * .02);
     // Each frame advances about half a tick at 60 fps; never a jump.
@@ -55,13 +56,13 @@ describe("snapshot playout", () => {
 
   it("runs one snapshot gap past a late snapshot, then holds through a long stall", () => {
     const playout = new Playout();
-    for (let tick = 0; tick <= 60; tick += 2) playout.arrive(tick, tick * tickMs);
+    for (let tick = 0; tick <= 60; tick += snapshotTicks) playout.arrive(tick, tick * tickMs);
     expect(playout.tick(60 * tickMs)).toBeLessThan(60);
     // Just late: the clock carries on past the newest snapshot.
     expect(playout.tick(60 * tickMs + 110)).toBeGreaterThan(60);
     expect(playout.tick(60 * tickMs + 400)).toBe(60 + bridgeTicks);
     // The late snapshot lands; the clock goes on from where it was.
-    playout.arrive(62, 60 * tickMs + 410);
+    playout.arrive(60 + snapshotTicks, 60 * tickMs + 410);
     const after = playout.tick(60 * tickMs + 420);
     expect(after).toBeGreaterThanOrEqual(60 + bridgeTicks - .01);
   });
