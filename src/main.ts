@@ -102,6 +102,7 @@ import { calloutText } from "./squads";
 import { chargePromptReady, whistleNotice, whistleReadyIn } from "./charge";
 import { meleeReach, meleeReady } from "./melee";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
+import { playBladeHit, playThrust } from "./melee-audio";
 import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
@@ -1661,6 +1662,18 @@ function handle(e: Event) {
       playChargeYell(audio, at, voices);
     }
   }
+  // Close combat within earshot (src/melee-audio.ts): the thrust and its
+  // breath, the blow landing, and a charger's own yell as he levels the bayonet.
+  if (e.type === "melee" && audio && (e.phase === "start" || (e.phase === "strike" && e.damage))) {
+    const own = e.actor === game.localPlayerId, struck = e.target === game.localPlayerId;
+    const actor = game.players.find((q) => q.id === e.actor);
+    const from = actor ? { x: actor.x, y: actor.y + 1.4, z: actor.z } : e.at;
+    if (dist(listener, e.phase === "start" ? from : e.at) < 24) {
+      if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
+      else if (e.phase === "start") playThrust(audio, own ? null : from, e.kind === "butt");
+      else playBladeHit(audio, own || struck ? null : e.at, e.kind === "butt", !!e.killed);
+    }
+  }
   if (e.type === "callout" && listener.hp > 0 && e.actor !== game.localPlayerId) {
     const speaker = game.players.find((q) => q.id === e.actor);
     if (speaker?.team === listener.team && dist(listener, e.at) < 30) {
@@ -2560,6 +2573,9 @@ try {
     manual:()=>{reviewManual=true;},
     // The live local soldier, to stage a pose (a reload, a weapon) for a capture.
     local:()=>game.localPlayer,
+    // Autoplay has no human soldier: count the local one as human, for
+    // player-only behaviour such as the bayonet lunge (src/melee.ts).
+    human:()=>{const h=game.humanPlayerIds as number[];if(!h.includes(game.localPlayerId))h.push(game.localPlayerId);return h;},
     // Kill a soldier by a shot from a point (default: the player), to watch
     // its weapon fall (src/weapon-drops.ts). Returns the live drop list.
     kill:(id:number,from?:{x:number;y:number;z:number},kind:"bullet"|"grenade"="bullet")=>{

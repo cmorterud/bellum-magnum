@@ -3,7 +3,7 @@
 import type { BattleAudio } from "./battle-audio";
 import type { V3 } from "./simulation";
 
-function output(audio: BattleAudio, at: V3 | null, ref: number) {
+export function output(audio: BattleAudio, at: V3 | null, ref: number) {
   const c = audio.context;
   if (!at) return { node: audio.bus as AudioNode, extra: [] as AudioNode[] };
   const pan = c.createPanner();
@@ -17,7 +17,7 @@ function output(audio: BattleAudio, at: V3 | null, ref: number) {
   pan.connect(audio.bus);
   return { node: pan as AudioNode, extra: [pan as AudioNode] };
 }
-function cleanup(sources: AudioScheduledSourceNode[], nodes: AudioNode[]) {
+export function cleanup(sources: AudioScheduledSourceNode[], nodes: AudioNode[]) {
   let done = 0;
   for (const s of sources)
     s.onended = () => {
