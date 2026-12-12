@@ -10,11 +10,16 @@ import type { HitZone } from "./weapon-stats";
 //   spin     a machine-gun burst or several rounds at once: turned by the hits
 //   thrown   a shell or grenade: lifted off his feet and thrown back
 //   sag      gas, fire, or a wounded man finished slowly: to his knees, then over
-export type DeathStyle = "fall" | "crumple" | "spin" | "thrown" | "sag";
+//   doubled  a bayonet thrust: doubled over the blade, to his knees, then over
+//   driven   a bayonet charge: driven back off his feet by the man behind it
+// A rifle butt spins him away from the blow.
+export type DeathStyle = "fall" | "crumple" | "spin" | "thrown" | "sag" | "doubled" | "driven";
 
 // What the renderer saw of the last hits on this soldier before he died.
 export type DeathCause = {
   kind?: string;
+  // The weapon named by the killing damage (melee: Bayonet, Bayonet charge, Rifle butt).
+  weapon?: string;
   zone?: HitZone;
   // The killing weapon is an automatic (a machine gun or flamethrower burst).
   automatic?: boolean;
@@ -48,6 +53,8 @@ export function deathStyle(cause: DeathCause | undefined): DeathStyle {
     case "collapse":
     case "fall":
       return "crumple";
+    case "melee":
+      return cause.weapon === "Rifle butt" ? "spin" : cause.weapon === "Bayonet charge" ? "driven" : "doubled";
   }
   if (cause.zone === "head") return "crumple";
   if (cause.automatic || (cause.recentHits ?? 1) >= deathStyleRules.burstHits) return "spin";
@@ -63,6 +70,8 @@ export const deathStyleTicks: Record<DeathStyle, { fall: number; lie: number }> 
   spin: { fall: 20, lie: 14 },
   thrown: { fall: 9, lie: 10 },
   sag: { fall: 34, lie: 18 },
+  doubled: { fall: 28, lie: 16 },
+  driven: { fall: 14, lie: 12 },
 };
 
 export type DeathPose = {
@@ -150,6 +159,31 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
         ankle: 40 * kneel * (1 - lie), arm: ease(t * 1.2),
       };
     }
+    case "doubled": {
+      // Folded over the blade where he stands, then down to the knees and over.
+      const fold = ease(t / .35), kneel = ease((t - .35) / .45), over = ease((t - .8) / .2);
+      return {
+        ...base,
+        // Folding, he also sags back off the blade, so his helmet doesn't
+        // come into the striker's face.
+        drop: .1 * fold + .4 * kneel + .14 * over + .12 * lie, back: .28 * fold,
+        pitch: -22 * fold - 10 * kneel - 30 * over - 26 * lie, roll: side * 8 * over, yaw: 0,
+        twist: side * 10 * fold, slump: -38 * fold * (1 - lie),
+        hip: (35 * fold + 30 * kneel) * (1 - lie) + 10 * lie, knee: (-20 * fold - 95 * kneel) * (1 - lie) - 10 * lie,
+        ankle: 40 * kneel * (1 - lie), arm: ease(t * 3),
+      };
+    }
+    case "driven": {
+      // Carried back a long step by the charge, then over on his back.
+      return {
+        ...base,
+        drop: .3 * b + .38 * lie, back: .55 * b + .15 * lie,
+        pitch: 24 * b + 52 * lie, roll: -side * 8 * b, yaw: 0,
+        twist: side * 12 * b, slump: 14 * b * (1 - lie),
+        hip: 30 * b * (1 - lie) + 10 * lie, knee: -55 * b * (1 - lie) - 10 * lie,
+        ankle: 20 * b * (1 - lie), arm: ease(t * 2),
+      };
+    }
     default:
       return {
         ...base,
@@ -179,6 +213,8 @@ export function deathImpulse(style: DeathStyle, impulse: { x: number; y: number;
     }
     case "crumple": return { x: impulse.x * .25, y: impulse.y, z: impulse.z * .25 };
     case "sag": return { x: impulse.x * .2, y: impulse.y, z: impulse.z * .2 };
+    case "doubled": return { x: impulse.x * .3, y: impulse.y, z: impulse.z * .3 };
+    case "driven": return { x: impulse.x * 1.4, y: Math.max(impulse.y, 0) + 1, z: impulse.z * 1.4 };
     default: return impulse;
   }
 }

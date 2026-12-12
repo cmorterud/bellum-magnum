@@ -31,7 +31,7 @@ export type MeleeBody = {
 const still: MeleeBody = { ahead: 0, drop: 0, lean: 0, twist: 0, reach: 0, rifleYaw: 0, riflePitch: 0, rifleLift: 0 };
 
 export function meleeBody(a: MeleeAttack, tick: number): MeleeBody {
-  if (a.kind === "charge") return still;
+  if (a.kind === "charge") return chargeBody(a, tick);
   const age = tick - a.startTick, hit = a.strikeTick - a.startTick, end = a.endTick - a.startTick;
   // Gather (draw back), drive (to the strike), hold a beat, recover.
   const gather = ease(age / Math.max(1, hit - 3)) * (1 - ease((age - (hit - 3)) / 3));
@@ -51,12 +51,36 @@ export function meleeBody(a: MeleeAttack, tick: number): MeleeBody {
   };
 }
 
+// The charge (bayonet plan PR 5): low and leaning into the run, left
+// shoulder forward and the bayonet levelled at the hip, rear hand driving
+// the butt. At the strike the whole body drives through the man, then
+// recovers upright by the end.
+function chargeBody(a: MeleeAttack, tick: number): MeleeBody {
+  const age = tick - a.startTick;
+  const set = ease(age / 8);
+  const run: MeleeBody = {
+    ahead: .08 * set, drop: .07 * set, lean: 15 * set, twist: -14 * set,
+    reach: .03 * set, rifleYaw: 0, riflePitch: -6 * set, rifleLift: -.16 * set,
+  };
+  if (!a.struck) return run;
+  const after = tick - a.strikeTick, end = Math.max(1, a.endTick - a.strikeTick);
+  const drive = ease(after / 3) * (1 - ease((after - 5) / 10));
+  const settle = 1 - ease((after - 4) / Math.max(1, end - 4));
+  return {
+    ahead: run.ahead * settle + .22 * drive, drop: run.drop * settle + .05 * drive,
+    lean: run.lean * settle + 9 * drive, twist: run.twist * settle + 10 * drive,
+    reach: run.reach * settle + .04 * drive, rifleYaw: 0,
+    riflePitch: run.riflePitch * settle, rifleLift: run.rifleLift * settle,
+  };
+}
+
 // The struck man: rocked back half a step, chest turned away, rifle knocked
 // across his body. `age` is ticks since the blow (melee stagger).
-export const parryTicks = 14;
+export const parryTicks = 16;
 export function parryFlinch(age: number) {
   if (age < 0 || age >= parryTicks) return null;
   // Sharp onset over two ticks, slower recovery.
   const k = age < 2 ? age / 2 : Math.pow(1 - (age - 2) / (parryTicks - 2), 1.5);
-  return { back: .2 * k, pitch: 16 * k, twist: -22 * k, roll: 6 * k, rifleRoll: 55 * k, rifleLift: .12 * k };
+  // A full step back (bayonet plan PR 5), not a nod.
+  return { back: .38 * k, pitch: 20 * k, twist: -24 * k, roll: 7 * k, rifleRoll: 55 * k, rifleLift: .12 * k };
 }

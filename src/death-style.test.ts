@@ -59,3 +59,17 @@ test("the ragdoll takes over with a shove that suits the fall", () => {
   expect(Math.abs(deathImpulse("spin", hit, 0).x)).toBeGreaterThan(2);
   expect(deathImpulse("fall", hit, 0)).toEqual(hit);
 });
+
+test("dies to the bayonet doubled over the blade, to a charge driven back, and to a rifle butt spun away", () => {
+  expect(deathStyle({ kind: "melee", weapon: "Bayonet" })).toBe("doubled");
+  expect(deathStyle({ kind: "melee", weapon: "Bayonet charge" })).toBe("driven");
+  expect(deathStyle({ kind: "melee", weapon: "Rifle butt" })).toBe("spin");
+  const folded = deathPose("doubled", 8, { x: 0, z: 1 });
+  expect(folded.pitch).toBeLessThan(-15);
+  expect(folded.drop).toBeLessThan(.2); // still on his feet, folded
+  const down = deathPose("doubled", deathStyleTicks.doubled.fall, { x: 0, z: 1 });
+  expect(down.drop).toBeGreaterThan(.5);
+  const driven = deathPose("driven", deathStyleTicks.driven.fall, { x: 0, z: 1 });
+  expect(driven.back).toBeGreaterThan(.5);
+  expect(driven.pitch).toBeGreaterThan(20);
+});
