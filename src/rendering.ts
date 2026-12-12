@@ -20,7 +20,7 @@ import { fallRules, raidFlak, raidRounds, sisterFireSites, type RaidRound } from
 import { hullRadius } from "./zeppelin-map";
 import { qualityProfiles, type Quality } from "./graphics-quality";
 import { lookFor, type MapLook } from "./map-look";
-import { matchLight, skyRebakeDegrees } from "./match-light";
+import { fogLiftProgress, matchLight, skyRebakeDegrees } from "./match-light";
 import { gatherMud, mudCover, mudLook } from "./uniform-mud";
 import { fireLook } from "./timber-fire";
 import { fortVault, fortVaultHeight, inFortRect, type FortRect } from "./fort-vaux-map";
@@ -3721,7 +3721,8 @@ export class Renderer implements CollisionWorld {
       sun.shadowIntensity = light.shadowStrength;
     }
     const lift = look.fogLift;
-    const t = lift ? (this.reviewCamera && this.matchLightTime === undefined ? 1 : Math.min(1, Math.max(0, seconds / lift.seconds))) : 1, k = t * t * (3 - 2 * t);
+    const film = this.filmCamera, filmHeight = film && !this.map.sky ? film.y - groundHeight(film.x, film.z, this.map) : undefined;
+    const k = !lift || (this.reviewCamera && this.matchLightTime === undefined) ? 1 : fogLiftProgress(lift, seconds, filmHeight);
     this.app.scene.fog.start = lift ? lift.start + (light.fogStart - lift.start) * k : light.fogStart;
     this.app.scene.fog.end = lift ? lift.end + (light.fogEnd - lift.end) * k : light.fogEnd;
     if (!look.sunPath) return;

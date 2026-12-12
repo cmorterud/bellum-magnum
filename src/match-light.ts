@@ -56,3 +56,18 @@ export function matchLight(dry: MapLook, seconds: number, wet?: MapLook, shower 
 // Degrees the sun may move before the sky (its glow) and the lighting
 // cubemap are baked again, a slice at a time over a few seconds.
 export const skyRebakeDegrees = 3;
+
+// How far the morning fog (MapLook.fogLift) has thinned, 0 (thick, the
+// whistle) to 1 (lifted), eased. A filmed camera high over the field (the
+// match intro's flight, the landing's live battle) looks down through the
+// fog's thin top rather than along the ground, and has objectives to show
+// beyond 55 m: it sees the lifted distance from `aloft.full` meters up and
+// the ground fog again by `aloft.from`, so the intro's drop eases back into
+// what the player sees. Presentation only, like the lift itself.
+export const fogAloft = { from: 3, full: 16 };
+export function fogLiftProgress(lift: { seconds: number }, seconds: number, filmHeight?: number) {
+  const time = smooth(Math.min(1, Math.max(0, seconds / lift.seconds)));
+  if (filmHeight === undefined) return time;
+  const up = smooth(Math.min(1, Math.max(0, (filmHeight - fogAloft.from) / (fogAloft.full - fogAloft.from))));
+  return Math.max(time, up);
+}
