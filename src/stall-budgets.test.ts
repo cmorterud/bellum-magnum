@@ -108,7 +108,11 @@ test("when a whole side wants new posts in one tick, some wait a few ticks for a
   };
   // A small budget so this burst runs into it; the game's (3,000 nodes)
   // catches the 5,000-30,000-node bursts seen in full rounds.
-  const free = burst(Infinity), held = burst(400);
+  // 1,000 since the route trim was bounded: at 400 one candidate's search
+  // already fills a tick, so a soldier weighs one post a tick and 45 ticks
+  // cover only two soldiers (2 of 11 found a post; at 1,000, 11 of 11 with
+  // 19 held over a tick).
+  const free = burst(Infinity), held = burst(1000);
   expect(free.deferred).toBe(0);
   expect(held.deferred).toBeGreaterThan(0);
   // Bots' own orders send some elsewhere; as many find a post as without the budget, give or take.
