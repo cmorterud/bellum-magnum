@@ -278,7 +278,7 @@ export const gallipoliMap: MapDefinition = {
       // Veteran attack every man it had left (1 win of 12).
       { flags: ["G", "H"], take: 1, spawn: { blue: { x: 36, z: 0 }, red: { x: 96, z: 0 } } },
     ],
-    pool: { perSoldier: 3, perPhase: 1 },
+    pool: { perSoldier: 2.5, perPhase: 1 },
     clock: { start: 300, perPhase: 240 },
     defenderRespawn: 20,
     // August 1915: the ships and the few guns ashore shelled the Ottoman
