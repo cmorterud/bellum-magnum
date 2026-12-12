@@ -70,6 +70,8 @@ import { combatReactionPose } from "./combat-reaction";
 import { droppedKitBoxes, droppedKitFor, settledPieces, settledRules, type DroppedKit } from "./settled-casualties";
 import { rearFigures, rearPose, rearRules, rearVisible, type RearFigure } from "./rear-figures";
 import { deathImpulse, deathStyle, deathStyleRules, deathStyleTicks, type DeathCause, type DeathStyle } from "./death-style";
+import { angleDelta } from "./awareness";
+import { deathFrame, deathLandings, deathSequenceEnabled, deathSide, type DeathFrame } from "./death-sequence";
 import { idleFidget, idleRules, wallBeside } from "./idle-life";
 import { gripShift, type GripShift } from "./grip-shift";
 import { mantleKind, mantlePose } from "./mantle-pose";
@@ -461,6 +463,15 @@ export class Renderer implements CollisionWorld {
   private fpMuzzle?: { at: V3; dir: V3 };
   private heatGlowMaterial?: pc.StandardMaterial;
   deathView:DeathView|null=null;
+  // The player's own death, seen from the eye (src/death-sequence.ts): this
+  // frame's screen and sound values for the page, null while alive.
+  deathFrame: DeathFrame | null = null;
+  private readonly deathSequenceOn = deathSequenceEnabled();
+  // Where the living eye last was, for the fall to start from.
+  private livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; ground: number };
+  private deathAgeSeen = 0;
+  // The player's own body, hidden while the eye is in its head.
+  private localCorpse?: (typeof this.casualties)[number];
   // README set pieces (tools/readme-media.mjs): a free camera, in world
   // metres, that replaces the player's view; the first-person rig is hidden.
   filmCamera:{x:number;y:number;z:number;tx:number;ty:number;tz:number;fov:number}|null=null;
@@ -4036,6 +4047,77 @@ export class Renderer implements CollisionWorld {
     }
     return e;
   }
+  // The player's own death seen from the eye: down with the body, on the
+  // ground looking towards the killer, then up out of it to look down on
+  // where he lies. Returns false when the old over-the-shoulder view applies
+  // (a voluntary redeploy, `?deathcam=0`, or no record of the fall).
+  private deathCamera(g: Game, p: Soldier, visual: pc.Vec3, alpha: number) {
+    const rig = this.soldiers[g.localPlayerId], living = this.livingEye, report = p.lastDeath;
+    const hideOwn = (hide: boolean) => {
+      const corpse = this.localCorpse;
+      if (corpse && this.casualties.includes(corpse)) corpse.entity.enabled = !hide;
+      else this.localCorpse = undefined;
+      if (hide) this.people[g.localPlayerId].setLocalScale(pc.Vec3.ZERO);
+    };
+    if (p.hp > 0 || !this.deathSequenceOn || !rig || rig.deathAt === null || rig.deathAt === undefined || !living
+      || (report && report.life === p.deaths && report.kind === "redeploy")) {
+      hideOwn(false);
+      return false;
+    }
+    const style: DeathStyle = rig.deathStyle ?? "fall", land = deathLandings[style];
+    const age = this.drawTick(g, alpha) - rig.deathAt, low = living.y - living.ground < 0.8;
+    const frame = deathFrame(style, age, deathSide(p.id, p.deaths), low, this.deathAgeSeen <= age ? this.deathAgeSeen : age);
+    this.deathAgeSeen = age;
+    this.deathFrame = frame;
+    // The body goes away from the killing fire, or forward with no record of it.
+    const from = report && report.life === p.deaths ? report.from : undefined;
+    const away = from && Math.hypot(visual.x - from.x, visual.z - from.z) > 0.6 ? Math.atan2(visual.x - from.x, -(visual.z - from.z)) : living.yaw;
+    const reach = low ? 0.3 : land.reach;
+    const out = { x: Math.sin(away), z: -Math.cos(away) };
+    const body = { x: visual.x, y: visual.y + 0.55, z: visual.z };
+    let rest = { x: visual.x + out.x * reach, z: visual.z + out.z * reach, y: 0 };
+    rest.y = supportHeight(rest.x, rest.z, this.map, visual.y + 0.6, 0.1) + 0.2;
+    // Not through a wall or a parapet: the head stops short of it.
+    const block = this.ray(body, rest) * 0.9;
+    rest = { x: body.x + (rest.x - body.x) * block, y: Math.max(rest.y, body.y + (rest.y - body.y) * block), z: body.z + (rest.z - body.z) * block };
+    const f = Math.max(-0.2, frame.fall);
+    const eye = {
+      x: living.x + (rest.x - living.x) * Math.max(0, f),
+      y: living.y + (rest.y - living.y) * f + frame.knock,
+      z: living.z + (rest.z - living.z) * Math.max(0, f),
+    };
+    // Looking: the fall's turn and pitch, then round towards the killer.
+    let yaw = living.yaw + frame.turn, pitch = frame.pitch + living.pitch * (1 - Math.min(1, Math.max(0, f)));
+    if (from) {
+      const dx = from.x - rest.x, dz = from.z - rest.z;
+      const bearing = Math.atan2(dx, -dz), up = Math.max(-0.4, Math.min(0.4, Math.atan2((from.y ?? 0) + 1.2 - rest.y, Math.hypot(dx, dz))));
+      yaw += angleDelta(yaw, bearing) * frame.towardKiller;
+      if (!land.back) pitch += (up - pitch) * frame.towardKiller;
+    }
+    let roll = frame.roll, pos = eye;
+    if (frame.lift > 0) {
+      // Up out of the body: over and a little behind where it lies.
+      const target = { x: (visual.x + rest.x) / 2, y: visual.y + 0.25, z: (visual.z + rest.z) / 2 };
+      const orbit = living.yaw + Math.PI + 0.5 + Math.max(0, age - 120) * 0.004;
+      const high = { x: target.x - Math.sin(orbit) * 2.1, y: target.y + 3.2, z: target.z + Math.cos(orbit) * 2.1 };
+      const clear = this.ray(target, high) * 0.92;
+      const over = { x: target.x + (high.x - target.x) * clear, y: target.y + (high.y - target.y) * clear, z: target.z + (high.z - target.z) * clear };
+      const l = frame.lift;
+      pos = { x: eye.x + (over.x - eye.x) * l, y: eye.y + (over.y - eye.y) * l, z: eye.z + (over.z - eye.z) * l };
+      const dx = target.x - pos.x, dy = target.y - pos.y, dz = target.z - pos.z;
+      // Tipped a little past the body, so it shows above the death card.
+      const lookYaw = Math.atan2(dx, -dz), lookPitch = Math.max(-1.45, Math.atan2(dy, Math.hypot(dx, dz) || 1e-3) - 0.24);
+      yaw += angleDelta(yaw, lookYaw) * l;
+      pitch += (lookPitch - pitch) * l;
+      roll *= 1 - l;
+    }
+    this.camera.setPosition(pos.x, pos.y, pos.z);
+    this.camera.lookAt(pos.x + Math.sin(yaw) * Math.cos(pitch) * 20, pos.y + Math.sin(pitch) * 20, pos.z - Math.cos(yaw) * Math.cos(pitch) * 20);
+    if (Math.abs(roll) > 0.01) this.camera.rotateLocal(0, 0, roll);
+    // The body shows again once the eye has left it.
+    hideOwn(frame.lift < 0.35);
+    return true;
+  }
   ray(a: V3, b: V3) {
     const hit = this.app.systems.rigidbody!.raycastFirst(
       new pc.Vec3(a.x, a.y, a.z),
@@ -6775,6 +6857,7 @@ export class Renderer implements CollisionWorld {
       pelvis: part("pelvis"), torso: part("torso") };
     const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, settle };
     this.casualties.push(corpse);
+    if (p.id === this.localPlayerId) this.localCorpse = corpse;
     this.soldierStats.remnants++;
     this.soldierStats.peakRemnants = Math.max(
       this.soldierStats.peakRemnants,
@@ -8059,6 +8142,13 @@ export class Renderer implements CollisionWorld {
     );
     // Lying wounded, the view lists to one side.
     if (lying && firstPerson && !watched) this.camera.rotateLocal(0, 0, -7 * Math.min(1, (g.tick - lying.since) / 14));
+    // The player's own death, from the eye (src/death-sequence.ts).
+    const dying = !overview && !watched && !this.reviewCamera && !this.filmCamera ? this.deathCamera(g, p, visual, alpha) : false;
+    if (!dying) {
+      this.deathFrame = null;
+      if (this.localCorpse && this.casualties.includes(this.localCorpse)) this.localCorpse.entity.enabled = true;
+    }
+    if (p.hp > 0 && !overview) this.livingEye = { x: pivot.x, y: pivot.y, z: pivot.z, yaw: view.yaw, pitch: view.pitch, ground: visual.y };
     // Render review only: a fixed camera anywhere, for overviews of the map.
     if (this.reviewCamera) {
       const { eye, target } = this.reviewCamera;
@@ -8070,7 +8160,7 @@ export class Renderer implements CollisionWorld {
     if (firstPerson && p.mantle && p.hp > 0 && !this.reviewCamera) this.camera.rotateLocal(-mantleGlance(p.mantle, this.drawTick(g, alpha)), 0, 0);
     // Recoil is authoritative in weaponAim. Cosmetic blast angles cannot move
     // the first-person sight away from the direction used by the simulation.
-    if (!overview && !firstPerson && !deathView) this.camera.rotateLocal(0, 0, this.cameraReaction.roll);
+    if (!overview && !firstPerson && !deathView && !dying) this.camera.rotateLocal(0, 0, this.cameraReaction.roll);
     // Inside a tank: the hull's roll comes through, the main gun kicks the
     // view, and the engine shakes it a little, harder under load.
     if (ride && !this.reviewCamera) {
@@ -8101,7 +8191,7 @@ export class Renderer implements CollisionWorld {
     }
     this.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;
     this.camera.camera!.fov += ((crewed?65+(ride?.recoil??0)*6:p.hp<=0?70-15*(deathView?.zoom??0):70+((!gun && scoped(p)?scopeFov:!gun && periscopeRaised(p)?periscopeRules.fov:50)-70)*(gun ? Number(p.command.aim) : aimBlend(p,this.drawTick(g, alpha)))) - this.camera.camera!.fov) * (1 - Math.exp(-16 * dt));
-    this.camera.camera!.nearClip = firstPerson ? 0.04 : 0.08;
+    this.camera.camera!.nearClip = firstPerson || (dying && (this.deathFrame?.lift ?? 1) < 0.5) ? 0.04 : 0.08;
     if (this.fortRoof) this.fortRoof.enabled = !overview;
     this.applyMatchLight(g, alpha);
     if (overview) {

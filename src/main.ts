@@ -26,6 +26,7 @@ const heatGauge = (b: BarrelHeat) =>
   `<div class="barrel-heat${b.overheated ? " overheated" : b.heat > 0.8 ? " hot" : ""}" aria-label="Barrel heat" title="Barrel heat · jams at full, fires again below ${Math.round(heatRules.resumeAt * 100)}%"><i style="width:${Math.round(b.heat * 100)}%"></i></div>`;
 import { frameSeconds } from "./frame-timing";
 import {CombatFeedback} from "./combat-feedback";
+import {deathScreen} from "./death-sequence";
 import {personalPoints,scoreboardTable} from "./scoreboard";
 import { enemyAhead, hue, ownThenEnemy } from "./team-colors";
 import { awardCourseGold, clearOpenBattle, enterBattle, saveOpenBattle, settleOpenBattle, insigniaFor, loadRecord, noInsignia, rankFor, restartCampaign, saveRecord, type BattleResult } from "./career";
@@ -145,7 +146,7 @@ import { tankBrief, tankChoice, tankNotice, tankPanel, tankPrompt, tankStorageKe
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
-root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
+root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
 const el = (id: string) => document.getElementById(id)!;
 const tankHits=new TankHitFeedback();let tankHit:{kind:string;text:string;until:number}|undefined;
 const combatFeedback=new CombatFeedback(),combatOverlay=document.createElement("div");
@@ -285,6 +286,23 @@ let difficulty: Difficulty = (difficulties as string[]).includes(new URLSearchPa
 let callout = "", calloutUntil = 0;
 // The closing vignette and next breath of a player's bayonet charge.
 const chargeVignette = el("charge-vignette");
+// The player's own death (src/death-sequence.ts): the canvas loses colour and
+// focus, a veil closes in from the edges, the heart slows and stops.
+const deathVeil = el("death-veil");
+let deathScreenFilter = "", nextHeartbeat = 0;
+function updateDeathScreen(now: number) {
+  const frame = paused ? null : renderer.deathFrame, screen = deathScreen(frame);
+  if (screen.filter !== deathScreenFilter) { renderer.canvas.style.filter = deathScreenFilter = screen.filter; }
+  deathVeil.style.setProperty("--death-dark", screen.veil.toFixed(3));
+  deathVeil.style.setProperty("--death-red", screen.red.toFixed(3));
+  combatOverlay.style.setProperty("--death-card", (frame ? frame.card : 1).toFixed(3));
+  if (!frame) { nextHeartbeat = 0; return; }
+  if (frame.landed) audio?.bodyFall();
+  if (frame.heart > 0 && now >= nextHeartbeat) {
+    audio?.heartbeat(0.22 + 0.12 * (1 - frame.heart / 120));
+    nextHeartbeat = now + 60000 / frame.heart;
+  } else if (frame.heart === 0) nextHeartbeat = Infinity;
+}
 let nextChargeBreath = 0;
 let pendingArtillery: Command["artillery"], pendingFlare: Command["flare"], pendingGas: Command["gasStrike"];
 let pendingMask = false;
@@ -2405,7 +2423,7 @@ function advanceReview(ticks:number) {
   accumulator=0;hud(performance.now());updateTrainingMarker();return {tick:game.tick,frames:reviewFrames};
 }
 function combatReview(stage:string) {
-  if(!renderReview||map.id!=="industrial"||!["hit","death","respawn","assist","kill"].includes(stage))throw Error("Unknown combat review");
+  if(!renderReview||map.id!=="industrial"||!["hit","dying","death","respawn","assist","kill"].includes(stage))throw Error("Unknown combat review");
   reviewManual=true;keys.clear();triggerDown=fire=aim=reload=mantle=grenade=smoke=melee=false;
   pendingEquip=pendingArtillery=undefined;pendingRedeploy=false;preferredFirstPerson=true;chosenLoadout="rifleman";
   start();game.commandOverride=()=>idle();
@@ -2413,7 +2431,7 @@ function combatReview(stage:string) {
   for(const [p,x,z] of [[player,0,6],[ally,-6,6],[enemy,0,-6]] as const) {
     game.selectLoadout(p,"rifleman");Object.assign(p,{x,y:0,z,vx:0,vz:0,protectedUntil:0,command:{...idle(),firstPerson:p.id === game.localPlayerId}});
   }
-  if(stage==="death"){game.selectLoadout(player,"marksman");aim=true;}
+  if(stage==="death"||stage==="dying"){game.selectLoadout(player,"marksman");aim=true;}
   yaw=player.yaw=0;pitch=player.pitch=0;renderer.remember(game);
   const shoot=(source:Soldier,target:Soldier,count:number)=>{
     for(let i=0;i<count;i++) {
@@ -2430,7 +2448,7 @@ function combatReview(stage:string) {
   };
   if(stage==="assist"){shoot(player,enemy,1);shoot(ally,enemy,3);}
   else if(stage==="kill")shoot(player,enemy,4);
-  else {shoot(enemy,player,stage==="hit"?1:4);if(stage!=="hit")advanceReview(stage==="respawn"?150:20);}
+  else {shoot(enemy,player,stage==="hit"?1:4);if(stage!=="hit")advanceReview(stage==="respawn"?150:stage==="dying"?1:20);}
   renderer.remember(game);hud(performance.now());
   return {hp:player.hp,assists:player.assists,tick:game.tick};
 }
@@ -2483,7 +2501,7 @@ function runFrame(now: number) {
         combatFeedback.camera(game,game.tick,view)?.yaw??view.yaw,
         combatFeedback.camera(game,game.tick,view)?.pitch??view.pitch,
       );
-      audio?.muffle(battlefield.state(game.tick).muffle);
+      audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0));
       if (game.tick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && game.tick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
@@ -2544,6 +2562,7 @@ function runFrame(now: number) {
       coopMode ? coopRallies : undefined,
     );
     updateTrainingMarker();
+    updateDeathScreen(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
