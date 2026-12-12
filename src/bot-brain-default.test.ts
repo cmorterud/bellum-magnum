@@ -11,7 +11,7 @@ const onHive: Record<string, string[]> = {
   gallipoli: ["default", "domination"],
   "spring-offensive": ["default", "domination", "ctf"],
   trenches: ["default", "domination", "ctf"],
-  "night-raid": ["default"],
+  "night-raid": ["default", "ctf"],
   headland: ["default"],
 };
 
