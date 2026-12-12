@@ -7,7 +7,7 @@ import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
 import { loadCoopMap } from "../src/coop/maps";
 import type { MapDefinition } from "../src/map";
-import { coopMapNames, coopMapRevision, encodeState, coopProtocol, coopIdleKickMs, coopIdleWarnMs, coopSeats, coopStartPlayers, coopTickRate, readClientMessage, reconnectMs, roomPattern, wireChange, wireEvents, wireSnapshot, allCopies,
+import { coopMapNames, coopMapRevision, encodeState, coopProtocol, coopIdleKickMs, coopIdleWarnMs, coopSeats, coopStartPlayers, coopTickRate, snapshotTicks, readClientMessage, reconnectMs, roomPattern, wireChange, wireEvents, wireSnapshot, allCopies,
   type CoopMapId, type CoopSetup, type Join, type Pings, type Presence, type Rematch, type RoomMessage, type RoomStats, type Seat } from "../src/coop/protocol";
 import type { Loadout } from "../src/loadouts";
 import { leaderboardRequest, type BoardEnv } from "./leaderboard";
@@ -55,6 +55,11 @@ const lobbyTimeoutMs = 15 * 60 * 1000;
 const rematchTimeoutMs = 60_000;
 const maxPending = 2;
 const maxQueuedBytes = 512 * 1024;
+// Snapshots go out every tick (30 a second). When any player's socket backs
+// up past this (a few snapshots' worth), the room halves its rate for a few
+// seconds so a slow link catches up instead of falling behind for good.
+const slowQueuedBytes = 64 * 1024;
+const slowRateMs = 5_000;
 
 // One address may open this many squad connections (joins, rejoins and
 // setup lookups) in ten minutes: plenty for a few people behind one router
@@ -111,7 +116,10 @@ export class FortVauxRoom extends DurableObject<Env> {
   // Since this room object last started (Cloudflare may restart it when idle).
   private recent: (RoomStats & { at: string })[] = [];
   private windowCount = 0;
-  private totals = { since: new Date().toISOString(), joins: 0, rounds: 0, publishes: 0, fellBehind: 0,
+  // Ticks between snapshots: snapshotTicks, or twice that while a link backs up.
+  private snapshotEvery = snapshotTicks;
+  private slowUntil = 0;
+  private totals = { since: new Date().toISOString(), joins: 0, rounds: 0, publishes: 0, fellBehind: 0, slowedDown: 0,
     rejects: {} as Record<string, number>, errors: {} as Record<string, number> };
   // Battlefields this room has loaded, by id.
   private maps: Partial<Record<CoopMapId, MapDefinition>> = {};
@@ -542,9 +550,12 @@ export class FortVauxRoom extends DurableObject<Env> {
         const due = Math.floor((now - this.startedAt) * coopTickRate / 1000) - room.game.tick;
         const steps = Math.max(0, Math.min(4, due));
         this.stats.timer(now, steps, Math.max(0, due - steps));
+        // Catching up several ticks, the snapshot goes out once, after the last.
+        let publishDue = false;
         for (let i = 0; i < steps; i++) {
           room.step(now);
-          if (room.updateDue()) this.publish(room);
+          if (room.game.phase === "ended") this.publish(room);
+          else if (room.updateDue(this.snapshotEvery)) publishDue = true;
           if (room.game.tick % coopTickRate === 0) this.reportListing(now);
           if (room.game.phase === "ended") {
             clearInterval(this.timer);
@@ -557,6 +568,7 @@ export class FortVauxRoom extends DurableObject<Env> {
             break;
           }
         }
+        if (publishDue && this.room === room && room.game.phase !== "ended") this.publish(room);
       } catch (error) {
         this.countError("tick", error);
         this.stop("The battle was interrupted.");
@@ -574,6 +586,12 @@ export class FortVauxRoom extends DurableObject<Env> {
         socket.close(1013, "Connection fell behind");
       }
     }
+    const now0 = Date.now();
+    if (sessions.some(session => (session.socket?.bufferedAmount ?? 0) > slowQueuedBytes + (session.slack ?? 0))) {
+      if (now0 >= this.slowUntil) this.totals.slowedDown++;
+      this.slowUntil = now0 + slowRateMs;
+    }
+    this.snapshotEvery = now0 < this.slowUntil ? snapshotTicks * 2 : snapshotTicks;
     const { snapshot: state, wire } = room.publishSnapshot();
     const events = room.takeEvents();
     try { for (const e of events) tallyEvent(this.tally, e); } catch { /* The tally never stops a match. */ }

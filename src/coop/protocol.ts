@@ -11,7 +11,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
 export const coopProtocol = 20;
 export const coopTickRate = 30;
-export const snapshotTicks = 2;
+export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
 export const saluteCooldownTicks = 4 * coopTickRate;
 export const saluteVisibleTicks = 3 * coopTickRate;

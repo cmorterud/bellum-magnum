@@ -386,7 +386,7 @@ function publish(sentAt: number) {
   for (const m of messages) seatBytes.add(m.length);
   // permessage-deflate on the real socket; one message a second is enough
   // to follow the compressed size (each compressed alone: an upper bound).
-  if (publishes++ % (coopTickRate / 2) === 0) deflatedBytes.add(deflateRawSync(messages[messages.length - 1]).length);
+  if (publishes++ % Math.round(coopTickRate / server.snapshotTicks) === 0) deflatedBytes.add(deflateRawSync(messages[messages.length - 1]).length);
   pages.forEach((page, i) => {
     const at = page.down.arrival(sentAt + ms);
     schedule(at, () => {
