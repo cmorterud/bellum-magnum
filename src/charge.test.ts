@@ -332,8 +332,9 @@ describe("period balance", () => {
     const sum = (r: { lost: number; killed: number }[], k: "lost" | "killed") => r.reduce((n, x) => n + x[k], 0);
     // In the open most of the ten chargers fall and the line holds. Survivors
     // who stand and fight it out rather than fall back (src/bot-engage.ts)
-    // can still take a defender each run.
-    expect(sum(open, "lost")).toBeGreaterThanOrEqual(6);
+    // can still take a defender each run. With one-thrust kills and the
+    // charge's final lunge (bayonet plan PR 6) a few more chargers get in.
+    expect(sum(open, "lost")).toBeGreaterThanOrEqual(5);
     expect(sum(open, "killed")).toBeLessThanOrEqual(2);
     // Out of the smoke the charge arrives and takes defenders with it.
     expect(sum(screened, "killed")).toBeGreaterThanOrEqual(3);

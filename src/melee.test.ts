@@ -207,6 +207,7 @@ it("requires continuous close awareness and a reaction delay before a bot can st
   const { g, p, q } = duel();
   g.botSettings.reactionTicks = 27;
   Object.assign(p, {
+    ammo: 0, // a loaded rifle is fired instead
     spottedAt: 0,
     awareness: { ...p.awareness, visible: true, seenAt: 0 },
   });
@@ -256,6 +257,8 @@ it("lets a real bot recognize a nearby enemy, pause, wind up and strike instead 
   g.collision.move = (pos) => pos;
   q.yaw = Math.PI;
   q.z = -1.1;
+  q.ammo = 0; // a loaded rifle is fired instead
+  q.reserve = 0;
   p.hp = 10000;
   const events: Event[] = [];
   for (let i = 0; i < 110; i++) {
@@ -302,6 +305,7 @@ it("a nearer friendly body blocks the thrust, and an interruption cancels an unf
   const pair = duel();
   pair.g.collision.move = (pos) => pos;
   pair.q.weapon = "serviceRifle";
+  pair.q.ammo = pair.q.reserve = 0;
   pair.q.hp = 10000;
   pair.p.hp = 10000;
   pair.g.botSettings.engagementRange = 30;
@@ -482,19 +486,25 @@ it("judges a co-op thrust against the soldiers as the striker's screen drew them
     g.hitHistory = new HitHistory();
     if (lag) g.viewLag.set(p.id, lag);
     q.x = -0.5;
-    // Not counted human, so no lunge steers onto him: only the judging differs.
+    // No lunge steers onto him: only the judging differs.
+    const range = meleeRules.lunge.range;
+    meleeRules.lunge.range = 0;
     const events: Event[] = [];
-    for (let i = 0; i < 12; i++) {
-      g.step({ ...idle(), melee: i === 0 });
-      events.push(...g.events);
-      q.x += 0.25; // running across at 7.5 m/s
-      q.vx = 7.5;
+    try {
+      for (let i = 0; i < 12; i++) {
+        g.step({ ...idle(), melee: i === 0 });
+        events.push(...g.events);
+        q.x += 0.25; // running across at 7.5 m/s
+        q.vx = 7.5;
+      }
+    } finally {
+      meleeRules.lunge.range = range;
     }
     return events.find((e) => e.type === "melee" && e.phase === "strike");
   };
   // Live, he has run out of the cone by the strike; six ticks back he was in front.
   expect(strike(0)).toMatchObject({ target: null });
-  expect(strike(6)).toMatchObject({ target: 1, damage: 65 });
+  expect(strike(6)).toMatchObject({ target: 1 });
 });
 
 it("runs a player's charge faster for four seconds, then he is spent and stumbles", () => {
@@ -525,12 +535,47 @@ it("draws a charge's final lunge onto a man close in front, off the line of the 
     events.push(...g.events);
   }
   expect(events.find((e) => e.type === "melee" && e.phase === "strike")).toMatchObject({ kind: "charge", target: q.id, killed: true });
-  // A bot's charge runs straight past.
+  // A bot's charge draws onto him the same way.
   const bot = duel();
   bot.g.humanPlayerIds.length = 0;
   bot.g.collision.move = (pos, step) => ({ x: pos.x + step.x, z: pos.z + step.z });
   Object.assign(bot.q, { x: 1.2, z: -4.5 });
   bot.p.vz = -7;
   for (let i = 0; i < 20; i++) bot.g.step({ ...idle(), z: -1, sprint: true, melee: i === 0 });
-  expect(bot.q.hp).toBe(100);
+  expect(bot.q.hp).toBeLessThanOrEqual(0);
+});
+
+it("has a bot fire a loaded rifle at point-blank and level the bayonet only once it is empty", () => {
+  const { g, p, q } = duel();
+  Object.assign(p, { ammo: 5, reloadAt: 0, nextShot: 0, spottedAt: 0, awareness: { ...p.awareness, visible: true, seenAt: 0 } });
+  g.tick = 60;
+  p.awareness.seenAt = g.tick;
+  expect(botMeleeIntent(g, p, q, idle())).toBe(false);
+  p.ammo = 0;
+  expect(botMeleeIntent(g, p, q, idle())).toBe(true);
+});
+
+it("lets a bot sidestep a thrust it sees coming, more often the higher its difficulty", () => {
+  const dodged = (difficulty: string) => {
+    let n = 0;
+    for (let start = 0; start < 200; start++) {
+      const { g, p, q } = duel();
+      g.botSettings.difficulty = difficulty as typeof g.botSettings.difficulty;
+      g.tick = start + 2;
+      // q lunges at p from 1.6 m in front of him.
+      q.melee = { kind: "bayonet", startTick: start, strikeTick: start + 7, endTick: start + 24, yaw: Math.PI, struck: false };
+      const c = idle();
+      if (botMeleeIntent(g, p, q, c) && p.mode === "Sidestepping") {
+        n++;
+        expect(Math.hypot(c.x, c.z)).toBeCloseTo(1);
+        expect(Math.abs(c.z)).toBeLessThan(0.01); // across the blade's line, not back along it
+      }
+    }
+    return n / 200;
+  };
+  const recruit = dodged("recruit"), regular = dodged("regular"), veteran = dodged("veteran");
+  expect(recruit).toBeGreaterThan(0.05);
+  expect(regular).toBeGreaterThan(recruit);
+  expect(veteran).toBeGreaterThan(regular);
+  expect(veteran).toBeLessThan(0.75);
 });
