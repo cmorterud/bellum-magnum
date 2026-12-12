@@ -23,6 +23,10 @@ export function historyRow(result, { date, sha }) {
     applyP95: most(p => p.applyMs.p95), receiveP95: most(p => p.receiveMs.p95), frameP95: most(p => p.frameMs.p95),
     latencyP50: pages.map(p => p.latencyMs.p50), folded: pages.reduce((n, p) => n + p.inputsFolded, 0),
     resyncs: pages.reduce((n, p) => n + p.resyncs, 0),
+    ...(pages[0]?.motion ? {
+      pullsPerMinute: pages.map(p => p.motion.pulledBack.perMinute), predictionMisses: pages.reduce((n, p) => n + p.motion.predictionMisses, 0),
+      freezesPerMinute: pages.map(p => p.motion.playout.freezesPerMinute), freezeP95: most(p => p.motion.playout.freezeMs.p95),
+    } : {}),
   };
 }
 
@@ -39,6 +43,18 @@ export function summaryTable(results) {
       `${pct(s.load)} | ${s.publishMs.p95} ms | ${kb(s.snapshotBytes.mean)} KB (${kb(s.deflatedBytes.mean)}) | ` +
       `${most(p => p.applyMs.p95)} ms | ${most(p => p.frameMs.p95)} ms | ` +
       `${r.pages.map(p => `${p.latencyMs.p50} ms @ ${p.rttMs}`).join(", ")} |`);
+  }
+  const felt = results.filter(r => r.pages[0]?.motion);
+  if (felt.length) {
+    lines.push("", "What the players felt (per player, by round trip): own soldier pulled back 5 cm or more (per minute, largest), " +
+      "walks the server disagreed with, and the world on screen standing still waiting for a late snapshot (per minute, p95 length):", "",
+      "| Map | Pulled back / min (max cm) | Prediction misses | Hand-overs | World stood still / min (p95 ms) |", "|---|---|---|---|---|");
+    for (const r of felt) {
+      const m = r.pages.map(p => ({ rtt: p.rttMs, ...p.motion }));
+      lines.push(`| ${r.map} | ${m.map(p => `${p.pulledBack.perMinute} (${p.pulledBack.cm.max}) @ ${p.rtt}`).join(", ")} | ` +
+        `${m.map(p => p.predictionMisses).join(" / ")} | ${m.map(p => Object.values(p.handovers).reduce((a, b) => a + b, 0)).join(" / ")} | ` +
+        `${m.map(p => `${p.playout.freezesPerMinute} (${p.playout.freezeMs.p95})`).join(", ")} |`);
+    }
   }
   lines.push("", "Where the room's time went (top stages, share of all tick CPU):", "");
   for (const r of results)

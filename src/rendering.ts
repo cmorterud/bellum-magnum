@@ -7705,9 +7705,16 @@ export class Renderer implements CollisionWorld {
         this.people[p.id].setLocalScale(pc.Vec3.ZERO);
         continue;
       }
-      const e = this.people[p.id],
+      // The predicted soldier runs a round trip ahead of the last snapshot, more
+      // than 2 m at a sprint on a slow link; measured from the last snapshot
+      // that read as a teleport every frame and threw away the hand-over
+      // easing, so the landing after a drop snapped instead of gliding. It
+      // is measured from where the soldier was last drawn instead.
+      const handover = this.localHandover,
+        fromDrawn = p === predicted && !!handover.source,
+        e = this.people[p.id],
         previous = this.previous[p.id] ?? p,
-        teleported = Math.hypot(previous.x - p.x, previous.z - p.z) > 2;
+        teleported = fromDrawn ? Math.hypot(handover.last.x - p.x, handover.last.z - p.z) > 2 : Math.hypot(previous.x - p.x, previous.z - p.z) > 2;
       let x = teleported ? p.x : previous.x + (p.x - previous.x) * blend,
         y = teleported ? p.y : previous.y + (p.y - previous.y) * blend,
         z = teleported ? p.z : previous.z + (p.z - previous.z) * blend;
