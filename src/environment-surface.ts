@@ -1,6 +1,7 @@
 import { finish, type Work } from "./sliced-work";
 import { lookNoise } from "./battlefield-look";
 import { craterMarkRules } from "./crater-marks";
+import { cloudShadowGLSL } from "./cloud-layer";
 
 const fract = (n: number) => n - Math.floor(n);
 const hash = (x: number, y: number, p: number) =>
@@ -92,7 +93,7 @@ vec3 earthAlbedo(float far) {
 `;
 // Below chalkLine (world height) a cut face is chalk rather than soil: a
 // trench on the downs shows a thin brown band of topsoil over white.
-export const earthDiffusePS = `${earthSampling}
+export const earthDiffusePS = `${earthSampling}${cloudShadowGLSL}
 uniform vec3 material_diffuse;
 uniform sampler2D chalkDiffuse;
 uniform float chalkLine;
@@ -126,7 +127,7 @@ void getAlbedo() {
     float d = length(vPositionW.xz - c.xy) / c.z + (clumps - 0.5) * 0.6;
     burn = max(burn, c.w * (1.0 - smoothstep(0.3, 1.25, d)));
   }
-  dAlbedo = material_diffuse * vVertexColor.rgb * mix(painted * detail, soil, exposed) * (1.0 - 0.85 * burn);
+  dAlbedo = material_diffuse * vVertexColor.rgb * mix(painted * detail, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
 }
 `;
 export const earthGlossPS = `

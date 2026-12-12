@@ -35,6 +35,46 @@ export function terrainPatchKeys(map: MapDefinition) {
         keys.push(`${x},${z}`);
   return keys;
 }
+// Baked sky visibility (visual upgrades idea 3): how much of the sky a point
+// on the ground sees past the earth around it, from heights sampled every
+// half metre out to 1.5 m (a trench's width), each sample read only when a
+// vertex first needs it, so flat ground with few vertices costs little. Trench floors, the feet of walls and crater bowls
+// darken; open ground stays as it was. Works on every graphics level, where
+// SSAO only runs on Medium and High, and costs the GPU nothing: it rides in
+// the vertex colours. Cells cached between rebuilds keep their shade, so a
+// fresh crater darkens its own bowl but not an untouched cell beside it.
+export const skyShadeRules = { spacing: 0.5, radii: [0.5, 1, 1.5], directions: 8, strength: 0.6, floor: 0.42 };
+export function skyShade(height: (x: number, z: number) => number, x0: number, x1: number, z0: number, z1: number) {
+  const { spacing, radii, directions, strength, floor } = skyShadeRules, reach = radii[radii.length - 1];
+  const ox = Math.floor((x0 - reach) / spacing) * spacing, oz = Math.floor((z0 - reach) / spacing) * spacing;
+  const columns = Math.ceil((x1 + reach - ox) / spacing) + 1, rows = Math.ceil((z1 + reach - oz) / spacing) + 1;
+  // Float64, so a sample reads back exactly as first computed whatever the
+  // order vertices ask for it (cached cells must match a cold build).
+  const grid = new Float64Array(columns * rows).fill(NaN);
+  const at = (c: number, r: number) => {
+    const i = r * columns + c;
+    let h = grid[i];
+    if (h !== h) h = grid[i] = height(ox + c * spacing, oz + r * spacing);
+    return h;
+  };
+  const offsets = radii.flatMap((radius) => Array.from({ length: directions }, (_, i) => {
+    const a = (i / directions) * Math.PI * 2;
+    return { dx: Math.cos(a) * radius, dz: Math.sin(a) * radius, radius, dir: i };
+  }));
+  const steepest = new Float32Array(directions);
+  return (x: number, y: number, z: number) => {
+    steepest.fill(0);
+    for (const o of offsets) {
+      const c = Math.round((x + o.dx - ox) / spacing), r = Math.round((z + o.dz - oz) / spacing);
+      if (c < 0 || r < 0 || c >= columns || r >= rows) continue;
+      const rise = (at(c, r) - y) / o.radius;
+      if (rise > steepest[o.dir]) steepest[o.dir] = rise;
+    }
+    let hidden = 0;
+    for (let i = 0; i < directions; i++) hidden += steepest[i] / Math.sqrt(1 + steepest[i] * steepest[i]);
+    return Math.max(floor, 1 - strength * hidden / directions);
+  };
+}
 function buildTerrainGeometry(
   map: MapDefinition,
   key: string,
@@ -60,6 +100,7 @@ function buildTerrainGeometry(
     if (y === undefined) { y = groundHeight(x, z, map); row.set(z, y); }
     return y;
   };
+  const shade = map.terrain ? skyShade(height, x0, x1, z0, z1) : undefined;
   const quad = (points: number[][], dark = false) => {
     const start = positions.length / 3;
     const acrossX =
@@ -71,7 +112,8 @@ function buildTerrainGeometry(
       if (map.terrain) {
         // Slumped earth (a negative cut, D3 PR 2) is bare earth too.
         const cut = Math.abs(terrainCut(x, z, map));
-        colors.push(...soilColor(x, y, z, dark, cut), exposedEarth(cut, dark));
+        const [r, g, b] = soilColor(x, y, z, dark, cut), k = shade!(x, y, z);
+        colors.push(r * k, g * k, b * k, exposedEarth(cut, dark));
       }
       else
         colors.push(
@@ -267,8 +309,9 @@ export class TerrainGeometryCache {
         minX = Math.min(minX, x); maxX = Math.max(maxX, x);
         minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
       }
-      // Bilinear height/color sampling and opposite-side cliff probes.
-      const pad = terrainResolution + 0.0001;
+      // Bilinear height/color sampling, opposite-side cliff probes, and the
+      // reach of the baked sky shade (skyShadeRules).
+      const pad = terrainResolution + skyShadeRules.radii[skyShadeRules.radii.length - 1] + skyShadeRules.spacing + 0.0001;
       for (const cells of this.patches.values()) for (const key of cells.keys()) {
         const [x, z] = key.split(",").map(Number);
         if (x <= maxX + pad && x + 2 >= minX - pad && z <= maxZ + pad && z + 2 >= minZ - pad)

@@ -19,7 +19,7 @@ import { zeppelinInterior } from "./zeppelin-interior";
 import { fallRules, raidFlak, raidRounds, sisterFireSites, type RaidRound } from "./zeppelin-raid";
 import { hullRadius } from "./zeppelin-map";
 import { qualityProfiles, type Quality } from "./graphics-quality";
-import { lookFor, type MapLook } from "./map-look";
+import { lookFor, hexColor, type MapLook } from "./map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "./match-light";
 import { gatherMud, mudCover, mudLook } from "./uniform-mud";
 import { fireLook } from "./timber-fire";
@@ -87,6 +87,10 @@ import { factionFor, factions, scoped, type FactionId } from "./loadouts";
 import { factionGrenade, grenadeLook } from "./grenade-look";
 import { periscopeLift, periscopeRaised, periscopeRules } from "./periscope";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
+import { installToneCurve, applyToneState, toneCurveFor } from "./tone-curve";
+import { ContactBlobs, contactBlobRules, type BlobCaster } from "./contact-blobs";
+import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture } from "./cloud-layer";
+import { installHeightFog, applyHeightFog, heightFogFor } from "./height-fog";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS, earthDetailRange } from "./environment-surface";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 import { SurfaceBaker, battlefieldSurfaces, surfaceSize, type BakedSurface } from "./surface-bake";
@@ -410,7 +414,7 @@ const windSemantic = pc.SEMANTIC_ATTR12;
 // How far rising smoke leans downwind, per metre of rise, where it rises.
 const smokeLean = (wind: Wind, seconds: number, x: number, z: number) => 0.35 + 1.3 * windStrength(wind, seconds, x, z);
 const forestSway: Partial<Record<ForestShape, SwayKind>> = {
-  trunk: "tree", limbs: "tree", deadLimbs: "tree", crown: "crown", pine: "crown", fern: "scrub", grass: "grass",
+  trunk: "tree", snag: "tree", limbs: "tree", deadLimbs: "tree", crown: "crown", pine: "crown", fern: "scrub", grass: "grass",
 };
 
 export class Renderer implements CollisionWorld {
@@ -692,6 +696,14 @@ export class Renderer implements CollisionWorld {
     const device = this.app.graphicsDevice as unknown as { setShader?: (shader: unknown, asyncCompile?: boolean) => void };
     const setShader = device.setShader?.bind(device);
     if (setShader) device.setShader = (shader, asyncCompile = false) => setShader(shader, asyncCompile || this.patientShaders);
+    // One grade and tone curve on every level (src/tone-curve.ts), installed
+    // before anything compiles; its uniforms follow the look every frame.
+    installToneCurve(this.app.graphicsDevice as pc.GraphicsDevice);
+    this.app.on("update", () => this.applyTone());
+    // Height fog with sun glow (src/height-fog.ts): its camera uniforms are
+    // set after the frame's camera has moved.
+    installHeightFog(this.app.graphicsDevice as pc.GraphicsDevice);
+    this.app.on("prerender", () => this.applyFog());
     const trenches = map.id !== "industrial";
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
@@ -1528,10 +1540,15 @@ export class Renderer implements CollisionWorld {
           root,
         );
         solid.render!.enabled = false;
-        if (this.map.woodland && b.kind === "tree") {
+        // Woodland trees, and every map's shattered and bare trunks (visual
+        // upgrades idea 5): tapered, splintered bark with forked dead limbs
+        // instead of a cylinder with box branches.
+        if (b.kind === "tree" && (this.map.woodland || (!!b.treeStyle && !treeHasCrown(b)))) {
           const variant = forestVariant(object.id);
-          this.forestPart("tapered bark trunk", "trunk", variant, b.x, base, b.z, b.w, h, b.d, object.stage ? "#494136" : "#665746", root);
-          this.forestPart("fine branching limbs", treeHasCrown(b) ? "limbs" : "deadLimbs", variant, b.x, base, b.z, h, h, h, "#62513f", root);
+          // Off the woodland maps a snapped tree is a stump-high snag with a torn top.
+          const snag = !this.map.woodland && b.treeStyle === "snapped";
+          this.forestPart(snag ? "snapped bark snag" : "tapered bark trunk", snag ? "snag" : "trunk", variant, b.x, base, b.z, b.w, h, b.d, object.stage ? "#494136" : "#665746", root);
+          if (!snag || h > 2.4) this.forestPart("fine branching limbs", treeHasCrown(b) ? "limbs" : "deadLimbs", variant, b.x, base, b.z, h, h * (snag ? 0.8 : 1), h, "#62513f", root);
           // A torn crown keeps its height but loses most of its spread and greens.
           if (crown > 0) {
             const spread = crown === 1 ? h * 0.55 : h;
@@ -1708,6 +1725,9 @@ export class Renderer implements CollisionWorld {
             );
             blade.setLocalEulerAngles(i * 9, seed % 180, (i - 1.5) * 12);
             this.swayPrimitive(blade, "box", "grass", 0, 0.6, i % 2 ? "#727448" : "#5d683e");
+            // Blades 6 cm wide cast nothing a shadow map can show, yet filled
+            // about 100 shadow draws per cascade on Verdun (visual plan S3).
+            if (blade.render) blade.render.castShadows = false;
           }
         else
           for (let i = 0; i < 3; i++)
@@ -3624,6 +3644,7 @@ export class Renderer implements CollisionWorld {
         m.setParameter("cutTint", gallipoliDressed(this.map) ? gallipoliCutTint : [1, 1, 1]);
         m.setParameter("freshCraters[0]", this.freshCraterUniform);
         this.setEarthDetailRange(m);
+        m.setParameter("cloud_map", this.cloudTexture());
         m.getShaderChunks().set("diffusePS", earthDiffusePS);
         m.getShaderChunks().set("glossPS", earthGlossPS);
         m.getShaderChunks().set("normalMapPS", earthNormalPS);
@@ -3793,6 +3814,59 @@ export class Renderer implements CollisionWorld {
     this.app.scene.envAtlas = pc.EnvLighting.generateAtlas(source);
     source.destroy();
     lighting.destroy();
+  }
+  private readonly toneCurve = toneCurveFor();
+  // Low grades and vignettes in each material's tone map; Medium and High
+  // leave that to CameraFrame. Cheap enough to run every frame, which keeps it
+  // right through rain, sun climbs, canvas resizes and quality changes.
+  private applyTone() {
+    const device = this.app.graphicsDevice as pc.GraphicsDevice, look = this.look;
+    applyToneState(device, {
+      gradeOn: !this.frame,
+      curve: this.toneCurve,
+      grade: { brightness: look.grade.brightness, contrast: look.grade.contrast, saturation: look.grade.saturation, tint: hexColor(look.grade.tint) },
+      vignette: look.vignette,
+      viewport: [device.width, device.height],
+    });
+  }
+  // Drifting cloud sheet and its shadow on the ground (src/cloud-layer.ts).
+  private cloudLayer?: CloudLayer;
+  private cloudMap?: pc.Texture;
+  private cloudCover() {
+    return cloudsEnabled() ? cloudCoverFor(this.look ?? lookFor(this.map), !!this.map.night, !!this.map.sky || !!this.map.fort) : 0;
+  }
+  // The cloud noise, shared by the sheet and the ground's shade.
+  private cloudTexture() {
+    if (!this.cloudMap) {
+      const device = this.app.graphicsDevice as pc.GraphicsDevice;
+      this.cloudMap = cloudTexture(device, this.cloudCover());
+      // No shade until the sheet first draws.
+      device.scope.resolve("cloud_shadow").setValue(new Float32Array(4));
+      device.scope.resolve("cloud_sun").setValue(new Float32Array(3));
+    }
+    return this.cloudMap;
+  }
+  private clouds() {
+    if (!this.cloudLayer) {
+      this.cloudLayer = new CloudLayer(this.app, this.app.root, this.look, this.cloudTexture(), this.look.farClip ?? (this.map.id !== "industrial" ? 210 : 180));
+      this.cloudLayer.entity.enabled = this.cloudCover() > 0;
+    }
+    return this.cloudLayer;
+  }
+  private drawClouds() {
+    const layer = this.clouds(), wind = this.wind, eye = this.camera?.getPosition();
+    if (!eye) return;
+    const pace = 0.5 + wind.strength;
+    layer.update(this.simSeconds * pace, wind.dir, eye, this.sun.up, layer.entity.enabled && this.quality !== "low", this.app.graphicsDevice as pc.GraphicsDevice);
+  }
+  private fogLook?: MapLook;
+  private fogSettings?: ReturnType<typeof heightFogFor>;
+  private applyFog() {
+    const look = this.look;
+    if (this.fogLook !== look) { this.fogLook = look; this.fogSettings = heightFogFor(look, !!this.map.night); }
+    const up = this.sun.up;
+    applyHeightFog(this.app.graphicsDevice as pc.GraphicsDevice, this.camera.camera!, this.fogSettings,
+      [up.x, up.y, up.z], hexColor(look.sky.glow).map((v) => v ** 2.2) as [number, number, number]);
   }
   // Where the ground's triplanar detail hands over to one cheap read (S1).
   // A uniform, so a quality change mid-match compiles nothing.
@@ -3995,7 +4069,7 @@ export class Renderer implements CollisionWorld {
       if (sway) mesh.setVertexStream(windSemantic, rootedSway(data.positions, sway === "tree" ? 0 : 1), 4);
       mesh.update(pc.PRIMITIVE_TRIANGLES); mesh.incRefCount(); this.kitMeshes.set(key, mesh);
     }
-    const bark = ["trunk", "limbs", "deadLimbs", "branch", "root"].includes(shape);
+    const bark = ["trunk", "snag", "limbs", "deadLimbs", "branch", "root"].includes(shape);
     const base = bark ? this.surfaceMaterial("bark", tint) : this.material(tint);
     entity.render!.meshInstances = [new pc.MeshInstance(this.kitMeshes.get(key)!, sway ? this.windMaterial(base, sway, (bark ? "bark:" : "") + tint) : base, entity)];
     return entity;
@@ -7689,6 +7763,7 @@ export class Renderer implements CollisionWorld {
     // visual work (mesh uploads, casualty setup) take turns.
     this.setWindUniforms((this.drawTick(g, alpha) + 1) / 30);
     this.simSeconds = (this.drawTick(g, alpha) + 1) / 30;
+    this.drawClouds();
     this.drawFreshCraters();
     const impact = this.worldChanged;
     this.worldChanged = false;
@@ -8119,6 +8194,24 @@ export class Renderer implements CollisionWorld {
       this.battleFxView.draw(dt, this.camera.getPosition(), this.camera.right, this.camera.up, { x: wind.dir.x * pace, z: wind.dir.z * pace });
     }
     battlePerformance.end("weaponEffects", effectStart);
+    if (!this.map.sky) this.drawContactBlobs(g);
+  }
+  private contactBlobs?: ContactBlobs;
+  private blobCasters: BlobCaster[] = [];
+  // Soft discs under soldiers and tanks past the shadow distance (src/contact-blobs.ts).
+  private drawContactBlobs(g: Game) {
+    const casters = this.blobCasters, rules = contactBlobRules;
+    casters.length = 0;
+    for (const p of g.players) {
+      if (p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) continue;
+      const ground = groundHeight(p.x, p.z, this.map);
+      if (p.y - ground > 0.6) continue;
+      casters.push(p.prone ? { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.prone[0], length: rules.prone[1] }
+        : { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.soldier });
+    }
+    for (const t of g.tanks?.list ?? []) casters.push({ x: t.x, z: t.z, y: groundHeight(t.x, t.z, this.map), yaw: t.yaw, radius: rules.tank * 0.6, length: rules.tank });
+    this.contactBlobs ??= new ContactBlobs(this.app, this.app.root);
+    this.contactBlobs.draw(casters, this.camera.getPosition(), qualityProfiles[this.quality].shadowDistance);
   }
   private drawGroundScatter(overview: boolean) {
     if (!this.app.graphicsDevice || !this.groundScatterOn) return;

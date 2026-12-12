@@ -31,6 +31,10 @@ export interface MapLook {
   // and its strength have got to after `seconds` of match time, eased from
   // `sun`. Presentation only.
   sunPath?: { seconds: number; elevation: number; azimuth: number; intensity: number; color: string; shadowStrength: number };
+  // Height fog and sun glow in the haze (src/height-fog.ts). Omitted = the
+  // defaults there; null = plain distance fog (a ship in the sky, a fort's
+  // galleries).
+  heightFog?: Partial<{ falloff: number; ref: number; glow: number }> | null;
 }
 
 // Daylight maps keep shadowStrength near 0.7 and ambient near 2 with a light
@@ -143,6 +147,7 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     grade: { brightness: 0, contrast: 1.06, saturation: 1.05, tint: "#fff1e2" },
     vignette: 0.26, exposure: 1.02, ambient: 1.1, farClip: 820,
     cloudSea: { top: "#f6d6bb", shade: "#9a7f88", scale: 2.4 },
+    heightFog: null,
   },
   "fort-vaux": {
     sun: { color: "#d5e5ed", intensity: 0.8, elevation: 55, azimuth: -42, shadowStrength: 0.9 },
@@ -152,6 +157,7 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // Lifted 2026-12-06 (Cody: "too dark"): the shade stays cool and the lamps
     // still pool, but the far end of a gallery reads.
     vignette: 0.2, exposure: 1.1, ambient: 1.1,
+    heightFog: null,
   },
   // Full, even daylight (2026-12-06): a stronger sky fill and a lighter
   // ground bounce so shaded berm faces and walls don't read as lit by one lamp.
