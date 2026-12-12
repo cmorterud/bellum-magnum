@@ -1,6 +1,6 @@
 import {benchDrills,isBenchGoal,mortarDrill,strafeDistance,type TrainingSession} from "./training";
 import {formatDelta,formatTrialTime,nextMedal} from "./training-trial";
-import {demolitionMarks,movementMarks,trainingWire,wireMarks,trainingAid,trainingFinale,trainingForwardZ,trainingStations,trainingTank,trainingMap} from "./training-map";
+import {bayonetLane,demolitionMarks,movementMarks,trainingWire,wireMarks,trainingAid,trainingFinale,trainingForwardZ,trainingStations,trainingTank,trainingMap} from "./training-map";
 import {LoadoutPicker} from "./loadout-picker";
 import {keyLabel,type ControlSettings,type ControlAction} from "./controls";
 import {dist,type Vec} from "./map";
@@ -25,7 +25,7 @@ export const sergeantLines:Record<string,{intro:string;done:string}>={
     done:"Good shooting. The grenade bay is next, along the road."},
   grenades:{intro:"A bomb clears a trench bay; smoke hides your advance. Throw high and let the fuse do its work.",
     done:"Fritz will hear that. On to the bayonet lane."},
-  bayonet:{intro:"When the rounds run out, it comes to cold steel. Thrust, then charge the sack at a run.",
+  bayonet:{intro:"When the rounds run out, it comes to cold steel. Thrust the sacks on the left, then charge the one on the right at a run, through the trench.",
     done:"That's the spirit. Now let the guns do the work: fire support, down the road."},
   artillery:{intro:"Every battalion carries its own little artillery: the trench mortar. Get it into the pit, range on that house and walk your bombs onto it.",
     done:"Right on target. The big guns are next: the demolition yard will show you what shells do to cover."},
@@ -113,9 +113,11 @@ export function trainingCue(session:TrainingSession,g:Game):TrainingCue|undefine
     case "prepareAssault": case "advanceAssault": return {at:trainingFinale.approach,label:"Squad approach",radius:2.4};
     case "capture": return {at:g.sectors[0],label:g.sectors[0].owner===p.team?"Secured flag C":"Capture flag C",height:3,radius:dominationRules.radius};
   }
-  const target=g.players.filter(q=>q.team==="red" && q.hp>0 && session.active.has(q.id))
+  // The bayonet lane points at a sack in the lane the drill uses.
+  const lane=(q:typeof p)=>!q.strawDummy || (goal==="charge")===(q.x===bayonetLane.charge.x && q.z===bayonetLane.charge.z);
+  const target=g.players.filter(q=>q.team==="red" && q.hp>0 && session.active.has(q.id) && lane(q))
     .reduce<typeof p|undefined>((nearest,q)=>!nearest || dist(p,q)<dist(p,nearest)?q:nearest,undefined);
-  return target && {at:target,label:goal==="thrust" || goal==="charge" ? "Bayonet target" : "Practice target",height:2.6};
+  return target && {at:target,label:target?.strawDummy ? "Straw dummy" : "Practice target",height:2.6};
 }
 
 /** Whether the trainee holds the weapon the current bench drill lays out. */
@@ -223,8 +225,8 @@ export function trainingPrompt(session:TrainingSession,g:Game,settings:ControlSe
       "Watch where the grenade lands." : "Aim slightly above the highlighted group and press {grenade} to throw.";break;
     case "smoke": instruction=p.throwAction || g.grenades.some(q=>q.actor===0 && q.kind==="smoke") ?
       "Wait for the smoke to bloom." : "Press {smoke} to throw smoke into the lane.";break;
-    case "thrust": instruction=distance>2?"Close in on the highlighted target.":"Press {melee} to thrust with your bayonet.";break;
-    case "charge": instruction=distance<4?"Use {backward} to back up and leave room for a run-up.":"Sprint toward the target. Press {melee} when the charge prompt appears. In battle, {whistle} calls nearby riflemen to charge with you.";break;
+    case "thrust": instruction=distance>3?"Walk up the thrust lane to a straw dummy.":"When the crosshair turns gold, press {melee}: the lunge carries the blade home.";break;
+    case "charge": instruction=distance<6?"Use {backward} to back up and leave room for a run-up.":"Sprint down the charge lane, through the trench, and press {melee} as you run. The blade strikes by itself when you reach the sack. In battle, {whistle} calls nearby riflemen to charge with you.";break;
     case "mortarSet": {
       const tube=g.emplacements.get(0);
       instruction=tube?.mortar ? "That's outside the pit. Stand beside the tube and press {emplace} to pack it, then set it up in the marked pit." :

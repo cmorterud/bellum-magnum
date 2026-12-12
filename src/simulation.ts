@@ -533,6 +533,9 @@ export const mantleExitSpeed = (entrySpeed: number) => Math.min(5.5, Math.max(3.
 export interface Soldier extends Vec {
   // Unarmed model for the scripted Training Grounds instructor.
   unarmed?: boolean;
+  // A Training Grounds straw sack on its frame (src/training.ts): drawn as a
+  // dummy, never killed, never moved.
+  strawDummy?: boolean;
   melee: MeleeAttack | null;
   nextMelee: number;
   meleeHeld: boolean;

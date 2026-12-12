@@ -141,6 +141,7 @@ import { KitCollapseView } from "./kit-collapse-view";
 import { RainView } from "./rain-view";
 import { gallipoliCutTint, gallipoliDressed, gallipoliDressingBoxes, hollyOakMesh, hollyOakParts } from "./gallipoli-dressing";
 import { campChimneys, campFlagPixels, campSmokePuff, campSmokeRules, trainingCamp, trainingCampDressed, type CampMesh } from "./training-camp";
+import { strawDummyParts, strawDummyRules, strawDummySwing } from "./straw-dummy";
 import { FortDustView } from "./fort-dust-view";
 import { flakBursts } from "./flak";
 import { fortSiegeOn, siegeMarks, thumpShake } from "./fort-siege";
@@ -3901,6 +3902,34 @@ export class Renderer implements CollisionWorld {
     entity.setRotation(this.camera.getRotation());
     entity.rotateLocal(90, 0, 0);
     entity.rotateLocal(0, roll, 0);
+  }
+  private strawDummies = new Map<number, { root: pc.Entity; sack: pc.Entity }>();
+  private drawStrawDummy(p: Soldier, tick: number) {
+    let dummy = this.strawDummies.get(p.id);
+    if (!dummy) {
+      const root = new pc.Entity("straw dummy"), sack = new pc.Entity("straw sack pivot");
+      sack.setLocalPosition(0, strawDummyRules.bar, 0);
+      root.addChild(sack);
+      for (const part of strawDummyParts()) {
+        const e = new pc.Entity(part.name);
+        e.addComponent("render", { type: part.shape, material: this.material(part.tint), castShadows: true, receiveShadows: true });
+        e.setLocalScale(...part.size);
+        if (part.hangs) { e.setLocalPosition(part.at[0], part.at[1] - strawDummyRules.bar, part.at[2]); sack.addChild(e); }
+        else { e.setLocalPosition(...part.at); root.addChild(e); }
+      }
+      this.app.root.addChild(root);
+      dummy = { root, sack };
+      this.strawDummies.set(p.id, dummy);
+    }
+    dummy.root.setLocalScale(pc.Vec3.ONE);
+    dummy.root.setPosition(p.x, groundHeight(p.x, p.z, this.map), p.z);
+    // -z faces the lane, the way the stand-in looks.
+    dummy.root.setEulerAngles(0, -p.yaw * pc.math.RAD_TO_DEG, 0);
+    const blow = p.recentDamage?.at(-1);
+    const kind = !blow ? undefined : blow.weapon === "Bayonet charge" ? "charge" : blow.weapon === "Rifle butt" ? "butt" : "bayonet";
+    const { swing, twist } = strawDummySwing(blow ? tick - blow.tick : -1, kind);
+    // Positive swing carries the sack's foot toward the frame's back (+z).
+    dummy.sack.setLocalEulerAngles(-swing * pc.math.RAD_TO_DEG, twist * pc.math.RAD_TO_DEG, 0);
   }
   material(c: string) {
     if (!this.materials.has(c)) {
@@ -7743,6 +7772,13 @@ export class Renderer implements CollisionWorld {
         this.people[p.id].setLocalScale(pc.Vec3.ZERO);
         continue;
       }
+      // A straw sack on its frame stands where the bayonet lane's stand-in is.
+      if (p.strawDummy) {
+        this.people[p.id].setLocalScale(pc.Vec3.ZERO);
+        this.drawStrawDummy(p, this.drawTick(g, alpha));
+        continue;
+      }
+      this.strawDummies.get(p.id)?.root.setLocalScale(pc.Vec3.ZERO);
       const visible=visualWeapon(p,this.drawTick(g, alpha));
       const kit = actorKit(visible);
       const previousKit = this.actorKits.get(p.id);

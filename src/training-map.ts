@@ -45,6 +45,14 @@ export const trainingTrenchExit: readonly Vec[] = [
   {x:-43.6,z:48}, {x:-36,z:48}, {x:-36,z:65},
 ];
 export const trainingAid = {x:-33,z:-31};
+// The bayonet lane as in the real drill: straw sacks hung on frames. Two in
+// the thrust lane on the left; one in the charge lane on the right, beyond
+// a short trench the run goes down into and up out of.
+export const bayonetLane = {
+  thrust: [{x:44,z:17}, {x:44,z:13}],
+  charge: {x:52,z:4},
+  trench: {x:52,z:13,w:5,floor:1.2,ramp:2,depth:-1},
+};
 export const trainingTank = {
   spawn:{x:-74,z:-35}, steeringGate:{x:-74,z:-49}, firingBay:{x:-67,z:-57},
 };
@@ -172,6 +180,18 @@ const dig=(x:number,z:number,w:number,d:number,h:number)=>{
 };
 dig(-48,48,12,6,-1.45);dig(-48,46,12,2,-.5);
 trainingMap.terrain!.ramps.push({x:-39,z:48,w:6,d:3,low:-1.45,high:0,direction:1});
+{
+  // The charge lane's trench: a duckboard floor with a sloped side each way,
+  // so a charge runs down into it and up out of it without stopping.
+  const t=bayonetLane.trench,edge=t.floor/2+t.ramp/2;
+  dig(t.x,t.z,t.w,t.floor,t.depth);
+  for(const side of [1,-1] as const)
+    trainingMap.terrain!.ramps.push({x:t.x,z:t.z+side*edge,w:t.w,d:t.ramp,low:t.depth,high:0,direction:side,axis:"z"});
+  for(const [id,x,label] of [["thrust",bayonetLane.thrust[0].x,"THRUST"],["charge",bayonetLane.charge.x,"CHARGE"]] as const){
+    const board=add(`bayonet-${id}-board`,x+(id==="thrust"?-2.2:2.2),20.5,1.6,.15,1.2);
+    board.architecture={building:"range-board",part:"wall",level:0,tint:"#6d755c",signBothSides:true,sign:label};
+  }
+}
 for(const z of [62,58])add("hop-rail-"+z,-56,z,3,.25,.35);
 const hopSign=add("hop-sign",-52.5,66,2,.15,1.2);
 add("crawl-wire",trainingWire.x,trainingWire.z,trainingWire.w,trainingWire.d,.3,"wire",trainingWire.baseY);
@@ -183,7 +203,7 @@ for(const [i,z] of [57,47,32].entries()){
   sign.architecture={building:"range-board",part:"wall",level:0,tint:"#6d755c",signBothSides:true,sign:`${[15,25,40][i]} M`};
 }
 add("bayonet-backstop",48,-2,27,.8,4,"masonry");
-for(const s of trainingStations.slice(2,7))for(const side of [-1,1])add("safe-cover-"+s.id+side,s.x+side*5,s.z+trainingForwardZ(s)*5,3,.9,1.1,"sandbag");
+for(const s of trainingStations.slice(2,7).filter(s=>s.id!=="bayonet"))for(const side of [-1,1])add("safe-cover-"+s.id+side,s.x+side*5,s.z+trainingForwardZ(s)*5,3,.9,1.1,"sandbag");
 for(const [id,x,z,w,d,stories] of [["shell-house",0,-8,14,12,1],["demolition-house",-48,-8,28,22,2]] as const){
   const b={id,name:id==="shell-house"?"Fire support target":"Demolition house",x,z,w,d,stories,baseY:0,posts:[]};
   trainingMap.buildings!.push(b);buildVillageBuilding(trainingMap,b,id==="shell-house"?1:2);

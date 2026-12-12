@@ -103,6 +103,8 @@ export type Ramp = Vec & {
   low: number;
   high: number;
   direction: 1 | -1;
+  // Slopes along x unless "z" (rising toward +z for direction 1).
+  axis?: "z";
 };
 export type TerrainRect = Vec & { w: number; d: number; h: number };
 export interface TerrainElevation {
@@ -419,6 +421,8 @@ export function rampsNear(ramps: Ramp[], x: number, z: number): Ramp[] {
   if (col < 0 || row < 0 || col >= grid.columns || row >= grid.rows) return noRamps;
   return grid.cells[row * grid.columns + col] ?? noRamps;
 }
+export const rampAlong = (ramp: Ramp, x: number, z: number) =>
+  ramp.axis === "z" ? (z - ramp.z) / ramp.d : (x - ramp.x) / ramp.w;
 function authoredMapHeight(
   x: number,
   z: number,
@@ -433,7 +437,7 @@ function authoredMapHeight(
     ) {
       const t = Math.max(
         0,
-        Math.min(1, 0.5 + ((x - ramp.x) / ramp.w) * ramp.direction),
+        Math.min(1, 0.5 + rampAlong(ramp, x, z) * ramp.direction),
       );
       return ramp.low + (ramp.high - ramp.low) * t;
     }

@@ -1,4 +1,4 @@
-import { rampsNear, terrainResolution, type MapDefinition, type TrenchBanks } from "./map";
+import { rampAlong, rampsNear, terrainResolution, type MapDefinition, type TrenchBanks } from "./map";
 
 // Bake once, then use the same triangles for rendering, movement and Ammo.
 // Floor lanes are retained; only a narrow strip of earth outside them is scooped.
@@ -35,7 +35,7 @@ export function buildTrenchBanks(map: MapDefinition): TrenchBanks {
           (ramp.high - ramp.low) *
             Math.max(
               0,
-              Math.min(1, 0.5 + ((x - ramp.x) / ramp.w) * ramp.direction),
+              Math.min(1, 0.5 + rampAlong(ramp, x, z) * ramp.direction),
             );
       // Slow, fixed variation changes shoulder width, not the floor route or depth.
       const radius =

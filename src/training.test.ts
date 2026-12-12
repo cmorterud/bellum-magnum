@@ -1,8 +1,8 @@
 import { issuedKits } from "./loadout-picker";
 import {describe,it,expect} from "vitest";
 import {Game,TestCollision,idle,type Command} from "./simulation";
-import {trainingWire,wireMarks,trainingMap,trainingStations,trainingYaw,movementMarks,demolitionMarks,trainingRoutes,trainingTrenchExit,trainingInstructor,trainingAid,trainingTank,trainingFinale} from "./training-map";
-import {TrainingSession,benchDrills,mortarDrill,trainingLessons} from "./training";
+import {bayonetLane,trainingWire,wireMarks,trainingMap,trainingStations,trainingYaw,movementMarks,demolitionMarks,trainingRoutes,trainingTrenchExit,trainingInstructor,trainingAid,trainingTank,trainingFinale} from "./training-map";
+import {TrainingSession,benchDrills,strawDummyHp,mortarDrill,trainingLessons} from "./training";
 import {mortarRules} from "./mortar-stats";
 import {mortarSpread} from "./mortar";
 import {blocked,dist,mantleLanding,groundHeight} from "./map";
@@ -212,17 +212,29 @@ describe("training grounds",()=>{
     expect(explosion).toBeTruthy();expect(done.has("grenade"),JSON.stringify(explosion)).toBe(true);
     step({smoke:true,yaw});step({yaw},150);expect(done.has("smoke")).toBe(true);
   });
-  it("recognizes both a real bayonet thrust and sustained charge hit",()=>{
+  it("recognizes a bayonet thrust on a straw dummy and a charge through the trench onto the far one",()=>{
     const {g,p,step,done}=exercise(3);
-    Object.assign(p,{x:48,z:19.5,yaw:0});step({melee:true});step({},40);
+    const dummies=g.players.filter(q=>q.strawDummy);
+    expect(dummies.map(q=>({x:q.x,z:q.z}))).toEqual([...bayonetLane.thrust,bayonetLane.charge]);
+    const [first]=dummies;
+    Object.assign(p,{x:first.x,z:first.z+2,yaw:0});step({melee:true});step({},40);
     expect(done.has("thrust")).toBe(true);
-    Object.assign(p,{x:48,z:27,yaw:0});step({z:-1,sprint:true},10);step({z:-1,sprint:true,melee:true});step({z:-1,sprint:true},100);
-    expect(done.has("charge")).toBe(true);expect(g.players[0].kills).toBeGreaterThan(0);
+    // The sack took the blow, never fell and hangs where it did.
+    expect(first.hp).toBe(strawDummyHp);expect(first.recentDamage?.at(-1)?.damage).toBeGreaterThan(0);
+    expect({x:first.x,z:first.z}).toEqual(bayonetLane.thrust[0]);
+    // Down the charge lane from the boards, through the trench.
+    const lane=bayonetLane.charge,trench=bayonetLane.trench;
+    Object.assign(p,{x:lane.x,z:21,y:0,yaw:0});
+    let deepest=0;
+    step({z:-1,sprint:true},10);step({z:-1,sprint:true,melee:true});
+    for(let i=0;i<100;i++){step({z:-1,sprint:true});if(Math.abs(p.z-trench.z)<.5)deepest=Math.min(deepest,p.y);}
+    expect(deepest).toBeLessThan(-.6);
+    expect(done.has("charge")).toBe(true);expect(g.players[0].kills).toBe(0);
   });
   it("does not count a machine-gun butt strike as a bayonet thrust",()=>{
     const session=freePractice();session.loadout="support";
-    const {g,p,step,done}=exercise(3,session);Object.assign(p,{x:48,z:19,yaw:0});
-    step({melee:true});step({},40);expect(g.players[4].hp).toBeLessThan(100);expect(done.has("thrust")).toBe(false);
+    const {g,p,step,done}=exercise(3,session);const first=g.players[4];Object.assign(p,{x:first.x,z:first.z+1.5,yaw:0});
+    step({melee:true});step({},40);expect(first.recentDamage?.at(-1)?.weapon).toBe("Rifle butt");expect(done.has("thrust")).toBe(false);
   });
   it("runs a trench mortar fire mission from the pit onto the target house",()=>{
     const {g,p,session,step,done}=exercise(4,new TrainingSession());

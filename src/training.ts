@@ -12,7 +12,7 @@ import {soldierHealth} from "./weapon-stats";
 import {flagOccupant} from "./domination";
 import {smokeRules} from "./smoke";
 import {trainingStations, trainingForwardZ, trainingYaw, movementMarks, demolitionMarks,
-  trainingAid, trainingFinale, trainingInstructor, trainingRoutes, trainingTank, trainingTrenchExit, trainingWire, type TrainingStationId} from "./training-map";
+  bayonetLane, trainingAid, trainingFinale, trainingInstructor, trainingRoutes, trainingTank, trainingTrenchExit, trainingWire, type TrainingStationId} from "./training-map";
 
 export type TrainingArrival = Pick<Soldier,"x"|"z"|"yaw"|"pitch">;
 
@@ -45,6 +45,8 @@ export type BenchGoal = keyof typeof benchDrills;
 const benchTop = .55;
 export const isBenchGoal = (goal?: TrainingGoal): goal is BenchGoal => !!goal && goal in benchDrills;
 
+/** A straw dummy's hit points: enough that no blow ever fells it. */
+export const strawDummyHp=1e6;
 /** Metres each way the strafe drill asks for: a deliberate step, not a twitch. */
 export const strafeDistance=1.5;
 export class TrainingSession {
@@ -196,7 +198,7 @@ export class TrainingSession {
     const combat=this.combat;
     const forward=trainingForwardZ(s);
     const kitAt={x:s.x+6,z:s.z+forward*4};
-    for(const q of g.players.slice(1)){q.hp=0;q.respawnAt=Infinity;delete q.unarmed;}
+    for(const q of g.players.slice(1)){q.hp=0;q.respawnAt=Infinity;delete q.unarmed;delete q.strawDummy;}
     if(this.id==="movement"){
       const instructor=g.players[3];
       instructor.hp=soldierHealth;
@@ -209,9 +211,10 @@ export class TrainingSession {
     if(this.id==="tank") deployTank(g,"blue",trainingTank.spawn,0);
     for(let n=0;n<(combat||this.id==="weapons"||this.id==="grenades"||this.id==="bayonet"?3:0);n++){
       const q=g.players[4+n];
-      const at=this.lesson===3?{x:s.x+(n===2?5:0),z:s.z-[4,16,23][n]}:
+      const at=this.lesson===3?[...bayonetLane.thrust,bayonetLane.charge][n]:
         {x:s.target.x+(n-1)*5,z:this.lesson===1&&n===2?s.z-40:s.target.z-(n===1?forward*4:0)};
       q.hp=soldierHealth;this.place(g,q,at,trainingYaw(s)+Math.PI);q.protectedUntil=0;this.active.set(q.id,at);
+      if(this.id==="bayonet"){q.strawDummy=true;q.hp=strawDummyHp;}
     }
     if(this.lesson===1){
       const q=g.players[7],at={x:kitAt.x,z:kitAt.z-6};
@@ -456,6 +459,12 @@ export class TrainingSession {
         const kit=g.flames.kits[0];
         if(kit.carrier===null && !kit.at) kit.readyAt=g.tick;
       }
+    }
+    // Straw sacks take every blow and hang where they were.
+    for(const q of g.players)if(q.strawDummy&&this.active.has(q.id)){
+      const home=this.active.get(q.id)!;
+      Object.assign(q,{x:home.x,z:home.z,vx:0,vz:0,hp:strawDummyHp,staggerUntil:0,lastHit:null});
+      q.downed=undefined;
     }
     for(const q of g.players.slice(1))if(this.active.has(q.id)&&q.hp<=0){
       // Targets reset; the final defenders stay defeated so capture is achievable.
