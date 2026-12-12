@@ -37,9 +37,13 @@ import {
   threatScore,
 } from "./squads";
 
+// The squad planner these tests are about is today's brain's: the new one's
+// commander gives the objectives instead (src/hive-command.ts), and Nimy now
+// starts on it.
+const plainVillage = { ...villageMap, botBrain: undefined };
 const village = (settings: Partial<BotSettings> = {}) =>
-  new Game(new TestCollision(villageMap), true, 3600, 12345, settings, {
-    map: villageMap,
+  new Game(new TestCollision(plainVillage), true, 3600, 12345, settings, {
+    map: plainVillage,
     humanPlayerIds: [],
     ambientArtillery: false,
   });
