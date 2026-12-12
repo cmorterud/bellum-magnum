@@ -33,7 +33,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
  * shoves the guest 0.3 m sideways, which no page could have predicted.
  * Returns where each frame drew the guest, and where the server had him.
  */
-async function walk() {
+async function walk({ x = -66, z = 0, shove = true } = {}) {
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.stubGlobal("WebSocket", FakeSocket);
@@ -43,7 +43,7 @@ async function walk() {
   const server = room.game, guest = server.players[1];
   for (const p of server.players) if (p !== guest) { p.x += 500; p.z += 500; }
   // On open ground with room to sprint east, clear of the village's walls.
-  Object.assign(guest, { x: -66, z: 0 });
+  Object.assign(guest, { x, z });
   guest.y = groundHeight(guest.x, guest.z, server.map);
   const map = battlefields.find(b => b.id === setup.map)!;
   const game = new Game(new TestCollision(map), true, server.duration, 12345, undefined,
@@ -68,7 +68,8 @@ async function walk() {
   };
   publish();
   const command: Command = { ...idle(), x: 1, sprint: true, yaw: 0, firstPerson: true };
-  const drawn: { x: number; z: number }[] = [];
+  const drawn: { x: number; y: number; z: number }[] = [];
+  let fell = false;
   let truth = { x: 0, z: 0 };
   let accumulator = 0, serverDue = 0, sentCount = 0;
   const frameMs = 1000 / 120, start = clock;
@@ -78,7 +79,7 @@ async function walk() {
     serverDue += frameMs;
     while (serverDue >= 1000 / 30) {
       serverDue -= 1000 / 30;
-      if (Math.abs(clock - start - 2000) < 1000 / 60 && server.tick % 2) guest.z += .3;
+      if (shove && Math.abs(clock - start - 2000) < 1000 / 60 && server.tick % 2) guest.z += .3;
       room.step(clock);
       if (room.updateDue()) publish();
     }
@@ -92,10 +93,11 @@ async function walk() {
       toServer.push({ at: clock + 50, input: readClientMessage(socket.sent[sentCount]) as Input });
     client.alpha(clock);
     const p = client.predict(game, 0, 0, true, accumulator * 30, clock);
-    if (frame > 60) drawn.push(p ? { x: p.x, z: p.z } : { x: NaN, z: NaN });
+    if (frame > 60) drawn.push(p ? { x: p.x, y: p.y, z: p.z } : { x: NaN, y: NaN, z: NaN });
+    if (guest.fall) fell = true;
     truth = { x: guest.x, z: guest.z };
   }
-  return { drawn, truth };
+  return { drawn, truth, fell, floor: guest.y };
 }
 
 it("draws the walking player smoothly at 120 frames a second and eases out a server correction", async () => {
@@ -110,6 +112,22 @@ it("draws the walking player smoothly at 120 frames a second and eases out a ser
   // The shove is in the drawn path by the end, not eased away forever.
   const last = drawn[drawn.length - 1];
   expect(Math.abs(last.z - truth.z)).toBeLessThan(.02);
+});
+
+it("keeps predicting a player who sprints off a trench edge, without pulling them back", async () => {
+  // East along z = -30 the ground falls away into a trench about 1.3 s on.
+  const { drawn, fell, floor } = await walk({ x: -84, z: -30, shove: false });
+  expect(fell).toBe(true);
+  // Before, the page stopped walking the soldier for the whole fall and drew
+  // the server's copy, a round trip and a playout behind: undefined here, and
+  // on screen a pull back of about a metre, then a lurch on landing.
+  expect(drawn.every(p => Number.isFinite(p.x))).toBe(true);
+  const back = drawn.slice(1).map((p, i) => drawn[i].x - p.x);
+  expect(Math.max(...back)).toBeLessThan(.05);
+  // The fall is drawn as a fall, down to the floor the server landed on.
+  const drops = drawn.slice(1).map((p, i) => drawn[i].y - p.y);
+  expect(Math.max(...drops)).toBeLessThan(.5);
+  expect(drawn[drawn.length - 1].y).toBeCloseTo(floor, 1);
 });
 
 it("lays a mounted machine gun and a tank's aim with the mouse at once, within the gun's arc", async () => {

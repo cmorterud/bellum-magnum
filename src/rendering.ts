@@ -87,7 +87,7 @@ import { factionFor, factions, scoped, type FactionId } from "./loadouts";
 import { factionGrenade, grenadeLook } from "./grenade-look";
 import { periscopeLift, periscopeRaised, periscopeRules } from "./periscope";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
-import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "./environment-surface";
+import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS, earthDetailRange } from "./environment-surface";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 import { lungeTarget, meleePose } from "./melee";
 import { bladeView, heldTick, presentToward } from "./blade-view";
@@ -3596,6 +3596,7 @@ export class Renderer implements CollisionWorld {
         m.setParameter("chalkLine", chalky ? (this.map.terrain?.bankHeight ?? 0) - 0.45 : -1e4);
         m.setParameter("cutTint", gallipoliDressed(this.map) ? gallipoliCutTint : [1, 1, 1]);
         m.setParameter("freshCraters[0]", this.freshCraterUniform);
+        this.setEarthDetailRange(m);
         m.getShaderChunks().set("diffusePS", earthDiffusePS);
         m.getShaderChunks().set("glossPS", earthGlossPS);
         m.getShaderChunks().set("normalMapPS", earthNormalPS);
@@ -3766,10 +3767,18 @@ export class Renderer implements CollisionWorld {
     source.destroy();
     lighting.destroy();
   }
+  // Where the ground's triplanar detail hands over to one cheap read (S1).
+  // A uniform, so a quality change mid-match compiles nothing.
+  private setEarthDetailRange(m: pc.StandardMaterial) {
+    const range = earthDetailRange(this.quality);
+    m.setParameter("earthDiffuseFar", range);
+    m.setParameter("earthNormalFar", range);
+  }
   // Applies a graphics quality level: shadow cascades, and on Medium and High
   // post-processing (tone mapping, grade, vignette and ambient occlusion).
   setQuality(quality: Quality) {
     this.quality = quality;
+    for (const [key, m] of this.materials) if (key.startsWith("surface-mud-")) this.setEarthDetailRange(m);
     if (this.backdrop) this.backdrop.life.enabled = quality !== "low";
     if (this.atmosphere) this.atmosphere.root.enabled = quality !== "low";
     this.rainView?.setQuality(quality);

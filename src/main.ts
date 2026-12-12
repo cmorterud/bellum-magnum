@@ -1668,7 +1668,9 @@ function handle(e: Event) {
     const own = e.actor === game.localPlayerId, struck = e.target === game.localPlayerId;
     const actor = game.players.find((q) => q.id === e.actor);
     const from = actor ? { x: actor.x, y: actor.y + 1.4, z: actor.z } : e.at;
-    if (dist(listener, e.phase === "start" ? from : e.at) < 24) {
+    // A co-op thrust of our own was already heard at the key press.
+    const heard = own && e.phase === "start" && !!coopClient?.melee.claims(e.kind);
+    if (!heard && dist(listener, e.phase === "start" ? from : e.at) < 24) {
       if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
       else if (e.phase === "start") playThrust(audio, own ? null : from, e.kind === "butt");
       else playBladeHit(audio, own || struck ? null : e.at, e.kind === "butt", !!e.killed);
@@ -2315,6 +2317,12 @@ function stepSimulation() {
   input.redeploy = pendingRedeploy; pendingRedeploy = false;
   if (coopMode) {
     const fired = coopClient?.input(input, { salute: pendingSalute, rally: pendingRally }, game.localPlayer);
+    // V pressed: the thrust is heard now, not a round trip later.
+    const lunged = coopClient?.melee.take();
+    if (lunged && audio) {
+      if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045);
+      else playThrust(audio, null, lunged.kind === "butt");
+    }
     pendingSalute = pendingRally = false;
     // The shot is seen and heard at the trigger; the server's round follows.
     if (fired && coopClient) {

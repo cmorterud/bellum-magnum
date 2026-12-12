@@ -8,7 +8,8 @@ import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 
-export const coopProtocol = 19;
+// 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
+export const coopProtocol = 20;
 export const coopTickRate = 30;
 export const snapshotTicks = 2;
 export const reconnectMs = 30_000;

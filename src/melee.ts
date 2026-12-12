@@ -123,21 +123,22 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
 
 const bearingTo = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.atan2(q.x - p.x, p.z - q.z);
 const lungeOpen = (g: Game, p: Soldier, q: Soldier) =>
-  q !== p && q.hp > 0 && q.tank === undefined && q.team !== p.team && g.tick >= q.protectedUntil &&
-  Math.abs(q.y - p.y) < meleeRules.lunge.height;
+  q !== p && q.hp > 0 && q.tank === undefined && q.team !== p.team && g.tick >= q.protectedUntil;
 
 // The enemy a lunge would step onto: in range, near the crosshair and in
 // clear view, the one closest to where the player looks winning.
 export function lungeTarget(g: Game, p: Soldier) {
-  const rules = meleeRules.lunge, from = location(p);
+  const rules = meleeRules.lunge, from = location(p), seen = seenBy(g, p);
   let best: Soldier | undefined, score = Infinity;
   for (const q of g.players) {
     if (!lungeOpen(g, p, q)) continue;
-    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    const at = seen(q);
+    if (!at || Math.abs(at.y - p.y) >= rules.height) continue;
+    const d = Math.hypot(at.x - p.x, at.z - p.z);
     if (d > rules.range) continue;
-    const off = Math.abs(angleDelta(p.yaw, bearingTo(p, q)));
+    const off = Math.abs(angleDelta(p.yaw, bearingTo(p, at)));
     if (off > rules.halfAngle) continue;
-    const torso = hitCentres(q)[1] ?? hitCentres(q)[0];
+    const torso = hitCentres(at)[1] ?? hitCentres(at)[0];
     if (g.collision.ray(from, torso) <= 0.99) continue;
     const s = off * 2 + d;
     if (s < score) {
@@ -191,14 +192,15 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   if (a.kind !== "charge" && human && !a.struck) {
     const rules = meleeRules.lunge;
     const lock = a.lock !== undefined ? g.players.find((q) => q.id === a.lock) : undefined;
-    if (lock && lungeOpen(g, p, lock)) {
+    const at = lock && lungeOpen(g, p, lock) ? seenBy(g, p)(lock) : undefined;
+    if (at) {
       // Turn onto him and close the gap by the strike, stopping short.
-      a.yaw = turnToward(a.yaw, bearingTo(p, lock), rules.turn);
+      a.yaw = turnToward(a.yaw, bearingTo(p, at), rules.turn);
       c.yaw = a.yaw;
-      const d = Math.hypot(lock.x - p.x, lock.z - p.z);
+      const d = Math.hypot(at.x - p.x, at.z - p.z);
       const left = Math.max(1, a.strikeTick - g.tick);
       const speed = Math.max(0, Math.min(rules.maxSpeed, ((d - rules.stop) / left) * 30 * 1.3));
-      const toward = bearingTo(p, lock);
+      const toward = bearingTo(p, at);
       c.x = Math.sin(toward);
       c.z = -Math.cos(toward);
       return speed;
@@ -228,29 +230,41 @@ function contact(g: Game, p: Soldier, from = location(p)) {
 
 // Nearest body in the thrust cone wins; allies and protected lives block it too.
 function reachable(g: Game, p: Soldier, yaw: number, reach: number, from: ReturnType<typeof location>) {
-  return g.players
-    .filter((q) => {
-      if (q === p || q.hp <= 0 || q.tank !== undefined) return false;
-      const d = Math.hypot(q.x - from.x, q.z - from.z);
-      if (
-        d > reach ||
-        Math.abs(angleDelta(yaw, Math.atan2(q.x - from.x, from.z - q.z))) >
-          meleeRules.halfAngle
-      )
-        return false;
-      // A man lying flat can still be reached with a downward thrust.
-      return hitCentres(q).some((to) => {
-        return (
-          Math.abs(to.y - from.y) < (q.prone ? 1.3 : 0.6) &&
-          Math.hypot(d, to.y - from.y) <= reach &&
-          g.collision.ray(from, to) > 0.99
-        );
-      });
-    })
-    .sort(
-      (a, b) =>
-        Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
-    )[0];
+  const seen = seenBy(g, p);
+  let best: Soldier | undefined, nearest = Infinity;
+  for (const q of g.players) {
+    if (q === p || q.hp <= 0 || q.tank !== undefined) continue;
+    const at = seen(q);
+    if (!at) continue;
+    const d = Math.hypot(at.x - from.x, at.z - from.z);
+    if (d > reach || Math.abs(angleDelta(yaw, Math.atan2(at.x - from.x, from.z - at.z))) > meleeRules.halfAngle) continue;
+    // A man lying flat can still be reached with a downward thrust.
+    const open = hitCentres(at).some((to) =>
+      Math.abs(to.y - from.y) < (at.prone ? 1.3 : 0.6) &&
+      Math.hypot(d, to.y - from.y) <= reach &&
+      g.collision.ray(from, to) > 0.99);
+    const gap = Math.hypot(at.x - p.x, at.z - p.z);
+    if (open && gap < nearest) {
+      nearest = gap;
+      best = q;
+    }
+  }
+  return best;
+}
+
+type Seen = { x: number; y: number; z: number; yaw: number; crouched: boolean; prone: boolean; downed: boolean };
+// Where `p` saw each soldier: in co-op, as they stood on the screen of the
+// player's who struck (src/lag-compensation.ts, as rounds are judged), so a
+// thrust at a man running across lands where he was drawn. Elsewhere, where
+// he is. Undefined for a soldier dead or in a tank on that screen.
+function seenBy(g: Game, p: Soldier): (q: Soldier) => Seen | undefined {
+  const rewind = g.viewLag.get(p.id) ?? 0;
+  const past = rewind ? g.hitHistory?.at(g.tick - rewind) : undefined;
+  return (q) => {
+    const pose = past?.[q.id];
+    if (!pose) return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, crouched: q.crouched, prone: !!q.prone, downed: !!q.downed };
+    return pose.alive ? pose : undefined;
+  };
 }
 
 export function advanceMelee(
@@ -353,11 +367,11 @@ export function advanceMelee(
 // Where the blade went in: the body when the torso is in clear reach, else
 // whatever limb the strike found past the cover.
 function strikeZone(g: Game, p: Soldier, q: Soldier, kind: MeleeKind): "body" | "limb" {
-  const from = location(p);
-  const torso = hitCentres(q)[1] ?? hitCentres(q)[0];
+  const from = location(p), at = seenBy(g, p)(q) ?? q;
+  const torso = hitCentres(at)[1] ?? hitCentres(at)[0];
   const reach = meleeRules[kind].reach;
   const d = Math.hypot(torso.x - from.x, torso.z - from.z);
-  return Math.abs(torso.y - from.y) < (q.prone ? 1.3 : 0.6) &&
+  return Math.abs(torso.y - from.y) < (at.prone ? 1.3 : 0.6) &&
     Math.hypot(d, torso.y - from.y) <= reach + 0.3 &&
     g.collision.ray(from, torso) > 0.99
     ? "body"

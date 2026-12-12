@@ -173,7 +173,7 @@ export class CoopRoom {
   private walkFolded(player: Soldier, command: Command) {
     if (!walkingFreely(player) || !!command.crouch !== player.crouched || !!command.prone !== player.prone) return;
     const g = this.game;
-    walkStep({ tick: g.tick, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince }, player, command);
+    walkStep({ tick: g.tick, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince, tanks: g.tanks }, player, command);
   }
 
   /** Running input counts for a seat; backlogMax restarts at each call. */
