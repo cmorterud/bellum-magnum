@@ -37,11 +37,17 @@ export const commandRules = {
   holdOdds: 1.2,
   // The main effort changes only for a flag this much better, and not at all
   // for the first while unless it has fallen.
-  commitTicks: 20 * 30,
+  commitTicks: 60 * 30,
   switchMargin: 6,
   // A squad already on a mission is this many metres "nearer" to it than it
   // stands, so squads are not swapped between flags every plan.
   keep: 20,
+  // An attacking squad stays on the flag it was sent against for this long
+  // whatever the plan would now prefer: the commander re-dealt its squads
+  // about every 20 s (median life of a mission, Verdun and the Spring
+  // Offensive, 2026-12-12), and a squad needs longer than that to walk to
+  // its flag, let alone work round it.
+  stickTicks: 60 * 30,
   // Metres of approach that weigh as one enemy when choosing the main effort.
   metresPerEnemy: 12,
   // An attacker that must take every open flag presses a flag farther than
@@ -67,6 +73,8 @@ export interface Mission {
   kind: MissionKind;
   flag: number;
   since: number;
+  // Since when the squad has been on this flag, whatever the kind.
+  on: number;
 }
 export interface IntentBoard {
   // The main effort's flag, or -1 when the side only holds.
@@ -136,7 +144,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     const missions: Record<number, Mission> = {};
     const post = (u: (typeof units)[number], flag: number, kind: MissionKind = "hold") => {
       const old = board.missions[u.s.id];
-      missions[u.s.id] = { squad: u.s.id, kind, flag, since: old && old.kind === kind && old.flag === flag ? old.since : g.tick };
+      missions[u.s.id] = { squad: u.s.id, kind, flag, since: old && old.kind === kind && old.flag === flag ? old.since : g.tick, on: old && old.flag === flag ? old.on : g.tick };
       u.taken = true;
       u.s.objective = flag;
       u.s.assault = null;
@@ -173,7 +181,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   const missions: Record<number, Mission> = {};
   const give = (u: (typeof units)[number], kind: MissionKind, flag: number) => {
     const old = board.missions[u.s.id];
-    missions[u.s.id] = { squad: u.s.id, kind, flag, since: old && old.kind === kind && old.flag === flag ? old.since : g.tick };
+    missions[u.s.id] = { squad: u.s.id, kind, flag, since: old && old.kind === kind && old.flag === flag ? old.since : g.tick, on: old && old.flag === flag ? old.on : g.tick };
     u.taken = true;
     u.s.objective = flag;
     u.s.reserve = kind === "reserve";
@@ -218,14 +226,30 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   if (main && units.length >= 4 && ownedFlags.length && free().length >= 3) {
     const post = ownedFlags.reduce((a, b) => (dist(b.s, main!.s) < dist(a.s, main!.s) ? b : a));
     // The squad nearest that flag and farthest from the fight.
-    reserve = free().sort((a, b) => dist(a.at, post.s) - dist(b.at, post.s) || a.s.id - b.s.id)[0];
+    // The squad that was the reserve stays the reserve; otherwise the squad
+    // nearest that flag, and not one in the middle of an attack.
+    const fresh = (u: (typeof units)[number]) => { const old = board.missions[u.s.id]; return !old || (old.kind !== "assault" && old.kind !== "fix") || g.tick - old.on >= commandRules.stickTicks; };
+    const was = free().find((u) => board.missions[u.s.id]?.kind === "reserve");
+    const pool = free().filter(fresh);
+    reserve = was ?? (pool.length ? pool : free()).sort((a, b) => dist(a.at, post.s) - dist(b.at, post.s) || a.s.id - b.s.id)[0];
     give(reserve, "reserve", post.i);
   }
   if (main) {
     const mass = Math.max(commandRules.minMass, Math.ceil(main.foe * commandRules.odds), Math.ceil((freeStrength - (reserve?.n ?? 0)) * commandRules.massShare));
+    // Squads lately sent against a flag that still stands stay on it: the
+    // main effort's as its assault, the others' as the fixing party.
+    let stuck = 0;
+    for (const u of free()) {
+      const old = board.missions[u.s.id];
+      if (!old || (old.kind !== "assault" && old.kind !== "fix") || g.tick - old.on >= commandRules.stickTicks) continue;
+      const flag = targets.find((f) => f.i === old.flag);
+      if (!flag) continue;
+      give(u, flag === main ? "assault" : "fix", flag.i);
+      if (flag === main) stuck += u.n;
+    }
     // 3. One squad to pin each other target, while the main effort keeps its mass.
     const pinning = Math.max(0, Math.min(others.length, free().length - Math.max(1, Math.ceil(mass / 5))));
-    send(main, "assault", mass);
+    if (stuck < mass) send(main, "assault", mass - stuck, stuck ? 0 : 1);
     for (const f of others.slice(0, Math.min(pinning, free().length))) send(f, "fix", 0);
     // Whatever is still free joins the main effort, unless the attack must
     // take every open flag and the others lie too far to be reached from it

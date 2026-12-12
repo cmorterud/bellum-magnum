@@ -229,3 +229,30 @@ test("a flag stripped but not yet taken is still fought for, and the reserve goe
   expect(next.board.main).toBe(other);
   expect(next.missions.filter((m) => m.kind === "reserve").every((m) => m.flag === other)).toBe(true);
 });
+
+// The commander used to deal its attacking squads afresh every plan: the
+// median mission lasted 20 s, less than the walk to the flag.
+test("a squad sent against a flag stays on it while the order is fresh, however the squads have moved", () => {
+  const g = battle();
+  front(g);
+  const first = plan(g).missions.filter((m) => m.kind === "assault" || m.kind === "fix");
+  expect(new Set(first.map((m) => m.flag)).size).toBeGreaterThan(1);
+  // Every squad is carried to the far end of the line: a fresh deal by
+  // distance would hand the flags out differently.
+  const squads = squadsOf(g, "blue");
+  squads.forEach((s, k) => {
+    const to = g.sectors[first[(k + 1) % first.length].flag];
+    for (const id of s.members) { g.players[id].x = to.x; g.players[id].z = to.z; }
+  });
+  g.tick += 300;
+  const again = plan(g).missions;
+  for (const m of first) {
+    const now = again.find((n) => n.squad === m.squad)!;
+    expect(now.flag).toBe(m.flag);
+    expect(now.on).toBe(m.on);
+  }
+  // Past stickTicks the squads are the commander's to deal again.
+  g.tick += commandRules.stickTicks;
+  const later = plan(g).missions;
+  expect(later.some((m) => first.find((f) => f.squad === m.squad && f.flag !== m.flag))).toBe(true);
+});
