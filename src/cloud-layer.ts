@@ -1,3 +1,4 @@
+import { visualSwitch } from "./visual-switches";
 import * as pc from "playcanvas";
 import type { MapLook } from "./map-look";
 
@@ -16,8 +17,7 @@ import type { MapLook } from "./map-look";
 
 export const cloudRules = { height: 160, tile: 300, speed: 4, shadow: 0.16, opacity: 0.55 };
 
-export const cloudsEnabled = () =>
-  typeof location === "undefined" || new URLSearchParams(location.search).get("clouds") !== "0";
+export const cloudsEnabled = () => visualSwitch("clouds");
 
 // How many clouds a map's sky carries decides the sheet's coverage; skies
 // that are clear or night ones get none.

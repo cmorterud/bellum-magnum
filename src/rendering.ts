@@ -90,7 +90,8 @@ import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
 import { installToneCurve, applyToneState, toneCurveFor } from "./tone-curve";
 import { ContactBlobs, contactBlobRules, type BlobCaster } from "./contact-blobs";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture } from "./cloud-layer";
-import { installHeightFog, applyHeightFog, heightFogFor } from "./height-fog";
+import { installHeightFog, applyHeightFog, heightFogFor, heightFogEnabled } from "./height-fog";
+import { visualSwitch, ssaoScaleFor } from "./visual-switches";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS, earthDetailRange } from "./environment-surface";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 import { SurfaceBaker, battlefieldSurfaces, surfaceSize, type BakedSurface } from "./surface-bake";
@@ -699,11 +700,11 @@ export class Renderer implements CollisionWorld {
     if (setShader) device.setShader = (shader, asyncCompile = false) => setShader(shader, asyncCompile || this.patientShaders);
     // One grade and tone curve on every level (src/tone-curve.ts), installed
     // before anything compiles; its uniforms follow the look every frame.
-    installToneCurve(this.app.graphicsDevice as pc.GraphicsDevice);
+    if (visualSwitch("tonechunk")) installToneCurve(this.app.graphicsDevice as pc.GraphicsDevice);
     this.app.on("update", () => this.applyTone());
     // Height fog with sun glow (src/height-fog.ts): its camera uniforms are
     // set after the frame's camera has moved.
-    installHeightFog(this.app.graphicsDevice as pc.GraphicsDevice);
+    if (heightFogEnabled()) installHeightFog(this.app.graphicsDevice as pc.GraphicsDevice);
     this.app.on("prerender", () => this.applyFog());
     const trenches = map.id !== "industrial";
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
@@ -3920,7 +3921,7 @@ export class Renderer implements CollisionWorld {
       frame.ssao.radius = 1.4;
       frame.ssao.power = 4;
       frame.ssao.samples = profile.ssao.samples;
-      frame.ssao.scale = profile.ssao.scale;
+      frame.ssao.scale = ssaoScaleFor(profile.ssao.scale);
       frame.ssao.blurEnabled = true;
     }
     applyPostFinish(this.app, frame, postFinishFor(!!this.map.night, postFinishEnabled()));
@@ -8230,9 +8231,10 @@ export class Renderer implements CollisionWorld {
       this.battleFxView.draw(dt, this.camera.getPosition(), this.camera.right, this.camera.up, { x: wind.dir.x * pace, z: wind.dir.z * pace });
     }
     battlePerformance.end("weaponEffects", effectStart);
-    if (!this.map.sky) this.drawContactBlobs(g);
+    if (!this.map.sky && this.blobsOn) this.drawContactBlobs(g);
   }
   private contactBlobs?: ContactBlobs;
+  private readonly blobsOn = visualSwitch("blobs");
   private blobCasters: BlobCaster[] = [];
   // Soft discs under soldiers and tanks past the shadow distance (src/contact-blobs.ts).
   private drawContactBlobs(g: Game) {
