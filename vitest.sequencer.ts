@@ -2,8 +2,11 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
-// Measured seconds per test file (`npm run test:timings` refreshes it). CI
-// splits the suite into shards; by default Vitest gives each shard the same
+// Measured seconds per test file. CI overwrites this file with the timings the
+// previous run's shards measured (the test-timings artifact, see ci.yml), so
+// the split keeps up with new and slower tests by itself; the committed copy
+// is the fallback (`npm run test:timings` refreshes it). CI splits the suite
+// into shards; by default Vitest gives each shard the same
 // number of files, which left one shard at 513 s and another at 168 s. This
 // spreads the measured time evenly instead, and starts the longest files
 // first so no worker is left running one big file at the end.

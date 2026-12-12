@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { findPassedRun } from './prior-checks.mjs';
+import { findPassedRun, findTimingsRun } from './prior-checks.mjs';
 
 const tree = 'a'.repeat(40);
 const repositoryId = 42;
@@ -56,4 +56,21 @@ test('looks only for this exact tree', async () => {
 test('rejects a malformed tree instead of matching loosely', async () => {
   const { api } = fakeApi([], {});
   await assert.rejects(findPassedRun({ api, repositoryId, runId: 1, tree: 'abc', kind: 'tested' }), /Invalid tree/);
+});
+
+test('finds the newest pipeline run that measured test timings, skipping forks and other workflows', async () => {
+  const timings = (id, extra = {}) => ({ name: 'test-timings', expired: false,
+    workflow_run: { id, repository_id: repositoryId, head_repository_id: repositoryId }, ...extra });
+  const { api } = fakeApi([
+    timings(10, { workflow_run: { id: 10, repository_id: repositoryId, head_repository_id: 7 } }),
+    timings(11, { expired: true }),
+    timings(12),
+    timings(13),
+  ], { 10: '.github/workflows/ci.yml', 11: '.github/workflows/ci.yml', 12: '.github/workflows/coverage.yml', 13: '.github/workflows/production.yml' });
+  assert.equal(await findTimingsRun({ api, repositoryId }), '13');
+});
+
+test('finds no timings when no run left any', async () => {
+  const { api } = fakeApi([], {});
+  assert.equal(await findTimingsRun({ api, repositoryId }), '');
 });
