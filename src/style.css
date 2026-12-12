@@ -604,13 +604,11 @@ a.armory-link:hover { background: #3f5856; }
   position: relative;
   width: min(100%, 168px);
   aspect-ratio: 1;
+  /* Square (Cody, 2026-12-12); the turning map is clipped to it. */
   overflow: hidden;
-  border-radius: 50%;
   background: #182625;
   border: 1px solid #c6bc9188;
   box-shadow: 0 2px 8px #0d141760, inset 0 0 14px #0d1417b0;
-  /* Clip children to the circle in every engine, rotated layers included. */
-  clip-path: circle(50%);
 }
 /* Heading-up (src/minimap.ts): the rotor turns against the view around the
    middle, the plane is the whole battlefield inside it, and labels turn back

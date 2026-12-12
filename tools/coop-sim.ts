@@ -156,7 +156,106 @@ type Page = {
   socket: SimSocket; up: Link; down: Link; first: boolean; ping?: number;
   receiveMs: Samples; applyMs: Samples; frameMs: Samples; inputMs: Samples;
   latency: Samples; jitter: Samples; buffer: Samples; sampledAt: number; silentMax: number; resyncs: number; shown: number; inputs: number;
+  motion: Motion;
 };
+
+// ---- the player's own soldier as the screen draws it ----
+// What src/rendering.ts does with the local soldier each frame: the
+// predicted copy when the page walks it, otherwise the server's copy drawn
+// between the last two snapshots, with the hand-over between the two eased
+// out (easeLocalHandover). Watching that point frame by frame shows what a
+// player feels as rubber banding: the soldier pulled back against the way
+// they are walking, or thrown forward faster than a soldier can run.
+type V3 = { x: number; y: number; z: number };
+const step = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.z - b.z);
+class Motion {
+  previous?: V3; current?: V3;
+  private last?: V3; private source?: string;
+  private offset = { x: 0, y: 0, z: 0 };
+  frames = 0; handovers: Record<string, number> = {};
+  pulls: { cm: number; cause: string }[] = [];
+  surges: { cm: number; cause: string }[] = [];
+  corrections = new Samples(); snaps = 0; misses = 0;
+  heldTicks = 0; owedCaught = 0;
+  // Snapshot arrived: the renderer's previous copy moves up (renderer.remember).
+  snapshot(at: V3 & { vx: number; vz: number }) {
+    this.previous = this.current ?? at; this.current = { x: at.x, y: at.y, z: at.z };
+    // Drawn between two snapshots two ticks apart: that gap's own pace.
+    this.velocity = { vx: (this.current.x - this.previous.x) * 15, vz: (this.current.z - this.previous.z) * 15 };
+  }
+  frame(predicted: { x: number; y: number; z: number; vx: number; vz: number; mantle?: unknown } | undefined, alpha: number, dt: number,
+    dead: boolean, correction: V3) {
+    if (!this.current || !this.previous) return;
+    const p = predicted ?? this.current, prev = this.previous;
+    const blend = predicted && !predicted.mantle ? 1 : alpha;
+    // As src/rendering.ts: the predicted soldier is measured from where it was last drawn.
+    const teleported = predicted && this.source ? Math.hypot(this.last!.x - p.x, this.last!.z - p.z) > 2 : Math.hypot(prev.x - p.x, prev.z - p.z) > 2;
+    const at = teleported ? { x: p.x, y: p.y, z: p.z }
+      : { x: prev.x + (p.x - prev.x) * blend, y: prev.y + (p.y - prev.y) * blend, z: prev.z + (p.z - prev.z) * blend };
+    const source = predicted ? (predicted.mantle ? "path" : "predicted") : "server";
+    const v = predicted ?? this.velocity, speed = Math.hypot(v.vx, v.vz);
+    // Against the way the soldier is going: pulled back. Otherwise thrown on.
+    const record = (cause: string, g: { x: number; z: number }) => {
+      const cm = Math.hypot(g.x, g.z) * 100;
+      if (cm < 5) return;
+      const back = speed > 0.5 && g.x * v.vx + g.z * v.vz < -0.5 * Math.hypot(g.x, g.z) * speed;
+      (back ? this.pulls : this.surges).push({ cm: Math.round(cm), cause });
+    };
+    // The page's own eased correction: the gap it starts from (client.ts predict).
+    if (Math.hypot(correction.x, correction.z) > 0.01) { this.corrections.add(Math.hypot(correction.x, correction.z) * 100); record("correction", { x: -correction.x, z: -correction.z }); }
+    const o = this.offset;
+    if (this.source && !dead && teleported && Math.hypot(at.x - this.last!.x, at.z - this.last!.z) < 5) {
+      // The renderer's 2 m teleport test against the last snapshot, tripped
+      // by a prediction far enough ahead: drawn at once, nothing eased.
+      record(predicted ? "far-ahead-reset" : "teleport", { x: at.x - this.last!.x, z: at.z - this.last!.z });
+      this.snaps++;
+    }
+    if (teleported || dead || !this.source) o.x = o.y = o.z = 0;
+    else if (source !== this.source) {
+      const key = `${this.source}->${source}`;
+      this.handovers[key] = (this.handovers[key] ?? 0) + 1;
+      const g = { x: this.last!.x - at.x, y: this.last!.y - at.y, z: this.last!.z - at.z };
+      record(key, { x: -g.x, z: -g.z });
+      if (Math.hypot(g.x, g.y, g.z) < 1.5) Object.assign(o, g); else { o.x = o.y = o.z = 0; this.snaps++; }
+    } else { const keep = Math.exp(-14 * dt); o.x *= keep; o.y *= keep; o.z *= keep; }
+    this.source = source;
+    this.last = { x: at.x + o.x, y: at.y + o.y, z: at.z + o.z };
+    if (!dead) this.frames++;
+  }
+  velocity = { vx: 0, vz: 0 };
+  // The playout clock: frames where the drawn world stood still or leapt.
+  private viewTick?: number;
+  freezes = 0; leaps = 0; freezeRuns = new Samples(); private run = 0;
+  playout(tick: number | undefined, dt: number) {
+    if (tick === undefined) return;
+    if (this.viewTick !== undefined) {
+      const d = tick - this.viewTick, want = dt * 30;
+      if (d <= want * .02) { this.freezes++; this.run++; }
+      else { if (this.run > 1) this.freezeRuns.add(this.run * dt * 1000); this.run = 0; }
+      if (d > want * 2) this.leaps++;
+    }
+    this.viewTick = tick;
+  }
+  summary(seconds: number) {
+    const tally = (list: { cm: number; cause: string }[], min: number) => {
+      const big = list.filter(e => e.cm >= min), by: Record<string, { count: number; maxCm: number }> = {};
+      for (const e of big) { const b = by[e.cause] ??= { count: 0, maxCm: 0 }; b.count++; b.maxCm = Math.max(b.maxCm, e.cm); }
+      return { count: big.length, perMinute: Number((big.length / Math.max(1, seconds) * 60).toFixed(2)),
+        cm: new Samples(), byCause: Object.fromEntries(Object.entries(by).sort((a, b) => b[1].count - a[1].count)) };
+    };
+    const pulls = tally(this.pulls, 5), surges = tally(this.surges, 5);
+    for (const e of this.pulls) pulls.cm.add(e.cm);
+    for (const e of this.surges) surges.cm.add(e.cm);
+    return {
+      frames: this.frames,
+      pulledBack: { ...pulls, cm: pulls.cm.summary(0) }, thrownOn: { ...surges, cm: surges.cm.summary(0) },
+      playout: { freezeFrames: this.freezes, freezesPerMinute: Number((this.freezeRuns.values.length / Math.max(1, seconds) * 60).toFixed(1)),
+        freezeMs: this.freezeRuns.summary(0), leapFrames: this.leaps },
+      correctionsCm: this.corrections.summary(1), handovers: this.handovers,
+      heldTicks: this.heldTicks, snaps: this.snaps, predictionMisses: this.misses,
+    };
+  }
+}
 const pages: Page[] = [];
 for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
   const side = await importSide(`page${seat}`);
@@ -168,13 +267,29 @@ for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
   const rtt = rtts[seat] ?? rtts[rtts.length - 1];
   const page = { seat, side, game, up: new Link(rtt / 2), down: new Link(rtt / 2), first: true,
     receiveMs: new Samples(), applyMs: new Samples(), frameMs: new Samples(), inputMs: new Samples(),
-    latency: new Samples(), jitter: new Samples(), buffer: new Samples(), sampledAt: 0, silentMax: 0, resyncs: 0, shown: 0, inputs: 0 } as Omit<Page, "client" | "socket"> as Page;
+    latency: new Samples(), jitter: new Samples(), buffer: new Samples(), sampledAt: 0, silentMax: 0, resyncs: 0, shown: 0, inputs: 0, motion: new Motion() } as Omit<Page, "client" | "socket"> as Page;
   page.client = new side.CoopClient(new URL(`wss://sim.test/coop/sim-${seat}`), "rifleman", {
     waiting() {}, rematch() {}, reconnecting() {},
     error(message: string) { throw new Error(`Page ${seat}: ${message}`); },
-    state({ state, local, events, history }) {
+    state({ state, local, events, history, ack }) {
       const start = hr();
       side.applyCoopSnapshot(game, state, local);
+      {
+        // Where this page's walk had the soldier after the input the server
+        // now says it took last, against where the server put it.
+        const me = game.localPlayer, want = clientWalk[seat].get(ack);
+        if (want && me.hp > 0) {
+          const err = Math.hypot(me.x - want.x, me.z - want.z);
+          if (err > 0.05) page.motion.misses++;
+          if (err > 0.05 && mismatches[seat].length < 20) {
+            const prevAck = lastAck[seat];
+            mismatches[seat].push({ ack, prevAck, cm: Math.round(err * 100), predicted: { x: +want.x.toFixed(2), z: +want.z.toFixed(2) },
+              server: { x: +me.x.toFixed(2), z: +me.z.toFixed(2), crouched: me.crouched, prone: me.prone, mantle: !!me.mantle, hop: !!me.hop, fall: !!me.fall } });
+          }
+        }
+        lastAck[seat] = ack;
+      }
+      page.motion.snapshot(game.localPlayer);
       const changes = events.flatMap(e => e.type === "destruction" ? [e.change] : []);
       if (!side.applyCoopDestruction(game, history ? [...history, ...changes] : changes) || game.map.destruction!.revision < state.world) page.resyncs++;
       game.events = events;
@@ -193,6 +308,11 @@ for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
 globalThis.setTimeout = (() => 0) as unknown as typeof setTimeout;
 globalThis.clearTimeout = (() => {}) as typeof clearTimeout;
 
+// Each page's walked soldier by the last input in the walk (prediction misses).
+const clientWalk = [0, 1, 2, 3].map(() => new Map<number, { x: number; z: number; crouched: boolean; prone: boolean }>());
+const mismatches: unknown[][] = [[], [], [], []];
+const lastAck = [0, 0, 0, 0];
+const rejected = [0, 0, 0, 0];
 // ---- the server: one thread, busy while it works ----
 let busyUntil = 0, startedAt = clock;
 const stepMs = new Samples(), publishMs = new Samples(), inputMs = new Samples(), timerMs = new Samples();
@@ -205,6 +325,7 @@ function serverInput(page: Page, text: string) {
   clock = start;
   const t0 = hr();
   const input = readClientMessage(text);
+  if (!input) rejected[page.seat]++;
   if (input?.type === "input") {
     if (input.ping !== undefined) page.ping = input.ping;
     if (room.game.phase === "playing" && input.round === 1) room.input(page.seat, input, clock);
@@ -267,6 +388,7 @@ function serverTimer(due: number) {
     const s0 = hr();
     room.step(clock);
     const ms = hr() - s0;
+    for (const page of pages) if (room.game.walkHeld.has(page.seat)) page.motion.heldTicks++;
     serverCpu += ms;
     // Each step is a "frame" lasting exactly its own CPU time, so the slow
     // frames list holds the slow ticks with the stages that filled them.
@@ -300,6 +422,10 @@ function frame(page: Page, at: number, accumulator: number) {
     const soldier = room.game.players[seat];
     const pause = hr();
     const command = soldier.hp > 0 ? server.botCommand(room.game, soldier) : server.idle();
+    // A person's keys give a move of length 1 at most (src/main.ts command());
+    // a bot's can be longer, which the room's input check refuses.
+    const length = Math.hypot(command.x, command.z);
+    if (length > 1) { command.x /= length; command.z /= length; }
     pilots.set(seat, command);
     t0 += hr() - pause;
     const i0 = hr();
@@ -309,9 +435,19 @@ function frame(page: Page, at: number, accumulator: number) {
   }
   const alpha = client.alpha(clock);
   const command = pilots.get(seat);
-  client.predict(game, command?.yaw ?? 0, command?.pitch ?? 0, true, accumulator / tickMs, clock);
-  void alpha;
+  const internals = client as unknown as { correction: V3 };
+  const c0 = { ...internals.correction };
+  const predicted = client.predict(game, command?.yaw ?? 0, command?.pitch ?? 0, true, accumulator / tickMs, clock);
+  {
+    const pr = (client as unknown as { predicted?: unknown }).predicted as { soldier: { x: number; z: number; crouched: boolean; prone: boolean }; sequence: number } | undefined;
+    if (pr) { clientWalk[seat].set(pr.sequence, { x: pr.soldier.x, z: pr.soldier.z, crouched: pr.soldier.crouched, prone: pr.soldier.prone }); if (clientWalk[seat].size > 600) clientWalk[seat].delete(clientWalk[seat].keys().next().value!); }
+  }
   page.frameMs.add(hr() - t0);
+  // A new correction is what the eased offset gained beyond its fade.
+  const keep = Math.exp(-10 * (1000 / fps) / 1000), c1 = internals.correction;
+  const added = { x: c1.x - c0.x * keep, y: 0, z: c1.z - c0.z * keep };
+  page.motion.playout(room.game.phase === "playing" ? (client as unknown as { viewTick?: number }).viewTick : undefined, 1 / fps);
+  page.motion.frame(predicted, alpha, 1 / fps, game.localPlayer.hp <= 0, added);
   const c = client.connection(clock);
   page.silentMax = Math.max(page.silentMax, Number.isFinite(c.silentMs) ? c.silentMs : 0);
   if (clock - page.sampledAt >= 1000 && room.game.phase === "playing") {
@@ -420,6 +556,10 @@ const result = {
     inputsArrived: counts[page.seat].arrived,
     inputsFolded: counts[page.seat].folded,
     resyncs: page.resyncs,
+    motion: page.motion.summary(simulatedSeconds),
+    // The first few walks the server disagreed with, for a closer look.
+    predictionMisses: mismatches[page.seat],
+    inputsRefused: rejected[page.seat],
   })),
 };
 mkdirSync(out, { recursive: true });

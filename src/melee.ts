@@ -11,13 +11,31 @@ export interface MeleeAttack {
   yaw: number;
   struck: boolean;
   sweepFrom?: { x: number; y: number; z: number };
+  // The enemy a player's lunge stepped onto (meleeRules.lunge), if any.
+  lock?: number;
+  // The blow found nobody: a longer, off-balance recovery.
+  whiff?: boolean;
+  // The blow drew blood (hit-stop and twist in the first-person view).
+  landed?: boolean;
 }
 export const meleeRules = {
-  bayonet: { reach: 1.8, damage: 65, windup: 7, duration: 24, rest: 8 },
-  charge: { reach: 1.9, damage: 100, windup: 12, duration: 42, rest: 18 },
-  butt: { reach: 1.25, damage: 45, windup: 8, duration: 27, rest: 9 },
+  // A clean thrust to the body kills; one that only finds a limb past cover
+  // does `limbDamage` (Cody, 2026-12-12).
+  // Bots keep the old 65 (`botDamage`) until their own close-combat pass.
+  bayonet: { reach: 1.8, damage: 100, limbDamage: 65, botDamage: 65, windup: 7, duration: 24, rest: 8 },
+  charge: { reach: 1.9, damage: 100, limbDamage: 100, windup: 12, duration: 42, rest: 18 },
+  butt: { reach: 1.25, damage: 45, limbDamage: 45, windup: 8, duration: 27, rest: 9 },
   halfAngle: 0.48,
   staggerTicks: 9,
+  // A rifle butt knocks a survivor off balance for longer.
+  buttStaggerTicks: 18,
+  // A player's thrust or butt-stroke finds its man: an enemy this close and
+  // this far off the crosshair is stepped onto over the windup, stopping
+  // `stop` short of him, and turned onto at `turn` a tick. With nobody there
+  // the lunge carries the soldier forward into air at `freeStep` m/s.
+  lunge: { range: 3, halfAngle: 0.7, height: 0.7, stop: 1.15, maxSpeed: 6.5, turn: 0.22, freeStep: 2.4 },
+  // A blow into air costs this many more ticks before the next.
+  whiffRest: 8,
   // Turning while committed, in radians a tick. A thrust follows the mouse
   // briskly; a fresh charge steers well and stiffens as it gathers speed
   // over `chargeSettle` ticks; a charge that has struck staggers on.
@@ -86,6 +104,10 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
     yaw: p.yaw,
     struck: false,
   };
+  if (kind !== "charge" && g.humanPlayerIds.includes(p.id)) {
+    const lock = lungeTarget(g, p);
+    if (lock) p.melee.lock = lock.id;
+  }
   p.nextMelee = g.tick + rule.duration + rule.rest;
   p.protectedUntil = 0;
   p.mode = kind === "charge" ? "Bayonet charge" : "Melee";
@@ -97,6 +119,33 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
     target: null,
     at: location(p),
   });
+}
+
+const bearingTo = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.atan2(q.x - p.x, p.z - q.z);
+const lungeOpen = (g: Game, p: Soldier, q: Soldier) =>
+  q !== p && q.hp > 0 && q.tank === undefined && q.team !== p.team && g.tick >= q.protectedUntil &&
+  Math.abs(q.y - p.y) < meleeRules.lunge.height;
+
+// The enemy a lunge would step onto: in range, near the crosshair and in
+// clear view, the one closest to where the player looks winning.
+export function lungeTarget(g: Game, p: Soldier) {
+  const rules = meleeRules.lunge, from = location(p);
+  let best: Soldier | undefined, score = Infinity;
+  for (const q of g.players) {
+    if (!lungeOpen(g, p, q)) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d > rules.range) continue;
+    const off = Math.abs(angleDelta(p.yaw, bearingTo(p, q)));
+    if (off > rules.halfAngle) continue;
+    const torso = hitCentres(q)[1] ?? hitCentres(q)[0];
+    if (g.collision.ray(from, torso) <= 0.99) continue;
+    const s = off * 2 + d;
+    if (s < score) {
+      score = s;
+      best = q;
+    }
+  }
+  return best;
 }
 
 export function cancelMelee(g: Game, p: Soldier) {
@@ -138,6 +187,27 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   c.pitch = Math.max(-meleeRules.pitch, Math.min(meleeRules.pitch, c.pitch));
   c.fire = c.reload = c.grenade = c.smoke = c.mantle = c.aim = false;
   c.crouch = p.crouched;
+  const human = g.humanPlayerIds.includes(p.id);
+  if (a.kind !== "charge" && human && !a.struck) {
+    const rules = meleeRules.lunge;
+    const lock = a.lock !== undefined ? g.players.find((q) => q.id === a.lock) : undefined;
+    if (lock && lungeOpen(g, p, lock)) {
+      // Turn onto him and close the gap by the strike, stopping short.
+      a.yaw = turnToward(a.yaw, bearingTo(p, lock), rules.turn);
+      c.yaw = a.yaw;
+      const d = Math.hypot(lock.x - p.x, lock.z - p.z);
+      const left = Math.max(1, a.strikeTick - g.tick);
+      const speed = Math.max(0, Math.min(rules.maxSpeed, ((d - rules.stop) / left) * 30 * 1.3));
+      const toward = bearingTo(p, lock);
+      c.x = Math.sin(toward);
+      c.z = -Math.cos(toward);
+      return speed;
+    }
+    c.x = Math.sin(a.yaw);
+    c.z = -Math.cos(a.yaw);
+    return rules.freeStep;
+  }
+  if (a.kind !== "charge" && a.whiff) return 1.2;
   if (a.kind === "charge" && !a.struck) {
     if (!c.sprint || forwardIntent < 0.65) {
       cancelMelee(g, p);
@@ -244,17 +314,26 @@ export function advanceMelee(
   }
   // Resolve contacts together so simultaneous, already-landed blows can trade.
   for (const { p, a, target } of strikes) {
-    const amount =
-      target &&
+    const landed =
+      !!target &&
       target.hp > 0 &&
       target.team !== p.team &&
-      g.tick >= target.protectedUntil
-        ? meleeRules[a.kind].damage
-        : 0;
+      g.tick >= target.protectedUntil;
+    const zone = landed ? strikeZone(g, p, target!, a.kind) : undefined;
+    const rule = meleeRules[a.kind];
+    const body = "botDamage" in rule && !g.humanPlayerIds.includes(p.id) ? rule.botDamage : rule.damage;
+    const amount = zone === "body" ? body : zone === "limb" ? Math.min(body, rule.limbDamage) : 0;
+    // Bots keep the old recovery and stagger until their own pass.
+    const human = g.humanPlayerIds.includes(p.id);
+    if (!target && a.kind !== "charge" && human) {
+      a.whiff = true;
+      p.nextMelee += meleeRules.whiffRest;
+    }
     if (amount && target) {
+      a.landed = true;
       cancelMelee(g, target);
       target.staggerAt = g.tick;
-      target.staggerUntil = g.tick + meleeRules.staggerTicks;
+      target.staggerUntil = g.tick + (a.kind === "butt" && human ? meleeRules.buttStaggerTicks : meleeRules.staggerTicks);
       damage(target, amount, p.id, p.team, a.kind);
     }
     g.emit({
@@ -265,9 +344,24 @@ export function advanceMelee(
       target: target?.id ?? null,
       damage: amount,
       killed: !!amount && target!.hp <= 0,
+      ...(zone ? { zone } : {}),
       at: target ? location(target) : location(p),
     });
   }
+}
+
+// Where the blade went in: the body when the torso is in clear reach, else
+// whatever limb the strike found past the cover.
+function strikeZone(g: Game, p: Soldier, q: Soldier, kind: MeleeKind): "body" | "limb" {
+  const from = location(p);
+  const torso = hitCentres(q)[1] ?? hitCentres(q)[0];
+  const reach = meleeRules[kind].reach;
+  const d = Math.hypot(torso.x - from.x, torso.z - from.z);
+  return Math.abs(torso.y - from.y) < (q.prone ? 1.3 : 0.6) &&
+    Math.hypot(d, torso.y - from.y) <= reach + 0.3 &&
+    g.collision.ray(from, torso) > 0.99
+    ? "body"
+    : "limb";
 }
 
 export function botMeleeIntent(

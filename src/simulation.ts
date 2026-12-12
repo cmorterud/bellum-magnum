@@ -929,6 +929,8 @@ export type Event = { id: number; tick: number } & (
       at: V3;
       damage?: number;
       killed?: boolean;
+      // Strike only: a blade into the body or only a limb past cover.
+      zone?: "body" | "limb";
     }
   | {
       type: "weaponAction";
