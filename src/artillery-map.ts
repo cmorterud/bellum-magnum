@@ -307,6 +307,9 @@ export class ArtilleryMap {
     const edge = (v: number) => Math.max(0, Math.min(100, (v + 0.5) * 100));
     this.you.style.left = `${edge(p.x / playArea(g.map).width)}%`;
     this.you.style.top = `${edge(p.z / playArea(g.map).depth)}%`;
+    // The map stays north-up, like the briefing and the landing circle; the
+    // cone shows which way you are looking.
+    this.you.style.setProperty("--yaw", `${p.yaw.toFixed(3)}rad`);
     const death=this.deathLocation?.();this.death.hidden=!death;
     if(death){this.death.style.left=`${edge(death.x/playArea(g.map).width)}%`;this.death.style.top=`${edge(death.z/playArea(g.map).depth)}%`;}
     for (const marker of this.flagMarkers) {
