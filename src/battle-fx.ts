@@ -94,6 +94,7 @@ type Particle = {
   // Stops on the ground and lies there (clods), or dies on it (spray).
   floor: 0 | 1 | 2; resting: boolean;
   // Seconds between dirt puffs left behind while it flies; 0 for none.
+  // trail: puff spacing in widths of flight; trailAt: distance flown since the last puff.
   trail: number; trailAt: number; trailR: number; trailG: number; trailB: number;
 };
 type Burner = { at: V3; age: number; fire: number; smoke: number; carry: number; heavy: boolean; seed: number };
@@ -223,7 +224,7 @@ export class BattleFxCore {
         x, y: y + 0.3, z, vx: Math.cos(a) * Math.cos(lift) * speed, vy: Math.sin(lift) * speed, vz: Math.sin(a) * Math.cos(lift) * speed,
         size: 0.25 * s, grow: 0.1, life: 1.2 + r(460 + i) * 1.1, gravity: 9.8, drag: 0.25, floor: 2,
         frame: smokeFrames.streak, stretch: 0.09, width: (0.5 + r(480 + i) * 0.45) * s,
-        r: cr, g: cg, b: cb, alpha: 1, fadeIn: 0.001, trail: this.sparse ? 0.1 : 0.04, trailR: er, trailG: eg, trailB: eb,
+        r: cr, g: cg, b: cb, alpha: 1, fadeIn: 0.001, trail: this.sparse ? 1.1 : 0.55, trailR: er, trailG: eg, trailB: eb,
       });
     }
     // Clods that rain down and lie for a while.
@@ -742,10 +743,16 @@ export class BattleFxCore {
         p.vy = p.vy * slow - p.gravity * dt;
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
         p.roll += p.spin * dt;
-        if (p.trail && p.age >= p.trailAt) {
-          p.trailAt = p.age + p.trail;
-          this.add("smoke", { x: p.x, y: p.y, z: p.z, vx: p.vx * 0.1, vy: p.vy * 0.1, vz: p.vz * 0.1, size: p.width * 0.9, grow: p.width * 3.2, life: 1.4 + (p.age % 0.7),
-            drag: 2, wind: 0.6, frame: smokeFrames.puff[Math.floor(p.age * 37) % 6], roll: p.age * 9, spin: 0.4, r: p.trailR, g: p.trailG, b: p.trailB, alpha: 0.75, fadeIn: 0.05 });
+        // A trail drops a puff each time its streak has flown `trail` widths,
+        // so fast and slow clods both leave an unbroken streak (puffs dropped
+        // on a clock left gaps at speed, a string of beads).
+        if (p.trail) {
+          p.trailAt += length3(p.vx, p.vy, p.vz) * dt;
+          if (p.trailAt >= p.trail * p.width) {
+            p.trailAt = 0;
+            this.add("smoke", { x: p.x, y: p.y, z: p.z, vx: p.vx * 0.1, vy: p.vy * 0.1, vz: p.vz * 0.1, size: p.width * 1.25, grow: p.width * 2.6, life: 1.1 + (p.age % 0.6),
+              drag: 2, wind: 0.6, frame: smokeFrames.puff[Math.floor(p.age * 37) % 6], roll: p.age * 9, spin: 0.4, r: p.trailR, g: p.trailG, b: p.trailB, alpha: 0.6, fadeIn: 0.05 });
+          }
         }
         if (p.floor && p.vy < 0) {
           const floor = this.ground(p.x, p.z);

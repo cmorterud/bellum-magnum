@@ -35,6 +35,47 @@ export class DebrisInstances {
   }
 }
 
+// Earth, chalk, sand, stone and concrete fly as lumpy clods; bricks, planks,
+// shards and leaves keep the box (visual upgrades idea 4: a scatter of
+// perfect cubes read as toy blocks).
+export const lumpyDebris: ReadonlySet<DebrisKind> = new Set<DebrisKind>(["earth", "chalk", "sand", "stone", "concrete"]);
+
+// A unit clod: a coarse sphere (radius 0.5, like the unit box) with its
+// corners pushed in and out by a fixed hash, then faceted normals. 30
+// triangles; the same mesh serves every lumpy kind.
+export function clodGeometry() {
+  const bands = 4, segments = 5, positions: number[] = [];
+  const hash = (i: number) => { const v = Math.sin(i * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); };
+  const ring: number[][][] = [];
+  for (let lat = 0; lat <= bands; lat++) {
+    const row: number[][] = [];
+    for (let lon = 0; lon < segments; lon++) {
+      const t = lat / bands * Math.PI, p = (lon + (lat % 2) * 0.5) / segments * Math.PI * 2;
+      const r = 0.5 * (lat === 0 || lat === bands ? 0.75 : 0.78 + hash(lat * 17 + lon) * 0.44);
+      row.push([Math.sin(t) * Math.cos(p) * r, Math.cos(t) * r * 0.8, Math.sin(t) * Math.sin(p) * r]);
+    }
+    ring.push(row);
+  }
+  const tri = (a: number[], b: number[], c: number[]) => positions.push(...a, ...b, ...c);
+  for (let lat = 0; lat < bands; lat++) for (let lon = 0; lon < segments; lon++) {
+    const a = ring[lat][lon], b = ring[lat][(lon + 1) % segments], c = ring[lat + 1][lon], d = ring[lat + 1][(lon + 1) % segments];
+    if (lat > 0) tri(a, b, c);
+    if (lat < bands - 1) tri(b, d, c);
+  }
+  const normals: number[] = [];
+  for (let i = 0; i < positions.length; i += 9) {
+    const ux = positions[i + 3] - positions[i], uy = positions[i + 4] - positions[i + 1], uz = positions[i + 5] - positions[i + 2];
+    const vx = positions[i + 6] - positions[i], vy = positions[i + 7] - positions[i + 1], vz = positions[i + 8] - positions[i + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    // Outward, whichever way the triangle winds.
+    const cx = positions[i] + positions[i + 3] + positions[i + 6], cy = positions[i + 1] + positions[i + 4] + positions[i + 7], cz = positions[i + 2] + positions[i + 5] + positions[i + 8];
+    if (nx * cx + ny * cy + nz * cz < 0) { nx = -nx; ny = -ny; nz = -nz; [positions[i + 3], positions[i + 6]] = [positions[i + 6], positions[i + 3]]; [positions[i + 4], positions[i + 7]] = [positions[i + 7], positions[i + 4]]; [positions[i + 5], positions[i + 8]] = [positions[i + 8], positions[i + 5]]; }
+    const l = Math.hypot(nx, ny, nz) || 1;
+    for (let k = 0; k < 3; k++) normals.push(nx / l, ny / l, nz / l);
+  }
+  return { positions, normals };
+}
+
 // The shade a piece is drawn in: its kind and which of the kind's two colours.
 export const debrisShade = (p: Pick<DebrisChip, "kind" | "tint">) => `${p.kind}:${p.tint}`;
 
@@ -43,6 +84,7 @@ export class DebrisView {
   readonly root: pc.Entity;
   private layers = new Map<string, Layer>();
   private mesh: pc.Mesh;
+  private clod: pc.Mesh;
   private drawn = -1;
   private buckets = new Map<string, DebrisChip[]>();
   stats = { pieces: 0, peak: 0, draws: 0 };
@@ -50,6 +92,11 @@ export class DebrisView {
     this.root = new pc.Entity("debris");
     parent.addChild(this.root);
     this.mesh = pc.Mesh.fromGeometry(app.graphicsDevice, new pc.BoxGeometry());
+    const clod = clodGeometry();
+    this.clod = new pc.Mesh(app.graphicsDevice);
+    this.clod.setPositions(clod.positions);
+    this.clod.setNormals(clod.normals);
+    this.clod.update(pc.PRIMITIVE_TRIANGLES);
   }
   // Built the first time a shade is needed, then kept for the match.
   private layer(shade: string): Layer {
@@ -66,7 +113,7 @@ export class DebrisView {
     const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), this.capacity, { usage: pc.BUFFER_DYNAMIC, data: instances.data });
     const entity = new pc.Entity(`debris ${shade}`);
     this.root.addChild(entity);
-    const meshInstance = new pc.MeshInstance(this.mesh, material, entity);
+    const meshInstance = new pc.MeshInstance(lumpyDebris.has(kind) ? this.clod : this.mesh, material, entity);
     meshInstance.setInstancing(buffer);
     meshInstance.instancingCount = 0;
     // Leaves are too thin to cast a shadow worth drawing.

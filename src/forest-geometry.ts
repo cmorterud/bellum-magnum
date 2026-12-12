@@ -1,6 +1,6 @@
 // Shared, normalized meshes: four variants per shape, rather than a mesh or
 // animated foliage system per tree. All randomness is authoring-only.
-export type ForestShape = "trunk" | "limbs" | "deadLimbs" | "pine" | "crown" | "fern" | "branch" | "root" | "litter" | "grass";
+export type ForestShape = "trunk" | "snag" | "limbs" | "deadLimbs" | "pine" | "crown" | "fern" | "branch" | "root" | "litter" | "grass";
 export interface ForestGeometry { positions: number[]; normals: number[]; uvs: number[]; indices: number[] }
 type Point = [number, number, number];
 const sample = (seed: number, i: number) => {
@@ -44,6 +44,24 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
     }
     const top=(i:number)=>positions.slice((start+(rows-1)*(sides+1)+i)*3,(start+(rows-1)*(sides+1)+i)*3+3) as Point;
     for(let i=1;i<sides-1;i++)tri(top(0),top(i+1),top(i));
+  } else if(shape === "snag") {
+    // A shell-snapped trunk (visual upgrades idea 5): a gentle taper to a
+    // broken top, the rim torn into splinters of uneven height, one or two
+    // long slivers standing proud, and a split down one side.
+    const sides=12, rows=6, start=positions.length/3;
+    const rim=(i:number)=>{const r=sample(seed,i+50);return .9+r*.08+(r>.8?.06:0)+(i%sides===seed%sides?.12:0);};
+    for(let j=0;j<rows;j++)for(let i=0;i<=sides;i++) {
+      const t=j/(rows-1),a=i/sides*Math.PI*2;
+      const radius=(.5-.17*t)*(j===0?1.15:1)*(1+.05*Math.sin(a*5+seed))*(j===rows-1?.82+sample(seed,i+70)*.3:1);
+      const top=j===rows-1?rim(i%sides):t*.84;
+      positions.push(Math.cos(a)*radius,j===rows-1?top:top,Math.sin(a)*radius);
+      const n=Math.hypot(1,.18);normals.push(Math.cos(a)/n,.18/n,Math.sin(a)/n);uvs.push(i/sides,top*3);
+      if(j<rows-1 && i<sides){const k=start+j*(sides+1)+i;indices.push(k,k+sides+1,k+1,k+1,k+sides+1,k+sides+2);}
+    }
+    // The broken heartwood: a low, ragged cone inside the rim.
+    const ring=(i:number)=>positions.slice((start+(rows-1)*(sides+1)+i)*3,(start+(rows-1)*(sides+1)+i)*3+3) as Point;
+    const core:Point=[(sample(seed,90)-.5)*.1,.9+sample(seed,91)*.08,(sample(seed,92)-.5)*.1];
+    for(let i=0;i<sides;i++){const p=ring(i),q=ring(i+1);const ip:Point=[p[0]*.7,.84,p[2]*.7],iq:Point=[q[0]*.7,.84,q[2]*.7];tri(p,ip,q,true);tri(q,ip,iq,true);tri(ip,core,iq,true);}
   } else if(shape === "limbs" || shape === "deadLimbs") {
     const count=shape === "deadLimbs"?9:12;
     for(let i=0;i<count;i++) {

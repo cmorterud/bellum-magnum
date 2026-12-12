@@ -20,8 +20,9 @@ export type BackdropBox = {
   x: number; y: number; z: number; w: number; h: number; d: number;
   yaw?: number; lean?: number; color: string;
   // A box by default. "crown" is a squat eight-faced blob for a broadleaf
-  // crown or a turret dome; "spire" a four-sided point for a pine.
-  shape?: "box" | "crown" | "spire";
+  // crown or a turret dome; "spire" a four-sided point for a pine; "ruin" a
+  // wall whose top is broken into a jagged line along its width.
+  shape?: "box" | "crown" | "spire" | "ruin";
 };
 export type BackdropMesh = {
   positions: Float32Array; normals: Float32Array; uvs?: Float32Array; colors: Float32Array; indices: Uint32Array;
@@ -323,7 +324,9 @@ function trenchFrontScenery(map: MapDefinition, boxes: BackdropBox[], lines: num
     for (const [ox, oz, ww, dd] of [[0, -d / 2, w, 0.5], [0, d / 2, w, 0.5], [-w / 2, 0, 0.5, d], [w / 2, 0, 0.5, d]]) {
       if (hash(seed + ox * 3 + oz) < 0.25) continue;
       const height = h * (0.45 + 0.55 * hash(seed + ox + oz * 7));
-      boxes.push({ x: x + ox * c - oz * s, y, z: z + ox * s + oz * c, w: ww, h: height, d: dd, yaw, color: hash(seed + oz) < 0.5 ? "#6a645a" : "#5c574f" });
+      // Walls run along x or z; a ruin's jagged top runs along its local x.
+      const alongX = ww >= dd;
+      boxes.push({ x: x + ox * c - oz * s, y, z: z + ox * s + oz * c, w: alongX ? ww : dd, h: height, d: alongX ? dd : ww, yaw: alongX ? yaw : yaw + Math.PI / 2, color: hash(seed + oz) < 0.5 ? "#6a645a" : "#5c574f", shape: "ruin" });
     }
   };
   for (let i = 0; i < 9; i++)
@@ -403,6 +406,32 @@ const spireTriangles = (() => {
   return outward(base.map((a, i) => [a, base[(i + 1) % 6], apex]), [0, 0.3, 0]);
 })();
 
+// A shell-broken wall (visual upgrades idea 5): a slab whose top steps and
+// slopes down in `ruinSteps` broken segments, each corner's height fixed by a
+// hash of the box's place, so the skyline reads as ruins, not crates.
+export const ruinSteps = 6;
+export function ruinTriangles(seed: number) {
+  const tops = Array.from({ length: ruinSteps + 1 }, (_, i) => {
+    const v = Math.sin((seed + i * 1.618) * 127.1) * 43758.5453, r = v - Math.floor(v);
+    // Ends stand a little lower; one gap in three runs down to half height.
+    return Math.max(0.35, 1 - r * 0.5 - (i === 0 || i === ruinSteps ? 0.12 : 0) - (r > 0.82 ? 0.25 : 0));
+  });
+  const xs = tops.map((_, i) => -0.5 + i / ruinSteps), triangles: number[][][] = [];
+  for (let i = 0; i < ruinSteps; i++) {
+    const a = xs[i], b = xs[i + 1], ta = tops[i], tb = tops[i + 1];
+    for (const z of [-0.5, 0.5]) triangles.push([[a, 0, z], [b, 0, z], [b, tb, z]], [[a, 0, z], [b, tb, z], [a, ta, z]]);
+    triangles.push([[a, ta, -0.5], [b, tb, -0.5], [b, tb, 0.5]], [[a, ta, -0.5], [b, tb, 0.5], [a, ta, 0.5]]);
+  }
+  for (const [x, t] of [[-0.5, tops[0]], [0.5, tops[ruinSteps]]] as const)
+    triangles.push([[x, 0, -0.5], [x, 0, 0.5], [x, t, 0.5]], [[x, 0, -0.5], [x, t, 0.5], [x, t, -0.5]]);
+  // Wound outward per face: from a centre just inside the face it belongs to.
+  return triangles.map(([p, q, r]) => {
+    const c = [(p[0] + q[0] + r[0]) / 3, (p[1] + q[1] + r[1]) / 3, (p[2] + q[2] + r[2]) / 3];
+    const inward = Math.abs(Math.abs(c[2]) - 0.5) < 1e-6 ? [c[0], c[1], 0] : Math.abs(Math.abs(c[0]) - 0.5) < 1e-6 && Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[0] - r[0]) < 1e-6 ? [0, c[1], c[2]] : [c[0], c[1] - 1, c[2]];
+    return outward([[p, q, r]], inward)[0];
+  });
+}
+
 export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
   const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
   const faces = [
@@ -418,8 +447,8 @@ export function backdropBoxMesh(boxes: BackdropBox[]): BackdropMesh {
       return [lx * cy + lz * sy, ly, -lx * sy + lz * cy];
     };
     const tint = linear(b.color);
-    if (b.shape === "crown" || b.shape === "spire") {
-      for (const triangle of b.shape === "crown" ? crownTriangles : spireTriangles) {
+    if (b.shape === "crown" || b.shape === "spire" || b.shape === "ruin") {
+      for (const triangle of b.shape === "crown" ? crownTriangles : b.shape === "spire" ? spireTriangles : ruinTriangles(Math.round(b.x * 7 + b.z * 13))) {
         const first = positions.length / 3;
         const world = triangle.map((p) => transform([p[0] * b.w, p[1] * b.h, p[2] * b.d]));
         // Flat shading: the face normal, from the scaled and turned corners.

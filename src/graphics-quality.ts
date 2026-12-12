@@ -20,7 +20,7 @@ export interface QualityProfile {
 export const qualityProfiles: Record<Quality, QualityProfile> = {
   low: { postProcessing: false, ssao: false, samples: 1, cascades: 1, shadowDistance: 55, shadowResolution: 1024 },
   medium: { postProcessing: true, ssao: { scale: 0.5, samples: 8 }, samples: 2, cascades: 2, shadowDistance: 90, shadowResolution: 2048 },
-  high: { postProcessing: true, ssao: { scale: 1, samples: 12 }, samples: 4, cascades: 3, shadowDistance: 120, shadowResolution: 2048 },
+  high: { postProcessing: true, ssao: { scale: 0.5, samples: 12 }, samples: 4, cascades: 3, shadowDistance: 120, shadowResolution: 2048 },
 };
 
 export const qualityStorageKey = "sector-control-quality";
