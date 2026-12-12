@@ -78,6 +78,8 @@ jobs:
       run: ${{ steps.find.outputs.run }}
       render-run: ${{ steps.find.outputs.render-run }}
       superseded: ${{ steps.newest.outputs.superseded }}
+      # The newest run that measured seconds per test file (test-timings).
+      timings-run: ${{ steps.find.outputs.timings-run }}
     steps:
       - name: Skip if a newer push to main supersedes this one
         id: newest
@@ -200,9 +202,12 @@ jobs:
       ${{ !cancelled() && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
-    # The third shard takes 460 s on an ordinary runner and took 597 s on a
-    # slow one (every file about 30% slower, 2026-12-10): it finished its last
-    # test as a 10 minute limit cancelled it.
+    permissions:
+      contents: read
+      # Downloads test-timings from an earlier run.
+      actions: read
+    # On 2026-12-12 the slowest shard took 7-10 min against stale timings
+    # (balanced, about 6). Slow runners make every file about 30% slower.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -220,12 +225,84 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      # Every shard reads the same measured timings, so they all compute the
+      # same split (vitest.sequencer.ts). Without any, the committed file.
+      - name: Download the newest measured test timings
+        if: needs.prior.outputs.timings-run != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: test-timings
+          run-id: ${{ needs.prior.outputs.timings-run }}
+          github-token: ${{ github.token }}
+          path: playtest-artifacts/timings-in
+      - name: Balance the shards by those timings
+        if: needs.prior.outputs.timings-run != ''
+        run: cp playtest-artifacts/timings-in/test-timings.json tools/test-timings.json
       - name: Run simulation and regression tests
         env:
           SHARD: ${{ matrix.shard }}
         # Two workers per shard: with one per vCPU (4) every test ran about
-        # 1.7x slower and the long battles hit their time limits.
-        run: npm test -- --maxWorkers=2 --shard="$SHARD/3"
+        # 1.7x slower and the long battles hit their time limits. Three
+        # shards, not four: balanced, three end about with the co-op browser
+        # rounds (PR runs) and the renders (main), so a fourth would mostly add
+        # runner queue time (measured 2026-12-12).
+        run: npm test -- --maxWorkers=2 --shard="$SHARD/3" --reporter=default --reporter=json --outputFile.json=playtest-artifacts/test-report.json
+      - name: Save this shard's test times
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report-${{ matrix.shard }}
+          path: playtest-artifacts/test-report.json
+          retention-days: 3
+
+  # Checks that the shards between them ran every test file exactly once (a
+  # shard split that differed between shards would skip files silently), then
+  # blends this run's measured times into the timings it started from and
+  # leaves them as test-timings for the next run (see "prior").
+  test-timings:
+    name: Test shards ran every file once
+    needs: [prior, tests]
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Download the timings the shards used
+        if: needs.prior.outputs.timings-run != ''
+        uses: actions/download-artifact@v8
+        with:
+          name: test-timings
+          run-id: ${{ needs.prior.outputs.timings-run }}
+          github-token: ${{ github.token }}
+          path: playtest-artifacts/timings-in
+      - name: Download every shard's test times
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-report-*
+          path: playtest-artifacts/reports
+      - name: Check every file ran once and blend the timings
+        env:
+          BASE: ${{ needs.prior.outputs.timings-run != '' && 'playtest-artifacts/timings-in/test-timings.json' || 'tools/test-timings.json' }}
+        run: |
+          npx vitest list --filesOnly --json=playtest-artifacts/test-files.json > /dev/null
+          mkdir -p playtest-artifacts/timings-out
+          node tools/test-timings.mjs --files playtest-artifacts/test-files.json --base "$BASE" \
+            --out playtest-artifacts/timings-out/test-timings.json playtest-artifacts/reports/*/test-report.json
+      - name: Leave the timings for the next run
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-timings
+          path: playtest-artifacts/timings-out/test-timings.json
+          retention-days: 14
 
   # The co-op browser rounds play the build, so they wait for it, but in their
   # own jobs: inside the build job they held the renders back about 5.5 min.
@@ -273,7 +350,7 @@ jobs:
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, coop-browser, render]
+    needs: [prior, build, tests, test-timings, coop-browser, render]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -285,6 +362,7 @@ jobs:
           BUILD_RESULT: ${{ needs.build.result }}
           COOP_RESULT: ${{ needs.coop-browser.result }}
           TEST_RESULT: ${{ needs.tests.result }}
+          TIMINGS_RESULT: ${{ needs.test-timings.result }}
           RENDER_RESULT: ${{ needs.render.result }}
           RENDER_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'render-maps') }}
           DEPLOY_NOW: ${{ inputs.deploy_now }}
@@ -299,7 +377,7 @@ jobs:
           # Tests: passed here, or skipped because an earlier run passed this
           # exact source tree, or skipped on purpose by a confirmed Deploy now.
           if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_RUN" ]; then test "$TEST_RESULT" = skipped
-          else test "$TEST_RESULT" = success; fi
+          else test "$TEST_RESULT" = success; test "$TIMINGS_RESULT" = success; fi
           # Renders: PRs render only with the render-maps label, and a
           # confirmed Deploy now skips them on purpose.
           if { [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$RENDER_LABEL" != true ]; } || [ "$DEPLOY_NOW" = true ] || [ -n "$PRIOR_RENDER_RUN" ]; then
