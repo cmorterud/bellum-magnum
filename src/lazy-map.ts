@@ -23,6 +23,7 @@ const keys = Object.keys(fields) as (keyof MapDefinition)[];
 
 export type MapHead = Pick<MapDefinition, "id" | "name">;
 const pending = new WeakSet<MapDefinition>();
+const made: MapDefinition[] = [];
 const built: string[] = [];
 let onBuild: ((id: string, ms: number) => void) | undefined;
 
@@ -30,6 +31,8 @@ let onBuild: ((id: string, ms: number) => void) | undefined;
 export function watchMapBuilds(watch: ((id: string, ms: number) => void) | undefined) { onBuild = watch; }
 /** Ids of the battlefields built so far, in order (a derived map lists its own id after its base's). */
 export const builtMaps = (): readonly string[] => built;
+/** Builds every battlefield made so far that is still unbuilt (tests: see src/test-setup.ts). */
+export function buildPendingMaps() { for (const map of made) if (pending.has(map)) void map.width; }
 /** Whether reading this map's fields would build it. */
 export const mapPending = (map: MapDefinition) => pending.has(map);
 
@@ -71,6 +74,7 @@ export function lazyMap(head: MapHead, build: () => MapDefinition): MapDefinitio
     });
   }
   pending.add(map);
+  made.push(map);
   return map;
 }
 

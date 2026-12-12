@@ -62,5 +62,4 @@ describe("map of the fronts", () => {
 
 it("the written-out mode list matches every battlefield's modes", () => {
   for (const map of battlefields) expect(battlefieldModeNames[map.id], map.id).toEqual(modeNamesOf(map));
-  // Working the modes out lays every battlefield out.
-}, 120_000);
+});

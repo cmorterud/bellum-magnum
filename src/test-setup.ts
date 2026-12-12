@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, vi } from "vitest";
 import { AppBase, AppOptions, NullGraphicsDevice } from "playcanvas";
+import { buildPendingMaps } from "./lazy-map";
 
 // Real transforms/cloning need an application registry even without WebGL.
 // Keep a headless app per test file; never start its browser/render loop.
@@ -23,3 +24,10 @@ afterAll(() => {
   try { app?.destroy(); }
   finally { assertions?.mockRestore(); }
 });
+// Battlefields are built on first use (src/lazy-map.ts). Tests were written
+// when importing a map built it, outside any test's time limit: build the
+// ones this file imported before its tests start, as then. A file that checks
+// laziness itself sets globalThis.keepMapsLazy.
+beforeAll(() => {
+  if (!(globalThis as { keepMapsLazy?: boolean }).keepMapsLazy) buildPendingMaps();
+}, 300_000);

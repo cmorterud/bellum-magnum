@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { builtMaps, lazyMap, mapPending } from "./lazy-map";
 import type { MapDefinition } from "./map";
+// This file checks what stays unbuilt (src/test-setup.ts).
+(globalThis as { keepMapsLazy?: boolean }).keepMapsLazy = true;
 
 const plain = (): MapDefinition => ({ id: "verdun", name: "Test", width: 10, depth: 20, navSpacing: 4, spawn: { blue: { x: 0, z: 0 }, red: { x: 1, z: 0 } }, sectors: [], boxes: [] });
 

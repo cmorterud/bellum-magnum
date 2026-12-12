@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
 import { firstVisitMap, landingShellHTML, shellBattlefieldNames, shellMapId } from "./landing-shell";
 import { mapPending } from "./lazy-map";
+// This file checks what stays unbuilt (src/test-setup.ts).
+(globalThis as { keepMapsLazy?: boolean }).keepMapsLazy = true;
 
 describe("landing shell", () => {
   it("names every battlefield as the battlefields list does", () => {
