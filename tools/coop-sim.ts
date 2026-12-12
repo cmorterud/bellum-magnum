@@ -39,6 +39,8 @@ const players = Math.min(4, Number(flag("players", String(rtts.length))));
 const fps = Number(flag("fps", "60"));
 const seed = Number(flag("seed", "1"));
 const tanks = flag("tanks", "on") !== "off";
+// --lead off: draw as before the late-snapshot bridge, for comparison.
+const noLead = flag("lead", "on") === "off";
 
 // Wall-clock CPU time, untouched by the simulated performance.now below.
 const hr = () => Number(process.hrtime.bigint()) / 1e6;
@@ -176,6 +178,29 @@ class Motion {
   pulls: { cm: number; cause: string }[] = [];
   surges: { cm: number; cause: string }[] = [];
   corrections = new Samples(); snaps = 0; misses = 0;
+  // Other soldiers as the renderer draws them, to catch jumps in their motion.
+  private others?: { previous: V3[]; current: V3[] }; private drawnOthers?: V3[];
+  remoteJumps = new Samples();
+  remoteSnapshot(players: readonly (V3 & { hp: number })[]) {
+    const now = players.map(p => ({ x: p.x, y: p.y, z: p.z }));
+    this.others = { previous: this.others?.current ?? now, current: now };
+  }
+  remoteFrame(alpha: number, lead: number, dt: number, alive: (i: number) => boolean, self: number) {
+    if (!this.others) return;
+    const { previous, current } = this.others;
+    const drawn = current.map((c, i) => {
+      const p = previous[i] ?? c, a = alpha + lead;
+      return Math.hypot(c.x - p.x, c.z - p.z) > 2 ? c : { x: p.x + (c.x - p.x) * a, y: c.y, z: p.z + (c.z - p.z) * a };
+    });
+    if (this.drawnOthers) for (let i = 0; i < drawn.length; i++) {
+      if (i === self || !alive(i) || !this.drawnOthers[i]) continue;
+      const step = Math.hypot(drawn[i].x - this.drawnOthers[i].x, drawn[i].z - this.drawnOthers[i].z);
+      // Faster than a sprint by a margin, short of a respawn: a visible jump.
+      const extra = step - 7 * 1.25 * dt;
+      if (extra > 0.03 && step < 2) this.remoteJumps.add(extra * 100);
+    }
+    this.drawnOthers = drawn;
+  }
   heldTicks = 0; owedCaught = 0;
   // Snapshot arrived: the renderer's previous copy moves up (renderer.remember).
   snapshot(at: V3 & { vx: number; vz: number }) {
@@ -253,6 +278,7 @@ class Motion {
         freezeMs: this.freezeRuns.summary(0), leapFrames: this.leaps },
       correctionsCm: this.corrections.summary(1), handovers: this.handovers,
       heldTicks: this.heldTicks, snaps: this.snaps, predictionMisses: this.misses,
+      remoteJumpsCm: this.remoteJumps.summary(1),
     };
   }
 }
@@ -290,6 +316,7 @@ for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
         lastAck[seat] = ack;
       }
       page.motion.snapshot(game.localPlayer);
+      page.motion.remoteSnapshot(game.players);
       const changes = events.flatMap(e => e.type === "destruction" ? [e.change] : []);
       if (!side.applyCoopDestruction(game, history ? [...history, ...changes] : changes) || game.map.destruction!.revision < state.world) page.resyncs++;
       game.events = events;
@@ -446,7 +473,10 @@ function frame(page: Page, at: number, accumulator: number) {
   // A new correction is what the eased offset gained beyond its fade.
   const keep = Math.exp(-10 * (1000 / fps) / 1000), c1 = internals.correction;
   const added = { x: c1.x - c0.x * keep, y: 0, z: c1.z - c0.z * keep };
-  page.motion.playout(room.game.phase === "playing" ? (client as unknown as { viewTick?: number }).viewTick : undefined, 1 / fps);
+  // The world as drawn: the shown tick, plus the lead other soldiers are carried on by past a late snapshot.
+  const view = (client as unknown as { viewTick?: number }).viewTick;
+  page.motion.remoteFrame(alpha, noLead ? 0 : client.lead ?? 0, 1 / fps, i => game.players[i]?.hp > 0, seat);
+  page.motion.playout(room.game.phase === "playing" && view !== undefined ? view + (noLead ? 0 : client.lead ?? 0) * client.span : undefined, 1 / fps);
   page.motion.frame(predicted, alpha, 1 / fps, game.localPlayer.hp <= 0, added);
   const c = client.connection(clock);
   page.silentMax = Math.max(page.silentMax, Number.isFinite(c.silentMs) ? c.silentMs : 0);

@@ -8,7 +8,7 @@ import { ReceivedCopies, readChange, readDrop } from "./protocol";
 import type { MapDefinition } from "../map";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";
-import { Playout } from "./playout";
+import { Playout, bridgeTicks } from "./playout";
 import { walkStep, walkingFreely, type Movement } from "./prediction";
 import type { NetProbe } from "./net-profile";
 import { decodeSoldier, type LocalSoldierSnapshot } from "./soldier-snapshot";
@@ -418,12 +418,23 @@ export class CoopClient {
     while (this.queue.length && tick > this.shownTick) this.show(this.queue.shift()!, false);
     if (this.shownTick <= this.shownFrom) {
       this.viewTick = this.shownTick;
+      this.lead = 0;
       return 1;
     }
-    const alpha = Math.max(0, Math.min(1, (tick - this.shownFrom) / (this.shownTick - this.shownFrom)));
+    const raw = (tick - this.shownFrom) / (this.shownTick - this.shownFrom);
+    this.lead = this.queue.length ? 0 : Math.max(0, Math.min(raw - 1, bridgeTicks / (this.shownTick - this.shownFrom)));
+    const alpha = Math.max(0, Math.min(1, raw));
     this.viewTick = this.shownFrom + alpha * (this.shownTick - this.shownFrom);
     return alpha;
   }
+
+  /**
+   * How far past the newest snapshot the screen runs while the next is late,
+   * as a share of the gap between the two shown (0 to 1). The renderer
+   * carries other soldiers on by that much of their last move, so a late
+   * snapshot doesn't stand the battlefield still.
+   */
+  lead = 0;
 
   /** Ticks between the two snapshots the screen is drawn between (the renderer's tickSpan). */
   get span() { return Math.max(1, this.shownTick - this.shownFrom); }

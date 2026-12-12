@@ -10,6 +10,11 @@ export const maxPlayoutDelayMs = 250;
 // follow the target, so motion never visibly jumps while the delay adapts.
 const maxSlow = .1, maxCatchUp = .25;
 const snapTicks = 12;
+// How far the clock may run on past the newest snapshot when the next is
+// late: one snapshot gap. Soldiers are carried on along their last motion
+// for that long (CoopClient.lead) instead of the world standing still, and
+// the late snapshot then picks them up where they were drawn.
+export const bridgeTicks = snapshotTicks;
 
 /**
  * Decides which server tick to draw. Snapshots arrive every 66 ms in
@@ -56,8 +61,9 @@ export class Playout {
       this.clock += elapsed * (1 + slew);
     }
     this.at = now;
-    // Never run past what has arrived; a stall holds the last pose.
-    this.clock = Math.min(this.clock, this.newest);
+    // Never run more than a snapshot gap past what has arrived; a longer
+    // stall holds there.
+    this.clock = Math.min(this.clock, this.newest + bridgeTicks);
     return this.clock;
   }
 }

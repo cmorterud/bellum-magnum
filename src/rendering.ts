@@ -7133,6 +7133,8 @@ export class Renderer implements CollisionWorld {
   tickSpan = 1;
   /** The fractional tick on screen: g.tick - 1 + alpha in a solo game. */
   drawTick(g: { tick: number }, alpha: number) { return g.tick - this.tickSpan * (1 - alpha); }
+  /** Co-op only: how far past the newest snapshot to carry other soldiers on (CoopClient.lead). */
+  soldierLead = 0;
   /** Alpha for code that reads time as g.tick - 1 + alpha (batteries, gas, kit collapse). */
   timeAlpha(alpha: number) { return 1 - this.tickSpan * (1 - alpha); }
   remember(g: Game) {
@@ -7746,6 +7748,14 @@ export class Renderer implements CollisionWorld {
       let x = teleported ? p.x : previous.x + (p.x - previous.x) * blend,
         y = teleported ? p.y : previous.y + (p.y - previous.y) * blend,
         z = teleported ? p.z : previous.z + (p.z - previous.z) * blend;
+      // Co-op, next snapshot late: other soldiers carry on along their last
+      // move for up to one snapshot gap instead of standing still
+      // (CoopClient.lead); the late snapshot picks them up from there.
+      if (this.soldierLead > 0 && p.id !== g.localPlayerId && p.hp > 0 && !teleported) {
+        x += (p.x - previous.x) * this.soldierLead;
+        z += (p.z - previous.z) * this.soldierLead;
+        if (!p.fall && !p.hop) y += (p.y - previous.y) * this.soldierLead;
+      }
       if (p.id === g.localPlayerId) ({ x, y, z } = this.easeLocalHandover(predicted ? (predicted.mantle ? "path" : "predicted") : "server", { x, y, z }, teleported || p.hp <= 0, dt));
       const yaw = (-(p.mantle ? mantleBodyYaw(p.mantle, p.yaw, this.drawTick(g, alpha)) : p.yaw) * 180) / Math.PI;
       const rig = this.soldiers[p.id],

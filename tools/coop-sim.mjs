@@ -25,7 +25,7 @@ bundle("tools/coop-sim.ts", "driver.mjs");
 const every = ["fort-vaux", "zeppelin", "trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"];
 const wanted = flag("maps", "all");
 const maps = wanted === "all" ? every : wanted.split(",");
-const pass = ["seconds", "rtt", "players", "fps", "seed", "tanks"].flatMap(name => flag(name) ? [`--${name}`, flag(name)] : []);
+const pass = ["seconds", "rtt", "players", "fps", "seed", "tanks", "lead"].flatMap(name => flag(name) ? [`--${name}`, flag(name)] : []);
 const results = [];
 let failed = 0;
 for (const map of maps) {

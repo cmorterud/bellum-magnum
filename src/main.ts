@@ -2505,6 +2505,7 @@ function runFrame(now: number) {
     const alpha = coopClient?.alpha(now) ?? Math.min(1, accumulator * 30);
     // Co-op draws between snapshots two ticks apart; every clock runs across that gap.
     renderer.tickSpan = coopClient?.span ?? 1;
+    renderer.soldierLead = coopClient?.lead ?? 0;
     const drawTick = renderer.drawTick(game, alpha);
     renderer.cameraReaction = battlefield.state(
       drawTick,
