@@ -100,6 +100,7 @@ import {
 } from "./simulation";
 import { calloutText } from "./squads";
 import { chargePromptReady, whistleNotice, whistleReadyIn } from "./charge";
+import { meleeReach, meleeReady } from "./melee";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { BattleAudio } from "./battle-audio";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
@@ -139,7 +140,7 @@ import { tankBrief, tankChoice, tankNotice, tankPanel, tankPrompt, tankStorageKe
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
-root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V MELEE</div><div id="ammo"></div></footer><div id="suppression"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
+root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
 const el = (id: string) => document.getElementById(id)!;
 const tankHits=new TankHitFeedback();let tankHit:{kind:string;text:string;until:number}|undefined;
 const combatFeedback=new CombatFeedback(),combatOverlay=document.createElement("div");
@@ -1122,7 +1123,6 @@ function joinCoop() {
       // Taking the server's (a round trip old) on every snapshot threw away
       // each move made since and the gun jerked back.
       if (gun) ({ yaw, pitch } = gunAim(gun, yaw, pitch));
-      else if (p.melee) yaw = p.yaw;
       else if (p.mantle) yaw = mantleLook(p.mantle, yaw);
       if (p.hp <= 0) placingGun = false;
       game.events = events;
@@ -1796,6 +1796,10 @@ function hud(now: number) {
   const playing = !paused && !held("scoreboard");
   const aimingScope = p.hp > 0 && !paused && !tacticalMap.open && scoped(p) && sighted(p,game.tick,true);
   const periscopeView = p.hp > 0 && !paused && !tacticalMap.open && periscopeRaised(p);
+  // The bayonet reach cue (src/melee.ts): an enemy V would strike right now.
+  const meleeCue = playing && p.hp > 0 && !tacticalMap.open && !periscopeView && !aimingScope && !p.unarmed && p.tank === undefined &&
+    p.mountedGun === undefined && !(game.ctf && carriedFlag(game, p)) && meleeReady(game, p) ? meleeReach(game, p) : undefined;
+  const meleeTarget = meleeCue?.target ? meleeCue : undefined;
   const mirrorText = !paused && now < periscopeNoticeUntil ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY" : "";
   if (periscopeNotice.textContent !== mirrorText) periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !tacticalMap.open;
@@ -1848,6 +1852,7 @@ function hud(now: number) {
   const watching = watched && !paused ? `WATCHING ${soldierName(watched, game.map)} · LMB NEXT` : "";
   if (spectateLabel.textContent !== watching) spectateLabel.textContent = watching;
   el("reticle").classList.toggle("hidden", sighted(p, game.tick, true) && !scoped(p) && !periscopeView);
+  el("reticle").classList.toggle("melee-reach", !!meleeTarget);
   const ring = el("spread-ring"), ringRadius = paused || tacticalMap.open || renderer.deathView ? 0 :
     Math.round(spreadRingRadius(p, game.tick, renderer.camera.camera!.fov, innerHeight, true));
   ring.classList.toggle("hidden", !ringRadius);
@@ -1933,6 +1938,8 @@ function hud(now: number) {
           ? `<small>${keyLabel(settings.bindings.mantle)} · MANTLE</small>`
           : p.melee?.kind === "charge" && !p.melee.struck
             ? "<small class=\"charge-prompt\">BAYONET CHARGE · KEEP SPRINTING</small>"
+          : meleeTarget && !chargePromptReady(game, p)
+            ? `<small class="charge-prompt">${keyLabel(settings.bindings.melee)} · ${meleeTarget.kind === "bayonet" ? "BAYONET" : "RIFLE BUTT"}</small>`
           : chargePromptReady(game, p)
             ? `<small class="charge-prompt">${keyLabel(settings.bindings.melee)} · BAYONET CHARGE</small>`
           : sector
@@ -2311,7 +2318,10 @@ function stepSimulation() {
   if(training && game.events.some(e=>e.type==="respawn" && e.actor === game.localPlayerId)){
     yaw=player.yaw;pitch=player.pitch;crouchInput.reset();
   }
-  if (player.melee || player.mountedGun !== undefined) yaw = player.yaw;
+  // In melee the mouse keeps its own look: the soldier turns toward it at the
+  // lunge's turn rate (src/melee.ts) and the view catches up, so no movement
+  // is thrown away.
+  if (player.mountedGun !== undefined) yaw = player.yaw;
   else if (player.mantle) yaw = mantleLook(player.mantle, yaw);
   if (player.mountedGun !== undefined) pitch = player.pitch;
   if (player.hp <= 0) placingGun = false;

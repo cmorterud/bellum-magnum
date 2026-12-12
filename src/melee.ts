@@ -18,6 +18,17 @@ export const meleeRules = {
   butt: { reach: 1.25, damage: 45, windup: 8, duration: 27, rest: 9 },
   halfAngle: 0.48,
   staggerTicks: 9,
+  // Turning while committed, in radians a tick. A thrust follows the mouse
+  // briskly; a fresh charge steers well and stiffens as it gathers speed
+  // over `chargeSettle` ticks; a charge that has struck staggers on.
+  // Bots keep the old stiff charge (`bot`) until their own close-combat pass.
+  turn: { thrust: 0.1, chargeStart: 0.09, chargeFull: 0.05, recovery: 0.03, chargeSettle: 30, bot: 0.03 },
+  // Up and down look stays open enough to stab a man in a trench below.
+  pitch: 0.6,
+  // Once sprinting forward this fast, V starts a charge rather than a thrust.
+  // Charging bots still wait for a full sprint before levelling bayonets.
+  chargeSpeed: 2.5,
+  botChargeSpeed: 5.5,
 };
 const location = (p: Soldier) => ({
   x: p.x,
@@ -38,13 +49,24 @@ export const meleeReady = (g: Game, p: Soldier) =>
 
 // A bayoneted rifle at a forward sprint: V now starts a charge rather than a
 // thrust. The HUD prompt and charging bots read the same test.
-export const chargeStance = (p: Soldier, c: Command) =>
+export const chargeStance = (p: Soldier, c: Command, speed = meleeRules.chargeSpeed) =>
   p.weapon === "serviceRifle" &&
   c.sprint &&
   !c.aim &&
   !p.crouched &&
   c.x * Math.sin(c.yaw) - c.z * Math.cos(c.yaw) > 0.65 &&
-  Math.hypot(p.vx, p.vz) >= 5.5;
+  Math.hypot(p.vx, p.vz) >= speed;
+
+// What V would do now and whether it would land: the HUD's reach cue. An
+// enemy in the strike cone and within reach, judged as the strike will be.
+export function meleeReach(g: Game, p: Soldier) {
+  const kind: MeleeKind = p.weapon === "serviceRifle" ? "bayonet" : "butt";
+  const yaw = p.melee?.yaw ?? p.yaw;
+  const near = p.hp > 0 ? reachable(g, p, yaw, meleeRules[kind].reach, location(p)) : undefined;
+  // A comrade in the way takes the blow, so he hides the cue too.
+  const target = near && near.team !== p.team && g.tick >= near.protectedUntil ? near : undefined;
+  return { kind, target };
+}
 
 export function startMelee(g: Game, p: Soldier, c: Command) {
   if (!meleeReady(g, p)) return;
@@ -100,9 +122,20 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   const a = p.melee;
   if (!a) return undefined;
   const forwardIntent = c.x * Math.sin(c.yaw) - c.z * Math.cos(c.yaw);
-  a.yaw = turnToward(a.yaw, c.yaw, a.kind === "charge" ? 0.03 : 0.1);
+  const turn = meleeRules.turn;
+  const rate =
+    a.kind !== "charge"
+      ? turn.thrust
+      : !g.humanPlayerIds.includes(p.id)
+        ? turn.bot
+      : a.struck
+        ? turn.recovery
+        : turn.chargeStart +
+          (turn.chargeFull - turn.chargeStart) *
+            Math.min(1, (g.tick - a.startTick) / turn.chargeSettle);
+  a.yaw = turnToward(a.yaw, c.yaw, rate);
   c.yaw = a.yaw;
-  c.pitch = Math.max(-0.3, Math.min(0.3, c.pitch));
+  c.pitch = Math.max(-meleeRules.pitch, Math.min(meleeRules.pitch, c.pitch));
   c.fire = c.reload = c.grenade = c.smoke = c.mantle = c.aim = false;
   c.crouch = p.crouched;
   if (a.kind === "charge" && !a.struck) {
@@ -119,16 +152,19 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
 }
 
 function contact(g: Game, p: Soldier, from = location(p)) {
-  const a = p.melee!,
-    reach = meleeRules[a.kind].reach;
-  // Nearest body in the thrust cone wins; allies and protected lives block it too.
+  const a = p.melee!;
+  return reachable(g, p, a.yaw, meleeRules[a.kind].reach, from);
+}
+
+// Nearest body in the thrust cone wins; allies and protected lives block it too.
+function reachable(g: Game, p: Soldier, yaw: number, reach: number, from: ReturnType<typeof location>) {
   return g.players
     .filter((q) => {
       if (q === p || q.hp <= 0 || q.tank !== undefined) return false;
       const d = Math.hypot(q.x - from.x, q.z - from.z);
       if (
         d > reach ||
-        Math.abs(angleDelta(a.yaw, Math.atan2(q.x - from.x, from.z - q.z))) >
+        Math.abs(angleDelta(yaw, Math.atan2(q.x - from.x, from.z - q.z))) >
           meleeRules.halfAngle
       )
         return false;

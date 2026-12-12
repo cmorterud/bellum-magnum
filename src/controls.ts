@@ -24,10 +24,10 @@ const canonicalKey = (code: string) => code === "ShiftRight" ? "ShiftLeft" : cod
 export const keyLabel = (code: string) => code.replace(/^Key|^Digit/, "").replace("Left", "").replace("Right", "");
 export const controlLabels: Record<ControlAction, string> = {
   forward: "Move forward", backward: "Move backward", left: "Move left", right: "Move right",
-  sprint: "Sprint", crouch: "Toggle crouch", reload: "Reload", melee: "Melee",
+  sprint: "Sprint", crouch: "Toggle crouch", reload: "Reload", melee: "Bayonet / rifle butt (while sprinting: bayonet charge)",
   grenade: "Grenade", smoke: "Smoke", mantle: "Hop / mantle", tactical: "Tactical map",
   view: "Change view", scoreboard: "Scoreboard", primary: "Primary weapon", sidearm: "Sidearm", interact: "Interact with equipment", emplace: "Set up / pack machine gun",
-  whistle: "Whistle: squad bayonet charge",
+  whistle: "Whistle: squad charge",
   mask: "Gas mask on / off",
   salute: "Co-op salute",
   rally: "Co-op regroup (On me)",

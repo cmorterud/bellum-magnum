@@ -390,5 +390,52 @@ it("keeps a readied charge active when forward input follows a sharp mouse turn,
   g.step({ ...idle(), x: 1, yaw: Math.PI / 2, sprint: true });
   expect(p.melee?.kind).toBe("charge");
   expect(p.melee?.struck).toBe(false);
-  expect(p.yaw).toBeCloseTo(0.03);
+  // A fresh charge steers briskly but still well short of the mouse.
+  expect(p.yaw).toBeGreaterThan(0.08);
+  expect(p.yaw).toBeLessThan(0.1);
+});
+
+it("shows the reach cue only for an enemy the strike would land on", async () => {
+  const { meleeReach } = await import("./melee");
+  for (const [setup, expected] of [
+    ["in reach", true], ["too far", false], ["off to the side", false], ["ally in front", false], ["protected", false],
+  ] as const) {
+    const { g, p, q } = duel();
+    const [, , ally] = g.players.length > 2 ? g.players : [];
+    if (setup === "too far") q.z = -2.2;
+    if (setup === "off to the side") q.x = 1.4;
+    if (setup === "protected") q.protectedUntil = 1e9;
+    if (setup === "ally in front") {
+      const friend = ally ?? q;
+      if (friend === q) q.team = p.team;
+      else Object.assign(friend, { x: 0, y: 0, z: -0.9, team: p.team, hp: 100 });
+    }
+    const cue = meleeReach(g, p);
+    expect(cue.kind, setup).toBe("bayonet");
+    expect(!!cue.target, setup).toBe(expected);
+  }
+});
+
+it("starts a charge as soon as the soldier sprints forward, and lets a fresh charge steer before it stiffens", () => {
+  const { g, p, q } = duel();
+  q.z = -45;
+  p.vz = -3;
+  g.step({ ...idle(), z: -1, sprint: true, melee: true });
+  expect(p.melee?.kind).toBe("charge");
+  const turns: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    const before = p.yaw;
+    const yaw = p.yaw + 1;
+    g.step({ ...idle(), x: Math.sin(yaw), z: -Math.cos(yaw), yaw, sprint: true });
+    turns.push(p.yaw - before);
+  }
+  expect(turns[0]).toBeGreaterThan(0.08);
+  expect(turns.at(-1)).toBeCloseTo(0.05);
+});
+
+it("lets the player look well down at a man in a trench during a thrust", () => {
+  const { g, p } = duel();
+  g.step({ ...idle(), melee: true, pitch: -0.9 });
+  g.step({ ...idle(), pitch: -0.9 });
+  expect(p.pitch).toBeCloseTo(-0.6);
 });
