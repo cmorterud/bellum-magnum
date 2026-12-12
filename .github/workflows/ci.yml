@@ -686,7 +686,8 @@ jobs:
     # Waits for both live tests.
     if: ${{ !cancelled() && needs.live-check.result == 'success' && needs.live-coop.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    # Room for the waits between refused attempts (15+30+...+90 s).
+    timeout-minutes: 8
     concurrency:
       group: production-release
       cancel-in-progress: false
@@ -708,7 +709,7 @@ jobs:
           # single call (no draft, no assets added later), and a tag name that
           # was ever used can't be taken again, even after its release is
           # deleted. So number from the highest tag of the day and move on to
-          # the next number if the API refuses one.
+          # the next number if that name turns out to be taken.
           day="v$(date -u +%Y.%m.%d)"
           n=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$day.?per_page=100" \
             --jq '[.[].ref | split(".")[-1] | tonumber? // 0] | max // 0')
@@ -717,8 +718,14 @@ jobs:
               -F generate_release_notes=true -F draft=false -F prerelease=false \
               -f body="Deployed to $URL from \`${HEAD:0:7}\` (the version in the game's corner). [Pipeline run]($RUN_URL)." 2>&1
           }
-          for attempt in 1 2 3 4 5; do
-            tag="$day.$((n + attempt))"
+          # GitHub now and then answers 403 "Resource not accessible by
+          # integration" to a token that has contents: write (seen on
+          # 4c01ff7, 3acc31a and e13cd63; the next deploy released fine).
+          # It passes, so wait and try the same number again. Only a 422
+          # (the tag name is taken) moves on to the next number.
+          tag="$day.$((n + 1))"
+          for attempt in 1 2 3 4 5 6; do
+            ref=""
             if out=$(release "$tag"); then
               url=$(printf '%s' "$out" | jq -r .html_url)
               echo "## Released [$tag]($url)" >> "$GITHUB_STEP_SUMMARY"
@@ -739,6 +746,13 @@ jobs:
             else
               echo "Creating tag $tag failed: $ref"
             fi
-            echo "::warning::Could not create $tag, trying the next number."
+            if printf '%s' "$out" | grep -q 'HTTP 422'; then
+              tag="$day.$((${tag##*.} + 1))"
+              echo "::warning::That tag name is taken, trying $tag."
+            elif [ "$attempt" -lt 6 ]; then
+              wait=$((attempt * 15))
+              echo "::warning::GitHub refused $tag, trying again in $wait s."
+              sleep "$wait"
+            fi
           done
           exit 1
