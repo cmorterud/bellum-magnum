@@ -473,3 +473,26 @@ it("steps a player's thrust onto an enemy off the crosshair and short of reach, 
   expect(air.p.z).toBeLessThan(-0.3); // carried forward into air
   expect(air.p.nextMelee - air.p.melee!.startTick).toBe(meleeRules.bayonet.duration + meleeRules.bayonet.rest + meleeRules.whiffRest);
 });
+
+it("judges a co-op thrust against the soldiers as the striker's screen drew them, as rounds are", async () => {
+  const { HitHistory } = await import("./lag-compensation");
+  const strike = (lag: number) => {
+    const { g, p, q } = duel();
+    g.humanPlayerIds.length = 0;
+    g.hitHistory = new HitHistory();
+    if (lag) g.viewLag.set(p.id, lag);
+    q.x = -0.5;
+    // Not counted human, so no lunge steers onto him: only the judging differs.
+    const events: Event[] = [];
+    for (let i = 0; i < 12; i++) {
+      g.step({ ...idle(), melee: i === 0 });
+      events.push(...g.events);
+      q.x += 0.25; // running across at 7.5 m/s
+      q.vx = 7.5;
+    }
+    return events.find((e) => e.type === "melee" && e.phase === "strike");
+  };
+  // Live, he has run out of the cone by the strike; six ticks back he was in front.
+  expect(strike(0)).toMatchObject({ target: null });
+  expect(strike(6)).toMatchObject({ target: 1, damage: 65 });
+});
