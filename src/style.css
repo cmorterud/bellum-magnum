@@ -898,6 +898,15 @@ a.armory-link:hover { background: #3f5856; }
 #ui.downed #artillery-status { bottom: auto; top: calc(62% - 26px); }
 #capture .care-bar { width: 220px; margin: 6px auto 0; }
 #capture .care-prompt { color: #e8dcb5; }
+/* A bayonet charge: the world narrows to the man ahead as breath runs out. */
+#charge-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 30%, rgba(14, 6, 3, .88) 100%);
+  transition: opacity 0.2s;
+}
 #suppression {
   position: fixed;
   inset: 0;

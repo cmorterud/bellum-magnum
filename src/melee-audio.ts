@@ -119,3 +119,27 @@ export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, k
   grunt(audio, node, now + 0.04, killed ? 150 : 175, killed ? 0.42 : 0.24, volume * 0.45, nodes, sources);
   cleanup(sources, nodes);
 }
+
+// A charger's heavy breath, in and out: `effort` 0 fresh to 1 spent.
+export function playBreath(audio: BattleAudio, effort: number, volume = 0.05) {
+  if (!audio.live) return;
+  const c = audio.context, now = c.currentTime + 0.005;
+  const { node, extra } = output(audio, null, 1);
+  const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [...extra];
+  const level = volume * (0.6 + effort * 0.6);
+  for (const [at, length, pitch] of [[0, 0.16, 900], [0.2, 0.22, 650]] as const) {
+    const air = c.createBufferSource(), band = c.createBiquadFilter(), env = c.createGain(), when = now + at;
+    air.buffer = noise(c, length);
+    band.type = "bandpass";
+    band.frequency.value = pitch + effort * 250;
+    band.Q.value = 1.2;
+    env.gain.setValueAtTime(0.0001, when);
+    env.gain.exponentialRampToValueAtTime(level, when + length * 0.35);
+    env.gain.exponentialRampToValueAtTime(0.0001, when + length);
+    air.connect(band).connect(env).connect(node);
+    air.start(when);
+    sources.push(air);
+    nodes.push(band, env);
+  }
+  cleanup(sources, nodes);
+}

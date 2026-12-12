@@ -36,6 +36,13 @@ export const meleeRules = {
   lunge: { range: 3, halfAngle: 0.7, height: 0.7, stop: 1.15, maxSpeed: 6.5, turn: 0.22, freeStep: 2.4 },
   // A blow into air costs this many more ticks before the next.
   whiffRest: 8,
+  // A player's charge (bayonet plan PR 4): it runs at `speed` for up to
+  // `maxTicks`, then the man is spent. An enemy inside `range` and
+  // `halfAngle` of the run draws the final lunge by itself: the charger
+  // turns onto him at `turn` and surges at `surge`. A charge that ends
+  // without striking anyone stumbles to a stop over `stumbleTicks`.
+  // Bots keep the old 6.8 m/s open-ended run until their own pass.
+  rush: { speed: 7.6, botSpeed: 6.8, maxTicks: 120, range: 2.6, halfAngle: 0.6, turn: 0.15, surge: 8.2, stumbleTicks: 15 },
   // Turning while committed, in radians a tick. A thrust follows the mouse
   // briskly; a fresh charge steers well and stiffens as it gathers speed
   // over `chargeSettle` ticks; a charge that has struck staggers on.
@@ -125,6 +132,31 @@ const bearingTo = (p: { x: number; z: number }, q: { x: number; z: number }) => 
 const lungeOpen = (g: Game, p: Soldier, q: Soldier) =>
   q !== p && q.hp > 0 && q.tank === undefined && q.team !== p.team && g.tick >= q.protectedUntil;
 
+// The man a charge's final lunge turns onto: the nearest enemy close in
+// front of the run, in clear view, as the charger's screen drew him.
+function rushTarget(g: Game, p: Soldier, yaw: number) {
+  const rules = meleeRules.rush, from = location(p), seen = seenBy(g, p);
+  let best: Seen | undefined, nearest = Infinity;
+  for (const q of g.players) {
+    if (!lungeOpen(g, p, q)) continue;
+    const at = seen(q);
+    if (!at || Math.abs(at.y - p.y) >= meleeRules.lunge.height) continue;
+    const d = Math.hypot(at.x - p.x, at.z - p.z);
+    if (d > rules.range || d >= nearest || Math.abs(angleDelta(yaw, bearingTo(p, at))) > rules.halfAngle) continue;
+    const torso = hitCentres(at)[1] ?? hitCentres(at)[0];
+    if (g.collision.ray(from, torso) <= 0.99) continue;
+    nearest = d;
+    best = at;
+  }
+  return best;
+}
+
+// A player's charge that ended without striking anyone: he stumbles to a stop.
+function stumble(g: Game, p: Soldier) {
+  if (!g.humanPlayerIds.includes(p.id) || p.hp <= 0) return;
+  p.staggerUntil = Math.max(p.staggerUntil, g.tick + meleeRules.rush.stumbleTicks);
+}
+
 // The enemy a lunge would step onto: in range, near the crosshair and in
 // clear view, the one closest to where the player looks winning.
 export function lungeTarget(g: Game, p: Soldier) {
@@ -211,14 +243,24 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
   }
   if (a.kind !== "charge" && a.whiff) return 1.2;
   if (a.kind === "charge" && !a.struck) {
-    if (!c.sprint || forwardIntent < 0.65) {
+    const rush = meleeRules.rush;
+    if (!c.sprint || forwardIntent < 0.65 || (human && g.tick - a.startTick >= rush.maxTicks)) {
       cancelMelee(g, p);
+      stumble(g, p);
       return 1.4;
     }
     a.sweepFrom = location(p);
+    let speed = human ? rush.speed : rush.botSpeed;
+    // The final lunge draws itself onto the man in front.
+    const prey = human ? rushTarget(g, p, a.yaw) : undefined;
+    if (prey) {
+      a.yaw = turnToward(a.yaw, bearingTo(p, prey), rush.turn);
+      c.yaw = a.yaw;
+      speed = rush.surge;
+    }
     c.x = Math.sin(a.yaw);
     c.z = -Math.cos(a.yaw);
-    return 6.8;
+    return speed;
   }
   return a.kind === "charge" ? 1.4 : 2.5;
 }
@@ -312,6 +354,7 @@ export function advanceMelee(
         0.01
     ) {
       cancelMelee(g, p);
+      stumble(g, p);
       continue;
     }
     if (g.tick >= a.endTick) {

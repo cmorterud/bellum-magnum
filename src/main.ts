@@ -100,9 +100,9 @@ import {
 } from "./simulation";
 import { calloutText } from "./squads";
 import { chargePromptReady, whistleNotice, whistleReadyIn } from "./charge";
-import { meleeReach, meleeReady } from "./melee";
+import { meleeReach, meleeReady, meleeRules } from "./melee";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
-import { playBladeHit, playThrust } from "./melee-audio";
+import { playBladeHit, playBreath, playThrust } from "./melee-audio";
 import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
@@ -143,7 +143,7 @@ import { tankBrief, tankChoice, tankNotice, tankPanel, tankPrompt, tankStorageKe
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
-root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
+root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
 const el = (id: string) => document.getElementById(id)!;
 const tankHits=new TankHitFeedback();let tankHit:{kind:string;text:string;until:number}|undefined;
 const combatFeedback=new CombatFeedback(),combatOverlay=document.createElement("div");
@@ -281,6 +281,9 @@ let difficulty: Difficulty = (difficulties as string[]).includes(new URLSearchPa
   : (difficulties as string[]).includes(storedDifficulty ?? "") ? storedDifficulty as Difficulty : "regular";
 // Short text callouts from nearby friendly soldiers and enemy grenade warnings.
 let callout = "", calloutUntil = 0;
+// The closing vignette and next breath of a player's bayonet charge.
+const chargeVignette = el("charge-vignette");
+let nextChargeBreath = 0;
 let pendingArtillery: Command["artillery"], pendingFlare: Command["flare"], pendingGas: Command["gasStrike"];
 let pendingMask = false;
 const tacticalMap = new ArtilleryMap(
@@ -1822,6 +1825,16 @@ function hud(now: number) {
   const meleeCue = playing && p.hp > 0 && !tacticalMap.open && !periscopeView && !aimingScope && !p.unarmed && p.tank === undefined &&
     p.mountedGun === undefined && !(game.ctf && carriedFlag(game, p)) && meleeReady(game, p) ? meleeReach(game, p) : undefined;
   const meleeTarget = meleeCue?.target ? meleeCue : undefined;
+  // A player's charge (src/melee.ts meleeRules.rush): the breath left, the
+  // closing vignette and the breathing that quickens as it runs out.
+  const charging = playing && p.hp > 0 && p.melee?.kind === "charge" && !p.melee.struck && game.humanPlayerIds.includes(p.id);
+  const chargeAge = charging ? (game.tick - p.melee!.startTick) / meleeRules.rush.maxTicks : 0;
+  const chargeBreath = Math.max(0, 1 - chargeAge);
+  chargeVignette.style.opacity = charging ? (0.45 + 0.5 * Math.min(1, chargeAge)).toFixed(2) : "0";
+  if (charging && audio && now >= nextChargeBreath) {
+    playBreath(audio, Math.min(1, chargeAge));
+    nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
+  } else if (!charging) nextChargeBreath = 0;
   const mirrorText = !paused && now < periscopeNoticeUntil ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY" : "";
   if (periscopeNotice.textContent !== mirrorText) periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !tacticalMap.open;
@@ -1959,7 +1972,7 @@ function hud(now: number) {
         : ledge && !(game.scoring === "domination" && sector)
           ? `<small>${keyLabel(settings.bindings.mantle)} · MANTLE</small>`
           : p.melee?.kind === "charge" && !p.melee.struck
-            ? "<small class=\"charge-prompt\">BAYONET CHARGE · KEEP SPRINTING</small>"
+            ? `<small class="charge-prompt">BAYONET CHARGE · KEEP SPRINTING</small><div class="bar"><i style="width:${Math.round(chargeBreath * 100)}%"></i></div>`
           : meleeTarget && !chargePromptReady(game, p)
             ? `<small class="charge-prompt">${keyLabel(settings.bindings.melee)} · ${meleeTarget.kind === "bayonet" ? "BAYONET" : "RIFLE BUTT"}</small>`
           : chargePromptReady(game, p)

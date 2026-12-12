@@ -496,3 +496,41 @@ it("judges a co-op thrust against the soldiers as the striker's screen drew them
   expect(strike(0)).toMatchObject({ target: null });
   expect(strike(6)).toMatchObject({ target: 1, damage: 65 });
 });
+
+it("runs a player's charge faster for four seconds, then he is spent and stumbles", () => {
+  const { g, p, q } = duel();
+  q.z = -400;
+  g.collision.move = (pos, step) => ({ x: pos.x + step.x, z: pos.z + step.z });
+  p.vz = -7;
+  g.step({ ...idle(), z: -1, sprint: true, melee: true });
+  const start = p.melee!.startTick;
+  let fastest = 0;
+  while (p.melee && g.tick < start + 200) {
+    g.step({ ...idle(), z: -1, sprint: true });
+    fastest = Math.max(fastest, Math.hypot(p.vx, p.vz));
+  }
+  expect(fastest).toBeGreaterThan(7.3);
+  expect(g.tick - start).toBe(meleeRules.rush.maxTicks);
+  expect(p.staggerUntil).toBe(g.tick + meleeRules.rush.stumbleTicks);
+});
+
+it("draws a charge's final lunge onto a man close in front, off the line of the run", () => {
+  const { g, p, q } = duel();
+  g.collision.move = (pos, step) => ({ x: pos.x + step.x, z: pos.z + step.z });
+  Object.assign(q, { x: 1.2, z: -4.5 }); // 0.26 rad off the run, out of the strike cone at reach
+  p.vz = -7;
+  const events: Event[] = [];
+  for (let i = 0; i < 20; i++) {
+    g.step({ ...idle(), z: -1, sprint: true, melee: i === 0 });
+    events.push(...g.events);
+  }
+  expect(events.find((e) => e.type === "melee" && e.phase === "strike")).toMatchObject({ kind: "charge", target: q.id, killed: true });
+  // A bot's charge runs straight past.
+  const bot = duel();
+  bot.g.humanPlayerIds.length = 0;
+  bot.g.collision.move = (pos, step) => ({ x: pos.x + step.x, z: pos.z + step.z });
+  Object.assign(bot.q, { x: 1.2, z: -4.5 });
+  bot.p.vz = -7;
+  for (let i = 0; i < 20; i++) bot.g.step({ ...idle(), z: -1, sprint: true, melee: i === 0 });
+  expect(bot.q.hp).toBe(100);
+});

@@ -5572,6 +5572,11 @@ export class Renderer implements CollisionWorld {
     }
     if (blade.eyePush) this.camera.translateLocal(0, 0, -blade.eyePush);
     if (blade.eyePitch || blade.eyeRoll) this.camera.rotateLocal(blade.eyePitch, 0, blade.eyeRoll);
+    // A charge: the eye pounds with each stride and rolls with the run.
+    if (charge.ready) {
+      this.camera.translateLocal(0, charge.bob * 0.028, 0);
+      this.camera.rotateLocal(0, 0, charge.side * 0.9);
+    }
     // Weight: the weapon trails fast turns, carries on when a run stops, and
     // the eye and weapon dip on landing (presentation only; gone in the sights).
     const weight = stepViewWeight(rig.weight ??= viewWeight(), {
