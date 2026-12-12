@@ -55,6 +55,8 @@ export const meleeRules = {
   // difficulty, from within `sidestepRange` (bayonet plan PR 6).
   sidestep: { recruit: 0.15, regular: 0.35, veteran: 0.55 } as Record<string, number>,
   sidestepRange: 3.2,
+  // An unloaded bot braces against a charge running at him from this close.
+  braceRange: 10,
 };
 const location = (p: Soldier) => ({
   x: p.x,
@@ -445,6 +447,28 @@ function sidestep(g: Game, p: Soldier, c: Command) {
   return false;
 }
 
+// A man with an empty rifle who sees a charge running at him stands his
+// ground with the bayonet levelled at it (aimed, rifle at the shoulder),
+// rather than turning his back, until it is close enough to thrust.
+function brace(g: Game, p: Soldier, c: Command, near: number) {
+  if (p.melee || p.mountedGun !== undefined || p.downed || !meleeReady(g, p)) return false;
+  for (const q of g.players) {
+    const a = q.melee;
+    if (a?.kind !== "charge" || a.struck || q.team === p.team || q.hp <= 0) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d > meleeRules.braceRange || d <= near && near <= meleeRules.bayonet.reach + 0.4) continue;
+    if (Math.abs(angleDelta(a.yaw, bearingTo(q, p))) > 0.5) continue;
+    c.yaw = turnToward(p.yaw, bearingTo(p, q), 0.2);
+    c.pitch = 0;
+    c.x = c.z = 0;
+    c.sprint = c.fire = c.melee = false;
+    c.aim = true;
+    p.mode = "Bracing";
+    return true;
+  }
+  return false;
+}
+
 export function botMeleeIntent(
   g: Game,
   p: Soldier,
@@ -456,6 +480,7 @@ export function botMeleeIntent(
   // A loaded rifle at point-blank is fired, as men did; the bayonet is for
   // an empty or reloading rifle.
   const loaded = p.ammo > 0 && !p.reloadAt && g.tick + 6 >= p.nextShot && p.weapon !== "flamethrower";
+  if (!loaded && brace(g, p, c, d)) return true;
   if (
     loaded ||
     !target ||

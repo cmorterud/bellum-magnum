@@ -579,3 +579,23 @@ it("lets a bot sidestep a thrust it sees coming, more often the higher its diffi
   expect(veteran).toBeGreaterThan(regular);
   expect(veteran).toBeLessThan(0.75);
 });
+
+it("has a bot with an empty rifle brace against a charge running at it, bayonet levelled", () => {
+  const { g, p, q } = duel();
+  g.botSettings.difficulty = "recruit";
+  Object.assign(p, { ammo: 0, yaw: 1.2 });
+  q.z = -7;
+  q.melee = { kind: "charge", startTick: 0, strikeTick: 12, endTick: 42, yaw: Math.PI, struck: false };
+  g.tick = 20;
+  const c = idle();
+  expect(botMeleeIntent(g, p, q, c)).toBe(true);
+  expect(p.mode).toBe("Bracing");
+  expect(c.aim).toBe(true);
+  expect(Math.hypot(c.x, c.z)).toBe(0);
+  expect(Math.abs(c.yaw)).toBeLessThan(1.2); // turning to face him
+  // A loaded man shoots at him instead.
+  p.ammo = 5;
+  p.mode = "";
+  botMeleeIntent(g, p, q, idle());
+  expect(p.mode).not.toBe("Bracing");
+});
