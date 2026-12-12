@@ -29,6 +29,14 @@ describe("lazyMap", () => {
     expect("terrain" in map).toBe(false);
     expect(Object.keys(map).sort()).toEqual(Object.keys(plain()).sort());
   });
+  it("writes the same JSON built or not, in the built map's key order", () => {
+    const reversed = () => Object.fromEntries(Object.entries(plain()).reverse()) as unknown as MapDefinition;
+    const unbuilt = lazyMap({ id: "verdun", name: "Test" }, reversed), built = lazyMap({ id: "verdun", name: "Test" }, reversed);
+    void built.width;
+    expect(JSON.stringify(unbuilt)).toBe(JSON.stringify(built));
+    expect(JSON.stringify(unbuilt)).toBe(JSON.stringify(Object.assign({ id: "verdun", name: "Test" }, reversed())));
+    expect(Object.keys(built)).not.toContain("toJSON");
+  });
   it("takes writes before and after the build", () => {
     const map = lazyMap({ id: "verdun", name: "Test" }, plain);
     map.homesHeld = true;

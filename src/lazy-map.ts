@@ -68,6 +68,7 @@ export function lazyMap(head: MapHead, build: () => MapDefinition | Work<MapDefi
   const install = (full: MapDefinition) => {
     if (full.id !== head.id || full.name !== head.name) throw new Error(`Battlefield ${head.id}'s head does not match what it builds (${full.id}, ${full.name})`);
     for (const key of keys) if (!(key in head)) delete (map as unknown as Record<string, unknown>)[key];
+    delete (map as { toJSON?: unknown }).toJSON;
     Object.assign(map, full);
     pending.delete(map);
     fastProperties(map);
@@ -95,6 +96,11 @@ export function lazyMap(head: MapHead, build: () => MapDefinition | Work<MapDefi
       set(value: unknown) { materialize(); (map as unknown as Record<string, unknown>)[key] = value; },
     });
   }
+  // JSON.stringify lists an object's keys before reading any of them, so an
+  // unbuilt map would come out in this file's key order rather than the
+  // built map's. The co-op room and its clients hash that text to check they
+  // fight on the same battlefield (coopMapRevision): build first, then write.
+  Object.defineProperty(map, "toJSON", { configurable: true, enumerable: false, value() { materialize(); return { ...map }; } });
   pending.add(map);
   made.push(map);
   drivers.set(map, drive);
