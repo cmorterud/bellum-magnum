@@ -102,6 +102,8 @@ import { calloutText } from "./squads";
 import { chargePromptReady, whistleNotice, whistleReadyIn } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { BattleAudio } from "./battle-audio";
+import { mapSpace, enclosure } from "./gun-voices";
+import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
 import { burnable, igniteFromChange } from "./timber-fire";
 import { smokeRules } from "./smoke";
@@ -816,6 +818,11 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   audio.reset();
   audio.volume(audioVolume);
   audio.rain(game.rain, rainIntensity(0));
+  // The weapon sound bank renders in a worker: the battle's own guns first.
+  {
+    const own = game.localPlayer.weaponId, ids = [own, ...game.players.map(q => q.weaponId)];
+    void audio.prepare(mapSpace(game.map), [...new Set(ids)], [...new Set(ids.map(id => Number(shotVoice(id).toFixed(2))))]);
+  }
   if (!coopMode && params.has("playtest"))
     recording = new PlaytestRecorder(
       renderer.canvas,
@@ -2428,6 +2435,7 @@ function runFrame(now: number) {
         combatFeedback.camera(game,game.tick,view)?.pitch??view.pitch,
       );
       audio?.muffle(battlefield.state(game.tick).muffle);
+      if (game.tick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && game.tick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
       if (audio && game.tick % 2 === 0) {
@@ -3127,6 +3135,7 @@ try {
     Object.assign(window, { sectorProfile: {
       start: () => profile.start(), mark: (label: string) => profile.mark(label), stop: () => profile.stop(), info: () => profile.info(),
       started: () => started && game.tick > 0, warmedUp: () => warmedUp, perf: () => battlePerformance.summary(),
+      audio: () => audio ? { ...structuredClone(audio.stats), bank: audio.bankStats ? { ...audio.bankStats } : undefined } : undefined,
       scene: () => ({ soldiers: game.players.length, alive: game.players.filter((p) => p.hp > 0).length, tanks: game.tanks.list.length, drawables: renderer!.drawables().total }),
     } });
   }
