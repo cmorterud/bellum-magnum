@@ -9,7 +9,7 @@ it("records snapshots, the time each reached the screen and inputs per second", 
   let now = 1000;
   const marks: string[] = [];
   const frames = { start() {}, mark: (label: string) => { marks.push(label); }, info: () => ({ renderer: "Test GPU" }) as never,
-    stop: () => ({ columns: ["t", "intervalMs", "tick"] as never, rows: [[1100, 16.666, 3]], marks: [], shaders: [] }) };
+    stop: () => ({ columns: ["t", "intervalMs", "tick"] as never, rows: [[1100, 16.666, 3]], passes: [null], marks: [], shaders: [] }) };
   const recorder = new NetProfileRecorder(frames, () => now);
   recorder.arrival(1000, 2, 500, 1, 0, 70, 0, 40);
   expect(recorder.recording).toBe(false);

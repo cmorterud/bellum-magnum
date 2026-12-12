@@ -17,7 +17,7 @@ export const frameColumns = [
   "renderScalePct",
 ] as const;
 
-type Device = pc.GraphicsDevice & { shaders?: { name?: string }[]; gpuProfiler?: { enabled: boolean; frameTime?: number }; extDisjointTimerQuery?: unknown; gl?: WebGL2RenderingContext };
+type Device = pc.GraphicsDevice & { shaders?: { name?: string }[]; gpuProfiler?: { enabled: boolean; frameTime?: number; passTimings?: Map<string, number> }; extDisjointTimerQuery?: unknown; gl?: WebGL2RenderingContext };
 type Stats = {
   frame: Record<string, number>;
   drawCalls: Record<string, number>;
@@ -27,6 +27,9 @@ type Stats = {
 
 export class FrameProfile {
   private rows: number[][] = [];
+  // GPU ms per render pass (shadows, scene, SSAO, compose...), one entry per
+  // row; null when the timer queries had nothing new for that frame.
+  private passes: (Record<string, number> | null)[] = [];
   private recording = false;
   private marks: { t: number; label: string }[] = [];
   // Shaders first created while recording: what the briefing warm-up missed.
@@ -44,6 +47,9 @@ export class FrameProfile {
     for (; this.shadersSeen < shaders.length; this.shadersSeen++)
       this.newShaders.push({ t: performance.now(), name: shaders[this.shadersSeen].name ?? "?" });
     const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0;
+    const timings = device.gpuProfiler?.passTimings, frameTime = device.gpuProfiler?.frameTime;
+    this.passes.push(timings?.size && frameTime !== undefined
+      ? Object.fromEntries([...timings].map(([name, ms]) => [name, Math.round(ms * 1000) / 1000])) : null);
     this.rows.push([
       performance.now(), ms, this.tick(), device.gpuProfiler?.frameTime ?? -1,
       d.total ?? 0, d.forward ?? 0, d.shadow ?? 0, d.skinned ?? 0, d.culled ?? 0,
@@ -55,14 +61,14 @@ export class FrameProfile {
     ]);
   }
   start() {
-    this.rows = []; this.marks = []; this.newShaders = [];
+    this.rows = []; this.passes = []; this.marks = []; this.newShaders = [];
     this.shadersSeen = (this.app.graphicsDevice as Device).shaders?.length ?? 0;
     this.recording = true;
   }
   mark(label: string) { this.marks.push({ t: performance.now(), label }); }
   stop() {
     this.recording = false;
-    return { columns: frameColumns, rows: this.rows, marks: this.marks, shaders: this.newShaders };
+    return { columns: frameColumns, rows: this.rows, passes: this.passes, marks: this.marks, shaders: this.newShaders };
   }
   info() {
     const device = this.app.graphicsDevice as Device, gl = device.gl;
