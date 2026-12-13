@@ -18,7 +18,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
 // 25: field guns on the tank maps (src/field-guns.ts): Emplacement.field,
 // field-gun shells among the tank shells, and Command.shell.
-export const coopProtocol = 25;
+export const coopProtocol = 26;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -134,6 +134,8 @@ export type Snapshot = Pick<Game,
   emplacements: [number, Emplacement][];
   // The parts of these the screens draw; their callbacks and timers stay on the server.
   tanks: Pick<Game["tanks"], "list" | "shells">;
+  // Motorcycles (src/sidecar.ts): where each is, who rides it, its gun.
+  sidecars: Pick<Game["sidecars"], "list">;
   artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary">;
   // The newest destruction revision; changes arrive as destruction events.
   world: number;
@@ -175,7 +177,7 @@ export type RoomStats = {
 // a fallen weapon once it lies still. At 32 a side on Spring Offensive these
 // were about 60% of every snapshot. A player who joins again gets every copy.
 export const cardKeys = ["team", "teamIndex", "faction", "loadout", "unarmed", "weapon", "weaponId", "weaponChange",
-  "equippedSlot", "mountedGun", "tank", "gasMask", "periscope", "kills", "assists", "deaths", "captures", "woundMarks",
+  "equippedSlot", "mountedGun", "tank", "sidecar", "gasMask", "periscope", "kills", "assists", "deaths", "captures", "woundMarks",
   "weaponDropped"] as const;
 type CardKey = typeof cardKeys[number];
 export type SoldierCard = Pick<SoldierSnapshot, CardKey>;

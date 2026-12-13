@@ -16,13 +16,14 @@ import { decodeSoldier, type LocalSoldierSnapshot } from "./soldier-snapshot";
 import { lmgBrace } from "../lmg-handling";
 
 export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
-  const { emplacements, players, salutes, rallies, setup, teamSize, tanks, artillery, world, weaponDrops, ...state } = snapshot;
+  const { emplacements, players, salutes, rallies, setup, teamSize, tanks, sidecars, artillery, world, weaponDrops, ...state } = snapshot;
   // Tanks, their shells and falling weapons carry where they were a tick ago
   // for a solo game's frames between ticks. Co-op frames draw between two
   // snapshots, two ticks apart, so they start from this page's last copy;
   // a tick's previous would move them half way and jump the rest.
   const hulls = new Map(game.tanks.list.map(t => [t.id, t]));
   const shells = new Map(game.tanks.shells.map(s => [s.id, s]));
+  const bikes = new Map(game.sidecars.list.map(b => [b.id, b]));
   const drops = new Map(game.weaponDrops.list.map(d => [d.id, d]));
   Object.assign(game, state);
   game.weaponDrops = { list: weaponDrops.list.map(wire => {
@@ -38,6 +39,12 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
   for (const s of game.tanks.shells) {
     const was = shells.get(s.id);
     if (was) s.previous = { x: was.x, y: was.y, z: was.z };
+  }
+  // An older room sends none.
+  game.sidecars.list = sidecars?.list ?? [];
+  for (const b of game.sidecars.list) {
+    const was = bikes.get(b.id);
+    if (was) b.previous = { x: was.x, y: was.y, z: was.z, yaw: was.yaw, pitch: was.pitch, roll: was.roll };
   }
   Object.assign(game.artillery, artillery);
   // The opening shelling is the server's: its shells arrive like any others.
@@ -574,6 +581,12 @@ export class CoopClient {
       gun.yaw = aim.yaw;
       gun.pitch = aim.pitch;
       return { ...base, ...aim, command: { ...base.command, firstPerson } };
+    }
+    // On a motorcycle the server moves the soldier with the machine; the
+    // eye and the gun follow the mouse at once.
+    if (base.hp > 0 && base.sidecar !== undefined && !base.downed) {
+      this.predicted = undefined;
+      return { ...base, yaw, pitch: Math.max(-0.6, Math.min(0.6, pitch)), command: { ...base.command, firstPerson } };
     }
     if (base.hp > 0 && base.tank !== undefined && !base.downed) {
       this.predicted = undefined;

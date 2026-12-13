@@ -466,3 +466,41 @@ it("fights its bots at the difficulty the room was set up with", () => {
   expect(veteran.game.botSettings.difficulty).toBe("veteran");
   expect(new CoopRoom(["rifleman", null], 30).game.botSettings.difficulty).toBe("regular");
 });
+
+it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the bike and its rider", async () => {
+  const { loadCoopMap } = await import("./maps");
+  const { seatAt } = await import("../sidecar");
+  const map = await loadCoopMap("sawmill");
+  const room = new CoopRoom(["rifleman", "rifleman"], 480, coopSetup("sawmill", false, false), map);
+  // The valley plays capture the flag in co-op too.
+  expect(room.game.ctf?.flags.length).toBeGreaterThan(0);
+  room.game.commandOverride = () => idle();
+  let now = 0, sequence = 0;
+  const send = (command: ReturnType<typeof idle>) => {
+    room.input(0, { type: "input", sequence: ++sequence, command }, now);
+    now += 33;
+    room.step(now);
+  };
+  for (let i = 0; i < 10 && !room.game.sidecars.list.length; i++) send(idle());
+  const bike = room.game.sidecars.list.find(b => b.team === room.game.players[0].team)!;
+  expect(bike).toBeDefined();
+  const rider = room.game.players[0], seat = seatAt(bike, "driver");
+  Object.assign(rider, { x: seat.x + 0.6, z: seat.z, y: seat.y });
+  send({ ...idle(), interact: true });
+  send(idle());
+  expect(rider.sidecar).toBe(bike.id);
+  expect(bike.seats.driver).toBe(rider.id);
+  const start = { x: bike.x, z: bike.z };
+  for (let i = 0; i < 45; i++) send({ ...idle(), drive: { throttle: 1, turn: 0 } });
+  expect(Math.hypot(bike.x - start.x, bike.z - start.z)).toBeGreaterThan(3);
+  const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
+  const client = new Game(new TestCollision(map), true, 14400, 12345, undefined,
+    { map, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+  client.localPlayerId = 0;
+  applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(0))));
+  const seen = client.sidecars.list.find(b => b.id === bike.id)!;
+  expect(seen.seats.driver).toBe(rider.id);
+  expect(seen.x).toBeCloseTo(bike.x, 5);
+  expect(client.localPlayer.sidecar).toBe(bike.id);
+  expect(client.ctf?.flags.length).toBe(room.game.ctf?.flags.length);
+});

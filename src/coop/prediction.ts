@@ -9,7 +9,7 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
 
 /**
  * Whether a soldier's next steps follow from its inputs alone. Riding in a
- * tank, down and crawling, tending a comrade or lunging, the server's pose is
+ * tank or on a motorcycle, down and crawling, tending a comrade or lunging, the server's pose is
  * drawn as it comes instead. Jumps, climbs and falls are walked: each is the
  * same sum on both sides (canJump, startClimb, startHop, mantleStep, hopStep,
  * fallStep in src/simulation.ts), and drawing the server's copy there held
@@ -17,7 +17,7 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
  */
 export const walkingFreely = (p: Soldier) =>
   p.hp > 0 && !p.melee && p.mountedGun === undefined &&
-  p.tank === undefined && !p.downed && !p.tending;
+  p.tank === undefined && p.sidecar === undefined && !p.downed && !p.tending;
 
 /**
  * One input's step, as the server's tick takes it: the stance first (crouch

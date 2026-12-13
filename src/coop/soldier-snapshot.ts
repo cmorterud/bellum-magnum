@@ -10,7 +10,7 @@ type TransientPose = Pick<Soldier, "melee" | "mantle" | "hop" | "fall" | "combat
 // simulation state stays at the Worker unless the owning client needs it.
 export type SoldierSnapshot = Pick<Soldier, "id" | "team" | "teamIndex" | "faction" | "loadout" |
   "unarmed" | "x" | "y" | "z" | "vx" | "vz" | "yaw" | "pitch" | "hp" | "crouched" |
-  "weapon" | "weaponId" | "weaponChange" | "equippedSlot" | "ammo" | "mountedGun" | "tank" | "gasMask" | "periscope" |
+  "weapon" | "weaponId" | "weaponChange" | "equippedSlot" | "ammo" | "mountedGun" | "tank" | "sidecar" | "gasMask" | "periscope" |
   "kills" | "assists" | "deaths" | "captures"> & Partial<TransientPose> & Partial<Pick<Soldier, "weaponDropped">> & { command?: PoseCommand };
 
 export type LocalSoldierSnapshot = Pick<Soldier, "command" | "inventory" | "reserve" |
@@ -26,7 +26,7 @@ export function soldierSnapshot(p: Soldier, tick: number): SoldierSnapshot {
     id: p.id, team: p.team, teamIndex: p.teamIndex, faction: p.faction, loadout: p.loadout, unarmed: p.unarmed,
     x: p.x, y: p.y, z: p.z, vx: p.vx, vz: p.vz, yaw: p.yaw, pitch: p.pitch, hp: p.hp, crouched: p.crouched,
     weapon: p.weapon, weaponId: p.weaponId, weaponChange: p.weaponChange, equippedSlot: p.equippedSlot, ammo: p.ammo,
-    mountedGun: p.mountedGun, tank: p.tank, gasMask: p.gasMask ?? undefined, periscope: p.periscope,
+    mountedGun: p.mountedGun, tank: p.tank, sidecar: p.sidecar, gasMask: p.gasMask ?? undefined, periscope: p.periscope,
     kills: p.kills, assists: p.assists, deaths: p.deaths, captures: p.captures,
     command: aim || fire || sprint || firstPerson
       ? { aim: aim || undefined, fire: fire || undefined, sprint: sprint || undefined, firstPerson: firstPerson || undefined }
