@@ -37,10 +37,7 @@ import {
   threatScore,
 } from "./squads";
 
-// The squad planner these tests are about is today's brain's: the new one's
-// commander gives the objectives instead (src/hive-command.ts), and Nimy now
-// starts on it.
-const plainVillage = { ...villageMap, botBrain: undefined };
+const plainVillage = villageMap;
 const village = (settings: Partial<BotSettings> = {}) =>
   new Game(new TestCollision(plainVillage), true, 3600, 12345, settings, {
     map: plainVillage,
@@ -109,8 +106,9 @@ describe("squads and the commander", () => {
     for (const team of ["blue", "red"] as const) {
       const squads = g.tactics!.squads.filter((s) => s.team === team);
       const perFlag = g.sectors.map((_, i) => squads.filter((s) => s.objective === i).length);
-      // Seven flags end to end: squads spread over the nearer ones, never more than three to one.
-      expect(perFlag.every((n) => n <= 3) && perFlag.filter((n) => n > 0).length >= 4, perFlag.join()).toBe(true);
+      // Seven flags end to end: the commander masses its main effort on one
+      // (src/hive-command.ts) and sends a squad to pin each of the others.
+      expect(perFlag.filter((n) => n > 0).length >= 4, perFlag.join()).toBe(true);
       // No flag is owned yet, so nobody is held back.
       expect(squads.some((s) => s.reserve)).toBe(false);
     }
@@ -243,7 +241,8 @@ describe("shared memory and perception", () => {
       aiming.yaw = yawTo(aiming, p);
       if (squads) expect(threatScore(g, p, aiming)).toBeLessThan(threatScore(g, p, near));
       botCommand(g, p);
-      expect(p.target).toBe(squads ? aiming.id : near.id);
+      // Soldier scoring (src/hive-soldier.ts) credits a man aiming at him, squads or not.
+      expect(p.target).toBe(aiming.id);
     }
   });
 });

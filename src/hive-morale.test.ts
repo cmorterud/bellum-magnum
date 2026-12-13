@@ -21,7 +21,6 @@ const deathBeside = (g: Game, p: { x: number; z: number; team: string }, n: numb
 it("comrades falling beside a hive soldier shake him, then break him, and recruits break sooner", () => {
   const broken = (difficulty: "recruit" | "veteran") => {
     const g = scene(difficulty);
-    expect(g.settingsOf("blue").brain).toBe("hive");
     const p = g.players.find((q) => q.team === "blue" && q.teamIndex === 3)!;
     expect(nerve(g, p)).toBe(1);
     let deaths = 0;

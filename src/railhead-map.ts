@@ -108,9 +108,6 @@ const railhead = onceWork(function* () {
   );
   const map: MapDefinition = {
     id: "railhead", name: "Railhead", width, depth, navSpacing: 1.5,
-    // Fought by the new bot brain on both sides (docs/BOT_BRAIN.md), in
-    // capture the flag too.
-    botBrain: "hive", modeBrain: { ctf: "hive" },
     defaultTeamSize: 6, maxTeamSize: 16,
     // Bot battles here lose about five soldiers per man in two minutes (the
     // open fronts one to three), so the final phase's pool is four a man.

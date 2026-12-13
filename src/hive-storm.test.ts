@@ -10,7 +10,7 @@ import { Game, TestCollision, type Team } from "./simulation";
 // first phase but one, which the defence keeps with six men believed on it.
 function keepFight() {
   const field = battleModes(battlefields.find((m) => m.id === "village")!).find((m) => m.id === "default")!.map;
-  const g = new Game(new TestCollision(field), true, 9000, 7, { brain: "hive", linkDelayTicks: 0 }, { map: field, teamSize: 50, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new TestCollision(field), true, 9000, 7, { linkDelayTicks: 0 }, { map: field, teamSize: 50, humanPlayerIds: [], ambientArtillery: false });
   const team: Team = g.offensive!.attacker;
   const open = g.offensive!.phases[g.offensive!.phase];
   const keep = open[open.length - 1];

@@ -271,9 +271,9 @@ export function advanceTactics(g: Game) {
   if (g.tick >= t.nextCommand) {
     t.nextCommand = g.tick + squadRules.commandTicks;
     for (const team of ["blue", "red"] as const) {
-      // A side on the hive brain plans from its shared picture.
-      // (Capture the flag keeps the legacy plan: its raids are not flags to hold.)
-      const hive = g.settingsOf(team).brain === "hive" && squadFeatures.commander && g.scoring !== "ctf" &&
+      // Each side plans from its shared picture (src/hive-command.ts).
+      // Capture the flag keeps the older plan: its raids are not flags to hold.
+      const hive = squadFeatures.commander && g.scoring !== "ctf" &&
         commandHive(g, team, t.squads.filter((s) => s.team === team && s.commanded));
       if (hive) t.assault[team] = null;
       else commandTeam(g, team);

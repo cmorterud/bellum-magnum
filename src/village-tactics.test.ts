@@ -265,11 +265,10 @@ it("passes approaching teammates on opposite world sides without steering throug
   expect(ca.z).toBeGreaterThan(0);
   expect(cb.z).toBeLessThan(0);
 });
-it("a hive soldier keeps the post he picked until he reaches it; the legacy timer picks anew", async () => {
+it("a hive soldier keeps the post he picked until he reaches it; without that the timer picks anew", async () => {
   const { postRules } = await import("./hive-soldier");
   const run = (commit: boolean) => {
     const g = scene();
-    expect(g.settingsOf("blue").brain).toBe("hive");
     postRules.commit = commit;
     try {
       const p = g.players.find((q) => q.team === "blue" && q.teamIndex === 5)!;

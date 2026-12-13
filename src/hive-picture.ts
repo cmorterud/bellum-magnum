@@ -101,7 +101,6 @@ export interface Picture {
   // Unit vector from blue's spawn towards red's, and the one across it.
   axis: Vec;
   across: Vec;
-  // A side on the legacy brain keeps no picture.
   sides: Partial<Record<Team, SidePicture>>;
 }
 
@@ -109,8 +108,8 @@ const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 const soldier = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
 
 export function createPicture(g: Game): Picture | undefined {
-  const hive = (["blue", "red"] as const).filter((team) => g.settingsOf(team).brain === "hive");
-  if (!g.bots || !hive.length) return undefined;
+  const hive = ["blue", "red"] as const;
+  if (!g.bots) return undefined;
   const area = playArea(g.map), cell = pictureRules.cell;
   const cols = Math.ceil(area.width / cell), rows = Math.ceil(area.depth / cell);
   const a = battleAxis(g.map);

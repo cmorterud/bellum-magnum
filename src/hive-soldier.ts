@@ -1,6 +1,5 @@
 // Soldier scoring, the hive brain's bottom layer (docs/BOT_BRAIN.md): which
-// enemy a soldier fights. The legacy brain keeps its own choice (the nearest
-// visible man, or the most dangerous of the nearest few with squad tactics).
+// enemy a soldier fights.
 //
 // A hive soldier weighs every enemy within reach by a cost in metres: his
 // distance, less a credit for each thing that makes him the man to shoot now
@@ -12,16 +11,16 @@
 //
 // Taking back an enemy he lost from sight a moment ago is not a fresh
 // sighting: he knows where to look and has already reacted, so his reaction
-// and settling of the sights carry on from where they were (the legacy brain
-// starts both again from nothing each time).
+// and settling of the sights carry on from where they were.
 import { angleDelta } from "./awareness";
 import { flagContains } from "./domination";
 import { dist } from "./map";
 import type { Game, Soldier } from "./simulation";
 
 export const targetRules = {
-  // Off, a hive soldier chooses as the legacy brain does (tests that check
-  // another hive layer changes nothing in play turn it off).
+  // Off, a soldier takes the nearest visible man, or the most dangerous of
+  // the nearest few with squad tactics (tests that check another layer
+  // changes nothing in play turn it off).
   scoring: true,
   // Nearest enemies within reach weighed each look.
   pool: 8,
@@ -45,8 +44,8 @@ export const targetRules = {
 };
 
 // Where a hive soldier fights from: he commits to the post he picked
-// (src/village-tactics.ts planVillageMove). The legacy brain picks a new post
-// every 6 to 7 s, so most men never reach the one they chose.
+// (src/village-tactics.ts planVillageMove). Without it a soldier picked a new
+// post every 6 to 7 s, so most men never reached the one they chose.
 export const postRules = {
   commit: true,
   // Once at his post he stays at least this long before the timer replans.
@@ -57,7 +56,7 @@ export const postRules = {
   firedWithin: 60,
 };
 
-export const hiveSoldier = (g: Game, p: Soldier) => targetRules.scoring && g.settingsOf(p.team).brain === "hive";
+export const hiveSoldier = (_g: Game, _p: Soldier) => targetRules.scoring;
 
 // The last enemy each soldier fought, when he first saw him and when he lost him.
 const lastFought = new WeakMap<Soldier, { id: number; spotted: number; lost: number }>();

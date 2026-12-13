@@ -259,9 +259,6 @@ for (let z = -100; z <= 100; z += 4) coast.push({ x: shoreX(z), z });
 coast.push({ x: 200, z: 100 }, { x: 200, z: -100 });
 
 const gallipoliMap: MapDefinition = {
-  // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
-  botBrain: "hive",
-  modeBrain: { domination: "hive" },
   id: "gallipoli", name: "Gallipoli", width, depth, navSpacing: 4, scoring: "domination",
   playArea: { width: playWidth, depth: playDepth }, boundary: { warningTicks: 5 * 30, wireDepth: 3 }, backdrop: true,
   // Neither side used gas at Gallipoli, and the flame kit stays home.

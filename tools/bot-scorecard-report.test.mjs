@@ -60,31 +60,12 @@ test("stand-in runs are summed by habit and bot level", () => {
   assert.match(markdown(s), /rusher \| recruit \| 2 /);
 });
 
-test("the hive brain is set beside the legacy brain on the same side and seeds, and kept out of the ladder", () => {
-  const brains = (blue, red, seed, winner, scores) => match("regular", "regular", winner, { bracket: "brains", map: "gallipoli", seed, brains: { blue, red }, scores, botWork: { peak: 5000, average: 400 } });
+test("each level against itself shows its bot work and stall ticks for each ten minutes", () => {
   const s = summarize([
-    // Seed 1: legacy attackers fail, hive attackers win; hive defenders hold as legacy ones did, giving up fewer flags.
-    brains("legacy", "legacy", 1, "red", { blue: 5, red: 2 }),
-    brains("hive", "legacy", 1, "blue", { blue: 8, red: 0 }),
-    brains("legacy", "hive", 1, "red", { blue: 3, red: 4 }),
-    // Seed 2: unfinished in the control; hive attackers lose, hive defenders win.
-    brains("legacy", "legacy", 2, null, { blue: 6, red: 1 }),
-    brains("hive", "legacy", 2, "red", { blue: 6, red: 1 }),
-    brains("legacy", "hive", 2, "red", { blue: 6, red: 1 }),
-    // Seed 3 has no control yet: left out.
-    brains("hive", "legacy", 3, "blue", { blue: 8, red: 0 }),
-    match("regular", "regular", "blue"),
+    match("regular", "regular", "blue", { botWork: { peak: 5000, average: 400, ticks: 18000, stalls: 2, busy: 10 } }),
+    match("regular", "regular", "red", { botWork: { peak: 7000, average: 500, ticks: 9000, stalls: 0, busy: 5 } }),
   ]);
-  assert.equal(s.mirrors.length, 1);
-  assert.equal(s.mirrors[0].matches, 1);
-  const [blue, red] = s.brains;
-  assert.deepEqual([blue.side, blue.seeds, blue.hiveWins, blue.hiveLosses, blue.hiveUnfinished], ["blue", 2, 1, 1, 0]);
-  assert.deepEqual([blue.legacyWins, blue.legacyLosses, blue.legacyUnfinished], [0, 1, 1]);
-  assert.deepEqual([blue.better, blue.worse, blue.same], [1, 1, 0]);
-  assert.deepEqual([red.side, red.hiveWins, red.legacyWins], ["red", 2, 1]);
-  assert.deepEqual([red.better, red.worse, red.same], [2, 0, 0]);
-  assert.equal(red.marginHive, -2);
-  assert.equal(red.marginLegacy, -4);
-  assert.match(markdown(s), /## Hive brain against legacy/);
-  assert.doesNotMatch(markdown(summarize([match("regular", "regular", "blue")])), /Hive brain/);
+  const [row] = s.mirrors;
+  assert.deepEqual([row.workPeak, row.stallsPer10Min, row.busyPer10Min], [6000, 1, 10]);
+  assert.match(markdown(s), /Stall ticks\/10 min/);
 });

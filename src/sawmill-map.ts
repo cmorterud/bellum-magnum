@@ -144,7 +144,6 @@ const flags = [
   { id: "B", team: "red" as const, name: "East blockhouse", ...turned(sawmillPlaces.flag) },
 ];
 const map: MapDefinition = {
-  botBrain: "hive",
   id: "sawmill", name: "Sawmill Valley", width, depth, navSpacing: 4, navigationPoints: [],
   defaultTeamSize: 8, maxTeamSize: 16,
   playArea: { width: playWidth, depth: playDepth }, boundary: { warningTicks: 5 * 30, wireDepth: 3 }, backdrop: true,

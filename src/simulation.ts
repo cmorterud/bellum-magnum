@@ -730,11 +730,6 @@ export interface BotSettings {
   squadMemoryTicks: number;
   overwatch: boolean;
   hearingRange: number;
-  // Which bot brain runs. "legacy" is the priority cascade in this file;
-  // "hive" builds each side's shared picture (src/hive-picture.ts) for the
-  // chain of command being built on it. Until those layers land, "hive" bots
-  // decide exactly as "legacy" ones do.
-  brain: "legacy" | "hive";
   // The hive's links (src/hive-picture.ts): how long a report takes to reach
   // the side's shared picture, and how long the picture keeps it.
   linkDelayTicks: number;
@@ -742,8 +737,7 @@ export interface BotSettings {
   // How hard losses and fire hit a hive soldier's nerve (src/hive-morale.ts):
   // every drain is multiplied by it.
   nerve: number;
-  // Senses and fieldcraft (hive bots only; the legacy brain keeps the
-  // defaults): how far a soldier spots an enemy, as a share of the map's
+  // Senses and fieldcraft: how far a soldier spots an enemy, as a share of the map's
   // reach; the half-angle of his forward view; how far off a shot draws his
   // eye from outside it; and how much a post's cover counts when he picks one.
   sight: number;
@@ -783,7 +777,6 @@ export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "reg
   const profile = difficultyProfiles[difficulty] ?? difficultyProfiles.regular;
   return {
     ...base,
-    brain: map.botBrain ?? base.brain,
     difficulty,
     reactionTicks: Math.round(base.reactionTicks * profile.reaction),
     reactionJitterTicks: Math.round(base.reactionJitterTicks * profile.reaction),
@@ -826,7 +819,6 @@ export const defaultBotSettings: BotSettings = {
   view: 1.1,
   shotNotice: 40,
   coverSense: 1,
-  brain: "legacy",
 };
 export type Event = { id: number; tick: number } & (
   | {
@@ -1588,9 +1580,6 @@ export class Game {
       // matches of tools/difficulty-ladder.ts. Reaction, aim, grenades, squad
       // memory, overwatch and hearing follow the side; the rest stay shared.
       sideDifficulty?: Partial<Record<Team, Difficulty>>;
-      // One side on another bot brain than botSettings.brain, to pit the
-      // two against each other.
-      sideBrain?: Partial<Record<Team, BotSettings["brain"]>>;
     } = {},
   ) {
     this.wounds = options.wounds ?? true;
@@ -1623,13 +1612,13 @@ export class Game {
       ...botSettingsFor(this.map, botSettings?.difficulty),
       ...botSettings,
     };
-    if (options.sideDifficulty || options.sideBrain) {
+    if (options.sideDifficulty) {
       this.sideSettings = {};
       for (const team of ["blue", "red"] as const) {
-        const level = options.sideDifficulty?.[team], brain = options.sideBrain?.[team];
-        if (level || brain) this.sideSettings[team] = {
+        const level = options.sideDifficulty?.[team];
+        if (level) this.sideSettings[team] = {
           ...botSettingsFor(this.map, level ?? this.botSettings.difficulty), ...botSettings,
-          difficulty: level ?? this.botSettings.difficulty, ...(brain ? { brain } : {}),
+          difficulty: level,
         };
       }
     }
@@ -3783,12 +3772,9 @@ export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
   }
   return dest;
 }
-// A soldier's senses and fieldcraft from his side's level: the hive brain's
-// dials; legacy bots keep the old fixed values.
-const legacySenses = { sight: 1, view: 1.1, shotNotice: 40, coverSense: 1 };
+// A soldier's senses and fieldcraft, from his side's level.
 export function senses(g: Game, p: Soldier): Pick<BotSettings, "sight" | "view" | "shotNotice" | "coverSense"> {
-  const s = g.settingsOf(p.team);
-  return s.brain === "hive" ? s : legacySenses;
+  return g.settingsOf(p.team);
 }
 // Team size from which bots think every other tick (Game.botThinkStride).
 export const largeBattleTeamSize = 48;

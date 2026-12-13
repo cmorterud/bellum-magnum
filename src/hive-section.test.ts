@@ -9,7 +9,7 @@ import { Game, TestCollision, type Team } from "./simulation";
 // blue believes red soldiers stand on the middle flag D.
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 function battle() {
-  const g = new Game(new TestCollision(map), true, 9000, 7, { brain: "hive", linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new TestCollision(map), true, 9000, 7, { linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false });
   g.sectors.forEach((s, i) => Object.assign(s, i < 3 ? { owner: "blue", control: 1 } : { owner: "red", control: -1 }, { contested: false }));
   const blue = g.players.find((p) => p.team === "blue")!;
   g.players.filter((p) => p.team === "red").slice(0, 6).forEach((q, k) => { q.x = g.sectors[3].x + (k % 3) * 2; q.z = g.sectors[3].z + Math.floor(k / 3) * 2; reportSighting(g, blue, q); });
@@ -71,7 +71,7 @@ test("the order outlasts new plans, and a flanker that reaches the point turns o
 });
 
 test("a flag nobody is believed to hold is simply walked onto", () => {
-  const g = new Game(new TestCollision(map), true, 9000, 7, { brain: "hive", linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new TestCollision(map), true, 9000, 7, { linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false });
   g.sectors.forEach((s, i) => Object.assign(s, i < 3 ? { owner: "blue", control: 1 } : { owner: "red", control: -1 }, { contested: false }));
   commandHive(g, "blue", squadsOf(g, "blue"));
   expect(squadsOf(g, "blue").some((s) => squadDrill(s))).toBe(false);

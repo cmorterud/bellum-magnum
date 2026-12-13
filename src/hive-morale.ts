@@ -57,7 +57,7 @@ const nerves = new WeakMap<Soldier, Nerve>();
 
 // Capture the flag is a game of raids, not of holding ground: no morale there.
 const feels = (g: Game, p: Soldier) =>
-  moraleRules.on && !g.ctf && p.hp > 0 && !g.humanPlayerIds.includes(p.id) && g.settingsOf(p.team).brain === "hive";
+  moraleRules.on && !g.ctf && p.hp > 0 && !g.humanPlayerIds.includes(p.id);
 
 function nerveOf(g: Game, p: Soldier): Nerve {
   let n = nerves.get(p);

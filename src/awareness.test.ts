@@ -1,3 +1,4 @@
+import { targetRules } from "./hive-soldier";
 import { trenchMap } from "./trench-map";
 import { it, expect } from "vitest";
 import { Game, TestCollision, idle, botCommand } from "./simulation";
@@ -91,6 +92,7 @@ it("stops on lost sight, searches the remembered position, and must recognize a 
   g.collision.ray = () => 0;
   p.awareness.nextTrigger = g.tick;
   p.nextShot = g.tick;
+  const lostAt = g.tick;
   let c = botCommand(g, p);
   expect(c.fire).toBe(false);
   expect(p.target).toBe(-1);
@@ -102,7 +104,9 @@ it("stops on lost sight, searches the remembered position, and must recognize a 
   expect(p.mode).toBe("Searching");
   g.collision.ray = () => 1;
   target.x = 0;
-  g.tick = p.awareness.nextLook + 1;
+  // An enemy lost only a moment ago is taken back without a fresh sighting
+  // (src/hive-soldier.ts rememberTarget); one gone longer must be recognized again.
+  g.tick = Math.max(p.awareness.nextLook, lostAt + targetRules.reacquireTicks) + 1;
   c = botCommand(g, p);
   expect(c.fire).toBe(false);
   expect(p.spottedAt).toBe(g.tick);

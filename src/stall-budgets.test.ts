@@ -82,9 +82,7 @@ test("when a whole side wants new posts in one tick, some wait a few ticks for a
   const { battlePerformance } = await import("./battle-performance");
   const { villageReplanRules } = await import("./village-tactics");
   const { prepareNavigation, botCommand, idle } = await import("./simulation");
-  // Today's brain: the new one's commander hands the objectives back at once,
-  // and this is about the replan budget under a burst.
-  const map = { ...battleModes(battlefields.find(m => m.id === "spring-offensive")!).find(m => m.id === "domination")!.map, botBrain: undefined };
+  const map = battleModes(battlefields.find(m => m.id === "spring-offensive")!).find(m => m.id === "domination")!.map;
   const burst = (budget: number) => {
     const was = villageReplanRules.nodesPerTick;
     villageReplanRules.nodesPerTick = budget;

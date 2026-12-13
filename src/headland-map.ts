@@ -75,8 +75,6 @@ const streets = [
 // Laid out on first use (src/lazy-map.ts).
 const headland = onceWork(function* () {
 const headlandMap: MapDefinition = {
-  // Fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
-  botBrain: "hive",
   id: "headland", name: "Lighthouse point", width, depth, navSpacing: 4, navigationPoints: [],
   defaultTeamSize: 25,
   buildings, streets, coast, scoring: "domination",

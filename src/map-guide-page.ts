@@ -174,7 +174,7 @@ export const quarryMap = lazyMap({ id: "quarry", name: "Chalk Quarry" }, build);
         <li>Co-op: the protocol's map names, the Worker's map loader and the co-op simulation list.</li>
         <li>Render review maps and <code>tools/render-timings.json</code>; the picker card (<code>tools/map-preview-shots.mjs</code>, <code>public/previews/</code>); a survey pose in <code>src/main.ts</code>.</li>
         <li>This guide's picture: <code>node tools/map-overheads.mjs dist public/map-guide/overheads &lt;id&gt;</code> after a build, and optionally its bot heatmap with <code>node tools/map-guide-heat.mjs &lt;id&gt;</code>.</li>
-        <li>The about list in <code>index.html</code> and the default-brain list in <code>src/bot-brain-default.test.ts</code>.</li>
+        <li>The about list in <code>index.html</code>.</li>
       </ol>
     </div>
     <div>
