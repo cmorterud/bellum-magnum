@@ -280,6 +280,8 @@ export class ReceivedCopies {
     }
     const { players: hot, cards, gone, weaponDrops: { list: moving, sequence, resting, settled }, ...changed } = wire;
     // A first snapshot carries every key; after it, the last copy of each fills in.
+    // Kept copies are cloned out: a screen may change what it is handed
+    // (as it could each freshly parsed snapshot), never the copy itself.
     const rest = { ...this.rest, ...changed } as Record<string, unknown>;
     for (const key of gone ?? []) delete rest[key];
     if (rest.phase === undefined) return;
@@ -303,8 +305,8 @@ export class ReceivedCopies {
     this.hot.clear();
     for (const pose of poses) this.hot.set(pose.id as number, pose);
     const list = [...moving, ...this.drops.values()].sort((a, b) => a.id - b.id);
-    const players = poses.map(pose => ({ ...this.cards.get(pose.id as number)!, ...pose }) as unknown as SoldierSnapshot);
-    return { ...rest, players, weaponDrops: { list, sequence } } as unknown as Snapshot;
+    const players = poses.map(pose => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot);
+    return { ...structuredClone(rest), players, weaponDrops: { list, sequence } } as unknown as Snapshot;
   }
 }
 
