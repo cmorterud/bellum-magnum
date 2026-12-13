@@ -403,10 +403,7 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
     attacker: "red",
     phases: [
       { flags: ["A", "B"], spawn: { red: { x: 63, z: 0 }, blue: { x: -86, z: 0 } } },
-      // The village line is three works wide: it falls once two of them are
-      // taken. One was too few against a commander that masses on a single
-      // flag (the attack won 33 of 36), all three too many (0 of 8).
-      { flags: ["C", "D", "E"], take: 2, spawn: { red: { x: 14, z: 0 }, blue: { x: -100, z: 0 } } },
+      { flags: ["C", "D", "E"], spawn: { red: { x: 14, z: 0 }, blue: { x: -100, z: 0 } } },
       { flags: ["F", "G"], spawn: { red: { x: -84, z: 0 }, blue: { x: -146, z: 0 } } },
     ],
     // Three phases deep: with one respawn a man per phase the attack ran out
@@ -420,10 +417,6 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
     defenderRespawn: 10,
     // The barrage walks quicker here: Thiaumont lies 60 m out.
     zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 4 } },
-    // A phase falls once either flag of it is taken: bots massed on the
-    // Thiaumont work and never went for the shelter in the woods beside it,
-    // so taken one by one the first phase fell in 1 of 4 audits.
-    breakIn: true,
     // Domination and capture the flag play the seven flags end to end.
     even: () => verdunMap,
   },
