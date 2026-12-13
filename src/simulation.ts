@@ -280,9 +280,10 @@ export interface Grenade extends V3 {
 }
 export const projectileSpeed = weaponProfiles.rifle.projectileSpeed;
 // How far any carried or mounted round flies before it is spent: past the
-// longest shot any battlefield allows (Spring Offensive's diagonal is about
-// 380 m). Rounds that leave the battlefield are dropped sooner.
-export const projectileRange = 420;
+// longest shot any battlefield allows (Sawmill Valley's diagonal, dead zone
+// and all, is about 444 m; Spring Offensive's about 380 m). Rounds that leave
+// the battlefield are dropped sooner.
+export const projectileRange = 450;
 // How far bots pick and fire at a target, whatever the round could reach:
 // they stay intelligent but not deadly at range (each map's engagementRange
 // is at most this).

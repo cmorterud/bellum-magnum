@@ -12,7 +12,7 @@ function valley() {
   g.step(idle());
   const p = g.players[0];
   const bike = g.sidecars.list.find((b) => b.team === p.team)!;
-  for (const q of g.players) if (q !== p) Object.assign(q, { x: q.team === "blue" ? -105 : 105, z: q.teamIndex * 1.5 - 6 });
+  for (const q of g.players) if (q !== p) Object.assign(q, { x: q.team === "blue" ? -158 : 158, z: q.teamIndex * 1.5 - 6 });
   return { g, p, bike };
 }
 const step = (g: Game, c: Partial<Command>, n = 1) => { for (let i = 0; i < n; i++) g.step({ ...idle(), yaw: g.players[0].yaw, ...c }); };
@@ -37,7 +37,8 @@ test("a soldier climbs on with Interact, drives off fast along the road and clim
   // The rider goes with it.
   expect(Math.hypot(p.x - bike.x, p.z - bike.z)).toBeLessThan(0.5);
   // Brake to a stop and climb off.
-  step(g, { drive: { throttle: -1, turn: 0 } }, 40);
+  // Brake until it stops: held on, the brake becomes reverse.
+  for (let i = 0; i < 60 && bike.speed > 0.3; i++) step(g, { drive: { throttle: -1, turn: 0 } });
   step(g, { drive: { throttle: 0, turn: 0 } }, 10);
   expect(Math.abs(bike.speed)).toBeLessThan(0.5);
   step(g, { interact: true });
