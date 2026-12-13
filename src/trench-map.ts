@@ -727,8 +727,10 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     clock: { start: 420, perPhase: 270 },
     defenderRespawn: 25,
     // Third Ypres opened with the heaviest British bombardment of the war and
-    // a creeping barrage the infantry leaned into.
-    zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 6 }, spawnClearance: 14, box: 50 },
+    // a creeping barrage the infantry leaned into. Played as the defender it
+    // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
+    // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
+    zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 6 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
     breakIn: true,
     // Domination and capture the flag play the seven flags across the field.
     even: () => trenchMap,
