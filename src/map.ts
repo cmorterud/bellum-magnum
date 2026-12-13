@@ -1164,6 +1164,22 @@ function walksUpBank(a: Vec, b: Vec, map: MapDefinition) {
   return false;
 }
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
+// A climb from a through a blast hole (src/wall-holes.ts) that lands at b:
+// a bot's way through a wall a shell or grenade opened. Only near a recorded
+// hole, so windows and intact walls route as before.
+export function breachVault(a: Vec, b: Vec, map: MapDefinition) {
+  const holes = map.destruction?.breaches;
+  if (!holes?.length) return false;
+  const d = dist(a, b);
+  if (d < 0.6 || d > 3.2) return false;
+  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+  if (!holes.some((h) => Math.abs(mx - h.x) < 1.6 && Math.abs(mz - h.z) < 1.6)) return false;
+  const route = mantleRoute(a, { x: b.x - a.x, z: b.z - a.z }, map);
+  if (!route?.vault || dist(route.landing, b) > 1.1) return false;
+  return b.y === undefined || Math.abs((route.landing.y ?? 0) - b.y) < 0.3;
+}
+/** A step a bot's route may take: a walk, or a climb through a blast hole. */
+export const navigationStep = (a: Vec, b: Vec, map: MapDefinition) => walkSegment(a, b, map) || breachVault(a, b, map);
 
 const vaultIgnoredKinds = new Set<string>(["tree", "brush", "wire"]);
 // Low solid cover uses a vault with an explicitly clear far-side landing.
