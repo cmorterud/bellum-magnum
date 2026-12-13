@@ -26,4 +26,10 @@ describe("heading-up minimap", () => {
     expect(rule).toContain("rotate(");
     expect(rule).not.toMatch(/will-change|translateZ|translate3d/);
   });
+  it("masks the square frame, so Chrome draws the minimap as its own upright surface", () => {
+    // Round clip-path: 2.3 ms GPU wait a frame; square without a mask: 14.6 ms (M3 A/B 2026-12-13).
+    const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+    const frame = css.match(/\n#minimap \{[^}]*\}/)?.[0] ?? "";
+    expect(frame).toMatch(/(^|\s)mask-image: linear-gradient/);
+  });
 });
