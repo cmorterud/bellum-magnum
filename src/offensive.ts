@@ -136,10 +136,6 @@ function tally(g: Game) {
   g.scores.red = g.sectors.filter((s) => s.owner === "red").length;
 }
 
-// How many of the open phase's flags the attacker must hold for it to fall.
-export const flagsToTake = (plan: OffensivePlan, phase: number, open: number) =>
-  Math.max(1, Math.min(open, plan.phases[phase]?.take ?? (plan.breakIn ? 1 : open)));
-
 // Runs once a tick after flag capture. Locks a phase once the attacker holds
 // all of it and opens the next; returns the winner when the attack is decided.
 export function advanceOffensive(g: Game): Team | undefined {
@@ -147,10 +143,9 @@ export function advanceOffensive(g: Game): Team | undefined {
   if (!o || !plan || g.phase !== "playing") return undefined;
   const open = o.phases[o.phase] ?? [];
   const won = (i: number) => g.sectors[i].owner === o.attacker;
-  if (open.length && open.filter(won).length >= flagsToTake(plan, o.phase, open.length)) {
+  if (open.length && open.every(won)) {
     for (const i of open) {
       const s = g.sectors[i];
-      // OffensivePlan.breakIn: the rest of a line broken into is rolled up.
       s.owner = o.attacker;
       s.control = o.attacker === "blue" ? 1 : -1;
       s.contested = false;

@@ -285,10 +285,7 @@ const gallipoliMap: MapDefinition = {
       { flags: ["A", "B"], spawn: { red: { x: 30, z: 0 } } },
       { flags: ["C", "D"], spawn: { blue: { x: -24, z: 0 }, red: { x: 74, z: 0 } } },
       { flags: ["E", "F"], spawn: { blue: { x: -16, z: 0 }, red: { x: 96, z: 0 } } },
-      // The crest falls to either of its two flags: holding both at once
-      // against a defence massed on one, 34 m from its own spawn, cost a
-      // Veteran attack every man it had left (1 win of 12).
-      { flags: ["G", "H"], take: 1, spawn: { blue: { x: 36, z: 0 }, red: { x: 96, z: 0 } } },
+      { flags: ["G", "H"], spawn: { blue: { x: 36, z: 0 }, red: { x: 96, z: 0 } } },
     ],
     pool: { perSoldier: 2.5, perPhase: 1 },
     clock: { start: 300, perPhase: 240 },

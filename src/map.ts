@@ -179,10 +179,8 @@ export interface OffensivePlan {
   // Each phase's flags, opened together. A spawn listed on a phase is where
   // that side deploys while the phase is open; otherwise the last one listed
   // before it, or the map's spawn.
-  // `take`: how many of the phase's flags the attacker must hold for the line
-  // to fall (the rest are rolled up with it). Unset: one on a `breakIn` plan,
-  // otherwise all of them.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; take?: number }[];
+  // A phase falls only once the attacker holds every one of its flags.
+  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>> }[];
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
@@ -219,9 +217,6 @@ export interface OffensivePlan {
     // once (Nimy: the church bells ring for Sunday mass until the first shell).
     quietSeconds?: number;
   };
-  // A phase falls once any one of its flags is taken: the attack has broken
-  // into the line there and the rest of it is rolled up with it.
-  breakIn?: boolean;
   // The battlefield's even layout, for domination and capture the flag, where
   // the attack is fought over different ground (the Spring Offensive's
   // assault opens from further east). Built on first use.

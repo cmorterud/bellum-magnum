@@ -348,7 +348,6 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
     // Sunday morning: the bells ring for mass for the first seconds, until
     // the bombardment opens.
     zeroHour: { bombardSeconds: 25, quietSeconds: 9, creep: { liftMetres: 8, liftSeconds: 4 }, columns: { seconds: 90 } },
-    breakIn: true,
     // Domination and capture the flag play the seven flags end to end.
     even: () => villageMap,
   },
