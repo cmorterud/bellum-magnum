@@ -318,6 +318,7 @@ function renderProps() {
     const n = laid.offensive.phases.length;
     fields.push(`<label class="me-field"><span>Phase</span><select data-prop="phase">${Array.from({ length: n + 1 }, (_, i) => `<option value="${i}"${it.phase === i ? " selected" : ""}>${i < n ? `Phase ${i + 1}` : "New last phase"}</option>`).join("")}</select></label>`);
   }
+  if (it.list === "nests" || it.list === "weaponPickups") fields.push(`<label class="me-toggle"><input type="checkbox" data-prop="onTop"${it.onTop ? " checked" : ""}><span>On top: stands on the roof here, not the ground</span></label>`);
   if (it.list === "cover") for (const [k, label] of [["w", "Width (m)"], ["d", "Depth (m)"], ["h", "Height (m)"]] as const) fields.push(num(k, label, it[k], 0.1));
   const twin = it.added && ["flags", "motorcycles", "nests", "weaponPickups", "cover"].includes(it.list);
   box.innerHTML = `<p class="me-kicker">Selected${it.added ? " · added in this patch" : it.list === "mapCover" ? " · the map's own" : ""}</p><h2>${esc(it.label)}</h2>
@@ -326,6 +327,7 @@ function renderProps() {
   box.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-prop]").forEach((input) => input.addEventListener("change", () => {
     const k = input.dataset.prop!, raw = input.value;
     const item = current()!;
+    if (k === "onTop") { apply(setItem(base!, draft(), item, { onTop: (input as HTMLInputElement).checked }), (all) => all.find((i) => i.list === item.list && i.key === item.key)); return; }
     if (k === "phase") { apply(setPhase(base!, draft(), item.key, Number(raw)), (all) => all.find((i) => i.list === item.list && i.key === item.key)); return; }
     const value = k === "name" || k === "team" ? raw : k === "yaw" ? (Number(raw) * Math.PI) / 180 : Number(raw);
     if (typeof value === "number" && !Number.isFinite(value)) return;

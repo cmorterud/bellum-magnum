@@ -5,7 +5,9 @@ import { armouryRules, isNest, nestOwner } from "./map-armoury";
 import { issuedKits } from "./issued-kits";
 import { factions } from "./loadouts";
 import { mountedGun } from "./emplacements";
-import { sawmillMap } from "./sawmill-map";
+import { sawmillMap, sawmillPlaces } from "./sawmill-map";
+import { battleModes } from "./battlefields";
+import { applyModePatch } from "./map-layout-patch";
 
 const armed: MapDefinition = {
   ...industrialMap, id: "trenches", boxes: [], artillery: false,
@@ -85,4 +87,19 @@ test("Sawmill Valley bots climb to their hide for the scoped rifle and man the m
   }
   expect([...perched].sort()).toEqual(["blue", "red"]);
   expect(manned).toBe(true);
+}, 120_000);
+
+test("Sawmill Valley bots climb a blockhouse's steps to man a nest put on its roof", () => {
+  const b = sawmillPlaces.blockhouse;
+  const patched = applyModePatch(battleModes(sawmillMap, {})[0].map, { nests: { move: { "mill-north": { x: b.x + 1, z: b.z + 1, onTop: true }, "mill-south": { x: -b.x - 1, z: -b.z - 1, onTop: true } } } });
+  const g = new Game(new TestCollision(patched), true, 480 * 30, 1, { difficulty: "regular" }, { map: patched, humanPlayerIds: [] });
+  prepareNavigation(g.map);
+  const roof = g.emplacements.get(nestOwner(0))!.at.y;
+  expect(roof - groundHeight(b.x + 1, b.z + 1, g.map)).toBeGreaterThan(3);
+  const manned = new Set<string>();
+  while (g.tick < 150 * 30 && manned.size < 2) {
+    g.step(botCommand(g, g.players[0]));
+    for (const p of g.players) if (p.hp > 0 && p.mountedGun !== undefined && p.mountedGun <= -100 && p.y > roof - 0.4) manned.add(p.team);
+  }
+  expect([...manned].sort()).toEqual(["blue", "red"]);
 }, 120_000);

@@ -23,6 +23,8 @@ export interface EditorItem {
   yaw?: number;
   name?: string;
   phase?: number;
+  // MG nests and waiting weapons: standing on the roof over the spot.
+  onTop?: boolean;
   // Cover: its kind and size.
   kind?: string;
   w?: number;
@@ -90,8 +92,8 @@ export function editorItems(base: MapDefinition, draft: ModePatch, map = applyMo
     out.push({ list: "motorcycles", key, label: `Patrol car (${m.team})`, x: m.x, z: m.z, team: m.team, yaw: m.yaw, added: key.startsWith("a"), removable: true });
   });
   const addedNest = new Set(draft.nests?.add?.map((n) => n.id)), addedGun = new Set(draft.weaponPickups?.add?.map((w) => w.id));
-  for (const n of map.nests ?? []) out.push({ list: "nests", key: n.id, label: "MG nest", x: n.x, z: n.z, yaw: n.yaw, added: addedNest.has(n.id), removable: true });
-  for (const w of map.weaponPickups ?? []) out.push({ list: "weaponPickups", key: w.id, label: `Scoped rifle (${w.team})`, x: w.x, z: w.z, team: w.team, yaw: w.yaw, added: addedGun.has(w.id), removable: true });
+  for (const n of map.nests ?? []) out.push({ list: "nests", key: n.id, label: "MG nest", x: n.x, z: n.z, yaw: n.yaw, onTop: !!n.onTop, added: addedNest.has(n.id), removable: true });
+  for (const w of map.weaponPickups ?? []) out.push({ list: "weaponPickups", key: w.id, label: `Scoped rifle (${w.team})`, x: w.x, z: w.z, team: w.team, yaw: w.yaw, onTop: !!w.onTop, added: addedGun.has(w.id), removable: true });
   for (const c of draft.cover?.add ?? []) out.push({ list: "cover", key: c.id, label: coverLabel(c.kind), x: c.x, z: c.z, kind: c.kind, w: c.w, d: c.d, h: c.h, added: true, removable: true });
   for (const b of map.boxes) if (looseCover(base, b))
     out.push({ list: "mapCover", key: b.id!, label: `Map's ${b.farmProp ?? b.kind}`, x: b.x, z: b.z, kind: b.kind, w: b.w, d: b.d, h: b.h, added: false, removable: true });
@@ -120,9 +122,9 @@ export function moveItem(base: MapDefinition, draft: ModePatch, item: EditorItem
   return setItem(base, draft, item, { x: round(x), z: round(z) });
 }
 /** Changes an item's position, name, facing, side, phase or size. */
-export function setItem(base: MapDefinition, draft: ModePatch, item: EditorItem, props: Partial<Pick<EditorItem, "x" | "z" | "name" | "yaw" | "team" | "phase" | "w" | "d" | "h">>): Edit {
+export function setItem(base: MapDefinition, draft: ModePatch, item: EditorItem, props: Partial<Pick<EditorItem, "x" | "z" | "name" | "yaw" | "team" | "phase" | "w" | "d" | "h" | "onTop">>): Edit {
   const d = clone(draft), k = item.key;
-  const point = (o: object) => Object.fromEntries(Object.entries({ ...o, ...props }).filter(([key]) => ["x", "z", "yaw", "name"].includes(key)));
+  const point = (o: object) => Object.fromEntries(Object.entries({ ...o, ...props }).filter(([key]) => ["x", "z", "yaw", "name", "onTop"].includes(key)));
   switch (item.list) {
     case "flags": {
       const add = d.flags?.add?.find((f) => f.id === k);
@@ -154,9 +156,11 @@ export function setItem(base: MapDefinition, draft: ModePatch, item: EditorItem,
     }
     case "nests": case "weaponPickups": {
       const list = d[item.list] ??= {};
-      const add = (list.add as { id: string }[] | undefined)?.find((a) => a.id === k);
-      if (add) Object.assign(add, point({}), props.team ? { team: props.team } : {});
-      else list.move = { ...list.move, [k]: point(list.move?.[k] ?? {}) };
+      const add = (list.add as { id: string; onTop?: boolean }[] | undefined)?.find((a) => a.id === k);
+      // onTop is written only while true: unticked, the item stands on the ground.
+      const top = <T extends { onTop?: boolean }>(o: T): T => { if (!o.onTop) delete o.onTop; return o; };
+      if (add) top(Object.assign(add, point({}), props.team ? { team: props.team } : {}));
+      else list.move = { ...list.move, [k]: top(point(list.move?.[k] ?? {})) };
       break;
     }
     case "cover": Object.assign(d.cover!.add!.find((c) => c.id === k)!, Object.fromEntries(Object.entries(props).filter(([key]) => ["x", "z", "w", "d", "h"].includes(key)))); break;

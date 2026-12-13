@@ -9,8 +9,9 @@
 // them. A wrecked nest is set up again after its delay.
 import { emplacementRules, type Emplacement } from "./emplacements";
 import { emplacedGunName, factionFor, factions } from "./loadouts";
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, topSurface, type MapDefinition, type Vec } from "./map";
 import type { Game, Soldier, Team, V3 } from "./simulation";
+import { roofClimb, type RoofClimb } from "./roof-climb";
 import { layWeapon } from "./weapon-drops";
 import { weaponProfile } from "./weapons";
 
@@ -21,11 +22,25 @@ export interface MapPickup extends Vec {
   // Muzzle direction (0 = toward -z).
   yaw: number;
   kind: "scoped";
+  // Stands on the highest surface at its spot (a roof) instead of the ground.
+  onTop?: boolean;
 }
 export interface MapNest extends Vec {
   id: string;
   yaw: number;
+  // Stands on the highest surface at its spot (a roof) instead of the ground.
+  onTop?: boolean;
 }
+/** Where a nest or waiting weapon stands: the ground, or the roof over it when placed on top. */
+export const armouryHeight = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
+  spot.onTop ? topSurface(spot.x, spot.z, map) : groundHeight(spot.x, spot.z, map);
+/** The way up to a point on a roof (src/roof-climb.ts): undefined on the ground, null where there are no steps up. */
+export function climbFor(map: MapDefinition, at: V3): RoofClimb | null | undefined {
+  return at.y - groundHeight(at.x, at.z, map) > 1.5 ? roofClimb(map, at) : undefined;
+}
+// A spot up on a roof with no steps a soldier can walk up: bots leave it to players.
+export const outOfReach = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
+  !!spot.onTop && climbFor(map, { x: spot.x, y: armouryHeight(spot, map), z: spot.z }) === null;
 export const armouryRules = {
   // A taken weapon is back on its spot this long after.
   pickupSeconds: 30,
@@ -46,7 +61,7 @@ export const createArmoury = (): ArmouryState => ({ pickups: {}, nests: {} });
 function layPickup(g: Game, spot: MapPickup) {
   const f = factions[factionFor(g.map, spot.team)];
   const id = f.scoped, profile = weaponProfile({ weapon: "serviceRifle", weaponId: id });
-  const at: V3 = { x: spot.x, y: groundHeight(spot.x, spot.z, g.map), z: spot.z };
+  const at: V3 = { x: spot.x, y: armouryHeight(spot, g.map), z: spot.z };
   const drop = layWeapon(g, { kind: "serviceRifle", id, ammo: profile.magazine, reserve: profile.reserve, nextShot: 0, lastShotAt: -1000 },
     at, spot.yaw, { team: spot.team, faction: factionFor(g.map, spot.team) });
   drop.pickup = spot.id;
@@ -54,7 +69,7 @@ function layPickup(g: Game, spot: MapPickup) {
 }
 
 function setNest(g: Game, nest: MapNest, index: number) {
-  const y = groundHeight(nest.x, nest.z, g.map);
+  const y = armouryHeight(nest, g.map);
   const at: V3 = { x: nest.x, y, z: nest.z };
   const back = emplacementRules.operatorOffset;
   const seat: V3 = { x: nest.x - Math.sin(nest.yaw) * back, y, z: nest.z + Math.cos(nest.yaw) * back };
@@ -97,9 +112,9 @@ export function pickupWaiting(g: Game, spot: MapPickup) {
   return g.armoury.pickups[spot.id]?.drop !== undefined;
 }
 /** Where a bot sent for a spot's weapon goes: the spot itself, to take the weapon up and then hold there. */
-export function perchGoal(g: Game, id: string): Vec | undefined {
+export function perchGoal(g: Game, id: string): V3 | undefined {
   const spot = g.map.weaponPickups?.find((s) => s.id === id);
-  return spot && { x: spot.x, z: spot.z };
+  return spot && { x: spot.x, z: spot.z, y: armouryHeight(spot, g.map) };
 }
 /** The nest a soldier is closest to and could take, within `range`. */
 export function freeNestNear(g: Game, p: Pick<Soldier, "x" | "z">, range: number) {

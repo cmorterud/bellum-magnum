@@ -8,7 +8,7 @@ import { angleDelta } from "./awareness";
 import { armouryRoleRules, restNest } from "./ctf";
 import { mountedGun } from "./emplacements";
 import { factionFor, factions } from "./loadouts";
-import { isNest, perchGoal } from "./map-armoury";
+import { climbFor, isNest, perchGoal } from "./map-armoury";
 import { dist } from "./map";
 import type { Command, Game, Soldier } from "./simulation";
 import { botHoldsFire } from "./weapon-heat";
@@ -26,7 +26,42 @@ export const botNestRules = {
 };
 
 const idleSince = new WeakMap<Soldier, number>();
+// How far up a roof's steps each climbing bot is: the waypoint it heads for.
+const climbing = new WeakMap<Soldier, number>();
+export const botClimbRules = {
+  // The route hands over to the climb this close to its foot.
+  start: 1.6,
+  // A waypoint counts as reached this close.
+  reached: 0.45,
+  // Further than this off the line to the next waypoint, the bot has been knocked off it: back to the route.
+  lost: 3,
+};
 
+// Up a roof's steps to a gun or weapon (src/roof-climb.ts): from the foot the
+// route brought him to, waypoint by waypoint. True while it steers him.
+function climbTo(g: Game, p: Soldier, c: Command, at: { x: number; y: number; z: number }): boolean {
+  const climb = climbFor(g.map, at);
+  if (!climb) { climbing.delete(p); return false; }
+  const points = climb.points, last = points.length - 1;
+  let i = climbing.get(p);
+  if (i === undefined) {
+    // Already up (or not yet at the foot): nothing to climb.
+    if (p.y >= at.y - 0.3 || Math.hypot(points[0].x - p.x, points[0].z - p.z) > botClimbRules.start) return false;
+    i = 1;
+  }
+  while (i < last && Math.hypot(points[i].x - p.x, points[i].z - p.z) < botClimbRules.reached) i++;
+  const next = points[i], from = points[i - 1];
+  const d = Math.hypot(next.x - p.x, next.z - p.z);
+  // On the roof, near the spot: the gun's or rifle's own last steps take over.
+  if (i === last && d < 1.5) { climbing.delete(p); return false; }
+  // Off the steps (shoved, fell): back to the route.
+  if (p.y < from.y - 1 || d > Math.hypot(next.x - from.x, next.z - from.z) + botClimbRules.lost) { climbing.delete(p); return false; }
+  climbing.set(p, i);
+  Object.assign(c, { x: (next.x - p.x) / Math.max(d, 0.01), z: (next.z - p.z) / Math.max(d, 0.01), sprint: false, crouch: false });
+  c.yaw = Math.atan2(next.x - p.x, -(next.z - p.z));
+  p.mode = "Climbing up";
+  return true;
+}
 export function nestBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id) || !g.ctf) return c;
   const mounted = mountedGun(g, p);
@@ -50,7 +85,8 @@ export function nestBotCommand(g: Game, p: Soldier, c: Command): Command {
   const role = g.ctf.roles[p.id];
   if (role?.kind === "man") {
     const gun = g.emplacements.get(role.nest!);
-    if (!gun || gun.operator !== undefined || Math.abs(gun.seat.y - p.y) > botNestRules.seatLevel) return c;
+    if (!gun || gun.operator !== undefined) return c;
+    if (climbTo(g, p, c, gun.seat) || Math.abs(gun.seat.y - p.y) > botNestRules.seatLevel) return c;
     const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
     if (d < botNestRules.reach) {
       Object.assign(c, { x: 0, z: 0, sprint: false });
@@ -65,7 +101,7 @@ export function nestBotCommand(g: Game, p: Soldier, c: Command): Command {
   }
   if (role?.kind === "perch") {
     const spot = perchGoal(g, role.pickup!);
-    if (!spot) return c;
+    if (!spot || climbTo(g, p, c, spot)) return c;
     const d = dist(p, spot);
     const holding = p.weaponId === factions[factionFor(g.map, p.team)].scoped && p.equippedSlot !== "sidearm";
     if (!holding) {
