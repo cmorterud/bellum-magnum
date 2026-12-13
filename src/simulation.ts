@@ -157,6 +157,7 @@ import {
   suppressiveFire, squadFeatures, squadOf, threatScore, type CalloutLine, type Tactics,
 } from "./squads";
 import { flankPoint, flankUnreachable } from "./hive-section";
+import { stormFireMission, stormPoint, stormSmoke, storming } from "./hive-storm";
 import {
   advanceCharges, chargeCommand, chargeRules, charging, createChargeState, observeCharges, blowWhistle, startLoneCharge,
   type ChargeEvent, type ChargeState, type Shaken, type SoldierCharge,
@@ -3761,13 +3762,16 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
   const c = idle();
   // Gas onto a tight knot of enemies, otherwise high explosive.
   c.gasStrike = botGasTarget(g, p) ?? undefined;
-  if (!c.gasStrike) c.artillery = botArtilleryTarget(g, p) ?? undefined;
+  // A storm of the keep calls the guns onto it first (src/hive-storm.ts).
+  const squad = g.tactics ? squadOf(g, p) : undefined;
+  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
   c.flare = botFlareTarget(g, p) ?? undefined;
   c.reload =
     p.ammo < 1 ||
     (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;
   c.pitch = p.pitch;
+  if (stormSmoke(g, p, squad, c)) return c;
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   const ctfRaid = ctfGoal(g, p), hunt = ctfRaid ? undefined : antiTankHunt(g, p);
@@ -3789,10 +3793,15 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
       p.objective = ordered;
       // The flank party of a squad on its fix-and-flank drill walks round to
       // the side of the flag first (src/hive-section.ts).
-      const round = g.ctf ? null : flankPoint(g, p, squadOf(g, p));
-      const way = round ? pathfind(p, round, g.map, true, dangerCost(g, p.team)) : [];
-      if (round && !way.length) flankUnreachable(p, squadOf(g, p));
-      if (way.length) p.path = way;
+      // A squad gathering to storm the keep walks to its forming-up point
+      // and waits there for the go (src/hive-storm.ts).
+      const forming = g.ctf ? null : stormPoint(g, p, squad);
+      const round = g.ctf || forming ? null : flankPoint(g, p, squad);
+      const goal = forming && !forming.there ? forming.at : round;
+      const way = goal ? pathfind(p, goal, g.map, true, dangerCost(g, p.team)) : [];
+      if (round && !way.length) flankUnreachable(p, squad);
+      if (forming?.there) p.path = [];
+      else if (way.length) p.path = way;
       else if (usesVillageTactics(g.map))
         planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
@@ -3989,7 +3998,7 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     }
     respectTarget(p, lapsed, c, !!p.villagePlan);
     const range = dist(p, lapsed);
-    if (!raid && holdsUnderContact(g, p, range)) { holding = true; holdStance(g, p, c, range); }
+    if (!raid && !storming(g, p, squad) && holdsUnderContact(g, p, range)) { holding = true; holdStance(g, p, c, range); }
   }
   if (target) {
     p.mode = "Engage";
@@ -4081,13 +4090,17 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     // At range, half a squad holds and fires while the other half moves up
     // (src/bot-contact.ts); close in, the old footwork.
     // Raiders after an enemy flag or tank keep going (src/ctf.ts pressOn).
-    holding = !station && !raid && holdsUnderContact(g, p, d);
-    const advance =
+    // A storm of the keep, gathering or gone, keeps moving while it shoots
+    // (src/hive-storm.ts): stopping to trade shots is what bled attacks out.
+    const forming = stormPoint(g, p, squad);
+    const pressing = storming(g, p, squad) || (!!forming && !forming.there);
+    holding = !station && !raid && !pressing && holdsUnderContact(g, p, d);
+    const advance = pressing ? 1 :
       p.villagePlan && dist(p, p.villagePlan.goal) > 1.4 ? 0.75 : 0.2;
     c.x *= advance;
     c.z *= advance;
     // Don't creep on along the route past (or away from) the man being shot at.
-    if (!station) respectTarget(p, target, c, !!p.villagePlan);
+    if (!station && !pressing) respectTarget(p, target, c, !!p.villagePlan);
     if (holding) holdStance(g, p, c, d);
     else if (!station && !p.villagePlan && g.tick % 90 < 30) {
       c.x += Math.cos(c.yaw) * 0.5;
