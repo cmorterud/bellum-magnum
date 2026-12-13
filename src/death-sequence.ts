@@ -2,7 +2,8 @@ import { deathStyleTicks, type DeathStyle } from "./death-style";
 
 // What the player sees and hears in the seconds after their own death.
 // Presentation only: the simulation has already decided the soldier is dead,
-// and the redeploy clock runs exactly as before (5 s for most sides).
+// and the redeploy clock runs exactly as before (redeployTicks, 3 s for most
+// sides; the longest fall's lift ends right on it).
 //
 //   fall   the eye goes down with the body, in the same time as the death
 //          style's fall (src/death-style.ts): forward onto the ground, thrown
@@ -19,14 +20,14 @@ import { deathStyleTicks, type DeathStyle } from "./death-style";
 // All timings are in simulation ticks (30 a second).
 export const deathSequenceRules = {
   // The lie ends this long after death (or later, after a long fall).
-  lieEnd: 84,
-  lieMin: 24,
-  darkTicks: 18,
-  liftTicks: 36,
+  lieEnd: 44,
+  lieMin: 8,
+  darkTicks: 10,
+  liftTicks: 20,
   // A soldier already lying down (wounded, prone) has little to fall.
   lowFall: 14,
   // Death card fades in after the fall, over this long.
-  cardFade: 12,
+  cardFade: 8,
   // Heart: racing at the moment of death, slowing to this on the ground.
   heartStart: 118,
   heartEnd: 42,

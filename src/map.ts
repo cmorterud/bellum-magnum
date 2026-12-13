@@ -179,10 +179,8 @@ export interface OffensivePlan {
   // Each phase's flags, opened together. A spawn listed on a phase is where
   // that side deploys while the phase is open; otherwise the last one listed
   // before it, or the map's spawn.
-  // `take`: how many of the phase's flags the attacker must hold for the line
-  // to fall (the rest are rolled up with it). Unset: one on a `breakIn` plan,
-  // otherwise all of them.
-  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>>; take?: number }[];
+  // A phase falls only once the attacker holds every one of its flags.
+  phases: { flags: string[]; spawn?: Partial<Record<"blue" | "red", Vec>> }[];
   // The attacker's respawns: perSoldier for each man at the start, perPhase
   // more for each man as each phase falls. The defender's are unlimited.
   pool: { perSoldier: number; perPhase: number };
@@ -208,6 +206,12 @@ export interface OffensivePlan {
     // trench either side of the flags under attack for this many seconds,
     // so the defenders along it can't close in on them.
     box?: number;
+    // The weight of the barrage against zeroHourRules' spacing: 0.5 fires
+    // half as many shells over the same ground and time. Unset is 1.
+    rate?: number;
+    // A barrage shell's peak damage, where it is lighter than a called
+    // strike's (240, lethal to an exposed man within 5.25 m).
+    shellDamage?: number;
     // Without a creeping barrage: when a phase falls, the guns bombard the
     // next phase's flags for this many seconds while the attack forms up,
     // then lift and the whistles blow.
@@ -219,9 +223,6 @@ export interface OffensivePlan {
     // once (Nimy: the church bells ring for Sunday mass until the first shell).
     quietSeconds?: number;
   };
-  // A phase falls once any one of its flags is taken: the attack has broken
-  // into the line there and the rest of it is rolled up with it.
-  breakIn?: boolean;
   // The battlefield's even layout, for domination and capture the flag, where
   // the attack is fought over different ground (the Spring Offensive's
   // assault opens from further east). Built on first use.

@@ -128,7 +128,7 @@ describe("attack and defend", () => {
     kill(r);
     expect(r.respawnAt - g.tick).toBe(respawnTicks(g, "red"));
     expect(respawnTicks(g, "red")).toBe(600);
-    expect(respawnTicks(g, "blue")).toBe(150);
+    expect(respawnTicks(g, "blue")).toBe(90);
     for (let i = 0; i < 6 && g.phase === "playing"; i++) {
       for (const p of blue(g)) if (p.hp > 0) kill(p);
       run(g, 160);
@@ -149,7 +149,7 @@ describe("attack and defend", () => {
     expect(strip).toContain("ANZAC · 15 REINFORCEMENTS");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
-    expect(offensiveBrief(gallipoliMap)).toContain("1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H, any one of them)");
+    expect(offensiveBrief(gallipoliMap)).toContain("1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H)");
   });
 
   it("sends the bots only to the open phase's flags", () => {
@@ -180,11 +180,3 @@ describe("attack and defend", () => {
   });
 });
 
-it("counts the flags a line needs: one on a break-in, all otherwise, or what the phase says", async () => {
-  const { flagsToTake } = await import("./offensive");
-  const plan = (breakIn: boolean, take?: number) => ({ breakIn, phases: [{ flags: ["A", "B", "C"], ...(take ? { take } : {}) }] }) as never;
-  expect(flagsToTake(plan(true), 0, 3)).toBe(1);
-  expect(flagsToTake(plan(false), 0, 3)).toBe(3);
-  expect(flagsToTake(plan(true, 2), 0, 3)).toBe(2);
-  expect(flagsToTake(plan(false, 5), 0, 3)).toBe(3);
-});

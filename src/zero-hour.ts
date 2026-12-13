@@ -44,7 +44,8 @@ export const zeroHourRules = {
   depth: 12,
   // Shells fall this often while a barrage fires.
   bombardInterval: 12,
-  creepInterval: 15,
+  // 18 rather than 15 since 2026-12-13: Cody found the creep a little heavy.
+  creepInterval: 18,
   boxInterval: 10,
   // A box barrage falls this far either side of each flag under attack along
   // its line, leaving the lane to the flag clear for the attack.
@@ -128,8 +129,14 @@ function creepBarrage(map: MapDefinition, id: number, phase: number, attacker: T
   const lifts = Math.ceil((to - from) / creep.liftMetres);
   return {
     id, kind: "creep", phase, start, end: start + lifts * liftTicks + zeroHourRules.holdTicks,
-    from, to, liftMetres: creep.liftMetres, liftTicks, interval: zeroHourRules.creepInterval, seed, fired: 0,
+    from, to, liftMetres: creep.liftMetres, liftTicks, interval: shellInterval(map, zeroHourRules.creepInterval), seed, fired: 0,
   };
+}
+
+// Ticks between a barrage's shells on this map: the rule's spacing, opened
+// out on a map whose plan fires a lighter weight of shell (zeroHour.rate).
+export function shellInterval(map: MapDefinition, base: number) {
+  return Math.max(1, Math.round(base / (map.offensive?.zeroHour?.rate ?? 1)));
 }
 
 // The box round the flags of a phase, from `start` for the map's box seconds.
@@ -139,7 +146,7 @@ function boxBarrage(map: MapDefinition, id: number, phase: number, attacker: Tea
   const span = flagSpan(map, phase, attackSign(attacker));
   return {
     id, kind: "box", phase, start, end: start + Math.round(seconds * 30), from: span.near - 6, to: span.far + 8,
-    liftMetres: 0, liftTicks: 1, interval: zeroHourRules.boxInterval, seed, fired: 0,
+    liftMetres: 0, liftTicks: 1, interval: shellInterval(map, zeroHourRules.boxInterval), seed, fired: 0,
   };
 }
 
@@ -156,7 +163,7 @@ export function createZeroHour(g: Pick<Game, "map" | "artillery" | "seed">, atta
     id: ++g.artillery.missionSequence, kind: "bombard", phase: 0, start: Math.max(30, Math.round((plan.quietSeconds ?? 0) * 30)), end: at,
     from: span.near - zeroHourRules.bombardAhead,
     to: Math.min(span.far + zeroHourRules.bombardBeyond, spawn - spawnClearanceOf(g.map)),
-    liftMetres: 0, liftTicks: 1, interval: zeroHourRules.bombardInterval, seed: (g.seed ^ 0x2e40b0) >>> 0, fired: 0,
+    liftMetres: 0, liftTicks: 1, interval: shellInterval(g.map, zeroHourRules.bombardInterval), seed: (g.seed ^ 0x2e40b0) >>> 0, fired: 0,
   };
   const barrages = [bombard];
   if (plan.creep) {
@@ -180,7 +187,7 @@ function phaseBombardment(g: Pick<Game, "map" | "artillery" | "seed">, phase: nu
     id: ++g.artillery.missionSequence, kind: "bombard", phase, start, end: start + Math.round(seconds * 30),
     from: span.near - zeroHourRules.bombardAhead,
     to: Math.max(span.far + 4, Math.min(span.far + zeroHourRules.bombardBeyond, spawn - spawnClearanceOf(g.map))),
-    liftMetres: 0, liftTicks: 1, interval: zeroHourRules.bombardInterval, seed: (g.seed ^ (0x2e40b0 + phase * 104729)) >>> 0, fired: 0, whistle: true,
+    liftMetres: 0, liftTicks: 1, interval: shellInterval(g.map, zeroHourRules.bombardInterval), seed: (g.seed ^ (0x2e40b0 + phase * 104729)) >>> 0, fired: 0, whistle: true,
   };
 }
 

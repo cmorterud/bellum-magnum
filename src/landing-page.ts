@@ -21,6 +21,7 @@ export interface LandingPageOptions {
 }
 
 const sectionLinks: [string, string][] = [
+  ["coop", "Co-op"],
   ["landing-briefing", "In the game"],
   ["landing-fields", "Battlefields"],
   ["landing-armies", "Armies"],
@@ -95,7 +96,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   const armies = take<HTMLElement>(".landing-armies");
   if (armies) armies.classList.add("landing-section");
   const front = section("landing-front", "THE FRONT RIGHT NOW", "Every battle, by every player",
-    "The War Office keeps the tally of the whole war, played by everyone, everywhere, and its communiqué marks the day in the Great War. Join a squad that has room, or raise your own.");
+    "The War Office keeps the tally of the whole war, played by everyone, everywhere, and its communiqué marks the day in the Great War.");
   // The War Office's communiqué: the day in the Great War, and the tally of this war.
   const communique = document.createElement("article");
   communique.className = "communique";
@@ -110,8 +111,9 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   const tally = take(".war-office");
   if (tally) communique.querySelector(".communique-body")!.append(tally);
   front.append(communique);
-  const squads = take(".squad-board");
-  if (squads) front.append(squads);
+  // Co-op: open squads and raising one, second only to what the game looks like.
+  const coop = take<HTMLElement>(".coop-hub");
+  if (coop) coop.classList.add("landing-section");
   const fields = section("landing-fields", "THE FRONTS", "Choose where you fight",
     "From the Ypres salient to the Dardanelles, each battlefield is a real place on a real date, with the armies that fought there. Pick a pin and the battle at the top of the page becomes that one.");
   const cards = take(".map-choice");
@@ -176,11 +178,12 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   }
 
   // Whatever is left (a campaign chapter, the training menu) stays, after the battlefields.
-  const leftovers = Array.from(panel.children).filter(el => el !== hero && el !== clips && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"));
+  const leftovers = Array.from(panel.children).filter(el => el !== hero && el !== clips && el !== coop && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"));
   let after: Element = clips ?? hero;
   const place = (el: Element | null) => { if (el) { after.after(el); after = el; } };
   place(panel.querySelector(".phone-notice"));
   place(clips);
+  place(coop);
   place(fields);
   place(armies);
   place(front);
