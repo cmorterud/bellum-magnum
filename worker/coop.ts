@@ -60,6 +60,8 @@ const rematchTimeoutMs = 60_000;
 // How long a player's page has to build the battlefield the squad moved to.
 const movedReturnMs = 90_000;
 const maxPending = 2;
+// State messages sent on each socket, numbered so a client can tell one never came.
+const stateCount = new WeakMap<WebSocket, number>();
 const maxQueuedBytes = 512 * 1024;
 // Snapshots go out every tick (30 a second). When any player's socket backs
 // up past this (a few snapshots' worth), the room halves its rate for a few
@@ -351,7 +353,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       const snapshot = room.snapshot();
       this.send(socket, { type: "state", round: this.round, state: wireSnapshot(snapshot), copies: allCopies(snapshot),
         local: room.localSnapshot(seat), ack: room.ack(seat), connected: this.connected(), pings: this.pings(), events: [],
-        history: room.history.map(wireChange) });
+        history: room.history.map(wireChange), n: this.count(socket) });
       this.readyForRematch(seat, { type: "rematch", round: this.round, kit: this.nextKits[seat] }, now);
     }
   }
@@ -380,7 +382,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       const snapshot = room.snapshot();
       if (!this.moved()) this.send(socket, { type: "state", round: this.round, state: wireSnapshot(snapshot), copies: allCopies(snapshot),
         local: room.localSnapshot(seat), ack: room.ack(seat), connected: this.connected(), pings: this.pings(), events: [],
-        history: room.history.map(wireChange) });
+        history: room.history.map(wireChange), n: this.count(socket) });
       if (this.rematchUntil) {
         this.publishRematch();
         this.scheduleRematchExpiry();
@@ -702,11 +704,17 @@ export class FortVauxRoom extends DurableObject<Env> {
         // Only an idle player hears how long they have left.
         const idle = room.game.phase === "playing" ? room.idleMs(seat, now) : 0, limits = this.idleLimits();
         if (idle >= limits.warn) extra += ',"idle":' + Math.max(0, Math.ceil((limits.kick - idle) / 1000));
-        socket.send(body + history + extra + ',"local":' + JSON.stringify(room.localSnapshot(seat)) + ',"ack":' + room.ack(seat) + '}');
+        socket.send(body + history + extra + ',"local":' + JSON.stringify(room.localSnapshot(seat)) + ',"ack":' + room.ack(seat) + ',"n":' + this.count(socket) + '}');
       }
     }
     this.stats.publish(body.length, events.length, historyBytes);
     this.totals.publishes++;
+  }
+
+  private count(socket: WebSocket) {
+    const n = (stateCount.get(socket) ?? 0) + 1;
+    stateCount.set(socket, n);
+    return n;
   }
 
   private send(socket: WebSocket, message: RoomMessage) {

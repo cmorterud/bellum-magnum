@@ -313,6 +313,9 @@ export type RoomMessage =
   | { type: "state"; round: number; state: WireSnapshot; local: LocalSoldierSnapshot; ack: number; events: Event[];
       // After a (re)join: every soldier's card and every weapon lying still.
       copies?: Copies;
+      // This connection's count of state messages: a gap means a diff never
+      // arrived, so the client rejoins for every copy (only a bug could cause one).
+      n?: number;
       connected: Presence; pings: Pings;
       // To an idle player only: whole seconds until a bot takes their soldier.
       idle?: number;
