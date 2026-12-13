@@ -1661,8 +1661,8 @@ function startShowcase() {
 // page is scrolled to: it mirrors its label and state and presses it.
 // While the hero is on screen the sticky deploy bar steps aside.
 let showcase: LandingShowcase | undefined;
-// Guns, larks and whistles behind the landing page (src/landing-sound.ts):
-// silent until the soldier asks for it or first clicks; never in scripted runs.
+// A distant front behind the landing page (src/landing-sound.ts): silent
+// until the soldier turns it on (remembered); never in scripted runs.
 let landingSound: LandingSoundscape | undefined;
 let heroObserver: IntersectionObserver | undefined;
 let heroVisible = true;
