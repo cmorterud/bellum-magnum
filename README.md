@@ -43,6 +43,10 @@ Free, no install, no sign-in.</p>
     <td><img src="docs/media/rain.gif" alt="Soldiers moving along a flooded trench in the rain at Ypres"></td>
     <td><img src="docs/media/spring.gif" alt="A German storm squad pushing west through the morning fog on Spring Offensive"></td>
   </tr>
+  <tr>
+    <td><img src="docs/media/sidecar.gif" alt="A French machine-gun sidecar motorcycle running up Sawmill Valley"></td>
+    <td><img src="docs/media/zero-hour.gif" alt="Zero hour on the Spring Offensive: storm troops go over behind the creeping barrage"></td>
+  </tr>
 </table>
 
 ## Screenshots

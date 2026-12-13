@@ -94,6 +94,20 @@ export const setPieces=[
   size:[480,270],clipSize:[960,540],crf:25,fps:15,frames:75,ticks:2,warm:1050,
   shot:()=>({x:-10,y:3.4,z:-8.5,tx:0,ty:1.3,tz:0,fov:50,follow:{tank:'red'}}),
  },
+ {
+  // Sawmill Valley: a French machine-gun sidecar runs out of its shed and up
+  // the valley, a gunner in the sidecar (src/sidecar.ts). ride(null, ...)
+  // seats two bots and leaves the player off; the camera rides alongside.
+  name:'sidecar',file:'sidecar.gif',map:'sawmill',
+  size:[480,270],clipSize:[960,540],crf:28,colors:96,fps:15,frames:48,ticks:2,warm:90,
+  setup:async review=>{
+   const bike=await review('ride(null,["driver","gunner"])');
+   await review(`drive(${bike.seats.driver},()=>({drive:{throttle:1,turn:0.04}}))`);
+   await review('advance(20)');
+   return {};
+  },
+  shot:t=>({x:3.5+t*1.5,y:1.6,z:-5,tx:0.8,ty:0.8,tz:0,fov:44,follow:{sidecar:'blue'}}),
+ },
  // The landing page's armies (src/armies.ts): one rifleman of each army,
  // filmed all the way round on open ground at Ypres as a looping turntable.
  // stand() puts the player in the open, lineup() stands the soldier in front

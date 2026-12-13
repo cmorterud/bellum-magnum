@@ -164,6 +164,7 @@ export function introLandmark(map: MapDefinition): IntroStop | null {
   if (map.id === "village") return at(tallest((id) => id === "village-church-tower"), "NIMY CHURCH");
   if (map.id === "spring-offensive") return at(tallest((id) => id.startsWith("so-church-tower")), "THE CHURCH");
   if (map.id === "industrial") return at(tallest(() => true), "THE WORKS");
+  if (map.id === "sawmill") return at(tallest((id) => id.startsWith("kit-mill-")), "THE SAWMILL");
   if (map.id === "gallipoli" && map.navalGunfire?.guns.length) {
     // The fleet lies far out in the bay: the camera frames it from the shore.
     const guns = map.navalGunfire.guns, n = guns.length;
