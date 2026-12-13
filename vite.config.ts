@@ -6,7 +6,7 @@ import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
 
-// Two pages: the game and the Armory weapon reference. The map guide and the
+// Three pages: the game, the Armory weapon reference and the co-op engineering note. The map guide and the
 // map editor are built in their own pass (mapGuideBuild below).
 // SECTOR_PROFILE_BUILD=1 (npm run profile) links PlayCanvas's profiler build,
 // which counts draw calls by kind, triangles, shadow/cull/sort time per frame.
@@ -69,6 +69,7 @@ export default defineConfig(async () => {
       input: {
         main: resolve(__dirname, "index.html"),
         armory: resolve(__dirname, "armory/index.html"),
+        engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
       },
     },
   },
