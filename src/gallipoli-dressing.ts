@@ -387,9 +387,15 @@ function northDressing(map: MapDefinition, out: BackdropBox[], y: (x: number, z:
   }
 }
 
+// Dugouts and landmark pieces stand built (`fixed`); the dumps' boxes and tins
+// lie loose and settle on shelled ground (src/prop-settle.ts).
+export function gallipoliDressingParts(map: MapDefinition): { fixed: BackdropBox[]; loose: BackdropBox[] } {
+  if (!gallipoliDressed(map)) return { fixed: [], loose: [] };
+  return { fixed: [...gallipoliDugouts(map).flatMap(dugoutParts), ...landmarkDressing(map)], loose: gallipoliDumps.flatMap((d) => dumpParts(map, d)) };
+}
 export function gallipoliDressingBoxes(map: MapDefinition): BackdropBox[] {
-  if (!gallipoliDressed(map)) return [];
-  return [...gallipoliDugouts(map).flatMap(dugoutParts), ...gallipoliDumps.flatMap((d) => dumpParts(map, d)), ...landmarkDressing(map)];
+  const { fixed, loose } = gallipoliDressingParts(map);
+  return [...fixed, ...loose];
 }
 
 // One bush as one mesh (one draw, merged further by the cover batch): its

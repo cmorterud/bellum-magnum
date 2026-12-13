@@ -173,12 +173,15 @@ export function signboards(map: MapDefinition): Signboard[] {
   return out;
 }
 
-export type TrenchProps = { boxes: BackdropBox[]; embers: Vec[]; lanterns: (Vec & { y: number })[]; water: Vec[]; cable: number[] };
+// cableRear: for each span of cable (4 points), the rear direction of its
+// stretch, so the wall it is pegged to can be found.
+export type TrenchProps = { boxes: BackdropBox[]; embers: Vec[]; lanterns: (Vec & { y: number; rear?: 1 | -1 })[]; water: Vec[]; cable: number[]; cableRear: (1 | -1)[] };
 // Crates, rifle racks, stretchers and braziers against rear walls, periscopes
 // between firing positions, field telephone cable and water standing in sumps.
 export function trenchProps(map: MapDefinition, braziers: Vec[] = []): TrenchProps {
-  const boxes: BackdropBox[] = [], embers: Vec[] = [], lanterns: (Vec & { y: number })[] = [], water: Vec[] = [], cable: number[] = [];
+  const boxes: BackdropBox[] = [], embers: Vec[] = [], lanterns: TrenchProps["lanterns"] = [], water: Vec[] = [], cable: number[] = [], cableRear: (1 | -1)[] = [];
   const firing = map.terrain?.firingPositions ?? [];
+  let props = 0;
   const clearOfSteps = (x: number, z: number) => firing.every((f) => Math.hypot(f.x - x, f.z - z) > 1.2);
   trenchStretches(map).forEach((s, n) => {
     const wallX = s.floorX + s.rear * (s.half - 0.32);
@@ -187,20 +190,21 @@ export function trenchProps(map: MapDefinition, braziers: Vec[] = []): TrenchPro
       const k = n * 17 + Math.round(z), floor = groundHeight(wallX, z, map);
       if (!rearWallIntact(map, s, z, 0.7) || !clearOfSteps(wallX, z) || floor > 0.12) { previous = null; continue; }
       const peg = [s.floorX + s.rear * (s.half - 0.02), floor + 1.7, z];
+      if (previous) cableRear.push(s.rear);
       if (previous) cable.push(...previous, (previous[0] + peg[0]) / 2, floor + 1.55, (previous[2] + peg[2]) / 2, (previous[0] + peg[0]) / 2, floor + 1.55, (previous[2] + peg[2]) / 2, ...peg);
       previous = peg;
-      const pick = hash(k * 2.3);
+      const pick = hash(k * 2.3), prop = ++props;
       if (pick < 0.22) {
         for (let i = 0; i < 1 + Math.floor(hash(k) * 3); i++)
-          boxes.push({ x: wallX, y: floor + i * 0.3, z: z + (i % 2) * 0.08, w: 0.36, h: 0.29, d: 0.62, yaw: (hash(k + i) - 0.5) * 0.2, color: i % 2 ? "#5f5235" : "#6a5b3a" });
+          boxes.push({ x: wallX, y: floor + i * 0.3, z: z + (i % 2) * 0.08, w: 0.36, h: 0.29, d: 0.62, yaw: (hash(k + i) - 0.5) * 0.2, color: i % 2 ? "#5f5235" : "#6a5b3a", prop });
       } else if (pick < 0.34) {
-        boxes.push({ x: wallX + s.rear * 0.05, y: floor, z, w: 0.08, h: 1.15, d: 1.1, color: "#4b3c2a" });
+        boxes.push({ x: wallX + s.rear * 0.05, y: floor, z, w: 0.08, h: 1.15, d: 1.1, color: "#4b3c2a", prop });
         for (let i = 0; i < 3; i++)
-          boxes.push({ x: wallX - s.rear * 0.08, y: floor + 0.05, z: z - 0.35 + i * 0.35, w: 0.05, h: 1.2, d: 0.07, lean: s.rear * 0.22, color: "#3a2c1d" });
+          boxes.push({ x: wallX - s.rear * 0.08, y: floor + 0.05, z: z - 0.35 + i * 0.35, w: 0.05, h: 1.2, d: 0.07, lean: s.rear * 0.22, color: "#3a2c1d", prop });
       } else if (pick < 0.42) {
-        boxes.push({ x: wallX - s.rear * 0.15, y: floor, z, w: 0.05, h: 2.05, d: 0.56, lean: s.rear * 0.32, color: "#57503f" });
+        boxes.push({ x: wallX - s.rear * 0.15, y: floor, z, w: 0.05, h: 2.05, d: 0.56, lean: s.rear * 0.32, color: "#57503f", prop });
       } else if (pick < 0.5) {
-        lanterns.push({ x: s.floorX + s.rear * (s.half - 0.12), y: floor + 1.45, z });
+        lanterns.push({ x: s.floorX + s.rear * (s.half - 0.12), y: floor + 1.45, z, rear: s.rear });
       }
     }
     // Periscopes stand at the parapet between firing posts on front lines.
@@ -208,8 +212,9 @@ export function trenchProps(map: MapDefinition, braziers: Vec[] = []): TrenchPro
       for (let z = s.z0 + 2.5; z < s.z1 - 2; z += 5.5) {
         const x = s.floorX - s.rear * (s.half - 0.1), foot = groundHeight(x, z, map);
         if (!clearOfSteps(x, z) || foot > 1) continue;
-        boxes.push({ x, y: foot, z, w: 0.08, h: bank(map) + 0.3 - foot, d: 0.08, color: "#3e4a3d" },
-          { x: x - s.rear * 0.03, y: bank(map) + 0.22, z, w: 0.1, h: 0.08, d: 0.12, color: "#2f382f" });
+        const prop = ++props;
+        boxes.push({ x, y: foot, z, w: 0.08, h: bank(map) + 0.3 - foot, d: 0.08, color: "#3e4a3d", prop },
+          { x: x - s.rear * 0.03, y: bank(map) + 0.22, z, w: 0.1, h: 0.08, d: 0.12, color: "#2f382f", prop });
       }
   });
   for (const b of braziers) {
@@ -218,7 +223,7 @@ export function trenchProps(map: MapDefinition, braziers: Vec[] = []): TrenchPro
     embers.push({ x: b.x, z: b.z, y: floor + 0.5 });
   }
   duckboards(map).forEach((p, i) => { if (i % 4 === 1) water.push({ x: p.x, z: p.z }); });
-  return { boxes: lift(map, boxes), embers: embers.map((e) => ({ ...e, y: (e.y ?? 0) + hillHeight(e.x, e.z, map) })), lanterns: lift(map, lanterns), water, cable: liftLines(map, cable) };
+  return { boxes: lift(map, boxes), embers: embers.map((e) => ({ ...e, y: (e.y ?? 0) + hillHeight(e.x, e.z, map) })), lanterns: lift(map, lanterns), water, cable: liftLines(map, cable), cableRear };
 }
 
 // Scaling ladders stood against the front wall of front-line trenches, ready
@@ -254,10 +259,10 @@ export function scalingLadders(map: MapDefinition): BackdropBox[] {
       // A box leans its top toward -x by sin(lean) per metre: toward the wall here.
       const run = lip - footD, rise = top - floor;
       const length = Math.hypot(run, rise) + 0.5, lean = s.rear * Math.atan2(run, rise);
-      const wood = hash(n * 3 + z) > 0.5 ? "#55432b" : "#4a3a25";
-      for (const dz of [-0.23, 0.23]) boxes.push({ x: footX, y: floor, z: z + dz, w: 0.06, h: length, d: 0.06, lean, color: wood });
+      const wood = hash(n * 3 + z) > 0.5 ? "#55432b" : "#4a3a25", prop = boxes.length + 1;
+      for (const dz of [-0.23, 0.23]) boxes.push({ x: footX, y: floor, z: z + dz, w: 0.06, h: length, d: 0.06, lean, color: wood, prop });
       for (let along = 0.3; along < length - 0.1; along += 0.3)
-        boxes.push({ x: footX - Math.sin(lean) * along, y: floor + Math.cos(lean) * along, z, w: 0.045, h: 0.04, d: 0.46, lean, color: wood });
+        boxes.push({ x: footX - Math.sin(lean) * along, y: floor + Math.cos(lean) * along, z, w: 0.045, h: 0.04, d: 0.46, lean, color: wood, prop });
     }
   });
   return lift(map, boxes);

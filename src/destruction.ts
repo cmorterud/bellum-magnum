@@ -204,7 +204,8 @@ export function recordShapes(map: MapDefinition, change: DestructionChange) {
   if (!objects) return;
   const shapes = change.objects.flatMap(({ id }) => {
     const o = objects[id], b = o?.original;
-    return b && settlingKinds.includes(b.kind)
+    // Footed cover settles onto craters too (footingVerdict).
+    return b && (settlingKinds.includes(b.kind) || footed(o))
       ? [{ id, kind: b.kind, walkable: b.walkable, maxHp: o.maxHp, x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, baseY: b.baseY }] : [];
   });
   if (shapes.length) change.shapes = shapes;
@@ -819,6 +820,39 @@ export function deformExplosion(
   return commit(objects, wire, true);
 }
 
+const footedKinds: Box["kind"][] = ["sandbag", "wood", "gun", "masonry", "concrete"];
+// Freestanding cover that was set on the ground when the map was made.
+function footed(o: Destructible) {
+  const b = o.original;
+  return !o.lining && !b.architecture && !b.farmProp && !b.supports && !b.walkable && footedKinds.includes(b.kind);
+}
+// Points under a box's footprint: its centre, then both long edges every 1.5 m
+// or less (corners included), inset a little from the faces.
+function footprintSamples(b: Box) {
+  const hx = (b.w / 2) * 0.85, hz = (b.d / 2) * 0.85, alongX = b.w >= b.d, length = alongX ? hx : hz;
+  const steps = Math.max(1, Math.ceil((2 * length) / 1.5)), out = [{ x: b.x, z: b.z }];
+  for (let i = 0; i <= steps; i++) {
+    const t = -length + (2 * length * i) / steps;
+    for (const side of [-1, 1]) out.push(alongX ? { x: b.x + t, z: b.z + side * hz } : { x: b.x + side * hx, z: b.z + t });
+  }
+  return out;
+}
+/** Whether a footed box still stands where it is, settles to a lower base, or goes. */
+export function footingVerdict(map: MapDefinition, b: Box, gapLimit: number): "stands" | "gone" | number {
+  const base = b.baseY ?? 0, samples = footprintSamples(b);
+  // Raised on something else when the map was made (a firing step, another box): not ours to settle.
+  if (base > Math.max(...samples.map((p) => baseGroundHeight(p.x, p.z, map))) + 0.2) return "stands";
+  const ground = samples.map((p) => groundHeight(p.x, p.z, map));
+  const open = ground.filter((g) => base - g > gapLimit).length;
+  if (base - ground[0] > gapLimit || open * 2 > samples.length) return "gone";
+  // An axis-aligned box can't tilt: it beds down to the mean of the ground
+  // under it, dug in at the high side, and goes if that still leaves it
+  // hanging well out over the hole.
+  const bed = ground.reduce((n, g) => n + g, 0) / ground.length;
+  if (bed >= base - 0.05) return "stands";
+  return bed - Math.min(...ground) > gapLimit * 1.5 ? "gone" : bed;
+}
+
 export function setCoverDamage(map: MapDefinition, object: Destructible, change: DestructionChange["objects"][number]) {
   object.hp = change.hp;
   object.stage = change.stage as 0 | 1 | 2;
@@ -915,6 +949,25 @@ function applyCoverChanges(
     if (b.farmProp && groundHeight(b.x,b.z,map) < (b.footingY ?? b.baseY ?? 0) - .3) {
       const change = {id:object.id,hp:0,stage:2 as const};
       changes.push(change);apply(change);continue;
+    }
+    // Cover standing on the ground (sandbags, timber, a gun, a pillbox's
+    // walls) settles onto what a crater left under it, or goes when the hole
+    // takes the ground from under its middle or most of its footprint.
+    if (footed(object)) {
+      const verdict = footingVerdict(map, b, isStructure(b) ? 0.45 : 0.3);
+      if (verdict === "gone") {
+        const change = { id: object.id, hp: 0, stage: 2 };
+        changes.push(change);
+        apply(change);
+        continue;
+      }
+      if (verdict !== "stands") {
+        b.baseY = verdict;
+        const box = map.boxes.find((q) => q.id === b.id);
+        if (box) box.baseY = verdict;
+        if (!changes.some((q) => q.id === b.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
+      }
+      if (!isStructure(b)) continue;
     }
     if (isStructure(b) || b.kind === "rubble") {
       const ground = groundHeight(b.x, b.z, map);

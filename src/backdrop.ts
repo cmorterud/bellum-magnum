@@ -23,6 +23,9 @@ export type BackdropBox = {
   // crown or a turret dome; "spire" a four-sided point for a pine; "ruin" a
   // wall whose top is broken into a jagged line along its width.
   shape?: "box" | "crown" | "spire" | "ruin";
+  // Consecutive boxes with the same number are parts of one loose prop, which
+  // settles on shelled ground as one piece (src/prop-settle.ts).
+  prop?: number;
 };
 export type BackdropMesh = {
   positions: Float32Array; normals: Float32Array; uvs?: Float32Array; colors: Float32Array; indices: Uint32Array;
