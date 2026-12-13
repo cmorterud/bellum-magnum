@@ -1,0 +1,18 @@
+{
+ "map": "spring-offensive",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "spring-offensive.jpg",
+   "ground": "xre74w",
+   "modes": [
+    "default",
+    "domination",
+    "ctf"
+   ],
+   "width": 1321,
+   "height": 900
+  }
+ ]
+}

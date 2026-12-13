@@ -1,0 +1,17 @@
+{
+ "map": "railhead",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "railhead.jpg",
+   "ground": "j4br3z",
+   "modes": [
+    "default",
+    "ctf"
+   ],
+   "width": 745,
+   "height": 900
+  }
+ ]
+}

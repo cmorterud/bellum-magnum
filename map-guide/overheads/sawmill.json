@@ -1,0 +1,16 @@
+{
+ "map": "sawmill",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "sawmill.jpg",
+   "ground": "vygpha",
+   "modes": [
+    "default"
+   ],
+   "width": 1618,
+   "height": 900
+  }
+ ]
+}
