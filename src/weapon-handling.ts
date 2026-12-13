@@ -1,6 +1,7 @@
 import type { Soldier } from "./simulation";
 import { weaponProfile } from "./weapons";
 import { weaponDesign } from "./weapon-design";
+import { lmgRules } from "./lmg-rules";
 export const switchRules = { lowerTicks: 4, readyTicks: 9 };
 const smooth=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
 export function switchPose(p:Pick<Soldier,"weaponChange"|"hp">,tick:number) {
@@ -36,7 +37,7 @@ export function updateAimMotion(p:Soldier,tick:number) {
  const target=p.command.aim && !p.gasMask?.worn && !p.reloadAt && !p.mantle && !p.melee && tick>=p.throwUntil && !switchPose(p,tick).active?1:0;
  if(!p.aimMotion || p.aimMotion.to!==target){
   const current=p.aimMotion?aimBlend(p,tick):0;
-  p.aimMotion={tick,from:current,to:target,duration:target && p.loadout==="marksman" && p.weapon==="serviceRifle"?15:6};
+  p.aimMotion={tick,from:current,to:target,duration:target && p.loadout==="marksman" && p.weapon==="serviceRifle"?15:target && p.weapon==="machineGun"?lmgRules.raiseTicks:6};
   p.aimSince=target?tick:-1;
  }
 }

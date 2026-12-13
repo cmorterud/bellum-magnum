@@ -42,7 +42,38 @@ export function floodAt(tick: number) {
 // A shell hole that fills: from `low`, a puddle in the bottom of the bowl,
 // up to `high`. `edge` is drawn at the high water and runs under the
 // bank, so the ground clips the lower water too.
-export type RainPond = { x: number; z: number; low: number; high: number; radius: number; reach: number; edge: number[] };
+export type RainPond = {
+  x: number; z: number; low: number; high: number; radius: number; reach: number; edge: number[];
+  // The bowl it was measured in, to measure it again once shells reshape it.
+  bowl?: { x: number; z: number; radius: number };
+};
+// Fill a bowl as an old shell hole fills: the strict bank test first, then a
+// shallow pond for a broad, gentle bowl.
+export function measurePond(c: Vec & { radius: number }, map: MapDefinition): RainPond | undefined {
+  const high = fillCrater(c, map, weatherRules.pondDepth, 0.1, true) ?? fillCrater(c, map, 0.16, 0.03);
+  if (!high) return undefined;
+  // From a puddle in the bottom of the bowl up to the brim.
+  return {
+    x: high.x, z: high.z, low: high.floor + 0.03, high: high.y,
+    radius: high.radius, reach: Math.max(...high.edge), edge: high.edge, bowl: { x: c.x, z: c.z, radius: c.radius },
+  };
+}
+// Whether a pond's water is still held by the ground round it: every outline
+// vertex, and the straight sides between them, still under the bank and the
+// middle still below the brim. Shells that cut the bank or the floor away
+// leave a flat sheet hanging in the air until the pond is measured again.
+export function pondHolds(pond: Pick<RainPond, "x" | "z" | "high" | "edge">, map: MapDefinition) {
+  const n = pond.edge.length, y = pond.high;
+  if (groundHeight(pond.x, pond.z, map) > y) return false;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, e = pond.edge[i], f = pond.edge[(i + 1) % n];
+    for (const t of [0, 0.25, 0.5, 0.75]) {
+      const x = pond.x + Math.cos(a) * e * (1 - t) + Math.cos(b) * f * t, z = pond.z + Math.sin(a) * e * (1 - t) + Math.sin(b) * f * t;
+      if (groundHeight(x, z, map) < y - 0.01) return false;
+    }
+  }
+  return true;
+}
 const pondCache = new WeakMap<object, RainPond[]>();
 export function rainPonds(map: MapDefinition): RainPond[] {
   const source = map.terrain;
@@ -59,13 +90,8 @@ export function rainPonds(map: MapDefinition): RainPond[] {
     if (out.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < 1.5)) continue;
     // A broad, gentle bowl (Ypres's field) rarely meets the strict bank test;
     // it still holds the old pond's level, whose whole outline is buried.
-    const high = fillCrater(c, map, weatherRules.pondDepth, 0.1, true) ?? fillCrater(c, map, 0.16, 0.03);
-    if (!high) continue;
-    // From a puddle in the bottom of the bowl up to the brim.
-    out.push({
-      x: high.x, z: high.z, low: high.floor + 0.03, high: high.y,
-      radius: high.radius, reach: Math.max(...high.edge), edge: high.edge,
-    });
+    const pond = measurePond(c, map);
+    if (pond) out.push(pond);
   }
   pondCache.set(source, out);
   return out;
@@ -77,6 +103,15 @@ export const pondLevel = (pond: RainPond, flood: number) => pond.low + (pond.hig
 // shell hole has at the current flood. Drawn only (src/rain-view.ts): the
 // simulation's wading still follows the authored holes.
 export const freshPondRules = { fillSeconds: 150, cap: 24, minRadius: 1.2 };
+// Where a fresh crater's water stands once full: the strict bank test, else
+// a shallow pool in the bottom of a bowl that overlaps others (a shelled
+// trench or a crater field), kept only if its ground really holds it.
+export function measureFreshPond(c: Vec & { radius: number }, map: MapDefinition) {
+  const strict = fillCrater(c, map, weatherRules.pondDepth, 0.08, true);
+  const high = strict ?? fillCrater(c, map, 0.16, 0.03);
+  if (!high || (!strict && !pondHolds({ x: high.x, z: high.z, high: high.y, edge: high.edge }, map))) return undefined;
+  return { x: high.x, z: high.z, low: high.floor - 0.05, high: high.y, edge: high.edge };
+}
 export function freshPondLevel(pond: Pick<RainPond, "low" | "high">, age: number, flood: number) {
   const t = Math.max(0, Math.min(1, age / freshPondRules.fillSeconds));
   return pond.low + (pond.high - pond.low) * flood * t * (2 - t);
@@ -101,6 +136,15 @@ export function floodStrips(map: MapDefinition): FloodStrip[] {
   stripCache.set(source, out);
   return out;
 }
+// How much of the trench floor's water shows over ground at `ground`: all of
+// it on the flat floor (the walls hide what runs under them), none over a
+// shell hole blown into the floor. A hole fills as its own pond; the floor's
+// thin sheet must not span it as a lid with the hole showing underneath.
+export const trenchFloorWeight = (ground: number) => {
+  const below = weatherRules.trenchHigh - ground;
+  const t = Math.max(0, Math.min(1, (below - 0.07) / 0.1));
+  return 1 - t * t * (3 - 2 * t);
+};
 export const trenchWaterLevel = (flood: number) => weatherRules.trenchLow + (weatherRules.trenchHigh - weatherRules.trenchLow) * flood;
 const inStrip = (p: Vec, s: FloodStrip) => p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1;
 
@@ -261,13 +305,19 @@ export function puddleMaskPixels(size = 128) {
     for (let x = 0; x < size; x++) {
       const u = x / size, v = y / size;
       const n = lookNoise(u * 6, v * 6, 6) * 0.6 + lookNoise(u * 14, v * 14, 14) * 0.3 + lookNoise(u * 32, v * 32, 32) * 0.1;
-      out.set([255, 255, 255, Math.round(Math.max(0, Math.min(1, (n - 0.2) / 0.6)) * 255)], (y * size + x) * 4);
+      out.set([255, 255, 255, Math.round((puddleMaskFloor + (1 - puddleMaskFloor) * Math.max(0, Math.min(1, (n - 0.2) / 0.6))) * 255)], (y * size + x) * 4);
     }
   return out;
 }
+// The mask never quite reaches 0, so at full flood the whole floor passes a
+// small alpha test while the view's per-vertex floor weight (trenchFloorWeight,
+// multiplied in) still cuts the water away over shell holes.
+export const puddleMaskFloor = 0.12;
 // The alpha test that shows the floor's water at this flood: scattered pools
 // at the start, the whole floor awash by full flood.
-export const puddleThreshold = (flood: number) => Math.max(0, Math.min(1, 0.78 - flood * 0.82));
+// Never below 0.06, so a vertex weight under half still cuts the water.
+export const puddleThreshold = (flood: number) =>
+  Math.max(0.06, puddleMaskFloor + (1 - puddleMaskFloor) * Math.max(0, Math.min(1, 0.78 - flood * 0.82)) - 0.02);
 // Raindrops pocking standing water: many small dimples on a flat surface.
 // The view jumps its offset several times a second so the pocks flicker.
 export function rainRippleNormals(size = 128) {

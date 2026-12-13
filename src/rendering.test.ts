@@ -861,3 +861,16 @@ it("never hides a soldier's weapon with enabled", async () => {
   const source = readFileSync(new URL("./rendering.ts", import.meta.url), "utf8");
   expect(source.match(/\brifle\.enabled\s*=[^=]/g) ?? []).toEqual([]);
 });
+
+// A cascade drawn for where the camera looked a frame or three ago no longer
+// covers the edge of the view once it turns: walls there flickered.
+it("redraws a shadow cascade once the view has turned or moved away from it", async () => {
+  const { shadowCascadeStale, shadowCascadeDrift } = await import("./rendering");
+  const drawn = { x: 0, y: 1.6, z: 0, fx: 0, fy: 0, fz: -1 };
+  const turn = (deg: number) => ({ x: Math.sin(deg * Math.PI / 180), y: 0, z: -Math.cos(deg * Math.PI / 180) });
+  expect(shadowCascadeStale(undefined, drawn, turn(0))).toBe(true);
+  expect(shadowCascadeStale(drawn, { x: 0, y: 1.6, z: 0 }, turn(0))).toBe(false);
+  expect(shadowCascadeStale(drawn, { x: 0, y: 1.6, z: 0 }, turn(shadowCascadeDrift.degrees * 0.5))).toBe(false);
+  expect(shadowCascadeStale(drawn, { x: 0, y: 1.6, z: 0 }, turn(shadowCascadeDrift.degrees * 1.5))).toBe(true);
+  expect(shadowCascadeStale(drawn, { x: shadowCascadeDrift.metres * 1.5, y: 1.6, z: 0 }, turn(0))).toBe(true);
+});

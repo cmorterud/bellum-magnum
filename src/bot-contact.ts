@@ -12,6 +12,7 @@
 //
 // Cheap by design: no rays, no route searches; a squad's living members are
 // counted once a tick.
+import { lmgBrace } from "./lmg-handling";
 import { canLieDown } from "./crouch";
 import type { Command, Game, Soldier } from "./simulation";
 import { squadOf, squadRules, type Squad } from "./squads";
@@ -78,6 +79,10 @@ export function holdStance(g: Game, p: Soldier, c: Command, range: number) {
     (range >= contactRules.proneFrom || p.prone || p.weapon === "machineGun")
   )
     c.prone = true;
+  // A light machine gunner with a parapet or wall at chest height stands up
+  // to it and rests the gun there (src/lmg-handling.ts).
+  else if (p.weapon === "machineGun" && lmgBrace({ ...p, crouched: false, prone: false }, g.map) === "rested")
+    c.crouch = false;
   p.mode = c.prone ? "Firing prone" : "Holding the line";
 }
 

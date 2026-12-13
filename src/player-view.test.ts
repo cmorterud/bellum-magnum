@@ -46,6 +46,9 @@ describe("first-person sight and projectile alignment", () => {
           const t = (dot(plane) - dot(a)) / (dot(b) - dot(a));
           return t >= 0 && t < 1 ? t : 1;
         } };
+        // A light machine gun wanders even aimed (src/lmg-rules.ts): take
+        // the draw at the middle of its cone.
+        if (weapon === "machineGun") g.random = () => 0;
         g.fire(p);
         const shot = g.projectiles[0];
         expect(shot).toBeDefined();

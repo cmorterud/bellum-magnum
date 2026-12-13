@@ -26,6 +26,9 @@
 //   --quality high     low | medium | high
 //   --size 1600x900    browser window size
 //   --query shafts=1   extra page options (URL query) for every scenario, e.g. a feature switch
+//   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
+//                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
+//                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1
 //   --uncapped         turn off vsync and the frame-rate limit, to see headroom past the display rate
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
 //   --no-build         reuse dist-profile/ from the last run
@@ -54,7 +57,13 @@ const seconds=Number(option('--seconds',60)),traceSeconds=Math.min(Number(option
 const quality=option('--quality','high');
 const [width,height]=option('--size','1600x900').split('x').map(Number);
 if(!(seconds>0)||!(traceSeconds>=0)||!['low','medium','high'].includes(quality)||!(width>0&&height>0))throw Error('Bad option: see --help');
-const scenarios=option('--map','spring-offensive,verdun,night-raid').split(',').map(s=>{const [map,team]=s.trim().split('@');return {map,teamSize:team?Number(team):undefined,key:team?`${map}@${team}`:map};});
+const baseScenarios=option('--map','spring-offensive,verdun,night-raid').split(',').map(s=>{const [map,team]=s.trim().split('@');return {map,teamSize:team?Number(team):undefined,key:team?`${map}@${team}`:map};});
+// --ab "minimap=0;hud=0": each scenario plays as it ships (A) and with each
+// variant's extra page options, in mirrored order (A B1 B2 B2 B1 A) so a laptop
+// warming up over the runs weighs on both sides alike. The report adds an A/B
+// table: FPS, frame p95 and the frame-time breakdown per variant.
+const abVariants=option('--ab')?[{label:'as shipped',query:{}},...option('--ab').split(';').filter(Boolean).map(q=>({label:q,query:Object.fromEntries(new URLSearchParams(q))}))]:null;
+const scenarios=abVariants?baseScenarios.flatMap(s=>[...abVariants,...[...abVariants].reverse()].map((v,i)=>({...s,base:s.key,variant:v.label,query:v.query,key:`${s.key} [${v.label}] ${i<abVariants.length?1:2}`}))):baseScenarios;
 const sitePath='/sector-control/',root=resolve(dirname(new URL(import.meta.url).pathname),'..'),dist=join(root,'dist-profile');
 const chromePath=process.env.CHROME_PATH??(platform()==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':'chromium');
 const stamp=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
@@ -212,8 +221,8 @@ function frameStats(rows,col){
 async function run(s){
  log(`${s.key}: loading`);
  errors=[];
- const dir=join(out,s.key.replace('@','-'));await mkdir(dir,{recursive:true});
- const q=new URLSearchParams({map:s.map,autoplay:'',perf:'',profile:'',view:'first',quality,record:'1',duration:String(Math.max(600,seconds+60)),...(s.teamSize?{teamSize:String(s.teamSize)}:{}),...extraQuery});
+ const dir=join(out,s.key.replace('@','-').replace(/[^\w.-]+/g,'-').replace(/-+$/,''));await mkdir(dir,{recursive:true});
+ const q=new URLSearchParams({map:s.map,autoplay:'',perf:'',profile:'',view:'first',quality,record:'1',duration:String(Math.max(600,seconds+60)),...(s.teamSize?{teamSize:String(s.teamSize)}:{}),...extraQuery,...(s.query??{})});
  const navStart=Date.now();
  await page.send('Page.navigate',{url:base+'?'+q});
  await until(`document.querySelector('#primary')?.disabled===false`,300000);
@@ -249,7 +258,7 @@ async function run(s){
  const stalls=play.map(r=>({atSecond:r1((r[c.t]-t0)/1000),tick:r[c.tick],frameMs:r1(r[c.intervalMs])})).sort((a,b)=>b.frameMs-a.frameMs).slice(0,8);
  const linked=play.length?play.at(-1)[c.shadersLinked]-play[0][c.shadersLinked]:0;
  const stages=Object.fromEntries(Object.entries(perf.stages??{}).map(([k,v])=>[k,{mean:r1(v.averageMs),p95:r1(v.p95Ms),max:r1(v.maxMs)}]));
- const result={key:s.key,map:s.map,teamSize:scene?Math.round(scene.soldiers/2):s.teamSize,webgl:info,
+ const result={key:s.key,base:s.base,variant:s.variant,map:s.map,teamSize:scene?Math.round(scene.soldiers/2):s.teamSize,webgl:info,
   load:{beginReadyMs:readyMs,warmUpDoneMs:warmUpMs,longTasks:loadLong.tasks.length,longTaskMs:Math.round(loadLong.tasks.reduce((a,t)=>a+t.ms,0)),longestTaskMs:Math.round(Math.max(0,...loadLong.tasks.map(t=>t.ms))),clickToFirstTickMs:r1(perf.startToFirstTickMs)},
   all:frameStats(play,columns),opening:traceSeconds>0?frameStats(play.filter(r=>r[c.t]<cut),columns):null,steady:frameStats(play.filter(r=>r[c.t]>=(traceSeconds>0?cut:t0+10000)),columns),
   worstFrames:stalls,shaderPrograms:{createdDuringPlay:(shaders??[]).map(x=>({atSecond:r1((x.t-t0)/1000),name:x.name})),linkedDuringPlay:linked,compileMs:r1(play.length?play.at(-1)[c.shaderCompileMs]-play[0][c.shaderCompileMs]:0)},
@@ -285,6 +294,13 @@ function markdown(results,before){
   for(const r of results){const b=before.results?.find(x=>x.key===r.key);if(!b)continue;const ch=(x,y,k=1)=>x==null||y==null?'–':`${r1(y*k)} → ${r1(x*k)} (${x-y>=0?'+':''}${r1((x-y)*k)})`;
    L.push(`| ${r.key} | ${ch(r.all?.fps,b.all?.fps)} | ${ch(r.all?.frameMs?.p95,b.all?.frameMs?.p95)} | ${ch(r.all?.gpuMs?.p50,b.all?.gpuMs?.p50)} | ${ch(r.all?.drawCalls?.mean,b.all?.drawCalls?.mean)} | ${ch(r.load.beginReadyMs,b.load.beginReadyMs,1/1000)} |`);}
  }
+ if(abVariants){
+  const mean=v=>{const x=v.filter(n=>Number.isFinite(n));return x.length?r1(x.reduce((a,b)=>a+b,0)/x.length):null;};
+  const row=(r,re)=>r.trace?.pipeline?.rows?.find(x=>re.test(x.label))?.msPerFrame;
+  L.push('','## A/B (mirrored runs, mean of both)','','| Scenario | Variant | FPS | Frame p95 ms | GPU timer p50 ms | Game frame JS ms | Chrome waits for GPU ms | Runs (FPS) |','|---|---|---|---|---|---|---|---|');
+  for(const base of [...new Set(results.map(r=>r.base))])for(const v of abVariants){const rs=results.filter(r=>r.base===base&&r.variant===v.label);if(!rs.length)continue;
+   L.push(`| ${base} | ${v.label} | ${fmt(mean(rs.map(r=>r.all?.fps)))} | ${fmt(mean(rs.map(r=>r.all?.frameMs?.p95)))} | ${fmt(mean(rs.map(r=>r.all?.gpuMs?.p50)))} | ${fmt(mean(rs.map(r=>row(r,/animation frame/))))} | ${fmt(mean(rs.map(r=>row(r,/waits for the GPU/))))} | ${rs.map(r=>r.all?.fps).join(', ')} |`);}
+ }
  for(const r of results){
   L.push('',`## ${r.key}`,'',`${r.scene?`${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances. `:''}Events: ${Object.entries(r.events??{}).filter(([k])=>!/navigation/.test(k)).map(([k,v])=>`${k} ${v}`).join(', ')||'none'}.`,'');
   L.push('| Window | FPS | Frame ms p50 / p95 / p99 / max | GPU ms p50 / p95 / max | Draw calls p50 / p95 | Shadow draws p50 | Scene scale % p50 / mean |','|---|---|---|---|---|---|---|');
@@ -319,7 +335,7 @@ try{
 const ok=results.filter(r=>!r.failed);
 let commit;try{commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();}catch{}
 await writeFile(join(out,'system.json'),JSON.stringify(system,null,1));
-await writeFile(join(out,'summary.json'),JSON.stringify({system,commit,options:{seconds,traceSeconds,quality,uncapped,headless,rush,query:extraQuery,window:[width,height]},results},null,1));
+await writeFile(join(out,'summary.json'),JSON.stringify({system,commit,options:{seconds,traceSeconds,quality,uncapped,headless,rush,query:extraQuery,ab:option('--ab')??null,window:[width,height]},results},null,1));
 await writeFile(join(out,'summary.md'),markdown(ok,before)+results.filter(r=>r.failed).map(r=>`\n## ${r.key}: FAILED\n\n${r.failed}\n`).join(''));
 let zip=`${out}.zip`;
 try{execFileSync('zip',['-qr',zip,basename(out)],{cwd:dirname(out)});}

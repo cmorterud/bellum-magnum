@@ -73,6 +73,7 @@ import { controlHints, type HintSituation } from "./control-hints";
 import { forwardMenuWheel } from "./menu-wheel";
 import { EscapePause } from "./escape-pause";
 import { sighted } from "./player-view";
+import { lmgBrace } from "./lmg-handling";
 import { spreadRingRadius } from "./spread-reticle";
 import { deploymentPoints } from "./deployment";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -157,6 +158,18 @@ const battleSidebar = document.createElement("aside");
 battleSidebar.className = "battle-sidebar";
 battleSidebar.hidden = true;
 battleSidebar.innerHTML = '<div id="minimap" role="img" aria-label="Battlefield minimap, turned to the way you face"></div><ol id="kill-feed" aria-label="Kill feed"></ol>';
+// Profiling switches (npm run profile -- --ab ...): ?minimap=0 hides the
+// turning minimap, ?minimap=round puts back the round clip-path frame,
+// ?minimap=layer the rotor's own composited layer, ?hud=0
+// hides every page layer over the 3D view. They isolate what the page's own
+// layers cost the frame; normal play never sets them.
+{
+  const look = new URLSearchParams(location.search);
+  if (look.get("minimap") === "0") document.documentElement.classList.add("profile-no-minimap");
+  if (look.get("minimap") === "round") document.documentElement.classList.add("profile-round-minimap");
+  if (look.get("minimap") === "layer") document.documentElement.classList.add("profile-layer-minimap");
+  if (look.get("hud") === "0") document.documentElement.classList.add("profile-no-hud");
+}
 const killNotice = document.createElement("div");
 killNotice.className = "kill-notice";
 killNotice.setAttribute("role", "status");
@@ -2157,7 +2170,7 @@ function hud(now: number) {
   el("reticle").classList.toggle("hidden", sighted(p, game.tick, true) && !scoped(p) && !periscopeView);
   el("reticle").classList.toggle("melee-reach", !!meleeTarget);
   const ring = el("spread-ring"), ringRadius = paused || tacticalMap.open || renderer.deathView ? 0 :
-    Math.round(spreadRingRadius(p, game.tick, renderer.camera.camera!.fov, innerHeight, true));
+    Math.round(spreadRingRadius(p, game.tick, renderer.camera.camera!.fov, innerHeight, true, p.weapon === "machineGun" ? lmgBrace(p, game.map) : undefined));
   ring.classList.toggle("hidden", !ringRadius);
   if (ringRadius && ring.style.getPropertyValue("--r") !== `${ringRadius}px`) ring.style.setProperty("--r", `${ringRadius}px`);
   // Your side's score sits on the left in blue, the enemy's on the right in red.

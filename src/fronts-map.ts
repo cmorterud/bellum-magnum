@@ -6,7 +6,7 @@
 // The geography is generated (tools/fronts-geography.mjs); everything here is
 // static data, so the drawing is built as markup and only the links taken
 // from the page's battlefield cards are set as attributes.
-import { battlefieldInfo } from "./battlefield-info";
+import { battlefieldInfo, teamSizeLine } from "./battlefield-info";
 import { battleModes } from "./battlefields";
 import { eastLand, eastSheet, westBorders, westLand, westRivers, westSheet, type FrontsSheet } from "./fronts-geography";
 import type { MapDefinition } from "./map";
@@ -245,8 +245,7 @@ export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
     dossier.querySelector(".fronts-dossier-setting")!.textContent = info?.factions ?? "";
     const modes = dossier.querySelector(".fronts-dossier-modes")!;
     modes.replaceChildren(...modeNames(map).map(name => Object.assign(document.createElement("li"), { textContent: name })));
-    const size = map.id === "training" ? "" : `${map.defaultTeamSize} a side. `;
-    dossier.querySelector(".fronts-dossier-text")!.textContent = `${size}${info?.description ?? ""}`;
+    dossier.querySelector(".fronts-dossier-text")!.textContent = `${teamSizeLine(map)}${info?.description ?? ""}`;
     dossier.classList.toggle("current", entry.current);
     if (entry.href) { go.href = entry.href; go.textContent = "Fight here →"; go.removeAttribute("role"); }
     else { go.href = "#deploy-sheet"; go.textContent = "Deploy →"; go.setAttribute("role", "button"); }

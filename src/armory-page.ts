@@ -7,6 +7,7 @@ import {
   armoryFactions, issuedTo, gameRateOfFire, gameMuzzleVelocity, reloadDuration, weaponTicksPerSecond, hitZones, roleLabels, shotsToKill, tankHits, timeToKill,
   weaponStats, type HitZone, type WeaponStats,
 } from "./weapon-stats";
+import { lmgRules } from "./lmg-rules";
 import { mortarExplosionProfile, mortarRules, mortarStats, type MortarStats } from "./mortar-stats";
 
 type Tab = FactionId | "compare";
@@ -57,6 +58,7 @@ function card(w: WeaponStats) {
       <div><dt>Reload</dt><dd>${seconds(reloadDuration(w) / weaponTicksPerSecond)}</dd></div>
       <div><dt>Rate of fire</dt><dd>${Number(gameRateOfFire(w).toFixed(2))}<small> rounds/min in game${low === undefined ? "" : ` · ${low === high ? low : `${low}–${high}`} historical`}</small></dd></div>
       <div><dt>Muzzle velocity</dt><dd>${gameMuzzleVelocity(w)} m/s<small> in game · ${w.historical.muzzleVelocity} m/s ${reference}</small></dd></div>
+      ${w.role === "machineGun" ? `<div><dt>Aimed spread</dt><dd>±${(lmgRules.unbracedAimed * 30).toFixed(1)} m<small> at 30 m held standing · ±${(lmgRules.bracedAimed * 30).toFixed(1)} m prone or rested on cover · ±${(lmgRules.moving * 30).toFixed(1)} m moving</small></dd></div>` : ""}
     </dl>
     ${armourStats(w)}
     <p class="summary">${escape(w.summary)}</p>
