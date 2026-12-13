@@ -1,3 +1,4 @@
+import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { build, defaultClientConditions, defineConfig, type Plugin, type ResolvedConfig } from "vite";
 import { buildVersion } from "./tools/build-version";
@@ -5,15 +6,16 @@ import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
 
-// Two pages: the game and the Armory weapon reference. The map guide is a
-// third, built in its own pass (mapGuideBuild below).
+// Two pages: the game and the Armory weapon reference. The map guide and the
+// map editor are built in their own pass (mapGuideBuild below).
 // SECTOR_PROFILE_BUILD=1 (npm run profile) links PlayCanvas's profiler build,
 // which counts draw calls by kind, triangles, shadow/cull/sort time per frame.
 const profileBuild = process.env.SECTOR_PROFILE_BUILD === "1";
 // The landing page's despatches: the latest release stamps, read once here.
-// The map guide (map-guide/index.html) reads every battlefield, so built
-// beside the game it would split the game's code into different shared
-// chunks. It gets its own build into the same folder, after the game's.
+// The map guide (map-guide/index.html) and the map editor
+// (map-editor/index.html) read every battlefield, so built beside the game
+// they would split the game's code into different shared chunks. They get
+// their own build into the same folder, after the game's.
 function mapGuideBuild(define: Record<string, string>): Plugin {
   let config: ResolvedConfig;
   return {
@@ -24,7 +26,33 @@ function mapGuideBuild(define: Record<string, string>): Plugin {
       await build({
         configFile: false, root: config.root, base: config.base, publicDir: false, logLevel: "warn", define,
         plugins: [seoPlugin(), physicsHeapPlugin()],
-        build: { outDir: config.build.outDir, emptyOutDir: false, rollupOptions: { input: { mapGuide: resolve(__dirname, "map-guide/index.html") } } },
+        build: { outDir: config.build.outDir, emptyOutDir: false, rollupOptions: { input: { mapGuide: resolve(__dirname, "map-guide/index.html"), mapEditor: resolve(__dirname, "map-editor/index.html") } } },
+      });
+    },
+  };
+}
+
+// npm run editor: the map editor's Save writes the layout file straight into
+// this checkout (src/layouts/<id>.json). Dev server only.
+function mapLayoutSave(): Plugin {
+  return {
+    name: "map-layout-save",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__map-layout", (req, res) => {
+        if (req.method !== "POST") { res.statusCode = 405; res.end(); return; }
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; if (body.length > 1 << 20) req.destroy(); });
+        req.on("end", () => {
+          try {
+            const { map, text } = JSON.parse(body) as { map: string; text: string };
+            const file = resolve(__dirname, "src/layouts", `${map}.json`);
+            if (!/^[a-z][a-z-]*$/.test(map) || !existsSync(file)) throw Error(`No layout file for ${map}`);
+            if ((JSON.parse(text) as { map?: string }).map !== map) throw Error("The file is for another map");
+            writeFileSync(file, text);
+            res.end("saved");
+          } catch (e) { res.statusCode = 400; res.end(String(e)); }
+        });
       });
     },
   };
@@ -34,7 +62,7 @@ export default defineConfig(async () => {
   const define = { __BUILD_VERSION__: JSON.stringify(buildVersion()), __DESPATCHES__: JSON.stringify(await readDespatches()) };
   return {
   ...(profileBuild ? { resolve: { conditions: ["profiler", ...defaultClientConditions] } } : {}),
-  plugins: [seoPlugin(), physicsHeapPlugin(), mapGuideBuild(define)],
+  plugins: [seoPlugin(), physicsHeapPlugin(), mapGuideBuild(define), mapLayoutSave()],
   define,
   build: {
     rollupOptions: {

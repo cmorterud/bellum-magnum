@@ -14,7 +14,8 @@ const patchFor = (map: MapDefinition, mode: ModePatch): Partial<Record<MapDefini
   ({ [map.id]: { version: 1, map: map.id, modes: { [patchMode(map)]: mode } } });
 
 describe("committed layout patches", () => {
-  it("are each registered under their map's id", () => {
+  it("exist for every battlefield, each registered under its map's id", () => {
+    expect(battlefields.map((b) => b.id).sort()).toEqual(Object.keys(layoutPatches).sort());
     const files = readdirSync(new URL("./layouts/", import.meta.url)).filter((f) => f.endsWith(".json"));
     expect(files.map((f) => f.replace(/\.json$/, "")).sort()).toEqual(Object.keys(layoutPatches).sort());
     for (const [id, patch] of Object.entries(layoutPatches)) {
