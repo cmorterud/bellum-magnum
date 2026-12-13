@@ -9,9 +9,9 @@ import { emplacementRules, emplacementWeapon, gunAim, kitOwns, mountedGun, nearb
 import { applyCoopDestruction, applyCoopSnapshot, CoopClient } from "./coop/client";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
-import { isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
-import { runSquadBoard, squadBoardHTML } from "./coop/squad-board";
-import { coopProtocol, coopSeats, coopSetup, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
+import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
+import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
+import { coopMapIds, coopProtocol, coopSeats, coopSetup, readDifficulty, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
 import { CoopVoices } from "./coop/salute";
@@ -59,7 +59,7 @@ import { armiesHTML, armyFor, startArmies } from "./armies";
 import { LandingShowcase, showcaseRefusal } from "./showcase";
 import { MatchIntro, facingYaw, fortPlanSVG, introRules, introText, introTitleHTML, planIntro, standToSeconds, type IntroHome } from "./match-intro";
 import { arrangeLandingPage } from "./landing-page";
-import { heroPitch, lastMapKey } from "./landing-shell";
+import { heroCoopHTML, heroPitch, lastMapKey } from "./landing-shell";
 import { prepareMap } from "./lazy-map";
 import { LandingSoundscape } from "./landing-sound";
 import "@fontsource/cinzel/latin-400.css";
@@ -415,7 +415,7 @@ function saveNetProfile(reason: string) {
   const seat = coopClient?.seat ?? (started ? game.localPlayerId : 0);
   const file = netProfile.finish({
     build: buildVersionLabel(), protocol: coopProtocol, seat: seat === 1 ? 1 : 0,
-    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide()),
+    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty),
     teamSize: coopRoomTeamSize, quality: drawingOff ? `${activeQuality()} (drawing off)` : activeQuality(),
   }, battlePerformance.summary());
   battlePerformance.enabled = perfAlwaysOn;
@@ -630,12 +630,20 @@ function menu(
   const landing = !started && action === start && !coopMode && !training;
   const beginButton = renderer || action !== start ? `<button id="primary">${button} <span>→</span></button>` : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
   el("menu").innerHTML =
-    `<section class="panel briefing${landing ? " landing-page" : ""}" style="--hero:url('${publicAsset(`previews/${map.id}.jpg`)}')">${landing ? landingHeroHTML(subtitle, facts) : `<div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML()}</div></div></div>`}${landing ? landingClipsHTML() + armiesHTML(armyFor(map, playerSide())) : ""}${training ? "" : warOfficeHTML(tallyAdded)}${landing && warOfficeBoard ? squadBoardHTML(raiseSquadHref()) : ""}${extra}${training?trainingMenu(training,started):""}${started ? "" : sideChoiceHTML()}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${qualityLabel(autoQuality.quality)}${autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div>${landing ? aboutGameHTML() : ""}<div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
+    `<section class="panel briefing${landing ? " landing-page" : ""}" style="--hero:url('${publicAsset(`previews/${map.id}.jpg`)}')">${landing ? landingHeroHTML(subtitle, facts) : `<div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML()}</div></div></div>`}${landing ? landingClipsHTML() + armiesHTML(armyFor(map, playerSide())) : ""}${training ? "" : warOfficeHTML(tallyAdded)}${landing && coopEndpoint ? coopHubHTML(coopHubOptions()) : ""}${extra}${training?trainingMenu(training,started):""}${started ? "" : sideChoiceHTML()}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${qualityLabel(autoQuality.quality)}${autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div>${landing ? aboutGameHTML() : ""}<div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
   el("menu").classList.toggle("landing", landing);
   if (landing) { startFeatureRows(el("menu"), battlefieldReady); startArmies(el("menu"), battlefieldReady); }
   if (!training && warOfficeBoard) runWarOffice(document, warOffice);
   stopSquadBoard?.();
-  if (landing && warOfficeBoard && coopEndpoint) stopSquadBoard = runSquadBoard(el("menu"), coopEndpoint, squadNames);
+  if (landing && coopEndpoint) {
+    bindCoopHub(el("menu"), coopHubMaps(), {
+      link: (id, side, level) => squadLink(location.pathname, hubSquadRoom, id, side, level),
+      chose: ({ difficulty: level, open }) => {
+        try { localStorage.setItem(squadOpenKey, open ? "1" : "0"); localStorage.setItem("sector-control-difficulty", level); } catch { /* this visit only */ }
+      },
+    });
+    if (warOfficeBoard) stopSquadBoard = runSquadBoard(el("menu"), coopEndpoint, squadNames, countOpenSquads);
+  }
   // The orders follow the choices.
   const orders = el("menu").querySelector(".panel > .brief");
   if (orders) el("menu").querySelector(".match-setup")!.after(orders);
@@ -703,16 +711,19 @@ function menu(
     if (game) game.selectLoadout(game.localPlayer, chosenLoadout);
     try { localStorage.setItem(loadoutStorageKey, chosenLoadout); } catch { /* per-viewer convenience only */ }
   };
-  if (bots && !coopMode) {
-    const skill = document.createElement("div"); skill.className = "loadout-choice";
-    skill.innerHTML = `<label>Bot difficulty <select id="difficulty"><option value="recruit">Recruit · slower, looser, fewer grenades</option><option value="regular">Regular</option><option value="veteran">Veteran · quicker, sharper, more grenades</option></select></label><small>Both teams' soldiers: reaction, aim, grenades and squad coordination</small>`;
+  // In co-op the room's first soldier sets it for the whole squad; anyone
+  // joining a room that already has one sees it fixed (followCoopRoom).
+  if (bots && (!coopMode || !started)) {
+    const skill = document.createElement("div"); skill.className = "loadout-choice difficulty-choice";
+    skill.innerHTML = `<label>Bot difficulty <select id="difficulty">${difficultyOptionsHTML()}</select></label><small id="difficulty-note">${coopMode ? "Set by the first soldier in the squad, for every bot in both armies" : "Both teams' soldiers: reaction, aim, grenades and squad coordination"}</small>`;
     el("match-options").append(skill);
     const pick = el("difficulty") as HTMLSelectElement; pick.value = difficulty;
     pick.onchange = () => {
       difficulty = pick.value as Difficulty;
       try { localStorage.setItem("sector-control-difficulty", difficulty); } catch { /* per-viewer convenience only */ }
-      if (game) Object.assign(game.botSettings, botSettingsFor(game.map, difficulty));
+      if (game && !coopMode) Object.assign(game.botSettings, botSettingsFor(game.map, difficulty));
     };
+    if (coopRoomDifficulty) fixCoopDifficulty(coopRoomDifficulty);
   }
   }
   updateBriefControls();
@@ -1030,13 +1041,29 @@ function followCoopRoom(room: string) {
   let url: URL;
   try { url = new URL(`/coop/${room}/setup`, coopEndpoint); } catch { return; }
   void fetch(url, { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(answer => {
-    const setup = answer?.setup as { map?: string; side?: string } | null | undefined;
+    const setup = answer?.setup as { map?: string; side?: string; difficulty?: string } | null | undefined;
     if (started || coopClient || !setup || !coopMapFor(setup.map)) return;
+    fixCoopDifficulty(readDifficulty(setup.difficulty));
     if (setup.map === map.id && (setup.side ?? "blue") === playerSide()) return;
     openCoopSetup(setup.map!, setup.side === "red" ? "red" : "blue",
       setup.map === map.id ? "Your teammate picked the other side. Joining them…"
         : `Your teammate is fighting at ${coopMapFor(setup.map)!.name}. Opening that battlefield…`);
   }).catch(() => { /* the join still checks */ });
+}
+// A room that already has soldiers fights at the difficulty its first one chose.
+let coopRoomDifficulty: Difficulty | undefined;
+function fixCoopDifficulty(room: Difficulty) {
+  coopRoomDifficulty = room;
+  difficulty = room;
+  const pick = document.getElementById("difficulty") as HTMLSelectElement | null;
+  if (!pick) return;
+  pick.value = room;
+  pick.disabled = true;
+  const note = document.getElementById("difficulty-note");
+  if (note) note.textContent = `This squad fights at ${difficultyNames[room]}, chosen by its first soldier`;
+}
+function difficultyOptionsHTML() {
+  return difficulties.map(d => `<option value="${d}">${difficultyNames[d]}${difficultyHints[d] ? ` · ${difficultyHints[d]}` : ""}</option>`).join("");
 }
 function openCoopSetup(mapId: string, side: "blue" | "red", message: string) {
   const status = document.getElementById("coop-status");
@@ -1219,7 +1246,7 @@ function joinCoop() {
         "Reload the invite link to join a new round.", "Return to briefing", () => location.reload());
       el("menu").querySelector("p")!.textContent = message;
     },
-  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide()),
+  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty),
   isSquadRoom(coopRoom) && ((document.getElementById("squad-open") as HTMLInputElement | null)?.checked ?? squadOpen()));
   coopClient = client;
 }
@@ -1403,8 +1430,26 @@ function raiseSquadHref() {
   const battlefield = coopMapFor(map.id) ?? defaultCoopMap;
   return squadLink(location.pathname, newSquadRoom(), battlefield.id, playerSide());
 }
-function squadLinkHTML() {
-  if (coopMode || !coopEndpoint || map.id === "training") return "";
+// The landing's co-op hub (src/coop/squad-board.ts): every co-op battlefield,
+// with each side's army, raised as one fresh squad name per page.
+const hubSquadRoom = newSquadRoom();
+function coopHubMaps(): CoopHubMap[] {
+  return coopMapIds.flatMap(id => {
+    const battlefield = coopMapFor(id);
+    return battlefield ? [{ id, name: battlefield.name, preview: publicAsset(`previews/${id}.jpg`),
+      sides: { blue: factions[factionFor(battlefield, "blue")].name, red: factions[factionFor(battlefield, "red")].name } }] : [];
+  });
+}
+function coopHubOptions() {
+  return { maps: coopHubMaps(), map: (coopMapFor(map.id) ?? defaultCoopMap).id, side: playerSide(), difficulty, board: warOfficeBoard, open: squadOpen() };
+}
+// The hero's Co-op button says how many squads have room right now.
+function countOpenSquads(open: number) {
+  const count = document.getElementById("hero-coop-count");
+  if (count) count.textContent = open ? `${open} open squad${open === 1 ? "" : "s"} now` : "Raise a squad with friends";
+}
+function squadLinkHTML(landing = false) {
+  if (landing || coopMode || !coopEndpoint || map.id === "training") return "";
   return `<a class="secondary squad-link" href="${raiseSquadHref()}" title="Play this battle with up to three friends">Raise a co-op squad</a>`;
 }
 function squadNames(listing: SquadListing) {
@@ -1423,8 +1468,8 @@ function trainingLink() {
   if (map.id === "training" || coopMode) return "";
   return `<a class="secondary training-link${trained ? "" : " recommended"}" href="?map=training">${trained ? "Training Grounds" : "New here? Start in the Training Grounds"}</a>`;
 }
-function heroLinksHTML() {
-  return `${trainingLink()}${squadLinkHTML()}<a class="secondary armory-link" href="armory/" target="_blank" rel="noopener">Armory</a>`;
+function heroLinksHTML(landing = false) {
+  return `${trainingLink()}${squadLinkHTML(landing)}<a class="secondary armory-link" href="armory/" target="_blank" rel="noopener">Armory</a>`;
 }
 // The landing page's first screen: the name, what the game is, one button to
 // deploy, and the battlefield itself fighting behind it (src/showcase.ts).
@@ -1437,7 +1482,7 @@ function landingHeroHTML(subtitle: string, facts: string) {
     <div class="hero-text">
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
       <div class="hero-pitch">${heroPitch}</div>
-      <div class="hero-actions"><button type="button" class="hero-deploy" id="hero-deploy" disabled>Preparing battlefield…</button><div class="hero-links">${heroLinksHTML()}</div></div>
+      <div class="hero-actions"><button type="button" class="hero-deploy" id="hero-deploy" disabled>Preparing battlefield…</button>${coopEndpoint ? heroCoopHTML() : ""}<div class="hero-links">${heroLinksHTML(true)}</div></div>
     </div>
     <aside class="hero-now" aria-label="Your battlefield">
       <div class="eyebrow">${returningSoldier ? "WHERE YOU LEFT OFF" : "YOUR BATTLEFIELD"}</div>
@@ -1515,6 +1560,8 @@ function wireLandingHero() {
     primary = document.getElementById("primary") as HTMLButtonElement | null;
   if (!panel || !hero || !deploy || !primary) return;
   const page = arrangeLandingPage(panel, { returning: returningSoldier, battlefieldName: map.name, monogram: publicAsset("favicon.svg"), kitName: () => loadoutPicker?.selected?.name });
+  // bellummagnum.com/#coop opens on the co-op hub: the page to share for co-op.
+  if (location.hash === "#coop") requestAnimationFrame(() => panel.querySelector("#coop")?.scrollIntoView({ block: "start" }));
   // A returning soldier carries on with one click as the kit they chose last;
   // anyone else opens the deploy sheet to choose a side and kit first.
   const carryOn = returningSoldier && !panel.classList.contains("phone");

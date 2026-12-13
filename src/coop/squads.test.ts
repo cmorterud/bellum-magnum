@@ -47,7 +47,7 @@ describe("open co-op squads", () => {
 });
 
 import { openSquads, readListing, readSquadList, squadListingMs } from "./squads";
-import { readClientMessage } from "./protocol";
+import { coopSetup, readClientMessage } from "./protocol";
 
 describe("the quick-join list", () => {
   const now = 1_000_000;
@@ -87,5 +87,27 @@ describe("the quick-join list", () => {
 describe("Start now", () => {
   it("reads a waiting player's start request", () => {
     expect(readClientMessage(JSON.stringify({ type: "start" }))).toEqual({ type: "start" });
+  });
+});
+
+describe("co-op bot difficulty", () => {
+  const join = (setup: object) => readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman", setup }));
+  it("carries the first soldier's choice in the room setup, Regular when missing or unknown", () => {
+    const pick = (setup: object) => { const message = join(setup); return message && "setup" in message ? message.setup.difficulty : undefined; };
+    expect(pick({ map: "verdun", difficulty: "veteran" })).toBe("veteran");
+    expect(pick({ map: "verdun", difficulty: "recruit" })).toBe("recruit");
+    expect(pick({ map: "verdun" })).toBe("regular");
+    expect(pick({ map: "verdun", difficulty: "godlike" })).toBe("regular");
+    expect(coopSetup("verdun", false, false, "red", "veteran").difficulty).toBe("veteran");
+  });
+
+  it("puts it on the squad link and the open squads list", () => {
+    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit")).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit");
+    const listing = { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "waiting" } as const;
+    expect(readListing({ ...listing, difficulty: "veteran" })?.difficulty).toBe("veteran");
+    expect(readListing({ ...listing, difficulty: "nonsense" })).not.toHaveProperty("difficulty");
+    const now = 1e6;
+    expect(openSquads([{ ...listing, difficulty: "recruit", updated: now }], 4, now)[0].difficulty).toBe("recruit");
+    expect(openSquads([{ ...listing, difficulty: null as never, updated: now }], 4, now)[0]).not.toHaveProperty("difficulty");
   });
 });

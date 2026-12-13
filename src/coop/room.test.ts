@@ -323,7 +323,7 @@ it("puts both seats on the side the room's first player picked, on the server an
     setup: { map: "trenches", side: "red" } })) as { setup: unknown }).setup).toMatchObject({ map: "trenches", side: "red" });
   expect((readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman",
     setup: { map: "trenches", side: "green" } })) as { setup: unknown }).setup).toMatchObject({ side: "blue" });
-  const room = new CoopRoom(["rifleman", "marksman"], 480, { map: "fort-vaux", tanks: false, rain: false, side: "red" });
+  const room = new CoopRoom(["rifleman", "marksman"], 480, { map: "fort-vaux", tanks: false, rain: false, side: "red", difficulty: "regular" });
   const [host, guest] = room.game.players;
   expect([host.team, guest.team]).toEqual(["red", "red"]);
   expect([host.faction, guest.faction]).toEqual(["german", "german"]);
@@ -459,4 +459,10 @@ it("holds a round for the match intro and tells every player when it ends", () =
   room.input(0, { type: "input", sequence: 999, command: { ...idle(), x: -1 } }, t);
   room.step(t);
   expect(first.x).toBeLessThan(start);
+});
+
+it("fights its bots at the difficulty the room was set up with", () => {
+  const veteran = new CoopRoom(["rifleman", null], 30, coopSetup("fort-vaux", false, false, "blue", "veteran"));
+  expect(veteran.game.botSettings.difficulty).toBe("veteran");
+  expect(new CoopRoom(["rifleman", null], 30).game.botSettings.difficulty).toBe("regular");
 });
