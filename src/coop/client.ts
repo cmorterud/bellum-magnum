@@ -459,12 +459,6 @@ export class CoopClient {
   predict(game: Game, yaw: number, pitch: number, firstPerson: boolean, fraction = 1, now = performance.now()): Soldier | undefined {
     const base = game.localPlayer;
     this.drawn = undefined;
-    // Mid-climb the server's path is drawn as it comes, but the eye answers
-    // the mouse at once (held within the climb's look limit).
-    if (base.hp > 0 && base.mantle && !base.downed) {
-      this.predicted = undefined;
-      return { ...base, yaw: mantleLook(base.mantle, yaw), pitch, command: { ...base.command, firstPerson } };
-    }
     // At a machine gun or mortar the gun is laid by the mouse at once; the
     // server's copy trails it by the round trip. In a tank the eye and the
     // aim point follow the mouse while the hull goes as the server drives it.
@@ -509,7 +503,9 @@ export class CoopClient {
     const t = Math.max(0, Math.min(1, fraction));
     // The weapon kicks and the view climbs from the shots this page showed;
     // the server's copy of them is a round trip late.
-    const drawn: Soldier = { ...player, yaw, pitch, command: { ...player.command, firstPerson }, ...this.fire.recoil, lastShotAt: this.fire.lastShotAt };
+    // Mid-climb the eye answers the mouse at once, held within the climb's look limit.
+    const look = player.mantle ? mantleLook(player.mantle, yaw) : yaw;
+    const drawn: Soldier = { ...player, yaw: look, pitch, command: { ...player.command, firstPerson }, ...this.fire.recoil, lastShotAt: this.fire.lastShotAt };
     drawn.x = before.x + (player.x - before.x) * t + correction.x;
     drawn.y = before.y + (player.y - before.y) * t + correction.y;
     drawn.z = before.z + (player.z - before.z) * t + correction.z;
@@ -524,6 +520,7 @@ export class CoopClient {
     // A hop or fall in flight is stepped in place; the copy it came from keeps its own.
     if (soldier.hop) soldier.hop = { ...soldier.hop };
     if (soldier.fall) soldier.fall = { ...soldier.fall };
+    if (soldier.mantle) soldier.mantle = { ...soldier.mantle };
     let before = { x: soldier.x, y: soldier.y, z: soldier.z };
     for (const { command, sequence: s } of inputs) {
       const from = { x: soldier.x, y: soldier.y, z: soldier.z };

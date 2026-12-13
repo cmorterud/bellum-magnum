@@ -171,7 +171,9 @@ export class CoopRoom {
    * same stance; anything else keeps the newer input alone.
    */
   private walkFolded(player: Soldier, command: Command) {
-    if (!walkingFreely(player) || !!command.crouch !== player.crouched || !!command.prone !== player.prone) return;
+    // A climb keeps the clock, not the inputs: a folded tick doesn't hurry
+    // it, and a jump press carries into the newer input for the tick to start.
+    if (!walkingFreely(player) || player.mantle || command.mantle || !!command.crouch !== player.crouched || !!command.prone !== player.prone) return;
     const g = this.game;
     walkStep({ tick: g.tick, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince, tanks: g.tanks }, player, command);
   }
