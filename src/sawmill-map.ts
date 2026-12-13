@@ -19,9 +19,15 @@ import { streamChannel } from "./streams";
 // the better ridge. Everything authored for the west (blue) half is placed
 // again at (-x, -z) for the east (red) half by `both`.
 //
-// The fought-over 240 x 128 m area sits in a 16 m dead zone where the ridges
+// The fought-over 360 x 176 m area sits in a 16 m dead zone where the ridges
 // keep climbing. Terrain patches are 8 m and start at whole multiples of 8.
-const playWidth = 240, playDepth = 128, deadZone = 16, bankHeight = 2.4;
+// The valley was first laid out at 240 x 128 m (blockhouses 188 m apart);
+// Cody asked for a bigger one (2026-12-13), so the ground between the bases
+// is spread by `spread` (1.5 along the valley, 1.375 across), while the
+// buildings and the mill yard in the middle keep their size.
+const playWidth = 360, playDepth = 176, deadZone = 16, bankHeight = 2.4;
+const SX = 1.5, SZ = 1.375;
+const spread = (x: number, z: number): Vec => ({ x: x * SX, z: z * SZ });
 const width = playWidth + deadZone * 2, depth = playDepth + deadZone * 2;
 
 const smooth = (a: number, b: number, v: number) => {
@@ -31,36 +37,41 @@ const smooth = (a: number, b: number, v: number) => {
 const turned = (p: Vec): Vec => ({ x: -p.x, z: -p.z });
 
 // The places the map is built round, west half; sawmillPlaces.east turns them.
+// Each base is laid out round its blockhouse.
+const base = { x: -141, z: 0 };
+const atBase = (dx: number, dz: number): Vec => ({ x: base.x + dx, z: base.z + dz });
 export const sawmillPlaces = {
-  spawn: { x: -110, z: 0 },
-  knoll: { x: -91, z: 0 },
-  blockhouse: { x: -94, z: 0 },
+  spawn: atBase(-16, 0),
+  knoll: atBase(3, 0),
+  blockhouse: atBase(0, 0),
   // The flag stands inside the blockhouse.
-  flag: { x: -94, z: 0 },
+  flag: atBase(0, 0),
   // A sandbag ring in front of the blockhouse door.
-  outpost: { x: -83, z: 0 },
-  shed: { x: -93, z: 14 },
+  outpost: atBase(11, 0),
+  shed: atBase(1, 14),
   // The motorcycle stands in front of its shed.
-  vehicle: { x: -86, z: 14 },
-  perch: { x: -42, z: -49 },
+  vehicle: atBase(8, 14),
+  perch: spread(-42, -49),
   mill: { x: -9, z: -15 },
   // A machine-gun nest beside the mill bridge, off the road; its twin across it.
   nest: { x: -4, z: -5.5 },
 };
 // Rises on the valley floor, west half (x, z, radius, height): off the road,
 // the stream and the hides' track, each turned for the east half.
-export const sawmillRises: [number, number, number, number][] = [
+export const sawmillRises: [number, number, number, number][] = ([
   [-67, -9, 9, 2.1], [-48, -15, 10, 2.6], [-58, 24, 8, 2.2], [-31, -23, 8, 2.3], [-36, 27, 9, 2.4], [-22, -5, 6, 1.7], [-75, 20, 6, 1.6],
-];
+  // Added with the bigger valley, to keep the floor as broken as before.
+  [-90, 24, 8, 2.2], [-17, 30, 7, 2.0], [-79, -25, 7, 2.0],
+] as [number, number, number, number][]).map(([x, z, r, h]) => [x * SX, z * SZ, r * 1.25, h]);
 // The valley road: blockhouse gate to the mill bridge in the middle and on.
-const roadWest: Vec[] = [{ x: -84, z: 2 }, { x: -70, z: 6 }, { x: -54, z: 11 }, { x: -38, z: 13 }, { x: -24, z: 12 }, { x: -11, z: 2.2 }];
+const roadWest: Vec[] = [atBase(10, 2.75), spread(-70, 6), spread(-54, 11), spread(-38, 13), spread(-24, 12), { x: -11, z: 2.2 }];
 export const sawmillRoad: Vec[] = [...roadWest, { x: 0, z: 0 }, ...roadWest.map(turned).reverse()];
 // The millstream comes down the north ridge, crosses the valley under the
 // mill bridge and climbs away up the south ridge's gully (the same line turned).
-const streamNorth: Vec[] = [{ x: 9, z: -76 }, { x: 6, z: -60 }, { x: 4, z: -46 }, { x: 9, z: -34 }, { x: 12, z: -22 }, { x: 8, z: -11 }, { x: 0, z: 0 }];
+const streamNorth: Vec[] = [spread(6, -74), spread(4, -60), spread(3, -46), spread(6, -34), { x: 12, z: -22 }, { x: 8, z: -11 }, { x: 0, z: 0 }];
 export const sawmillStream: Vec[] = [...streamNorth, ...streamNorth.slice(0, -1).map(turned).reverse()];
 // The track up each side's ridge to its hide, on foot.
-const perchTrack: Vec[] = [{ x: -70, z: -15 }, { x: -60, z: -26 }, { x: -66, z: -34 }, { x: -54, z: -42 }, { x: -46, z: -47 }];
+const perchTrack: Vec[] = [spread(-70, -15), spread(-60, -26), spread(-66, -34), spread(-54, -42), spread(-46, -47)];
 // The mill bridge carries the road over the stream: no water within this of the centre.
 export const bridgeHalf = 5;
 
@@ -74,15 +85,17 @@ function segmentDistance(p: Vec, points: Vec[]) {
   return best;
 }
 
+// Where the ridges start to climb, metres from the valley's middle line, and how high they rise.
+const ridgeFoot = 45, ridgeHeight = 16;
 // Height above the valley floor, before the stream is cut: point symmetric.
 function shape(x: number, z: number) {
   const north = z < 0 ? 1 : -1;
   // The ridge foot wanders in and out along the valley; cos keeps h(x,z) = h(-x,-z).
-  const foot = 33 + 4 * Math.cos(x * 0.045 + north * 1.3) + 2 * Math.cos(x * 0.11 + north * 0.4);
+  const foot = ridgeFoot + 5 * Math.cos(x * 0.03 + north * 1.3) + 2.5 * Math.cos(x * 0.075 + north * 0.4);
   const climb = Math.abs(z) - foot;
-  let h = climb > 0 ? 13 * smooth(0, 30, climb) + 0.08 * climb : 0;
+  let h = climb > 0 ? ridgeHeight * smooth(0, 38, climb) + 0.08 * climb : 0;
   // A gentle roll in the valley floor.
-  h += 0.35 * Math.cos(x * 0.09) * Math.cos(z * 0.13) + 0.2 * Math.cos(x * 0.21 + z * 0.17);
+  h += 0.35 * Math.cos(x * 0.06) * Math.cos(z * 0.095) + 0.2 * Math.cos(x * 0.14 + z * 0.12);
   // Grassy rises across the valley floor, high enough to hide a man.
   for (const [mx, mz, r, height] of sawmillRises)
     for (const k of [{ x: mx, z: mz }, turned({ x: mx, z: mz })]) {
@@ -106,9 +119,9 @@ function shape(x: number, z: number) {
 }
 function shapeRidgeOnly(x: number, z: number) {
   const north = z < 0 ? 1 : -1;
-  const foot = 33 + 4 * Math.cos(x * 0.045 + north * 1.3) + 2 * Math.cos(x * 0.11 + north * 0.4);
+  const foot = ridgeFoot + 5 * Math.cos(x * 0.03 + north * 1.3) + 2.5 * Math.cos(x * 0.075 + north * 0.4);
   const climb = Math.abs(z) - foot;
-  return climb > 0 ? 13 * smooth(0, 30, climb) + 0.08 * climb : 0;
+  return climb > 0 ? ridgeHeight * smooth(0, 38, climb) + 0.08 * climb : 0;
 }
 const streams = [{ points: sawmillStream, gap: bridgeHalf }];
 const channel = (x: number, z: number) => streamChannel(x, z, streams);
@@ -301,17 +314,23 @@ for (const [i, at] of [sawmillPlaces.mill, turned(sawmillPlaces.mill)].entries()
 const logs: [number, number, number, number][] = [
   [-62, -11, 6.5, 1.1], [-61, -9.6, 6, 1.1], [-53, 21, 7, 1.1], [-27, -18, 6, 1.1], [-38, 4, 1.1, 8], [-72, -24, 1.1, 6],
   [-18, 22, 6, 1.1], [-46, -26, 6, 1.1],
+  [-95, 6, 6.5, 1.1], [-70, 32, 1.1, 7], [-12, 40, 6, 1.1], [-88, -34, 6, 1.1],
 ];
-for (const [i, [x, z, w, d]] of logs.entries()) both(`logs-${i}`, x, z, w, d, 1.05, "log");
-const rocks: [number, number, number][] = [[-34, -4, 2.6], [-30, 25, 3.2], [-73, 25, 2.2], [-16, -26, 2.4], [-58, 2, 1.8], [-44, 19.5, 2], [-24, 30, 2.6], [-80, -20, 2.4]];
-for (const [i, [x, z, s]] of rocks.entries()) both(`rock-${i}`, x, z, s, s * 0.75, s * 0.42, "rubble");
+for (const [i, [x, z, w, d]] of logs.entries()) { const at = spread(x, z); both(`logs-${i}`, at.x, at.z, w, d, 1.05, "log"); }
+const rocks: [number, number, number][] = [[-34, -4, 2.6], [-30, 25, 3.2], [-73, 25, 2.2], [-16, -26, 2.4], [-58, 2, 1.8], [-44, 19.5, 2], [-24, 30, 2.6], [-80, -20, 2.4],
+  [-100, -12, 2.4], [-64, -30, 2.8], [-40, 36, 2.4]];
+for (const [i, [x, z, s]] of rocks.entries()) { const at = spread(x, z); both(`rock-${i}`, at.x, at.z, s, s * 0.75, s * 0.42, "rubble"); }
 const timber: [number, number][] = [[-12, -4], [-20, -10], [-4, -26]];
 for (const [i, [x, z]] of timber.entries()) both(`timber-${i}`, x, z, 3.4, 1.4, 0.9, "wood", { farmProp: "timber" });
-both("cart", -77, -15, 2.4, 1.3, 0.95, "wood", { farmProp: "cart" });
-both("crates", -78, -9, 1.1, 0.9, 0.9, "wood", { farmProp: "crate" });
-both("stumps-a", -50, -18, 0.8, 0.8, 0.5, "stump");
-both("stumps-b", -36, -30, 0.8, 0.8, 0.5, "stump");
-both("stumps-c", -22, 18, 0.8, 0.8, 0.5, "stump");
+{
+  const cart = atBase(17, -15), crates = atBase(16, -9);
+  both("cart", cart.x, cart.z, 2.4, 1.3, 0.95, "wood", { farmProp: "cart" });
+  both("crates", crates.x, crates.z, 1.1, 0.9, 0.9, "wood", { farmProp: "crate" });
+}
+for (const [k, [x, z]] of ([[-50, -18], [-36, -30], [-22, 18], [-60, 34], [-92, 14]] as const).entries()) {
+  const at = spread(x, z);
+  both(`stumps-${"abcde"[k]}`, at.x, at.z, 0.8, 0.8, 0.5, "stump");
+}
 
 // --- Pines on the ridges and brush along the stream, from a fixed sequence:
 // no gameplay RNG. Each tree is placed in the west half's rule and turned.
@@ -327,14 +346,14 @@ const clearOf = (x: number, z: number) =>
   segmentDistance({ x, z }, sawmillStream) > 3.5 && segmentDistance({ x, z }, sawmillRoad) > 4 && segmentDistance({ x, z }, perchTrack) > 2.5 &&
   [sawmillPlaces.perch, turned(sawmillPlaces.perch)].every((p) => Math.hypot(x - p.x, z - p.z) > 9) &&
   Math.abs(x) < width / 2 - 2 && Math.abs(z) < depth / 2 - 2;
-for (let i = 0, placed = 0; i < 2400 && placed < 150; i++) {
+for (let i = 0, placed = 0; i < 3600 && placed < 230; i++) {
   // Half the trees go on each ridge, from the west half's sequence.
-  const x = -width / 2 + ((i * 7919) % (width * 10)) / 10, zr = ((i * 3571) % 520) / 10;
-  const z = (i % 2 ? -1 : 1) * (30 + zr);
-  const climb = Math.abs(z) - 33;
+  const x = -width / 2 + ((i * 7919) % (width * 10)) / 10, zr = ((i * 3571) % 640) / 10;
+  const z = (i % 2 ? -1 : 1) * (ridgeFoot - 3 + zr);
+  const climb = Math.abs(z) - ridgeFoot;
   if (climb < (i % 5) * 1.5 || !clearOf(x, z) || avoid(x, z, 2.2)) continue;
   // Open ground below each hide so it sees the valley.
-  if (z * Math.sign(sawmillPlaces.perch.z) > 0 && Math.abs(x - sawmillPlaces.perch.x) < 14 && Math.abs(z) < Math.abs(sawmillPlaces.perch.z)) continue;
+  if (z * Math.sign(sawmillPlaces.perch.z) > 0 && Math.abs(x - sawmillPlaces.perch.x) < 18 && Math.abs(z) < Math.abs(sawmillPlaces.perch.z)) continue;
   tree(x, z, placed, "pine", 7 + (placed % 4) * 1.5);
   placed++;
 }
