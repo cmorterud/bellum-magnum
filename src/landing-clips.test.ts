@@ -20,6 +20,6 @@ it("shows six rows of muted, inline clips that load only when needed", () => {
   expect(landingClips).toHaveLength(6);
   expect(html.match(/<video muted playsinline loop preload="none"/g)).toHaveLength(landingClips.length);
   expect(html).not.toMatch(/<video[^>]* src=/);
-  expect(html).toContain("RECORDED IN GAME");
+  expect(html).not.toMatch(/recorded in/i);
   expect(html).toContain('id="landing-briefing"');
 });
