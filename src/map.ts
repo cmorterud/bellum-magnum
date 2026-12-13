@@ -1187,7 +1187,13 @@ function coverVaultRoute(p:Vec,direction:Vec,map:MapDefinition):{landing:Vec;edg
   }
   hits.sort((a,b)=>a.near-b.near);
   const first=hits[0];if(!first)return null;
-  const top=(first.b.baseY??0)+first.b.h;
+  // The face met first may be several boxes stacked (a wall's courses, or
+  // the brick a blast left under a hole, src/wall-holes.ts): climb onto the
+  // top of the stack that rises from the lowest of them, not whichever box
+  // happened to sort first, and pass through the gap above it.
+  const layer=hits.filter(h=>h.near<=first.near+.12).map(h=>h.b).sort((a,b)=>(a.baseY??0)-(b.baseY??0));
+  let top=(layer[0].baseY??0)+layer[0].h;
+  for(const b of layer)if((b.baseY??0)<=top+.05)top=Math.max(top,(b.baseY??0)+b.h);
   if(top-from>1.6)return null;
   for(let distance=Math.max(first.far+.8,first.near+1);distance<=3.6;distance+=.15) {
     const x=p.x+dx*distance,z=p.z+dz*distance;

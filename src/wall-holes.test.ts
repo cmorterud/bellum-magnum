@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { industrialMap, type Box, type MapDefinition } from "./map";
-import { Game, TestCollision } from "./simulation";
+import { Game, TestCollision, idle, planMantle } from "./simulation";
 import { artilleryExplosionProfile, grenadeExplosionProfile, replayDestruction, type DestructionChange } from "./destruction";
 import { buildKitHouse } from "./house-kit";
 import { narrowTownhouse } from "./house-kit-plans";
@@ -117,5 +117,27 @@ describe("round blast holes through walls", () => {
     // Whole walls are untouched: one panel as before.
     const plain = architecturePieces({ ...wall, architecture: { ...wall.architecture!, holes: undefined } }, 0);
     expect(plain.filter((p) => p.name === "brick wall panel" || p.name === "limewashed masonry panel").length).toBe(1);
+  });
+
+  it("lets a soldier climb through a hole whose sill is below his neck", () => {
+    const g = townhouse(), id = "kit-house-wall-0-z-0-0-1", wall = g.map.boxes.find((b) => b.id === id)!, p = g.players[0];
+    // The west wall (along z, outside to the west): stand a pace out, face in.
+    const out = wall.architecture!.exterior!, at = { x: wall.x + out * 0.9, z: wall.z };
+    const face = (x: number) => ({ ...idle(), yaw: Math.atan2(-out, 0), x, mantle: true });
+    Object.assign(p, { ...at, y: 0, vx: 0, vz: 0 });
+    expect(planMantle(g, p, face(0))).toBeNull();
+    g.map.destruction!.objects[id].hp = 40;
+    g.explode({ x: wall.x + out * 0.6, y: (wall.baseY ?? 0) + wall.h / 2, z: wall.z }, -1, null, blast(grenadeExplosionProfile));
+    Object.assign(p, { ...at, y: 0, vx: 0, vz: 0 });
+    const m = planMantle(g, p, face(0));
+    expect(m).not.toBeNull();
+    // Over the courses left under the hole, about a metre up, and in.
+    expect(m!.edge.y).toBeGreaterThan(0.5);
+    expect(m!.edge.y).toBeLessThan(1.6);
+    g.step(face(0));
+    expect(p.mantle).not.toBeNull();
+    for (let i = 0; i < 40 && p.mantle; i++) g.step(idle());
+    expect(p.mantle).toBeNull();
+    expect((p.x - wall.x) * out).toBeLessThan(-0.4);
   });
 });
