@@ -4,7 +4,11 @@
 // end, kept three months).
 //
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... \
-//     node tools/coop-rooms.mjs [--hours 24] [--room <id piece or squad name>] [--out dir]
+//     node tools/coop-rooms.mjs [--hours 24] [--room <id piece or squad name>] [--out dir] [--logs]
+//
+// --logs reads Workers Logs instead (SQL API dataset logs.workersLogs): the
+// same coopRoom lines from before Analytics Engine, kept only days. Rooms
+// there are named by their full Durable Object id.
 //
 // The token needs Account > Account Analytics > Read. Prints a Markdown
 // report (one table per room, minute by minute); --out also saves every
@@ -24,20 +28,59 @@ if (room && !/^[A-Za-z0-9-]{1,64}$/.test(room)) throw new Error("--room takes le
 const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
 if (!account || !token) throw new Error("Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (Account Analytics: Read)");
 
+const fromLogs = argv.includes("--logs");
+const api = async (url, init) => {
+  const response = await fetch(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...init?.headers } });
+  const text = await response.text();
+  return { ok: response.ok, status: response.status, text };
+};
+
+// Workers Logs: find the dataset's columns, then pull every coopRoom line.
+async function logRows() {
+  const intro = await api(`https://api.cloudflare.com/client/v4/analytics/sql/introspection?${new URLSearchParams({
+    account_tag: account, dataset_name: "logs.workersLogs", include_columns: "true" })}`);
+  if (!intro.ok) throw new Error(`SQL API introspection ${intro.status}: ${intro.text.slice(0, 400)}`);
+  const columns = (JSON.parse(intro.text).datasets?.[0]?.columns ?? []).map(c => c.name);
+  console.error(`logs.workersLogs columns: ${columns.join(", ")}`);
+  const pick = (...names) => names.find(name => columns.includes(name));
+  const message = pick("message", "messages", "logMessage", "body", "log") ?? columns.find(c => /message/i.test(c));
+  const script = pick("scriptName", "service", "workerName");
+  const time = pick("timestamp", "datetime", "eventTimestamp") ?? "timestamp";
+  const object = pick("durableObjectId");
+  if (!message) throw new Error("No message column in logs.workersLogs (columns above)");
+  const query = `SELECT ${time} AS timestamp, ${message} AS line${object ? `, ${object} AS room` : ""} FROM logs.workersLogs
+    WHERE accountTag = '${account}' AND ${time} >= NOW() - INTERVAL '${hours}' HOUR${script ? ` AND ${script} = 'sector-control-coop'` : ""}
+    AND ${message} LIKE '%coopRoom%' ORDER BY ${time} LIMIT 10000 FORMAT JSON`;
+  const result = await api("https://api.cloudflare.com/client/v4/analytics/sql", { method: "POST", body: query });
+  if (!result.ok) throw new Error(`SQL API ${result.status}: ${result.text.slice(0, 600)}\n${query}`);
+  const parsed = JSON.parse(result.text);
+  return (parsed.data ?? parsed.result?.data ?? parsed.result ?? []).flatMap(r => {
+    let line;
+    try { line = JSON.parse(Array.isArray(r.line) ? r.line[0] : r.line); } catch { return []; }
+    if (!line?.coopRoom) return [];
+    const c = line.coopRoom, m = line.lastMinute;
+    return [{ timestamp: r.timestamp, room: String(r.room ?? "?").slice(0, 16), kind: line.roundEnded ? "roundEnded" : "minute",
+      map: c.map ?? "", squad: "", tick: c.tick, teamSize: c.teamSize, players: c.playersConnected,
+      pingMax: Math.max(0, ...(c.pings ?? []).filter(Number.isFinite)), tps: m?.ticksPerSecond?.mean ?? 0, tpsMin: m?.ticksPerSecond?.min ?? 0,
+      kbOut: m?.kbOutPerSecondPerPlayer ?? 0, bufferedMax: Math.max(0, ...(m?.bufferedMaxBytes ?? [0])), line: JSON.stringify(line) }];
+  }).filter(r => !room || r.room.startsWith(room));
+}
+
 const where = [`timestamp > NOW() - INTERVAL '${hours}' HOUR`];
 if (room) where.push(`(startsWith(index1, '${room}') OR blob3 = '${room}')`);
 const sql = `SELECT timestamp, index1 AS room, blob1 AS kind, blob2 AS map, blob3 AS squad, double1 AS tick, double2 AS teamSize,
   double3 AS players, double4 AS pingMax, double5 AS tps, double6 AS tpsMin, double7 AS kbOut, double8 AS bufferedMax, blob4 AS line
   FROM coop_room_stats WHERE ${where.join(" AND ")} ORDER BY timestamp FORMAT JSON`;
-const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/analytics_engine/sql`,
-  { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: sql });
-const text = await response.text();
-if (!response.ok) {
-  // A dataset nobody has written to yet does not exist.
-  if (/unknown table|does not exist/i.test(text)) { console.log(`No co-op room stats yet (nothing written in the last ${hours} h).`); process.exit(0); }
-  throw new Error(`Analytics Engine SQL API ${response.status}: ${text.slice(0, 400)}`);
+async function engineRows() {
+  const result = await api(`https://api.cloudflare.com/client/v4/accounts/${account}/analytics_engine/sql`, { method: "POST", body: sql });
+  if (!result.ok) {
+    // A dataset nobody has written to yet does not exist.
+    if (/unknown table|does not exist/i.test(result.text)) return [];
+    throw new Error(`Analytics Engine SQL API ${result.status}: ${result.text.slice(0, 400)}`);
+  }
+  return JSON.parse(result.text).data ?? [];
 }
-const rows = JSON.parse(text).data ?? [];
+const rows = fromLogs ? await logRows() : await engineRows();
 
 const rooms = new Map();
 for (const row of rows) {
@@ -47,7 +90,7 @@ for (const row of rows) {
 }
 const n = v => Number(v) || 0;
 const kb = bytes => `${Math.round(n(bytes) / 1024)}`;
-const lines = [`# Co-op rooms, last ${hours} h${room ? ` matching ${room}` : ""}`, "",
+const lines = [`# Co-op rooms, last ${hours} h${room ? ` matching ${room}` : ""}${fromLogs ? " (Workers Logs)" : ""}`, "",
   `${rooms.size} room(s), ${rows.length} stats line(s). Flags: **slow** = under 29 ticks/s at some second, **backed up** = a player's send buffer over 64 KB.`, ""];
 for (const [id, list] of [...rooms].sort((a, b) => String(b[1].at(-1).timestamp).localeCompare(String(a[1].at(-1).timestamp)))) {
   const first = list[0], last = list.at(-1), name = list.find(r => r.squad)?.squad;
