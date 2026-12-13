@@ -7,6 +7,7 @@ import type { Soldier } from "./simulation";
 import { equippedStats } from "./weapons";
 import { aimBlend } from "./weapon-handling";
 import type { WeaponRole } from "./weapon-stats";
+import { lmgAimedCone, lmgRules, type Brace } from "./lmg-rules";
 
 export const hipFireRules = {
   // Half-angle of the hip-fire cone in radians, by weapon role. A bolt-action
@@ -25,8 +26,10 @@ export const hipFireRules = {
   } satisfies Partial<Record<WeaponRole, number>>,
   // The generic weapons outside the faction armory.
   generic: { rifle: 0.045, serviceRifle: 0.06, pistol: 0.03, machineGun: 0.05 },
-  // A light machine gun walks off target while its gunner moves, raised or not.
-  movingMachineGun: 0.0225,
+  // A light machine gun walks off target while its gunner moves, raised or
+  // not, and wanders even with the sights up unless it is braced
+  // (src/lmg-handling.ts).
+  movingMachineGun: lmgRules.moving,
   // Movement scales the hip cone in proportion to ground speed: standing still
   // steadies it below its listed size, a walk (4.5 m/s) opens it half again,
   // and a sprint (7 m/s) nearly doubles it. Crouching steadies it further.
@@ -62,17 +65,21 @@ function hipCone(p: Shooter) {
 export const movementSpread = (speed: number) =>
   Math.min(hipFireRules.maxMoving, hipFireRules.still + hipFireRules.perSpeed * speed);
 
-// Half-angle of the cone a shot fired now lands inside.
-export function hipSpread(p: Shooter, tick: number) {
+// Half-angle of the cone a shot fired now lands inside. `brace`: whether a
+// light machine gun is set down on its bipod (src/lmg-handling.ts lmgBrace).
+export function hipSpread(p: Shooter, tick: number, brace?: Brace) {
   const hip = 1 - Math.max(0, Math.min(1, aimBlend(p, tick)));
   const speed = Math.hypot(p.vx, p.vz), moving = speed > hipFireRules.movingSpeed;
   const cone = hipCone(p) * hip * movementSpread(speed) * (p.prone ? hipFireRules.prone : p.crouched ? hipFireRules.crouched : 1);
-  return p.weapon === "machineGun" && moving ? Math.max(cone, hipFireRules.movingMachineGun) : cone;
+  if (p.weapon !== "machineGun") return cone;
+  // The heavy gun never settles fully at the shoulder unless it rests on something.
+  const held = Math.max(cone, lmgAimedCone(brace ?? (p.prone ? "prone" : undefined), p.crouched) * (1 - hip));
+  return moving && !brace ? Math.max(held, hipFireRules.movingMachineGun) : held;
 }
 
 // A uniform point in the cone, from two draws of the match's random stream.
-export function hipFireOffset(p: Shooter, tick: number, random: () => number) {
-  const spread = hipSpread(p, tick);
+export function hipFireOffset(p: Shooter, tick: number, random: () => number, brace?: Brace) {
+  const spread = hipSpread(p, tick, brace);
   if (spread <= 0) return { yaw: 0, pitch: 0 };
   const angle = random() * Math.PI * 2, radius = Math.sqrt(random()) * spread;
   return { yaw: Math.cos(angle) * radius, pitch: Math.sin(angle) * radius };

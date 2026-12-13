@@ -103,6 +103,8 @@ describe("co-op bot difficulty", () => {
 
   it("puts it on the squad link and the open squads list", () => {
     expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit")).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit");
+    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit", "ctf", true)).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit&mode=ctf&join=1");
+    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", undefined, "map")).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red");
     const listing = { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "waiting" } as const;
     expect(readListing({ ...listing, difficulty: "veteran" })?.difficulty).toBe("veteran");
     expect(readListing({ ...listing, difficulty: "nonsense" })).not.toHaveProperty("difficulty");

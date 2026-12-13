@@ -18,6 +18,7 @@ import { ZeppelinRaidView } from "./zeppelin-raid-view";
 import { zeppelinInterior } from "./zeppelin-interior";
 import { fallRules, raidFlak, raidRounds, sisterFireSites, type RaidRound } from "./zeppelin-raid";
 import { hullRadius } from "./zeppelin-map";
+import { coplanarInsets, everywhereMask, hullFills, hullLampLight, underSkinMask, underZeppelinSkin, type FaceInsets } from "./zeppelin-light";
 import { qualityProfiles, type Quality } from "./graphics-quality";
 import { lookFor, hexColor, type MapLook } from "./map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "./match-light";
@@ -230,6 +231,20 @@ const color = (hex: string) => new pc.Color().fromString(hex);
 // second on odd frames, the third on every fourth, later ones every eighth.
 export const shadowCascadeDue = (cascade: number, frame: number) =>
   cascade === 0 || (cascade === 1 ? frame % 2 === 1 : cascade === 2 ? frame % 4 === 0 : frame % 8 === 2);
+// The engine fits each cascade to the slice of the view it covers, so a
+// cascade left over from an earlier frame covers where the camera looked
+// then. Once the view has turned or moved further than this since a cascade
+// was drawn, the edge of the slice falls outside its map and walls and floors
+// there flicker between lit and shaded as the player turns (2026-12-13): such
+// a cascade is drawn again this frame, whatever its turn in the rota.
+export const shadowCascadeDrift = { degrees: 0.75, metres: 0.35 };
+export function shadowCascadeStale(drawn: { x: number; y: number; z: number; fx: number; fy: number; fz: number } | undefined,
+  at: { x: number; y: number; z: number }, forward: { x: number; y: number; z: number }) {
+  if (!drawn) return true;
+  const cos = drawn.fx * forward.x + drawn.fy * forward.y + drawn.fz * forward.z;
+  return cos < Math.cos(shadowCascadeDrift.degrees * Math.PI / 180)
+    || Math.hypot(at.x - drawn.x, at.y - drawn.y, at.z - drawn.z) > shadowCascadeDrift.metres;
+}
 // How often a soldier's limbs are posed, in frames, and whether it is in view.
 // Near soldiers are posed every frame. In view, one beyond 30 m is posed every
 // other frame and one beyond 75 m every third: at those ranges a limb moves
@@ -432,6 +447,7 @@ export class Renderer implements CollisionWorld {
   private flakSeen = -1;
   // The Zeppelin's turning propellers, the raid's sky and its tracer rounds.
   private zeppelinProps: pc.Entity[] = [];
+  private zeppelinInsets?: Map<string, FaceInsets>;
   private zeppelinExhausts: { x: number; y: number; z: number }[] = [];
   private exhaustAt = 0;
   private zeppelinRaid?: ZeppelinRaidView;
@@ -717,6 +733,8 @@ export class Renderer implements CollisionWorld {
     // set after the frame's camera has moved.
     if (heightFogEnabled()) installHeightFog(this.app.graphicsDevice as pc.GraphicsDevice);
     this.app.on("prerender", () => this.applyFog());
+    // After draw() has placed the camera for this frame.
+    this.app.on("prerender", () => this.scheduleShadowCascades());
     const trenches = map.id !== "industrial";
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
@@ -990,6 +1008,7 @@ export class Renderer implements CollisionWorld {
         this.cube("road marking", 1, 0.015, i, 0.12, 0.02, 3, "#b8b29b");
       }
     this.batchGroup = -1;
+    if (map.zeppelin) this.shadeUnderSkin();
     yield "map pieces";
     // One batch group at a time, so no slice merges them all.
     // Ascending, the order a single generate() call would build them in.
@@ -1222,6 +1241,7 @@ export class Renderer implements CollisionWorld {
     this.zeppelinRaid?.destroy();
     this.zeppelinRaid = undefined;
     this.zeppelinProps = [];
+    this.zeppelinInsets = undefined;
     this.groundScatter?.destroy();
     this.groundScatter = undefined;
     this.mapRoot.destroy();
@@ -2216,9 +2236,17 @@ export class Renderer implements CollisionWorld {
   private worldBatch(base: number, x: number, z: number) {
     return this.sceneryBatches?.group(base, x, z) ?? base;
   }
-  private fortStone(entity: pc.Entity, w: number, h: number, d: number, tint: string, surface: ArchitectureSurface = "fort-stone") {
-    const mesh = this.modelMesh(`fort-block:${w}:${h}:${d}`, () => {
+  private fortStone(entity: pc.Entity, w: number, h: number, d: number, tint: string, surface: ArchitectureSurface = "fort-stone", inset?: FaceInsets) {
+    const mesh = this.modelMesh(`fort-block:${w}:${h}:${d}${inset ? `:${inset.join(",")}` : ""}`, () => {
       const box = new pc.BoxGeometry();
+      // Faces drawn back inside the collider (coplanarInsets), in metres.
+      if (inset) {
+        const size = [w, h, d], positions = box.positions!;
+        for (let i = 0; i < positions.length; i++) {
+          const axis = i % 3, face = axis * 2 + (positions[i] > 0 ? 0 : 1);
+          positions[i] -= Math.sign(positions[i]) * inset[face] / size[axis];
+        }
+      }
       const uvs = box.uvs!.map((uv, i) => {
         const normal = Math.floor(i / 2) * 3;
         const x = Math.abs(box.normals![normal]) > .5;
@@ -2241,7 +2269,8 @@ export class Renderer implements CollisionWorld {
       : /tank|valve|vent/.test(id) ? ["iron", "#b4b9b1"]
       : id.includes("-wall-") || id.includes("divider") || id.includes("roof") ? ["iron", "#8f948c"]
       : ["plaster", "#aaa595"];
-    this.fortStone(e, b.w, b.h, b.d, tint, surface);
+    const insets = this.zeppelinInsets ??= coplanarInsets(this.map.boxes);
+    this.fortStone(e, b.w, b.h, b.d, tint, surface, insets.get(b.id!));
     // Fuel tanks are aluminium drums standing in the keel.
     if (id.startsWith("tank-")) {
       const drum = this.modelMesh("zeppelin:tank", () => {
@@ -2354,7 +2383,14 @@ export class Renderer implements CollisionWorld {
       if (!glow) { glow = new pc.StandardMaterial(); glow.useLighting = false; glow.emissive = color("#ffd9a0"); glow.update(); this.materials.set("zeppelin lamp", glow); }
       glass.render!.material = glow;
       glass.render!.castShadows = false;
+      hullLight(x, y - 0.12, z, hullLampLight.intensity, hullLampLight.range);
     };
+    // Under the skin the sun is left out (src/zeppelin-light.ts): each lamp
+    // throws a warm pool, and unseen fills light the spaces between them.
+    const hullLight = (x: number, y: number, z: number, intensity: number, range: number) =>
+      this.joint("airship lamp light", parent, x, y, z).addComponent("light", {
+        type: "omni", color: color(hullLampLight.color), intensity, range, castShadows: false, mask: everywhereMask });
+    for (const f of hullFills()) hullLight(f.x, f.y, f.z, f.intensity, f.range);
     for (const x of [-46.25, -38.75, -21.25, -13.75, 13.75, 21.25, 38.75, 46.25]) { lamp(x, keel + 2.6, 0); lamp(x + 1.25, gallery + 2.4, x > 0 ? -1.4 : 1.4); }
     for (const x of [-30, 0, 30]) for (const z of [-3.5, 3.5]) lamp(x + z, 9.4, z);
     // Inside the hull (src/zeppelin-interior.ts): gas cells bulging between
@@ -2387,6 +2423,22 @@ export class Renderer implements CollisionWorld {
       for (const x of [c.x0 + 0.5, c.x1 - 0.5]) part("engine car strut", x, 3.6, inner + side * 0.15, 0.12, 2.1, 0.12, "#3d413e");
     }
     this.batchGroup = previous;
+  }
+  // Everything under the Zeppelin's skin drops out of the sun's light mask
+  // (src/zeppelin-light.ts), before the static batches merge it: the hull's
+  // lamps and the sky light it, with no sun leaking through in streaks the
+  // shadow map redraws differently as the view turns.
+  private shadeUnderSkin() {
+    // The whole-ship meshes: the frame and cells inside, the skin outside.
+    const under = new Set(["airship girders and fittings", "airship gas cells and bombs"]);
+    const skin = new Set(["airship skin, clear doped", "airship skin, black doped", "airship ring bands", "airship longitudinals"]);
+    for (const render of this.mapRoot.findComponents("render") as pc.RenderComponent[]) {
+      if (skin.has(render.entity.name)) continue;
+      for (const instance of render.meshInstances) {
+        const box = instance.aabb;
+        if (under.has(render.entity.name) || underZeppelinSkin(box.getMin(), box.getMax())) instance.mask = underSkinMask;
+      }
+    }
   }
   // The raid round the Zeppelin (src/zeppelin-raid.ts): propellers turning,
   // sister ships, cloud streaming past, the French scouts' tracer, Archie
@@ -3030,7 +3082,7 @@ export class Renderer implements CollisionWorld {
     });
     this.burstLights = Array.from({ length: 3 }, () => {
       const light = this.joint("burst light", root);
-      light.addComponent("light", { type: "omni", color: color("#ffd9a0"), intensity: 0, range: 40, castShadows: false });
+      light.addComponent("light", { type: "omni", color: color("#ffd9a0"), intensity: 0, range: 40, castShadows: false, mask: everywhereMask });
       light.enabled = false;
       return { light, bornAt: -1e9, radius: 0 };
     });
@@ -5249,14 +5301,21 @@ export class Renderer implements CollisionWorld {
   }
   // Each shadow cascade is a full extra pass over the scene. The nearest is
   // redrawn every frame; the second every other frame and the third one frame
-  // in four, on different frames, so no frame draws all three. Their shadows
-  // lie 30 m and more away, where a frame or three of lag cannot be seen.
+  // in four, on different frames, so no frame draws all three, while the view
+  // holds still. A cascade the view has drifted away from since it was drawn
+  // is drawn now (shadowCascadeStale): on High the second cascade starts only
+  // 17 m out, where a stale map flickered on walls as the player turned.
+  private cascadeViews: ({ x: number; y: number; z: number; fx: number; fy: number; fz: number } | undefined)[] = [];
   private scheduleShadowCascades() {
     const light = this.sun?.light;
-    if (!light?.castShadows || light.numCascades < 2) { if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null; return; }
+    if (!light?.castShadows || light.numCascades < 2 || !this.camera) { if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null; this.cascadeViews.length = 0; return; }
     const overrides = light.shadowUpdateOverrides ??= [];
-    for (let cascade = 0; cascade < light.numCascades; cascade++)
-      overrides[cascade] = shadowCascadeDue(cascade, this.drawCount) ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
+    const at = this.camera.getPosition(), forward = this.camera.forward;
+    for (let cascade = 0; cascade < light.numCascades; cascade++) {
+      const due = shadowCascadeDue(cascade, this.drawCount) || shadowCascadeStale(this.cascadeViews[cascade], at, forward);
+      overrides[cascade] = due ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
+      if (due) this.cascadeViews[cascade] = { x: at.x, y: at.y, z: at.z, fx: forward.x, fy: forward.y, fz: forward.z };
+    }
   }
   // Soldiers are drawn as dynamic batches. Every frame the engine merges the
   // world bounds of each batched part into the batch's box, which means
@@ -7909,7 +7968,6 @@ export class Renderer implements CollisionWorld {
       if(kit.at)marker.setPosition(kit.at.x,groundHeight(kit.at.x,kit.at.z,g.map),kit.at.z);
     }
     this.drawCount++;
-    this.scheduleShadowCascades();
     const eye = this.camera.getPosition(), look = this.camera.forward, zoomed = this.camera.camera!.fov < 45;
     const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, salutes?.[p.id], rallies?.[p.id]);
     this.distantSoldiers?.begin();

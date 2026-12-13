@@ -80,6 +80,7 @@ import { advanceFlares, botFlareTarget, createFlareState, requestFlare } from ".
 import { weaponAim, recoverRecoil, kickRecoil } from "./recoil";
 import { addShotHeat, barrelReady, botHoldsFire, canOverheat, coolBarrel, type BarrelHeat } from "./weapon-heat";
 import { hipFireOffset, maskBlocksAim, maskedBotAim } from "./hip-fire";
+import { lmgBrace, lmgStride } from "./lmg-handling";
 import { firstPersonView, viewMuzzle } from "./player-view";
 import {
   suppressNearMiss,
@@ -1238,7 +1239,9 @@ export function advanceSoldierStride(g: Pick<Game, "tick" | "map" | "collision" 
   const len = Math.max(1, Math.hypot(c.x, c.z));
   const stride = p.downed ? downedRules.crawlSpeed : p.tending?.dragging ? downedRules.dragSpeed : p.carrying ? stretcherRules.carrySpeed :
     g.tick < p.staggerUntil ? 1.2 : meleeSpeed ?? (changingStance(p, g.tick) ? proneRules.changeSpeed : p.prone ? proneRules.speed : p.crouched ? crouchRules.speed : c.sprint && !c.aim ? 7 : 4.5);
-  const muddy = g.rain ? stride * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : stride;
+  // A light machine gun is three or four rifles' weight.
+  const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
+  const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const speed = swimming(g.map, p) ? Math.min(wired, swimRules.speed) : wired;
   p.vx += ((c.x / len) * speed - p.vx) * 0.24;
@@ -2381,13 +2384,15 @@ export class Game {
     const weaponId = gun?.weaponId ?? p.weaponId;
     const pose = gun ? emplacementView(gun) : undefined;
     let { yaw, pitch } = gun ?? weaponAim(p);
+    // A light machine gun on its bipod or a rest fires tight; held, it wanders.
+    const brace = !gun && p.weapon === "machineGun" ? lmgBrace(p, this.map) : undefined;
     if (gun) {
       const spread = p.command.aim ? 0.005 : 0.011;
       yaw += (this.random() - 0.5) * spread;
       pitch += (this.random() - 0.5) * spread;
     } else {
       // Fired from the hip, or before the sights are up, a shot wanders.
-      const hip = hipFireOffset(p, this.tick, () => this.random());
+      const hip = hipFireOffset(p, this.tick, () => this.random(), brace);
       yaw += hip.yaw; pitch += hip.pitch;
       // Laid from a mirror image, a periscope rifle's shot wanders a little.
       if (periscopeRaised(p)) {
@@ -2546,7 +2551,7 @@ export class Game {
         muzzleVictim,
       );
     } else this.projectiles.push(shot);
-    if (!gun) kickRecoil(p, this.tick);
+    if (!gun) kickRecoil(p, this.tick, brace);
   }
   private advanceProjectiles() {
     const active: Projectile[] = [];

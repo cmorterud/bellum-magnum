@@ -9,30 +9,40 @@ import {inflateSync} from 'node:zlib';
 import {checkArmory,checkBriefing} from './briefing-review.mjs';
 import {expectedCI,awaitPublishedManifest,newerPublication} from './pages-preview.mjs';
 import {CDP} from './cdp.mjs';
+import {reviewViews} from './review-views.mjs';
 
 // A string spliced into evaluated page code: JSON quoting plus the characters
 // that could end a script block or a line inside it.
 const jsLiteral=value=>JSON.stringify(value).replace(/[<>\/\u2028\u2029]/g,c=>`\\u${c.charCodeAt(0).toString(16).padStart(4,'0')}`);
 
-// `<map>` plays both scenarios in one browser; `<map>:overview` or
-// `<map>:ground` plays one, so CI can run a long map's two halves in parallel
-// jobs (each scenario loads the page afresh either way).
+// `<map>` plays both scenarios in one browser, with every detail viewpoint;
+// `<map>:overview` or `<map>:ground` plays one, so CI can run a long map's
+// halves in parallel jobs (each scenario loads the page afresh either way).
+// `<map>:ground` then leaves the detail viewpoints (about half a minute of
+// software frames each) to `<map>:views`, or `<map>:views-K-of-N`: every Nth
+// viewpoint from the Kth, so a map with many runs them in N jobs.
 const [map,onlyMode]=(process.argv[2]??'village').split(':');
+const viewsPart=onlyMode?.match(/^views(?:-([1-9])-of-([1-9]))?$/);
+if(viewsPart&&Number(viewsPart[1]??1)>Number(viewsPart[2]??1))throw Error('Unknown scenario '+onlyMode);
+// Detail viewpoints: the whole map runs all; a views entry runs its share and nothing else.
+const withViews=onlyMode===undefined||!!viewsPart;
+const ownView=(_,i)=>!viewsPart?.[1]||i%Number(viewsPart[2])===Number(viewsPart[1])-1;
 const maps=['fort-vaux','zeppelin','training','trenches','night-raid','village','verdun','spring-offensive','gallipoli','headland','industrial'];
 // Industrial still renders for CI checks but is not offered in the briefing.
 const pickerMaps=maps.filter(id=>id!=='industrial');
 if(!maps.includes(map))throw Error('Unknown map');
-if(onlyMode!==undefined&&!['overview','ground'].includes(onlyMode))throw Error('Unknown scenario '+onlyMode);
+if(onlyMode!==undefined&&!viewsPart&&!['overview','ground'].includes(onlyMode))throw Error('Unknown scenario '+onlyMode);
+const onlyScenario=viewsPart?'ground':onlyMode;
 const dist=resolve(process.argv[3]??'dist'),out=resolve(process.argv[4]??`playtest-artifacts/render-${map}${onlyMode?'-'+onlyMode:''}`);
 const visualOnly=process.env.REVIEW_VISUAL_ONLY==='1';
 // Gallipoli is a graybox. Its PR smoke check deploys at the beach and
 // exercises the first second of the opening phase in ground view.
 const gallipoliSmoke = map === 'gallipoli' && !visualOnly;
-const modes=(gallipoliSmoke?['ground']:['overview','ground']).filter(mode=>!onlyMode||mode===onlyMode);
+const modes=(gallipoliSmoke?['ground']:['overview','ground']).filter(mode=>!onlyScenario||mode===onlyScenario);
 if(!modes.length)throw Error(`${map} has no ${onlyMode} scenario`);
 // The walks, floor plan, combat and training checks continue from the ground
 // scenario's page; the briefing and Armory checks start from the overview's.
-const ground=modes.includes('ground'),overview=modes.includes('overview');
+const ground=modes.includes('ground')&&!viewsPart,overview=modes.includes('overview');
 const scenarioTicks = gallipoliSmoke ? 30 : 900;
 const armoryStats=process.env.REVIEW_ARMORY_STATS;
 const sitePath=process.env.PAGES_BASE_PATH??'/';
@@ -117,7 +127,8 @@ try {
   // Pages caches a page for up to ten minutes. Like the manifest request, ask
   // for a URL unique to this revision so an earlier deployment's HTML cannot answer.
   if(published){query.set('revision',published.head);query.set('run',published.run);}
-  console.log(JSON.stringify({map,mode,stage:'loading'}));
+  const started=Date.now(),at=stage=>console.log(JSON.stringify({map,mode,stage,s:Math.round((Date.now()-started)/100)/10}));
+  at('loading');
   let destination;
   // A Pages edge that has not switched yet can still answer with the previous
   // build's page. Reload from a fresh URL a few times before calling it wrong.
@@ -152,30 +163,33 @@ try {
    })()`);
    if(armoryStats)armoryURL=await client.evaluate(`document.querySelector('.armory-link')?.href`);
   }
+  at('menu');
   await client.evaluate(`document.querySelector('#primary').click()`);
   await until(()=>client.evaluate(`!!document.querySelector('.playtest')`));
   // Keep diagnostic chrome clear of the lesson panel in the recorded views.
   if(map==='training')await client.evaluate(`(()=>{const s=document.createElement('style');s.textContent='.playtest{left:auto!important;right:20px!important}';document.head.append(s);})()`);
   const graphics=await client.evaluate(`(()=>{const c=document.querySelector('#game'),g=c.getContext('webgl2');if(!g)throw Error('No WebGL 2 context');const e=g.getExtension('WEBGL_debug_renderer_info');return {width:c.width,height:c.height,renderer:e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)};})()`);
+  at('playing');
   await until(()=>client.evaluate(`window.sectorRenderReview?.state().frames>=2`));
+  at('first-frames');
   if (!visualOnly && map === 'gallipoli' && mode === 'ground') {
    await until(() => client.evaluate(`[...document.querySelectorAll('.flag-sector.open')].map(flag => flag.title.split(' · ')[0]).join(',') === 'A,B'`));
   }
-  if(mode==='ground'){
-   if(map==='training')await client.evaluate(`window.sectorRenderReview.training(1)`);
-   const before=await client.evaluate(`window.sectorRenderReview.survey(true).frames`);
-   await until(()=>client.evaluate(`window.sectorRenderReview.state().frames>=${before+2}`));
+  // A views entry goes straight to its viewpoints; the ground entry takes this shot.
+  if(!viewsPart){
+   if(mode==='ground'){
+    if(map==='training')await client.evaluate(`window.sectorRenderReview.training(1)`);
+    const before=await client.evaluate(`window.sectorRenderReview.survey(true).frames`);
+    await until(()=>client.evaluate(`window.sectorRenderReview.state().frames>=${before+2}`));
+   }
+   at('surveyed');
+   await screenshot(mode==='overview'?'overview-intact':'first-person',mode==='overview');
+   at('screenshot');
   }
-  await screenshot(mode==='overview'?'overview-intact':'first-person',mode==='overview');
-  if((map==='village'||map==='fort-vaux'||map==='trenches'||map==='night-raid'||map==='verdun'||map==='zeppelin') && mode==='ground') {
-   const details=map==='village'?['school','inn','street','manor-room']
-    // Each level of the airship, a flag room on two of them and the view from an engine car.
-    :map==='zeppelin'?['keel','station','gallery','bomb-bay','top','engine-car']
-    :map==='trenches'?['boundary-wire','trench-block','trench-dugout','trench-sign','no-mans-land','firing-step']
-    :map==='verdun'?['boundary-wire','dead-zone-woods','west-horizon','east-horizon','south-front','woods','relay','front-trench','trench-dugout','trench-sign','no-mans-land']
-    // By lamplight at a dugout, in the dark of no-man's land, and from a firing step.
-    :map==='night-raid'?['trench-dugout','no-mans-land','firing-step']
-    :['cistern','barracks','casemate','yard','barracks-junction','service-junction','service-cistern'];
+  if(viewsPart&&!(map in reviewViews))throw Error(`${map} has no detail viewpoints`);
+  if(withViews&&map in reviewViews&&mode==='ground') {
+   const details=reviewViews[map].filter(ownView);
+   console.log(JSON.stringify({map,mode,stage:'viewpoints',details}));
    // The HUD stays hidden from the first viewpoint's frames to the last shot.
    await hideUi();
    for(const detail of details) {
@@ -189,7 +203,7 @@ try {
     await until(()=>client.evaluate(`window.sectorRenderReview.state().frames>=${before+2}`));
     await screenshot('detail-'+detail,true);
    }
-   if(map==='night-raid'&&!visualOnly){
+   if(map==='night-raid'&&!visualOnly&&ownView(null,0)){
     // A flare over no-man's land lights the ground the darkness rule calls lit, and none beyond it.
     const view=await client.evaluate(`window.sectorRenderReview.survey(true,'no-mans-land').frames`);
     await until(()=>client.evaluate(`window.sectorRenderReview.state().frames>=${view+2}`));
@@ -206,7 +220,7 @@ try {
    await client.evaluate(`window.sectorRenderReview.survey(true)`);
   }
   console.log(JSON.stringify({map,mode,stage:'intact-rendered'}));
-  if(visualOnly)continue;
+  if(visualOnly||viewsPart)continue;
   const advanced=await client.evaluate(`window.sectorRenderReview.advance(${scenarioTicks})`);
   console.log(JSON.stringify({map,mode,stage:'battle-advanced',...advanced}));
   // Each flag's cloth must wear its state's dye: one dye per state, and no two states alike.

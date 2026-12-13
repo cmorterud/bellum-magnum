@@ -5,9 +5,10 @@ import { Game, TestCollision, idle } from "./simulation";
 import { footSurface, duckboards } from "./battlefield";
 import { lookFor } from "./map-look";
 import {
-  floodAt, floodStrips, onDuckboard, pondLevel, puddleThreshold, rainDrops, rainPace, rainPonds, supportsRain,
-  trenchWaterLevel, waterDepth, weatherRules, type RainDrop,
+  floodAt, floodStrips, measureFreshPond, measurePond, onDuckboard, pondHolds, pondLevel, puddleMaskFloor, puddleMaskPixels, puddleThreshold,
+  rainDrops, rainPace, rainPonds, supportsRain, trenchFloorWeight, trenchWaterLevel, waterDepth, weatherRules, type RainDrop,
 } from "./weather";
+import { artilleryExplosionProfile } from "./destruction";
 import { craterPonds } from "./no-mans-land";
 
 describe("rain on Ypres", () => {
@@ -52,8 +53,72 @@ describe("rain on Ypres", () => {
   test("the trench floor floods but the duckboards stay above the water", () => {
     expect(floodStrips(trenchMap).length).toBeGreaterThan(10);
     expect(trenchWaterLevel(1)).toBeLessThan(0.0475);
-    expect(puddleThreshold(1)).toBe(0);
+    // At full flood the whole floor passes the alpha test: the mask never
+    // falls below its floor, and the test stays under it.
+    const mask = puddleMaskPixels(32).filter((_, i) => i % 4 === 3);
+    expect(Math.min(...mask) / 255).toBeGreaterThanOrEqual(puddleMaskFloor - 0.01);
+    expect(puddleThreshold(1)).toBeLessThan(puddleMaskFloor);
     expect(puddleThreshold(0.2)).toBeGreaterThan(puddleThreshold(0.6));
+    // Yet a vertex weight under half still cuts the water (floor mask × weight).
+    expect(puddleMaskFloor * 0.45).toBeLessThan(puddleThreshold(1));
+  });
+
+  // Cody, 2026-12-13: "The puddles are floating." Shells blew holes under
+  // the trench floor's flat sheet and through the old ponds' banks, and the
+  // water stayed where it was, hanging over the new ground.
+  describe("the water follows ground reshaped by shellfire", () => {
+    const shelled = () => {
+      const map = { ...trenchMap };
+      void map.terrain;
+      const g = new Game(new TestCollision(map), false, 1200, 12345, undefined, { map, ambientArtillery: false });
+      const blast = (x: number, z: number) => g.explode({ x, y: groundHeight(x, z, g.map) + 0.15, z }, -1, null, artilleryExplosionProfile);
+      return { g, blast };
+    };
+
+    test("the trench floor's water shows on the floor and thins out over a hole blown into it", () => {
+      expect(trenchFloorWeight(0)).toBe(1);
+      expect(trenchFloorWeight(0.5)).toBe(1);
+      expect(trenchFloorWeight(-0.3)).toBe(0);
+      const { g, blast } = shelled();
+      const strip = floodStrips(g.map).find((s) => s.x1 - s.x0 > 4)!, z = (strip.z0 + strip.z1) / 2, x = (strip.x0 + strip.x1) / 2;
+      blast(x, z);
+      blast(x + 1, z + 2);
+      const level = trenchWaterLevel(1);
+      let hole = 0;
+      for (let px = strip.x0; px <= strip.x1; px += 0.25)
+        for (let pz = z - 6; pz <= z + 6; pz += 0.25) {
+          const ground = groundHeight(px, pz, g.map);
+          if (level - ground > 0.3) hole++;
+          // Where the sheet still shows, it lies on the ground, never over a drop.
+          if (trenchFloorWeight(ground) >= 0.45) expect(level - ground).toBeLessThan(0.18);
+        }
+      expect(hole).toBeGreaterThan(20);
+    });
+
+    test("an old pond whose bank is blown open no longer holds, and measured again it does", () => {
+      const { g, blast } = shelled();
+      const pond = rainPonds(g.map).reduce((a, b) => (b.reach > a.reach ? b : a));
+      expect(pondHolds(pond, g.map)).toBe(true);
+      // A shell on the bank: the old outline now hangs over lower ground.
+      const a = 0, r = pond.edge[0];
+      blast(pond.x + Math.cos(a) * r, pond.z + Math.sin(a) * r);
+      expect(pondHolds(pond, g.map)).toBe(false);
+      const again = measurePond(pond.bowl!, g.map);
+      if (again) expect(pondHolds(again, g.map)).toBe(true);
+    });
+
+    test("a fresh crater's pond is held by its ground", () => {
+      const { g, blast } = shelled();
+      for (const [x, z] of [[0, 20], [0.8, 21.5], [-1, 19], [10, -30]]) blast(x, z);
+      let measured = 0;
+      for (const c of g.map.destruction!.craters) {
+        const pond = measureFreshPond(c, g.map);
+        if (!pond) continue;
+        measured++;
+        expect(pondHolds(pond, g.map)).toBe(true);
+      }
+      expect(measured).toBeGreaterThan(0);
+    });
   });
 
   test("mud slows a stride, water more, and the duckboards not at all", () => {

@@ -1,5 +1,5 @@
 import type { MapDefinition } from "../map";
-import type { CoopMapId } from "./protocol";
+import type { CoopMapId, CoopMode } from "./protocol";
 
 // The co-op Worker loads a battlefield when a room first fights on it: built
 // all at once, the maps took seconds of start-up, past what a Worker allows.
@@ -15,3 +15,21 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
   headland: async () => (await import("../headland-map")).headlandMap,
 };
 export const loadCoopMap = (id: CoopMapId) => loaders[id]();
+
+/**
+ * The battlefield laid out for a co-op mode, and the mode it really plays:
+ * capture the flag only where the map lays it out, domination only where it
+ * differs from the map's own mode (src/ctf-hud.ts modeChoice offers the same).
+ */
+export async function loadCoopBattle(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
+  const base = await loadCoopMap(id);
+  if (mode === "ctf") {
+    const { ctfMap, supportsCtf } = await import("../ctf");
+    if (supportsCtf(base)) return { map: ctfMap(base), mode };
+  }
+  if (mode === "domination" && base.offensive) {
+    const { dominationMap } = await import("../offensive");
+    return { map: dominationMap(base), mode };
+  }
+  return { map: base, mode: "map" };
+}
