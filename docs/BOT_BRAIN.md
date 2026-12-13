@@ -9,7 +9,8 @@ The bots are being rebuilt as a chain of command over a shared picture, one laye
 | Scheduler and work count | `src/bot-scheduler.ts` | On for every bot. One place for the id stagger of periodic jobs, the every-other-tick thinking of big battles, and a count of each tick's bot work in units that are the same on every machine. |
 | Shared picture | `src/hive-picture.ts` | Built for `brain: "hive"` only. |
 | Commander and intent board | `src/hive-command.ts` | Plans for a `"hive"` side wherever squads are commanded: fields with three squads or more a side, more than one flag, and no trench fire steps. Not in capture the flag. |
-| Section leaders, soldier scoring, morale | | Not built. A `"hive"` soldier still decides by the legacy cascade in `src/simulation.ts`; only its squad's flag, reserve and massed assault come from the new commander. |
+| Morale | `src/hive-morale.ts` | On for `"hive"` bots outside capture the flag. Each soldier's nerve (1 steady to 0) drains when comrades fall within 15 m, when he is hit and while he is suppressed, and comes back once calm, faster beside his squad. Shaken (below 0.55): no sprinting, walking pace. Pinned (shaken and suppressed): stays down and shoots back. Broken (below 0.2): runs about 22 m back toward his own side for 12 s without firing, then rallies. Event `morale` marks each change. |
+| Section leaders, soldier scoring | | Partly built (fix and flank, target choice). A `"hive"` soldier still decides by the legacy cascade in `src/simulation.ts`; only its squad's flag, reserve and massed assault come from the new commander. |
 
 ## Which maps play it
 
@@ -67,6 +68,7 @@ A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on 
 | --- | --- | --- | --- |
 | A new report reaches the side's picture after (`linkDelayTicks`) | 3 s | 0.5 s | at once |
 | The picture keeps an enemy nobody has seen since for (`pictureMemoryTicks`) | 10 s | 20 s | 30 s |
+| Every drain on a soldier's nerve is multiplied by (`nerve`) | 1.3 | 1 | 0.75 |
 
 Until a report arrives the commander and the tactical map do not count that enemy; the soldier who saw him fights him as before. An enemy the side already tracks is moved by each fresh sighting at once, so the delay is paid once per contact, not on every look. `npm run scorecard -- --ladder-brain hive` plays the level ladder with both sides on the hive brain (workflow input `ladder_brain: hive`).
 

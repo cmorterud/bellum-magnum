@@ -53,6 +53,7 @@ import { hiveSoldier, rememberTarget, scoredTarget } from "./hive-soldier";
 import { searchGraph, searchWork } from "./navigation-search";
 import { BotScheduler, botWorkRules, dueOn } from "./bot-scheduler";
 import { advancePicture, createPicture, observePicture, reportSighting, type Picture } from "./hive-picture";
+import { moraleBotCommand, observeMorale } from "./hive-morale";
 import {
   startMelee,
   cancelMelee,
@@ -736,6 +737,9 @@ export interface BotSettings {
   // the side's shared picture, and how long the picture keeps it.
   linkDelayTicks: number;
   pictureMemoryTicks: number;
+  // How hard losses and fire hit a hive soldier's nerve (src/hive-morale.ts):
+  // every drain is multiplied by it.
+  nerve: number;
 }
 export type Difficulty = "recruit" | "regular" | "veteran";
 // Profiles scale the map's own settings: reaction time and aim error are
@@ -745,11 +749,11 @@ export type Difficulty = "recruit" | "regular" | "veteran";
 // at 1.5 in 65%, at 1.7 in 85%. The band aimed for is 65 to 80%.
 export const difficultyProfiles: Record<Difficulty, {
   reaction: number; aim: number; grenadeGapTicks: number; squadMemoryTicks: number; overwatch: boolean; hearingRange: number;
-  linkDelayTicks: number; pictureMemoryTicks: number;
+  linkDelayTicks: number; pictureMemoryTicks: number; nerve: number;
 }> = {
-  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300 },
-  regular: { reaction: 1, aim: 1, grenadeGapTicks: 240, squadMemoryTicks: 150, overwatch: true, hearingRange: 15, linkDelayTicks: 15, pictureMemoryTicks: 600 },
-  veteran: { reaction: 0.75, aim: 0.8, grenadeGapTicks: 150, squadMemoryTicks: 240, overwatch: true, hearingRange: 20, linkDelayTicks: 0, pictureMemoryTicks: 900 },
+  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300, nerve: 1.3 },
+  regular: { reaction: 1, aim: 1, grenadeGapTicks: 240, squadMemoryTicks: 150, overwatch: true, hearingRange: 15, linkDelayTicks: 15, pictureMemoryTicks: 600, nerve: 1 },
+  veteran: { reaction: 0.75, aim: 0.8, grenadeGapTicks: 150, squadMemoryTicks: 240, overwatch: true, hearingRange: 20, linkDelayTicks: 0, pictureMemoryTicks: 900, nerve: 0.75 },
 };
 export const difficulties = Object.keys(difficultyProfiles) as Difficulty[];
 // Past `from` metres a bot's aim error grows by `per` of itself for every
@@ -779,6 +783,7 @@ export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "reg
     hearingRange: profile.hearingRange,
     linkDelayTicks: profile.linkDelayTicks,
     pictureMemoryTicks: profile.pictureMemoryTicks,
+    nerve: profile.nerve,
   };
 }
 export const defaultBotSettings: BotSettings = {
@@ -801,6 +806,7 @@ export const defaultBotSettings: BotSettings = {
   hearingRange: 15,
   linkDelayTicks: 15,
   pictureMemoryTicks: 600,
+  nerve: 1,
   brain: "legacy",
 };
 export type Event = { id: number; tick: number } & (
@@ -866,6 +872,7 @@ export type Event = { id: number; tick: number } & (
     }
   | { type: "smokeEnd"; cloud: number }
   | { type: "suppression"; actor: number; source: number; level: number }
+  | { type: "morale"; actor: number; state: import("./hive-morale").MoraleState; nerve: number }
   | { type: "combatReaction"; actor: number; kind: import("./combat-reaction").ReactionKind; from: V3; strength: number; pauseUntil: number; braceUntil: number }
   | { type: "reactionCover"; actor: number; phase: "move" | "arrived" | "resume"; kind: import("./combat-reaction").ReactionKind; goal: Vec }
   | {
@@ -1998,6 +2005,7 @@ export class Game {
   private advanceTick(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
     observeTactics(this, this.events);
     observePicture(this, this.events);
+    observeMorale(this, this.events);
     observeCharges(this, this.events);
     this.events = [];
     if (this.phase !== "playing") return;
@@ -3799,7 +3807,7 @@ function pickBotCommand(g: Game, p: Soldier): Command {
   // On a motorcycle nobody stops to drag a comrade or dress a wound (src/bot-sidecar.ts).
   const riding = p.sidecar !== undefined;
   return (riding ? undefined : stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p)) ??
-    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,sidecarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p)))))))));
+    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,sidecarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,moraleBotCommand(g,p,() => chooseBotCommand(g,p),g.tactics ? storming(g,p,squadOf(g,p)) : false)))))))));
 }
 // In the canal a bot neither fights nor takes cover: it swims on along its
 // route, or for the nearest landing steps, and climbs out (src/swimming.ts).
