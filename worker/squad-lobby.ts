@@ -39,13 +39,15 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     super(ctx, env);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS squads (room TEXT PRIMARY KEY, map TEXT NOT NULL, side TEXT NOT NULL,
       players INTEGER NOT NULL, phase TEXT NOT NULL, updated INTEGER NOT NULL)`);
+    // Rooms list their bot difficulty since 2026-12-13; older tables gain the column.
+    try { ctx.storage.sql.exec(`ALTER TABLE squads ADD COLUMN difficulty TEXT`); } catch { /* already there */ }
   }
 
   list(): SquadList {
     const now = Date.now();
     this.ctx.storage.sql.exec(`DELETE FROM squads WHERE updated < ?`, now - squadListingMs);
     const rows = this.ctx.storage.sql.exec<SquadListing & { updated: number }>(
-      `SELECT room, map, side, players, phase, updated FROM squads`).toArray();
+      `SELECT room, map, side, players, phase, difficulty, updated FROM squads`).toArray();
     return { squads: openSquads(rows, coopSeats.length, now), at: now };
   }
 
@@ -54,7 +56,7 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     if (!listing) { this.ctx.storage.sql.exec(`DELETE FROM squads WHERE room = ?`, room); return; }
     const entry = readListing(listing);
     if (!entry || entry.room !== room) return;
-    this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO squads (room, map, side, players, phase, updated) VALUES (?, ?, ?, ?, ?, ?)`,
-      entry.room, entry.map, entry.side, entry.players, entry.phase, Date.now());
+    this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO squads (room, map, side, players, phase, difficulty, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      entry.room, entry.map, entry.side, entry.players, entry.phase, entry.difficulty ?? null, Date.now());
   }
 }

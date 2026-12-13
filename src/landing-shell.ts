@@ -11,6 +11,11 @@ import { publicAsset } from "./public-assets";
 /** The hero's one-line pitch (main.ts landingHeroHTML shows the same). */
 export const heroPitch = "Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.";
 export { wordmarkURL };
+/** The hero's Co-op button, beside Deploy, to the landing's co-op hub (#coop). */
+export const heroCoopHTML = () => `<a class="hero-coop" href="#coop">Co-op <small id="hero-coop-count">Play with up to three friends</small></a>`;
+// Co-op shows where the build has a co-op Worker (main.ts coopEndpoint).
+const coopOffered = () => !!import.meta.env.VITE_COOP_URL ||
+  (typeof location !== "undefined" && (location.hostname === "localhost" || location.hostname === "127.0.0.1"));
 
 // Battlefield names by id, as src/battlefields.ts names them (landing-shell.test.ts
 // keeps the two in step). The map modules themselves are far too heavy to load here.
@@ -46,13 +51,13 @@ const returning = () => {
   try { return Number(JSON.parse(storage("sector-control-career") ?? "{}").battles) > 0; } catch { return false; }
 };
 
-export function landingShellHTML(id: string, wasHere = returning()) {
+export function landingShellHTML(id: string, wasHere = returning(), coop = coopOffered()) {
   return `<div id="menu" class="overlay landing landing-shell" aria-busy="true"><section class="panel briefing landing-page" style="--hero:url('${publicAsset(`previews/${id}.jpg`)}')">
   <div class="briefing-hero landing-hero">
     <div class="hero-text">
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
       <div class="hero-pitch">${heroPitch}</div>
-      <div class="hero-actions"><button type="button" class="hero-deploy busy" disabled>Preparing battlefield…</button></div>
+      <div class="hero-actions"><button type="button" class="hero-deploy busy" disabled>Preparing battlefield…</button>${coop ? heroCoopHTML() : ""}</div>
     </div>
     <aside class="hero-now" aria-label="Your battlefield">
       <div class="eyebrow">${wasHere ? "WHERE YOU LEFT OFF" : "YOUR BATTLEFIELD"}</div>
