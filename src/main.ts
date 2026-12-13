@@ -16,6 +16,7 @@ import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink,
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
 import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
+import { musterCodeHTML, musterHTML, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
@@ -55,7 +56,7 @@ import { canDropEmptyFlame, flameRules, nearestFlame } from "./flamethrower";
 import { nearestDrop } from "./weapon-drops";
 import { equipLoadout, switchWeapon, factionOverride, factions, factionFor, kitFor, loadoutIds, parseFactionOverride, riflemanWeapon, scoped, type Loadout, type WeaponSlot, type FactionId } from "./loadouts";
 import { battlefieldCard, battlefieldInfo } from "./battlefield-info";
-import { LoadoutPicker, kitName } from "./loadout-picker";
+import { LoadoutPicker, kitDetail, kitName } from "./loadout-picker";
 import { weaponPicture } from "./kit-render";
 import { publicAsset } from "./public-assets";
 import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "./device-gate";
@@ -1184,24 +1185,8 @@ function joinCoop() {
   let lobbySeated: Presence | undefined;
   const client = new CoopClient(url, chosenLoadout, {
     waiting: seat => {
-      status.textContent = `Player ${seat + 1} · Waiting for a squadmate. Send them the invite link, or start now and they can drop in later.`;
-      if (!document.getElementById("coop-roster")) {
-        const seated = lobbySeated = coopSeats.map(id => id === seat);
-        placeRoster(squadRosterHTML(seat, seated, seated, undefined, squadCode(coopRoom)), status);
-        // Whether anyone can find the squad, said once the room has it.
-        if (isSquadRoom(coopRoom) && !document.getElementById("squad-listing"))
-          status.insertAdjacentHTML("beforebegin", `<p class="squad-listing" id="squad-listing" role="status">${squadListingText(listed, seat === 0)}</p>`);
-      }
-      // Start now: the round begins with whoever is here, alone included.
-      if (!document.getElementById("coop-start-now")) {
-        status.insertAdjacentHTML("afterend", '<button type="button" class="secondary" id="coop-start-now">Start now</button>');
-        const startNow = el("coop-start-now") as HTMLButtonElement;
-        startNow.onclick = () => {
-          startNow.disabled = true;
-          status.textContent = "Starting the battle…";
-          client.startNow();
-        };
-      }
+      status.textContent = `Player ${seat + 1} · Waiting for squadmates. Send the invite link, or press Ready to start alone.`;
+      showBriefingMuster("muster");
     },
     state: ({ state: snapshot, local, events, connected, pings, history, idle }, newRound) => {
       coopRoomSetup = snapshot.setup;
@@ -1261,22 +1246,37 @@ function joinCoop() {
       battlefield.step(game);
     },
     rematch: packet => updateCoopRematch(packet, client.seat!),
-    squad: seated => {
-      if (started || document.getElementById("coop-rematch-status")) return;
-      placeRoster(squadRosterHTML(client.seat!, seated, seated, undefined, squadCode(coopRoom)), document.getElementById("coop-start-now") ?? status);
-      // Each arrival and departure is said out loud on the page, with a chime.
-      const was = lobbySeated ?? coopSeats.map(() => false);
-      const came = coopSeats.filter(id => seated[id] && !was[id] && id !== client.seat);
+    squad: packet => {
+      if (started || movingSquad) return;
+      // The leader moved the squad before the first round: this page builds that battlefield.
+      if (packet.setup.map !== map.id || packet.setup.side !== playerSide() || packet.setup.mode !== pageCoopMode) {
+        followSquad(packet.setup);
+        return;
+      }
+      if (!showBriefingMuster("muster")) return;
+      const seat = client.seat!, seated = packet.seated;
+      // Each arrival and departure is said on the page, with a chime.
+      const was = lobbySeated ?? coopSeats.map(id => id === seat);
+      const came = coopSeats.filter(id => seated[id] && !was[id] && id !== seat);
       const went = coopSeats.filter(id => !seated[id] && was[id]);
       lobbySeated = seated;
-      if (came.length || went.length) {
-        const count = seated.filter(Boolean).length;
-        status.textContent = `${[...came.map(id => `Player ${id + 1} joined the squad`), ...went.map(id => `Player ${id + 1} left`)].join(" · ")} · ${count} of ${coopSeats.length} in. Start now, or wait for more.`;
+      if (came.length) [660, 880].forEach((f, i) => setTimeout(() => sound(f, 0.09, 0.05), i * 110));
+      const view: MusterView = { phase: "muster", localSeat: seat, seated, ready: packet.ready, away: packet.away ?? coopSeats.map(() => false),
+        kits: packet.kits.map(kit => musterKitName(kit)), setup: packet.setup, listed: packet.listed, code: squadCode(coopRoom!) };
+      renderMuster(view);
+      const news = [...came.map(id => `Player ${id + 1} joined the squad`), ...went.map(id => `Player ${id + 1} left`)];
+      status.textContent = news.length ? `${news.join(" · ")} · ${musterStatus(view)}` : musterStatus(view);
+      if (news.length) {
         status.classList.remove("squad-arrival");
         void status.offsetWidth;
         status.classList.add("squad-arrival");
-        if (came.length) [660, 880].forEach((f, i) => setTimeout(() => sound(f, 0.09, 0.05), i * 110));
       }
+      // Ready with the chosen kit, or stand down to change it.
+      const ready = packet.ready[seat], button = el("primary") as HTMLButtonElement;
+      if (loadoutPicker) loadoutPicker.disabled = ready;
+      button.innerHTML = ready ? "Cancel ready" : "Ready <span>→</span>";
+      button.disabled = false;
+      button.onclick = () => { if (client.readyUp(ready ? null : chosenLoadout)) button.disabled = true; };
     },
     // Your round striking home is marked as soon as the server says so, a
     // playout delay before the world it lands in is drawn.
@@ -1343,11 +1343,6 @@ function joinCoop() {
   }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode), listed);
   coopClient = client;
 }
-function squadListingText(listed: boolean, first: boolean) {
-  if (!first) return "You're in. The squad leader decides whether the squad is listed; the invite link always works.";
-  return listed ? "Listed under Join a squad on the front page: anyone can drop in. It can take up to 30 seconds to appear there; the invite link works now."
-    : "Invite only: not listed on the front page. Send your friends the invite link.";
-}
 function showCoopDebrief() {
   if (netProfileAuto) saveNetProfile("final whistle");
   paused = true;
@@ -1356,42 +1351,75 @@ function showCoopDebrief() {
   const result = game.winner === "draw" ? "Draw" : game.winner === game.localPlayer.team ? "Victory" : "Defeat";
   const entry = serviceEntry(result);
   const score = `${ownThenEnemy(game).map(team=>`${factions[factionFor(map,team)].name} ${game.scores[team]}`).join(" / ")}`;
+  // The muster leads, so who's ready and what's next read first; the
+  // round's returns and scoreboard follow.
   menu(result, `Operation complete · ${score}`, "Ready for rematch", () => {},
-    entry + (lives.length ? casualtyReturn(game, lives) : "") + table() +
-    '<p id="coop-rematch-status" role="status">Waiting for the rematch lobby…</p>' + nextBattleHTML() +
-    '<button class="secondary" id="leave-room">Leave squad</button>');
+    musterHTML("coop-rematch-status") + entry + (lives.length ? casualtyReturn(game, lives) : "") + table());
   addLoadoutChoice(chosenLoadout, "Choose your kit for the next round");
+  el("coop-muster").after(el("kit-slot"));
+  el("coop-rematch-status").textContent = "Waiting for the rematch lobby…";
   (el("primary") as HTMLButtonElement).disabled = true;
-  el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
+  bindMuster();
 }
-// The squad lobby on a page the squad moved to: the briefing becomes the
-// rematch screen, with no last round to show (it was fought elsewhere).
-function showSquadLobby() {
-  const status = document.getElementById("coop-status");
-  if (!status || !loadoutPicker) return false;
-  for (const part of Array.from(el("menu").querySelectorAll<HTMLElement>(".side-choice, .match-setup, .coop-invite, .squad-open, #coop-start-now")))
+// The muster in the briefing: once a page has joined the squad (before the
+// first round), and on a page the squad moved to between rounds (the last
+// round was fought elsewhere, so there is nothing of it to show).
+function showBriefingMuster(phase: "muster" | "rematch") {
+  if (document.getElementById("coop-muster")) return true;
+  const status = document.getElementById("coop-status"), hero = el("menu").querySelector(".briefing-hero");
+  if (!status || !hero || !loadoutPicker) return false;
+  for (const part of Array.from(el("menu").querySelectorAll<HTMLElement>(".side-choice, .match-setup, .coop-invite, .squad-open, .coop-battlefields, .mode-choice, .squad-code-line, .panel > .brief")))
     part.hidden = true;
-  status.textContent = `Your squad fights at ${map.name} next.`;
-  status.insertAdjacentHTML("afterend", '<p id="coop-rematch-status" role="status"></p>' + nextBattleHTML() +
-    '<button class="secondary" id="leave-room">Leave squad</button>');
-  el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
+  hero.insertAdjacentHTML("afterend", musterHTML(phase === "muster" ? "muster-status" : "coop-rematch-status"));
+  // Before the first round the briefing's own status line becomes the muster's.
+  if (phase === "muster") el("muster-status").replaceWith(status);
+  else status.hidden = true;
+  el("coop-muster").after(el("kit-slot"));
+  bindMuster();
   return true;
 }
-function placeRoster(html: string, after: Element | null) {
-  const old = document.getElementById("coop-roster");
-  if (old) old.outerHTML = html;
-  else after?.insertAdjacentHTML("afterend", html);
+function bindMuster() {
+  const leave = document.createElement("button");
+  leave.className = "secondary"; leave.id = "leave-room"; leave.textContent = "Leave squad";
+  el("coop-muster").append(leave);
+  leave.onclick = () => { coopClient?.leave(); location.reload(); };
+  // The invite brings a friend to this squad, battlefield, side and mode.
+  const link = () => {
+    const invite = new URL(location.origin);
+    invite.pathname = location.pathname;
+    invite.searchParams.set("coop", coopRoom!);
+    const setup = musterLast?.setup;
+    invite.searchParams.set("map", setup?.map ?? map.id);
+    invite.searchParams.set("side", setup?.side ?? playerSide());
+    if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
+    invite.searchParams.set("join", "1");
+    return invite.href;
+  };
+  const copy = el("muster-invite") as HTMLButtonElement, field = el("muster-invite-url") as HTMLInputElement, said = el("muster-invite-status");
+  copy.onclick = async () => {
+    field.value = link();
+    try {
+      await navigator.clipboard.writeText(field.value);
+      field.hidden = true;
+      said.textContent = "Invite link copied.";
+    } catch {
+      field.hidden = false;
+      field.focus();
+      field.select();
+      said.textContent = "Copy the selected link to share it.";
+    }
+  };
+  const listed = el("muster-listed") as HTMLInputElement;
+  listed.closest("label")!.hidden = !isSquadRoom(coopRoom!);
+  listed.onchange = () => {
+    try { localStorage.setItem(squadOpenKey, listed.checked ? "1" : "0"); } catch { /* this visit only */ }
+    coopClient?.list(listed.checked);
+  };
 }
-// After a round the squad leader picks where everyone fights next; the
-// others see the pick (src/coop/protocol.ts NextBattle).
-function nextBattleHTML() {
-  const maps = coopMapIds.filter(id => coopMapFor(id));
-  return `<section class="coop-next" id="coop-next" aria-label="Next battle"><h3>Next battle</h3><div class="coop-next-fields">` +
-    `<label>Battlefield <select id="coop-next-map">${maps.map(id => `<option value="${id}">${coopMapNames[id]}</option>`).join("")}</select></label>` +
-    `<label>Mode <select id="coop-next-mode"></select></label>` +
-    `<label>Side <select id="coop-next-side"></select></label>` +
-    `<label>Bot difficulty <select id="coop-next-difficulty">${difficultyOptionsHTML()}</select></label></div>` +
-    `<button type="button" class="secondary" id="coop-next-go" hidden>Move the squad</button><small id="coop-next-note"></small></section>`;
+// A kit's name in this army.
+function musterKitName(kit: Loadout | null | undefined) {
+  if (!kit) return null;
+  try { return kitDetail(map, kit, tanksOn, factionFor(map, musterLast?.setup.side ?? playerSide())).name; } catch { return kit; }
 }
 // The modes a battlefield plays in co-op, its own first (src/ctf-hud.ts modeChoice offers the same).
 function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
@@ -1400,67 +1428,64 @@ function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
     ...(battlefield.offensive ? [{ id: "domination" as const, label: "Domination" }] : []),
     ...(supportsCtf(battlefield) ? [{ id: "ctf" as const, label: "Capture the flag" }] : [])];
 }
-function modeOptionsHTML(mapId: string) {
-  return coopModesFor(mapId).map(m => `<option value="${m.id}">${m.label}</option>`).join("");
+let musterMapList: MusterMap[] | undefined;
+const musterMaps = () => musterMapList ??= coopHubMaps().map(m => {
+  const battlefield = coopMapFor(m.id)!;
+  return { ...m, size: coopTeamSize(battlefield), tanks: supportsTanks(battlefield), rain: supportsRain(battlefield) };
+});
+let musterLast: MusterView | undefined, nextPicking = false;
+// Fills the muster from the squad's latest news. The leader's half-made
+// choices of the next match stay while they pick.
+function renderMuster(v: MusterView) {
+  const was = musterLast;
+  musterLast = v;
+  const seats = document.getElementById("muster-seats");
+  if (!seats) return;
+  seats.innerHTML = musterSeatsHTML(v, factions[factionFor(map, v.setup.side)].name);
+  el("muster-code").innerHTML = musterCodeHTML(v.code);
+  const leads = squadLeader(v.seated) === v.localSeat;
+  const listed = el("muster-listed") as HTMLInputElement;
+  listed.checked = v.listed;
+  listed.disabled = !leads;
+  listed.title = leads ? "" : "The squad leader decides";
+  const same = JSON.stringify(was?.setup) === JSON.stringify(v.setup);
+  if (leads && nextPicking && same && document.getElementById("coop-next-map")) return;
+  nextPicking = false;
+  el("muster-match").innerHTML = musterMatchHTML(v, musterMaps(), leads);
+  if (leads) bindMatch();
 }
-function sideOptionsHTML(mapId: string) {
-  const battlefield = coopMapFor(mapId)!;
-  return (["blue", "red"] as const).map(team => `<option value="${team}">${factions[factionFor(battlefield, team)].name}</option>`).join("");
-}
-let nextSetupShown: CoopSetup | undefined, nextPicking = false;
-function syncNextBattle(packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
-  const mapPick = document.getElementById("coop-next-map") as HTMLSelectElement | null;
-  if (!mapPick) return;
+// The leader's match choices: the squad moves when they press the button.
+function bindMatch() {
+  const mapPick = el("coop-next-map") as HTMLSelectElement, modePick = el("coop-next-mode") as HTMLSelectElement;
   const sidePick = el("coop-next-side") as HTMLSelectElement, levelPick = el("coop-next-difficulty") as HTMLSelectElement;
-  const modePick = el("coop-next-mode") as HTMLSelectElement;
-  const picks = [mapPick, modePick, sidePick, levelPick];
-  // Side names and modes follow the battlefield; a mode it also plays stays picked.
-  const fit = (mapId: string) => {
-    if (sidePick.dataset.map === mapId) return;
-    const side = sidePick.value, mode = modePick.value;
-    sidePick.innerHTML = sideOptionsHTML(mapId);
-    modePick.innerHTML = modeOptionsHTML(mapId);
-    sidePick.dataset.map = mapId;
-    sidePick.value = side || "blue";
-    modePick.value = coopModesFor(mapId).some(m => m.id === mode) ? mode : "map";
-  };
-  const go = el("coop-next-go") as HTMLButtonElement;
-  const leader = squadLeader(packet.seated) ?? seat, leads = leader === seat;
-  const setup = packet.setup, same = JSON.stringify(setup) === JSON.stringify(nextSetupShown);
-  nextSetupShown = setup;
-  // The leader's choices stay while they pick; the room's pick shows otherwise.
-  if (!(leads && nextPicking && same)) {
-    nextPicking = false;
-    fit(setup.map);
-    mapPick.value = setup.map;
-    modePick.value = setup.mode;
-    sidePick.value = setup.side;
-    levelPick.value = setup.difficulty;
-  }
-  for (const pick of picks) pick.disabled = !leads || (pick === modePick && modePick.options.length < 2);
-  const others = packet.seated.filter(Boolean).length > 1;
-  el("coop-next-note").textContent = leads
-    ? (others ? "You lead the squad: pick the battlefield, mode, side and difficulty, then move everyone there." : "Pick where you fight next; anyone joining comes with you.")
-    : `Player ${leader + 1} leads the squad and picks the next battle.`;
+  const go = el("coop-next-go") as HTMLButtonElement, picks = [mapPick, modePick, sidePick, levelPick];
   const chosen = () => {
-    const last = nextSetupShown!, battlefield = coopMapFor(mapPick.value);
+    const last = musterLast!.setup, battlefield = coopMapFor(mapPick.value);
     if (!battlefield) return undefined;
-    fit(battlefield.id);
     // Tanks and rain stay as they were on the same battlefield, and follow
     // the leader's own briefing choices on another.
     const here = battlefield.id === last.map;
     return coopSetup(battlefield.id as CoopMapId, here ? last.tanks : tanksOn, here ? last.rain : rainOn,
       sidePick.value === "red" ? "red" : "blue", readDifficulty(levelPick.value), readCoopMode(modePick.value));
   };
-  // Picking takes a few choices (battlefield, then mode or side), so the
-  // squad moves when the leader presses the button, not at every change.
   const offer = () => {
     const next = chosen();
-    go.hidden = !leads || !next || JSON.stringify(next) === JSON.stringify(nextSetupShown);
+    go.hidden = !next || JSON.stringify(next) === JSON.stringify(musterLast!.setup);
     go.disabled = false;
-    go.textContent = next && next.map !== nextSetupShown!.map ? `Move the squad to ${coopMapNames[next.map]}` : "Move the squad";
+    go.textContent = next && next.map !== musterLast!.setup.map ? `Move the squad to ${coopMapNames[next.map]}` : "Move the squad";
   };
-  for (const pick of picks) pick.onchange = () => { nextPicking = true; offer(); };
+  mapPick.onchange = () => {
+    // Another battlefield: its armies, its modes (a mode it also plays stays) and its picture.
+    nextPicking = true;
+    const m = musterMaps().find(x => x.id === mapPick.value)!, mode = modePick.value;
+    modePick.innerHTML = m.modes.map(o => `<option value="${o.id}">${o.label}</option>`).join("");
+    modePick.value = m.modes.some(o => o.id === mode) ? mode : "map";
+    modePick.disabled = m.modes.length < 2;
+    for (const option of Array.from(sidePick.options)) option.textContent = m.sides[option.value as "blue" | "red"];
+    el("muster-match").querySelector<HTMLElement>(".muster-preview")!.style.setProperty("--preview", `url('${m.preview.replace(/'/g, "%27")}')`);
+    offer();
+  };
+  modePick.onchange = sidePick.onchange = levelPick.onchange = () => { nextPicking = true; offer(); };
   go.onclick = () => {
     const next = chosen();
     if (next && coopClient?.next(next)) {
@@ -1476,7 +1501,7 @@ function syncNextBattle(packet: Extract<RoomMessage, { type: "rematch" }>, seat:
 function followSquad(setup: CoopSetup) {
   if (movingSquad) return;
   movingSquad = true;
-  const status = document.getElementById("coop-rematch-status");
+  const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
   if (status) status.textContent = `Moving the squad to ${coopMapNames[setup.map]}…`;
   (el("primary") as HTMLButtonElement).disabled = true;
   const next = new URLSearchParams(params);
@@ -1484,6 +1509,7 @@ function followSquad(setup: CoopSetup) {
   next.set("side", setup.side);
   next.set("difficulty", setup.difficulty);
   if (setup.mode === "map") next.delete("mode"); else next.set("mode", setup.mode);
+  next.delete("join");
   next.set("squadNext", "1");
   location.replace(`?${next}${location.hash}`);
 }
@@ -1495,10 +1521,11 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
     followSquad(packet.setup);
     return;
   }
-  if (!document.getElementById("coop-rematch-status") && (started || !showSquadLobby())) return;
+  if (!document.getElementById("coop-rematch-status") && (started || !showBriefingMuster("rematch"))) return;
+  renderMuster({ phase: "rematch", localSeat: seat, seated: packet.seated, ready: packet.ready,
+    away: coopSeats.map(id => packet.seated[id] && !packet.connected[id]), kits: packet.kits.map(kit => musterKitName(kit)),
+    setup: packet.setup, listed: packet.listed, code: squadCode(coopRoom!) });
   const status = el("coop-rematch-status");
-  placeRoster(squadRosterHTML(seat, packet.seated, packet.connected, packet.ready, squadCode(coopRoom!)), status);
-  syncNextBattle(packet, seat);
   const button = el("primary") as HTMLButtonElement;
   const select = loadoutPicker!;
   const ready = packet.ready[seat];
@@ -1508,7 +1535,7 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
   status.textContent = away ? `${away.name} disconnected · Waiting for them to rejoin`
     : ready ? (waiting.length ? `You’re ready · Waiting for ${solo ? "your teammate" : waiting.map(m => m.name).join(", ")}` : "You’re ready")
     : others.length && !waiting.length ? (solo ? "Your teammate is ready" : "Everyone else is ready")
-    : solo ? "Both players must ready up within one minute." : "Everyone must ready up within one minute.";
+    : solo ? "Both players must ready up within one minute." : !others.length ? "Press Ready for the next round." : "Everyone must ready up within one minute.";
   if (packet.kit) select.value = packet.kit;
   select.disabled = ready;
   button.textContent = ready ? "Cancel ready" : "Ready for rematch";

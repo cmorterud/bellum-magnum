@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
+import { targetRules } from "./hive-soldier";
 import {
   battleAxis, beliefWeight, believedNear, cellAt, control, drawPicture, observePicture, pictureRules, reportHeard, reportSighting,
 } from "./hive-picture";
@@ -116,7 +117,11 @@ test("a seeded battle is the same with the picture on, and the picture is close 
     hash.update(JSON.stringify(g.snapshot()));
     return { g, hash: hash.digest("hex") };
   };
-  const legacy = play("legacy"), withPicture = play("hive");
+  // Soldier scoring (src/hive-soldier.ts) is a hive layer of its own that
+  // changes play by design: off here, so only the picture is compared.
+  targetRules.scoring = false;
+  let legacy, withPicture;
+  try { legacy = play("legacy"); withPicture = play("hive"); } finally { targetRules.scoring = true; }
   expect(withPicture.hash).toBe(legacy.hash);
   const g = withPicture.g;
   for (const team of ["blue", "red"] as const) {

@@ -212,6 +212,14 @@ try {
   // The guest follows the host's invite link.
   const guest = await open("Guest", withTestParams(invite));
   await guest.evaluate("document.querySelector('#primary').click()");
+  // Both soldiers stand in the squad's muster; the round starts when both are ready.
+  await waitFor("both players in the muster", async () => {
+    await noRefusal("Host", host);
+    await noRefusal("Guest", guest);
+    const rosters = await Promise.all([host, guest].map(p => p.evaluate("document.querySelector('#coop-roster')?.textContent ?? ''")));
+    return rosters.every(r => r.includes("2 of 4")) && await guest.evaluate("Boolean(document.querySelector('#coop-muster #primary, #primary:not(:disabled)'))");
+  }, 60_000);
+  for (const player of [guest, host]) await player.evaluate("document.querySelector('#primary:not(:disabled)')?.click()");
   await waitFor("both players to see their teammate in the round", async () => {
     await noRefusal("Host", host);
     await noRefusal("Guest", guest);
