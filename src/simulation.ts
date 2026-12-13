@@ -43,6 +43,7 @@ import {
   type VillagePlan,
 } from "./village-tactics";
 import { nearestCandidates } from "./navigation-nearest";
+import { hiveSoldier, rememberTarget, scoredTarget } from "./hive-soldier";
 import { searchGraph, searchWork } from "./navigation-search";
 import { BotScheduler, botWorkRules, dueOn } from "./bot-scheduler";
 import { advancePicture, createPicture, observePicture, reportSighting, type Picture } from "./hive-picture";
@@ -3660,13 +3661,16 @@ function changeBotTarget(g: Game, p: Soldier, target: number) {
       phase: "lost",
       until: g.tick,
     });
-  if (target >= 0) {
+  // A hive soldier taking back the man he lost a moment ago carries on with
+  // his reaction and sights as they were (src/hive-soldier.ts).
+  const resumed = hiveSoldier(g, p) ? rememberTarget(g, p, p.target, target) : undefined;
+  if (target >= 0 && resumed === undefined) {
     const nextLook = p.awareness.nextLook;
     p.awareness = freshAwareness();
     p.awareness.nextLook = nextLook;
-  } else p.awareness.visible = false;
+  } else if (target < 0) p.awareness.visible = false;
   p.target = target;
-  p.spottedAt = g.tick;
+  p.spottedAt = resumed ?? g.tick;
   p.focusUntil = 0;
   if (target >= 0) beginBotFocus(g, p);
 }
@@ -3896,9 +3900,14 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     }
     // With squad tactics, the most dangerous visible enemy among the nearest
     // few comes first; otherwise the nearest.
-    const near = ranged.sort((a, b) => a.d - b.d).slice(0, 6).map((r) => r.q);
-    if (g.tactics) near.sort((a, b) => threatScore(g, p, a) - threatScore(g, p, b));
-    const target = existing && visible(existing) ? existing : near.find(visible);
+    // On the hive brain, a cost weighed over the nearest few (src/hive-soldier.ts).
+    let target: Soldier | undefined;
+    if (hiveSoldier(g, p)) target = scoredTarget(g, p, ranged, existing, visible);
+    else {
+      const near = ranged.sort((a, b) => a.d - b.d).slice(0, 6).map((r) => r.q);
+      if (g.tactics) near.sort((a, b) => threatScore(g, p, a) - threatScore(g, p, b));
+      target = existing && visible(existing) ? existing : near.find(visible);
+    }
     if ((target?.id ?? -1) !== p.target)
       changeBotTarget(g, p, target?.id ?? -1);
     if (target) {

@@ -9,7 +9,10 @@ import { gallipoliMap } from "./gallipoli-map";
 // fresh walk gives, and the graph must be the one a rebuild from nothing gives.
 for (const [name, map, ticks] of [["Spring Offensive", springOffensiveMap, 1200], ["Gallipoli", gallipoliMap, 1500]] as const)
   test(`${name}: walk checks kept through the shelling match walking them now`, () => {
-    const g = new Game(new TestCollision(map), true, 2000, 4, undefined, { map, teamSize: 12, humanPlayerIds: [] });
+    // Seed 2: at seed 4, hive soldier scoring (src/hive-soldier.ts) left
+    // Gallipoli with 43 remembered nearest answers to check, short of the 50
+    // this needs to mean anything (seeds 1, 2, 5, 6 give enough).
+    const g = new Game(new TestCollision(map), true, 2000, 2, undefined, { map, teamSize: 12, humanPlayerIds: [] });
     let checked = 0, nearest = 0, carried = 0;
     for (let i = 1; i <= ticks; i++) {
       g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
