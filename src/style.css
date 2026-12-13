@@ -658,6 +658,8 @@ a.armory-link:hover { background: #3f5856; }
 .minimap-plane { position: absolute; }
 .minimap-plane canvas, .minimap-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .minimap-routes { opacity: .55; }
+/* Friendly soldiers (src/ally-marks.ts), 142% of the frame around its middle. */
+.minimap-allies { position: absolute; left: -21%; top: -21%; width: 142%; height: 142%; pointer-events: none; }
 #minimap .minimap-north {
   position: absolute;
   transform: translate(-50%, -50%) rotate(var(--heading));
@@ -1203,6 +1205,7 @@ a.armory-link:hover { background: #3f5856; }
 :is(.map-choice, .mode-choice) strong, :is(.map-choice, .mode-choice) small, :is(.map-choice, .mode-choice) p { display: block; margin: 8px 10px 0; }
 :is(.map-choice, .mode-choice) p { font-size: 10px; line-height: 1.5; color: #b4c2bc; }
 .tactical-terrain { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.map-allies { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .tactical-grid button { position:relative; border-color:#fff2; background:transparent; text-shadow:0 1px 3px #000; }
 .tactical-grid button[aria-disabled="true"] { background:#111a1c40; }
 @media(max-width:650px) { :is(.map-choice, .mode-choice) {grid-template-columns:1fr;} :is(.map-choice, .mode-choice) img {max-height:120px;} }

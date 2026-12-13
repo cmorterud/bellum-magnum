@@ -31,6 +31,7 @@ export const shellBattlefieldNames: Record<string, string> = {
   gallipoli: "Gallipoli",
   headland: "Lighthouse point",
   sawmill: "Sawmill Valley",
+  railhead: "Railhead",
 };
 // The battlefield you last deployed to opens the next visit (main.ts).
 export const lastMapKey = "bellum-last-map";

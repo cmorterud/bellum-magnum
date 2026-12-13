@@ -22,7 +22,7 @@ const bundle = (entry, file) => execFileSync("npx", ["esbuild", entry, "--bundle
 bundle("tools/coop-sim-side.ts", "side.mjs");
 bundle("tools/coop-sim.ts", "driver.mjs");
 
-const every = ["fort-vaux", "zeppelin", "trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"];
+const every = ["fort-vaux", "zeppelin", "trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland", "railhead"];
 const wanted = flag("maps", "all");
 const maps = wanted === "all" ? every : wanted.split(",");
 const pass = ["seconds", "rtt", "players", "fps", "seed", "tanks", "lead"].flatMap(name => flag(name) ? [`--${name}`, flag(name)] : []);

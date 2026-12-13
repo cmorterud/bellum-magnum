@@ -3329,7 +3329,7 @@ try {
       return {building:target.id,relit:renderer.roomRelights,x:target.x,z:target.z,y:target.baseY,w:target.w,d:target.d,walls:walls.map(o=>({id:o.id,stage:o.stage,x:o.original.x,z:o.original.z}))};
     },
     survey:(firstPerson:boolean,detail?:string)=>{
-      const poses:Record<string,[number,number,number,number]>={training:[0,66,0,47],industrial:[-18,3,0,0],trenches:[-10,-16,8,-8],"night-raid":[-10,-16,8,-8],verdun:[-10,-18,8,0],"spring-offensive":[-30,-4,0,0],gallipoli:[-80,0,-40,8],village:[-40,-30,10,-10],headland:[-35,-4,5,-9],sawmill:[-74,-4,20,6],"fort-vaux":[-6.4,5.6,5,-3]};
+      const poses:Record<string,[number,number,number,number]>={training:[0,66,0,47],industrial:[-18,3,0,0],trenches:[-10,-16,8,-8],"night-raid":[-10,-16,8,-8],verdun:[-10,-18,8,0],"spring-offensive":[-30,-4,0,0],gallipoli:[-80,0,-40,8],village:[-40,-30,10,-10],headland:[-35,-4,5,-9],sawmill:[-74,-4,20,6],railhead:[-20.5,-20.5,4,4],"fort-vaux":[-6.4,5.6,5,-3]};
       const villageDetails:Record<string,[number,number,number,number]>={school:[-40,52,-54,66],inn:[62,4,76,16],street:[-36,-4,-6,8],"manor-room":[-73.3,-46.4,-76.8,-49.6]};
       const fortDetails:Record<string,[number,number,number,number]>={cistern:poses["fort-vaux"],barracks:[-35.4,2,-23,-1],casemate:[34.5,1,23,-1],yard:[-6,19,7,18]};
       if (map.fort) {
