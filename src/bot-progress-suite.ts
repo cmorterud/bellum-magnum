@@ -18,12 +18,16 @@ export const botProgressRules = {
   // around the 50 s mark. Ypres's raids cross 90 m of cratered, flooding
   // no man's land from their reserve trenches under fire from 110 m (first
   // take at about 132 s with the rain on), so its maps get longer still.
+  // Trench front CTF with field guns on (2026-12-13): the first take came at
+  // 158 s on main at seed 12345, two seconds inside a 160 s window, and none
+  // in 220 s at seed 1. Settling cover onto craters moved 12345's to 190 s
+  // (seeds 2-5 the same or sooner), so the window is 200 s.
   seconds: 50,
   // Attack and defend behind a creeping barrage: the attack follows the guns
   // across, and Verdun's Thiaumont lies 60 m out from the German line.
   creepSeconds: 80,
   ctfSeconds: 90,
-  ypresCtfSeconds: 160,
+  ypresCtfSeconds: 200,
   // Ypres attack and defend: the waves cross 90 m of no man's land and fight
   // into the German trench at Frezenberg, so the first flag falls later. The
   // lanes' cover (src/ypres-field.ts) slows the waves: at seed 12345 the

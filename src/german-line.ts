@@ -160,12 +160,21 @@ export function clearOfMebus(map: MapDefinition) {
   return (b: { x: number; z: number }) => !zones.some((m) => Math.abs(b.x - m.x) < 2.3 && Math.abs(b.z - m.z) < 2.2);
 }
 
+// Built into the line (`fixed`: pillbox faces, dugout mouths, wagon frames)
+// and loose on the ground (`loose`: the railway's sleepers and rails), for
+// settling on shelled ground (src/prop-settle.ts).
+export function germanLineParts(map: MapDefinition): { fixed: BackdropBox[]; loose: BackdropBox[] } {
+  if (!germanConcrete(map)) return { fixed: [], loose: [] };
+  return {
+    fixed: [
+      ...mebuSites(map).flatMap((site) => mebuBoxes(map, site)),
+      ...stollenSites(map).flatMap((site) => stollenBoxes(map, site)),
+      ...feldbahnWagonDetail(map),
+    ],
+    loose: feldbahnTrack(map),
+  };
+}
 export function germanLineBoxes(map: MapDefinition): BackdropBox[] {
-  if (!germanConcrete(map)) return [];
-  return [
-    ...mebuSites(map).flatMap((site) => mebuBoxes(map, site)),
-    ...stollenSites(map).flatMap((site) => stollenBoxes(map, site)),
-    ...feldbahnTrack(map),
-    ...feldbahnWagonDetail(map),
-  ];
+  const { fixed, loose } = germanLineParts(map);
+  return [...fixed, ...loose];
 }

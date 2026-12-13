@@ -46,7 +46,9 @@ import { maskProgress } from "./gas";
 import { maskKindFor } from "./gas-mask-look";
 import { streamRibbons } from "./streams";
 import { craterPonds, noMansLandDebris, wireBeltGeometry, type WireCache } from "./no-mans-land";
-import { clearOfMebus, germanConcrete, germanLineBoxes } from "./german-line";
+import { clearOfMebus, germanConcrete, germanLineParts } from "./german-line";
+import { PropFollow } from "./prop-follow";
+import { footingPatches, groupProps, propFooting, settleProp, type Footing } from "./prop-settle";
 import { dugoutBoxes, dugouts, paradosBags, revetmentPixels, scalingLadders, revetmentStyle, signboards, trenchProps, type RevetmentStyle } from "./trench-dressing";
 import { brokenDuckboard, damagedRevetment, panelSeed, wreckedRevetment } from "./revetment-damage";
 import { backdropBoxMesh, backdropGround, backdropHeight, backdropLife, backdropScenery, distantFlares, distantFlashes, flarePosition, flareTicks } from "./backdrop";
@@ -150,7 +152,7 @@ export const impactRules = { puffs: 90, chips: 45 };
 import { blastFaces, boxMaterial, groundMaterial, impactDebris, impactStyles, impactSurface, nearestFace, struckBox } from "./impact-surface";
 import { KitCollapseView } from "./kit-collapse-view";
 import { RainView } from "./rain-view";
-import { gallipoliCutTint, gallipoliDressed, gallipoliDressingBoxes, hollyOakMesh, hollyOakParts } from "./gallipoli-dressing";
+import { gallipoliCutTint, gallipoliDressed, gallipoliDressingParts, hollyOakMesh, hollyOakParts } from "./gallipoli-dressing";
 import { railheadDrawsBox, railheadDressed, railheadYard } from "./railhead-yard";
 import { campChimneys, campFlagPixels, campSmokePuff, campSmokeRules, trainingCamp, trainingCampDressed, type CampMesh } from "./training-camp";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "./straw-dummy";
@@ -679,6 +681,13 @@ export class Renderer implements CollisionWorld {
   groundScatterOn = true;
   private raining = false;
   private dryPonds?: pc.MeshInstance;
+  // Trench dressing props that settle on shelled ground (src/prop-follow.ts),
+  // one mesh per chunk, and the lone pieces (lanterns, embers, signboards) that
+  // move with the ground under them or go.
+  private propFollow?: PropFollow;
+  private propMeshes: { mesh: pc.Mesh; instance: pc.MeshInstance }[] = [];
+  private propPieces: { entity: pc.Entity; footing: Footing; y: number; gone?: boolean }[] = [];
+  private propStrands: { mesh: pc.Mesh; primitive: number; positions: Float32Array; hideOn: "gone" | "changed"; spans: { start: number; count: number; footing: Footing[]; gone?: boolean }[] }[] = [];
   private groundDecor: {
     root: pc.Entity;
     x: number;
@@ -1235,6 +1244,10 @@ export class Renderer implements CollisionWorld {
     this.relightDue.clear();
     this.relightQueue = [];
     this.groundDecor = [];
+    this.propFollow = undefined;
+    this.propMeshes = [];
+    this.propPieces = [];
+    this.propStrands = [];
     for (const mesh of this.waterMeshes) mesh.destroy();
     this.waterMeshes = [];
     this.boardVisuals = [];
@@ -1296,13 +1309,59 @@ export class Renderer implements CollisionWorld {
       keys.sort((a, b) => distance.get(a)! - distance.get(b)!);
     }
     let done = 0;
+    const rebuilt: string[] = [];
     for (const key of keys) {
       if (done && now() - start >= budgetMs) break;
       this.terrainWork.delete(key);
       this.rebuildTerrainPatch(key, true);
+      rebuilt.push(key);
       done++;
     }
+    // Props on the rebuilt ground settle with it, in the same frame.
+    this.settleProps(rebuilt);
     return done;
+  }
+  private settleProps(patches: string[]) {
+    const follow = this.propFollow;
+    if (!follow || !patches.length) return;
+    follow.invalidate(patches);
+    if (!follow.pending) return;
+    const ground = (x: number, z: number) => groundHeight(x, z, this.map);
+    for (const i of follow.settle(ground)) {
+      const chunk = follow.chunks[i], mesh = this.propMeshes[i]?.mesh;
+      if (!mesh) continue;
+      mesh.setPositions(chunk.positions);
+      mesh.setNormals(chunk.normals);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+    }
+    const near = new Set(patches);
+    for (const piece of this.propPieces) {
+      if (piece.gone || !footingPatches(piece.footing, terrainPatchSize).some((k) => near.has(k))) continue;
+      const settled = settleProp(piece.footing, ground);
+      if (settled.kind === "gone") {
+        piece.gone = true;
+        piece.entity.enabled = false;
+      } else {
+        const p = piece.entity.getLocalPosition();
+        piece.entity.setLocalPosition(p.x, piece.y + (settled.kind === "moved" ? settled.dy : 0), p.z);
+      }
+      const render = piece.entity.render;
+      if (render && render.batchGroupId >= 0) this.queueWorldBatch(render.batchGroupId);
+    }
+    for (const strand of this.propStrands) {
+      let changed = false;
+      for (const span of strand.spans) {
+        if (span.gone || !span.footing.some((f) => footingPatches(f, terrainPatchSize).some((k) => near.has(k)))) continue;
+        if (!span.footing.some((f) => { const k = settleProp(f, ground).kind; return strand.hideOn === "gone" ? k === "gone" : k !== "still"; })) continue;
+        span.gone = changed = true;
+        // Collapsed to one point: nothing left to draw.
+        const p = strand.positions, at = span.start * 3, x = p[at], y = p[at + 1], z = p[at + 2];
+        for (let v = 0; v < span.count; v++) { p[at + v * 3] = x; p[at + v * 3 + 1] = y; p[at + v * 3 + 2] = z; }
+      }
+      if (!changed) continue;
+      strand.mesh.setPositions(strand.positions);
+      strand.mesh.update(strand.primitive);
+    }
   }
   private uploadTerrainPatch(key: string, data: TerrainGeometry) {
     const start = battlePerformance.begin();
@@ -3164,15 +3223,29 @@ export class Renderer implements CollisionWorld {
   private buildTrenchDressing() {
     const device = this.app.graphicsDevice, root = this.joint("trench dressing", this.mapRoot);
     const props = trenchProps(this.map, brazierSites(this.map));
-    const solids = backdropBoxMesh([...paradosBags(this.map).filter(clearOfMebus(this.map)), ...props.boxes, ...scalingLadders(this.map), ...dugouts(this.map).flatMap(dugoutBoxes), ...gallipoliDressingBoxes(this.map), ...germanLineBoxes(this.map)]);
-    const shapes = new pc.Mesh(device);
-    if (solids.indices.length) {
-      shapes.setPositions(solids.positions);
-      shapes.setNormals(solids.normals);
-      shapes.setColors(solids.colors);
-      shapes.setIndices(solids.indices);
-      shapes.update(pc.PRIMITIVE_TRIANGLES);
-    }
+    // Loose props settle, tilt or go when a crater changes the ground under
+    // them (src/prop-settle.ts); pieces built into the banks only go.
+    const ground = (x: number, z: number) => groundHeight(x, z, this.map);
+    const german = germanLineParts(this.map), gallipoli = gallipoliDressingParts(this.map);
+    this.propFollow = new PropFollow([
+      ...groupProps(paradosBags(this.map).filter(clearOfMebus(this.map))),
+      ...groupProps(props.boxes),
+      ...groupProps(scalingLadders(this.map)),
+      ...groupProps(german.loose),
+      ...groupProps(gallipoli.loose),
+      ...groupProps([...dugouts(this.map).flatMap(dugoutBoxes), ...german.fixed, ...gallipoli.fixed], true),
+    ], ground, terrainPatchSize);
+    this.propMeshes = this.propFollow.chunks.map((chunk) => {
+      const mesh = new pc.Mesh(device);
+      mesh.setPositions(chunk.positions);
+      mesh.setNormals(chunk.normals);
+      mesh.setColors(chunk.colors);
+      mesh.setIndices(chunk.indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      const instance = new pc.MeshInstance(mesh, this.paintedMaterial(), root);
+      instance.castShadow = true;
+      return { mesh, instance };
+    });
     const cable = new pc.Mesh(device), cableLines = new Float32Array(props.cable);
     if (cableLines.length) {
       cable.setPositions(cableLines);
@@ -3191,22 +3264,46 @@ export class Renderer implements CollisionWorld {
       water.setIndices(wi);
       water.update(pc.PRIMITIVE_TRIANGLES);
     }
-    const solidsInstance = new pc.MeshInstance(shapes, this.paintedMaterial(), root), cableInstance = new pc.MeshInstance(cable, this.wireMaterial("#1f1c18"), root), waterInstance = new pc.MeshInstance(water, this.sumpWater(), root);
-    solidsInstance.castShadow = true;
+    // Sump water goes from a sump the ground changed under; a stretch of
+    // telephone cable goes with the wall it is pegged to.
+    const spot = (x: number, z: number, fixed: boolean) => propFooting({ boxes: [{ x, y: 0, z, w: 0.3, h: 0.1, d: 0.3, color: "#000000" }], fixed }, ground);
+    this.propStrands = [
+      { mesh: cable, primitive: pc.PRIMITIVE_LINES, positions: cableLines, hideOn: "gone" as const,
+        // Sampled 0.45 m into the wall behind each peg: that earth goes when the wall is blown in.
+        spans: Array.from({ length: cableLines.length / 12 }, (_, i) => {
+          const back = (props.cableRear[i] ?? 1) * 0.45;
+          return { start: i * 4, count: 4, footing: [spot(cableLines[i * 12] + back, cableLines[i * 12 + 2], true), spot(cableLines[i * 12 + 9] + back, cableLines[i * 12 + 11], true)] };
+        }) },
+      { mesh: water, primitive: pc.PRIMITIVE_TRIANGLES, positions: new Float32Array(wp), hideOn: "changed" as const,
+        spans: props.water.map((p, i) => ({ start: i * 4, count: 4, footing: [spot(p.x, p.z, false)] })) },
+    ].filter((strand) => strand.spans.length);
+    const cableInstance = new pc.MeshInstance(cable, this.wireMaterial("#1f1c18"), root), waterInstance = new pc.MeshInstance(water, this.sumpWater(), root);
     cableInstance.castShadow = waterInstance.castShadow = false;
     // Short lines (Gallipoli's) may have no cable or sump water: leave empty meshes out.
-    const instances = [[solidsInstance, solids.indices.length], [cableInstance, cableLines.length], [waterInstance, wi.length]].filter(([, n]) => n).map(([m]) => m as pc.MeshInstance);
+    const instances = [...this.propMeshes.map((p) => p.instance), ...[[cableInstance, cableLines.length], [waterInstance, wi.length]].filter(([, n]) => n).map(([m]) => m as pc.MeshInstance)];
     root.addComponent("render", { meshInstances: instances });
-    for (const e of props.embers) this.cube("brazier embers", e.x, (e.y ?? 0) + 0.02, e.z, 0.36, 0.04, 0.36, "#000000", false, root).render!.material = this.glowMaterial("#ff7a2a");
+    // A lone piece follows the ground under `foot` (or the wall it hangs on) and goes with it.
+    const piece = (entity: pc.Entity, foot: { x: number; z: number }, fixed = false) => {
+      const footing = propFooting({ boxes: [{ x: foot.x, y: 0, z: foot.z, w: 0.3, h: 0.1, d: 0.3, color: "#000000" }], fixed }, ground);
+      this.propPieces.push({ entity, footing, y: entity.getLocalPosition().y });
+      return entity;
+    };
+    for (const e of props.embers) {
+      const glow = piece(this.cube("brazier embers", e.x, (e.y ?? 0) + 0.02, e.z, 0.36, 0.04, 0.36, "#000000", false, root), e);
+      glow.render!.material = this.glowMaterial("#ff7a2a");
+    }
     for (const l of props.lanterns) {
-      this.cube("lantern", l.x, l.y, l.z, 0.12, 0.18, 0.12, "#000000", false, root).render!.material = this.glowMaterial("#ffcf7a");
-      this.cube("lantern cap", l.x, l.y + 0.12, l.z, 0.14, 0.05, 0.14, "#2a2621", false, root);
+      // Hung on the rear wall: it goes when the wall does.
+      const wall = { x: l.x + (l.rear ?? Math.sign(l.x)) * 0.5, z: l.z };
+      piece(this.cube("lantern", l.x, l.y, l.z, 0.12, 0.18, 0.12, "#000000", false, root), wall, true).render!.material = this.glowMaterial("#ffcf7a");
+      piece(this.cube("lantern cap", l.x, l.y + 0.12, l.z, 0.14, 0.05, 0.14, "#2a2621", false, root), wall, true);
     }
     for (const d of dugouts(this.map))
-      this.cube("dugout lantern", d.x - d.rear * 0.16, d.floor + 1.55, d.z + 0.8, 0.11, 0.16, 0.11, "#000000", false, root).render!.material = this.glowMaterial("#ffcf7a");
+      piece(this.cube("dugout lantern", d.x - d.rear * 0.16, d.floor + 1.55, d.z + 0.8, 0.11, 0.16, 0.11, "#000000", false, root), d, true).render!.material = this.glowMaterial("#ffcf7a");
     if (typeof document === "undefined") return;
     for (const sign of signboards(this.map)) {
-      this.cube("signboard post", sign.x + sign.facing * 0.02, sign.y - 0.9, sign.z - 0.55, 0.08, 1.9, 0.08, "#4a3c2b", false, root);
+      const post = { x: sign.x, z: sign.z - 0.55 };
+      piece(this.cube("signboard post", sign.x + sign.facing * 0.02, sign.y - 0.9, sign.z - 0.55, 0.08, 1.9, 0.08, "#4a3c2b", false, root), post);
       const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
       if (!ctx) continue;
       canvas.width = 256;
@@ -3237,9 +3334,9 @@ export class Renderer implements CollisionWorld {
       quad.setUvs(0, corners.flatMap(([u, v]) => [(u + 1) / 2, (1 - v) / 2]));
       quad.setIndices([0, 1, 2, 0, 2, 3]);
       quad.update(pc.PRIMITIVE_TRIANGLES);
-      const board = this.joint("signboard", root);
+      const board = piece(this.joint("signboard", root), post);
       board.addComponent("render", { meshInstances: [new pc.MeshInstance(quad, material, board)], castShadows: true });
-      this.cube("signboard backing", sign.x - sign.facing * 0.02, sign.y, sign.z, 0.04, 0.42, 1.06, "#4a3c2b", false, root);
+      piece(this.cube("signboard backing", sign.x - sign.facing * 0.02, sign.y, sign.z, 0.04, 0.42, 1.06, "#4a3c2b", false, root), post);
     }
   }
   // A dynamic mesh of camera-facing quads sharing one smoke material.
