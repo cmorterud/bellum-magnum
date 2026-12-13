@@ -1,5 +1,5 @@
 import type { CoopHubMap } from "./squad-board";
-import { coopSeats, squadLeader, type CoopSetup, type Presence } from "./protocol";
+import { coopSeats, squadLeader as firstSeat, type CoopSetup, type Presence } from "./protocol";
 
 // The squad's muster: one screen, before the first round and between rounds,
 // that says at a glance who is in (each seat, its army, kit and whether they
@@ -22,6 +22,8 @@ export type MusterView = {
   listed: boolean;
   code?: string;
 };
+/** The squad leader: the first seat whose player is here, not one held for a reloading page. */
+export const musterLeader = (v: Pick<MusterView, "seated" | "away">) => firstSeat(v.seated.map((on, seat) => on && !v.away[seat]));
 const difficultyNames: Record<string, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -46,7 +48,7 @@ export function musterCodeHTML(code?: string) {
 
 /** Every seat: the players in it, or an open place a bot fills. */
 export function musterSeatsHTML(v: MusterView, armyName: string) {
-  const leader = squadLeader(v.seated);
+  const leader = musterLeader(v);
   const count = v.seated.filter(Boolean).length;
   const rows = coopSeats.map(seat => {
     if (!v.seated[seat]) return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName)}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
@@ -65,7 +67,7 @@ export function musterSeatsHTML(v: MusterView, armyName: string) {
 export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean) {
   const map = maps.find(m => m.id === v.setup.map) ?? maps[0];
   const mode = map.modes.find(m => m.id === v.setup.mode) ?? map.modes[0];
-  const leader = Number(squadLeader(v.seated) ?? v.localSeat) || 0;
+  const leader = Number(musterLeader(v) ?? v.localSeat) || 0;
   const options = <T extends { id: string; label: string }>(list: T[], chosen: string) =>
     list.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
   const field = (label: string, value: string, control: string) =>
@@ -91,10 +93,11 @@ export function musterStatus(v: MusterView) {
   const others = coopSeats.filter(s => v.seated[s] && s !== v.localSeat);
   const away = others.filter(s => v.away[s]);
   const unready = coopSeats.filter(s => v.seated[s] && !v.away[s] && !v.ready[s]);
-  if (away.length) return `Waiting for ${away.map(s => `Player ${s + 1}`).join(", ")} to come back`;
   if (!v.ready[v.localSeat]) {
     if (!others.length) return v.phase === "muster" ? "Waiting for squadmates. Send the invite link, or press Ready to start alone; others can drop in later." : "Press Ready for the next round.";
     return unready.length === 1 ? "Everyone else is ready. Press Ready to start." : "Press Ready when your kit is chosen. The battle starts when everyone is ready.";
   }
-  return unready.length ? `You’re ready · Waiting for ${unready.map(s => `Player ${s + 1}`).join(", ")}` : "Everyone is ready. Starting…";
+  if (unready.length) return `You’re ready · Waiting for ${unready.map(s => `Player ${s + 1}`).join(", ")}`;
+  // A seat held for a reloading page doesn't hold the start: they drop in.
+  return away.length ? `Everyone here is ready. Starting; ${away.map(s => `Player ${s + 1}`).join(", ")} can drop in…` : "Everyone is ready. Starting…";
 }

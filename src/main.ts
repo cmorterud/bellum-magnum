@@ -13,7 +13,7 @@ import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink,
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
 import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
-import { musterCodeHTML, musterHTML, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
+import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
@@ -1439,7 +1439,7 @@ function renderMuster(v: MusterView) {
   if (!seats) return;
   seats.innerHTML = musterSeatsHTML(v, factions[factionFor(map, v.setup.side)].name);
   el("muster-code").innerHTML = musterCodeHTML(v.code);
-  const leads = squadLeader(v.seated) === v.localSeat;
+  const leads = musterLeader(v) === v.localSeat;
   const listed = el("muster-listed") as HTMLInputElement;
   listed.checked = v.listed;
   listed.disabled = !leads;
