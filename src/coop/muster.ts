@@ -39,6 +39,11 @@ export function musterHTML(statusId: string) {
   </section>`;
 }
 
+/** The squad's code, which every member's page shows the same. */
+export function musterCodeHTML(code?: string) {
+  return code ? `Squad <b class="squad-code">${esc(code)}</b><small>Everyone in this squad sees this name</small>` : "";
+}
+
 /** Every seat: the players in it, or an open place a bot fills. */
 export function musterSeatsHTML(v: MusterView, armyName: string) {
   const leader = squadLeader(v.seated);
@@ -73,7 +78,7 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     field("Battlefield", map.name, `<select id="coop-next-map">${options(maps.map(m => ({ id: m.id, label: m.name })), map.id)}</select>`) +
     field("Mode", mode.label, `<select id="coop-next-mode"${map.modes.length < 2 ? " disabled" : ""}>${options(map.modes, mode.id)}</select>`) +
     field("Your army", v.setup.side === "red" ? map.sides.red : map.sides.blue, `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`) +
-    field("Bot difficulty", Object.hasOwn(difficultyNames, v.setup.difficulty) ? difficultyNames[v.setup.difficulty] : difficultyNames.regular, `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`) +
+    field("Bot difficulty", (levels.find(l => l.id === v.setup.difficulty) ?? levels[1]).label, `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`) +
     `<div class="muster-field"><dt>Size</dt><dd>${map.size} v ${map.size}</dd></div>` +
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +

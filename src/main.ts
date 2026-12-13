@@ -13,7 +13,7 @@ import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink,
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
 import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
-import { musterHTML, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
+import { musterCodeHTML, musterHTML, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
@@ -1417,7 +1417,7 @@ function renderMuster(v: MusterView) {
   const seats = document.getElementById("muster-seats");
   if (!seats) return;
   seats.innerHTML = musterSeatsHTML(v, factions[factionFor(map, v.setup.side)].name);
-  el("muster-code").innerHTML = v.code ? `Squad <b class="squad-code">${v.code}</b><small>Everyone in this squad sees this name</small>` : "";
+  el("muster-code").innerHTML = musterCodeHTML(v.code);
   const leads = squadLeader(v.seated) === v.localSeat;
   const listed = el("muster-listed") as HTMLInputElement;
   listed.checked = v.listed;
