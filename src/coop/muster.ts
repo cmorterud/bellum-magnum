@@ -65,7 +65,7 @@ export function musterSeatsHTML(v: MusterView, armyName: string) {
 export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean) {
   const map = maps.find(m => m.id === v.setup.map) ?? maps[0];
   const mode = map.modes.find(m => m.id === v.setup.mode) ?? map.modes[0];
-  const leader = squadLeader(v.seated) ?? v.localSeat;
+  const leader = Number(squadLeader(v.seated) ?? v.localSeat) || 0;
   const options = <T extends { id: string; label: string }>(list: T[], chosen: string) =>
     list.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
   const field = (label: string, value: string, control: string) =>
