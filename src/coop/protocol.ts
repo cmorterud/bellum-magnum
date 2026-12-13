@@ -322,6 +322,8 @@ export class ReceivedCopies {
 
 export type RoomMessage =
   | { type: "waiting"; seat: Seat; token: string; ack: number }
+  // Something the squad should know that changes nothing else, such as a start that failed and can be tried again.
+  | { type: "notice"; message: string }
   | { type: "state"; round: number; state: WireSnapshot; local: LocalSoldierSnapshot; ack: number; events: Event[];
       // After a (re)join: every soldier's card and every weapon lying still.
       copies?: Copies;

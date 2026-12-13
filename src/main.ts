@@ -1242,6 +1242,10 @@ function joinCoop() {
       battlefield.step(game);
     },
     rematch: packet => updateCoopRematch(packet, client.seat!),
+    notice: message => {
+      const line = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
+      if (line) line.textContent = message;
+    },
     squad: packet => {
       if (started || movingSquad) return;
       // The leader moved the squad before the first round: this page builds that battlefield.

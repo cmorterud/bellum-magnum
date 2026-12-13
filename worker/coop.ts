@@ -47,6 +47,8 @@ type HeldSeat = { token: string; seat: Seat; kit: Loadout; until: number };
 // Long enough for a page to rebuild a battlefield and come back, short
 // enough that a seat nobody returns to doesn't linger in the squad.
 const heldSeatMs = 30_000;
+// Tries at building a round before the squad hears it failed.
+const launchAttempts = 3;
 type Pending = { joinBy: number; lobbyUntil: number; name?: string };
 type Connection = Claim | Pending;
 // history: the next state for this player carries the round's destruction so
@@ -407,27 +409,31 @@ export class FortVauxRoom extends DurableObject<Env> {
 
   private async startFromLobby(now: number) {
     if (this.room || this.starting) return;
-    let players = this.lobbyPlayers(now);
+    const players = this.lobbyPlayers(now);
     if (!players.length) return;
     this.starting = true;
     try {
-      // The battlefield is loaded in memory only: a room that slept while its
-      // squad mustered (or one a deploy restarted) has forgotten it, and a
-      // round on a forgotten battlefield cannot be built.
-      const lead = [...players].sort((a, b) => a.claim.seat - b.claim.seat)[0].claim;
-      await this.battle(lead.setup);
-      if (this.room) return;
-      players = this.lobbyPlayers(Date.now());
-      if (!players.length) return;
       const bySeat = coopSeats.map(id => players.find(p => p.claim.seat === id));
       this.sessions = bySeat.map(p => p && { ...p, rate: new InputRate(now) });
-      // Seats held for reloading players end with the muster; they drop in.
-      void this.ctx.storage.delete("held");
-      this.start(bySeat.map(p => p?.claim.kit ?? null), bySeat.find(Boolean)!.claim.setup);
+      if (await this.launch(bySeat.map(p => p?.claim.kit ?? null), bySeat.find(Boolean)!.claim.setup, "start")) {
+        // Seats held for reloading players end with the muster; they drop in.
+        void this.ctx.storage.delete("held");
+        return;
+      }
+      // Still mustering: everyone stays in, readies again and may try once more.
+      this.sessions = undefined;
+      const left = this.lobbyPlayers(Date.now());
+      for (const p of left) {
+        const next: Claim = { ...p.claim };
+        delete next.ready;
+        p.socket.serializeAttachment(next);
+      }
+      await this.musterChanged(Date.now());
+      // After the squad's news, so the muster's status line keeps it.
+      for (const p of left) this.send(p.socket, { type: "notice", message: "The battle didn't start after three tries. Press Ready to try again." });
     }
     catch (error) {
       this.countError("start", error);
-      this.stop("The squad's battle could not start.");
     }
     finally { this.starting = false; }
   }
@@ -688,11 +694,12 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     const players = this.players(), connected = this.connected();
     if (players.length && players.every(p => this.nextKits[p.claim.seat] && connected[p.claim.seat])) {
-      try { this.start(coopSeats.map(seat => this.sessions?.[seat] ? this.nextKits[seat] : null), this.nextSetup ?? this.room!.setup); }
-      catch (error) {
-        this.countError("rematch start", error);
-        this.stop("The rematch could not start.");
-      }
+      if (this.starting) return;
+      this.starting = true;
+      const kits = coopSeats.map(seat => this.sessions?.[seat] ? this.nextKits[seat] : null), setup = this.nextSetup ?? this.room!.setup;
+      void this.launch(kits, setup, "rematch start").then(started => {
+        if (!started) this.stop("The rematch could not start after three tries. Open the invite again.");
+      }).finally(() => { this.starting = false; });
     } else {
       this.publishRematch();
       this.scheduleRematchExpiry();
@@ -746,19 +753,42 @@ export class FortVauxRoom extends DurableObject<Env> {
     else await this.ctx.storage.deleteAlarm();
   }
 
+  // Starts a round, loading its battlefield first: the loaded battlefields
+  // live only in memory, and a room that slept or restarted has forgotten
+  // them. A failure is retried (a fresh load each time) before the squad is
+  // told; the lobby or rematch state is untouched until a round is built.
+  private async launch(kits: readonly (Loadout | null)[], setup: CoopSetup, what: string) {
+    for (let attempt = 0; attempt < launchAttempts; attempt++) {
+      try {
+        await this.battle(setup);
+        if (this.room && this.room.game.phase !== "ended") return true;
+        this.start(kits, setup);
+        return true;
+      } catch (error) {
+        this.countError(what, error);
+        delete this.maps[`${setup.map}:${setup.mode}`];
+        await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+      }
+    }
+    return false;
+  }
+
   private start(kits: readonly (Loadout | null)[], setup: CoopSetup) {
+    const seconds = Number(this.env.COOP_TEST_SECONDS);
+    const shortLocalRound = !this.env.COOP_ORIGIN && Number.isInteger(seconds) && seconds >= 10 && seconds <= 480;
+    // Every player sees the match intro together while the round stands to;
+    // the short rounds of local browser tests start at once.
+    const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
+    if (!map) throw Error(`${setup.map} (${setup.mode}) is not loaded`);
+    // Built before anything changes, so a failed build leaves the lobby as it was.
+    const room = new CoopRoom(kits, shortLocalRound ? seconds : undefined, setup, map, shortLocalRound ? 0 : standToSeconds(map) * coopTickRate);
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;
     this.nextSetup = undefined;
     this.nextKits = coopSeats.map(() => null);
     this.round++;
     this.totals.rounds++;
-    const seconds = Number(this.env.COOP_TEST_SECONDS);
-    const shortLocalRound = !this.env.COOP_ORIGIN && Number.isInteger(seconds) && seconds >= 10 && seconds <= 480;
-    // Every player sees the match intro together while the round stands to;
-    // the short rounds of local browser tests start at once.
-    const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
-    this.room = new CoopRoom(kits, shortLocalRound ? seconds : undefined, setup, map, shortLocalRound || !map ? 0 : standToSeconds(map) * coopTickRate);
+    this.room = room;
     this.startedAt = Date.now();
     for (const player of this.players()) this.room.markActive(player.claim.seat, this.startedAt);
     this.stats = new RoomStatsWindow(this.startedAt);

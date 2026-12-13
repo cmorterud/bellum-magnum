@@ -88,6 +88,7 @@ type Callbacks = {
   // The room restarted and forgot the round (a server update or reset); a
   // fresh one starts now if the player was fighting, else they wait again.
   restarted?(wasPlaying: boolean): void;
+  notice?(message: string): void;
   // setup: the room fights on another battlefield or side; open that briefing to join.
   error(message: string, setup?: CoopSetup): void;
 };
@@ -220,6 +221,8 @@ export class CoopClient {
           this.mustering = true;
           this.callbacks.waiting(packet.seat);
         }
+      } else if (packet.type === "notice") {
+        this.callbacks.notice?.(packet.message);
       } else if (packet.type === "state" && this.seat !== undefined) {
         this.receiveState(socket, packet, typeof data === "string" ? data.length : 0, parseMs);
       } else if (packet.type === "squad" && this.seat !== undefined && this.round === 0) {
