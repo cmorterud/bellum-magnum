@@ -19,10 +19,11 @@ describe("heading-up minimap", () => {
     expect(Math.hypot(dx, dz)).toBeLessThan(45);
     expect(Math.hypot(dx, dz)).toBeGreaterThan(40);
   });
-  it("keeps the frame a clip-path surface, so the turning layer never costs the 3D view its own display layer", () => {
-    // Without it Verdun on an M3 waited ~14 ms a frame for the GPU (54 -> 42 FPS, PR 444 bisect).
+  it("keeps the turning map off its own composited layer, so the 3D view keeps its display layer", () => {
+    // With will-change on the rotor, Chrome on an M3 waited ~13 ms a frame for the GPU (A/B 2026-12-13).
     const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
-    const rule = css.match(/#minimap \{[^}]*\}/)?.[0] ?? "";
-    expect(rule).toMatch(/clip-path:/);
+    const rule = css.match(/\n\.minimap-rotor \{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toContain("rotate(");
+    expect(rule).not.toMatch(/will-change|translateZ|translate3d/);
   });
 });

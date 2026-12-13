@@ -32,7 +32,10 @@ export function minimapPoint(centre: Vec, point: Vec, radius = minimapRadius) {
 }
 
 export class Minimap {
-  private canvas = document.createElement("canvas");
+  // A CPU-backed canvas (willReadFrequently): a GPU-accelerated one becomes its
+  // own composited layer, turned with the rotor over the 3D view, which costs
+  // the game canvas its own display layer on macOS (see .minimap-rotor).
+  private canvas = (() => { const c = document.createElement("canvas"); c.getContext("2d", { willReadFrequently: true }); return c; })();
   // The rotor turns with the view around the minimap's middle; the plane is
   // the whole battlefield inside it, slid so the player sits in the middle.
   private rotor = document.createElement("div");
