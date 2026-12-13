@@ -12,11 +12,11 @@
 // (tools/site.mjs holds the defaults the page head uses too).
 // Needs Chrome: CHROME_PATH overrides.
 import {createServer} from 'node:http';
-import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {launchChrome} from './chrome-launch.mjs';
 import {siteConfig} from './site.mjs';
 
 const argv=process.argv.slice(2),github=argv.includes('--github');
@@ -48,10 +48,7 @@ const dataUrl=async(file,type)=>`data:${type};base64,${(await readFile(file)).to
 const pages=new Map();
 const server=createServer((req,res)=>{const page=pages.get(new URL(req.url,'http://localhost').pathname);if(!page){res.writeHead(404);res.end();return;}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(page);});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const profile=await mkdtemp(join(tmpdir(),'sector-control-brand-'));
-const chrome=spawn(chromePath,['--headless=new',`--user-data-dir=${profile}`,'--remote-debugging-port=0','--no-first-run','--mute-audio','--hide-scrollbars','about:blank'],{stdio:'ignore'});
-let port;for(let i=0;i<150&&!port;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];}catch{await delay(100);}}
-if(!port)throw Error('Chrome did not start');
+const {chrome,port,profile}=await launchChrome(chromePath,['--headless=new','--remote-debugging-port=0','--no-first-run','--mute-audio','--hide-scrollbars','about:blank'],{prefix:'sector-control-brand-'});
 const target=(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t=>t.type==='page');
 const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise(r=>ws.addEventListener('open',r,{once:true}));
 let seq=0;const pending=new Map();
