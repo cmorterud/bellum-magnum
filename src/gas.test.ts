@@ -137,7 +137,8 @@ it("sends bots out of a cloud and masks them on the way", () => {
 // happen to choose gas every time in these two minutes; since wounded
 // soldiers go down and stretcher bearers fetch them, seed 3's choose only gas.
 it("finishes a seeded 20v20 battle by score with bots choosing gas shells sometimes", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 120 * 30, 6, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
+  // Four minutes: with one call a minute per side, a shorter match gave the bots too few charges to pick gas.
+  const g = new Game(new TestCollision(trenchMap), true, 240 * 30, 6, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
   let gasCalls = 0, shellCalls = 0;
   while (g.phase === "playing") {
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
@@ -150,7 +151,7 @@ it("finishes a seeded 20v20 battle by score with bots choosing gas shells someti
   expect(g.scores.blue + g.scores.red).toBeGreaterThan(0);
   expect(gasCalls).toBeGreaterThan(0);
   expect(shellCalls).toBeGreaterThan(0);
-}, 120_000);
+}, 240_000);
 
 it("fires phosgene at Verdun in June 1916 and mustard on the 1917 maps", () => {
   // Mustard was first used in July 1917; the rules stay the same, only names and colour change.
