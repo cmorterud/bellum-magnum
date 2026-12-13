@@ -362,7 +362,7 @@ it("keeps the bayonet raised through a sustained sprint and strikes only the fir
     g.step({ ...idle(), z: -1, sprint: true });
     events.push(...g.events);
   }
-  expect(q.hp).toBe(0);
+  expect(q.deaths).toBe(1);
   expect(second.hp).toBe(100);
   expect(
     events.filter((e) => e.type === "melee" && e.phase === "strike"),

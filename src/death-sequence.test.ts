@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deathFrame, deathScreen, deathSide, deathTimeline, fallCurve, fallTicks } from "./death-sequence";
 import { deathStyleTicks, type DeathStyle } from "./death-style";
+import { redeployTicks } from "./offensive";
 
 const styles: DeathStyle[] = ["fall", "crumple", "spin", "thrown", "sag", "doubled", "driven"];
 
@@ -14,8 +15,9 @@ describe("player death sequence", () => {
     }
   });
 
-  it("fits every phase inside the 5 s redeploy", () => {
-    for (const style of styles) expect(deathTimeline(style).lift).toBeLessThanOrEqual(150);
+  it("fits every phase inside the 3 s redeploy", () => {
+    expect(redeployTicks).toBe(90);
+    for (const style of styles) for (const low of [false, true]) expect(deathTimeline(style, low).lift).toBeLessThanOrEqual(redeployTicks);
   });
 
   it("drops a soldier already on the ground quickly", () => {
