@@ -97,9 +97,10 @@ describe.each(coopMapIds)("co-op on %s", id => {
       expect(client.offensive?.phase).toBe(g.offensive?.phase);
       expect(client.rain).toBe(g.rain);
     }
-    // A snapshot stays a size two home connections carry 15 times a second.
-    expect(encodeState(room.snapshot()).length).toBeLessThan(48_000);
-    // Cards and still weapons only when they change: about half of that.
-    expect(wireBytes / packets).toBeLessThan(.6 * encodeState(room.snapshot()).length);
+    // A snapshot stays a size two home connections carry 30 times a second.
+    expect(encodeState(room.snapshot()).length).toBeLessThan(24_000);
+    // Cards and still weapons only when they change: about two thirds of that
+    // at 16 a side (soldiers that move make up more of a smaller battle).
+    expect(wireBytes / packets).toBeLessThan(.7 * encodeState(room.snapshot()).length);
   }, 120_000);
 });

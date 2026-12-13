@@ -1,0 +1,62 @@
+name: Co-op rooms (history)
+
+# Reads past co-op rooms back from Workers Analytics Engine: every live room
+# writes its stats once a minute and at round end (worker/coop.ts logStats),
+# kept three months. tools/coop-rooms.mjs puts one table per room on the run
+# page; the artifact holds every stats line as JSON.
+#
+# Token: secret COOP_STATS_TOKEN (Account > Account Analytics > Read) if set,
+# else the deploy token CLOUDFLARE_API_TOKEN, which may lack that permission.
+# Only reads.
+
+run-name: Co-op rooms · ${{ inputs.source }} · last ${{ inputs.hours }} h ${{ inputs.room }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: Hours back (at most 2208, three months)
+        type: number
+        default: 24
+      source:
+        description: Where to read (Workers Logs reach back days, from before Analytics Engine)
+        type: choice
+        default: analytics-engine
+        options: [analytics-engine, workers-logs]
+      room:
+        description: Optional room (start of the id the report shows, or an open squad's name)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  rooms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+      - name: Query Analytics Engine
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.COOP_STATS_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          HOURS: ${{ inputs.hours }}
+          ROOM: ${{ inputs.room }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          set -o pipefail
+          args=(--hours "$HOURS" --out coop-rooms)
+          if [ -n "$ROOM" ]; then args+=(--room "$ROOM"); fi
+          if [ "$SOURCE" = workers-logs ]; then args+=(--logs); fi
+          node tools/coop-rooms.mjs "${args[@]}" | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coop-rooms
+          path: coop-rooms/
+          if-no-files-found: ignore

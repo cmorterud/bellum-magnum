@@ -20,7 +20,7 @@ test("each army is offered only the kits it issues on that front", () => {
 test("the screen shows what the soldier actually spawns with", () => {
   for (const m of battlefields) {
     if (m.id === "training") continue;
-    const game = new Game(new TestCollision(m), false, 30, 7, undefined, { map: m, teamSize: 4, ambientArtillery: false });
+    const game = new Game(new TestCollision(m), false, 30, 7, undefined, { map: m, teamSize: 4, ambientArtillery: false, tanks: true });
     const p = game.players[0];
     for (const loadout of issuedKits(m, p.faction!)) {
       game.selectLoadout(p, loadout as Loadout); game.respawn(p);

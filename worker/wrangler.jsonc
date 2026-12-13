@@ -19,6 +19,9 @@
     "head_sampling_rate": 1,
     "logs": { "enabled": true, "invocation_logs": false }
   },
+  // Every co-op room's per-minute and round-end stats, kept three months
+  // (Workers Logs keeps days). tools/coop-rooms.mjs reads them back.
+  "analytics_engine_datasets": [{ "binding": "COOP_STATS", "dataset": "coop_room_stats" }],
   "durable_objects": {
     "bindings": [
       { "name": "COOP_ROOMS", "class_name": "FortVauxRoom" },

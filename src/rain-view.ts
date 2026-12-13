@@ -4,17 +4,23 @@ import { backdropBoxMesh } from "./backdrop";
 import { duckboards } from "./battlefield";
 import { groundHeight, type MapDefinition } from "./map";
 import type { Crater } from "./destruction";
-import { fillCrater } from "./no-mans-land";
 import { duckboardTracks, floatingAt, floatingDebris, trackSurface, type FloatingPiece } from "./ypres-dressing";
 import {
-  freshPondLevel, freshPondRules, floodStrips, pondLevel, puddleMaskPixels, puddleThreshold, rainAtlasPixels, rainDirection, rainDropCount, rainDrops,
-  rainPonds, rainRippleNormals, trenchWaterLevel, waterDepth, weatherRules, type RainDrop,
+  freshPondLevel, freshPondRules, measureFreshPond, floodStrips, measurePond, pondHolds, pondLevel, puddleMaskPixels, puddleThreshold, rainAtlasPixels, rainDirection,
+  rainDropCount, rainDrops, rainPonds, rainRippleNormals, trenchFloorWeight, trenchWaterLevel, weatherRules, type FloodStrip, type RainDrop, type RainPond,
 } from "./weather";
 
 type Quality = keyof typeof rainDropCount;
 const boardKey = (x: number, z: number) => `${Math.round(x * 2)}:${Math.round(z * 2)}`;
 type Splash = { x: number; y: number; z: number; age: number; life: number; size: number; water: boolean; board: boolean };
 type Ring = { x: number; y: number; z: number; age: number; life: number; size: number };
+// The trench floor's water is drawn on a grid this fine, so each vertex can
+// carry how much of the floor's water stands there (trenchFloorWeight).
+export const trenchGridStep = 0.5;
+// Work done each frame once shells reshape the ground: trench-water vertices
+// re-weighed, ponds tested, and at most one pond measured again.
+export const waterRecheck = { vertices: 2500, tests: 12, measures: 1 } as const;
+const inStrip = (x: number, z: number, s: FloodStrip) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1;
 
 const splashCount = { low: 60, medium: 140, high: 200 } as const;
 // Rings spreading where drops land on standing water (shell holes, flooded
@@ -25,6 +31,9 @@ export const ringCount = { low: 24, medium: 56, high: 80 } as const;
 // splashes as quads in one dynamic mesh (one draw), the shell holes' water
 // as one mesh whose levels rise, and the trench floors' water as one sheet
 // whose pools spread. Nothing here is per drop or per pond on the GPU side.
+// The water follows the ground as shells reshape it: a pond whose bank or
+// floor is blown away is measured again (or drains), and the trench floor's
+// sheet thins out over every hole blown into it, so no water hangs in the air.
 export class RainView {
   readonly root: pc.Entity;
   private quads: FxQuads;
@@ -38,10 +47,20 @@ export class RainView {
   private floating: { mesh: pc.Mesh; pieces: FloatingPiece[]; local: { positions: number[]; normals: number[] }[]; positions: Float32Array; normals: Float32Array } | undefined;
   private seconds = 0;
   private ponds: { mesh: pc.Mesh; positions: Float32Array; flood: number } | undefined;
+  // The old shell holes' ponds as they stand now (a copy of rainPonds, kept
+  // in step with the ground); a drained one is `gone`.
+  private old: (RainPond & { gone?: boolean })[] = [];
+  private groundRevision = 0;
+  private oldQueue: number[] = [];
+  private freshQueue: number[] = [];
+  private trenchCursor = -1;
   // Craters blown during the match, filling (polish D4).
   private fresh: { x: number; z: number; low: number; high: number; edge: number[]; bornAt: number; crater: Crater }[] = [];
   private freshMesh: { entity: pc.Entity; mesh: pc.Mesh; positions: Float32Array; dirty: boolean; levels: number[] } | undefined;
-  private trench: { entity: pc.Entity; material: pc.StandardMaterial; flood: number } | undefined;
+  private trench: {
+    entity: pc.Entity; material: pc.StandardMaterial; flood: number; mesh: pc.Mesh;
+    xz: Float32Array; colors: Uint8Array; strips: FloodStrip[];
+  } | undefined;
   private water: pc.StandardMaterial;
   private textures: pc.Texture[] = [];
   private rippleTime = 0;
@@ -98,12 +117,14 @@ export class RainView {
     const water = (this.water = new pc.StandardMaterial());
     // Brown with silt: it takes the grey of the sky only at a glance.
     water.diffuse = new pc.Color().fromString("#4a4334");
-    water.specular = new pc.Color().fromString("#666c6b");
-    water.gloss = 0.84;
+    // A dull sheen, not a mirror: the rain-pocked surface spreads the sun's
+    // highlight wide, and a bright specular turned whole pools white.
+    water.specular = new pc.Color().fromString("#555a59");
+    water.gloss = 0.78;
     water.emissive = new pc.Color().fromString("#1c1a16");
     water.normalMap = ripples;
     water.normalMapTiling.set(0.9, 0.9);
-    water.bumpiness = 0.55;
+    water.bumpiness = 0.45;
     water.update();
     this.buildPonds();
     this.buildFloating();
@@ -119,9 +140,9 @@ export class RainView {
     const hit = this.fresh.filter((p) => Math.hypot(p.x - crater.x, p.z - crater.z) < crater.radius + Math.max(...p.edge));
     this.fresh = this.fresh.filter((p) => !hit.includes(p));
     for (const old of [...hit.map((p) => ({ crater: p.crater, bornAt: p.bornAt })), { crater, bornAt: now }]) {
-      const high = fillCrater({ x: old.crater.x, z: old.crater.z, radius: old.crater.radius }, this.map, weatherRules.pondDepth, 0.08, true);
-      if (!high || this.fresh.some((p) => Math.hypot(p.x - high.x, p.z - high.z) < 1)) continue;
-      this.fresh.push({ x: high.x, z: high.z, low: high.floor - 0.05, high: high.y, edge: high.edge, bornAt: old.bornAt, crater: old.crater });
+      const pond = measureFreshPond(old.crater, this.map);
+      if (!pond || this.fresh.some((p) => Math.hypot(p.x - pond.x, p.z - pond.z) < 1)) continue;
+      this.fresh.push({ ...pond, bornAt: old.bornAt, crater: old.crater });
     }
     while (this.fresh.length > freshPondRules.cap) this.fresh.shift();
     this.buildFreshPonds();
@@ -170,10 +191,10 @@ export class RainView {
     m.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
   }
   private buildPonds() {
-    const ponds = rainPonds(this.map);
-    if (!ponds.length) return;
+    this.old = rainPonds(this.map).map((p) => ({ ...p, edge: [...p.edge] }));
+    if (!this.old.length) return;
     const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
-    for (const p of ponds) {
+    for (const p of this.old) {
       const centre = positions.length / 3, n = p.edge.length;
       positions.push(p.x, p.high, p.z);
       uvs.push(p.x / 2, p.z / 2);
@@ -195,6 +216,22 @@ export class RainView {
     entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, this.water, entity)], castShadows: false });
     this.root.addChild(entity);
     this.ponds = { mesh, positions: new Float32Array(positions), flood: -1 };
+  }
+  // Rewrite one old pond's outline (and level) in the pond mesh; a drained
+  // pond's vertices drop far under the ground.
+  private placeOldPond(index: number) {
+    const ponds = this.ponds;
+    if (!ponds) return;
+    const p = this.old[index], n = p.edge.length;
+    let k = 0;
+    for (let j = 0; j < index; j++) k += this.old[j].edge.length + 1;
+    const y = p.gone ? -100 : pondLevel(p, ponds.flood < 0 ? this.flood : ponds.flood);
+    ponds.positions.set([p.x, y, p.z], k * 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      ponds.positions.set([p.x + Math.cos(a) * p.edge[i], y, p.z + Math.sin(a) * p.edge[i]], (k + 1 + i) * 3);
+    }
+    ponds.flood = -1;
   }
   // Wreckage afloat on the shell-hole ponds (Ypres): one small mesh whose
   // pieces ride the level up and drift and bob a little.
@@ -227,10 +264,9 @@ export class RainView {
   private drawFloating(flood: number) {
     const f = this.floating;
     if (!f) return;
-    const ponds = rainPonds(this.map);
     let o = 0;
     f.pieces.forEach((piece, i) => {
-      const pond = ponds[piece.pond], at = floatingAt(piece, pond, pondLevel(pond, flood), this.seconds);
+      const pond = this.old[piece.pond], at = floatingAt(piece, pond, pond.gone ? -100 : pondLevel(pond, flood), this.seconds);
       const c = Math.cos(at.yaw), s = Math.sin(at.yaw), { positions, normals } = f.local[i];
       for (let k = 0; k < positions.length; k += 3, o += 3) {
         const x = positions[k], z = positions[k + 2], nx = normals[k], nz = normals[k + 2];
@@ -256,37 +292,138 @@ export class RainView {
     const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
     for (const s of strips) {
       const first = positions.length / 3;
-      for (const [x, z] of [[s.x0, s.z0], [s.x0, s.z1], [s.x1, s.z1], [s.x1, s.z0]]) {
-        positions.push(x, 0, z);
-        normals.push(0, 1, 0);
-        uvs.push(x / 5, z / 5);
-      }
-      indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      const nx = Math.max(1, Math.ceil((s.x1 - s.x0) / trenchGridStep)), nz = Math.max(1, Math.ceil((s.z1 - s.z0) / trenchGridStep));
+      for (let j = 0; j <= nz; j++)
+        for (let i = 0; i <= nx; i++) {
+          const x = s.x0 + ((s.x1 - s.x0) * i) / nx, z = s.z0 + ((s.z1 - s.z0) * j) / nz;
+          positions.push(x, 0, z);
+          normals.push(0, 1, 0);
+          uvs.push(x / 5, z / 5);
+        }
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) {
+          const a = first + j * (nx + 1) + i, b = a + nx + 1;
+          indices.push(a, b, b + 1, a, b + 1, a + 1);
+        }
+    }
+    const count = positions.length / 3, xz = new Float32Array(count * 2), colors = new Uint8Array(count * 4).fill(255);
+    for (let v = 0; v < count; v++) {
+      xz[v * 2] = positions[v * 3];
+      xz[v * 2 + 1] = positions[v * 3 + 2];
+      colors[v * 4 + 3] = Math.round(trenchFloorWeight(groundHeight(xz[v * 2], xz[v * 2 + 1], this.map)) * 255);
     }
     const mesh = new pc.Mesh(this.app.graphicsDevice);
     mesh.setPositions(positions);
     mesh.setNormals(normals);
     mesh.setUvs(0, uvs);
+    mesh.setColors32(colors);
     mesh.setIndices(indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
-    // The same water, cut by the puddle mask: opaque, so no sorting.
+    // The same water, cut by the puddle mask times each vertex's floor
+    // weight: opaque, so no sorting.
     const material = this.water.clone() as pc.StandardMaterial;
     material.normalMap = ripples;
     material.normalMapTiling.set(2.2, 2.2);
     material.opacityMap = mask;
     material.opacityMapChannel = "a";
+    material.opacityVertexColor = true;
+    material.opacityVertexColorChannel = "a";
     material.alphaTest = puddleThreshold(0);
     material.update();
     const entity = new pc.Entity("flooded trench floors");
     entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material, entity)], castShadows: false });
     this.root.addChild(entity);
-    this.trench = { entity, material, flood: -1 };
+    this.trench = { entity, material, flood: -1, mesh, xz, colors, strips };
+  }
+  // Shells reshape the ground: re-weigh the trench water and test every pond
+  // again, a slice each frame so a barrage never stalls a frame.
+  private followGround() {
+    const state = this.map.destruction, revision = state ? state.terrainRevision ?? state.revision : 0;
+    if (revision !== this.groundRevision) {
+      this.groundRevision = revision;
+      if (this.trench) this.trenchCursor = 0;
+      this.oldQueue = this.old.map((_, i) => i);
+      this.freshQueue = this.fresh.map((_, i) => i);
+    }
+    const trench = this.trench;
+    if (trench && this.trenchCursor >= 0) {
+      const count = trench.xz.length / 2, end = Math.min(count, this.trenchCursor + waterRecheck.vertices);
+      let changed = false;
+      for (let v = this.trenchCursor; v < end; v++) {
+        const w = Math.round(trenchFloorWeight(groundHeight(trench.xz[v * 2], trench.xz[v * 2 + 1], this.map)) * 255);
+        if (trench.colors[v * 4 + 3] !== w) { trench.colors[v * 4 + 3] = w; changed = true; }
+      }
+      this.trenchCursor = end >= count ? -1 : end;
+      if (changed) {
+        trench.mesh.setColors32(trench.colors);
+        trench.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+      }
+    }
+    let tests = waterRecheck.tests, measures = waterRecheck.measures, oldMoved = false;
+    while (tests > 0 && measures > 0 && this.oldQueue.length) {
+      const i = this.oldQueue.shift()!, p = this.old[i];
+      if (p.gone) continue;
+      tests--;
+      if (pondHolds(p, this.map)) continue;
+      measures--;
+      const again = p.bowl && measurePond(p.bowl, this.map);
+      if (again && again.edge.length === p.edge.length) Object.assign(this.old[i], again);
+      else p.gone = true;
+      this.placeOldPond(i);
+      oldMoved = true;
+    }
+    if (oldMoved && this.ponds) {
+      this.ponds.mesh.setPositions(this.ponds.positions);
+      this.ponds.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
+    }
+    let freshChanged = false;
+    while (tests > 0 && measures > 0 && this.freshQueue.length) {
+      const i = this.freshQueue.shift()!, p = this.fresh[i];
+      if (!p) continue;
+      tests--;
+      if (pondHolds(p, this.map)) continue;
+      measures--;
+      const pond = measureFreshPond(p.crater, this.map);
+      if (pond) Object.assign(p, pond);
+      else p.edge = [];
+      freshChanged = true;
+    }
+    if (freshChanged) {
+      // Indices into the fresh list shift once drained ponds leave it.
+      this.fresh = this.fresh.filter((p) => p.edge.length);
+      this.freshQueue = this.freshQueue.filter((i) => i < this.fresh.length);
+      this.buildFreshPonds();
+    }
+  }
+  // How deep the drawn water stands at a point: the rain's rings and
+  // splashes land on the water as it is drawn, ponds re-measured included.
+  private depthAt(x: number, z: number) {
+    let ground: number | undefined, depth = 0;
+    const flood = this.flood;
+    for (const p of this.old) {
+      if (p.gone || Math.abs(x - p.x) > p.reach || Math.abs(z - p.z) > p.reach) continue;
+      ground ??= groundHeight(x, z, this.map);
+      depth = Math.max(depth, pondLevel(p, flood) - ground);
+    }
+    const levels = this.freshMesh?.levels;
+    this.fresh.forEach((p, j) => {
+      const reach = Math.max(...p.edge), level = levels?.[j];
+      if (level === undefined || Math.abs(x - p.x) > reach || Math.abs(z - p.z) > reach) return;
+      ground ??= groundHeight(x, z, this.map);
+      depth = Math.max(depth, level - ground);
+    });
+    if (this.trench?.strips.some((s) => inStrip(x, z, s))) {
+      ground ??= groundHeight(x, z, this.map);
+      if (trenchFloorWeight(ground) > 0.5) depth = Math.max(depth, trenchWaterLevel(flood) - ground);
+    }
+    return Math.max(0, depth);
   }
   setQuality(quality: Quality) { this.quality = quality; }
   // `intensity` is the shower's strength (src/weather.ts rainIntensity).
   draw(eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3, seconds: number, flood: number, intensity: number, dt: number) {
     this.seconds = seconds;
     this.drawWater(flood, dt);
+    this.followGround();
     this.drawFreshPonds(seconds, flood);
     this.drawFloating(flood);
     const q = this.quads;
@@ -311,7 +448,7 @@ export class RainView {
   // Drops landing round the viewer: a short-lived fleck on the mud or a
   // brighter one on water, each where the ground (or the water) is.
   private drawSplashes(eye: pc.Vec3, dt: number, intensity: number) {
-    const wanted = Math.round(splashCount[this.quality] * intensity), flood = this.flood;
+    const wanted = Math.round(splashCount[this.quality] * intensity);
     while (this.splashes.length < wanted) this.splashes.push({ x: 0, y: 0, z: 0, age: 1, life: 0, size: 0, water: false, board: false });
     let live = 0;
     for (let i = 0; i < this.splashes.length; i++) {
@@ -322,7 +459,7 @@ export class RainView {
         const a = Math.random() * Math.PI * 2, r = 1 + Math.sqrt(Math.random()) * 10;
         s.x = eye.x + Math.cos(a) * r;
         s.z = eye.z + Math.sin(a) * r;
-        const ground = groundHeight(s.x, s.z, this.map), depth = waterDepth(s, this.map, flood);
+        const ground = groundHeight(s.x, s.z, this.map), depth = this.depthAt(s.x, s.z);
         // A plank above the water takes the drop: it bursts on the wood.
         const board = this.boardTop(s.x, s.z);
         s.board = board !== undefined && board > ground + depth;
@@ -339,7 +476,7 @@ export class RainView {
   }
   // Rings where drops strike standing water, spreading and fading.
   private drawRings(eye: pc.Vec3, dt: number, intensity: number) {
-    const wanted = Math.round(ringCount[this.quality] * (0.4 + 0.6 * intensity)), flood = this.flood;
+    const wanted = Math.round(ringCount[this.quality] * (0.4 + 0.6 * intensity));
     while (this.rings.length < wanted) this.rings.push({ x: 0, y: 0, z: 0, age: 1, life: 0, size: 0 });
     let live = 0;
     for (let i = 0; i < this.rings.length; i++) {
@@ -351,7 +488,7 @@ export class RainView {
         r.life = 0;
         for (let k = 0; k < 4; k++) {
           const a = Math.random() * Math.PI * 2, d = 0.8 + Math.sqrt(Math.random()) * 9;
-          const x = eye.x + Math.cos(a) * d, z = eye.z + Math.sin(a) * d, depth = waterDepth({ x, z }, this.map, flood);
+          const x = eye.x + Math.cos(a) * d, z = eye.z + Math.sin(a) * d, depth = this.depthAt(x, z);
           if (depth <= 0.005) continue;
           const board = this.boardTop(x, z), y = groundHeight(x, z, this.map) + depth;
           if (board !== undefined && board > y) continue;
@@ -389,8 +526,8 @@ export class RainView {
     if (ponds && Math.abs(flood - ponds.flood) > 0.004) {
       ponds.flood = flood;
       let k = 0;
-      for (const p of rainPonds(this.map)) {
-        const y = pondLevel(p, flood);
+      for (const p of this.old) {
+        const y = p.gone ? -100 : pondLevel(p, flood);
         for (let i = 0; i <= p.edge.length; i++, k++) ponds.positions[k * 3 + 1] = y;
       }
       ponds.mesh.setPositions(ponds.positions);
@@ -409,6 +546,7 @@ export class RainView {
     this.mesh.destroy();
     this.ponds?.mesh.destroy();
     this.freshMesh?.mesh.destroy();
+    this.trench?.mesh.destroy();
     this.floating?.mesh.destroy();
     for (const t of this.textures) t.destroy();
   }

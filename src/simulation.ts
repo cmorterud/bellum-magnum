@@ -34,6 +34,7 @@ import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames,
 import { grenadeLook } from "./grenade-look";
 import { advancePeriscope, breakMirror, mirrorOnPath, periscopeEye, periscopeLift, periscopeRaised, periscopeRules, type PeriscopeState } from "./periscope";
 import { equipLoadout, kitFor, lightMachineGuns, loadoutIds, switchWeapon, factionFor, factions, rosterLoadout, type FactionId, type Loadout, type WeaponSlot, type WeaponState } from "./loadouts";
+import { kitIssued } from "./issued-kits";
 import {
   planVillageMove,
   villageSpawn,
@@ -82,6 +83,7 @@ import { advanceFlares, botFlareTarget, createFlareState, requestFlare } from ".
 import { weaponAim, recoverRecoil, kickRecoil } from "./recoil";
 import { addShotHeat, barrelReady, botHoldsFire, canOverheat, coolBarrel, type BarrelHeat } from "./weapon-heat";
 import { hipFireOffset, maskBlocksAim, maskedBotAim } from "./hip-fire";
+import { lmgBrace, lmgStride } from "./lmg-handling";
 import { firstPersonView, viewMuzzle } from "./player-view";
 import {
   suppressNearMiss,
@@ -159,6 +161,7 @@ import {
   suppressiveFire, squadFeatures, squadOf, threatScore, type CalloutLine, type Tactics,
 } from "./squads";
 import { flankPoint, flankUnreachable } from "./hive-section";
+import { stormFireMission, stormPoint, stormSmoke, storming } from "./hive-storm";
 import {
   advanceCharges, chargeCommand, chargeRules, charging, createChargeState, observeCharges, blowWhistle, startLoneCharge,
   type ChargeEvent, type ChargeState, type Shaken, type SoldierCharge,
@@ -1246,7 +1249,9 @@ export function advanceSoldierStride(g: Pick<Game, "tick" | "map" | "collision" 
   const len = Math.max(1, Math.hypot(c.x, c.z));
   const stride = p.downed ? downedRules.crawlSpeed : p.tending?.dragging ? downedRules.dragSpeed : p.carrying ? stretcherRules.carrySpeed :
     g.tick < p.staggerUntil ? 1.2 : meleeSpeed ?? (changingStance(p, g.tick) ? proneRules.changeSpeed : p.prone ? proneRules.speed : p.crouched ? crouchRules.speed : c.sprint && !c.aim ? 7 : 4.5);
-  const muddy = g.rain ? stride * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : stride;
+  // A light machine gun is three or four rifles' weight.
+  const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
+  const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const speed = swimming(g.map, p) ? Math.min(wired, swimRules.speed) : wired;
   p.vx += ((c.x / len) * speed - p.vx) * 0.24;
@@ -1780,7 +1785,8 @@ export class Game {
       wakeWeaponDrops(this, e.at, e.radius * 1.25, e.type === "artilleryImpact" ? 7 : 5);
   }
   selectLoadout(p: Soldier, loadout: Loadout) {
-    if (!loadoutIds.includes(loadout) || (loadout === "mortar" && !mortarMap(this.map)) || (loadout === "periscope" && !factions[p.faction ?? "british"].periscope)) return;
+    // The server's check too: a co-op page may only ask for a kit its army issues here.
+    if (!loadoutIds.includes(loadout) || !kitIssued(this.map, p.faction ?? factionFor(this.map, p.team), loadout, this.tanks.enabled)) return;
     p.pendingLoadout = loadout;
     if (this.tick === 0) equipLoadout(p, loadout, kitFor(this.map));
   }
@@ -2032,6 +2038,9 @@ export class Game {
     for (const p of this.players) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
+      // A kit change counts dead, downed or alive: it waits for the next life
+      // (a co-op player picks theirs on the pause menu while they wait).
+      if (input?.loadout) this.selectLoadout(p, input.loadout);
       if (p.hp <= 0) {
         if (this.tick >= p.respawnAt && takeReinforcement(this, p)) {
           const held = p.triggerHeld;
@@ -2110,7 +2119,6 @@ export class Game {
       }
       if (interact && !gunAction && !tankAction && !pickupFlame(this,p)) pickUpWeapon(this,p);
       if (!rescuing) updateDressing(this, p, c);
-      if (c.loadout) this.selectLoadout(p, c.loadout);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if(switched)this.emit({type:"weaponAction",actor:p.id,action:"holster",weaponId:p.weaponChange?.fromId});
       if(p.weaponChange && this.tick===p.weaponChange.tick+switchRules.lowerTicks)
@@ -2395,13 +2403,15 @@ export class Game {
     const weaponId = gun?.weaponId ?? p.weaponId;
     const pose = gun ? emplacementView(gun) : undefined;
     let { yaw, pitch } = gun ?? weaponAim(p);
+    // A light machine gun on its bipod or a rest fires tight; held, it wanders.
+    const brace = !gun && p.weapon === "machineGun" ? lmgBrace(p, this.map) : undefined;
     if (gun) {
       const spread = p.command.aim ? 0.005 : 0.011;
       yaw += (this.random() - 0.5) * spread;
       pitch += (this.random() - 0.5) * spread;
     } else {
       // Fired from the hip, or before the sights are up, a shot wanders.
-      const hip = hipFireOffset(p, this.tick, () => this.random());
+      const hip = hipFireOffset(p, this.tick, () => this.random(), brace);
       yaw += hip.yaw; pitch += hip.pitch;
       // Laid from a mirror image, a periscope rifle's shot wanders a little.
       if (periscopeRaised(p)) {
@@ -2560,7 +2570,7 @@ export class Game {
         muzzleVictim,
       );
     } else this.projectiles.push(shot);
-    if (!gun) kickRecoil(p, this.tick);
+    if (!gun) kickRecoil(p, this.tick, brace);
   }
   private advanceProjectiles() {
     const active: Projectile[] = [];
@@ -3787,13 +3797,16 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
   const c = idle();
   // Gas onto a tight knot of enemies, otherwise high explosive.
   c.gasStrike = botGasTarget(g, p) ?? undefined;
-  if (!c.gasStrike) c.artillery = botArtilleryTarget(g, p) ?? undefined;
+  // A storm of the keep calls the guns onto it first (src/hive-storm.ts).
+  const squad = g.tactics ? squadOf(g, p) : undefined;
+  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
   c.flare = botFlareTarget(g, p) ?? undefined;
   c.reload =
     p.ammo < 1 ||
     (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;
   c.pitch = p.pitch;
+  if (stormSmoke(g, p, squad, c)) return c;
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   const ctfRaid = ctfGoal(g, p), hunt = ctfRaid ? undefined : antiTankHunt(g, p);
@@ -3816,10 +3829,15 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
       p.objective = ordered;
       // The flank party of a squad on its fix-and-flank drill walks round to
       // the side of the flag first (src/hive-section.ts).
-      const round = g.ctf ? null : flankPoint(g, p, squadOf(g, p));
-      const way = round ? pathfind(p, round, g.map, true, dangerCost(g, p.team)) : [];
-      if (round && !way.length) flankUnreachable(p, squadOf(g, p));
-      if (way.length) p.path = way;
+      // A squad gathering to storm the keep walks to its forming-up point
+      // and waits there for the go (src/hive-storm.ts).
+      const forming = g.ctf ? null : stormPoint(g, p, squad);
+      const round = g.ctf || forming ? null : flankPoint(g, p, squad);
+      const goal = forming && !forming.there ? forming.at : round;
+      const way = goal ? pathfind(p, goal, g.map, true, dangerCost(g, p.team)) : [];
+      if (round && !way.length) flankUnreachable(p, squad);
+      if (forming?.there) p.path = [];
+      else if (way.length) p.path = way;
       else if (usesVillageTactics(g.map))
         planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
@@ -4016,7 +4034,7 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     }
     respectTarget(p, lapsed, c, !!p.villagePlan);
     const range = dist(p, lapsed);
-    if (!raid && holdsUnderContact(g, p, range)) { holding = true; holdStance(g, p, c, range); }
+    if (!raid && !storming(g, p, squad) && holdsUnderContact(g, p, range)) { holding = true; holdStance(g, p, c, range); }
   }
   if (target) {
     p.mode = "Engage";
@@ -4108,13 +4126,17 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     // At range, half a squad holds and fires while the other half moves up
     // (src/bot-contact.ts); close in, the old footwork.
     // Raiders after an enemy flag or tank keep going (src/ctf.ts pressOn).
-    holding = !station && !raid && holdsUnderContact(g, p, d);
-    const advance =
+    // A storm of the keep, gathering or gone, keeps moving while it shoots
+    // (src/hive-storm.ts): stopping to trade shots is what bled attacks out.
+    const forming = stormPoint(g, p, squad);
+    const pressing = storming(g, p, squad) || (!!forming && !forming.there);
+    holding = !station && !raid && !pressing && holdsUnderContact(g, p, d);
+    const advance = pressing ? 1 :
       p.villagePlan && dist(p, p.villagePlan.goal) > 1.4 ? 0.75 : 0.2;
     c.x *= advance;
     c.z *= advance;
     // Don't creep on along the route past (or away from) the man being shot at.
-    if (!station) respectTarget(p, target, c, !!p.villagePlan);
+    if (!station && !pressing) respectTarget(p, target, c, !!p.villagePlan);
     if (holding) holdStance(g, p, c, d);
     else if (!station && !p.villagePlan && g.tick % 90 < 30) {
       c.x += Math.cos(c.yaw) * 0.5;

@@ -633,12 +633,14 @@ a.armory-link:hover { background: #3f5856; }
   aspect-ratio: 1;
   /* Square (Cody, 2026-12-12); the turning map is clipped to it. */
   overflow: hidden;
-  /* Keep the clip-path: it draws the minimap (with its turning layer) as one
-     flat, upright surface. Without it the rotated layer stays loose over the
-     3D view, Chrome on macOS can no longer hand the game canvas to the display
-     as its own layer, and every frame waits ~14 ms for the GPU (Verdun on an
-     M3: 54 -> 42 FPS, bisected 2026-12-13 to the square minimap, PR 444). */
-  clip-path: inset(0);
+  /* A mask makes Chrome draw the minimap into its own upright surface, as the
+     old round clip-path did. A plain square clip (overflow, inset clip-path)
+     does not: the rotated map stays loose over the 3D view, Chrome on macOS
+     stops handing the game canvas to the display as its own layer, and every
+     frame waits ~14 ms for the GPU (A/B on an M3, 2026-12-13: 14.6 ms square,
+     2.3 ms round). ?minimap=nomask drops it for profiling. */
+  -webkit-mask-image: linear-gradient(#000, #000);
+  mask-image: linear-gradient(#000, #000);
   background: #182625;
   border: 1px solid #c6bc9188;
   box-shadow: 0 2px 8px #0d141760, inset 0 0 14px #0d1417b0;
@@ -646,7 +648,13 @@ a.armory-link:hover { background: #3f5856; }
 /* Heading-up (src/minimap.ts): the rotor turns against the view around the
    middle, the plane is the whole battlefield inside it, and labels turn back
    so they stay upright. */
-.minimap-rotor { position: absolute; inset: 0; transform: rotate(calc(var(--heading) * -1)); will-change: transform; }
+/* No will-change: a composited, rotated layer over the 3D view (square frame)
+   stops Chrome on macOS handing the game canvas to the display as its own
+   layer, and every frame waited ~13 ms for the GPU. Repainting this 168 px
+   map each frame is far cheaper (A/B on an M3, 2026-12-13: wait 13 -> ~1 ms
+   with the minimap hidden or round). ?minimap=layer puts it back for profiling. */
+.minimap-rotor { position: absolute; inset: 0; transform: rotate(calc(var(--heading) * -1)); }
+.profile-layer-minimap .minimap-rotor { will-change: transform; }
 .minimap-plane { position: absolute; }
 .minimap-plane canvas, .minimap-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .minimap-routes { opacity: .55; }
@@ -1617,3 +1625,9 @@ b.behind, span.behind { color: #e0907e; }
     radial-gradient(ellipse at center, transparent 10%, rgb(4 3 2 / calc(var(--death-dark) * .55)) 55%, rgb(2 1 1 / calc(var(--death-dark) * .97)) 100%);
 }
 .death-card { opacity: var(--death-card, 1); }
+
+/* Profiling switches (src/main.ts): what the page's layers over the 3D view cost. */
+.profile-no-minimap #minimap { display: none !important; }
+.profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
+.profile-nomask-minimap #minimap { -webkit-mask-image: none; mask-image: none; }
+.profile-no-hud :is(#hud, .battle-sidebar, .kill-notice, #intro) { display: none !important; }

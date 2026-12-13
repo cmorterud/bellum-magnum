@@ -5,6 +5,7 @@ import type { Command, Event, Soldier } from "../simulation";
 import { barrelReady, canOverheat } from "../weapon-heat";
 import { switchPose } from "../weapon-handling";
 import { weaponProfile } from "../weapons";
+import type { Brace } from "../lmg-rules";
 
 type Recoil = Pick<Soldier, "recoilPitch" | "recoilYaw" | "recoilShots">;
 
@@ -46,9 +47,9 @@ export class FirePrediction {
   /**
    * One input as it is sent. p: the newest shown copy of the player's soldier;
    * serverTick: the tick the server will take this input on; viewTick: the
-   * tick on screen. Returns true when this input fires a shot to show now.
+   * tick on screen; brace: a light machine gun set down (src/lmg-handling.ts). Returns true when this input fires a shot to show now.
    */
-  input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number) {
+  input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number, brace?: Brace) {
     const pressed = command.fire && (!this.held || p.weapon === "machineGun");
     this.held = command.fire;
     recoverRecoil(this.recoil as Soldier);
@@ -58,7 +59,7 @@ export class FirePrediction {
     this.lastSequence = sequence;
     this.shotTicks = weaponProfile(p).shotTicks;
     const kicked = { ...p, ...this.recoil, command } as Soldier;
-    kickRecoil(kicked, viewTick);
+    kickRecoil(kicked, viewTick, brace);
     this.recoil.recoilPitch = kicked.recoilPitch;
     this.recoil.recoilYaw = kicked.recoilYaw;
     this.recoil.recoilShots = kicked.recoilShots;

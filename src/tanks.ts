@@ -820,14 +820,25 @@ export function wedged(g: Game, t: Tank) {
 }
 
 // The nearest pose a wedged tank can stand at, looking first the way it was
-// trying to go, then aside and back.
-export function freePose(g: Game, t: Tank, direction = 1) {
+// trying to go, then aside and back. A tank that could not turn on the spot
+// (`turning`, the sign of the turn it wanted) looks for a pose already swung
+// that way first: one at its old heading only puts it back where it stuck.
+export function freePose(g: Game, t: Tank, direction = 1, turning = 0): { x: number; z: number; yaw: number } | undefined {
+  // Swung, and with room to go on swinging there, so it does not catch on
+  // the same corner again at the next step of the turn.
+  if (turning) {
+    const swung = posesWithin(g, t, direction, [turning * 0.3, turning * 0.7, turning * 1.2], turning * 0.3);
+    if (swung) return swung;
+  }
+  return posesWithin(g, t, direction, [0, 0.3, -0.3, 0.7, -0.7]);
+}
+function posesWithin(g: Game, t: Tank, direction: number, turns: number[], onward = 0) {
   const fw = forwardOf(t.yaw), r = rightOf(t.yaw);
   for (let d = 1; d <= tankRules.freeingReach; d += 1)
     for (const [f, s] of [[direction, 0], [-direction, 0], [direction * 0.7, 0.7], [direction * 0.7, -0.7], [0, 1], [0, -1], [-direction * 0.7, 0.7], [-direction * 0.7, -0.7]])
-      for (const turn of [0, 0.3, -0.3, 0.7, -0.7]) {
+      for (const turn of turns) {
         const x = t.x + (fw.x * f + r.x * s) * d, z = t.z + (fw.z * f + r.z * s) * d, yaw = t.yaw + turn;
-        if (tankFits(g, t, x, z, yaw, 0.5)) return { x, z, yaw };
+        if (tankFits(g, t, x, z, yaw, 0.5) && (!onward || tankFits(g, t, x, z, yaw + onward, 0.5))) return { x, z, yaw };
       }
   return undefined;
 }
@@ -849,10 +860,16 @@ function alongRoute(g: Game, t: Tank, points: Vec[]) {
   return best && Math.hypot(best.x - t.x, best.z - t.z) >= 2.5 ? best : undefined;
 }
 
+// The way a driver is trying to swing the hull without rolling (0 if not).
+function turningOnSpot(g: Game, t: Tank) {
+  const drive = t.driver === undefined ? undefined : g.players[t.driver].command.drive;
+  return drive && Math.abs(drive.throttle) < 0.1 && Math.abs(drive.turn) > 0.1 ? Math.sign(drive.turn) : 0;
+}
+
 // Start the glide out of a wedge. The hull grinds across to the free pose
 // over a few seconds; nothing stops it on the way.
-export function freeTank(g: Game, t: Tank, direction = 1, along?: Vec[]) {
-  const to = (along && alongRoute(g, t, along)) ?? freePose(g, t, direction);
+export function freeTank(g: Game, t: Tank, direction = 1, along?: Vec[], turning = 0) {
+  const to = (along && alongRoute(g, t, along)) ?? freePose(g, t, direction, turning);
   t.stuck = 0;
   if (!to) return false;
   const distance = Math.hypot(to.x - t.x, to.z - t.z);
@@ -1234,7 +1251,7 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     blockRouteNear(g.tanks, toWorld(t, halfL + routeRules.cell / 2, 0), g.tick);
     g.tanks.routes?.delete(t.id);
     bot.strikes = (bot.strikes ?? 0) + 1;
-    if (bot.strikes >= 2 && freeTank(g, t, 1, route?.points)) { bot.strikes = 0; return c; }
+    if (bot.strikes >= 2 && freeTank(g, t, 1, route?.points, turningOnSpot(g, t))) { bot.strikes = 0; return c; }
   }
   // No progress: back off and swing round, close the step it stuck on and
   // plan again. If that keeps failing the crew work her free.
@@ -1249,7 +1266,7 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
       const ahead = toWorld(t, halfL + routeRules.cell / 2, 0), along = g.tanks.routes?.get(t.id)?.points;
       blockRouteNear(g.tanks, ahead, g.tick);
       g.tanks.routes?.delete(t.id);
-      if (bot.strikes >= 2 && freeTank(g, t, 1, along)) {
+      if (bot.strikes >= 2 && freeTank(g, t, 1, along, frozen ? turningOnSpot(g, t) : 0)) {
         bot.strikes = 0;
         return c;
       }
