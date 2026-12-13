@@ -403,10 +403,10 @@ it("folds rather than drops inputs past the queue limit", () => {
 
 it("keeps a big co-op battle's server ticks short: bounded route rebuilds", async () => {
   const { loadCoopMap } = await import("./maps");
-  const { coopSetup } = await import("./protocol");
+  const { coopSetup, coopMaxTeamSize } = await import("./protocol");
   const { coopNavigationChecks, coopNavigationSteps } = await import("./room");
   const spring = new CoopRoom(["rifleman", "rifleman"], 480, coopSetup("spring-offensive", true, false), await loadCoopMap("spring-offensive"));
-  expect(spring.game.teamSize).toBe(32);
+  expect(spring.game.teamSize).toBe(coopMaxTeamSize);
   expect([spring.game.navigationChecks, spring.game.navigationSteps]).toEqual([coopNavigationChecks, coopNavigationSteps]);
 });
 

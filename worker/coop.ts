@@ -43,8 +43,10 @@ type Connection = Claim | Pending;
 // history: the next state for this player carries the round's destruction so
 // far; slack: how many more queued bytes that large message may leave behind;
 // profileUntil: the player is recording a profile, so gets the room's stats.
+// missed: events from snapshots skipped while this player's socket was backed
+// up; their next snapshot carries them, with every copy.
 type PlayerSession = { claim: Claim; rate: InputRate; socket?: WebSocket; returnBy?: number; ping?: number;
-  history?: boolean; slack?: number; profileUntil?: number };
+  history?: boolean; slack?: number; profileUntil?: number; missed?: ReturnType<typeof wireEvents> };
 // A recording client says so every half second; a stopped one soon gets plain snapshots again.
 const profileHoldMs = 3_000;
 // The stats endpoint keeps five minutes of one-second windows; the log gets a line a minute.
@@ -63,11 +65,13 @@ const maxPending = 2;
 // State messages sent on each socket, numbered so a client can tell one never came.
 const stateCount = new WeakMap<WebSocket, number>();
 const maxQueuedBytes = 512 * 1024;
-// Snapshots go out every tick (30 a second). When any player's socket backs
-// up past this (a few snapshots' worth), the room halves its rate for a few
-// seconds so a slow link catches up instead of falling behind for good.
-const slowQueuedBytes = 64 * 1024;
-const slowRateMs = 5_000;
+// Snapshots go out every tick (30 a second), and each one makes the last
+// stale. A player whose socket still holds this much (a couple of snapshots)
+// is skipped until it drains: a slow link shows a short freeze, never seconds
+// of queued past (2026-12-13: one link queued 2 MB, three seconds behind).
+// The next snapshot they get carries every copy and the events they missed.
+const skipQueuedBytes = 48 * 1024;
+const maxMissedEvents = 4_000;
 
 // One address may open this many squad connections (joins, rejoins and
 // setup lookups) in ten minutes: plenty for a few people behind one router
@@ -124,10 +128,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   // Since this room object last started (Cloudflare may restart it when idle).
   private recent: (RoomStats & { at: string })[] = [];
   private windowCount = 0;
-  // Ticks between snapshots: snapshotTicks, or twice that while a link backs up.
-  private snapshotEvery = snapshotTicks;
-  private slowUntil = 0;
-  private totals = { since: new Date().toISOString(), joins: 0, rounds: 0, publishes: 0, fellBehind: 0, slowedDown: 0,
+  private totals = { since: new Date().toISOString(), joins: 0, rounds: 0, publishes: 0, fellBehind: 0, skipped: 0,
     rejects: {} as Record<string, number>, errors: {} as Record<string, number> };
   // Battlefields this room has loaded, by id.
   private maps: Record<string, { map: MapDefinition; mode: CoopSetup["mode"] }> = {};
@@ -633,7 +634,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         for (let i = 0; i < steps; i++) {
           room.step(now);
           if (room.game.phase === "ended") this.publish(room);
-          else if (room.updateDue(this.snapshotEvery)) publishDue = true;
+          else if (room.updateDue(snapshotTicks)) publishDue = true;
           if (room.game.tick % coopTickRate === 0) this.reportListing(now);
           if (room.game.phase === "ended") {
             clearInterval(this.timer);
@@ -664,12 +665,6 @@ export class FortVauxRoom extends DurableObject<Env> {
         socket.close(1013, "Connection fell behind");
       }
     }
-    const now0 = Date.now();
-    if (sessions.some(session => (session.socket?.bufferedAmount ?? 0) > slowQueuedBytes + (session.slack ?? 0))) {
-      if (now0 >= this.slowUntil) this.totals.slowedDown++;
-      this.slowUntil = now0 + slowRateMs;
-    }
-    this.snapshotEvery = now0 < this.slowUntil ? snapshotTicks * 2 : snapshotTicks;
     const { snapshot: state, wire } = room.publishSnapshot();
     const events = room.takeEvents();
     try { for (const e of events) tallyEvent(this.tally, e); } catch { /* The tally never stops a match. */ }
@@ -678,8 +673,9 @@ export class FortVauxRoom extends DurableObject<Env> {
     const pings = this.pings();
     // Serialize the common presentation state once. Only the owner receives
     // their private movement and HUD details and input acknowledgement.
-    const body = '{"type":"state","round":' + this.round + ',"state":' + encodeState(wire) +
-      ',"events":' + JSON.stringify(wireEvents(events)) + ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
+    const stateJson = encodeState(wire), eventsWire = wireEvents(events);
+    const rest = ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
+    const body = '{"type":"state","round":' + this.round + ',"state":' + stateJson + ',"events":' + JSON.stringify(eventsWire) + rest;
     const now = Date.now();
     // Once a second, the room's stats ride along to players recording a profile.
     let stats = "";
@@ -693,6 +689,27 @@ export class FortVauxRoom extends DurableObject<Env> {
       const { claim: { seat }, socket } = session;
       if (socket?.readyState === WebSocket.OPEN) {
         this.stats.buffered(seat, socket.bufferedAmount);
+        // A rejoin's history may leave its own size queued for a while.
+        if (socket.bufferedAmount <= skipQueuedBytes) session.slack = 0;
+        if (!session.history && socket.bufferedAmount > skipQueuedBytes + (session.slack ?? 0)) {
+          // Still sending older snapshots: keep only what this one adds that
+          // a later snapshot cannot (its events).
+          const missed = session.missed ??= [];
+          missed.push(...eventsWire);
+          this.totals.skipped++;
+          if (missed.length > maxMissedEvents) {
+            this.drop(session);
+            this.totals.fellBehind++;
+            socket.close(1013, "Connection fell behind");
+          }
+          continue;
+        }
+        let lead = body;
+        if (session.missed) {
+          lead = '{"type":"state","round":' + this.round + ',"state":' + stateJson + ',"events":' + JSON.stringify([...session.missed, ...eventsWire]) + rest +
+            ',"copies":' + encodeState(allCopies(state));
+          session.missed = undefined;
+        }
         let history = "";
         if (session.history) {
           history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(state));
@@ -704,7 +721,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         // Only an idle player hears how long they have left.
         const idle = room.game.phase === "playing" ? room.idleMs(seat, now) : 0, limits = this.idleLimits();
         if (idle >= limits.warn) extra += ',"idle":' + Math.max(0, Math.ceil((limits.kick - idle) / 1000));
-        socket.send(body + history + extra + ',"local":' + JSON.stringify(room.localSnapshot(seat)) + ',"ack":' + room.ack(seat) + ',"n":' + this.count(socket) + '}');
+        socket.send(lead + history + extra + ',"local":' + JSON.stringify(room.localSnapshot(seat)) + ',"ack":' + room.ack(seat) + ',"n":' + this.count(socket) + '}');
       }
     }
     this.stats.publish(body.length, events.length, historyBytes);

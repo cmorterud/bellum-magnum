@@ -6,11 +6,11 @@
 //   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... \
 //     node tools/coop-rooms.mjs [--hours 24] [--room <id piece or squad name>] [--out dir] [--logs]
 //
-// --logs reads Workers Logs instead (SQL API dataset logs.workersLogs): the
-// same coopRoom lines from before Analytics Engine, kept only days. Rooms
-// there are named by their full Durable Object id.
+// --logs reads Workers Logs instead (Workers Observability API): the same
+// coopRoom lines from before Analytics Engine, kept only days.
 //
-// The token needs Account > Account Analytics > Read. Prints a Markdown
+// The token needs Account > Account Analytics > Read, and Workers
+// Observability > Read for --logs. Prints a Markdown
 // report (one table per room, minute by minute); --out also saves every
 // stats line as JSON for a closer look.
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -35,35 +35,33 @@ const api = async (url, init) => {
   return { ok: response.ok, status: response.status, text };
 };
 
-// Workers Logs: find the dataset's columns, then pull every coopRoom line.
+// Workers Logs through the Workers Observability query API: the coopRoom
+// lines are structured JSON, kept whole in each event's `source` (the SQL
+// API's logs.workersLogs leaves `message` empty for them). Six-hour windows,
+// up to 2,000 events each.
 async function logRows() {
-  const intro = await api(`https://api.cloudflare.com/client/v4/analytics/sql/introspection?${new URLSearchParams({
-    account_tag: account, dataset_name: "logs.workersLogs", include_columns: "true" })}`);
-  if (!intro.ok) throw new Error(`SQL API introspection ${intro.status}: ${intro.text.slice(0, 400)}`);
-  const columns = (JSON.parse(intro.text).datasets?.[0]?.columns ?? []).map(c => c.name);
-  console.error(`logs.workersLogs columns: ${columns.join(", ")}`);
-  const pick = (...names) => names.find(name => columns.includes(name));
-  const message = pick("message", "messages", "logMessage", "body", "log") ?? columns.find(c => /message/i.test(c));
-  const script = pick("scriptName", "service", "workerName");
-  const time = pick("timestamp", "datetime", "eventTimestamp") ?? "timestamp";
-  const object = pick("durableObjectId");
-  if (!message) throw new Error("No message column in logs.workersLogs (columns above)");
-  const query = `SELECT ${time} AS timestamp, ${message} AS line${object ? `, ${object} AS room` : ""} FROM logs.workersLogs
-    WHERE accountTag = '${account}' AND ${time} >= NOW() - INTERVAL '${hours}' HOUR${script ? ` AND ${script} = 'sector-control-coop'` : ""}
-    AND ${message} LIKE '%coopRoom%' ORDER BY ${time} LIMIT 10000 FORMAT JSON`;
-  const result = await api("https://api.cloudflare.com/client/v4/analytics/sql", { method: "POST", body: query });
-  if (!result.ok) throw new Error(`SQL API ${result.status}: ${result.text.slice(0, 600)}\n${query}`);
-  const parsed = JSON.parse(result.text);
-  return (parsed.data ?? parsed.result?.data ?? parsed.result ?? []).flatMap(r => {
-    let line;
-    try { line = JSON.parse(Array.isArray(r.line) ? r.line[0] : r.line); } catch { return []; }
-    if (!line?.coopRoom) return [];
-    const c = line.coopRoom, m = line.lastMinute;
-    return [{ timestamp: r.timestamp, room: String(r.room ?? "?").slice(0, 16), kind: line.roundEnded ? "roundEnded" : "minute",
-      map: c.map ?? "", squad: "", tick: c.tick, teamSize: c.teamSize, players: c.playersConnected,
-      pingMax: Math.max(0, ...(c.pings ?? []).filter(Number.isFinite)), tps: m?.ticksPerSecond?.mean ?? 0, tpsMin: m?.ticksPerSecond?.min ?? 0,
-      kbOut: m?.kbOutPerSecondPerPlayer ?? 0, bufferedMax: Math.max(0, ...(m?.bufferedMaxBytes ?? [0])), line: JSON.stringify(line) }];
-  }).filter(r => !room || r.room.startsWith(room));
+  const rows = [], end = Date.now(), step = 6 * 3600e3;
+  const list = v => Array.isArray(v) ? v.map(Number).filter(Number.isFinite) : [];
+  for (let from = end - hours * 3600e3; from < end; from += step) {
+    const result = await api(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/observability/telemetry/query`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ queryId: "coop-rooms", view: "events", limit: 2000, timeframe: { from, to: Math.min(end, from + step) },
+        parameters: { datasets: ["cloudflare-workers"], filters: [{ key: "$metadata.service", operation: "eq", type: "string", value: "sector-control-coop" }] } }),
+    });
+    if (!result.ok) throw new Error(`Workers Observability ${result.status}: ${result.text.slice(0, 600)}`);
+    const events = JSON.parse(result.text).result?.events?.events ?? [];
+    if (events.length >= 2000) console.error(`warning: ${new Date(from).toISOString()} window hit 2,000 events; some lines missing`);
+    for (const event of events) {
+      const line = event.source;
+      if (!line?.coopRoom) continue;
+      const c = line.coopRoom, m = line.lastMinute ?? line.roundEnded;
+      rows.push({ timestamp: new Date(event.timestamp).toISOString().replace("T", " ").slice(0, 19), room: String(event.$workers?.durableObjectId ?? "?").slice(0, 16),
+        kind: line.roundEnded ? "roundEnded" : "minute", map: c.map ?? "", squad: "", tick: c.tick, teamSize: c.teamSize, players: c.playersConnected,
+        pingMax: Math.max(0, ...list(c.pings)), tps: m?.ticksPerSecond?.mean ?? 0, tpsMin: m?.ticksPerSecond?.min ?? 0,
+        kbOut: m?.kbOutPerSecondPerPlayer ?? 0, bufferedMax: Math.max(0, ...list(m?.bufferedMaxBytes)), line: JSON.stringify(line) });
+    }
+  }
+  return rows.filter(r => !room || r.room.startsWith(room)).sort((x, y) => x.timestamp.localeCompare(y.timestamp));
 }
 
 const where = [`timestamp > NOW() - INTERVAL '${hours}' HOUR`];
