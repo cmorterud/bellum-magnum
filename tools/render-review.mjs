@@ -117,7 +117,8 @@ try {
   // Pages caches a page for up to ten minutes. Like the manifest request, ask
   // for a URL unique to this revision so an earlier deployment's HTML cannot answer.
   if(published){query.set('revision',published.head);query.set('run',published.run);}
-  console.log(JSON.stringify({map,mode,stage:'loading'}));
+  const started=Date.now(),at=stage=>console.log(JSON.stringify({map,mode,stage,s:Math.round((Date.now()-started)/100)/10}));
+  at('loading');
   let destination;
   // A Pages edge that has not switched yet can still answer with the previous
   // build's page. Reload from a fresh URL a few times before calling it wrong.
@@ -152,12 +153,15 @@ try {
    })()`);
    if(armoryStats)armoryURL=await client.evaluate(`document.querySelector('.armory-link')?.href`);
   }
+  at('menu');
   await client.evaluate(`document.querySelector('#primary').click()`);
   await until(()=>client.evaluate(`!!document.querySelector('.playtest')`));
   // Keep diagnostic chrome clear of the lesson panel in the recorded views.
   if(map==='training')await client.evaluate(`(()=>{const s=document.createElement('style');s.textContent='.playtest{left:auto!important;right:20px!important}';document.head.append(s);})()`);
   const graphics=await client.evaluate(`(()=>{const c=document.querySelector('#game'),g=c.getContext('webgl2');if(!g)throw Error('No WebGL 2 context');const e=g.getExtension('WEBGL_debug_renderer_info');return {width:c.width,height:c.height,renderer:e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)};})()`);
+  at('playing');
   await until(()=>client.evaluate(`window.sectorRenderReview?.state().frames>=2`));
+  at('first-frames');
   if (!visualOnly && map === 'gallipoli' && mode === 'ground') {
    await until(() => client.evaluate(`[...document.querySelectorAll('.flag-sector.open')].map(flag => flag.title.split(' · ')[0]).join(',') === 'A,B'`));
   }
@@ -166,7 +170,9 @@ try {
    const before=await client.evaluate(`window.sectorRenderReview.survey(true).frames`);
    await until(()=>client.evaluate(`window.sectorRenderReview.state().frames>=${before+2}`));
   }
+  at('surveyed');
   await screenshot(mode==='overview'?'overview-intact':'first-person',mode==='overview');
+  at('screenshot');
   if((map==='village'||map==='fort-vaux'||map==='trenches'||map==='night-raid'||map==='verdun'||map==='zeppelin') && mode==='ground') {
    const details=map==='village'?['school','inn','street','manor-room']
     // Each level of the airship, a flag room on two of them and the view from an engine car.
