@@ -10,6 +10,8 @@ import { widenBy, widenedBy } from "./ypres-layout";
 import { dist, groundHeight, mantleLanding, playArea, type MapDefinition, type Vec } from "./map";
 import type { Command, Game, Soldier, Team, V3 } from "./simulation";
 import { behind } from "./bot-engage";
+import { isNest, perchGoal, pickupWaiting } from "./map-armoury";
+import { factionFor, factions } from "./loadouts";
 
 export const ctfRules = {
   // Touch distances. A pickup is a small dugout stand, so you must reach it;
@@ -151,10 +153,14 @@ export interface CtfFlag {
   // Tick the flag was dropped (its return timer) or captured (its restock timer).
   since: number;
 }
-export type CtfRoleKind = "carry" | "escort" | "intercept" | "return" | "recover" | "raid" | "guard";
+export type CtfRoleKind = "carry" | "escort" | "intercept" | "return" | "recover" | "raid" | "guard" | "man" | "perch";
 export interface CtfRole {
   kind: CtfRoleKind;
   flag?: string;
+  // A map's machine-gun nest to man ("man", by Game.emplacements key) or
+  // waiting weapon to take up and hold ("perch", by MapPickup id): src/map-armoury.ts.
+  nest?: number;
+  pickup?: string;
   carrier?: number;
   // An escort's place around its carrier (escortSlots).
   slot?: number;
@@ -328,7 +334,7 @@ export function ctfCommand(g: Game, p: Soldier, c: Command) {
 // sees an enemy slows to a creep and sidesteps, which in open ground between
 // the lines only gets a raiding party shot down. Parties also screen their
 // crossing with smoke as they leave their own front trench.
-const moving = new Set<CtfRoleKind>(["carry", "escort", "intercept", "return", "recover", "raid"]);
+const moving = new Set<CtfRoleKind>(["carry", "escort", "intercept", "return", "recover", "raid", "man", "perch"]);
 export function ctfBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (g.ctf) pressOn(g, p, c);
   return c;
@@ -489,6 +495,7 @@ function orderTeam(g: Game, team: Team) {
   const ctf = g.ctf!,
     enemy = other(team);
   const free = g.players.filter((q) => q.team === team && q.hp > 0 && !g.humanPlayerIds.includes(q.id));
+  const previous = new Map(free.map((q) => [q.id, ctf.roles[q.id]] as const));
   for (const q of free) delete ctf.roles[q.id];
   const give = (qs: Soldier[], role: CtfRole) => { for (const q of qs) ctf.roles[q.id] = role; };
   for (const f of ctf.flags.filter((f) => f.state === "carried")) {
@@ -509,6 +516,7 @@ function orderTeam(g: Game, team: Team) {
     nearestFree(free, g.players[f.carrier!], escortSlots.length, ctfRules.escortRange).forEach((q, slot) => {
       ctf.roles[q.id] = { kind: "escort", flag: f.id, carrier: f.carrier!, slot };
     });
+  armouryRoles(g, team, free, previous);
   const stocked = ctf.flags.filter((f) => f.team === enemy && f.state === "home");
   // Parties trickling at three points one by one are shot down in the open:
   // they all hit one point together, and every 40 s move on to the next, so
@@ -522,6 +530,46 @@ function orderTeam(g: Game, team: Team) {
     else if (!stations && own.length) ctf.roles[q.id] = { kind: "guard", flag: own[q.teamIndex % own.length].id };
   }
 }
+
+// A map's nests and waiting weapons (src/map-armoury.ts): a gunner stays at a
+// nest he holds, and the nearest raider passing a free one takes it over; one
+// home guard climbs to his side's hide for its scoped rifle and holds the
+// ridge with it.
+export const armouryRoleRules = { nestReach: 40, perchHold: 4 };
+function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, CtfRole | undefined>) {
+  const ctf = g.ctf!;
+  const keep = (q: Soldier, role: CtfRole) => { free.splice(free.indexOf(q), 1); ctf.roles[q.id] = role; };
+  for (const gun of g.emplacements.values()) {
+    if (!isNest(gun) || nestRested(g, gun.owner, team)) continue;
+    const gunner = gun.operator === undefined ? undefined : g.players[gun.operator];
+    if (gunner) {
+      if (gunner.team === team && free.includes(gunner)) keep(gunner, { kind: "man", nest: gun.owner });
+      continue;
+    }
+    const was = free.find((q) => previous.get(q.id)?.kind === "man" && previous.get(q.id)?.nest === gun.owner);
+    const taker = was ?? nearestFree(free.filter((q) => raidGroup(g, q) >= 0), gun.seat, 1, armouryRoleRules.nestReach)[0];
+    if (taker) keep(taker, { kind: "man", nest: gun.owner });
+  }
+  for (const spot of g.map.weaponPickups ?? []) {
+    if (spot.team !== team) continue;
+    // Whoever holds the spot's weapon already keeps the ridge.
+    const holder = free.find((q) => q.weaponId === factions[factionFor(g.map, team)].scoped && q.equippedSlot !== "sidearm" && q.scavenged);
+    if (holder) { keep(holder, { kind: "perch", pickup: spot.id }); continue; }
+    if (!pickupWaiting(g, spot)) continue;
+    const was = free.find((q) => previous.get(q.id)?.kind === "perch");
+    const guards = free.filter((q) => raidGroup(g, q) < 0).sort((a, b) => b.teamIndex - a.teamIndex);
+    const climber = was ?? guards[0];
+    if (climber) keep(climber, { kind: "perch", pickup: spot.id });
+  }
+}
+// Nests a side's gunner walked away from rest a while before it sends another.
+const nestRest = new WeakMap<Game, Map<string, number>>();
+export function restNest(g: Game, owner: number, team: Team) {
+  let m = nestRest.get(g);
+  if (!m) nestRest.set(g, m = new Map());
+  m.set(`${team}:${owner}`, g.tick + 30 * 30);
+}
+const nestRested = (g: Game, owner: number, team: Team) => (nestRest.get(g)?.get(`${team}:${owner}`) ?? 0) > g.tick;
 
 // Guards whose spot on the ring had no route, by the point they guard: they
 // stand at the point itself instead (the bot progress tests found Verdun
@@ -538,6 +586,11 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
   if (!ctf || !role) return undefined;
   const f = ctf.flags.find((f) => f.id === role.flag);
   if (role.kind === "carry") return carriedFlag(g, p) ? ctf.drops[p.team] : undefined;
+  if (role.kind === "man") {
+    const gun = g.emplacements.get(role.nest!);
+    return gun && gun.operator === undefined ? { x: gun.seat.x, z: gun.seat.z } : undefined;
+  }
+  if (role.kind === "perch") return perchGoal(g, role.pickup!);
   if (!f) return undefined;
   if (role.kind === "intercept" || role.kind === "escort") {
     if (f.state !== "carried") return undefined;

@@ -15,7 +15,7 @@ import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 // interface but not here fails to compile: a missing key would never build.
 const fields: Record<keyof MapDefinition, 0> = {
   id: 0, night: 0, botBrain: 0, modeBrain: 0, name: 0, width: 0, depth: 0, navSpacing: 0, defaultTeamSize: 0, maxTeamSize: 0,
-  deployments: 0, tankDepot: 0, ctfLayout: 0, ctfCaptureLimit: 0, streams: 0, artillery: 0, navalGunfire: 0, gas: 0, flamethrower: 0, era: 0, bells: 0, fort: 0,
+  deployments: 0, tankDepot: 0, ctfLayout: 0, ctfCaptureLimit: 0, streams: 0, weaponPickups: 0, nests: 0, artillery: 0, navalGunfire: 0, gas: 0, flamethrower: 0, era: 0, bells: 0, fort: 0,
   sky: 0, zeppelin: 0, navigationPoints: 0, buildings: 0, streets: 0, coast: 0, canal: 0, playArea: 0, boundary: 0, wireBelts: 0,
   noMansLand: 0, backdrop: 0, layoutWiden: 0, layoutRear: 0, homesHeld: 0, derelicts: 0, scoring: 0, offensive: 0, spawn: 0,
   landmarks: 0, farmland: 0, woodland: 0, sectors: 0, boxes: 0, vegetation: 0, destruction: 0, terrain: 0,

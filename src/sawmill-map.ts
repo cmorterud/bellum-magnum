@@ -123,6 +123,13 @@ const map: MapDefinition = {
     drops: { blue: { name: "West blockhouse", ...sawmillPlaces.flag }, red: { name: "East blockhouse", ...turned(sawmillPlaces.flag) } },
   },
   ctfCaptureLimit: 3,
+  // Each hide holds its own side's scoped rifle, back 30 s after it is taken;
+  // the nest on the mill bridge has a machine gun either side can man.
+  weaponPickups: [
+    { id: "west-hide", team: "blue", kind: "scoped", yaw: Math.PI / 2, x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 },
+    { id: "east-hide", team: "red", kind: "scoped", yaw: -Math.PI / 2, ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 }) },
+  ],
+  nests: [{ id: "mill-bridge", x: 0, z: 0, yaw: 0 }],
   streams,
   streets: [{ width: 5, points: sawmillRoad }],
   spawn: { blue: { ...sawmillPlaces.spawn }, red: { ...turned(sawmillPlaces.spawn) } },
@@ -298,6 +305,11 @@ for (let i = 0, placed = 0; i < 400 && placed < 14; i++) {
 const nav = map.navigationPoints!;
 for (const p of sawmillRoad) nav.push({ ...p });
 for (const p of [...perchTrack, ...perchTrack.map(turned)]) nav.push({ ...p });
+// Round the hide's west wall to its open back, and in to the rifle.
+{
+  const h = sawmillPlaces.perch;
+  for (const [dx, dz] of [[-4.5, 1], [-4, -2], [0, -2.8], [0, 0]]) for (const p of [{ x: h.x + dx, z: h.z + dz }]) nav.push(p, turned(p));
+}
 for (const f of flags) for (let dx = -8; dx <= 8; dx += 2) for (let dz = -8; dz <= 8; dz += 2) nav.push({ x: f.x + dx, z: f.z + dz });
 for (let x = -6; x <= 6; x += 2) for (let z = -6; z <= 6; z += 2) nav.push({ x, z });
 return map;

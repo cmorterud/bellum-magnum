@@ -37,6 +37,10 @@ export interface Emplacement extends EmplacementPose, GunSupply {
   // A trench mortar (src/mortar.ts) rather than a machine gun: its range card
   // in metres and how far the landing ring has bloomed past its settled size.
   mortar?: { range: number; bloom: number };
+  // A map's nest (src/map-armoury.ts): either side may man it (its team
+  // becomes the gunner's), and it turns all the way round on its pivot.
+  neutral?: boolean;
+  turns?: boolean;
 }
 export type Placement = EmplacementPose & { valid: boolean; reason?: string; mortar?: boolean };
 
@@ -98,7 +102,7 @@ export function nearbyGun(g: Game, p: Soldier) {
   let result: Emplacement | undefined;
   let distance = 1.85;
   for (const gun of g.emplacements.values()) {
-    if (gun.team !== p.team || Math.abs(gun.seat.y - p.y) > 0.32) continue;
+    if ((gun.team !== p.team && !(gun.neutral && gun.operator === undefined)) || Math.abs(gun.seat.y - p.y) > 0.32) continue;
     const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
     if (d >= distance || g.collision.ray(offset(p, 0, 0, 0, 1), offset(gun.seat, 0, 0, 0, 1)) < 0.999) continue;
     result = gun;
@@ -169,6 +173,7 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
   if (!footprintClear(g, gun.seat, 0.4, 1.42) || g.players.some(q => q !== p && q.hp > 0 &&
     Math.abs(q.y - gun.seat.y) < 1.3 && Math.hypot(q.x - gun.seat.x, q.z - gun.seat.z) < 0.6)) return true;
   gun.operator = p.id;
+  if (gun.neutral) gun.team = p.team;
   p.mountedGun = gun.owner;
   p.reloadAt = 0;
   p.weaponChange = undefined;
@@ -182,7 +187,8 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
  * either side of where it was set up, and its elevation limits. The co-op
  * page lays its own gun with this at once instead of waiting for the server.
  */
-export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar">, yaw: number, pitch: number) {
+export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar" | "turns">, yaw: number, pitch: number) {
+  if (gun.turns) return { yaw, pitch: Math.max(emplacementRules.pitchMin, Math.min(emplacementRules.pitchMax, pitch)) };
   const arc = angleDelta(gun.baseYaw, yaw);
   return {
     yaw: gun.baseYaw + Math.max(-emplacementRules.traverse, Math.min(emplacementRules.traverse, arc)),
@@ -193,6 +199,11 @@ export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar">, yaw: number
 export function operateGun(g: Game, p: Soldier, gun: Emplacement, c: Command) {
   Object.assign(c, { x: 0, z: 0, sprint: false, crouch: true });
   ({ yaw: gun.yaw, pitch: gun.pitch } = gunAim(gun, c.yaw, c.pitch));
+  // A pivot nest: the gunner walks round behind the gun as it turns.
+  if (gun.turns) {
+    gun.baseYaw = gun.yaw;
+    gun.seat = { x: gun.at.x - Math.sin(gun.yaw) * emplacementRules.operatorOffset, y: gun.seat.y, z: gun.at.z + Math.cos(gun.yaw) * emplacementRules.operatorOffset };
+  }
   Object.assign(p, gun.seat, { yaw: gun.yaw, pitch: gun.pitch, crouched: true, prone: false, vx: 0, vz: 0, triggerPressed: false, triggerHeld: c.fire });
   const profile = profileFor(gun);
   if ((c.reload || (c.fire && gun.ammo === 0)) && gun.ammo < profile.magazine && gun.reserve > 0 && !gun.reloadAt) {
@@ -216,7 +227,7 @@ export function advanceEmplacements(g: Game) {
 function destroyGun(g: Game, gun: Emplacement) {
   const operator = gun.operator === undefined ? undefined : g.players[gun.operator];
   if (operator) dismount(g, operator);
-  g.players[gun.owner].emplacementLost = true;
+  if (gun.owner >= 0) g.players[gun.owner].emplacementLost = true;
   g.emplacements.delete(gun.owner);
   g.emit({ type: "emplacement", actor: gun.owner, phase: "destroy", owner: gun.owner });
 }

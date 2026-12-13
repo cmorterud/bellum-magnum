@@ -20,6 +20,7 @@ import { reloadCue, switchPose, switchRules, updateAimMotion } from "./weapon-ha
 import { freshArtilleryAudit } from "./artillery-audit";
 import { antiTankBotAim, antiTankHunt, blockAntiTankHunt } from "./anti-tank";
 import { emplacementBotCommand } from "./bot-emplacement";
+import { nestBotCommand } from "./bot-nest";
 import { mortarBotCommand } from "./bot-mortar";
 import { respectTarget } from "./bot-engage";
 import { holdStance, holdsUnderContact } from "./bot-contact";
@@ -27,12 +28,13 @@ import { unstick } from "./bot-unstick";
 import { advanceMortars, createMortarState, mortarMap, operateMortar, type MortarState } from "./mortar";
 import { floodAt, rainPace, supportsRain } from "./weather";
 import { advanceTanks, bulletOnTank, createTanks, crewOnRespawn, crewTank, explosionOnTanks, keepClearOfTanks, leave as leaveTank, operateTank, rayTanks, tankBotCommand, tankInteraction, type TankEvent, type TankState } from "./tanks";
+import { advanceArmoury, createArmoury, layOutArmoury, type ArmouryState } from "./map-armoury";
 import { createWeaponDrops, dropOnDeath, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, type WeaponDropState } from "./weapon-drops";
 import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, fireFlame, evadeFlame, type FlameState } from "./flamethrower";
 import { grenadeLook } from "./grenade-look";
 import { advancePeriscope, breakMirror, mirrorOnPath, periscopeEye, periscopeLift, periscopeRaised, periscopeRules, type PeriscopeState } from "./periscope";
 import { equipLoadout, kitFor, lightMachineGuns, loadoutIds, switchWeapon, factionFor, factions, rosterLoadout, type FactionId, type Loadout, type WeaponSlot, type WeaponState } from "./loadouts";
-import { kitIssued } from "./issued-kits";
+import { kitIssued, scopedAtPerches } from "./issued-kits";
 import {
   planVillageMove,
   villageSpawn,
@@ -1419,6 +1421,8 @@ export class Game {
   // Timber burning after flame or a shell (src/timber-fire.ts).
   fires: FireState = createFires();
   emplacements = new Map<number, Emplacement>();
+  // The map's waiting weapons and fixed nests (src/map-armoury.ts).
+  armoury: ArmouryState = createArmoury();
   mortars: MortarState = createMortarState();
   // Tanks, when the briefing turns them on (src/tanks.ts).
   tanks: TankState;
@@ -1564,6 +1568,7 @@ export class Game {
       this.scoring === "ctf" ? this.map.ctfCaptureLimit ?? ctfRules.captureLimit :
       this.scoring === "domination" && this.map.id !== "training" && !this.map.offensive ? dominationScoreLimit(this.map.sectors.length) : null;
     this.ctf = createCtf(this.map);
+    layOutArmoury(this);
     this.botSettings = {
       ...botSettingsFor(this.map, botSettings?.difficulty),
       ...botSettings,
@@ -1797,7 +1802,8 @@ export class Game {
     const retainedPrimary = p.pendingLoadout === p.loadout && !p.scavenged ? p.inventory?.primary : undefined;
     const legacyWeapon = p.inventory && p.inventory[p.equippedSlot ?? "primary"].kind !== p.weapon ? p.weapon : undefined;
     p.faction = factionFor(this.map, p.team);
-    equipLoadout(p, p.pendingLoadout ?? (this.humanPlayerIds.includes(p.id) ? "rifleman" : rosterLoadout(p.teamIndex, this.teamSize, p.weapon, this.tanks.enabled, mortarMap(this.map))), kitFor(this.map));
+    const rostered = rosterLoadout(p.teamIndex, this.teamSize, p.weapon, this.tanks.enabled, mortarMap(this.map));
+    equipLoadout(p, p.pendingLoadout ?? (this.humanPlayerIds.includes(p.id) ? "rifleman" : rostered === "marksman" && scopedAtPerches(this.map) ? "rifleman" : rostered), kitFor(this.map));
     const retainedKind = legacyWeapon ?? (retainedPrimary?.kind !== "flamethrower" ? retainedPrimary?.kind : undefined);
     if (retainedKind && p.inventory && p.loadout !== "emplacement" && p.loadout !== "mortar") {
       p.weapon = retainedKind; p.inventory.primary.kind = retainedKind;
@@ -2014,6 +2020,7 @@ export class Game {
     });
     for (const change of advanceSwingBridges(this)) this.applyDestruction(-1, change);
     advanceEmplacements(this);
+    advanceArmoury(this);
     advanceMortars(this);
     for (const p of this.players) coolBarrel(p.barrel);
     advanceTanks(this);
@@ -3731,7 +3738,7 @@ function pickBotCommand(g: Game, p: Soldier): Command {
   if (p.downed) return downedBotCommand(chooseBotCommand(g, p));
   // A bot wedged where its route can't leave from steps off (src/bot-unstick.ts).
   return stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p) ??
-    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,mortarBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p))))));
+    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,mortarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p)))))));
 }
 // In the canal a bot neither fights nor takes cover: it swims on along its
 // route, or for the nearest landing steps, and climbs out (src/swimming.ts).

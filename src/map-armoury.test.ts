@@ -1,0 +1,88 @@
+import { expect, test } from "vitest";
+import { Game, TestCollision, botCommand, idle, prepareNavigation } from "./simulation";
+import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { armouryRules, isNest, nestOwner } from "./map-armoury";
+import { issuedKits } from "./issued-kits";
+import { factions } from "./loadouts";
+import { mountedGun } from "./emplacements";
+import { sawmillMap } from "./sawmill-map";
+
+const armed: MapDefinition = {
+  ...industrialMap, id: "trenches", boxes: [], artillery: false,
+  weaponPickups: [{ id: "hide", team: "blue", kind: "scoped", yaw: 0, x: 0, z: 0 }],
+  nests: [{ id: "nest", x: 10, z: 10, yaw: 0 }],
+};
+function field() {
+  const g = new Game(new TestCollision(armed), true, 10000, 5, undefined, { map: armed, teamSize: 2, ambientArtillery: false });
+  g.commandOverride = () => idle();
+  g.step(idle());
+  const [p, , enemy] = g.players;
+  Object.assign(p, { x: 0.3, y: groundHeight(0.3, 0.3, armed), z: 0.3, yaw: 0, protectedUntil: 0 });
+  return { g, p, enemy };
+}
+
+test("a waiting scoped rifle is taken with Interact and lies there again 30 s later", () => {
+  const { g, p } = field();
+  const scoped = factions[p.faction!].scoped;
+  expect(g.weaponDrops.list.filter((d) => d.pickup === "hide")).toHaveLength(1);
+  g.step({ ...idle(), interact: true });
+  expect(p.weaponId).toBe(scoped);
+  expect(p.loadout).toBe("marksman");
+  expect(g.weaponDrops.list.some((d) => d.pickup === "hide")).toBe(false);
+  // Walk off so the rifle laid down in its place isn't in reach.
+  Object.assign(p, { x: 20, z: -20 });
+  for (let i = 0; i < armouryRules.pickupSeconds * 30 - 5; i++) g.step(idle());
+  expect(g.weaponDrops.list.some((d) => d.pickup === "hide")).toBe(false);
+  for (let i = 0; i < 10; i++) g.step(idle());
+  const back = g.weaponDrops.list.filter((d) => d.pickup === "hide");
+  expect(back).toHaveLength(1);
+  expect(back[0].weapon.id).toBe(scoped);
+  // It never clears away with the dead's weapons.
+  for (let i = 0; i < 200 * 30; i++) g.step(idle());
+  expect(g.weaponDrops.list.some((d) => d.pickup === "hide")).toBe(true);
+});
+
+test("either side mans the nest, it turns all the way round, and it is set up again after it is wrecked", () => {
+  const { g, enemy } = field();
+  const gun = g.emplacements.get(nestOwner(0))!;
+  expect(isNest(gun)).toBe(true);
+  g.commandOverride = (_, q) => q === enemy ? { ...idle(), interact: true, yaw: Math.PI * 0.9 } : idle();
+  Object.assign(enemy, { ...gun.seat, protectedUntil: 0 });
+  g.step(idle());
+  expect(mountedGun(g, enemy)).toBe(gun);
+  expect(gun.team).toBe(enemy.team);
+  g.step(idle());
+  expect(gun.yaw).toBeCloseTo(Math.PI * 0.9, 3);
+  // The seat swings round behind the gun.
+  expect(Math.hypot(gun.seat.x - gun.at.x, gun.seat.z - gun.at.z)).toBeGreaterThan(0.5);
+  expect(Math.sign(gun.seat.z - gun.at.z)).toBe(Math.sign(Math.cos(gun.yaw)));
+  g.commandOverride = () => idle();
+  (g as unknown as { emplacements: Map<number, unknown> }).emplacements.delete(nestOwner(0));
+  enemy.mountedGun = undefined;
+  for (let i = 0; i < armouryRules.nestSeconds * 30 + 2; i++) g.step(idle());
+  expect(g.emplacements.get(nestOwner(0))?.operator).toBeUndefined();
+});
+
+test("Sawmill Valley issues no Marksman kit: its scoped rifles lie at the hides", () => {
+  expect(issuedKits(sawmillMap, "french")).not.toContain("marksman");
+  expect(issuedKits(sawmillMap, "german")).not.toContain("marksman");
+  expect(sawmillMap.weaponPickups).toHaveLength(2);
+  expect(sawmillMap.nests).toHaveLength(1);
+});
+
+test("Sawmill Valley bots climb to their hide for the scoped rifle and man the mill bridge nest", () => {
+  const map = sawmillMap;
+  const g = new Game(new TestCollision(map), true, 480 * 30, 1, { difficulty: "regular" }, { map, humanPlayerIds: [] });
+  prepareNavigation(g.map);
+  const perched = new Set<string>();
+  let manned = false;
+  while (g.tick < 150 * 30 && (perched.size < 2 || !manned)) {
+    g.step(botCommand(g, g.players[0]));
+    for (const p of g.players) {
+      if (p.hp > 0 && p.weaponId === factions[p.faction!].scoped) perched.add(p.team);
+      if (p.mountedGun !== undefined && p.mountedGun <= -100) manned = true;
+    }
+  }
+  expect([...perched].sort()).toEqual(["blue", "red"]);
+  expect(manned).toBe(true);
+}, 120_000);

@@ -1,0 +1,92 @@
+// Bots at a map's nests and waiting weapons (src/map-armoury.ts), on the
+// orders capture the flag gives them (src/ctf.ts armouryRoles): a gunner sent
+// to a nest takes the last steps to its seat, sits down and fires in bursts at
+// whatever comes into his sights, and climbs off once nothing has for a while;
+// a soldier sent up to his side's hide takes up the scoped rifle lying there
+// and keeps low behind its sandbags.
+import { angleDelta } from "./awareness";
+import { armouryRoleRules, restNest } from "./ctf";
+import { mountedGun } from "./emplacements";
+import { factionFor, factions } from "./loadouts";
+import { isNest, perchGoal } from "./map-armoury";
+import { dist } from "./map";
+import type { Command, Game, Soldier } from "./simulation";
+import { botHoldsFire } from "./weapon-heat";
+
+export const botNestRules = {
+  // With no target this long, a nest's gunner climbs off and rejoins the raid.
+  idleTicks: 20 * 30,
+  // Bursts: fire for the first part of each cycle.
+  burstCycle: 40,
+  burstOn: 22,
+  // How close a bot must stand to press Interact at a seat or a weapon.
+  reach: 1.4,
+  // A gunner this far above or below the seat can't sit at it (nearbyGun allows 0.32 m).
+  seatLevel: 0.32,
+};
+
+const idleSince = new WeakMap<Soldier, number>();
+
+export function nestBotCommand(g: Game, p: Soldier, c: Command): Command {
+  if (p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id) || !g.ctf) return c;
+  const mounted = mountedGun(g, p);
+  const target = g.players.find((q) => q.id === p.target && q.hp > 0);
+  if (mounted && isNest(mounted)) {
+    p.mode = "Manning gun";
+    if (target || !idleSince.has(p)) idleSince.set(p, g.tick);
+    const bearing = target ? Math.atan2(target.x - p.x, -(target.z - p.z)) : c.yaw;
+    const onTarget = !!target && Math.abs(angleDelta(c.yaw, bearing)) < 0.08;
+    c.fire = onTarget && !botHoldsFire(mounted.barrel) && (g.tick + p.id * 7) % botNestRules.burstCycle < botNestRules.burstOn;
+    c.reload = mounted.ammo === 0;
+    if (g.tick - idleSince.get(p)! > botNestRules.idleTicks) {
+      c.fire = false;
+      c.interact = !p.commandInteractHeld;
+      idleSince.delete(p);
+      restNest(g, mounted.owner, p.team);
+    }
+    return c;
+  }
+  idleSince.delete(p);
+  const role = g.ctf.roles[p.id];
+  if (role?.kind === "man") {
+    const gun = g.emplacements.get(role.nest!);
+    if (!gun || gun.operator !== undefined || Math.abs(gun.seat.y - p.y) > botNestRules.seatLevel) return c;
+    const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
+    if (d < botNestRules.reach) {
+      Object.assign(c, { x: 0, z: 0, sprint: false });
+      c.interact = !p.commandInteractHeld;
+      p.mode = "To the gun";
+    } else if (d < 6) {
+      // The last steps straight in: the route ends at the nearest waypoint.
+      Object.assign(c, { x: (gun.seat.x - p.x) / d, z: (gun.seat.z - p.z) / d, sprint: false });
+      p.mode = "To the gun";
+    }
+    return c;
+  }
+  if (role?.kind === "perch") {
+    const spot = perchGoal(g, role.pickup!);
+    if (!spot) return c;
+    const d = dist(p, spot);
+    const holding = p.weaponId === factions[factionFor(g.map, p.team)].scoped && p.equippedSlot !== "sidearm";
+    if (!holding) {
+      if (d < botNestRules.reach) {
+        Object.assign(c, { x: 0, z: 0, sprint: false });
+        c.interact = !p.commandInteractHeld;
+        p.mode = "Taking the rifle";
+      } else if (d < 2.5) {
+        Object.assign(c, { x: (spot.x - p.x) / d, z: (spot.z - p.z) / d, sprint: false });
+        p.mode = "To the hide";
+      }
+      return c;
+    }
+    if (d < armouryRoleRules.perchHold) {
+      // On the ridge: stay behind the sandbags and let the rifle work.
+      Object.assign(c, { x: 0, z: 0, sprint: false, crouch: !c.aim });
+      p.mode = "Holding the ridge";
+    } else if (d < 2.5) {
+      Object.assign(c, { x: (spot.x - p.x) / d, z: (spot.z - p.z) / d, sprint: false });
+      p.mode = "To the hide";
+    }
+  }
+  return c;
+}

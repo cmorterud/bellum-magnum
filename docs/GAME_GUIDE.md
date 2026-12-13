@@ -227,6 +227,8 @@ The map is 240 × 128 m inside a 16 m dead zone. The two halves are the same gro
 
 Rules: take the enemy's flag from its stand and bring it to your own stand; first to three captures (`MapDefinition.ctfCaptureLimit`) or the higher score after eight minutes. No artillery, gas, trench mortars, flamethrowers or tanks. With eight a side, two bots in three raid and the rest hold home, and two bots run down an enemy carrier instead of four (`src/ctf.ts`, for any side of 16 or fewer).
 
+**What lies waiting** (`MapDefinition.weaponPickups` and `nests`, `src/map-armoury.ts`). Each hide holds its own side's scoped rifle; take it up with Interact like any dropped weapon. Another lies there again 30 s after it is taken. The Marksman kit is not issued here, so the hide is the only way to get a scope (`scopedAtPerches`, `src/issued-kits.ts`). The sandbag nest on the mill bridge has a machine gun that either side can man and that turns all the way round. If it is wrecked, it is set up again after 45 s. Bots send one home guard up to the hide for the rifle, who then holds the ridge with it. The nearest raider passing a free nest mans it and climbs off after 20 s with nothing in his sights (`src/bot-nest.ts`).
+
 ## Lighthouse point graybox
 
 Choose **Lighthouse point** in the start menu or open `?map=headland`. This is an early graybox of a 300 × 170 m coastal headland, compressed from a friend's roughly 1,100 m layout sketch. France deploys by the mainland road in the west; Imperial Germany deploys on the eastern tip behind the lighthouse. Three flags sit between them: **A Cliff Park**, **B Fountain Square** and **C Walled Green**, joined by a loop road. It uses a 25v25 roster and domination rules.
