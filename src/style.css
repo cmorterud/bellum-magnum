@@ -1605,3 +1605,8 @@ b.behind, span.behind { color: #e0907e; }
     radial-gradient(ellipse at center, transparent 10%, rgb(4 3 2 / calc(var(--death-dark) * .55)) 55%, rgb(2 1 1 / calc(var(--death-dark) * .97)) 100%);
 }
 .death-card { opacity: var(--death-card, 1); }
+
+/* Profiling switches (src/main.ts): what the page's layers over the 3D view cost. */
+.profile-no-minimap #minimap { display: none !important; }
+.profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
+.profile-no-hud :is(#hud, .battle-sidebar, .kill-notice, #intro) { display: none !important; }
