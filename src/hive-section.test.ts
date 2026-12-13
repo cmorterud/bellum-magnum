@@ -16,10 +16,10 @@ function battle() {
   return g;
 }
 const squadsOf = (g: Game, team: Team) => g.tactics!.squads.filter((s) => s.team === team && s.commanded);
-// Stands a squad 50 m short of flag D on blue's side of it.
+// Stands a squad 40 m short of flag D on blue's side of it.
 function stand(g: Game, squad: number) {
   const s = squadsOf(g, "blue")[squad], d = g.sectors[3];
-  s.members.forEach((id, k) => { g.players[id].x = d.x - 50; g.players[id].z = d.z + k; });
+  s.members.forEach((id, k) => { g.players[id].x = d.x - 40; g.players[id].z = d.z + k; });
   return s;
 }
 
@@ -52,7 +52,7 @@ test("the order outlasts new plans, and a flanker that reaches the point turns o
   const s = squadsOf(g, "blue").find((q) => squadDrill(q))!;
   const drill = squadDrill(s)!;
   // The squad moves on and the side plans again: same order, same point.
-  for (const id of s.members) g.players[id].x += 15;
+  for (const id of s.members) g.players[id].x += 10;
   g.tick += 300;
   commandHive(g, "blue", squadsOf(g, "blue"));
   expect(squadDrill(s)).toBe(drill);

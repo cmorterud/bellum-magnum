@@ -12,7 +12,10 @@
 // The order is the squad's for as long as it is sent against that flag and
 // the flag stands. An earlier version re-read it every plan: an order lasted
 // 14 s on average and one flanker in ten came within 10 m of the point
-// (2026-12-12), so nothing was ever flanked.
+// (2026-12-12), so nothing was ever flanked. Given 90 m out and 22 m to the
+// side, flankers walked 66-107 m and a quarter of them arrived; given 45 m
+// out and 15 m to the side, 37% arrive after walks a third shorter
+// (2026-12-13, four attack maps, two seeds each).
 import type { Vec } from "./map";
 import { believedStrength, type Mission } from "./hive-command";
 import type { Game, Soldier } from "./simulation";
@@ -22,7 +25,7 @@ export const sectionRules = {
   // A flag with fewer enemies believed near than this is simply walked onto.
   flankAt: 2,
   // The flank is judged, and taken, this far to the side of the flag.
-  offset: 22,
+  offset: 15,
   // Enemy strength is counted within this of each side's point.
   reach: 20,
   // Two of every five soldiers of the squad go round.
@@ -31,7 +34,7 @@ export const sectionRules = {
   arrive: 7,
   // Squads farther than this from the flag are not yet given a flank: the
   // approach comes first, and the picture of the flag is too old to choose by.
-  from: 90,
+  from: 45,
   // The point stays this far inside the map's edge.
   margin: 6,
 };
