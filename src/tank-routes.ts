@@ -29,6 +29,8 @@ export const routeRules = {
   // flag taken inside 160 s in three or four, but 800 and 1000 missed the
   // one bot-progress plays (12345), where 1200 takes it at 133 s.
   checksPerTick: 1200,
+  // What a replan gets on a tick the bots have already filled.
+  floorChecksPerTick: 300,
   // A plan still going after this long starts again from where the tank is.
   planTicks: 10 * 30,
   // A fresh tank's first route is warmed over the last ticks of the respawn
