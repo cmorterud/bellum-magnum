@@ -13,6 +13,7 @@ import { behind } from "./bot-engage";
 import { isNest, perchGoal, pickupWaiting } from "./map-armoury";
 import { seatAt, seatNames, type SeatName } from "./sidecar";
 import { factionFor, factions } from "./loadouts";
+import { believedNear } from "./hive-picture";
 
 export const ctfRules = {
   // Touch distances. A pickup is a small dugout stand, so you must reach it;
@@ -623,6 +624,32 @@ export function ctfGoalUnroutable(g: Game, p: Soldier) {
   const role = g.ctf?.roles[p.id];
   if (role?.kind === "guard" && role.flag) guardAtPoint.set(p, role.flag);
 }
+// A raid takes the flag only once its guards are down or outnumbered: a
+// carrier cannot fight, and a raider grabbing it among its guards was
+// stabbed or shot point-blank in the first few metres (most carries died
+// within 15% of the way home). Until then the party halts short of the point
+// and fights for it. It waits at most `holdTicks`, so a defence that keeps
+// feeding men in cannot hold a raid there forever. The side's shared picture
+// (src/hive-picture.ts) says who guards the point; without one, no wait.
+export const raidRules = { guardReach: 9, partyReach: 16, odds: 1.5, short: 11, holdTicks: 20 * 30 };
+const raidHolds = new WeakMap<Game, Map<string, number>>();
+function raidGoal(g: Game, p: Soldier, f: CtfFlag): Vec {
+  if (!g.picture) return f.home;
+  const guards = believedNear(g, p.team, f.home, raidRules.guardReach).length;
+  const key = `${p.team}:${f.id}`;
+  let raidHeld = raidHolds.get(g);
+  if (!raidHeld) raidHolds.set(g, (raidHeld = new Map()));
+  if (!guards) { raidHeld.delete(key); return f.home; }
+  let party = 0;
+  for (const q of g.players)
+    if (q.hp > 0 && q.team === p.team && g.ctf!.roles[q.id]?.kind === "raid" && dist(q, f.home) < raidRules.partyReach) party++;
+  const since = raidHeld.get(key);
+  if (party >= guards * raidRules.odds + 1 || (since !== undefined && g.tick - since > raidRules.holdTicks)) return f.home;
+  if (since === undefined || g.tick - since > raidRules.holdTicks * 2) raidHeld.set(key, g.tick);
+  const d = Math.max(1, dist(p, f.home));
+  if (d <= raidRules.short) return { x: p.x, z: p.z };
+  return { x: f.home.x + ((p.x - f.home.x) / d) * raidRules.short, z: f.home.z + ((p.z - f.home.z) / d) * raidRules.short };
+}
 // Where a bot's CTF order sends it; undefined leaves it to its usual post.
 export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
   const ctf = g.ctf;
@@ -665,7 +692,7 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
     return { x: q.x, z: q.z };
   }
   if (role.kind === "return" || role.kind === "recover") return f.state === "dropped" ? f.at! : undefined;
-  if (role.kind === "raid") return f.state === "home" ? f.home : undefined;
+  if (role.kind === "raid") return f.state === "home" ? raidGoal(g, p, f) : undefined;
   // Guards spread on a ring around their point.
   if (guardAtPoint.get(p) === f.id) return { x: f.home.x, z: f.home.z };
   const a = (p.teamIndex * 2.39996) % (Math.PI * 2), r = 6 + (p.teamIndex % 3) * 4;
