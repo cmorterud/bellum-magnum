@@ -26,6 +26,10 @@ export interface KitRuinOptions {
   partitions?: number;
   // Rubble mounds inside, where furniture stood, and against breaches outside.
   rubble?: number;
+  // Share of the ordinary furniture (tables, beds, cupboards...) left standing
+  // in the ruin, wrecked and under plaster. Hearths, ovens, counters and stalls
+  // are sturdier and mostly stay.
+  furniture?: number;
   // Rubble never lands near these points (flags, entrances to keep clear).
   clear?: { x: number; z: number; r: number }[];
 }
@@ -42,6 +46,10 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
   const { building, parts } = built, kit = building.kit!;
   let seed = (o.seed * 7919 + 17) % 2147483647 || 1;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // Furniture draws from its own stream, so how much of it is left never
+  // reshapes the walls (the village's balance was measured on those).
+  let furnitureSeed = (o.seed * 4271 + 911) % 2147483647 || 1;
+  const furnitureRand = () => ((furnitureSeed = (furnitureSeed * 16807) % 2147483647) / 2147483647);
   const base = building.baseY, stories = building.stories, keepLevels = Math.max(1, Math.min(o.keepLevels, building.stories));
   const top = keepLevels - 1;
   const removed = new Set<string>(), lowered: string[] = [];
@@ -70,7 +78,9 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     }
     if (a.level > top) { removed.add(p.id!); continue; }
     if (a.part === "detail" && a.feature) {
-      if (!keep.has(a.feature) || rand() < 0.3) {
+      // The sturdy pieces keep the old draw from the wall stream.
+      const goes = keep.has(a.feature) ? rand() < 0.3 : furnitureRand() >= (o.furniture ?? 0.45);
+      if (goes) {
         removed.add(p.id!);
         if (a.level === 0) furnitureSpots.push({ x: p.x, z: p.z, w: p.w, d: p.d });
       }
@@ -127,6 +137,19 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     if (p.architecture?.part === "wall" && p.kind === "masonry" && rand() < 0.45) p.startHp = Math.round((p.maxHp ?? 180) * 0.5);
   }
 
+  // What stands is drawn as a ruin, and a wall that lost the courses above it
+  // (or the floor or roof it once carried) gets a jagged top.
+  const topOf = (p: Box) => (p.baseY ?? 0) + p.h;
+  const carrying = new Set<string>();
+  for (const q of parts) if (!removed.has(q.id!)) for (const s of q.supports ?? []) carrying.add(s);
+  for (const p of parts) {
+    if (removed.has(p.id!) || !p.architecture) continue;
+    const a = p.architecture, edge = edges.get(p.id!.replace(/-[^-]+(-[ab])?$/, ""));
+    const brokenTop = a.part === "wall" && a.level === top && !!edge && !carrying.has(p.id!) && !p.id!.includes("-corner-pier-") && !p.id!.includes("-chimney-") &&
+      !edge.some((q) => q !== p && !removed.has(q.id!) && (q.baseY ?? 0) >= topOf(p) - 0.05);
+    p.architecture = { ...a, ruin: true, ...(brokenTop ? { brokenTop } : {}) };
+  }
+
   // In place: maps keep their own reference to the boxes array.
   for (let i = map.boxes.length - 1; i >= 0; i--) if (removed.has(map.boxes[i].id!)) map.boxes.splice(i, 1);
   built.parts = parts.filter((p) => !removed.has(p.id!));
@@ -176,10 +199,11 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     if (!nudge) return;
     x += nudge[0]; z += nudge[1];
     const b: Box = { id: "kit-" + building.id + "-ruin-rubble-" + rubble.length, x, z, w, d, h,
-      baseY: Math.max(base, groundHeight(x, z, map)) - 0.03, kind: "rubble", walkable: true, maxHp: 180 };
+      baseY: Math.max(base, groundHeight(x, z, map)) - 0.03, kind: "rubble", walkable: true, maxHp: 180, ...(style ? { rubbleStyle: style } : {}) };
     rubble.push(b);
   };
   const budget = o.rubble ?? 4;
+  const style = parts.find((p) => p.architecture?.style)?.architecture!.style;
   // Then the ground-floor bays, in a shuffled order, for houses with little furniture.
   const bays = built.parts.filter((p) => p.architecture?.part === "floor" && p.architecture.level === 0)
     .map((p) => ({ x: p.x, z: p.z, w: 0, d: 0, k: rand() })).sort((a, b) => a.k - b.k);

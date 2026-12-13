@@ -705,7 +705,7 @@ function* build() {
       add("church-tower-cornice-e", tx + 1.0, tz - 0.4, 2.0, half * 2 - 0.4, 0.4, "masonry", { ...lm, baseY: cornice, supports: piers });
       add("church-tower-spire", tx - 0.2, tz - 0.2, 1.6, 1.6, 3.4, "masonry", { ...lm, baseY: cornice + 0.4, supports: ["so-church-tower-cornice-w", "so-church-tower-cornice-e"] });
     }
-    for (const [i, [dx, dz]] of [[-1.5, 0], [2, -3], [1, 2.5]].entries()) add(`church-rubble-${i}`, cx + dx, cz + dz, 1.8, 1.4, 0.6, "rubble", { landmark: "E" });
+    for (const [i, [dx, dz]] of [[-1.5, 0], [2, -3], [1, 2.5]].entries()) add(`church-rubble-${i}`, cx + dx, cz + dz, 1.8, 1.4, 0.6, "rubble", { landmark: "E", rubbleStyle: "picardy-chalk" });
     // Square cover: a dry well, a cart and a sandbag post.
     add("square-well", 5, 4, 1.4, 1.4, 0.9, "masonry", { landmark: "E" });
     add("square-cart", -6, 5, 2.6, 1.4, 1.2, "wood", { landmark: "E", farmProp: "cart" });

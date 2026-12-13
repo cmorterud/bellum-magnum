@@ -37,6 +37,10 @@ export const architecturePalette = (id:string) => ({
 // Rendered floorboards stand this far above the walkable surface.
 export const floorboardLift=.006;
 const variant=(id:string)=>[...id].reduce((s,c)=>(Math.imul(s,31)+c.charCodeAt(0))>>>0,17)%4;
+// A fuller hash of an id than `variant`, for picking a ruin's clutter.
+export const dressing=(id:string)=>[...id].reduce((s,c)=>Math.imul(s^c.charCodeAt(0),16777619)>>>0,2166136261);
+// Faded French wallpapers of before the war: ground and stripe.
+const wallpapers=[["#b9a988","#9d8a68"],["#a7ad93","#8a9178"],["#c2ab95","#a3897a"],["#a3a6a2","#878b86"],["#c4b48c","#a38f63"],["#b59b8d","#957b70"]];
 const letters:Record<string,string[]>={
  "0":["111","101","101","101","111"],"1":["010","110","010","010","111"],"2":["110","001","010","100","111"],"3":["110","001","110","001","110"],
  "4":["101","101","111","001","001"],"5":["111","100","110","001","110"],"6":["011","100","111","101","111"],"7":["111","001","010","010","010"],
@@ -57,6 +61,31 @@ export function architecturePieces(b:Box,stage:number):ArchitecturePiece[] {
     if(Math.min(sx,sy,sz)<=0)return;
     pieces.push({name,at:[x,y-h/2,z],size:[sx,sy,sz],tint,surface,rotation,chipped});
   };
+  if(!a && b.rubbleStyle) {
+    // A house's rubble (src/kit-ruin.ts): its own brick, plaster and roof
+    // tile in a lumpy heap that rises to the middle, inside the collision envelope.
+    const s=architecturePalette(b.rubbleStyle),brick=s.wallSurface==="brick";
+    let r=dressing(b.id??"")||1;
+    const rand=()=>(r=Math.imul(r,1664525)+1013904223>>>0)/4294967296;
+    const dust=brick?"#7f6153":"#9e9684",mortar=brick?"#9d907c":"#b0a895";
+    add("rubble base",0,h*.12,0,w*.96,h*.24,d*.94,dust,"plaster",0,true);
+    for(let k=0;k<14;k++) {
+      const t=Math.sqrt(rand()),angle=rand()*Math.PI*2,x=Math.cos(angle)*t*w*.4,z=Math.sin(angle)*t*d*.4;
+      const sx=.22+rand()*.4,sz=.2+rand()*.35,sy=Math.min(h*.5,.1+rand()*.24),cap=h*(1-t*.7);
+      const y=Math.max(sy/2,Math.min(cap-sy/2,h*.2+(1-t)*h*.55));
+      const small=sx<.34,tint=k%3===0?mortar:k%3===1?dust:brick?s.wall:"#c3bba6";
+      add(small&&brick?"broken brickwork":"masonry lump",x,y,z,sx,sy,sz,tint,small&&brick?"brick":"plaster",(rand()-.5)*.7,true);
+    }
+    for(let k=0;k<6;k++) {
+      const x=(rand()-.5)*w*.8,z=(rand()-.5)*d*.8,t=Math.hypot(x/w,z/d)*2;
+      add(brick?"loose brick":"chalk block",x,Math.max(.04,h*(1-t*.7)*.75),z,.26,.08,.13,brick?"#9c6a52":"#bdb5a0",brick?"brick":"plaster",(rand()-.5)*.6,true);
+    }
+    for(let k=0;k<3;k++)add("broken roof tiles",(rand()-.5)*w*.6,h*(.4+k*.15),(rand()-.5)*d*.6,.32,.025,.24,s.roof,s.roofSurface,(rand()-.5)*.6,true);
+    add("fallen plaster slab",(rand()-.5)*w*.4,h*.45,(rand()-.5)*d*.4,.46,.045,.36,"#bfb6a1","plaster",(rand()-.5)*.5,true);
+    const tilt=Math.min(.35,Math.asin(Math.min(1,h*.35/(w*.45))));
+    add("splintered roof beam",(rand()-.5)*w*.15,h*.55,(rand()-.5)*d*.3,w*.9,.12,.12,"#5d4631","wood",rand()<.5?tilt:-tilt,true);
+    return pieces;
+  }
   if(!a) {
     // Low, stable rubble envelopes with irregular stones, broken brick and
     // one splintered beam, instead of a solid gray cube and rectangular cap.
@@ -81,6 +110,99 @@ export function architecturePieces(b:Box,stage:number):ArchitecturePiece[] {
   const face=(name:string,u:number,y:number,side:number,su:number,sy:number,depth:number,tint:string,surface:ArchitectureSurface="wood",chipped=false)=>
     add(name,alongX?u:side*(w/2+depth/2),y,alongX?side*(d/2+depth/2):u,
       alongX?su:depth,sy,alongX?depth:su,tint,surface,0,chipped);
+  // The inside of a ruined house's wall: the paper the family hung, what
+  // they left on it, and what the soldiers who sheltered there since added.
+  const ruinWall=(side:number,length:number)=>{
+    const room=dressing(a.building+":"+a.level+":"+Math.floor(b.x/5)+":"+Math.floor(b.z/5)+":"+side),own=dressing((b.id??"")+":"+side);
+    const paper=wallpapers[room%wallpapers.length],papered=a.level>0||room%3!==0;
+    if(a.wallRow===0) {
+      face("painted dado",0,h/2+.07,side,length,h-.2,.004,papered?paper[1]:"#8e8470","plaster");
+      face("dado rail",0,h-.035,side,length,.05,.02,p.wood);
+      return;
+    }
+    // Five materials at most per piece: limewashed walls already show brick where chipped.
+    const paperSurface=p.wallSurface==="brick"?"fabric":"plaster";
+    if(papered) {
+      face("faded wallpaper",0,h/2,side,length,h,.004,paper[0],paperSurface);
+      const stripes=Math.max(1,Math.round(length/.5));
+      for(let k=0;k<stripes;k++) {
+        const u=-length/2+(k+.5)*length/stripes;
+        face("wallpaper stripe",u-.09,h/2,side,.03,h,.006,paper[1],paperSurface);
+        face("wallpaper stripe",u+.09,h/2,side,.03,h,.006,paper[1],paperSurface);
+        // A small printed sprig between each pair of stripes.
+        for(let y=.3;y<h-.1;y+=.45)face("wallpaper sprig",u,y+(k%2)*.22,side,.06,.06,.007,paper[1],paperSurface);
+      }
+    }
+    if(own%3===0)face("torn wallpaper",((own>>>4)%5-2)*length*.12,h*.45,side,Math.min(.6,length*.35),Math.min(.45,h*.4),.008,"#b4a487","plaster",true);
+    if(a.wallRow===1 && length>=1.2) {
+      const u=((own>>>8)%3-1)*length*.22,kind=(own>>>11)%9;
+      if(kind===0||kind===1) {
+        // A framed print; on a wall along x it may hang askew.
+        face("picture frame",u,h*.55,side,.5,.4,.025,"#4a3a2a");
+        face("faded print",u,h*.55,side,.4,.3,.03,["#5f5443","#4f5a4a","#6d5a45"][own%3],"plaster");
+        if(kind===1&&alongX)pieces[pieces.length-1].rotation=pieces[pieces.length-2].rotation=.12;
+      } else if(kind===2) {
+        face("wooden crucifix upright",u,h*.58,side,.05,.42,.03,"#4e3c2b");
+        face("wooden crucifix arm",u,h*.66,side,.24,.05,.03,"#4e3c2b");
+      } else if(kind===3) {
+        face("calendar",u,h*.5,side,.3,.42,.012,"#ddd3b8","plaster");
+        for(let k=0;k<4;k++)face("calendar rows",u,h*(.42+k*.04),side,.22,.012,.016,"#7b6f5c","plaster");
+      } else if(kind===4) {
+        // Tally marks chalked by men waiting out a bombardment.
+        for(let k=0;k<4;k++)face("chalk tally",u-.12+k*.07,h*.5,side,.018,.24,.008,"#e9e5d8","plaster");
+        face("chalk tally",u-.015,h*.5,side,.32,.018,.008,"#e9e5d8","plaster");
+      } else if(kind===5)face("coat peg rail",u,h*.72,side,.8,.06,.04,p.wood);
+    }
+    if(a.wallRow===2 && papered && own%4===1)face("soot from a fire",((own>>>6)%3-1)*length*.25,h*.55,side,Math.min(.9,length*.5),h*.9,.006,"#4d463d","plaster");
+    // Joist pockets where the floor or roof above was carried, its beams burnt off.
+    if(a.brokenTop && a.wallRow===2 && (a.exterior!==undefined||a.bearing))
+      for(const u of [-length*.25,length*.25])face("charred joist stub",u,h-.12,side,.12,.16,.3,"#3b3129","wood",true);
+  };
+  // A ruined room's floor: fallen plaster and brick, and the household's and
+  // the soldiers' leavings. All of it lies low, so it never looks like cover.
+  const ruinFloor=(top:number)=>{
+    const r=dressing(b.id??""),at=(k:number,s:number)=>(((r>>>(k%27))&15)/15-.5)*s;
+    add("fallen plaster dust",at(0,w*.4),top+.006,at(4,d*.4),w*.38,.012,d*.3,"#b3a993","plaster");
+    for(let k=0;k<3;k++)add("loose brick",at(k*3+1,w*.7),top+.035,at(k*3+2,d*.7),.22,.07,.11,"#9c6a52","brick",(k-1)*.12,true);
+    const x=at(8,w*.45),z=at(12,d*.45),y=top;
+    switch(r%8) {
+      case 0: // A broken chair on its side.
+        add("broken chair seat",x,y+.2,z,.42,.05,.42,p.wood,"wood",1.25);
+        for(const dz of [-.17,.17])add("broken chair leg",x+.12,y+.03,z+dz,.42,.05,.05,p.wood,"wood",.1,true);
+        add("broken chair back",x-.25,y+.04,z,.5,.06,.4,"#a58c65","wood",.05,true);
+        break;
+      case 1: // Where a man slept: straw and a folded blanket.
+        add("straw bedding",x,y+.025,z,1.6,.05,.75,"#b7a178","fabric");
+        add("folded army blanket",x+.45,y+.1,z,.55,.11,.5,"#5e6352","fabric");
+        break;
+      case 2: // A small-arms ammunition box and empty ration tins.
+        add("ammunition box",x,y+.14,z,.62,.28,.3,"#5b5034","wood");
+        add("ammunition box lid",x+.05,y+.29,z,.6,.03,.29,"#4a412b","wood",.04);
+        for(let k=0;k<3;k++){add("empty ration tin",x-.5+k*.14,y+.055,z+.3-(k%2)*.12,.09,.11,.09,"#7d8078","plaster");pieces[pieces.length-1].shape="cylinder";}
+        break;
+      case 3: // Smashed crockery and a jug on its side.
+        for(let k=0;k<4;k++)add("crockery shard",x+(k-1.5)*.16,y+.008,z+(k%2-.5)*.18,.12,.014,.09,"#e2dccb","plaster",0,true);
+        add("jug on its side",x+.35,y+.09,z-.1,.16,.18,.16,"#a98c67","plaster",Math.PI/2);pieces[pieces.length-1].shape="cylinder";
+        break;
+      case 4: // Letters, a ledger and a prayer book.
+        for(let k=0;k<5;k++)add("scattered paper",x+(k-2)*.19,y+.004,z+((k*7)%3-1)*.16,.21,.005,.29,"#e8e1cc","plaster");
+        add("ledger",x+.5,y+.03,z,.24,.05,.32,"#6b4f3c","fabric");
+        add("prayer book",x-.5,y+.02,z+.1,.12,.035,.17,"#2f2d2a","fabric");
+        break;
+      case 5: // A family photograph fallen from the wall.
+        add("fallen picture frame",x,y+.015,z,.5,.03,.4,"#4a3a2a","wood");
+        add("fallen photograph",x,y+.032,z,.36,.005,.27,"#8f8a7a","plaster");
+        break;
+      case 6: // A crate for a table, a candle stub on it.
+        add("upturned crate",x,y+.18,z,.42,.36,.42,"#6a5a3e","wood");
+        add("candle stub",x+.08,y+.41,z,.05,.1,.05,"#efe8d2","plaster");pieces[pieces.length-1].shape="cylinder";
+        add("spilt candle wax",x+.08,y+.362,z,.14,.004,.12,"#e6dfc6","plaster");
+        break;
+      case 7: // Empty bottles.
+        for(let k=0;k<2;k++)add("empty wine bottle",x+k*.2,y+.04,z+k*.12,.28,.075,.075,"#3d4a3a","plaster");
+        break;
+    }
+  };
   if(wall) {
     // A mansard slope is slate over timber; it keeps only its dormer framing.
     const slate=!!a.mansard;
@@ -149,9 +271,24 @@ export function architecturePieces(b:Box,stage:number):ArchitecturePiece[] {
       }
       if(a.wallRow===2 && outside)face("story cornice",0,h-.055,side,length,.11,.07,a.building==="inn"?p.wood:p.trim,a.building==="inn"?"wood":"stone");
       if(outside && a.wallRow===0 && seed%2===0)face("worn limewash edge",length*.22,.37,side,length*.26,.15,.006,"#a69e84","limewash",true);
+      if(a.ruin && !planks && a.exterior!==side)ruinWall(side,length);
       if(stage)for(let i=0;i<2;i++) {
         const length=alongX?w:d,sy=Math.min(h*.65,.55),u=((seed+i)%3-1)*length*.22;
         face("chipped plaster exposes brick",u,h*(.3+i*.4),side,Math.min(length*.46,.85),sy,.018,"#a98267","brick",true);
+      }
+    }
+    if(a.brokenTop) {
+      // Courses knocked off unevenly: a ragged, stepped top in the wall's own
+      // material, not a sawn edge. Steps overlap so no teeth show.
+      const length=alongX?w:d,r=dressing(b.id??""),steps=Math.max(2,Math.round(length/.7));
+      let top=.06+((r>>>3)&3)*.05;
+      for(let i=0;i<steps;i++) {
+        top=Math.max(0,Math.min(.3,top+(((r>>>((i*3+1)%27))&7)-3.5)*.035));
+        if(top<.04)continue;
+        const su=length/steps*(1.05+((r>>>(i+6))&3)*.1),u=Math.max(-length/2+su/2,Math.min(length/2-su/2,-length/2+(i+.5)*length/steps));
+        add("broken top course",alongX?u:0,h+top/2,alongX?0:u,alongX?su:w,top,alongX?d:su,p.wall,p.wallSurface==="brick"?"brick":"limewash");
+        // A loose brick or two still lying on the break.
+        if(((r>>>(i+11))&3)===0)add("loose brick on wall top",(alongX?u:0)+.08,h+top+.035,alongX?0:u-.06,.22,.07,.11,"#9c6a52","brick",.08,true);
       }
     }
     if(a.feature==="clock")for(const side of [-1,1]) {
@@ -192,6 +329,7 @@ export function architecturePieces(b:Box,stage:number):ArchitecturePiece[] {
       for(const x of [-w*.28,w*.28])add("exposed floor joist",x,-.07,0,.12,.14,d,"#6e543c");
       if(stage)add("splintered floor edge",w*.38,-.02,d*.38,w*.24,.09,d*.18,"#c2a06f","wood",.08,true);
     }
+    if(a.ruin && a.part==="floor")ruinFloor(h+lift);
     if(a.part==="stair") {
       add("worn tread nosing",0,h-.02,-d/2-.015,w,.055,.07,"#bb9968");
       for(const x of [-w*.46,w*.46])add("stair runner",x,h/2,0,.09,h,d,"#5c4631");
@@ -271,6 +409,12 @@ export function architecturePieces(b:Box,stage:number):ArchitecturePiece[] {
       add("countertop and crown",0,h-.025,0,w+.06,.08,d+.04,"#b29974","floorboards");
       if(f==="counter")add("inn counter rail",0,h*.23,-d/2-.08,w*.94,.055,.055,"#6b6750","iron");
     }
+    if(a.ruin) {
+      // A year of plaster and brick fallen from the ceiling that went.
+      const r=dressing(b.id??"");
+      add("plaster fallen on furniture",(r%3-1)*w*.18,h+.03,((r>>>3)%3-1)*d*.15,w*.5,.06,d*.42,"#b8ae98","plaster",0,true);
+      add("loose brick",((r>>>6)%3-1)*w*.25,h+.04,((r>>>9)%3-1)*d*.2,.22,.07,.11,"#9c6a52","brick",.15,true);
+    }
     if(stage)add("splintered furnishing",0,h*.78,-d*.45,w*.67,.06,.08,"#c4a174","wood",.13,true);
   }
   return pieces;
@@ -307,4 +451,4 @@ export function architectureGeometry(b:Box,stage:number):ArchitectureMesh[] {
   }
   return [...groups.values()];
 }
-export const architectureKey=(b:Box,stage:number)=>JSON.stringify([b.w,b.h,b.d,b.kind,b.architecture,stage,variant(b.id??"")]);
+export const architectureKey=(b:Box,stage:number)=>JSON.stringify([b.w,b.h,b.d,b.kind,b.architecture,stage,variant(b.id??""),b.rubbleStyle??null,b.architecture?.ruin||b.rubbleStyle?dressing(b.id??""):0]);
