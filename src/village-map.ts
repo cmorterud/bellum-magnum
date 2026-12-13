@@ -147,8 +147,6 @@ for (let row = 0; row < depth; row++) for (let col = 0; col < width; col++) {
   if (canalDistance({ x, z }) < villageCanal.width / 2 && !onCrossing(x, z)) heights[row * width + col] = villageCanal.bed;
 }
 const villageMap: MapDefinition = {
-  // Domination here is fought by the new bot brain on both sides (docs/BOT_BRAIN.md).
-  botBrain: "hive",
   id: "village", name: "Nimy, Mons 1914", width, depth, navSpacing: 4, navigationPoints: [], buildings, streets,
   playArea: { width: playWidth, depth: playDepth }, boundary: { warningTicks: 5 * 30, wireDepth: 3 }, backdrop: true,
   canal: villageCanal,
@@ -324,10 +322,6 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
   yield* mapWork(villageMap);
   return {
   ...villageMap,
-  // The attack is fought by the new bot brain on both sides (docs/BOT_BRAIN.md),
-  // and so is capture the flag.
-  botBrain: "hive",
-  modeBrain: { ctf: "hive" },
   canal: { ...villageCanal, crossings: villageCanal.crossings.map((c) => c.swing ? { ...c, swing: { ...c.swing, start: "open" as const } } : c) },
   sectors: [
     site("railwayBridge", "A", "blue"), site("swingBridge", "B", "blue"), site("lock", "C", "blue"),

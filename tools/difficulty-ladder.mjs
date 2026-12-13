@@ -4,14 +4,9 @@
 // with the sides taken both ways, and each scripted stand-in player among
 // bots of each difficulty. Each match writes one JSON file into --out, and a
 // file already there is kept, so an interrupted run picks up where it stopped.
-// With --brains, a fourth kind: the hive brain against the legacy one, each
-// seed played three ways (legacy both sides as the control, hive as blue,
-// hive as red), all at one level.
 //   node tools/difficulty-ladder.mjs [--maps a,b] [--modes default,domination,ctf] [--seeds 1-6]
 //     [--standin-seeds 1-2] [--size N] [--seconds 900] [--standin-seconds 300] [--jobs N]
 //     [--out playtest-artifacts/bot-scorecard] [--all-pairs] [--no-ladder] [--no-standins] [--no-report]
-//     [--brains] [--brain-seeds 1-12] [--brain-level regular]
-//     [--ladder-brain hive]   the ladder and stand-in matches with both sides on that brain
 // Defaults: Spring Offensive, Ypres and Gallipoli in their own mode.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
@@ -32,10 +27,6 @@ const maps = flag("maps", "spring-offensive,trenches,gallipoli").split(",");
 const wanted = flag("modes", "default").split(",");
 const seeds = range(flag("seeds", "1-6"));
 const standInSeeds = range(flag("standin-seeds", "1-2"));
-const brainSeeds = range(flag("brain-seeds", flag("seeds", "1-6")));
-const brainLevel = flag("brain-level", "regular");
-const ladderBrain = flag("ladder-brain");
-const onBrain = ladderBrain ? ["--blue-brain", ladderBrain, "--red-brain", ladderBrain] : [];
 const size = flag("size");
 const seconds = flag("seconds", "900");
 const standInSeconds = flag("standin-seconds", "300");
@@ -74,19 +65,13 @@ if (!has("no-ladder"))
   for (const seed of seeds)
     for (const [map, mode] of fields)
       for (const [blue, red] of pairings)
-        add(`ladder.${map}.${mode}.${blue}-${red}.${seed}.json`, [map, mode, seconds, String(seed), "--blue", blue, "--red", red, ...onBrain]);
+        add(`ladder.${map}.${mode}.${blue}-${red}.${seed}.json`, [map, mode, seconds, String(seed), "--blue", blue, "--red", red]);
 if (!has("no-standins"))
   for (const seed of standInSeeds)
     for (const [map, mode] of fields)
       for (const kind of standIns)
         for (const level of levels)
-          add(`standin.${map}.${mode}.${kind}.${level}.${seed}.json`, [map, mode, standInSeconds, String(seed), "--blue", level, "--red", level, "--standin", kind, ...onBrain]);
-
-if (has("brains"))
-  for (const seed of brainSeeds)
-    for (const [map, mode] of fields)
-      for (const [blue, red] of [["legacy", "legacy"], ["hive", "legacy"], ["legacy", "hive"]])
-        add(`brains.${map}.${mode}.${blue}-${red}.${seed}.json`, [map, mode, seconds, String(seed), "--blue", brainLevel, "--red", brainLevel, "--blue-brain", blue, "--red-brain", red]);
+          add(`standin.${map}.${mode}.${kind}.${level}.${seed}.json`, [map, mode, standInSeconds, String(seed), "--blue", level, "--red", level, "--standin", kind]);
 
 console.log(`${queue.length} matches, ${jobs} at a time -> ${out}`);
 const started = Date.now();

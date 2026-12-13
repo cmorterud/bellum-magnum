@@ -9,7 +9,7 @@ const [id = "trenches", secondsArg = "120", seedArg = "1", sizeArg] = process.ar
 const map = battlefields.find((m) => m.id === id);
 if (!map) throw Error(`No battlefield "${id}": ${battlefields.map((m) => m.id).join(", ")}`);
 const seconds = Number(secondsArg);
-const g = new Game(new TestCollision(map), true, (seconds + 60) * 30, Number(seedArg), { brain: "hive" },
+const g = new Game(new TestCollision(map), true, (seconds + 60) * 30, Number(seedArg), undefined,
   { map, humanPlayerIds: [], ...(sizeArg ? { teamSize: Number(sizeArg) } : {}) });
 const start = g.offensive?.zeroHour?.at ?? 0;
 while (g.phase === "playing" && g.tick < start + seconds * 30) g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());

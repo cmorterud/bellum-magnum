@@ -17,8 +17,6 @@ npm run scorecard -- --modes default,domination,ctf  # every mode a map offers
 npm run scorecard -- --size 24 --jobs 2              # smaller rosters, fewer parallel matches
 npm run scorecard -- --all-pairs                     # also recruit against veteran
 npm run scorecard -- --no-standins                   # the ladder only
-npm run scorecard -- --ladder-brain hive             # the ladder and stand-ins with both sides on the hive brain
-npm run scorecard -- --no-ladder --no-standins --brains --brain-seeds 1-12 --maps gallipoli   # hive brain against legacy
 npm run scorecard:report playtest-artifacts/bot-scorecard   # rebuild the summary only
 ```
 
@@ -49,11 +47,9 @@ one job per map, and puts the summary on the run page.
 Attack and defend opens with a bombardment that the attackers wait out. The
 measurements and the time limit start at zero hour.
 
-## Hive brain against legacy
+## Comparing two builds
 
-`--brains` (in the workflow, `brackets: brains`) plays each seed of each field three ways at one level: legacy bots on both sides, the hive brain as blue, the hive brain as red. The report sets each side on the hive brain beside the same side on the legacy brain, over the same seeds: wins, losses and unfinished matches for each, how many seeds went better and worse (by result first, by score margin when the result is the same), and the side's score margin, kills per death, squad spread, stalled share and the match's bot work.
-
-Results swing a great deal between seeds. Eight matches on Gallipoli gave the hive side 7 wins with one build and 2 with the next (2026-12-10), so read this bracket at 12 seeds or more and look at "better" against "worse" before the win counts. The commander only runs where squads are commanded (see [BOT_BRAIN.md](BOT_BRAIN.md)); on other fields the three matches of a seed should come out the same.
+The old (legacy) bot brain was removed on 2026-12-13, and with it the bracket that set the two against each other. To judge a change, run the ladder on its branch and on main with the same inputs and compare the attackers' wins and the level marks. Results swing a great deal between seeds, so play 12 seeds or more.
 
 ## The numbers
 
@@ -126,4 +122,4 @@ feels fair or fun; that still takes a person playing.
 
 A manual run with `size` left blank plays each map at its own size. Until 2026-12-10 a blank size fell through to the pull request's 16 a side, so every workflow run before then (the baseline and the first hive brackets) measured 16-a-side battles.
 
-The hive bracket also gives stall ticks and busy ticks for each ten minutes of battle. A busy tick is one whose bot work reaches about a whole 33 ms tick (`botWorkRules.busy`, 3,300 units); a stall tick reaches two (`botWorkRules.stall`, 6,600 units), which is what a player feels as a hitch. Judge a stall fix on these rates over many seeds: the single worst tick of a match swings by thousands of units from one battle to the next.
+The "each level against itself" table also gives the bot work peak, and stall ticks and busy ticks for each ten minutes of battle. A busy tick is one whose bot work reaches about a whole 33 ms tick (`botWorkRules.busy`, 3,300 units); a stall tick reaches two (`botWorkRules.stall`, 6,600 units), which is what a player feels as a hitch. Judge a stall fix on these rates over many seeds: the single worst tick of a match swings by thousands of units from one battle to the next.

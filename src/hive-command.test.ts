@@ -8,7 +8,7 @@ import { Game, TestCollision, botCommand, idle, type Team } from "./simulation";
 // D in the middle, E-G nearest red; 24 a side makes five squads.
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 const battle = (options: object = {}) =>
-  new Game(new TestCollision(map), true, 9000, 7, { brain: "hive", linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false, ...options });
+  new Game(new TestCollision(map), true, 9000, 7, { linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false, ...options });
 const squadsOf = (g: Game, team: Team) => g.tactics!.squads.filter((s) => s.team === team && s.commanded);
 // Blue holds its three, red its three, the middle is nobody's.
 function front(g: Game) {
@@ -104,17 +104,18 @@ test("a mission keeps the tick it was first given while it does not change", () 
   }
 });
 
-test("in a battle the hive side plans on its board and the legacy side has none", () => {
-  const g = battle({ sideBrain: { blue: "hive", red: "legacy" } });
+test("in a battle each side plans on its own board, the same every time", () => {
+  const g = battle();
   for (let i = 0; i < 300; i++) g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
-  const board = g.picture!.sides.blue!.board!;
-  expect(board.plannedAt).toBeGreaterThan(0);
-  expect(Object.keys(board.missions)).toHaveLength(squadsOf(g, "blue").length);
-  expect(g.picture!.sides.red).toBeUndefined();
+  for (const team of ["blue", "red"] as const) {
+    const board = g.picture!.sides[team]!.board!;
+    expect(board.plannedAt).toBeGreaterThan(0);
+    expect(Object.keys(board.missions)).toHaveLength(squadsOf(g, team).length);
+  }
   // The same battle twice plans the same.
-  const again = battle({ sideBrain: { blue: "hive", red: "legacy" } });
+  const again = battle();
   for (let i = 0; i < 300; i++) again.step(again.players[0].hp > 0 ? botCommand(again, again.players[0]) : idle());
-  expect(again.picture!.sides.blue!.board).toEqual(board);
+  expect(again.picture!.sides.blue!.board).toEqual(g.picture!.sides.blue!.board);
 });
 
 test("a side with nothing left to take leaves its garrison to the squads' own rule", () => {
@@ -132,7 +133,7 @@ test("a side with nothing left to take leaves its garrison to the squads' own ru
 
 test("an attacker that must take every flag presses the far ones with what the main effort does not need", () => {
   const field = battleModes(battlefields.find((m) => m.id === "spring-offensive")!).find((m) => m.id === "default")!.map;
-  const g = new Game(new TestCollision(field), true, 9000, 7, { brain: "hive", linkDelayTicks: 0 }, { map: field, teamSize: 64, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new TestCollision(field), true, 9000, 7, { linkDelayTicks: 0 }, { map: field, teamSize: 64, humanPlayerIds: [], ambientArtillery: false });
   const team = g.offensive!.attacker;
   expect(commandHive(g, team, squadsOf(g, team))).toBe(true);
   const board = g.picture!.sides[team]!.board!;
@@ -150,7 +151,7 @@ test("an attacker that must take every flag presses the far ones with what the m
 
 const attackOn = (id: string, size: number) => {
   const field = battleModes(battlefields.find((m) => m.id === id)!).find((m) => m.id === "default")!.map;
-  const g = new Game(new TestCollision(field), true, 9000, 7, { brain: "hive", linkDelayTicks: 0 }, { map: field, teamSize: size, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new TestCollision(field), true, 9000, 7, { linkDelayTicks: 0 }, { map: field, teamSize: size, humanPlayerIds: [], ambientArtillery: false });
   const team: Team = g.offensive!.attacker === "blue" ? "red" : "blue";
   const held = g.offensive!.phases[g.offensive!.phase].filter((i) => g.sectors[i].owner === team);
   const look = () => {

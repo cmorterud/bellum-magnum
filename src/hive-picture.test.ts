@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
-import { targetRules } from "./hive-soldier";
 import {
   battleAxis, beliefWeight, believedNear, cellAt, control, drawPicture, observePicture, pictureRules, reportHeard, reportSighting,
 } from "./hive-picture";
@@ -8,18 +6,15 @@ import { Game, TestCollision, botCommand, idle, type Event, type Soldier } from 
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
-// Maps that start on the new brain, without that choice: these checks set the brain themselves.
-const plainVerdun = { ...verdunMap, botBrain: undefined }, plainTrench = { ...trenchMap, botBrain: undefined };
 const hive = (map = verdunMap, teamSize = 6) =>
-  new Game(new TestCollision(map), true, 9000, 7, { brain: "hive" }, { map, teamSize, humanPlayerIds: [], ambientArtillery: false });
+  new Game(new TestCollision(map), true, 9000, 7, undefined, { map, teamSize, humanPlayerIds: [], ambientArtillery: false });
 const sides = (g: Game) => ({ blue: g.players.filter((p) => p.team === "blue"), red: g.players.filter((p) => p.team === "red") });
 const put = (p: Soldier, x: number, z: number) => { p.x = x; p.z = z; };
 
-test("the picture exists only for the hive brain", () => {
-  const legacy = new Game(new TestCollision(plainVerdun), true, 900, 7, undefined, { map: plainVerdun, teamSize: 4, humanPlayerIds: [] });
-  expect(legacy.botSettings.brain).toBe("legacy");
-  expect(legacy.picture).toBeUndefined();
+test("every bot battle keeps a picture for each side", () => {
   const g = hive();
+  expect(g.picture!.sides.blue).toBeDefined();
+  expect(g.picture!.sides.red).toBeDefined();
   expect(g.picture).toBeDefined();
   expect(g.picture!.cols * pictureRules.cell).toBeGreaterThanOrEqual(verdunMap.playArea?.width ?? verdunMap.width);
 });
@@ -108,22 +103,10 @@ test("the map shows each side's ground, and the front lies where its own strengt
   expect(drawPicture(g, "blue").split("\n")).toHaveLength(g.picture!.rows);
 });
 
-test("a seeded battle is the same with the picture on, and the picture is close to the truth", () => {
-  const play = (brain: "legacy" | "hive") => {
-    const g = new Game(new TestCollision(plainTrench), true, 9000, 12345, { brain }, { map: plainTrench, teamSize: 16, humanPlayerIds: [] });
-    const hash = createHash("sha256");
-    const until = (g.offensive?.zeroHour?.at ?? 0) + 60 * 30;
-    while (g.tick < until) { g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle()); hash.update(JSON.stringify(g.events)); }
-    hash.update(JSON.stringify(g.snapshot()));
-    return { g, hash: hash.digest("hex") };
-  };
-  // Soldier scoring (src/hive-soldier.ts) is a hive layer of its own that
-  // changes play by design: off here, so only the picture is compared.
-  targetRules.scoring = false;
-  let legacy, withPicture;
-  try { legacy = play("legacy"); withPicture = play("hive"); } finally { targetRules.scoring = true; }
-  expect(withPicture.hash).toBe(legacy.hash);
-  const g = withPicture.g;
+test("the picture of a battle is close to the truth", () => {
+  const g = new Game(new TestCollision(trenchMap), true, 9000, 12345, undefined, { map: trenchMap, teamSize: 16, humanPlayerIds: [] });
+  const until = (g.offensive?.zeroHour?.at ?? 0) + 60 * 30;
+  while (g.tick < until) g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
   for (const team of ["blue", "red"] as const) {
     const side = g.picture!.sides[team]!;
     expect(side.drawnAt).toBeGreaterThan(g.tick - pictureRules.refreshTicks - 1);
@@ -136,28 +119,11 @@ test("a seeded battle is the same with the picture on, and the picture is close 
     // A fresh belief is where the enemy was a moment ago: within a few seconds' walk.
     for (const e of errors) expect(e).toBeLessThan(25);
   }
-  // Redrawing the pictures is counted with the bots' work, and is a small
-  // part of it: the legacy round did the same thinking without them.
-  const extra = g.scheduler.summary().total - legacy.g.scheduler.summary().total;
-  expect(extra).toBeGreaterThan(0);
-  expect(extra).toBeLessThan(legacy.g.scheduler.summary().total * 0.05);
 }, 120_000);
-
-test("one side can run the hive brain against the other's legacy brain", () => {
-  const g = new Game(new TestCollision(plainVerdun), true, 900, 7, undefined,
-    { map: plainVerdun, teamSize: 4, humanPlayerIds: [], sideBrain: { red: "hive" } });
-  expect(g.settingsOf("red").brain).toBe("hive");
-  expect(g.settingsOf("blue").brain).toBe("legacy");
-  expect(g.settingsOf("red").difficulty).toBe(g.botSettings.difficulty);
-  expect(g.picture!.sides.red).toBeDefined();
-  expect(g.picture!.sides.blue).toBeUndefined();
-  for (let i = 0; i < 60; i++) g.step(idle());
-  expect(g.picture!.sides.red!.drawnAt).toBeGreaterThan(0);
-});
 
 test("a level sets how fast a report reaches the side and how long it is kept", () => {
   const at = (difficulty: "recruit" | "regular" | "veteran") => {
-    const g = new Game(new TestCollision(verdunMap), true, 9000, 7, { brain: "hive", difficulty }, { map: verdunMap, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
+    const g = new Game(new TestCollision(verdunMap), true, 9000, 7, { difficulty }, { map: verdunMap, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
     const { blue, red } = sides(g);
     put(red[0], 30, 4);
     reportSighting(g, blue[1], red[0]);

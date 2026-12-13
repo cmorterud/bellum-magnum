@@ -3,7 +3,7 @@
 // optional scripted stand-in player (src/stand-in-players.ts).
 //   npx esbuild tools/bot-scorecard.ts --bundle --platform=node --format=esm --outfile=/tmp/bot-scorecard.mjs
 //   node /tmp/bot-scorecard.mjs <map> <mode> <seconds> [seed] [--size N] [--blue recruit|regular|veteran]
-//     [--red ...] [--blue-brain legacy|hive] [--red-brain ...] [--standin rusher|camper|flanker|marksman] [--standin-team blue|red] [--out file.json]
+//     [--red ...] [--standin rusher|camper|flanker|marksman] [--standin-team blue|red] [--out file.json]
 // mode: default|domination|ctf. The match runs to its end or to <seconds>,
 // counted from zero hour where the map opens with a bombardment.
 // tools/difficulty-ladder.mjs runs many of these and sums them up.
@@ -20,7 +20,7 @@ const flag = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
-const valued = new Set(["size", "blue", "red", "blue-brain", "red-brain", "standin", "standin-team", "out"]);
+const valued = new Set(["size", "blue", "red", "standin", "standin-team", "out"]);
 const args = process.argv.slice(2).filter((a, i, all) => !a.startsWith("--") && !(all[i - 1]?.startsWith("--") && valued.has(all[i - 1].slice(2))));
 const [name = "spring-offensive", modeId = "default", seconds = "480", seed = "1"] = args;
 const field = battlefields.find((m) => m.id === name);
@@ -33,11 +33,6 @@ const level = (text: string | undefined): Difficulty | undefined => {
   return text as Difficulty;
 };
 const blue = level(flag("blue")), red = level(flag("red"));
-const brain = (text: string | undefined) => {
-  if (text !== undefined && text !== "legacy" && text !== "hive") throw Error(`Unknown brain ${text}`);
-  return text as "legacy" | "hive" | undefined;
-};
-const blueBrain = brain(flag("blue-brain")), redBrain = brain(flag("red-brain"));
 const standIn = flag("standin") as StandInKind | undefined;
 if (standIn && !(standInKinds as readonly string[]).includes(standIn)) throw Error(`Unknown stand-in ${standIn}`);
 const standInTeam = (flag("standin-team") ?? "blue") as Team;
@@ -54,7 +49,6 @@ const g = new Game(new TestCollision(map), true, (map.offensive ? 3600 : matchSe
   map, humanPlayerIds: standIn ? [0] : [], ...(standIn ? { humanTeam: standInTeam } : {}),
   tanks: supportsTanks(map), ...(size ? { teamSize: Number(size) } : {}),
   ...(blue || red ? { sideDifficulty: { ...(blue ? { blue } : {}), ...(red ? { red } : {}) } } : {}),
-  ...(blueBrain || redBrain ? { sideBrain: { ...(blueBrain ? { blue: blueBrain } : {}), ...(redBrain ? { red: redBrain } : {}) } } : {}),
 });
 prepareNavigation(g.map);
 const card = createScorecard(g);
@@ -81,7 +75,6 @@ const stages = battlePerformance.summary().stages as Record<string, { totalMs: n
 const result = {
   map: field.id, mode: modeId, seed: Number(seed), soldiers: g.players.length,
   levels: { blue: g.settingsOf("blue").difficulty, red: g.settingsOf("red").difficulty },
-  brains: { blue: g.settingsOf("blue").brain, red: g.settingsOf("red").brain },
   botWork: g.scheduler.summary(),
   standIn: standIn ? { kind: standIn, team: g.players[0].team, weapon: g.players[0].weapon } : null,
   hash: hash.digest("hex").slice(0, 16),

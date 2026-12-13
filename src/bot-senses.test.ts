@@ -3,19 +3,16 @@ import { Game, TestCollision, senses, difficultyProfiles } from "./simulation";
 import { villageMap } from "./village-map";
 import { canNotice } from "./awareness";
 
-const scene = (difficulty: "recruit" | "regular" | "veteran", brain?: "legacy") => {
-  const map = brain ? { ...villageMap, botBrain: undefined } : villageMap;
+const scene = (difficulty: "recruit" | "regular" | "veteran") => {
+  const map = villageMap;
   return new Game(new TestCollision(map), true, 1800, 7, { difficulty }, { map, humanPlayerIds: [], ambientArtillery: false });
 };
 
-it("a hive side's level sets its senses and fieldcraft; legacy bots keep the old fixed values", () => {
+it("a side's level sets its senses and fieldcraft", () => {
   for (const level of ["recruit", "regular", "veteran"] as const) {
     const g = scene(level), p = g.players.find((q) => q.team === "blue")!;
     const s = senses(g, p), want = difficultyProfiles[level];
     expect([s.sight, s.view, s.shotNotice, s.coverSense]).toEqual([want.sight, want.view, want.shotNotice, want.coverSense]);
-    const old = scene(level, "legacy"), q = old.players.find((r) => r.team === "blue")!;
-    expect(old.settingsOf("blue").brain).toBe("legacy");
-    expect(senses(old, q)).toEqual({ sight: 1, view: 1.1, shotNotice: 40, coverSense: 1 });
   }
   expect(difficultyProfiles.recruit.view).toBeLessThan(difficultyProfiles.veteran.view);
 }, 30000);
