@@ -160,7 +160,8 @@ battleSidebar.hidden = true;
 battleSidebar.innerHTML = '<div id="minimap" role="img" aria-label="Battlefield minimap, turned to the way you face"></div><ol id="kill-feed" aria-label="Kill feed"></ol>';
 // Profiling switches (npm run profile -- --ab ...): ?minimap=0 hides the
 // turning minimap, ?minimap=round puts back the round clip-path frame,
-// ?minimap=layer the rotor's own composited layer, ?hud=0
+// ?minimap=layer the rotor's own composited layer, ?minimap=nomask drops the
+// frame's mask, ?hud=0
 // hides every page layer over the 3D view. They isolate what the page's own
 // layers cost the frame; normal play never sets them.
 {
@@ -168,6 +169,7 @@ battleSidebar.innerHTML = '<div id="minimap" role="img" aria-label="Battlefield 
   if (look.get("minimap") === "0") document.documentElement.classList.add("profile-no-minimap");
   if (look.get("minimap") === "round") document.documentElement.classList.add("profile-round-minimap");
   if (look.get("minimap") === "layer") document.documentElement.classList.add("profile-layer-minimap");
+  if (look.get("minimap") === "nomask") document.documentElement.classList.add("profile-nomask-minimap");
   if (look.get("hud") === "0") document.documentElement.classList.add("profile-no-hud");
 }
 const killNotice = document.createElement("div");

@@ -633,9 +633,14 @@ a.armory-link:hover { background: #3f5856; }
   aspect-ratio: 1;
   /* Square (Cody, 2026-12-12); the turning map is clipped to it. */
   overflow: hidden;
-  /* With the rotor below kept off its own layer, the turning map paints into
-     one flat, upright surface; see .minimap-rotor. */
-  clip-path: inset(0);
+  /* A mask makes Chrome draw the minimap into its own upright surface, as the
+     old round clip-path did. A plain square clip (overflow, inset clip-path)
+     does not: the rotated map stays loose over the 3D view, Chrome on macOS
+     stops handing the game canvas to the display as its own layer, and every
+     frame waits ~14 ms for the GPU (A/B on an M3, 2026-12-13: 14.6 ms square,
+     2.3 ms round). ?minimap=nomask drops it for profiling. */
+  -webkit-mask-image: linear-gradient(#000, #000);
+  mask-image: linear-gradient(#000, #000);
   background: #182625;
   border: 1px solid #c6bc9188;
   box-shadow: 0 2px 8px #0d141760, inset 0 0 14px #0d1417b0;
@@ -1624,4 +1629,5 @@ b.behind, span.behind { color: #e0907e; }
 /* Profiling switches (src/main.ts): what the page's layers over the 3D view cost. */
 .profile-no-minimap #minimap { display: none !important; }
 .profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
+.profile-nomask-minimap #minimap { -webkit-mask-image: none; mask-image: none; }
 .profile-no-hud :is(#hud, .battle-sidebar, .kill-notice, #intro) { display: none !important; }
