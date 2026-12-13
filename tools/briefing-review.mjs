@@ -63,7 +63,7 @@ export function checkBriefing(map, maps, newer = false) {
     if (!document.getElementById('hero-deploy') || !sheet) throw Error('The landing page needs a hero Deploy button and a deploy sheet');
     for (const part of ['#loadout', '#primary'])
       if (!sheet.querySelector(part)) throw Error(`The deploy sheet is missing ${part}`);
-    // Scripted runs (autoplay, a campaign chapter, Training) offer no side.
+    // Scripted runs (autoplay, Training) offer no side.
     const side = document.querySelector('.side-choice');
     if (side && !sheet.contains(side)) throw Error('The side choice is outside the deploy sheet');
     if (!landing.querySelector('#landing-fields .map-choice')) throw Error('The landing page lists no battlefields');

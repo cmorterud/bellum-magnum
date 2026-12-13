@@ -23,7 +23,7 @@ test("Mons ends with cease fire at dusk when the canal holds, or the withdrawal 
 });
 
 test("the service record names the battle honour", () => {
-  const entry = { record: { merit: 120, ribbons: [], unlocks: [], campaign: { chapter: 0, results: [] } }, merit: 40, newRibbons: [], newUnlocks: [] } as unknown as Parameters<typeof entryReport>[0];
+  const entry = { record: { merit: 120, ribbons: [], unlocks: [] }, merit: 40, newRibbons: [], newUnlocks: [] } as unknown as Parameters<typeof entryReport>[0];
   expect(entryReport(entry, "british", true, "Mons, 23 August 1914")).toContain("Mons, 23 August 1914");
   expect(entryReport(entry, "british", true)).not.toContain("service-honour");
 });

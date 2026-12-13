@@ -119,7 +119,6 @@
   .deploy-summary b { font-size: 14px; }
   .deploy-bar #primary { min-width: 0; width: 100%; padding: 14px 16px; font-size: 12px; letter-spacing: 1.2px; }
   .service-record { grid-template-columns: 1fr !important; }
-  .service-record > .the-war { grid-column: 1 !important; grid-row: auto !important; }
 }
 
 /* The reel of in-game clips beside the title (src/landing-clips.ts). */
