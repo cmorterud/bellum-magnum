@@ -40,7 +40,7 @@ describe("applyModePatch", () => {
   });
   it("moves and renames a domination flag and a spawn without touching the original", () => {
     const flag = railheadMap.sectors[0], spawn = railheadMap.spawn.blue;
-    const map = withLayoutPatch(railheadMap, patchFor(railheadMap, { flags: { [flag.id]: { x: flag.x + 2, name: "Coal stage" } }, spawns: { blue: { z: spawn.z - 1 } } }));
+    const map = withLayoutPatch(railheadMap, patchFor(railheadMap, { flags: { move: { [flag.id]: { x: flag.x + 2, name: "Coal stage" } } }, spawns: { blue: { z: spawn.z - 1 } } }));
     expect(map).not.toBe(railheadMap);
     expect(map.sectors[0]).toMatchObject({ id: flag.id, x: flag.x + 2, z: flag.z, name: "Coal stage" });
     expect(map.spawn.blue).toEqual({ ...spawn, z: spawn.z - 1 });
@@ -49,7 +49,7 @@ describe("applyModePatch", () => {
   });
   it("adds cover bedded on the ground", () => {
     const n = railheadMap.boxes.length;
-    const map = applyModePatch(railheadMap, { cover: [{ id: "c1", kind: "crate", x: 3, z: 4, w: 1, d: 1, h: 0.9 }, { id: "s1", kind: "sandbag", x: -3, z: 4, w: 2.6, d: 0.9, h: 0.95 }] });
+    const map = applyModePatch(railheadMap, { cover: { add: [{ id: "c1", kind: "crate", x: 3, z: 4, w: 1, d: 1, h: 0.9 }, { id: "s1", kind: "sandbag", x: -3, z: 4, w: 2.6, d: 0.9, h: 0.95 }] } });
     expect(map.boxes).toHaveLength(n + 2);
     expect(map.boxes.at(-2)).toMatchObject({ id: "patch-c1", kind: "wood", farmProp: "crate", x: 3, z: 4, h: 0.9 });
     expect(map.boxes.at(-1)).toMatchObject({ id: "patch-s1", kind: "sandbag" });
@@ -58,7 +58,7 @@ describe("applyModePatch", () => {
   });
   it("moves capture the flag stands and drops, and the match uses them", () => {
     const base = ctfMap(sawmillMap), layout = ctfLayout(base)!, pick = layout.pickups[0];
-    const map = withLayoutPatch(base, patchFor(base, { flags: { [pick.id]: { x: pick.x + 5 } }, drops: { red: { x: layout.drops.red.x - 4 } } }));
+    const map = withLayoutPatch(base, patchFor(base, { flags: { move: { [pick.id]: { x: pick.x + 5 } } }, drops: { red: { x: layout.drops.red.x - 4 } } }));
     expect(ctfLayout(map)!.pickups[0]).toMatchObject({ id: pick.id, x: pick.x + 5, z: pick.z });
     expect(ctfLayout(map)!.drops.red.x).toBe(layout.drops.red.x - 4);
     const ctf = createCtf(map)!;
@@ -88,18 +88,78 @@ describe("applyModePatch", () => {
   });
   it("moves sidecar sheds, MG nests and pickups", () => {
     const shed = sawmillMap.motorcycles![0], nest = sawmillMap.nests![0], gun = sawmillMap.weaponPickups![0];
-    const map = applyModePatch(ctfMap(sawmillMap), { motorcycles: { 0: { x: shed.x + 1, yaw: 1 } }, nests: { [nest.id]: { z: nest.z + 1 } }, weaponPickups: { [gun.id]: { x: gun.x - 1 } } });
+    const map = applyModePatch(ctfMap(sawmillMap), { motorcycles: { move: { 0: { x: shed.x + 1, yaw: 1 } } }, nests: { move: { [nest.id]: { z: nest.z + 1 } } }, weaponPickups: { move: { [gun.id]: { x: gun.x - 1 } } } });
     expect(map.motorcycles![0]).toMatchObject({ team: shed.team, x: shed.x + 1, z: shed.z, yaw: 1 });
     expect(map.nests![0]).toMatchObject({ id: nest.id, z: nest.z + 1 });
     expect(map.weaponPickups![0]).toMatchObject({ id: gun.id, x: gun.x - 1 });
   });
+  it("adds and removes domination flags", () => {
+    const [first, ...rest] = railheadMap.sectors;
+    const map = applyModePatch(railheadMap, { flags: { remove: [first.id], add: [{ id: "Z", name: "Signal box", x: 1, z: 2 }] } });
+    expect(map.sectors.map((s) => s.id)).toEqual([...rest.map((s) => s.id), "Z"]);
+    expect(map.sectors.at(-1)).toMatchObject({ id: "Z", name: "Signal box", x: 1, z: 2 });
+    expect(() => applyModePatch(railheadMap, { flags: { add: [{ id: first.id === "A" ? "B" : "A", x: 0, z: 0 }] } })).toThrow(/two flags/);
+    expect(() => applyModePatch(railheadMap, { flags: { add: [{ id: "lower", x: 0, z: 0 }] } })).toThrow(/capital letter/);
+    expect(() => applyModePatch(railheadMap, { flags: { remove: railheadMap.sectors.map((s) => s.id) } })).toThrow(/needs a flag/);
+  });
+  it("adds and removes capture the flag stands", () => {
+    const base = ctfMap(railheadMap), layout = ctfLayout(base)!;
+    const red = layout.pickups.filter((p) => p.team === "red");
+    const map = applyModePatch(base, { flags: { remove: [red[0].id], add: [{ id: "X", team: "red", name: "Water tower", x: 4, z: -4 }] } });
+    const ctf = createCtf(map)!;
+    expect(ctf.flags.map((f) => f.id)).not.toContain(red[0].id);
+    expect(ctf.flags.find((f) => f.id === "X")).toMatchObject({ team: "red", home: { x: 4, z: -4 } });
+    expect(map.sectors.find((s) => s.id === "X")).toMatchObject({ home: "red", name: "Water tower" });
+    expect(() => applyModePatch(base, { flags: { remove: red.map((p) => p.id) } })).toThrow(/red needs a flag stand/);
+    expect(() => applyModePatch(base, { flags: { add: [{ id: "Y", x: 0, z: 0 }] } })).toThrow(/side/);
+  });
+  it("adds a flag to an attack phase, opens a new phase, and drops a removed flag from its phase", () => {
+    const plan = springOffensiveMap.offensive!, last = plan.phases.length;
+    const gone = plan.phases[0].flags[0];
+    const map = applyModePatch(springOffensiveMap, { flags: { remove: plan.phases[0].flags.length > 1 ? [gone] : [], add: [{ id: "Y", x: 0, z: 0, phase: 1 }, { id: "Z", x: 0, z: 10, phase: last }] } });
+    expect(map.offensive!.phases[1].flags).toContain("Y");
+    expect(map.offensive!.phases[last].flags).toEqual(["Z"]);
+    if (plan.phases[0].flags.length > 1) expect(map.offensive!.phases[0].flags).not.toContain(gone);
+    expect(() => applyModePatch(springOffensiveMap, { flags: { add: [{ id: "Y", x: 0, z: 0 }] } })).toThrow(/phase is missing/);
+    expect(() => applyModePatch(springOffensiveMap, { flags: { remove: plan.phases[0].flags } })).toThrow(/phase 0 has no flags/);
+  });
+  it("adds and removes sidecar sheds, nests, pickups, cover and the tank depot", () => {
+    const base = ctfMap(sawmillMap), nest = sawmillMap.nests![0], gun = sawmillMap.weaponPickups![0];
+    const cover = sawmillMap.boxes.find((b) => b.kind === "sandbag" && b.id && !b.architecture && !sawmillMap.boxes.some((o) => o.supports?.includes(b.id!)))!;
+    const map = applyModePatch(base, {
+      motorcycles: { remove: ["1"], add: [{ team: "red", x: 100, z: 0, yaw: 3 }] },
+      nests: { remove: [nest.id], add: [{ id: "ford-nest", x: 0, z: 20, yaw: 0 }] },
+      weaponPickups: { remove: [gun.id], add: [{ id: "mill-rifle", team: "blue", x: 0, z: -20, yaw: 1 }] },
+      cover: { remove: [cover.id!] },
+    });
+    expect(map.motorcycles).toHaveLength(sawmillMap.motorcycles!.length);
+    expect(map.motorcycles!.at(-1)).toMatchObject({ team: "red", x: 100, yaw: 3 });
+    expect(map.nests!.map((n) => n.id)).toEqual([...sawmillMap.nests!.slice(1).map((n) => n.id), "ford-nest"]);
+    expect(map.weaponPickups!.at(-1)).toMatchObject({ id: "mill-rifle", kind: "scoped", team: "blue" });
+    expect(map.boxes.some((b) => b.id === cover.id)).toBe(false);
+    const wall = sawmillMap.boxes.find((b) => b.id && (b.kind === "building" || b.architecture));
+    if (wall) expect(() => applyModePatch(base, { cover: { remove: [wall.id!] } })).toThrow(/not loose cover/);
+    expect(() => applyModePatch(base, { nests: { add: [{ id: nest.id, x: 0, z: 0, yaw: 0 }] } })).toThrow(/two MG nests/);
+    const depots = applyModePatch(base, { tankDepots: { blue: { x: -100, z: 0 }, red: { x: 100, z: 0 } } });
+    expect(depots.tankDepot).toEqual({ blue: { x: -100, z: 0 }, red: { x: 100, z: 0 } });
+    expect(() => applyModePatch(base, { tankDepots: { blue: { x: -100, z: 0 } } })).toThrow(/red x is missing/);
+    expect("tankDepot" in applyModePatch(springOffensiveMap, { tankDepots: null })).toBe(false);
+  });
+  it("adds, moves and removes forward deployments, and drops those of a removed flag", () => {
+    const [a, b] = railheadMap.sectors;
+    const base: MapDefinition = { ...railheadMap, deployments: [{ sector: a.id, x: 1, z: 1 }, { sector: b.id, x: 2, z: 2 }] };
+    const map = applyModePatch(base, { deployments: { move: { 0: { x: 3 } }, remove: ["1"], add: [{ sector: b.id, x: 5, z: 5 }] } });
+    expect(map.deployments).toEqual([{ sector: a.id, x: 3, z: 1 }, { sector: b.id, x: 5, z: 5 }]);
+    expect(() => applyModePatch(base, { deployments: { add: [{ sector: "QQ", x: 0, z: 0 }] } })).toThrow(/no such flag/);
+    expect(applyModePatch(base, { flags: { remove: [a.id] } }).deployments).toEqual([{ sector: b.id, x: 2, z: 2 }]);
+  });
   it("refuses a patch that names something the map no longer has or breaks a rule", () => {
-    expect(() => applyModePatch(railheadMap, { flags: { Q: { x: 1 } } })).toThrow(/no flag "Q"/);
+    expect(() => applyModePatch(railheadMap, { flags: { move: { Q: { x: 1 } } } })).toThrow(/no flag "Q"/);
     expect(() => applyModePatch(railheadMap, { phases: [["A"]] })).toThrow(/attack mode/);
     expect(() => applyModePatch(railheadMap, { drops: { blue: { x: 1 } } })).toThrow(/capture the flag/);
-    expect(() => applyModePatch(railheadMap, { nests: { gone: { x: 1 } } })).toThrow(/no MG nest "gone"/);
-    expect(() => applyModePatch(railheadMap, { flags: { [railheadMap.sectors[0].id]: { x: Number.NaN } } })).toThrow(/not a number/);
-    expect(() => applyModePatch(railheadMap, { cover: [{ id: "big", kind: "wall", x: 0, z: 0, w: 40, d: 1, h: 2 }] })).toThrow(/must be/);
+    expect(() => applyModePatch(railheadMap, { nests: { remove: ["gone"] } })).toThrow(/no MG nest "gone"/);
+    expect(() => applyModePatch(railheadMap, { flags: { move: { [railheadMap.sectors[0].id]: { x: Number.NaN } } } })).toThrow(/not a number/);
+    expect(() => applyModePatch(railheadMap, { cover: { add: [{ id: "big", kind: "wall", x: 0, z: 0, w: 40, d: 1, h: 2 }] } })).toThrow(/must be/);
     const plan = springOffensiveMap.offensive!;
     expect(() => applyModePatch(springOffensiveMap, { phases: plan.phases.slice(1).map((p) => p.flags) })).toThrow(/each flag once/);
     expect(() => applyModePatch(dominationMap(springOffensiveMap), { phases: [] })).toThrow(/attack mode/);

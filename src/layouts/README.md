@@ -12,14 +12,26 @@ there, or `map-layout-patch.test.ts` fails.
   "map": "sawmill",
   "modes": {
     "ctf": {
-      "flags": { "W": { "x": -138, "z": 4 } },
+      "flags": {
+        "move": { "W": { "x": -138, "z": 4 } },
+        "add": [{ "id": "M", "team": "blue", "name": "Mill loft", "x": -20, "z": 6 }]
+      },
       "drops": { "red": { "x": 139 } },
-      "cover": [{ "id": "mill-crates", "kind": "crate", "x": 12, "z": -6, "w": 1.1, "d": 0.9, "h": 0.9 }]
+      "nests": { "remove": ["mill-nest-east"] },
+      "cover": {
+        "add": [{ "id": "mill-crates", "kind": "crate", "x": 12, "z": -6, "w": 1.1, "d": 0.9, "h": 0.9 }],
+        "remove": ["ring-3-w"]
+      }
     }
   }
 }
 ```
 
+Every list (flags, deployments, motorcycles, nests, weaponPickups, cover)
+takes `move` (by id), `add` and `remove` (by id); sidecar sheds and
+deployments go by their place in the list ("0", "1"). Spawns and drops are
+one a side, so they only move.
+
 Modes are `attack`, `domination` and `ctf`, the mode the layout plays. A
-patch names what it moves by id; a name the map no longer has fails the
+patch names what it edits by id; a name the map no longer has fails the
 tests. Moving a flag moves the objective, not the building around it.
