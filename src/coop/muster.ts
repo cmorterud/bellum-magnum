@@ -62,18 +62,18 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
   const mode = map.modes.find(m => m.id === v.setup.mode) ?? map.modes[0];
   const leader = squadLeader(v.seated) ?? v.localSeat;
   const options = <T extends { id: string; label: string }>(list: T[], chosen: string) =>
-    list.map(o => `<option value="${o.id}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
+    list.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
   const field = (label: string, value: string, control: string) =>
     `<div class="muster-field"><dt>${label}</dt><dd>${leads ? control : esc(value)}</dd></div>`;
   const sides = [{ id: "blue", label: map.sides.blue }, { id: "red", label: map.sides.red }];
   const levels = Object.entries(difficultyNames).map(([id, label]) => ({ id, label }));
   const yesNo = (on: boolean, offered: boolean) => offered ? (on ? "On" : "Off") : "Not here";
-  return `<div class="muster-preview" style="--preview:url('${map.preview.replace(/'/g, "%27")}')" role="img" aria-label="${esc(map.name)}"></div>` +
+  return `<div class="muster-preview" style="--preview:url('${esc(encodeURI(map.preview))}')" role="img" aria-label="${esc(map.name)}"></div>` +
     `<h3>The match</h3><dl class="muster-fields">` +
     field("Battlefield", map.name, `<select id="coop-next-map">${options(maps.map(m => ({ id: m.id, label: m.name })), map.id)}</select>`) +
     field("Mode", mode.label, `<select id="coop-next-mode"${map.modes.length < 2 ? " disabled" : ""}>${options(map.modes, mode.id)}</select>`) +
-    field("Your army", map.sides[v.setup.side], `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`) +
-    field("Bot difficulty", difficultyNames[v.setup.difficulty] ?? v.setup.difficulty, `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`) +
+    field("Your army", v.setup.side === "red" ? map.sides.red : map.sides.blue, `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`) +
+    field("Bot difficulty", Object.hasOwn(difficultyNames, v.setup.difficulty) ? difficultyNames[v.setup.difficulty] : difficultyNames.regular, `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`) +
     `<div class="muster-field"><dt>Size</dt><dd>${map.size} v ${map.size}</dd></div>` +
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +
