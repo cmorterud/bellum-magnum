@@ -1,0 +1,18 @@
+// Which kits a side may take on a battlefield. The loadout screen lists these,
+// and the simulation refuses anything else (a co-op page asking for a kit its
+// army doesn't issue, or the anti-tank rifle with tanks switched off).
+import { factions, lightMachineGuns, type FactionId, type Loadout } from "./loadouts";
+import type { MapDefinition } from "./map";
+import { mortarMap } from "./mortar";
+import { supportsTanks } from "./tanks";
+
+/** The kits a map's side issues, in the order the screen lists them. */
+export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">, faction: FactionId): Loadout[] {
+  const f = factions[faction];
+  return ["rifleman", "marksman", ...(f.periscope ? ["periscope" as const] : []), ...(lightMachineGuns(map, faction) ? ["support" as const] : []), "emplacement",
+    ...(mortarMap(map) ? ["mortar" as const] : []), ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : [])];
+}
+
+/** Whether a soldier of this faction may take the kit here. */
+export const kitIssued = (map: Pick<MapDefinition, "id" | "artillery" | "era">, faction: FactionId, loadout: Loadout, tanksOn: boolean) =>
+  issuedKits(map, faction).includes(loadout) && (loadout !== "antiTank" || tanksOn);

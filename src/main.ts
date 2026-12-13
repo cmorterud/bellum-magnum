@@ -52,7 +52,7 @@ import { canDropEmptyFlame, flameRules, nearestFlame } from "./flamethrower";
 import { nearestDrop } from "./weapon-drops";
 import { equipLoadout, switchWeapon, factionOverride, factions, factionFor, kitFor, loadoutIds, parseFactionOverride, riflemanWeapon, scoped, type Loadout, type WeaponSlot, type FactionId } from "./loadouts";
 import { battlefieldCard, battlefieldInfo } from "./battlefield-info";
-import { LoadoutPicker } from "./loadout-picker";
+import { LoadoutPicker, kitName } from "./loadout-picker";
 import { weaponPicture } from "./kit-render";
 import { publicAsset } from "./public-assets";
 import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "./device-gate";
@@ -284,6 +284,8 @@ let fire = false,
   whistle = false;
 let pendingEquip: WeaponSlot | undefined;
 let placingGun = false, kitCommand: "deploy" | "pack" | undefined;
+// Co-op: inputs still to carry a kit change to the room (chooseKit).
+let coopKitSends = 0;
 let pendingInteract = false;
 let pendingRedeploy = false;
 let pendingSalute = false;
@@ -641,6 +643,25 @@ function updateDeploySummary() {
   const picture = kit.carried ? undefined : weaponPicture(weapon.kind, weapon.id, 150, 44, 1.95);
   summary.innerHTML = `${picture ? `<img src="${picture}" alt="">` : ""}<span><small>${map.name.toUpperCase()} · ${factions[factionFor(map, started && game ? game.localPlayer.team : playerSide())].name.toUpperCase()}</small><b>${kit.name} · ${kit.carried?.name ?? kit.primary.id}</b></span>`;
 }
+// A kit picked on the briefing or mid-match: it comes with the next life. In
+// co-op the room decides (it refuses a kit the army doesn't issue there), so
+// the next few inputs carry the choice; a paused page sends one at once.
+function chooseKit(kit: Loadout) {
+  chosenLoadout = kit;
+  try { localStorage.setItem(loadoutStorageKey, kit); } catch { /* per-viewer convenience only */ }
+  if (!game) return;
+  if (!coopMode) { game.selectLoadout(game.localPlayer, kit); return; }
+  if (!started || game.phase !== "playing") return;
+  coopKitSends = 15;
+  if (paused) coopClient?.input({ ...idle(), yaw, pitch, crouch: game.localPlayer.crouched, prone: game.localPlayer.prone, firstPerson: preferredFirstPerson, loadout: kit });
+}
+// The co-op pause menu's kit screen: the same picker as the briefing, for this
+// army and the room's tank setting.
+function addCoopKitChoice() {
+  const picker = addLoadoutChoice(chosenLoadout, "Changes apply on your next spawn");
+  picker.setTanks(game.tanks.enabled);
+  picker.onchange = () => chooseKit(picker.value);
+}
 function menu(
   title: string,
   subtitle: string,
@@ -734,11 +755,7 @@ function menu(
       try { localStorage.setItem(rainStorageKey, rainOn ? "1" : "0"); } catch { /* per-viewer convenience only */ }
     };
   }
-  select.onchange = () => {
-    chosenLoadout = select.value;
-    if (game) game.selectLoadout(game.localPlayer, chosenLoadout);
-    try { localStorage.setItem(loadoutStorageKey, chosenLoadout); } catch { /* per-viewer convenience only */ }
-  };
+  select.onchange = () => chooseKit(select.value);
   // In co-op the room's first soldier sets it for the whole squad; anyone
   // joining a room that already has one sees it fixed (followCoopRoom).
   if (bots && (!coopMode || !started)) {
@@ -1337,7 +1354,7 @@ function showCoopDebrief() {
     entry + (lives.length ? casualtyReturn(game, lives) : "") + table() +
     '<p id="coop-rematch-status" role="status">Waiting for the rematch lobby…</p>' + nextBattleHTML() +
     '<button class="secondary" id="leave-room">Leave squad</button>');
-  addLoadoutChoice(game.localPlayer.loadout ?? "rifleman", "Choose your kit for the next round");
+  addLoadoutChoice(chosenLoadout, "Choose your kit for the next round");
   (el("primary") as HTMLButtonElement).disabled = true;
   el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
 }
@@ -1491,6 +1508,7 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
   button.textContent = ready ? "Cancel ready" : "Ready for rematch";
   button.disabled = false;
   button.onclick = () => {
+    if (!ready) chosenLoadout = select.value as Loadout;
     if (coopClient?.rematch(ready ? null : select.value as Loadout)) button.disabled = true;
   };
 }
@@ -1572,6 +1590,7 @@ function pause() {
     menu("Operation menu", "The online match is still running.", "Resume operation", () => resume(),
       squadRosterHTML(seat, coopSeats.map(id => coopHumans.includes(id)), coopSeats.map(id => id === seat || coopConnected[id]), undefined, squadCode(coopRoom!)) +
       '<button class="secondary" id="leave-room">Leave squad</button>');
+    addCoopKitChoice();
     el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
     return;
   }
@@ -2123,7 +2142,7 @@ function hud(now: number) {
   const frontLine = settings.hud === "frontLine" && !training;
   root.classList.toggle("hud-frontline", frontLine);
   root.classList.toggle("dead",p.hp<=0);
-  staged.combat=playing?combatFeedback.html(game,renderer.deathView?.yaw??weaponAim(p).yaw,p.hp<=0?deploymentChoice(p):"",p.hp<=0&&lives.length?casualtyNote(lives.at(-1)!,game.map):""):"";
+  staged.combat=playing?combatFeedback.html(game,renderer.deathView?.yaw??weaponAim(p).yaw,p.hp<=0?deploymentChoice(p)+nextKitLine(p):"",p.hp<=0&&lives.length?casualtyNote(lives.at(-1)!,game.map):""):"";
   const identityText = playing && !tacticalMap.open && p.hp > 0 && lives.length > 0 && game.tick < identityNoticeUntil ? deployNotice(lives.at(-1)!) + (game.ctf ? ctfDeployLine(game) : "") : "";
   if (identityText !== displayedIdentity) identityNotice.innerHTML = displayedIdentity = identityText;
   // Through a scope or periscope the kill feed stays (players asked to see
@@ -2401,6 +2420,7 @@ function command(): Command {
   c.packGun = kitCommand === "pack";
   kitCommand = undefined;
   c.equip = pendingEquip; pendingEquip = undefined;
+  if (coopMode && coopKitSends > 0) { c.loadout = chosenLoadout; coopKitSends--; }
   fire = false;
   c.artillery = pendingArtillery;
   c.flare = pendingFlare;
@@ -2424,6 +2444,12 @@ function command(): Command {
   return c;
 }
 // The deploy choice shown while down: the main spawn and every open forward point.
+// The death card names the kit the next life brings and where to change it.
+function nextKitLine(p: Soldier) {
+  if (training || outOfReinforcements(game, p)) return "";
+  const next = coopMode ? chosenLoadout : p.pendingLoadout ?? chosenLoadout;
+  return `<small class="deploy-heading next-kit">NEXT LIFE: ${kitName(next).toUpperCase()} · PRESS <kbd>ESC</kbd> TO CHANGE KIT</small>`;
+}
 function deploymentChoice(p: Soldier) {
   if (!map.deployments || map.offensive) return "";
   const points = deploymentPoints(game, p.team);

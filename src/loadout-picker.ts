@@ -5,14 +5,14 @@
 // onchange), so the briefing, the co-op lobby and the rematch screen drive it
 // the same way.
 import "./loadout-picker.css";
-import { emplacedGunName, equipLoadout, factionFor, factions, kitFor, lightMachineGuns, type FactionId, type Kit, type Loadout } from "./loadouts";
+import { emplacedGunName, equipLoadout, factionFor, factions, kitFor, type FactionId, type Kit, type Loadout } from "./loadouts";
 import type { MapDefinition } from "./map";
 import type { Soldier } from "./simulation";
 import { weaponProfile, equippedStats, type WeaponKind } from "./weapons";
 import { roleLabels, soldierHealth, tankHits, weaponStats, weaponTicksPerSecond, type WeaponStats } from "./weapon-stats";
 import { mortarFor, mortarRules, mortarExplosionProfile } from "./mortar-stats";
-import { mortarMap } from "./mortar";
-import { supportsTanks } from "./tanks";
+import { issuedKits } from "./issued-kits";
+export { issuedKits };
 import { gasMap } from "./gas";
 import { factionGrenade, type GrenadeLook } from "./grenade-look";
 import { smokeRules } from "./smoke";
@@ -115,12 +115,8 @@ const descriptions: Record<Loadout, { group: KitDetail["group"]; name: string; t
     description: "Armour-piercing rounds that wear a tank down: put them into its plates, and into the vision slits for the most harm. Still a rifle against infantry." },
 };
 
-/** The kits a map's side issues, in the order the screen lists them. */
-export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">, faction: FactionId): Loadout[] {
-  const f = factions[faction];
-  return ["rifleman", "marksman", ...(f.periscope ? ["periscope" as const] : []), ...(lightMachineGuns(map, faction) ? ["support" as const] : []), "emplacement",
-    ...(mortarMap(map) ? ["mortar" as const] : []), ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : [])];
-}
+/** A kit's name as the screen shows it ("Machine gunner"). */
+export const kitName = (loadout: Loadout) => descriptions[loadout].name;
 
 /** Everything the screen says about one kit, read from the game's own data. */
 export function kitDetail(map: MapDefinition, loadout: Loadout, tanksOn = true, faction = factionFor(map, "blue"), kit: Kit = kitFor(map)): KitDetail {
