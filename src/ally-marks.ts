@@ -27,8 +27,9 @@ export function allyMarks(g: Pick<Game, "players" | "localPlayerId" | "humanPlay
 // Size a canvas's backing store to its shown size (device pixels); returns
 // the context with one unit = one CSS pixel, or null when it isn't shown.
 export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: number) {
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx || width <= 0 || height <= 0) return null;
+  if (!(width > 0 && height > 0)) return null;
+  const ctx = canvas.getContext?.("2d", { willReadFrequently: true });
+  if (!ctx) return null;
   const scale = Math.min(2, globalThis.devicePixelRatio || 1);
   const w = Math.round(width * scale), h = Math.round(height * scale);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
