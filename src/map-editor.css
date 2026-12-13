@@ -60,6 +60,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 #me-props h2 { font-size: 18px; letter-spacing: 0; text-transform: none; color: var(--text); margin: 2px 0 10px; }
 .me-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; }
 .me-field input, .me-field select { width: 140px; min-height: 30px; background: #0f1a1a; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+.me-toggle { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; cursor: pointer; }
+.me-toggle input { accent-color: var(--gold); }
 .me-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .me-checks { list-style: none; margin: 0; padding: 0; }
 .me-checks li { display: flex; gap: 8px; padding: 5px 0; font-size: 13px; line-height: 1.4; }

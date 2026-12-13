@@ -829,6 +829,18 @@ export function supportHeight(x: number, z: number, map: MapDefinition, maxY = I
   }
   return height;
 }
+// The highest surface a soldier can stand on at a point, on any map: a roof
+// slab or a blockhouse top over the floor below it. Where a map places a gun
+// "on top" (MapNest.onTop, src/map-armoury.ts). Pitched kit roofs don't count.
+export function topSurface(x: number, z: number, map: MapDefinition): number {
+  let height = groundHeight(x, z, map);
+  for (const b of nearbyCover(x, z, 0, map)) {
+    const top = (b.baseY ?? 0) + b.h;
+    if (top <= height || Math.abs(x - b.x) > b.w / 2 || Math.abs(z - b.z) > b.d / 2) continue;
+    if (b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof")) height = top;
+  }
+  return height;
+}
 // The highest ground or solid cover top at a point, up to maxY, on any map
 // (supportHeight counts cover only where buildings stand): what a gunner
 // could rest a bipod on (src/lmg-handling.ts).

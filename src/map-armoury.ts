@@ -9,7 +9,7 @@
 // them. A wrecked nest is set up again after its delay.
 import { emplacementRules, type Emplacement } from "./emplacements";
 import { emplacedGunName, factionFor, factions } from "./loadouts";
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, topSurface, type MapDefinition, type Vec } from "./map";
 import type { Game, Soldier, Team, V3 } from "./simulation";
 import { layWeapon } from "./weapon-drops";
 import { weaponProfile } from "./weapons";
@@ -21,11 +21,22 @@ export interface MapPickup extends Vec {
   // Muzzle direction (0 = toward -z).
   yaw: number;
   kind: "scoped";
+  // Stands on the highest surface at its spot (a roof) instead of the ground.
+  onTop?: boolean;
 }
 export interface MapNest extends Vec {
   id: string;
   yaw: number;
+  // Stands on the highest surface at its spot (a roof) instead of the ground.
+  onTop?: boolean;
 }
+/** Where a nest or waiting weapon stands: the ground, or the roof over it when placed on top. */
+export const armouryHeight = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
+  spot.onTop ? topSurface(spot.x, spot.z, map) : groundHeight(spot.x, spot.z, map);
+// Bots can't climb to a spot this far above the ground under it yet, so
+// they leave such nests and weapons to players.
+export const aloft = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
+  !!spot.onTop && armouryHeight(spot, map) - groundHeight(spot.x, spot.z, map) > 1.5;
 export const armouryRules = {
   // A taken weapon is back on its spot this long after.
   pickupSeconds: 30,
@@ -46,7 +57,7 @@ export const createArmoury = (): ArmouryState => ({ pickups: {}, nests: {} });
 function layPickup(g: Game, spot: MapPickup) {
   const f = factions[factionFor(g.map, spot.team)];
   const id = f.scoped, profile = weaponProfile({ weapon: "serviceRifle", weaponId: id });
-  const at: V3 = { x: spot.x, y: groundHeight(spot.x, spot.z, g.map), z: spot.z };
+  const at: V3 = { x: spot.x, y: armouryHeight(spot, g.map), z: spot.z };
   const drop = layWeapon(g, { kind: "serviceRifle", id, ammo: profile.magazine, reserve: profile.reserve, nextShot: 0, lastShotAt: -1000 },
     at, spot.yaw, { team: spot.team, faction: factionFor(g.map, spot.team) });
   drop.pickup = spot.id;
@@ -54,7 +65,7 @@ function layPickup(g: Game, spot: MapPickup) {
 }
 
 function setNest(g: Game, nest: MapNest, index: number) {
-  const y = groundHeight(nest.x, nest.z, g.map);
+  const y = armouryHeight(nest, g.map);
   const at: V3 = { x: nest.x, y, z: nest.z };
   const back = emplacementRules.operatorOffset;
   const seat: V3 = { x: nest.x - Math.sin(nest.yaw) * back, y, z: nest.z + Math.cos(nest.yaw) * back };

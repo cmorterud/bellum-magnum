@@ -5,7 +5,10 @@ import type { MapDefinition } from "./map";
 import { addItem, editorDraft, editorDraftKey, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy, type EditorItem } from "./map-editor-model";
 import { applyModePatch, withLayoutPatch, type ModePatch } from "./map-layout-patch";
 import { railheadMap } from "./railhead-map";
-import { sawmillMap } from "./sawmill-map";
+import { sawmillMap, sawmillPlaces } from "./sawmill-map";
+import { aloft, armouryHeight } from "./map-armoury";
+import { groundHeight } from "./map";
+import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 const ok = (edit: ReturnType<typeof moveItem>): ModePatch => {
@@ -19,6 +22,35 @@ const sawmill = battleModes(sawmillMap, {})[0].map;
 const spring = battleModes(springOffensiveMap, {})[0].map;
 
 describe("map editor model", () => {
+  it("puts an MG nest on top of a blockhouse, and unticking brings it down", () => {
+    const b = sawmillPlaces.blockhouse, nest = find(sawmill, {}, "nests");
+    let draft = ok(moveItem(sawmill, {}, nest, b.x + 1, b.z + 1));
+    const inside = laidOut(sawmill, draft);
+    if ("error" in inside) throw Error(inside.error);
+    const low = inside.map.nests!.find((n) => n.id === nest.key)!;
+    draft = ok(setItem(sawmill, draft, find(sawmill, draft, "nests", nest.key), { onTop: true }));
+    expect(draft.nests!.move![nest.key]).toEqual({ x: b.x + 1, z: b.z + 1, onTop: true });
+    const roofed = laidOut(sawmill, draft);
+    if ("error" in roofed) throw Error(roofed.error);
+    const high = roofed.map.nests!.find((n) => n.id === nest.key)!;
+    expect(find(sawmill, draft, "nests", nest.key).onTop).toBe(true);
+    // The roof slab is over 3 m above the blockhouse floor.
+    expect(armouryHeight(high, roofed.map) - armouryHeight(low, inside.map)).toBeGreaterThan(3);
+    expect(aloft(high, roofed.map)).toBe(true);
+    expect(layoutChecks(sawmill, draft, roofed.map).some((r) => r.level === "warn" && /on a roof/.test(r.text))).toBe(true);
+    draft = ok(setItem(sawmill, draft, find(sawmill, draft, "nests", nest.key), { onTop: false }));
+    expect(draft.nests!.move![nest.key]).toEqual({ x: b.x + 1, z: b.z + 1 });
+    // On top over open ground stands on the ground, with a warning.
+    const placed = ok(addItem(sawmill, {}, "rifle", 0, 40, "blue"));
+    const open = ok(setItem(sawmill, placed, find(sawmill, placed, "weaponPickups", "rifle-1"), { onTop: true }));
+    expect(open.weaponPickups!.add![0].onTop).toBe(true);
+    const laid = laidOut(sawmill, open);
+    if ("error" in laid) throw Error(laid.error);
+    const rifle = laid.map.weaponPickups!.find((w) => w.id === "rifle-1")!;
+    expect(rifle.onTop).toBe(true);
+    expect(armouryHeight(rifle, laid.map)).toBeCloseTo(groundHeight(0, 40, laid.map), 1);
+    expect(layoutChecks(sawmill, open, laid.map).some((r) => r.level === "warn" && /no roof here/.test(r.text))).toBe(true);
+  });
   it("lists what the code's own layout has, with nothing added", () => {
     const items = editorItems(sawmill, {});
     expect(items.filter((i) => i.list === "flags")).toHaveLength(ctfLayout(sawmill)!.pickups.length);

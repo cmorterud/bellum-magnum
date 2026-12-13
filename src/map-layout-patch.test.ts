@@ -102,6 +102,9 @@ describe("applyModePatch", () => {
     expect(() => applyModePatch(railheadMap, { flags: { add: [{ id: first.id === "A" ? "B" : "A", x: 0, z: 0 }] } })).toThrow(/two flags/);
     expect(() => applyModePatch(railheadMap, { flags: { add: [{ id: "lower", x: 0, z: 0 }] } })).toThrow(/capital letter/);
     expect(() => applyModePatch(railheadMap, { flags: { remove: railheadMap.sectors.map((s) => s.id) } })).toThrow(/needs a flag/);
+    const sawmillCtf = battleModes(sawmillMap, {})[0].map, nest = sawmillCtf.nests![0];
+    expect(() => applyModePatch(sawmillCtf, { nests: { move: { [nest.id]: { onTop: "yes" as unknown as boolean } } } })).toThrow(/onTop must be true or false/);
+    expect(applyModePatch(sawmillCtf, { nests: { move: { [nest.id]: { onTop: true } } } }).nests![0].onTop).toBe(true);
   });
   it("adds and removes capture the flag stands", () => {
     const base = ctfMap(railheadMap), layout = ctfLayout(base)!;

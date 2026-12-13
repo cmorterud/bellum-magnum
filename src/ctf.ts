@@ -10,7 +10,7 @@ import { widenBy, widenedBy } from "./ypres-layout";
 import { dist, groundHeight, mantleLanding, playArea, type MapDefinition, type Vec } from "./map";
 import type { Command, Game, Soldier, Team, V3 } from "./simulation";
 import { behind } from "./bot-engage";
-import { isNest, perchGoal, pickupWaiting } from "./map-armoury";
+import { aloft, isNest, perchGoal, pickupWaiting } from "./map-armoury";
 import { seatAt, seatNames, type SeatName } from "./sidecar";
 import { factionFor, factions } from "./loadouts";
 
@@ -567,6 +567,9 @@ function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number
       if (gunner.team === team && free.includes(gunner)) keep(gunner, { kind: "man", nest: gun.owner });
       continue;
     }
+    // A nest up on a roof is left to players: bots don't climb to it yet.
+    const spot = g.map.nests?.[-100 - gun.owner];
+    if (spot && aloft(spot, g.map)) continue;
     const was = free.find((q) => previous.get(q.id)?.kind === "man" && previous.get(q.id)?.nest === gun.owner);
     const taker = was ?? nearestFree(free.filter((q) => raidGroup(g, q) >= 0), gun.seat, 1, armouryRoleRules.nestReach)[0];
     if (taker) keep(taker, { kind: "man", nest: gun.owner });
@@ -576,7 +579,7 @@ function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number
     // Whoever holds the spot's weapon already keeps the ridge.
     const holder = free.find((q) => q.weaponId === factions[factionFor(g.map, team)].scoped && q.equippedSlot !== "sidearm" && q.scavenged);
     if (holder) { keep(holder, { kind: "perch", pickup: spot.id }); continue; }
-    if (!pickupWaiting(g, spot)) continue;
+    if (!pickupWaiting(g, spot) || aloft(spot, g.map)) continue;
     const was = free.find((q) => previous.get(q.id)?.kind === "perch");
     const guards = free.filter((q) => raidGroup(g, q) < 0).sort((a, b) => b.teamIndex - a.teamIndex);
     const climber = was ?? guards[0];

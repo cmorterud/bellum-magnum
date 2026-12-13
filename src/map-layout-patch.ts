@@ -74,11 +74,13 @@ export interface ModePatch {
   // Where each side's tanks arrive; null puts them back beside the spawn.
   tankDepots?: Partial<Record<Team, PointPatch>> | null;
   motorcycles?: ListEdits<FacingPatch, FacingPatch & Point & { team: Team }>;
-  nests?: ListEdits<FacingPatch, Point & { id: string; yaw: number }>;
-  weaponPickups?: ListEdits<FacingPatch, Point & { id: string; team: Team; yaw: number }>;
+  // onTop: stands on the roof over its spot rather than the ground (src/map-armoury.ts).
+  nests?: ListEdits<FacingPatch & OnTop, Point & OnTop & { id: string; yaw: number }>;
+  weaponPickups?: ListEdits<FacingPatch & OnTop, Point & OnTop & { id: string; team: Team; yaw: number }>;
   // Cover boxes: add new ones, remove the map's own by id (cover kinds only).
   cover?: { add?: CoverPatch[]; remove?: string[] };
 }
+type OnTop = { onTop?: boolean };
 export interface LayoutPatch {
   version: 1;
   map: MapDefinition["id"];
@@ -131,8 +133,13 @@ function number(map: MapDefinition, value: unknown, what: string): number | unde
 const need = (map: MapDefinition, value: unknown, what: string): number => number(map, value, what) ?? fail(map, `${what} is missing`);
 const team = (map: MapDefinition, value: unknown, what: string): Team =>
   value === "blue" || value === "red" ? value : fail(map, `${what} side must be "blue" or "red"`);
-function moved<T extends Vec>(map: MapDefinition, at: T, patch: PointPatch & { yaw?: number; name?: string }, what: string): T {
-  const x = number(map, patch.x, `${what} x`), z = number(map, patch.z, `${what} z`);
+function onTop(map: MapDefinition, value: unknown, what: string): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") fail(map, `${what} onTop must be true or false`);
+  return value as boolean;
+}
+function moved<T extends Vec>(map: MapDefinition, at: T, patch: PointPatch & OnTop & { yaw?: number; name?: string }, what: string): T {
+  const x = number(map, patch.x, `${what} x`), z = number(map, patch.z, `${what} z`), top = onTop(map, patch.onTop, what);
   const yaw = number(map, patch.yaw, `${what} yaw`);
   if (patch.name !== undefined && (typeof patch.name !== "string" || !patch.name.trim())) fail(map, `${what} name is empty`);
   return {
@@ -141,6 +148,7 @@ function moved<T extends Vec>(map: MapDefinition, at: T, patch: PointPatch & { y
     ...(z !== undefined ? { z } : {}),
     ...(yaw !== undefined ? { yaw } : {}),
     ...(patch.name !== undefined ? { name: patch.name } : {}),
+    ...(top !== undefined ? { onTop: top } : {}),
   };
 }
 // One list's move, remove and add edits; `key` names an item ("B", or its place "0").
@@ -271,12 +279,13 @@ export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinit
     team: team(map, m.team, "sidecar shed"), x: need(map, m.x, "sidecar shed x"), z: need(map, m.z, "sidecar shed z"), yaw: number(map, m.yaw, "sidecar shed yaw") ?? 0,
   }));
   if (patch.nests) {
-    out.nests = edit(map, map.nests, patch.nests, "MG nest", (n) => n.id, (n) => ({ id: n.id, x: need(map, n.x, `MG nest ${n.id} x`), z: need(map, n.z, `MG nest ${n.id} z`), yaw: need(map, n.yaw, `MG nest ${n.id} yaw`) }));
+    out.nests = edit(map, map.nests, patch.nests, "MG nest", (n) => n.id, (n) => ({ id: n.id, x: need(map, n.x, `MG nest ${n.id} x`), z: need(map, n.z, `MG nest ${n.id} z`), yaw: need(map, n.yaw, `MG nest ${n.id} yaw`), ...(onTop(map, n.onTop, `MG nest ${n.id}`) ? { onTop: true } : {}) }));
     uniqueIds(map, out.nests!.map((n) => n.id), "MG nest");
   }
   if (patch.weaponPickups) {
     out.weaponPickups = edit(map, map.weaponPickups, patch.weaponPickups, "weapon", (w) => w.id, (w) => ({
       id: w.id, team: team(map, w.team, `weapon ${w.id}`), kind: "scoped" as const, x: need(map, w.x, `weapon ${w.id} x`), z: need(map, w.z, `weapon ${w.id} z`), yaw: need(map, w.yaw, `weapon ${w.id} yaw`),
+      ...(onTop(map, w.onTop, `weapon ${w.id}`) ? { onTop: true } : {}),
     }));
     uniqueIds(map, out.weaponPickups!.map((w) => w.id), "weapon");
   }
