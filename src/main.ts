@@ -91,6 +91,7 @@ import "./match-intro.css";
 import { ArtilleryMap, mapCallKey } from "./artillery-map";
 import { ArtilleryReadyWatch, artilleryReadiness, readyBanner, strikeBanner, type ArtilleryBanner } from "./artillery-prompt";
 import { Minimap } from "./minimap";
+import { BotDebugView } from "./bot-debug";
 import { frontLineAmmoShown, frontLineFlagShown, frontLineRules } from "./hud-preset";
 import { flagContains } from "./domination";
 import { Renderer } from "./rendering";
@@ -398,6 +399,8 @@ const bots = coopMode || params.get("bots") !== "0";
 const autoplay = !coopMode && params.has("autoplay");
 const demo = coopReview || (!coopMode && (params.has("demo") || autoplay));
 let coopClient: CoopClient | undefined;
+// ?botdebug=1 in a solo game: the bot debug map and decision log (src/bot-debug.ts).
+let botDebug: BotDebugView | undefined;
 // The squad leader moved the squad here after a round: this page joins its
 // seat on its own once the battlefield is built (followSquad).
 // &join=1 (Raise squad, or Join on the open squads list) goes straight into
@@ -2165,6 +2168,10 @@ const hudTargets = {
 const displayedHud: Partial<Record<keyof typeof hudTargets, string>> = {};
 function hud(now: number) {
   noteOpenBattle(now);
+  if (botDebug && !coopClient) {
+    const me = game.localPlayer, look = weaponAim(me).yaw;
+    botDebug.draw(game, { x: me.x + Math.sin(look) * 20, z: me.z - Math.cos(look) * 20 });
+  }
   // Build this tick's HUD markup first and touch the DOM only where it changed:
   // rewriting unchanged innerHTML every 50 ms reparses and relayouts it.
   const staged: Partial<Record<keyof typeof hudTargets, string>> = {};
@@ -2756,6 +2763,7 @@ function stepSimulation() {
   const eventStart = battlePerformance.begin();
   if (tallyReporter) { tallyReporter.observe(game.events); tallyReporter.tick(performance.now()); }
   for (const e of game.events) handle(e);
+  botDebug?.observe(game);
   battlePerformance.end("events",eventStart);
   const feedbackStart = battlePerformance.begin();
   battlefield.step(game);
@@ -3583,6 +3591,7 @@ try {
   // ?scatter=0 leaves out the near-camera ground scatter, for before/after looks and frame times.
   if (params.get("scatter") === "0") renderer.groundScatterOn = false;
   if (params.get("skyLife") === "0") renderer.skyLifeOn = false;
+  if (params.get("botdebug") === "1" && !coopClient) botDebug = new BotDebugView(document.body);
   // The co-op smoke check runs two clients on a software GPU. Keep the normal
   // input, network and HUD frame loop, with GPU submission covered by render review.
   if (coopSmoke || drawingOff) renderer.app.autoRender = false;

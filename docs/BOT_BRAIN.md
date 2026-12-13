@@ -77,3 +77,10 @@ npm run picture -- <map> [seconds] [seed] [teamSize]
 ```
 
 plays a seeded all-bot battle with the hive brain and prints each side's map (letters for its own ground, digits for the enemy's believed ground), how many living enemies it knows of and how far its beliefs are from the truth, the lanes, the commander's plan, and the bot work count.
+
+In the browser, `?botdebug=1` (solo games only) adds a panel at the left: a north-up map framed on the fight, with every soldier in his side's colour, a line to the man he is shooting at, the post the focused bot is making for, a ring on pinned (orange) and broken (violet) men, and on each flag the hive missions on it (A assault, F fix, H hold, R reserve) and any storm's stage. Under it, the card of the bot nearest the point 20 m ahead of you: mode, target, post, squad mission and his last 12 decisions (`src/bot-debug.ts`). The same log headless:
+
+```
+npx esbuild tools/bot-decisions.ts --bundle --platform=node --format=esm --outfile=/tmp/bot-decisions.mjs
+node /tmp/bot-decisions.mjs <map> <mode> <seconds> [seed] [--bots 3,40] [--every 30] [--level regular]
+```
