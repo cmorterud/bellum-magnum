@@ -44,8 +44,8 @@ test("small sides still mix roles, and the anti-tank kit fires through tank plat
  }
 });
 test("human machine gun repeats held fire; pistol requires a new press",()=>{
- const g=make(),p=g.players[0]; equipLoadout(p,"support");
- for(let i=0;i<12;i++)g.step({...idle(),fire:true}); expect(p.ammo).toBe(247);
+ const g=make(),p=g.players[0]; equipLoadout(p,"support"); const full=p.ammo;
+ for(let i=0;i<12;i++)g.step({...idle(),fire:true}); expect(p.ammo).toBe(full-3);
  switchWeapon(p,"sidearm",g.tick); for(let i=0;i<10;i++)g.step(idle());
  for(let i=0;i<30;i++)g.step({...idle(),fire:true}); expect(p.ammo).toBe(5);
 });

@@ -71,6 +71,7 @@ import { controlHints, type HintSituation } from "./control-hints";
 import { forwardMenuWheel } from "./menu-wheel";
 import { EscapePause } from "./escape-pause";
 import { sighted } from "./player-view";
+import { lmgBrace } from "./lmg-handling";
 import { spreadRingRadius } from "./spread-reticle";
 import { deploymentPoints } from "./deployment";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -1912,7 +1913,7 @@ function hud(now: number) {
   el("reticle").classList.toggle("hidden", sighted(p, game.tick, true) && !scoped(p) && !periscopeView);
   el("reticle").classList.toggle("melee-reach", !!meleeTarget);
   const ring = el("spread-ring"), ringRadius = paused || tacticalMap.open || renderer.deathView ? 0 :
-    Math.round(spreadRingRadius(p, game.tick, renderer.camera.camera!.fov, innerHeight, true));
+    Math.round(spreadRingRadius(p, game.tick, renderer.camera.camera!.fov, innerHeight, true, p.weapon === "machineGun" ? lmgBrace(p, game.map) : undefined));
   ring.classList.toggle("hidden", !ringRadius);
   if (ringRadius && ring.style.getPropertyValue("--r") !== `${ringRadius}px`) ring.style.setProperty("--r", `${ringRadius}px`);
   // Your side's score sits on the left in blue, the enemy's on the right in red.
