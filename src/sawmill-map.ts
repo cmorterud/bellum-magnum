@@ -35,13 +35,21 @@ export const sawmillPlaces = {
   spawn: { x: -110, z: 0 },
   knoll: { x: -91, z: 0 },
   blockhouse: { x: -94, z: 0 },
-  flag: { x: -83, z: 0 },
+  // The flag stands inside the blockhouse.
+  flag: { x: -94, z: 0 },
+  // A sandbag ring in front of the blockhouse door.
+  outpost: { x: -83, z: 0 },
   shed: { x: -93, z: 14 },
   // The motorcycle stands in front of its shed.
   vehicle: { x: -86, z: 14 },
   perch: { x: -42, z: -49 },
   mill: { x: -9, z: -15 },
 };
+// Rises on the valley floor, west half (x, z, radius, height): off the road,
+// the stream and the hides' track, each turned for the east half.
+export const sawmillRises: [number, number, number, number][] = [
+  [-67, -9, 9, 2.1], [-48, -15, 10, 2.6], [-58, 24, 8, 2.2], [-31, -23, 8, 2.3], [-36, 27, 9, 2.4], [-22, -5, 6, 1.7], [-75, 20, 6, 1.6],
+];
 // The valley road: blockhouse gate to the mill bridge in the middle and on.
 const roadWest: Vec[] = [{ x: -84, z: 2 }, { x: -70, z: 6 }, { x: -54, z: 11 }, { x: -38, z: 13 }, { x: -24, z: 12 }, { x: -12, z: 7 }];
 export const sawmillRoad: Vec[] = [...roadWest, { x: 0, z: 0 }, ...roadWest.map(turned).reverse()];
@@ -73,6 +81,12 @@ function shape(x: number, z: number) {
   let h = climb > 0 ? 13 * smooth(0, 30, climb) + 0.08 * climb : 0;
   // A gentle roll in the valley floor.
   h += 0.35 * Math.cos(x * 0.09) * Math.cos(z * 0.13) + 0.2 * Math.cos(x * 0.21 + z * 0.17);
+  // Grassy rises across the valley floor, high enough to hide a man.
+  for (const [mx, mz, r, height] of sawmillRises)
+    for (const k of [{ x: mx, z: mz }, turned({ x: mx, z: mz })]) {
+      const d = Math.hypot(x - k.x, z - k.z);
+      if (d < r) h += height * (1 - smooth(0, r, d));
+    }
   // Each side's knoll under its blockhouse.
   for (const k of [sawmillPlaces.knoll, turned(sawmillPlaces.knoll)])
     h += 1.7 * (1 - smooth(9, 19, Math.hypot(x - k.x, z - k.z)));
@@ -123,6 +137,13 @@ const map: MapDefinition = {
     drops: { blue: { name: "West blockhouse", ...sawmillPlaces.flag }, red: { name: "East blockhouse", ...turned(sawmillPlaces.flag) } },
   },
   ctfCaptureLimit: 3,
+  // Each hide holds its own side's scoped rifle, back 30 s after it is taken;
+  // the nest on the mill bridge has a machine gun either side can man.
+  weaponPickups: [
+    { id: "west-hide", team: "blue", kind: "scoped", yaw: Math.PI / 2, x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 },
+    { id: "east-hide", team: "red", kind: "scoped", yaw: -Math.PI / 2, ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 }) },
+  ],
+  nests: [{ id: "mill-bridge", x: 0, z: 0, yaw: 0 }],
   streams,
   streets: [{ width: 5, points: sawmillRoad }],
   spawn: { blue: { ...sawmillPlaces.spawn }, red: { ...turned(sawmillPlaces.spawn) } },
@@ -163,35 +184,49 @@ const both = (id: string, x: number, z: number, w: number, d: number, h: number,
   add("e-" + id, -x, -z, w, d, h, kind, extra);
 };
 
-// --- Blockhouses: a concrete box on the knoll, door toward the valley, a slab
-// roof soldiers can stand on behind its parapet, and a sandbag ring round the
-// flag stand in front. All base heights from the knoll's top.
+// --- Blockhouses: a concrete box on the knoll with the flag inside, a wide
+// door toward the valley and one to the spawn behind, a slab roof soldiers
+// can stand on behind its parapet, and a flight of steps up the north side.
+// A sandbag ring in front holds the approach. All heights from the knoll's top.
 {
-  const b = sawmillPlaces.blockhouse, W = 8, D = 9, H = 2.6, t = 0.5;
-  const floor = ground(b.x, b.z) - 0.05;
+  const b = sawmillPlaces.blockhouse, W = 8, D = 9, H = 3.2, t = 0.5, door = 2.85;
+  // The floor: a concrete plinth level with the highest ground inside, so
+  // the doors stay full height wherever the knoll's turf dips or swells.
+  let floor = -Infinity;
+  for (let dx = -W / 2; dx <= W / 2; dx += 0.5) for (let dz = -D / 2; dz <= D / 2; dz += 0.5) floor = Math.max(floor, ground(b.x + dx, b.z + dz));
+  floor += 0.02;
   const piece = (id: string, dx: number, dz: number, w: number, d: number, h: number, y = 0, kind: Box["kind"] = "concrete", extra: Partial<Box> = {}) =>
     both("blockhouse-" + id, b.x + dx, b.z + dz, w, d, h, kind, { baseY: floor + y, ...extra });
+  piece("plinth", 0, 0, W + 0.4, D + 0.4, 1.2, -1.2, "concrete", { walkable: true });
   // West wall (rear) with a door to the spawn; east wall (front) with a wide door.
-  piece("rear-n", -W / 2 + t / 2, -2.6, t, 3.8, H);
-  piece("rear-s", -W / 2 + t / 2, 2.6, t, 3.8, H);
-  piece("front-n", W / 2 - t / 2, -2.85, t, 3.3, H);
-  piece("front-s", W / 2 - t / 2, 2.85, t, 3.3, H);
-  piece("front-lintel", W / 2 - t / 2, 0, t, 2.4, 0.5, H - 0.5);
-  piece("rear-lintel", -W / 2 + t / 2, 0, t, 1.4, 0.5, H - 0.5);
+  piece("rear-n", -W / 2 + t / 2, -2.75, t, 3.5, H);
+  piece("rear-s", -W / 2 + t / 2, 2.75, t, 3.5, H);
+  piece("front-n", W / 2 - t / 2, -2.95, t, 3.1, H);
+  piece("front-s", W / 2 - t / 2, 2.95, t, 3.1, H);
+  piece("front-lintel", W / 2 - t / 2, 0, t, 2.8, H - door, door);
+  piece("rear-lintel", -W / 2 + t / 2, 0, t, 2, H - door, door);
   // Side walls with a firing slit each: a low wall, then the wall above the slit.
   for (const side of [-1, 1]) {
     piece(`side-${side}-low`, 0, side * (D / 2 - t / 2), W, t, 1.25);
-    piece(`side-${side}-high`, 0, side * (D / 2 - t / 2), W, t, 0.75, H - 0.75);
+    piece(`side-${side}-high`, 0, side * (D / 2 - t / 2), W, t, H - 1.85, 1.85);
     piece(`side-${side}-post-w`, -W / 2 + 1.2, side * (D / 2 - t / 2), 2.4, t, 0.6, 1.25);
     piece(`side-${side}-post-e`, W / 2 - 1.2, side * (D / 2 - t / 2), 2.4, t, 0.6, 1.25);
   }
+  const roof = H + 0.3;
   piece("roof", 0, 0, W, D, 0.3, H, "concrete", { walkable: true });
-  for (const side of [-1, 1]) piece(`parapet-${side}`, 0, side * (D / 2 - 0.2), W, 0.4, 0.7, H + 0.3);
-  piece("parapet-front", W / 2 - 0.2, 0, 0.4, D - 0.8, 0.7, H + 0.3);
-  // A ladder of sandbag steps up the north side to the roof.
-  for (let i = 0; i < 3; i++) piece(`step-${i}`, -W / 2 + 1.2 + i * 1.1, -D / 2 - 0.7, 1.1, 1.2, 0.85 * (i + 1), 0, "sandbag");
-  // The flag's sandbag ring: broken at front and rear.
-  const f = sawmillPlaces.flag;
+  piece("parapet-s", 0, D / 2 - 0.2, W, 0.4, 0.7, roof);
+  // The north parapet leaves a gap at its west end where the steps come up.
+  piece("parapet-n", 0.9, -D / 2 + 0.2, W - 1.8, 0.4, 0.7, roof);
+  piece("parapet-front", W / 2 - 0.2, 0, 0.4, D - 0.8, 0.7, roof);
+  // Steps up the north side, rising westward to the roof: low risers a man walks up.
+  const tread = 0.38, foot = ground(b.x + W / 2, b.z - D / 2 - 0.65) - floor;
+  const steps = Math.ceil((roof - foot) / 0.2), rise = (roof - foot) / steps, start = -2.4 + (steps - 1) * tread;
+  for (let i = 0; i < steps; i++)
+    piece(`step-${i}`, start - i * tread, -D / 2 - 0.65, tread + 0.02, 1.3, foot + rise * (i + 1) + 1, -1, "concrete", { walkable: true });
+  // A landing at the top, level with the roof, beside the parapet gap.
+  piece("landing", -W / 2 + 0.9, -D / 2 - 0.65, 1.8, 1.3, roof + 1, -1, "concrete", { walkable: true });
+  // The sandbag ring in front of the door: broken at front and rear.
+  const f = sawmillPlaces.outpost;
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + Math.PI / 10;
     if (Math.abs(Math.cos(a)) > 0.92) continue;
@@ -298,6 +333,11 @@ for (let i = 0, placed = 0; i < 400 && placed < 14; i++) {
 const nav = map.navigationPoints!;
 for (const p of sawmillRoad) nav.push({ ...p });
 for (const p of [...perchTrack, ...perchTrack.map(turned)]) nav.push({ ...p });
+// Round the hide's west wall to its open back, and in to the rifle.
+{
+  const h = sawmillPlaces.perch;
+  for (const [dx, dz] of [[-4.5, 1], [-4, -2], [0, -2.8], [0, 0]]) for (const p of [{ x: h.x + dx, z: h.z + dz }]) nav.push(p, turned(p));
+}
 for (const f of flags) for (let dx = -8; dx <= 8; dx += 2) for (let dz = -8; dz <= 8; dz += 2) nav.push({ x: f.x + dx, z: f.z + dz });
 for (let x = -6; x <= 6; x += 2) for (let z = -6; z <= 6; z += 2) nav.push({ x, z });
 return map;

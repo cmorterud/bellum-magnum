@@ -58,6 +58,8 @@ export interface DroppedWeapon {
   local: DropPoints;
   resting: boolean;
   quiet: number;
+  // A map's waiting weapon (src/map-armoury.ts): its spot, never cleared away.
+  pickup?: string;
 }
 export interface WeaponDropState { list: DroppedWeapon[]; sequence: number }
 export const createWeaponDrops = (): WeaponDropState => ({ list: [], sequence: 0 });
@@ -182,8 +184,8 @@ function spawn(g: Game, p: Soldier, weapon: WeaponState, toss: Toss, gentle: boo
   state.list.push(drop);
   // Past the cap, clear the oldest at rest first, else the oldest.
   while (state.list.length > weaponDropRules.max) {
-    const index = state.list.findIndex(d => d.resting);
-    state.list.splice(index >= 0 ? index : 0, 1);
+    const index = state.list.findIndex(d => d.resting && !d.pickup);
+    state.list.splice(index >= 0 ? index : state.list.findIndex(d => !d.pickup), 1);
   }
   return drop;
 }
