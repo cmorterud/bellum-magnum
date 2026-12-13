@@ -308,7 +308,9 @@ describe("period balance", () => {
       // Red holds the line: three defenders, the rest out of the fight.
       if (!blue && p.teamIndex > 2) Object.assign(p, { x: 45, z: -45, hp: 0, respawnAt: 1e9 });
     }
-    Object.assign(g.players[7], { weapon: "machineGun", ammo: 60, reserve: 240 });
+    // The gunner lies behind his gun on its bipod: held standing, a light
+    // machine gun wanders (src/lmg-rules.ts).
+    Object.assign(g.players[7], { weapon: "machineGun", ammo: 60, reserve: 240, prone: true, crouched: false });
     if (smoke)
       for (const x of [-6, 0, 6])
         g.smokeClouds.push({ id: x + 10, actor: 1, team: "blue", x, y: 1.2, z: 9, bornAt: -100, expiresAt: 900 });
