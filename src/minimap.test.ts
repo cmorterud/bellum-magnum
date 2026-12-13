@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { minimapPoint, minimapRadius } from "./minimap";
 
@@ -17,5 +18,11 @@ describe("heading-up minimap", () => {
     // Inside the frame, so it is never clipped away.
     expect(Math.hypot(dx, dz)).toBeLessThan(45);
     expect(Math.hypot(dx, dz)).toBeGreaterThan(40);
+  });
+  it("keeps the frame a clip-path surface, so the turning layer never costs the 3D view its own display layer", () => {
+    // Without it Verdun on an M3 waited ~14 ms a frame for the GPU (54 -> 42 FPS, PR 444 bisect).
+    const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
+    const rule = css.match(/#minimap \{[^}]*\}/)?.[0] ?? "";
+    expect(rule).toMatch(/clip-path:/);
   });
 });
