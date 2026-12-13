@@ -1,4 +1,5 @@
 import type { Game, Soldier, V3 } from "./simulation";
+import { senses } from "./simulation";
 import { gasRules, masked } from "./gas";
 import { botSightsReady } from "./hip-fire";
 
@@ -36,8 +37,11 @@ export function canNotice(g: Game, p: Soldier, q: Soldier) {
   const angle = Math.abs(angleDelta(p.yaw, Math.atan2(q.x - p.x, p.z - q.z)));
   // A close silhouette or recent nearby gunshot can draw attention outside the
   // forward view. A gas mask's eyepieces narrow that view.
+  // How wide he looks and how far a shot turns his head come from his
+  // side's level (BotSettings.view, shotNotice).
+  const sense = senses(g, p);
   return (
-    distance < 7 || angle < (masked(p, g.tick) ? gasRules.maskedView : 1.1) || (g.tick - q.lastShotAt < 20 && distance < 40)
+    distance < 7 || angle < (masked(p, g.tick) ? Math.min(gasRules.maskedView, sense.view) : sense.view) || (g.tick - q.lastShotAt < 20 && distance < sense.shotNotice)
   );
 }
 export function observeTarget(g: Game, p: Soldier, q: Soldier, aimY: number) {
