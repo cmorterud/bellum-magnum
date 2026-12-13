@@ -2,9 +2,10 @@
 
 One JSON file per battlefield, `<map id>.json`, written by the map editor.
 The map's code still builds the ground, trenches, rivers and buildings; a
-patch moves the objectives and adds cover on top (src/map-layout-patch.ts
-has the full format and its rules). Import a new file in `layoutPatches`
-there, or `map-layout-patch.test.ts` fails.
+patch moves, adds and removes objectives and cover on top
+(src/map-layout-patch.ts has the full format and its rules). Every
+battlefield has a file, most of them empty; a new battlefield's file is
+imported in `layoutPatches` there, or `map-layout-patch.test.ts` fails.
 
 ```json
 {
