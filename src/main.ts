@@ -84,6 +84,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { fortAcoustics } from "./fort-acoustics";
 import { withLayoutPatch } from "./map-layout-patch";
+import { editorDraft } from "./map-editor-model";
 import { battlefields } from "./battlefields";
 import { weaponProfiles } from "./weapons";
 import "./style.css";
@@ -509,19 +510,33 @@ const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsC
 const laidOut = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
 // The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
 const pageCoopMode: CoopMode = ctfMode ? "ctf" : laidOut !== chosenMap ? "domination" : "map";
-// With the battlefield's committed layout patch on top (src/map-layout-patch.ts).
-const map = withLayoutPatch(laidOut);
+// With the battlefield's committed layout patch on top (src/map-layout-patch.ts),
+// or with ?draft the map editor's draft kept in this browser (its Playtest):
+// never in co-op, and never on the record.
+const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, (() => { try { return localStorage; } catch { return undefined; } })()) : undefined;
+const map = (() => {
+  if (!editorPatches) return withLayoutPatch(laidOut);
+  try { return withLayoutPatch(laidOut, editorPatches); } catch (e) { console.warn("The editor draft doesn't fit this map; playing the game's layout", e); return withLayoutPatch(laidOut); }
+})();
+// A playtest says so, with the way back to the editor (the draft stays in this browser).
+if (editorPatches) {
+  const bar = document.createElement("div");
+  bar.className = "editor-playtest-bar";
+  bar.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:10000;padding:6px 14px;border-radius:6px;background:#152424e6;border:1px solid #efd07b;color:#edf0e7;font:600 13px Inter,Arial,sans-serif";
+  bar.innerHTML = `Playtesting your editor draft · <a style="color:#efd07b" href="${publicAsset("map-editor/")}#${chosenMap.id}">Back to the editor</a>`;
+  document.body.append(bar);
+}
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
 const training=map.id==="training"?new TrainingSession():undefined;
 // Battles that go on the record: single-player battles a person fights, not
 // training, co-op, demos or captures.
-const careerCounts = !training && !coopMode && !demo && !params.has("playtest");
+const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !editorPatches;
 // Co-op battles go on the service record too, but never advance The War.
 const serviceCounts = careerCounts || (coopMode && !training && !demo && !params.has("playtest"));
 // Battles that add to the War Office tally; co-op rooms report from the Worker.
-const tallyReports = !training && !coopMode && reportingAllowed({
+const tallyReports = !training && !coopMode && !editorPatches && reportingAllowed({
   endpoint: coopEndpoint, hostname: location.hostname, pathname: location.pathname, search: location.search, webdriver: navigator.webdriver === true,
 });
 // The briefing's War Office board; never in automated or review browsers.
