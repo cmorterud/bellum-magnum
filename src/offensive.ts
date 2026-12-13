@@ -125,10 +125,13 @@ export function phaseSpawn(map: MapDefinition, phase: number, team: Team): Vec {
   return map.spawn[team];
 }
 
+// How long a soldier waits to redeploy after falling: 3 s (was 5 s before
+// 2026-12-13). The death sequence (src/death-sequence.ts) fits inside it.
+export const redeployTicks = 90;
 // How long a soldier of this side waits to redeploy. The defender comes back
 // without limit, so in an attack it waits longer.
 export const respawnTicks = (g: Pick<Game, "map" | "offensive">, team: Team) =>
-  g.offensive && team === g.offensive.defender ? (g.map.offensive?.defenderRespawn ?? 5) * 30 : 150;
+  g.offensive && team === g.offensive.defender ? (g.map.offensive?.defenderRespawn ?? 5) * 30 : redeployTicks;
 
 // Flags each side holds: the score strip and the end of match line.
 function tally(g: Game) {
