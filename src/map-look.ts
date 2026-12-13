@@ -137,6 +137,16 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     grade: { brightness: 0, contrast: 1, saturation: 1.06, tint: "#f6fbff" },
     vignette: 0.18, exposure: 1.03, ambient: 2,
   },
+  // A clear Vosges morning: low sun over the eastern ridge, cool shade in the
+  // pines, haze filling the far end of the valley.
+  sawmill: {
+    sun: { color: "#fff0d8", intensity: 1.75, elevation: 34, azimuth: -60, shadowStrength: 0.7 },
+    sky: { zenith: "#5d8fc4", horizon: "#cdd9dc", ground: "#6f7a5e", clouds: 0.3, cloud: "#f5f6f2", glow: "#fff1d6" },
+    fog: { start: 80, end: 230 },
+    grade: { brightness: 0, contrast: 1.02, saturation: 1.05, tint: "#f8fbf4" },
+    vignette: 0.18, exposure: 1.03, ambient: 2, farClip: 240,
+    atmosphere: { fieldMist: 0.14, trenchMist: 0, fieldWidth: 200 },
+  },
   // Plain daylight for practice.
   // Dusk above a sea of cloud: a low sun warms the hull, the sky deepens overhead.
   zeppelin: {

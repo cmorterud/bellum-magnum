@@ -128,7 +128,7 @@ import { boundaryCountdown } from "./boundary";
 import { dugouts, signboards } from "./trench-dressing";
 import { lightAt } from "./night";
 import { flareRules } from "./flares";
-import { carriedFlag, ctfMap, ctfRules, supportsCtf } from "./ctf";
+import { carriedFlag, ctfMap, ctfOnly, ctfRules, supportsCtf } from "./ctf";
 import { CtfAnnouncer, ctfBrief, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip, modeChoice, type GameMode } from "./ctf-hud";
 import { gasAgent, gasMap, masked } from "./gas";
 import { artilleryTargetReason, requestArtillery } from "./artillery";
@@ -498,7 +498,7 @@ await prepareMap(chosenMap, params.has("loadTrace") ? { onSlowStep: (stage, ms) 
 // ?mode=domination plain domination on a map that plans an attack
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
 // plans one, else domination.
-const ctfMode = params.get("mode") === "ctf" && supportsCtf(chosenMap);
+const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
 const map = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
 // The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
 const pageCoopMode: CoopMode = ctfMode ? "ctf" : map !== chosenMap ? "domination" : "map";
@@ -1420,6 +1420,7 @@ function musterKitName(kit: Loadout | null | undefined) {
 // The modes a battlefield plays in co-op, its own first (src/ctf-hud.ts modeChoice offers the same).
 function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
   const battlefield = coopMapFor(mapId)!;
+  if (ctfOnly(battlefield)) return [{ id: "map" as const, label: "Capture the flag" }];
   return [{ id: "map" as const, label: battlefield.offensive ? "Attack and defend" : "Domination" },
     ...(battlefield.offensive ? [{ id: "domination" as const, label: "Domination" }] : []),
     ...(supportsCtf(battlefield) ? [{ id: "ctf" as const, label: "Capture the flag" }] : [])];
@@ -3303,7 +3304,7 @@ try {
       return {building:target.id,relit:renderer.roomRelights,x:target.x,z:target.z,y:target.baseY,w:target.w,d:target.d,walls:walls.map(o=>({id:o.id,stage:o.stage,x:o.original.x,z:o.original.z}))};
     },
     survey:(firstPerson:boolean,detail?:string)=>{
-      const poses:Record<string,[number,number,number,number]>={training:[0,66,0,47],industrial:[-18,3,0,0],trenches:[-10,-16,8,-8],"night-raid":[-10,-16,8,-8],verdun:[-10,-18,8,0],"spring-offensive":[-30,-4,0,0],gallipoli:[-80,0,-40,8],village:[-40,-30,10,-10],headland:[-35,-4,5,-9],railhead:[-20.5,-20.5,4,4],"fort-vaux":[-6.4,5.6,5,-3]};
+      const poses:Record<string,[number,number,number,number]>={training:[0,66,0,47],industrial:[-18,3,0,0],trenches:[-10,-16,8,-8],"night-raid":[-10,-16,8,-8],verdun:[-10,-18,8,0],"spring-offensive":[-30,-4,0,0],gallipoli:[-80,0,-40,8],village:[-40,-30,10,-10],headland:[-35,-4,5,-9],sawmill:[-74,-4,20,6],railhead:[-20.5,-20.5,4,4],"fort-vaux":[-6.4,5.6,5,-3]};
       const villageDetails:Record<string,[number,number,number,number]>={school:[-40,52,-54,66],inn:[62,4,76,16],street:[-36,-4,-6,8],"manor-room":[-73.3,-46.4,-76.8,-49.6]};
       const fortDetails:Record<string,[number,number,number,number]>={cistern:poses["fort-vaux"],barracks:[-35.4,2,-23,-1],casemate:[34.5,1,23,-1],yard:[-6,19,7,18]};
       if (map.fort) {
@@ -3343,7 +3344,10 @@ try {
       if(map.id==="verdun"){if(trenchDetails["trench-dugout"])verdunDetails["trench-dugout"]=trenchDetails["trench-dugout"];if(trenchDetails["trench-sign"])verdunDetails["trench-sign"]=trenchDetails["trench-sign"];}
       // Gallipoli: up from the beach, across the Nek and Lone Pine, along Monash Valley and down from the summit.
       const gallipoliDetails:Record<string,[number,number,number,number]>={beach:[-84,-24,-20,-30],"north-lane":[-70,-50,10,-40],"south-lane":[-70,40,10,42],monash:[-21,30,-21,-20],nek:[-12,-42,30,-42],"lone-pine":[-14,42,30,42],summit:[70,-38,-60,10],"pine-roofs":[13,53,15,22],pier:[-82,16,-120,-4]};
-      const view = detail ? (map.fort ? fortDetails[detail] : map.sky ? zeppelinDetails[detail] : map.id === "village" ? villageDetails[detail] : map.id === "verdun" ? verdunDetails[detail] : map.id === "gallipoli" ? gallipoliDetails[detail] : trenchGround(map) ? trenchDetails[detail] : undefined) : map.sky ? zeppelinDetails.keel : poses[map.id];
+      // Sawmill Valley: from Blue's hide over the valley, across the mill bridge,
+      // into Blue's blockhouse and its flag ring, along the stream and from the east knoll back west.
+      const sawmillDetails:Record<string,[number,number,number,number]>={perch:[-42,-50,10,10],bridge:[-14,10,10,-8],blockhouse:[-74,6,-94,0],stream:[16,-30,-4,18],east:[74,4,-20,-6],shed:[-82,8,-93,14]};
+      const view = detail ? (map.id === "sawmill" ? sawmillDetails[detail] : map.fort ? fortDetails[detail] : map.sky ? zeppelinDetails[detail] : map.id === "village" ? villageDetails[detail] : map.id === "verdun" ? verdunDetails[detail] : map.id === "gallipoli" ? gallipoliDetails[detail] : trenchGround(map) ? trenchDetails[detail] : undefined) : map.sky ? zeppelinDetails.keel : poses[map.id];
       if (!view) throw Error("Unknown review viewpoint");
       const [x,z,tx,tz]=view,p=game.localPlayer,deck=map.sky?view[4]:undefined;
       const floor=(x:number,z:number)=>deck===undefined?groundHeight(x,z,game.map):supportHeight(x,z,game.map,deck+.23,.45);
@@ -3443,7 +3447,7 @@ try {
     coopMode ? `${map.name} · co-op` : map.id !== "industrial" ? map.name : "Bellum Magnum",
     (coopMode ? `Two to four players fight side by side, each from their own desktop browser; more can join while a round runs. See Controls for “Hold the line!” and “On me.” ` : "") + (training
       ? "Meet the training sergeant and follow the gold markers through ten field exercises. Walk the camp road between stations. Choose Free practice in the Training menu to explore the camp with your own kit."
-      : ctfMode
+      : ctfMode && !ctfOnly(map)
       ? `Capture the flag across the trench lines. Raid any of the enemy's three flags, carry it back to your support trench and defend your own. ${teamSize} soldiers per team · first to ${ctfRules.captureLimit} captures or eight minutes.${map.night ? " After dark you see about fifteen meters." : ""}`
       : map.id === "verdun"
       ? `Verdun, 23 June 1916. Under a phosgene barrage, Imperial Germany pushes west through the shattered woods from Fort Douaumont toward Fort Souville. ${map.offensive ? `Germany storms the French forward positions (the Thiaumont work and the Quatre Cheminées shelter), then the Fleury battle zone (the village, the Poudrière and Chapitre Wood), then the Souville rear (the Sainte-Fine crossroads and the fort's glacis). ${teamSize} soldiers per team · attack and defend in three phases · Germany attacks against the clock.` : `Seven flags through the whole wood, from the glacis of Fort Souville in the French rear, through Fleury, Chapitre Wood and the Thiaumont work, to Caillette Wood in the German rear. ${teamSize} soldiers per team · seven-flag domination · first to 300 or eight minutes.`}`
@@ -3451,6 +3455,8 @@ try {
       ? `21 March 1918. Imperial Germany comes out of the morning fog against Britain's defence in depth. ${map.offensive ? `Germany storms the forward zone's redoubts (the chalk quarry, the Hill Redoubt and the sunken lane), then the battle zone (the brickworks, the ruined village and the windmill crossroads), then the rear zone behind the switch line (the keep, brigade HQ and the railhead). ${teamSize} soldiers per team · attack and defend in three phases · Germany attacks against the clock.` : `Nine flags across the whole depth of the field: Britain's rear zone (the keep, brigade HQ and the railhead), the battle zone (the brickworks, the ruined village and the windmill crossroads) and the forward redoubts in front of the German jump-off trench (the chalk quarry, the Hill Redoubt and the sunken lane). ${teamSize} soldiers per team · nine-flag domination · first to 300 or eight minutes.`}`
       : map.id === "gallipoli"
       ? `Anzac, August 1915. Australian and New Zealand troops come up from the beach through the scrub gullies; the Ottoman army holds the ridge above them and the summit behind it. Take Table Top and Owen's Gully, storm the trenches at the Nek and Lone Pine, then climb to Scrubby Knoll and Chunuk Bair. Cliffs too steep to climb funnel the attack into the gullies and spurs. No gas and no tanks on this front. ${teamSize} soldiers per team · ${map.offensive ? "attack and defend in three phases · ANZAC attacks against the clock" : "six-flag domination · first to 300 or eight minutes"}.`
+      : map.id === "sawmill"
+      ? `The Vosges, 1915. French chasseurs and German mountain troops hold a blockhouse at each end of a narrow valley. Take the enemy's flag from their blockhouse and bring it home to your own; the bridge in the middle is the quick way across. ${teamSize} soldiers per team · first to ${map.ctfCaptureLimit ?? ctfRules.captureLimit} captures or eight minutes · no artillery.`
       : map.id === "headland"
       ? `France pushes out along the headland from the mainland road; Imperial Germany holds the lighthouse on the tip. Take the park, the fountain square and the walled green. Low garden walls and street cover break up the approaches; shellfire clears a path through them. ${teamSize} soldiers per team · three-flag domination · first to 300 or eight minutes.`
       : map.sky

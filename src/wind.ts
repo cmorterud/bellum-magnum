@@ -30,6 +30,8 @@ const settings: Record<MapDefinition["id"], { strength: number; gust: number; to
   gallipoli: { strength: 0.58, gust: 0.42, toward: 95 },
   // An exposed headland: the strongest wind in the game.
   headland: { strength: 0.75, gust: 0.5, toward: 80 },
+  // A mountain valley: the breeze runs along it, gusting through the pines.
+  sawmill: { strength: 0.45, gust: 0.38, toward: 90 },
   village: { strength: 0.4, gust: 0.3, toward: 58 },
   industrial: { strength: 0.32, gust: 0.26, toward: 135 },
   training: { strength: 0.36, gust: 0.24, toward: 70 },

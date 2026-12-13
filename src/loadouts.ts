@@ -39,7 +39,7 @@ export function factionFor(map: {id:string}, team: "blue"|"red"): FactionId {
   const override = factionOverride[team];
   if (override) return override;
   if (map.id === "gallipoli") return team === "blue" ? "anzac" : "ottoman";
-  return map.id === "industrial" ? team === "blue" ? "trainingBlue" : "trainingRed" : team === "red" ? "german" : map.id === "verdun" || map.id === "headland" || map.id === "fort-vaux" || map.id === "zeppelin" ? "french" : "british";
+  return map.id === "industrial" ? team === "blue" ? "trainingBlue" : "trainingRed" : team === "red" ? "german" : map.id === "verdun" || map.id === "headland" || map.id === "sawmill" || map.id === "fort-vaux" || map.id === "zeppelin" ? "french" : "british";
 }
 // How a side's bots split across the roles. Most carry the plain service
 // rifle; the rest are spread through the roster so every squad has a mix:

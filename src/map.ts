@@ -230,7 +230,7 @@ export interface OffensivePlan {
 }
 
 export interface MapDefinition {
-  id: "industrial" | "trenches" | "night-raid" | "village" | "verdun" | "headland" | "training" | "fort-vaux" | "zeppelin" | "spring-offensive" | "gallipoli" | "railhead";
+  id: "industrial" | "trenches" | "night-raid" | "village" | "verdun" | "headland" | "training" | "fort-vaux" | "zeppelin" | "spring-offensive" | "gallipoli" | "sawmill" | "railhead";
   // A night map (src/night.ts): an unlit soldier is seen only within `sight`
   // metres. Light from lamps, flares and bursts restores the usual range.
   night?: { sight: number };
@@ -266,6 +266,12 @@ export interface MapDefinition {
     pickups: (Vec & { id: string; team: "blue" | "red"; name: string })[];
     drops: Record<"blue" | "red", Vec & { name: string }>;
   };
+  // Captures that win a capture the flag match here, when not ctfRules.captureLimit.
+  ctfCaptureLimit?: number;
+  // Shallow streams soldiers wade (src/streams.ts): water stands in the
+  // channel the map cut along `points`, except within `gap` metres of the
+  // map's centre where a bridge carries the ground over it.
+  streams?: { points: Vec[]; gap?: number }[];
   artillery?: false;
   // One side's artillery is its warships offshore (src/naval-gunfire.ts):
   // their guns fire from these points and cannot reach dead ground.

@@ -42,6 +42,7 @@ import { BillboardBuffer } from "./billboards";
 import { GasView } from "./gas-view";
 import { maskProgress } from "./gas";
 import { maskKindFor } from "./gas-mask-look";
+import { streamRibbons } from "./streams";
 import { craterPonds, noMansLandDebris, wireBeltGeometry, type WireCache } from "./no-mans-land";
 import { clearOfMebus, germanConcrete, germanLineBoxes } from "./german-line";
 import { dugoutBoxes, dugouts, paradosBags, revetmentPixels, scalingLadders, revetmentStyle, signboards, trenchProps, type RevetmentStyle } from "./trench-dressing";
@@ -971,6 +972,7 @@ export class Renderer implements CollisionWorld {
     }
     if (map.coast) { this.buildCoast(); yield "coast"; }
     if (map.canal) { this.buildCanal(); yield "canal"; }
+    if (map.streams) { this.buildStreams(); yield "streams"; }
     if (map.boundary) { this.buildBoundaryWire(); yield "boundary"; }
     if (map.backdrop) {
       this.buildBackdrop();
@@ -3043,6 +3045,17 @@ export class Renderer implements CollisionWorld {
     root.addComponent("render", { meshInstances: instances });
   }
   // Crater ponds and trench sumps use the same muted water as the old puddles.
+  // Shallow streams (src/streams.ts): the water surface as a ribbon in each channel.
+  private buildStreams() {
+    const { positions, indices } = streamRibbons(this.map);
+    if (!indices.length) return;
+    const root = this.joint("streams", this.mapRoot), mesh = new pc.Mesh(this.app.graphicsDevice);
+    mesh.setPositions(positions);
+    mesh.setNormals(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)));
+    mesh.setIndices(indices);
+    mesh.update(pc.PRIMITIVE_TRIANGLES);
+    root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, this.sumpWater(), root)], castShadows: false });
+  }
   private sumpWater() {
     let material = this.materials.get("shallow muddy water");
     if (!material) {

@@ -62,6 +62,8 @@ export const mapAircraft: Partial<Record<MapId, { types: AircraftType[]; every: 
   gallipoli: { types: [be2c], every: 120, first: 40 },
   village: { types: [re8, albatros], every: 95, first: 35 },
   headland: { types: [nieuport, albatros], every: 100, first: 40 },
+  // The Vosges, 1915: Nieuport scouts and the Fokker monoplane up the valley.
+  sawmill: { types: [nieuport, eindecker], every: 110, first: 45 },
   training: { types: [avro], every: 110, first: 20 },
 };
 

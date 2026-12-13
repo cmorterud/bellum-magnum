@@ -4,7 +4,7 @@
 // game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
 import { soldierName } from "./soldier-names";
-import { carriedFlag, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
+import { carriedFlag, ctfLayout, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
 import { dist, type MapDefinition } from "./map";
 import type { Event, Game, Soldier, Team, V3 } from "./simulation";
 import { hue, ownThenEnemy } from "./team-colors";
@@ -18,6 +18,8 @@ const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 // plans one (src/offensive.ts), domination, and capture the flag where laid out.
 export type GameMode = "offensive" | "domination" | "ctf";
 export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchParams) {
+  // A battlefield laid out for capture the flag alone offers nothing else.
+  if (ctfOnly(map)) return "";
   const modes: [GameMode, string, string][] = [];
   if (map.offensive) modes.push(["offensive", "Attack and defend", map.offensive.phases.length > 1 ? `${map.offensive.phases.length} phases in order · against the clock` : "One line to take · against the clock"]);
   if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold flags to score"]);
@@ -35,6 +37,12 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
 }
 
 export function ctfBrief(g: Pick<Game, "map">) {
+  const layout = ctfLayout(g.map), limit = g.map.ctfCaptureLimit ?? ctfRules.captureLimit;
+  // One flag a side, standing at home: the capture is at your own stand.
+  if (layout && layout.pickups.length === 2) {
+    const [a, b] = layout.pickups;
+    return `Each side has one flag, standing in its blockhouse. Take the enemy's flag and carry it home to your own stand. Each capture scores one; first to ${limit} wins, or the higher score after eight minutes. Tied at full time, the next capture wins. A carrier holds the flag high in both hands and cannot fire, throw or sprint, so stay close to your own carriers and escort them home; you can ride home on the back of your side's motorcycle. The flag falls where its carrier dies. Touch your own dropped flag to return it, or it goes home after ${ctfRules.returnTicks / 30} seconds. A captured flag is back on its stand ${ctfRules.restockTicks / 30} seconds later. ${escape(teamName(g, a.team))}'s flag is ${a.id}, ${escape(teamName(g, b.team))}'s ${b.id}.`;
+  }
   return `Cross no-man's land, take an enemy flag from any of its three pickup points and carry it back to your own drop point in the support trench. Each capture scores one; first to ${ctfRules.captureLimit} wins, or the higher score after eight minutes. Tied at full time, the next capture wins. A carrier holds the flag high in both hands and cannot fire, throw or sprint, so stay close to your own carriers and escort them home; you can still mantle with it. The flag falls where its carrier dies. Touch your own dropped flag to return it, or it goes home after ${ctfRules.returnTicks / 30} seconds; a teammate can pick up a dropped enemy flag. An emptied pickup point restocks ${ctfRules.restockTicks / 30} seconds after a capture. With two minutes left, or once a side has four captures, each side gets a limited pool of reinforcements; a side with nobody standing and none left loses. ${escape(teamName(g, "blue"))} flags are A–C, ${escape(teamName(g, "red"))} flags D–F.`;
 }
 
@@ -64,7 +72,7 @@ export const flagLabelHeight = { home: 5.2, carried: 3.9 };
 // what to do in it, coloured as the flags are.
 export function ctfDeployLine(g: Game) {
   const own = hue(g, g.localPlayer.team), enemy = own === "blue" ? "red" : "blue";
-  return `<em class="mode-line"><b>⚑ CAPTURE THE FLAG</b> Take a <i class="${enemy}">⚑ ${enemy === "red" ? "red" : "blue"} flag</i>, carry it to your <i class="${own}">DROP</i> point · Guard your <i class="${own}">⚑ ${own === "blue" ? "blue" : "red"} flags</i> · First to ${g.scoreLimit ?? ctfRules.captureLimit}</em>`;
+  return `<em class="mode-line"><b>⚑ CAPTURE THE FLAG</b> Take a <i class="${enemy}">⚑ ${enemy === "red" ? "red" : "blue"} flag</i>, carry it to your <i class="${own}">DROP</i> point · Guard your <i class="${own}">⚑ ${own === "blue" ? "blue" : "red"} flag${g.ctf && g.ctf.flags.length > 2 ? "s" : ""}</i> · First to ${g.scoreLimit ?? ctfRules.captureLimit}</em>`;
 }
 
 // Screen labels: stands with a flag on them, your drop point, every carrier and

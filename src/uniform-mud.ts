@@ -17,6 +17,8 @@ export const mudLooks: Partial<Record<MapDefinition["id"], { seconds: number; co
   gallipoli: { seconds: 380, color: "#9a8764" },
   village: { seconds: 420, color: "#64553f" },
   headland: { seconds: 460, color: "#6b6150" },
+  // Dry valley turf and sawdust; the stream wets boots and puttees.
+  sawmill: { seconds: 440, color: "#5f553f" },
   training: { seconds: 360, color: "#665640" },
   // Plaster dust in the galleries.
   "fort-vaux": { seconds: 500, color: "#8a8577" },

@@ -43,7 +43,8 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 // Names only: src/coop/maps.ts loads the maps themselves.
 export const coopMapNames = {
   "fort-vaux": "Fort Vaux", zeppelin: "Zeppelin", trenches: "Ypres", "night-raid": "Ypres at night", village: "Nimy, Mons 1914",
-  verdun: "Verdun sector", "spring-offensive": "Spring Offensive", gallipoli: "Gallipoli", headland: "Lighthouse point", railhead: "Railhead",
+  verdun: "Verdun sector", "spring-offensive": "Spring Offensive", gallipoli: "Gallipoli", headland: "Lighthouse point",
+  sawmill: "Sawmill Valley", railhead: "Railhead",
 } as const;
 export type CoopMapId = keyof typeof coopMapNames;
 export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
