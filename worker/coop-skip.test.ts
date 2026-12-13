@@ -9,18 +9,18 @@ const socket = (): FakeSocket => ({ readyState: WebSocket.OPEN, bufferedAmount: 
   send(text) { this.sent.push(text); }, close() { this.closed = true; } });
 
 it("skips a backed-up player's stale snapshots, then resumes with every copy and the events missed", async () => {
-  const { FortVauxRoom } = await import("../../worker/coop");
-  const { CoopRoom } = await import("./room");
-  const { loadCoopMap } = await import("./maps");
-  const { coopSetup, ReceivedCopies } = await import("./protocol");
-  const { InputRate } = await import("./input-rate");
+  const { FortVauxRoom } = await import("./coop");
+  const { CoopRoom } = await import("../src/coop/room");
+  const { loadCoopMap } = await import("../src/coop/maps");
+  const { coopSetup, ReceivedCopies } = await import("../src/coop/protocol");
+  const { InputRate } = await import("../src/coop/input-rate");
   const setup = coopSetup("fort-vaux", true, false);
   const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map));
   const host = socket(), guest = socket();
   const ctx = { id: { toString: () => "test" }, getWebSockets: () => [], storage: {} };
   const object = new FortVauxRoom(ctx as never, {} as never) as unknown as Record<string, unknown> & { publish(room: unknown): void };
   const claim = (seat: number) => ({ seat, kit: "rifleman", lobbyUntil: 0, token: `t${seat}`, setup });
-  Object.assign(object, { room, round: 1, sessions: [host, guest].map((s, seat) => ({ claim: claim(seat), rate: new InputRate(), socket: s })) });
+  Object.assign(object, { room, round: 1, sessions: [host, guest].map((s, seat) => ({ claim: claim(seat), rate: new InputRate(0), socket: s })) });
   const tick = () => { room.step(0); object.publish(room); };
 
   const guestCopies = new ReceivedCopies();
