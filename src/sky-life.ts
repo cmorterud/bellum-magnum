@@ -64,6 +64,8 @@ export const mapAircraft: Partial<Record<MapId, { types: AircraftType[]; every: 
   headland: { types: [nieuport, albatros], every: 100, first: 40 },
   // The Vosges, 1915: Nieuport scouts and the Fokker monoplane up the valley.
   sawmill: { types: [nieuport, eindecker], every: 110, first: 45 },
+  // Bapaume, March 1918: contact patrols and Halberstadts over the yard.
+  railhead: { types: [re8, halberstadt], every: 90, first: 30 },
   training: { types: [avro], every: 110, first: 20 },
 };
 
@@ -178,7 +180,7 @@ export const crowRules = {
 };
 
 // Maps where crows feed: daylight fields. Not at night, not in the fort or the sky.
-export const hasCrows = (map: Pick<MapDefinition, "id" | "night" | "fort" | "sky">) => !map.night && !map.fort && !map.sky && map.id !== "industrial";
+export const hasCrows = (map: Pick<MapDefinition, "id" | "night" | "fort" | "sky">) => !map.night && !map.fort && !map.sky && map.id !== "industrial" && map.id !== "railhead";
 
 export type Roost = { x: number; z: number; seed: number };
 export type RoostState = { flushedAt: number; landsAt: number; from: { x: number; z: number } };

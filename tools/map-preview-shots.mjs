@@ -15,6 +15,7 @@ export const previewShots={
  'night-raid':{view:'third',ticks:540,survey:'trench-dugout'},
  gallipoli:{view:'third',ticks:600,survey:'summit'},
  headland:{view:'third',ticks:540},
+ railhead:{view:'third',ticks:420,survey:true},
  // From the west knoll down the valley to the sawmill and the far blockhouse.
  sawmill:{view:'third',ticks:300,survey:true},
  village:{view:'third',ticks:540,survey:'street'},

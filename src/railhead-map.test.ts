@@ -1,0 +1,111 @@
+import { expect, it } from "vitest";
+import { railheadMap, railheadRules } from "./railhead-map";
+import { railheadDrawsBox, railheadYard } from "./railhead-yard";
+import { blocked, groundHeight } from "./map";
+import { ctfMap, supportsCtf } from "./ctf";
+import { battleModes } from "./battlefields";
+import { coopMapIds } from "./coop/protocol";
+import { loadCoopBattle } from "./coop/maps";
+import { Game, TestCollision, pathfind, botCommand, idle } from "./simulation";
+import { createReinforcements } from "./reinforcements";
+
+const scene = (bots = false, teamSize?: number, map = railheadMap, duration = 3600) =>
+  new Game(new TestCollision(map), bots, duration, 12345, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
+
+it("is a tiny 6v6 Britain v Germany domination yard, 16 a side at most", () => {
+  const g = scene(true);
+  expect(g.players).toHaveLength(12);
+  expect(g.scoring).toBe("domination");
+  expect(g.sectors.map((s) => s.id)).toEqual(["A", "B", "C"]);
+  expect(new Set(g.players.map((p) => p.faction))).toEqual(new Set(["british", "german"]));
+  expect(railheadMap.maxTeamSize).toBe(16);
+  expect(railheadMap.playArea).toEqual({ width: 44, depth: 44 });
+  expect(railheadMap.artillery).toBe(false);
+  expect(scene(true, 16).players).toHaveLength(32);
+});
+
+it("spawns every soldier clear, inside the walls, up to 16 a side", () => {
+  for (const size of [6, 16]) {
+    const g = scene(true, size);
+    for (const p of g.players) {
+      expect(blocked(p.x, p.z, 0.4, g.map), JSON.stringify([p.team, p.x, p.z])).toBe(false);
+      expect(Math.abs(p.x)).toBeLessThan(railheadRules.yard / 2 - 0.4);
+      expect(Math.abs(p.z)).toBeLessThan(railheadRules.yard / 2 - 0.4);
+    }
+  }
+  for (const flag of railheadMap.sectors) expect(blocked(flag.x, flag.z, 0.6, railheadMap)).toBe(false);
+});
+
+it("is point-symmetric: every piece has its twin turned half round", () => {
+  const pieces = railheadMap.boxes.filter((b) => b.id!.endsWith("-west"));
+  expect(pieces.length).toBeGreaterThan(20);
+  for (const b of pieces) {
+    const twin = railheadMap.boxes.find((q) => q.id === b.id!.replace(/-west$/, "-east"))!;
+    expect(twin, b.id).toBeDefined();
+    expect([twin.x + 0, twin.z + 0, twin.w, twin.d, twin.h, twin.kind]).toEqual([0 - b.x, 0 - b.z, b.w, b.d, b.h, b.kind].map((v) => v === 0 ? 0 : v));
+  }
+  const [blue, red] = [railheadMap.spawn.blue, railheadMap.spawn.red];
+  expect([red.x, red.z]).toEqual([-blue.x, -blue.z]);
+  const [a, , c] = railheadMap.sectors;
+  expect([c.x, c.z]).toEqual([-a.x, -a.z]);
+});
+
+it("walks from both spawns to every flag", () => {
+  for (const team of ["blue", "red"] as const) for (const flag of railheadMap.sectors) {
+    const g = scene(), p = g.players[0], start = railheadMap.spawn[team];
+    Object.assign(p, { ...start, y: groundHeight(start.x, start.z, g.map), protectedUntil: Infinity });
+    const path = pathfind(p, { ...flag, y: groundHeight(flag.x, flag.z, g.map) }, g.map);
+    expect(path.length, `${team} to ${flag.id}`).toBeGreaterThan(0);
+    let i = 0;
+    for (let tick = 0; tick < 900 && i < path.length; tick++) {
+      const next = path[i], dx = next.x - p.x, dz = next.z - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.45) { i++; continue; }
+      g.step({ ...idle(), x: dx / Math.max(1, d), z: dz / Math.max(1, d), sprint: true });
+    }
+    expect(i, `${team} to ${flag.id}`).toBe(path.length);
+    // A sprint across the whole yard takes seconds, not tens of seconds.
+    expect(g.tick / 30).toBeLessThan(12);
+  }
+});
+
+it("keeps the yard closed: the walls stop a soldier at the edge", () => {
+  const g = scene(), p = g.players[0];
+  Object.assign(p, { x: -10, z: 18, y: groundHeight(-10, 18, g.map), protectedUntil: Infinity });
+  for (let i = 0; i < 300; i++) g.step({ ...idle(), z: 1, sprint: true });
+  expect(p.z).toBeLessThan(railheadRules.yard / 2);
+});
+
+it("plays capture the flag and co-op, and gives the final phase four lives a man", () => {
+  expect(supportsCtf(railheadMap)).toBe(true);
+  expect(battleModes(railheadMap).map((m) => m.id)).toEqual(["default", "ctf"]);
+  const ctf = scene(true, undefined, ctfMap(railheadMap));
+  expect(ctf.ctf?.flags).toHaveLength(6);
+  expect(coopMapIds).toContain("railhead");
+  expect(createReinforcements(scene(true)).pool).toEqual({ blue: 24, red: 24 });
+});
+
+it("loads in the co-op room in both modes", async () => {
+  expect((await loadCoopBattle("railhead", "map")).map).toBe(railheadMap);
+  expect((await loadCoopBattle("railhead", "ctf")).mode).toBe("ctf");
+});
+
+it("fights at once: a minute of bots brings shots and deaths on both sides", () => {
+  const g = scene(true, undefined, railheadMap, 60 * 30);
+  const dead = { blue: 0, red: 0 };
+  while (g.phase === "playing") {
+    g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
+    for (const e of g.events) if (e.type === "death") dead[g.players[e.actor].team]++;
+  }
+  expect(dead.blue).toBeGreaterThan(2);
+  expect(dead.red).toBeGreaterThan(2);
+});
+
+it("draws every wagon, store and wall it hides from the plain box renderer", () => {
+  const hidden = railheadMap.boxes.filter((b) => railheadDrawsBox(railheadMap, b));
+  expect(hidden.map((b) => b.id).sort()).toEqual(railheadMap.boxes.filter((b) => b.kind === "container" || b.kind === "building").map((b) => b.id).sort());
+  const mesh = railheadYard(railheadMap);
+  expect(mesh.indices.length % 3).toBe(0);
+  expect(mesh.positions.length / 3).toBeGreaterThan(1000);
+  // One draw's worth: well under the 32-bit index ceiling, and modest.
+  expect(mesh.positions.length / 3).toBeLessThan(200_000);
+});
