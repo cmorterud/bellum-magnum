@@ -5,6 +5,8 @@ import type { Difficulty } from "../simulation";
 // (12 letters from 32: about 60 bits), and its shape keeps it apart from the
 // private test room and the pipeline's rooms.
 export const squadRoomPattern = /^sq-[a-km-np-z2-9]{12}$/;
+/** A squad's name as players read it to each other: "sq-abcdefghjkmn" is ABCD-EFGH-JKMN. */
+export const squadCode = (room: string) => squadRoomPattern.test(room) ? room.slice(3).toUpperCase().match(/.{4}/g)!.join("-") : undefined;
 // The bot difficulties (src/simulation.ts difficulties), listed here so this file stays light.
 const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
 export const difficultyNames: Record<Difficulty, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
@@ -22,8 +24,10 @@ export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = bytes =
 }
 
 /** The landing page's link that raises a squad on this battlefield and side. */
-export function squadLink(path: string, room: string, map: string, side: string, difficulty?: Difficulty): string {
-  const query = new URLSearchParams({ coop: room, map, side, ...(difficulty ? { difficulty } : {}) });
+// mode: "domination" or "ctf"; the battlefield's own mode leaves it out.
+// join: the page goes straight into the squad once its battlefield is built.
+export function squadLink(path: string, room: string, map: string, side: string, difficulty?: Difficulty, mode?: string, join = false): string {
+  const query = new URLSearchParams({ coop: room, map, side, ...(difficulty ? { difficulty } : {}), ...(mode && mode !== "map" ? { mode } : {}), ...(join ? { join: "1" } : {}) });
   return `${path}?${query}`;
 }
 

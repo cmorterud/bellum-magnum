@@ -74,8 +74,19 @@
 /* Who is in the squad (src/coop/squad-roster.ts) and the leader's next-battle pick. */
 .squad-roster, .coop-next {box-sizing:border-box;width:min(100%,520px);margin:10px auto 14px;padding:10px 14px;background:#121b1acc;border:1px solid #3f524b;border-radius:4px;text-align:left;}
 .squad-roster h3, .coop-next h3 {margin:0 0 6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#aabbb5;}
-.squad-roster ul {list-style:none;margin:0;padding:0;display:grid;gap:4px;}
-.squad-roster li {display:flex;align-items:center;gap:7px;font-size:14px;}
+.squad-roster ul {list-style:none;margin:0;padding:0;display:grid;gap:5px;}
+.squad-roster h3 .squad-count {color:#ecd6a2;font-size:13px;}
+.squad-roster li {min-height:30px;padding:3px 8px;border-radius:3px;background:#1a2725;}
+.squad-roster li.empty {background:transparent;border:1px dashed #3f524b;color:#7e918a;}
+.squad-roster li.empty b {font-weight:500;}
+.squad-code {font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#ecd6a2;}
+.squad-code-line {margin:4px 0 8px;font-size:14px;color:#aabbb5;}
+.squad-code-line .squad-code {font-size:17px;}
+.squad-listing {margin:6px auto 4px;max-width:520px;font-size:13px;color:#cfdcd6;}
+#coop-status.squad-arrival {animation:squad-arrival 1.6s ease-out;}
+@keyframes squad-arrival {0%,30% {color:#ecd6a2;text-shadow:0 0 12px #ecd6a2aa;} 100% {color:inherit;text-shadow:none;}}
+@media (prefers-reduced-motion: reduce) {#coop-status.squad-arrival {animation:none;}}
+.squad-roster li {display:flex;align-items:center;gap:7px;font-size:15px;}
 .squad-roster li.you b {color:#87bade;}
 .squad-roster .tag {padding:1px 6px;border-radius:3px;background:#2a3a36;color:#d7e2dc;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;}
 .squad-roster .state {margin-left:auto;font-size:12px;color:#aabbb5;}
@@ -85,6 +96,7 @@
 .coop-next label {display:flex;flex-direction:column;gap:3px;font-size:12px;color:#aabbb5;}
 .coop-next select {background:#182120;border:1px solid #73867c;color:#e0e8e1;padding:5px 6px;font:inherit;font-size:14px;}
 .coop-next select:disabled {opacity:.75;}
+.coop-next #coop-next-go {margin-top:10px;}
 .coop-next small {display:block;margin-top:6px;font-size:12px;color:#aabbb5;}
 #coop-salute {bottom:clamp(106px,18vh,170px);}
 .coop-mate[hidden],#coop-rally[hidden],.coop-notice[hidden] {display:none;}
