@@ -14,9 +14,26 @@ export const battlefieldInfo = {
   gallipoli: { setting: "Anzac · August 1915", factions: "ANZAC · Ottoman Empire", description: "Climb from the beach through scrub gullies to Lone Pine, Quinn's Post, the Nek and the summit of Chunuk Bair, 45 m above the sea. Eight flags in four phases; no gas, no tanks." },
   village: { setting: "Western Front · 1917", factions: "Britain · Imperial Germany", description: "Nine village buildings, sheltered gardens and a destructible two-story manor. Five flags, including the manor." },
 };
+// Soldiers a side each battlefield starts with: resolveTeamSize(map) written
+// out. Reading map.defaultTeamSize lays an unbuilt battlefield out
+// (src/lazy-map.ts), which froze the landing while a card or pin only showed,
+// and most maps leave it unset (the simulation falls back to 50), which wrote
+// "undefined a side". battlefield-info.test.ts keeps this in step.
+export const battlefieldTeamSize: Record<MapDefinition["id"], number> = {
+  "fort-vaux": 6, zeppelin: 8, training: 4, verdun: 50, industrial: 5, trenches: 50, "night-raid": 50,
+  headland: 25, "spring-offensive": 64, gallipoli: 50, village: 50,
+};
+/** "50 a side. " for a battlefield's card, or nothing where a count means nothing. */
+export function teamSizeLine(map: Pick<MapDefinition, "id">) {
+  const size = battlefieldTeamSize[map.id];
+  if (map.id === "training" || !size) return "";
+  if (map.id === "fort-vaux") return `Indoor ${size}v${size}. `;
+  if (map.id === "zeppelin") return `Airship ${size}v${size}. `;
+  return `${size} a side. `;
+}
 export function battlefieldCard(map: MapDefinition, href?: string) {
   const info = battlefieldInfo[map.id];
-  const roster = map.id === "fort-vaux" ? `Indoor ${map.defaultTeamSize}v${map.defaultTeamSize}. ` : map.id === "zeppelin" ? `Airship ${map.defaultTeamSize}v${map.defaultTeamSize}. ` : "";
+  const roster = map.id === "fort-vaux" || map.id === "zeppelin" ? teamSizeLine(map) : "";
   // Maps that field tanks say so on their card, over the preview image.
   const tanks = supportsTanks(map) ? `<em class="tank-badge">TANKS</em>` : "";
   const content = `${tanks}<img src="${publicAsset(`previews/${map.id}.jpg`)}" alt="${map.name} battlefield" width="320" height="180" loading="lazy"><strong>${map.name}</strong><small>${info.setting} · ${info.factions}</small><p>${roster}${info.description}</p>`;

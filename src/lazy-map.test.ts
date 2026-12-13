@@ -86,7 +86,8 @@ describe("the briefing", () => {
     const { modeNames } = await import("./fronts-map");
     const { armyFields, armyIds } = await import("./armies");
     for (const army of armyIds) armyFields(army).map((map) => map.name);
-    for (const map of battlefields) { battlefieldCard(map, `?map=${map.id}`); modeNames(map); }
+    const { teamSizeLine } = await import("./battlefield-info");
+    for (const map of battlefields) { battlefieldCard(map, `?map=${map.id}`); teamSizeLine(map); modeNames(map); }
     const heavy = ["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"];
     expect(battlefields.filter((m) => heavy.includes(m.id) && !mapPending(m)).map((m) => m.id)).toEqual([]);
   });
