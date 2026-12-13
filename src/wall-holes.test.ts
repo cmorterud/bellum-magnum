@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { industrialMap, type Box, type MapDefinition } from "./map";
-import { Game, TestCollision, idle, planMantle } from "./simulation";
+import { breachVault, industrialMap, type Box, type MapDefinition } from "./map";
+import { Game, TestCollision, idle, planMantle, pathfind } from "./simulation";
 import { artilleryExplosionProfile, grenadeExplosionProfile, replayDestruction, type DestructionChange } from "./destruction";
 import { buildKitHouse } from "./house-kit";
 import { narrowTownhouse } from "./house-kit-plans";
@@ -139,5 +139,33 @@ describe("round blast holes through walls", () => {
     for (let i = 0; i < 40 && p.mantle; i++) g.step(idle());
     expect(p.mantle).toBeNull();
     expect((p.x - wall.x) * out).toBeLessThan(-0.4);
+  });
+
+  it("routes bots through a ground-floor hole and they climb through it", () => {
+    // Flat ground and a flag inside the townhouse, a bot outside its west wall.
+    const run = (holed: boolean) => {
+      const map: MapDefinition = { ...industrialMap, width: 60, depth: 60, boxes: [], buildings: [], navigationPoints: [], sectors: [{ id: "A", x: -1.2, z: -2.5 }],
+        spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
+        terrain: { bankHeight: 0, cellSize: 1, columns: 60, rows: 60, heights: new Float32Array(3600), rectangles: [], ramps: [], lining: [], craters: [] } };
+      buildKitHouse(map, narrowTownhouse, { id: "house", x: 0, z: 0, baseY: 0 });
+      const g = new Game(new TestCollision(map), true, 6000, 5, undefined, { map, ambientArtillery: false, teamSize: 2 });
+      const id = "kit-house-wall-0-z-0-0-1", wall = g.map.boxes.find((b) => b.id === id)!, out = wall.architecture!.exterior!;
+      if (holed) {
+        g.map.destruction!.objects[id].hp = 40;
+        g.explode({ x: wall.x + out * 0.6, y: (wall.baseY ?? 0) + wall.h / 2, z: wall.z }, -1, null, blast(grenadeExplosionProfile));
+        expect(g.map.destruction!.breaches).toEqual([{ x: wall.x, z: wall.z, nx: 1, nz: 0 }]);
+      }
+      const p = g.players.find((q) => q.id !== g.localPlayerId)!;
+      for (const q of g.players) if (q !== p) Object.assign(q, { x: 25, z: 25, hp: 0 });
+      Object.assign(p, { x: wall.x + out * 3, z: wall.z, y: 0, hp: 100, objective: 0 });
+      const route = pathfind(p, g.sectors[0], g.map);
+      const through = route.some((q, i) => breachVault(i ? route[i - 1] : p, q, g.map));
+      let climbed = false;
+      for (let t = 0; t < 120; t++) { g.step(idle()); climbed ||= !!p.mantle; }
+      return { through, climbed, inside: (p.x - wall.x) * out < 0 };
+    };
+    // Whole, the wall sends it round by the door.
+    expect(run(false)).toMatchObject({ through: false, climbed: false });
+    expect(run(true)).toEqual({ through: true, climbed: true, inside: true });
   });
 });

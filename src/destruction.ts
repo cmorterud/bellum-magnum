@@ -131,6 +131,9 @@ export interface DestructionState {
   swings?: Record<string, true>;
   // Remnants of broken walls (src/wall-holes.ts), which fall when what holds them goes.
   fragments?: string[];
+  // Ground-floor blast holes (src/wall-holes.ts): the hole's middle on the
+  // wall and the wall's normal, so bots can route through them (map.ts breachVault).
+  breaches?: { x: number; z: number; nx: number; nz: number }[];
 }
 // Every destructible in insertion order, plus the supported roofs, cached so
 // each blast doesn't rebuild these lists from the whole map. Add objects with

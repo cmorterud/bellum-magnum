@@ -5,6 +5,7 @@ import {
   dist,
   groundHeight,
   walkSegment,
+  navigationStep,
   walkWork,
   type Vec,
   type MapDefinition,
@@ -458,7 +459,7 @@ export function planVillageMove(
       p.path = [];
     }
     const destination = old.approach ?? old.goal;
-    if (!p.path.length || !walkSegment(p, p.path[0], g.map))
+    if (!p.path.length || !navigationStep(p, p.path[0], g.map))
       p.path = route(p, destination);
   }
 }

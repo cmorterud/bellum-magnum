@@ -74,10 +74,19 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
   const near = destructiblesNear(state, brk, brk.r + 3.2).filter((o) => o.original.architecture?.part === "wall" && !o.original.architecture.fragment);
   const bitten = new Set<string>();
   const made: string[] = [];
+  const planes = new Set<string>();
+  // A hole through a ground-floor wall, once per wall face: a way in for bots.
+  const breach = (b: Box, f: Frame, cu: number) => {
+    const key = (f.alongX ? "x" : "z") + Math.round(f.plane * 10);
+    if (b.architecture!.level !== 0 || planes.has(key)) return;
+    planes.add(key);
+    (state.breaches ??= []).push(f.alongX ? { x: cu, z: f.plane, nx: 0, nz: 1 } : { x: f.plane, z: cu, nx: 1, nz: 0 });
+  };
   for (const id of brk.ids) {
     const o = objects[id], b = o?.original;
     if (!b || o.stage !== 2 || !holeableWall(b) || objects[id + "~0"]) continue;
     const f = frame(b), cu = f.alongX ? brk.x : brk.z, cv = brk.y;
+    breach(b, f, Math.max(f.u0 - f.length / 2, Math.min(f.u0 + f.length / 2, cu)));
     if (rectDistance(f, b.h, cu, cv) > brk.r * 0.9) continue;
     const hole: WallHole = { u: cu, v: cv, r: brk.r, s: brk.s };
     const rule = wallHoleRules, cols = Math.max(1, Math.round(f.length / rule.cell)), rows = Math.max(1, Math.round(b.h / rule.cell));
