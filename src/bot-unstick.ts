@@ -2,7 +2,7 @@
 // a trench, in a corner a route doesn't fit) steps off in the first
 // direction the ground lets it, then plans again from there. Only a stuck
 // bot pays for the probes.
-import { dist, moveOnMap, type Vec } from "./map";
+import { dist, moveOnMap, walkSegment, type Vec } from "./map";
 import { usesVillageTactics } from "./village-tactics";
 import { firingPosition, type Command, type Game, type Soldier } from "./simulation";
 
@@ -47,7 +47,9 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   // Standing on a waypoint whose next leg it can't walk from there (two men
   // of a village garrison met in a doorway on one, 2026-12-13): its steps
   // come to nothing, so it presses on nowhere and counts as walking.
-  const parked = p.path.length > 1 && dist(p, p.path[0]) < 0.35 && p.target < 0 && !keptStill.has(p.mode);
+  // So is one left standing by a route whose first leg it can't walk.
+  const parked = p.path.length > 0 && p.target < 0 && !keptStill.has(p.mode) && Math.hypot(c.x, c.z) < 0.5 &&
+    ((p.path.length > 1 && dist(p, p.path[0]) < 0.35) || !walkSegment(p, p.path[0], g.map));
   const moving = Math.hypot(c.x, c.z) >= 0.5 || routeless || parked;
   let w = watches.get(p);
   if (!w) watches.set(p, (w = { x: p.x, z: p.z, tick: g.tick, seen: g.tick }));
