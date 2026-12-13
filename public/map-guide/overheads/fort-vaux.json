@@ -1,0 +1,16 @@
+{
+ "map": "fort-vaux",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "fort-vaux.jpg",
+   "ground": "kg0dkk",
+   "modes": [
+    "default"
+   ],
+   "width": 1664,
+   "height": 900
+  }
+ ]
+}

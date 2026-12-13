@@ -14,7 +14,7 @@ export const battlefieldInfo = {
   gallipoli: { setting: "Anzac · August 1915", factions: "ANZAC · Ottoman Empire", description: "Climb from the beach through scrub gullies to Lone Pine, Quinn's Post, the Nek and the summit of Chunuk Bair, 45 m above the sea. Eight flags in four phases; no gas, no tanks." },
   railhead: { setting: "Bapaume · March 1918", factions: "Britain · Imperial Germany", description: "A walled railway goods yard: two sidings of wagons and a shell dump in a 44 m square. Constant close-quarters fighting for three flags. No artillery." },
   sawmill: { setting: "Vosges · 1915", factions: "France · Imperial Germany", description: "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle and a hide on each ridge. Eight a side." },
-  village: { setting: "Western Front · 1917", factions: "Britain · Imperial Germany", description: "Nine village buildings, sheltered gardens and a destructible two-story manor. Five flags, including the manor." },
+  village: { setting: "Nimy, Mons · August 1914", factions: "Britain · Imperial Germany", description: "The Mons–Condé canal at Nimy: the railway bridge, swing bridge and lock, Nimy church and the town square, back to Mons station and the slag heap. Germany attacks across the canal in three phases. No gas." },
 };
 // Soldiers a side each battlefield starts with: resolveTeamSize(map) written
 // out. Reading map.defaultTeamSize lays an unbuilt battlefield out
