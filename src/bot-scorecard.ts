@@ -45,6 +45,14 @@ interface SideTally {
   spreadSamples: number;
   stalled: number;
   stallChecks: number;
+  engagedTicks: number;
+  targetLocks: number;
+  reacquired: number;
+  targetSwitches: number;
+  lockKills: number;
+  bulletDeaths: number;
+  diedEngagingOther: number;
+  diedUnengaged: number;
 }
 interface Tracked {
   label: string;
@@ -94,6 +102,26 @@ export interface SideResult {
   squadSpread: number | null;
   // Share of checks that found a soldier with a route and no target not moving.
   stalledShare: number | null;
+  // How the side chooses whom to shoot (soldier scoring, docs/BOT_BRAIN.md).
+  // Minutes its soldiers spent with an enemy as their target.
+  engagedMinutes: number;
+  // Kills and deaths for each of those minutes: a better choice of enemy and
+  // of firing spot trades better while fighting.
+  killsPerEngagedMinute: number | null;
+  deathsPerEngagedMinute: number | null;
+  // Times a soldier took a new enemy as his target, times he took the same
+  // one again after losing him from sight, and times he dropped one enemy
+  // straight for another, for each engaged minute.
+  locksPerEngagedMinute: number | null;
+  reacquiredPerEngagedMinute: number | null;
+  switchesPerEngagedMinute: number | null;
+  // Share of new targets that the same soldier went on to kill.
+  lockKillShare: number | null;
+  // Of the side's bullet deaths: shot by an enemy other than the one he was
+  // fighting (the wrong man chosen, or a second enemy unseen), or shot with
+  // no enemy as his target at all.
+  diedEngagingOtherShare: number | null;
+  diedUnengagedShare: number | null;
 }
 export interface ScorecardResult {
   seconds: number;
@@ -110,6 +138,7 @@ export interface ScorecardResult {
 const emptySide = (): SideTally => ({
   shots: 0, aimedShots: 0, bulletHits: 0, aimedHits: 0, kills: 0, deaths: 0, killKinds: {}, bulletKillSides: { front: 0, flank: 0, rear: 0 },
   killRanges: [], spreadSum: 0, spreadSamples: 0, stalled: 0, stallChecks: 0,
+  engagedTicks: 0, targetLocks: 0, reacquired: 0, targetSwitches: 0, lockKills: 0, bulletDeaths: 0, diedEngagingOther: 0, diedUnengaged: 0,
 });
 const round = (n: number, places = 3) => +n.toFixed(places);
 
@@ -117,6 +146,7 @@ export function createScorecard(g: Game) {
   const sides: Record<Team, SideTally> = { blue: emptySide(), red: emptySide() };
   const tracked = new Map<number, Tracked>();
   const prior = new Map<number, { x: number; z: number; yaw: number; hp: number; suppression: number; target: number }>();
+  const lastTarget = new Map<number, number>();
   const stallFrom = new Map<number, { tick: number; x: number; z: number; clean: boolean }>();
   const startTick = g.tick;
   let samples = 0, mixedFlags = 0, captures = 0, firstCapture: number | null = null;
@@ -164,6 +194,12 @@ export function createScorecard(g: Game) {
           const kind = hit?.kind ?? "other";
           const side = hit?.from && was ? hitSide(was, hit.from) : undefined;
           const follow = tracked.get(victim.id);
+          const killedBy = e.killer;
+          if (kind === "bullet" && killedBy !== undefined && soldier(killedBy)?.team !== victim.team) {
+            sides[victim.team].bulletDeaths++;
+            if (!was || was.target < 0) sides[victim.team].diedUnengaged++;
+            else if (was.target !== killedBy) sides[victim.team].diedEngagingOther++;
+          }
           if (follow) {
             follow.deaths++;
             const cause = kind === "bullet" && side ? `bullet ${side}` : kind;
@@ -178,8 +214,20 @@ export function createScorecard(g: Game) {
           const stood = prior.get(killer.id);
           if (was && stood) tally.killRanges.push(dist(was, stood));
           if (kind === "bullet" && side) tally.bulletKillSides[side]++;
+          if (stood?.target === victim.id || lastTarget.get(killer.id) === victim.id) tally.lockKills++;
           const credit = tracked.get(killer.id);
           if (credit) credit.kills++;
+        }
+      }
+      for (const p of g.players) {
+        const before = prior.get(p.id)?.target ?? -1;
+        if (p.hp > 0 && p.target >= 0) sides[p.team].engagedTicks++;
+        // A new enemy, not the same one again after a moment out of sight.
+        if (p.target >= 0 && p.target !== before) {
+          if (p.target !== lastTarget.get(p.id)) sides[p.team].targetLocks++;
+          else sides[p.team].reacquired++;
+          if (before >= 0) sides[p.team].targetSwitches++;
+          lastTarget.set(p.id, p.target);
         }
       }
       for (const [id, follow] of tracked) {
@@ -225,6 +273,7 @@ export function createScorecard(g: Game) {
     result(): ScorecardResult {
       const side = (t: SideTally): SideResult => {
         const ranges = [...t.killRanges].sort((a, b) => a - b);
+        const engaged = t.engagedTicks / 30 / 60;
         const bulletKills = t.bulletKillSides.front + t.bulletKillSides.flank + t.bulletKillSides.rear;
         return {
           shots: t.shots, aimedShots: t.aimedShots, bulletHits: t.bulletHits, aimedHits: t.aimedHits,
@@ -235,6 +284,15 @@ export function createScorecard(g: Game) {
           flankOrRearKillShare: bulletKills ? round((t.bulletKillSides.flank + t.bulletKillSides.rear) / bulletKills) : null,
           squadSpread: t.spreadSamples ? round(t.spreadSum / t.spreadSamples, 1) : null,
           stalledShare: t.stallChecks ? round(t.stalled / t.stallChecks) : null,
+          engagedMinutes: round(engaged, 1),
+          killsPerEngagedMinute: engaged ? round(t.kills / engaged) : null,
+          deathsPerEngagedMinute: engaged ? round(t.deaths / engaged) : null,
+          locksPerEngagedMinute: engaged ? round(t.targetLocks / engaged) : null,
+          reacquiredPerEngagedMinute: engaged ? round(t.reacquired / engaged) : null,
+          switchesPerEngagedMinute: engaged ? round(t.targetSwitches / engaged) : null,
+          lockKillShare: t.targetLocks ? round(t.lockKills / t.targetLocks) : null,
+          diedEngagingOtherShare: t.bulletDeaths ? round(t.diedEngagingOther / t.bulletDeaths) : null,
+          diedUnengagedShare: t.bulletDeaths ? round(t.diedUnengaged / t.bulletDeaths) : null,
         };
       };
       return {
