@@ -3372,7 +3372,7 @@ try {
       const gallipoliDetails:Record<string,[number,number,number,number]>={beach:[-84,-24,-20,-30],"north-lane":[-70,-50,10,-40],"south-lane":[-70,40,10,42],monash:[-21,30,-21,-20],nek:[-12,-42,30,-42],"lone-pine":[-14,42,30,42],summit:[70,-38,-60,10],"pine-roofs":[13,53,15,22],pier:[-82,16,-120,-4]};
       // Sawmill Valley: from Blue's hide over the valley, across the mill bridge,
       // into Blue's blockhouse and its flag ring, along the stream and from the east knoll back west.
-      const sawmillDetails:Record<string,[number,number,number,number]>={perch:[-42,-50,10,10],hide:[-40,-52.5,-42.5,-47.6],nest:[-6,5,0,0],bridge:[-14,10,10,-8],blockhouse:[-74,6,-94,0],stream:[16,-30,-4,18],east:[74,4,-20,-6],shed:[-82,8,-93,14]};
+      const sawmillDetails:Record<string,[number,number,number,number]>={perch:[-42,-50,10,10],hide:[-40,-52.5,-42.5,-47.6],nest:[-6,5,0,0],inside:[-91,2,-97,-1],steps:[-85,-10,-95,-4],floor:[-60,4,-20,-4],logs:[-57,-6,-62,-10.5],bridge:[-14,10,10,-8],blockhouse:[-74,6,-94,0],stream:[16,-30,-4,18],east:[74,4,-20,-6],shed:[-82,8,-93,14]};
       const view = detail ? (map.id === "sawmill" ? sawmillDetails[detail] : map.fort ? fortDetails[detail] : map.sky ? zeppelinDetails[detail] : map.id === "village" ? villageDetails[detail] : map.id === "verdun" ? verdunDetails[detail] : map.id === "gallipoli" ? gallipoliDetails[detail] : trenchGround(map) ? trenchDetails[detail] : undefined) : map.sky ? zeppelinDetails.keel : poses[map.id];
       if (!view) throw Error("Unknown review viewpoint");
       const [x,z,tx,tz]=view,p=game.localPlayer,deck=map.sky?view[4]:undefined;

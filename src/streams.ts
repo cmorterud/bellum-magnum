@@ -54,21 +54,24 @@ export function streamChannel(x: number, z: number, streams: NonNullable<MapDefi
  * positions (x, y, z) and indices. Runs break where a bridge carries the ground.
  */
 export function streamRibbons(map: MapDefinition) {
-  const positions: number[] = [], indices: number[] = [];
+  // uvs: u across the stream, v metres along it over 2, for ripples that run downstream.
+  const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
   for (const s of map.streams ?? []) {
-    let run = -1;
+    let run = -1, along = 0;
     for (let i = 1; i < s.points.length; i++) {
       const a = s.points[i - 1], b = s.points[i], len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(len / streamRules.step));
       const ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
       for (let k = i === 1 ? 0 : 1; k <= n; k++) {
         const x = a.x + (b.x - a.x) * (k / n), z = a.z + (b.z - a.z) * (k / n);
+        if (k > 0) along += len / n;
         if (s.gap && Math.hypot(x, z) < s.gap) { run = -1; continue; }
         const y = groundHeight(x, z, map) + streamRules.water, base = positions.length / 3;
         positions.push(x - uz * streamRules.half, y, z + ux * streamRules.half, x + uz * streamRules.half, y, z - ux * streamRules.half);
+        uvs.push(0, along / 2, 1, along / 2);
         if (run >= 0) indices.push(run, base, run + 1, run + 1, base, base + 1);
         run = base;
       }
     }
   }
-  return { positions, indices };
+  return { positions, indices, uvs };
 }

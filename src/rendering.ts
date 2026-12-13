@@ -1417,6 +1417,11 @@ export class Renderer implements CollisionWorld {
       s.angle=Math.max(0,s.angle-swingOpenAngle*Math.min(dt,.1)/swingRules.turnSeconds);
       const t=s.angle/swingOpenAngle;s.pivot.setLocalEulerAngles(0,swingOpenAngle*t*t*(3-2*t),0);
     }
+    const flow=this.streamFlow;
+    if(flow&&this.map.streams) {
+      flow.time+=Math.min(dt,.1);flow.pending+=dt;
+      if(flow.pending>=1/30) { flow.material.normalMapOffset.set(Math.sin(flow.time*.7)*.02,(-flow.time*.32)%1);flow.material.update();flow.pending=0; }
+    }
     const sea=this.coastalSea;
     if(sea&&(this.map.coast||this.map.canal)) {
       sea.time+=Math.min(dt,.1);sea.pending+=dt;
@@ -1600,21 +1605,8 @@ export class Renderer implements CollisionWorld {
           this.batchGroup = previousBatch;
           return true;
         }
-        if (b.kind === "log") {
-          const alongX = b.w > b.d;
-          const log = primitive(
-            "fallen timber",
-            "cylinder",
-            b.x,
-            base + h / 2,
-            b.z,
-            alongX ? b.d : b.w,
-            Math.max(b.w, b.d),
-            h,
-            "#65503a",
-          );
-          log.setLocalEulerAngles(alongX ? 0 : 90, 0, alongX ? 90 : 0);
-        } else
+        if (b.kind === "log") this.buildLogs(b, base, h, seed, primitive);
+        else
           primitive(
             b.kind,
             "cylinder",
@@ -2994,14 +2986,38 @@ export class Renderer implements CollisionWorld {
   // Crater ponds and trench sumps use the same muted water as the old puddles.
   // Shallow streams (src/streams.ts): the water surface as a ribbon in each channel.
   private buildStreams() {
-    const { positions, indices } = streamRibbons(this.map);
+    const { positions, indices, uvs } = streamRibbons(this.map);
     if (!indices.length) return;
     const root = this.joint("streams", this.mapRoot), mesh = new pc.Mesh(this.app.graphicsDevice);
     mesh.setPositions(positions);
     mesh.setNormals(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)));
+    mesh.setUvs(0, uvs);
     mesh.setIndices(indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
-    root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, this.sumpWater(), root)], castShadows: false });
+    root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, this.streamMaterial(), root)], castShadows: false });
+  }
+  // Running water: clear enough to see the stones on the bed, a broken
+  // surface of ripples that slide downstream (advanced in the frame loop) and
+  // a bright, glinting sky reflection.
+  private streamFlow?: { material: pc.StandardMaterial; time: number; pending: number };
+  private streamMaterial() {
+    if (this.streamFlow) return this.streamFlow.material;
+    const m = new pc.StandardMaterial();
+    // Peaty Vosges water over a stony bed: dark olive, a dull sky sheen, and
+    // ripples strong enough that the surface never reads as one flat sheet.
+    m.diffuse = color("#2e3b2f");
+    m.specular = color("#56625f");
+    m.gloss = 0.72;
+    m.emissive = color("#0a100d");
+    m.normalMap = this.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
+    m.normalMapTiling.set(2.3, 1.6);
+    m.bumpiness = 1.1;
+    m.opacity = 0.86;
+    m.blendType = pc.BLEND_NORMAL;
+    m.depthWrite = false;
+    m.update();
+    this.streamFlow = { material: m, time: 0, pending: 0 };
+    return m;
   }
   private sumpWater() {
     let material = this.materials.get("shallow muddy water");
@@ -3644,6 +3660,49 @@ export class Renderer implements CollisionWorld {
       const size = surfaceSize(kind);
       for (const channel of ["diffuse", "normal", "gloss"] as const) { this.texture(`${kind}-${channel}`, size, size, () => set[channel]); yield "surfaces"; }
     }
+  }
+  // Felled timber: not one smooth drum but a stack of real logs. Each has its
+  // own girth and length, tapers from butt to top in two slightly bent
+  // lengths of barked wood, and shows pale end grain with darker rings at
+  // its sawn ends. A low, long box becomes a stack; a short or thin one a
+  // single log (beams and posts stay single).
+  private buildLogs(b: Box, base: number, h: number, seed: number,
+    primitive: (name: string, type: "cylinder", x: number, y: number, z: number, w: number, h: number, d: number, tint: string) => pc.Entity) {
+    const alongX = b.w > b.d, length = Math.max(b.w, b.d), across = Math.min(b.w, b.d);
+    const rand = (i: number) => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const bark = ["#6e5a44", "#5f4e3c", "#76624a", "#665846", "#58493a"];
+    const logs: { c: number; y: number; dia: number }[] = [];
+    const lying = h < length * 0.6 && across < length * 0.6;
+    if (lying && h >= 0.5 && length > 2.4 * Math.min(across, h)) {
+      const n = Math.max(2, Math.min(4, Math.round(across / (h * 0.55)))), dia = Math.min(across / n, h * 0.56);
+      for (let i = 0; i < n; i++) logs.push({ c: (i - (n - 1) / 2) * dia, y: dia / 2, dia });
+      for (let i = 0; i < n - 1; i++) logs.push({ c: (i - (n - 2) / 2) * dia, y: dia / 2 + dia * 0.84, dia });
+    } else logs.push({ c: 0, y: h / 2, dia: lying ? Math.min(across, h) : across });
+    const place = (a: number, c: number) => alongX ? { x: b.x + a, z: b.z + c } : { x: b.x + c, z: b.z + a };
+    // Lay a cylinder's axis along the log: x-ward or z-ward, with a small tilt.
+    const lay = (e: pc.Entity, tilt: number, turn: number) => alongX
+      ? e.setLocalEulerAngles(turn, 0, 90 + tilt) : e.setLocalEulerAngles(90 + tilt, turn, 0);
+    logs.forEach((log, i) => {
+      const r = (k: number) => rand(i * 7 + k);
+      const dia = log.dia * (0.86 + r(1) * 0.22), len = length * (0.84 + r(2) * 0.16), shift = (r(3) - 0.5) * (length - len);
+      const tint = bark[Math.floor(r(4) * bark.length)], butt = r(5) < 0.5 ? 1 : -1;
+      const y = base + log.y - (log.dia - dia) / 2;
+      // Two lengths: the butt half fatter, the top half thinner and bent a little.
+      for (const half of [-1, 1]) {
+        const fat = half === butt ? 1.05 : 0.9, bend = (r(6) - 0.5) * 4 * (half === butt ? 0 : 1);
+        const at = place(shift + half * len / 4, log.c + (half === butt ? 0 : (r(8) - 0.5) * dia * 0.12));
+        const seg = primitive("log bark", "cylinder", at.x, y - (half === butt ? 0 : (1 - fat) * dia / 2), at.z, dia * fat, len / 2 + 0.02, dia * fat, tint);
+        lay(seg, bend, (r(9) - 0.5) * 3);
+        // Sawn end: pale wood, a darker ring, the heart.
+        const fat2 = fat * 0.94;
+        [[0.96, "#b39469", 0.012], [0.62, "#94744e", 0.02], [0.22, "#7a5c3c", 0.028]].forEach(([scale, grain, out]) => {
+          const end = place(shift + half * (len / 2 + (out as number)), log.c + (half === butt ? 0 : (r(8) - 0.5) * dia * 0.12));
+          const disc = primitive("log end grain", "cylinder", end.x, y - (half === butt ? 0 : (1 - fat) * dia / 2), end.z, dia * fat2 * (scale as number), 0.02, dia * fat2 * (scale as number), grain as string);
+          lay(disc, 0, 0);
+          disc.render!.castShadows = false;
+        });
+      }
+    });
   }
   private surfaceMaterial(kind: SurfaceKind | ArchitecturalTexture, tint: string) {
     const key = `surface-${kind}-${tint}`;
