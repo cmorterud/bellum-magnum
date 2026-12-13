@@ -2,6 +2,7 @@ import { advanceSwingBridges, swingWinchGoal } from "./swing-bridge";
 import { swimRules, swimming } from "./swimming";
 import { forwardDeployment } from "./deployment";
 import { frontSpawn } from "./spawn-front";
+import { fireFieldGun, isFieldGun, placeFieldGuns, rayShields } from "./field-guns";
 import { advanceEmplacements, checkEmplacementSupport, damageEmplacements, dismount, emplacementCommand, emplacementView, mountedGun, operateGun, type Emplacement } from "./emplacements";
 import { damageAt, soldierHealth, type HitZone } from "./weapon-stats";
 import {rememberWound,reportDeath,type DamageDetails,type Wound,type DeathReport} from "./combat-history";
@@ -207,6 +208,8 @@ export interface Command {
   drive?: { throttle: number; turn: number };
   // Bots on a mortar: the range they want the tube laid at (src/mortar.ts).
   mortarRange?: number;
+  // At a field gun: load this round next (src/field-guns.ts).
+  shell?: import("./field-gun-stats").FieldGunShell;
 }
 export const idle = (): Command => ({
   x: 0,
@@ -921,8 +924,9 @@ export type Event = { id: number; tick: number } & (
       at: V3;
       target: number | null;
       hit: boolean;
-      // A round that struck a tank's plates.
+      // A round that struck a tank's plates, or a field gun's shield.
       tank?: number;
+      shield?: boolean;
     }
   | {
       type: "melee";
@@ -977,6 +981,9 @@ export type Event = { id: number; tick: number } & (
   | { type: "mortar"; phase: "launch" | "whistle" | "impact" | "refused"; actor: number; owner: number; at: V3; bomb?: number; landsAt?: number; aim?: Vec; from?: V3; hits?: { target: number; damage: number }[] }
   | { type: "callout"; actor: number; line: CalloutLine; at: Vec }
   | TankEvent
+  // A field gun (src/field-guns.ts): a round fired, the gun knocked out or
+  // put right again.
+  | { type: "fieldGun"; phase: "fire" | "knockedOut" | "restored"; gun: number; actor: number; at: V3; to?: V3; shell?: import("./field-gun-stats").FieldGunShell }
   | CtfEvent
   | ChargeEvent
 );
@@ -1553,6 +1560,7 @@ export class Game {
       (options.assaults ?? true) && trenchGround(this.map) && this.map.scoring !== "ctf";
     this.collision.setMap?.(this.map);
     this.grenadeCollision = new TestCollision(this.map);
+    placeFieldGuns(this, (a, b) => this.grenadeCollision.ray(a, b));
     this.scoring = this.map.scoring ?? "sectors";
     this.scoreLimit =
       this.scoring === "ctf" ? ctfRules.captureLimit :
@@ -2240,6 +2248,11 @@ export class Game {
     for (const gun of this.emplacements.values()) {
       if (gun.operator === undefined || gun.mortar) continue;
       const p = this.players[gun.operator];
+      if (isFieldGun(gun)) {
+        if (p.hp > 0 && !p.downed && p.command.fire && gun.ammo > 0 && !gun.reloadAt && this.tick >= gun.nextShot && this.tick >= p.staggerUntil)
+          fireFieldGun(this, p, gun);
+        continue;
+      }
       if (p.hp > 0 && p.command.fire && gun.ammo > 0 && !gun.reloadAt &&
           this.tick >= gun.nextShot && this.tick >= p.staggerUntil && barrelReady(gun.barrel)) this.fire(p, gun, playerIds.includes(p.id));
     }
@@ -2562,6 +2575,7 @@ export class Game {
         else cells.set(key, [p]);
       }
     const mirrors = this.players.filter((p) => p.periscope && !p.periscope.broken && p.periscope.lift > 0.05);
+    const shields = this.tanks.enabled && this.emplacements.size > 0 && [...this.emplacements.values()].some(isFieldGun);
     this.hitHistory?.record(this.tick, this.players);
     for (const shot of this.projectiles) {
       // A newly fired round starts at the muzzle at this tick's boundary.
@@ -2630,6 +2644,12 @@ export class Game {
         nearest = mirror.t;
         victim = undefined;
       }
+      // A field gun's shield, if the round reaches it first.
+      const plate = shields ? rayShields(this, from, to) : { t: 1 };
+      if (plate.t < nearest) {
+        nearest = plate.t;
+        victim = undefined;
+      }
       if (!victim) shift = undefined;
       shot.x = from.x + (to.x - from.x) * nearest;
       shot.y = from.y + (to.y - from.y) * nearest;
@@ -2657,7 +2677,9 @@ export class Game {
       shot.remaining = Math.max(0, shot.remaining - travel);
       const through = nearest < 1 && !victim && !shot.penetrated && !(armour.tank && nearest === armour.t)
         ? timberPassage(this.map, shot, { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }) : null;
-      if (mirror) {
+      if (plate.t < 1 && nearest === plate.t && !mirror) {
+        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false, shield: true });
+      } else if (mirror) {
         breakMirror(this, mirror.owner, shot.actor);
         this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false });
       } else if (through) {

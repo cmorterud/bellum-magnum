@@ -12,7 +12,9 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 21: the squad leader picks the next battlefield after a round ("next"), the
 // rematch message carries it, and lobbies hear who is in the squad ("squad").
 // 22: a co-op room picks its mode (CoopSetup.mode), and snapshots carry capture the flag.
-export const coopProtocol = 22;
+// 23: field guns on the tank maps (src/field-guns.ts): Emplacement.field,
+// field-gun shells among the tank shells, and Command.shell.
+export const coopProtocol = 23;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -378,6 +380,7 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
         (target.area !== undefined && typeof target.area !== "boolean")) return;
     command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
   }
+  if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;
     command.gasMask = source.gasMask;

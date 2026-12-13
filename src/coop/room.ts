@@ -45,6 +45,7 @@ export function foldInputs(older: Input, newer: Input): Input {
   for (const key of ["artillery", "flare", "gasStrike", "loadout"] as const)
     if (!command[key] && older.command[key]) Object.assign(command, { [key]: older.command[key] });
   if (older.command.gasMask) command.gasMask = true;
+  if (!command.shell && older.command.shell) command.shell = older.command.shell;
   const input: Input = { ...newer, command };
   if (older.salute) input.salute = true;
   if (older.rally) input.rally = true;
