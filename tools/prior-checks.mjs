@@ -27,15 +27,16 @@ export async function findPassedRun({ api, repositoryId, runId, tree, kind }) {
 
 /**
  * The newest run of this pipeline in this repository (not a fork) that left
- * `test-timings` (seconds per test file, measured by its shards), or "". Every
- * test shard of the current run downloads that one artifact, so they all
- * balance the suite the same way.
+ * `name`: `test-timings` (seconds per test file, measured by its shards) or
+ * `render-timings` (seconds per map render entry), or "". Every test shard of
+ * the current run downloads that one artifact, so they all balance the suite
+ * the same way; the build splits the map renders by the other.
  */
-export async function findTimingsRun({ api, repositoryId }) {
-  const { artifacts = [] } = await api("actions/artifacts?name=test-timings&per_page=20");
+export async function findTimingsRun({ api, repositoryId, name = "test-timings" }) {
+  const { artifacts = [] } = await api(`actions/artifacts?name=${name}&per_page=20`);
   for (const artifact of artifacts) {
     const run = artifact.workflow_run ?? {};
-    if (artifact.name !== "test-timings" || artifact.expired) continue;
+    if (artifact.name !== name || artifact.expired) continue;
     if (run.repository_id !== repositoryId || run.head_repository_id !== repositoryId) continue;
     const { path } = await api(`actions/runs/${run.id}`);
     if (pipelineFiles.includes(path)) return String(run.id);
@@ -63,7 +64,11 @@ async function main() {
     console.log(`::warning title=No measured test timings::${error.message}; the shards use tools/test-timings.json.`);
     return "";
   });
-  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${tests}\nrender-run=${renders}\ntimings-run=${timings}\n`);
+  const renderTimings = renders ? "" : await findTimingsRun({ api, repositoryId, name: "render-timings" }).catch(error => {
+    console.log(`::warning title=No measured render timings::${error.message}; the renders split by tools/render-timings.json.`);
+    return "";
+  });
+  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${tests}\nrender-run=${renders}\ntimings-run=${timings}\nrender-timings-run=${renderTimings}\n`);
   const link = run => `[run ${run}](${server}/${repository}/actions/runs/${run})`;
   const lines = [
     tests && `Source tree \`${tree.slice(0, 7)}\` already passed every test shard in ${link(tests)}; skipping the tests.`,

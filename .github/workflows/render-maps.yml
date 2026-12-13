@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       groups:
-        description: The render matrix (.github/render-groups.json) as JSON.
+        description: The render matrix (tools/render-groups.mjs) as JSON.
         required: true
         type: string
       base-path:
@@ -59,6 +59,7 @@ jobs:
           MAPS: ${{ matrix.maps }}
         run: |
           failed=""
+          times="{}"
           for map in $MAPS; do
             echo "::group::$map"
             stats=""
@@ -67,7 +68,10 @@ jobs:
             REVIEW_ARMORY_STATS="$stats" node tools/render-review.mjs "$map" || failed="$failed $map"
             echo "::endgroup::"
             echo "$map took $((SECONDS - started)) s"
+            times=$(jq -c --arg map "$map" --argjson s "$((SECONDS - started))" '. + {($map): $s}' <<< "$times")
           done
+          # Only passing entries' times balance the next run's groups.
+          if [ -z "$failed" ]; then mkdir -p playtest-artifacts/render-time && echo "$times" > playtest-artifacts/render-time/render-time.json; fi
           if [ -n "$failed" ]; then echo "::error::Rendered check failed:$failed"; exit 1; fi
       - name: Save screenshots and browser diagnostics
         id: screenshots
@@ -78,6 +82,12 @@ jobs:
           path: playtest-artifacts/render-*/
           retention-days: 14
           if-no-files-found: error
+      - name: Save this job's render times
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-time-${{ matrix.group }}
+          path: playtest-artifacts/render-time/render-time.json
+          retention-days: 3
       - name: Link visual review
         if: always()
         env:
@@ -85,3 +95,43 @@ jobs:
           ARTIFACT_URL: ${{ steps.screenshots.outputs.artifact-url }}
         run: |
           node --input-type=module -e 'import {appendFileSync} from "node:fs"; appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### " + process.env.MAPS + " rendered review\n\n[Download screenshots and diagnostics](" + process.env.ARTIFACT_URL + ")\n\nOverview before battle, overview during battle, first person and third person for each map. Software rendering is not a hardware FPS benchmark.\n");'
+
+  # Blends this run's measured seconds per entry into the timings the build
+  # split by and leaves them as render-timings, which the next run's build
+  # splits by (tools/render-groups.mjs, ci.yml's "prior" job).
+  timings:
+    name: Save render timings
+    needs: render
+    if: ${{ !cancelled() && needs.render.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out the split tool
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/render-groups.mjs
+            tools/render-timings.json
+          sparse-checkout-cone-mode: false
+      - name: Download the timings the build split by
+        uses: actions/download-artifact@v8
+        with:
+          name: render-timings-used
+          path: playtest-artifacts/used
+      - name: Download every job's render times
+        uses: actions/download-artifact@v8
+        with:
+          pattern: render-time-*
+          path: playtest-artifacts/times
+      - name: Blend them
+        run: |
+          mkdir -p playtest-artifacts/out
+          node tools/render-groups.mjs --blend playtest-artifacts/used/render-timings.json playtest-artifacts/times/*/render-time.json > playtest-artifacts/out/render-timings.json
+          cat playtest-artifacts/out/render-timings.json
+      - name: Leave them for the next run
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-timings
+          path: playtest-artifacts/out/render-timings.json
+          retention-days: 14
