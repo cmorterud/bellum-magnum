@@ -2,7 +2,7 @@ import type { DestructionChange } from "../destruction";
 import type { Emplacement } from "../emplacements";
 import { loadoutIds, type Loadout } from "../loadouts";
 import type { MapDefinition } from "../map";
-import { idle, resolveTeamSize, type Command, type Event, type Game, type Team, type V3 } from "../simulation";
+import { difficulties, idle, resolveTeamSize, type Command, type Difficulty, type Event, type Game, type Team, type V3 } from "../simulation";
 import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
@@ -49,9 +49,12 @@ export const coopMaxTeamSize = 32;
 export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, resolveTeamSize(map));
 // What the first player in a room chose on the briefing; the room plays it.
 // side: the army both players fight for (the map's first army is blue).
-export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team };
-export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue"): CoopSetup {
-  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side };
+// difficulty: how well every bot in the room fights, both armies alike. A
+// client from before it was offered sends none and gets Regular.
+export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty };
+export const readDifficulty = (value: unknown): Difficulty => difficulties.includes(value as Difficulty) ? value as Difficulty : "regular";
+export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular"): CoopSetup {
+  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty) };
 }
 
 // Includes authored collision, spawns, sectors and geometry in the handshake.
@@ -321,7 +324,7 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
     if (!isCoopMap(setup.map)) return;
     return { type: "join", version: value.version, mapRevision: value.mapRevision,
       kit: value.kit as Loadout, resume: value.resume,
-      setup: coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue"),
+      setup: coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty)),
       ...(value.listed === true ? { listed: true as const } : {}) };
   }
   if (value.type !== "input" || !roundNumber(value.round) || !roundNumber(value.sequence) ||

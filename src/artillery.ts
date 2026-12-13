@@ -5,7 +5,7 @@ import { smokeBlocks } from "./smoke";
 import { spawnLineDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
 import { deadGround, shellProfileFor } from "./naval-gunfire";
-import { hillHeight, beyondPlayArea, blocked, dist, groundHeight, playArea, walkSegment, walkWork, type Vec } from "./map";
+import { hillHeight, beyondPlayArea, blocked, dist, groundHeight, playArea, walkSegment, walkWork, type MapDefinition, type Vec } from "./map";
 import {
   idle,
   pathfind,
@@ -21,6 +21,7 @@ import {
   ambientArtilleryExplosionProfile,
   boundaryArtilleryExplosionProfile,
   barrageExplosionProfile,
+  type ExplosionProfile,
 } from "./destruction";
 import { artillerySector } from "./artillery-sectors";
 import { sightLimit } from "./night";
@@ -502,7 +503,7 @@ export function advanceArtillery(g: Game) {
         continue;
       }
       const profile = shell.barrage
-        ? barrageExplosionProfile
+        ? barrageProfileFor(g.map)
         : shell.boundary
         ? boundaryArtilleryExplosionProfile
         : shell.ambient
@@ -541,6 +542,11 @@ export function advanceArtillery(g: Game) {
     g.emit({ type: "artilleryEnd", mission: mission.id });
     return false;
   });
+}
+// A zero-hour barrage shell's blast on this map (zeroHour.shellDamage).
+export function barrageProfileFor(map: MapDefinition): ExplosionProfile {
+  const damage = map.offensive?.zeroHour?.shellDamage;
+  return damage === undefined ? barrageExplosionProfile : { ...barrageExplosionProfile, damage };
 }
 export function artilleryThreat(g: Game, p: Vec): FireMission | undefined {
   return g.artillery.missions.find(

@@ -183,20 +183,48 @@
 .panel.briefing > details.about-game li + li { margin-top: 4px; }
 .panel.briefing > details.about-game a { color: #f3d49a; }
 /* Join a squad: open co-op squads with a free place (src/coop/squad-board.ts). */
-.squad-board { margin-top: 18px; padding: 12px 16px 14px; background: linear-gradient(180deg, #0f1c1c, #132121); border: 1px solid #c8ba8a44; border-left: 3px solid #c8ba8a; }
+.squad-board { margin-top: 18px; padding: 18px 20px 16px; background: linear-gradient(180deg, #0f1c1c, #132121); border: 1px solid #c8ba8a44; border-left: 3px solid #c8ba8a; }
 .squad-board[hidden] { display: none; }
-.squad-board h2 { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #d9cb9b; }
-.squad-board-lead, .squad-empty { margin: 0 0 8px; font-size: 13px; color: #9fb0aa; }
-.squad-empty a { color: #eadcae; }
+.squad-board h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #d9cb9b; }
+.squad-live { width: 8px; height: 8px; border-radius: 50%; background: #6fbf73; box-shadow: 0 0 8px #6fbf73; animation: clip-live 1.4s ease-in-out infinite alternate; }
+.squad-board-lead, .squad-empty { margin: 0 0 10px; font-size: 13px; line-height: 1.6; color: #9fb0aa; }
+.squad-empty { padding: 18px 0 8px; border-top: 1px solid #c8ba8a22; color: #c9c3b0; }
+.squad-empty[hidden] { display: none; }
 .squad-list { list-style: none; margin: 0; padding: 0; }
 .squad-list:empty { display: none; }
-.squad-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.1fr 60px auto; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid #c8ba8a22; font-size: 13px; color: #d8d3c2; }
+.squad-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.1fr 1fr 60px auto; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid #c8ba8a22; font-size: 13px; color: #d8d3c2; }
 .squad-map { font-weight: 700; color: #f1ead6; }
 .squad-ping { color: #9fb0aa; text-align: right; font-variant-numeric: tabular-nums; }
 .squad-row a.squad-join { margin: 0; padding: 6px 14px; font-size: 11px; text-decoration: none; text-transform: uppercase; letter-spacing: .12em; background: #0d1919b3; border: 1px solid #c8ba8a77; color: #eadcae; }
 .squad-row a.squad-join:hover { background: #c8ba8a; color: #142323; }
 .squad-open { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 13px; color: #c9c3b0; }
 @media (max-width: 760px) { .squad-row { grid-template-columns: 1fr 1fr; } }
+
+/* The landing's co-op hub (#coop, src/coop/squad-board.ts): open squads beside
+   the card that raises one. */
+.coop-hub-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 22px; align-items: start; }
+.coop-hub-grid.solo { grid-template-columns: minmax(300px, 460px); }
+.landing-page .coop-hub .squad-board { margin-top: 0; }
+.coop-raise { position: relative; display: grid; gap: 12px; padding: 0 20px 18px; background: #0f1c1c; border: 1px solid #c8ba8a44; border-top: 2px solid #c8452f; overflow: hidden; }
+.coop-raise-picture { height: 110px; margin: 0 -20px; background: linear-gradient(0deg, #0f1c1c 0%, #0f1c1c00 70%), var(--raise) center 40% / cover no-repeat, #1b2d2d; }
+.coop-raise h3 { margin: -26px 0 2px; position: relative; font-family: Cinzel, Georgia, serif; font-size: 22px; color: #fbf3e2; text-shadow: 0 2px 10px #000; }
+.coop-field { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #9fb0aa; }
+.coop-field legend { padding: 0; margin-bottom: 6px; }
+.coop-field select { width: 100%; margin: 0; padding: 10px 12px; background: #142222; border: 1px solid #c8ba8a55; color: #f1ead6; font: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; }
+.coop-field select:focus-visible { outline: 2px solid #f3d49a; outline-offset: 1px; }
+.coop-open input { accent-color: #c8ba8a; }
+.coop-sides { grid-template-columns: 1fr 1fr; }
+.coop-sides legend { grid-column: 1 / -1; }
+.coop-side { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 6px 10px; border: 1px solid #c8ba8a44; background: #142222; color: #d8d3c2; font-size: 13px; letter-spacing: .04em; text-transform: none; text-align: center; cursor: pointer; }
+.coop-side input { position: absolute; opacity: 0; pointer-events: none; }
+.coop-side.selected { border-color: #c8ba8a; background: #c8ba8a22; color: #fbf3e2; font-weight: 700; }
+.coop-side:has(input:focus-visible) { outline: 2px solid #f3d49a; outline-offset: 2px; }
+.coop-open { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; color: #c9c3b0; }
+.coop-raise a.coop-raise-go { display: block; margin: 4px 0 0; padding: 15px 20px; background: #c8ba8a; color: #142323; text-align: center; text-decoration: none; font-size: 13px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; }
+.coop-raise a.coop-raise-go:hover { background: #eadcae; }
+.coop-raise a.coop-raise-go span { margin-left: 12px; }
+.coop-raise-fine { margin: 0; font-size: 12px; line-height: 1.6; color: #9fb0aa; }
+@media (max-width: 1000px) { .coop-hub-grid { grid-template-columns: 1fr; } }
 
 /* The landing page (main.ts landingHeroHTML): the briefing fills the window,
    and its first screen is the battlefield itself, fought live behind the name
@@ -225,6 +253,12 @@
 .hero-deploy:focus-visible { outline: 2px solid #f3d49a; outline-offset: 3px; }
 .hero-deploy.busy { background: #0a1212b3; color: #d9cfb8; border: 1px solid #ece4d044; font-size: 12px; font-weight: 600; letter-spacing: .1em; cursor: progress; backdrop-filter: blur(4px); }
 .landing-hero .hero-links { margin: 0; flex-wrap: wrap; }
+/* Co-op beside Deploy, as big: the way to the co-op hub (#coop). */
+.hero-coop { display: inline-flex; flex-direction: column; justify-content: center; min-width: 220px; min-height: 59px; box-sizing: border-box; padding: 9px 26px; background: #0a1212c7; border: 2px solid #c8ba8a; color: #fbf3e2; font-size: 15px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; text-align: center; text-decoration: none; box-shadow: 0 12px 32px #000a; backdrop-filter: blur(4px); transition: transform .12s, background .12s; }
+.hero-coop small { margin-top: 3px; font-size: 10px; font-weight: 600; letter-spacing: .12em; color: #d9cfb8; }
+.hero-coop:hover { background: #c8ba8a; color: #142323; transform: translateY(-1px); }
+.hero-coop:hover small { color: #142323; }
+.hero-coop:focus-visible { outline: 2px solid #f3d49a; outline-offset: 3px; }
 .hero-now { grid-column: 2; grid-row: 3; padding: 18px 20px 16px; background: #0a1212c7; border: 1px solid #ece4d026; border-top: 2px solid #c8452f; color: #d8d2c1; backdrop-filter: blur(6px); }
 .hero-now .eyebrow { font-size: 10px; letter-spacing: .3em; color: #d9a441; }
 .hero-now h2 { margin: 6px 0 10px; font-size: 26px; letter-spacing: -.3px; color: #fbf3e2; }
@@ -264,12 +298,12 @@
   .hero-wordmark img { width: 100%; }
   .hero-pitch { margin-top: 14px; font-size: 15px; }
   .hero-actions { margin-top: 18px; }
-  .hero-deploy { width: 100%; min-width: 0; }
+  .hero-deploy, .hero-coop { width: 100%; min-width: 0; }
   .hero-now { padding: 14px; }
   .hero-scroll { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-scroll::after, .hero-live-tag span::before { animation: none; }
+  .hero-scroll::after, .hero-live-tag span::before, .squad-live { animation: none; }
   .landing-hero::before, .deploy-sheet-card, .deploy-sheet-scrim, .landing-nav { transition: none; }
 }
 /* The battle behind the landing hero is not your match: no match HUD over it. */
@@ -286,7 +320,7 @@
 .landing-section-head p { margin: 0; font-size: 15px; line-height: 1.7; color: #c9d0c8; }
 .landing-page .landing-clips { padding-top: clamp(40px, 6vw, 80px); }
 .landing-clips-text h2 { font-size: clamp(26px, 2.6vw, 38px); }
-.landing-page .landing-section .war-office, .landing-page .landing-section .squad-board { margin-top: 12px; }
+.landing-page .landing-section .war-office { margin-top: 12px; }
 .landing-page #landing-fields .map-choice { margin-top: 0; }
 .landing-about-text { columns: 2 380px; column-gap: 56px; color: #d8d2c1; font-size: 15px; line-height: 1.7; }
 .landing-about-text > p:first-child { column-span: all; max-width: 900px; margin-top: 0; font-size: 17px; color: #ece4d0; }

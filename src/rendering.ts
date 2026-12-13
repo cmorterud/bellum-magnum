@@ -7920,9 +7920,8 @@ export class Renderer implements CollisionWorld {
     this.gaitFlood = g.rain ? floodAt(this.drawTick(g, alpha) + 1 - g.rainSince) : undefined;
     for (const soldier of g.players) {
       let p = soldier.id === g.localPlayerId ? predicted ?? soldier : soldier;
-      // A predicted soldier is drawn where it will be; a climbing one is drawn
-      // from the server's path, between snapshots like everyone else.
-      const blend = p === predicted && !p.mantle ? 1 : alpha;
+      // A predicted soldier is drawn where it will be, climbing too.
+      const blend = p === predicted ? 1 : alpha;
       // Co-op snapshots come 15 times a second: other soldiers turn and look
       // between them too, instead of stepping round in 15 Hz jerks.
       if (this.tickSpan > 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(this.previous[p.id], p, blend);
@@ -7983,7 +7982,7 @@ export class Renderer implements CollisionWorld {
         z += (p.z - previous.z) * this.soldierLead;
         if (!p.fall && !p.hop) y += (p.y - previous.y) * this.soldierLead;
       }
-      if (p.id === g.localPlayerId) ({ x, y, z } = this.easeLocalHandover(predicted ? (predicted.mantle ? "path" : "predicted") : "server", { x, y, z }, teleported || p.hp <= 0, dt));
+      if (p.id === g.localPlayerId) ({ x, y, z } = this.easeLocalHandover(predicted ? "predicted" : "server", { x, y, z }, teleported || p.hp <= 0, dt));
       const yaw = (-(p.mantle ? mantleBodyYaw(p.mantle, p.yaw, this.drawTick(g, alpha)) : p.yaw) * 180) / Math.PI;
       const rig = this.soldiers[p.id],
         tick = this.drawTick(g, alpha);

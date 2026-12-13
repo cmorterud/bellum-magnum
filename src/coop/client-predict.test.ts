@@ -33,7 +33,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
  * shoves the guest 0.3 m sideways, which no page could have predicted.
  * Returns where each frame drew the guest, and where the server had him.
  */
-async function walk({ x = -66, z = 0, shove = true } = {}) {
+async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.stubGlobal("WebSocket", FakeSocket);
@@ -69,7 +69,7 @@ async function walk({ x = -66, z = 0, shove = true } = {}) {
   publish();
   const command: Command = { ...idle(), x: 1, sprint: true, yaw: 0, firstPerson: true };
   const drawn: { x: number; y: number; z: number }[] = [];
-  let fell = false;
+  let fell = false, jumped = false, jumpFrame = -1, hopped = false;
   let truth = { x: 0, z: 0 };
   let accumulator = 0, serverDue = 0, sentCount = 0;
   const frameMs = 1000 / 120, start = clock;
@@ -87,7 +87,9 @@ async function walk({ x = -66, z = 0, shove = true } = {}) {
     accumulator += frameMs / 1000;
     while (accumulator >= 1 / 30) {
       accumulator -= 1 / 30;
-      client.input({ ...command });
+      const jump = jumpAt >= 0 && frame >= jumpAt && !jumped;
+      if (jump) { jumped = true; jumpFrame = frame; }
+      client.input({ ...command, mantle: jump });
     }
     for (; sentCount < socket.sent.length; sentCount++)
       toServer.push({ at: clock + 50, input: readClientMessage(socket.sent[sentCount]) as Input });
@@ -95,9 +97,10 @@ async function walk({ x = -66, z = 0, shove = true } = {}) {
     const p = client.predict(game, 0, 0, true, accumulator * 30, clock);
     if (frame > 60) drawn.push(p ? { x: p.x, y: p.y, z: p.z } : { x: NaN, y: NaN, z: NaN });
     if (guest.fall) fell = true;
+    if (guest.hop) hopped = true;
     truth = { x: guest.x, z: guest.z };
   }
-  return { drawn, truth, fell, floor: guest.y };
+  return { drawn, truth, fell, floor: guest.y, hopped, jumpFrame };
 }
 
 it("draws the walking player smoothly at 120 frames a second and eases out a server correction", async () => {
@@ -128,6 +131,20 @@ it("keeps predicting a player who sprints off a trench edge, without pulling the
   const drops = drawn.slice(1).map((p, i) => drawn[i].y - p.y);
   expect(Math.max(...drops)).toBeLessThan(.5);
   expect(drawn[drawn.length - 1].y).toBeCloseTo(floor, 1);
+});
+
+it("starts a jump on the player's screen at the press, not a round trip later", async () => {
+  const { drawn, hopped, jumpFrame } = await walk({ shove: false, jumpAt: 180 });
+  expect(hopped).toBe(true);
+  // drawn starts at frame 61; the press is at frame 180 of a 120 Hz page.
+  const at = jumpFrame - 61, ground = drawn[at - 1].y;
+  // Off the ground within two inputs of the press (the round trip is 100 ms,
+  // twelve frames; before, the soldier stood still that long, then leapt).
+  expect(Math.max(...drawn.slice(at, at + 10).map(p => p.y)) - ground).toBeGreaterThan(.1);
+  const back = drawn.slice(1).map((p, i) => drawn[i].x - p.x);
+  expect(Math.max(...back)).toBeLessThan(.02);
+  const steps = drawn.slice(1).map((p, i) => Math.hypot(p.x - drawn[i].x, p.z - drawn[i].z));
+  expect(Math.max(...steps)).toBeLessThan(.1);
 });
 
 it("lays a mounted machine gun and a tank's aim with the mouse at once, within the gun's arc", async () => {

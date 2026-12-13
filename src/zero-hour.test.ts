@@ -13,8 +13,9 @@ import { spawnLineDistance } from "./spawn-front";
 import { BatteryPlan, batteryRules } from "./artillery-battery";
 import {
   activeBarrage, attackLimit, attackSign, barrageBand, barrageShells, barrageTarget, upcomingBarrageShells,
-  zeroHourBotCommand, zeroHourRules, spawnClearanceOf,
+  zeroHourBotCommand, zeroHourRules, spawnClearanceOf, shellInterval,
 } from "./zero-hour";
+import { barrageProfileFor } from "./artillery";
 
 vi.setConfig({ testTimeout: 120000 });
 
@@ -286,5 +287,20 @@ describe("Gallipoli's bombardment at every phase", () => {
     for (let t = g.tick; t <= b.end + 1; t++) { g.step(idle()); whistles += g.events.filter((e) => e.type === "zeroHour" && e.phase === "whistle").length; }
     expect(whistles).toBe(1);
     expect(attackLimit(g)).toBeNull();
+  });
+});
+
+// Defending Ypres under the full weight of the guns was overwhelming
+// (Cody, 2026-12-13): its barrage fires 60% of the shells, each lighter.
+describe("Ypres barrage weight", () => {
+  it("spaces Ypres barrage shells out and lightens them, other maps keep the full weight", () => {
+    expect(shellInterval(ypresMap, zeroHourRules.bombardInterval)).toBe(20);
+    expect(shellInterval(ypresMap, zeroHourRules.creepInterval)).toBe(30);
+    expect(shellInterval(verdunOffensiveMap, zeroHourRules.creepInterval)).toBe(zeroHourRules.creepInterval);
+    expect(barrageProfileFor(ypresMap).damage).toBe(180);
+    expect(barrageProfileFor(verdunOffensiveMap).damage).toBe(240);
+    const g = new Game(new TestCollision(ypresMap), true, 5000, 1, undefined, { map: ypresMap });
+    for (const b of g.offensive!.zeroHour!.barrages)
+      expect(b.interval).toBe(shellInterval(ypresMap, b.kind === "creep" ? zeroHourRules.creepInterval : b.kind === "box" ? zeroHourRules.boxInterval : zeroHourRules.bombardInterval));
   });
 });

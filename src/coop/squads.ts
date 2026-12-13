@@ -1,9 +1,14 @@
+import type { Difficulty } from "../simulation";
 // Open co-op squads: anyone on the live site can raise a squad, which is a
 // room with a fresh random name, and bring friends in with its invite link.
 // The name is the only key, so it is long enough that nobody guesses one
 // (12 letters from 32: about 60 bits), and its shape keeps it apart from the
 // private test room and the pipeline's rooms.
 export const squadRoomPattern = /^sq-[a-km-np-z2-9]{12}$/;
+// The bot difficulties (src/simulation.ts difficulties), listed here so this file stays light.
+const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
+export const difficultyNames: Record<Difficulty, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
+export const difficultyHints: Record<Difficulty, string> = { recruit: "slower, looser, fewer grenades", regular: "", veteran: "quicker, sharper, more grenades" };
 const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 
 export const isSquadRoom = (room: string) => squadRoomPattern.test(room);
@@ -17,15 +22,16 @@ export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = bytes =
 }
 
 /** The landing page's link that raises a squad on this battlefield and side. */
-export function squadLink(path: string, room: string, map: string, side: string): string {
-  const query = new URLSearchParams({ coop: room, map, side });
+export function squadLink(path: string, room: string, map: string, side: string, difficulty?: Difficulty): string {
+  const query = new URLSearchParams({ coop: room, map, side, ...(difficulty ? { difficulty } : {}) });
   return `${path}?${query}`;
 }
 
 // The quick-join list: squads whose first player chose "Open squad" report
 // themselves to one lobby object, which lists the ones with a free seat.
 export type SquadPhase = "waiting" | "playing" | "ended";
-export type SquadListing = { room: string; map: string; side: "blue" | "red"; players: number; phase: SquadPhase };
+// difficulty: the room's bot difficulty; missing from rooms that predate it.
+export type SquadListing = { room: string; map: string; side: "blue" | "red"; players: number; phase: SquadPhase; difficulty?: Difficulty };
 export type SquadList = { squads: SquadListing[]; at: number };
 // A squad that hasn't reported for this long has closed or gone quiet.
 export const squadListingMs = 150_000;
@@ -40,7 +46,7 @@ export function openSquads(squads: readonly (SquadListing & { updated: number })
     .filter(s => now - s.updated < squadListingMs && s.players > 0 && s.players < seats)
     .sort((a, b) => Number(b.phase === "waiting") - Number(a.phase === "waiting") || b.players - a.players || b.updated - a.updated)
     .slice(0, squadListSize)
-    .map(({ room, map, side, players, phase }) => ({ room, map, side, players, phase }));
+    .map(({ room, map, side, players, phase, difficulty }) => ({ room, map, side, players, phase, ...(difficulties.includes(difficulty as Difficulty) ? { difficulty } : {}) }));
 }
 
 /** A checked listing, or undefined: the room and the browser both read through this. */
@@ -50,7 +56,8 @@ export function readListing(value: unknown): SquadListing | undefined {
   if (typeof v.room !== "string" || !isSquadRoom(v.room) || typeof v.map !== "string" || !/^[a-z-]{1,32}$/.test(v.map) ||
       (v.side !== "blue" && v.side !== "red") || !Number.isInteger(v.players) || (v.players as number) < 1 || (v.players as number) > 8 ||
       !phases.includes(v.phase as SquadPhase)) return;
-  return { room: v.room, map: v.map, side: v.side, players: v.players as number, phase: v.phase as SquadPhase };
+  return { room: v.room, map: v.map, side: v.side, players: v.players as number, phase: v.phase as SquadPhase,
+    ...(difficulties.includes(v.difficulty as Difficulty) ? { difficulty: v.difficulty as Difficulty } : {}) };
 }
 
 export function readSquadList(value: unknown): SquadList {
