@@ -80,8 +80,8 @@ export class BattleAudio {
     this.tanks = new TankAudio(c, this.world, this.noise);
     this.motorcycles = new TankAudio(c, this.world, this.noise);
   }
-  // Sidecar motorcycles (src/sidecar.ts): the same engine beds tuned to a
-  // fast-beating twin (sidecarEngineVoice).
+  // Patrol cars (src/sidecar.ts): the same engine beds tuned to a light
+  // four-cylinder (sidecarEngineVoice).
   readonly motorcycles: TankAudio;
   // Tank engines and tracks (src/tank-audio.ts), outside the voice budget.
   readonly tanks: TankAudio;

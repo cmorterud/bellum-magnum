@@ -20,7 +20,9 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // field-gun shells among the tank shells, and Command.shell.
 // 28: destruction changes carry the round hole a blast broke through walls
 // (DestructionChange.breaks, src/wall-holes.ts); clients make the same remnants.
-export const coopProtocol = 28;
+// 29: Sawmill's run vehicle is a patrol car: Command.drive.toward (drive where
+// you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
+export const coopProtocol = 29;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -495,6 +497,10 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
     const drive = source.drive;
     if (!record(drive) || !numberWithin(drive.throttle, -1, 1) || !numberWithin(drive.turn, -1, 1)) return;
     command.drive = { throttle: drive.throttle, turn: drive.turn };
+    if (drive.toward !== undefined) {
+      if (typeof drive.toward !== "number" || !Number.isFinite(drive.toward)) return;
+      command.drive.toward = drive.toward;
+    }
   }
   const input: RoundInput = { type: "input", round: value.round, sequence: value.sequence, command };
   if (value.salute === true) input.salute = true;

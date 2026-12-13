@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Game, TestCollision, idle, type Command } from "./simulation";
 import { sawmillMap } from "./sawmill-map";
-import { seatAt, sidecarRules, rideOf, toWorld } from "./sidecar";
+import { board, seatAt, sidecarRules, rideOf, toWorld } from "./sidecar";
 import { groundHeight } from "./map";
 
 function valley() {
@@ -17,7 +17,7 @@ function valley() {
 }
 const step = (g: Game, c: Partial<Command>, n = 1) => { for (let i = 0; i < n; i++) g.step({ ...idle(), yaw: g.players[0].yaw, ...c }); };
 
-test("each side's motorcycle stands at its shed", () => {
+test("each side's patrol car stands at its shed", () => {
   const { g } = valley();
   expect(g.sidecars.list.map((b) => b.team).sort()).toEqual(["blue", "red"]);
   for (const b of g.sidecars.list) expect(Math.abs(b.y - groundHeight(b.x, b.z, g.map))).toBeLessThan(0.5);
@@ -63,4 +63,59 @@ test("a wrecked machine throws its riders and a new one stands at the shed later
   expect(fresh).toHaveLength(1);
   expect(fresh[0].state).toBe("ready");
   expect(fresh[0].id).not.toBe(bike.id);
+});
+
+test("the pedestal gun fires straight back over the crew, and its rounds pass them", () => {
+  const { g, p, bike } = valley();
+  const at = seatAt(bike, "gunner");
+  Object.assign(p, { x: at.x, z: at.z, y: groundHeight(at.x, at.z, g.map) });
+  step(g, { interact: true });
+  expect(rideOf(g, p)?.seat).toBe("gunner");
+  // Two teammates up front.
+  const crew = g.players.filter((q) => q.team === p.team && q !== p).slice(0, 2);
+  crew.forEach((q, i) => board(g, bike, q, i ? "pillion" : "driver"));
+  step(g, {}, 1);
+  expect(crew.map((q) => q.sidecar)).toEqual([bike.id, bike.id]);
+  const hp = crew.map((q) => q.hp), ammo = bike.gun.ammo;
+  // Facing dead ahead, then round over the bonnet, the seats and the tail.
+  for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    step(g, { yaw: bike.yaw + turn, pitch: -0.1, fire: true }, 6);
+    expect(Math.abs(Math.atan2(Math.sin(bike.aimYaw - bike.yaw - turn), Math.cos(bike.aimYaw - bike.yaw - turn)))).toBeLessThan(1e-6);
+  }
+  step(g, { fire: false }, 30);
+  expect(bike.gun.ammo).toBeLessThan(ammo - 4);
+  expect(crew.map((q) => q.hp)).toEqual(hp);
+  // The gunner walks round the pedestal, opposite the muzzle.
+  step(g, { yaw: bike.yaw + Math.PI }, 1);
+  const pivot = toWorld(bike, -1.15, 0), ahead = { x: Math.sin(bike.yaw), z: -Math.cos(bike.yaw) };
+  expect((p.x - pivot.x) * ahead.x + (p.z - pivot.z) * ahead.z).toBeGreaterThan(0.4);
+});
+
+test("the driver drives where he looks: forward turns the car to the camera's heading", () => {
+  const { g, p, bike } = valley();
+  const at = toWorld(bike, 0.1, -0.9);
+  Object.assign(p, { ...at, y: groundHeight(at.x, at.z, g.map), yaw: bike.yaw });
+  step(g, { interact: true });
+  expect(rideOf(g, p)?.seat).toBe("driver");
+  const want = bike.yaw + Math.PI / 2;
+  step(g, { interact: false, yaw: want, drive: { throttle: 1, turn: 0, toward: want } }, 90);
+  expect(Math.abs(Math.atan2(Math.sin(bike.yaw - want), Math.cos(bike.yaw - want)))).toBeLessThan(0.25);
+  expect(bike.speed).toBeGreaterThan(4);
+  // Nothing held: it rolls to a stop on its own.
+  step(g, { yaw: want, drive: { throttle: 0, turn: 0, toward: want } }, 240);
+  expect(Math.abs(bike.speed)).toBeLessThan(0.5);
+});
+
+test("over a crest at speed the car leaves the ground and comes down again", () => {
+  const { g, bike } = valley();
+  const ground = bike.y;
+  // Climbing hard as the ground levels off: it should fly on a little.
+  Object.assign(bike, { speed: 12, climb: 3.5 });
+  step(g, {}, 1);
+  expect(bike.air).toBeDefined();
+  let top = bike.y;
+  for (let i = 0; i < 60 && bike.air !== undefined; i++) { step(g, {}, 1); top = Math.max(top, bike.y); }
+  expect(top - ground).toBeGreaterThan(0.2);
+  expect(bike.air).toBeUndefined();
+  expect(Math.abs(bike.y - groundHeight(bike.x, bike.z, g.map))).toBeLessThan(0.5);
 });

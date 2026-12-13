@@ -10,7 +10,7 @@ import { streamChannel } from "./streams";
 // Sawmill Valley: a small capture-the-flag valley in the Vosges, summer 1915.
 // Two blockhouses face each other across an open valley floor, each on a low
 // knoll with its one flag, its spawn in the dead ground behind and a shed for
-// its motorcycle. A ruined sawmill stands either side of the millstream in
+// its patrol car. A ruined sawmill stands either side of the millstream in
 // the middle, and a hide on each side's own ridge looks down on the middle
 // and the far half of the road.
 //
@@ -49,7 +49,7 @@ export const sawmillPlaces = {
   // A sandbag ring in front of the blockhouse door.
   outpost: atBase(11, 0),
   shed: atBase(1, 14),
-  // The motorcycle stands in front of its shed.
+  // The patrol car stands in front of its shed.
   vehicle: atBase(8, 14),
   perch: spread(-42, -49),
   mill: { x: -9, z: -15 },
@@ -164,7 +164,7 @@ const map: MapDefinition = {
     { id: "east-hide", team: "red", kind: "scoped", yaw: -Math.PI / 2, ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 }) },
   ],
   nests: [{ id: "mill-north", ...sawmillPlaces.nest, yaw: Math.PI / 2 }, { id: "mill-south", ...turned(sawmillPlaces.nest), yaw: -Math.PI / 2 }],
-  // A sidecar motorcycle at each shed, facing out across the valley.
+  // A patrol car at each shed, facing out across the valley.
   motorcycles: [
     { team: "blue", yaw: Math.PI / 2, ...sawmillPlaces.vehicle },
     { team: "red", yaw: -Math.PI / 2, ...turned(sawmillPlaces.vehicle) },
@@ -286,7 +286,7 @@ const both = (id: string, x: number, z: number, w: number, d: number, h: number,
   }
 }
 
-// --- The motorcycle shed: three timber walls and a roof, open to the road.
+// --- The car shed: three timber walls and a roof, open to the road.
 {
   const s = sawmillPlaces.shed, y = ground(s.x, s.z) - 0.05;
   both("shed-back", s.x, s.z + 2.6, 6.4, 0.25, 2.3, "wood", { baseY: y });

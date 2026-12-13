@@ -43,7 +43,7 @@ const tools: { group: string; items: { id: "select" | AddTool; label: string; ke
     { id: "stand", label: "Flag stand", key: "F", modes: ["ctf"], colour: "#efd07b" },
   ] },
   { group: "Vehicles and guns", items: [
-    { id: "sidecar", label: "Sidecar", colour: "#d7d9cf" }, { id: "depot", label: "Tank depots", colour: "#d7d9cf" },
+    { id: "sidecar", label: "Patrol car", colour: "#d7d9cf" }, { id: "depot", label: "Tank depots", colour: "#d7d9cf" },
     { id: "nest", label: "MG nest", colour: "#d7d9cf" }, { id: "rifle", label: "Scoped rifle", colour: "#d7d9cf" },
   ] },
   { group: "Cover", items: [

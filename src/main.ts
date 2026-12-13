@@ -2427,19 +2427,19 @@ function hud(now: number) {
     const prompt = tankPrompt(game, p, useKey);
     if (prompt) staged.capture = prompt;
   }
-  // The sidecar motorcycle (src/sidecar.ts): a seat in reach, or the ride.
+  // The patrol car (src/sidecar.ts): a seat in reach, or the ride.
   const ride = p.hp > 0 ? rideOf(game, p) : undefined;
   if (ride) {
     const { bike, seat } = ride, key = (action: ControlAction) => keyLabel(settings.bindings[action]);
     const kmh = Math.round(Math.abs(bike.speed) * 3.6);
-    const head = `<small>MOTORCYCLE · ${seatLabel[seat]} · ${Math.ceil(bike.hp / sidecarRules.hp * 100)}%</small>`;
-    if (seat === "driver") staged.ammo = `${head}<strong>${kmh}<em> km/h</em></strong><small>${key("forward")}/${key("backward")} · THROTTLE / BRAKE　 ${key("left")}/${key("right")} · STEER　 ${useKey} · GET OFF</small>`;
-    else if (seat === "gunner") staged.ammo = `${head}<strong>${bike.gun.ammo}<em> / ${bike.gun.reserve}</em></strong><small>${bike.gun.reloadAt ? "RELOADING" : "HOLD FIRE · ARC FRONT AND RIGHT"}　 ${useKey} · GET OFF</small>`;
+    const head = `<small>PATROL CAR · ${seatLabel[seat]} · ${Math.ceil(bike.hp / sidecarRules.hp * 100)}%</small>`;
+    if (seat === "driver") staged.ammo = `${head}<strong>${kmh}<em> km/h</em></strong><small>${key("forward")} · DRIVE WHERE YOU LOOK　 ${key("backward")} · BRAKE / REVERSE　 ${useKey} · GET OFF</small>`;
+    else if (seat === "gunner") staged.ammo = `${head}<strong>${bike.gun.ammo}<em> / ${bike.gun.reserve}</em></strong><small>${bike.gun.reloadAt ? "RELOADING" : "HOLD FIRE · TURNS ALL ROUND"}　 ${useKey} · GET OFF</small>`;
     else staged.ammo += `${head}<small>${useKey} · GET OFF</small>`;
     staged.capture = "";
   } else if (p.hp > 0 && !gun && !nearby && !ground && game.sidecars.list.length) {
     const near = nearbySidecar(game, p);
-    if (near) staged.capture = `<small><b>${useKey} · RIDE ${seatLabel[near.seat]}</b> · MOTORCYCLE ${sidecarLabel(near.bike)}</small>`;
+    if (near) staged.capture = `<small><b>${useKey} · RIDE ${seatLabel[near.seat]}</b> · PATROL CAR ${sidecarLabel(near.bike)}</small>`;
   }
   // Wounded: down and bleeding, tending a comrade, or dressing your own.
   const care = careHud(game, p, useKey);
@@ -2507,7 +2507,8 @@ function command(): Command {
   const c = idle();
   const x = Number(held("right")) - Number(held("left")),
     z = Number(held("forward")) - Number(held("backward"));
-  c.drive = { throttle: z, turn: x };
+  // toward: a patrol car goes where the camera looks (src/sidecar.ts driveToward).
+  c.drive = { throttle: z, turn: x, toward: yaw };
   c.x = x * Math.cos(yaw) + z * Math.sin(yaw);
   c.z = x * Math.sin(yaw) - z * Math.cos(yaw);
   c.yaw = yaw;

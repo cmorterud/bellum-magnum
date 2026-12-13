@@ -48,7 +48,7 @@ describe("map guide", () => {
     expect(marks.flags).toEqual([]);
     expect(marks.pickups.map((p) => [p.team, p.drop])).toEqual([["blue", true], ["red", true]]);
     expect(marks.drops).toEqual([]);
-    expect(marks.vehicles.map((v) => v.label)).toEqual(expect.arrayContaining(["Sidecar", "MG nest", "Scoped rifle"]));
+    expect(marks.vehicles.map((v) => v.label)).toEqual(expect.arrayContaining(["Patrol car", "MG nest", "Scoped rifle"]));
     const ctf = guideMarks(guideModes(railheadMap).find((m) => m.id === "ctf")!.map);
     expect(ctf.pickups).toHaveLength(6);
     expect(ctf.drops.map((d) => d.team)).toEqual(["blue", "red"]);

@@ -1,10 +1,11 @@
-// The sidecar motorcycle's model and per-frame pose (src/sidecar.ts holds the
-// simulation). Built from boxes and cylinders like the props: a 1915 belt-
-// driven twin in olive drab with a wicker-and-steel sidecar tub on its right
-// and a light machine gun on a pintle at the tub's nose. Wheels turn with the
-// distance travelled, the front fork turns with the steering, the frame
-// leans a touch into turns and shakes with the engine. A wreck is charred and
-// sits low on burst tyres. Local -Z is forward, +X to the right.
+// The patrol car's model and per-frame pose (src/sidecar.ts holds the
+// simulation). Built from boxes and cylinders like the props: a light open
+// car on a Model T style chassis in field paint, a brass radiator and lamps,
+// two front seats, a slatted bed behind with a pedestal machine gun that
+// turns all the way round, a spare tyre and cans on the tail. Wheels turn
+// with the distance travelled, the front wheels turn with the steering, the
+// body rolls a touch into turns and shakes with the engine. A wreck is
+// charred and sits low on burst tyres. Local -Z is forward, +X to the right.
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { Game } from "./simulation";
@@ -13,7 +14,7 @@ import { gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 type Cube = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, c: string, solid?: boolean, parent?: pc.Entity) => pc.Entity;
 type Material = (c: string) => pc.StandardMaterial;
 
-const wheelRadius = 0.36;
+const wheelRadius = 0.4;
 const palette = {
   blue: { paint: "#4f5a4a", trim: "#34392f" },
   red: { paint: "#555447", trim: "#3a382f" },
@@ -21,13 +22,15 @@ const palette = {
   tyre: "#1d1c1b",
   leather: "#4a3424",
   brass: "#8a7240",
-  tub: "#5c5a45",
+  timber: "#6b5236",
+  canvas: "#77705a",
 };
 
-interface BikeMesh {
+interface CarMesh {
   root: pc.Entity;
   frame: pc.Entity;
-  fork: pc.Entity;
+  // The front wheels' steering knuckles.
+  steerers: pc.Entity[];
   wheels: pc.Entity[];
   gun: pc.Entity;
   wrecked: boolean;
@@ -35,7 +38,7 @@ interface BikeMesh {
 }
 
 export class SidecarView {
-  private meshes = new Map<number, BikeMesh>();
+  private meshes = new Map<number, CarMesh>();
   constructor(private app: pc.Application, private cube: Cube, private material: Material) {}
 
   reset() {
@@ -54,76 +57,103 @@ export class SidecarView {
     return e;
   }
 
+  // A wooden-spoked artillery wheel, hub at (x, wheelRadius, z) in its parent.
   private wheel(parent: pc.Entity, x: number, z: number) {
     const hub = new pc.Entity("wheel");
     hub.setLocalPosition(x, wheelRadius, z);
     parent.addChild(hub);
-    this.cylinder("tyre", hub, 0, 0, 0, wheelRadius, 0.11, palette.tyre, "x");
-    this.cylinder("rim", hub, 0, 0, 0, wheelRadius * 0.78, 0.12, palette.steel, "x");
-    // Spokes so the turning reads.
-    for (let i = 0; i < 4; i++) {
-      const s = this.cube("spoke", 0, 0, 0, 0.03, wheelRadius * 1.5, 0.03, "#8d8a80", false, hub);
-      s.setLocalEulerAngles(i * 45, 0, 0);
+    this.cylinder("tyre", hub, 0, 0, 0, wheelRadius, 0.12, palette.tyre, "x");
+    // The dark between the spokes, the spokes standing proud of it.
+    this.cylinder("rim", hub, 0, 0, 0, wheelRadius * 0.8, 0.125, palette.steel, "x");
+    this.cylinder("gap", hub, 0, 0, 0, wheelRadius * 0.74, 0.13, "#1f1e1c", "x");
+    for (let i = 0; i < 6; i++) {
+      const s = this.cube("spoke", 0, 0, 0, 0.15, wheelRadius * 1.48, 0.045, palette.timber, false, hub);
+      s.setLocalEulerAngles(i * 30, 0, 0);
     }
-    this.cylinder("hub", hub, 0, 0, 0, 0.06, 0.16, palette.brass, "x");
+    this.cylinder("hub cap", hub, 0, 0, 0, 0.07, 0.17, palette.brass, "x");
     return hub;
   }
 
-  private build(b: Sidecar): BikeMesh {
-    const root = new pc.Entity("sidecar motorcycle");
+  private build(b: Sidecar): CarMesh {
+    const root = new pc.Entity("patrol car");
     this.app.root.addChild(root);
     const frame = new pc.Entity("frame");
     root.addChild(frame);
     const paint = palette[b.team].paint, trim = palette[b.team].trim;
-    const back = -sidecarRules.back + wheelRadius, front = sidecarRules.front - wheelRadius;
-    // Rear wheel and stand, frame tubes, tank, engine, saddles.
-    const wheels = [this.wheel(frame, 0, -back)];
-    this.cube("rear guard", 0, wheelRadius * 2 + 0.03, -back, 0.16, 0.04, 0.62, paint, false, frame);
-    this.cube("frame top tube", 0, 0.82, 0.05, 0.06, 0.06, 1.1, trim, false, frame);
-    this.cube("frame down tube", 0, 0.55, -0.35, 0.06, 0.06, 0.6, trim, false, frame).setLocalEulerAngles(-35, 0, 0);
-    this.cube("fuel tank", 0, 0.86, -0.15, 0.24, 0.2, 0.62, paint, false, frame);
-    this.cube("tank stripe", 0, 0.97, -0.15, 0.25, 0.02, 0.5, palette.brass, false, frame);
-    this.cube("engine", 0, 0.48, -0.05, 0.3, 0.32, 0.44, palette.steel, false, frame);
-    this.cylinder("cylinder fore", frame, 0, 0.64, -0.2, 0.07, 0.2, "#4b4b47", "y");
-    this.cylinder("cylinder aft", frame, 0, 0.64, 0.1, 0.07, 0.2, "#4b4b47", "y");
-    this.cylinder("exhaust", frame, -0.18, 0.3, 0.35, 0.035, 0.9, palette.steel, "z");
-    this.cube("belt", 0.17, 0.42, 0.45, 0.03, 0.12, 0.8, "#3d2e22", false, frame);
-    this.cube("saddle", 0, 0.92, 0.18, 0.24, 0.08, 0.36, palette.leather, false, frame);
-    this.cube("pillion pad", 0, 0.9, 0.68, 0.22, 0.07, 0.3, palette.leather, false, frame);
-    this.cube("carrier", 0, 0.82, 0.72, 0.26, 0.03, 0.42, trim, false, frame);
-    this.cube("footboard left", -0.22, 0.28, 0.1, 0.16, 0.03, 0.5, trim, false, frame);
-    // The fork turns with the bars and carries the front wheel and lamp.
-    const fork = new pc.Entity("fork");
-    fork.setLocalPosition(0, 0, -front);
-    frame.addChild(fork);
-    wheels.push(this.wheel(fork, 0, 0));
-    this.cube("front guard", 0, wheelRadius * 2 + 0.03, 0, 0.15, 0.04, 0.5, paint, false, fork);
-    this.cube("fork leg left", -0.08, 0.62, 0.12, 0.03, 0.62, 0.03, palette.steel, false, fork).setLocalEulerAngles(-18, 0, 0);
-    this.cube("fork leg right", 0.08, 0.62, 0.12, 0.03, 0.62, 0.03, palette.steel, false, fork).setLocalEulerAngles(-18, 0, 0);
-    this.cube("handlebar", 0, 1.02, 0.3, 0.7, 0.035, 0.035, palette.steel, false, fork);
-    this.cube("grip left", -0.33, 1.02, 0.3, 0.1, 0.05, 0.05, palette.leather, false, fork);
-    this.cube("grip right", 0.33, 1.02, 0.3, 0.1, 0.05, 0.05, palette.leather, false, fork);
-    this.cylinder("lamp", fork, 0, 0.92, 0.02, 0.09, 0.14, palette.brass, "z");
-    // The sidecar: chassis tubes out to its own wheel, the tub and the gun.
-    const s = gunPivot.s;
-    wheels.push(this.wheel(frame, s, 0.1));
-    this.cube("chassis fore", s / 2, 0.36, -0.35, s, 0.05, 0.05, trim, false, frame);
-    this.cube("chassis aft", s / 2, 0.36, 0.45, s, 0.05, 0.05, trim, false, frame);
-    this.cube("tub", s, 0.58, 0.05, 0.62, 0.42, 1.45, palette.tub, false, frame);
-    this.cube("tub nose", s, 0.52, -0.82, 0.5, 0.3, 0.3, palette.tub, false, frame).setLocalEulerAngles(25, 0, 0);
-    this.cube("tub rim", s, 0.8, 0.05, 0.66, 0.04, 1.49, trim, false, frame);
-    this.cube("tub seat", s, 0.66, 0.38, 0.5, 0.06, 0.5, palette.leather, false, frame);
-    this.cube("side guard", s, wheelRadius * 2 + 0.02, 0.1, 0.14, 0.04, 0.5, paint, false, frame);
-    this.cube("pintle", s, 0.92, -gunPivot.f + 0.1, 0.05, 0.3, 0.05, palette.steel, false, frame);
-    const gun = new pc.Entity("sidecar gun");
-    gun.setLocalPosition(s, gunPivot.y, -gunPivot.f);
+    const r = sidecarRules, axle = r.wheelbase / 2, track = r.track;
+    // Rear wheels on the frame; front wheels on knuckles that steer.
+    const wheels = [this.wheel(frame, -track, axle), this.wheel(frame, track, axle)];
+    const steerers: pc.Entity[] = [];
+    for (const x of [-track, track]) {
+      const knuckle = new pc.Entity("knuckle");
+      knuckle.setLocalPosition(x, 0, -axle);
+      frame.addChild(knuckle);
+      wheels.push(this.wheel(knuckle, 0, 0));
+      steerers.push(knuckle);
+    }
+    // Chassis rails, axles and the transverse springs.
+    for (const x of [-0.4, 0.4]) this.cube("rail", x, 0.5, 0, 0.07, 0.12, 3.3, trim, false, frame);
+    this.cube("front axle", 0, wheelRadius, -axle, track * 2, 0.07, 0.07, palette.steel, false, frame);
+    this.cube("rear axle", 0, wheelRadius, axle, track * 2, 0.09, 0.09, palette.steel, false, frame);
+    this.cube("front spring", 0, 0.62, -axle, 0.9, 0.06, 0.08, palette.steel, false, frame);
+    this.cube("rear spring", 0, 0.62, axle, 0.9, 0.06, 0.08, palette.steel, false, frame);
+    // Bonnet, brass radiator and lamps.
+    this.cube("bonnet", 0, 0.86, -1.22, 0.62, 0.4, 0.95, paint, false, frame);
+    this.cube("bonnet ridge", 0, 1.07, -1.22, 0.08, 0.03, 0.95, trim, false, frame);
+    this.cube("radiator", 0, 0.88, -1.74, 0.66, 0.66, 0.1, palette.brass, false, frame);
+    this.cube("radiator core", 0, 0.86, -1.8, 0.5, 0.5, 0.02, "#2a2722", false, frame);
+    this.cylinder("filler cap", frame, 0, 1.24, -1.74, 0.04, 0.06, palette.brass, "y");
+    for (const x of [-0.5, 0.5]) {
+      this.cylinder("lamp", frame, x, 1.0, -1.7, 0.09, 0.16, palette.brass, "z");
+      this.cube("lamp bracket", x * 0.8, 0.92, -1.68, 0.2, 0.03, 0.03, palette.steel, false, frame);
+    }
+    // Mudguards and running boards.
+    for (const x of [-track, track]) {
+      this.cube("front guard", x, wheelRadius * 2 + 0.06, -axle - 0.05, 0.2, 0.03, 0.75, paint, false, frame);
+      this.cube("front guard tail", x, wheelRadius * 2 - 0.12, -axle + 0.42, 0.2, 0.03, 0.4, paint, false, frame).setLocalEulerAngles(35, 0, 0);
+      this.cube("rear guard", x, wheelRadius * 2 + 0.06, axle, 0.22, 0.03, 0.85, paint, false, frame);
+      this.cube("running board", x * 1.03, 0.42, -0.05, 0.2, 0.03, 1.3, trim, false, frame);
+    }
+    // The front: scuttle, steering column and wheel, two seats and their back.
+    this.cube("scuttle", 0, 0.98, -0.66, 1.25, 0.24, 0.16, paint, false, frame);
+    for (const x of [-0.64, 0.64]) this.cube("body side", x, 0.78, -0.08, 0.04, 0.42, 1.0, paint, false, frame);
+    this.cube("floor", 0, 0.55, -0.1, 1.24, 0.04, 1.1, palette.timber, false, frame);
+    this.cube("seat", 0, 0.68, 0.12, 1.2, 0.12, 0.5, palette.leather, false, frame);
+    this.cube("seat back", 0, 0.98, 0.42, 1.24, 0.55, 0.1, palette.leather, false, frame);
+    const column = this.cylinder("steering column", frame, -0.36, 0.95, -0.45, 0.025, 0.6, palette.steel, "z");
+    column.setLocalEulerAngles(55, 0, 0);
+    const wheel = this.cylinder("steering wheel", frame, -0.36, 1.18, -0.28, 0.17, 0.025, palette.timber, "z");
+    wheel.setLocalEulerAngles(35, 0, 0);
+    // The bed: slatted sides, tailboard, the pedestal and its stores.
+    const bedFront = 0.5, bedBack = r.back - 0.02, bedMid = (bedFront + bedBack) / 2, bedLength = bedBack - bedFront;
+    this.cube("bed floor", 0, 0.7, bedMid, 1.34, 0.05, bedLength, palette.timber, false, frame);
+    for (const x of [-0.66, 0.66]) {
+      this.cube("bed side low", x, 0.82, bedMid, 0.04, 0.12, bedLength, palette.timber, false, frame);
+      this.cube("bed side high", x, 0.98, bedMid, 0.04, 0.08, bedLength, palette.timber, false, frame);
+    }
+    this.cube("tailboard", 0, 0.88, bedBack, 1.34, 0.32, 0.04, palette.timber, false, frame);
+    this.cylinder("spare tyre", frame, 0, 0.95, bedBack + 0.1, wheelRadius * 0.95, 0.12, palette.tyre, "z");
+    this.cube("fuel can left", -0.48, 0.88, bedBack - 0.2, 0.14, 0.3, 0.22, "#4c513f", false, frame);
+    this.cube("fuel can right", 0.48, 0.88, bedBack - 0.2, 0.14, 0.3, 0.22, "#4c513f", false, frame);
+    this.cube("ammunition box", 0.45, 0.82, bedFront + 0.22, 0.32, 0.2, 0.22, "#3f4a35", false, frame);
+    this.cube("rolled tarpaulin", -0.42, 0.8, bedFront + 0.15, 0.42, 0.16, 0.18, palette.canvas, false, frame);
+    const pz = -gunPivot.f;
+    this.cube("pedestal foot", gunPivot.s, 0.75, pz, 0.34, 0.05, 0.34, palette.steel, false, frame);
+    this.cylinder("pedestal", frame, gunPivot.s, (0.75 + gunPivot.y) / 2, pz, 0.05, gunPivot.y - 0.75, palette.steel, "y");
+    for (const [x, z] of [[-0.15, 0], [0.15, 0], [0, -0.15], [0, 0.15]] as const)
+      this.cube("pedestal stay", gunPivot.s + x / 2, 0.95, pz + z / 2, 0.03, 0.42, 0.03, palette.steel, false, frame).setLocalEulerAngles(z ? (z > 0 ? -20 : 20) : 0, 0, x ? (x > 0 ? 20 : -20) : 0);
+    // The gun turns on the pedestal head: a cooling shroud, a pan magazine, stock and spade grips.
+    const gun = new pc.Entity("pedestal gun");
+    gun.setLocalPosition(gunPivot.s, gunPivot.y, pz);
     frame.addChild(gun);
-    this.cube("gun body", 0, 0, 0.05, 0.1, 0.13, 0.5, "#2f302d", false, gun);
-    this.cylinder("gun jacket", gun, 0, 0.01, -0.42, 0.045, 0.5, "#3a3b37", "z");
-    this.cylinder("gun drum", gun, 0, 0.11, -0.05, 0.12, 0.05, "#3a3b37", "y");
-    this.cube("gun stock", 0, -0.04, 0.38, 0.07, 0.11, 0.28, "#5b3f28", false, gun);
-    this.cube("gun grip", 0, -0.12, 0.22, 0.04, 0.12, 0.04, "#5b3f28", false, gun);
-    return { root, frame, fork, wheels, gun, wrecked: false, lean: 0 };
+    this.cylinder("gun yoke", gun, 0, -0.07, 0, 0.06, 0.1, palette.steel, "y");
+    this.cube("gun body", 0, 0, 0.08, 0.1, 0.13, 0.5, "#2f302d", false, gun);
+    this.cylinder("gun shroud", gun, 0, 0.0, -0.45, 0.065, 0.62, "#3a3b37", "z");
+    this.cylinder("gun muzzle", gun, 0, 0.0, -0.82, 0.03, 0.14, "#2a2a28", "z");
+    this.cylinder("gun pan", gun, 0, 0.11, -0.02, 0.16, 0.05, "#3a3b37", "y");
+    this.cube("gun stock", 0, -0.04, 0.45, 0.07, 0.11, 0.28, "#5b3f28", false, gun);
+    this.cube("gun grip", 0, -0.12, 0.26, 0.04, 0.12, 0.04, "#5b3f28", false, gun);
+    return { root, frame, steerers, wheels, gun, wrecked: false, lean: 0 };
   }
 
   draw(g: Game, alpha: number) {
@@ -136,14 +166,14 @@ export class SidecarView {
       const p = b.previous, lerp = (a: number, c: number) => a + (c - a) * alpha;
       const yaw = p.yaw + angleDelta(p.yaw, b.yaw) * alpha;
       const wreck = b.state === "wreck";
-      // A touch of lean into turns; an engine shake while it runs.
-      const want = wreck ? 0 : -b.steer * Math.min(1, Math.abs(b.speed) / 8) * 0.18;
+      // A touch of body roll out of turns; an engine shake while it runs.
+      const want = wreck ? 0 : b.steer * Math.min(1, Math.abs(b.speed) / 10) * 0.06;
       m.lean += (want - m.lean) * 0.2;
       const shake = wreck ? 0 : Math.sin((g.tick + alpha) * 2.7 + b.id) * (0.004 + 0.006 * b.effort);
-      m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake - (wreck ? 0.12 : 0), lerp(p.z, b.z));
+      m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake - (wreck ? 0.15 : 0), lerp(p.z, b.z));
       m.root.setEulerAngles(0, (-yaw * 180) / Math.PI, 0);
-      m.frame.setLocalEulerAngles((lerp(p.pitch, b.pitch) * 180) / Math.PI, 0, ((-lerp(p.roll, b.roll) + m.lean + (wreck ? 0.12 : 0)) * 180) / Math.PI);
-      m.fork.setLocalEulerAngles(0, (-b.steer * 180) / Math.PI, 0);
+      m.frame.setLocalEulerAngles((lerp(p.pitch, b.pitch) * 180) / Math.PI, 0, ((-lerp(p.roll, b.roll) + m.lean + (wreck ? 0.08 : 0)) * 180) / Math.PI);
+      for (const k of m.steerers) k.setLocalEulerAngles(0, (-b.steer * 180) / Math.PI, 0);
       const spin = ((b.travel - (b.speed / 30) * (1 - alpha)) / wheelRadius) * (180 / Math.PI);
       for (const w of m.wheels) w.setLocalEulerAngles(-spin, 0, 0);
       const rel = angleDelta(b.yaw, b.aimYaw);

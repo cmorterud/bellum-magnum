@@ -217,7 +217,9 @@ export interface Command {
   whistle?: boolean;
   // Raw drive keys for a tank commander: forward/back and steer (src/tanks.ts).
   // On a mortar, forward/back wind the range card.
-  drive?: { throttle: number; turn: number };
+  // A vehicle's throttle and wheel keys; toward, when set, is the camera's
+  // heading, and a patrol car's driver goes where he looks (src/sidecar.ts).
+  drive?: { throttle: number; turn: number; toward?: number };
   // Bots on a mortar: the range they want the tube laid at (src/mortar.ts).
   mortarRange?: number;
   // At a field gun: load this round next (src/field-guns.ts).
@@ -2673,6 +2675,8 @@ export class Game {
       const armour = this.tanks.list.length ? rayTanks(this, from, to) : { t: 1 };
       if (armour.t < nearest) nearest = armour.t;
       const frame = this.sidecars.list.length ? raySidecars(this, from, to, shot.actor) : { t: 1 };
+      // Rounds fired from a patrol car pass its own crew (the gun stands above their heads).
+      const crew = this.sidecars.list.length ? this.players[shot.actor]?.sidecar : undefined;
       if (frame.t < nearest) nearest = frame.t;
       // A co-op player's round meets soldiers where that player's screen
       // showed them; the wound lands on the soldier where he is now.
@@ -2681,7 +2685,7 @@ export class Game {
       if (past) {
         for (const q of this.players) {
           const s = past[q.id];
-          if (q.id === shot.actor || q.hp <= 0 || q.tank !== undefined || !s?.alive) continue;
+          if (q.id === shot.actor || q.hp <= 0 || q.tank !== undefined || !s?.alive || (crew !== undefined && q.sidecar === crew)) continue;
           for (const centre of hitCentres(s)) {
             const t = raySphere(from, to, centre, hitRadius(s));
             if (t < nearest) {
@@ -2702,7 +2706,7 @@ export class Game {
           cz++
         )
           for (const q of cells.get(`${cx},${cz}`) ?? [])
-            if (q.id !== shot.actor && q.hp > 0)
+            if (q.id !== shot.actor && q.hp > 0 && (crew === undefined || q.sidecar !== crew))
               for (const centre of hitCentres(q)) {
                 const t = raySphere(
                   from,
