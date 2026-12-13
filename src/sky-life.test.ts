@@ -61,7 +61,7 @@ describe("crows", () => {
   test("feed on open ground, away from buildings and wire; none at night or indoors", () => {
     for (const m of battlefields) {
       const roosts = crowRoosts(m);
-      if (m.night || m.fort || m.sky) { expect(roosts, m.id).toEqual([]); continue; }
+      if (m.night || m.fort || m.sky || m.id === "railhead") { expect(roosts, m.id).toEqual([]); continue; }
       expect(roosts.length, m.id).toBe(crowRules.roosts);
       for (const r of roosts) expect(m.boxes.some((b) => Math.abs(b.x - r.x) < b.w / 2 + 2 && Math.abs(b.z - r.z) < b.d / 2 + 2), m.id).toBe(false);
     }

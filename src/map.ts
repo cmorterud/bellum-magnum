@@ -231,7 +231,7 @@ export interface OffensivePlan {
 }
 
 export interface MapDefinition {
-  id: "industrial" | "trenches" | "night-raid" | "village" | "verdun" | "headland" | "training" | "fort-vaux" | "zeppelin" | "spring-offensive" | "gallipoli" | "sawmill";
+  id: "industrial" | "trenches" | "night-raid" | "village" | "verdun" | "headland" | "training" | "fort-vaux" | "zeppelin" | "spring-offensive" | "gallipoli" | "sawmill" | "railhead";
   // A night map (src/night.ts): an unlit soldier is seen only within `sight`
   // metres. Light from lamps, flares and bursts restores the usual range.
   night?: { sight: number };
@@ -253,6 +253,10 @@ export interface MapDefinition {
   defaultTeamSize?: number;
   // The largest roster this map allows a side; 50 when unset.
   maxTeamSize?: number;
+  // Respawns per soldier in the final phase of domination and capture the
+  // flag (src/reinforcements.ts); reinforcementRules.perSoldier when unset. A
+  // tiny arena spends lives several times faster than an open front.
+  reinforcementsPerSoldier?: number;
   // Forward deployment points. While a side holds the named home flag, its
   // soldiers may deploy here instead of at the main spawn (src/deployment.ts).
   deployments?: { sector: string; x: number; z: number }[];

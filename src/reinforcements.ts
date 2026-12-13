@@ -76,9 +76,10 @@ export function createReinforcements(g: Game): ReinforcementState {
   // Training keeps its own respawn rules, and a lone soldier with no enemy
   // (?bots=0) can't be eliminated by anyone.
   const enabled = (g.scoring === "domination" || g.scoring === "ctf") && g.scoreLimit !== null && size.blue > 0 && size.red > 0;
+  const perSoldier = g.map.reinforcementsPerSoldier ?? reinforcementRules.perSoldier;
   const pool = {
-    blue: Math.max(1, Math.round(size.blue * reinforcementRules.perSoldier)),
-    red: Math.max(1, Math.round(size.red * reinforcementRules.perSoldier)),
+    blue: Math.max(1, Math.round(size.blue * perSoldier)),
+    red: Math.max(1, Math.round(size.red * perSoldier)),
   };
   return {
     enabled,

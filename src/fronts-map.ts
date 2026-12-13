@@ -41,6 +41,7 @@ export const frontPins: Record<string, FrontPin> = {
   "fort-vaux": { sheet: "west", lon: 5.47, lat: 49.2, dx: 62, dy: 34, label: "right", place: "Fort Vaux, Verdun" },
   headland: { sheet: "west", lon: -1.86, lat: 49.68, dx: 44, dy: -56, label: "right", place: "The Channel coast" },
   sawmill: { sheet: "west", lon: 7.07, lat: 48.01, dx: 46, dy: 44, label: "right", place: "The Vosges" },
+  railhead: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
   industrial: { sheet: "west", lon: 3.06, lat: 50.63, dx: 40, dy: 30, label: "right", place: "Lille" },
   gallipoli: { sheet: "east", lon: 26.28, lat: 40.24, dx: -52, dy: -36, label: "above", place: "Anzac Cove" },
 };
@@ -175,6 +176,7 @@ export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly 
   gallipoli: ["Attack and defend", "Domination"],
   headland: ["Domination"],
   sawmill: ["Capture the flag"],
+  railhead: ["Domination", "Capture the flag"],
 };
 export const modeNames = (map: MapDefinition): readonly string[] => battlefieldModeNames[map.id] ?? modeNamesOf(map);
 

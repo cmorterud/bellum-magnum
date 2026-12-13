@@ -14,6 +14,7 @@ const onHive: Record<string, string[]> = {
   "night-raid": ["default", "ctf"],
   headland: ["default"],
   sawmill: ["default"],
+  railhead: ["default", "ctf"],
 };
 
 test("every battlefield plays the brain the rollout list says", () => {

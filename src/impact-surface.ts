@@ -24,7 +24,7 @@ export function groundMaterial(map: Pick<MapDefinition, "id">): ImpactMaterial {
 }
 
 // Flemish and Picardy farms were brick; Verdun's and the coast's stone.
-const brickCountry = new Set(["spring-offensive", "trenches", "night-raid"]);
+const brickCountry = new Set(["spring-offensive", "trenches", "night-raid", "railhead"]);
 export function boxMaterial(box: Box, map: Pick<MapDefinition, "id">): ImpactMaterial {
   switch (box.kind) {
     case "wood": case "tree": case "log": case "stump": return "wood";

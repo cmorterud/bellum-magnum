@@ -151,6 +151,7 @@ import { blastFaces, boxMaterial, groundMaterial, impactDebris, impactStyles, im
 import { KitCollapseView } from "./kit-collapse-view";
 import { RainView } from "./rain-view";
 import { gallipoliCutTint, gallipoliDressed, gallipoliDressingBoxes, hollyOakMesh, hollyOakParts } from "./gallipoli-dressing";
+import { railheadDrawsBox, railheadDressed, railheadYard } from "./railhead-yard";
 import { campChimneys, campFlagPixels, campSmokePuff, campSmokeRules, trainingCamp, trainingCampDressed, type CampMesh } from "./training-camp";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "./straw-dummy";
 import { FortDustView } from "./fort-dust-view";
@@ -857,6 +858,9 @@ export class Renderer implements CollisionWorld {
       } else if (map.zeppelin) this.zeppelinSurface(obstacle, b);
       // A derelict tank's collider: the charred hull is drawn in its place.
       if (b.id?.startsWith("derelict-")) obstacle.render!.enabled = false;
+      // Railhead's wagons, stores and walls: the yard mesh draws them.
+      const yardDrawn = railheadDrawsBox(map, b);
+      if (yardDrawn) obstacle.render!.enabled = false;
       const modelled = this.map.boxes.some((q) => q.model) && b.kind === "building";
       if (modelled) {
         // The box stays as the collider; the loaded model replaces its look.
@@ -928,7 +932,7 @@ export class Renderer implements CollisionWorld {
             b.d + 0.03,
             "#807252",
           );
-      if (b.kind === "building" && !modelled) {
+      if (b.kind === "building" && !modelled && !yardDrawn) {
         this.cube(
           "roof",
           b.x,
@@ -951,7 +955,7 @@ export class Renderer implements CollisionWorld {
             "#b4b2a0",
           );
       }
-      if (b.kind === "container")
+      if (b.kind === "container" && !yardDrawn)
         for (let i = -b.d / 2 + 0.4; i < b.d / 2; i += 0.7)
           this.cube(
             "rib",
@@ -987,9 +991,10 @@ export class Renderer implements CollisionWorld {
     }
     this.campSmoke = undefined;
     if (trainingCampDressed(map)) { this.buildTrainingCamp(); yield "camp"; }
+    if (railheadDressed(map)) { this.buildRailheadYard(); yield "yard"; }
     if (this.look.atmosphere) { this.buildAtmosphere(); yield "atmosphere"; }
     if (map.night) { this.buildNight(); yield "night"; }
-    for (const [x, z, w, d] of map.coast || map.backdrop || map.sky || trainingCampDressed(map) ? [] : [
+    for (const [x, z, w, d] of map.coast || map.backdrop || map.sky || trainingCampDressed(map) || railheadDressed(map) ? [] : [
       [0, -map.depth / 2, map.width + 1, 1],
       [0, map.depth / 2, map.width + 1, 1],
       [-map.width / 2, 0, 1, map.depth],
@@ -3121,6 +3126,17 @@ export class Renderer implements CollisionWorld {
       flag.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, cloth, flag)], castShadows: false });
       flag.setLocalEulerAngles(0, this.downwindYaw, 0);
     }
+  }
+  // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh.
+  private buildRailheadYard() {
+    const data = railheadYard(this.map), mesh = new pc.Mesh(this.app.graphicsDevice);
+    mesh.setPositions(data.positions);
+    mesh.setNormals(data.normals);
+    mesh.setColors(data.colors);
+    mesh.setIndices(data.indices);
+    mesh.update(pc.PRIMITIVE_TRIANGLES);
+    const root = this.joint("railhead yard", this.mapRoot);
+    root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, this.paintedMaterial(), root)], castShadows: true, receiveShadows: true });
   }
   private campSmoke?: { chimneys: ReturnType<typeof campChimneys>; buffer: BillboardBuffer; mesh: pc.Mesh };
   private drawCampSmoke(g: Game, alpha: number) {
