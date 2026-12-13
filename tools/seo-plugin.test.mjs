@@ -21,8 +21,8 @@ test('a rebrand changes the name and address everywhere', () => {
   assert.match(next.title, /^Over the Bags:/);
   const xml = sitemap(next, new Date('2026-12-06T12:00:00Z'));
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9">/);
-  assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]), ['https://overthebags.com/', 'https://overthebags.com/armory/']);
-  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 2);
+  assert.deepEqual([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]), ['https://overthebags.com/', 'https://overthebags.com/armory/', 'https://overthebags.com/map-guide/']);
+  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 3);
   assert.throws(() => siteConfig({SITE_URL: 'http://example.com/'}));
 });
 

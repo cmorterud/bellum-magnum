@@ -1,0 +1,16 @@
+{
+ "map": "training",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "training.jpg",
+   "ground": "bb4mkl",
+   "modes": [
+    "default"
+   ],
+   "width": 736,
+   "height": 900
+  }
+ ]
+}

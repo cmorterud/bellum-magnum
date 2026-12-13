@@ -5,7 +5,7 @@ import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
 
-// Two pages: the game and the Armory weapon reference.
+// Three pages: the game, the Armory weapon reference and the map guide.
 // SECTOR_PROFILE_BUILD=1 (npm run profile) links PlayCanvas's profiler build,
 // which counts draw calls by kind, triangles, shadow/cull/sort time per frame.
 const profileBuild = process.env.SECTOR_PROFILE_BUILD === "1";
@@ -19,6 +19,7 @@ export default defineConfig(async () => ({
       input: {
         main: resolve(__dirname, "index.html"),
         armory: resolve(__dirname, "armory/index.html"),
+        mapGuide: resolve(__dirname, "map-guide/index.html"),
       },
     },
   },
