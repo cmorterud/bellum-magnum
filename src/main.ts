@@ -54,6 +54,7 @@ import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, grenadeExp
 import { battlePerformance } from "./battle-performance";
 import { canDropEmptyFlame, flameRules, nearestFlame } from "./flamethrower";
 import { nearestDrop } from "./weapon-drops";
+import { board as boardSidecar, sidecarEngineVoice, nearbySidecar, rideOf, seatLabel, sidecarLabel, sidecarRules, type SeatName } from "./sidecar";
 import { equipLoadout, switchWeapon, factionOverride, factions, factionFor, kitFor, loadoutIds, parseFactionOverride, riflemanWeapon, scoped, type Loadout, type WeaponSlot, type FactionId } from "./loadouts";
 import { battlefieldCard, battlefieldInfo } from "./battlefield-info";
 import { LoadoutPicker, kitDetail, kitName } from "./loadout-picker";
@@ -2389,6 +2390,20 @@ function hud(now: number) {
     const prompt = tankPrompt(game, p, useKey);
     if (prompt) staged.capture = prompt;
   }
+  // The sidecar motorcycle (src/sidecar.ts): a seat in reach, or the ride.
+  const ride = p.hp > 0 ? rideOf(game, p) : undefined;
+  if (ride) {
+    const { bike, seat } = ride, key = (action: ControlAction) => keyLabel(settings.bindings[action]);
+    const kmh = Math.round(Math.abs(bike.speed) * 3.6);
+    const head = `<small>MOTORCYCLE · ${seatLabel[seat]} · ${Math.ceil(bike.hp / sidecarRules.hp * 100)}%</small>`;
+    if (seat === "driver") staged.ammo = `${head}<strong>${kmh}<em> km/h</em></strong><small>${key("forward")}/${key("backward")} · THROTTLE / BRAKE　 ${key("left")}/${key("right")} · STEER　 ${useKey} · GET OFF</small>`;
+    else if (seat === "gunner") staged.ammo = `${head}<strong>${bike.gun.ammo}<em> / ${bike.gun.reserve}</em></strong><small>${bike.gun.reloadAt ? "RELOADING" : "HOLD FIRE · ARC FRONT AND RIGHT"}　 ${useKey} · GET OFF</small>`;
+    else staged.ammo += `${head}<small>${useKey} · GET OFF</small>`;
+    staged.capture = "";
+  } else if (p.hp > 0 && !gun && !nearby && !ground && game.sidecars.list.length) {
+    const near = nearbySidecar(game, p);
+    if (near) staged.capture = `<small><b>${useKey} · RIDE ${seatLabel[near.seat]}</b> · MOTORCYCLE ${sidecarLabel(near.bike)}</small>`;
+  }
   // Wounded: down and bleeding, tending a comrade, or dressing your own.
   const care = careHud(game, p, useKey);
   if (care) staged.capture = care;
@@ -2848,6 +2863,11 @@ function runFrame(now: number) {
           const own = t.id === mine, voice = tankEngineVoice(t, ear, own);
           return voice ? [{ id: t.id, at: own ? ear : { x: t.x, y: t.y + 1.2, z: t.z }, voice, own, d: own ? -1 : Math.hypot(t.x - ear.x, t.z - ear.z) }] : [];
         }).sort((a, b) => a.d - b.d), started && game.phase === "playing" && !paused);
+        const riding = p.hp > 0 ? p.sidecar : undefined;
+        if (game.sidecars.list.length) audio.motorcycles.update(game.sidecars.list.flatMap(b => {
+          const own = b.id === riding, voice = sidecarEngineVoice(b, ear, own);
+          return voice ? [{ id: b.id, at: own ? ear : { x: b.x, y: b.y + 0.5, z: b.z }, voice, own, d: own ? -1 : Math.hypot(b.x - ear.x, b.z - ear.z) }] : [];
+        }).sort((a, b) => a.d - b.d), started && game.phase === "playing" && !paused);
       }
       if (game.tick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
@@ -2959,6 +2979,15 @@ try {
     manual:()=>{reviewManual=true;},
     // The live local soldier, to stage a pose (a reload, a weapon) for a capture.
     local:()=>game.localPlayer,
+    // Seat the player (and teammates in the other seats) on his side's
+    // motorcycle (src/sidecar.ts); returns the machine.
+    ride:(seat:SeatName="driver",others:SeatName[]=[])=>{
+      const p=game.localPlayer,b=game.sidecars.list.find(o=>o.team===p.team&&o.state==="ready");
+      if(!b)return undefined;
+      boardSidecar(game,b,p,seat);
+      for(const s of others){const q=game.players.find(o=>o.team===p.team&&o.hp>0&&o!==p&&o.sidecar===undefined);if(q)boardSidecar(game,b,q,s);}
+      return b;
+    },
     // Autoplay has no human soldier: count the local one as human, for
     // player-only behaviour such as the bayonet lunge (src/melee.ts).
     human:()=>{const h=game.humanPlayerIds as number[];if(!h.includes(game.localPlayerId))h.push(game.localPlayerId);return h;},

@@ -7,6 +7,8 @@ import { isMortarWeapon } from "./mortar-stats";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "./field-gun-geometry";
 import { fieldGunFor, fieldGunModelOf, fieldGunRules, type FieldGunModel } from "./field-gun-stats";
 import { TankView } from "./tank-render";
+import { SidecarView } from "./sidecar-render";
+import { rideOf } from "./sidecar";
 import { crewTank, tankCamera } from "./tanks";
 import {handlingPath,handlingWrist} from "./handling-pose";
 import {clipBolt} from "./rifle-reload";
@@ -5898,10 +5900,16 @@ export class Renderer implements CollisionWorld {
     }
     root.enabled = false;
   }
+  private handsOnMachine(p: Soldier) {
+    if (p.sidecar === undefined || !this.activeGame) return false;
+    const seat = rideOf(this.activeGame, p)?.seat;
+    return seat === "driver" || seat === "gunner";
+  }
   private drawFirstPerson(p: Soldier, tick: number, dt = 1 / 60, gesture?: CoopGesture) {
     const rig = this.firstPersonRig;
     if (!rig) return;
-    rig.root.enabled = firstPersonView(p, true);
+    // On a motorcycle's handlebars or its sidecar gun the hands are on the machine.
+    rig.root.enabled = firstPersonView(p, true) && !this.handsOnMachine(p);
     if (!rig.root.enabled) { rig.pullback = 0; rig.grenade.enabled = false; return; }
     rig.flagStaff = false;
     if (this.flagCarriers.has(p.id) && p.hp > 0 && !p.downed) {
@@ -7273,6 +7281,7 @@ export class Renderer implements CollisionWorld {
     for (const mesh of this.emplacementMeshes.values()) mesh.root.destroy();
     this.emplacementMeshes.clear();
     this.tankView?.reset();
+    this.sidecarView?.reset();
     this.batteryView?.reset();
     this.gunGhost?.root.destroy();
     this.gunGhost = undefined;
@@ -7560,6 +7569,7 @@ export class Renderer implements CollisionWorld {
   private emplacementMeshes = new Map<number, EmplacementMesh>();
   private gunGhost?: EmplacementMesh;
   private tankView?: TankView;
+  private sidecarView?: SidecarView;
   private batteryView?: BatteryView;
   private gunGhostValid?: boolean;
   private previewMaterials = new Map<boolean, pc.StandardMaterial>();
@@ -8190,6 +8200,8 @@ export class Renderer implements CollisionWorld {
     (this.batteryView ??= new BatteryView(this.app, () => this.fx(), () => this.battle())).draw(g, this.timeAlpha(alpha), dt, this.camera?.getPosition());
     battlePerformance.end("batteries", batteryStart);
     if (g.tanks?.list.length || this.tankView) this.tanks().draw(g, alpha, this.timeAlpha(alpha));
+    if (g.sidecars?.list.length || this.sidecarView)
+      (this.sidecarView ??= new SidecarView(this.app, (...a) => this.cube(...a), (c) => this.material(c))).draw(g, alpha);
     this.drawDroppedWeapons(g, alpha);
     for (const kit of g.flames?.kits ?? []) {
       let marker=this.flamePickups.get(kit.id);
@@ -8338,7 +8350,7 @@ export class Renderer implements CollisionWorld {
         this.pendingCasualties.delete(p.id);
         this.animateSoldier(visible, x, z, owed, tick, gesture);
         const grounded = (visible.downed || visible.tending || visible.carrying || proneAmount(visible, tick) > 0) ? this.poseCasualtyCare(g, visible, rig, tick, owed) : false;
-        showRifle(rig, p.mountedGun === undefined && !grounded);
+        showRifle(rig, p.mountedGun === undefined && !grounded && !this.handsOnMachine(p));
         if (carriers.has(p.id) && !visible.downed) this.poseFlagCarry(rig);
         this.applyModelDetail(p,rig);
         this.poseGasMask(rig, maskProgress(p, tick));

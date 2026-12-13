@@ -107,7 +107,7 @@ Free, no install, no sign-in.</p>
 | Village front | 50v50 | Five flags in a nine-building village around a two-story manor |
 | Lighthouse point | 25v25 | Three flags along a coastal headland, from the mainland road to the lighthouse |
 | Railhead | 6v6 | A walled railway goods yard at Bapaume, March 1918, 44 m across: two sidings of wagons and a shell dump. Three flags in constant close-quarters contact, or capture the flag with three flags a side. No artillery |
-| Sawmill Valley | 8v8 | Capture the flag only, in a Vosges valley in 1915: one flag in each blockhouse, a ruined sawmill and its bridge in the middle, a hide on each ridge. First to three captures. No artillery |
+| Sawmill Valley | 8v8 | Capture the flag only, in a Vosges valley in 1915: one flag in each blockhouse, a ruined sawmill and its bridge in the middle, a hide on each ridge, a machine-gun sidecar motorcycle in each shed. First to three captures. No artillery |
 | Fort Vaux | 6v6 | France and Imperial Germany fight through vaulted galleries and the open-air Sunken Yard for three flags. Riflemen carry carbines: shorter, and quicker between shots. **Q** opens the floor plan. No artillery |
 | Zeppelin | 6v6 | Aboard a German airship adrift above the clouds at dusk: French boarders hold the stern, the crew the bow. Three lanes run its length one above another, the keel, a gallery through the gas cells and the walk along the top, and meet at both engine stations and the bomb bay. Carbines, as in Fort Vaux. **Q** opens the floor plan. No artillery |
 

@@ -11,6 +11,7 @@ import { dist, groundHeight, mantleLanding, playArea, type MapDefinition, type V
 import type { Command, Game, Soldier, Team, V3 } from "./simulation";
 import { behind } from "./bot-engage";
 import { isNest, perchGoal, pickupWaiting } from "./map-armoury";
+import { seatAt, seatNames, type SeatName } from "./sidecar";
 import { factionFor, factions } from "./loadouts";
 
 export const ctfRules = {
@@ -153,7 +154,7 @@ export interface CtfFlag {
   // Tick the flag was dropped (its return timer) or captured (its restock timer).
   since: number;
 }
-export type CtfRoleKind = "carry" | "escort" | "intercept" | "return" | "recover" | "raid" | "guard" | "man" | "perch";
+export type CtfRoleKind = "carry" | "escort" | "intercept" | "return" | "recover" | "raid" | "guard" | "man" | "perch" | "ride";
 export interface CtfRole {
   kind: CtfRoleKind;
   flag?: string;
@@ -161,6 +162,9 @@ export interface CtfRole {
   // waiting weapon to take up and hold ("perch", by MapPickup id): src/map-armoury.ts.
   nest?: number;
   pickup?: string;
+  // A motorcycle to ride and the seat (src/sidecar.ts, src/bot-sidecar.ts).
+  bike?: number;
+  seat?: SeatName;
   carrier?: number;
   // An escort's place around its carrier (escortSlots).
   slot?: number;
@@ -327,14 +331,17 @@ export function disarmCarrier(c: Command) {
 }
 export function ctfCommand(g: Game, p: Soldier, c: Command) {
   if (!g.ctf || !carriedFlag(g, p)) return;
+  // A carrier riding a motorcycle (src/sidecar.ts) may still climb off.
+  const off = p.sidecar !== undefined && c.interact;
   disarmCarrier(c);
+  if (off) c.interact = true;
 }
 
 // Bots with an order to move keep moving in a fight. An ordinary bot that
 // sees an enemy slows to a creep and sidesteps, which in open ground between
 // the lines only gets a raiding party shot down. Parties also screen their
 // crossing with smoke as they leave their own front trench.
-const moving = new Set<CtfRoleKind>(["carry", "escort", "intercept", "return", "recover", "raid", "man", "perch"]);
+const moving = new Set<CtfRoleKind>(["carry", "escort", "intercept", "return", "recover", "raid", "man", "perch", "ride"]);
 export function ctfBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (g.ctf) pressOn(g, p, c);
   return c;
@@ -517,6 +524,7 @@ function orderTeam(g: Game, team: Team) {
       ctf.roles[q.id] = { kind: "escort", flag: f.id, carrier: f.carrier!, slot };
     });
   armouryRoles(g, team, free, previous);
+  rideRoles(g, team, free, previous);
   const stocked = ctf.flags.filter((f) => f.team === enemy && f.state === "home");
   // Parties trickling at three points one by one are shot down in the open:
   // they all hit one point together, and every 40 s move on to the next, so
@@ -562,6 +570,30 @@ function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number
     if (climber) keep(climber, { kind: "perch", pickup: spot.id });
   }
 }
+// The side's motorcycle (src/bot-sidecar.ts): whoever rides it keeps his
+// seat; while it stands at its shed with nobody at the bars and an enemy flag
+// to take, the nearest raiders climb on as driver, sidecar gunner and pillion.
+export const rideRoleRules = { reach: 45, shed: 30 };
+function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, CtfRole | undefined>) {
+  const ctf = g.ctf!;
+  for (const b of g.sidecars.list) {
+    if (b.team !== team || b.state !== "ready") continue;
+    const keep = (q: Soldier, seat: SeatName) => { free.splice(free.indexOf(q), 1); ctf.roles[q.id] = { kind: "ride", bike: b.id, seat }; };
+    for (const seat of seatNames) {
+      const id = b.seats[seat], q = id === undefined ? undefined : g.players[id];
+      if (q && free.includes(q) && !carriedFlag(g, q)) keep(q, seat);
+    }
+    const target = ctf.flags.some((f) => f.team !== team && f.state === "home");
+    if (!target || dist(b, b.home) > rideRoleRules.shed) continue;
+    for (const seat of seatNames) {
+      if (b.seats[seat] !== undefined) continue;
+      if (seat !== "driver" && b.seats.driver === undefined && !Object.values(ctf.roles).some((r) => r.kind === "ride" && r.bike === b.id && r.seat === "driver")) continue;
+      const was = free.find((q) => previous.get(q.id)?.kind === "ride" && previous.get(q.id)?.bike === b.id && previous.get(q.id)?.seat === seat);
+      const rider = was ?? nearestFree(free.filter((q) => raidGroup(g, q) >= 0), seatAt(b, seat), 1, rideRoleRules.reach)[0];
+      if (rider) keep(rider, seat);
+    }
+  }
+}
 // Nests a side's gunner walked away from rest a while before it sends another.
 const nestRest = new WeakMap<Game, Map<string, number>>();
 export function restNest(g: Game, owner: number, team: Team) {
@@ -585,7 +617,20 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
   const role = ctf?.roles[p.id];
   if (!ctf || !role) return undefined;
   const f = ctf.flags.find((f) => f.id === role.flag);
-  if (role.kind === "carry") return carriedFlag(g, p) ? ctf.drops[p.team] : undefined;
+  if (role.kind === "carry") {
+    if (!carriedFlag(g, p)) return undefined;
+    // A teammate's motorcycle come to fetch him: to its free passenger seat.
+    if (p.sidecar === undefined) {
+      const lift = g.sidecars.list.find((b) => b.team === p.team && b.state === "ready" && b.seats.driver !== undefined &&
+        dist(b, p) < 30 && Math.abs(b.speed) < 3 && (b.seats.pillion === undefined || b.seats.gunner === undefined));
+      if (lift) return seatAt(lift, lift.seats.pillion === undefined ? "pillion" : "gunner");
+    }
+    return ctf.drops[p.team];
+  }
+  if (role.kind === "ride") {
+    const b = g.sidecars.list.find((o) => o.id === role.bike && o.state === "ready");
+    return b && p.sidecar === undefined && role.seat && dist(b, b.home) <= rideRoleRules.shed ? seatAt(b, role.seat) : undefined;
+  }
   if (role.kind === "man") {
     const gun = g.emplacements.get(role.nest!);
     return gun && gun.operator === undefined ? { x: gun.seat.x, z: gun.seat.z } : undefined;

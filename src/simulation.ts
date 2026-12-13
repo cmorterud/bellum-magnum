@@ -22,6 +22,7 @@ import { freshArtilleryAudit } from "./artillery-audit";
 import { antiTankBotAim, antiTankHunt, blockAntiTankHunt } from "./anti-tank";
 import { emplacementBotCommand } from "./bot-emplacement";
 import { nestBotCommand } from "./bot-nest";
+import { sidecarBotCommand } from "./bot-sidecar";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { respectTarget } from "./bot-engage";
@@ -30,6 +31,7 @@ import { unstick } from "./bot-unstick";
 import { advanceMortars, createMortarState, mortarMap, operateMortar, type MortarState } from "./mortar";
 import { floodAt, rainPace, supportsRain } from "./weather";
 import { advanceTanks, bulletOnTank, createTanks, crewOnRespawn, crewTank, explosionOnTanks, keepClearOfTanks, leave as leaveTank, operateTank, rayTanks, tankBotCommand, tankInteraction, type TankEvent, type TankState } from "./tanks";
+import { advanceSidecars, bulletOnSidecar, createSidecars, explosionOnSidecars, keepClearOfSidecars, operateSidecar, raySidecars, rideOf, sidecarInteraction, type SidecarEvent, type SidecarState } from "./sidecar";
 import { advanceArmoury, createArmoury, layOutArmoury, type ArmouryState } from "./map-armoury";
 import { createWeaponDrops, dropOnDeath, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, type WeaponDropState } from "./weapon-drops";
 import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, fireFlame, evadeFlame, type FlameState } from "./flamethrower";
@@ -560,6 +562,8 @@ export interface Soldier extends Vec {
   mountedGun?: number;
   // The tank this soldier is crewing (src/tanks.ts).
   tank?: number;
+  // The sidecar motorcycle this soldier rides (src/sidecar.ts).
+  sidecar?: number;
   emplacementLost?: boolean;
   packedEmplacement?: { ammo: number; reserve: number; hp: number; range?: number };
   loadout?: Loadout;
@@ -991,6 +995,7 @@ export type Event = { id: number; tick: number } & (
   // A field gun (src/field-guns.ts): a round fired, the gun knocked out or
   // put right again.
   | { type: "fieldGun"; phase: "fire" | "knockedOut" | "restored"; gun: number; actor: number; at: V3; to?: V3; shell?: import("./field-gun-stats").FieldGunShell }
+  | SidecarEvent
   | CtfEvent
   | ChargeEvent
 );
@@ -1434,6 +1439,8 @@ export class Game {
   mortars: MortarState = createMortarState();
   // Tanks, when the briefing turns them on (src/tanks.ts).
   tanks: TankState;
+  // Sidecar motorcycles, on maps that keep them (src/sidecar.ts).
+  sidecars: SidecarState;
   // Rain on the maps that have weather: rising water and heavy mud (src/weather.ts).
   rain = false;
   // The tick the water began rising from (the render review moves it back).
@@ -1560,6 +1567,7 @@ export class Game {
     this.tanks = createTanks(this, !!options.tanks,
       (p, n, source, team, details) => this.damage(p, n, source, team, details),
       (actor, change) => this.applyDestruction(actor, change));
+    this.sidecars = createSidecars((p, n, source, team, details) => this.damage(p, n, source, team, details));
     this.flames = createFlames(this.map);
     this.artillery = createArtilleryState(
       seed,
@@ -2033,6 +2041,7 @@ export class Game {
     advanceMortars(this);
     for (const p of this.players) coolBarrel(p.barrel);
     advanceTanks(this);
+    advanceSidecars(this);
     advanceNavigation(this.map, this.players.filter(p => p.hp > 0), this.navigationChecks, this.navigationDeadline, this.navigationSteps, this.navigationRestart);
     this.smokeClouds = this.smokeClouds.filter((s) => {
       if (this.tick < s.expiresAt) return true;
@@ -2112,20 +2121,23 @@ export class Game {
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this,p);
       if (droppedFlame) dropFlame(this,p);
       const interact = interactPressed && !droppedFlame && !rescuing;
-      const tankAction = tankInteraction(this, p, interact);
+      const bikeAction = sidecarInteraction(this, p, interact);
+      const ride = rideOf(this, p);
+      if (ride && operateSidecar(this, p, ride.bike, ride.seat, c)) continue;
+      const tankAction = !bikeAction && tankInteraction(this, p, interact);
       const tank = crewTank(this, p);
       if (tank) {
         operateTank(this, p, tank, c);
         continue;
       }
-      const gunAction = emplacementCommand(this, p, c, interact && !tankAction);
+      const gunAction = emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
       const gun = mountedGun(this, p);
       if (gun) {
         if (gun.mortar) operateMortar(this, p, gun, c);
         else operateGun(this, p, gun, c);
         continue;
       }
-      if (interact && !gunAction && !tankAction && !pickupFlame(this,p)) pickUpWeapon(this,p);
+      if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this,p)) pickUpWeapon(this,p);
       if (!rescuing) updateDressing(this, p, c);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if(switched)this.emit({type:"weaponAction",actor:p.id,action:"holster",weaponId:p.weaponChange?.fromId});
@@ -2183,10 +2195,12 @@ export class Game {
           p.protectedUntil = 0;
         } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
       }
-      if (canJump(this, p, c)) {
+      if (!ride && canJump(this, p, c)) {
         if (!this.startMantle(p, c)) this.startHop(p);
       }
-      if (p.mantle) {
+      if (ride) {
+        // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).
+      } else if (p.mantle) {
         const m = p.mantle;
         if (mantleStep(this, p, c)) {
           this.emit({
@@ -2201,6 +2215,7 @@ export class Game {
         if (!this.walkHeld.has(p.id)) {
           advanceSoldierStride(this, p, c, meleeSpeed);
           keepClearOfTanks(this, p);
+          keepClearOfSidecars(this, p);
         }
         const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, .45);
         if (p.hop) this.advanceHop(p);
@@ -2616,6 +2631,8 @@ export class Game {
       // Rounds stop on a tank's plates and only splash it.
       const armour = this.tanks.list.length ? rayTanks(this, from, to) : { t: 1 };
       if (armour.t < nearest) nearest = armour.t;
+      const frame = this.sidecars.list.length ? raySidecars(this, from, to, shot.actor) : { t: 1 };
+      if (frame.t < nearest) nearest = frame.t;
       // A co-op player's round meets soldiers where that player's screen
       // showed them; the wound lands on the soldier where he is now.
       const past = shot.rewind ? this.hitHistory?.at(this.tick - shot.rewind) : undefined;
@@ -2694,7 +2711,7 @@ export class Game {
             suppressNearMiss(this, q, shot, from, shot);
       const before = shot.remaining;
       shot.remaining = Math.max(0, shot.remaining - travel);
-      const through = nearest < 1 && !victim && !shot.penetrated && !(armour.tank && nearest === armour.t)
+      const through = nearest < 1 && !victim && !shot.penetrated && !(armour.tank && nearest === armour.t) && !(frame.bike && nearest === frame.t)
         ? timberPassage(this.map, shot, { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }) : null;
       if (plate.t < 1 && nearest === plate.t && !mirror) {
         this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false, shield: true });
@@ -2707,6 +2724,9 @@ export class Game {
         const crossed = travel * nearest + Math.hypot(through.x - shot.x, through.y - shot.y, through.z - shot.z);
         Object.assign(shot, through, { penetrated: true, damage: (shot.damage ?? 25) * timberPassDamage, remaining: Math.max(0, before - crossed) });
         if (shot.remaining > 0) active.push(shot);
+      } else if (nearest < 1 && !victim && frame.bike && nearest === frame.t) {
+        bulletOnSidecar(this, frame.bike, shot);
+        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false });
       } else if (nearest < 1 && !victim && armour.tank && nearest === armour.t) {
         bulletOnTank(this, armour.tank, shot);
         this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false, tank: armour.tank.id });
@@ -3091,6 +3111,7 @@ export class Game {
     }
     damageEmplacements(this, at, profile.radius, profile.damage);
     explosionOnTanks(this, at, actor, team, profile);
+    explosionOnSidecars(this, at, actor, team, profile);
     const deformStart = battlePerformance.begin();
     const change = deformExplosion(this.map, at, profile, (a, b) =>
       this.collision.ray(a, b),
@@ -3763,8 +3784,10 @@ function pickBotCommand(g: Game, p: Soldier): Command {
   if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
     return fieldGunBotCommand(g, p, { ...idle(), yaw: p.yaw, pitch: p.pitch, crouch: true });
   // A bot wedged where its route can't leave from steps off (src/bot-unstick.ts).
-  return stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p) ??
-    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p))))))));
+  // On a motorcycle nobody stops to drag a comrade or dress a wound (src/bot-sidecar.ts).
+  const riding = p.sidecar !== undefined;
+  return (riding ? undefined : stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p)) ??
+    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,sidecarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p)))))))));
 }
 // In the canal a bot neither fights nor takes cover: it swims on along its
 // route, or for the nearest landing steps, and climbs out (src/swimming.ts).

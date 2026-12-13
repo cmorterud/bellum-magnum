@@ -44,6 +44,8 @@ export const sawmillPlaces = {
   vehicle: { x: -86, z: 14 },
   perch: { x: -42, z: -49 },
   mill: { x: -9, z: -15 },
+  // A machine-gun nest beside the mill bridge, off the road; its twin across it.
+  nest: { x: -4, z: -5.5 },
 };
 // Rises on the valley floor, west half (x, z, radius, height): off the road,
 // the stream and the hides' track, each turned for the east half.
@@ -51,7 +53,7 @@ export const sawmillRises: [number, number, number, number][] = [
   [-67, -9, 9, 2.1], [-48, -15, 10, 2.6], [-58, 24, 8, 2.2], [-31, -23, 8, 2.3], [-36, 27, 9, 2.4], [-22, -5, 6, 1.7], [-75, 20, 6, 1.6],
 ];
 // The valley road: blockhouse gate to the mill bridge in the middle and on.
-const roadWest: Vec[] = [{ x: -84, z: 2 }, { x: -70, z: 6 }, { x: -54, z: 11 }, { x: -38, z: 13 }, { x: -24, z: 12 }, { x: -12, z: 7 }];
+const roadWest: Vec[] = [{ x: -84, z: 2 }, { x: -70, z: 6 }, { x: -54, z: 11 }, { x: -38, z: 13 }, { x: -24, z: 12 }, { x: -11, z: 2.2 }];
 export const sawmillRoad: Vec[] = [...roadWest, { x: 0, z: 0 }, ...roadWest.map(turned).reverse()];
 // The millstream comes down the north ridge, crosses the valley under the
 // mill bridge and climbs away up the south ridge's gully (the same line turned).
@@ -90,6 +92,11 @@ function shape(x: number, z: number) {
   // Each side's knoll under its blockhouse.
   for (const k of [sawmillPlaces.knoll, turned(sawmillPlaces.knoll)])
     h += 1.7 * (1 - smooth(9, 19, Math.hypot(x - k.x, z - k.z)));
+  // The mill bridge's approaches are level with its deck.
+  {
+    const d = Math.hypot(x, z);
+    if (d < 11) h += (0.55 - h) * (1 - smooth(6, 11, d));
+  }
   // Each hide stands on a level shoulder of its ridge.
   for (const p of [sawmillPlaces.perch, turned(sawmillPlaces.perch)]) {
     const d = Math.hypot(x - p.x, z - p.z), level = shapeRidgeOnly(p.x, p.z);
@@ -143,7 +150,12 @@ const map: MapDefinition = {
     { id: "west-hide", team: "blue", kind: "scoped", yaw: Math.PI / 2, x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 },
     { id: "east-hide", team: "red", kind: "scoped", yaw: -Math.PI / 2, ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 }) },
   ],
-  nests: [{ id: "mill-bridge", x: 0, z: 0, yaw: 0 }],
+  nests: [{ id: "mill-north", ...sawmillPlaces.nest, yaw: Math.PI / 2 }, { id: "mill-south", ...turned(sawmillPlaces.nest), yaw: -Math.PI / 2 }],
+  // A sidecar motorcycle at each shed, facing out across the valley.
+  motorcycles: [
+    { team: "blue", yaw: Math.PI / 2, ...sawmillPlaces.vehicle },
+    { team: "red", yaw: -Math.PI / 2, ...turned(sawmillPlaces.vehicle) },
+  ],
   streams,
   streets: [{ width: 5, points: sawmillRoad }],
   spawn: { blue: { ...sawmillPlaces.spawn }, red: { ...turned(sawmillPlaces.spawn) } },
@@ -268,15 +280,20 @@ for (const [i, at] of [sawmillPlaces.mill, turned(sawmillPlaces.mill)].entries()
   const y = ground(0, 0);
   // The deck: planks over the culvert, with rails along both sides of the road.
   add("bridge-deck", 0, 0, 7.5, 7.5, 0.12, "wood", { baseY: y - 0.08, walkable: true });
-  const ux = 12 / Math.hypot(12, 7), uz = -7 / Math.hypot(12, 7);
+  // Along the road where it crosses (it meets the stream at about 45 degrees).
+  const ux = 11 / Math.hypot(11, 2.2), uz = -2.2 / Math.hypot(11, 2.2);
   for (const side of [-1, 1]) for (let k = -1; k <= 1; k++)
     add(`bridge-rail-${side}-${k}`, ux * k * 2.4 + side * -uz * 3.6, uz * k * 2.4 + side * ux * 3.6, 0.2, 0.2, 1.0, "wood", { baseY: y });
-  // The machine-gun nest on the bridge: a ring of sandbags with a gap each way along the road.
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.25;
-    if (Math.abs(Math.cos(a - Math.atan2(uz, ux))) > 0.85) continue;
-    const r = 2.3;
-    add(`nest-${i}`, Math.cos(a) * r, Math.sin(a) * r, 1.2, 1.2, 0.9, "sandbag", { baseY: y });
+  // A machine-gun nest each side of the bridge, beside the road: a ring of
+  // sandbags open at the back, away from the road.
+  for (const [k, at] of [sawmillPlaces.nest, turned(sawmillPlaces.nest)].entries()) {
+    const ny = ground(at.x, at.z) - 0.05, back = Math.atan2(at.z, at.x);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.2;
+      if (Math.cos(a - back) > 0.8) continue;
+      const r = 2.3;
+      add(`nest-${k}-${i}`, at.x + Math.cos(a) * r, at.z + Math.sin(a) * r, 1.2, 1.2, 0.9, "sandbag", { baseY: ny });
+    }
   }
 }
 
@@ -286,11 +303,11 @@ const logs: [number, number, number, number][] = [
   [-18, 22, 6, 1.1], [-46, -26, 6, 1.1],
 ];
 for (const [i, [x, z, w, d]] of logs.entries()) both(`logs-${i}`, x, z, w, d, 1.05, "log");
-const rocks: [number, number, number][] = [[-34, -4, 2.6], [-30, 25, 3.2], [-73, 25, 2.2], [-16, -26, 2.4], [-58, 2, 1.8], [-44, 16, 2], [-24, 30, 2.6], [-80, -20, 2.4]];
+const rocks: [number, number, number][] = [[-34, -4, 2.6], [-30, 25, 3.2], [-73, 25, 2.2], [-16, -26, 2.4], [-58, 2, 1.8], [-44, 19.5, 2], [-24, 30, 2.6], [-80, -20, 2.4]];
 for (const [i, [x, z, s]] of rocks.entries()) both(`rock-${i}`, x, z, s, s * 0.75, s * 0.42, "rubble");
 const timber: [number, number][] = [[-12, -4], [-20, -10], [-4, -26]];
 for (const [i, [x, z]] of timber.entries()) both(`timber-${i}`, x, z, 3.4, 1.4, 0.9, "wood", { farmProp: "timber" });
-both("cart", -66, 15, 2.4, 1.3, 0.95, "wood", { farmProp: "cart" });
+both("cart", -77, -15, 2.4, 1.3, 0.95, "wood", { farmProp: "cart" });
 both("crates", -78, -9, 1.1, 0.9, 0.9, "wood", { farmProp: "crate" });
 both("stumps-a", -50, -18, 0.8, 0.8, 0.5, "stump");
 both("stumps-b", -36, -30, 0.8, 0.8, 0.5, "stump");

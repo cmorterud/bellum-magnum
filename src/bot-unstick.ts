@@ -72,7 +72,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   const steered = p.path.length > 0 || routeless || p.mode === "Advancing with squad";
   if (!moving || !steered || p.artilleryEvade || p.gasEscape || p.combatCover || p.charge ||
     p.mantle || p.hop || p.fall || p.downed || p.tending || p.carrying || p.rescueOf !== undefined ||
-    p.mountedGun !== undefined || p.tank !== undefined || dist(p, w) >= unstickRules.still) {
+    p.mountedGun !== undefined || p.tank !== undefined || p.sidecar !== undefined || dist(p, w) >= unstickRules.still) {
     w.x = p.x; w.z = p.z; w.tick = g.tick;
     return c;
   }

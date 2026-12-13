@@ -78,7 +78,11 @@ export class BattleAudio {
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.tanks = new TankAudio(c, this.world, this.noise);
+    this.motorcycles = new TankAudio(c, this.world, this.noise);
   }
+  // Sidecar motorcycles (src/sidecar.ts): the same engine beds tuned to a
+  // fast-beating twin (sidecarEngineVoice).
+  readonly motorcycles: TankAudio;
   // Tank engines and tracks (src/tank-audio.ts), outside the voice budget.
   readonly tanks: TankAudio;
   // Rain: a steady bed of noise outside the voice budget, a high hiss of

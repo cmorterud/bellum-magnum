@@ -11,6 +11,8 @@ export const streamRules = {
   water: 0.42, half: 1.45,
   // Ribbon samples along the line, metres.
   step: 1,
+  // Past a map's culvert gap the channel deepens over this many metres.
+  culvertFade: 3,
 };
 
 function nearest(p: Vec, points: Vec[]) {
@@ -32,7 +34,7 @@ export function streamDistance(x: number, z: number, map: Pick<MapDefinition, "s
 /** The water surface's height over this point, or undefined where no stream's water stands. */
 export function streamWater(x: number, z: number, map: MapDefinition): number | undefined {
   for (const s of map.streams ?? []) {
-    if (s.gap && Math.hypot(x, z) < s.gap) continue;
+    if (s.gap && Math.hypot(x, z) < s.gap + streamRules.culvertFade) continue;
     const { distance, at } = nearest({ x, z }, s.points);
     if (distance < streamRules.half) return groundHeight(at.x, at.z, map) + streamRules.water;
   }
@@ -42,10 +44,13 @@ export function streamWater(x: number, z: number, map: MapDefinition): number | 
 export function streamChannel(x: number, z: number, streams: NonNullable<MapDefinition["streams"]>) {
   let cut = 0;
   for (const s of streams) {
-    if (s.gap && Math.hypot(x, z) < s.gap) continue;
+    const r = Math.hypot(x, z);
+    if (s.gap && r < s.gap) continue;
+    // Out of the culvert the channel deepens over a few metres, not at a step.
+    const fade = s.gap ? Math.min(1, (r - s.gap) / streamRules.culvertFade) : 1;
     const d = nearest({ x, z }, s.points).distance;
     const t = Math.max(0, Math.min(1, (d - streamRules.bed) / (streamRules.bank - streamRules.bed)));
-    cut = Math.max(cut, streamRules.depth * (1 - t * t * (3 - 2 * t)));
+    cut = Math.max(cut, streamRules.depth * fade * (1 - t * t * (3 - 2 * t)));
   }
   return cut;
 }
@@ -64,7 +69,7 @@ export function streamRibbons(map: MapDefinition) {
       for (let k = i === 1 ? 0 : 1; k <= n; k++) {
         const x = a.x + (b.x - a.x) * (k / n), z = a.z + (b.z - a.z) * (k / n);
         if (k > 0) along += len / n;
-        if (s.gap && Math.hypot(x, z) < s.gap) { run = -1; continue; }
+        if (s.gap && Math.hypot(x, z) < s.gap + streamRules.culvertFade * 0.6) { run = -1; continue; }
         const y = groundHeight(x, z, map) + streamRules.water, base = positions.length / 3;
         positions.push(x - uz * streamRules.half, y, z + ux * streamRules.half, x + uz * streamRules.half, y, z - ux * streamRules.half);
         uvs.push(0, along / 2, 1, along / 2);
