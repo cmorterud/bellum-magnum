@@ -7,24 +7,22 @@ import { publicAsset } from "./public-assets";
 
 export interface LandingClip {
   name: string;
-  /** Where it was filmed, on the clip's tag. */
-  place: string;
   eyebrow: string;
   title: string;
   text: string;
 }
 export const landingClips: readonly LandingClip[] = [
-  { name: "zerohour", place: "Spring Offensive", eyebrow: "ZERO HOUR", title: "The barrage, then the whistle",
+  { name: "zerohour", eyebrow: "ZERO HOUR", title: "The barrage, then the whistle",
     text: "On the great offensives the guns open first and walk their fire onto the enemy line. When the whistles blow you go over behind it, or wait on the fire step for it to lift." },
-  { name: "rain", place: "Ypres", eyebrow: "YPRES, 1917", title: "Mud to the knee",
+  { name: "rain", eyebrow: "YPRES, 1917", title: "Mud to the knee",
     text: "Showers sweep the salient and the trenches fill as the match goes on. Soldiers wade, slip and slow in the water, and every crater becomes a pond." },
-  { name: "collapse", place: "Village Front", eyebrow: "DESTRUCTION", title: "No cover lasts for long",
+  { name: "collapse", eyebrow: "DESTRUCTION", title: "No cover lasts for long",
     text: "Shells and grenades break walls, timber and whole buildings. Knock out a wing's bearing walls and the rest leans, topples and comes down in dust." },
-  { name: "gas", place: "Verdun", eyebrow: "GAS", title: "Masks on",
+  { name: "gas", eyebrow: "GAS", title: "Masks on",
     text: "Gas shells burst and the cloud drifts with the wind. Inside the mask your breath is loud and the eyepieces fog, and without one the cloud kills." },
-  { name: "wounded", place: "Ypres", eyebrow: "THE WOUNDED", title: "Nobody is left out there",
+  { name: "wounded", eyebrow: "THE WOUNDED", title: "Nobody is left out there",
     text: "Badly hit, you go down and bleed: crawl, fire your pistol and wait for a comrade. Bandage the fallen, drag them into cover, and stretcher bearers carry them back." },
-  { name: "tanks", place: "Spring Offensive", eyebrow: "ARMOUR", title: "Steel on the tank lane",
+  { name: "tanks", eyebrow: "ARMOUR", title: "Steel on the tank lane",
     text: "Mark IVs and A7Vs grind across no man's land on the battlefields that field them. Take command of one, or stop it with an anti-tank rifle." },
 ];
 export const clipSource = (clip: LandingClip) => publicAsset(`clips/${clip.name}.mp4`);
@@ -33,11 +31,10 @@ export const clipPoster = (clip: LandingClip) => publicAsset(`clips/${clip.name}
 const escape = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 export function featureRowsHTML(clips: readonly LandingClip[] = landingClips) {
   return `<section class="landing-features" id="landing-briefing" aria-labelledby="landing-features-title">
-    <div class="landing-section-head"><div class="eyebrow">RECORDED IN THE GAME</div><h2 id="landing-features-title">What a battle feels like</h2><p>No cutscenes and no painted art: every clip here is a real match, filmed in the browser with the same engine you are about to play.</p></div>
+    <div class="landing-section-head"><h2 id="landing-features-title">What a battle feels like</h2></div>
     <div class="feature-rows">${clips.map((clip, i) => `<article class="feature-row" aria-labelledby="feature-${clip.name}">
-      <figure class="feature-clip"><video muted playsinline loop preload="none" poster="${clipPoster(clip)}" data-src="${clipSource(clip)}" aria-label="${escape(clip.title)}, recorded in the game"></video>
-        <button type="button" class="clip-play" hidden aria-label="Play: ${escape(clip.title)}"><span aria-hidden="true">▶</span></button>
-        <span class="clip-tag">RECORDED IN GAME · ${escape(clip.place.toUpperCase())}</span></figure>
+      <figure class="feature-clip"><video muted playsinline loop preload="none" poster="${clipPoster(clip)}" data-src="${clipSource(clip)}" aria-label="${escape(clip.title)}"></video>
+        <button type="button" class="clip-play" hidden aria-label="Play: ${escape(clip.title)}"><span aria-hidden="true">▶</span></button></figure>
       <div class="feature-text"><div class="feature-number" aria-hidden="true">${["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i] ?? i + 1}</div><div class="eyebrow">${escape(clip.eyebrow)}</div><h3 id="feature-${clip.name}">${escape(clip.title)}</h3><p>${escape(clip.text)}</p></div>
     </article>`).join("")}</div>
   </section>`;
