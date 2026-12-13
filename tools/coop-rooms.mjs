@@ -41,6 +41,7 @@ const api = async (url, init) => {
 // up to 2,000 events each.
 async function logRows() {
   const rows = [], end = Date.now(), step = 6 * 3600e3;
+  const list = v => Array.isArray(v) ? v.map(Number).filter(Number.isFinite) : [];
   for (let from = end - hours * 3600e3; from < end; from += step) {
     const result = await api(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/observability/telemetry/query`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -56,8 +57,8 @@ async function logRows() {
       const c = line.coopRoom, m = line.lastMinute ?? line.roundEnded;
       rows.push({ timestamp: new Date(event.timestamp).toISOString().replace("T", " ").slice(0, 19), room: String(event.$workers?.durableObjectId ?? "?").slice(0, 16),
         kind: line.roundEnded ? "roundEnded" : "minute", map: c.map ?? "", squad: "", tick: c.tick, teamSize: c.teamSize, players: c.playersConnected,
-        pingMax: Math.max(0, ...(c.pings ?? []).filter(Number.isFinite)), tps: m?.ticksPerSecond?.mean ?? 0, tpsMin: m?.ticksPerSecond?.min ?? 0,
-        kbOut: m?.kbOutPerSecondPerPlayer ?? 0, bufferedMax: Math.max(0, ...(m?.bufferedMaxBytes ?? [0])), line: JSON.stringify(line) });
+        pingMax: Math.max(0, ...list(c.pings)), tps: m?.ticksPerSecond?.mean ?? 0, tpsMin: m?.ticksPerSecond?.min ?? 0,
+        kbOut: m?.kbOutPerSecondPerPlayer ?? 0, bufferedMax: Math.max(0, ...list(m?.bufferedMaxBytes)), line: JSON.stringify(line) });
     }
   }
   return rows.filter(r => !room || r.room.startsWith(room)).sort((x, y) => x.timestamp.localeCompare(y.timestamp));
