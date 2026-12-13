@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
-import { cloudDensity, cloudExposure, cloudPatches, gasAgent, gasShellOffsets, gasShellTarget, gasStrikeSpan, gasRules, gasStrikeReason, gasStrikeRules, maskProgress, masked } from "./gas";
+import { botGasTarget, cloudDensity, cloudExposure, cloudPatches, gasAgent, gasShellOffsets, gasShellTarget, gasStrikeSpan, gasRules, gasStrikeReason, gasStrikeRules, maskProgress, masked } from "./gas";
 import { groundHeight } from "./map";
 import { Game, TestCollision, botCommand, idle, type Command, type Event as GameEvent } from "./simulation";
 import { trenchMap } from "./trench-map";
@@ -136,7 +136,7 @@ it("sends bots out of a cloud and masks them on the way", () => {
 // Seed 6: since bots aim down sights (hip-fire spread), seed 6842's callers
 // happen to choose gas every time in these two minutes; since wounded
 // soldiers go down and stretcher bearers fetch them, seed 3's choose only gas.
-it("finishes a seeded 20v20 battle by score with bots choosing gas shells sometimes", () => {
+it("finishes a seeded 20v20 battle by score with bots calling the battery on a gas front", () => {
   const g = new Game(new TestCollision(trenchMap), true, 120 * 30, 6, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
   let gasCalls = 0, shellCalls = 0;
   while (g.phase === "playing") {
@@ -148,9 +148,32 @@ it("finishes a seeded 20v20 battle by score with bots choosing gas shells someti
   }
   expect(g.events.some((e) => e.type === "end")).toBe(true);
   expect(g.scores.blue + g.scores.red).toBeGreaterThan(0);
-  expect(gasCalls).toBeGreaterThan(0);
-  expect(shellCalls).toBeGreaterThan(0);
+  // Whether gas comes up in a whole battle depends on wall-clock route budgets
+  // (slower CI machines play it differently), so the choice itself is pinned
+  // below; here the bots must at least call the battery.
+  expect(gasCalls + shellCalls).toBeGreaterThan(0);
 }, 120_000);
+
+it("has a bot caller pick gas for a tight knot of enemies clear of its own men", () => {
+  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, humanPlayerIds: [], teamSize: 4 });
+  g.players.forEach((q, i) => place(g, q.team === "blue" ? -60 : 60, (i % 4) * 30 - 45, i));
+  const caller = g.players[0];
+  place(g, -20, 0, 0);
+  const red = g.players.filter((q) => q.team === "red");
+  red.slice(0, 3).forEach((q, i) => { place(g, 30 + i, i - 1, q.id); q.protectedUntil = 0; });
+  g.tick = artilleryRules.initialDelay;
+  const knot = botGasTarget(g, caller);
+  expect(knot).not.toBeNull();
+  expect(Math.abs(knot!.x - 31)).toBeLessThan(2);
+  // A friend inside the scatter circle rules it out.
+  place(g, 25, 0, 1);
+  expect(botGasTarget(g, caller)).toBeNull();
+  // So does the battery reloading.
+  place(g, -60, 40, 1);
+  expect(botGasTarget(g, caller)).not.toBeNull();
+  g.artillery.readyAt.blue = g.tick + 1;
+  expect(botGasTarget(g, caller)).toBeNull();
+});
 
 it("fires phosgene at Verdun in June 1916 and mustard on the 1917 maps", () => {
   // Mustard was first used in July 1917; the rules stay the same, only names and colour change.
