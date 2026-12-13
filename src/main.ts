@@ -2979,12 +2979,13 @@ try {
     manual:()=>{reviewManual=true;},
     // The live local soldier, to stage a pose (a reload, a weapon) for a capture.
     local:()=>game.localPlayer,
-    // Seat the player (and teammates in the other seats) on his side's
-    // motorcycle (src/sidecar.ts); returns the machine.
-    ride:(seat:SeatName="driver",others:SeatName[]=[])=>{
+    // Seat the player (and teammates in the other seats) on their side's
+    // motorcycle (src/sidecar.ts); returns the machine. seat null leaves the
+    // player off it, to film bots riding.
+    ride:(seat:SeatName|null="driver",others:SeatName[]=[])=>{
       const p=game.localPlayer,b=game.sidecars.list.find(o=>o.team===p.team&&o.state==="ready");
       if(!b)return undefined;
-      boardSidecar(game,b,p,seat);
+      if(seat)boardSidecar(game,b,p,seat);
       for(const s of others){const q=game.players.find(o=>o.team===p.team&&o.hp>0&&o!==p&&o.sidecar===undefined);if(q)boardSidecar(game,b,q,s);}
       return b;
     },
@@ -3461,15 +3462,15 @@ try {
     // README set pieces (tools/readme-media.mjs). Put a free camera at
     // (x, y, z) looking at (tx, ty, tz), heights in metres above the ground
     // under each point, then run the battle on `ticks`. With `follow`, x/z
-    // and tx/tz are offsets from that soldier or the first live tank of a
-    // side. The player stands idle and unseen; null hands the view back.
+    // and tx/tz are offsets from that soldier or the first live tank or
+    // motorcycle of a side. The player stands idle and unseen; null hands the view back.
     // With follow.fixed, the anchor is where that was on the first call, so
     // a still camera can frame someone who then walks through the shot.
-    film:(shot:{x:number;y:number;z:number;tx:number;ty:number;tz:number;fov?:number;follow?:{tank?:"blue"|"red";soldier?:number;fixed?:boolean}}|null,ticks=0)=>{
+    film:(shot:{x:number;y:number;z:number;tx:number;ty:number;tz:number;fov?:number;follow?:{tank?:"blue"|"red";sidecar?:"blue"|"red";soldier?:number;fixed?:boolean}}|null,ticks=0)=>{
       if(!shot){renderer.filmCamera=null;filmAnchor=null;return advanceReview(ticks);}
       if(!reviewManual){reviewManual=true;keys.clear();triggerDown=fire=aim=reload=mantle=grenade=smoke=melee=false;}
       preferredFirstPerson=true;Object.assign(game.localPlayer,{protectedUntil:Infinity});
-      const live=shot.follow?.tank?game.tanks.list.find(t=>t.team===shot.follow!.tank&&t.state!=="wreck"):shot.follow?.soldier!==undefined?game.players[shot.follow.soldier]:undefined;
+      const live=shot.follow?.tank?game.tanks.list.find(t=>t.team===shot.follow!.tank&&t.state!=="wreck"):shot.follow?.sidecar?game.sidecars.list.find(b=>b.team===shot.follow!.sidecar&&b.state!=="wreck"):shot.follow?.soldier!==undefined?game.players[shot.follow.soldier]:undefined;
       if(shot.follow&&!live&&!filmAnchor)throw Error("Nothing to follow");
       const anchor=shot.follow?.fixed?(filmAnchor??={x:live!.x,z:live!.z}):live;
       const ox=anchor?.x??0,oz=anchor?.z??0,x=ox+shot.x,z=oz+shot.z,tx=ox+shot.tx,tz=oz+shot.tz;

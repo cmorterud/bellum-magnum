@@ -32,7 +32,7 @@ export const introRules = {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 // Maps whose flight also frames a landmark (src/match-intro.ts introLandmark).
-export const landmarkMaps: ReadonlySet<string> = new Set(["headland", "village", "industrial", "spring-offensive", "gallipoli"]);
+export const landmarkMaps: ReadonlySet<string> = new Set(["headland", "village", "industrial", "spring-offensive", "gallipoli", "sawmill"]);
 
 // How many points a map's flight passes (its own line included).
 function stopCount(map: MapDefinition) {

@@ -11,6 +11,7 @@ import { headlandMap } from "./headland-map";
 import { villageMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { nightRaidMap } from "./night-map";
+import { sawmillMap } from "./sawmill-map";
 
 function setUp(map: MapDefinition, humanTeam: "blue" | "red" = "blue", short = false) {
   const collision = new TestCollision(map);
@@ -145,6 +146,7 @@ it("frames each battlefield's landmark on the way, the fleet from the shore", ()
   // Seen from the Ottoman side the fleet is at the enemy's end: it opens the flight.
   expect(setUp(gallipoliMap, "red").plan.stops[0].label).toBe("THE FLEET");
   expect(setUp(verdunMap).plan.stops.some((s) => s.note)).toBe(false);
+  expect(setUp(sawmillMap).plan.stops.some((s) => s.label === "THE SAWMILL")).toBe(true);
 });
 
 it("gives a battlefield fought often a short intro: title card, push in, drop", () => {
