@@ -111,7 +111,7 @@ export function layoutChecks(base: MapDefinition, draft: ModePatch, map: MapDefi
     if (door) bad(c, "blocks a doorway", "warn");
     for (const m of items.filter((i) => i.list === "motorcycles")) {
       const ahead = { x: Math.sin(m.yaw ?? 0), z: -Math.cos(m.yaw ?? 0) };
-      if (segmentDistance(c, m, { x: m.x + ahead.x * ruleNumbers.sidecarRunOut, z: m.z + ahead.z * ruleNumbers.sidecarRunOut }) < Math.max(c.w!, c.d!) / 2 + 1) bad(c, "blocks a sidecar's way out", "warn");
+      if (segmentDistance(c, m, { x: m.x + ahead.x * ruleNumbers.sidecarRunOut, z: m.z + ahead.z * ruleNumbers.sidecarRunOut }) < Math.max(c.w!, c.d!) / 2 + 1) bad(c, "blocks a patrol car's way out", "warn");
     }
   }
 

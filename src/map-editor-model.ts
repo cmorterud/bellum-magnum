@@ -87,7 +87,7 @@ export function editorItems(base: MapDefinition, draft: ModePatch, map = applyMo
   const kept = (base.motorcycles ?? []).map((_, i) => i).filter((i) => !removed.has(String(i)));
   (map.motorcycles ?? []).forEach((m, i) => {
     const key = i < kept.length ? `m${kept[i]}` : `a${i - kept.length}`;
-    out.push({ list: "motorcycles", key, label: `Sidecar (${m.team})`, x: m.x, z: m.z, team: m.team, yaw: m.yaw, added: key.startsWith("a"), removable: true });
+    out.push({ list: "motorcycles", key, label: `Patrol car (${m.team})`, x: m.x, z: m.z, team: m.team, yaw: m.yaw, added: key.startsWith("a"), removable: true });
   });
   const addedNest = new Set(draft.nests?.add?.map((n) => n.id)), addedGun = new Set(draft.weaponPickups?.add?.map((w) => w.id));
   for (const n of map.nests ?? []) out.push({ list: "nests", key: n.id, label: "MG nest", x: n.x, z: n.z, yaw: n.yaw, added: addedNest.has(n.id), removable: true });

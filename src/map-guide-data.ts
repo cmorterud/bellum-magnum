@@ -65,7 +65,7 @@ export function guideMarks(map: MapDefinition): GuideMarks {
   const near = (p: Vec) => ctf ? Object.values(ctf.drops).some((d) => Math.hypot(d.x - p.x, d.z - p.z) < 4) : false;
   const vehicles: GuidePoint[] = [
     ...(map.tankDepot ? (["blue", "red"] as const).map((team) => ({ team, label: "Tank depot", ...at(map.tankDepot![team]) })) : []),
-    ...(map.motorcycles ?? []).map((m) => ({ team: m.team, label: "Sidecar", ...at(m) })),
+    ...(map.motorcycles ?? []).map((m) => ({ team: m.team, label: "Patrol car", ...at(m) })),
     ...(map.nests ?? []).map((n) => ({ label: "MG nest", ...at(n) })),
     ...(map.weaponPickups ?? []).map((w) => ({ team: w.team, label: w.kind === "scoped" ? "Scoped rifle" : w.kind, ...at(w) })),
   ];

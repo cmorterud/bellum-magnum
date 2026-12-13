@@ -95,8 +95,8 @@ export const setPieces=[
   shot:()=>({x:-10,y:3.4,z:-8.5,tx:0,ty:1.3,tz:0,fov:50,follow:{tank:'red'}}),
  },
  {
-  // Sawmill Valley: a French machine-gun sidecar runs out of its shed and up
-  // the valley, a gunner in the sidecar (src/sidecar.ts). ride(null, ...)
+  // Sawmill Valley: a French patrol car runs out of its shed and up
+  // the valley, a gunner at its pedestal gun (src/sidecar.ts). ride(null, ...)
   // seats two bots and leaves the player off; the camera rides alongside.
   name:'sidecar',file:'sidecar.gif',map:'sawmill',
   size:[480,270],clipSize:[960,540],crf:28,colors:96,fps:15,frames:48,ticks:2,warm:90,
