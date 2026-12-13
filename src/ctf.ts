@@ -512,6 +512,18 @@ function orderTeam(g: Game, team: Team) {
       ctf.roles[carrier.id] = { kind: "carry", flag: f.id };
     }
   }
+  // Riders keep their seats before anyone is called to escort or chase:
+  // a driver pulled off to escort a carrier who just climbed onto his
+  // pillion leaves the carrier sitting on a stopped machine.
+  for (const b of g.sidecars.list) {
+    if (b.team !== team || b.state !== "ready") continue;
+    for (const seat of seatNames) {
+      const id = b.seats[seat], q = id === undefined ? undefined : g.players[id];
+      if (!q || !free.includes(q) || carriedFlag(g, q)) continue;
+      free.splice(free.indexOf(q), 1);
+      ctf.roles[q.id] = { kind: "ride", bike: b.id, seat };
+    }
+  }
   // Our flag on an enemy's back: the nearest run it down.
   for (const f of ctf.flags.filter((f) => f.team === team && f.state === "carried"))
     give(nearestFree(free, g.players[f.carrier!], g.teamSize <= 16 ? 2 : 4), { kind: "intercept", flag: f.id, carrier: f.carrier! });

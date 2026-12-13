@@ -12,7 +12,10 @@ export function checkBriefing(map, maps, newer = false) {
   // Nimy, Mons 1914 (village) issues no light machine gun: neither army had
   // one in August 1914 (loadouts.ts lightMachineGuns), so it has no Support kit.
   const third = map === 'gallipoli' ? ['periscope'] : map === 'village' ? [] : ['support'];
-  const expected = ['rifleman', 'marksman', ...third, 'emplacement'];
+  // Sawmill Valley issues no Marksman kit: the scoped rifles wait in the
+  // ridge hides instead (scopedAtPerches in src/issued-kits.ts).
+  const scoped = map === 'sawmill' ? [] : ['marksman'];
+  const expected = ['rifleman', ...scoped, ...third, 'emplacement'];
   // Builds published before the loadout screen pick the kit from a dropdown.
   const screenId = map === 'training' ? 'training-loadout' : 'loadout';
   const dropdown = document.querySelector(`select#${screenId}`);
@@ -63,7 +66,7 @@ export function checkBriefing(map, maps, newer = false) {
     if (!document.getElementById('hero-deploy') || !sheet) throw Error('The landing page needs a hero Deploy button and a deploy sheet');
     for (const part of ['#loadout', '#primary'])
       if (!sheet.querySelector(part)) throw Error(`The deploy sheet is missing ${part}`);
-    // Scripted runs (autoplay, a campaign chapter, Training) offer no side.
+    // Scripted runs (autoplay, Training) offer no side.
     const side = document.querySelector('.side-choice');
     if (side && !sheet.contains(side)) throw Error('The side choice is outside the deploy sheet');
     if (!landing.querySelector('#landing-fields .map-choice')) throw Error('The landing page lists no battlefields');

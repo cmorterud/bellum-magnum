@@ -177,7 +177,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     footer.append(copy);
   }
 
-  // Whatever is left (a campaign chapter, the training menu) stays, after the battlefields.
+  // Whatever is left (the training menu) stays, after the battlefields.
   const leftovers = Array.from(panel.children).filter(el => el !== hero && el !== clips && el !== coop && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"));
   let after: Element = clips ?? hero;
   const place = (el: Element | null) => { if (el) { after.after(el); after = el; } };

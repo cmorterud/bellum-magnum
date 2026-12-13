@@ -35,10 +35,9 @@ import {CombatFeedback} from "./combat-feedback";
 import {deathScreen} from "./death-sequence";
 import {personalPoints,scoreboardTable} from "./scoreboard";
 import { enemyAhead, hue, ownThenEnemy } from "./team-colors";
-import { awardCourseGold, clearOpenBattle, enterBattle, saveOpenBattle, settleOpenBattle, insigniaFor, loadRecord, noInsignia, rankFor, restartCampaign, saveRecord, type BattleResult } from "./career";
-import { chapterBrief, courseGoldHTML, entryReport, recordCard } from "./career-ui";
+import { awardCourseGold, clearOpenBattle, enterBattle, saveOpenBattle, settleOpenBattle, insigniaFor, loadRecord, noInsignia, rankFor, saveRecord, type BattleResult } from "./career";
+import { courseGoldHTML, entryReport, recordCard } from "./career-ui";
 import { viewInsignia } from "./career-insignia";
-import { campaignChapterFor, campaignChapters } from "./the-war";
 import type {Entity} from "playcanvas";
 import {TrainingSession,type TrainingArrival} from "./training";
 import {bindTrainingMenu,trainingCue,trainingHUD,trainingMenu,trainingPrompt} from "./training-ui";
@@ -92,6 +91,7 @@ import "./match-intro.css";
 import { ArtilleryMap, mapCallKey } from "./artillery-map";
 import { ArtilleryReadyWatch, artilleryReadiness, readyBanner, strikeBanner, type ArtilleryBanner } from "./artillery-prompt";
 import { Minimap } from "./minimap";
+import { BotDebugView } from "./bot-debug";
 import { frontLineAmmoShown, frontLineFlagShown, frontLineRules } from "./hud-preset";
 import { flagContains } from "./domination";
 import { Renderer } from "./rendering";
@@ -399,6 +399,8 @@ const bots = coopMode || params.get("bots") !== "0";
 const autoplay = !coopMode && params.has("autoplay");
 const demo = coopReview || (!coopMode && (params.has("demo") || autoplay));
 let coopClient: CoopClient | undefined;
+// ?botdebug=1 in a solo game: the bot debug map and decision log (src/bot-debug.ts).
+let botDebug: BotDebugView | undefined;
 // The squad leader moved the squad here after a round: this page joins its
 // seat on its own once the battlefield is built (followSquad).
 // &join=1 (Raise squad, or Join on the open squads list) goes straight into
@@ -524,15 +526,13 @@ const warOfficeBoard = boardAllowed({ endpoint: coopEndpoint, search: location.s
 let tallyReporter: TallyReporter | undefined;
 let tallyAdded: TallyCounts | undefined;
 if (tallyReports) addEventListener("pagehide", () => { try { tallyReporter?.flush(performance.now()); } catch { /* best effort */ } });
-// A ?campaign link to the next chapter of The War plays that chapter.
-let campaignChapter = careerCounts ? campaignChapterFor(params, map.id, career.campaign.chapter) : undefined;
 const careerRank = () => careerCounts ? rankFor(career.merit) : undefined;
 // The side the player fights for, picked on the briefing and remembered per
-// battlefield. Blue (the map's first army) is the default; The War's chapters,
-// training and demos keep it. In co-op the room's first player picks it for
+// battlefield. Blue (the map's first army) is the default; training and
+// demos keep it. In co-op the room's first player picks it for
 // both seats, and the invite link (?side=) brings the teammate to it.
 const sideStorageKey = "sector-control-side";
-const sideChoosable = () => !training && (coopMode || !demo) && campaignChapter === undefined;
+const sideChoosable = () => !training && (coopMode || !demo);
 let chosenSide: "blue" | "red" = (() => {
   if (coopMode && params.has("side")) return params.get("side") === "red" ? "red" : "blue";
   try { return (JSON.parse(localStorage.getItem(sideStorageKey) ?? "{}") as Record<string, string>)[map.id] === "red" ? "red" : "blue"; } catch { return "blue"; }
@@ -859,7 +859,7 @@ function start(arrival?: TrainingArrival) {
   if (coopMode) { joinCoop(); return; }
   // The landing page's live battle gives the renderer up to the match.
   showcase?.stop(); showcase = undefined;
-  if (!training && !coopMode && campaignChapter === undefined && !demo && map.id !== "industrial")
+  if (!training && !coopMode && !demo && map.id !== "industrial")
     try { localStorage.setItem(lastMapKey, map.id); } catch { /* the next visit opens the default */ }
   // Redeploying mid-battle leaves that battle: it goes on the record first.
   if (serviceCounts) { const settled = settleOpenBattle(career, browserStorage); if (settled !== career) { career = settled; saveRecord(career, browserStorage); } }
@@ -2139,14 +2139,11 @@ function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: string) {
   const outcome = result.toLowerCase() as BattleResult;
   const entry = enterBattle(career, {
     map: chosenMap.id, result: outcome, kills: p.kills, assists: p.assists ?? 0, captures: p.captures, deaths: p.deaths,
-    points, topOfSide: side.every((q) => personalPoints(game, q) < points), wounded: woundedThisMatch, chapter: campaignChapter,
+    points, topOfSide: side.every((q) => personalPoints(game, q) < points), wounded: woundedThisMatch,
   });
   career = entry.record;
   saveRecord(career, browserStorage);
   Object.assign(viewInsignia, insigniaFor(career));
-  if (entry.chapter) countEvent(eventName("campaign", String(entry.chapter.index + 1), map.id, outcome));
-  // Deploy again replays this battle off the record of The War.
-  campaignChapter = undefined;
   return entryReport(entry, factionFor(map, p.team), preferredFirstPerson, honour);
 }
 // Keeps the battle being fought beside the record, so leaving it early still
@@ -2171,6 +2168,10 @@ const hudTargets = {
 const displayedHud: Partial<Record<keyof typeof hudTargets, string>> = {};
 function hud(now: number) {
   noteOpenBattle(now);
+  if (botDebug && !coopClient) {
+    const me = game.localPlayer, look = weaponAim(me).yaw;
+    botDebug.draw(game, { x: me.x + Math.sin(look) * 20, z: me.z - Math.cos(look) * 20 });
+  }
   // Build this tick's HUD markup first and touch the DOM only where it changed:
   // rewriting unchanged innerHTML every 50 ms reparses and relayouts it.
   const staged: Partial<Record<keyof typeof hudTargets, string>> = {};
@@ -2762,6 +2763,7 @@ function stepSimulation() {
   const eventStart = battlePerformance.begin();
   if (tallyReporter) { tallyReporter.observe(game.events); tallyReporter.tick(performance.now()); }
   for (const e of game.events) handle(e);
+  botDebug?.observe(game);
   battlePerformance.end("events",eventStart);
   const feedbackStart = battlePerformance.begin();
   battlefield.step(game);
@@ -3420,7 +3422,7 @@ try {
       const gallipoliDetails:Record<string,[number,number,number,number]>={beach:[-84,-24,-20,-30],"north-lane":[-70,-50,10,-40],"south-lane":[-70,40,10,42],monash:[-21,30,-21,-20],nek:[-12,-42,30,-42],"lone-pine":[-14,42,30,42],summit:[70,-38,-60,10],"pine-roofs":[13,53,15,22],pier:[-82,16,-120,-4]};
       // Sawmill Valley: from Blue's hide over the valley, across the mill bridge,
       // into Blue's blockhouse and its flag ring, along the stream and from the east knoll back west.
-      const sawmillDetails:Record<string,[number,number,number,number]>={perch:[-42,-50,10,10],hide:[-40,-52.5,-42.5,-47.6],nest:[-6,5,0,0],inside:[-91,2,-97,-1],steps:[-85,-10,-95,-4],floor:[-60,4,-20,-4],logs:[-57,-6,-62,-10.5],bridge:[-14,10,10,-8],blockhouse:[-74,6,-94,0],stream:[16,-30,-4,18],east:[74,4,-20,-6],shed:[-82,8,-93,14]};
+      const sawmillDetails:Record<string,[number,number,number,number]>={perch:[-63,-69,-48,-55],hide:[-60,-71,-63,-66],nest:[-6,5,0,0],inside:[-138,2,-144,-1],steps:[-132,-10,-142,-4],floor:[-90,5,-30,-5],logs:[-86,-8,-93,-14.4],bridge:[-14,10,10,-8],blockhouse:[-121,6,-141,0],stream:[22,-41,-4,18],east:[111,5,-30,-8],shed:[-129,8,-140,14]};
       const view = detail ? (map.id === "sawmill" ? sawmillDetails[detail] : map.fort ? fortDetails[detail] : map.sky ? zeppelinDetails[detail] : map.id === "village" ? villageDetails[detail] : map.id === "verdun" ? verdunDetails[detail] : map.id === "gallipoli" ? gallipoliDetails[detail] : trenchGround(map) ? trenchDetails[detail] : undefined) : map.sky ? zeppelinDetails.keel : poses[map.id];
       if (!view) throw Error("Unknown review viewpoint");
       const [x,z,tx,tz]=view,p=game.localPlayer,deck=map.sky?view[4]:undefined;
@@ -3559,15 +3561,9 @@ try {
         : "Capture. Hold. Prevail. Lead Blue Team through an eight-minute fight for three industrial sectors."),
     coopMode ? "Join squad" : "Begin operation",
     start,
-    coopMode ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}` : training ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>` : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${campaignChapter === undefined ? modeChoice(chosenMap, gameMode, params) : ""}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${campaignChapter !== undefined ? chapterBrief(career, campaignChapter) : ""}${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)}, click a sector 15–70 m away and the shells land about 4 seconds later. Ready 10 seconds in, then once a minute, shared with your side.${gasMap(map) ? ` Press F on the map to fire ${gasAgent(map).shells.toLowerCase()} instead.` : ""}`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
+    coopMode ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}` : training ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>` : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)}, click a sector 15–70 m away and the shells land about 4 seconds later. Ready 10 seconds in, then once a minute, shared with your side.${gasMap(map) ? ` Press F on the map to fire ${gasAgent(map).shells.toLowerCase()} instead.` : ""}`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
-  const warRestart = document.getElementById("war-restart");
-  if (warRestart) warRestart.onclick = () => {
-    if (!confirm(`Start The War again from ${campaignChapters[0].title}? Your rank, ribbons and insignia stay.`)) return;
-    career = restartCampaign(career);
-    saveRecord(career, browserStorage);
-    location.href = `?${new URLSearchParams({ map: map.id, view: preferredFirstPerson ? "first" : "third" })}`;
-  };
+
   // The briefing is painted before the battlefield is built: building the
   // renderer takes seconds on big maps, and picking another map reloads the
   // page, so the new briefing would otherwise wait behind the whole scene.
@@ -3595,6 +3591,7 @@ try {
   // ?scatter=0 leaves out the near-camera ground scatter, for before/after looks and frame times.
   if (params.get("scatter") === "0") renderer.groundScatterOn = false;
   if (params.get("skyLife") === "0") renderer.skyLifeOn = false;
+  if (params.get("botdebug") === "1" && !coopClient) botDebug = new BotDebugView(document.body);
   // The co-op smoke check runs two clients on a software GPU. Keep the normal
   // input, network and HUD frame loop, with GPU submission covered by render review.
   if (coopSmoke || drawingOff) renderer.app.autoRender = false;
