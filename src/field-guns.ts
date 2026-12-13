@@ -91,41 +91,50 @@ export function fieldGunView(gun: Pick<Emplacement, "at" | "yaw" | "pitch">) {
 export interface FieldGunSite extends Vec { y: number; yaw: number; team: Team }
 const siteCache = new WeakMap<object, FieldGunSite[]>();
 
-// Level open ground behind each side's front, clear of trenches, buildings,
-// flags and the spawn, with a long open field of fire toward the enemy: the
-// best such place near each of two points a third of the way in from either
-// flank. Found from the map alone, so every map with tanks gets its guns.
+// Where each map's guns were dug in: behind each side's front line at the
+// opening of the battle (attack and defend's first phase), covering the
+// ground tanks cross. The site itself is the best level, open spot near
+// each point (siteGround, fieldOfFire).
+const plannedSites: Record<string, { team: Team; x: number; z: number }[]> = {
+  // Frezenberg: each side's guns just behind its trench system, laid over
+  // it onto no man's land and the far side's front.
+  trenches: [{ team: "blue", x: -76, z: -22 }, { team: "blue", x: -76, z: 22 }, { team: "red", x: 74, z: -24 }, { team: "red", x: 74, z: 24 }],
+  // March 1918: the British forward zone round flags G-I, the Germans
+  // behind their jumping-off wire.
+  "spring-offensive": [{ team: "blue", x: 28, z: -26 }, { team: "blue", x: 28, z: 28 }, { team: "red", x: 104, z: -34 }, { team: "red", x: 104, z: 34 }],
+};
+
+// Level open ground clear of trenches, buildings, flags and the spawn, with
+// a long open field of fire toward the enemy, near each planned point (or,
+// on a map without a plan, a third of the way in from either flank, a
+// little forward of each side's spawn). Found from the map alone.
 export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): FieldGunSite[] {
   const cached = siteCache.get(map);
   if (cached) return cached;
   const sites: FieldGunSite[] = [];
   const area = map.playArea ?? { width: map.width, depth: map.depth };
-  const halfZ = area.depth / 2 - 16, halfX = area.width / 2 - 10;
-  for (const team of ["blue", "red"] as const) {
+  const halfZ = area.depth / 2 - 12, halfX = area.width / 2 - 8;
+  const plan = plannedSites[map.id] ?? (["blue", "red"] as const).flatMap(team => {
     const own = map.spawn[team], enemy = map.spawn[team === "blue" ? "red" : "blue"];
-    const dir = Math.sign(enemy.x - own.x) || (team === "blue" ? 1 : -1);
-    const yaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    const gap = Math.abs(enemy.x - own.x);
-    const ideal = own.x + dir * gap * 0.22;
-    for (const anchor of [-halfZ * 0.5, halfZ * 0.5]) {
-      let best: (FieldGunSite & { score: number }) | undefined;
-      for (let f = 8; f <= gap * 0.34; f += 2) {
-        const x = own.x + dir * f;
-        if (Math.abs(x) > halfX) continue;
-        for (let dz = -26; dz <= 26; dz += 2) {
-          const z = anchor + dz;
-          if (Math.abs(z) > halfZ) continue;
-          if (sites.some(s => Math.hypot(s.x - x, s.z - z) < 36)) continue;
-          const y = siteGround(map, x, z, yaw);
-          if (y === undefined) continue;
-          const lane = fieldOfFire(ray, x, y, z, yaw);
-          if (lane < 55) continue;
-          const score = Math.min(lane, 90) - Math.abs(dz) * 0.6 - Math.abs(x - ideal) * 1.2;
-          if (!best || score > best.score) best = { x, y, z, yaw, team, score };
-        }
-      }
-      if (best) sites.push({ x: best.x, y: best.y, z: best.z, yaw: best.yaw, team: best.team });
+    const x = own.x + (enemy.x - own.x) * 0.22;
+    return [{ team, x, z: -halfZ * 0.5 }, { team, x, z: halfZ * 0.5 }];
+  });
+  for (const point of plan) {
+    const enemy = map.spawn[point.team === "blue" ? "red" : "blue"];
+    const yaw = enemy.x > point.x ? Math.PI / 2 : -Math.PI / 2;
+    let best: (FieldGunSite & { score: number }) | undefined;
+    for (let dx = -16; dx <= 16; dx += 2) for (let dz = -16; dz <= 16; dz += 2) {
+      const x = point.x + dx, z = point.z + dz;
+      if (Math.abs(x) > halfX || Math.abs(z) > halfZ) continue;
+      if (sites.some(s => Math.hypot(s.x - x, s.z - z) < 24)) continue;
+      const y = siteGround(map, x, z, yaw);
+      if (y === undefined) continue;
+      const lane = fieldOfFire(ray, x, y, z, yaw);
+      if (lane < 45) continue;
+      const score = Math.min(lane, 90) - Math.hypot(dx, dz) * 1.5;
+      if (!best || score > best.score) best = { x, y, z, yaw, team: point.team, score };
     }
+    if (best) sites.push({ x: best.x, y: best.y, z: best.z, yaw: best.yaw, team: best.team });
   }
   siteCache.set(map, sites);
   return sites;
@@ -134,23 +143,29 @@ export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): 
 // The gun's ground height if it can be dug in here facing `yaw`, else nothing.
 function siteGround(map: Game["map"], x: number, z: number, yaw: number): number | undefined {
   const y = groundHeight(x, z, map);
-  // Gun, trail and the crew behind it all on level ground.
-  for (const f of [1.2, 0, -1.6, -3.2]) for (const s of [-1.3, 0, 1.3]) {
+  // Both wheels level; the muzzle's ground, the crew's and the trail's spade
+  // near enough (the carriage tilts to sit on rough ground; src/rendering.ts).
+  for (const [f, s, slack] of [[0, -0.8, 0.3], [0, 0.8, 0.3], [1.2, 0, 0.6], [-1, -0.55, 0.6], [-1, 0.6, 0.6], [-3, 0, 0.8]]) {
     const p = sideOffset({ x, z }, yaw, f, s);
-    if (Math.abs(groundHeight(p.x, p.z, map) - y) > 0.3) return undefined;
+    if (Math.abs(groundHeight(p.x, p.z, map) - y) > slack) return undefined;
   }
   // Not in a shell hole or trench, and clear of any trench's lip.
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    for (const r of [4.5, 7]) {
+    for (const r of [3.5, 6]) {
       const h = groundHeight(x + Math.cos(a) * r, z + Math.sin(a) * r, map);
-      if (h < y - 0.7 || h > y + 0.9) return undefined;
+      if (h < y - 1.2 || h > y + 1) return undefined;
     }
   }
   if (bodyBlocked(x, z, y + 0.15, 3.4, map, 1.6)) return undefined;
   const behind = sideOffset({ x, z }, yaw, -2.2, 0);
   if (bodyBlocked(behind.x, behind.z, y + 0.15, 2.4, map, 1.6)) return undefined;
   if (map.sectors.some(s => Math.hypot(s.x - x, s.z - z) < 14)) return undefined;
+  // Not in a bush or a tree's trunk.
+  const near = (b: { x: number; z: number; w: number; d: number }) => Math.abs(b.x - x) < b.w / 2 + 3.5 && Math.abs(b.z - z) < b.d / 2 + 3.5;
+  if (map.vegetation?.some(near) || map.boxes.some(b => (b.kind === "brush" || b.kind === "tree") && near(b))) return undefined;
+  // Not in or against a wire belt.
+  if (map.wireBelts?.some(b => Math.abs(b.x - x) < b.w / 2 + 3.5 && Math.abs(b.z - z) < b.d / 2 + 3.5)) return undefined;
   for (const team of ["blue", "red"] as const) {
     const s = map.spawn[team];
     if (Math.hypot(s.x - x, s.z - z) < 16) return undefined;

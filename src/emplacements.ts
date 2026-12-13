@@ -174,7 +174,10 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
     }
     return true;
   }
-  if (!footprintClear(g, gun.seat, 0.4, 1.42) || g.players.some(q => q !== p && q.hp > 0 &&
+  // A field gun's seat is the trail's side on rough, cratered ground: only
+  // something standing in it stops the layer, not the lie of the earth.
+  const seatClear = gun.field ? !bodyBlocked(gun.seat.x, gun.seat.z, gun.seat.y, 0.3, g.map, 1.42) : footprintClear(g, gun.seat, 0.4, 1.42);
+  if (!seatClear || g.players.some(q => q !== p && q.hp > 0 &&
     Math.abs(q.y - gun.seat.y) < 1.3 && Math.hypot(q.x - gun.seat.x, q.z - gun.seat.z) < 0.6)) return true;
   gun.operator = p.id;
   if (gun.field) gun.team = p.team;

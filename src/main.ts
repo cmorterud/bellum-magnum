@@ -3375,6 +3375,19 @@ try {
       renderer.draw(game,1,0,params.has("overview"));
       return {...result,camera:renderer.filmCamera};
     },
+    // Field guns on the map (src/field-guns.ts); manGun seats the local
+    // soldier at one, laid at (yaw, pitch), and runs `ticks`. fireGun fires it.
+    fieldGuns:()=>[...game.emplacements.values()].filter(g=>g.field).map(g=>({owner:g.owner,at:g.at,baseYaw:g.baseYaw,yaw:g.yaw,pitch:g.pitch,team:g.team,weaponId:g.weaponId,operator:g.operator,field:g.field,reloadAt:g.reloadAt,ammo:g.ammo})),
+    manGun:(owner:number,look?:{yaw?:number;pitch?:number},ticks=10)=>{
+      if(!reviewManual){reviewManual=true;keys.clear();triggerDown=fire=aim=reload=mantle=grenade=smoke=melee=false;}
+      const gun=game.emplacements.get(owner);if(!gun?.field)throw Error("No field gun "+owner);
+      const p=game.localPlayer,humans=game.humanPlayerIds as number[];if(!humans.includes(p.id))humans.push(p.id);
+      if(gun.operator!==undefined&&gun.operator!==p.id){const q=game.players[gun.operator];q.mountedGun=undefined;}
+      Object.assign(p,gun.seat,{protectedUntil:Infinity,hp:100,mountedGun:owner,team:p.team});gun.operator=p.id;gun.team=p.team;
+      gun.yaw=look?.yaw??gun.yaw;gun.pitch=look?.pitch??gun.pitch;yaw=gun.yaw;pitch=gun.pitch;preferredFirstPerson=true;
+      renderer.filmCamera=null;renderer.remember(game);return advanceReview(Math.round(ticks));
+    },
+    fireGun:(ticks=6)=>{fire=true;triggerDown=true;const r=advanceReview(1);triggerDown=false;fire=false;advanceReview(Math.max(0,ticks-1));return r;},
     // The canvas as the next frame leaves it (no HUD), as a data URL.
     still:(type="image/png",quality=0.92)=>new Promise<string>(done=>renderer.app.once("postrender",()=>done(renderer.app.graphicsDevice.canvas.toDataURL(type,quality)))),
     finish:()=>recording?.stop(),

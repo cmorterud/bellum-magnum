@@ -47,9 +47,10 @@ describe("field guns", () => {
       expect(guns.filter(g => g.team === "blue")).toHaveLength(2);
       expect(new Set(guns.map(g => g.weaponId))).toEqual(new Set([fieldGunSpecs.qf18.name, fieldGunSpecs.fk96.name]));
       for (const gun of guns) {
-        // Behind its own side's half, facing the enemy.
+        // On its own side of the other side's guns, well apart, facing the enemy.
         const own = map.spawn[gun.team], enemy = map.spawn[gun.team === "blue" ? "red" : "blue"];
-        expect(Math.abs(gun.at.x - own.x)).toBeLessThan(Math.abs(enemy.x - own.x) / 2);
+        for (const other of guns.filter(o => o.team !== gun.team))
+          expect((other.at.x - gun.at.x) * Math.sign(enemy.x - own.x)).toBeGreaterThan(60);
         expect(Math.sign(Math.sin(gun.baseYaw))).toBe(Math.sign(enemy.x - own.x));
         expect(Math.abs(gun.at.y - groundHeight(gun.at.x, gun.at.z, map))).toBeLessThan(0.05);
       }

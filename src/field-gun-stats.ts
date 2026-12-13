@@ -79,12 +79,12 @@ export const fieldGunRules = {
   // (bore height), barrel ahead of it, shield across in front of the axle.
   boreHeight: 1.04,
   barrelLength: 2.25,
-  shield: { forward: 0.16, halfWidth: 0.96, bottom: 0.36, top: 1.52 },
+  shield: { forward: 0.16, halfWidth: 0.72, bottom: 0.36, top: 1.52 },
   // The layer kneels left of the trail behind the shield; the loader right.
   seat: { back: 1.02, side: -0.52 },
   loader: { back: 1.02, side: 0.6 },
   // The layer's eye at his sight, just behind the shield's sighting port.
-  sight: { back: 0.62, side: -0.4, up: 0.1 },
+  sight: { back: 0.28, side: -0.4, up: 0.06 },
 };
 
 // An armour-piercing round through a tank's plates: two immobilise it (its
