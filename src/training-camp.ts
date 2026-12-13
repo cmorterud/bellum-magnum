@@ -19,7 +19,7 @@ type P3 = [number, number, number];
 type Linear = [number, number, number];
 export type CampMesh = { positions: number[]; normals: number[]; colors: number[]; indices: number[]; sway?: number[] };
 
-const linear = (hex: string): Linear => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as Linear;
+export const linear = (hex: string): Linear => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as Linear;
 const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return s - Math.floor(s);
@@ -27,7 +27,7 @@ const hash = (n: number) => {
 
 // Flat-shaded pieces. Every face is wound to point away from its piece's
 // centre, so no primitive has to get its corner order right by hand.
-class Builder {
+export class Builder {
   readonly mesh: CampMesh;
   // Foliage: how far up its crown a vertex sits (0 at the foot, 1 at the top).
   private swayFoot = 0;

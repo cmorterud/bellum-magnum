@@ -35,6 +35,8 @@ const settings: Record<MapDefinition["id"], { strength: number; gust: number; to
   training: { strength: 0.36, gust: 0.24, toward: 70 },
   // On an airship's deck high above the cloud.
   zeppelin: { strength: 0.85, gust: 0.4, toward: 90 },
+  // A walled yard: the wind comes over the sheds in fits.
+  railhead: { strength: 0.28, gust: 0.3, toward: 100 },
   // Inside the fort: still air.
   "fort-vaux": { strength: 0, gust: 0, toward: 0 },
 };

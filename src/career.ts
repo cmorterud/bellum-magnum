@@ -110,6 +110,7 @@ export const fronts: readonly { map: string; name: string; stripes: string[] }[]
   { map: "trenches", name: "Ypres 1917", stripes: ["#5a4a30", "#8a8a52", "#5a4a30"] },
   { map: "night-raid", name: "Ypres night raid 1917", stripes: ["#1f2633", "#8a8a52", "#1f2633"] },
   { map: "zeppelin", name: "Airship L 49 1917", stripes: ["#3a4655", "#c9cfd4", "#3a4655"] },
+  { map: "railhead", name: "Bapaume railhead 1918", stripes: ["#3d3a36", "#b0612f", "#3d3a36"] },
   { map: "spring-offensive", name: "St Quentin 1918", stripes: ["#4e5a3a", "#c7b24a", "#4e5a3a"] },
 ];
 export const frontRibbon = (map: string) => `front:${map}`;

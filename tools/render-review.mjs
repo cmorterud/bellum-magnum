@@ -27,7 +27,7 @@ if(viewsPart&&Number(viewsPart[1]??1)>Number(viewsPart[2]??1))throw Error('Unkno
 // Detail viewpoints: the whole map runs all; a views entry runs its share and nothing else.
 const withViews=onlyMode===undefined||!!viewsPart;
 const ownView=(_,i)=>!viewsPart?.[1]||i%Number(viewsPart[2])===Number(viewsPart[1])-1;
-const maps=['fort-vaux','zeppelin','training','trenches','night-raid','village','verdun','spring-offensive','gallipoli','headland','industrial'];
+const maps=['fort-vaux','zeppelin','training','trenches','night-raid','village','verdun','spring-offensive','gallipoli','headland','railhead','industrial'];
 // Industrial still renders for CI checks but is not offered in the briefing.
 const pickerMaps=maps.filter(id=>id!=='industrial');
 if(!maps.includes(map))throw Error('Unknown map');

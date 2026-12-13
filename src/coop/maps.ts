@@ -13,6 +13,7 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
   "spring-offensive": async () => (await import("../spring-offensive-map")).springOffensiveMap,
   gallipoli: async () => (await import("../gallipoli-map")).gallipoliMap,
   headland: async () => (await import("../headland-map")).headlandMap,
+  railhead: async () => (await import("../railhead-map")).railheadMap,
 };
 export const loadCoopMap = (id: CoopMapId) => loaders[id]();
 

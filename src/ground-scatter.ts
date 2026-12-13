@@ -147,6 +147,9 @@ export function scatterKindsFor(map: Pick<MapDefinition, "id" | "sky">): Scatter
     // Inside Fort Vaux there is no open ground; its few yards get rubble.
     case "fort-vaux":
       return [stones("#b3ab98", "#8f8878", "stone", 0.3), brass(0.06), tins("#66625a", "#6e4c32"), fragments(0.06)];
+    // A goods yard: cinders, coal, spent cases and broken box lids.
+    case "railhead":
+      return [stones("#4a4744", "#2f2d2b", "stone", 0.5), splinters("#7a6449", 0.08), brass(0.08), tins("#5f5d58", "#6e4c32"), fragments(0.04)];
     case "industrial":
       return [bricks(0.2), stones("#8c8a84", "#6c6a64"), brass(0.04), tins()];
   }
