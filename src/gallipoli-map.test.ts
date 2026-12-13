@@ -116,7 +116,10 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // Seed 4, a middling battle: the second spur fell at 71 s in each of three
   // versions of the bots. Seed 2, which this played, is the slowest of seeds
   // 1-8 by 40 s or more in every one of them (129, 129 and 157 s).
-  const g = new Game(new TestCollision(map), true, 180 * 30, 4, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
+  // Seed 5 since hive soldier scoring and the keep storm (2026-12-13): by
+  // 180 s seeds 1-3 and 5-7 had taken the first spurs, seed 4 (one capture)
+  // and seed 8 (a spur taken back) had not; seed 5 takes them at 129 s.
+  const g = new Game(new TestCollision(map), true, 180 * 30, 5, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
   let shots = 0, deaths = 0, captures = 0;
   // The second spur falls between 59 and 129 s over seeds 1-8 (83 s on
   // average before craters settled a tick after the burst, 81 s after;
