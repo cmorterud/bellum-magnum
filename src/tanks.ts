@@ -1275,7 +1275,13 @@ function routeHeading(g: Game, t: Tank, goal: Vec): number | undefined {
     // it in the spawn, or letting it drive blind out of it, changes where the
     // infantry leaving the spawn can get past it. One that lost its route by
     // getting stuck plans within the budget and holds still meanwhile (below).
-    const budget = route || tankPlans(g.tanks).routed.has(t.id) ? routeRules.checksPerTick : Infinity;
+    // A budgeted replan also leaves the tick under the bots' work ceiling:
+    // on top of a tick the soldiers had nearly filled, a full replan made a
+    // stall of its own (Ypres capture the flag, 2 to 5 of them in ten
+    // minutes). It gets what room the tick has left, never less than
+    // floorChecksPerTick, and goes on next tick as it does anyway.
+    const room = Math.floor((botWorkRules.ceiling - g.scheduler.usedAll(g.tick)) / botWorkRules.unitsPerTankCheck);
+    const budget = route || tankPlans(g.tanks).routed.has(t.id) ? Math.min(routeRules.checksPerTick, Math.max(routeRules.floorChecksPerTick, room)) : Infinity;
     let checks = 0;
     const done = continueTankPlan(g.tanks, plan, g.tick, (x, z, yaw) => (checks++, tankFits(g, t, x, z, yaw, 0.5)), budget);
     g.scheduler.charge(g.tick, "tankRoute", checks * botWorkRules.unitsPerTankCheck);

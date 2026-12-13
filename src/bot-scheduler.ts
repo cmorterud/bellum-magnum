@@ -33,6 +33,12 @@ export const botWorkRules = {
   tickBudget: 3000,
   maxCarry: 6,
   hardCarry: 15,
+  // Past the ceiling at most this many overdue bots still decide in one
+  // tick. With no such limit a crowd that had waited out `hardCarry`
+  // together came through together: 20 to 35 soldiers at the search floor
+  // each, 7,000 to 9,000 units (Ypres capture the flag, 2026-12-12). The
+  // rest wait a tick more, as in the artillery and village queues.
+  overdueAtOnce: 3,
   searchNodes: 3000,
   // The gate alone lets one decision that starts just under the budget run
   // several searches (a soldier weighing new posts). So each search also
@@ -76,6 +82,8 @@ export class BotScheduler {
   private spent: Record<BotWorkKind, number> = { think: 0, villageReplan: 0, tankRoute: 0, picture: 0, evade: 0 };
   // The tick each bot last made its own decision, by soldier id.
   private thought = new Map<number, number>();
+  // Overdue bots let through this tick after the ceiling was reached.
+  private overdue = 0;
   // Running totals since the round began, for tests and the perf tools.
   ticks = 0;
   total = 0;
@@ -91,6 +99,7 @@ export class BotScheduler {
     this.close();
     this.at = tick;
     this.spent.think = this.spent.villageReplan = this.spent.tankRoute = this.spent.picture = this.spent.evade = 0;
+    this.overdue = 0;
   }
   private close() {
     if (this.at < 0) return;
@@ -146,7 +155,11 @@ export class BotScheduler {
     // Past the ceiling the tick is full: only a bot that has waited
     // `hardCarry` ticks still decides, so a crowd of small decisions cannot
     // pile onto a tick two big searches already filled.
-    return last !== undefined && tick - last <= (used >= botWorkRules.ceiling ? botWorkRules.hardCarry : botWorkRules.maxCarry);
+    if (last === undefined) return false;
+    if (used < botWorkRules.ceiling) return tick - last <= botWorkRules.maxCarry;
+    if (tick - last <= botWorkRules.hardCarry || this.overdue >= botWorkRules.overdueAtOnce) return true;
+    this.overdue++;
+    return false;
   }
   thoughtOn(tick: number, id: number) {
     this.thought.set(id, tick);

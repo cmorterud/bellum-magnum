@@ -162,3 +162,25 @@ test("the lookup of the nearest route point can be cut short and taken up again,
   }
   expect(cut).toBeGreaterThan(0);
 });
+
+// Thirty soldiers that had all waited out `hardCarry` came through a full
+// tick together, each at the search floor: 7,000 to 9,000 units in one tick.
+test("past the ceiling only a few overdue bots decide in one tick, the rest a tick later", () => {
+  const s = new BotScheduler();
+  for (let id = 0; id < 12; id++) s.thoughtOn(0, id);
+  const late = botWorkRules.hardCarry + 1;
+  s.charge(late, "think", botWorkRules.ceiling);
+  const through = [...Array(12).keys()].filter((id) => !s.crowded(late, id));
+  expect(through).toHaveLength(botWorkRules.overdueAtOnce);
+  for (const id of through) s.thoughtOn(late, id);
+  // Next tick, full again: the next few.
+  s.charge(late + 1, "think", botWorkRules.ceiling);
+  const next = [...Array(12).keys()].filter((id) => !s.crowded(late + 1, id));
+  expect(next).toHaveLength(botWorkRules.overdueAtOnce);
+  expect(next.some((id) => through.includes(id))).toBe(false);
+  // Under the ceiling nobody overdue is held back.
+  s.charge(late + 2, "think", botWorkRules.tickBudget);
+  expect([...Array(12).keys()].filter((id) => !through.includes(id) && !next.includes(id)).every((id) => !s.crowded(late + 2, id))).toBe(true);
+  // The worst such tick stays under a stall.
+  expect(botWorkRules.ceiling + botWorkRules.overdueAtOnce * (botWorkRules.searchFloor + 200)).toBeLessThan(botWorkRules.stall);
+});
