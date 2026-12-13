@@ -44,6 +44,19 @@ export const targetRules = {
   woundedHp: 60,
 };
 
+// Where a hive soldier fights from: he commits to the post he picked
+// (src/village-tactics.ts planVillageMove). The legacy brain picks a new post
+// every 6 to 7 s, so most men never reach the one they chose.
+export const postRules = {
+  commit: true,
+  // Once at his post he stays at least this long before the timer replans.
+  dwellTicks: 240,
+  // A walk to a post that takes longer than this is given up.
+  travelTicks: 900,
+  // Halting to fire within this long is fighting, not being stuck.
+  firedWithin: 60,
+};
+
 export const hiveSoldier = (g: Game, p: Soldier) => targetRules.scoring && g.settingsOf(p.team).brain === "hive";
 
 // The last enemy each soldier fought, when he first saw him and when he lost him.
