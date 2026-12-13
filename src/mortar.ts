@@ -182,7 +182,7 @@ export function splashReport(from: Vec, aim: Vec, at: Vec) {
 // ground to lob over. The training ground and graybox maps wait.
 // No trench mortars in the war of movement of August 1914 (MapDefinition.era).
 export const mortarMap = (map: { id: string; artillery?: boolean; era?: 1914 }) =>
-  map.artillery !== false && map.era !== 1914 && !["industrial", "training", "headland"].includes(map.id);
+  map.artillery !== false && map.era !== 1914 && !["industrial", "training", "headland", "sawmill"].includes(map.id);
 
 // The tube's elevation for a range: steepest at the shortest range, as on a
 // real mortar's range table (radians above the horizon).

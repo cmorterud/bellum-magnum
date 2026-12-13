@@ -219,6 +219,14 @@ The November 14 repair keeps the soldier's height when leaving a destroyed tread
 
 A follow-up shortens both manor stairways to household proportions: 16 treads of 32 cm over a 5.12 m run (about 34°, previously 20 treads over 12.4 m), each ending on its own upper landing. The first-floor slab now covers the rest of the old long stairwell openings. Stair navigation anchors and walk checks use the same 45 cm support footprint as soldiers, so a route cannot rest on a point embedded in the next riser. `villageStairRules` in `src/village-buildings.ts` holds the dimensions.
 
+## Sawmill Valley
+
+Choose **Sawmill Valley** in the start menu or open `?map=sawmill`. A small capture-the-flag valley in the Vosges, 1915: France against Imperial Germany, 8 a side by default (up to 16). It plays capture the flag only and offers no other mode.
+
+The map is 240 × 128 m inside a 16 m dead zone. The two halves are the same ground turned half a circle about the centre, so neither side has the better ridge (`src/sawmill-map.ts`, where `both` places every west piece again at (-x, -z)). Each side has a concrete **blockhouse** on a low knoll with its one flag in a sandbag ring in front, its spawn in the dead ground behind, and a motorcycle shed. The **valley road** runs from gate to gate over the **mill bridge** in the middle, between the two ruined **sawmill sheds**. The **millstream** comes down the north ridge, under the bridge and up the south ridge's gully; you wade it, slowly (`MapDefinition.streams`, `src/streams.ts`). A **hide** on each side's own ridge looks down on the middle and the far half of the road; a track climbs to it.
+
+Rules: take the enemy's flag from its stand and bring it to your own stand; first to three captures (`MapDefinition.ctfCaptureLimit`) or the higher score after eight minutes. No artillery, gas, trench mortars, flamethrowers or tanks. With eight a side, two bots in three raid and the rest hold home, and two bots run down an enemy carrier instead of four (`src/ctf.ts`, for any side of 16 or fewer).
+
 ## Lighthouse point graybox
 
 Choose **Lighthouse point** in the start menu or open `?map=headland`. This is an early graybox of a 300 × 170 m coastal headland, compressed from a friend's roughly 1,100 m layout sketch. France deploys by the mainland road in the west; Imperial Germany deploys on the eastern tip behind the lighthouse. Three flags sit between them: **A Cliff Park**, **B Fountain Square** and **C Walled Green**, joined by a loop road. It uses a 25v25 roster and domination rules.

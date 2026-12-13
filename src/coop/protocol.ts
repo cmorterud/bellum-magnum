@@ -43,6 +43,7 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 export const coopMapNames = {
   "fort-vaux": "Fort Vaux", zeppelin: "Zeppelin", trenches: "Ypres", "night-raid": "Ypres at night", village: "Nimy, Mons 1914",
   verdun: "Verdun sector", "spring-offensive": "Spring Offensive", gallipoli: "Gallipoli", headland: "Lighthouse point",
+  sawmill: "Sawmill Valley",
 } as const;
 export type CoopMapId = keyof typeof coopMapNames;
 export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];

@@ -174,9 +174,28 @@ export function backdropScenery(map: MapDefinition): { boxes: BackdropBox[]; lin
     monsScenery(map, boxes);
     return { boxes, lines };
   }
+  // The Vosges: no continuing trench line in view, only the mountains.
+  if (map.id === "sawmill") {
+    vosgesScenery(map, boxes);
+    return { boxes, lines };
+  }
   continuingFront(map, backdropTrenches(map), boxes, lines, true);
   trenchFrontScenery(map, boxes, lines);
   return { boxes, lines };
+}
+
+// Sawmill Valley in the Vosges: forested slopes close round the valley's ends
+// and fade into the haze.
+function vosgesScenery(map: MapDefinition, boxes: BackdropBox[]) {
+  const ground = (x: number, z: number) => backdropHeight(map, x, z);
+  const near = ["#2f4430", "#36492f", "#2b3f2d"];
+  // Pines on the slopes past the valley's ends and on along the ridge tops.
+  for (let i = 0; i < 200; i++) {
+    const side = i % 2 ? 1 : -1, ends = i % 4 < 2, out = 4 + hash(i * 7.1) * 70, along = hash(i * 2.3) - 0.5;
+    const x = ends ? side * (map.width / 2 + out) : along * map.width * 1.6, z = ends ? along * map.depth * 1.6 : side * (map.depth / 2 + out * 0.6);
+    const h = 9 + hash(i * 4.1) * 5, y = ground(x, z) - 0.3;
+    boxes.push({ x, y, z, w: 0.5, h: h * 0.3, d: 0.5, color: "#3a3127" }, { x, y: y + h * 0.25, z, w: 4, h: h * 0.8, d: 4, color: near[i % 3], shape: "spire" });
+  }
 }
 
 // Mons from Nimy: the baroque belfry on its hill over a sea of slate roofs,

@@ -154,7 +154,8 @@ export function botProgressShard(shard: number, count: number) {
     botProgressCases.forEach((c, i) => {
       if (i % count !== shard) return;
       it(c.name, { timeout: 300_000 }, () => {
-        const seconds = c.mode !== "ctf"
+        const ctf = c.mode === "ctf" || c.map.scoring === "ctf";
+        const seconds = !ctf
           ? (c.map.offensive && c.map.layoutWiden ? botProgressRules.ypresAttackSeconds
             : c.map.homesHeld ? botProgressRules.ypresDominationSeconds
             : c.map.offensive?.zeroHour?.creep ? botProgressRules.creepSeconds : botProgressRules.seconds)
@@ -163,8 +164,8 @@ export function botProgressShard(shard: number, count: number) {
         expect(stranded, `${c.name}: soldiers still within ${botProgressRules.leave} m of their spawn after ${botProgressRules.within} s`).toEqual([]);
         // No flag in the window: the second seed says whether the mode has
         // stalled or the first battle was the odd one out.
-        if (!(c.mode === "ctf" ? takes : captures)) ({ captures, takes } = battle(c.map, seconds, botProgressRules.seeds[1]));
-        if (c.mode === "ctf") expect(takes, `${c.name}: no enemy flag taken in ${seconds} s`).toBeGreaterThan(0);
+        if (!(ctf ? takes : captures)) ({ captures, takes } = battle(c.map, seconds, botProgressRules.seeds[1]));
+        if (ctf) expect(takes, `${c.name}: no enemy flag taken in ${seconds} s`).toBeGreaterThan(0);
         else expect(captures, `${c.name}: no flag captured or neutralized in ${seconds} s`).toBeGreaterThan(0);
       });
     });

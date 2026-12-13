@@ -1560,7 +1560,7 @@ export class Game {
     this.grenadeCollision = new TestCollision(this.map);
     this.scoring = this.map.scoring ?? "sectors";
     this.scoreLimit =
-      this.scoring === "ctf" ? ctfRules.captureLimit :
+      this.scoring === "ctf" ? this.map.ctfCaptureLimit ?? ctfRules.captureLimit :
       this.scoring === "domination" && this.map.id !== "training" && !this.map.offensive ? dominationScoreLimit(this.map.sectors.length) : null;
     this.ctf = createCtf(this.map);
     this.botSettings = {
