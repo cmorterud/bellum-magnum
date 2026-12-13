@@ -19,11 +19,17 @@ it("discards stale or silent cues and starts clean after a rejoin or rematch", (
   const play = (seat: Seat) => heard.push(seat);
   voices.reset([100, -1]);
   voices.step(104, [100, -1], play);
-  voices.step(128, [100, 110], play);
+  voices.step(132, [100, 110], play);
   voices.step(245, [241, 110]);
   voices.step(246, [241, 110], play);
   expect(heard).toEqual([]);
   voices.reset([-1, -1]);
   voices.step(8, [5, -1], play);
+  expect(heard).toEqual([0]);
+});
+
+it("still calls a salute that reaches a laggy screen while the gesture is drawn", () => {
+  const voices = new CoopVoices(), heard: Seat[] = [];
+  voices.step(118, [100], seat => heard.push(seat));
   expect(heard).toEqual([0]);
 });

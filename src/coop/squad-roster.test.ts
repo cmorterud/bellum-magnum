@@ -31,7 +31,9 @@ describe("next battle message", () => {
       setup: { map: "verdun", tanks: true, rain: true, side: "red", difficulty: "veteran" } }));
     expect(pick).toMatchObject({ type: "next", round: 1, setup: { map: "verdun", side: "red" } });
     expect(readClientMessage(JSON.stringify({ type: "next", round: 1, setup: { map: "training" } }))).toBeUndefined();
-    expect(readClientMessage(JSON.stringify({ type: "next", round: 0, setup: { map: "verdun" } }))).toBeUndefined();
+    // Round 0: the leader moves the squad before its first battle.
+    expect(readClientMessage(JSON.stringify({ type: "next", round: 0, setup: { map: "verdun" } }))).toMatchObject({ round: 0, setup: { map: "verdun" } });
+    expect(readClientMessage(JSON.stringify({ type: "next", round: -1, setup: { map: "verdun" } }))).toBeUndefined();
   });
 });
 

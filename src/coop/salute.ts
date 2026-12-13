@@ -7,7 +7,9 @@ import { coopSeats, type RallyPoint, type Seat, type Snapshot } from "./protocol
 export const saluteDurationTicks = 21;
 export const beckonDurationTicks = 20;
 const voiceOnsetTicks = 3;
-const voiceLatestTicks = 11;
+// A salute still being drawn gets its call, so a player 300 ms away still
+// hears their own; an older one (a join or a long stall) stays silent.
+const voiceLatestTicks = saluteDurationTicks;
 
 export class CoopVoices {
   private seen: number[] = coopSeats.map(() => -1);
