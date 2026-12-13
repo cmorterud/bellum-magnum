@@ -7,7 +7,6 @@ import { inCraterPond } from "./no-mans-land";
 import { floodAt, waterDepth } from "./weather";
 import { groundField, villageRoad } from "./ground-surface";
 import { treeHasCrown } from "./vegetation";
-import { woodZone } from "./verdun-forest";
 import { inFortRect } from "./fort-vaux-map";
 import { fortAcoustics } from "./fort-acoustics";
 import { batteryPath, ballisticPath, closestApproach, mortarSound, overheadPass, shellVoices, type PathPoint, type ShellSound } from "./shell-sound";
@@ -31,8 +30,6 @@ import type { ImpactKind } from "./gun-synth";
 import { impactKind, shotKey, subsonic, type BlastKey } from "./gun-voices";
 import { impactSurface } from "./impact-surface";
 
-// Verdun's dawn chorus: a song every ~`every` s near standing crowns, hushed
-// for `hushSeconds` after a shell within `hushRange` m.
 // Sunday morning at Nimy: six bells ringing rounds, one stroke every
 // `stroke` ticks with a pause of `gap` after each round, silent for good once
 // a shell has landed anywhere.
@@ -43,7 +40,6 @@ export const farFireRules = { range: 420, perStep: 2 };
 // off stone or steel that ricochet.
 export const impactRules = { range: 32, perStep: 3, volume: 0.2, ricochet: 0.22 };
 const softGround = (surface: string) => surface === "mud" || surface === "sludge" || surface === "splash" || surface === "leaves";
-export const dawnChorusRules = { every: 5, minCrowns: 4, volume: 0.05, hushRange: 70, hushSeconds: 25 };
 export type SoundKind =
   | "pistol"
   | "equip"
@@ -83,9 +79,6 @@ export type SoundKind =
   | "wireWind"
   | "wireSnag"
   | "distantGun"
-  | "crow"
-  // Verdun's dawn chorus in the standing woods (src/forest-sound.ts).
-  | "birdsong"
   // A church bell struck once, synthesised in battle-audio (Nimy's Sunday peal).
   | "churchBell"
   | "voice"
@@ -214,12 +207,9 @@ export class BattlefieldFeedback {
   private nextWireWind = 0;
   private nextSnag = 0;
   private nextGun = 0;
-  private nextCrow = 0;
-  private nextBird = 0;
   private nextBell = 0;
   private bellStroke = 0;
   bellsSilenced = false;
-  private lastNearShell = -Infinity;
   private nextOverhead = 0;
   private nextDrip = 0;
   // The field batteries behind the spawns (src/artillery-battery.ts): each
@@ -270,7 +260,6 @@ export class BattlefieldFeedback {
     this.nextWireWind = 90;
     this.nextSnag = 0;
     this.nextGun = 240;
-    this.nextCrow = 600;
     this.nextOverhead = 900;
     this.nextDrip = 60;
     this.heard.clear();
@@ -690,7 +679,7 @@ export class BattlefieldFeedback {
     }
   }
   // Wind keening through the boundary wire (louder near it), a machine gun
-  // far up or down the line, and the occasional crow.
+  // far up or down the line.
   private trenchAmbience(g: Game) {
     const p = g.localPlayer, n = Math.abs(Math.sin(g.tick * 2.113 + 0.7)), bank = g.map.terrain?.bankHeight ?? 0;
     if (g.tick >= this.nextWireWind) {
@@ -706,22 +695,12 @@ export class BattlefieldFeedback {
       this.cue(g, "distantGun", { x: (n - 0.5) * 140, y: bank + 1, z: (n < 0.5 ? -1 : 1) * (130 + n * 80) }, 0.22, false, false, g.tick);
       this.stats.trenchSounds++;
     }
-    if (g.tick >= this.nextCrow) {
-      this.nextCrow = g.tick + 750 + Math.floor(n * 750);
-      const a = n * Math.PI * 2, r = 45 + n * 40;
-      this.cue(g, "crow", { x: p.x + Math.cos(a) * r, y: p.y + 12, z: p.z + Math.sin(a) * r }, 0.05, false, false, g.tick);
-      this.stats.trenchSounds++;
-    }
   }
   private campAmbience(g: Game) {
     const p = g.localPlayer, n = Math.abs(Math.sin(g.tick * 1.731));
     if (g.tick >= this.nextWind) {
       this.nextWind = g.tick + 165 + Math.floor(n * 120);
       this.cue(g, "forestWind", {x:p.x,y:p.y+2,z:p.z}, .022, true, false, g.tick);
-    }
-    if (g.tick >= this.nextCrow) {
-      this.nextCrow = g.tick + 750 + Math.floor(n * 540);
-      this.cue(g, "crow", {x:p.x+(n-.5)*65,y:p.y+10,z:p.z-32}, .045, false, false, g.tick);
     }
   }
   private forestAmbience(g: Game) {
@@ -742,7 +721,6 @@ export class BattlefieldFeedback {
       const tree=trees[Math.floor(n*trees.length)];
       if(tree){this.cue(g,"forestCreak",{x:tree.x,y:(tree.baseY??0)+3,z:tree.z},.12,false,true,g.tick);this.stats.forestSounds++;}
     }
-    if (g.map.id === "verdun") this.dawnChorus(g, n);
     // A map with a backdrop times its distant rumble to the bursts on its horizon.
     if(!g.map.backdrop && g.tick>=this.nextDistant) {
       this.nextDistant=g.tick+540+Math.floor(n*480);
@@ -750,26 +728,6 @@ export class BattlefieldFeedback {
       this.cue(g,"distantBattle",{x:side*(g.map.width/2+45),y:3,z:(n-.5)*g.map.depth},.4,false,false,g.tick);
       this.stats.forestSounds++;
     }
-  }
-  // Birds singing in the woods that still stand, as they did at first light on
-  // 23 June 1916: most in the first minutes, fewer as the morning goes on, and
-  // silent for a while after a shell lands near (proposal item 5, 2026-12-09).
-  private dawnChorus(g: Game, n: number) {
-    const p = g.localPlayer;
-    for (const e of g.events)
-      if (e.type === "artilleryImpact" && Math.hypot(e.at.x - p.x, e.at.z - p.z) < dawnChorusRules.hushRange) this.lastNearShell = g.tick;
-    if (g.tick < this.nextBird) return;
-    const minutes = g.tick / 1800;
-    this.nextBird = g.tick + Math.round(dawnChorusRules.every * 30 * (1 + minutes * 0.35) * (0.6 + n * 0.8));
-    if (g.tick - this.lastNearShell < dawnChorusRules.hushSeconds * 30) return;
-    // None among the stakes between the lines: only woods that still stand.
-    const trees = (g.map.vegetation ?? []).filter((b) => b.kind === "tree" && woodZone(b.x) !== "dead" && treeHasCrown(b) &&
-      (g.map.destruction?.objects[b.id!]?.stage ?? 0) === 0 && Math.hypot(b.x - p.x, b.z - p.z) < 32);
-    if (trees.length < dawnChorusRules.minCrowns) return;
-    const tree = trees[Math.floor(n * trees.length)];
-    const volume = Math.min(1, trees.length / 20) * dawnChorusRules.volume / (1 + minutes * 0.2);
-    this.cue(g, "birdsong", { x: tree.x, y: (tree.baseY ?? 0) + tree.h * 0.8, z: tree.z }, volume, false, false, g.tick);
-    this.stats.forestSounds++;
   }
   // The peal from the church tower, rounds from the treble down to the tenor,
   // until the first shell lands (proposal item 7, 2026-12-09).

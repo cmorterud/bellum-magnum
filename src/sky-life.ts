@@ -3,11 +3,10 @@ import { trenchStretches, type TrenchStretch } from "./trench-dressing";
 import { raidFighters } from "./zeppelin-raid";
 
 // Life above and below the fighting (polish E7): aircraft passing over the
-// line, crows that feed on the field and lift off when shells land or men
-// come near, and rats along the trench floors. Presentation only: nothing
-// here collides, is seen by bots or touches the simulation. Aircraft and
-// crows are pure functions of match time, so every client sees the same
-// sky; rats are kept near the viewer only.
+// line and rats along the trench floors. Presentation only: nothing here
+// collides, is seen by bots or touches the simulation. Aircraft are a pure
+// function of match time, so every client sees the same sky; rats are kept
+// near the viewer only.
 
 type MapId = MapDefinition["id"];
 export type V3 = { x: number; y: number; z: number };
@@ -64,8 +63,6 @@ export const mapAircraft: Partial<Record<MapId, { types: AircraftType[]; every: 
   headland: { types: [nieuport, albatros], every: 100, first: 40 },
   // The Vosges, 1915: Nieuport scouts and the Fokker monoplane up the valley.
   sawmill: { types: [nieuport, eindecker], every: 110, first: 45 },
-  // Bapaume, March 1918: contact patrols and Halberstadts over the yard.
-  railhead: { types: [re8, halberstadt], every: 90, first: 30 },
   training: { types: [avro], every: 110, first: 20 },
 };
 
@@ -162,125 +159,6 @@ export function aircraftDrone(planes: readonly Aircraft[], ear: V3) {
     }
   }
   return { level: Math.min(1, level), pitch };
-}
-
-// --- Crows -----------------------------------------------------------------
-
-export const crowRules = {
-  roosts: 6,
-  flock: 6,
-  // A shell landing this close, or a man walking this close, puts them up.
-  flushBlast: 75,
-  flushSoldier: 9,
-  // They circle off and come back after this many seconds (plus up to half again).
-  away: 55,
-  // Seconds spent climbing away, and gliding back in.
-  climb: 22,
-  landing: 7,
-};
-
-// Maps where crows feed: daylight fields. Not at night, not in the fort or the sky.
-export const hasCrows = (map: Pick<MapDefinition, "id" | "night" | "fort" | "sky">) => !map.night && !map.fort && !map.sky && map.id !== "industrial" && map.id !== "railhead";
-
-export type Roost = { x: number; z: number; seed: number };
-export type RoostState = { flushedAt: number; landsAt: number; from: { x: number; z: number } };
-
-// Feeding spots spread over the open ground, mostly toward no man's land,
-// away from boxes (buildings, walls, wire) a crow would not land in.
-export function crowRoosts(map: MapDefinition): Roost[] {
-  if (!hasCrows(map)) return [];
-  const area = map.playArea ?? { width: map.width, depth: map.depth };
-  const out: Roost[] = [];
-  for (let i = 0; out.length < crowRules.roosts && i < 200; i++) {
-    const x = (hash(i, 31) - 0.5) * area.width * 0.6, z = (hash(i, 37) - 0.5) * area.depth * 0.85;
-    const clear = !map.boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + 3 && Math.abs(b.z - z) < b.d / 2 + 3);
-    const apart = out.every((r) => Math.hypot(r.x - x, r.z - z) > 30);
-    if (clear && apart) out.push({ x, z, seed: i });
-  }
-  return out;
-}
-
-export type Crow = V3 & { yaw: number; flap: number; flying: boolean; pitch: number };
-
-// Where crow `i` of a roost is at `seconds`, given when the flock was last put up.
-export function crowAt(roost: Roost, state: RoostState, i: number, seconds: number, ground: (x: number, z: number) => number, out: Crow) {
-  const r = (salt: number) => hash(roost.seed * 13 + i, salt);
-  const home = { x: roost.x + (r(1) - 0.5) * 6, z: roost.z + (r(2) - 0.5) * 6 };
-  const sinceFlush = seconds - state.flushedAt;
-  const toLand = state.landsAt - seconds;
-  if (sinceFlush >= 0 && sinceFlush < crowRules.climb) {
-    // Burst up, then wheel away downwind in a loose spiral.
-    const t = sinceFlush - r(3) * 0.4;
-    if (t < 0) return feeding(home, i, seconds, r, ground, out);
-    const away = Math.atan2(home.z - state.from.z, home.x - state.from.x) + (r(4) - 0.5) * 1.2;
-    const dist = 6 * t + 0.35 * t * t, climb = Math.min(28, 7 * t - 0.12 * t * t) + r(5) * 4;
-    const swirl = Math.sin(t * 0.9 + r(6) * 6) * 5;
-    out.x = home.x + Math.cos(away) * dist - Math.sin(away) * swirl;
-    out.z = home.z + Math.sin(away) * dist + Math.cos(away) * swirl;
-    out.y = ground(home.x, home.z) + 0.15 + Math.max(0, climb);
-    out.yaw = Math.atan2(Math.cos(away), -Math.sin(away)) + Math.cos(t * 0.9 + r(6) * 6) * 0.4;
-    out.flap = t * (t < 2 ? 14 : 9) + r(7) * 6;
-    out.pitch = t < 2 ? 0.5 : 0.1;
-    out.flying = true;
-    return out;
-  }
-  if (toLand > 0 && toLand < crowRules.landing) {
-    // Glide in from upwind of the roost, settling with a last few beats.
-    const k = toLand / crowRules.landing, from = Math.atan2(state.from.z - home.z, state.from.x - home.x) + (r(8) - 0.5) * 0.8;
-    const dist = 55 * k * k + 1;
-    out.x = home.x + Math.cos(from) * dist;
-    out.z = home.z + Math.sin(from) * dist;
-    out.y = ground(out.x, out.z) + 0.15 + 22 * k * k;
-    out.yaw = Math.atan2(-Math.cos(from), Math.sin(from));
-    out.flap = k > 0.15 ? seconds * 2 : seconds * 13;
-    out.pitch = -0.15;
-    out.flying = true;
-    return out;
-  }
-  if (sinceFlush >= 0 && toLand >= crowRules.landing) {
-    // Away: nothing to draw.
-    out.y = -1e4;
-    out.flying = false;
-    return out;
-  }
-  return feeding(home, i, seconds, r, ground, out);
-}
-
-function feeding(home: { x: number; z: number }, i: number, seconds: number, r: (salt: number) => number, ground: (x: number, z: number) => number, out: Crow) {
-  // Hop about the spot in short steps, turning, pecking.
-  const step = Math.floor(seconds / (1.6 + r(9))), into = seconds / (1.6 + r(9)) - step;
-  const a = hash(step + i * 31, r(10) * 9) * 6.28, wander = 1.2;
-  const hop = into < 0.12 ? Math.sin((into / 0.12) * Math.PI) * 0.12 : 0;
-  out.x = home.x + Math.cos(a) * wander * hash(step, i);
-  out.z = home.z + Math.sin(a) * wander * hash(step, i + 5);
-  out.y = ground(out.x, out.z) + 0.02 + hop;
-  out.yaw = a;
-  out.flap = 0;
-  out.pitch = into > 0.5 && into < 0.6 ? 0.6 : 0;
-  out.flying = false;
-  return out;
-}
-
-// --- Birds put up from a falling tree's crown ---------------------------------
-// When a tree with a crown goes over, the birds in it break out of the
-// canopy, scatter and fly off away from the fall (proposal item 7).
-export const canopyBirdRules = { flock: 5, seconds: 7 };
-export type CanopyFlush = V3 & { seconds: number; seed: number; away: number };
-// Where bird `i` of a flush is at `seconds`, or null once it has flown off.
-export function canopyBirdAt(f: CanopyFlush, i: number, seconds: number, out: Crow): Crow | null {
-  const t = seconds - f.seconds - hash(f.seed + i, 3) * 0.25;
-  if (t < 0 || t > canopyBirdRules.seconds) return null;
-  const a = f.away + (hash(f.seed + i, 1) - 0.5) * 1.6, speed = 7 + hash(f.seed + i, 2) * 4;
-  const along = speed * t + 1.5 * t * t, climb = Math.min(14, 4 * t) + hash(f.seed + i, 4) * 2;
-  const wobble = Math.sin(t * 5 + i) * 0.6;
-  out.x = f.x + Math.cos(a) * along - Math.sin(a) * wobble;
-  out.z = f.z + Math.sin(a) * along + Math.cos(a) * wobble;
-  out.y = f.y + climb;
-  out.yaw = Math.atan2(Math.cos(a), -Math.sin(a));
-  out.flap = t * 22 + i;
-  out.pitch = t < 1 ? 0.45 : 0.15;
-  out.flying = true;
-  return out;
 }
 
 // --- Rats ------------------------------------------------------------------

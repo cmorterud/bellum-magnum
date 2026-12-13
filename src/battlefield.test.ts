@@ -79,7 +79,7 @@ describe("battlefield presentation", () => {
     const plain=scene(false);plain.g.tick=500;plain.feedback.step(plain.g);
     expect(plain.cues).toHaveLength(0);
   });
-  it("plays trench ambience: louder wind near the wire, distant guns, crows and bursts heard after their flash", () => {
+  it("plays trench ambience: louder wind near the wire, distant guns and bursts heard after their flash", () => {
     const listen = (x: number) => {
       const { g, feedback, cues, p } = scene();
       Object.assign(p, { x, z: 0, y: groundHeight(x, 0, trenchMap) });
@@ -88,7 +88,7 @@ describe("battlefield presentation", () => {
     };
     const nearWire = listen(-78), middle = listen(0);
     const kinds = new Set(nearWire.cues.map((c) => c.kind));
-    for (const kind of ["wireWind", "distantGun", "crow", "distantBattle"] as const) expect(kinds.has(kind)).toBe(true);
+    for (const kind of ["wireWind", "distantGun", "distantBattle"] as const) expect(kinds.has(kind)).toBe(true);
     const wind = (cues: SoundCue[]) => cues.find((c) => c.kind === "wireWind")!.volume;
     expect(wind(nearWire.cues)).toBeGreaterThan(wind(middle.cues) * 2);
     // Every rumble matches a timetabled burst, delayed by its distance at 343 m/s.

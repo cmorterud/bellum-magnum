@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { battlefields } from "./battlefields";
 import { groundHeight } from "./map";
-import { aircraftAt, aircraftDrone, crowAt, crowRoosts, crowRules, mapAircraft, RatPack, ratRules, type Aircraft, type Crow } from "./sky-life";
-import { airframeParts, basisFor, BoxWriter, crowParts, ratParts, skyLifeCaps } from "./sky-life-view";
+import { aircraftAt, aircraftDrone, mapAircraft, RatPack, ratRules, type Aircraft } from "./sky-life";
+import { airframeParts, basisFor, BoxWriter, ratParts, skyLifeCaps } from "./sky-life-view";
 
 const map = (id: string) => battlefields.find((m) => m.id === id)!;
 const sweep = (id: string, from: number, to: number, step = 1) => {
@@ -56,38 +56,6 @@ describe("aircraft", () => {
   });
 });
 
-describe("crows", () => {
-  const ground = (id: string) => (x: number, z: number) => groundHeight(x, z, map(id));
-  test("feed on open ground, away from buildings and wire; none at night or indoors", () => {
-    for (const m of battlefields) {
-      const roosts = crowRoosts(m);
-      if (m.night || m.fort || m.sky || m.id === "railhead") { expect(roosts, m.id).toEqual([]); continue; }
-      expect(roosts.length, m.id).toBe(crowRules.roosts);
-      for (const r of roosts) expect(m.boxes.some((b) => Math.abs(b.x - r.x) < b.w / 2 + 2 && Math.abs(b.z - r.z) < b.d / 2 + 2), m.id).toBe(false);
-    }
-  });
-  test("put up, they climb away, stay off, then glide back to the same spot", () => {
-    const m = map("verdun"), roost = crowRoosts(m)[0], g = ground("verdun"), c: Crow = { x: 0, y: 0, z: 0, yaw: 0, flap: 0, flying: false, pitch: 0 };
-    const state = { flushedAt: 100, landsAt: 190, from: { x: roost.x + 30, z: roost.z } };
-    crowAt(roost, state, 0, 99, g, c);
-    expect(c.flying).toBe(false);
-    expect(Math.hypot(c.x - roost.x, c.z - roost.z)).toBeLessThan(6);
-    expect(c.y - g(c.x, c.z)).toBeLessThan(0.2);
-    crowAt(roost, state, 0, 108, g, c);
-    expect(c.flying).toBe(true);
-    expect(c.y - g(roost.x, roost.z)).toBeGreaterThan(15);
-    // Flown away from the burst (which was east of them).
-    expect(c.x).toBeLessThan(roost.x);
-    crowAt(roost, state, 0, 150, g, c);
-    expect(c.y).toBeLessThan(-1000);
-    crowAt(roost, state, 0, 186, g, c);
-    expect(c.flying).toBe(true);
-    crowAt(roost, state, 0, 195, g, c);
-    expect(c.flying).toBe(false);
-    expect(Math.hypot(c.x - roost.x, c.z - roost.z)).toBeLessThan(6);
-  });
-});
-
 describe("rats", () => {
   test("keep to the trench floors near the viewer, within their cap", () => {
     const m = map("trenches"), pack = new RatPack(m, ratRules.count.high), eye = { x: -28, y: 1.6, z: -60 };
@@ -133,15 +101,14 @@ describe("drawing", () => {
     }
   });
   test("boxes are written whole and the cap holds", () => {
-    const w = new BoxWriter(40), parts = airframeParts(mapAircraft.trenches!.types[0]);
+    const cap = ratParts.length + 10, w = new BoxWriter(cap), parts = airframeParts(mapAircraft.trenches!.types[0]);
     w.begin();
-    w.model(crowParts, { x: 0, y: 0, z: 0 }, basisFor(0, 0, 0), 1, 0.5);
-    expect(w.count).toBe(crowParts.length);
     w.model(ratParts, { x: 0, y: 0, z: 0 }, basisFor(0, 0, 0), 1);
+    expect(w.count).toBe(ratParts.length);
     w.model(parts, { x: 0, y: 100, z: 0 }, basisFor(0, 0, 0), 1);
-    expect(w.count).toBe(40);
+    expect(w.count).toBe(cap);
     // A rat's box sits where its part says, in world space.
-    const first = (crowParts.length) * 24 * 3, xs = [] as number[];
+    const first = 0, xs = [] as number[];
     for (let v = 0; v < 24; v++) xs.push(w.positions[first + v * 3 + 2]);
     expect(Math.min(...xs)).toBeCloseTo(ratParts[0].c[2] - ratParts[0].s[2] / 2, 5);
     expect(Math.max(...xs)).toBeCloseTo(ratParts[0].c[2] + ratParts[0].s[2] / 2, 5);

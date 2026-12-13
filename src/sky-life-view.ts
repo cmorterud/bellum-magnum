@@ -1,8 +1,7 @@
 import * as pc from "playcanvas";
 import type { MapDefinition } from "./map";
 import {
-  aircraftAt, canopyBirdAt, canopyBirdRules, crowAt, crowRoosts, crowRules, RatPack, ratRules, type CanopyFlush,
-  type Aircraft, type AircraftType, type Crow, type Roost, type RoostState, type V3,
+  aircraftAt, RatPack, ratRules, type Aircraft, type AircraftType, type V3,
 } from "./sky-life";
 
 // Everything in sky-life.ts drawn as boxes in one dynamic mesh: one draw
@@ -11,8 +10,8 @@ import {
 // boxes it uses and trims the draw count to them.
 
 // A box in a model's own space (nose toward -z, up +y): centre, size,
-// colour, and which part it is (wings flap, propellers spin).
-export type Part = { c: [number, number, number]; s: [number, number, number]; color: string; part?: "wingL" | "wingR" | "prop" };
+// colour, and which part it is (propellers spin).
+export type Part = { c: [number, number, number]; s: [number, number, number]; color: string; part?: "prop" };
 
 const linear = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as [number, number, number];
 
@@ -90,15 +89,6 @@ export function airframeParts(type: AircraftType): Part[] {
   return parts;
 }
 
-const crowColor = "#1b1a1d";
-export const crowParts: Part[] = [
-  { c: [0, 0, 0], s: [0.12, 0.11, 0.32], color: crowColor },
-  { c: [0, 0.05, -0.2], s: [0.085, 0.085, 0.1], color: crowColor },
-  { c: [0, 0.04, -0.27], s: [0.03, 0.03, 0.07], color: "#2e2c2a" },
-  { c: [0, 0.01, 0.23], s: [0.1, 0.02, 0.16], color: crowColor },
-  { c: [-0.26, 0.02, -0.01], s: [0.46, 0.015, 0.17], color: "#232126", part: "wingL" },
-  { c: [0.26, 0.02, -0.01], s: [0.46, 0.015, 0.17], color: "#232126", part: "wingR" },
-];
 export const ratParts: Part[] = [
   { c: [0, 0.05, 0], s: [0.08, 0.075, 0.2], color: "#3d352d" },
   { c: [0, 0.045, -0.135], s: [0.055, 0.055, 0.08], color: "#4a4036" },
@@ -136,23 +126,14 @@ export class BoxWriter {
   }
   begin() { this.count = 0; }
   // Basis: right (r), up (u) and back (k, = -nose) in world space, origin o, scale.
-  model(parts: readonly Part[], o: V3, basis: number[], scale: number, flap = 0, fold = 1, prop = 0) {
+  model(parts: readonly Part[], o: V3, basis: number[], scale: number, prop = 0) {
     for (const p of parts) {
       if (this.count >= this.capacity) return;
-      let cx = p.c[0] * scale, cy = p.c[1] * scale, cz = p.c[2] * scale, sx = p.s[0] * scale, sy = p.s[1] * scale, sz = p.s[2] * scale;
-      // Local axes of the box itself (identity unless a wing beats or a prop turns).
+      const cx = p.c[0] * scale, cy = p.c[1] * scale, cz = p.c[2] * scale, sx = p.s[0] * scale, sy = p.s[1] * scale, sz = p.s[2] * scale;
+      // Local axes of the box itself (identity unless a prop turns).
       let ax = [1, 0, 0], ay = [0, 1, 0];
       const az = [0, 0, 1];
-      if (p.part === "wingL" || p.part === "wingR") {
-        const side = p.part === "wingL" ? -1 : 1, angle = side * flap, c = Math.cos(angle), s = Math.sin(angle);
-        // Hinged at the body's side, folded in along it on the ground.
-        const hinge = 0.04 * scale * side, reach = (cx - hinge) * fold;
-        sx *= fold;
-        cx = hinge + reach * c;
-        cy = cy + reach * s;
-        ax = [c, s, 0];
-        ay = [-s, c, 0];
-      } else if (p.part === "prop") {
+      if (p.part === "prop") {
         const c = Math.cos(prop), s = Math.sin(prop);
         ax = [c, s, 0];
         ay = [-s, c, 0];
@@ -213,20 +194,12 @@ export class SkyLifeView {
   private material: pc.StandardMaterial;
   private airframes = new Map<AircraftType, Part[]>();
   private planes: Aircraft[] = [];
-  readonly roosts: Roost[];
-  readonly roostStates: RoostState[];
   readonly rats: RatPack;
-  private crow: Crow = { x: 0, y: 0, z: 0, yaw: 0, flap: 0, flying: false, pitch: 0 };
   private lastCount = -1;
-  stats = { aircraft: 0, crows: 0, crowsFlying: 0, rats: 0, boxes: 0, flushes: 0, canopyFlushes: 0 };
-  // A flock put up (for its caw).
-  onFlush?: (at: V3) => void;
+  stats = { aircraft: 0, rats: 0, boxes: 0 };
   constructor(app: pc.AppBase, parent: pc.Entity, readonly map: MapDefinition, readonly quality: string, private ground: (x: number, z: number) => number) {
     this.root = new pc.Entity("sky and trench life");
     parent.addChild(this.root);
-    this.roosts = crowRoosts(map);
-    // Each flock starts on the ground, settled since before the match.
-    this.roostStates = this.roosts.map(() => ({ flushedAt: -1e4, landsAt: -1e3, from: { x: 0, z: 0 } }));
     this.rats = new RatPack(map, ratRules.count[quality] ?? ratRules.count.medium);
     const material = (this.material = new pc.StandardMaterial());
     material.diffuseVertexColor = true;
@@ -245,29 +218,6 @@ export class SkyLifeView {
     entity.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: false });
     this.root.addChild(entity);
   }
-  private canopyFlushes: CanopyFlush[] = [];
-  // A tree with a crown going over: the birds in it break out.
-  canopyFlush(at: V3, away: number, seconds: number) {
-    this.canopyFlushes = this.canopyFlushes.filter((f) => seconds - f.seconds < canopyBirdRules.seconds + 1).slice(-6);
-    this.canopyFlushes.push({ ...at, away, seconds, seed: Math.round(at.x * 31 + at.z * 17) });
-    this.stats.canopyFlushes++;
-  }
-  // A shell or bomb burst: put up any flock within reach.
-  blast(at: V3, seconds: number) {
-    this.roosts.forEach((roost, i) => {
-      if (Math.hypot(roost.x - at.x, roost.z - at.z) < crowRules.flushBlast) this.flush(i, at, seconds);
-    });
-  }
-  private flush(i: number, from: { x: number; z: number }, seconds: number) {
-    const state = this.roostStates[i], roost = this.roosts[i];
-    // Already up, or still coming in: let the landing finish first.
-    if (seconds < state.landsAt) return;
-    state.flushedAt = seconds;
-    state.landsAt = seconds + crowRules.climb + crowRules.away * (1 + 0.5 * Math.abs(Math.sin(roost.seed * 3.1 + seconds)));
-    state.from = { x: from.x, z: from.z };
-    this.stats.flushes++;
-    this.onFlush?.({ x: roost.x, y: this.ground(roost.x, roost.z) + 2, z: roost.z });
-  }
   draw(dt: number, seconds: number, eye: V3, soldiers: readonly V3[]) {
     const w = this.writer;
     w.begin();
@@ -276,43 +226,9 @@ export class SkyLifeView {
     for (const p of planes.slice(0, skyLifeCaps.aircraft)) {
       let parts = this.airframes.get(p.type);
       if (!parts) this.airframes.set(p.type, (parts = airframeParts(p.type)));
-      w.model(parts, p, basisFor(p.yaw, p.pitch, p.roll), 1, 0, 1, p.prop);
+      w.model(parts, p, basisFor(p.yaw, p.pitch, p.roll), 1, p.prop);
     }
     this.stats.aircraft = planes.length;
-    // Crows: a man close by puts them up too.
-    let crows = 0, flying = 0;
-    this.roosts.forEach((roost, i) => {
-      const state = this.roostStates[i];
-      if (seconds >= state.landsAt)
-        for (const s of soldiers)
-          if (Math.abs(s.x - roost.x) < crowRules.flushSoldier + 3 && Math.abs(s.z - roost.z) < crowRules.flushSoldier + 3 && Math.hypot(s.x - roost.x, s.z - roost.z) < crowRules.flushSoldier) {
-            this.flush(i, s, seconds);
-            break;
-          }
-      for (let k = 0; k < crowRules.flock; k++) {
-        const c = crowAt(roost, state, k, seconds, this.ground, this.crow);
-        if (c.y < -1e3) continue;
-        // Too far to make out: skip.
-        if (Math.hypot(c.x - eye.x, c.z - eye.z) > 220) continue;
-        const flap = c.flying ? Math.sin(c.flap) * 0.75 : 0;
-        // The model's origin is the body's centre: stand it on its feet.
-        c.y += 0.1;
-        w.model(crowParts, c, basisFor(c.yaw, c.pitch, 0), 1.25, flap, c.flying ? 1 : 0.22);
-        crows++;
-        flying += Number(c.flying);
-      }
-    });
-    // Small birds scattering from a falling crown.
-    for (const f of this.canopyFlushes)
-      for (let k = 0; k < canopyBirdRules.flock; k++) {
-        const c = canopyBirdAt(f, k, seconds, this.crow);
-        if (!c || Math.hypot(c.x - eye.x, c.z - eye.z) > 160) continue;
-        w.model(crowParts, c, basisFor(c.yaw, c.pitch, 0), 0.6, Math.sin(c.flap) * 0.85, 1);
-        crows++;
-        flying++;
-      }
-    this.stats.crows = crows;
-    this.stats.crowsFlying = flying;
     // Rats.
     this.rats.update(dt, seconds, eye, soldiers);
     for (const rat of this.rats.rats) {

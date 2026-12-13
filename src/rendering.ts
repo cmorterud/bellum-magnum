@@ -460,7 +460,7 @@ export class Renderer implements CollisionWorld {
   private raidBurstShown = false;
   private raidFireSites: ReturnType<typeof sisterFireSites> = [];
   private battleFxKey = "";
-  // Aircraft, crows and rats (src/sky-life.ts); ?skyLife=0 turns them off.
+  // Aircraft and rats (src/sky-life.ts); ?skyLife=0 turns them off.
   private skyLifeView?: SkyLifeView;
   private skyLifeKey = "";
   private skyLifeSoldiers: { x: number; y: number; z: number }[] = [];
@@ -478,8 +478,6 @@ export class Renderer implements CollisionWorld {
   private fireSites: { id: number; x: number; y: number; z: number; flame: number; smoke: number; embers: number }[] = [];
   // Render review: hold the sky at this many seconds of match time.
   skyLifeTime?: number;
-  // A flock of crows put up, for its caw (main.ts plays it).
-  onCrowFlush?: (at: V3) => void;
   private weaponFxKey = "";
   private frameDt = 1 / 60;
   private fpMuzzle?: { at: V3; dir: V3 };
@@ -1364,9 +1362,6 @@ export class Renderer implements CollisionWorld {
     const log = this.map.destruction!.objects[`log-${b.id}`]?.original;
     const dx = log ? log.x - b.x : 0,
       dz = log ? log.z - b.z : 0;
-    // Birds break out of a crown that goes over, away from the fall.
-    if (standingCrown > 0 && log)
-      this.skyLifeView?.canopyFlush({ x: b.x, y: base + b.h * 0.8, z: b.z }, Math.atan2(-dz, -dx), (this.activeGame?.tick ?? 0) / 30);
     this.fallingTrees.push({
       pivot,
       root,
@@ -8770,7 +8765,6 @@ export class Renderer implements CollisionWorld {
     // Far bursts still show, but a little smaller than their full look.
     const d = Math.hypot(at.x - eye.x, at.z - eye.z);
     this.battle().core.blast(at, kind, seed + this.blastSequence * 0.137, d > 220 ? 0.8 : 1);
-    if (kind !== "grenade" || d < 80) this.skyLifeView?.blast(at, (this.activeGame?.tick ?? 0) / 30);
     if (d < blastMarkRules.view) this.blastMarks(at, kind, seed + this.blastSequence * 0.291);
   }
   // Polish E1 PR 2: earth splashed up the walls a blast faces, scorch on the
@@ -9097,12 +9091,11 @@ export class Renderer implements CollisionWorld {
     if (settle && this.skyBake) { finish(this.skyBake); this.skyBake = undefined; }
     return { elevation: 90 - this.sun.getEulerAngles().x };
   }
-  reviewSkyLife(seconds: number, blast?: V3) {
+  reviewSkyLife(seconds: number) {
     this.skyLifeTime = seconds;
     const view = this.skyLife();
-    if (blast) view.blast(blast, seconds);
     const y = (x: number, z: number) => groundHeight(x, z, this.map);
-    return { roosts: view.roosts.map((r) => ({ ...r, y: y(r.x, r.z) })), rats: view.rats.rats.map((r) => ({ x: r.x, z: r.z, y: y(r.x, r.z) })) };
+    return { rats: view.rats.rats.map((r) => ({ x: r.x, z: r.z, y: y(r.x, r.z) })) };
   }
   get skyLifeStats() { return this.skyLifeView ? { ...this.skyLifeView.stats } : undefined; }
   skyLife() {
@@ -9110,7 +9103,6 @@ export class Renderer implements CollisionWorld {
     if (!this.skyLifeView || key !== this.skyLifeKey) {
       this.skyLifeView?.destroy();
       this.skyLifeView = new SkyLifeView(this.app, this.app.root, this.map, this.quality, (x, z) => groundHeight(x, z, this.map));
-      this.skyLifeView.onFlush = (at) => this.onCrowFlush?.(at);
       this.skyLifeKey = key;
     }
     return this.skyLifeView;

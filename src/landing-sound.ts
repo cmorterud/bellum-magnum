@@ -1,8 +1,8 @@
 // The landing page's soundscape: a front heard from a field miles behind the
 // lines. Guns boom far off and their echo rolls along the valley for
 // seconds; now and then a machine gun chatters faintly from another sector;
-// wind moves low through the grass and skylarks sing high over it all, with an
-// officer's whistle far away once in a while. All synthesized in the browser;
+// wind moves low through the grass, with an officer's whistle far away once
+// in a while. All synthesized in the browser;
 // no voices of any kind.
 //
 // Distance is the whole point: everything is dull (the highs soak into the
@@ -15,12 +15,11 @@
 // remembers the choice, and a soldier who left it on hears it again from
 // their first click on a later visit. It fades in over several seconds. While
 // the live battle fills the screen the guns are nearer; scrolled down to read,
-// they fall back and the larks carry it.
+// they fall back and the wind carries it.
 
 export type SoundscapeEvent =
   | { kind: "gun"; at: number; level: number; pan: number; size: number }
   | { kind: "mg"; at: number; level: number; pan: number; rounds: number; every: number }
-  | { kind: "lark"; at: number; level: number; pan: number; length: number; seed: number }
   | { kind: "whistle"; at: number; level: number; pan: number; blasts: number[] };
 
 type Kind = SoundscapeEvent["kind"];
@@ -30,7 +29,6 @@ export type Rng = () => number;
 export const soundscapeRates = {
   gun: { near: 5.5, far: 9 },
   mg: { near: 16, far: 30 },
-  lark: { near: 16, far: 10 },
   whistle: { near: 40, far: 65 },
 } as const;
 
@@ -43,7 +41,6 @@ export class SoundscapeScheduler {
     this.next = {
       gun: start + 1.2 + rng() * 1.2,
       mg: start + 6 + rng() * 6,
-      lark: start + 5 + rng() * 4,
       whistle: start + 18 + rng() * 14,
     };
   }
@@ -76,11 +73,6 @@ export class SoundscapeScheduler {
       // Often a second burst from the same gun a moment later.
       this.next.mg = at + (r() < 0.4 ? 1.6 + r() * 2 : this.gap(mix("mg")));
     }
-    while (this.next.lark < until) {
-      const at = this.next.lark;
-      out.push({ kind: "lark", at, level: (0.5 + r() * 0.5) * (0.6 + 0.4 * (1 - near)), pan: (r() * 2 - 1) * 0.7, length: 1.6 + r() * 2.6, seed: Math.floor(r() * 1e9) });
-      this.next.lark = at + 3 + this.gap(mix("lark"));
-    }
     while (this.next.whistle < until) {
       const at = Math.max(this.next.whistle, this.lastWhistle + 12);
       // One long blast, or a short and a long: the signal along a trench.
@@ -91,21 +83,6 @@ export class SoundscapeScheduler {
     }
     return out.sort((a, b) => a.at - b.at);
   }
-}
-
-/** A skylark's phrase: fast notes, high and warbling. Pure, so it can be tested. */
-export function larkNotes(seed: number, length: number) {
-  let s = seed >>> 0 || 1;
-  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const notes: { at: number; length: number; from: number; to: number; trill: number }[] = [];
-  let t = 0, pitch = 3200 + r() * 1400;
-  while (t < length) {
-    const n = 0.03 + r() * 0.07;
-    pitch = Math.max(2400, Math.min(6200, pitch + (r() - 0.5) * 1500));
-    notes.push({ at: t, length: n, from: pitch, to: pitch + (r() - 0.45) * 1600, trill: r() < 0.3 ? 22 + r() * 18 : 0 });
-    t += n + 0.008 + r() * (r() < 0.12 ? 0.22 : 0.035);
-  }
-  return notes;
 }
 
 // ---- Sounds, rendered once into plain sample arrays (pure, testable) ----
@@ -425,7 +402,6 @@ export class LandingSoundscape {
       if (e.at < c.currentTime - 0.05) continue;
       if (e.kind === "gun") this.gun(e);
       else if (e.kind === "mg") this.mg(e);
-      else if (e.kind === "lark") this.lark(e);
       else this.whistle(e);
     }
     this.gust(c.currentTime);
@@ -475,37 +451,6 @@ export class LandingSoundscape {
       g.gain.value = 0.24 * e.level * (0.75 + Math.random() * 0.25);
       src.connect(g).connect(out);
       src.start(e.at + i * e.every + Math.random() * 0.012);
-    }
-  }
-
-  private lark(e: Extract<SoundscapeEvent, { kind: "lark" }>) {
-    const c = this.context!;
-    // High in the sky and well off: softened, with some of the field's air.
-    const soft = c.createBiquadFilter();
-    soft.type = "lowpass";
-    soft.frequency.value = 5200;
-    soft.connect(this.master!);
-    const out = this.out(e.pan, 0.15, soft);
-    for (const note of larkNotes(e.seed, e.length)) {
-      const t = e.at + note.at;
-      const o = c.createOscillator(), g = c.createGain();
-      o.frequency.setValueAtTime(note.from, t);
-      o.frequency.linearRampToValueAtTime(note.to, t + note.length);
-      if (note.trill) {
-        const lfo = c.createOscillator(), depth = c.createGain();
-        lfo.frequency.value = note.trill;
-        depth.gain.value = 260;
-        lfo.connect(depth).connect(o.frequency);
-        lfo.start(t);
-        lfo.stop(t + note.length + 0.02);
-      }
-      const peak = 0.014 * e.level;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(peak, t + Math.min(0.012, note.length / 3));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + note.length);
-      o.connect(g).connect(out);
-      o.start(t);
-      o.stop(t + note.length + 0.02);
     }
   }
 
