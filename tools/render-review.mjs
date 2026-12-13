@@ -325,7 +325,9 @@ try {
   await client.evaluate(`(()=>{const r=document.querySelector('.death-card').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth)throw Error('Death card is clipped at 600px height');})()`);
   await screenshot('combat-death-card-600');
   await client.send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:0.75,mobile:false});
-  await client.evaluate(`window.sectorRenderReview.advance(80)`);
+  // Past the 75-tick killer view (combatRules.killerViewTicks) but inside the
+  // 90-tick redeploy (redeployTicks): the death stage already ran 20 ticks.
+  await client.evaluate(`window.sectorRenderReview.advance(62)`);
   await client.evaluate(`(()=>{const s=window.sectorRenderReview.state();if(s.player.hp!==0||s.combat.view||s.combat.fov<69)throw Error('The brief death view did not end at a wide field of view');})()`);
   await stage('respawn');await key('KeyQ');await key('KeyQ','keyup');
   await until(()=>client.evaluate(`document.querySelector('.battle-sidebar').hidden`));

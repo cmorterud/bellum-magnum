@@ -11,8 +11,9 @@ import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
 import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
-import { coopMapIds, coopMapNames, coopProtocol, coopSeats, coopSetup, readDifficulty, squadLeader, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
+import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
+import { squadCode } from "./coop/squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
 import { CoopVoices } from "./coop/salute";
@@ -378,13 +379,18 @@ const demo = coopReview || (!coopMode && (params.has("demo") || autoplay));
 let coopClient: CoopClient | undefined;
 // The squad leader moved the squad here after a round: this page joins its
 // seat on its own once the battlefield is built (followSquad).
+// &join=1 (Raise squad, or Join on the open squads list) goes straight into
+// the squad with the last kit used, the same way.
 const squadNext = coopMode && params.has("squadNext");
+const autoJoin = squadNext || (coopMode && params.has("join"));
 let movingSquad = false;
 // The landing's "Join a squad" board (src/coop/squad-board.ts), and the
 // briefing's remembered "Open squad" choice.
 let stopSquadBoard: (() => void) | undefined;
 const squadOpenKey = "bellum-magnum.squad-open";
 let coopConnected: Presence = coopSeats.map(() => false);
+// A short co-op notice that wins the HUD status line until coopNoticeUntil (performance.now ms).
+let coopNotice = "", coopNoticeUntil = 0;
 let coopPings: Pings = coopSeats.map(() => null);
 // The seats with a player in them; the rest of the soldiers are bots.
 let coopHumans: readonly number[] = [];
@@ -420,7 +426,7 @@ function saveNetProfile(reason: string) {
   const seat = coopClient?.seat ?? (started ? game.localPlayerId : 0);
   const file = netProfile.finish({
     build: buildVersionLabel(), protocol: coopProtocol, seat: seat === 1 ? 1 : 0,
-    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty),
+    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode),
     teamSize: coopRoomTeamSize, quality: drawingOff ? `${activeQuality()} (drawing off)` : activeQuality(),
   }, battlePerformance.summary());
   battlePerformance.enabled = perfAlwaysOn;
@@ -475,7 +481,11 @@ await prepareMap(chosenMap, params.has("loadTrace") ? { onSlowStep: (stage, ms) 
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
 // plans one, else domination.
 const ctfMode = params.get("mode") === "ctf" && supportsCtf(chosenMap);
-const map = ctfMode ? ctfMap(chosenMap) : !coopMode && params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
+const map = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
+// The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
+const pageCoopMode: CoopMode = ctfMode ? "ctf" : map !== chosenMap ? "domination" : "map";
+// The handshake's map revision, taken before the briefing's game touches the map.
+if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
 const training=map.id==="training"?new TrainingSession():undefined;
 // Battles that go on the record: single-player battles a person fights, not
@@ -642,7 +652,7 @@ function menu(
   stopSquadBoard?.();
   if (landing && coopEndpoint) {
     bindCoopHub(el("menu"), coopHubMaps(), {
-      link: (id, side, level) => squadLink(location.pathname, hubSquadRoom, id, side, level),
+      link: (id, side, level, mode) => squadLink(location.pathname, hubSquadRoom, id, side, level, mode, true),
       chose: ({ difficulty: level, open }) => {
         try { localStorage.setItem(squadOpenKey, open ? "1" : "0"); localStorage.setItem("sector-control-difficulty", level); } catch { /* this visit only */ }
       },
@@ -1046,13 +1056,14 @@ function followCoopRoom(room: string) {
   let url: URL;
   try { url = new URL(`/coop/${room}/setup`, coopEndpoint); } catch { return; }
   void fetch(url, { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(answer => {
-    const setup = answer?.setup as { map?: string; side?: string; difficulty?: string } | null | undefined;
+    const setup = answer?.setup as { map?: string; side?: string; difficulty?: string; mode?: string } | null | undefined;
     if (started || coopClient || !setup || !coopMapFor(setup.map)) return;
     fixCoopDifficulty(readDifficulty(setup.difficulty));
-    if (setup.map === map.id && (setup.side ?? "blue") === playerSide()) return;
+    const mode = readCoopMode(setup.mode), side = (setup.side ?? "blue") === playerSide();
+    if (setup.map === map.id && side && mode === pageCoopMode) return;
     openCoopSetup(setup.map!, setup.side === "red" ? "red" : "blue",
-      setup.map === map.id ? "Your teammate picked the other side. Joining them…"
-        : `Your teammate is fighting at ${coopMapFor(setup.map)!.name}. Opening that battlefield…`);
+      setup.map !== map.id ? `Your teammate is fighting at ${coopMapFor(setup.map)!.name}. Opening that battlefield…`
+        : !side ? "Your teammate picked the other side. Joining them…" : "Your squad plays another mode here. Joining them…", mode);
   }).catch(() => { /* the join still checks */ });
 }
 // A room that already has soldiers fights at the difficulty its first one chose.
@@ -1070,12 +1081,13 @@ function fixCoopDifficulty(room: Difficulty) {
 function difficultyOptionsHTML() {
   return difficulties.map(d => `<option value="${d}">${difficultyNames[d]}${difficultyHints[d] ? ` · ${difficultyHints[d]}` : ""}</option>`).join("");
 }
-function openCoopSetup(mapId: string, side: "blue" | "red", message: string) {
+function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mode: CoopMode = "map") {
   const status = document.getElementById("coop-status");
   if (status) status.textContent = message;
   const next = new URLSearchParams(params);
   next.set("map", mapId);
   next.set("side", side);
+  if (mode === "map") next.delete("mode"); else next.set("mode", mode);
   location.replace(`?${next}${location.hash}`);
 }
 function bindCoopInvite(room: string) {
@@ -1133,12 +1145,17 @@ function joinCoop() {
     return;
   }
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  const listed = isSquadRoom(coopRoom) && ((document.getElementById("squad-open") as HTMLInputElement | null)?.checked ?? squadOpen());
+  let lobbySeated: Presence | undefined;
   const client = new CoopClient(url, chosenLoadout, {
     waiting: seat => {
       status.textContent = `Player ${seat + 1} · Waiting for a squadmate. Send them the invite link, or start now and they can drop in later.`;
       if (!document.getElementById("coop-roster")) {
-        const seated = coopSeats.map(id => id === seat);
-        placeRoster(squadRosterHTML(seat, seated, seated), status);
+        const seated = lobbySeated = coopSeats.map(id => id === seat);
+        placeRoster(squadRosterHTML(seat, seated, seated, undefined, squadCode(coopRoom)), status);
+        // Whether anyone can find the squad, said once the room has it.
+        if (isSquadRoom(coopRoom) && !document.getElementById("squad-listing"))
+          status.insertAdjacentHTML("beforebegin", `<p class="squad-listing" id="squad-listing" role="status">${squadListingText(listed, seat === 0)}</p>`);
       }
       // Start now: the round begins with whoever is here, alone included.
       if (!document.getElementById("coop-start-now")) {
@@ -1166,14 +1183,16 @@ function joinCoop() {
       coopConnected = connected;
       coopSalutes = snapshot.salutes;
       const away = mates(client.seat!, coopHumans, connected, coopPings).find(m => !m.connected);
-      coopHud?.status(snapshot.phase !== "playing" ? ""
+      coopHud?.status(performance.now() < coopNoticeUntil ? coopNotice
+        : snapshot.phase !== "playing" ? ""
         : idle !== undefined ? `You seem to be away · A bot takes over your soldier in ${idle} s unless you move`
         : away ? `${away.name} disconnected · Waiting for them to rejoin` : "");
       if (newRound) {
         coopEarlyHits.clear();
-        if (squadNext) {
+        if (autoJoin) {
           const url = new URL(location.href);
           url.searchParams.delete("squadNext");
+          url.searchParams.delete("join");
           window.history.replaceState(window.history.state, "", url);
         }
         game = new Game(renderer, true, snapshot.duration, 12345, undefined, { map, humanPlayerIds: [...coopHumans],
@@ -1208,7 +1227,20 @@ function joinCoop() {
     rematch: packet => updateCoopRematch(packet, client.seat!),
     squad: seated => {
       if (started || document.getElementById("coop-rematch-status")) return;
-      placeRoster(squadRosterHTML(client.seat!, seated, seated), document.getElementById("coop-start-now") ?? status);
+      placeRoster(squadRosterHTML(client.seat!, seated, seated, undefined, squadCode(coopRoom)), document.getElementById("coop-start-now") ?? status);
+      // Each arrival and departure is said out loud on the page, with a chime.
+      const was = lobbySeated ?? coopSeats.map(() => false);
+      const came = coopSeats.filter(id => seated[id] && !was[id] && id !== client.seat);
+      const went = coopSeats.filter(id => !seated[id] && was[id]);
+      lobbySeated = seated;
+      if (came.length || went.length) {
+        const count = seated.filter(Boolean).length;
+        status.textContent = `${[...came.map(id => `Player ${id + 1} joined the squad`), ...went.map(id => `Player ${id + 1} left`)].join(" · ")} · ${count} of ${coopSeats.length} in. Start now, or wait for more.`;
+        status.classList.remove("squad-arrival");
+        void status.offsetWidth;
+        status.classList.add("squad-arrival");
+        if (came.length) [660, 880].forEach((f, i) => setTimeout(() => sound(f, 0.09, 0.05), i * 110));
+      }
     },
     // Your round striking home is marked as soon as the server says so, a
     // playout delay before the world it lands in is drawn.
@@ -1230,12 +1262,20 @@ function joinCoop() {
       } else if (started) coopHud?.status("Connection lost · Rejoining your seat…");
       else status.textContent = "Rejoining your seat…";
     },
+    // The server was updated or reset under the squad: everyone lands in a
+    // fresh round of the same battle instead of a "room closed" screen.
+    restarted: wasPlaying => {
+      coopNotice = "The co-op server restarted · A fresh round is starting for the squad";
+      coopNoticeUntil = performance.now() + 10_000;
+      if (wasPlaying) coopHud?.status(coopNotice);
+      else status.textContent = "The co-op server restarted · Rejoining the squad…";
+    },
     error: (message, room) => {
       saveNetProfile(`room closed: ${message}`);
       coopClient = undefined;
       // The room fights elsewhere or for the other side: open that briefing in the same room.
-      if (room && (room.map !== map.id || room.side !== playerSide()) && coopMapFor(room.map) && !started) {
-        openCoopSetup(room.map, room.side, message);
+      if (room && (room.map !== map.id || room.side !== playerSide() || readCoopMode(room.mode) !== pageCoopMode) && coopMapFor(room.map) && !started) {
+        openCoopSetup(room.map, room.side, message, readCoopMode(room.mode));
         return;
       }
       coopHud?.status("");
@@ -1264,9 +1304,13 @@ function joinCoop() {
         "Reload the invite link to join a new round.", "Return to briefing", () => location.reload());
       el("menu").querySelector("p")!.textContent = message;
     },
-  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty),
-  isSquadRoom(coopRoom) && ((document.getElementById("squad-open") as HTMLInputElement | null)?.checked ?? squadOpen()));
+  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode), listed);
   coopClient = client;
+}
+function squadListingText(listed: boolean, first: boolean) {
+  if (!first) return "You're in. The squad leader decides whether the squad is listed; the invite link always works.";
+  return listed ? "Listed under Join a squad on the front page: anyone can drop in. It can take up to 30 seconds to appear there; the invite link works now."
+    : "Invite only: not listed on the front page. Send your friends the invite link.";
 }
 function showCoopDebrief() {
   if (netProfileAuto) saveNetProfile("final whistle");
@@ -1308,50 +1352,88 @@ function nextBattleHTML() {
   const maps = coopMapIds.filter(id => coopMapFor(id));
   return `<section class="coop-next" id="coop-next" aria-label="Next battle"><h3>Next battle</h3><div class="coop-next-fields">` +
     `<label>Battlefield <select id="coop-next-map">${maps.map(id => `<option value="${id}">${coopMapNames[id]}</option>`).join("")}</select></label>` +
+    `<label>Mode <select id="coop-next-mode"></select></label>` +
     `<label>Side <select id="coop-next-side"></select></label>` +
     `<label>Bot difficulty <select id="coop-next-difficulty">${difficultyOptionsHTML()}</select></label></div>` +
-    `<small id="coop-next-note"></small></section>`;
+    `<button type="button" class="secondary" id="coop-next-go" hidden>Move the squad</button><small id="coop-next-note"></small></section>`;
+}
+// The modes a battlefield plays in co-op, its own first (src/ctf-hud.ts modeChoice offers the same).
+function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
+  const battlefield = coopMapFor(mapId)!;
+  return [{ id: "map" as const, label: battlefield.offensive ? "Attack and defend" : "Domination" },
+    ...(battlefield.offensive ? [{ id: "domination" as const, label: "Domination" }] : []),
+    ...(supportsCtf(battlefield) ? [{ id: "ctf" as const, label: "Capture the flag" }] : [])];
+}
+function modeOptionsHTML(mapId: string) {
+  return coopModesFor(mapId).map(m => `<option value="${m.id}">${m.label}</option>`).join("");
 }
 function sideOptionsHTML(mapId: string) {
   const battlefield = coopMapFor(mapId)!;
   return (["blue", "red"] as const).map(team => `<option value="${team}">${factions[factionFor(battlefield, team)].name}</option>`).join("");
 }
-let nextSetupShown: CoopSetup | undefined;
+let nextSetupShown: CoopSetup | undefined, nextPicking = false;
 function syncNextBattle(packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
   const mapPick = document.getElementById("coop-next-map") as HTMLSelectElement | null;
   if (!mapPick) return;
   const sidePick = el("coop-next-side") as HTMLSelectElement, levelPick = el("coop-next-difficulty") as HTMLSelectElement;
+  const modePick = el("coop-next-mode") as HTMLSelectElement;
+  const picks = [mapPick, modePick, sidePick, levelPick];
+  // Side names and modes follow the battlefield; a mode it also plays stays picked.
+  const fit = (mapId: string) => {
+    if (sidePick.dataset.map === mapId) return;
+    const side = sidePick.value, mode = modePick.value;
+    sidePick.innerHTML = sideOptionsHTML(mapId);
+    modePick.innerHTML = modeOptionsHTML(mapId);
+    sidePick.dataset.map = mapId;
+    sidePick.value = side || "blue";
+    modePick.value = coopModesFor(mapId).some(m => m.id === mode) ? mode : "map";
+  };
+  const go = el("coop-next-go") as HTMLButtonElement;
   const leader = squadLeader(packet.seated) ?? seat, leads = leader === seat;
-  const setup = nextSetupShown = packet.setup;
-  if (sidePick.dataset.map !== setup.map) { sidePick.innerHTML = sideOptionsHTML(setup.map); sidePick.dataset.map = setup.map; }
-  mapPick.value = setup.map;
-  sidePick.value = setup.side;
-  levelPick.value = setup.difficulty;
-  for (const pick of [mapPick, sidePick, levelPick]) pick.disabled = !leads;
+  const setup = packet.setup, same = JSON.stringify(setup) === JSON.stringify(nextSetupShown);
+  nextSetupShown = setup;
+  // The leader's choices stay while they pick; the room's pick shows otherwise.
+  if (!(leads && nextPicking && same)) {
+    nextPicking = false;
+    fit(setup.map);
+    mapPick.value = setup.map;
+    modePick.value = setup.mode;
+    sidePick.value = setup.side;
+    levelPick.value = setup.difficulty;
+  }
+  for (const pick of picks) pick.disabled = !leads || (pick === modePick && modePick.options.length < 2);
   const others = packet.seated.filter(Boolean).length > 1;
   el("coop-next-note").textContent = leads
-    ? (others ? "You lead the squad: your pick moves everyone to that battlefield, side and difficulty." : "Pick where you fight next; anyone joining comes with you.")
+    ? (others ? "You lead the squad: pick the battlefield, mode, side and difficulty, then move everyone there." : "Pick where you fight next; anyone joining comes with you.")
     : `Player ${leader + 1} leads the squad and picks the next battle.`;
-  const send = () => {
+  const chosen = () => {
     const last = nextSetupShown!, battlefield = coopMapFor(mapPick.value);
-    if (!battlefield) return;
-    if (sidePick.dataset.map !== battlefield.id) {
-      const side = sidePick.value;
-      sidePick.innerHTML = sideOptionsHTML(battlefield.id);
-      sidePick.dataset.map = battlefield.id;
-      sidePick.value = side;
-    }
+    if (!battlefield) return undefined;
+    fit(battlefield.id);
     // Tanks and rain stay as they were on the same battlefield, and follow
     // the leader's own briefing choices on another.
-    const same = battlefield.id === last.map;
-    const next = coopSetup(battlefield.id as CoopMapId, same ? last.tanks : tanksOn, same ? last.rain : rainOn,
-      sidePick.value === "red" ? "red" : "blue", readDifficulty(levelPick.value));
-    if (coopClient?.next(next)) {
-      for (const pick of [mapPick, sidePick, levelPick]) pick.disabled = true;
+    const here = battlefield.id === last.map;
+    return coopSetup(battlefield.id as CoopMapId, here ? last.tanks : tanksOn, here ? last.rain : rainOn,
+      sidePick.value === "red" ? "red" : "blue", readDifficulty(levelPick.value), readCoopMode(modePick.value));
+  };
+  // Picking takes a few choices (battlefield, then mode or side), so the
+  // squad moves when the leader presses the button, not at every change.
+  const offer = () => {
+    const next = chosen();
+    go.hidden = !leads || !next || JSON.stringify(next) === JSON.stringify(nextSetupShown);
+    go.disabled = false;
+    go.textContent = next && next.map !== nextSetupShown!.map ? `Move the squad to ${coopMapNames[next.map]}` : "Move the squad";
+  };
+  for (const pick of picks) pick.onchange = () => { nextPicking = true; offer(); };
+  go.onclick = () => {
+    const next = chosen();
+    if (next && coopClient?.next(next)) {
+      for (const pick of picks) pick.disabled = true;
+      go.disabled = true;
       el("coop-next-note").textContent = "Telling the squad…";
     }
   };
-  mapPick.onchange = sidePick.onchange = levelPick.onchange = send;
+  offer();
 }
 // Everyone's page rebuilds the battlefield the leader picked and rejoins its
 // seat there; the seat and the squad's invite link stay the same.
@@ -1365,6 +1447,7 @@ function followSquad(setup: CoopSetup) {
   next.set("map", setup.map);
   next.set("side", setup.side);
   next.set("difficulty", setup.difficulty);
+  if (setup.mode === "map") next.delete("mode"); else next.set("mode", setup.mode);
   next.set("squadNext", "1");
   location.replace(`?${next}${location.hash}`);
 }
@@ -1372,13 +1455,13 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
   if (movingSquad) return;
   // This page's battlefield and side: the last round's, or the briefing's.
   const side = started && coopRoomSetup ? coopRoomSetup.side : playerSide();
-  if (packet.setup.map !== map.id || packet.setup.side !== side) {
+  if (packet.setup.map !== map.id || packet.setup.side !== side || packet.setup.mode !== pageCoopMode) {
     followSquad(packet.setup);
     return;
   }
   if (!document.getElementById("coop-rematch-status") && (started || !showSquadLobby())) return;
   const status = el("coop-rematch-status");
-  placeRoster(squadRosterHTML(seat, packet.seated, packet.connected, packet.ready), status);
+  placeRoster(squadRosterHTML(seat, packet.seated, packet.connected, packet.ready, squadCode(coopRoom!)), status);
   syncNextBattle(packet, seat);
   const button = el("primary") as HTMLButtonElement;
   const select = loadoutPicker!;
@@ -1474,7 +1557,7 @@ function pause() {
     coopClient?.input({ ...idle(), yaw, pitch, crouch: game.localPlayer.crouched, prone: game.localPlayer.prone, firstPerson: preferredFirstPerson });
     const seat = coopClient?.seat ?? game.localPlayerId;
     menu("Operation menu", "The online match is still running.", "Resume operation", () => resume(),
-      squadRosterHTML(seat, coopSeats.map(id => coopHumans.includes(id)), coopSeats.map(id => id === seat || coopConnected[id])) +
+      squadRosterHTML(seat, coopSeats.map(id => coopHumans.includes(id)), coopSeats.map(id => id === seat || coopConnected[id]), undefined, squadCode(coopRoom!)) +
       '<button class="secondary" id="leave-room">Leave squad</button>');
     el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
     return;
@@ -1549,7 +1632,7 @@ const hubSquadRoom = newSquadRoom();
 function coopHubMaps(): CoopHubMap[] {
   return coopMapIds.flatMap(id => {
     const battlefield = coopMapFor(id);
-    return battlefield ? [{ id, name: battlefield.name, preview: publicAsset(`previews/${id}.jpg`),
+    return battlefield ? [{ id, name: battlefield.name, preview: publicAsset(`previews/${id}.jpg`), modes: coopModesFor(id),
       sides: { blue: factions[factionFor(battlefield, "blue")].name, red: factions[factionFor(battlefield, "red")].name } }] : [];
   });
 }
@@ -1569,7 +1652,7 @@ function squadNames(listing: SquadListing) {
   const battlefield = coopMapFor(listing.map);
   if (!battlefield) return undefined;
   return { map: battlefield.name, side: factions[factionFor(battlefield, listing.side)].name,
-    href: squadLink(location.pathname, listing.room, listing.map, listing.side) };
+    href: squadLink(location.pathname, listing.room, listing.map, listing.side, undefined, undefined, true) };
 }
 // "Open squad": the room goes on the landing's Join a squad board. Remembered per browser.
 function squadOpen() {
@@ -1661,8 +1744,8 @@ function startShowcase() {
 // page is scrolled to: it mirrors its label and state and presses it.
 // While the hero is on screen the sticky deploy bar steps aside.
 let showcase: LandingShowcase | undefined;
-// Guns, larks and whistles behind the landing page (src/landing-sound.ts):
-// silent until the soldier asks for it or first clicks; never in scripted runs.
+// A distant front behind the landing page (src/landing-sound.ts): silent
+// until the soldier turns it on (remembered); never in scripted runs.
 let landingSound: LandingSoundscape | undefined;
 let heroObserver: IntersectionObserver | undefined;
 let heroVisible = true;
@@ -1739,7 +1822,7 @@ function armPrimary() {
   primary.removeAttribute("aria-busy");
   delete primary.dataset.label;
   // Moved here by the squad leader: back into the seat without a click.
-  if (squadNext && !started && !coopClient) primary.click();
+  if (autoJoin && !started && !coopClient) primary.click();
 }
 // Picking another map loads a new page. Mark the card at once, so the choice
 // shows while the next battlefield loads.
@@ -3282,6 +3365,7 @@ try {
       scores: game.scores, cover: game.map.destruction!.revision, map: game.map.id,
       craters: game.map.destruction!.craters.length, cuts: Object.keys(game.map.destruction!.cuts).length,
       tanks: game.tanks.list.length, offensive: game.offensive?.phase, frames: reviewFrames, paused,
+      scoring: game.scoring, ctfFlags: game.ctf?.flags.length ?? 0,
       gestureHands: renderer.reviewGestureHands(),
       coopVoicesPlayed: audio?.stats.byKind.voice ?? 0,
       rallies: coopRallies, salutes: coopSalutes,
@@ -3314,7 +3398,7 @@ try {
         : "Capture. Hold. Prevail. Lead Blue Team through an eight-minute fight for three industrial sectors."),
     coopMode ? "Join squad" : "Begin operation",
     start,
-    coopMode ? `<p id="coop-status" role="status">Choose your kit before joining.</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>` : training ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>` : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${campaignChapter === undefined ? modeChoice(chosenMap, gameMode, params) : ""}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${campaignChapter !== undefined ? chapterBrief(career, campaignChapter) : ""}${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)}, click a sector 15–70 m away and the shells land about 4 seconds later. Ready 10 seconds in, then every 30 seconds.${gasMap(map) ? ` Press F on the map to fire ${gasAgent(map).shells.toLowerCase()} instead.` : ""}`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
+    coopMode ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}` : training ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>` : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${campaignChapter === undefined ? modeChoice(chosenMap, gameMode, params) : ""}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${campaignChapter !== undefined ? chapterBrief(career, campaignChapter) : ""}${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)}, click a sector 15–70 m away and the shells land about 4 seconds later. Ready 10 seconds in, then every 30 seconds.${gasMap(map) ? ` Press F on the map to fire ${gasAgent(map).shells.toLowerCase()} instead.` : ""}`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
   const warRestart = document.getElementById("war-restart");
   if (warRestart) warRestart.onclick = () => {

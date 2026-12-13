@@ -26,6 +26,7 @@
     "test:coop-browser": "node tools/coop-browser.mjs",
     "media": "node tools/readme-media.mjs",
     "audio:clips": "node tools/weapon-audio-clips.mjs",
+    "audio:landing": "node tools/landing-audio-clip.mjs",
     "brand": "node tools/brand-images.mjs && node tools/brand-images.mjs --github",
     "previews": "node tools/map-previews.mjs dist public/previews",
     "dev:coop": "wrangler dev --local --config worker/wrangler.jsonc --ip 127.0.0.1 --port 8787",

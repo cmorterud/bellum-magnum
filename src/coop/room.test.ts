@@ -323,7 +323,7 @@ it("puts both seats on the side the room's first player picked, on the server an
     setup: { map: "trenches", side: "red" } })) as { setup: unknown }).setup).toMatchObject({ map: "trenches", side: "red" });
   expect((readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman",
     setup: { map: "trenches", side: "green" } })) as { setup: unknown }).setup).toMatchObject({ side: "blue" });
-  const room = new CoopRoom(["rifleman", "marksman"], 480, { map: "fort-vaux", tanks: false, rain: false, side: "red", difficulty: "regular" });
+  const room = new CoopRoom(["rifleman", "marksman"], 480, { map: "fort-vaux", tanks: false, rain: false, side: "red", difficulty: "regular", mode: "map" });
   const [host, guest] = room.game.players;
   expect([host.team, guest.team]).toEqual(["red", "red"]);
   expect([host.faction, guest.faction]).toEqual(["german", "german"]);

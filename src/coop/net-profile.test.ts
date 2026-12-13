@@ -23,7 +23,7 @@ it("records snapshots, the time each reached the screen and inputs per second", 
   now = 4000;
   recorder.mark("tab hidden");
   const file = recorder.finish({ build: "abc1234", protocol: 11, seat: 1,
-    setup: { map: "spring-offensive", tanks: true, rain: false, side: "blue", difficulty: "regular" }, teamSize: 32, quality: "high" }, { stages: {} });
+    setup: { map: "spring-offensive", tanks: true, rain: false, side: "blue", difficulty: "regular", mode: "map" }, teamSize: 32, quality: "high" }, { stages: {} });
   expect(recorder.recording).toBe(false);
   expect(file).toMatchObject({ format: netProfileFormat, role: "guest", seat: 1, seconds: 3, teamSize: 32 });
   expect(file.arrivals.rows).toEqual([[50, 10, 21000, 1.23, 0, 0, 71.7, 4, 82.3], [120, 12, 22000, 1, 70, 1, 72, 6, -1]]);

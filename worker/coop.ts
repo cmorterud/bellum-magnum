@@ -5,7 +5,7 @@ import { InputRate } from "../src/coop/input-rate";
 import { CoopRoom } from "../src/coop/room";
 import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
-import { loadCoopMap } from "../src/coop/maps";
+import { loadCoopBattle } from "../src/coop/maps";
 import type { MapDefinition } from "../src/map";
 import { coopMapNames, coopMapRevision, encodeState, coopProtocol, coopIdleKickMs, coopIdleWarnMs, coopSeats, coopStartPlayers, coopTickRate, snapshotTicks, readClientMessage, reconnectMs, roomPattern, wireChange, wireEvents, wireSnapshot, allCopies,
   type CoopMapId, type CoopSetup, type Join, type Pings, squadLeader, type Presence, type Rematch, type RoomMessage, type RoomStats, type Seat } from "../src/coop/protocol";
@@ -124,7 +124,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   private totals = { since: new Date().toISOString(), joins: 0, rounds: 0, publishes: 0, fellBehind: 0, slowedDown: 0,
     rejects: {} as Record<string, number>, errors: {} as Record<string, number> };
   // Battlefields this room has loaded, by id.
-  private maps: Partial<Record<CoopMapId, MapDefinition>> = {};
+  private maps: Record<string, { map: MapDefinition; mode: CoopSetup["mode"] }> = {};
   // One per seat while a round or its rematch lobby runs; an empty seat's
   // soldier is a bot.
   private sessions?: (PlayerSession | undefined)[];
@@ -229,7 +229,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.reject(socket, "This client has a different game version. Refresh both tabs.");
       return;
     }
-    const map = this.maps[message.setup.map] ??= await loadCoopMap(message.setup.map);
+    const map = await this.battle(message.setup);
     if (socket.readyState !== WebSocket.OPEN) return;
     if (message.mapRevision !== coopMapRevision(map)) {
       this.reject(socket, "This client has a different game version. Refresh both tabs.");
@@ -237,16 +237,20 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     // Everyone in a room fights on the battlefield and side its first player chose.
     const roomSetup = this.currentSetup();
-    if (roomSetup && (roomSetup.map !== map.id || roomSetup.side !== message.setup.side)) {
+    if (roomSetup && (roomSetup.map !== map.id || roomSetup.side !== message.setup.side || roomSetup.mode !== message.setup.mode)) {
       this.send(socket, { type: "error", setup: roomSetup,
         message: roomSetup.map !== map.id ? `Your teammate is fighting at ${coopMapNames[roomSetup.map]}. Opening that battlefield…`
-          : "Your teammate picked the other side. Joining them…" });
+          : roomSetup.side !== message.setup.side ? "Your teammate picked the other side. Joining them…"
+          : "Your squad plays another mode here. Joining them…" });
       socket.close(1008, "Room policy");
       return;
     }
     // A player whose seat was emptied while they were away joins as a newcomer.
+    // So does one whose room restarted and forgot every seat (a Cloudflare
+    // reset): they take a seat in the lobby below and, if they were fighting,
+    // a fresh round starts for them while their squadmates drop back in.
     const held = this.sessions?.some(p => p?.claim.token === message.resume);
-    if (message.resume !== undefined && (held || !this.room)) {
+    if (message.resume !== undefined && held) {
       this.rejoin(socket, message, now);
       await this.scheduleLobbyAlarm(now);
       return;
@@ -271,7 +275,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     players.push({ socket, claim: player });
     this.publishSquad(players);
     // Two players start the round (or one pressing Start now); more can join it while it runs.
-    if (players.length >= coopStartPlayers) this.startFromLobby(now);
+    // A player who was mid-round when the room restarted doesn't wait for anyone.
+    if (players.length >= coopStartPlayers || message.playing) this.startFromLobby(now);
     await this.scheduleLobbyAlarm(now);
   }
 
@@ -476,7 +481,19 @@ export class FortVauxRoom extends DurableObject<Env> {
   /** The squad leader moved the next round to another battlefield or side. */
   private moved() {
     const next = this.nextSetup, last = this.room?.setup;
-    return !!next && !!last && (next.map !== last.map || next.side !== last.side);
+    return !!next && !!last && (next.map !== last.map || next.side !== last.side || next.mode !== last.mode);
+  }
+
+  // The battlefield laid out for the setup's mode, loaded once per room; the
+  // setup's mode is settled to what the map can play.
+  private async battle(setup: CoopSetup) {
+    const key = `${setup.map}:${setup.mode}`;
+    const battle = this.maps[key] ??= await loadCoopBattle(setup.map, setup.mode);
+    // Fingerprinted while untouched by any battle (src/coop/protocol.ts coopMapRevision).
+    coopMapRevision(battle.map);
+    setup.mode = battle.mode;
+    this.maps[`${setup.map}:${battle.mode}`] = battle;
+    return battle.map;
   }
 
   // The squad leader picks where the squad fights next. Everyone readies up
@@ -487,14 +504,14 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (squadLeader(seated) !== seat || !this.rematchUntil || now >= this.rematchUntil) return;
     const current = this.nextSetup ?? this.room!.setup;
     if (JSON.stringify(current) === JSON.stringify(setup)) return;
-    try { this.maps[setup.map] ??= await loadCoopMap(setup.map); }
+    try { await this.battle(setup); }
     catch (error) {
       this.countError("next map", error);
       return;
     }
     const room = this.room;
     if (!room || room.game.phase !== "ended" || !this.rematchUntil) return;
-    const placeChanged = current.map !== setup.map || current.side !== setup.side;
+    const placeChanged = current.map !== setup.map || current.side !== setup.side || current.mode !== setup.mode;
     this.nextSetup = JSON.stringify(setup) === JSON.stringify(room.setup) ? undefined : setup;
     if (placeChanged) {
       this.nextKits = coopSeats.map(() => null);
@@ -589,7 +606,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const shortLocalRound = !this.env.COOP_ORIGIN && Number.isInteger(seconds) && seconds >= 10 && seconds <= 480;
     // Every player sees the match intro together while the round stands to;
     // the short rounds of local browser tests start at once.
-    const map = this.maps[setup.map];
+    const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
     this.room = new CoopRoom(kits, shortLocalRound ? seconds : undefined, setup, map, shortLocalRound || !map ? 0 : standToSeconds(map) * coopTickRate);
     this.startedAt = Date.now();
     for (const player of this.players()) this.room.markActive(player.claim.seat, this.startedAt);
