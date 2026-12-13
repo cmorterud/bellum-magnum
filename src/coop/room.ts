@@ -5,7 +5,7 @@ import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
 import { Game, TestCollision, idle, type Command, type Event, type Soldier } from "../simulation";
 import { coopSeats, coopTeamSize, coopTickRate, rallyCooldownTicks, rallyVisibleTicks,
-  saluteCooldownTicks, snapshotTicks, SentCopies, SentFields, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
+  saluteCooldownTicks, seatSides, snapshotTicks, SentCopies, SentFields, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
@@ -100,7 +100,7 @@ export class CoopRoom {
     this.setup = setup;
     this.game = new Game(new TestCollision(map), true, (seconds ?? 480) * coopTickRate, 12345,
       { difficulty: setup.difficulty ?? "regular" }, { map, humanPlayerIds: coopSeats.filter(seat => kits[seat]), teamSize: coopTeamSize(map),
-        tanks: setup.tanks, rain: setup.rain, humanTeam: setup.side, standTo, capDuration: seconds !== undefined });
+        tanks: setup.tanks, rain: setup.rain, humanTeam: setup.side, humanSides: seatSides(setup), standTo, capDuration: seconds !== undefined });
     for (const seat of coopSeats) {
       const kit = kits[seat];
       if (kit) this.game.selectLoadout(this.game.players[seat], kit);

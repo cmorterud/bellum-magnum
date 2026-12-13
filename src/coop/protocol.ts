@@ -18,7 +18,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
 // 25: field guns on the tank maps (src/field-guns.ts): Emplacement.field,
 // field-gun shells among the tank shells, and Command.shell.
-export const coopProtocol = 26;
+export const coopProtocol = 27;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -70,11 +70,20 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 export const coopModes = ["map", "domination", "ctf"] as const;
 export type CoopMode = typeof coopModes[number];
 export const readCoopMode = (value: unknown): CoopMode => coopModes.includes(value as CoopMode) ? value as CoopMode : "map";
-export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty; mode: CoopMode };
+// versus: the squad splits, friends fighting each other: Players 2 and 4
+// (seats 1 and 3) take the other side (seatSide). side stays the leader's.
+export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty; mode: CoopMode; versus?: true };
 export const readDifficulty = (value: unknown): Difficulty => difficulties.includes(value as Difficulty) ? value as Difficulty : "regular";
-export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular", mode: CoopMode = "map"): CoopSetup {
-  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty), mode: readCoopMode(mode) };
+export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular", mode: CoopMode = "map", versus = false): CoopSetup {
+  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty), mode: readCoopMode(mode),
+    ...(versus ? { versus: true as const } : {}) };
 }
+/** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
+export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
+  setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;
+/** Each seat's side, for Game's humanSides, in a split squad. */
+export const seatSides = (setup: Pick<CoopSetup, "side" | "versus">) =>
+  setup.versus ? Object.fromEntries(coopSeats.map(seat => [seat, seatSide(setup, seat)])) as Partial<Record<number, Team>> : undefined;
 
 // Includes authored collision, spawns, sectors and geometry in the handshake.
 // Taken once per map object, before a game runs on it: a battle fills in
@@ -422,7 +431,7 @@ function roundNumber(value: unknown): value is number {
 function readSetup(value: unknown): CoopSetup | undefined {
   const setup = record(value) ? value : { map: defaultCoopMapId };
   if (!isCoopMap(setup.map)) return;
-  return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty), readCoopMode(setup.mode));
+  return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty), readCoopMode(setup.mode), setup.versus === true);
 }
 export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | MusterReady | SquadListed | { type: "leave" } | { type: "start" } | undefined {
   if (typeof data !== "string" || data.length > 2048) return;

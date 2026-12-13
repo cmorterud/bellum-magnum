@@ -1545,6 +1545,10 @@ export class Game {
       zeroHour?: boolean;
       // The side the first players (the human seats) fight for; blue by default.
       humanTeam?: Team;
+      // Soldiers (by id) put on a given side whatever humanTeam says: co-op
+      // squads split between the two sides (CoopSetup.versus). Each side
+      // still gets teamSize soldiers; the rest fill in by id.
+      humanSides?: Partial<Record<number, Team>>;
       // Ticks the match holds at the start, everyone in place, while the match
       // intro plays (src/match-intro.ts). A zero hour opening holds anyway.
       standTo?: number;
@@ -1625,13 +1629,20 @@ export class Game {
     // The attack keeps its own clock; the match lasts as long as it could.
     this.duration = this.map.id === "training" ? Number.MAX_SAFE_INTEGER :
       this.map.offensive ? Math.min(offensiveDuration(this.map.offensive) + 1 + (this.offensive?.zeroHour?.at ?? 0), options.capDuration ? duration : Infinity) : duration;
+    const first: Team = options.humanTeam ?? "blue", second: Team = first === "blue" ? "red" : "blue";
+    const fixedSides = options.humanSides ?? {}, places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
+    for (const side of Object.values(fixedSides)) if (side) places[side]--;
+    const filled: Record<Team, number> = { blue: 0, red: 0 };
     for (let i = 0; i < (bots ? this.teamSize * 2 : 1); i++) {
-      const first: Team = options.humanTeam ?? "blue";
-      const team: Team = i < this.teamSize ? first : first === "blue" ? "red" : "blue";
+      const fixed = fixedSides[i];
+      const team: Team = fixed ?? (places[first] > 0 ? first : second);
+      if (!fixed) places[team]--;
+      // A soldier's place in his side's roster: 0..teamSize-1.
+      const place = filled[team]++ % this.teamSize;
       this.players.push({
         id: i,
         weapon: rosterWeapon(
-          i % this.teamSize,
+          place,
           this.teamSize,
           this.humanPlayerIds.includes(i),
           this.map.id !== "industrial",
@@ -1639,7 +1650,7 @@ export class Game {
           lightMachineGuns(this.map, factionFor(this.map, team)),
         ),
         team,
-        teamIndex: i % this.teamSize,
+        teamIndex: place,
         melee: null,
         nextMelee: 0,
         meleeHeld: false,
@@ -1700,7 +1711,7 @@ export class Game {
         deaths: 0,
         captures: 0,
         command: idle(),
-        objective: this.map.sky ? nearestFlags(this.map, team)[(i % this.teamSize) % Math.max(1, this.sectors.length)] : i % Math.max(1, this.sectors.length),
+        objective: this.map.sky ? nearestFlags(this.map, team)[(place) % Math.max(1, this.sectors.length)] : i % Math.max(1, this.sectors.length),
         path: [],
         nextThink: 0,
         target: -1,

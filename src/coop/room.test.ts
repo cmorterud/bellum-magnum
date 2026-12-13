@@ -8,7 +8,7 @@ import { Game, TestCollision, idle, type Event } from "../simulation";
 import { reloadMotion, throwBody } from "../soldier-presentation";
 import { weaponAim } from "../recoil";
 import { applyCoopDestruction, applyCoopSnapshot } from "./client";
-import { coopIdleKickMs, coopIdleWarnMs, coopSeats, rallyCooldownTicks, rallyVisibleTicks, readChange, readClientMessage, saluteCooldownTicks, coopSetup, wireChange, wireEvents } from "./protocol";
+import { coopIdleKickMs, coopIdleWarnMs, coopSeats, rallyCooldownTicks, rallyVisibleTicks, readChange, readClientMessage, saluteCooldownTicks, seatSide, coopSetup, wireChange, wireEvents } from "./protocol";
 import { CoopRoom } from "./room";
 import { beckonDurationTicks, coopGesture, saluteDurationTicks } from "./salute";
 
@@ -503,4 +503,30 @@ it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the 
   expect(seen.x).toBeCloseTo(bike.x, 5);
   expect(client.localPlayer.sidecar).toBe(bike.id);
   expect(client.ctf?.flags.length).toBe(room.game.ctf?.flags.length);
+});
+
+it("splits a squad between the two sides: Players 2 and 4 fight the leader, every side still full", () => {
+  const setup = coopSetup("fort-vaux", false, false, "blue", "regular", "map", true);
+  expect(setup.versus).toBe(true);
+  expect(readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman",
+    setup: { map: "trenches", side: "blue", versus: true } }))).toMatchObject({ setup: { versus: true } });
+  const room = new CoopRoom(["rifleman", "rifleman", "rifleman", "rifleman"], 480, setup);
+  const g = room.game;
+  expect(coopSeats.map(s => g.players[s].team)).toEqual(["blue", "red", "blue", "red"]);
+  expect(coopSeats.map(s => seatSide(setup, s))).toEqual(["blue", "red", "blue", "red"]);
+  for (const team of ["blue", "red"] as const) {
+    const side = g.players.filter(p => p.team === team);
+    expect(side).toHaveLength(g.teamSize);
+    expect(side.map(p => p.teamIndex)).toEqual(side.map((_, i) => i));
+  }
+  // A screen built from the snapshot shows Player 2 on the other side.
+  const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
+  expect(state.setup.versus).toBe(true);
+  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
+    { map: fortVauxMap, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+  client.localPlayerId = 1;
+  applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(1))));
+  expect(client.localPlayer.team).toBe("red");
+  // A squad that stays together is unchanged.
+  expect(coopSetup("fort-vaux", false, false)).not.toHaveProperty("versus");
 });
