@@ -1,11 +1,13 @@
 import { angleDelta } from "./awareness";
-import { bodyBlocked, supportHeight } from "./map";
+import { bodyBlocked, groundHeight, supportHeight } from "./map";
 import { viewDirection } from "./player-view";
 import type { Command, Game, Soldier, Team, V3 } from "./simulation";
 import { weaponProfile } from "./weapons";
 import { coolBarrel, type BarrelHeat } from "./weapon-heat";
 import { mortarFor, mortarRules } from "./mortar-stats";
 import { emplacedGunName, type FactionId } from "./loadouts";
+import { advanceFieldGun, fieldGunAim, fieldGunSeat, fieldGunView, isFieldGun, knockOutFieldGun, operateFieldGun, type FieldGunState } from "./field-guns";
+import { fieldGunRules } from "./field-gun-stats";
 
 export const emplacementRules = {
   setupTicks: 45,
@@ -41,6 +43,8 @@ export interface Emplacement extends EmplacementPose, GunSupply {
   // becomes the gunner's), and it turns all the way round on its pivot.
   neutral?: boolean;
   turns?: boolean;
+  // A field gun dug in on the map (src/field-guns.ts) rather than a kit's.
+  field?: FieldGunState;
 }
 export type Placement = EmplacementPose & { valid: boolean; reason?: string; mortar?: boolean };
 
@@ -100,11 +104,16 @@ export function placementFor(g: Game, p: Soldier, yaw: number): Placement {
 
 export function nearbyGun(g: Game, p: Soldier) {
   let result: Emplacement | undefined;
-  let distance = 1.85;
+  let distance = Infinity;
   for (const gun of g.emplacements.values()) {
-    if ((gun.team !== p.team && !(gun.neutral && gun.operator === undefined)) || Math.abs(gun.seat.y - p.y) > 0.32) continue;
+    // A field gun answers to whoever reaches its seat first, either side; a
+    // map's nest (src/map-armoury.ts) to whoever reaches it while it's free.
+    const field = isFieldGun(gun);
+    if (field ? gun.field.downUntil !== undefined || (gun.team !== p.team && gun.operator !== undefined) : gun.team !== p.team && !(gun.neutral && gun.operator === undefined)) continue;
+    if (Math.abs(gun.seat.y - p.y) > (field ? 0.45 : 0.32)) continue;
     const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
-    if (d >= distance || g.collision.ray(offset(p, 0, 0, 0, 1), offset(gun.seat, 0, 0, 0, 1)) < 0.999) continue;
+    if (d >= (field ? fieldGunRules.mountReach : 1.85) || d >= distance ||
+        g.collision.ray(offset(p, 0, 0, 0, 1), offset(gun.seat, 0, 0, 0, 1)) < 0.999) continue;
     result = gun;
     distance = d;
   }
@@ -170,10 +179,13 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
     }
     return true;
   }
-  if (!footprintClear(g, gun.seat, 0.4, 1.42) || g.players.some(q => q !== p && q.hp > 0 &&
+  // A field gun's seat is the trail's side on rough, cratered ground: only
+  // something standing in it stops the layer, not the lie of the earth.
+  const seatClear = gun.field ? !bodyBlocked(gun.seat.x, gun.seat.z, gun.seat.y, 0.3, g.map, 1.42) : footprintClear(g, gun.seat, 0.4, 1.42);
+  if (!seatClear || g.players.some(q => q !== p && q.hp > 0 &&
     Math.abs(q.y - gun.seat.y) < 1.3 && Math.hypot(q.x - gun.seat.x, q.z - gun.seat.z) < 0.6)) return true;
   gun.operator = p.id;
-  if (gun.neutral) gun.team = p.team;
+  if (gun.field || gun.neutral) gun.team = p.team;
   p.mountedGun = gun.owner;
   p.reloadAt = 0;
   p.weaponChange = undefined;
@@ -187,7 +199,8 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
  * either side of where it was set up, and its elevation limits. The co-op
  * page lays its own gun with this at once instead of waiting for the server.
  */
-export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar" | "turns">, yaw: number, pitch: number) {
+export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar" | "field" | "turns">, yaw: number, pitch: number) {
+  if (gun.field) return fieldGunAim(gun, yaw, pitch);
   if (gun.turns) return { yaw, pitch: Math.max(emplacementRules.pitchMin, Math.min(emplacementRules.pitchMax, pitch)) };
   const arc = angleDelta(gun.baseYaw, yaw);
   return {
@@ -197,6 +210,7 @@ export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar" | "turns">, y
 }
 
 export function operateGun(g: Game, p: Soldier, gun: Emplacement, c: Command) {
+  if (isFieldGun(gun)) return operateFieldGun(g, p, gun, c);
   Object.assign(c, { x: 0, z: 0, sprint: false, crouch: true });
   ({ yaw: gun.yaw, pitch: gun.pitch } = gunAim(gun, c.yaw, c.pitch));
   // A pivot nest: the gunner walks round behind the gun as it turns.
@@ -215,6 +229,10 @@ export function operateGun(g: Game, p: Soldier, gun: Emplacement, c: Command) {
 
 export function advanceEmplacements(g: Game) {
   for (const gun of g.emplacements.values()) {
+    if (isFieldGun(gun)) {
+      advanceFieldGun(g, gun);
+      continue;
+    }
     coolBarrel(gun.barrel);
     if (!gun.reloadAt || g.tick < gun.reloadAt) continue;
     const added = Math.min(gun.reserve, profileFor(gun).magazine - gun.ammo);
@@ -225,6 +243,7 @@ export function advanceEmplacements(g: Game) {
 }
 
 function destroyGun(g: Game, gun: Emplacement) {
+  if (isFieldGun(gun)) return knockOutFieldGun(g, gun);
   const operator = gun.operator === undefined ? undefined : g.players[gun.operator];
   if (operator) dismount(g, operator);
   if (gun.owner >= 0) g.players[gun.owner].emplacementLost = true;
@@ -234,7 +253,8 @@ function destroyGun(g: Game, gun: Emplacement) {
 
 export function damageEmplacements(g: Game, at: V3, radius: number, damage: number) {
   for (const gun of g.emplacements.values()) {
-    const center = { ...gun.at, y: gun.at.y + 0.52 };
+    if (gun.field?.downUntil !== undefined) continue;
+    const center = { ...gun.at, y: gun.at.y + (gun.field ? 0.9 : 0.52) };
     const distance = Math.hypot(center.x - at.x, center.y - at.y, center.z - at.z);
     if (distance >= radius || g.collision.ray(at, center) < 0.995) continue;
     gun.hp -= damage * (1 - distance / radius);
@@ -243,8 +263,19 @@ export function damageEmplacements(g: Game, at: V3, radius: number, damage: numb
 }
 
 export function checkEmplacementSupport(g: Game) {
-  for (const gun of g.emplacements.values())
+  for (const gun of g.emplacements.values()) {
+    // A field gun stands on the ground itself: a crater under it overturns it.
+    if (isFieldGun(gun)) {
+      const y = groundHeight(gun.at.x, gun.at.z, g.map);
+      if (Math.abs(y - gun.at.y) > 0.3) {
+        destroyGun(g, gun);
+        gun.at.y = y;
+        gun.seat = fieldGunSeat(gun);
+      }
+      continue;
+    }
     if (!footprintClear(g, gun.at, 0.52, 1.22) || !footprintClear(g, gun.seat, 0.4, 1.42)) destroyGun(g, gun);
+  }
 }
 
 export function resupplyEmplacement(g: Game, p: Soldier) {
@@ -255,6 +286,7 @@ export function resupplyEmplacement(g: Game, p: Soldier) {
 }
 
 export function emplacementView(gun: Emplacement) {
+  if (gun.field) return fieldGunView(gun);
   const dir = viewDirection(gun.yaw, gun.pitch);
   if (gun.mortar) {
     // The mortarman kneels behind the baseplate, left of the tube, and looks

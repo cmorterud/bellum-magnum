@@ -1,9 +1,11 @@
 import { swingRules } from "./swing-bridge";
 import { insigniaParts, viewInsignia } from "./career-insignia";
 import { blendLook, type RememberedPose } from "./soldier-look";
-import { emplacementRules, emplacementView, mountedGun, type Placement } from "./emplacements";
+import { emplacementRules, emplacementView, mountedGun, type Emplacement, type Placement } from "./emplacements";
 import { mortarAim, mortarSpread, mortarTargetBlocked, tubeElevation } from "./mortar";
 import { isMortarWeapon } from "./mortar-stats";
+import { fieldGunMeshes, fieldGunPaint, gunShapes } from "./field-gun-geometry";
+import { fieldGunFor, fieldGunModelOf, fieldGunRules, type FieldGunModel } from "./field-gun-stats";
 import { TankView } from "./tank-render";
 import { crewTank, tankCamera } from "./tanks";
 import {handlingPath,handlingWrist} from "./handling-pose";
@@ -167,7 +169,7 @@ import { WeaponFx } from "./weapon-fx";
 import { BattleFx, battleFxSettings, blastKind, blastMarkRules, earthTint, type BlastKind } from "./battle-fx";
 import { BatteryView } from "./battery-render";
 import { shellStreak } from "./shell-streak";
-import { tankGunMuzzle, tracerEvery, tracerRound } from "./muzzle-blast";
+import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "./muzzle-blast";
 import { heatRules } from "./weapon-heat";
 import { firstPersonView, sighted, sightHeight, scopeFov, viewWeaponPosition, weaponPullback, barrelEnd, viewDirection } from "./player-view";
 import { smokeRules, smokeDensity } from "./smoke";
@@ -428,7 +430,7 @@ const clipParts = (root: pc.Entity): ClipParts | undefined => {
 // stack downward from the bridge (local x to the rifle's down, local y forward).
 const seatedClipRotation = new pc.Quat().setFromMat4(new pc.Mat4().set([0, -1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 0, 0, 1]));
 
-type EmplacementMesh = { root: pc.Entity; yaw: pc.Entity; barrel: pc.Entity; slide: pc.Entity; glow?: pc.Entity; name: string };
+type EmplacementMesh = { root: pc.Entity; yaw: pc.Entity; barrel: pc.Entity; slide: pc.Entity; glow?: pc.Entity; name: string; tilt?: pc.Entity; trail?: number; track?: number; near?: boolean };
 // The vertex stream that carries each vertex's wind sway (src/wind.ts).
 const windSemantic = pc.SEMANTIC_ATTR12;
 // How far rising smoke leans downwind, per metre of rise, where it rises.
@@ -1839,71 +1841,16 @@ export class Renderer implements CollisionWorld {
       );
       if (b.kind === "gun") {
         solid.render!.enabled = false;
-        const primitive = (
-          name: string,
-          type: "cylinder" | "box",
-          x: number,
-          y: number,
-          z: number,
-          w: number,
-          height: number,
-          d: number,
-          tint: string,
-        ) => {
-          const e = this.cube(name, x, y, z, w, height, d, tint, false, root);
-          e.render!.type = type;
-          return e;
-        };
-        for (const dz of [-0.72, 0.72]) {
-          const wheel = primitive(
-            "gun wheel",
-            "cylinder",
-            b.x + 0.4,
-            base + 0.52,
-            b.z + dz,
-            1.05,
-            0.16,
-            1.05,
-            "#554b3c",
-          );
-          wheel.setLocalEulerAngles(90, 0, 0);
-          this.cube(
-            "gun trail",
-            b.x + 0.65,
-            base + 0.2,
-            b.z + dz * 0.5,
-            1.8,
-            0.16,
-            0.14,
-            "#4b5142",
-            false,
-            root,
-          );
-        }
-        const barrel = primitive(
-          "abandoned gun barrel",
-          "cylinder",
-          b.x - 0.35,
-          base + h * 0.78,
-          b.z,
-          0.22,
-          2.9,
-          0.22,
-          "#37433d",
-        );
-        barrel.setLocalEulerAngles(0, 0, 94);
-        this.cube(
-          "gun shield",
-          b.x - 0.3,
-          base + h * 0.52,
-          b.z,
-          0.12,
-          h * 0.78,
-          1.55,
-          "#4a5547",
-          false,
-          root,
-        );
+        // A gun knocked out in an earlier fight: the same field gun the
+        // crews man (src/field-guns.ts), lying over in its pit, laid on the
+        // far side's line and left there.
+        const side = b.x > 0 ? "red" : "blue";
+        const wreck = this.buildFieldGun("abandoned field gun", fieldGunFor(factionFor(this.map, side)));
+        root.addChild(wreck.root);
+        wreck.root.setPosition(b.x + 0.4, base - 0.12, b.z);
+        wreck.root.setEulerAngles(-6, side === "red" ? 90 : -90, 14);
+        wreck.barrel.setLocalEulerAngles(-5, 0, 0);
+        wreck.yaw.setLocalEulerAngles(0, -11, 0);
       } else if (b.kind !== "rubble") {
         const alongX = b.w > b.d;
         const rows = Math.min(
@@ -7527,8 +7474,88 @@ export class Renderer implements CollisionWorld {
     return { root, yaw, barrel, slide, name };
   }
 
+  // A field gun (src/field-guns.ts): carriage, wheels and shield on the
+  // traverse joint, cradle and sight on the elevation joint, the barrel and
+  // breech on the recoiling slide. One mesh per material on each.
+  private buildFieldGun(name: string, model: FieldGunModel): EmplacementMesh {
+    const root = this.joint(name, this.app.root);
+    const yaw = this.joint("traverse", root);
+    // The carriage tilts to sit on rough ground: wheels and spade on the earth.
+    const tilt = this.joint("carriage", yaw);
+    const barrel = this.joint("cradle", tilt, 0, fieldGunRules.boreHeight, 0);
+    const slide = this.joint("recoiling barrel", barrel);
+    const meshes = fieldGunMeshes(model);
+    const paint = this.fieldGunPaintMaterial(fieldGunPaint[model]);
+    const wood = this.fieldGunPaintMaterial(model === "m1897" ? "#4b5553" : model === "fk96" ? "#4e5046" : "#424636");
+    const edge = this.materials.get("rifle-material-edge") ?? this.weaponMaterial("edge", "#6f716e");
+    const steel = this.materials.get("rifle-material-steel") ?? this.weaponMaterial("steel", "#2c2f33");
+    const dark = this.materials.get("rifle-material-dark") ?? this.weaponMaterial("dark", "#131517");
+    const part = (label: string, key: keyof typeof meshes, material: pc.Material, parent: pc.Entity) => {
+      const entity = new pc.Entity(label);
+      parent.addChild(entity);
+      if (!this.app.graphicsDevice) return entity;
+      const mesh = this.modelMesh(`field-gun-${model}-${key}`, () => meshes[key]);
+      // Lit, not shadowed by itself: from the layer's seat the backs of the
+      // shield and carriage would otherwise go black.
+      entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material, entity)], castShadows: true, receiveShadows: false });
+      return entity;
+    };
+    part("carriage and shield", "paint", paint, tilt);
+    part("wheels", "wood", wood, tilt);
+    part("tyres and spade", "iron", edge, tilt);
+    part("fittings", "dark", dark, tilt);
+    part("cradle and recoil gear", "cradle", paint, barrel);
+    part("sight and handwheel", "sight", steel, barrel);
+    part("barrel", "barrel", paint, slide);
+    part("breech", "breech", steel, slide);
+    part("bore", "bore", dark, slide);
+    return { root, yaw, barrel, slide, name, tilt, trail: gunShapes[model].trailLength, track: gunShapes[model].track };
+  }
+  // Seen from the layer's seat the backs of the shield and carriage face
+  // away from the sun and would go black: there each material is swapped for
+  // a copy carrying some of its own colour in the shade.
+  private fieldGunViewMaterial(material: pc.Material) {
+    const key = `field-gun-view-${material.id}`;
+    let view = this.materials.get(key);
+    if (view) return view;
+    const copy = (material as pc.StandardMaterial).clone();
+    // Weapon steels carry their colour in a texture: lift them by their tint.
+    const d = this.weaponTints.get(material) ?? copy.diffuse, k = this.weaponTints.has(material) ? 0.8 : 1;
+    copy.emissive = new pc.Color(d.r * k + 0.02, d.g * k + 0.02, d.b * k + 0.02);
+    copy.update();
+    this.materials.set(key, copy);
+    return copy;
+  }
+  private setFieldGunView(mesh: EmplacementMesh, near: boolean) {
+    if (mesh.near === near) return;
+    mesh.near = near;
+    for (const render of mesh.root.findComponents("render") as pc.RenderComponent[])
+      for (const instance of render.meshInstances) {
+        const own = (instance as pc.MeshInstance & { ownMaterial?: pc.Material });
+        own.ownMaterial ??= instance.material ?? undefined;
+        if (own.ownMaterial) instance.material = near ? this.fieldGunViewMaterial(own.ownMaterial) : own.ownMaterial;
+      }
+  }
+  // Painted steel: flat colour and a dull sheen. No normal map: the carriage's
+  // box faces have no usable tangents and would shade black.
+  private fieldGunPaintMaterial(tint: string) {
+    const key = `field-gun-paint-${tint}`;
+    let material = this.materials.get(key);
+    if (material) return material;
+    const paint = new pc.StandardMaterial();
+    paint.diffuse = color(tint);
+    paint.gloss = 0.32;
+    paint.specular = color("#1c1d1b");
+    paint.cull = pc.CULLFACE_NONE;
+    paint.update();
+    this.materials.set(key, paint);
+    return paint;
+  }
+
   private buildEmplacement(name: string): EmplacementMesh {
     if (isMortarWeapon(name) || name === "Mortar preview") return this.buildMortar(name);
+    const fieldModel = fieldGunModelOf(name);
+    if (fieldModel) return this.buildFieldGun(name, fieldModel);
     const root = this.joint(name, this.app.root);
     const steel = "#343d3a", plate = "#51584e", brass = "#a8843c", canvas = "#6d6448";
     // The Ottoman Maxim is the MG 08 on its sled; ANZAC's Maxim stands on the Vickers tripod.
@@ -7632,6 +7659,30 @@ export class Renderer implements CollisionWorld {
     return { root, yaw, barrel, slide, glow, name };
   }
 
+  // The barrel runs back a long way on its recoil and is eased home by the
+  // recuperator; the carriage jumps and settles. Knocked out, it lies over.
+  private drawFieldGun(gun: Emplacement, mesh: EmplacementMesh, tick: number) {
+    const age = (tick - gun.lastShotAt) / 30;
+    const run = age < 0 ? 0 : age < 0.05 ? age / 0.05 : Math.max(0, 1 - (age - 0.05) / 0.55) ** 2;
+    const jump = age >= 0 ? Math.exp(-9 * age) * Math.sin(Math.min(Math.PI, age * 14)) : 0;
+    const down = gun.field?.downUntil !== undefined;
+    this.setFieldGunView(mesh, gun.operator === this.localPlayerId && !this.filmCamera);
+    mesh.root.setPosition(gun.at.x, gun.at.y + (down ? -0.18 : 0), gun.at.z);
+    mesh.root.setEulerAngles(down ? -7 : jump * -1.6, -gun.baseYaw * pc.math.RAD_TO_DEG, down ? 16 : 0);
+    mesh.yaw.setLocalEulerAngles(0, (gun.baseYaw - gun.yaw) * pc.math.RAD_TO_DEG, 0);
+    // Sit the wheels and the spade on the ground under them.
+    const fx = Math.sin(gun.yaw), fz = -Math.cos(gun.yaw), rx = Math.cos(gun.yaw), rz = Math.sin(gun.yaw);
+    const half = (mesh.track ?? 1.55) / 2, trail = mesh.trail ?? 3;
+    const left = groundHeight(gun.at.x - rx * half, gun.at.z - rz * half, this.map), right = groundHeight(gun.at.x + rx * half, gun.at.z + rz * half, this.map);
+    const spade = groundHeight(gun.at.x - fx * trail, gun.at.z - fz * trail, this.map);
+    const lift = (left + right) / 2 - gun.at.y;
+    const pitch = -Math.asin(Math.max(-0.5, Math.min(0.5, (spade - gun.at.y - lift) / trail))), roll = Math.atan2(right - left, half * 2);
+    mesh.tilt?.setLocalPosition(0, lift, 0);
+    mesh.tilt?.setLocalEulerAngles(pitch * pc.math.RAD_TO_DEG, 0, roll * pc.math.RAD_TO_DEG);
+    mesh.barrel.setLocalEulerAngles(((down ? -0.12 : gun.pitch) - pitch) * pc.math.RAD_TO_DEG, 0, 0);
+    mesh.slide.setLocalPosition(0, 0, run * 0.42);
+  }
+
   private drawEmplacements(g: Game, alpha = 1) {
     for (const [id, mesh] of this.emplacementMeshes) {
       const gun = g.emplacements.get(id);
@@ -7647,6 +7698,10 @@ export class Renderer implements CollisionWorld {
       if (!mesh) {
         mesh = this.buildEmplacement(gun.weaponId);
         this.emplacementMeshes.set(gun.owner, mesh);
+      }
+      if (gun.field) {
+        this.drawFieldGun(gun, mesh, tick);
+        continue;
       }
       // The gun slams back on each round and the whole mount shudders.
       const age = (tick - gun.lastShotAt) / 30, kick = age >= 0 ? Math.exp(-22 * age) : 0;
@@ -8846,6 +8901,18 @@ export class Renderer implements CollisionWorld {
     }
     if (e.type === "fire") {
       this.muzzleEffect(e);
+      return;
+    }
+    // A field gun's round: a big flash, the blast lifting dust round the gun.
+    if (e.type === "fieldGun" && e.phase === "fire" && e.to) {
+      const d = { x: e.to.x - e.at.x, y: e.to.y - e.at.y, z: e.to.z - e.at.z }, n = Math.hypot(d.x, d.y, d.z) || 1;
+      const dir = { x: d.x / n, y: d.y / n, z: d.z / n }, flat = Math.hypot(dir.x, dir.z) || 1;
+      this.fx().shot({ at: e.at, dir, right: { x: -dir.z / flat, y: 0, z: dir.x / flat }, weaponId: fieldGunMuzzle, mounted: true, heat: 0, seed: e.gun * 17.3 + e.at.x, near: false });
+      this.battle().core.groundBlast(e.at, dir, 1, e.gun * 17.3 + e.at.x);
+      return;
+    }
+    if (e.type === "fieldGun" && e.phase === "knockedOut") {
+      this.battle().core.smoulder(e.at, e.gun * 29.1 + e.at.z);
       return;
     }
     // A tank's main gun: flash and barrel smoke from the shared pools.

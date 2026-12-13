@@ -5,6 +5,9 @@ import type { DamageKind } from "./combat-history";
 import type { HitZone } from "./weapon-stats";
 import { crownLevel } from "./vegetation";
 import type { DebrisKind } from "./environment-effects";
+import { fieldGunRules, fieldGunSpecs } from "./field-gun-stats";
+import { loadingFor } from "./field-guns";
+import { angleDelta } from "./awareness";
 import { emplacementRules, emplacementWeapon, gunAim, kitOwns, mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
 import { applyCoopDestruction, applyCoopSnapshot, CoopClient } from "./coop/client";
 import { predictedFire } from "./coop/fire-prediction";
@@ -13,7 +16,7 @@ import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink,
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
 import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
-import { musterCodeHTML, musterHTML, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
+import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
@@ -1233,6 +1236,7 @@ function joinCoop() {
       // At a gun the mouse keeps its own look, held within the gun's arc.
       // Taking the server's (a round trip old) on every snapshot threw away
       // each move made since and the gun jerked back.
+      if (gun?.field) client.keepLay(gun);
       if (gun) ({ yaw, pitch } = gunAim(gun, yaw, pitch));
       else if (p.mantle) yaw = mantleLook(p.mantle, yaw);
       if (p.hp <= 0) placingGun = false;
@@ -1242,6 +1246,10 @@ function joinCoop() {
       battlefield.step(game);
     },
     rematch: packet => updateCoopRematch(packet, client.seat!),
+    notice: message => {
+      const line = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
+      if (line) line.textContent = message;
+    },
     squad: packet => {
       if (started || movingSquad) return;
       // The leader moved the squad before the first round: this page builds that battlefield.
@@ -1440,7 +1448,7 @@ function renderMuster(v: MusterView) {
   if (!seats) return;
   seats.innerHTML = musterSeatsHTML(v, factions[factionFor(map, v.setup.side)].name);
   el("muster-code").innerHTML = musterCodeHTML(v.code);
-  const leads = squadLeader(v.seated) === v.localSeat;
+  const leads = musterLeader(v) === v.localSeat;
   const listed = el("muster-listed") as HTMLInputElement;
   listed.checked = v.listed;
   listed.disabled = !leads;
@@ -2327,6 +2335,16 @@ function hud(now: number) {
       `<small class="mortar-card">RANGE ${Math.round(gun.mortar.range)} m · FLIGHT ${(flightTicks(gun.mortar.range) / 30).toFixed(1)} s · SPREAD ±${mortarSpread(gun).toFixed(1)} m</small>` +
       `<small${refused ? ' class="mortar-refused"' : ""}>${loading}</small><div class="gun-traverse" aria-label="Mortar traverse"><i style="left:${traverse}%"></i></div>` +
       `<small>${key("forward")}/${key("backward")} · RANGE ${mortarRules.minRange}–${mortarRules.maxRange} m　 ${useKey} · STAND UP</small>`;
+  } else if (gun?.field) {
+    const field = gun.field, spec = fieldGunSpecs[field.model];
+    const loaded = field.loaded ? field.loaded.toUpperCase() : "—";
+    const state = gun.reloadAt ? `LOADING ${field.shell.toUpperCase()} · ${((gun.reloadAt - game.tick) / 30).toFixed(1)}s${field.assisted ? " · LOADER HELPING" : ""}`
+      : `${loaded} LOADED · LMB FIRE`;
+    const traverse = 50 + angleDelta(gun.baseYaw, gun.yaw) / fieldGunRules.traverse * 50;
+    const other = field.shell === "ap" ? "HE" : "AP";
+    staged.ammo = `<small>${spec.name} · ${Math.ceil(gun.hp)} HP</small><strong>${loaded}<em> ${field.shell === "ap" ? "ARMOUR-PIERCING" : "HIGH EXPLOSIVE"} NEXT</em></strong>` +
+      `<small>${state}</small><div class="gun-traverse" aria-label="Gun traverse"><i style="left:${traverse}%"></i></div>` +
+      `<small>${keyLabel(settings.bindings.reload)} · LOAD ${other}　 ${useKey} · STAND UP</small>`;
   } else if (gun) {
     const loading = gun.reloadAt ? `RELOADING · ${((gun.reloadAt - game.tick) / 30).toFixed(1)}s` : gun.barrel.overheated ? `BARREL OVERHEATED · COOLING ${ventSeconds(gun.barrel).toFixed(1)}s` : "90° TRAVERSE · HOLD FIRE";
     const traverse = 50 + (gun.yaw - gun.baseYaw) / emplacementRules.traverse * 50;
@@ -2339,13 +2357,15 @@ function hud(now: number) {
     const setup = nearby.readyAt - game.tick;
     const pack = nearby.owner === p.id && kitOwns(p, nearby) ? `　 ${deployKey} · PACK UP` : "";
     const action = setup > 0 ? `SETTING UP · ${(setup/30).toFixed(1)}s`
-      : nearby.operator !== undefined ? "IN USE" : `${useKey} · MOUNT${pack}`;
+      : nearby.operator !== undefined ? "IN USE" : nearby.field ? `${useKey} · LAY THE GUN${nearby.team !== p.team ? " · TURN IT ON THE ENEMY" : ""}` : `${useKey} · MOUNT${pack}`;
     staged.capture = `<small>${nearby.weaponId} · ${action}</small>`;
   } else if (p.hp > 0 && setsUpKit(p)) {
     const mortar = p.loadout === "mortar", packed = p.packedEmplacement;
     staged.ammo += `<small>${p.emplacementLost ? `${mortar ? "MORTAR" : "EMPLACEMENT"} LOST · RESUPPLY ON RESPAWN` :
       game.emplacements.has(p.id) ? `${deployKey} · PACK UP WHEN NEAR YOUR ${mortar ? "MORTAR" : "GUN"}` : `${deployKey} · ${mortar ? `SET UP MORTAR · ${packed?.ammo ?? mortarRules.bombs} BOMBS` : "PREVIEW EMPLACEMENT"}`}</small>`;
   }
+  const loading = !gun && !nearby && p.hp > 0 ? loadingFor(game, p) : undefined;
+  if (loading) staged.capture = `<small>${loading.weaponId} · LOADING · THE GUN FIRES FASTER WITH YOU HERE</small>`;
   const pickup = !gun && !nearby && !placement && p.hp > 0 && p.flameKit === undefined && nearestFlame(game,p);
   if (pickup) staged.capture = `<small>${keyLabel(settings.bindings.interact)} · EXCHANGE PRIMARY FOR FLAME KIT · ${(pickup.fuel/30).toFixed(1)}s FUEL</small>`;
   // A weapon on the ground within reach: take it in place of the primary.
@@ -2379,7 +2399,7 @@ function hud(now: number) {
     now, peekUntil: ammoPeekUntil,
   }));
   const artilleryReady = p.hp > 0 && !p.downed && artilleryReadiness(game, p).ready;
-  updateControlHints(crewed ? { kind: "tank", artillery: artilleryReady } : gun ? { kind: gun.mortar ? "mortar" : "gun" } : {
+  updateControlHints(crewed ? { kind: "tank", artillery: artilleryReady } : gun ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" } : {
     kind: "foot", scoped: scoped(p), flame: p.weapon === "flamethrower", gas: gasLine.danger,
     antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
     emplacement: placement ? "preview" : !setsUpKit(p) || p.emplacementLost ? undefined : game.emplacements.has(p.id) ? "placed" : "carry",
@@ -2461,6 +2481,9 @@ function command(): Command {
   c.aim = aim && !tacticalMap.open;
   c.firstPerson = preferredFirstPerson;
   c.reload = reload;
+  // At a field gun, R calls for the other round.
+  const fieldGun = reload ? mountedGun(game, game.localPlayer) : undefined;
+  if (fieldGun?.field) c.shell = fieldGun.field.shell === "ap" ? "he" : "ap";
   c.mantle = mantle;
   c.grenade = grenade;
   c.smoke = smoke;
@@ -2875,6 +2898,9 @@ function runFrame(now: number) {
       coopMode ? coopSalutes : undefined,
       coopMode ? coopRallies : undefined,
     );
+    // At a field gun the look is where the handwheels have got the gun to.
+    const laidGun = coopClient ? mountedGun(game, game.localPlayer) : undefined;
+    if (laidGun?.field) ({ yaw, pitch } = laidGun);
     updateTrainingMarker();
     updateDeathScreen(now);
     introOverlay(drawTick);
@@ -3425,6 +3451,19 @@ try {
       renderer.draw(game,1,0,params.has("overview"));
       return {...result,camera:renderer.filmCamera};
     },
+    // Field guns on the map (src/field-guns.ts); manGun seats the local
+    // soldier at one, laid at (yaw, pitch), and runs `ticks`. fireGun fires it.
+    fieldGuns:()=>[...game.emplacements.values()].filter(g=>g.field).map(g=>({owner:g.owner,at:g.at,baseYaw:g.baseYaw,yaw:g.yaw,pitch:g.pitch,team:g.team,weaponId:g.weaponId,operator:g.operator,field:g.field,reloadAt:g.reloadAt,ammo:g.ammo})),
+    manGun:(owner:number,look?:{yaw?:number;pitch?:number},ticks=10)=>{
+      if(!reviewManual){reviewManual=true;keys.clear();triggerDown=fire=aim=reload=mantle=grenade=smoke=melee=false;}
+      const gun=game.emplacements.get(owner);if(!gun?.field)throw Error("No field gun "+owner);
+      const p=game.localPlayer,humans=game.humanPlayerIds as number[];if(!humans.includes(p.id))humans.push(p.id);
+      if(gun.operator!==undefined&&gun.operator!==p.id){const q=game.players[gun.operator];q.mountedGun=undefined;}
+      Object.assign(p,gun.seat,{protectedUntil:Infinity,hp:100,mountedGun:owner,team:p.team});gun.operator=p.id;gun.team=p.team;
+      gun.yaw=look?.yaw??gun.yaw;gun.pitch=look?.pitch??gun.pitch;yaw=gun.yaw;pitch=gun.pitch;preferredFirstPerson=true;
+      renderer.filmCamera=null;renderer.remember(game);return advanceReview(Math.round(ticks));
+    },
+    fireGun:(ticks=6)=>{fire=true;triggerDown=true;const r=advanceReview(1);triggerDown=false;fire=false;advanceReview(Math.max(0,ticks-1));return r;},
     // The canvas as the next frame leaves it (no HUD), as a data URL.
     still:(type="image/png",quality=0.92)=>new Promise<string>(done=>renderer.app.once("postrender",()=>done(renderer.app.graphicsDevice.canvas.toDataURL(type,quality)))),
     finish:()=>recording?.stop(),

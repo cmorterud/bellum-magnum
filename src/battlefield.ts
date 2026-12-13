@@ -505,6 +505,9 @@ export class BattlefieldFeedback {
     // A gas shell lands with a dull plop, not a blast.
     if (e.type === "gasShellImpact" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 160)
       this.cue(g, "gasShell", e.at, 0.32, false, true, e.shell);
+    // A field gun's report: the battery's crack, close to.
+    if (e.type === "fieldGun" && e.phase === "fire" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 420)
+      this.cue(g, "fieldGun", e.at, 0.6, false, true, e.id);
     // A tank gun's report at the muzzle; its shell's burst is a grenadeExplosion.
     if (e.type === "tank" && e.phase === "cannon" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 320)
       this.cue(g, "tankGun", e.at, 0.5, false, true, e.id);

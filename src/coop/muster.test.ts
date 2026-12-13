@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./muster";
+import { musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./muster";
 import { readClientMessage } from "./protocol";
 
 const setup = { map: "verdun", tanks: false, rain: true, side: "blue", difficulty: "veteran", mode: "map" } as const;
@@ -36,7 +36,10 @@ describe("squad muster", () => {
     expect(musterStatus(view())).toMatch(/Everyone else is ready/);
     expect(musterStatus(view({ ready: [false, true, false, false] }))).toBe("You’re ready · Waiting for Player 1");
     expect(musterStatus(view({ seated: [false, true, false, false], ready: [false, false, false, false] }))).toMatch(/^Waiting for squadmates/);
-    expect(musterStatus(view({ away: [true, false, false, false] }))).toBe("Waiting for Player 1 to come back");
+    // A seat held for a reloading page neither blocks the start nor leads.
+    expect(musterStatus(view({ away: [true, false, false, false], ready: [false, true, false, false] }))).toMatch(/^Everyone here is ready. Starting; Player 1 can drop in/);
+    expect(musterLeader(view({ away: [true, false, false, false] }))).toBe(1);
+    expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You lead the squad");
   });
   it("reads ready-up and listing messages", () => {
     expect(readClientMessage(JSON.stringify({ type: "ready", kit: "marksman" }))).toEqual({ type: "ready", kit: "marksman" });
