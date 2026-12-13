@@ -475,7 +475,7 @@ function* build() {
         ],
         pool: { perSoldier: 3, perPhase: 2 },
         clock: { start: 300, perPhase: 240 },
-        defenderRespawn: 15,
+        defenderRespawn: 9,
         // 25 s of shelling, then a barrage lifting 8 m every 5 s in front of
         // each phase. The British reserves wait 14 m back from it.
         zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 5 }, spawnClearance: 14 },
