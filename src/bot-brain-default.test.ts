@@ -6,6 +6,8 @@ import { Game, TestCollision, botSettingsFor } from "./simulation";
 // Flagging a map changes how the live game plays there, so this list is
 // changed on purpose, with the map's scorecard in hand (docs/BOT_BRAIN.md).
 const onHive: Record<string, string[]> = {
+  "fort-vaux": ["default"],
+  zeppelin: ["default"],
   verdun: ["default", "domination", "ctf"],
   village: ["default", "domination", "ctf"],
   gallipoli: ["default", "domination"],

@@ -42,6 +42,9 @@ export type Box = Vec & {
   baseY?: number;
   farmProp?: "crate" | "cart" | "fence" | "relayMast" | "radio" | "bench" | "planter" | "fountain" | "timber" | "worktable" | "trough" | "barrels";
   footingY?: number;
+  // A house's rubble heap (src/kit-ruin.ts): the palette of the house it fell
+  // from, so the heap is drawn as its brick, plaster and tile. Looks only.
+  rubbleStyle?: string;
   architecture?: {
     building: string;
     part: "wall" | "floor" | "roof" | "stair" | "ceiling" | "detail";
@@ -68,6 +71,17 @@ export type Box = Vec & {
     // A solid terrace front drawn with its windows and door (src/village-terraces.ts):
     // `bays` windows on each of `stories`, the door in bay `door` downstairs.
     facade?: { stories: number; bays: number; door?: number; back?: boolean };
+    // A piece of a house left as a ruin (src/kit-ruin.ts): drawn lived-in and
+    // wrecked (wallpaper, clutter, plaster on the furniture). Looks only.
+    ruin?: boolean;
+    // A ruined wall whose courses above are gone: drawn with a jagged top.
+    brokenTop?: boolean;
+    // Round, ragged blast holes through this wall (src/wall-holes.ts), centred
+    // u along the wall from its middle and v up from its base; r its radius, s
+    // the seed of its ragged edge. Drawn only: collision stays the box.
+    holes?: { u: number; v: number; r: number; s: number }[];
+    // What a blast left of a broken wall panel (src/wall-holes.ts).
+    fragment?: boolean;
   };
   walkable?: boolean;
   // A loaded exterior model drawn in place of the plain box, which remains
@@ -1150,6 +1164,22 @@ function walksUpBank(a: Vec, b: Vec, map: MapDefinition) {
   return false;
 }
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
+// A climb from a through a blast hole (src/wall-holes.ts) that lands at b:
+// a bot's way through a wall a shell or grenade opened. Only near a recorded
+// hole, so windows and intact walls route as before.
+export function breachVault(a: Vec, b: Vec, map: MapDefinition) {
+  const holes = map.destruction?.breaches;
+  if (!holes?.length) return false;
+  const d = dist(a, b);
+  if (d < 0.6 || d > 3.2) return false;
+  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+  if (!holes.some((h) => Math.abs(mx - h.x) < 1.6 && Math.abs(mz - h.z) < 1.6)) return false;
+  const route = mantleRoute(a, { x: b.x - a.x, z: b.z - a.z }, map);
+  if (!route?.vault || dist(route.landing, b) > 1.1) return false;
+  return b.y === undefined || Math.abs((route.landing.y ?? 0) - b.y) < 0.3;
+}
+/** A step a bot's route may take: a walk, or a climb through a blast hole. */
+export const navigationStep = (a: Vec, b: Vec, map: MapDefinition) => walkSegment(a, b, map) || breachVault(a, b, map);
 
 const vaultIgnoredKinds = new Set<string>(["tree", "brush", "wire"]);
 // Low solid cover uses a vault with an explicitly clear far-side landing.
@@ -1173,7 +1203,13 @@ function coverVaultRoute(p:Vec,direction:Vec,map:MapDefinition):{landing:Vec;edg
   }
   hits.sort((a,b)=>a.near-b.near);
   const first=hits[0];if(!first)return null;
-  const top=(first.b.baseY??0)+first.b.h;
+  // The face met first may be several boxes stacked (a wall's courses, or
+  // the brick a blast left under a hole, src/wall-holes.ts): climb onto the
+  // top of the stack that rises from the lowest of them, not whichever box
+  // happened to sort first, and pass through the gap above it.
+  const layer=hits.filter(h=>h.near<=first.near+.12).map(h=>h.b).sort((a,b)=>(a.baseY??0)-(b.baseY??0));
+  let top=(layer[0].baseY??0)+layer[0].h;
+  for(const b of layer)if((b.baseY??0)<=top+.05)top=Math.max(top,(b.baseY??0)+b.h);
   if(top-from>1.6)return null;
   for(let distance=Math.max(first.far+.8,first.near+1);distance<=3.6;distance+=.15) {
     const x=p.x+dx*distance,z=p.z+dz*distance;

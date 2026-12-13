@@ -5,6 +5,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { headlandMap } from "./headland-map";
 import type { MapDefinition } from "./map";
+import { layoutPatches, withLayoutPatch } from "./map-layout-patch";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -27,11 +28,13 @@ export interface BattleMode {
 }
 // Every mode a battlefield can be played in. A new mode belongs here as well
 // as in the briefing, so the bot progress tests play it.
-export function battleModes(map: MapDefinition): BattleMode[] {
+// Each is laid out with its committed layout patch (src/map-layout-patch.ts);
+// the map editor passes no patches to get the code's own layout.
+export function battleModes(map: MapDefinition, patches = layoutPatches): BattleMode[] {
   return [
-    { id: "default", map },
+    { id: "default", map: withLayoutPatch(map, patches) },
     // A map that plans an attack (src/offensive.ts) is also played as domination.
-    ...(map.offensive ? [{ id: "domination", map: dominationMap(map) }] : []),
-    ...(supportsCtf(map) && !ctfOnly(map) ? [{ id: "ctf", map: ctfMap(map) }] : []),
+    ...(map.offensive ? [{ id: "domination", map: withLayoutPatch(dominationMap(map), patches) }] : []),
+    ...(supportsCtf(map) && !ctfOnly(map) ? [{ id: "ctf", map: withLayoutPatch(ctfMap(map), patches) }] : []),
   ];
 }

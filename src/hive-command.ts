@@ -58,7 +58,18 @@ export const commandRules = {
   // A defender keeping one flag holds back at least this many squads for it
   // before any go to outposts.
   keepSquads: 3,
+  // Choosing that keep, each house standing within houseReach of a flag
+  // counts as this many metres farther back: a defence stands where there
+  // are walls to fight from (src/village-tactics.ts garrisons them). At most
+  // houseCap houses count.
+  houseWorth: 15,
+  houseReach: 22,
+  houseCap: 3,
 };
+
+// How many houses stand round a flag, for choosing where a defence stands.
+const housesNear = (g: Game, at: Vec) => Math.min(commandRules.houseCap, (g.map.buildings ?? []).filter((b) => b.kit &&
+  Math.hypot(Math.max(0, Math.abs(b.x - at.x) - b.w / 2), Math.max(0, Math.abs(b.z - at.z) - b.d / 2)) <= commandRules.houseReach).length);
 
 export type MissionKind = "assault" | "fix" | "hold" | "reserve";
 export interface Mission {
@@ -142,7 +153,8 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     const nearestFree = (f: (typeof flags)[number]) => units.filter((u) => !u.taken && u.n > 0)
       .sort((a, b) => dist(a.at, f.s) - (a.s.objective === f.i ? commandRules.keep : 0) - (dist(b.at, f.s) - (b.s.objective === f.i ? commandRules.keep : 0)) || a.s.id - b.s.id);
     const fit = units.filter((u) => u.n > 0).length;
-    const stand = held.find((f) => f.i === board.main) ?? held.reduce((a, b) => (dist(b.s, from) > dist(a.s, from) || (dist(b.s, from) === dist(a.s, from) && b.i < a.i) ? b : a));
+    const depth = (f: (typeof flags)[number]) => dist(f.s, from) + housesNear(g, f.s) * commandRules.houseWorth;
+    const stand = held.find((f) => f.i === board.main) ?? held.reduce((a, b) => (depth(b) > depth(a) || (depth(b) === depth(a) && b.i < a.i) ? b : a));
     const spare = Math.max(0, fit - commandRules.keepSquads);
     for (const f of held.filter((f) => f !== stand).slice(0, spare)) { const u = nearestFree(f)[0]; if (u) post(u, f.i); }
     if (stand.i !== board.main) board.mainSince = g.tick;
@@ -163,10 +175,10 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   // Nearest free squads first; one already bound for this flag counts as nearer.
   const nearest = (to: Vec, flag: number) => units.filter((u) => !u.taken && u.n > 0)
     .sort((a, b) => dist(a.at, to) - (a.s.objective === flag ? commandRules.keep : 0) - (dist(b.at, to) - (b.s.objective === flag ? commandRules.keep : 0)) || a.s.id - b.s.id);
-  const send = (flag: (typeof flags)[number], kind: MissionKind, soldiers: number, atLeast = 1) => {
+  const send = (flag: (typeof flags)[number], kind: MissionKind, soldiers: number, atLeast = 1, most = Infinity) => {
     let sent = 0, count = 0;
     for (const u of nearest(flag.s, flag.i)) {
-      if (count >= atLeast && sent >= soldiers) break;
+      if (count >= most || (count >= atLeast && sent >= soldiers)) break;
       give(u, kind, flag.i);
       sent += u.n;
       count++;
@@ -231,7 +243,9 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     }
     // 3. One squad to pin each other target, while the main effort keeps its mass.
     const pinning = Math.max(0, Math.min(others.length, free().length - Math.max(1, Math.ceil(mass / 5))));
-    if (stuck < mass) send(main, "assault", mass - stuck, stuck ? 0 : 1);
+    // The main effort never takes the squads kept to pin: a small squad
+    // nearest the flag must not draw a third squad in behind it.
+    if (stuck < mass) send(main, "assault", mass - stuck, stuck ? 0 : 1, Math.max(1, free().length - pinning));
     for (const f of others.slice(0, Math.min(pinning, free().length))) send(f, "fix", 0);
     // Whatever is still free joins the main effort, unless the others lie
     // too far to be reached from it in turn (the attack must take every open

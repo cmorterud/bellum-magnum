@@ -14,7 +14,7 @@ The bots are being rebuilt as a chain of command over a shared picture, one laye
 
 ## Which maps play it
 
-A map says which brain its soldiers start on with `botBrain` in its definition (`src/map.ts`); `botSettingsFor` reads it, so solo and co-op follow it alike, for both sides. The flag covers the mode the map is declared in: the domination and capture the flag layouts made from an attack map do not inherit it. Domination is flagged on the map's even layout where it has one (`verdunMap`, `trenchMap`, `villageMap`), otherwise with `modeBrain.domination` on the attack map. Capture the flag is always named with `modeBrain.ctf` on the battlefield's own map. Set today (2026-12-12; Cody's rule: a map and mode switch once its hitch rate under the new brain has been checked, and balance between the sides is tuned afterwards): the attacks on Verdun, Nimy, Gallipoli, the Spring Offensive and Ypres; domination on Verdun, Gallipoli, the Spring Offensive, Ypres and Nimy; capture the flag on Verdun, Nimy, the Spring Offensive, Ypres and the night raid (its stall ticks fell from 8 per ten minutes to 0 or 1 once all the searches of one decision shared a search floor); the night raid's attack; Lighthouse point. Still on `"legacy"`: Fort Vaux, the Zeppelin and the Training Grounds. Flag a map only with its hitch rate under the new brain in hand (stall ticks per ten minutes, from the scorecard's brains bracket). `src/bot-brain-default.test.ts` lists the flagged maps so the change is always deliberate. A match can still choose for itself (`sideBrain`, or `brain` in the bot settings handed to `Game`), which is how the scorecard sets one brain against the other.
+A map says which brain its soldiers start on with `botBrain` in its definition (`src/map.ts`); `botSettingsFor` reads it, so solo and co-op follow it alike, for both sides. The flag covers the mode the map is declared in: the domination and capture the flag layouts made from an attack map do not inherit it. Domination is flagged on the map's even layout where it has one (`verdunMap`, `trenchMap`, `villageMap`), otherwise with `modeBrain.domination` on the attack map. Capture the flag is always named with `modeBrain.ctf` on the battlefield's own map. Set today (2026-12-12; Cody's rule: a map and mode switch once its hitch rate under the new brain has been checked, and balance between the sides is tuned afterwards): the attacks on Verdun, Nimy, Gallipoli, the Spring Offensive and Ypres; domination on Verdun, Gallipoli, the Spring Offensive, Ypres and Nimy; capture the flag on Verdun, Nimy, the Spring Offensive, Ypres and the night raid (its stall ticks fell from 8 per ten minutes to 0 or 1 once all the searches of one decision shared a search floor); the night raid's attack; Lighthouse point; Fort Vaux and the Zeppelin (2026-12-13: no stall ticks in 12 seeds, hive beat legacy from Fort Vaux's red seat and both Zeppelin seats; both maps play every seed alike). Still on `"legacy"`: the Training Grounds. Flag a map only with its hitch rate under the new brain in hand (stall ticks per ten minutes, from the scorecard's brains bracket). `src/bot-brain-default.test.ts` lists the flagged maps so the change is always deliberate. A match can still choose for itself (`sideBrain`, or `brain` in the bot settings handed to `Game`), which is how the scorecard sets one brain against the other.
 
 ## The shared picture
 
@@ -24,7 +24,7 @@ Each side keeps one picture that all its soldiers report into:
 - **Tactical map.** A 4 m grid of the play area with the side's own strength and the enemy's believed strength in each cell. An enemy not seen for a while is spread wider, since it may have moved.
 - **Front.** The field is cut into 12 m lanes across the line between the two spawns. Each lane has the side's strength, the enemy's believed strength, and how far forward the side holds.
 
-Nothing in it names a map. Fort Vaux and the Zeppelin have several floors and the picture is flat, so they stay on the legacy brain until it learns floors.
+Nothing in it names a map. Fort Vaux and the Zeppelin have several floors and the picture is flat; their bracket showed the flat picture is good enough there, so they play the hive brain too.
 
 Each side's map is redrawn once a second, the two sides half a second apart, and the cost is counted with the rest of the bots' work.
 
@@ -68,7 +68,7 @@ A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on 
 | --- | --- | --- | --- |
 | A new report reaches the side's picture after (`linkDelayTicks`) | 3 s | 0.5 s | at once |
 | The picture keeps an enemy nobody has seen since for (`pictureMemoryTicks`) | 10 s | 20 s | 30 s |
-| Every drain on a soldier's nerve is multiplied by (`nerve`) | 1.3 | 1 | 0.75 |
+| Every drain on a soldier's nerve is multiplied by (`nerve`) | 1.15 | 1 | 0.75 |
 | He spots an enemy out to this share of the map's reach (`sight`) | 0.8 | 1 | 1 |
 | Half-angle of his forward view, in radians (`view`; legacy 1.1) | 0.9 | 1.1 | 1.3 |
 | A shot draws his eye from outside that view within (`shotNotice`) | 30 m | 40 m | 50 m |
@@ -83,3 +83,10 @@ npm run picture -- <map> [seconds] [seed] [teamSize]
 ```
 
 plays a seeded all-bot battle with the hive brain and prints each side's map (letters for its own ground, digits for the enemy's believed ground), how many living enemies it knows of and how far its beliefs are from the truth, the lanes, the commander's plan, and the bot work count.
+
+In the browser, `?botdebug=1` (solo games only) adds a panel at the left: a north-up map framed on the fight, with every soldier in his side's colour, a line to the man he is shooting at, the post the focused bot is making for, a ring on pinned (orange) and broken (violet) men, and on each flag the hive missions on it (A assault, F fix, H hold, R reserve) and any storm's stage. Under it, the card of the bot nearest the point 20 m ahead of you: mode, target, post, squad mission and his last 12 decisions (`src/bot-debug.ts`). The same log headless:
+
+```
+npx esbuild tools/bot-decisions.ts --bundle --platform=node --format=esm --outfile=/tmp/bot-decisions.mjs
+node /tmp/bot-decisions.mjs <map> <mode> <seconds> [seed] [--bots 3,40] [--every 30] [--level regular]
+```

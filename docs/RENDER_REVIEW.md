@@ -35,6 +35,18 @@ node tools/map-previews.mjs dist public/previews
 
 Each map opens at `quality=high` with the fixed opening seed, runs a short battle and is captured in third person with the HUD hidden, at 1280×720 downscaled to a 640×360 JPEG. Name maps after the output folder to render only those, for example `node tools/map-previews.mjs dist public/previews verdun village`. The per-map camera and timing live in `previewShots` in `tools/map-preview-shots.mjs`. `npm run previews` renders them all into `public/previews/`, and the **README media** workflow re-renders them alongside the README GIFs (untick **Also re-render the map picker's card pictures** to skip them). It runs under SwiftShader, which is slow (about a minute a map); `CHROME_PATH` can point at a Chrome with a GPU.
 
+## Map guide pictures and heatmaps
+
+The map guide (`map-guide/`, `src/map-guide-page.ts`) draws every battlefield's flags, phases, spawns and capture the flag points from the map definitions, over a top-down picture from the game. `tools/map-overheads.mjs` renders the pictures with `?overview` (the orthographic camera straight down) in a window shaped to each map, one per distinct ground among its modes, into `public/map-guide/overheads/`. `tools/map-guide-heat.mjs` plays one seeded all-bot match per mode and keeps where soldiers fell, in `public/map-guide/heat/`. Each picture and heatmap records a stamp of the layout it shows (`src/map-guide-data.ts`); when a map changes, the guide stops using it and draws a plan from the map data until the next render. Night maps borrow the picture of their daylight twin with the same ground.
+
+```sh
+npx vite build
+node tools/map-overheads.mjs dist public/map-guide/overheads railhead   # one map, or none for all
+node tools/map-guide-heat.mjs railhead --seeds 1                         # about 10 minutes for the Spring Offensive attack
+```
+
+The **README media** workflow re-renders both on every release, beside the map picker's cards, and puts them in its pull request. A new map needs a picture before `src/map-guide-data.test.ts` passes.
+
 ## README media
 
 The README's hero GIF and set pieces in `docs/media/` are filmed from seeded battles by `tools/readme-media.mjs`. Each set piece in `tools/readme-set-pieces.mjs` names a map, a seed, how long to run before filming, optional setup through `sectorRenderReview` hooks (a fire mission, a collapse, a flare, the flood), and a camera for `sectorRenderReview.film()`, which replaces the player's view with a free camera and runs the battle a fixed number of ticks between frames. Frames come straight from the canvas, so the HUD never shows, and the result does not depend on how fast the GPU is. ffmpeg turns the frames into a GIF with one palette per piece.

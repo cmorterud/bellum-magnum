@@ -1,8 +1,10 @@
 name: README media
 
-# Re-renders the README's GIFs (tools/readme-set-pieces.mjs) and the map
-# picker's card pictures (tools/map-previews.mjs) from a fresh production
-# build and opens a pull request with any that changed.
+# Re-renders the README's GIFs (tools/readme-set-pieces.mjs), the map
+# picker's card pictures (tools/map-previews.mjs) and the map guide's
+# top-down pictures and bot heatmaps (tools/map-overheads.mjs,
+# tools/map-guide-heat.mjs) from a fresh production build and opens a pull
+# request with any that changed.
 # Run it by hand from the Actions tab (optionally naming set pieces), and it
 # runs on its own when a release is published.
 on:
@@ -13,7 +15,7 @@ on:
         type: string
         default: ''
       previews:
-        description: Also re-render the map picker's card pictures
+        description: Also re-render the map picker's card pictures and the map guide's pictures and heatmaps
         type: boolean
         default: true
   release:
@@ -131,14 +133,61 @@ jobs:
         run: |
           mkdir -p previews
           node tools/map-previews.mjs dist previews "$MAP"
+      # The map guide's top-down picture (none for a night map: the guide
+      # shows its daylight twin's).
+      - run: npm ci
+      - name: Map guide picture of ${{ matrix.map }}
+        env:
+          MAP: ${{ matrix.map }}
+        run: |
+          mkdir -p overheads
+          node tools/map-overheads.mjs dist overheads "$MAP"
       - uses: actions/upload-artifact@v7
         with:
           name: map-preview-${{ matrix.map }}
           path: previews/
           retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: map-overhead-${{ matrix.map }}
+          path: overheads/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Where bots die, for the map guide: one seeded all-bot match per mode.
+  heat:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'release' || inputs.previews) }}
+    runs-on: ubuntu-latest
+    # The Spring Offensive attack takes about ten minutes; the rest are quicker.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        map: ${{ fromJSON(needs.build.outputs.maps) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Bot heat on ${{ matrix.map }}
+        if: ${{ matrix.map != 'training' }}
+        env:
+          MAP: ${{ matrix.map }}
+        run: node tools/map-guide-heat.mjs "$MAP" --out heat
+      - uses: actions/upload-artifact@v7
+        with:
+          name: map-heat-${{ matrix.map }}
+          path: heat/
+          retention-days: 14
+          if-no-files-found: ignore
 
   pull-request:
-    needs: [build, render, previews]
+    needs: [build, render, previews, heat]
     # A piece that runs out of time reports as cancelled, not failed. Ship the
     # pieces that did render unless the whole run was cancelled.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -160,18 +209,34 @@ jobs:
           merge-multiple: true
         # Nothing to download when the run skipped the map pictures.
         continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: map-overhead-*
+          path: overheads
+          merge-multiple: true
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: map-heat-*
+          path: heat
+          merge-multiple: true
+        continue-on-error: true
       - name: Commit changed media to a branch and open a pull request
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RENDER_RESULT: ${{ needs.render.result }}
           PREVIEWS_RESULT: ${{ needs.previews.result }}
+          HEAT_RESULT: ${{ needs.heat.result }}
         run: |
           find rendered \( -path 'rendered/readme-media-build' -o -path '*/clips' \) -prune -o -type f \( -name '*.gif' -o -name '*.jpg' \) -print -exec cp {} docs/media/ \;
           # The landing page's clips and posters (src/landing-clips.ts).
           find rendered -path '*/clips/*' -type f \( -name '*.mp4' -o -name '*.jpg' \) -print -exec cp {} public/clips/ \;
           if test -d previews; then cp previews/*.jpg public/previews/; fi
-          if git diff --quiet -- docs/media public/previews public/clips && test -z "$(git ls-files --others --exclude-standard docs/media public/previews public/clips)"; then
+          # The map guide's pictures and heatmaps (src/map-guide-page.ts).
+          if test -d overheads; then mkdir -p public/map-guide/overheads && cp overheads/* public/map-guide/overheads/; fi
+          if test -d heat; then mkdir -p public/map-guide/heat && cp heat/* public/map-guide/heat/; fi
+          if git diff --quiet -- docs/media public/previews public/clips public/map-guide && test -z "$(git ls-files --others --exclude-standard docs/media public/previews public/clips public/map-guide)"; then
             echo "The rendered media match docs/media and public/previews; nothing to commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -179,11 +244,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add docs/media public/previews public/clips
+          git add docs/media public/previews public/clips public/map-guide
           git commit -m "Re-render the README GIFs and map pictures" -m "Rendered by $RUN_URL"
           git push origin "$branch"
           note=""
-          if [ "$RENDER_RESULT" != "success" ] || [ "$PREVIEWS_RESULT" = "failure" ]; then note=$'\n\nSome set pieces or map pictures failed to render; see the run.'; fi
+          if [ "$RENDER_RESULT" != "success" ] || [ "$PREVIEWS_RESULT" = "failure" ] || [ "$HEAT_RESULT" = "failure" ]; then note=$'\n\nSome set pieces or map pictures failed to render; see the run.'; fi
           body="Re-rendered by [the README media workflow]($RUN_URL) from \`${GITHUB_SHA::7}\`.${note}"
           if ! gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" --title "Re-render the README GIFs and map pictures" --body "$body"; then
             # Creating pull requests needs Settings > Actions > General >

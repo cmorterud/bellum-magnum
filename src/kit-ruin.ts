@@ -26,6 +26,15 @@ export interface KitRuinOptions {
   partitions?: number;
   // Rubble mounds inside, where furniture stood, and against breaches outside.
   rubble?: number;
+  // Share of the ordinary furniture (tables, beds, cupboards...) left standing
+  // in the ruin, wrecked and under plaster (none unless a map asks). Hearths, ovens, counters and stalls
+  // are sturdier and mostly stay.
+  furniture?: number;
+  // Share of the top story's ceiling bays left in place, now carried on the
+  // walls under them: the boards of the loft over a ground floor that held.
+  // A ceiling stops a shell bursting on top of it from reaching the room
+  // below until a direct hit breaks it.
+  ceiling?: number;
   // Rubble never lands near these points (flags, entrances to keep clear).
   clear?: { x: number; z: number; r: number }[];
 }
@@ -42,6 +51,13 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
   const { building, parts } = built, kit = building.kit!;
   let seed = (o.seed * 7919 + 17) % 2147483647 || 1;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  // Furniture draws from its own stream, so how much of it is left never
+  // reshapes the walls (the village's balance was measured on those).
+  let furnitureSeed = (o.seed * 4271 + 911) % 2147483647 || 1;
+  const furnitureRand = () => ((furnitureSeed = (furnitureSeed * 16807) % 2147483647) / 2147483647);
+  let ceilingSeed = (o.seed * 6007 + 433) % 2147483647 || 1;
+  const ceilingRand = () => ((ceilingSeed = (ceilingSeed * 16807) % 2147483647) / 2147483647);
+  const ceilings: Box[] = [];
   const base = building.baseY, stories = building.stories, keepLevels = Math.max(1, Math.min(o.keepLevels, building.stories));
   const top = keepLevels - 1;
   const removed = new Set<string>(), lowered: string[] = [];
@@ -58,6 +74,10 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
   for (const p of parts) {
     const a = p.architecture;
     if (!a) continue;
+    // The cap over the top kept story: its ceiling, or the floor of the story
+    // above that went (no longer walked on).
+    const cap = keepLevels < stories ? a.part === "floor" && a.level === keepLevels : a.part === "ceiling" && a.level === top;
+    if (cap && ceilingRand() < (o.ceiling ?? 0)) { ceilings.push(p); continue; }
     if (a.part === "roof" || a.part === "ceiling") { removed.add(p.id!); continue; }
     if (a.part === "wall" && a.level >= building.stories) { removed.add(p.id!); continue; } // gables
     const pier = p.id!.includes("-corner-pier-"), chimney = p.id!.includes("-chimney-");
@@ -70,7 +90,9 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     }
     if (a.level > top) { removed.add(p.id!); continue; }
     if (a.part === "detail" && a.feature) {
-      if (!keep.has(a.feature) || rand() < 0.3) {
+      // The sturdy pieces keep the old draw from the wall stream.
+      const goes = keep.has(a.feature) ? rand() < 0.3 : furnitureRand() >= (o.furniture ?? 0);
+      if (goes) {
         removed.add(p.id!);
         if (a.level === 0) furnitureSpots.push({ x: p.x, z: p.z, w: p.w, d: p.d });
       }
@@ -109,6 +131,18 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     for (const p of pieces) if (drop(p)) removed.add(p.id!);
   }
 
+  // A kept ceiling rests on the top story's walls that reach up to it, as
+  // floor joists do, and is as tough as a floor bay.
+  const ceilingLine = base + keepLevels * kitStory;
+  for (const c of ceilings) {
+    c.supports = parts.filter((q) => q.architecture?.part === "wall" && q.architecture.level === top && !removed.has(q.id!) &&
+      Math.abs((q.baseY ?? 0) + q.h - ceilingLine) < 0.05 &&
+      Math.abs(q.x - c.x) < (q.w + c.w) / 2 + 0.05 && Math.abs(q.z - c.z) < (q.d + c.d) / 2 + 0.05).map((q) => q.id!);
+    c.spanSupports = [];
+    c.maxHp = 140;
+    c.walkable = false;
+    if (!c.supports.length) removed.add(c.id!);
+  }
   // Whatever lost all its supports goes too: nothing is left floating.
   for (let changed = true; changed;) {
     changed = false;
@@ -125,6 +159,19 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     if (p.spanSupports) p.spanSupports = p.spanSupports.filter((s) => !removed.has(s));
     // What stands has taken a year of shelling: walls start cracked.
     if (p.architecture?.part === "wall" && p.kind === "masonry" && rand() < 0.45) p.startHp = Math.round((p.maxHp ?? 180) * 0.5);
+  }
+
+  // What stands is drawn as a ruin, and a wall that lost the courses above it
+  // (or the floor or roof it once carried) gets a jagged top.
+  const topOf = (p: Box) => (p.baseY ?? 0) + p.h;
+  const carrying = new Set<string>();
+  for (const q of parts) if (!removed.has(q.id!)) for (const s of q.supports ?? []) carrying.add(s);
+  for (const p of parts) {
+    if (removed.has(p.id!) || !p.architecture) continue;
+    const a = p.architecture, edge = edges.get(p.id!.replace(/-[^-]+(-[ab])?$/, ""));
+    const brokenTop = a.part === "wall" && a.level === top && !!edge && !carrying.has(p.id!) && !p.id!.includes("-corner-pier-") && !p.id!.includes("-chimney-") &&
+      !edge.some((q) => q !== p && !removed.has(q.id!) && (q.baseY ?? 0) >= topOf(p) - 0.05);
+    p.architecture = { ...a, ruin: true, ...(brokenTop ? { brokenTop } : {}) };
   }
 
   // In place: maps keep their own reference to the boxes array.
@@ -176,10 +223,11 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     if (!nudge) return;
     x += nudge[0]; z += nudge[1];
     const b: Box = { id: "kit-" + building.id + "-ruin-rubble-" + rubble.length, x, z, w, d, h,
-      baseY: Math.max(base, groundHeight(x, z, map)) - 0.03, kind: "rubble", walkable: true, maxHp: 180 };
+      baseY: Math.max(base, groundHeight(x, z, map)) - 0.03, kind: "rubble", walkable: true, maxHp: 180, ...(style ? { rubbleStyle: style } : {}) };
     rubble.push(b);
   };
   const budget = o.rubble ?? 4;
+  const style = parts.find((p) => p.architecture?.style)?.architecture!.style;
   // Then the ground-floor bays, in a shuffled order, for houses with little furniture.
   const bays = built.parts.filter((p) => p.architecture?.part === "floor" && p.architecture.level === 0)
     .map((p) => ({ x: p.x, z: p.z, w: 0, d: 0, k: rand() })).sort((a, b) => a.k - b.k);

@@ -1560,6 +1560,8 @@ export class Renderer implements CollisionWorld {
       b.d,
       b.treeStyle,
       light,
+      // A wall bitten by a blast's hole (src/wall-holes.ts) is drawn again.
+      b.architecture?.holes?.length ?? 0,
     ]);
     if (this.objectStates.get(object.id) === signature) return false;
     this.objectStates.set(object.id, signature);
@@ -1572,7 +1574,7 @@ export class Renderer implements CollisionWorld {
     const root = this.joint(object.id, this.mapRoot);
     const h = b.h * (object.stage === 1 && !b.architecture ? 0.6 : 1),
       base = b.baseY ?? 0;
-    if(b.architecture || (b.kind==="rubble" && b.id?.startsWith("village-rubble-"))) {
+    if(b.architecture || (b.kind==="rubble" && (b.id?.startsWith("village-rubble-") || b.rubbleStyle))) {
       const pitch=(b.architecture?.roofPitch??0)*180/Math.PI;
       const solid=this.cube("architectural collision",b.x,base+h/2,b.z,b.w,h,b.d,"#aa9680",true,root,pitch);
       solid.render!.enabled=false;

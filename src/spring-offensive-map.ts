@@ -417,11 +417,11 @@ function* build() {
   };
   const villagePlots: VillagePlot[] = [
     { id: "so-grande-rue", name: "Grande Rue", plan: narrowTownhouse, x: -14, z: 10.75, style: "picardy-brick", terrace: 2,
-      ruin: { keepLevels: 2, open: 0.1, sill: 0.3, topless: 0.5, rubble: 3 } },
+      ruin: { keepLevels: 2, open: 0.1, sill: 0.3, topless: 0.5, rubble: 3, ceiling: 0.75 } },
     { id: "so-bakery", name: "Bakery", plan: bakery, x: -13, z: -9.5, turns: 2, style: "picardy-chalk",
-      ruin: { keepLevels: 1, open: 0.15, sill: 0.3, topless: 0.3 } },
+      ruin: { keepLevels: 1, open: 0.15, sill: 0.3, topless: 0.3, ceiling: 0.8 } },
     { id: "so-presbytery", name: "Presbytery", plan: cottage, x: -14, z: -22.5, turns: 1, style: "picardy-brick-dark",
-      ruin: { keepLevels: 1, open: 0.1, sill: 0.35, topless: 0.3 } },
+      ruin: { keepLevels: 1, open: 0.1, sill: 0.35, topless: 0.3, ceiling: 0.8 } },
     // The farm: a barn on the street, its courtyard walled in behind it.
     // The barn still has its roof: the one roof left in the village, a dark
     // ridge you can pick out from either line.
@@ -430,7 +430,7 @@ function* build() {
     // brick, the two lower ones still floored, the top a jagged shell. The
     // village's tall house, on the German side to balance the Grande Rue.
     { id: "so-mairie", name: "Mairie", plan: tenement, x: 13.5, z: 11.25, style: "picardy-chalk",
-      ruin: { keepLevels: 2, open: 0.1, sill: 0.25, topless: 0.55, rubble: 3 } },
+      ruin: { keepLevels: 2, open: 0.1, sill: 0.25, topless: 0.55, rubble: 3, ceiling: 0.6 } },
     // The forge took a heavy shell: knocked down to its sills, a rubble field
     // with the chimney breast standing.
     { id: "so-forge", name: "Forge", plan: bakery, x: 10, z: 24, turns: 3, style: "picardy-brick-dark",
@@ -705,7 +705,7 @@ function* build() {
       add("church-tower-cornice-e", tx + 1.0, tz - 0.4, 2.0, half * 2 - 0.4, 0.4, "masonry", { ...lm, baseY: cornice, supports: piers });
       add("church-tower-spire", tx - 0.2, tz - 0.2, 1.6, 1.6, 3.4, "masonry", { ...lm, baseY: cornice + 0.4, supports: ["so-church-tower-cornice-w", "so-church-tower-cornice-e"] });
     }
-    for (const [i, [dx, dz]] of [[-1.5, 0], [2, -3], [1, 2.5]].entries()) add(`church-rubble-${i}`, cx + dx, cz + dz, 1.8, 1.4, 0.6, "rubble", { landmark: "E" });
+    for (const [i, [dx, dz]] of [[-1.5, 0], [2, -3], [1, 2.5]].entries()) add(`church-rubble-${i}`, cx + dx, cz + dz, 1.8, 1.4, 0.6, "rubble", { landmark: "E", rubbleStyle: "picardy-chalk" });
     // Square cover: a dry well, a cart and a sandbag post.
     add("square-well", 5, 4, 1.4, 1.4, 0.9, "masonry", { landmark: "E" });
     add("square-cart", -6, 5, 2.6, 1.4, 1.2, "wood", { landmark: "E", farmProp: "cart" });
@@ -860,7 +860,7 @@ function* build() {
       : [buildKitHouse(map, plot.plan, { ...at, turns: plot.turns })];
     // Only the first house of a terrace keeps the options' upper story.
     built.forEach((house, k) => {
-      if (plot.ruin) ruinKitHouse(map, house, { ...plot.ruin, keepLevels: k ? 1 : plot.ruin.keepLevels, seed: 31 + i * 7 + k, clear: villageClear });
+      if (plot.ruin) ruinKitHouse(map, house, { furniture: 0.45, ...plot.ruin, keepLevels: k ? 1 : plot.ruin.keepLevels, seed: 31 + i * 7 + k, clear: villageClear });
       for (const part of house.parts) part.landmark = plot === hqPlot ? "B" : "E";
     });
     if (plot !== hqPlot) village.push(...built);

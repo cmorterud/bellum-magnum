@@ -3,6 +3,7 @@ import { settleBuildings } from "./building-destruction";
 import { collapsedStructureParts, isStructure } from "./landmarks";
 import { fallenTreeParts, timberSupport } from "./vegetation";
 import { craterShape, craterSampler, type CraterShape } from "./crater-shape";
+import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall-holes";
 import { hillHeight,
   updateTerrainCutGrid,
   canalDepthInto,
@@ -128,6 +129,11 @@ export interface DestructionState {
   wire?: Record<string, true>;
   // Canal swing spans swung shut (src/swing-bridge.ts).
   swings?: Record<string, true>;
+  // Remnants of broken walls (src/wall-holes.ts), which fall when what holds them goes.
+  fragments?: string[];
+  // Ground-floor blast holes (src/wall-holes.ts): the hole's middle on the
+  // wall and the wall's normal, so bots can route through them (map.ts breachVault).
+  breaches?: { x: number; z: number; nx: number; nz: number }[];
 }
 // Every destructible in insertion order, plus the supported roofs, cached so
 // each blast doesn't rebuild these lists from the whole map. Add objects with
@@ -153,16 +159,7 @@ export function destructiblesNear(state: DestructionState, at: { x: number; z: n
   let grid = destructibleCells.get(all);
   if (!grid) {
     grid = { index: new Map(), cells: new Map() };
-    all.forEach((object, i) => {
-      grid!.index.set(object, i);
-      const box = object.original, pitch = box.architecture?.roofPitch ?? 0;
-      const halfX = (box.w / 2) * Math.abs(Math.cos(pitch)) + (box.h / 2) * Math.abs(Math.sin(pitch)) + 0.01, halfZ = box.d / 2 + 0.01;
-      for (let x = Math.floor((box.x - halfX) / size); x <= Math.floor((box.x + halfX) / size); x++)
-        for (let z = Math.floor((box.z - halfZ) / size); z <= Math.floor((box.z + halfZ) / size); z++) {
-          const key = destructibleCellKey(x, z), list = grid!.cells.get(key);
-          if (list) list.push(object); else grid!.cells.set(key, [object]);
-        }
-    });
+    all.forEach((object, i) => gridAdd(grid!, object, i));
     destructibleCells.set(all, grid);
   }
   const found = new Set<Destructible>();
@@ -171,8 +168,29 @@ export function destructiblesNear(state: DestructionState, at: { x: number; z: n
       for (const object of grid.cells.get(destructibleCellKey(x, z)) ?? []) found.add(object);
   return [...found].sort((a, b) => grid!.index.get(a)! - grid!.index.get(b)!);
 }
+function gridAdd(grid: { index: Map<Destructible, number>; cells: Map<number, Destructible[]> }, object: Destructible, i: number) {
+  const size = destructibleCellSize;
+  grid.index.set(object, i);
+  const box = object.original, pitch = box.architecture?.roofPitch ?? 0;
+  const halfX = (box.w / 2) * Math.abs(Math.cos(pitch)) + (box.h / 2) * Math.abs(Math.sin(pitch)) + 0.01, halfZ = box.d / 2 + 0.01;
+  for (let x = Math.floor((box.x - halfX) / size); x <= Math.floor((box.x + halfX) / size); x++)
+    for (let z = Math.floor((box.z - halfZ) / size); z <= Math.floor((box.z + halfZ) / size); z++) {
+      const key = destructibleCellKey(x, z), list = grid.cells.get(key);
+      if (list) list.push(object); else grid.cells.set(key, [object]);
+    }
+}
 export function addDestructible(state: DestructionState, object: Destructible) {
+  const lists = destructibleLists.get(state.objects), known = object.id in state.objects;
   state.objects[object.id] = object;
+  // A new piece (a wall's remnant, a collapse's part) joins the cached lists
+  // and grid where they stand, rather than every blast after rebuilding them.
+  if (lists && !known) {
+    lists.all.push(object);
+    if (object.original.supports && !object.original.architecture) lists.roofs.push(object);
+    const grid = destructibleCells.get(lists.all);
+    if (grid) gridAdd(grid, object, lists.all.length - 1);
+    return;
+  }
   destructibleLists.delete(state.objects);
 }
 export interface DestructionChange {
@@ -192,6 +210,8 @@ export interface DestructionChange {
   wire?: string[];
   // Canal swing spans this change swung shut.
   swings?: string[];
+  // The round hole this blast broke through walls (src/wall-holes.ts).
+  breaks?: WallBreak;
   // Co-op only: where rubble, logs and stumps this change touched came to
   // rest on the server, so a replaying client places them exactly.
   shapes?: CoverShape[];
@@ -765,12 +785,15 @@ export function deformExplosion(
       updateTerrainCutGrid(map, previous, terrain);
     }
     const failingBefore = new Set(Object.keys(state.failing ?? {}));
+    // Walls this blast itself broke (not what fell after): a round hole through them.
+    const breaks = first ? wallBreakAt(map, objects.filter((o) => o.stage === 2 && state.objects[o.id]?.stage !== 2).map((o) => o.id), at, profile) : null;
     const collapses = applyCoverChanges(
       map,
       objects,
       at,
       edits.size ? bounds : undefined,
     );
+    if (breaks) breakWalls(map, breaks, objects);
     const failing = Object.keys(state.failing ?? {}).filter((id) => !failingBefore.has(id));
     const crater = first && edits.size
       ? {
@@ -789,6 +812,7 @@ export function deformExplosion(
       // "settle": the second half of a crater (below), with no blast of its own.
       kind: first ? profile.kind : "settle",
       wallSamples: first ? wallSamples : 0,
+      ...(breaks ? { breaks } : {}),
       ...(collapses.length ? { collapses } : {}),
       ...(failing.length ? { failing } : {}),
       ...(wire.length ? { wire } : {}),
@@ -929,7 +953,8 @@ function applyCoverChanges(
   };
   collapseUnsupportedRoofs();
   if(map.buildings) settleBuildings(map,changes,apply);
-  if (!bounds) return collapses;
+  const dropFragments = () => { for (const id of orphanFragments(map)) { const change = { id, hp: 0, stage: 2 }; changes.push(change); apply(change); } };
+  if (!bounds) { dropFragments(); return collapses; }
   for (const object of destructibles(state).all) {
     if (object.stage === 2) continue;
     const b = object.original;
@@ -1044,6 +1069,7 @@ function applyCoverChanges(
   }
   collapseUnsupportedRoofs();
   if(map.buildings) settleBuildings(map,changes,apply);
+  dropFragments();
   return collapses;
 }
 
@@ -1189,6 +1215,7 @@ function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [nu
   const objects = map.destruction!.objects;
   const known = change.objects.filter((o) => objects[o.id]);
   applyCoverChanges(map, known.map((o) => ({ ...o })), change.at, bounds);
+  if (change.breaks) breakWalls(map, change.breaks, []);
   for (const o of change.objects) {
     const object = objects[o.id];
     if (!object || (object.hp === o.hp && object.stage === o.stage)) continue;
