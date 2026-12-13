@@ -1,0 +1,18 @@
+{
+ "map": "verdun",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "verdun.jpg",
+   "ground": "8cudd5",
+   "modes": [
+    "default",
+    "domination",
+    "ctf"
+   ],
+   "width": 1779,
+   "height": 900
+  }
+ ]
+}

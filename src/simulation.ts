@@ -122,6 +122,8 @@ import { hillHeight,
   mantleLanding,
   mantleRoute,
   walkSegment,
+  navigationStep,
+  breachVault,
   terrainPatchSize,
   terrainResolution,
   playArea,
@@ -1261,10 +1263,12 @@ export function sightLine(collision: Pick<CollisionWorld, "ray">, eye: V3, muzzl
   const k = reach / sight;
   return { x: eye.x + (aim.x - eye.x) * k, y: eye.y + (aim.y - eye.y) * k, z: eye.z + (aim.z - eye.z) * k };
 }
+// Metres a second on foot, standing (the map guide quotes these).
+export const strideRules = { walk: 4.5, sprint: 7 };
 export function advanceSoldierStride(g: Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince">, p: Soldier, c: Command, meleeSpeed?: number) {
   const len = Math.max(1, Math.hypot(c.x, c.z));
   const stride = p.downed ? downedRules.crawlSpeed : p.tending?.dragging ? downedRules.dragSpeed : p.carrying ? stretcherRules.carrySpeed :
-    g.tick < p.staggerUntil ? 1.2 : meleeSpeed ?? (changingStance(p, g.tick) ? proneRules.changeSpeed : p.prone ? proneRules.speed : p.crouched ? crouchRules.speed : c.sprint && !c.aim ? 7 : 4.5);
+    g.tick < p.staggerUntil ? 1.2 : meleeSpeed ?? (changingStance(p, g.tick) ? proneRules.changeSpeed : p.prone ? proneRules.speed : p.crouched ? crouchRules.speed : c.sprint && !c.aim ? strideRules.sprint : strideRules.walk);
   // A light machine gun is three or four rifles' weight.
   const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
   const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
@@ -3294,7 +3298,7 @@ const navigationWork = new WeakMap<MapDefinition, {
 function* navigationRebuild(map: MapDefinition, near: Vec[]): Generator<boolean, { nodes: Vec[]; edges: number[][] }> {
   const { nodes, nodeKeys } = yield* navigationNodeWork(map);
   const edges = yield* navigationMemo(map).slices(nodes, nodeKeys, map.navSpacing,
-    (a,b) => { battlePerformance.count("navigationChecks"); return walkSegment(a,b,map); }, near);
+    (a,b) => { battlePerformance.count("navigationChecks"); return navigationStep(a,b,map); }, near);
   return { nodes, edges };
 }
 export const navigationChecksPerTick = 256;
@@ -3416,6 +3420,9 @@ function* navigationNodeWork(map: MapDefinition): Generator<boolean, { nodes: Ve
       [0, 1],
     ])
       add(crater.x + dx * crater.radius, crater.z + dz * crater.radius);
+  // Either side of a blast hole through a ground-floor wall (breachVault).
+  for (const h of map.destruction?.breaches ?? [])
+    for (const side of [-1.1, 1.1]) add(h.x + h.nx * side, h.z + h.nz * side);
   for (let i = 0; i < candidates.length; i++) {
     evaluate(...candidates[i]);
     if (i % 16 === 15) yield false;
@@ -3453,7 +3460,7 @@ function graph(map: MapDefinition, shared = true): NavigationGraph {
   const start = battlePerformance.begin();
   const { nodes, nodeKeys } = navigationNodes(map);
   const edges = navigationMemo(map).build(nodes, nodeKeys, map.navSpacing, (a,b) => {
-    battlePerformance.count("navigationChecks"); return walkSegment(a,b,map);
+    battlePerformance.count("navigationChecks"); return navigationStep(a,b,map);
   });
   const result = { nodes, edges, revision };
   navigation.set(map, result);
@@ -3468,7 +3475,7 @@ export function staleNavigationChecks(map: MapDefinition) {
   let checked = 0;
   for (const check of navigationSegments.get(map)?.edges.retained() ?? []) {
     checked++;
-    if (walkSegment(check.a, check.b, map) !== check.pass) stale.push(check);
+    if (navigationStep(check.a, check.b, map) !== check.pass) stale.push(check);
   }
   return { checked, stale };
 }
@@ -3477,7 +3484,7 @@ export function staleNavigationChecks(map: MapDefinition) {
 export function currentNavigationGraph(map: MapDefinition, fresh = false) {
   if (!fresh) return graph(map, false);
   const { nodes, nodeKeys } = navigationNodes(map);
-  return { nodes, edges: new NavigationEdges().build(nodes, nodeKeys, map.navSpacing, (a, b) => walkSegment(a, b, map)) };
+  return { nodes, edges: new NavigationEdges().build(nodes, nodeKeys, map.navSpacing, (a, b) => navigationStep(a, b, map)) };
 }
 // Build the graph ahead of a match, e.g. while the briefing is open. Passing
 // the authored map prepares every later match on it.
@@ -3495,7 +3502,7 @@ export function* prepareNavigationWork(map: MapDefinition): Work {
   const start = battlePerformance.begin();
   const { nodes, nodeKeys } = yield* navigationNodeWork(runtime);
   const edges = yield* navigationMemo(runtime).slices(nodes, nodeKeys, runtime.navSpacing, (a, b) => {
-    battlePerformance.count("navigationChecks"); return walkSegment(a, b, runtime);
+    battlePerformance.count("navigationChecks"); return navigationStep(a, b, runtime);
   });
   navigation.set(runtime, { nodes, edges, revision });
   navigationWork.delete(runtime);
@@ -3752,7 +3759,7 @@ export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
   const checked = navigationSteps.get(p);
   if (dest && (checked?.revision !== revision || checked.point !== dest)) {
     navigationSteps.set(p, { revision, point: dest });
-    if (!walkSegment(p, dest, g.map)) {
+    if (!navigationStep(p, dest, g.map)) {
       p.path = []; dest = undefined;
       p.nextThink = Math.min(p.nextThink, g.tick + 1 + p.id % 5);
     }
@@ -4047,6 +4054,13 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     c.z = (dest.z - p.z) / Math.max(0.1, d);
     c.sprint = !target;
     p.mode = "Navigate";
+    // The next step of the route climbs through a blast hole: face it and go.
+    if (d < 2.4 && !p.mantle && !p.crouched && g.tick >= p.nextMantle && !walkSegment(p, dest, g.map) && breachVault(p, dest, g.map)) {
+      c.mantle = true;
+      c.sprint = false;
+      c.yaw = Math.atan2(dest.x - p.x, -(dest.z - p.z));
+      p.mode = "Climbing through breach";
+    }
     if (g.tactics && !formUp(g, p, c) && !stackAtDoor(g, p, c) && !overwatchHold(g, p, c, !!target, (at) => villageCover(g, p, at, true)) && !target)
       checkCorners(g, p, c);
   } else {
@@ -4246,7 +4260,7 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
     dueOn(g.tick, p.id, 6)
   ) {
     const landing = mantleLanding(p, c, g.map);
-    c.mantle = !!landing && dist(landing, objective) + 0.3 < dist(p, objective);
+    c.mantle ||= !!landing && dist(landing, objective) + 0.3 < dist(p, objective);
   }
   if (usesVillageTactics(g.map)) {
     villageSteering(g, p, c, target ? dist(p, target) : Infinity, holding);

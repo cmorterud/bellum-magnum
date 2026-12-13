@@ -83,6 +83,8 @@ import { deploymentPoints } from "./deployment";
 import { fortVauxMap } from "./fort-vaux-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { fortAcoustics } from "./fort-acoustics";
+import { withLayoutPatch } from "./map-layout-patch";
+import { editorDraft } from "./map-editor-model";
 import { battlefields } from "./battlefields";
 import { weaponProfiles } from "./weapons";
 import "./style.css";
@@ -91,6 +93,7 @@ import "./match-intro.css";
 import { ArtilleryMap, mapCallKey } from "./artillery-map";
 import { ArtilleryReadyWatch, artilleryReadiness, readyBanner, strikeBanner, type ArtilleryBanner } from "./artillery-prompt";
 import { Minimap } from "./minimap";
+import { BotDebugView } from "./bot-debug";
 import { frontLineAmmoShown, frontLineFlagShown, frontLineRules } from "./hud-preset";
 import { flagContains } from "./domination";
 import { Renderer } from "./rendering";
@@ -398,6 +401,8 @@ const bots = coopMode || params.get("bots") !== "0";
 const autoplay = !coopMode && params.has("autoplay");
 const demo = coopReview || (!coopMode && (params.has("demo") || autoplay));
 let coopClient: CoopClient | undefined;
+// ?botdebug=1 in a solo game: the bot debug map and decision log (src/bot-debug.ts).
+let botDebug: BotDebugView | undefined;
 // The squad leader moved the squad here after a round: this page joins its
 // seat on its own once the battlefield is built (followSquad).
 // &join=1 (Raise squad, or Join on the open squads list) goes straight into
@@ -502,20 +507,36 @@ await prepareMap(chosenMap, params.has("loadTrace") ? { onSlowStep: (stage, ms) 
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
 // plans one, else domination.
 const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
-const map = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
+const laidOut = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
 // The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
-const pageCoopMode: CoopMode = ctfMode ? "ctf" : map !== chosenMap ? "domination" : "map";
+const pageCoopMode: CoopMode = ctfMode ? "ctf" : laidOut !== chosenMap ? "domination" : "map";
+// With the battlefield's committed layout patch on top (src/map-layout-patch.ts),
+// or with ?draft the map editor's draft kept in this browser (its Playtest):
+// never in co-op, and never on the record.
+const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, (() => { try { return localStorage; } catch { return undefined; } })()) : undefined;
+const map = (() => {
+  if (!editorPatches) return withLayoutPatch(laidOut);
+  try { return withLayoutPatch(laidOut, editorPatches); } catch (e) { console.warn("The editor draft doesn't fit this map; playing the game's layout", e); return withLayoutPatch(laidOut); }
+})();
+// A playtest says so, with the way back to the editor (the draft stays in this browser).
+if (editorPatches) {
+  const bar = document.createElement("div");
+  bar.className = "editor-playtest-bar";
+  bar.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:10000;padding:6px 14px;border-radius:6px;background:#152424e6;border:1px solid #efd07b;color:#edf0e7;font:600 13px Inter,Arial,sans-serif";
+  bar.innerHTML = `Playtesting your editor draft · <a style="color:#efd07b" href="${publicAsset("map-editor/")}#${chosenMap.id}">Back to the editor</a>`;
+  document.body.append(bar);
+}
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
 const training=map.id==="training"?new TrainingSession():undefined;
 // Battles that go on the record: single-player battles a person fights, not
 // training, co-op, demos or captures.
-const careerCounts = !training && !coopMode && !demo && !params.has("playtest");
+const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !editorPatches;
 // Co-op battles go on the service record too, but never advance The War.
 const serviceCounts = careerCounts || (coopMode && !training && !demo && !params.has("playtest"));
 // Battles that add to the War Office tally; co-op rooms report from the Worker.
-const tallyReports = !training && !coopMode && reportingAllowed({
+const tallyReports = !training && !coopMode && !editorPatches && reportingAllowed({
   endpoint: coopEndpoint, hostname: location.hostname, pathname: location.pathname, search: location.search, webdriver: navigator.webdriver === true,
 });
 // The briefing's War Office board; never in automated or review browsers.
@@ -2165,6 +2186,10 @@ const hudTargets = {
 const displayedHud: Partial<Record<keyof typeof hudTargets, string>> = {};
 function hud(now: number) {
   noteOpenBattle(now);
+  if (botDebug && !coopClient) {
+    const me = game.localPlayer, look = weaponAim(me).yaw;
+    botDebug.draw(game, { x: me.x + Math.sin(look) * 20, z: me.z - Math.cos(look) * 20 });
+  }
   // Build this tick's HUD markup first and touch the DOM only where it changed:
   // rewriting unchanged innerHTML every 50 ms reparses and relayouts it.
   const staged: Partial<Record<keyof typeof hudTargets, string>> = {};
@@ -2756,6 +2781,7 @@ function stepSimulation() {
   const eventStart = battlePerformance.begin();
   if (tallyReporter) { tallyReporter.observe(game.events); tallyReporter.tick(performance.now()); }
   for (const e of game.events) handle(e);
+  botDebug?.observe(game);
   battlePerformance.end("events",eventStart);
   const feedbackStart = battlePerformance.begin();
   battlefield.step(game);
@@ -3331,6 +3357,23 @@ try {
       advanceReview(2);
       return game.map.destruction?.craters.at(-1)??null;
     },
+    // Kit buildings' solid exterior wall panels (no window or door), to aim
+    // blast() at; out is the side the street is on (+1/-1 along the thin axis).
+    walls:(building?:string)=>game.map.boxes.filter(b=>b.architecture?.part==="wall"&&b.architecture.exterior!==undefined&&!b.architecture.opening&&
+      !b.architecture.gableSlope&&!b.architecture.fragment&&(building===undefined||b.architecture.building===building)&&game.map.buildings?.some(q=>q.kit&&q.id===b.architecture!.building))
+      .map(b=>({id:b.id!,building:b.architecture!.building,level:b.architecture!.level,row:b.architecture!.wallRow,x:b.x,z:b.z,w:b.w,d:b.d,h:b.h,baseY:b.baseY??0,out:b.architecture!.exterior!,stage:game.map.destruction?.objects[b.id!]?.stage})),
+    // A burst at a point in the air, such as against a house wall (round
+    // blast holes, src/wall-holes.ts); returns the hole it broke, if any.
+    blast:(x:number,y:number,z:number,kind:"grenade"|"shell"="grenade")=>{
+      const at={x,y,z},profile=kind==="grenade"?grenadeExplosionProfile:artilleryExplosionProfile;
+      const before=game.map.destruction?.revision??0;
+      game.explode(at,-1,null,profile);
+      renderer.effect(kind==="grenade"?{id:-1,tick:game.tick,type:"grenadeExplosion",actor:-1,grenade:900000+game.tick,at,radius:profile.radius,hits:[]}
+        :{id:-1,tick:game.tick,type:"artilleryImpact",actor:-1,mission:-1,shell:900000+game.tick,at,radius:profile.radius,hits:[]});
+      const breaks=game.events.flatMap(e=>e.type==="destruction"&&e.change.revision>before&&e.change.breaks?[e.change.breaks]:[]);
+      advanceReview(2);
+      return breaks;
+    },
     // Trench lining (polish D3): set the panels within 1.6 m of x, z to a
     // damage stage, as shellfire would, to look at broken revetments.
     lining:(x:number,z:number,stage:1|2=1)=>{
@@ -3583,6 +3626,7 @@ try {
   // ?scatter=0 leaves out the near-camera ground scatter, for before/after looks and frame times.
   if (params.get("scatter") === "0") renderer.groundScatterOn = false;
   if (params.get("skyLife") === "0") renderer.skyLifeOn = false;
+  if (params.get("botdebug") === "1" && !coopClient) botDebug = new BotDebugView(document.body);
   // The co-op smoke check runs two clients on a software GPU. Keep the normal
   // input, network and HUD frame loop, with GPU submission covered by render review.
   if (coopSmoke || drawingOff) renderer.app.autoRender = false;

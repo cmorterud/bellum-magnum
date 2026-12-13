@@ -157,7 +157,7 @@ const flags = [
 
 export const fortVauxMap: MapDefinition = {
   id: "fort-vaux", name: "Fort Vaux", width: 122, depth: 56, navSpacing: 2.5,
-  defaultTeamSize: 6, scoring: "domination", artillery: false,
+  defaultTeamSize: 6, scoring: "domination", artillery: false, botBrain: "hive",
   fort: { rooms, passages, yard, yardPassage, water, waterHeight: .13, ceilings, approach: {
     service: { x: 0, z: -16 },
     serviceEntry: { blue: { x: serviceRoute[0][0], z: serviceRoute[0][1] }, red: { x: serviceRoute.at(-1)![0], z: serviceRoute.at(-1)![1] } },

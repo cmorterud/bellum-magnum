@@ -1,0 +1,16 @@
+{
+ "map": "zeppelin",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "zeppelin.jpg",
+   "ground": "yxr1kh",
+   "modes": [
+    "default"
+   ],
+   "width": 1799,
+   "height": 529
+  }
+ ]
+}

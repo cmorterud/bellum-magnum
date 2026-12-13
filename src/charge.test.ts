@@ -348,8 +348,9 @@ it("plays a seeded headland battle in which bayonets do not dominate the killing
   // Seed 4: with bots fighting on the approach (src/bot-contact.ts), seed
   // 4242's squads never got the chance to whistle. Since bots fire a loaded
   // rifle and brace against charges (bayonet plan PR 6), seeds 1-3 don't
-  // either; seed 4 does.
-  const g = new Game(new TestCollision(headlandMap), true, 120 * 30, 4, undefined, { map: headlandMap, humanPlayerIds: [] });
+  // either; seed 4 did. Since hive soldiers commit to their posts (PR 518),
+  // seed 4 is the one of 1-8 with no whistle; seed 5 whistles and charges.
+  const g = new Game(new TestCollision(headlandMap), true, 120 * 30, 5, undefined, { map: headlandMap, humanPlayerIds: [] });
   let deaths = 0, melee = 0, charges = 0, whistled = 0;
   while (g.phase === "playing") {
     g.step(botCommand(g, g.players[0]));

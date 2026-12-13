@@ -112,8 +112,9 @@ const layouts: Partial<Record<MapDefinition["id"], (map: LayoutSource) => CtfLay
   "night-raid": ypresLayout,
   verdun: () => verdunLayout,
 };
-// A map can also carry its own layout (MapDefinition.ctfLayout).
-export const ctfLayout = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">): CtfLayout | undefined => layouts[map.id]?.(map) ?? map.ctfLayout;
+// A map can also carry its own layout (MapDefinition.ctfLayout), which wins:
+// a layout patch (src/map-layout-patch.ts) moves a listed map's stands so.
+export const ctfLayout = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">): CtfLayout | undefined => map.ctfLayout ?? layouts[map.id]?.(map);
 // Battlefields laid out for capture the flag alone: their own mode is it.
 // By id, so asking never lays an unbuilt battlefield out (src/lazy-map.ts).
 export const ctfOnlyMaps: ReadonlySet<string> = new Set(["sawmill"]);

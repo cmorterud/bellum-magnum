@@ -87,7 +87,7 @@ export function settleKitBuildings(map: MapDefinition, changes: Change[], apply:
     if (change.stage !== 2) continue;
     const o = state.objects[change.id], a = o?.original.architecture;
     const building = a && map.buildings?.find((b) => b.id === a.building && b.kit);
-    if (!o || !a || !building || a.part === "detail" || a.part === "stair") continue;
+    if (!o || !a || !building || a.part === "detail" || a.part === "stair" || a.fragment) continue;
     addKitRubble(map, building, o.original, changes);
   }
 }

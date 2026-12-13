@@ -1,0 +1,16 @@
+{
+ "map": "headland",
+ "commit": "ec3d8ef",
+ "rendered": "2026-12-13",
+ "images": [
+  {
+   "file": "headland.jpg",
+   "ground": "8ufodb",
+   "modes": [
+    "default"
+   ],
+   "width": 1500,
+   "height": 900
+  }
+ ]
+}
