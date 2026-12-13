@@ -154,6 +154,7 @@ const key = (browser, code, type = "keydown") => browser.evaluate(
   `dispatchEvent(new KeyboardEvent(${JSON.stringify(type)}, { code: ${JSON.stringify(code)}, bubbles: true }))`);
 const press = async (browser, code) => { await key(browser, code); await key(browser, code, "keyup"); };
 const joinRound = browser => browser.evaluate("document.querySelector('#primary').click()");
+const pill = (browser, seat) => browser.evaluate(`document.querySelector('#coop-roster tr[data-seat="${seat}"] .pill')?.textContent`);
 const moved = (from, to) => Math.hypot(from.x - to.x, from.z - to.z);
 
 try {
@@ -202,31 +203,32 @@ try {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
       writeText: async () => { throw new DOMException("Denied", "NotAllowedError"); },
     } });
-    document.querySelector("#coop-copy-invite").click();
+    document.querySelector("#muster-invite").click();
   `);
   await waitFor("the manual copy fallback", () => first.evaluate(`
     (() => {
-      const field = document.querySelector("#coop-invite-url");
+      const field = document.querySelector("#muster-invite-url");
       return !field.hidden && document.activeElement === field &&
         field.selectionStart === 0 && field.selectionEnd === field.value.length;
     })()
   `));
-  const manualInvite = await first.evaluate('document.querySelector("#coop-invite-url").value');
+  const manualInvite = await first.evaluate('document.querySelector("#muster-invite-url").value');
   await first.evaluate(`
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
       writeText: async value => { window.reviewCopiedInvite = value; },
     } });
-    document.querySelector("#coop-copy-invite").click();
+    document.querySelector("#muster-invite").click();
   `);
   await waitFor("copy confirmation", async () =>
-    (await text(first, "#coop-invite-status")) === "Invite link copied.");
-  assert.equal(await first.evaluate('document.querySelector("#coop-invite-url").hidden'), true);
+    (await text(first, "#muster-invite-status")) === "Invite link copied.");
+  assert.equal(await first.evaluate('document.querySelector("#muster-invite-url").hidden'), true);
   const copiedInvite = await first.evaluate("window.reviewCopiedInvite");
   assert.equal(copiedInvite, manualInvite);
   const invite = new URL(copiedInvite);
   assert.equal(invite.origin, frontend);
   assert.equal(invite.pathname, match.pathname);
-  assert.deepEqual([...invite.searchParams], [["coop", room], ["map", mapId], ["side", side]]);
+  // The muster's invite puts the friend straight into the squad.
+  assert.deepEqual([...invite.searchParams], [["coop", room], ["map", mapId], ["side", side], ["join", "1"]]);
   assert.equal(invite.hash, "");
   // Opt the guest into the loopback-only automation hooks after checking the invite.
   invite.searchParams.set("coopReview", "smoke");
@@ -244,12 +246,24 @@ try {
       new URL(await second.evaluate("location.href")).searchParams.get("side") === side &&
       second.evaluate("Boolean(document.querySelector('#primary:not(:disabled)') && window.sectorCoopReview)"), 45_000);
   }
+  // Both pages list both soldiers, not ready, before anyone readies up.
+  await waitFor("both musters to list the squad", async () => {
+    const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
+    return host?.includes("2 of 4") && /Player 1\s*you\s*squad leader/.test(host) &&
+      (await pill(first, 1)) === "not ready" &&
+      /Player 2\s*you/.test(guest ?? "") && (await text(second, "#primary"))?.startsWith("Ready");
+  }, 45_000);
+  assert.equal(await second.evaluate("Boolean(document.querySelector('#coop-next-map'))"), false, "only the squad leader sets the match");
+  assert.equal(await first.evaluate("document.querySelector('#coop-next-map')?.value"), mapId);
   await second.evaluate(`(() => {
     const kit = document.querySelector('#loadout input[name="loadout"][value="marksman"]');
     kit.checked = true;
     kit.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
   await joinRound(second);
+  await waitFor("the host to see the guest ready with their kit", async () => (await pill(first, 1)) === "ready" &&
+    (await first.evaluate(`document.querySelector('#coop-roster tr[data-seat="1"]')?.textContent`))?.includes("Marksman"));
+  await joinRound(first);
   const starting = await waitFor("two players and teammate markers", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
     return host?.seat === 0 && guest?.seat === 1 &&
@@ -430,7 +444,10 @@ try {
   }
   // The third and fourth briefings build (slow on a CI runner) while the two
   // play on, so they can join well inside the round.
-  const extra = dropIn ? Promise.all([openBrowser(waiting[0], "Third", invite), openBrowser(waiting[1], "Fourth", invite)]) : undefined;
+  // Without &join=1 the briefing waits for them to press Deploy, as the test does below.
+  const dropInvite = new URL(invite);
+  dropInvite.searchParams.delete("join");
+  const extra = dropIn ? Promise.all([openBrowser(waiting[0], "Third", dropInvite), openBrowser(waiting[1], "Fourth", dropInvite)]) : undefined;
   extra?.catch(() => {}); // Awaited below; this keeps an early failure from going unhandled.
   await key(first, "KeyW");
   await waitFor("fresh input accepted after the round tick and sequence resets", async () =>
@@ -544,7 +561,8 @@ try {
     });
     // The scoreboard marks the other person apart from the bots' names.
     assert.match(await text(first, "#menu .table .human-soldier .player-tag") ?? "", /Player 2/);
-    assert.equal(await second.evaluate("document.querySelector('#coop-next-map').disabled"), true, "only the squad leader picks the next battle");
+    assert.equal(await second.evaluate("Boolean(document.querySelector('#coop-next-map'))"), false, "only the squad leader picks the next battle");
+    assert.match(await text(second, "#muster-match") ?? "", /Player 1 leads the squad/);
     const pick = (id, value) => first.evaluate(`(() => { const pick = document.querySelector('#${id}'); pick.value = "${value}";
       pick.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await pick("coop-next-map", "night-raid");
@@ -557,7 +575,7 @@ try {
       const urls = await Promise.all([first.evaluate("location.search"), second.evaluate("location.search")]);
       const lobbies = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
       return urls.every(url => url.includes("map=night-raid") && url.includes("mode=ctf")) && lobbies.every(Boolean) &&
-        (await text(second, "#coop-status"))?.includes("Ypres at night") &&
+        (await text(second, "#muster-match"))?.includes("Ypres at night") && (await text(second, "#muster-match"))?.includes("Capture the flag") &&
         await first.evaluate("document.querySelector('#primary:not(:disabled)') !== null") &&
         await second.evaluate("document.querySelector('#primary:not(:disabled)') !== null");
     }, briefingLoad * 2);

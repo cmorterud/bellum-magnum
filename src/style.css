@@ -1631,3 +1631,54 @@ b.behind, span.behind { color: #e0907e; }
 .profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
 .profile-nomask-minimap #minimap { -webkit-mask-image: none; mask-image: none; }
 .profile-no-hud :is(#hud, .battle-sidebar, .kill-notice, #intro) { display: none !important; }
+/* The squad's muster (src/coop/muster.ts): seats on the left, the match on
+   the right, the code, invite and listing above, one status line below. */
+.panel:has(.muster) {width:min(980px,96vw);}
+.muster {box-sizing:border-box;margin:12px 0 16px;padding:14px 16px 12px;background:#121b1acc;border:1px solid #3f524b;border-top:2px solid #c8ba8a;border-radius:4px;text-align:left;}
+.muster-head {display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding-bottom:10px;border-bottom:1px solid #2c3d38;}
+.muster-title h2 {margin:2px 0 0;font:700 26px/1 Cinzel,Georgia,serif;letter-spacing:.14em;text-transform:uppercase;color:#ecd6a2;}
+.muster-code {font-size:14px;color:#aabbb5;}
+.muster-code small {display:block;font-size:11px;color:#7e918a;}
+.muster-share {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
+.muster-share input {width:260px;font-size:12px;}
+.muster-share [role=status] {font-size:12px;color:#aabbb5;}
+.muster-listed {display:flex;align-items:center;gap:6px;flex-basis:100%;font-size:13px;color:#cfdcd6;}
+.muster-listed:has(input:disabled) {color:#7e918a;}
+.muster-body {display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);gap:16px;margin-top:12px;}
+@media(max-width:760px) {.muster-body {grid-template-columns:1fr;}}
+.muster .squad-roster {width:auto;margin:0;padding:0;background:none;border:0;}
+.muster h3 {margin:0 0 8px;font:700 12px/1.2 Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;color:#aabbb5;}
+.muster-table {width:100%;border-collapse:separate;border-spacing:0 4px;font-size:13px;}
+.muster-table thead th {padding:0 8px;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#7e918a;text-align:left;}
+.muster-table td, .muster-table tbody th {padding:7px 8px;background:#1a2725;text-align:left;font-weight:400;color:#cfdcd6;}
+.muster-table tbody tr > :first-child {border-radius:3px 0 0 3px;border-left:3px solid #87bade;}
+.muster-table tbody tr > :last-child {border-radius:0 3px 3px 0;text-align:right;}
+.muster-table tbody th b {color:#87bade;font-weight:700;}
+.muster-table tr.you td, .muster-table tr.you th {background:#203533;}
+.muster-table tr.open td, .muster-table tr.open th {background:transparent;color:#7e918a;border-top:1px dashed #3f524b;border-bottom:1px dashed #3f524b;}
+.muster-table tr.open > :first-child {border-left:3px solid #3f524b;}
+.muster-table .mark {width:14px;color:#ecd6a2;text-align:center;}
+.muster-table .tag {display:inline-block;margin-left:6px;padding:0 5px;border:1px solid #4d625b;border-radius:2px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#aabbb5;}
+.pill {display:inline-block;min-width:76px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:center;}
+.pill.ready {background:#2f6b3c;color:#e3f5df;}
+.pill.choosing {background:#3a3424;color:#ecd6a2;}
+.pill.away {background:#4b2b25;color:#f4b09b;}
+.pill.open {min-width:0;background:none;color:#7e918a;font-weight:400;text-transform:none;letter-spacing:0;}
+.muster-note {margin:6px 0 0;font-size:11px;color:#7e918a;}
+.muster-match {display:flex;flex-direction:column;gap:8px;}
+.muster-preview {aspect-ratio:16/8;border-radius:3px;border:1px solid #3f524b;background:#0d1413 var(--preview) center/cover no-repeat;}
+.muster-fields {display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:13px;}
+.muster-field {display:contents;}
+.muster-field dt {color:#7e918a;font-size:11px;letter-spacing:.08em;text-transform:uppercase;align-self:center;}
+.muster-field dd {margin:0;color:#ecd6a2;}
+.muster-field select {width:100%;}
+.muster-match #coop-next-go {align-self:stretch;}
+.muster-match small {font-size:11px;color:#7e918a;}
+.muster-status {margin:12px 0 0;padding-top:10px;border-top:1px solid #2c3d38;font-size:14px;color:#cfdcd6;}
+.muster #leave-room {margin-top:10px;}
+/* The page header rule (absolute, shadowed) and full-width buttons are the landing's; not here. */
+.muster header.muster-head {position:static;text-shadow:none;justify-content:flex-start;}
+.muster button {width:auto;padding:9px 14px;font-size:12px;letter-spacing:1.4px;}
+.muster-match #coop-next-go {width:100%;}
+.muster small {letter-spacing:0;line-height:1.5;}
+.muster-listed[hidden] {display:none;}

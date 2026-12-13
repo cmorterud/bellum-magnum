@@ -12,7 +12,10 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 21: the squad leader picks the next battlefield after a round ("next"), the
 // rematch message carries it, and lobbies hear who is in the squad ("squad").
 // 22: a co-op room picks its mode (CoopSetup.mode), and snapshots carry capture the flag.
-export const coopProtocol = 22;
+// 23: the squad musters before the first round: players ready up ("ready"),
+// the leader sets the match and lists the squad ("listed"), and the squad and
+// rematch messages carry every seat's kit, readiness, the setup and the listing.
+export const coopProtocol = 23;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -101,7 +104,13 @@ export type RoundInput = Input & { round: number };
 export type Rematch = { type: "rematch"; round: number; kit: Loadout | null };
 // After a round, the squad leader (the player in the lowest seat) picks where
 // the squad fights next: another battlefield, side or bot difficulty.
+// round: 0 before the first round, while the squad musters.
 export type NextBattle = { type: "next"; round: number; setup: CoopSetup };
+// Before the first round: ready (kit) or not (null). The round starts once
+// every player in the squad is ready.
+export type MusterReady = { type: "ready"; kit: Loadout | null };
+// The squad leader lists the squad on the open squads board, or takes it off.
+export type SquadListed = { type: "listed"; listed: boolean };
 /** The squad leader: the player in the lowest seat with someone in it. */
 export const squadLeader = (seated: Presence) => coopSeats.find(seat => seated[seat]);
 // One entry per seat (coopSeats).
@@ -257,9 +266,12 @@ export type RoomMessage =
       server?: RoomStats }
   // seated: the seats with a player in the room, connected or not.
   // setup: where the next round fights, as the squad leader last chose it.
-  | { type: "rematch"; round: number; ready: Presence; connected: Presence; seated: Presence; kit: Loadout | null; setup: CoopSetup }
-  // To players waiting for the first round: who is in the squad so far.
-  | { type: "squad"; seated: Presence }
+  // kits: each seat's kit (null where empty); listed: on the open squads board.
+  | { type: "rematch"; round: number; ready: Presence; connected: Presence; seated: Presence; kit: Loadout | null; setup: CoopSetup;
+      kits: (Loadout | null)[]; listed: boolean }
+  // To players mustering for the first round: who is in, their kits and readiness, the match and the listing.
+  // away: a seat held for a player whose page is reloading.
+  | { type: "squad"; seated: Presence; ready: Presence; kits: (Loadout | null)[]; setup: CoopSetup; listed: boolean; away?: Presence }
   // setup: the room fights there, on that side; the client opens that briefing instead.
   | { type: "error"; message: string; setup?: CoopSetup };
 
@@ -332,7 +344,7 @@ function readSetup(value: unknown): CoopSetup | undefined {
   if (!isCoopMap(setup.map)) return;
   return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty), readCoopMode(setup.mode));
 }
-export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | { type: "leave" } | { type: "start" } | undefined {
+export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | MusterReady | SquadListed | { type: "leave" } | { type: "start" } | undefined {
   if (typeof data !== "string" || data.length > 2048) return;
   let value: unknown;
   try { value = JSON.parse(data); } catch { return; }
@@ -343,7 +355,10 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
       (value.kit === null || typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))) {
     return { type: "rematch", round: value.round, kit: value.kit as Loadout | null };
   }
-  if (value.type === "next" && roundNumber(value.round) && record(value.setup)) {
+  if (value.type === "ready" && (value.kit === null || typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout)))
+    return { type: "ready", kit: value.kit as Loadout | null };
+  if (value.type === "listed" && typeof value.listed === "boolean") return { type: "listed", listed: value.listed };
+  if (value.type === "next" && (value.round === 0 || roundNumber(value.round)) && record(value.setup)) {
     const setup = readSetup(value.setup);
     return setup && { type: "next", round: value.round, setup };
   }

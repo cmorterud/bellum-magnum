@@ -78,8 +78,8 @@ type Callbacks = {
   waiting(seat: Seat): void;
   state(packet: StatePacket, newRound: boolean): void;
   rematch(packet: Extract<RoomMessage, { type: "rematch" }>): void;
-  // Waiting for the first round: who is in the squad so far.
-  squad?(seated: Presence): void;
+  // Mustering for the first round: who is in, their kits and readiness, the match.
+  squad?(packet: Extract<RoomMessage, { type: "squad" }>): void;
   // A snapshot's new events as it arrives, before the playout delay shows
   // it: for feedback that belongs to the moment the server decided (a hit
   // marker), not to the world the screen is drawing.
@@ -141,6 +141,8 @@ export class CoopClient {
   private sentAt = new Map<number, number>();
   private latencyMs?: number;
   private ended = false;
+  // In the squad's muster before the first round, on this connection.
+  private mustering = false;
   private closed = false;
   /** The player's own shots, shown at the trigger (src/coop/fire-prediction.ts). */
   readonly fire = new FirePrediction();
@@ -170,6 +172,7 @@ export class CoopClient {
 
   private connect() {
     const resume = this.token;
+    this.mustering = false;
     // Built before the socket opens, so the open handler only sends: the
     // room gives a new connection a bounded time to say who it is.
     const join = JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(this.map), kit: this.kit,
@@ -209,11 +212,23 @@ export class CoopClient {
           this.callbacks.restarted?.(wasPlaying);
           if (!wasPlaying) this.callbacks.waiting(packet.seat);
         }
-        if (!resume) this.callbacks.waiting(packet.seat);
+        if (!resume) {
+          // Kept from the start, so a reload while the squad musters comes back to this seat.
+          this.saveToken(packet.token);
+          this.mustering = true;
+          this.callbacks.waiting(packet.seat);
+        }
       } else if (packet.type === "state" && this.seat !== undefined) {
         this.receiveState(socket, packet, typeof data === "string" ? data.length : 0, parseMs);
-      } else if (packet.type === "squad") {
-        this.callbacks.squad?.(packet.seated);
+      } else if (packet.type === "squad" && this.seat !== undefined && this.round === 0) {
+        // Back in a held seat after a reload: the squad is still mustering.
+        if (!this.mustering) {
+          clearTimeout(this.socketTimer);
+          this.retryUntil = undefined;
+          this.mustering = true;
+          this.callbacks.waiting(this.seat);
+        }
+        this.callbacks.squad?.(packet);
       } else if (packet.type === "rematch" && this.seat !== undefined &&
           (packet.round === this.round && this.ended || this.round === 0 && resume)) {
         // A page that rebuilt for the squad's next battlefield rejoins the
@@ -404,8 +419,24 @@ export class CoopClient {
 
   /** The squad leader's pick of where the next round fights. */
   next(setup: CoopSetup) {
-    if (!this.ended || !this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    if (!this.canMuster() && (!this.ended || !this.ready) || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
     this.socket.send(JSON.stringify({ type: "next", round: this.round, setup }));
+    return true;
+  }
+
+  private canMuster() { return this.mustering && this.round === 0 && !this.ended; }
+
+  /** Before the first round: ready with this kit, or not (null). */
+  readyUp(kit: Loadout | null) {
+    if (!this.canMuster() || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "ready", kit }));
+    return true;
+  }
+
+  /** The squad leader lists the squad on the open squads board, or takes it off. */
+  list(listed: boolean) {
+    if (this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "listed", listed }));
     return true;
   }
 
