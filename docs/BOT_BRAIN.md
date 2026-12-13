@@ -68,7 +68,7 @@ A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on 
 | --- | --- | --- | --- |
 | A new report reaches the side's picture after (`linkDelayTicks`) | 3 s | 0.5 s | at once |
 | The picture keeps an enemy nobody has seen since for (`pictureMemoryTicks`) | 10 s | 20 s | 30 s |
-| Every drain on a soldier's nerve is multiplied by (`nerve`) | 1.3 | 1 | 0.75 |
+| Every drain on a soldier's nerve is multiplied by (`nerve`) | 1.15 | 1 | 0.75 |
 
 Until a report arrives the commander and the tactical map do not count that enemy; the soldier who saw him fights him as before. An enemy the side already tracks is moved by each fresh sighting at once, so the delay is paid once per contact, not on every look. `npm run scorecard -- --ladder-brain hive` plays the level ladder with both sides on the hive brain (workflow input `ladder_brain: hive`).
 

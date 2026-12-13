@@ -751,7 +751,7 @@ export const difficultyProfiles: Record<Difficulty, {
   reaction: number; aim: number; grenadeGapTicks: number; squadMemoryTicks: number; overwatch: boolean; hearingRange: number;
   linkDelayTicks: number; pictureMemoryTicks: number; nerve: number;
 }> = {
-  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300, nerve: 1.3 },
+  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300, nerve: 1.15 },
   regular: { reaction: 1, aim: 1, grenadeGapTicks: 240, squadMemoryTicks: 150, overwatch: true, hearingRange: 15, linkDelayTicks: 15, pictureMemoryTicks: 600, nerve: 1 },
   veteran: { reaction: 0.75, aim: 0.8, grenadeGapTicks: 150, squadMemoryTicks: 240, overwatch: true, hearingRange: 20, linkDelayTicks: 0, pictureMemoryTicks: 900, nerve: 0.75 },
 };
