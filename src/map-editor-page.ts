@@ -15,7 +15,7 @@ import { dominationRules } from "./domination";
 import { mapWork, prepareMap } from "./lazy-map";
 import { playArea, type MapDefinition } from "./map";
 import {
-  addItem, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy,
+  addItem, editorDraftKey, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy,
   type AddTool, type Edit, type EditorItem, type Team,
 } from "./map-editor-model";
 import { groundStamp, overheadFrame } from "./map-guide-data";
@@ -60,6 +60,7 @@ root.innerHTML = `
   <span class="me-status" id="me-status" role="status"></span>
   <button type="button" id="me-undo" title="Undo (Ctrl+Z)">Undo</button>
   <button type="button" id="me-reset">Reset to committed</button>
+  <button type="button" id="me-playtest" title="Opens the game on this draft with bots, in a new tab">Playtest</button>
   <button type="button" id="me-export">Export file</button>
   <button type="button" id="me-submit" class="me-primary">${local ? "Save to checkout" : "Submit for review"}</button>
 </header>
@@ -107,7 +108,6 @@ let selected: { list: string; key: string } | undefined;
 let tool: "select" | AddTool = "select", side: Team = "blue";
 let undo: Partial<Record<PatchMode, ModePatch>>[] = [];
 let token = 0;
-const storeKey = (id: string) => `map-editor:${id}`;
 const committed = (id: string, m: PatchMode): ModePatch => structuredClone(layoutPatches[id as MapDefinition["id"]]?.modes[m] ?? {});
 const draft = () => drafts[mode] ?? {};
 
@@ -121,7 +121,7 @@ async function choose(next: MapDefinition, wanted?: PatchMode) {
   if (mine !== token) return;
   bases = battleModes(next, {}).map((m) => ({ mode: patchMode(m.map), map: m.map }));
   let saved: Partial<Record<PatchMode, ModePatch>> | undefined;
-  try { saved = JSON.parse(localStorage.getItem(storeKey(next.id)) ?? "null")?.modes; } catch { saved = undefined; }
+  try { saved = JSON.parse(localStorage.getItem(editorDraftKey(next.id)) ?? "null")?.modes; } catch { saved = undefined; }
   drafts = Object.fromEntries(bases.map((b) => [b.mode, saved?.[b.mode] ?? committed(next.id, b.mode)]));
   undo = [];
   $<HTMLSelectElement>("#me-mode").innerHTML = bases.map((b) => `<option value="${b.mode}">${modeName[b.mode]}</option>`).join("");
@@ -220,7 +220,7 @@ function apply(edit: Edit, select?: (items: EditorItem[]) => EditorItem | undefi
   return true;
 }
 function save() {
-  try { localStorage.setItem(storeKey(field.id), JSON.stringify({ modes: drafts })); } catch { /* private browsing: the draft lives until the tab closes */ }
+  try { localStorage.setItem(editorDraftKey(field.id), JSON.stringify({ modes: drafts })); } catch { /* private browsing: the draft lives until the tab closes */ }
 }
 function refresh() {
   const result = laidOut(base!, draft());
@@ -507,6 +507,15 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $("#me-export").addEventListener("click", download);
+// The game reads the draft this page keeps in the browser (main.ts ?draft).
+$("#me-playtest").addEventListener("click", () => {
+  save();
+  const q = new URLSearchParams({ map: field.id });
+  if (mode === "ctf") q.set("mode", "ctf");
+  if (mode === "domination" && field.offensive) q.set("mode", "domination");
+  q.set("draft", "1");
+  window.open(`${publicAsset("")}?${q}`, "_blank", "noopener");
+});
 $("#me-submit").addEventListener("click", async () => {
   if (local) {
     const r = await fetch("/__map-layout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ map: field.id, text: fileText() }) }).catch(() => undefined);

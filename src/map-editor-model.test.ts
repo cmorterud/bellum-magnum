@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { battleModes } from "./battlefields";
 import { ctfLayout } from "./ctf";
 import type { MapDefinition } from "./map";
-import { addItem, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy, type EditorItem } from "./map-editor-model";
-import { applyModePatch, type ModePatch } from "./map-layout-patch";
+import { addItem, editorDraft, editorDraftKey, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy, type EditorItem } from "./map-editor-model";
+import { applyModePatch, withLayoutPatch, type ModePatch } from "./map-layout-patch";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -96,5 +96,18 @@ describe("map editor model", () => {
     expect(Object.keys(file.modes)).toEqual(["ctf"]);
     expect(JSON.parse(layoutText(file))).toEqual(file);
     expect(layoutText(file).endsWith("}\n")).toBe(true);
+  });
+});
+
+describe("editor drafts for a playtest", () => {
+  it("reads this browser's draft as a patch the game lays on, and nothing when there is none or it is broken", () => {
+    const draft = ok(addItem(railhead, {}, "flag", 3, 3));
+    const store = new Map([[editorDraftKey("railhead"), JSON.stringify({ modes: { domination: draft } })], [editorDraftKey("sawmill"), "{oops"]]);
+    const storage = { getItem: (k: string) => store.get(k) ?? null };
+    const patches = editorDraft("railhead", storage)!;
+    expect(withLayoutPatch(railhead, patches).sectors.map((s) => s.id)).toContain("D");
+    expect(editorDraft("sawmill", storage)).toBeUndefined();
+    expect(editorDraft("verdun", storage)).toBeUndefined();
+    expect(editorDraft("verdun", undefined)).toBeUndefined();
   });
 });

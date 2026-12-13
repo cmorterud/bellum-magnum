@@ -263,3 +263,14 @@ export function setPhase(base: MapDefinition, draft: ModePatch, flag: string, ph
   d.phases = phases;
   return checked(base, d);
 }
+
+// Where the editor keeps a map's drafts in this browser, and the game reads
+// them for a playtest (main.ts ?draft).
+export const editorDraftKey = (id: string) => `map-editor:${id}`;
+/** This browser's editor drafts for a battlefield, as patches the game lays on (undefined when there are none). */
+export function editorDraft(id: MapDefinition["id"], storage: Pick<Storage, "getItem"> | undefined): Partial<Record<MapDefinition["id"], LayoutPatch>> | undefined {
+  try {
+    const modes = JSON.parse(storage?.getItem(editorDraftKey(id)) ?? "null")?.modes as Partial<Record<PatchMode, ModePatch>> | undefined;
+    return modes ? { [id]: layoutFile(id, modes) } : undefined;
+  } catch { return undefined; }
+}
