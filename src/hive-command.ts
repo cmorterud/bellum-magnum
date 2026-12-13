@@ -191,6 +191,12 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     const committed = !!main && g.tick - board.mainSince < commandRules.commitTicks;
     if (!main || (!committed && cost(best) + commandRules.switchMargin < cost(main))) main = best;
   } else main = undefined;
+  // A storm under way stays the main effort while its flag stands, though
+  // the defence knock out a flag already taken meanwhile: at Nimy a
+  // counterattack on one flag behind the storm called it off twice in one
+  // phase, and its gathering began again from nothing each time (2026-12-13).
+  const storming = board.storm && board.storm.flag !== board.main ? undefined : targets.find((f) => f.i === board.storm?.flag);
+  if (storming) main = storming;
   if (main && main.i !== board.main) board.mainSince = g.tick;
   board.main = main?.i ?? -1;
   const others = targets.filter((f) => f !== main).sort((a, b) => dist(middle, a.s) - dist(middle, b.s) || a.i - b.i);
@@ -200,7 +206,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   // An attack down to the phase's last standing flag storms it with every
   // squad it has (src/hive-storm.ts): no reserve is kept back then.
   const attacker = !!g.offensive && g.offensive.attacker === team;
-  const keep = attacker && main && targets.length === 1 && flags.length > 1 ? main : undefined;
+  const keep = attacker && main && flags.length > 1 && (targets.length === 1 || main === storming) ? main : undefined;
   if (main && !keep && units.length >= 4 && ownedFlags.length && free().length >= 3) {
     const post = ownedFlags.reduce((a, b) => (dist(b.s, main!.s) < dist(a.s, main!.s) ? b : a));
     // The squad nearest that flag and farthest from the fight.
@@ -239,7 +245,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     // whole front is pressed at once.
     const attacking = !!g.offensive && g.offensive.attacker === team;
     const far = others.filter((f) => dist(f.s, main!.s) > commandRules.broadFront);
-    const broad = attacking && far.length > 0;
+    const broad = attacking && far.length > 0 && !keep;
     for (const u of free()) {
       if (!broad) { give(u, "assault", main.i); continue; }
       const to = far.reduce((a, b) => (dist(u.at, b.s) < dist(u.at, a.s) || (dist(u.at, b.s) === dist(u.at, a.s) && b.i < a.i) ? b : a));
