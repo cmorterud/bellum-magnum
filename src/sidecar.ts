@@ -188,9 +188,10 @@ function outline(x: number, z: number, yaw: number) {
 }
 function obstructed(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number) {
   for (const p of outline(x, z, yaw)) {
-    const ground = heightAt(g.map, p.x, p.z, y);
-    // A bank or wall too high to roll up.
-    if (ground - y > 0.45) return true;
+    // A ledge too high to roll up: a deck or slab standing well proud of
+    // the turf there (slopes are the pitch's business, not this).
+    const top = heightAt(g.map, p.x, p.z, y), turf = groundHeight(p.x, p.z, g.map);
+    if (top - turf > 0.5 && top - y > 0.5) return true;
     if (bodyBlocked(p.x, p.z, y + sidecarRules.clearance, 0.12, g.map, 1.1)) return true;
   }
   for (const o of g.sidecars.list) if (o !== self && Math.hypot(o.x - x, o.z - z) < 2.3) return true;
@@ -321,6 +322,10 @@ export function sidecarInteraction(g: Game, p: Soldier, pressed: boolean): boole
   if (p.sidecar !== undefined) { leave(g, p); return true; }
   const near = nearbySidecar(g, p);
   if (!near) return false;
+  // A bot sent to a seat takes that one if it's free (src/bot-sidecar.ts).
+  const ordered = g.ctf?.roles[p.id];
+  if (ordered?.kind === "ride" && ordered.bike === near.bike.id && ordered.seat && near.bike.seats[ordered.seat] === undefined &&
+      seatsFor(g, near.bike, p).includes(ordered.seat)) near.seat = ordered.seat;
   const taken = near.bike.seats[near.seat];
   if (taken !== undefined) {
     const bot = g.players[taken], other = seatsFor(g, near.bike, bot)[0];

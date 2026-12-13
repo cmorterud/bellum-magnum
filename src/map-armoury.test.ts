@@ -67,7 +67,7 @@ test("Sawmill Valley issues no Marksman kit: its scoped rifles lie at the hides"
   expect(issuedKits(sawmillMap, "french")).not.toContain("marksman");
   expect(issuedKits(sawmillMap, "german")).not.toContain("marksman");
   expect(sawmillMap.weaponPickups).toHaveLength(2);
-  expect(sawmillMap.nests).toHaveLength(1);
+  expect(sawmillMap.nests).toHaveLength(2);
 });
 
 test("Sawmill Valley bots climb to their hide for the scoped rifle and man the mill bridge nest", () => {

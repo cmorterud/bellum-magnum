@@ -22,6 +22,7 @@ import { freshArtilleryAudit } from "./artillery-audit";
 import { antiTankBotAim, antiTankHunt, blockAntiTankHunt } from "./anti-tank";
 import { emplacementBotCommand } from "./bot-emplacement";
 import { nestBotCommand } from "./bot-nest";
+import { sidecarBotCommand } from "./bot-sidecar";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { respectTarget } from "./bot-engage";
@@ -3783,8 +3784,10 @@ function pickBotCommand(g: Game, p: Soldier): Command {
   if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
     return fieldGunBotCommand(g, p, { ...idle(), yaw: p.yaw, pitch: p.pitch, crouch: true });
   // A bot wedged where its route can't leave from steps off (src/bot-unstick.ts).
-  return stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p) ??
-    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p))))))));
+  // On a motorcycle nobody stops to drag a comrade or dress a wound (src/bot-sidecar.ts).
+  const riding = p.sidecar !== undefined;
+  return (riding ? undefined : stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p)) ??
+    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,sidecarBotCommand(g,p,nestBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p)))))))));
 }
 // In the canal a bot neither fights nor takes cover: it swims on along its
 // route, or for the nearest landing steps, and climbs out (src/swimming.ts).
