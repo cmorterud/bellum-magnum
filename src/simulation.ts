@@ -21,6 +21,7 @@ import { reloadCue, switchPose, switchRules, updateAimMotion } from "./weapon-ha
 import { freshArtilleryAudit } from "./artillery-audit";
 import { antiTankBotAim, antiTankHunt, blockAntiTankHunt } from "./anti-tank";
 import { emplacementBotCommand } from "./bot-emplacement";
+import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { respectTarget } from "./bot-engage";
 import { holdStance, holdsUnderContact } from "./bot-contact";
@@ -3737,9 +3738,12 @@ export function botCommand(g: Game, p: Soldier): Command {
 // dresses the wound.
 function pickBotCommand(g: Game, p: Soldier): Command {
   if (p.downed) return downedBotCommand(chooseBotCommand(g, p));
+  // At a field gun's sights the layer does nothing else (src/bot-field-gun.ts).
+  if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
+    return fieldGunBotCommand(g, p, { ...idle(), yaw: p.yaw, pitch: p.pitch, crouch: true });
   // A bot wedged where its route can't leave from steps off (src/bot-unstick.ts).
   return stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ?? rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ?? dressBotCommand(g, p) ??
-    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,mortarBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p))))));
+    unstick(g, p, columnBotCommand(g,p,zeroHourBotCommand(g,p,fieldGunBotCommand(g,p,mortarBotCommand(g,p,emplacementBotCommand(g,p,chooseBotCommand(g,p)))))));
 }
 // In the canal a bot neither fights nor takes cover: it swims on along its
 // route, or for the nearest landing steps, and climbs out (src/swimming.ts).
@@ -3794,7 +3798,8 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   const ctfRaid = ctfGoal(g, p), hunt = ctfRaid ? undefined : antiTankHunt(g, p);
   // Some attackers on the Nimy bank make for the swing bridge's gear.
-  const raid = ctfRaid ?? hunt ?? swingWinchGoal(g, p);
+  // Riflemen called up to crew a field gun walk to its seat.
+  const raid = ctfRaid ?? hunt ?? fieldGunPost(g, p) ?? swingWinchGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;

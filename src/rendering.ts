@@ -5,7 +5,7 @@ import { emplacementRules, emplacementView, mountedGun, type Emplacement, type P
 import { mortarAim, mortarSpread, mortarTargetBlocked, tubeElevation } from "./mortar";
 import { isMortarWeapon } from "./mortar-stats";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "./field-gun-geometry";
-import { fieldGunModelOf, fieldGunRules, type FieldGunModel } from "./field-gun-stats";
+import { fieldGunFor, fieldGunModelOf, fieldGunRules, type FieldGunModel } from "./field-gun-stats";
 import { TankView } from "./tank-render";
 import { crewTank, tankCamera } from "./tanks";
 import {handlingPath,handlingWrist} from "./handling-pose";
@@ -1819,71 +1819,16 @@ export class Renderer implements CollisionWorld {
       );
       if (b.kind === "gun") {
         solid.render!.enabled = false;
-        const primitive = (
-          name: string,
-          type: "cylinder" | "box",
-          x: number,
-          y: number,
-          z: number,
-          w: number,
-          height: number,
-          d: number,
-          tint: string,
-        ) => {
-          const e = this.cube(name, x, y, z, w, height, d, tint, false, root);
-          e.render!.type = type;
-          return e;
-        };
-        for (const dz of [-0.72, 0.72]) {
-          const wheel = primitive(
-            "gun wheel",
-            "cylinder",
-            b.x + 0.4,
-            base + 0.52,
-            b.z + dz,
-            1.05,
-            0.16,
-            1.05,
-            "#554b3c",
-          );
-          wheel.setLocalEulerAngles(90, 0, 0);
-          this.cube(
-            "gun trail",
-            b.x + 0.65,
-            base + 0.2,
-            b.z + dz * 0.5,
-            1.8,
-            0.16,
-            0.14,
-            "#4b5142",
-            false,
-            root,
-          );
-        }
-        const barrel = primitive(
-          "abandoned gun barrel",
-          "cylinder",
-          b.x - 0.35,
-          base + h * 0.78,
-          b.z,
-          0.22,
-          2.9,
-          0.22,
-          "#37433d",
-        );
-        barrel.setLocalEulerAngles(0, 0, 94);
-        this.cube(
-          "gun shield",
-          b.x - 0.3,
-          base + h * 0.52,
-          b.z,
-          0.12,
-          h * 0.78,
-          1.55,
-          "#4a5547",
-          false,
-          root,
-        );
+        // A gun knocked out in an earlier fight: the same field gun the
+        // crews man (src/field-guns.ts), lying over in its pit, laid on the
+        // far side's line and left there.
+        const side = b.x > 0 ? "red" : "blue";
+        const wreck = this.buildFieldGun("abandoned field gun", fieldGunFor(factionFor(this.map, side)));
+        root.addChild(wreck.root);
+        wreck.root.setPosition(b.x + 0.4, base - 0.12, b.z);
+        wreck.root.setEulerAngles(-6, side === "red" ? 90 : -90, 14);
+        wreck.barrel.setLocalEulerAngles(-5, 0, 0);
+        wreck.yaw.setLocalEulerAngles(0, -11, 0);
       } else if (b.kind !== "rubble") {
         const alongX = b.w > b.d;
         const rows = Math.min(

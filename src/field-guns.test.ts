@@ -212,4 +212,20 @@ describe("field guns", () => {
     expect(gun.field.downUntil).toBeUndefined();
     expect(gun.hp).toBe(fieldGunRules.durability);
   });
+
+  it("is crewed by a rifleman bot who lays it on an enemy tank and knocks it out", () => {
+    const g = new Game(new TestCollision(ypresMap), true, 30 * 600, 7, undefined, { map: ypresMap, teamSize: 16, ambientArtillery: false, tanks: true, zeroHour: false });
+    g.artillery.enabled = false;
+    const gun = [...fieldGuns(g)].find(f => f.team === "blue")!;
+    g.tanks.list.length = 0;
+    const tank = deployTank(g, "red", toWorld({ x: gun.at.x, z: gun.at.z, yaw: gun.baseYaw }, 70, 8), gun.baseYaw + Math.PI / 2);
+    tank.state = "stalled";
+    tank.until = Infinity;
+    const events: Event[] = [];
+    for (let i = 0; i < 30 * 40 && (tank.state as string) !== "wreck"; i++) { g.step(idle()); events.push(...g.events); }
+    expect(gun.operator).toBeDefined();
+    expect(g.players[gun.operator!].loadout).toBe("rifleman");
+    expect(events.some(e => e.type === "fieldGun" && e.phase === "fire" && e.shell === "ap")).toBe(true);
+    expect(tank.state).toBe("wreck");
+  });
 });

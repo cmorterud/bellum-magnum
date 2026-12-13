@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
+import { fieldGunPost } from "./bot-field-gun";
 import { flagPosition } from "./ctf";
 import { dist } from "./map";
 import { Game, TestCollision, botCommand, firingPosition, idle, prepareNavigation } from "./simulation";
@@ -63,6 +64,9 @@ export const botProgressCases = battlefields.filter((map) => !skipped.has(map.id
 // flag they guard. Anyone else still at the spawn is stranded.
 function atPost(g: Game, p: Game["players"][number]) {
   if (p.mountedGun !== undefined || p.mode === "Laying mortar" || p.mode === "Siting gun" || p.mode === "Setting up gun") return true;
+  // Called up to crew a field gun (src/bot-field-gun.ts): the guns are dug in
+  // just behind each side's line, a few metres from where it spawns.
+  if (fieldGunPost(g, p)) return true;
   // Gone to ground under shellfire, as a soldier should: zero hour's barrage
   // or any later fire mission (a German at Ypres who had walked ten metres
   // to a shelter bay when the check came was called stranded, 2026-12-10).
@@ -160,6 +164,7 @@ export function botProgressShard(shard: number, count: number) {
             : c.map.offensive?.zeroHour?.creep ? botProgressRules.creepSeconds : botProgressRules.seconds)
           : c.map.layoutWiden ? botProgressRules.ypresCtfSeconds : botProgressRules.ctfSeconds;
         let { stranded, captures, takes } = battle(c.map, seconds);
+        if (stranded.length) console.log(stranded.join("\n"));
         expect(stranded, `${c.name}: soldiers still within ${botProgressRules.leave} m of their spawn after ${botProgressRules.within} s`).toEqual([]);
         // No flag in the window: the second seed says whether the mode has
         // stalled or the first battle was the odd one out.
