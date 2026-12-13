@@ -1,34 +1,39 @@
 import { updateCrouch } from "../crouch";
 import { supportHeight } from "../map";
+import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
-import { advanceSoldierStride, fallStep, hopStep, type Command, type Game, type Soldier } from "../simulation";
+import { advanceSoldierStride, canJump, fallStep, hopStep, mantleStep, startClimb, startHop, type Command, type Game, type Soldier } from "../simulation";
 
 /** What a walking step needs from the game; the client's copy and the room's both have it. */
 export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> & Partial<Pick<Game, "tanks">>;
 
 /**
  * Whether a soldier's next steps follow from its inputs alone. Riding in a
- * tank, down and crawling, tending a comrade, climbing or lunging, the
- * server's pose is drawn as it comes instead. A hop or a fall under way is
- * walked: its arc is the same sum on both sides (hopStep, fallStep), and
- * drawing the server's copy there pulled the soldier back a round trip each
- * time they dropped into a trench or crater.
+ * tank, down and crawling, tending a comrade or lunging, the server's pose is
+ * drawn as it comes instead. Jumps, climbs and falls are walked: each is the
+ * same sum on both sides (canJump, startClimb, startHop, mantleStep, hopStep,
+ * fallStep in src/simulation.ts), and drawing the server's copy there held
+ * the soldier back a round trip at every jump.
  */
 export const walkingFreely = (p: Soldier) =>
-  p.hp > 0 && !p.mantle && !p.melee && p.mountedGun === undefined &&
+  p.hp > 0 && !p.melee && p.mountedGun === undefined &&
   p.tank === undefined && !p.downed && !p.tending;
 
 /**
- * One input's walking step, as the server's tick takes it: the stance first
- * (crouch and prone, src/crouch.ts), then the stride, then the ground under
- * it: a hop or fall under way flies on, a step off an edge starts a fall.
- * Returns false, and moves nothing, for an input that starts a climb, a hop
- * or a bayonet lunge, whose start only the server knows.
+ * One input's step, as the server's tick takes it: the stance first (crouch
+ * and prone, src/crouch.ts), then a jump press starts a climb where a route
+ * fits or else a hop; a climb goes on along its path; otherwise the stride,
+ * then the ground under it: a hop flies on, a step off an edge starts a
+ * fall. Returns false, and moves nothing, for an input that starts a bayonet
+ * lunge, whose path only the server knows.
  */
 export function walkStep(movement: Movement, p: Soldier, command: Command) {
-  if (command.mantle || command.melee) return false;
+  if (command.melee) return false;
   movement.tick++;
   updateCrouch({ tick: movement.tick, map: movement.map, collision: movement.collision, emit() {} } as unknown as Game, p, command);
+  // The server takes no jump in the canal (src/simulation.ts step).
+  if (canJump(movement, p, command) && !swimming(movement.map, p) && !startClimb(movement, p, command)) startHop(movement, p);
+  if (p.mantle) { mantleStep(movement, p, command); return true; }
   advanceSoldierStride(movement, p, command);
   if (movement.tanks) keepClearOfTanks(movement as Game, p);
   if (p.hop) { hopStep(movement, p); return true; }
