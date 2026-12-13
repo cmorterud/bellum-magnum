@@ -11,7 +11,8 @@ import {
 } from "./map";
 import { dominationRules, flagContains } from "./domination";
 import { angleDelta, turnToward } from "./awareness";
-import { buildingUnsafe, squadAnchor, squadContact, squadFeatures } from "./squads";
+import { buildingUnsafe, squadAnchor, squadContact, squadFeatures, squadOf } from "./squads";
+import { storming } from "./hive-storm";
 import { villageRoad } from "./ground-surface";
 import { botSmokeAvailable, smokeRules } from "./smoke";
 import type { Command, Game, Soldier, V3 } from "./simulation";
@@ -257,7 +258,10 @@ export function planVillageMove(
     const capture =
       p.weapon !== "machineGun" &&
       (flag.owner !== p.team || flag.contested) &&
-      reserved.filter((q) => q.villagePlan!.capture).length < (holdingIn ? 1 : flag.contested && !g.ctf ? 2 : 3);
+      // Every soldier of a storm that has gone makes for the flag itself
+      // (src/hive-storm.ts); otherwise a few take it under the rest's fire.
+      (storming(g, p, squadOf(g, p)) ||
+        reserved.filter((q) => q.villagePlan!.capture).length < (holdingIn ? 1 : flag.contested && !g.ctf ? 2 : 3));
     const manorPost = !!g.map.buildings && !g.map.sky && !capture && p.teamIndex%11===4;
     const tactics = !!g.tactics && squadFeatures.windows;
     // Threat direction for window choice: a squad sighting, or the enemy side.

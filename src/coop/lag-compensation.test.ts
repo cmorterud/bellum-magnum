@@ -27,8 +27,14 @@ async function setUp() {
     for (yaw = 0; yaw < Math.PI * 2 && !found; yaw += Math.PI / 8) {
       const ahead = (d: number, side: number): V3 => ({ x: eye.x + Math.sin(yaw) * d + Math.cos(yaw) * side, y: eye.y - .5,
         z: eye.z - Math.cos(yaw) * d + Math.sin(yaw) * side });
+      // Clear to the bot's chest all along his run, on ground level with the
+      // guest's (not up on a parapet above a guest in a trench).
+      const level = (at: V3) => g.collision.ray({ ...at, y: guest.y + 1.5 }, { ...at, y: guest.y + .3 }) === 1 &&
+        g.collision.ray({ ...at, y: guest.y + .3 }, { ...at, y: guest.y - .3 }) < 1;
+      const chest = (side: number): V3 => ({ ...ahead(range, side), y: guest.y + 1.2 });
       found = [-2, -1, 0, 1, 2].every(side => g.collision.ray(eye, ahead(range + 1, side)) === 1 &&
-        g.collision.ray(ahead(range, side), { ...ahead(range, side), y: eye.y - 2.5 }) < 1);
+        g.collision.ray(eye, chest(side)) === 1 &&
+        level(ahead(range, side)));
     }
     if (found) { yaw -= Math.PI / 8; break; }
   }

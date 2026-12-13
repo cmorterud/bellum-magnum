@@ -24,6 +24,7 @@ import { beliefWeight, type SidePicture } from "./hive-picture";
 import type { Game, Soldier, Team } from "./simulation";
 import type { Squad } from "./squads";
 import { flankUnderWay, leadSection } from "./hive-section";
+import { planStorm, type Storm } from "./hive-storm";
 
 export const commandRules = {
   // Strength within this of a flag bears on it.
@@ -74,6 +75,8 @@ export interface IntentBoard {
   mainSince: number;
   missions: Record<number, Mission>;
   plannedAt: number;
+  // The storm of the phase's last standing flag (src/hive-storm.ts).
+  storm?: Storm;
 }
 export const createBoard = (): IntentBoard => ({ main: -1, mainSince: 0, missions: {}, plannedAt: -1 });
 
@@ -113,6 +116,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   const keeping = defending;
   if (!keeping && flags.every((f) => f.owned)) {
     board.missions = {};
+    board.storm = undefined;
     board.main = -1;
     return false;
   }
@@ -193,7 +197,11 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   // 4 (decided before the rest is spent). A reserve, when there are squads to spare.
   let reserve: (typeof units)[number] | undefined;
   const ownedFlags = flags.filter((f) => f.owned);
-  if (main && units.length >= 4 && ownedFlags.length && free().length >= 3) {
+  // An attack down to the phase's last standing flag storms it with every
+  // squad it has (src/hive-storm.ts): no reserve is kept back then.
+  const attacker = !!g.offensive && g.offensive.attacker === team;
+  const keep = attacker && main && targets.length === 1 && flags.length > 1 ? main : undefined;
+  if (main && !keep && units.length >= 4 && ownedFlags.length && free().length >= 3) {
     const post = ownedFlags.reduce((a, b) => (dist(b.s, main!.s) < dist(a.s, main!.s) ? b : a));
     // The squad nearest that flag and farthest from the fight.
     // The squad that was the reserve stays the reserve; otherwise the squad
@@ -250,6 +258,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     if (massed) u.s.assault ??= g.tick;
     else u.s.assault = null;
   }
+  planStorm(g, team, board, keep?.i ?? -1, keep?.foe ?? 0, units, missions);
   // Each squad's leader turns its mission into a drill (src/hive-section.ts).
   for (const u of units) if (u.n) leadSection(g, u.s, missions[u.s.id], u.at);
   board.missions = missions;

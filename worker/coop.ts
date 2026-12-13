@@ -29,6 +29,10 @@ interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv {
   COOP_TEST_IDLE_SECONDS?: string;
   // Local test rooms only: how long the rematch lobby stays open (default 60 s).
   COOP_TEST_REMATCH_SECONDS?: string;
+  // Workers Analytics Engine dataset coop_room_stats: every room's
+  // per-minute and round-end stats, kept three months (Workers Logs keeps
+  // them only days). Read with tools/coop-rooms.mjs or the Co-op rooms workflow.
+  COOP_STATS?: AnalyticsEngineDataset;
 }
 // name: the room's own name, kept on each socket so a room woken from
 // hibernation still knows it (only open squads keep one); listed: this
@@ -747,7 +751,7 @@ export class FortVauxRoom extends DurableObject<Env> {
             clearInterval(this.timer);
             this.timer = undefined;
             this.sendTally();
-            console.log(JSON.stringify({ coopRoom: this.status(), roundEnded: summarizeWindows(this.recent), totals: this.totals }));
+            this.logStats({ coopRoom: this.status(), roundEnded: summarizeWindows(this.recent), totals: this.totals });
             this.rematchUntil = Date.now() + this.rematchTimeout();
             this.publishRematch();
             this.scheduleRematchExpiry();
@@ -841,7 +845,25 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.recent.push({ at: new Date(now).toISOString(), ...window });
     if (this.recent.length > keptWindows) this.recent.shift();
     if (++this.windowCount % logEveryWindows === 0)
-      console.log(JSON.stringify({ coopRoom: this.status(), lastMinute: summarizeWindows(this.recent.slice(-logEveryWindows)) }));
+      this.logStats({ coopRoom: this.status(), lastMinute: summarizeWindows(this.recent.slice(-logEveryWindows)) });
+  }
+
+  // One stats line: to the Worker's log, and kept for months in Analytics
+  // Engine. The room is named by a short piece of its Durable Object id, not
+  // its code (a private room's code is its key); open squads add their name.
+  private logStats(line: { coopRoom: ReturnType<FortVauxRoom["status"]> } & Record<string, unknown>) {
+    const json = JSON.stringify(line);
+    console.log(json);
+    try {
+      const { coopRoom } = line, minute = line.lastMinute as ReturnType<typeof summarizeWindows> | undefined;
+      this.env.COOP_STATS?.writeDataPoint({
+        indexes: [this.ctx.id.toString().slice(0, 16)],
+        blobs: [line.roundEnded ? "roundEnded" : "minute", coopRoom.map ?? "", this.roomName() ?? "", json.slice(0, 15_000)],
+        doubles: [coopRoom.tick, coopRoom.teamSize, coopRoom.playersConnected, Math.max(0, ...coopRoom.pings.map(Number).filter(Number.isFinite)),
+          minute?.ticksPerSecond?.mean ?? 0, minute?.ticksPerSecond?.min ?? 0, minute?.kbOutPerSecondPerPlayer ?? 0,
+          Math.max(0, ...(minute?.bufferedMaxBytes ?? [0]))],
+      });
+    } catch (error) { this.countError("stats", error); }
   }
 
   private status() {
