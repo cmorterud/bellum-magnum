@@ -18,7 +18,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
 // 25: field guns on the tank maps (src/field-guns.ts): Emplacement.field,
 // field-gun shells among the tank shells, and Command.shell.
-export const coopProtocol = 26;
+export const coopProtocol = 27;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
