@@ -327,7 +327,10 @@ export function disarmCarrier(c: Command) {
 }
 export function ctfCommand(g: Game, p: Soldier, c: Command) {
   if (!g.ctf || !carriedFlag(g, p)) return;
+  // A carrier riding a motorcycle (src/sidecar.ts) may still climb off.
+  const off = p.sidecar !== undefined && c.interact;
   disarmCarrier(c);
+  if (off) c.interact = true;
 }
 
 // Bots with an order to move keep moving in a fight. An ordinary bot that

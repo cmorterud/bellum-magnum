@@ -5,6 +5,7 @@ import type { DestructionState } from "./destruction";
 import type { FortLayout } from "./fort-vaux-map";
 import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
+import type { MapMotorcycle } from "./sidecar";
 export const terrainResolution = 0.25;
 export const terrainPatchSize = 8;
 export type Vec = { x: number; z: number; y?: number };
@@ -277,6 +278,8 @@ export interface MapDefinition {
   // can man (src/map-armoury.ts).
   weaponPickups?: MapPickup[];
   nests?: MapNest[];
+  // Each side's sidecar motorcycle and where its shed stands (src/sidecar.ts).
+  motorcycles?: MapMotorcycle[];
   artillery?: false;
   // One side's artillery is its warships offshore (src/naval-gunfire.ts):
   // their guns fire from these points and cannot reach dead ground.

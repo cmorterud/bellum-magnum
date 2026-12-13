@@ -144,6 +144,11 @@ const map: MapDefinition = {
     { id: "east-hide", team: "red", kind: "scoped", yaw: -Math.PI / 2, ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 }) },
   ],
   nests: [{ id: "mill-bridge", x: 0, z: 0, yaw: 0 }],
+  // A sidecar motorcycle at each shed, facing out across the valley.
+  motorcycles: [
+    { team: "blue", yaw: Math.PI / 2, ...sawmillPlaces.vehicle },
+    { team: "red", yaw: -Math.PI / 2, ...turned(sawmillPlaces.vehicle) },
+  ],
   streams,
   streets: [{ width: 5, points: sawmillRoad }],
   spawn: { blue: { ...sawmillPlaces.spawn }, red: { ...turned(sawmillPlaces.spawn) } },
