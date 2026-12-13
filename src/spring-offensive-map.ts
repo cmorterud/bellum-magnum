@@ -417,11 +417,11 @@ function* build() {
   };
   const villagePlots: VillagePlot[] = [
     { id: "so-grande-rue", name: "Grande Rue", plan: narrowTownhouse, x: -14, z: 10.75, style: "picardy-brick", terrace: 2,
-      ruin: { keepLevels: 2, open: 0.1, sill: 0.3, topless: 0.5, rubble: 3 } },
+      ruin: { keepLevels: 2, open: 0.1, sill: 0.3, topless: 0.5, rubble: 3, ceiling: 0.75 } },
     { id: "so-bakery", name: "Bakery", plan: bakery, x: -13, z: -9.5, turns: 2, style: "picardy-chalk",
-      ruin: { keepLevels: 1, open: 0.15, sill: 0.3, topless: 0.3 } },
+      ruin: { keepLevels: 1, open: 0.15, sill: 0.3, topless: 0.3, ceiling: 0.8 } },
     { id: "so-presbytery", name: "Presbytery", plan: cottage, x: -14, z: -22.5, turns: 1, style: "picardy-brick-dark",
-      ruin: { keepLevels: 1, open: 0.1, sill: 0.35, topless: 0.3 } },
+      ruin: { keepLevels: 1, open: 0.1, sill: 0.35, topless: 0.3, ceiling: 0.8 } },
     // The farm: a barn on the street, its courtyard walled in behind it.
     // The barn still has its roof: the one roof left in the village, a dark
     // ridge you can pick out from either line.
@@ -430,7 +430,7 @@ function* build() {
     // brick, the two lower ones still floored, the top a jagged shell. The
     // village's tall house, on the German side to balance the Grande Rue.
     { id: "so-mairie", name: "Mairie", plan: tenement, x: 13.5, z: 11.25, style: "picardy-chalk",
-      ruin: { keepLevels: 2, open: 0.1, sill: 0.25, topless: 0.55, rubble: 3 } },
+      ruin: { keepLevels: 2, open: 0.1, sill: 0.25, topless: 0.55, rubble: 3, ceiling: 0.6 } },
     // The forge took a heavy shell: knocked down to its sills, a rubble field
     // with the chimney breast standing.
     { id: "so-forge", name: "Forge", plan: bakery, x: 10, z: 24, turns: 3, style: "picardy-brick-dark",

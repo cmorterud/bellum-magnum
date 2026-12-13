@@ -30,6 +30,11 @@ export interface KitRuinOptions {
   // in the ruin, wrecked and under plaster (none unless a map asks). Hearths, ovens, counters and stalls
   // are sturdier and mostly stay.
   furniture?: number;
+  // Share of the top story's ceiling bays left in place, now carried on the
+  // walls under them: the boards of the loft over a ground floor that held.
+  // A ceiling stops a shell bursting on top of it from reaching the room
+  // below until a direct hit breaks it.
+  ceiling?: number;
   // Rubble never lands near these points (flags, entrances to keep clear).
   clear?: { x: number; z: number; r: number }[];
 }
@@ -50,6 +55,9 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
   // reshapes the walls (the village's balance was measured on those).
   let furnitureSeed = (o.seed * 4271 + 911) % 2147483647 || 1;
   const furnitureRand = () => ((furnitureSeed = (furnitureSeed * 16807) % 2147483647) / 2147483647);
+  let ceilingSeed = (o.seed * 6007 + 433) % 2147483647 || 1;
+  const ceilingRand = () => ((ceilingSeed = (ceilingSeed * 16807) % 2147483647) / 2147483647);
+  const ceilings: Box[] = [];
   const base = building.baseY, stories = building.stories, keepLevels = Math.max(1, Math.min(o.keepLevels, building.stories));
   const top = keepLevels - 1;
   const removed = new Set<string>(), lowered: string[] = [];
@@ -66,6 +74,10 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
   for (const p of parts) {
     const a = p.architecture;
     if (!a) continue;
+    // The cap over the top kept story: its ceiling, or the floor of the story
+    // above that went (no longer walked on).
+    const cap = keepLevels < stories ? a.part === "floor" && a.level === keepLevels : a.part === "ceiling" && a.level === top;
+    if (cap && ceilingRand() < (o.ceiling ?? 0)) { ceilings.push(p); continue; }
     if (a.part === "roof" || a.part === "ceiling") { removed.add(p.id!); continue; }
     if (a.part === "wall" && a.level >= building.stories) { removed.add(p.id!); continue; } // gables
     const pier = p.id!.includes("-corner-pier-"), chimney = p.id!.includes("-chimney-");
@@ -119,6 +131,18 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     for (const p of pieces) if (drop(p)) removed.add(p.id!);
   }
 
+  // A kept ceiling rests on the top story's walls that reach up to it, as
+  // floor joists do, and is as tough as a floor bay.
+  const ceilingLine = base + keepLevels * kitStory;
+  for (const c of ceilings) {
+    c.supports = parts.filter((q) => q.architecture?.part === "wall" && q.architecture.level === top && !removed.has(q.id!) &&
+      Math.abs((q.baseY ?? 0) + q.h - ceilingLine) < 0.05 &&
+      Math.abs(q.x - c.x) < (q.w + c.w) / 2 + 0.05 && Math.abs(q.z - c.z) < (q.d + c.d) / 2 + 0.05).map((q) => q.id!);
+    c.spanSupports = [];
+    c.maxHp = 140;
+    c.walkable = false;
+    if (!c.supports.length) removed.add(c.id!);
+  }
   // Whatever lost all its supports goes too: nothing is left floating.
   for (let changed = true; changed;) {
     changed = false;
