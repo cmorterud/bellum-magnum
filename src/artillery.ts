@@ -53,7 +53,9 @@ export const artilleryRules = {
   // the server 100-300 ms (2026-12-09). A tick is 33 ms: nobody sees it.
   burstsPerTick: 1,
   initialDelay: 10 * 30,
-  cooldown: 30 * 30,
+  // One called strike (HE or gas) per side a minute, from the call (Cody
+  // 2026-12-13: 30 s filled the sky). A side never has two in the air.
+  cooldown: 60 * 30,
   warning: 4 * 30,
   shellCount: shellsPerBarrage,
   barrageDuration,
@@ -339,7 +341,10 @@ export function artilleryTargetReason(
     return "No clear view of that area";
   if (deadGround(g.map, p.team, target)) return "Dead ground: the ships' guns can't reach it";
   if (g.tick < g.artillery.readyAt[p.team]) return "Artillery is reloading";
-  if (g.artillery.missions.some((m) => m.team === p.team))
+  if (
+    g.artillery.missions.some((m) => m.team === p.team) ||
+    g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt)
+  )
     return "Fire mission already active";
   return null;
 }

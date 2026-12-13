@@ -134,7 +134,7 @@ export function kitDetail(map: MapDefinition, loadout: Loadout, tanksOn = true, 
     { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Screens a crossing for a few seconds" },
     ...(gasMap(map) ? [{ name: "Gas mask", icon: "mask" as const, detail: "Put it on when the shells hiss; no sights through the eyepieces" }] : []),
     ...(map.artillery !== false ? [{ name: "Field telephone", icon: "telephone" as const, detail: gasMap(map)
-      ? "Every kit: call a barrage or gas shells from the tactical map, every 30 s" : "Every kit: call a barrage from the tactical map, every 30 s" }] : []),
+      ? "Every kit: call a barrage or gas shells from the tactical map, once a minute" : "Every kit: call a barrage from the tactical map, once a minute" }] : []),
     { name: bayonet ? "Bayonet" : "Butt stroke", icon: "blade", detail: bayonet ? `${meleeRules.bayonet.damage} damage lunge · a running charge kills` : `${meleeRules.butt.damage} damage strike at arm's length` },
   ];
   let carriedKit: KitDetail["carried"];

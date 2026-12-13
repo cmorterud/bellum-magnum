@@ -55,20 +55,29 @@ function ready(g: Game) {
 }
 
 describe("artillery missions", () => {
-  it("makes the first barrage available at ten seconds and replenishes the charge exactly thirty seconds after a call", () => {
+  it("makes the first barrage available at ten seconds and replenishes the charge exactly a minute after a call", () => {
     const g = scene(),
       p = g.players[0];
     g.tick = 299;
     expect(requestArtillery(g, p, target)).toBe(false);
     g.step(idle());
     expect(requestArtillery(g, p, target)).toBe(true);
-    expect(g.artillery.readyAt.blue).toBe(1200);
-    advance(g, 899);
+    expect(g.artillery.readyAt.blue).toBe(2100);
+    advance(g, 1799);
     expect(g.artillery.missions).toHaveLength(0);
     expect(requestArtillery(g, p, target)).toBe(false);
     g.step(idle());
     expect(requestArtillery(g, p, target)).toBe(true);
-    expect(g.artillery.readyAt.blue).toBe(2100);
+    expect(g.artillery.readyAt.blue).toBe(3900);
+  });
+  it("blocks high explosive while the side's gas shells are still in the air", () => {
+    const g = scene(),
+      p = g.players[0];
+    ready(g);
+    g.gas.clouds.push({ id: 1, team: "blue", actor: 9, x: 40, z: 0, heading: 0, landAt: g.tick + 20, endsAt: g.tick + 900, launched: 0, bursts: [] } as never);
+    expect(requestArtillery(g, p, target)).toBe(false);
+    g.tick += 20;
+    expect(requestArtillery(g, p, target)).toBe(true);
   });
   it("varies shell gaps substantially, reproducibly and within the same barrage window", () => {
     const patterns = new Set<string>();
@@ -106,7 +115,8 @@ describe("artillery missions", () => {
     ready(g);
     expect(requestArtillery(g, p, target)).toBe(true);
     const cooldown = g.artillery.readyAt.blue;
-    expect(cooldown).toBe(g.tick + 900);
+    expect(cooldown).toBe(g.tick + artilleryRules.cooldown);
+    expect(artilleryRules.cooldown).toBe(60 * 30);
     expect(requestArtillery(g, { ...p, id: 1 }, target)).toBe(false);
     g.respawn(p);
     expect(g.artillery.readyAt.blue).toBe(cooldown);

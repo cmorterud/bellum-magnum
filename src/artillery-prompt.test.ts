@@ -18,7 +18,7 @@ describe("artillery prompt", () => {
     g.tick = artilleryRules.initialDelay;
     expect(artilleryReadiness(g, p).ready).toBe(true);
     expect(requestArtillery(g, p, { x: 10, z: 0, area: true })).toBe(true);
-    expect(artilleryReadiness(g, p)).toMatchObject({ ready: false, readyIn: 30 });
+    expect(artilleryReadiness(g, p)).toMatchObject({ ready: false, readyIn: 60 });
   });
   it("is not offered where the map has no artillery", () => {
     const g = scene({ ...open, artillery: false });
