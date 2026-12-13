@@ -13,6 +13,8 @@ const onHive: Record<string, string[]> = {
   trenches: ["default", "domination", "ctf"],
   "night-raid": ["default", "ctf"],
   headland: ["default"],
+  sawmill: ["default"],
+  railhead: ["default", "ctf"],
 };
 
 test("every battlefield plays the brain the rollout list says", () => {

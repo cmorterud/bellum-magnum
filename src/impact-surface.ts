@@ -1,5 +1,6 @@
 // What a round or a blast struck, as far as its look is concerned: the dust,
 // chips and sparks it throws. Presentation only; nothing here feeds the sim.
+import { streamWater } from "./streams";
 import { craterPonds } from "./no-mans-land";
 import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
 import type { DebrisKind } from "./environment-effects";
@@ -23,7 +24,7 @@ export function groundMaterial(map: Pick<MapDefinition, "id">): ImpactMaterial {
 }
 
 // Flemish and Picardy farms were brick; Verdun's and the coast's stone.
-const brickCountry = new Set(["spring-offensive", "trenches", "night-raid"]);
+const brickCountry = new Set(["spring-offensive", "trenches", "night-raid", "railhead"]);
 export function boxMaterial(box: Box, map: Pick<MapDefinition, "id">): ImpactMaterial {
   switch (box.kind) {
     case "wood": case "tree": case "log": case "stump": return "wood";
@@ -109,6 +110,10 @@ export function impactSurface(map: MapDefinition, at: Vec & { y: number }, conte
   if (Math.abs(at.y - ground) < 0.4)
     for (const pond of craterPonds(map))
       if (Math.hypot(at.x - pond.x, at.z - pond.z) < pond.radius * 0.8 && Math.abs(at.y - pond.y) < 0.25) return "water";
+  if (map.streams) {
+    const water = streamWater(at.x, at.z, map);
+    if (water !== undefined && Math.abs(at.y - water) < 0.3) return "water";
+  }
   return groundMaterial(map);
 }
 

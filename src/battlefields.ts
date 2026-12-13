@@ -1,10 +1,12 @@
-import { ctfMap, supportsCtf } from "./ctf";
+import { ctfMap, ctfOnly, supportsCtf } from "./ctf";
+import { sawmillMap } from "./sawmill-map";
 import { dominationMap } from "./offensive";
 import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { headlandMap } from "./headland-map";
 import type { MapDefinition } from "./map";
 import { nightRaidMap } from "./night-map";
+import { railheadMap } from "./railhead-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { trainingMap } from "./training-map";
 import { ypresMap } from "./trench-map";
@@ -16,7 +18,7 @@ import { zeppelinMap } from "./zeppelin-map";
 // offered, but ?map=industrial still opens it for the CI combat and Armory
 // browser checks. A new map added here is picked up by the bot progress
 // tests (src/bot-progress-suite.ts) on every mode battleModes lists for it.
-export const battlefields: readonly MapDefinition[] = [fortVauxMap, zeppelinMap, trainingMap, ypresMap, nightRaidMap, villageOffensiveMap, verdunOffensiveMap, springOffensiveMap, gallipoliMap, headlandMap];
+export const battlefields: readonly MapDefinition[] = [fortVauxMap, zeppelinMap, trainingMap, ypresMap, nightRaidMap, villageOffensiveMap, verdunOffensiveMap, springOffensiveMap, gallipoliMap, headlandMap, sawmillMap, railheadMap];
 
 export interface BattleMode {
   // The ?mode= value, or "default" for the map's own scoring.
@@ -30,6 +32,6 @@ export function battleModes(map: MapDefinition): BattleMode[] {
     { id: "default", map },
     // A map that plans an attack (src/offensive.ts) is also played as domination.
     ...(map.offensive ? [{ id: "domination", map: dominationMap(map) }] : []),
-    ...(supportsCtf(map) ? [{ id: "ctf", map: ctfMap(map) }] : []),
+    ...(supportsCtf(map) && !ctfOnly(map) ? [{ id: "ctf", map: ctfMap(map) }] : []),
   ];
 }

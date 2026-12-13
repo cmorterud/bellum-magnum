@@ -11,6 +11,7 @@ import type { Game } from "./simulation";
 import { playArea, type Vec } from "./map";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
+import { allyMarks, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
 
 export class ArtilleryMap {
   open = false;
@@ -29,6 +30,10 @@ export class ArtilleryMap {
   private reach = document.createElement("i");
   private keys = document.createElement("p");
   private terrain = document.createElement("canvas");
+  // Friendly soldiers (src/ally-marks.ts), so a fire mission can be called
+  // clear of your own men; sized when the map opens.
+  private allies = document.createElement("canvas");
+  private alliesSize = { width: 0, height: 0 };
   private terrainRevision = -1;
   private shortcut = "Q";
   private targeting = true;
@@ -184,7 +189,9 @@ export class ArtilleryMap {
       label.setAttribute("fill","#f8e9b2");label.textContent="EXERCISE AREA";
       mark.append(ring,label);svg.append(mark);
     }
-    this.grid.append(svg, this.you);
+    this.allies.className = "map-allies";
+    this.allies.setAttribute("aria-hidden", "true");
+    this.grid.append(svg, this.allies, this.you);
     if (artillery) this.grid.append(this.reach, this.impact, this.marker);
     this.grid.append(this.death);
     const exercise = this.exerciseTarget?.();
@@ -193,6 +200,9 @@ export class ArtilleryMap {
     const normalized = (v: number, span: number) => Math.max(0, Math.min(0.999, v / span + 0.5));
     this.cursor = { x: normalized(focus.x, area.width), z: normalized(focus.z, area.depth) };
     this.panel.classList.remove("hidden");
+    // Measured once per opening; the map can't resize under an open panel
+    // often enough to matter, and a resize re-measures on the next opening.
+    this.alliesSize = { width: this.grid.clientWidth, height: this.grid.clientHeight };
     this.update();
   }
   move(e: MouseEvent, locked: boolean) {
@@ -323,6 +333,28 @@ export class ArtilleryMap {
             : "#d0c7a3",
       );
     }
+    this.drawAllies(g);
     this.decorate?.(this.grid);
+  }
+  // Your side's soldiers as blue dots, people in a co-op squad as green dots
+  // with their "P2"-style tag.
+  private drawAllies(g: Game) {
+    const { width, height } = this.alliesSize, ctx = fitCanvas(this.allies, width, height);
+    if (!ctx) return;
+    const area = playArea(g.map);
+    const at = (v: number, span: number, size: number) => Math.max(0, Math.min(1, v / span + 0.5)) * size;
+    ctx.font = "700 10px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    for (const a of allyMarks(g)) {
+      const x = at(a.x, area.width, width), y = at(a.z, area.depth, height);
+      drawAllyDot(ctx, x, y, a.human, a.human ? 1.15 : 1.45);
+      if (a.human) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#0d1a1c";
+        ctx.strokeText(`P${a.id + 1}`, x, y - 7);
+        ctx.fillStyle = teammateColour;
+        ctx.fillText(`P${a.id + 1}`, x, y - 7);
+      }
+    }
   }
 }

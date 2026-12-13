@@ -7,6 +7,7 @@ import { activeBarrage, attackSign } from "./zero-hour";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./simulation";
+import { allyMarks, drawAllyDot, fitCanvas } from "./ally-marks";
 
 // Heading-up minimap: the soldier stays in the middle with the arrow pointing
 // up, and the battlefield turns under them as they look around, so "ahead" on
@@ -21,6 +22,8 @@ export const minimapRadius = 75;
 export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin">) => map.fort || map.zeppelin ? 36 : minimapRadius;
 // How far out (as a share of the radius) a marker on the rim sits.
 const rimShare = 0.86;
+// The ally canvas's side as a share of the frame's: covers the corners at 45°.
+const allyCanvasShare = 1.42;
 
 // Where a point sits in the minimap's (unturned) frame, in percent, with the
 // player in the middle. A point beyond the rim is pulled in along its bearing.
@@ -44,6 +47,10 @@ export class Minimap {
   // Capture the flag: each side's drop point, and each flag away from its stand.
   private drops: HTMLElement[] = [];
   private loose: HTMLElement[] = [];
+  // Friendly soldiers (src/ally-marks.ts): one CPU canvas over the plane,
+  // larger than the frame so its corners stay covered at any turn.
+  private allies = (() => { const c = document.createElement("canvas"); c.className = "minimap-allies"; c.setAttribute("aria-hidden", "true"); c.getContext("2d", { willReadFrequently: true }); return c; })();
+  private frameSize = 0;
   private player = document.createElement("i");
   private barrage = document.createElement("i");
   private north = document.createElement("small");
@@ -65,6 +72,7 @@ export class Minimap {
     this.north.className = "minimap-north";
     this.north.textContent = "N";
     this.north.title = "North";
+    addEventListener("resize", () => { this.frameSize = 0; });
   }
 
   // Turn the map so the way the player looks (yaw 0 = north) points up.
@@ -103,8 +111,9 @@ export class Minimap {
       // A gas overlay already on the plane stays there.
       const gas = Array.from(this.plane.children).filter((e) => e.classList.contains("gas-map"));
       this.plane.replaceChildren(this.canvas, routes, ...gas, this.barrage);
-      this.rotor.replaceChildren(this.plane, this.north, ...this.flags, ...this.drops, ...this.loose);
+      this.rotor.replaceChildren(this.plane, this.allies, this.north, ...this.flags, ...this.drops, ...this.loose);
       this.frame.replaceChildren(this.rotor, this.player);
+      this.frameSize = 0;
     }
     const revision = map.destruction?.revision ?? 0;
     // Consecutive impacts can change terrain each tick. Redraw at most once a second.
@@ -156,6 +165,7 @@ export class Minimap {
         marker.dataset.state = f.state;
       }
     });
+    this.drawAllies(g);
     // North sits on the rim, straight "up" the unturned map.
     position(this.north, { x: this.centre.x, z: this.centre.z - radius * 2 });
     const band = activeBarrage(g);
@@ -167,6 +177,24 @@ export class Minimap {
       this.barrage.style.left = `${Math.max(0, left)}%`;
       this.barrage.style.width = `${Math.max(0.8, Math.min(100, right) - Math.max(0, left))}%`;
       this.barrage.classList.toggle("waiting", !band.firing);
+    }
+  }
+  // Bots on your side as small blue dots within reach; people in a co-op
+  // squad as green dots, waiting on the rim when they are farther off.
+  private drawAllies(g: Game) {
+    // The frame's size only changes with the window; reading it every HUD
+    // update would force a layout, so it is read again only after a resize.
+    if (!this.frameSize) this.frameSize = this.frame.clientWidth;
+    const size = this.frameSize * allyCanvasShare, ctx = fitCanvas(this.allies, size, size);
+    if (!ctx) return;
+    const scale = this.frameSize / (2 * this.radius), mid = size / 2;
+    const reach = (allyCanvasShare / 2) * 2 * this.radius, rim = this.radius * rimShare;
+    for (const a of allyMarks(g)) {
+      let dx = a.x - this.centre.x, dz = a.z - this.centre.z;
+      const distance = Math.hypot(dx, dz);
+      if (a.human && distance > rim) { dx *= rim / distance; dz *= rim / distance; }
+      else if (distance > reach) continue;
+      drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1);
     }
   }
 }

@@ -16,7 +16,9 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // the leader sets the match and lists the squad ("listed"), and the squad and
 // rematch messages carry every seat's kit, readiness, the setup and the listing.
 // 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
-export const coopProtocol = 24;
+// 25: field guns on the tank maps (src/field-guns.ts): Emplacement.field,
+// field-gun shells among the tank shells, and Command.shell.
+export const coopProtocol = 25;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -44,16 +46,19 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 export const coopMapNames = {
   "fort-vaux": "Fort Vaux", zeppelin: "Zeppelin", trenches: "Ypres", "night-raid": "Ypres at night", village: "Nimy, Mons 1914",
   verdun: "Verdun sector", "spring-offensive": "Spring Offensive", gallipoli: "Gallipoli", headland: "Lighthouse point",
+  sawmill: "Sawmill Valley", railhead: "Railhead",
 } as const;
 export type CoopMapId = keyof typeof coopMapNames;
 export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
 export const defaultCoopMapId: CoopMapId = "fort-vaux";
 export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(id as CoopMapId);
 // The Worker runs the whole battle for every player, and every soldier goes
-// to every screen 30 times a second. At 32 a side a live trenches room sent
-// ~550 KB/s to each player and its sockets backed up to 500 KB (2026-12-13),
-// so co-op fronts fight 16 a side.
-export const coopMaxTeamSize = 16;
+// to every screen 30 times a second. Full snapshots at 32 a side sent ~550
+// KB/s to each player and one link backed up to 500 KB (2026-12-13); with
+// only changed fields on the wire (protocol 24) a 16-a-side Spring room ran
+// ~200-260 KB/s with nothing queued, and a backed-up socket now skips stale
+// snapshots, so co-op fronts fight 32 a side again.
+export const coopMaxTeamSize = 32;
 export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, resolveTeamSize(map));
 // What the first player in a room chose on the briefing; the room plays it.
 // side: the army both players fight for (the map's first army is blue).
@@ -322,6 +327,8 @@ export class ReceivedCopies {
 
 export type RoomMessage =
   | { type: "waiting"; seat: Seat; token: string; ack: number }
+  // Something the squad should know that changes nothing else, such as a start that failed and can be tried again.
+  | { type: "notice"; message: string }
   | { type: "state"; round: number; state: WireSnapshot; local: LocalSoldierSnapshot; ack: number; events: Event[];
       // After a (re)join: every soldier's card and every weapon lying still.
       copies?: Copies;
@@ -465,6 +472,7 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
         (target.area !== undefined && typeof target.area !== "boolean")) return;
     command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
   }
+  if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;
     command.gasMask = source.gasMask;

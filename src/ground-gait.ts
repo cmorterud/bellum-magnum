@@ -3,6 +3,7 @@ import { inFortRect } from "./fort-vaux-map";
 import { fieldChurn, trenchChurn } from "./ground-surface";
 import { groundHeight, trenchGround, type MapDefinition, type Vec } from "./map";
 import { craterPonds } from "./no-mans-land";
+import { streamWater } from "./streams";
 import { onDuckboard, rainPace, waterDepth, weatherRules } from "./weather";
 
 // What the ground under a soldier does to how the legs move. Presentation
@@ -68,6 +69,10 @@ export function groundGait(map: MapDefinition, at: Vec & { y: number }, flood?: 
         if (Math.abs(x - pond.x) < pond.radius + 2 && Math.abs(z - pond.z) < pond.radius + 2)
           depth = Math.max(depth, pond.y - ground);
     if (map.coast) depth = Math.max(depth, coastalRules.seaLevel - ground);
+    if (map.streams) {
+      const water = streamWater(x, z, map);
+      if (water !== undefined) depth = Math.max(depth, water - ground);
+    }
     const boards = ground < 0.08 && onDuckboard(at, map);
     if (!boards)
       mud = flood !== undefined ? 0.6 + 0.4 * flood

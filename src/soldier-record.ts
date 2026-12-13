@@ -139,6 +139,27 @@ const settings: Record<string, Setting> = {
       },
     },
   },
+  // The upper Fecht valley, Vosges, 1915: chasseurs alpins against the German
+  // mountain troops. Representative units of that front, not one engagement.
+  sawmill: {
+    place: "The Vosges", date: "1915",
+    sides: {
+      french: {
+        division: "47e division d'infanterie",
+        units: [
+          { name: "6e bataillon de chasseurs alpins", formation: "47e division d'infanterie", private: "Chasseur" },
+          { name: "13e bataillon de chasseurs alpins", formation: "47e division d'infanterie", private: "Chasseur" },
+        ],
+      },
+      german: {
+        division: "Armeeabteilung Gaede",
+        units: [
+          { name: "Württembergisches Gebirgsbataillon", formation: "Armeeabteilung Gaede", private: "Jäger" },
+          { name: "Reserve-Jäger-Bataillon Nr. 8", formation: "Armeeabteilung Gaede", private: "Jäger" },
+        ],
+      },
+    },
+  },
   headland: {
     place: "Flanders coast", date: "1915",
     sides: {

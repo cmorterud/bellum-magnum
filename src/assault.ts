@@ -484,6 +484,13 @@ export function assaultCommand(g: Game, p: Soldier, c: Command): Command {
   ) {
     const step = { x: p.x + c.x, z: p.z };
     if (walkSegment(p, step, g.map)) c.z = 0;
+    else {
+      // Square against a wall (a man joining from behind the spawn's
+      // revetment): slide along it, whichever way is open, nearer the goal first.
+      const along = Math.sign(destination.z - p.z) || 1;
+      const slide = [along, -along].find(s => walkSegment(p, { x: p.x, z: p.z + s }, g.map));
+      if (slide !== undefined) { c.x = 0; c.z = slide; }
+    }
   }
   p.mode = "Advancing with squad";
   return c;

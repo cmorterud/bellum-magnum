@@ -23,6 +23,8 @@ import { idle, projectileRange, raySphere, type Command, type Game, type Project
 import { hitCentres, hitRadius } from "./crouch";
 import { tankHullPoints, tankImmobilizedBelow, weaponStats } from "./weapon-stats";
 import { equippedStats, weaponProfile } from "./weapons";
+import { fieldGunApProfile, fieldGunArmour, fieldGunHeOnArmour, fieldGunHeProfile, fieldGunSpecs, type FieldGunModel, type FieldGunShell } from "./field-gun-stats";
+import { rayShields } from "./field-guns";
 import { botWorkRules, dueOn } from "./bot-scheduler";
 import { blockRouteNear, continueTankPlan, routeRules, startTankPlan, type TankPlan, type TankRoute } from "./tank-routes";
 
@@ -166,6 +168,9 @@ export interface TankShell extends V3 {
   vz: number;
   remaining: number;
   previous: V3;
+  // A field gun's round (src/field-guns.ts); `tank` is then the gun's owner.
+  shell?: FieldGunShell;
+  gun?: FieldGunModel;
 }
 export interface TankState {
   enabled: boolean;
@@ -620,7 +625,8 @@ export function damageTank(g: Game, t: Tank, amount: number, actor: number, team
 // than shells landing nearby.
 export function explosionOnTanks(g: Game, at: V3, actor: number, team: Team | null, profile: ExplosionProfile) {
   if (!g.tanks?.list.length) return;
-  const weight = profile.kind.startsWith("artillery") ? 1.15 : profile.kind === "tank-shell" ? 0.9 : profile.kind === "grenade" ? 1 : profile.kind === "mortar" ? 0.8 : 0;
+  const weight = profile.kind.startsWith("artillery") ? 1.15 : profile.kind === "tank-shell" ? 0.9 : profile.kind === "grenade" ? 1 : profile.kind === "mortar" ? 0.8
+    : profile.kind === "field-gun-he" ? fieldGunHeOnArmour : 0;
   if (!weight) return;
   for (const t of g.tanks.list) {
     if (!alive(t) || (team !== null && t.team === team)) continue;
@@ -983,7 +989,7 @@ function mgMuzzle(t: Tank, m: GunMount, target: V3): V3 {
 }
 
 // What lies first along a ray: the world, a soldier outside a tank, or a tank.
-function firstHit(g: Game, from: V3, to: V3, self?: Tank) {
+function firstHit(g: Game, from: V3, to: V3, self?: Tank, ignoreGun?: number) {
   let t = g.collision.ray(from, to), victim: Soldier | undefined, tank: Tank | undefined;
   for (const q of g.players) {
     if (q.hp <= 0 || q.tank !== undefined) continue;
@@ -995,6 +1001,9 @@ function firstHit(g: Game, from: V3, to: V3, self?: Tank) {
   }
   const armour = rayTanks(g, from, to, self);
   if (armour.t < t) { t = armour.t; tank = armour.tank; victim = undefined; }
+  // A field gun's shield (not the firing gun's own).
+  const plate = g.emplacements?.size ? rayShields(g, from, to, ignoreGun) : { t: 1 };
+  if (plate.t < t) { t = plate.t; tank = undefined; victim = undefined; }
   return { t, victim, tank, at: { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t } };
 }
 
@@ -1089,7 +1098,7 @@ function advanceShells(g: Game) {
     s.previous = { x: s.x, y: s.y, z: s.z };
     const speed = Math.hypot(s.vx, s.vy, s.vz), step = Math.min(s.remaining, speed / 30);
     const to = { x: s.x + (s.vx / speed) * step, y: s.y + (s.vy / speed) * step, z: s.z + (s.vz / speed) * step };
-    const hit = firstHit(g, s, to, g.tanks.list.find(t => t.id === s.tank));
+    const hit = firstHit(g, s, to, s.shell ? undefined : g.tanks.list.find(t => t.id === s.tank), s.shell ? s.tank : undefined);
     s.remaining -= step;
     if (hit.t >= 1 && s.remaining > 1e-6) {
       Object.assign(s, to);
@@ -1098,9 +1107,35 @@ function advanceShells(g: Game) {
     shells.splice(i, 1);
     // A shell that flies its full range bursts where it comes down.
     const at = hit.t < 1 ? hit.at : { ...to, y: Math.max(to.y, groundHeight(to.x, to.z, g.map)) };
+    if (s.shell) {
+      fieldShellStrikes(g, s, at, hit.tank, hit.victim);
+      continue;
+    }
     const hits = g.explode(at, s.actor, s.team, tankShellProfile);
     g.emit({ type: "grenadeExplosion", actor: s.actor, grenade: -s.tank, at, radius: tankShellProfile.radius, hits });
   }
+}
+
+// A field gun's round arriving. Armour-piercing shot goes through a tank's
+// plates (src/field-gun-stats.ts fieldGunArmour), or through a man it meets,
+// and only splinters anything else; high explosive bursts.
+function fieldShellStrikes(g: Game, s: TankShell, at: V3, tank?: Tank, victim?: Soldier) {
+  const spec = fieldGunSpecs[s.gun ?? "qf18"], round = spec.rounds[s.shell ?? "he"];
+  if (s.shell === "ap" && tank) {
+    const crew = tank.driver === undefined ? undefined : g.players[tank.driver];
+    const wounds = !!crew && crew.hp > 0 && alive(tank) && tank.team !== s.team && g.random() < fieldGunArmour.crew;
+    const damage = tank.team === s.team || !alive(tank) ? 0 : Math.min(tank.hp, fieldGunArmour.hull);
+    tank.splash = 1;
+    g.emit({ type: "tank", tank: tank.id, team: tank.team, phase: "pierced", actor: s.actor, at, damage, projectile: s.id, crew: wounds });
+    if (wounds) g.tanks.hurt(crew, fieldGunArmour.crewDamage, s.actor, s.team, { kind: "bullet", weapon: round, from: { x: s.previous.x, y: s.previous.y, z: s.previous.z } });
+    damageTank(g, tank, damage, s.actor, s.team);
+    return;
+  }
+  if (s.shell === "ap" && victim && victim.team !== s.team)
+    g.tanks.hurt(victim, fieldGunArmour.soldier, s.actor, s.team, { kind: "bullet", weapon: round, from: { x: s.previous.x, y: s.previous.y, z: s.previous.z } });
+  const profile = { ...(s.shell === "ap" ? fieldGunApProfile : fieldGunHeProfile), label: round };
+  const hits = g.explode(at, s.actor, s.team, profile);
+  g.emit({ type: "grenadeExplosion", actor: s.actor, grenade: s.tank, at, radius: profile.radius, hits });
 }
 
 // ---- Crew ----------------------------------------------------------------

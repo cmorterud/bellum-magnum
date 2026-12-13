@@ -137,6 +137,16 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     grade: { brightness: 0, contrast: 1, saturation: 1.06, tint: "#f6fbff" },
     vignette: 0.18, exposure: 1.03, ambient: 2,
   },
+  // A clear Vosges morning: low sun over the eastern ridge, cool shade in the
+  // pines, haze filling the far end of the valley.
+  sawmill: {
+    sun: { color: "#fff0d8", intensity: 1.75, elevation: 34, azimuth: -60, shadowStrength: 0.7 },
+    sky: { zenith: "#5d8fc4", horizon: "#cdd9dc", ground: "#6f7a5e", clouds: 0.3, cloud: "#f5f6f2", glow: "#fff1d6" },
+    fog: { start: 80, end: 230 },
+    grade: { brightness: 0, contrast: 1.02, saturation: 1.05, tint: "#f8fbf4" },
+    vignette: 0.18, exposure: 1.03, ambient: 2, farClip: 240,
+    atmosphere: { fieldMist: 0.14, trenchMist: 0, fieldWidth: 200 },
+  },
   // Plain daylight for practice.
   // Dusk above a sea of cloud: a low sun warms the hull, the sky deepens overhead.
   zeppelin: {
@@ -158,6 +168,17 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // still pool, but the far end of a gallery reads.
     vignette: 0.2, exposure: 1.1, ambient: 1.1,
     heightFog: null,
+  },
+  // Late afternoon in March over the goods yard: a pale sun low behind the
+  // sheds, a coal-smoke haze and long shadows down the sidings. Kept to the
+  // daylight balance (shadows near 0.7 over a full sky fill) so the gaps
+  // between wagons read at a glance.
+  railhead: {
+    sun: { color: "#ffd8a8", intensity: 1.35, elevation: 24, azimuth: -60, shadowStrength: 0.68 },
+    sky: { zenith: "#75879a", horizon: "#c2b9a6", ground: "#5e584c", clouds: 0.6, cloud: "#d6cdbd", glow: "#f6d7aa" },
+    fog: { start: 40, end: 150 },
+    grade: { brightness: 0.01, contrast: 1.04, saturation: 0.86, tint: "#fff2e2" },
+    vignette: 0.24, exposure: 1.1, ambient: 1.95,
   },
   // Full, even daylight (2026-12-06): a stronger sky fill and a lighter
   // ground bounce so shaded berm faces and walls don't read as lit by one lamp.

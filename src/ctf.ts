@@ -111,6 +111,10 @@ const layouts: Partial<Record<MapDefinition["id"], (map: LayoutSource) => CtfLay
 };
 // A map can also carry its own layout (MapDefinition.ctfLayout).
 export const ctfLayout = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">): CtfLayout | undefined => layouts[map.id]?.(map) ?? map.ctfLayout;
+// Battlefields laid out for capture the flag alone: their own mode is it.
+// By id, so asking never lays an unbuilt battlefield out (src/lazy-map.ts).
+export const ctfOnlyMaps: ReadonlySet<string> = new Set(["sawmill"]);
+export const ctfOnly = (map: Pick<MapDefinition, "id">) => ctfOnlyMaps.has(map.id);
 export const supportsCtf = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">) => !!ctfLayout(map);
 
 // The same battlefield with the pickup points as its objectives. They are the
@@ -475,6 +479,9 @@ const raidGroup = (g: Game, p: Soldier) => {
   const group = Math.floor(p.teamIndex / 5),
     groups = Math.ceil(g.teamSize / 5);
   if (groups < 2) return p.teamIndex % 2 ? group : -1;
+  // A small side (a valley skirmish of eight) can't spare whole squads to
+  // guard: two in three raid and the rest hold home.
+  if (g.teamSize <= 16) return p.teamIndex % 3 ? group : -1;
   return group % 5 !== 0 && group % 5 !== 2 ? group : -1;
 };
 
@@ -493,7 +500,7 @@ function orderTeam(g: Game, team: Team) {
   }
   // Our flag on an enemy's back: the nearest run it down.
   for (const f of ctf.flags.filter((f) => f.team === team && f.state === "carried"))
-    give(nearestFree(free, g.players[f.carrier!], 4), { kind: "intercept", flag: f.id, carrier: f.carrier! });
+    give(nearestFree(free, g.players[f.carrier!], g.teamSize <= 16 ? 2 : 4), { kind: "intercept", flag: f.id, carrier: f.carrier! });
   for (const f of ctf.flags.filter((f) => f.state === "dropped"))
     give(nearestFree(free, f.at!, 3), { kind: f.team === team ? "return" : "recover", flag: f.id });
   // Our carrier, bot or player, has no weapon in hand: the nearest close up

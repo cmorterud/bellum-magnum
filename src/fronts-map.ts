@@ -40,6 +40,8 @@ export const frontPins: Record<string, FrontPin> = {
   verdun: { sheet: "west", lon: 5.43, lat: 49.19, dx: -58, dy: 56, label: "below", place: "Fleury, before Verdun" },
   "fort-vaux": { sheet: "west", lon: 5.47, lat: 49.2, dx: 62, dy: 34, label: "right", place: "Fort Vaux, Verdun" },
   headland: { sheet: "west", lon: -1.86, lat: 49.68, dx: 44, dy: -56, label: "right", place: "The Channel coast" },
+  sawmill: { sheet: "west", lon: 7.07, lat: 48.01, dx: 46, dy: 44, label: "right", place: "The Vosges" },
+  railhead: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
   industrial: { sheet: "west", lon: 3.06, lat: 50.63, dx: 40, dy: 30, label: "right", place: "Lille" },
   gallipoli: { sheet: "east", lon: 26.28, lat: 40.24, dx: -52, dy: -36, label: "above", place: "Anzac Cove" },
 };
@@ -157,7 +159,7 @@ export interface FrontEntry {
 export function modeNamesOf(map: MapDefinition) {
   if (map.id === "training") return ["Ten guided exercises", "Free practice"];
   return battleModes(map).map(({ id, map: m }) => id === "ctf" ? "Capture the flag" : id === "domination" ? "Domination"
-    : m.offensive ? "Attack and defend" : m.scoring === "domination" ? "Domination" : m.scoring === "eliminations" ? "Hold the line" : "Capture");
+    : m.offensive ? "Attack and defend" : m.scoring === "ctf" ? "Capture the flag" : m.scoring === "domination" ? "Domination" : m.scoring === "eliminations" ? "Hold the line" : "Capture");
 }
 // The same, written out: working them out reads the whole map, which lays a
 // battlefield out (src/lazy-map.ts) and froze the page while a pin was only
@@ -173,6 +175,8 @@ export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly 
   "spring-offensive": ["Attack and defend", "Domination", "Capture the flag"],
   gallipoli: ["Attack and defend", "Domination"],
   headland: ["Domination"],
+  sawmill: ["Capture the flag"],
+  railhead: ["Domination", "Capture the flag"],
 };
 export const modeNames = (map: MapDefinition): readonly string[] => battlefieldModeNames[map.id] ?? modeNamesOf(map);
 
