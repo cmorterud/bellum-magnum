@@ -3,13 +3,15 @@ import { coopSeats } from "./protocol";
 import type { Difficulty } from "../simulation";
 
 // The landing page's co-op hub (#coop): the open squads anyone can join, read
-// from the Worker's lobby (worker/squad-lobby.ts) every 30 seconds, beside a
+// from the Worker's lobby (worker/squad-lobby.ts) every 10 seconds, beside a
 // card that raises a new squad on any battlefield, side and bot difficulty.
 // Each squad's ping is timed once per page with its setup lookup, which is
 // answered by the room object itself, wherever Cloudflare placed it.
 export type SquadNames = (listing: SquadListing) => { map: string; side: string; href: string } | undefined;
 /** A co-op battlefield as the raise card offers it: its name and each side's army. */
-export type CoopHubMap = { id: string; name: string; sides: { blue: string; red: string }; preview: string };
+// modes: the modes the battlefield plays in co-op, its own first (src/coop/protocol.ts CoopMode).
+export type CoopHubMap = { id: string; name: string; sides: { blue: string; red: string }; preview: string;
+  modes: { id: string; label: string }[] };
 export interface CoopHubOptions {
   maps: CoopHubMap[];
   map: string;
@@ -21,11 +23,12 @@ export interface CoopHubOptions {
 }
 export interface CoopHubBindings {
   /** The link that raises a squad with these choices. */
-  link: (map: string, side: "blue" | "red", difficulty: Difficulty) => string;
+  link: (map: string, side: "blue" | "red", difficulty: Difficulty, mode: string) => string;
   /** The raise card's choices changed: main.ts remembers them. */
   chose?: (choice: { side: "blue" | "red"; difficulty: Difficulty; open: boolean }) => void;
 }
-const refreshMs = 30_000;
+// A squad someone just raised shows within about ten seconds.
+const refreshMs = 10_000;
 const pingedRooms = 6;
 const difficultyOrder: Difficulty[] = ["recruit", "regular", "veteran"];
 
@@ -52,11 +55,12 @@ export function coopHubHTML(o: CoopHubOptions) {
         <div class="coop-raise-picture" aria-hidden="true"></div>
         <h3>Raise a squad</h3>
         <label class="coop-field">Battlefield <select id="coop-map">${o.maps.map(m => `<option value="${m.id}"${m.id === chosen.id ? " selected" : ""}>${escape(m.name)}</option>`).join("")}</select></label>
+        <label class="coop-field coop-mode">Mode <select id="coop-mode"></select></label>
         <fieldset class="coop-field coop-sides"><legend>Your side</legend>${side("blue")}${side("red")}</fieldset>
         <label class="coop-field">Bot difficulty <select id="coop-difficulty">${difficultyOrder.map(d => `<option value="${d}"${d === o.difficulty ? " selected" : ""}>${difficultyNames[d]}${difficultyHints[d] ? ` · ${difficultyHints[d]}` : ""}</option>`).join("")}</select></label>
         <label class="coop-open"><input type="checkbox" id="coop-open"${o.open ? " checked" : ""}> List it under open squads so anyone can join</label>
         <a class="squad-link coop-raise-go" href="#">Raise squad <span aria-hidden="true">→</span></a>
-        <p class="coop-raise-fine">You choose your kit next and get an invite link to share. Start alone if you like: others drop in later.</p>
+        <p class="coop-raise-fine">You go straight into the squad with your last kit, and it shows on the open squads list at once (untick above for invite only). Share the invite link, or start alone: others drop in later.</p>
       </form>
     </div>
   </section>`;
@@ -68,6 +72,7 @@ export function bindCoopHub(root: ParentNode, maps: CoopHubMap[], bindings: Coop
   if (!form) return;
   const mapPick = form.querySelector<HTMLSelectElement>("#coop-map")!;
   const difficultyPick = form.querySelector<HTMLSelectElement>("#coop-difficulty")!;
+  const modePick = form.querySelector<HTMLSelectElement>("#coop-mode")!;
   const open = form.querySelector<HTMLInputElement>("#coop-open")!;
   const go = form.querySelector<HTMLAnchorElement>(".coop-raise-go")!;
   const sideNow = () => (form.querySelector<HTMLInputElement>('input[name="coop-side"]:checked')?.value === "red" ? "red" : "blue") as "blue" | "red";
@@ -79,7 +84,15 @@ export function bindCoopHub(root: ParentNode, maps: CoopHubMap[], bindings: Coop
       tile.classList.toggle("selected", s === side);
       tile.querySelector("span")!.textContent = map.sides[s];
     }
-    go.href = bindings.link(map.id, side, difficulty);
+    // Each battlefield offers its own modes; a mode it also plays stays picked.
+    if (modePick.dataset.map !== map.id) {
+      const was = modePick.value;
+      modePick.innerHTML = map.modes.map(m => `<option value="${m.id}">${escape(m.label)}</option>`).join("");
+      modePick.dataset.map = map.id;
+      if (map.modes.some(m => m.id === was)) modePick.value = was;
+      modePick.disabled = map.modes.length < 2;
+    }
+    go.href = bindings.link(map.id, side, difficulty, modePick.value);
     if (remember) bindings.chose?.({ side, difficulty, open: open.checked });
   };
   form.addEventListener("submit", e => e.preventDefault());

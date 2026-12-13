@@ -797,6 +797,18 @@ export function supportHeight(x: number, z: number, map: MapDefinition, maxY = I
   }
   return height;
 }
+// The highest ground or solid cover top at a point, up to maxY, on any map
+// (supportHeight counts cover only where buildings stand): what a gunner
+// could rest a bipod on (src/lmg-handling.ts).
+export function restHeight(x: number, z: number, map: MapDefinition, maxY: number): number {
+  let height = groundHeight(x, z, map);
+  for (const b of nearbyCover(x, z, 0, map)) {
+    const top = (b.baseY ?? 0) + b.h;
+    if (top > maxY + 0.001 || top <= height || Math.abs(x - b.x) > b.w / 2 || Math.abs(z - b.z) > b.d / 2) continue;
+    if (solidTopKinds.has(b.kind) || b.kind === "bunker") height = top;
+  }
+  return height;
+}
 const coastFields = new WeakMap<Vec[], { columns: number; rows: number; values: Float32Array }>();
 // Signed distance to the coastline in meters, positive on land. Baked once
 // at half-meter resolution so movement queries stay a single array lookup.

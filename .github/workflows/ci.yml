@@ -80,6 +80,8 @@ jobs:
       superseded: ${{ steps.newest.outputs.superseded }}
       # The newest run that measured seconds per test file (test-timings).
       timings-run: ${{ steps.find.outputs.timings-run }}
+      # The newest run that measured seconds per map render (render-timings).
+      render-timings-run: ${{ steps.find.outputs.render-timings-run }}
     steps:
       - name: Skip if a newer push to main supersedes this one
         id: newest
@@ -114,6 +116,10 @@ jobs:
     if: ${{ !cancelled() && needs.prior.outputs.superseded != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # Downloads render-timings from an earlier run.
+      actions: read
     outputs:
       render-groups: ${{ steps.groups.outputs.matrix }}
     steps:
@@ -151,9 +157,31 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v6
 
-      - name: Read map render groups
+      # Splits the map renders into jobs by the newest measured seconds per
+      # entry (tools/render-groups.mjs), or the committed ones without any.
+      - name: Download the newest measured render timings
+        if: needs.prior.outputs.render-timings-run != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: render-timings
+          run-id: ${{ needs.prior.outputs.render-timings-run }}
+          github-token: ${{ github.token }}
+          path: playtest-artifacts/render-timings-in
+      - name: Balance the map render groups
         id: groups
-        run: echo "matrix=$(jq -c . .github/render-groups.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          used=playtest-artifacts/render-timings-in/render-timings.json
+          if [ ! -f "$used" ]; then mkdir -p "$(dirname "$used")"; cp tools/render-timings.json "$used"; fi
+          matrix=$(node tools/render-groups.mjs "$used")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "$matrix" | jq -r '"### Map render groups\n", (.include[] | "- \(.seconds) s: \(.maps)")' >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the render timings this run splits by
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-timings-used
+          path: playtest-artifacts/render-timings-in/render-timings.json
+          retention-days: 3
 
       - name: Set up Node.js
         uses: actions/setup-node@v6

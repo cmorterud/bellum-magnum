@@ -94,7 +94,7 @@ export class CoopRoom {
   // standTo: ticks the round holds at the start for the match intro (src/match-intro.ts).
   // seconds: a short test round's length; it also cuts attack and defend short.
   constructor(kits: readonly (Loadout | null | undefined)[], seconds?: number,
-    setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular" }, map: MapDefinition = fortVauxMap, standTo = 0) {
+    setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular", mode: "map" }, map: MapDefinition = fortVauxMap, standTo = 0) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
     this.game = new Game(new TestCollision(map), true, (seconds ?? 480) * coopTickRate, 12345,
@@ -304,6 +304,8 @@ export class CoopRoom {
       weaponDrops: { list: g.weaponDrops.list.map(wireDrop), sequence: g.weaponDrops.sequence },
       mortars: g.mortars, reinforcements: g.reinforcements, stretchers: g.stretchers, emplacements: [...g.emplacements],
       flares: g.flares, fires: g.fires, offensive: g.offensive, rainSince: g.rainSince, standTo: g.standTo,
+      // Capture the flag's flags; the bots' orders stay on the server.
+      ctf: g.ctf && { ...g.ctf, roles: {} },
       tanks: { list: g.tanks.list, shells: g.tanks.shells },
       artillery: { readyAt, missions, shells, reports, boundary },
       world: g.map.destruction!.revision,

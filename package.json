@@ -16,6 +16,7 @@
     "analytics": "node tools/match-analytics-batch.mjs",
     "analytics:report": "node tools/match-report.mjs",
     "picture": "npx esbuild tools/bot-picture.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/bot-picture.mjs --log-level=warning && node playtest-artifacts/bot-picture.mjs",
+    "kit-balance": "node tools/kit-balance-batch.mjs",
     "scorecard": "node tools/difficulty-ladder.mjs",
     "scorecard:report": "node tools/bot-scorecard-report.mjs",
     "test": "vitest run",

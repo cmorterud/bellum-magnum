@@ -131,7 +131,8 @@ export class WeaponFx {
     if (options.night && options.quality !== "low")
       this.lights = Array.from({ length: weaponFxLimits.lights }, () => {
         const entity = new pc.Entity("muzzle light");
-        entity.addComponent("light", { type: "omni", color: new pc.Color(1, 0.78, 0.5), intensity: 0, range: 10, castShadows: false });
+        // Mask 1 | 2: also lights the Zeppelin's interior (src/zeppelin-light.ts).
+        entity.addComponent("light", { type: "omni", color: new pc.Color(1, 0.78, 0.5), intensity: 0, range: 10, castShadows: false, mask: 3 });
         entity.enabled = false;
         this.root.addChild(entity);
         return { entity, age: 1, life: 0, power: 0 };
