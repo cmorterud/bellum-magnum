@@ -518,6 +518,14 @@ const map = (() => {
   if (!editorPatches) return withLayoutPatch(laidOut);
   try { return withLayoutPatch(laidOut, editorPatches); } catch (e) { console.warn("The editor draft doesn't fit this map; playing the game's layout", e); return withLayoutPatch(laidOut); }
 })();
+// A playtest says so, with the way back to the editor (the draft stays in this browser).
+if (editorPatches) {
+  const bar = document.createElement("div");
+  bar.className = "editor-playtest-bar";
+  bar.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:10000;padding:6px 14px;border-radius:6px;background:#152424e6;border:1px solid #efd07b;color:#edf0e7;font:600 13px Inter,Arial,sans-serif";
+  bar.innerHTML = `Playtesting your editor draft · <a style="color:#efd07b" href="${publicAsset("map-editor/")}#${chosenMap.id}">Back to the editor</a>`;
+  document.body.append(bar);
+}
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
