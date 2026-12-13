@@ -1,6 +1,7 @@
 import type { Box } from "./map";
 import type { SurfaceKind } from "./battlefield-look";
 import type { ArchitecturalTexture } from "./architecture-surfaces";
+import { holeChord } from "./wall-hole-shape";
 
 export type ArchitectureSurface = Exclude<SurfaceKind,"mud"|"bark"> | ArchitecturalTexture;
 type Point = [number,number,number];
@@ -78,19 +79,66 @@ export function architecturePieces(b:Box,stage:number):ArchitecturePiece[] {
     return pieces;
   }
   const wall=a.part==="wall",alongX=w>d;
-  const face=(name:string,u:number,y:number,side:number,su:number,sy:number,depth:number,tint:string,surface:ArchitectureSurface="wood",chipped=false)=>
-    add(name,alongX?u:side*(w/2+depth/2),y,alongX?side*(d/2+depth/2):u,
+  const holes=wall?a.holes??[]:[];
+  // A blast's ragged hole (src/wall-holes.ts): what's left of a run along
+  // the wall at heights v0..v1, as [from, to] spans; null where no hole reaches.
+  const spared=(u0:number,u1:number,v0:number,v1:number)=>{
+    const cut:[number,number][]=[];
+    for(const hole of holes)for(const v of [v0,(v0+v1)/2,v1]) {
+      const c=holeChord(hole,v);if(c)cut.push(c);
+    }
+    if(!cut.length)return null;
+    cut.sort((p,q)=>p[0]-q[0]);
+    const out:[number,number][]=[];let at=u0;
+    for(const [from,to] of cut){if(from>at)out.push([at,Math.min(from,u1)]);at=Math.max(at,to);if(at>=u1)break;}
+    if(at<u1)out.push([at,u1]);
+    return out.filter(([p,q])=>q-p>.03);
+  };
+  const face=(name:string,u:number,y:number,side:number,su:number,sy:number,depth:number,tint:string,surface:ArchitectureSurface="wood",chipped=false)=>{
+    const put=(u:number,su:number)=>add(name,alongX?u:side*(w/2+depth/2),y,alongX?side*(d/2+depth/2):u,
       alongX?su:depth,sy,alongX?depth:su,tint,surface,0,chipped);
+    if(!holes.length)return put(u,su);
+    // Dressing over a hole: a low band (plinth, cornice) keeps the spans either
+    // side; anything taller that the hole reaches goes with the brick.
+    const spans=spared(u-su/2,u+su/2,y-sy/2,y+sy/2);
+    if(!spans)return put(u,su);
+    if(sy>.4)return;
+    for(const [p,q] of spans)put((p+q)/2,q-p);
+  };
+  // The wall itself, broken through by its holes: courses of brick about
+  // 0.11 m deep, each stopping where the hole's edge crosses it, a little
+  // short or long like broken brickwork, solid above and below.
+  const panel=(name:string,tint:string,surface:ArchitectureSurface)=>{
+    if(!holes.length)return add(name,0,h/2,0,w,h,d,tint,surface);
+    const length=alongX?w:d,lo=Math.max(0,Math.min(...holes.map(q=>q.v-q.r*1.25))),hi=Math.min(h,Math.max(...holes.map(q=>q.v+q.r*1.25)));
+    const block=(u0:number,u1:number,v0:number,v1:number,label=name)=>{
+      const u=(u0+u1)/2,su=u1-u0;
+      if(su>.02&&v1-v0>.01)add(label,alongX?u:0,(v0+v1)/2,alongX?0:u,alongX?su:w,v1-v0,alongX?d:su,tint,surface);
+    };
+    if(lo>=hi)return add(name,0,h/2,0,w,h,d,tint,surface);
+    block(-length/2,length/2,0,lo);block(-length/2,length/2,hi,h);
+    const courses=Math.max(1,Math.round((hi-lo)/.11)),step=(hi-lo)/courses;
+    for(let i=0;i<courses;i++) {
+      const v0=lo+i*step,v1=v0+step,spans=spared(-length/2,length/2,v0,v1);
+      if(!spans){block(-length/2,length/2,v0,v1);continue;}
+      spans.forEach(([p,q],k)=>{
+        // Broken ends: each course stops a brick-length short or long at random.
+        const jag=(n:number)=>(((holes[0].s>>>((i*5+k*3+n)%23))&7)/7-.5)*.12;
+        const from=p<=-length/2+1e-6?p:Math.max(-length/2,p+jag(0)),to=q>=length/2-1e-6?q:Math.min(length/2,q+jag(1));
+        block(from,to,v0,v1,"broken brickwork course");
+      });
+    }
+  };
   if(wall) {
     // A mansard slope is slate over timber; it keeps only its dormer framing.
     const slate=!!a.mansard;
     // Timber facades read as planks; interior timber stays lath and plaster.
     const planks=b.kind==="wood"&&a.exterior!==undefined&&!slate;
     if(slate)add("slate mansard slope",0,h/2,0,w,h,d,p.roof,p.roofSurface);
-    else if(planks)add("weathered plank wall",0,h/2,0,w,h,d,p.wood,"wood");
-    else if(p.wallSurface==="brick")add("brick wall panel",0,h/2,0,w,h,d,p.wall,"brick");
-    else if(p.wallSurface==="iron")add("riveted iron girder",0,h/2,0,w,h,d,p.wall,"iron");
-    else add("limewashed masonry panel",0,h/2,0,w,h,d,p.wall,"limewash");
+    else if(planks)panel("weathered plank wall",p.wood,"wood");
+    else if(p.wallSurface==="brick")panel("brick wall panel",p.wall,"brick");
+    else if(p.wallSurface==="iron")panel("riveted iron girder",p.wall,"iron");
+    else panel("limewashed masonry panel",p.wall,"limewash");
     pieces[pieces.length-1].topSlope=a.gableSlope;
     for(const side of [-1,1]) {
       const outside=a.exterior===side,length=alongX?w:d,span=a.openingWidth??length;
