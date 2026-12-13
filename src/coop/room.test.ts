@@ -368,6 +368,30 @@ it("drains an input backlog left by a lag spike without losing presses", () => {
   expect(host.command.x).toBe(1);
 });
 
+it("folds away a standing backlog of inputs but leaves a jitter cushion alone", () => {
+  const steady = (bunchEvery: number) => {
+    const room = testRoom();
+    let now = 0, sequence = 0;
+    const send = () => room.input(0, { type: "input", sequence: ++sequence, command: { ...idle(), x: 1 } }, now);
+    // One input already waiting, then one a tick: a tick of delay on every
+    // input that never drains by itself.
+    send();
+    const backlog: number[] = [];
+    for (let tick = 0; tick < 60; tick++) {
+      now += 33;
+      // A jittery page: now and then an input is late and lands with the next.
+      if (bunchEvery && tick % bunchEvery === 0) { /* held back */ } else { send(); if (bunchEvery && tick % bunchEvery === 1) send(); }
+      room.step(now);
+      backlog.push(room.backlog(0));
+    }
+    return backlog;
+  };
+  // Standing: drained within a second, so each input is taken the tick it lands.
+  expect(steady(0).slice(-15).every(depth => depth === 0)).toBe(true);
+  // A late input now and then empties the queue on its own; the cushion stays.
+  expect(Math.max(...steady(7).slice(-30))).toBeGreaterThanOrEqual(1);
+});
+
 it("folds rather than drops inputs past the queue limit", () => {
   const room = testRoom();
   for (let sequence = 1; sequence <= 12; sequence++)
