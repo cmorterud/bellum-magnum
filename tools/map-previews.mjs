@@ -7,11 +7,11 @@
 // Software rendering works; Chrome with a GPU gives the most faithful shot.
 // CHROME_PATH overrides the browser.
 import {createServer} from 'node:http';
-import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join,extname,sep} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {launchChrome} from './chrome-launch.mjs';
 import {previewShots} from './map-preview-shots.mjs';
 
 
@@ -37,10 +37,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}${sitePath}`;
-const profile=await mkdtemp(join(tmpdir(),'sector-control-previews-'));
-const chrome=spawn(chromePath,['--headless=new',`--user-data-dir=${profile}`,'--remote-debugging-port=0','--no-first-run','--no-sandbox','--mute-audio','--hide-scrollbars','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','about:blank'],{stdio:'ignore'});
-let port;for(let i=0;i<150&&!port;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];}catch{await delay(100);}}
-if(!port)throw Error('Chrome did not start');
+const {chrome,port,profile}=await launchChrome(chromePath,['--headless=new','--remote-debugging-port=0','--no-first-run','--no-sandbox','--mute-audio','--hide-scrollbars','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding','about:blank'],{prefix:'sector-control-previews-'});
 const target=(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t=>t.type==='page');
 const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise(r=>ws.addEventListener('open',r,{once:true}));
 let seq=0;const pending=new Map();

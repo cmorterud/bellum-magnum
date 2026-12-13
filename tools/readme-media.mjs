@@ -16,11 +16,12 @@
 // a fixed number of ticks between frames, so a run is repeatable and does
 // not depend on how slowly the software GPU draws.
 import {createServer} from 'node:http';
-import {spawn,execFileSync} from 'node:child_process';
+import {execFileSync} from 'node:child_process';
 import {mkdtemp,readFile,writeFile,mkdir,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join,extname,sep} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {launchChrome} from './chrome-launch.mjs';
 import {CDP} from './cdp.mjs';
 import {setPieces} from './readme-set-pieces.mjs';
 
@@ -55,12 +56,8 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base=`http://127.0.0.1:${server.address().port}${sitePath}`;
-const profile=await mkdtemp(join(tmpdir(),'sector-control-media-'));
 const graphics=gpu?['--enable-gpu','--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader'];
-const chrome=spawn(chromePath,['--headless=new',`--user-data-dir=${profile}`,'--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--no-first-run','--no-default-browser-check','--disable-extensions','--mute-audio','--hide-scrollbars','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows',...graphics,'about:blank'],{stdio:['ignore','ignore','pipe']});
-let chromeLog='';chrome.stderr.on('data',b=>{chromeLog=(chromeLog+b).slice(-20000);});
-let port;for(let i=0;i<300&&!port;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];}catch{await delay(100);}}
-if(!port)throw Error('Chrome did not start: '+chromeLog.slice(-2000));
+const {chrome,port,profile,log:chromeLog}=await launchChrome(chromePath,['--headless=new','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--no-first-run','--no-default-browser-check','--disable-extensions','--mute-audio','--hide-scrollbars','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows',...graphics,'about:blank'],{prefix:'sector-control-media-'});
 const target=(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t=>t.type==='page');
 const ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true});});
 const client=new CDP(ws),errors=[];
@@ -70,7 +67,7 @@ await client.send('Runtime.enable');await client.send('Page.enable');
 // CDP gives up on a call after a minute; a 720p SwiftShader frame takes
 // 10-20 s, so frames are fetched by polling a promise the page keeps.
 const evaluate=expression=>client.evaluate(expression);
-async function until(expression,ms=120000){const end=Date.now()+ms;while(Date.now()<end){try{if(await evaluate(expression))return;}catch(e){if(!/context|Cannot find/.test(String(e)))throw e;}if(chrome.exitCode!==null)throw Error('Chrome exited: '+chromeLog.slice(-2000));await delay(200);}throw Error('Timed out: '+expression);}
+async function until(expression,ms=120000){const end=Date.now()+ms;while(Date.now()<end){try{if(await evaluate(expression))return;}catch(e){if(!/context|Cannot find/.test(String(e)))throw e;}if(chrome.exitCode!==null)throw Error('Chrome exited: '+chromeLog().slice(-2000));await delay(200);}throw Error('Timed out: '+expression);}
 async function slow(expression,ms=600000){
  await evaluate(`window.__media={done:false};Promise.resolve().then(async()=>${expression}).then(v=>{window.__media={done:true,value:v}},e=>{window.__media={done:true,error:String(e&&e.stack||e)}})`);
  await until('window.__media.done',ms);
