@@ -72,3 +72,18 @@ test("no storm while more than one flag of the phase stands, nor against an empt
   g.picture!.sides[team]!.beliefs.clear();
   expect(plan().storm).toBeUndefined();
 });
+
+test("with only the keep left, a threatened flag already taken keeps one squad and the rest storm", () => {
+  const { g, team, keep, plan } = keepFight();
+  const open = g.offensive!.phases[g.offensive!.phase];
+  const held = open.find((i) => i !== keep)!;
+  // Eight more defenders believed round a flag the attack holds.
+  const own = g.players.find((p) => p.team === team)!;
+  g.players.filter((p) => p.team !== team).slice(6, 14).forEach((q, k) => {
+    q.x = g.sectors[held].x + (k % 3) * 2; q.z = g.sectors[held].z + Math.floor(k / 3) * 2;
+    reportSighting(g, own, q);
+  });
+  const missions = Object.values(plan().missions);
+  expect(missions.filter((m) => m.kind === "hold" && m.flag === held)).toHaveLength(1);
+  expect(missions.filter((m) => m.kind === "assault" && m.flag === keep).length).toBeGreaterThan(missions.length / 2);
+});

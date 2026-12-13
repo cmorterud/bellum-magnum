@@ -174,8 +174,14 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     return sent;
   };
 
-  // 1. Hold what is threatened, the worst threatened first.
-  for (const f of flags.filter((f) => f.threatened).sort((a, b) => b.foe - a.foe || a.i - b.i)) send(f, "hold", Math.ceil(f.foe * commandRules.holdOdds));
+  // 1. Hold what is threatened, the worst threatened first. An attack down
+  // to the phase's last standing flag leaves one squad on each flag it holds
+  // and storms with the rest (src/hive-storm.ts): at Verdun, holding by the
+  // threat kept 7 to 8 of 10 squads on the two flags already taken while 2
+  // to 4 went at a keep with 16 to 24 defenders on it, and the phase ran out
+  // of time (2026-12-13).
+  const lastStanding = !!g.offensive && g.offensive.attacker === team && flags.length > 1 && flags.filter((f) => !f.owned).length === 1;
+  for (const f of flags.filter((f) => f.threatened).sort((a, b) => b.foe - a.foe || a.i - b.i)) send(f, "hold", lastStanding ? 0 : Math.ceil(f.foe * commandRules.holdOdds));
 
   // 2. The main effort.
   const targets = flags.filter((f) => !f.owned);
