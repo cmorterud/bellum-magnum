@@ -15,6 +15,8 @@ export const previewShots={
  'night-raid':{view:'third',ticks:540,survey:'trench-dugout'},
  gallipoli:{view:'third',ticks:600,survey:'summit'},
  headland:{view:'third',ticks:540},
+ // From the west knoll down the valley to the sawmill and the far blockhouse.
+ sawmill:{view:'third',ticks:300,survey:true},
  village:{view:'third',ticks:540,survey:'street'},
  // Not in the picker, but its card shows when ?map=industrial is open.
  industrial:{view:'third',ticks:540},

@@ -104,6 +104,7 @@ export const ribbons: readonly Ribbon[] = [
 export const fronts: readonly { map: string; name: string; stripes: string[] }[] = [
   { map: "gallipoli", name: "Gallipoli 1915", stripes: ["#c8a25a", "#2b4f7a", "#c8a25a"] },
   { map: "headland", name: "Flanders coast 1915", stripes: ["#2b4f7a", "#e2dccb", "#2b4f7a"] },
+  { map: "sawmill", name: "Vosges 1915", stripes: ["#2f4a35", "#e2dccb", "#2f4a35"] },
   { map: "village", name: "Mons 1914", stripes: ["#8b2e2a", "#2b4f7a", "#8b2e2a"] },
   { map: "fort-vaux", name: "Fort Vaux 1916", stripes: ["#5d6a73", "#7d96a3", "#5d6a73"] },
   { map: "verdun", name: "Verdun 1916", stripes: ["#7d96a3", "#8b2e2a", "#7d96a3"] },

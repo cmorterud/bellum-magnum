@@ -12,6 +12,7 @@ export const battlefieldInfo = {
   headland: { setting: "Atlantic coast · 1917", factions: "France · Imperial Germany", description: "Graybox preview. A lighthouse headland with a town square between cliff-top parks. Three flags." },
   "spring-offensive": { setting: "St. Quentin · March 1918", factions: "Britain · Imperial Germany", description: "Britain's defence in depth in morning fog: forward-zone redoubts, a battle zone round a ruined village and brickworks, a rear zone at the railhead, and a tank lane. Germany storms all three zones; domination fights for all nine flags." },
   gallipoli: { setting: "Anzac · August 1915", factions: "ANZAC · Ottoman Empire", description: "Climb from the beach through scrub gullies to Lone Pine, Quinn's Post, the Nek and the summit of Chunuk Bair, 45 m above the sea. Eight flags in four phases; no gas, no tanks." },
+  sawmill: { setting: "Vosges · 1915", factions: "France · Imperial Germany", description: "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle and a hide on each ridge. Eight a side." },
   village: { setting: "Western Front · 1917", factions: "Britain · Imperial Germany", description: "Nine village buildings, sheltered gardens and a destructible two-story manor. Five flags, including the manor." },
 };
 // Soldiers a side each battlefield starts with: resolveTeamSize(map) written
@@ -21,7 +22,7 @@ export const battlefieldInfo = {
 // "undefined a side". battlefield-info.test.ts keeps this in step.
 export const battlefieldTeamSize: Record<MapDefinition["id"], number> = {
   "fort-vaux": 6, zeppelin: 8, training: 4, verdun: 50, industrial: 5, trenches: 50, "night-raid": 50,
-  headland: 25, "spring-offensive": 64, gallipoli: 50, village: 50,
+  headland: 25, "spring-offensive": 64, gallipoli: 50, village: 50, sawmill: 8,
 };
 /** "50 a side. " for a battlefield's card, or nothing where a count means nothing. */
 export function teamSizeLine(map: Pick<MapDefinition, "id">) {

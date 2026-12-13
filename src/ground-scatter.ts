@@ -142,6 +142,9 @@ export function scatterKindsFor(map: Pick<MapDefinition, "id" | "sky">): Scatter
       return [tuft("#566640", "#8f9a62"), bricks(), stones("#8e8b82", "#6d6a63"), brass(0.05), tins(), fragments(0.03)];
     case "headland":
       return [tuft("#5a6e45", "#97a96e", 1.6), stones("#9a978c", "#77746c"), bricks(0.08), brass(0.04), tins(), fragments(0.025)];
+    // The Vosges valley: thick summer turf, granite stones, sawdust and chips by the mill.
+    case "sawmill":
+      return [tuft("#56703f", "#93a868", 1.5), stones("#a29d92", "#7b776d"), splinters("#a08155", 0.05), brass(0.03), tins(), fragments(0.01)];
     case "training":
       return [tuft("#5b6c42", "#95a066"), stones("#9a9384", "#77705f"), brass(0.05), stakes(0.012)];
     // Inside Fort Vaux there is no open ground; its few yards get rubble.
