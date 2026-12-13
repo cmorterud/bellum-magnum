@@ -63,6 +63,8 @@ export const sidecarRules = {
   boardRange: 2.2,
   // A flag carrier walking this close to a free passenger seat climbs on.
   carrierBoard: 1.3,
+  /** A carrier this close to its own drop walks the rest; no climbing back on. */
+  carrierHomeClear: 20,
   // The sidecar gun: its arc either side of dead ahead turned 40 degrees right.
   gunBearing: 0.7,
   gunArc: 1.4,
@@ -611,6 +613,9 @@ export function advanceSidecars(g: Game) {
     if (Math.abs(b.speed) < 3)
       for (const q of g.players) {
         if (q.team !== b.team || q.hp <= 0 || q.sidecar !== undefined || q.tank !== undefined || !carriedFlag(g, q)) continue;
+        // Never at home: a carrier stepping off by its own drop would climb straight back on.
+        const home = g.ctf?.drops[q.team];
+        if (home && dist(q, home) < sidecarRules.carrierHomeClear) continue;
         const seat = (["pillion", "gunner"] as const).find((s) => b.seats[s] === undefined && dist(seatAt(b, s), q) < sidecarRules.carrierBoard);
         if (seat) board(g, b, q, seat);
       }
