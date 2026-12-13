@@ -617,14 +617,14 @@ describe("training grounds",()=>{
     expect(session.nextGoal).toBe("advanceAssault");
   });
 
-  it("adds quiet wind and birds to the camp without battlefield ambience",()=>{
+  it("adds quiet wind to the camp without battlefield ambience",()=>{
     const {g}=exercise(0,new TrainingSession());
     const cues:SoundCue[]=[];
     const feedback=new BattlefieldFeedback(cue=>cues.push(cue));
     feedback.reset(g);
     g.tick=600;
     feedback.step(g);
-    expect(cues.map(cue=>cue.kind)).toEqual(["forestWind","crow"]);
+    expect(cues.map(cue=>cue.kind)).toEqual(["forestWind"]);
   });
 
   it("prints remapped controls, an honest free-practice view and every station/armory choice",()=>{

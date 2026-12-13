@@ -3251,10 +3251,9 @@ try {
     },
     mud:(level:number)=>{reviewManual=true;renderer.reviewMud(level);advanceReview(2);},
     sun:(seconds?:number)=>{reviewManual=true;renderer.reviewMatchLight(seconds);advanceReview(1);const sun=renderer.reviewMatchLight(seconds,true);advanceReview(1);return sun;},
-    // Aircraft, crows and rats (src/sky-life.ts) at a moment of match time,
-    // optionally with a burst at `blast` to put the crows up.
-    skyLife:(seconds:number,blast?:{x:number;y:number;z:number})=>{
-      reviewManual=true;const placed=renderer.reviewSkyLife(seconds,blast);advanceReview(2);
+    // Aircraft and rats (src/sky-life.ts) at a moment of match time.
+    skyLife:(seconds:number)=>{
+      reviewManual=true;const placed=renderer.reviewSkyLife(seconds);advanceReview(2);
       return {...placed,planes:aircraftAt(game.map,seconds),stats:renderer.skyLifeStats};
     },
     // Torn crowns: a pinpoint blast in each of the nearest crowned trees takes
@@ -3547,14 +3546,6 @@ try {
   // ?scatter=0 leaves out the near-camera ground scatter, for before/after looks and frame times.
   if (params.get("scatter") === "0") renderer.groundScatterOn = false;
   if (params.get("skyLife") === "0") renderer.skyLifeOn = false;
-  // Crows put up by a shell or a man: a burst of caws from the flock.
-  renderer.onCrowFlush = (at) => {
-    if (!started || !audio) return;
-    const p = game.localPlayer, distance = Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z);
-    if (distance > 160) return;
-    for (let k = 0; k < 3; k++)
-      audio.play({ kind: "crow", at, volume: 0.08 - k * 0.015, distance, seed: game.tick + k * 17, delay: k * 0.28 + (game.tick % 7) * 0.02 });
-  };
   // The co-op smoke check runs two clients on a software GPU. Keep the normal
   // input, network and HUD frame loop, with GPU submission covered by render review.
   if (coopSmoke || drawingOff) renderer.app.autoRender = false;

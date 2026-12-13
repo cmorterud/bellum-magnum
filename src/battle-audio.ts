@@ -397,7 +397,7 @@ export class BattleAudio {
     const voiceVariant = Math.abs(cue.seed) % 2;
     // Each seat's voice can overlap the others when a teammate answers immediately.
     const channel = `coop-${Math.abs(cue.seed) % 4}`;
-    const background = ["forestWind","forestCreak","distantBattle","wireWind","distantGun","crow","birdsong"].includes(cue.kind);
+    const background = ["forestWind","forestCreak","distantBattle","wireWind","distantGun"].includes(cue.kind);
     const forest = forestVoice(cue.kind);
     if (speech && this.speech.has(channel)) return;
     const spoken = speech
@@ -493,7 +493,7 @@ export class BattleAudio {
     const end = start + length;
     const filter = c.createBiquadFilter();
     filter.type = forest ? forest.band ? "bandpass" : "lowpass" : crack || whistle || mechanism || brass || steam ? "bandpass" : "lowpass";
-    filter.Q.value = brass ? 9 : steam ? 0.6 : whistle ? 7 : cue.kind === "wireWind" ? 9 : cue.kind === "wireSnag" ? 6 : cue.kind === "crow" ? 5 : cue.kind === "birdsong" ? 22 : crack ? 0.8 : 0.5;
+    filter.Q.value = brass ? 9 : steam ? 0.6 : whistle ? 7 : cue.kind === "wireWind" ? 9 : cue.kind === "wireSnag" ? 6 : crack ? 0.8 : 0.5;
     filter.frequency.value = forest?.frequency ?? (mechanical ? mechanical.frequency : brass ? 4600 + (Math.abs(cue.seed * 37) % 7) * 160 : steam ? 5200 : heavy ? 9000 * shotPitch * (1 - distant * 0.85) : cue.kind === "flame" ? 1500 : melee
       ? cue.kind === "meleeSwing"
         ? 2400
@@ -632,21 +632,6 @@ export class BattleAudio {
         envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),start+.01+k*.12);
         envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.06),start+.07+k*.12);
       }
-    if(cue.kind === "crow")
-      for(const [offset,level] of [[.2,.08],[.34,1],[.6,.05]])
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*level),start+offset);
-    // Birdsong: five to eight short notes, each a quick upward glide through a
-    // narrow band, with a little pause before the last flourish.
-    if (cue.kind === "birdsong") {
-      const notes = 5 + (Math.abs(cue.seed) % 4), base = 3000 + (Math.abs(cue.seed * 13) % 9) * 180;
-      for (let k = 0; k < notes; k++) {
-        const t = start + 0.05 + k * 0.15 + (k === notes - 1 ? 0.08 : 0), f = base * (1 + ((k * 7 + cue.seed) % 5) * 0.08);
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume), t + 0.02);
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * 0.02), t + 0.1);
-        filter.frequency.setValueAtTime(f, t);
-        filter.frequency.linearRampToValueAtTime(f * 1.35, t + 0.09);
-      }
-    }
     if(cue.kind === "distantBattle") {
       for(const [offset,level] of [[.12,.12],[.24,.6],[.4,.08],[.64,.3],[1,.035]])
         envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*level),start+offset);
