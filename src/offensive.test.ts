@@ -146,7 +146,7 @@ describe("attack and defend", () => {
     const r = red(g)[0];
     kill(r);
     expect(r.respawnAt - g.tick).toBe(respawnTicks(g, "red"));
-    expect(respawnTicks(g, "red")).toBe(360);
+    expect(respawnTicks(g, "red")).toBe(gallipoliMap.offensive!.defenderRespawn! * 30);
     expect(respawnTicks(g, "blue")).toBe(90);
     for (let i = 0; i < 6 && g.phase === "playing"; i++) {
       for (const p of blue(g)) if (p.hp > 0) kill(p);
