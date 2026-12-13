@@ -265,3 +265,27 @@ it("passes approaching teammates on opposite world sides without steering throug
   expect(ca.z).toBeGreaterThan(0);
   expect(cb.z).toBeLessThan(0);
 });
+it("a hive soldier keeps the post he picked until he reaches it; the legacy timer picks anew", async () => {
+  const { postRules } = await import("./hive-soldier");
+  const run = (commit: boolean) => {
+    const g = scene();
+    expect(g.settingsOf("blue").brain).toBe("hive");
+    postRules.commit = commit;
+    try {
+      const p = g.players.find((q) => q.team === "blue" && q.teamIndex === 5)!;
+      p.objective = 1;
+      plan(g, p);
+      const first = p.villagePlan!;
+      expect(dist(p, first.goal)).toBeGreaterThan(5);
+      // The replan timer runs out while he is still on his way.
+      g.tick = first.until + 1;
+      first.progressAt = g.tick;
+      plan(g, p);
+      return p.villagePlan === first;
+    } finally {
+      postRules.commit = true;
+    }
+  };
+  expect(run(true)).toBe(true);
+  expect(run(false)).toBe(false);
+});

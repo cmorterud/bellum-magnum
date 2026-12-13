@@ -540,6 +540,8 @@ export function collapseEscape(g: Game, p: Soldier): Command | null {
 }
 
 // Half the squad holds and covers while the other half moves.
+// The last tick each soldier was held back to cover the others.
+export const heldInOverwatch = new WeakMap<Soldier, number>();
 const coverCheck = new WeakMap<Soldier, { tick: number; cover: number }>();
 export function overwatchHold(g: Game, p: Soldier, c: Command, engaged: boolean, cover: (at: Vec) => number) {
   if (!g.settingsOf(p.team).overwatch || !squadFeatures.overwatch) return false;
@@ -556,6 +558,7 @@ export function overwatchHold(g: Game, p: Soldier, c: Command, engaged: boolean,
   c.x = c.z = 0;
   c.sprint = false;
   p.mode = "Overwatch";
+  heldInOverwatch.set(p, g.tick);
   return true;
 }
 
