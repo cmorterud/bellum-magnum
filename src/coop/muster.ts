@@ -47,15 +47,16 @@ export function musterCodeHTML(code?: string) {
 }
 
 /** Every seat: the players in it, or an open place a bot fills. */
-export function musterSeatsHTML(v: MusterView, armyName: string) {
+export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) => string)) {
+  const armyName = (seat: number) => typeof army === "string" ? army : army(seat);
   const leader = musterLeader(v);
   const count = v.seated.filter(Boolean).length;
   const rows = coopSeats.map(seat => {
-    if (!v.seated[seat]) return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName)}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
+    if (!v.seated[seat]) return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
     const tags = [seat === v.localSeat ? "you" : "", seat === leader ? "squad leader" : ""].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join("");
     const state = v.away[seat] ? ["away", "reconnecting"] : v.ready[seat] ? ["ready", "ready"] : ["choosing", v.phase === "muster" ? "not ready" : "choosing"];
     return `<tr class="${seat === v.localSeat ? "you" : ""}" data-seat="${seat}"><td class="mark" aria-hidden="true">${seat === leader ? "★" : ""}</td>` +
-      `<th scope="row"><b>Player ${seat + 1}</b>${tags}</th><td>${esc(armyName)}</td><td>${esc(v.kits[seat] ?? "")}</td>` +
+      `<th scope="row"><b>Player ${seat + 1}</b>${tags}</th><td>${esc(armyName(seat))}</td><td>${esc(v.kits[seat] ?? "")}</td>` +
       `<td><span class="pill ${state[0]}">${state[1]}</span></td></tr>`;
   }).join("");
   return `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${coopSeats.length}</span> in</h3>` +
@@ -79,7 +80,9 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     `<h3>The match</h3><dl class="muster-fields">` +
     field("Battlefield", map.name, `<select id="coop-next-map">${options(maps.map(m => ({ id: m.id, label: m.name })), map.id)}</select>`) +
     field("Mode", mode.label, `<select id="coop-next-mode"${map.modes.length < 2 ? " disabled" : ""}>${options(map.modes, mode.id)}</select>`) +
-    field("Your army", v.setup.side === "red" ? map.sides.red : map.sides.blue, `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`) +
+    field(v.setup.versus ? "Player 1's army" : "Your army", v.setup.side === "red" ? map.sides.red : map.sides.blue, `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`) +
+    field("Squad", v.setup.versus ? "Split: Players 2 and 4 on the other side" : "Together",
+      `<select id="coop-next-split">${options([{ id: "together", label: "Together" }, { id: "split", label: "Split: Players 2 and 4 on the other side" }], v.setup.versus ? "split" : "together")}</select>`) +
     field("Bot difficulty", (levels.find(l => l.id === v.setup.difficulty) ?? levels[1]).label, `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`) +
     `<div class="muster-field"><dt>Size</dt><dd>${map.size} v ${map.size}</dd></div>` +
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +

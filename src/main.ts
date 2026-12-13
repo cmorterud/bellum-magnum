@@ -14,7 +14,7 @@ import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
 import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
-import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
+import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, seatSide, seatSides, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
 import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
@@ -448,7 +448,7 @@ function saveNetProfile(reason: string) {
   const seat = coopClient?.seat ?? (started ? game.localPlayerId : 0);
   const file = netProfile.finish({
     build: buildVersionLabel(), protocol: coopProtocol, seat: seat === 1 ? 1 : 0,
-    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode),
+    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus),
     teamSize: coopRoomTeamSize, quality: drawingOff ? `${activeQuality()} (drawing off)` : activeQuality(),
   }, battlePerformance.summary());
   battlePerformance.enabled = perfAlwaysOn;
@@ -538,6 +538,9 @@ let chosenSide: "blue" | "red" = (() => {
   try { return (JSON.parse(localStorage.getItem(sideStorageKey) ?? "{}") as Record<string, string>)[map.id] === "red" ? "red" : "blue"; } catch { return "blue"; }
 })();
 const playerSide = (): "blue" | "red" => sideChoosable() ? chosenSide : "blue";
+// A split squad (CoopSetup.versus): Players 2 and 4 fight the other side.
+// The invite link carries it (?versus=1) like the side.
+let pageVersus = coopMode && params.get("versus") === "1";
 function saveSide(side: "blue" | "red") {
   chosenSide = side;
   try {
@@ -555,7 +558,8 @@ function sideChoiceHTML() {
     return `<label class="side-tile${team === chosenSide ? " selected" : ""}" data-side="${team}"><input type="radio" name="side" value="${team}"${team === chosenSide ? " checked" : ""}><i class="side-swatch" style="background:${army.shirt}" aria-hidden="true"></i><span class="side-name">${army.name}</span><span class="side-role">${[role, team === "blue" ? "Default" : ""].filter(Boolean).join(" · ")}</span></label>`;
   };
   const note = coopMode ? `<p class="side-note">The room's first player picks the side; the invite link brings your teammate to it.</p>` : "";
-  return `<section class="side-choice" aria-labelledby="side-title"><h2 class="step-head" id="side-title"><span class="step" aria-hidden="true"></span> Choose your side</h2>${note}<div class="side-list" role="radiogroup" aria-label="Side">${tile("blue")}${tile("red")}</div></section>`;
+  const split = coopMode ? `<label class="side-split"><input type="checkbox" id="coop-versus"${pageVersus ? " checked" : ""}> Split the squad: Players 2 and 4 fight on the other side, against you</label>` : "";
+  return `<section class="side-choice" aria-labelledby="side-title"><h2 class="step-head" id="side-title"><span class="step" aria-hidden="true"></span> Choose your side</h2>${note}<div class="side-list" role="radiogroup" aria-label="Side">${tile("blue")}${tile("red")}</div>${split}</section>`;
 }
 let woundedThisMatch = false;
 // Training wears only the badge it awards, so a gold run shows on the next.
@@ -742,6 +746,14 @@ function menu(
       select.setFaction(factionFor(map, chosenSide));
       updateDeploySummary();
     };
+  // A split squad: the choice rides in the address, so the invite link carries it.
+  const versusBox = document.getElementById("coop-versus") as HTMLInputElement | null;
+  if (versusBox) versusBox.onchange = () => {
+    pageVersus = versusBox.checked;
+    const url = new URL(location.href);
+    if (pageVersus) url.searchParams.set("versus", "1"); else url.searchParams.delete("versus");
+    window.history.replaceState(window.history.state, "", url);
+  };
   if (supportsTanks(map)) {
     const armour = document.createElement("div"); armour.className = "loadout-choice";
     armour.innerHTML = tankChoice(map, tanksOn) + (started ? "<small>Takes effect when you restart the match</small>" : "");
@@ -1093,14 +1105,14 @@ function followCoopRoom(room: string) {
   let url: URL;
   try { url = new URL(`/coop/${room}/setup`, coopEndpoint); } catch { return; }
   void fetch(url, { cache: "no-store" }).then(response => response.ok ? response.json() : null).then(answer => {
-    const setup = answer?.setup as { map?: string; side?: string; difficulty?: string; mode?: string } | null | undefined;
+    const setup = answer?.setup as { map?: string; side?: string; difficulty?: string; mode?: string; versus?: boolean } | null | undefined;
     if (started || coopClient || !setup || !coopMapFor(setup.map)) return;
     fixCoopDifficulty(readDifficulty(setup.difficulty));
     const mode = readCoopMode(setup.mode), side = (setup.side ?? "blue") === playerSide();
-    if (setup.map === map.id && side && mode === pageCoopMode) return;
+    if (setup.map === map.id && side && mode === pageCoopMode && !!setup.versus === pageVersus) return;
     openCoopSetup(setup.map!, setup.side === "red" ? "red" : "blue",
       setup.map !== map.id ? `Your teammate is fighting at ${coopMapFor(setup.map)!.name}. Opening that battlefield…`
-        : !side ? "Your teammate picked the other side. Joining them…" : "Your squad plays another mode here. Joining them…", mode);
+        : !side ? "Your teammate picked the other side. Joining them…" : "Your squad plays another mode here. Joining them…", mode, setup.versus === true);
   }).catch(() => { /* the join still checks */ });
 }
 // A room that already has soldiers fights at the difficulty its first one chose.
@@ -1118,13 +1130,14 @@ function fixCoopDifficulty(room: Difficulty) {
 function difficultyOptionsHTML() {
   return difficulties.map(d => `<option value="${d}">${difficultyNames[d]}${difficultyHints[d] ? ` · ${difficultyHints[d]}` : ""}</option>`).join("");
 }
-function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mode: CoopMode = "map") {
+function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mode: CoopMode = "map", versus = false) {
   const status = document.getElementById("coop-status");
   if (status) status.textContent = message;
   const next = new URLSearchParams(params);
   next.set("map", mapId);
   next.set("side", side);
   if (mode === "map") next.delete("mode"); else next.set("mode", mode);
+  if (versus) next.set("versus", "1"); else next.delete("versus");
   location.replace(`?${next}${location.hash}`);
 }
 function bindCoopInvite(room: string) {
@@ -1135,6 +1148,7 @@ function bindCoopInvite(room: string) {
     invite.searchParams.set("coop", room);
     invite.searchParams.set("map", map.id);
     invite.searchParams.set("side", playerSide());
+    if (pageVersus) invite.searchParams.set("versus", "1");
     return invite;
   };
   const copy = el("coop-copy-invite") as HTMLButtonElement;
@@ -1217,7 +1231,8 @@ function joinCoop() {
           window.history.replaceState(window.history.state, "", url);
         }
         game = new Game(renderer, true, snapshot.duration, 12345, undefined, { map, humanPlayerIds: [...coopHumans],
-          teamSize: snapshot.teamSize, tanks: snapshot.setup.tanks, rain: snapshot.setup.rain, humanTeam: snapshot.setup.side });
+          teamSize: snapshot.teamSize, tanks: snapshot.setup.tanks, rain: snapshot.setup.rain, humanTeam: snapshot.setup.side,
+          humanSides: seatSides(snapshot.setup) });
         game.localPlayerId = client.seat!;
         applyCoopSnapshot(game, snapshot, local);
         presentMatch(battlePerformance.begin(), []);
@@ -1254,7 +1269,7 @@ function joinCoop() {
     squad: packet => {
       if (started || movingSquad) return;
       // The leader moved the squad before the first round: this page builds that battlefield.
-      if (packet.setup.map !== map.id || packet.setup.side !== playerSide() || packet.setup.mode !== pageCoopMode) {
+      if (packet.setup.map !== map.id || packet.setup.side !== playerSide() || packet.setup.mode !== pageCoopMode || !!packet.setup.versus !== pageVersus) {
         followSquad(packet.setup);
         return;
       }
@@ -1316,7 +1331,7 @@ function joinCoop() {
       coopClient = undefined;
       // The room fights elsewhere or for the other side: open that briefing in the same room.
       if (room && (room.map !== map.id || room.side !== playerSide() || readCoopMode(room.mode) !== pageCoopMode) && coopMapFor(room.map) && !started) {
-        openCoopSetup(room.map, room.side, message, readCoopMode(room.mode));
+        openCoopSetup(room.map, room.side, message, readCoopMode(room.mode), room.versus === true);
         return;
       }
       coopHud?.status("");
@@ -1345,7 +1360,7 @@ function joinCoop() {
         "Reload the invite link to join a new round.", "Return to briefing", () => location.reload());
       el("menu").querySelector("p")!.textContent = message;
     },
-  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode), listed);
+  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus), listed);
   coopClient = client;
 }
 function showCoopDebrief() {
@@ -1397,6 +1412,7 @@ function bindMuster() {
     invite.searchParams.set("map", setup?.map ?? map.id);
     invite.searchParams.set("side", setup?.side ?? playerSide());
     if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
+    if (setup?.versus) invite.searchParams.set("versus", "1");
     invite.searchParams.set("join", "1");
     return invite.href;
   };
@@ -1447,7 +1463,7 @@ function renderMuster(v: MusterView) {
   musterLast = v;
   const seats = document.getElementById("muster-seats");
   if (!seats) return;
-  seats.innerHTML = musterSeatsHTML(v, factions[factionFor(map, v.setup.side)].name);
+  seats.innerHTML = musterSeatsHTML(v, seat => factions[factionFor(map, seatSide(v.setup, seat))].name);
   el("muster-code").innerHTML = musterCodeHTML(v.code);
   const leads = musterLeader(v) === v.localSeat;
   const listed = el("muster-listed") as HTMLInputElement;
@@ -1464,7 +1480,8 @@ function renderMuster(v: MusterView) {
 function bindMatch() {
   const mapPick = el("coop-next-map") as HTMLSelectElement, modePick = el("coop-next-mode") as HTMLSelectElement;
   const sidePick = el("coop-next-side") as HTMLSelectElement, levelPick = el("coop-next-difficulty") as HTMLSelectElement;
-  const go = el("coop-next-go") as HTMLButtonElement, picks = [mapPick, modePick, sidePick, levelPick];
+  const splitPick = el("coop-next-split") as HTMLSelectElement;
+  const go = el("coop-next-go") as HTMLButtonElement, picks = [mapPick, modePick, sidePick, levelPick, splitPick];
   const chosen = () => {
     const last = musterLast!.setup, battlefield = coopMapFor(mapPick.value);
     if (!battlefield) return undefined;
@@ -1472,7 +1489,7 @@ function bindMatch() {
     // the leader's own briefing choices on another.
     const here = battlefield.id === last.map;
     return coopSetup(battlefield.id as CoopMapId, here ? last.tanks : tanksOn, here ? last.rain : rainOn,
-      sidePick.value === "red" ? "red" : "blue", readDifficulty(levelPick.value), readCoopMode(modePick.value));
+      sidePick.value === "red" ? "red" : "blue", readDifficulty(levelPick.value), readCoopMode(modePick.value), splitPick.value === "split");
   };
   const offer = () => {
     const next = chosen();
@@ -1491,7 +1508,7 @@ function bindMatch() {
     el("muster-match").querySelector<HTMLElement>(".muster-preview")!.style.setProperty("--preview", `url('${m.preview.replace(/'/g, "%27")}')`);
     offer();
   };
-  modePick.onchange = sidePick.onchange = levelPick.onchange = () => { nextPicking = true; offer(); };
+  modePick.onchange = sidePick.onchange = levelPick.onchange = splitPick.onchange = () => { nextPicking = true; offer(); };
   go.onclick = () => {
     const next = chosen();
     if (next && coopClient?.next(next)) {
@@ -1513,6 +1530,7 @@ function followSquad(setup: CoopSetup) {
   const next = new URLSearchParams(params);
   next.set("map", setup.map);
   next.set("side", setup.side);
+  if (setup.versus) next.set("versus", "1"); else next.delete("versus");
   next.set("difficulty", setup.difficulty);
   if (setup.mode === "map") next.delete("mode"); else next.set("mode", setup.mode);
   next.delete("join");
@@ -1523,7 +1541,7 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
   if (movingSquad) return;
   // This page's battlefield and side: the last round's, or the briefing's.
   const side = started && coopRoomSetup ? coopRoomSetup.side : playerSide();
-  if (packet.setup.map !== map.id || packet.setup.side !== side || packet.setup.mode !== pageCoopMode) {
+  if (packet.setup.map !== map.id || packet.setup.side !== side || packet.setup.mode !== pageCoopMode || !!packet.setup.versus !== (started && coopRoomSetup ? !!coopRoomSetup.versus : pageVersus)) {
     followSquad(packet.setup);
     return;
   }
@@ -2929,7 +2947,8 @@ function runFrame(now: number) {
     if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
     if (coopHud) {
       const player = game.localPlayer;
-      const others = mates(player.id, coopHumans, coopConnected, coopPings);
+      // In a split squad the friends on the other side are enemies: no markers.
+      const others = mates(player.id, coopHumans, coopConnected, coopPings).filter(m => game.players[m.seat]?.team === player.team);
       const playing = !paused && !held("scoreboard") && !tacticalMap.open && player.hp > 0;
       const hearSignal = !paused && game.phase === "playing" && coopConnected[player.id];
       coopRallyVoices.step(drawTick, coopRallyTicks,

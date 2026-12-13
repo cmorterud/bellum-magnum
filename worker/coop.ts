@@ -665,7 +665,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     const room = this.room;
     if (!room || room.game.phase !== "ended" || !this.rematchUntil) return;
-    const placeChanged = current.map !== setup.map || current.side !== setup.side || current.mode !== setup.mode;
+    // A split squad changes sides for Players 2 and 4: their kits go too.
+    const placeChanged = current.map !== setup.map || current.side !== setup.side || current.mode !== setup.mode || !!current.versus !== !!setup.versus;
     this.nextSetup = JSON.stringify(setup) === JSON.stringify(room.setup) ? undefined : setup;
     if (placeChanged) {
       this.nextKits = coopSeats.map(() => null);
