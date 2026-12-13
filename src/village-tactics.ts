@@ -16,6 +16,7 @@ import { storming } from "./hive-storm";
 import { villageRoad } from "./ground-surface";
 import { botSmokeAvailable, smokeRules } from "./smoke";
 import type { Command, Game, Soldier, V3 } from "./simulation";
+import { senses } from "./simulation";
 import { searchWork } from "./navigation-search";
 import { battlePerformance } from "./battle-performance";
 
@@ -282,6 +283,8 @@ export function planVillageMove(
     const spots: number[] = [];
     for (const q of allies) { const at = q.villagePlan?.goal ?? q; spots.push(at.x, at.z); }
     const taken = (at: Post) => allies.some((q) => q.villagePlan?.window !== undefined && dist(q.villagePlan.goal, at) < 0.6);
+    // How much cover counts in his choice: his side's fieldcraft.
+    const cover = senses(g, p).coverSense;
     const candidates = posts(g, p)
       .filter((at) => manorPost || at.y === undefined || at.deck || (tactics && !capture && at.window !== undefined))
       .filter((at) => !tactics || ((at.y === undefined || at.deck) && at.window === undefined) || (!weakened(g, at) && !(at.window !== undefined && taken(at))))
@@ -315,7 +318,7 @@ export function planVillageMove(
             // Only the men taking the flag stand in its circle.
             (ring && !capture && distance < dominationRules.radius + 0.5 ? 12 : 0) +
             dist(p, at) * 0.12 -
-            knownCover * 11 +
+            knownCover * 11 * cover +
             (capture ? (at.capture ? 0 : 35) : manorPost ? 0 : Math.abs(distance - want) * 0.8) +
             (stalled && old && dist(at, old.goal) < 3 ? 15 : 0) +
             // Stable individual preference breaks ties without combat RNG.
@@ -327,7 +330,7 @@ export function planVillageMove(
     // from now counts instead of its catalogued cover: checked for the best
     // few only, as each check casts rays.
     if (p.suppression > 0.2) {
-      for (const c of candidates.slice(0, liveCoverChecks)) c.score += (c.at.cover - villageCover(g, p, c.at, true)) * 11;
+      for (const c of candidates.slice(0, liveCoverChecks)) c.score += (c.at.cover - villageCover(g, p, c.at, true)) * 11 * cover;
       candidates.sort((a, b) => a.score - b.score || a.index - b.index);
     }
     let chosen: Post | undefined;

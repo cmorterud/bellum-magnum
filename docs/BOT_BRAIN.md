@@ -69,6 +69,10 @@ A level (`recruit`, `regular`, `veteran`) sets how well a side's links work, on 
 | A new report reaches the side's picture after (`linkDelayTicks`) | 3 s | 0.5 s | at once |
 | The picture keeps an enemy nobody has seen since for (`pictureMemoryTicks`) | 10 s | 20 s | 30 s |
 | Every drain on a soldier's nerve is multiplied by (`nerve`) | 1.3 | 1 | 0.75 |
+| He spots an enemy out to this share of the map's reach (`sight`) | 0.8 | 1 | 1 |
+| Half-angle of his forward view, in radians (`view`; legacy 1.1) | 0.9 | 1.1 | 1.3 |
+| A shot draws his eye from outside that view within (`shotNotice`) | 30 m | 40 m | 50 m |
+| How much a post's cover counts when he picks one (`coverSense`) | 0.6 | 1 | 1.3 |
 
 Until a report arrives the commander and the tactical map do not count that enemy; the soldier who saw him fights him as before. An enemy the side already tracks is moved by each fresh sighting at once, so the delay is paid once per contact, not on every look. `npm run scorecard -- --ladder-brain hive` plays the level ladder with both sides on the hive brain (workflow input `ladder_brain: hive`).
 

@@ -740,6 +740,14 @@ export interface BotSettings {
   // How hard losses and fire hit a hive soldier's nerve (src/hive-morale.ts):
   // every drain is multiplied by it.
   nerve: number;
+  // Senses and fieldcraft (hive bots only; the legacy brain keeps the
+  // defaults): how far a soldier spots an enemy, as a share of the map's
+  // reach; the half-angle of his forward view; how far off a shot draws his
+  // eye from outside it; and how much a post's cover counts when he picks one.
+  sight: number;
+  view: number;
+  shotNotice: number;
+  coverSense: number;
 }
 export type Difficulty = "recruit" | "regular" | "veteran";
 // Profiles scale the map's own settings: reaction time and aim error are
@@ -750,10 +758,11 @@ export type Difficulty = "recruit" | "regular" | "veteran";
 export const difficultyProfiles: Record<Difficulty, {
   reaction: number; aim: number; grenadeGapTicks: number; squadMemoryTicks: number; overwatch: boolean; hearingRange: number;
   linkDelayTicks: number; pictureMemoryTicks: number; nerve: number;
+  sight: number; view: number; shotNotice: number; coverSense: number;
 }> = {
-  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300, nerve: 1.3 },
-  regular: { reaction: 1, aim: 1, grenadeGapTicks: 240, squadMemoryTicks: 150, overwatch: true, hearingRange: 15, linkDelayTicks: 15, pictureMemoryTicks: 600, nerve: 1 },
-  veteran: { reaction: 0.75, aim: 0.8, grenadeGapTicks: 150, squadMemoryTicks: 240, overwatch: true, hearingRange: 20, linkDelayTicks: 0, pictureMemoryTicks: 900, nerve: 0.75 },
+  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300, nerve: 1.3, sight: 0.8, view: 0.9, shotNotice: 30, coverSense: 0.6 },
+  regular: { reaction: 1, aim: 1, grenadeGapTicks: 240, squadMemoryTicks: 150, overwatch: true, hearingRange: 15, linkDelayTicks: 15, pictureMemoryTicks: 600, nerve: 1, sight: 1, view: 1.1, shotNotice: 40, coverSense: 1 },
+  veteran: { reaction: 0.75, aim: 0.8, grenadeGapTicks: 150, squadMemoryTicks: 240, overwatch: true, hearingRange: 20, linkDelayTicks: 0, pictureMemoryTicks: 900, nerve: 0.75, sight: 1, view: 1.3, shotNotice: 50, coverSense: 1.3 },
 };
 export const difficulties = Object.keys(difficultyProfiles) as Difficulty[];
 // Past `from` metres a bot's aim error grows by `per` of itself for every
@@ -784,6 +793,10 @@ export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "reg
     linkDelayTicks: profile.linkDelayTicks,
     pictureMemoryTicks: profile.pictureMemoryTicks,
     nerve: profile.nerve,
+    sight: profile.sight,
+    view: profile.view,
+    shotNotice: profile.shotNotice,
+    coverSense: profile.coverSense,
   };
 }
 export const defaultBotSettings: BotSettings = {
@@ -807,6 +820,10 @@ export const defaultBotSettings: BotSettings = {
   linkDelayTicks: 15,
   pictureMemoryTicks: 600,
   nerve: 1,
+  sight: 1,
+  view: 1.1,
+  shotNotice: 40,
+  coverSense: 1,
   brain: "legacy",
 };
 export type Event = { id: number; tick: number } & (
@@ -3759,6 +3776,13 @@ export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
   }
   return dest;
 }
+// A soldier's senses and fieldcraft from his side's level: the hive brain's
+// dials; legacy bots keep the old fixed values.
+const legacySenses = { sight: 1, view: 1.1, shotNotice: 40, coverSense: 1 };
+export function senses(g: Game, p: Soldier): Pick<BotSettings, "sight" | "view" | "shotNotice" | "coverSense"> {
+  const s = g.settingsOf(p.team);
+  return s.brain === "hive" ? s : legacySenses;
+}
 // Team size from which bots think every other tick (Game.botThinkStride).
 export const largeBattleTeamSize = 48;
 // A bot's order carried into a tick it doesn't think on: keep moving, aiming,
@@ -3957,7 +3981,7 @@ function chooseBotCommand(g: Game, p: Soldier): Command {
       targetable(g, q) &&
       (canNotice(g, p, q) || (!!g.tactics && audible(g, p, q))) &&
       // At night an unlit soldier is only seen close up (src/night.ts).
-      dist(q, p) < Math.min(range, sightLimit(g, q)) &&
+      dist(q, p) < Math.min(range * senses(g, p).sight, sightLimit(g, q)) &&
       !smokeBlocks(
         g,
         { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z },
