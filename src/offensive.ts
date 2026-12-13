@@ -1,4 +1,4 @@
-import { groundHeight, type MapDefinition, type OffensivePlan, type Vec } from "./map";
+import { groundHeight, playArea, type MapDefinition, type OffensivePlan, type Vec } from "./map";
 import { flagContains } from "./domination";
 import type { Game, Sector, Team } from "./simulation";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
@@ -118,11 +118,35 @@ export function teamSpawn(g: Pick<Game, "map" | "offensive">, team: Team): Vec {
 export function phaseSpawn(map: MapDefinition, phase: number, team: Team): Vec {
   const plan = map.offensive;
   if (!plan) return map.spawn[team];
+  const at = plannedSpawn(plan, map, phase, team);
+  return team === plan.attacker && phase > 0 ? attackerSetback(map, plan, phase, at) : at;
+}
+function plannedSpawn(plan: OffensivePlan, map: MapDefinition, phase: number, team: Team): Vec {
   for (let i = Math.min(phase, plan.phases.length - 1); i >= 0; i--) {
     const at = plan.phases[i].spawn?.[team];
     if (at) return at;
   }
   return map.spawn[team];
+}
+
+// With 3 s redeploys on both sides (Cody, 2026-12-13) the attacker deploys at
+// least this far behind the open phase's nearest flag (along the line of
+// attack), so the men it loses come back as a wave rather than a stream
+// straight onto the ring. Spawns already further back are left alone, and so
+// is the first phase (zero hour forms up there); the line stops short of the
+// play area's end.
+export const attackerSpawnRules = { minFlagDistance: 40, endMargin: 12 };
+function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number, at: Vec): Vec {
+  const defender = plan.attacker === "red" ? "blue" : "red";
+  const dir = Math.sign(map.spawn[plan.attacker].x - map.spawn[defender].x);
+  const flags = plan.phases[Math.min(phase, plan.phases.length - 1)].flags
+    .map((id) => map.sectors.find((s) => s.id === id)).filter((s) => !!s);
+  if (!dir || !flags.length) return at;
+  const nearest = dir > 0 ? Math.max(...flags.map((s) => s.x)) : Math.min(...flags.map((s) => s.x));
+  const want = nearest + dir * attackerSpawnRules.minFlagDistance;
+  if ((at.x - want) * dir >= 0) return at;
+  const end = playArea(map).width / 2 - attackerSpawnRules.endMargin;
+  return { ...at, x: dir > 0 ? Math.min(end, want) : Math.max(-end, want) };
 }
 
 // How long a soldier waits to redeploy after falling: 3 s (was 5 s before

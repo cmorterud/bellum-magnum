@@ -160,6 +160,13 @@ export function brainRows(matches) {
         // Ticks with two ticks' worth of bot work, for each ten minutes of battle.
         stallsHive: fix(of("hive", stallRate), 1), stallsLegacy: fix(of("control", stallRate), 1),
         busyHive: fix(of("hive", busyRate), 1), busyLegacy: fix(of("control", busyRate), 1),
+        // Soldier scoring: how well the side trades while it has an enemy in
+        // its sights, and how often it is shot by someone else meanwhile.
+        engagedKillsHive: fix(of("hive", (m) => m.sides[side].killsPerEngagedMinute), 3), engagedKillsLegacy: fix(of("control", (m) => m.sides[side].killsPerEngagedMinute), 3),
+        engagedDeathsHive: fix(of("hive", (m) => m.sides[side].deathsPerEngagedMinute), 3), engagedDeathsLegacy: fix(of("control", (m) => m.sides[side].deathsPerEngagedMinute), 3),
+        lockKillHive: fix(of("hive", (m) => m.sides[side].lockKillShare), 3), lockKillLegacy: fix(of("control", (m) => m.sides[side].lockKillShare), 3),
+        shotByOtherHive: fix(of("hive", (m) => m.sides[side].diedEngagingOtherShare), 3), shotByOtherLegacy: fix(of("control", (m) => m.sides[side].diedEngagingOtherShare), 3),
+        switchesHive: fix(of("hive", (m) => m.sides[side].switchesPerEngagedMinute), 3), switchesLegacy: fix(of("control", (m) => m.sides[side].switchesPerEngagedMinute), 3),
       });
     }
   return rows;
@@ -189,6 +196,9 @@ export function markdown(summary) {
       `Each row is one side of one field over the same seeds: that side on the hive brain against legacy bots, beside the same side on the legacy brain against legacy bots. Better and worse count seeds (result first, score margin when the result is the same). Work is bot work units a tick for the whole match, both sides. A stall tick has two ticks' worth of bot work (6,600 units, some 66 ms) and a busy tick one; both are given for each ten minutes of battle.`,
       table(["Map", "Mode", "Side", "Seeds", "Hive W-L-unfinished", "Legacy W-L-unfinished", "Seeds better", "Worse", "Same", "Score margin hive", "Legacy", "Kills/death hive", "Legacy", "Squad spread hive (m)", "Legacy", "Stalled hive", "Legacy", "Work peak hive", "Legacy", "Work average hive", "Legacy", "Stall ticks per 10 min hive", "Legacy", "Busy ticks per 10 min hive", "Legacy"],
         summary.brains.map((r) => [r.map, r.mode, r.side, r.seeds, `${r.hiveWins}-${r.hiveLosses}-${r.hiveUnfinished}`, `${r.legacyWins}-${r.legacyLosses}-${r.legacyUnfinished}`, r.better, r.worse, r.same, r.marginHive, r.marginLegacy, r.killsPerDeathHive, r.killsPerDeathLegacy, r.squadSpreadHive, r.squadSpreadLegacy, r.stalledHive, r.stalledLegacy, r.workPeakHive, r.workPeakLegacy, r.workAverageHive, r.workAverageLegacy, r.stallsHive, r.stallsLegacy, r.busyHive, r.busyLegacy])),
+      `Fighting: kills and deaths for each minute a soldier had an enemy as his target, the share of targets taken that he killed, the share of bullet deaths from an enemy other than the one he was fighting, and target switches a fighting minute.`,
+      table(["Map", "Mode", "Side", "Kills/fighting min hive", "Legacy", "Deaths/fighting min hive", "Legacy", "Targets killed hive", "Legacy", "Shot by another hive", "Legacy", "Switches hive", "Legacy"],
+        summary.brains.map((r) => [r.map, r.mode, r.side, r.engagedKillsHive, r.engagedKillsLegacy, r.engagedDeathsHive, r.engagedDeathsLegacy, r.lockKillHive, r.lockKillLegacy, r.shotByOtherHive, r.shotByOtherLegacy, r.switchesHive, r.switchesLegacy])),
     ] : []),
   ].join("\n\n") + "\n";
 }
