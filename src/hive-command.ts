@@ -163,10 +163,10 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   // Nearest free squads first; one already bound for this flag counts as nearer.
   const nearest = (to: Vec, flag: number) => units.filter((u) => !u.taken && u.n > 0)
     .sort((a, b) => dist(a.at, to) - (a.s.objective === flag ? commandRules.keep : 0) - (dist(b.at, to) - (b.s.objective === flag ? commandRules.keep : 0)) || a.s.id - b.s.id);
-  const send = (flag: (typeof flags)[number], kind: MissionKind, soldiers: number, atLeast = 1) => {
+  const send = (flag: (typeof flags)[number], kind: MissionKind, soldiers: number, atLeast = 1, most = Infinity) => {
     let sent = 0, count = 0;
     for (const u of nearest(flag.s, flag.i)) {
-      if (count >= atLeast && sent >= soldiers) break;
+      if (count >= most || (count >= atLeast && sent >= soldiers)) break;
       give(u, kind, flag.i);
       sent += u.n;
       count++;
@@ -231,7 +231,9 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     }
     // 3. One squad to pin each other target, while the main effort keeps its mass.
     const pinning = Math.max(0, Math.min(others.length, free().length - Math.max(1, Math.ceil(mass / 5))));
-    if (stuck < mass) send(main, "assault", mass - stuck, stuck ? 0 : 1);
+    // The main effort never takes the squads kept to pin: a small squad
+    // nearest the flag must not draw a third squad in behind it.
+    if (stuck < mass) send(main, "assault", mass - stuck, stuck ? 0 : 1, Math.max(1, free().length - pinning));
     for (const f of others.slice(0, Math.min(pinning, free().length))) send(f, "fix", 0);
     // Whatever is still free joins the main effort, unless the others lie
     // too far to be reached from it in turn (the attack must take every open

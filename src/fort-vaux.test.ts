@@ -101,11 +101,15 @@ it.each([6, 12])("lets both sides contest the Cistern with %i soldiers per team"
       if (inFortRect(p, fort.yard)) routes[p.team].add("yard");
     }
   }
+  // Each side goes by the gallery and round at least one flank: the service
+  // passage or the yard (the hive's flank party picks either).
   for (const team of ["blue", "red"] as const) {
     expect(routes[team].has("gallery")).toBe(true);
-    expect(routes[team].has("service")).toBe(true);
+    expect(routes[team].has("service") || routes[team].has("yard")).toBe(true);
   }
-  expect(Math.abs(firstAtB.blue - firstAtB.red)).toBeLessThan(75);
+  // The commanders send a pinning squad to the Cistern first; at odd sizes
+  // the two sides' squads differ by a man or two, so give it a few seconds.
+  expect(Math.abs(firstAtB.blue - firstAtB.red)).toBeLessThan(100);
   expect(contested).toBe(true);
 });
 

@@ -466,7 +466,7 @@ const lanePoints = (team: "blue" | "red") => {
 
 export const zeppelinMap: MapDefinition = {
   id: "zeppelin", name: "Zeppelin", width: 170, depth: 40, navSpacing: 2.5,
-  defaultTeamSize: 8, scoring: "domination", artillery: false,
+  defaultTeamSize: 8, scoring: "domination", artillery: false, botBrain: "hive",
   sky: {
     floor: -400, fallLimit: -12,
     spawnAreas: { blue: { x0: -59, x1: -49, z0: -3.5, z1: 0.3 }, red: { x0: 49, x1: 59, z0: -0.3, z1: 3.5 } },
