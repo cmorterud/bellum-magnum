@@ -156,6 +156,7 @@ import { KitCollapseView } from "./kit-collapse-view";
 import { RainView } from "./rain-view";
 import { gallipoliCutTint, gallipoliDressed, gallipoliDressingParts, hollyOakMesh, hollyOakParts } from "./gallipoli-dressing";
 import { railheadDrawsBox, railheadDressed, railheadYard } from "./railhead-yard";
+import { railheadBackdrop, railheadSmokeColumns } from "./railhead-backdrop";
 import { campChimneys, campFlagPixels, campSmokePuff, campSmokeRules, trainingCamp, trainingCampDressed, type CampMesh } from "./training-camp";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "./straw-dummy";
 import { FortDustView } from "./fort-dust-view";
@@ -3201,21 +3202,30 @@ export class Renderer implements CollisionWorld {
       flag.setLocalEulerAngles(0, this.downwindYaw, 0);
     }
   }
-  // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh.
+  // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
+  // and the town and railway outside its walls (src/railhead-backdrop.ts):
+  // one more that casts no shadow, with the burning town's smoke.
   private buildRailheadYard() {
-    const data = railheadYard(this.map), mesh = new pc.Mesh(this.app.graphicsDevice);
-    mesh.setPositions(data.positions);
-    mesh.setNormals(data.normals);
-    mesh.setColors(data.colors);
-    mesh.setIndices(data.indices);
-    mesh.update(pc.PRIMITIVE_TRIANGLES);
+    const upload = (data: CampMesh) => {
+      const mesh = new pc.Mesh(this.app.graphicsDevice);
+      mesh.setPositions(data.positions);
+      mesh.setNormals(data.normals);
+      mesh.setColors(data.colors);
+      mesh.setIndices(data.indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      return mesh;
+    };
     const root = this.joint("railhead yard", this.mapRoot);
-    root.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, this.paintedMaterial(), root)], castShadows: true, receiveShadows: true });
+    root.addComponent("render", { meshInstances: [new pc.MeshInstance(upload(railheadYard(this.map)), this.paintedMaterial(), root)], castShadows: true, receiveShadows: true });
+    const beyond = this.joint("railhead backdrop", this.mapRoot);
+    beyond.addComponent("render", { meshInstances: [new pc.MeshInstance(upload(railheadBackdrop()), this.paintedMaterial(), beyond)], castShadows: false, receiveShadows: true });
+    const chimneys = railheadSmokeColumns();
+    this.campSmoke = { chimneys, ...this.billboards("railhead town smoke", beyond, chimneys.length * campSmokeRules.puffs, "#3d3a37", 0.8) };
   }
   private campSmoke?: { chimneys: ReturnType<typeof campChimneys>; buffer: BillboardBuffer; mesh: pc.Mesh };
   private drawCampSmoke(g: Game, alpha: number) {
     const c = this.campSmoke;
-    if (!c || !trainingCampDressed(this.map)) return;
+    if (!c || !(trainingCampDressed(this.map) || railheadDressed(this.map))) return;
     const smoke = this.beginBillboards(c), seconds = (this.drawTick(g, alpha) + 1) / 30;
     for (const chimney of c.chimneys)
       for (let i = 0; i < campSmokeRules.puffs; i++) {

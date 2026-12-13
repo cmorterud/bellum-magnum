@@ -41,6 +41,12 @@ export const commandRules = {
   // for the first while unless it has fallen.
   commitTicks: 60 * 30,
   switchMargin: 6,
+  // An attacker's main effort also stays while it is winning ground: while
+  // the flag's control moved its way within this long. Attackers on
+  // Verdun's second phase switched between two flags every minute, each time
+  // as the defenders they had drawn onto the first made it look the worse
+  // target, and took neither (2026-12-13).
+  gainTicks: 90 * 30,
   // A squad already on a mission is this many metres "nearer" to it than it
   // stands, so squads are not swapped between flags every plan.
   keep: 20,
@@ -84,6 +90,8 @@ export interface IntentBoard {
   // The main effort's flag, or -1 when the side only holds.
   main: number;
   mainSince: number;
+  // The main effort's flag at its most won (control toward this side), and when.
+  mainGain?: { best: number; at: number };
   missions: Record<number, Mission>;
   plannedAt: number;
   // The storm of the phase's last standing flag (src/hive-storm.ts).
@@ -200,10 +208,17 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   let main = targets.find((f) => f.i === board.main);
   if (targets.length && freeStrength > 0) {
     const best = targets.reduce((a, b) => (cost(b) < cost(a) || (cost(b) === cost(a) && b.i < a.i) ? b : a));
-    const committed = !!main && g.tick - board.mainSince < commandRules.commitTicks;
+    let gaining = false;
+    if (main && g.offensive?.attacker === team) {
+      const toward = team === "blue" ? main.s.control : -main.s.control;
+      const gain = board.mainGain;
+      if (!gain || toward > gain.best + 0.05) board.mainGain = { best: toward, at: g.tick };
+      gaining = g.tick - board.mainGain!.at < commandRules.gainTicks;
+    }
+    const committed = !!main && (g.tick - board.mainSince < commandRules.commitTicks || gaining);
     if (!main || (!committed && cost(best) + commandRules.switchMargin < cost(main))) main = best;
   } else main = undefined;
-  if (main && main.i !== board.main) board.mainSince = g.tick;
+  if (main && main.i !== board.main) { board.mainSince = g.tick; board.mainGain = undefined; }
   board.main = main?.i ?? -1;
   const others = targets.filter((f) => f !== main).sort((a, b) => dist(middle, a.s) - dist(middle, b.s) || a.i - b.i);
   // 4 (decided before the rest is spent). A reserve, when there are squads to spare.

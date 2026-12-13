@@ -35,6 +35,11 @@ describe("map rule checks", () => {
     const results = layoutChecks(base, blocked, applyModePatch(base, blocked));
     expect(results.some((r) => /blocks a sidecar/.test(r.text) || /can't drive out/.test(r.text))).toBe(true);
   });
+  it("let bots walk into both Sawmill blockhouses, where the flags and drops are", () => {
+    const base = battleModes(sawmillMap, {})[0].map;
+    prepareNavigation(base);
+    expect(routeChecks(base, {}, base)!.map((r) => r.text)).toEqual(["Bots can walk from every spawn to every flag"]);
+  });
   it("find a flag bots can't walk to", () => {
     const base = battleModes(railheadMap, {})[0].map;
     prepareNavigation(base);

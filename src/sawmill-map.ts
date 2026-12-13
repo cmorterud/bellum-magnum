@@ -191,7 +191,10 @@ terrain.banks = buildTrenchBanks(map);
 yield "map";
 // The sawmill sheds keep level floors.
 const millFoot = { x: sawmillPlaces.mill.x, z: sawmillPlaces.mill.z, w: 17, d: 12, h: 1, kind: "building" as const };
-terrain.elevation = buildTrenchElevation({ ...map, boxes: [millFoot, { ...millFoot, ...turned(millFoot) }] });
+// So do the blockhouses, with an apron round their doors: bots plan routes
+// from the ground under the flag, so it must meet the floor.
+const blockFoot = { x: sawmillPlaces.blockhouse.x, z: sawmillPlaces.blockhouse.z, w: 13, d: 10, h: 1, kind: "building" as const };
+terrain.elevation = buildTrenchElevation({ ...map, boxes: [millFoot, { ...millFoot, ...turned(millFoot) }, blockFoot, { ...blockFoot, ...turned(blockFoot) }] });
 yield "map";
 terrain.relief = buildTrenchRelief(map, []);
 yield "map";
@@ -217,8 +220,11 @@ const both = (id: string, x: number, z: number, w: number, d: number, h: number,
   const b = sawmillPlaces.blockhouse, W = 8, D = 9, H = 3.2, t = 0.5, door = 2.85;
   // The floor: a concrete plinth level with the highest ground inside, so
   // the doors stay full height wherever the knoll's turf dips or swells.
+  // Both blockhouses share one floor height (each piece is placed again,
+  // turned, for the east), so it is the highest ground inside either.
   let floor = -Infinity;
-  for (let dx = -W / 2; dx <= W / 2; dx += 0.5) for (let dz = -D / 2; dz <= D / 2; dz += 0.5) floor = Math.max(floor, ground(b.x + dx, b.z + dz));
+  for (let dx = -W / 2; dx <= W / 2; dx += 0.5) for (let dz = -D / 2; dz <= D / 2; dz += 0.5)
+    floor = Math.max(floor, ground(b.x + dx, b.z + dz), ground(-b.x - dx, -b.z - dz));
   floor += 0.02;
   const piece = (id: string, dx: number, dz: number, w: number, d: number, h: number, y = 0, kind: Box["kind"] = "concrete", extra: Partial<Box> = {}) =>
     both("blockhouse-" + id, b.x + dx, b.z + dz, w, d, h, kind, { baseY: floor + y, ...extra });
@@ -250,6 +256,25 @@ const both = (id: string, x: number, z: number, w: number, d: number, h: number,
     piece(`step-${i}`, start - i * tread, -D / 2 - 0.65, tread + 0.02, 1.3, foot + rise * (i + 1) + 1, -1, "concrete", { walkable: true });
   // A landing at the top, level with the roof, beside the parapet gap.
   piece("landing", -W / 2 + 0.9, -D / 2 - 0.65, 1.8, 1.3, roof + 1, -1, "concrete", { walkable: true });
+  // Door steps: the turf round each blockhouse lies at its own height (the
+  // relief noise is not point symmetric), so each door gets low concrete
+  // steps from the floor down to the ground outside it, measured side by
+  // side. A soldier steps up 0.23 m at most; these rise 0.2 m or less.
+  for (const [side, c] of [["w", b], ["e", turned(b)]] as const) {
+    const out = side === "w" ? 1 : -1;
+    for (const [door, dir, wide] of [["front", out, 3.2], ["rear", -out, 2.4]] as const) {
+      const edge = c.x + dir * (W / 2 + 0.2), tread = 0.45;
+      let low = Infinity;
+      for (let k = 0; k < 8; k++) for (const dz of [-wide / 2, 0, wide / 2]) low = Math.min(low, ground(edge + dir * (k + 0.5) * tread, c.z + dz));
+      const drop = floor - low;
+      if (drop <= 0.2) continue;
+      const steps = Math.ceil(drop / 0.2), rise = drop / steps;
+      for (let k = 1; k < steps; k++) {
+        const x = edge + dir * (k - 0.5) * tread, top = floor - rise * k;
+        add(`${side}-blockhouse-${door}-step-${k}`, x, c.z, tread + 0.02, wide, top - (low - 0.4), "concrete", { baseY: low - 0.4, walkable: true });
+      }
+    }
+  }
   // The sandbag ring in front of the door: broken at front and rear.
   const f = sawmillPlaces.outpost;
   for (let i = 0; i < 10; i++) {
