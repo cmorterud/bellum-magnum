@@ -1667,3 +1667,9 @@ b.behind, span.behind { color: #e0907e; }
 .muster-match small {font-size:11px;color:#7e918a;}
 .muster-status {margin:12px 0 0;padding-top:10px;border-top:1px solid #2c3d38;font-size:14px;color:#cfdcd6;}
 .muster #leave-room {margin-top:10px;}
+/* The page header rule (absolute, shadowed) and full-width buttons are the landing's; not here. */
+.muster header.muster-head {position:static;text-shadow:none;justify-content:flex-start;}
+.muster button {width:auto;padding:9px 14px;font-size:12px;letter-spacing:1.4px;}
+.muster-match #coop-next-go {width:100%;}
+.muster small {letter-spacing:0;line-height:1.5;}
+.muster-listed[hidden] {display:none;}
