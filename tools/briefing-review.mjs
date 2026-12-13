@@ -12,7 +12,10 @@ export function checkBriefing(map, maps, newer = false) {
   // Nimy, Mons 1914 (village) issues no light machine gun: neither army had
   // one in August 1914 (loadouts.ts lightMachineGuns), so it has no Support kit.
   const third = map === 'gallipoli' ? ['periscope'] : map === 'village' ? [] : ['support'];
-  const expected = ['rifleman', 'marksman', ...third, 'emplacement'];
+  // Sawmill Valley issues no Marksman kit: the scoped rifles wait in the
+  // ridge hides instead (scopedAtPerches in src/issued-kits.ts).
+  const scoped = map === 'sawmill' ? [] : ['marksman'];
+  const expected = ['rifleman', ...scoped, ...third, 'emplacement'];
   // Builds published before the loadout screen pick the kit from a dropdown.
   const screenId = map === 'training' ? 'training-loadout' : 'loadout';
   const dropdown = document.querySelector(`select#${screenId}`);
