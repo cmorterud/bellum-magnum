@@ -79,7 +79,7 @@ root.innerHTML = `
     </div>
     <div class="me-stage" id="me-stage">
       <div class="me-frame" id="me-frame">
-        <img id="me-shot" alt="" hidden>
+        <img id="me-shot" alt="" draggable="false" hidden>
         <canvas id="me-plan" hidden></canvas>
         <svg id="me-ov" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Map: click to select, drag to move"></svg>
       </div>
@@ -418,6 +418,8 @@ let drag: { item?: EditorItem; startX: number; startY: number; from?: { x: numbe
 const svg = $<SVGSVGElement>("#me-ov");
 svg.addEventListener("pointerdown", (e) => {
   if (!base || e.button !== 0) return;
+  // No native image drag or text selection: they swallow the pan.
+  e.preventDefault();
   const target = (e.target as Element).closest<SVGElement>("[data-list]");
   const p = mapPoint(e);
   if (tool !== "select") {
@@ -457,6 +459,18 @@ svg.addEventListener("pointerup", (e) => {
   if (!d?.moved || !d.item || d.item.list === "mapCover") return;
   const p = mapPoint(e), item = d.item;
   if (!apply(moveItem(base!, draft(), item, p.x, p.z), (all) => all.find((i) => i.list === item.list && i.key === item.key))) renderOverlay();
+});
+svg.addEventListener("pointercancel", () => { drag = undefined; });
+svg.addEventListener("lostpointercapture", () => { drag = undefined; });
+// Dragging the bare stage round a zoomed-out map pans too, and a browser
+// never gets to treat the map picture as an image to drag away.
+const stage = $("#me-stage");
+stage.addEventListener("dragstart", (e) => e.preventDefault());
+stage.addEventListener("pointerdown", (e) => {
+  if (!base || e.button !== 0 || svg.contains(e.target as Node)) return;
+  e.preventDefault();
+  svg.setPointerCapture(e.pointerId);
+  drag = { startX: e.clientX, startY: e.clientY, pan: { x: panX, y: panY }, moved: false };
 });
 svg.addEventListener("wheel", (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, { x: e.clientX, y: e.clientY }); }, { passive: false });
 new ResizeObserver(() => placeFrame()).observe($("#me-stage"));

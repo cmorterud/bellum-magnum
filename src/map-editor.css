@@ -37,9 +37,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .me-layers b { color: var(--text); }
 .me-zoom { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .me-zoom button { min-height: 28px; padding: 0 9px; }
-.me-stage { flex: 1; position: relative; overflow: hidden; display: grid; place-items: center; min-height: 0; }
+.me-stage { flex: 1; position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; display: grid; place-items: center; min-height: 0; }
 .me-frame { position: relative; border: 1px solid var(--line); }
-.me-frame img, .me-frame canvas { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.me-frame img, .me-frame canvas { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 .me-frame [hidden] { display: none; }
 .me-frame svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .me-frame svg.placing { cursor: crosshair; }
