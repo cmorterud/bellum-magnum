@@ -44,9 +44,10 @@ type Claim = { seat: Seat; kit: Loadout; lobbyUntil: number; token: string; setu
 // A mustering player's seat, kept while their page reloads (the leader moved
 // the squad, or a refresh) so they come back to it.
 type HeldSeat = { token: string; seat: Seat; kit: Loadout; until: number };
-// Long enough for a page to rebuild a battlefield and come back, short
-// enough that a seat nobody returns to doesn't linger in the squad.
-const heldSeatMs = 30_000;
+// A seat whose player dropped stays theirs only briefly (Cody, 2026-12-13:
+// 5 s): a ghost from a quick create-and-leave vanishes almost at once, and
+// anyone who drops for longer simply rejoins into a free seat.
+const heldSeatMs = 5_000;
 // Tries at building a round before the squad hears it failed.
 const launchAttempts = 3;
 type Pending = { joinBy: number; lobbyUntil: number; name?: string };
@@ -448,7 +449,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       // closed itself (a join that never completed, a Leave) frees it at once.
       if (claim && "seat" in claim && claim.token && !claim.left && now < claim.lobbyUntil && (code === 1001 || code === 1006)) {
         const held = (await this.heldSeats(now)).filter(h => h.token !== claim.token && h.seat !== claim.seat);
-        held.push({ token: claim.token, seat: claim.seat, kit: claim.kit, until: now + Math.max(heldSeatMs, this.returnMs()) });
+        held.push({ token: claim.token, seat: claim.seat, kit: claim.kit, until: now + heldSeatMs });
         await this.ctx.storage.put("held", held);
       }
       await this.musterChanged(now, socket);
