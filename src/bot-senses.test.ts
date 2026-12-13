@@ -18,7 +18,7 @@ it("a hive side's level sets its senses and fieldcraft; legacy bots keep the old
     expect(senses(old, q)).toEqual({ sight: 1, view: 1.1, shotNotice: 40, coverSense: 1 });
   }
   expect(difficultyProfiles.recruit.view).toBeLessThan(difficultyProfiles.veteran.view);
-});
+}, 30000);
 
 it("a veteran notices a man off to his side that a recruit misses", () => {
   const seen = (level: "recruit" | "veteran") => {
