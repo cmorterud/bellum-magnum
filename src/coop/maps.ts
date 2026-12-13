@@ -24,6 +24,11 @@ export const loadCoopMap = (id: CoopMapId) => loaders[id]();
  * differs from the map's own mode (src/ctf-hud.ts modeChoice offers the same).
  */
 export async function loadCoopBattle(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
+  const { withLayoutPatch } = await import("../map-layout-patch");
+  const battle = await laidOut(id, mode);
+  return { ...battle, map: withLayoutPatch(battle.map) };
+}
+async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinition; mode: CoopMode }> {
   const base = await loadCoopMap(id);
   if (mode === "ctf") {
     const { ctfMap, supportsCtf } = await import("../ctf");

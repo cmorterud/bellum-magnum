@@ -83,6 +83,7 @@ import { deploymentPoints } from "./deployment";
 import { fortVauxMap } from "./fort-vaux-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { fortAcoustics } from "./fort-acoustics";
+import { withLayoutPatch } from "./map-layout-patch";
 import { battlefields } from "./battlefields";
 import { weaponProfiles } from "./weapons";
 import "./style.css";
@@ -505,9 +506,11 @@ await prepareMap(chosenMap, params.has("loadTrace") ? { onSlowStep: (stage, ms) 
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
 // plans one, else domination.
 const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
-const map = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
+const laidOut = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
 // The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
-const pageCoopMode: CoopMode = ctfMode ? "ctf" : map !== chosenMap ? "domination" : "map";
+const pageCoopMode: CoopMode = ctfMode ? "ctf" : laidOut !== chosenMap ? "domination" : "map";
+// With the battlefield's committed layout patch on top (src/map-layout-patch.ts).
+const map = withLayoutPatch(laidOut);
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
