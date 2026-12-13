@@ -48,10 +48,11 @@ jobs:
           ROOM: ${{ inputs.room }}
           SOURCE: ${{ inputs.source }}
         run: |
+          set -o pipefail
           args=(--hours "$HOURS" --out coop-rooms)
           if [ -n "$ROOM" ]; then args+=(--room "$ROOM"); fi
           if [ "$SOURCE" = workers-logs ]; then args+=(--logs); fi
-          node tools/coop-rooms.mjs "${args[@]}" > report.md
+          node tools/coop-rooms.mjs "${args[@]}" | tee report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
