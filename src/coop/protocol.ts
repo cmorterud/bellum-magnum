@@ -14,7 +14,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 22: a co-op room picks its mode (CoopSetup.mode), and snapshots carry capture the flag.
 export const coopProtocol = 22;
 export const coopTickRate = 30;
-export const snapshotTicks = 1;
+export const snapshotTicks = 2;
 export const reconnectMs = 30_000;
 export const saluteCooldownTicks = 4 * coopTickRate;
 export const saluteVisibleTicks = 3 * coopTickRate;
