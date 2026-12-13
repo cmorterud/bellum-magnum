@@ -61,7 +61,11 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   w.step = undefined;
   // Only a bot following its route: sheltering from shells or gas, a cover
   // dash or a charge may press against a wall on purpose.
-  if (!moving || (!p.path.length && !routeless) || p.artilleryEvade || p.gasEscape || p.combatCover || p.charge ||
+  // An assault wave steers straight for its next crater or trench with no
+  // planned route (src/assault.ts), and can press into a trench wall it
+  // cannot climb: watch it as if it followed one.
+  const steered = p.path.length > 0 || routeless || p.mode === "Advancing with squad";
+  if (!moving || !steered || p.artilleryEvade || p.gasEscape || p.combatCover || p.charge ||
     p.mantle || p.hop || p.fall || p.downed || p.tending || p.carrying || p.rescueOf !== undefined ||
     p.mountedGun !== undefined || p.tank !== undefined || dist(p, w) >= unstickRules.still) {
     w.x = p.x; w.z = p.z; w.tick = g.tick;

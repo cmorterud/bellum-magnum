@@ -12,6 +12,7 @@ import { Playout, bridgeTicks } from "./playout";
 import { walkStep, walkingFreely, type Movement } from "./prediction";
 import type { NetProbe } from "./net-profile";
 import { decodeSoldier, type LocalSoldierSnapshot } from "./soldier-snapshot";
+import { lmgBrace } from "../lmg-handling";
 
 export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
   const { emplacements, players, salutes, rallies, setup, teamSize, tanks, artillery, world, weaponDrops, ...state } = snapshot;
@@ -444,7 +445,8 @@ export class CoopClient {
     // ticks after the shown snapshot as it is inputs after that one's last.
     const serverTick = this.shownTick + (message.sequence - this.shownAck), viewTick = this.viewTick ?? this.shownTick;
     this.melee.input(local, command, message.sequence, serverTick, viewTick);
-    return this.fire.input(local, command, message.sequence, serverTick, viewTick);
+    const brace = local.weapon === "machineGun" ? lmgBrace(local, this.map) : undefined;
+    return this.fire.input(local, command, message.sequence, serverTick, viewTick, brace);
   }
 
   /**

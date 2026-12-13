@@ -1,4 +1,5 @@
 import type { Soldier } from "./simulation";
+import { lmgRules, type Brace } from "./lmg-rules";
 
 export const recoilRules = {
   pitchKick: 0.012,
@@ -25,8 +26,10 @@ export function recoverRecoil(p: Soldier) {
   }
 }
 
-export function kickRecoil(p: Soldier, tick: number) {
+// `rest`: whether a light machine gun is set down (src/lmg-handling.ts).
+export function kickRecoil(p: Soldier, tick: number, rest?: Brace) {
   const brace =
+    (p.weapon === "machineGun" ? ((rest ?? (p.prone ? "prone" : undefined)) ? lmgRules.recoilBraced : lmgRules.recoilUnbraced) : 1) *
     (p.command.aim ? 0.8 : 1) *
     // Prone, the elbows on the ground take most of the kick.
     (p.prone ? 0.6 : p.crouched ? 0.85 : 1) *

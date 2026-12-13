@@ -5,6 +5,7 @@ import { trenchMap } from "./trench-map";
 import { industrialMap } from "./map";
 import { rosterWeapon } from "./weapons";
 import { semiAutoIntent } from "./awareness";
+import { weaponStats } from "./weapon-stats";
 
 it("cycles a five-round service rifle between individual clicks, preserves traveling shot damage and reloads from reserve", () => {
   const map = { ...industrialMap, boxes: [] };
@@ -117,7 +118,11 @@ it("keeps riflemen the majority and trench humans on bolt-action service rifles"
       (p) => p.team === team && p.weapon === "machineGun",
     );
     expect(gunners).toHaveLength(4);
-    expect(gunners.every((p) => p.ammo === 250 && p.reserve === 500)).toBe(true);
+    // Each gunner starts with his own gun's magazine and spares (src/weapon-stats.ts).
+    expect(gunners.every((p) => {
+      const stats = weaponStats.find((w) => w.name === p.weaponId)!;
+      return p.ammo === stats.magazine && p.reserve === stats.reserve;
+    })).toBe(true);
   }
   expect(g.players[0].weapon).toBe("serviceRifle");
 });
