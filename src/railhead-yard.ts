@@ -220,11 +220,7 @@ function walls(b: Builder) {
 // What shows over the walls: the station's water tower, a signal gantry and
 // the roofs of the sheds beyond, so the yard sits in a town, not a void.
 function beyond(b: Builder) {
-  // Cinder ground outside the walls, out past the haze: the terrain stops a
-  // pace beyond them.
-  const o = half + 1, far = 90, gy = y0 + 0.02;
-  for (const [x0, x1, z0, z1] of [[-far, far, -far, -o], [-far, far, o, far], [-far, -o, -o, o], [o, far, -o, o]] as const)
-    quad(b, [[x0, gy, z0], [x1, gy, z0], [x1, gy, z1], [x0, gy, z1]], "#4d4840", [(x0 + x1) / 2, gy - 1, (z0 + z1) / 2]);
+  // The ground out there, the line and the town are src/railhead-backdrop.ts.
   const tx = -14, tz = -(half + 7);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(tx + sx * 1.6, y0, tz + sz * 1.6, 0.4, 7, 0.4, "#6b3a2b");
   b.box(tx, y0 + 7, tz, 4.4, 2.4, 4.4, "#3d4442");
@@ -236,7 +232,7 @@ function beyond(b: Builder) {
     b.box(10 + k, y0 + 7.55, gz, 0.12, 1.6, 0.12, "#2c2a27");
     b.box(10 + k + 0.08, y0 + 8.5, gz, 0.06, 0.12, 0.7, k ? "#8a2b22" : "#d8d2c4", 0, k ? 0.6 : -0.6);
   }
-  for (const [x, z, w, d, rise] of [[8, -half - 8, 12, 7, 2.6], [-8, half + 8, 14, 7, 2.4], [20, half + 10, 8, 6, 2]] as const) {
+  for (const [x, z, w, d, rise] of [[24, -half - 9, 12, 7, 2.6], [-28, half + 8, 14, 7, 2.4], [28, half + 10, 8, 6, 2]] as const) {
     b.box(x, y0, z, w, 5, d, "#6b4a3a");
     b.prism(x, y0 + 5, z, w + 0.4, d + 0.4, rise, "#4b4d4f", 0, "#6b4a3a");
   }
