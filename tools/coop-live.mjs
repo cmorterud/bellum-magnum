@@ -197,7 +197,11 @@ try {
   const raise = await waitFor("the Raise a co-op squad link", () => host.evaluate("document.querySelector('a.squad-link')?.getAttribute('href') ?? ''"));
   room = new URL(raise, base).searchParams.get("coop") ?? "";
   if (!/^sq-/.test(room)) throw Error("The Raise a co-op squad link opened no squad.");
-  await goTo(host, "Host", withTestParams(raise));
+  // Raise squad goes straight in (&join=1) as an open squad; the test opens
+  // the squad's page without it, to make the squad invite-only first.
+  const manual = new URL(raise, base);
+  manual.searchParams.delete("join");
+  await goTo(host, "Host", withTestParams(manual.href));
   // Invite-only: the test squad stays off the public Join a squad list.
   const listed = await host.evaluate("(() => { const box = document.querySelector('#squad-open'); if (!box) return null; if (box.checked) box.click(); return box.checked; })()");
   if (listed !== false) throw Error("The squad briefing has no Open squad box to untick.");

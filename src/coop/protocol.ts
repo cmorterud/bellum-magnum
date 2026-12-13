@@ -11,7 +11,8 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
 // 21: the squad leader picks the next battlefield after a round ("next"), the
 // rematch message carries it, and lobbies hear who is in the squad ("squad").
-export const coopProtocol = 21;
+// 22: a co-op room picks its mode (CoopSetup.mode), and snapshots carry capture the flag.
+export const coopProtocol = 22;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -53,21 +54,30 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // side: the army both players fight for (the map's first army is blue).
 // difficulty: how well every bot in the room fights, both armies alike. A
 // client from before it was offered sends none and gets Regular.
-export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty };
+// mode: "map" plays the battlefield's own mode (attack and defend where it
+// plans one), "domination" plain domination, "ctf" capture the flag where the
+// map lays it out; the Worker settles a mode the map can't play to "map".
+export const coopModes = ["map", "domination", "ctf"] as const;
+export type CoopMode = typeof coopModes[number];
+export const readCoopMode = (value: unknown): CoopMode => coopModes.includes(value as CoopMode) ? value as CoopMode : "map";
+export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty; mode: CoopMode };
 export const readDifficulty = (value: unknown): Difficulty => difficulties.includes(value as Difficulty) ? value as Difficulty : "regular";
-export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular"): CoopSetup {
-  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty) };
+export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular", mode: CoopMode = "map"): CoopSetup {
+  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty), mode: readCoopMode(mode) };
 }
 
 // Includes authored collision, spawns, sectors and geometry in the handshake.
-const revisions = new Map<string, string>();
+// Taken once per map object, before a game runs on it: a battle fills in
+// parts of its map (capture the flag's, for one), and one battlefield's
+// modes are different objects under the same id.
+const revisions = new WeakMap<MapDefinition, string>();
 export function coopMapRevision(map: MapDefinition) {
-  let revision = revisions.get(map.id);
+  let revision = revisions.get(map);
   if (revision) return revision;
   let hash = 2166136261;
   const authoredMap = JSON.stringify(map);
   for (let i = 0; i < authoredMap.length; i++) hash = Math.imul(hash ^ authoredMap.charCodeAt(i), 16777619);
-  revisions.set(map.id, revision = (hash >>> 0).toString(16));
+  revisions.set(map, revision = (hash >>> 0).toString(16));
   return revision;
 }
 
@@ -100,7 +110,7 @@ export const maxReportedPing = 9999;
 export type Snapshot = Pick<Game,
   "tick" | "duration" | "phase" | "winner" | "sectors" | "scores" |
   "projectiles" | "grenades" | "smokeClouds" | "charges" | "flames" | "gas" |
-  "mortars" | "reinforcements" | "stretchers" | "flares" | "fires" | "offensive" | "rainSince" | "standTo"> & {
+  "mortars" | "reinforcements" | "stretchers" | "flares" | "fires" | "offensive" | "rainSince" | "standTo" | "ctf"> & {
   setup: CoopSetup;
   teamSize: number;
   // Fallen weapons without their physics; a resting one without last tick's pose.
@@ -319,7 +329,7 @@ function roundNumber(value: unknown): value is number {
 function readSetup(value: unknown): CoopSetup | undefined {
   const setup = record(value) ? value : { map: defaultCoopMapId };
   if (!isCoopMap(setup.map)) return;
-  return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty));
+  return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty), readCoopMode(setup.mode));
 }
 export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | { type: "leave" } | { type: "start" } | undefined {
   if (typeof data !== "string" || data.length > 2048) return;

@@ -12,7 +12,7 @@ export interface LobbyEnv {
   COOP_SQUADS?: string;
 }
 const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
-const cacheMs = 10_000;
+const cacheMs = 4_000;
 let cached: { at: number; body: string } | undefined;
 
 /** Handles GET /coop-squads; returns null for any other path. */

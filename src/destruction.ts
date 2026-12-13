@@ -219,6 +219,10 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
   const map: MapDefinition = {
     ...source,
     vegetation: source.vegetation?.map((b) => ({ ...b })),
+    // A kit house's rubble record is the match's own: on the authored map it
+    // carried over to the next match (rubble a tier higher at the rematch) and
+    // to every battlefield sharing the house (Ypres and Ypres at night).
+    buildings: source.buildings?.map((b) => b.kit ? { ...b, kit: { ...b.kit, fallen: {} } } : b),
     boxes: source.boxes.map((box, i) => ({
       ...box,
       id: box.id ?? `cover-${i}`,
