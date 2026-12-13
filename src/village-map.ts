@@ -341,8 +341,8 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
       { flags: ["D", "E", "F"], spawn: { red: { x: 80, z: 2 }, blue: { x: -40, z: 4 } } },
       { flags: ["G", "H"], spawn: { red: { x: 2, z: 4 }, blue: { x: -116, z: 2 } } },
     ],
-    pool: { perSoldier: 2.2, perPhase: 1.1 },
-    clock: { start: 270, perPhase: 240 },
+    pool: { perSoldier: 3.3, perPhase: 1.65 },
+    clock: { start: 405, perPhase: 360 },
     defenderRespawn: 10,
     // At the whistle the grey columns march on the canal behind the guns.
     // Sunday morning: the bells ring for mass for the first seconds, until

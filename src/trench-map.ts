@@ -722,8 +722,8 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
       { flags: ["E", "F"], spawn: { blue: { x: 57, z: -1 }, red: { x: 118, z: -1 } } },
       { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } } },
     ],
-    pool: { perSoldier: 4, perPhase: 1.5 },
-    clock: { start: 420, perPhase: 270 },
+    pool: { perSoldier: 6, perPhase: 2.25 },
+    clock: { start: 630, perPhase: 405 },
     defenderRespawn: 15,
     // Third Ypres opened with the heaviest British bombardment of the war and
     // a creeping barrage the infantry leaned into. Played as the defender it

@@ -412,8 +412,8 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
     // 2.25 a man for each line taken: at 1.5, with two of three needed on
     // the village line, the attack won 12 of 36 under the new brain and ran
     // out of men there (40 s more on the clock changed no result).
-    pool: { perSoldier: 2, perPhase: 2.25 },
-    clock: { start: 240, perPhase: 180 },
+    pool: { perSoldier: 3, perPhase: 3.4 },
+    clock: { start: 360, perPhase: 270 },
     defenderRespawn: 6,
     // The barrage walks quicker here: Thiaumont lies 60 m out.
     zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 4 } },

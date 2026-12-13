@@ -55,9 +55,9 @@ describe("attack and defend", () => {
     expect(g.sectors.map((s) => s.owner)).toEqual(Array(8).fill("red"));
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["open", "open", "locked", "locked", "locked", "locked", "locked", "locked"]);
     expect(g.duration).toBe(offensiveDuration(plan) + 1);
-    expect(offensiveClock(g)).toBe("05:00");
+    expect(offensiveClock(g)).toBe("07:30");
     // ANZAC gets three respawns a man; the Ottoman army is never counted.
-    expect(g.reinforcements.remaining.blue).toBe(15);
+    expect(g.reinforcements.remaining.blue).toBe(23);
     expect(reinforcementsLeft(g, "red")).toBe(true);
     expect(teamSpawn(g, "blue")).toEqual(gallipoliMap.spawn.blue);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[0].spawn!.red);
@@ -86,16 +86,16 @@ describe("attack and defend", () => {
       for (const e of g.events) if (e.type === "offensive") { taken = e; notices.event(g, e, 0); }
       if (!taken) blue(g).forEach((p) => stand(g, p, "B"));
     });
-    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 240, reinforcements: 6 } });
-    expect(g.offensive!.deadline).toBe(before.deadline + 240 * 30);
-    expect(g.reinforcements.remaining.blue).toBe(before.pool + 6);
+    expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 360, reinforcements: 9 } });
+    expect(g.offensive!.deadline).toBe(before.deadline + 360 * 30);
+    expect(g.reinforcements.remaining.blue).toBe(before.pool + 9);
     expect(g.sectors.map((s) => flagStatus(g, s))).toEqual(["taken", "taken", "open", "open", "locked", "locked", "locked", "locked"]);
     // ANZAC deploys 40 m behind Quinn's Post rather than at its planned spot.
     const c = gallipoliMap.sectors.find((s) => s.id === "C")!;
     expect(teamSpawn(g, "blue")).toEqual({ ...plan.phases[1].spawn!.blue, x: c.x - attackerSpawnRules.minFlagDistance });
     expect(plan.phases[1].spawn!.blue!.x).toBeGreaterThan(c.x - attackerSpawnRules.minFlagDistance);
     expect(teamSpawn(g, "red")).toEqual(plan.phases[1].spawn!.red);
-    expect(notices.text(0)).toBe("TABLE TOP AND OWEN'S GULLY TAKEN · PHASE 2 OPEN · +04:00 · +6 REINFORCEMENTS");
+    expect(notices.text(0)).toBe("TABLE TOP AND OWEN'S GULLY TAKEN · PHASE 2 OPEN · +06:00 · +9 REINFORCEMENTS");
     // The taken flags stay ANZAC's even with the defenders on them.
     run(g, dominationRules.captureTicks * 2 + 30, () => red(g).forEach((p) => stand(g, p, "A")));
     expect(g.sectors[0].owner).toBe("blue");
@@ -165,7 +165,7 @@ describe("attack and defend", () => {
     const g = still();
     const strip = offensiveStrip(g);
     expect(strip).toContain("PHASE 1 / 4");
-    expect(strip).toContain("ANZAC · 15 REINFORCEMENTS");
+    expect(strip).toContain("ANZAC · 23 REINFORCEMENTS");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
     expect(offensiveBrief(gallipoliMap)).toContain("1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H)");
