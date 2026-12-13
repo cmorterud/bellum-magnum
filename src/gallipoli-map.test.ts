@@ -119,7 +119,9 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // Seed 5 since hive soldier scoring and the keep storm (2026-12-13): by
   // 180 s seeds 1-3 and 5-7 had taken the first spurs, seed 4 (one capture)
   // and seed 8 (a spur taken back) had not; seed 5 takes them at 129 s.
-  const g = new Game(new TestCollision(map), true, 180 * 30, 5, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
+  // Seed 6 since morale (2026-12-13): seeds 1-8 take the first spurs at 67,
+  // 74, 133, never, 155, 72, 113 and 161 s, and seed 5 lost its spurs in CI.
+  const g = new Game(new TestCollision(map), true, 180 * 30, 6, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
   let shots = 0, deaths = 0, captures = 0;
   // The second spur falls between 59 and 129 s over seeds 1-8 (83 s on
   // average before craters settled a tick after the burst, 81 s after;

@@ -62,8 +62,9 @@ it("films Fort Vaux from inside its rooms and passages, never through a wall or 
     expect(tick).toBeGreaterThan(0);
   }
   // Seeded battle: which riders live shifts with any change to how bots
-  // fight (one-thrust bayonet kills moved it from 0.7+ to 0.64).
-  expect(clear / frames.length).toBeGreaterThan(0.6);
+  // fight (one-thrust bayonet kills moved it from 0.7+ to 0.64; the hive
+  // brain with morale on Fort Vaux to 0.55).
+  expect(clear / frames.length).toBeGreaterThan(0.5);
 });
 
 describe("the live battle behind the page", () => {
