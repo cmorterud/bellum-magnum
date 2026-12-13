@@ -385,6 +385,8 @@ let movingSquad = false;
 let stopSquadBoard: (() => void) | undefined;
 const squadOpenKey = "bellum-magnum.squad-open";
 let coopConnected: Presence = coopSeats.map(() => false);
+// A short co-op notice that wins the HUD status line until coopNoticeUntil (performance.now ms).
+let coopNotice = "", coopNoticeUntil = 0;
 let coopPings: Pings = coopSeats.map(() => null);
 // The seats with a player in them; the rest of the soldiers are bots.
 let coopHumans: readonly number[] = [];
@@ -1166,7 +1168,8 @@ function joinCoop() {
       coopConnected = connected;
       coopSalutes = snapshot.salutes;
       const away = mates(client.seat!, coopHumans, connected, coopPings).find(m => !m.connected);
-      coopHud?.status(snapshot.phase !== "playing" ? ""
+      coopHud?.status(performance.now() < coopNoticeUntil ? coopNotice
+        : snapshot.phase !== "playing" ? ""
         : idle !== undefined ? `You seem to be away · A bot takes over your soldier in ${idle} s unless you move`
         : away ? `${away.name} disconnected · Waiting for them to rejoin` : "");
       if (newRound) {
@@ -1229,6 +1232,14 @@ function joinCoop() {
         (el("primary") as HTMLButtonElement).disabled = true;
       } else if (started) coopHud?.status("Connection lost · Rejoining your seat…");
       else status.textContent = "Rejoining your seat…";
+    },
+    // The server was updated or reset under the squad: everyone lands in a
+    // fresh round of the same battle instead of a "room closed" screen.
+    restarted: wasPlaying => {
+      coopNotice = "The co-op server restarted · A fresh round is starting for the squad";
+      coopNoticeUntil = performance.now() + 10_000;
+      if (wasPlaying) coopHud?.status(coopNotice);
+      else status.textContent = "The co-op server restarted · Rejoining the squad…";
     },
     error: (message, room) => {
       saveNetProfile(`room closed: ${message}`);
