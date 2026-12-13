@@ -1,8 +1,7 @@
 // Bots crewing the field guns (src/field-guns.ts). Each unmanned gun of a
 // side calls up the nearest plain rifleman of that side, who walks to the
 // layer's seat, sits down and lays the gun: on an enemy tank in its arc with
-// armour-piercing, led for the tank's crawl; otherwise high explosive on a
-// group of enemy infantry closing on the gun. Crews come out of the riflemen, so
+// armour-piercing, led for the tank's crawl. Crews come out of the riflemen, so
 // the roster's role shares (src/loadouts.ts) stay as they are.
 import { angleDelta, turnToward } from "./awareness";
 import { carriedFlag } from "./ctf";
@@ -24,17 +23,10 @@ export const botFieldGunRules = {
   // sight of the far side's tank park, and tanks knocked out as they leave
   // it would be no use to their side.
   tankRange: 115,
-  // Bot layers keep high explosive for infantry closing on the gun itself:
-  // fired across the field it stopped raids and attacks dead in bot matches.
-  heMin: 20,
-  heMax: 45,
-  // Enemies within this of the aim point count toward an HE target, and it
-  // takes this many to be worth a round.
-  heCluster: 6,
-  heGroup: 3,
-  // High explosive is the gun's second job: a bot layer fires it at most
-  // this often (ticks), so an attack is not stopped by two guns alone.
-  heEvery: 30 * 20,
+  // Bot layers fire armour-piercing at tanks only. High explosive on
+  // infantry, even only on men closing on the gun, stopped Trench front
+  // attacks and raids dead in bot matches (the guns stand just behind the
+  // trench the attack is making for); players still have it.
   // Laying errors, as a share of the side's bot aim error: a layer does
   // not hit a tank with every round.
   layError: 0.7,
@@ -102,7 +94,7 @@ export function fieldGunPost(g: Game, p: Soldier): Vec | undefined {
 type Lay = { yaw: number; pitch: number; shell: FieldGunShell; tank?: Tank };
 
 // What the layer should lay on from his sight: an enemy tank in the arc and
-// in view, else a knot of enemy infantry at a distance.
+// in view.
 function choose(g: Game, gun: FieldGun, p: Soldier): Lay | undefined {
   const { eye } = fieldGunView(gun);
   const seen = (to: V3) => g.collision.ray(eye, to) > 0.995;
@@ -121,25 +113,6 @@ function choose(g: Game, gun: FieldGun, p: Soldier): Lay | undefined {
     if (!inArc(yaw) || !seen(aim)) continue;
     best = { yaw, pitch: Math.atan2(aim.y - eye.y, Math.hypot(aim.x - eye.x, aim.z - eye.z)), shell: "ap", tank: t };
     bestD = d;
-  }
-  if (best) return best;
-  let score = 0;
-  for (const q of g.players) {
-    if (q.team === gun.team || q.hp <= 0 || q.tank !== undefined) continue;
-    const d = Math.hypot(q.x - eye.x, q.z - eye.z);
-    if (d < botFieldGunRules.heMin || d > botFieldGunRules.heMax) continue;
-    const yaw = Math.atan2(q.x - eye.x, -(q.z - eye.z));
-    const aim = { x: q.x, y: q.y + 0.4, z: q.z };
-    if (!inArc(yaw)) continue;
-    let n = 0;
-    for (const r of g.players) if (r.team === q.team && r.hp > 0 && Math.hypot(r.x - q.x, r.z - q.z) < botFieldGunRules.heCluster) n++;
-    // A burst among friends is no burst at all.
-    if (g.players.some(r => r.team === gun.team && r.hp > 0 && Math.hypot(r.x - q.x, r.z - q.z) < botFieldGunRules.heCluster)) continue;
-    if (n < botFieldGunRules.heGroup) continue;
-    const s = n - d / 200;
-    if (s <= score || !seen({ ...aim, y: aim.y + 0.5 })) continue;
-    score = s;
-    best = { yaw, pitch: Math.atan2(aim.y - eye.y, d), shell: "he" };
   }
   return best;
 }
@@ -162,8 +135,7 @@ export function fieldGunBotCommand(g: Game, p: Soldier, c: Command): Command {
     out.shell = want.shell;
     const onTarget = Math.abs(angleDelta(gun.yaw, laid.yaw)) < botFieldGunRules.laid + (want.tank ? Math.atan2(tankRules.width / 3, Math.max(1, dist(gun.at, want.tank))) : 0) &&
       Math.abs(gun.pitch - laid.pitch) < botFieldGunRules.laid && Math.abs(angleDelta(laid.yaw, want.yaw)) < 0.01;
-    const rationed = want.shell === "he" && g.tick - gun.lastShotAt < botFieldGunRules.heEvery;
-    out.fire = onTarget && !rationed && gun.ammo > 0 && !gun.reloadAt && gun.field.loaded === want.shell;
+    out.fire = onTarget && gun.ammo > 0 && !gun.reloadAt && gun.field.loaded === want.shell;
     return out;
   }
   if (mounted) return c;
