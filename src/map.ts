@@ -817,6 +817,8 @@ function nearbyCover(
 // can be a downstairs room or an upstairs landing, without snapping between.
 // Box kinds whose tops a soldier can stand on (unless a roof).
 const solidTopKinds = new Set<string>(["masonry", "wood", "sandbag", "barrier", "rubble", "concrete", "container", "log"]);
+/** Whether a soldier can stand on the box's top (src/roof-climb.ts). */
+export const standable = (b: Box) => !!b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof");
 export function supportHeight(x: number, z: number, map: MapDefinition, maxY = Infinity, radius = 0): number {
   let height = groundHeight(x, z, map);
   if (!map.buildings) return height;
@@ -837,7 +839,7 @@ export function topSurface(x: number, z: number, map: MapDefinition): number {
   for (const b of nearbyCover(x, z, 0, map)) {
     const top = (b.baseY ?? 0) + b.h;
     if (top <= height || Math.abs(x - b.x) > b.w / 2 || Math.abs(z - b.z) > b.d / 2) continue;
-    if (b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof")) height = top;
+    if (standable(b)) height = top;
   }
   return height;
 }

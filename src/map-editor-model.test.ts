@@ -6,7 +6,7 @@ import { addItem, editorDraft, editorDraftKey, editorItems, laidOut, layoutFile,
 import { applyModePatch, withLayoutPatch, type ModePatch } from "./map-layout-patch";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap, sawmillPlaces } from "./sawmill-map";
-import { aloft, armouryHeight } from "./map-armoury";
+import { armouryHeight, outOfReach } from "./map-armoury";
 import { groundHeight } from "./map";
 import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -36,8 +36,9 @@ describe("map editor model", () => {
     expect(find(sawmill, draft, "nests", nest.key).onTop).toBe(true);
     // The roof slab is over 3 m above the blockhouse floor.
     expect(armouryHeight(high, roofed.map) - armouryHeight(low, inside.map)).toBeGreaterThan(3);
-    expect(aloft(high, roofed.map)).toBe(true);
-    expect(layoutChecks(sawmill, draft, roofed.map).some((r) => r.level === "warn" && /on a roof/.test(r.text))).toBe(true);
+    // The blockhouse has steps up, so bots can reach it.
+    expect(outOfReach(high, roofed.map)).toBe(false);
+    expect(layoutChecks(sawmill, draft, roofed.map).some((r) => /MG nest.*roof/.test(r.text))).toBe(false);
     draft = ok(setItem(sawmill, draft, find(sawmill, draft, "nests", nest.key), { onTop: false }));
     expect(draft.nests!.move![nest.key]).toEqual({ x: b.x + 1, z: b.z + 1 });
     // On top over open ground stands on the ground, with a warning.

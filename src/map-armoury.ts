@@ -11,6 +11,7 @@ import { emplacementRules, type Emplacement } from "./emplacements";
 import { emplacedGunName, factionFor, factions } from "./loadouts";
 import { groundHeight, topSurface, type MapDefinition, type Vec } from "./map";
 import type { Game, Soldier, Team, V3 } from "./simulation";
+import { roofClimb, type RoofClimb } from "./roof-climb";
 import { layWeapon } from "./weapon-drops";
 import { weaponProfile } from "./weapons";
 
@@ -33,10 +34,13 @@ export interface MapNest extends Vec {
 /** Where a nest or waiting weapon stands: the ground, or the roof over it when placed on top. */
 export const armouryHeight = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
   spot.onTop ? topSurface(spot.x, spot.z, map) : groundHeight(spot.x, spot.z, map);
-// Bots can't climb to a spot this far above the ground under it yet, so
-// they leave such nests and weapons to players.
-export const aloft = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
-  !!spot.onTop && armouryHeight(spot, map) - groundHeight(spot.x, spot.z, map) > 1.5;
+/** The way up to a point on a roof (src/roof-climb.ts): undefined on the ground, null where there are no steps up. */
+export function climbFor(map: MapDefinition, at: V3): RoofClimb | null | undefined {
+  return at.y - groundHeight(at.x, at.z, map) > 1.5 ? roofClimb(map, at) : undefined;
+}
+// A spot up on a roof with no steps a soldier can walk up: bots leave it to players.
+export const outOfReach = (spot: Vec & { onTop?: boolean }, map: MapDefinition) =>
+  !!spot.onTop && climbFor(map, { x: spot.x, y: armouryHeight(spot, map), z: spot.z }) === null;
 export const armouryRules = {
   // A taken weapon is back on its spot this long after.
   pickupSeconds: 30,
@@ -108,9 +112,9 @@ export function pickupWaiting(g: Game, spot: MapPickup) {
   return g.armoury.pickups[spot.id]?.drop !== undefined;
 }
 /** Where a bot sent for a spot's weapon goes: the spot itself, to take the weapon up and then hold there. */
-export function perchGoal(g: Game, id: string): Vec | undefined {
+export function perchGoal(g: Game, id: string): V3 | undefined {
   const spot = g.map.weaponPickups?.find((s) => s.id === id);
-  return spot && { x: spot.x, z: spot.z };
+  return spot && { x: spot.x, z: spot.z, y: armouryHeight(spot, g.map) };
 }
 /** The nest a soldier is closest to and could take, within `range`. */
 export function freeNestNear(g: Game, p: Pick<Soldier, "x" | "z">, range: number) {

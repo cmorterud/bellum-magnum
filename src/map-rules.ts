@@ -7,6 +7,7 @@
 // (routeChecks) and the page runs them after the graph is ready.
 import { ctfLayout } from "./ctf";
 import { beyondPlayArea, canalDepthInto, coastDistance, groundHeight, playArea, topSurface, type Box, type MapDefinition, type Vec } from "./map";
+import { outOfReach } from "./map-armoury";
 import { editorItems, type EditorItem } from "./map-editor-model";
 import type { ModePatch } from "./map-layout-patch";
 import { routesJoin } from "./simulation";
@@ -62,10 +63,10 @@ export function layoutChecks(base: MapDefinition, draft: ModePatch, map: MapDefi
   for (const c of items.filter((i) => i.list === "cover")) if (beyondPlayArea(c.x, c.z, map) > 0) bad(c, "outside the play area");
   if (out.length === before) out.push({ level: "ok", text: "Every flag, spawn, vehicle and gun stands in the play area, on land and in the open" });
 
-  // Amber: "on top" with no roof under it, and roof guns bots leave alone.
+  // Amber: "on top" with no roof under it, or no steps up the roof.
   for (const g of items.filter((i) => (i.list === "nests" || i.list === "weaponPickups") && i.onTop)) {
     if (topSurface(g.x, g.z, map) - groundHeight(g.x, g.z, map) < 0.5) bad(g, "set on top, but there is no roof here: it stands on the ground", "warn");
-    else bad(g, "on a roof: players climb to it, bots don't yet", "warn");
+    else if (outOfReach(g, map)) bad(g, "on a roof with no steps up to it: bots leave it alone", "warn");
   }
 
   // Red: a sidecar must be able to drive out of its shed.
