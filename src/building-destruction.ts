@@ -31,7 +31,7 @@ export function settleBuildings(map:MapDefinition, changes:DestructionChange["ob
   for(const change of changes.slice()) {
     if(change.stage!==2)continue;
     const o=state.objects[change.id],a=o?.original.architecture;
-    if(!a || a.part==="detail" || a.part==="stair" || kit.has(a.building))continue;
+    if(!a || a.part==="detail" || a.part==="stair" || a.fragment || kit.has(a.building))continue;
     const b=o.original,cx=Math.round(b.x/4),cz=Math.round(b.z/4);
     const id="village-rubble-"+a.building+"-"+cx+"-"+cz;
     if(state.objects[id])continue;

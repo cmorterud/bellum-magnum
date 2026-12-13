@@ -3339,6 +3339,23 @@ try {
       advanceReview(2);
       return game.map.destruction?.craters.at(-1)??null;
     },
+    // Kit buildings' solid exterior wall panels (no window or door), to aim
+    // blast() at; out is the side the street is on (+1/-1 along the thin axis).
+    walls:(building?:string)=>game.map.boxes.filter(b=>b.architecture?.part==="wall"&&b.architecture.exterior!==undefined&&!b.architecture.opening&&
+      !b.architecture.gableSlope&&!b.architecture.fragment&&(building===undefined||b.architecture.building===building)&&game.map.buildings?.some(q=>q.kit&&q.id===b.architecture!.building))
+      .map(b=>({id:b.id!,building:b.architecture!.building,level:b.architecture!.level,row:b.architecture!.wallRow,x:b.x,z:b.z,w:b.w,d:b.d,h:b.h,baseY:b.baseY??0,out:b.architecture!.exterior!,stage:game.map.destruction?.objects[b.id!]?.stage})),
+    // A burst at a point in the air, such as against a house wall (round
+    // blast holes, src/wall-holes.ts); returns the hole it broke, if any.
+    blast:(x:number,y:number,z:number,kind:"grenade"|"shell"="grenade")=>{
+      const at={x,y,z},profile=kind==="grenade"?grenadeExplosionProfile:artilleryExplosionProfile;
+      const before=game.map.destruction?.revision??0;
+      game.explode(at,-1,null,profile);
+      renderer.effect(kind==="grenade"?{id:-1,tick:game.tick,type:"grenadeExplosion",actor:-1,grenade:900000+game.tick,at,radius:profile.radius,hits:[]}
+        :{id:-1,tick:game.tick,type:"artilleryImpact",actor:-1,mission:-1,shell:900000+game.tick,at,radius:profile.radius,hits:[]});
+      const breaks=game.events.flatMap(e=>e.type==="destruction"&&e.change.revision>before&&e.change.breaks?[e.change.breaks]:[]);
+      advanceReview(2);
+      return breaks;
+    },
     // Trench lining (polish D3): set the panels within 1.6 m of x, z to a
     // damage stage, as shellfire would, to look at broken revetments.
     lining:(x:number,z:number,stage:1|2=1)=>{

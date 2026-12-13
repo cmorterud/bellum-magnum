@@ -68,6 +68,12 @@ export type Box = Vec & {
     // A solid terrace front drawn with its windows and door (src/village-terraces.ts):
     // `bays` windows on each of `stories`, the door in bay `door` downstairs.
     facade?: { stories: number; bays: number; door?: number; back?: boolean };
+    // Round, ragged blast holes through this wall (src/wall-holes.ts), centred
+    // u along the wall from its middle and v up from its base; r its radius, s
+    // the seed of its ragged edge. Drawn only: collision stays the box.
+    holes?: { u: number; v: number; r: number; s: number }[];
+    // What a blast left of a broken wall panel (src/wall-holes.ts).
+    fragment?: boolean;
   };
   walkable?: boolean;
   // A loaded exterior model drawn in place of the plain box, which remains
