@@ -127,6 +127,8 @@ export class CoopClient {
   private lastEventId = 0;
   private queue: StatePacket[] = [];
   private readonly copies = new ReceivedCopies();
+  // The last state message's number on this connection.
+  private received?: number;
   private playout = new Playout();
   private shownFrom = -1;
   private shownTick = -1;
@@ -252,7 +254,12 @@ export class CoopClient {
     // Every snapshot of this connection updates the copies, in order, even one
     // too old to show. A new round's first snapshot carries every copy.
     if (wire.round > this.round) this.copies.clear();
-    const { copies, state: wireState, ...rest } = wire;
+    const { copies, n, state: wireState, ...rest } = wire;
+    if (n !== undefined) {
+      const gap = !copies && this.received !== undefined && n !== this.received + 1;
+      this.received = n;
+      if (gap) { this.received = undefined; this.resync(); return; }
+    }
     const state = this.copies.read(wireState, copies);
     if (!state) { this.resync(); return; }
     const packet: StatePacket = { ...rest, state };
@@ -360,6 +367,7 @@ export class CoopClient {
     if (socket !== this.socket || this.closed) return;
     clearTimeout(this.socketTimer);
     this.socket = undefined;
+    this.received = undefined;
     this.flush();
     this.playout.reset();
     this.shownTick = -1;

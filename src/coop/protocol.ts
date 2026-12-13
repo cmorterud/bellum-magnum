@@ -15,7 +15,8 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 23: the squad musters before the first round: players ready up ("ready"),
 // the leader sets the match and lists the squad ("listed"), and the squad and
 // rematch messages carry every seat's kit, readiness, the setup and the listing.
-export const coopProtocol = 23;
+// 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
+export const coopProtocol = 24;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -174,15 +175,21 @@ export const cardKeys = ["team", "teamIndex", "faction", "loadout", "unarmed", "
 type CardKey = typeof cardKeys[number];
 export type SoldierCard = Pick<SoldierSnapshot, CardKey>;
 export type WireSoldier = Omit<SoldierSnapshot, CardKey>;
-export type WireSnapshot = Omit<Snapshot, "players" | "weaponDrops"> & {
-  players: WireSoldier[];
+// A soldier as sent: id and the hot fields that changed since the room's last
+// snapshot; "-": fields now gone. Without earlier copies, every field.
+export type WireSoldierChange = { id: number } & { [key: string]: unknown };
+// The rest of a snapshot goes key by key, each only when it changed (flags,
+// emplacements, fires, scores... mostly stand still); gone: keys now absent.
+export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> & Pick<Snapshot, "tick"> & {
+  gone?: string[];
+  players: WireSoldierChange[];
   // Cards that changed since the last snapshot, by soldier id.
   cards?: [number, SoldierCard][];
   // list: weapons still moving; resting: ids of those lying still; settled:
   // the ones that came to rest (or changed) since the last snapshot.
   weaponDrops: { list: WireDrop[]; sequence: number; resting: number[]; settled?: WireDrop[] };
 };
-export type Copies = { cards: [number, SoldierCard][]; drops: WireDrop[] };
+export type Copies = { cards: [number, SoldierCard][]; drops: WireDrop[]; hot?: WireSoldier[]; rest?: Record<string, unknown> };
 /** The last copy of each card or still weapon a room sent, as JSON. */
 export class SentCopies {
   private readonly sent = new Map<number, string>();
@@ -191,6 +198,33 @@ export class SentCopies {
     if (this.sent.get(id) === json) return false;
     this.sent.set(id, json);
     return true;
+  }
+  keepOnly(ids: Set<number>) { for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id); }
+}
+const compactValue = (value: unknown) => typeof value === "number" ? compactNumber("", value) :
+  value !== null && typeof value === "object" ? JSON.stringify(value, compactNumber) : value;
+/**
+ * The hot fields of each soldier a room last sent. A soldier's position,
+ * look and motion change every tick; his timers, poses and actions seldom:
+ * at 32 a side, sending only what changed is about half the snapshot.
+ */
+export class SentFields {
+  private readonly sent = new Map<number, Map<string, unknown>>();
+  change(hot: WireSoldier): WireSoldierChange {
+    const fields = hot as unknown as Record<string, unknown>, id = hot.id;
+    let last = this.sent.get(id);
+    if (!last) this.sent.set(id, last = new Map());
+    const out: WireSoldierChange = { id };
+    for (const key in fields) {
+      const value = fields[key];
+      if (value === undefined || key === "id") continue;
+      const compact = compactValue(value);
+      if (last.get(key) !== compact) { out[key] = value; last.set(key, compact); }
+    }
+    const gone: string[] = [];
+    for (const key of last.keys()) if (fields[key] === undefined) { gone.push(key); last.delete(key); }
+    if (gone.length) out["-"] = gone;
+    return out;
   }
   keepOnly(ids: Set<number>) { for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id); }
 }
@@ -203,14 +237,22 @@ function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   return [hot as WireSoldier, card as SoldierCard];
 }
 /** A snapshot as sent. sent: what this room sent before; without it, everything goes. */
-export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; drops: SentCopies }): WireSnapshot {
-  const { players: poses, weaponDrops, ...rest } = snapshot;
+export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentFields }): WireSnapshot {
+  const { players: poses, weaponDrops, ...whole } = snapshot;
+  let rest: Record<string, unknown> = whole, gone: string[] = [];
+  if (sent?.rest) {
+    const { id: _, "-": removed, ...change } = sent.rest.change({ id: 0, ...whole } as unknown as WireSoldier);
+    rest = change;
+    gone = (removed as string[] | undefined) ?? [];
+    rest.tick = whole.tick;
+  }
   const cards: [number, SoldierCard][] = [];
   const players = poses.map(pose => {
     const [hot, card] = splitSoldier(pose);
     if (!sent || sent.cards.changed(pose.id, card)) cards.push([pose.id, card]);
-    return hot;
+    return sent?.hot ? sent.hot.change(hot) : hot as WireSoldierChange;
   });
+  sent?.hot?.keepOnly(new Set(poses.map(pose => pose.id)));
   const list: WireDrop[] = [], resting: number[] = [], settled: WireDrop[] = [];
   for (const drop of weaponDrops.list) {
     if (!drop.resting) { list.push(drop); continue; }
@@ -218,7 +260,7 @@ export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; dro
     if (!sent || sent.drops.changed(drop.id, drop)) settled.push(drop);
   }
   sent?.drops.keepOnly(new Set(resting));
-  return { ...rest, players, ...(cards.length ? { cards } : {}),
+  return { ...rest as Pick<Snapshot, "tick">, ...(gone.length ? { gone } : {}), players, ...(cards.length ? { cards } : {}),
     weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) } };
 }
 /** Every card and still weapon in a full snapshot, for a player who joins again. */
@@ -226,29 +268,55 @@ export function allCopies(snapshot: Snapshot): Copies {
   return {
     cards: snapshot.players.map(pose => [pose.id, splitSoldier(pose)[1]]),
     drops: snapshot.weaponDrops.list.filter(drop => drop.resting),
+    hot: snapshot.players.map(pose => splitSoldier(pose)[0]),
+    rest: (({ players: _p, weaponDrops: _w, ...rest }) => rest)(snapshot),
   };
 }
 /** A client's copies: turns each snapshot as sent back into the whole snapshot. */
 export class ReceivedCopies {
   private readonly cards = new Map<number, SoldierCard>();
   private readonly drops = new Map<number, WireDrop>();
-  clear() { this.cards.clear(); this.drops.clear(); }
+  private readonly hot = new Map<number, Record<string, unknown>>();
+  private rest: Record<string, unknown> = {};
+  clear() { this.cards.clear(); this.drops.clear(); this.hot.clear(); this.rest = {}; }
   /** undefined when a copy is missing, so the client rejoins for all of them. */
   read(wire: WireSnapshot, copies?: Copies): Snapshot | undefined {
     if (copies) {
       this.clear();
       for (const [id, card] of copies.cards) this.cards.set(id, card);
       for (const drop of copies.drops) this.drops.set(drop.id, drop);
+      for (const pose of copies.hot ?? []) this.hot.set(pose.id, { ...pose });
+      this.rest = { ...copies.rest };
     }
-    const { players: hot, cards, weaponDrops: { list: moving, sequence, resting, settled }, ...rest } = wire;
+    const { players: hot, cards, gone, weaponDrops: { list: moving, sequence, resting, settled }, ...changed } = wire;
+    // A first snapshot carries every key; after it, the last copy of each fills in.
+    // Kept copies are cloned out: a screen may change what it is handed
+    // (as it could each freshly parsed snapshot), never the copy itself.
+    const rest = { ...this.rest, ...changed } as Record<string, unknown>;
+    for (const key of gone ?? []) delete rest[key];
+    if (rest.phase === undefined) return;
+    this.rest = rest;
     for (const [id, card] of cards ?? []) this.cards.set(id, card);
     for (const drop of settled ?? []) this.drops.set(drop.id, drop);
     const still = new Set(resting);
     for (const id of this.drops.keys()) if (!still.has(id)) this.drops.delete(id);
     if (this.drops.size !== still.size || hot.some(pose => !this.cards.has(pose.id))) return;
+    // Each soldier's hot fields: the last copy with this snapshot's changes.
+    const poses: Record<string, unknown>[] = [];
+    for (const change of hot) {
+      let pose = this.hot.get(change.id);
+      // A soldier never seen whole: a copy went missing, so rejoin for all of them.
+      if (!pose && change.x === undefined) return;
+      pose = pose ? { ...pose } : {};
+      for (const key in change) if (key !== "-") pose[key] = change[key];
+      for (const key of (change["-"] as string[] | undefined) ?? []) delete pose[key];
+      poses.push(pose);
+    }
+    this.hot.clear();
+    for (const pose of poses) this.hot.set(pose.id as number, pose);
     const list = [...moving, ...this.drops.values()].sort((a, b) => a.id - b.id);
-    const players = hot.map(pose => ({ ...this.cards.get(pose.id)!, ...pose }) as SoldierSnapshot);
-    return { ...rest, players, weaponDrops: { list, sequence } };
+    const players = poses.map(pose => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot);
+    return { ...structuredClone(rest), players, weaponDrops: { list, sequence } } as unknown as Snapshot;
   }
 }
 
@@ -257,6 +325,9 @@ export type RoomMessage =
   | { type: "state"; round: number; state: WireSnapshot; local: LocalSoldierSnapshot; ack: number; events: Event[];
       // After a (re)join: every soldier's card and every weapon lying still.
       copies?: Copies;
+      // This connection's count of state messages: a gap means a diff never
+      // arrived, so the client rejoins for every copy (only a bug could cause one).
+      n?: number;
       connected: Presence; pings: Pings;
       // To an idle player only: whole seconds until a bot takes their soldier.
       idle?: number;
