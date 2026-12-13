@@ -58,6 +58,9 @@ export const commandRules = {
   // A defender keeping one flag holds back at least this many squads for it
   // before any go to outposts.
   keepSquads: 3,
+  // Down to its keep alone, a defence sends this share of its squads to
+  // counterattack the flags it has lost.
+  counterShare: 0.35,
 };
 
 export type MissionKind = "assault" | "fix" | "hold" | "reserve";
@@ -147,6 +150,18 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     for (const f of held.filter((f) => f !== stand).slice(0, spare)) { const u = nearestFree(f)[0]; if (u) post(u, f.i); }
     if (stand.i !== board.main) board.mainSince = g.tick;
     board.main = stand.i;
+    // Down to its keep alone, the defence counterattacks a flag it has lost
+    // with part of its strength rather than pile every man onto the keep:
+    // at Nimy 30 of 50 defenders stood on the keep and no storm could take
+    // it at any price the attack could pay (2026-12-13).
+    const lost = flags.filter((f) => !standing(f)).sort((a, b) => dist(a.s, stand.s) - dist(b.s, stand.s) || a.i - b.i);
+    if (held.length === 1 && lost.length) {
+      const counter = Math.floor(fit * commandRules.counterShare);
+      for (let k = 0; k < counter; k++) {
+        const f = lost[k % lost.length], u = nearestFree(f)[0];
+        if (u) post(u, f.i, "assault");
+      }
+    }
     for (const u of units) if (!u.taken) post(u, stand.i);
     board.missions = missions;
     board.plannedAt = g.tick;
