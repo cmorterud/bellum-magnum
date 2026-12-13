@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { railheadMap, railheadRules } from "./railhead-map";
 import { railheadDrawsBox, railheadYard } from "./railhead-yard";
+import { railheadBackdrop, railheadSmokeColumns } from "./railhead-backdrop";
 import { blocked, groundHeight } from "./map";
 import { ctfMap, supportsCtf } from "./ctf";
 import { battleModes } from "./battlefields";
@@ -108,4 +109,15 @@ it("draws every wagon, store and wall it hides from the plain box renderer", () 
   expect(mesh.positions.length / 3).toBeGreaterThan(1000);
   // One draw's worth: well under the 32-bit index ceiling, and modest.
   expect(mesh.positions.length / 3).toBeLessThan(200_000);
+});
+
+it("dresses the world outside the walls in one small mesh that never reaches the yard", () => {
+  const mesh = railheadBackdrop(), half = railheadRules.yard / 2 + 1;
+  // One draw with 16-bit indices.
+  expect(mesh.positions.length / 3).toBeLessThan(65536);
+  for (let i = 0; i < mesh.positions.length; i += 3) {
+    const x = mesh.positions[i], z = mesh.positions[i + 2];
+    expect(Math.abs(x) >= half - 1e-6 || Math.abs(z) >= half - 1e-6).toBe(true);
+  }
+  for (const c of railheadSmokeColumns()) expect(Math.abs(c.x) > half || Math.abs(c.z) > half).toBe(true);
 });
