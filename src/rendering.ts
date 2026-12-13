@@ -8544,6 +8544,7 @@ export class Renderer implements CollisionWorld {
       this.camera.setPosition(0, 100, 0);
       this.camera.setEulerAngles(-90, 0, 0);
       this.app.scene.fog.type = "none";
+      this.overviewLook();
     }
     this.drawFirstPerson(visualWeapon(p,this.drawTick(g, alpha)), this.drawTick(g, alpha), dt, gestureFor(p, this.drawTick(g, alpha)));
     if (this.firstPersonRig && ((scoped(p) && sighted(p,g.tick,true)) || periscopeRaised(p))) this.firstPersonRig.root.enabled = false;
@@ -8647,6 +8648,20 @@ export class Renderer implements CollisionWorld {
     this.contactBlobs ??= new ContactBlobs(this.app, this.app.root);
     this.contactBlobs.draw(casters, this.camera.getPosition(), qualityProfiles[this.quality].shadowDistance);
   }
+  // The overview is a flat picture for the map guide (tools/map-overheads.mjs).
+  // From straight above, every water pixel's view ray tilts toward the one
+  // camera point, so the sea catches a sun glint hundreds of metres wide;
+  // bloom then smeared it into a white veil over the land. Matte water and no
+  // bloom keep the picture clear. Mist banks seen from above only veil it too.
+  private overviewLook() {
+    if (this.overviewSet) return;
+    this.overviewSet = true;
+    if (this.atmosphere) this.atmosphere.root.enabled = false;
+    const water = this.coastalSea?.water;
+    if (water) { water.specular = new pc.Color(0, 0, 0); water.update(); }
+    if (this.frame) { this.frame.bloom.intensity = 0; this.frame.update(); }
+  }
+  private overviewSet = false;
   private drawGroundScatter(overview: boolean) {
     if (!this.app.graphicsDevice || !this.groundScatterOn) return;
     const start = battlePerformance.begin();
