@@ -109,7 +109,7 @@ test("taking up a scoped or anti-tank rifle brings its sights and rounds with it
   expect(p.pendingLoadout).toBe("rifleman");
   // And an anti-tank rifle.
   const t = field({ ...trenchMap });
-  g.selectLoadout(t.enemy, "antiTank"); t.g.selectLoadout(t.enemy, "antiTank"); t.g.respawn(t.enemy);
+  t.g.tanks.enabled = true; t.g.selectLoadout(t.enemy, "antiTank"); t.g.respawn(t.enemy);
   Object.assign(t.enemy, { x: t.p.x + 0.8, y: groundHeight(t.p.x + 0.8, t.p.z - 3, t.g.map), z: t.p.z - 3, protectedUntil: 0 });
   kill(t.g, t.enemy, { x: t.p.x, y: t.p.y + 1.6, z: t.p.z }); settle(t.g);
   const d = dropCenter(t.g.weaponDrops.list[0]);

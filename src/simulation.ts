@@ -32,6 +32,7 @@ import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames,
 import { grenadeLook } from "./grenade-look";
 import { advancePeriscope, breakMirror, mirrorOnPath, periscopeEye, periscopeLift, periscopeRaised, periscopeRules, type PeriscopeState } from "./periscope";
 import { equipLoadout, kitFor, lightMachineGuns, loadoutIds, switchWeapon, factionFor, factions, rosterLoadout, type FactionId, type Loadout, type WeaponSlot, type WeaponState } from "./loadouts";
+import { kitIssued } from "./issued-kits";
 import {
   planVillageMove,
   villageSpawn,
@@ -1774,7 +1775,8 @@ export class Game {
       wakeWeaponDrops(this, e.at, e.radius * 1.25, e.type === "artilleryImpact" ? 7 : 5);
   }
   selectLoadout(p: Soldier, loadout: Loadout) {
-    if (!loadoutIds.includes(loadout) || (loadout === "mortar" && !mortarMap(this.map)) || (loadout === "periscope" && !factions[p.faction ?? "british"].periscope)) return;
+    // The server's check too: a co-op page may only ask for a kit its army issues here.
+    if (!loadoutIds.includes(loadout) || !kitIssued(this.map, p.faction ?? factionFor(this.map, p.team), loadout, this.tanks.enabled)) return;
     p.pendingLoadout = loadout;
     if (this.tick === 0) equipLoadout(p, loadout, kitFor(this.map));
   }
@@ -2026,6 +2028,9 @@ export class Game {
     for (const p of this.players) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
+      // A kit change counts dead, downed or alive: it waits for the next life
+      // (a co-op player picks theirs on the pause menu while they wait).
+      if (input?.loadout) this.selectLoadout(p, input.loadout);
       if (p.hp <= 0) {
         if (this.tick >= p.respawnAt && takeReinforcement(this, p)) {
           const held = p.triggerHeld;
@@ -2104,7 +2109,6 @@ export class Game {
       }
       if (interact && !gunAction && !tankAction && !pickupFlame(this,p)) pickUpWeapon(this,p);
       if (!rescuing) updateDressing(this, p, c);
-      if (c.loadout) this.selectLoadout(p, c.loadout);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if(switched)this.emit({type:"weaponAction",actor:p.id,action:"holster",weaponId:p.weaponChange?.fromId});
       if(p.weaponChange && this.tick===p.weaponChange.tick+switchRules.lowerTicks)
