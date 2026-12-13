@@ -20,7 +20,14 @@ const maxPendingInputs = 8;
 // input delay. Above this depth the two oldest are folded together each tick,
 // the older one's walking step taken as well so the soldier ends up where the
 // player's own page walked it (src/coop/prediction.ts).
-const steadyPendingInputs = 2;
+const steadyPendingInputs = 3;
+// Below that, a standing backlog (never fewer than two waiting for half a
+// second) is a tick of delay the player feels on every shot and jump while
+// the cushion it gives against jitter goes unused; one input is folded away.
+// A momentary bunch from jitter is left alone: folding it would leave the
+// next late input nothing to stand in for it. (Measured, Fort Vaux, 40 ms
+// round trip: input to confirm 105 -> ~75 ms.)
+const standingTicks = 15;
 // A tick with no input keeps the last one's aim, trigger and stance but
 // takes no step: the player's page hasn't walked that step either. When the
 // late input lands within this many ticks, the next tick walks it as well as
@@ -63,6 +70,8 @@ const inputState = () => ({
   activeAt: -Infinity, view: { yaw: 0, pitch: 0 },
   // Since the room opened, for src/coop/room-stats.ts.
   arrived: 0, folded: 0, backlogMax: 0,
+  // The fewest inputs waiting at any tick since standingSince.
+  standingMin: Infinity, standingSince: 0,
 });
 
 export class CoopRoom {
@@ -176,6 +185,16 @@ export class CoopRoom {
     walkStep({ tick: g.tick, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince, tanks: g.tanks }, player, command);
   }
 
+  /** Whether a backlog of two or more has stood for standingTicks; restarts the watch when it has. */
+  private standing(state: ReturnType<typeof inputState>, tick: number) {
+    state.standingMin = Math.min(state.standingMin, state.pending.length);
+    if (tick - state.standingSince < standingTicks) return false;
+    const stood = state.standingMin >= 2;
+    state.standingMin = Infinity;
+    state.standingSince = tick;
+    return stood;
+  }
+
   /** Running input counts for a seat; backlogMax restarts at each call. */
   inputCounts(seat: Seat) {
     const state = this.inputs[seat], counts = { arrived: state.arrived, folded: state.folded, backlogMax: state.backlogMax };
@@ -212,6 +231,7 @@ export class CoopRoom {
       // A late input catches up the step its tick didn't take.
       if (state.owed.length && state.pending.length > 1) { this.walkFolded(player, this.fold(state).command); state.owed.shift(); }
       else if (state.pending.length > steadyPendingInputs) this.walkFolded(player, this.fold(state).command);
+      else if (this.standing(state, tick)) this.walkFolded(player, this.fold(state).command);
       const entry = state.pending.shift();
       let command: Command;
       if (entry) {
