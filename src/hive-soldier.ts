@@ -20,6 +20,9 @@ import { dist } from "./map";
 import type { Game, Soldier } from "./simulation";
 
 export const targetRules = {
+  // Off, a hive soldier chooses as the legacy brain does (tests that check
+  // another hive layer changes nothing in play turn it off).
+  scoring: true,
   // Nearest enemies within reach weighed each look.
   pool: 8,
   // Credits, in metres of distance.
@@ -41,7 +44,7 @@ export const targetRules = {
   woundedHp: 60,
 };
 
-export const hiveSoldier = (g: Game, p: Soldier) => g.settingsOf(p.team).brain === "hive";
+export const hiveSoldier = (g: Game, p: Soldier) => targetRules.scoring && g.settingsOf(p.team).brain === "hive";
 
 // The last enemy each soldier fought, when he first saw him and when he lost him.
 const lastFought = new WeakMap<Soldier, { id: number; spotted: number; lost: number }>();

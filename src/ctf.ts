@@ -391,7 +391,11 @@ function pressOn(g: Game, p: Soldier, c: Command) {
     // Wedged there (no headway for a second), a climb out sideways that
     // costs a pace or two is still the way on: from up on the bank the party
     // walks straight again.
-    const square = wedged(g, p) ? [c, ...aroundCompass] : [c];
+    // So is one stepping aside along a wall that gave no climb: a raider
+    // who spawned on a fire step at night raid paced the same 7 m of trench
+    // for 35 s, the climb out lying a pace past where each sidestep turned.
+    const aside = sidestep.get(p);
+    const square = wedged(g, p) || (aside && g.tick < aside.until) ? [c, ...aroundCompass] : [c];
     for (const way of square) {
       const landing = mantleLanding(p, way, g.map);
       if (!landing || dist(landing, goal) + (way === c ? 0.3 : -2) >= dist(p, goal)) continue;
