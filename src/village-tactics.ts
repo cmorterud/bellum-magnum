@@ -101,6 +101,10 @@ export function villageCover(g: Game, p: Soldier, at: Vec, observed = false) {
   return high ? 0.6 : 1;
 }
 
+// One defender in `every` (the one at `slot`) garrisons a house by its flag:
+// a window post that faces the enemy weighs `pull` metres better to him.
+export const garrisonRules = { every: 3, slot: 1, pull: 18 };
+
 // Posts whose live cover is checked when a soldier under fire picks one.
 const liveCoverChecks = 16;
 export const supportRing = { radii: [13, 16, 19], directions: 16,
@@ -289,6 +293,10 @@ export function planVillageMove(
     // Attackers under fire send a flanker or two round the side.
     const defending = flag.owner === p.team;
     const flanker = !defending && !!contact && !g.ctf && p.teamIndex % 5 === 3;
+    // A garrison: some of a held flag's defenders man the windows of the
+    // houses round it rather than the open ground, one man to a window. Not
+    // at a home flag by the spawn, where the men are meant to move out.
+    const garrison = defending && tactics && !capture && !g.ctf && !flag.home && p.teamIndex % garrisonRules.every === garrisonRules.slot;
     // How far out this soldier wants its post. Attackers short of a held
     // flag hang back as a base of fire on their own side of it.
     const ring = !!g.map.terrain && !g.map.sky && !g.map.fort && !g.ctf;
@@ -325,7 +333,7 @@ export function planVillageMove(
           at,
           index,
           score:
-            (at.window !== undefined ? (facing > -0.2 ? -8 - 12 * Math.max(0, facing) : 20) : 0) +
+            (at.window !== undefined ? (facing > -0.2 ? -8 - 12 * Math.max(0, facing) - (garrison ? garrisonRules.pull : 0) : 20) : 0) +
             (anchor ? Math.max(0, dist(at, anchor) - 8) * 1.5 : 0) +
             (manorPost && at.y !== undefined ? -45 : 0) +
             crowd +

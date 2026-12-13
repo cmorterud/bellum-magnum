@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { springOffensiveMap as map, springOffensiveVillage as villageOf } from "./spring-offensive-map";
 import { blocked, groundHeight } from "./map";
+import { Game, TestCollision, idle } from "./simulation";
+import { artilleryExplosionProfile } from "./destruction";
 import { runtimeMap } from "./destruction";
 import { kitStanding } from "./kit-collapse";
 import { buildKitHouse } from "./house-kit";
@@ -16,9 +18,11 @@ it("builds the village from kit houses on level plots, every one but the barn a 
   for (const house of village) {
     const b = house.building;
     expect(b.kit, b.id).toBeDefined();
-    // Roofs and ceilings are gone from every house but the farm barn, the
-    // one roof left standing.
-    expect(house.parts.some((p) => p.architecture?.part === "roof" || p.architecture?.part === "ceiling"), b.id).toBe(b.id === "so-farm-barn");
+    // Roofs are gone from every house but the farm barn, the one roof left
+    // standing; a ceiling left over a ruin rests on walls, never on a roof.
+    expect(house.parts.some((p) => p.architecture?.part === "roof"), b.id).toBe(b.id === "so-farm-barn");
+    if (b.id !== "so-farm-barn") for (const p of house.parts.filter((q) => !q.walkable && (q.architecture?.part === "ceiling" || q.architecture?.part === "floor")))
+      expect(p.supports!.every((s) => house.parts.find((q) => q.id === s)?.architecture?.part === "wall"), p.id).toBe(true);
     let low = Infinity, high = -Infinity;
     for (let dx = -b.w / 2; dx <= b.w / 2; dx += 0.5) for (let dz = -b.d / 2; dz <= b.d / 2; dz += 0.5) {
       const y = groundHeight(b.x + dx, b.z + dz, { ...map, boxes: [] });
@@ -80,4 +84,23 @@ it("ruins a kit house the same way every time and drops only what lost its suppo
   // The chimney still stands over the ruin.
   expect(a.built.parts.some((p) => p.id!.includes("chimney"))).toBe(true);
   expect(a.m.boxes.filter((x) => a.ruin.removed.has(x.id!))).toEqual([]);
+});
+
+it("shelters a soldier under a ruin's kept ceiling from a shell bursting on it, until the ceiling is broken", () => {
+  const ceiling = village.find((h) => h.building.id === "so-bakery")!.parts.find((p) => p.architecture?.part === "ceiling")!;
+  const g = new Game(new TestCollision(map), false, 6000, 3, undefined, { map, ambientArtillery: false, humanPlayerIds: [] });
+  const p = g.players[0];
+  const live = g.map.boxes.find((b) => b.id === ceiling.id)!;
+  // Stand a soldier on the floor under the ceiling bay, away from walls.
+  p.x = live.x; p.z = live.z; p.y = groundHeight(p.x, p.z, g.map); p.hp = 100; p.protectedUntil = 0;
+  const burst = { x: live.x + 0.6, y: (live.baseY ?? 0) + live.h + 0.05, z: live.z + 0.4 };
+  const before = p.hp;
+  g.explode(burst, -1, null, { ...artilleryExplosionProfile, craterRadius: 0, craterDepth: 0, terrainReach: 0, structuralDamage: 0 });
+  expect(p.hp).toBe(before);
+  // With the boards gone the same burst reaches him.
+  g.explode(burst, -1, null, { ...artilleryExplosionProfile, damage: 0, craterRadius: 0, craterDepth: 0, terrainReach: 0, structuralDamage: 1000, structuralRadius: 0.5 });
+  expect(g.map.destruction!.objects[ceiling.id!].hp).toBe(0);
+  g.step(idle()); g.step(idle());
+  g.explode(burst, -1, null, { ...artilleryExplosionProfile, craterRadius: 0, craterDepth: 0, terrainReach: 0, structuralDamage: 0 });
+  expect(p.hp).toBeLessThan(before);
 });

@@ -42,6 +42,9 @@ export type Box = Vec & {
   baseY?: number;
   farmProp?: "crate" | "cart" | "fence" | "relayMast" | "radio" | "bench" | "planter" | "fountain" | "timber" | "worktable" | "trough" | "barrels";
   footingY?: number;
+  // A house's rubble heap (src/kit-ruin.ts): the palette of the house it fell
+  // from, so the heap is drawn as its brick, plaster and tile. Looks only.
+  rubbleStyle?: string;
   architecture?: {
     building: string;
     part: "wall" | "floor" | "roof" | "stair" | "ceiling" | "detail";
@@ -68,6 +71,11 @@ export type Box = Vec & {
     // A solid terrace front drawn with its windows and door (src/village-terraces.ts):
     // `bays` windows on each of `stories`, the door in bay `door` downstairs.
     facade?: { stories: number; bays: number; door?: number; back?: boolean };
+    // A piece of a house left as a ruin (src/kit-ruin.ts): drawn lived-in and
+    // wrecked (wallpaper, clutter, plaster on the furniture). Looks only.
+    ruin?: boolean;
+    // A ruined wall whose courses above are gone: drawn with a jagged top.
+    brokenTop?: boolean;
     // Round, ragged blast holes through this wall (src/wall-holes.ts), centred
     // u along the wall from its middle and v up from its base; r its radius, s
     // the seed of its ragged edge. Drawn only: collision stays the box.
