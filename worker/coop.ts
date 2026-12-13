@@ -7,7 +7,7 @@ import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
 import { loadCoopBattle } from "../src/coop/maps";
 import type { MapDefinition } from "../src/map";
-import { coopMapNames, coopMapRevision, encodeState, coopProtocol, coopIdleKickMs, coopIdleWarnMs, coopSeats, coopStartPlayers, coopTickRate, snapshotTicks, readClientMessage, reconnectMs, roomPattern, wireChange, wireEvents, wireSnapshot, allCopies,
+import { coopMapNames, coopMapRevision, encodeState, coopProtocol, coopIdleKickMs, coopIdleWarnMs, coopSeats, coopTickRate, snapshotTicks, readClientMessage, reconnectMs, roomPattern, wireChange, wireEvents, wireSnapshot, allCopies,
   type CoopMapId, type CoopSetup, type Join, type Pings, squadLeader, type Presence, type Rematch, type RoomMessage, type RoomStats, type Seat } from "../src/coop/protocol";
 import type { Loadout } from "../src/loadouts";
 import { leaderboardRequest, type BoardEnv } from "./leaderboard";
@@ -33,7 +33,14 @@ interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv {
 // name: the room's own name, kept on each socket so a room woken from
 // hibernation still knows it (only open squads keep one); listed: this
 // player chose "Open squad".
-type Claim = { seat: Seat; kit: Loadout; lobbyUntil: number; token: string; setup: CoopSetup; name?: string; listed?: true };
+// ready: mustering for the first round, this player is ready; left: they
+// pressed Leave, so their seat isn't held for them.
+type Claim = { seat: Seat; kit: Loadout; lobbyUntil: number; token: string; setup: CoopSetup; name?: string; listed?: true;
+  ready?: true; left?: true };
+// A mustering player's seat, kept while their page reloads (the leader moved
+// the squad, or a refresh) so they come back to it.
+type HeldSeat = { token: string; seat: Seat; kit: Loadout; until: number };
+const heldSeatMs = 90_000;
 type Pending = { joinBy: number; lobbyUntil: number; name?: string };
 type Connection = Claim | Pending;
 // history: the next state for this player carries the round's destruction so
@@ -189,10 +196,16 @@ export class FortVauxRoom extends DurableObject<Env> {
       const room = this.room;
       if (!room) {
         const message = readClientMessage(data);
-        if (message?.type === "leave") socket.close(1000, "Left room");
+        if (message?.type === "leave") {
+          socket.serializeAttachment({ ...current, left: true } satisfies Claim);
+          socket.close(1000, "Left room");
+        }
         // "Start now": the round begins with whoever is waiting, one player included.
         else if (message?.type === "start") this.startFromLobby(now);
-        else this.reject(socket, "Wait for a squadmate before sending input.");
+        else if (message?.type === "ready") await this.musterReady(socket, current, message.kit, now);
+        else if (message?.type === "next") await this.musterMove(current, message.setup, now);
+        else if (message?.type === "listed") this.musterListed(current, message.listed, now);
+        else if (message?.type !== "input") this.reject(socket, "Wait for the squad to muster before sending input.");
         return;
       }
       const session = this.sessions?.[current.seat];
@@ -212,8 +225,16 @@ export class FortVauxRoom extends DurableObject<Env> {
         if (room.game.phase === "ended" && input.round === this.round) this.readyForRematch(current.seat, input, now);
       } else if (input?.type === "next") {
         if (room.game.phase === "ended" && input.round === this.round) await this.moveSquad(current.seat, input.setup, now);
+      } else if (input?.type === "listed") {
+        const lead = squadLeader(coopSeats.map(id => !!this.sessions?.[id]));
+        if (lead === current.seat) {
+          if (input.listed) session.claim.listed = true; else delete session.claim.listed;
+          socket.serializeAttachment(session.claim);
+          if (room.game.phase === "ended" && this.rematchUntil) this.publishRematch();
+          this.reportListing(now);
+        }
       } else if (input?.type === "leave") this.release(current.seat);
-      else this.reject(socket, "Invalid input for the squad.");
+      else if (input?.type !== "ready") this.reject(socket, "Invalid input for the squad.");
       return;
     }
     if (now >= current.lobbyUntil || now >= current.joinBy) {
@@ -262,28 +283,103 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
     const lobby = this.lobbySockets(now);
     const players = lobby.flatMap(({ socket, state }) => "seat" in state ? [{ socket, claim: state }] : []);
-    const seat = coopSeats.find(id => !players.some(player => player.claim.seat === id));
+    // A player coming back from a reload takes the seat held for them; a
+    // newcomer takes the first seat nobody holds.
+    const heldSeats = await this.heldSeats(now);
+    const mine = heldSeats.find(h => h.token === message.resume && !players.some(p => p.claim.seat === h.seat));
+    const seat = mine?.seat ?? coopSeats.find(id => !players.some(player => player.claim.seat === id) && !heldSeats.some(h => h.seat === id));
     if (seat === undefined) {
       this.reject(socket, "This squad is full.");
       return;
     }
-    const player = { seat, kit: message.kit, lobbyUntil: current.lobbyUntil, token: crypto.randomUUID(),
-      setup: players[0]?.claim.setup ?? message.setup, ...listingClaim(current, message) } satisfies Claim;
+    if (mine) await this.ctx.storage.put("held", heldSeats.filter(h => h !== mine));
+    if (socket.readyState !== WebSocket.OPEN) return;
+    // The first player in decides the listing; one coming back keeps the squad's.
+    const lead = [...players].sort((a, b) => a.claim.seat - b.claim.seat)[0]?.claim;
+    const listing = lead ? { ...(current.name ? { name: current.name } : {}), ...(lead.listed ? { listed: true as const } : {}) } : listingClaim(current, message);
+    const player = { seat, kit: message.kit, lobbyUntil: current.lobbyUntil, token: mine?.token ?? crypto.randomUUID(),
+      setup: players[0]?.claim.setup ?? message.setup, ...listing } satisfies Claim;
     socket.serializeAttachment(player);
     this.send(socket, { type: "waiting", seat, token: player.token, ack: 0 });
     this.totals.joins++;
     players.push({ socket, claim: player });
-    this.publishSquad(players);
-    // Two players start the round (or one pressing Start now); more can join it while it runs.
-    // A player who was mid-round when the room restarted doesn't wait for anyone.
-    if (players.length >= coopStartPlayers || message.playing) this.startFromLobby(now);
+    await this.musterChanged(now);
+    // A player who was mid-round when the room restarted doesn't wait for anyone;
+    // otherwise the squad musters and the round starts once everyone is ready.
+    if (message.playing) this.startFromLobby(now);
     await this.scheduleLobbyAlarm(now);
   }
 
-  // Everyone waiting for the first round hears who is in the squad.
-  private publishSquad(players: { socket: WebSocket; claim: Claim }[]) {
-    const seated: Presence = coopSeats.map(seat => players.some(p => p.claim.seat === seat));
-    for (const { socket } of players) this.send(socket, { type: "squad", seated });
+  private lobbyPlayers(now: number, closing?: WebSocket) {
+    return this.lobbySockets(now).flatMap(({ socket, state }) => "seat" in state && socket !== closing ? [{ socket, claim: state }] : []);
+  }
+
+  private async heldSeats(now: number) {
+    return ((await this.ctx.storage.get<HeldSeat[]>("held")) ?? []).filter(h => h.until > now);
+  }
+
+  // Everyone mustering for the first round hears who is in, their kits and
+  // readiness, the match and whether the squad is listed.
+  private publishSquad(players: { socket: WebSocket; claim: Claim }[], held: HeldSeat[] = []) {
+    if (!players.length) return;
+    const bySeat = coopSeats.map(seat => players.find(p => p.claim.seat === seat)?.claim);
+    const away = coopSeats.map(seat => !bySeat[seat] ? held.find(h => h.seat === seat) : undefined);
+    const lead = bySeat.find(Boolean)!;
+    const message = { type: "squad" as const, seated: coopSeats.map(seat => !!bySeat[seat] || !!away[seat]),
+      ready: bySeat.map(c => !!c?.ready), kits: coopSeats.map(seat => bySeat[seat]?.kit ?? away[seat]?.kit ?? null),
+      setup: lead.setup, listed: !!lead.listed, away: away.map(Boolean) };
+    for (const { socket } of players) this.send(socket, message);
+  }
+
+  // The muster's state after a change: told to everyone, and the round
+  // starts once all are in and ready.
+  private async musterChanged(now: number, closing?: WebSocket) {
+    if (this.room) return;
+    const players = this.lobbyPlayers(now, closing), held = (await this.heldSeats(now)).filter(h => !players.some(p => p.claim.seat === h.seat));
+    this.publishSquad(players, held);
+    if (players.length && players.every(p => p.claim.ready) && !held.length) this.startFromLobby(now);
+  }
+
+  private async musterReady(socket: WebSocket, claim: Claim, kit: Loadout | null, now: number) {
+    const next: Claim = { ...claim, ...(kit ? { kit, ready: true as const } : {}) };
+    if (!kit) delete next.ready;
+    socket.serializeAttachment(next);
+    // Everyone in and ready, nobody still on their way back from a reload.
+    await this.musterChanged(now);
+  }
+
+  // The leader moves the squad before the first round: every page rebuilds
+  // that battlefield and comes back to its held seat; everyone readies again.
+  private async musterMove(claim: Claim, setup: CoopSetup, now: number) {
+    const players = this.lobbyPlayers(now);
+    if (squadLeader(coopSeats.map(id => players.some(p => p.claim.seat === id))) !== claim.seat) return;
+    try { await this.battle(setup); }
+    catch (error) {
+      this.countError("next map", error);
+      return;
+    }
+    if (this.room) return;
+    const fresh = this.lobbyPlayers(Date.now());
+    for (const p of fresh) {
+      const next: Claim = { ...p.claim, setup };
+      delete next.ready;
+      p.socket.serializeAttachment(next);
+      p.claim = next;
+    }
+    await this.musterChanged(Date.now());
+  }
+
+  private musterListed(claim: Claim, listed: boolean, now: number) {
+    const players = this.lobbyPlayers(now);
+    if (squadLeader(coopSeats.map(id => players.some(p => p.claim.seat === id))) !== claim.seat) return;
+    for (const p of players) if (p.claim.seat === claim.seat) {
+      const next: Claim = { ...p.claim, ...(listed ? { listed: true as const } : {}) };
+      if (!listed) delete next.listed;
+      p.socket.serializeAttachment(next);
+      p.claim = next;
+    }
+    void this.musterChanged(now);
+    this.reportListing(now);
   }
 
   private startFromLobby(now: number) {
@@ -293,6 +389,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     try {
       const bySeat = coopSeats.map(id => players.find(p => p.claim.seat === id));
       this.sessions = bySeat.map(p => p && { ...p, rate: new InputRate(now) });
+      // Seats held for reloading players end with the muster; they drop in.
+      void this.ctx.storage.delete("held");
       this.start(bySeat.map(p => p?.claim.kit ?? null), (bySeat[0] ?? players[0]).claim.setup);
     }
     catch (error) {
@@ -301,20 +399,31 @@ export class FortVauxRoom extends DurableObject<Env> {
     }
   }
 
-  webSocketClose(socket: WebSocket) {
+  async webSocketClose(socket: WebSocket) {
     const session = this.sessions?.find(player => player?.socket === socket);
     if (session) this.drop(session);
-    else if (!this.room) this.publishSquad(this.lobbySockets(Date.now()).flatMap(({ socket: other, state }) =>
-      other !== socket && "seat" in state ? [{ socket: other, claim: state }] : []));
+    else if (!this.room) {
+      const now = Date.now(), claim = attached(socket);
+      // A mustering player whose page closed without Leave keeps their seat a while.
+      if (claim && "seat" in claim && claim.token && !claim.left && now < claim.lobbyUntil) {
+        const held = (await this.heldSeats(now)).filter(h => h.token !== claim.token && h.seat !== claim.seat);
+        held.push({ token: claim.token, seat: claim.seat, kit: claim.kit, until: now + Math.max(heldSeatMs, this.returnMs()) });
+        await this.ctx.storage.put("held", held);
+      }
+      await this.musterChanged(now, socket);
+      await this.scheduleLobbyAlarm(now);
+    }
     // Left out by hand, in case the closing socket still reads as open here.
     this.reportListing(Date.now(), socket);
   }
 
-  webSocketError(socket: WebSocket) {
-    this.webSocketClose(socket);
+  async webSocketError(socket: WebSocket) {
+    await this.webSocketClose(socket);
   }
 
   async alarm() {
+    // A held seat whose player didn't come back opens up again.
+    await this.musterChanged(Date.now());
     await this.scheduleLobbyAlarm(Date.now());
     this.reportListing(Date.now());
   }
@@ -472,9 +581,11 @@ export class FortVauxRoom extends DurableObject<Env> {
     const ready: Presence = coopSeats.map(seat => !!this.sessions?.[seat] && this.nextKits[seat] !== null);
     const seated: Presence = coopSeats.map(seat => !!this.sessions?.[seat]);
     const setup = this.nextSetup ?? this.room!.setup;
+    const kits = coopSeats.map(seat => this.nextKits[seat] ?? this.sessions?.[seat]?.claim.kit ?? null);
+    const lead = this.sessions?.[squadLeader(seated) ?? 0]?.claim;
     for (const player of this.players()) if (player.socket) {
       this.send(player.socket, { type: "rematch", round: this.round, connected, ready, seated,
-        kit: this.nextKits[player.claim.seat], setup });
+        kit: this.nextKits[player.claim.seat], setup, kits, listed: !!lead?.listed });
     }
   }
 
@@ -591,7 +702,10 @@ export class FortVauxRoom extends DurableObject<Env> {
       "joinBy" in state ? Math.min(state.joinBy, state.lobbyUntil) : state.lobbyUntil));
     // A listed squad waiting for players wakes once a minute to stay on the list.
     const heartbeat = !this.room && this.listingState(now) ? now + squadHeartbeatMs : Infinity;
-    if (Number.isFinite(Math.min(next, heartbeat))) await this.ctx.storage.setAlarm(Math.min(next, heartbeat));
+    // A held seat's expiry, so the muster can go on without that player.
+    const held = this.room ? Infinity : Math.min(...(await this.heldSeats(now)).map(h => h.until));
+    const at = Math.min(next, heartbeat, held);
+    if (Number.isFinite(at)) await this.ctx.storage.setAlarm(at);
     else await this.ctx.storage.deleteAlarm();
   }
 
