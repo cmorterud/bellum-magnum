@@ -16,7 +16,7 @@ export type SoldierSnapshot = Pick<Soldier, "id" | "team" | "teamIndex" | "facti
 export type LocalSoldierSnapshot = Pick<Soldier, "command" | "inventory" | "reserve" |
   "grenades" | "smokes" | "nextShot" | "aimBloom" | "aimMotion" | "aimSince" | "suppression" |
   "staggerUntil" | "respawnAt" | "protectedUntil" | "boundaryWarning" | "lastDeath" |
-  "deployAt" | "emplacementLost" | "packedEmplacement" | "flameKit">;
+  "deployAt" | "emplacementLost" | "packedEmplacement" | "flameKit" | "nextMantle" | "nextHop">;
 
 const unsetActionTick = -1000;
 
@@ -58,6 +58,8 @@ export function localSoldierSnapshot(p: Soldier): LocalSoldierSnapshot {
     staggerUntil: p.staggerUntil, respawnAt: p.respawnAt, protectedUntil: p.protectedUntil,
     boundaryWarning: p.boundaryWarning, lastDeath: p.lastDeath, deployAt: p.deployAt,
     emplacementLost: p.emplacementLost, packedEmplacement: p.packedEmplacement, flameKit: p.flameKit,
+    // When the next jump may start, so the page starts it at the press as the server will.
+    nextMantle: p.nextMantle, nextHop: p.nextHop,
   };
 }
 

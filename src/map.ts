@@ -208,6 +208,12 @@ export interface OffensivePlan {
     // trench either side of the flags under attack for this many seconds,
     // so the defenders along it can't close in on them.
     box?: number;
+    // The weight of the barrage against zeroHourRules' spacing: 0.5 fires
+    // half as many shells over the same ground and time. Unset is 1.
+    rate?: number;
+    // A barrage shell's peak damage, where it is lighter than a called
+    // strike's (240, lethal to an exposed man within 5.25 m).
+    shellDamage?: number;
     // Without a creeping barrage: when a phase falls, the guns bombard the
     // next phase's flags for this many seconds while the attack forms up,
     // then lift and the whistles blow.
