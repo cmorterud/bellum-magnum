@@ -16,7 +16,9 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // the leader sets the match and lists the squad ("listed"), and the squad and
 // rematch messages carry every seat's kit, readiness, the setup and the listing.
 // 24: soldiers' hot fields go only when they change (null = gone); copies carry every soldier whole.
-export const coopProtocol = 24;
+// 25: field guns on the tank maps (src/field-guns.ts): Emplacement.field,
+// field-gun shells among the tank shells, and Command.shell.
+export const coopProtocol = 25;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -470,6 +472,7 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
         (target.area !== undefined && typeof target.area !== "boolean")) return;
     command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
   }
+  if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;
     command.gasMask = source.gasMask;

@@ -8,6 +8,7 @@ export type HintSituation =
   | { kind: "foot"; scoped?: boolean; antiTank?: boolean; flame?: boolean; emplacement?: "carry" | "placed" | "preview"; mortar?: boolean; gas?: boolean; pickup?: string; artillery?: boolean }
   | { kind: "tank"; artillery?: boolean }
   | { kind: "gun" }
+  | { kind: "fieldGun" }
   | { kind: "mortar" };
 
 export function controlHints(settings: Pick<ControlSettings, "bindings">, s: HintSituation = { kind: "foot" }): ControlHint[] {
@@ -21,6 +22,9 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   ];
   if (s.kind === "mortar") return [
     special("MOUSE TRAVERSE"), special(`${key("forward")}/${key("backward")} RANGE`), special("LMB DROP BOMB"), special(`${key("interact")} STAND UP`),
+  ];
+  if (s.kind === "fieldGun") return [
+    special("MOUSE LAY GUN"), special("LMB FIRE"), special(`${key("reload")} SWITCH AP / HE`), special(`${key("interact")} STAND UP`),
   ];
   if (s.kind === "gun") return [
     special("LMB FIRE"), special(`${key("reload")} RELOAD`), special(`${key("interact")} DISMOUNT`),

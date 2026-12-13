@@ -260,7 +260,7 @@ function assignRescuers(g: Game) {
       const role = g.ctf?.roles[p.id]?.kind;
       if (role && role !== "guard") continue;
       const d = dist(p, q);
-      if (d >= bestDistance || Math.abs(p.y - q.y) > 3) continue;
+      if (d >= bestDistance || Math.abs(p.y - q.y) > 3 || gaveUpOn.get(p) === q.id) continue;
       // Someone in a fight stays in it unless the casualty is right there.
       if (p.target >= 0 && d > 6) continue;
       best = p; bestDistance = d;
@@ -304,6 +304,12 @@ function dragGoal(g: Game, p: Soldier, q: Soldier): Vec | undefined {
 }
 
 const rescueRoutes = new WeakMap<Soldier, { path: Vec[]; until: number }>();
+// How near a rescuer has come, and when: one that has got no nearer in this
+// long (pressed against a wall with no route to the casualty) gives up.
+const rescueProgress = new WeakMap<Soldier, { casualty: number; best: number; tick: number }>();
+const rescueGiveUpTicks = 90;
+// The casualty each rescuer gave up on, so he isn't sent straight back.
+const gaveUpOn = new WeakMap<Soldier, number>();
 // A bot sent to a casualty: go to them, drag them out of the line of fire if
 // they lie in it, then kneel and bandage.
 export function rescueBotCommand(g: Game, p: Soldier, base: () => Command): Command | null {
@@ -322,6 +328,15 @@ export function rescueBotCommand(g: Game, p: Soldier, base: () => Command): Comm
     if (!route || g.tick >= route.until) {
       route = { path: pathfind(p, q, g.map, true), until: g.tick + 20 };
       rescueRoutes.set(p, route);
+    }
+    let progress = rescueProgress.get(p);
+    if (!progress || progress.casualty !== q.id) rescueProgress.set(p, progress = { casualty: q.id, best: d, tick: g.tick });
+    else if (d < progress.best - 0.5) { progress.best = d; progress.tick = g.tick; }
+    else if (g.tick - progress.tick > rescueGiveUpTicks) {
+      rescueProgress.delete(p);
+      gaveUpOn.set(p, q.id);
+      releaseRescue(p, q);
+      return null;
     }
     while (route.path.length > 1 && dist(p, route.path[0]) < 0.8) route.path.shift();
     const step = route.path[0] ?? q, s = Math.max(0.1, dist(p, step));
