@@ -2,7 +2,7 @@
 // side calls up the nearest plain rifleman of that side, who walks to the
 // layer's seat, sits down and lays the gun: on an enemy tank in its arc with
 // armour-piercing, led for the tank's crawl; otherwise high explosive on a
-// group of enemy infantry at a distance. Crews come out of the riflemen, so
+// group of enemy infantry closing on the gun. Crews come out of the riflemen, so
 // the roster's role shares (src/loadouts.ts) stay as they are.
 import { angleDelta, turnToward } from "./awareness";
 import { carriedFlag } from "./ctf";
@@ -20,20 +20,21 @@ export const botFieldGunRules = {
   release: 110,
   // How often the crews are looked over, in ticks.
   rosterTicks: 30,
-  // Tanks are engaged out to this range, infantry with high explosive in
-  // this band (closer, the burst would reach the gun).
-  // Not further: the guns sit within sight of the far side's tank park, and
-  // tanks knocked out as they leave it would be no use to their side.
+  // Tanks are engaged out to this range, not further: the guns sit within
+  // sight of the far side's tank park, and tanks knocked out as they leave
+  // it would be no use to their side.
   tankRange: 115,
-  heMin: 25,
-  heMax: 90,
+  // Bot layers keep high explosive for infantry closing on the gun itself:
+  // fired across the field it stopped raids and attacks dead in bot matches.
+  heMin: 20,
+  heMax: 45,
   // Enemies within this of the aim point count toward an HE target, and it
   // takes this many to be worth a round.
   heCluster: 6,
   heGroup: 3,
   // High explosive is the gun's second job: a bot layer fires it at most
   // this often (ticks), so an attack is not stopped by two guns alone.
-  heEvery: 30 * 15,
+  heEvery: 30 * 20,
   // Laying errors, as a share of the side's bot aim error: a layer does
   // not hit a tank with every round.
   layError: 0.7,
