@@ -2478,7 +2478,7 @@ function command(): Command {
   c.crouch = crouchInput.active || crouchInput.prone;
   c.prone = crouchInput.prone;
   c.sprint = settings.toggleSprint ? sprintInput.active : held("sprint");
-  c.fire = !placingGun && (fire || (triggerDown && (game.localPlayer.mountedGun !== undefined || game.localPlayer.tank !== undefined || game.localPlayer.weapon === "machineGun" || game.localPlayer.weapon === "flamethrower"))) && !tacticalMap.open;
+  c.fire = !placingGun && (fire || (triggerDown && (game.localPlayer.mountedGun !== undefined || game.localPlayer.tank !== undefined || rideOf(game, game.localPlayer)?.seat === "gunner" || game.localPlayer.weapon === "machineGun" || game.localPlayer.weapon === "flamethrower"))) && !tacticalMap.open;
   c.interact = !tacticalMap.open && (pendingInteract || held("interact"));
   pendingInteract = false;
   c.deployGun = kitCommand === "deploy";

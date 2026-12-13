@@ -308,6 +308,7 @@ export class CoopRoom {
       // Capture the flag's flags; the bots' orders stay on the server.
       ctf: g.ctf && { ...g.ctf, roles: {} },
       tanks: { list: g.tanks.list, shells: g.tanks.shells },
+      sidecars: { list: g.sidecars.list },
       artillery: { readyAt, missions, shells, reports, boundary },
       world: g.map.destruction!.revision,
       humans: [...g.humanPlayerIds].sort((a, b) => a - b),
