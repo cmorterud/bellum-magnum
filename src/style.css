@@ -71,6 +71,21 @@
 .coop-invite {margin:0 0 12px;}
 .coop-invite input {box-sizing:border-box;width:min(100%,400px);margin:6px auto;background:#182120;border:1px solid #73867c;color:#e0e8e1;padding:6px 8px;font:inherit;}
 .coop-invite [role="status"] {display:block;font-size:13px;}
+/* Who is in the squad (src/coop/squad-roster.ts) and the leader's next-battle pick. */
+.squad-roster, .coop-next {box-sizing:border-box;width:min(100%,520px);margin:10px auto 14px;padding:10px 14px;background:#121b1acc;border:1px solid #3f524b;border-radius:4px;text-align:left;}
+.squad-roster h3, .coop-next h3 {margin:0 0 6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#aabbb5;}
+.squad-roster ul {list-style:none;margin:0;padding:0;display:grid;gap:4px;}
+.squad-roster li {display:flex;align-items:center;gap:7px;font-size:14px;}
+.squad-roster li.you b {color:#87bade;}
+.squad-roster .tag {padding:1px 6px;border-radius:3px;background:#2a3a36;color:#d7e2dc;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;}
+.squad-roster .state {margin-left:auto;font-size:12px;color:#aabbb5;}
+.squad-roster .state.ready {color:#9fd49a;font-weight:700;}
+.squad-roster .state.reconnecting {color:#e7a46b;}
+.coop-next-fields {display:flex;flex-wrap:wrap;gap:8px 14px;}
+.coop-next label {display:flex;flex-direction:column;gap:3px;font-size:12px;color:#aabbb5;}
+.coop-next select {background:#182120;border:1px solid #73867c;color:#e0e8e1;padding:5px 6px;font:inherit;font-size:14px;}
+.coop-next select:disabled {opacity:.75;}
+.coop-next small {display:block;margin-top:6px;font-size:12px;color:#aabbb5;}
 #coop-salute {bottom:clamp(106px,18vh,170px);}
 .coop-mate[hidden],#coop-rally[hidden],.coop-notice[hidden] {display:none;}
 .training-menu {margin:16px 0;padding:14px;border:1px solid #727b65;text-align:left;}
@@ -832,6 +847,9 @@ a.armory-link:hover { background: #3f5856; }
 .table thead .row > * { font-size: 10px; font-weight: 700; }
 .table .personal-points { color: #ecd6a2; font-weight: 700; }
 .table .local-soldier { background: #87bade18; }
+.table .human-soldier { background: #ecd6a214; }
+.table .player-tag { display: inline-block; margin-right: 7px; padding: 1px 6px; border-radius: 3px; background: #ecd6a2; color: #182222;
+  font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; }
 @media (max-width: 750px) {
   .rosters { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .panel:has(.scoreboard-standings) { padding: 24px; }

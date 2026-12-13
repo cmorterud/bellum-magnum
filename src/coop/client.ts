@@ -77,6 +77,8 @@ type Callbacks = {
   waiting(seat: Seat): void;
   state(packet: StatePacket, newRound: boolean): void;
   rematch(packet: Extract<RoomMessage, { type: "rematch" }>): void;
+  // Waiting for the first round: who is in the squad so far.
+  squad?(seated: Presence): void;
   // A snapshot's new events as it arrives, before the playout delay shows
   // it: for feedback that belongs to the moment the server decided (a hit
   // marker), not to the world the screen is drawing.
@@ -209,7 +211,20 @@ export class CoopClient {
         if (!resume) this.callbacks.waiting(packet.seat);
       } else if (packet.type === "state" && this.seat !== undefined) {
         this.receiveState(socket, packet, typeof data === "string" ? data.length : 0, parseMs);
-      } else if (packet.type === "rematch" && packet.round === this.round && this.ended) {
+      } else if (packet.type === "squad") {
+        this.callbacks.squad?.(packet.seated);
+      } else if (packet.type === "rematch" && this.seat !== undefined &&
+          (packet.round === this.round && this.ended || this.round === 0 && resume)) {
+        // A page that rebuilt for the squad's next battlefield rejoins the
+        // lobby without the last round's state (it was fought elsewhere).
+        this.round = packet.round;
+        this.ended = true;
+        if (!this.ready) {
+          clearTimeout(this.socketTimer);
+          this.saveToken(this.token);
+          this.ready = true;
+          this.retryUntil = undefined;
+        }
         this.callbacks.rematch(packet);
       }
     });
@@ -384,6 +399,13 @@ export class CoopClient {
   leave() {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ type: "leave" }));
     this.disconnect();
+  }
+
+  /** The squad leader's pick of where the next round fights. */
+  next(setup: CoopSetup) {
+    if (!this.ended || !this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "next", round: this.round, setup }));
+    return true;
   }
 
   rematch(kit: Loadout | null) {

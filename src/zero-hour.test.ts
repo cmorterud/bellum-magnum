@@ -239,7 +239,7 @@ describe("the box barrage at Ypres", () => {
     expect(shells.some((t) => t.z < flag.z) && shells.some((t) => t.z > flag.z)).toBe(true);
   });
 
-  it("rolls up the whole front trench once one bay falls, then walks a creep onto the strongpoints behind", () => {
+  it("holds the front trench until both bays fall, then walks a creep onto the strongpoints behind", () => {
     const g = match(ypresMap);
     const o = g.offensive!, z = o.zeroHour!;
     for (const b of z.barrages) b.fired = barrageShells(b);
@@ -248,8 +248,11 @@ describe("the box barrage at Ypres", () => {
     const [first, second] = o.phases[0];
     g.sectors[second].owner = o.attacker;
     run(g, 2);
+    // One bay is not the line: every flag of a phase must be taken.
+    expect(o.phase).toBe(0);
+    g.sectors[first].owner = o.attacker;
+    run(g, 2);
     expect(o.phase).toBe(1);
-    expect(g.sectors[first].owner).toBe(o.attacker);
     const fresh = z.barrages.filter((b) => b.phase === 1);
     expect(fresh.map((b) => b.kind)).toEqual(["creep", "box"]);
   });

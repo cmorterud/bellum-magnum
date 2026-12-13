@@ -9,7 +9,9 @@ import { dropShape, type DroppedWeapon } from "../weapon-drops";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
-export const coopProtocol = 20;
+// 21: the squad leader picks the next battlefield after a round ("next"), the
+// rematch message carries it, and lobbies hear who is in the squad ("squad").
+export const coopProtocol = 21;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -86,6 +88,11 @@ export type Input = { type: "input"; sequence: number; command: Command; salute?
 export type RallyPoint = { tick: number; at: V3; beckon?: true };
 export type RoundInput = Input & { round: number };
 export type Rematch = { type: "rematch"; round: number; kit: Loadout | null };
+// After a round, the squad leader (the player in the lowest seat) picks where
+// the squad fights next: another battlefield, side or bot difficulty.
+export type NextBattle = { type: "next"; round: number; setup: CoopSetup };
+/** The squad leader: the player in the lowest seat with someone in it. */
+export const squadLeader = (seated: Presence) => coopSeats.find(seat => seated[seat]);
 // One entry per seat (coopSeats).
 export type Presence = readonly boolean[];
 export type Pings = readonly (number | null)[];
@@ -238,7 +245,10 @@ export type RoomMessage =
       // Once a second, to a player recording a profile: how the room kept up.
       server?: RoomStats }
   // seated: the seats with a player in the room, connected or not.
-  | { type: "rematch"; round: number; ready: Presence; connected: Presence; seated: Presence; kit: Loadout | null }
+  // setup: where the next round fights, as the squad leader last chose it.
+  | { type: "rematch"; round: number; ready: Presence; connected: Presence; seated: Presence; kit: Loadout | null; setup: CoopSetup }
+  // To players waiting for the first round: who is in the squad so far.
+  | { type: "squad"; seated: Presence }
   // setup: the room fights there, on that side; the client opens that briefing instead.
   | { type: "error"; message: string; setup?: CoopSetup };
 
@@ -306,7 +316,12 @@ function roundNumber(value: unknown): value is number {
 }
 // start: a player waiting in the lobby starts the round now, alone if need be;
 // others can still drop in while it runs.
-export function readClientMessage(data: unknown): Join | RoundInput | Rematch | { type: "leave" } | { type: "start" } | undefined {
+function readSetup(value: unknown): CoopSetup | undefined {
+  const setup = record(value) ? value : { map: defaultCoopMapId };
+  if (!isCoopMap(setup.map)) return;
+  return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty));
+}
+export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | { type: "leave" } | { type: "start" } | undefined {
   if (typeof data !== "string" || data.length > 2048) return;
   let value: unknown;
   try { value = JSON.parse(data); } catch { return; }
@@ -317,16 +332,19 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
       (value.kit === null || typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))) {
     return { type: "rematch", round: value.round, kit: value.kit as Loadout | null };
   }
+  if (value.type === "next" && roundNumber(value.round) && record(value.setup)) {
+    const setup = readSetup(value.setup);
+    return setup && { type: "next", round: value.round, setup };
+  }
   if (value.type === "join" && typeof value.version === "number" && typeof value.mapRevision === "string" &&
       typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout)) {
     if (value.resume !== undefined &&
         (typeof value.resume !== "string" || !/^[0-9a-f-]{36}$/.test(value.resume))) return;
     // A client from before maps were offered fights at Fort Vaux.
-    const setup = record(value.setup) ? value.setup : { map: defaultCoopMapId };
-    if (!isCoopMap(setup.map)) return;
+    const setup = readSetup(value.setup);
+    if (!setup) return;
     return { type: "join", version: value.version, mapRevision: value.mapRevision,
-      kit: value.kit as Loadout, resume: value.resume,
-      setup: coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty)),
+      kit: value.kit as Loadout, resume: value.resume, setup,
       ...(value.listed === true ? { listed: true as const } : {}),
       ...(value.playing === true && value.resume !== undefined ? { playing: true as const } : {}) };
   }

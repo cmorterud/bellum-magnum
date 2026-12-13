@@ -172,7 +172,6 @@ const attackOn = (id: string, size: number) => {
 
 test("against an attack that must take every flag the defender masses on one keep and leaves outposts", () => {
   const { g, team, held, look, seen } = attackOn("spring-offensive", 64);
-  expect(g.map.offensive!.breakIn).toBeFalsy();
   expect(held.length).toBeGreaterThan(1);
   const first = look();
   const from = g.map.spawn[g.offensive!.attacker];
@@ -185,49 +184,10 @@ test("against an attack that must take every flag the defender masses on one kee
   // Enemy seen at an outpost does not pull the keep away.
   const outpost = held.find((i) => i !== first.board.main)!;
   seen(outpost, 12);
-  g.tick += commandRules.reserveCommitTicks + 1;
+  g.tick += 10 * 30 + 1;
   const later = look();
   expect(later.board.main).toBe(first.board.main);
   expect(later.missions.map((m) => [m.squad, m.flag])).toEqual(first.missions.map((m) => [m.squad, m.flag]));
-});
-
-test("against a break-in the defender garrisons every flag and its reserve goes where the enemy is believed", () => {
-  const { g, held, look, seen } = attackOn("verdun", 50);
-  expect(g.map.offensive!.breakIn).toBe(true);
-  expect(held.length).toBeGreaterThan(1);
-  const first = look();
-  const each = first.on(held[0], "hold");
-  expect(each).toBeGreaterThanOrEqual(1);
-  for (const flag of held) expect(first.on(flag, "hold")).toBe(each);
-  const reserve = first.missions.filter((m) => m.kind === "reserve");
-  expect(reserve.length).toBeGreaterThanOrEqual(1);
-  expect(reserve.length).toBeLessThanOrEqual(Math.ceil(first.missions.length * (1 - commandRules.garrisonShare)) + held.length - 1);
-  expect(reserve.every((m) => m.flag === first.board.main)).toBe(true);
-  // The attack shows at another flag: the reserve stays put while its last
-  // move is fresh, then goes there. The garrisons do not move.
-  const other = held.find((i) => i !== first.board.main)!;
-  seen(other, 12);
-  g.tick += 30;
-  expect(look().board.main).toBe(first.board.main);
-  g.tick += commandRules.reserveCommitTicks;
-  const moved = look();
-  expect(moved.board.main).toBe(other);
-  expect(moved.missions.filter((m) => m.kind === "reserve").map((m) => m.flag)).toEqual(reserve.map(() => other));
-  for (const flag of held) expect(moved.on(flag, "hold")).toBe(each);
-});
-
-test("a flag stripped but not yet taken is still fought for, and the reserve goes to it at once", () => {
-  const { g, held, look } = attackOn("verdun", 50);
-  const first = look();
-  const other = held.find((i) => i !== first.board.main)!;
-  const each = first.on(other, "hold");
-  Object.assign(g.sectors[other], { owner: null, control: 0 });
-  g.tick += 30;
-  const next = look();
-  // Its garrison stays and the reserve comes, though its last move is fresh.
-  expect(next.on(other, "hold")).toBe(each);
-  expect(next.board.main).toBe(other);
-  expect(next.missions.filter((m) => m.kind === "reserve").every((m) => m.flag === other)).toBe(true);
 });
 
 // The commander used to deal its attacking squads afresh every plan: the

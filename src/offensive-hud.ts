@@ -31,7 +31,7 @@ export const offensiveClock = (g: Game) => clock(g.offensive!.deadline - g.tick)
 export function offensiveBrief(map: MapDefinition) {
   const plan = map.offensive!;
   const attacker = escape(name(map, plan.attacker)), defender = escape(name(map, plan.attacker === "blue" ? "red" : "blue"));
-  const phases = plan.phases.map((p, i) => `${i + 1}: ${escape(flagNames(map, p.flags))} (${ids(p.flags)}${p.take && p.take < p.flags.length ? `, any ${p.take === 1 ? "one" : p.take} of them` : ""})`).join("; ");
+  const phases = plan.phases.map((p, i) => `${i + 1}: ${escape(flagNames(map, p.flags))} (${ids(p.flags)})`).join("; ");
   const held = plan.held?.length ? ` but ${attacker}'s own ${escape(flagNames(map, plan.held))} (${ids(plan.held)}), which stay locked in ${attacker}'s hands` : "";
   const zero = plan.zeroHour;
   const opening = !zero ? "" : ` Zero hour: the battle opens with ${zero.bombardSeconds} seconds of ${attacker}'s guns on ${defender}'s first line. ${attacker} waits in the jump-off trench for the whistles and ${defender} goes to ground; when the guns lift, ${attacker} goes over the top and ${defender} races back to the parapet.${zero.creep ? ` Then the guns walk a creeping barrage ahead of the attack, lifting ${zero.creep.liftMetres} m every ${zero.creep.liftSeconds} seconds, and again onto each later line. Keep about ${zeroHourRules.followGap} m behind it: a barrage kills whoever is under it, its own side included.` : " There is no creeping barrage in 1915: whoever crosses does it in the open."} The clock starts at the whistle.`;

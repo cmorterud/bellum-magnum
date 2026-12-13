@@ -11,7 +11,8 @@ import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
 import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
-import { coopMapIds, coopProtocol, coopSeats, coopSetup, readDifficulty, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
+import { coopMapIds, coopMapNames, coopProtocol, coopSeats, coopSetup, readDifficulty, squadLeader, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
+import { squadRosterHTML } from "./coop/squad-roster";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
 import { CoopVoices } from "./coop/salute";
@@ -375,6 +376,10 @@ const bots = coopMode || params.get("bots") !== "0";
 const autoplay = !coopMode && params.has("autoplay");
 const demo = coopReview || (!coopMode && (params.has("demo") || autoplay));
 let coopClient: CoopClient | undefined;
+// The squad leader moved the squad here after a round: this page joins its
+// seat on its own once the battlefield is built (followSquad).
+const squadNext = coopMode && params.has("squadNext");
+let movingSquad = false;
 // The landing's "Join a squad" board (src/coop/squad-board.ts), and the
 // briefing's remembered "Open squad" choice.
 let stopSquadBoard: (() => void) | undefined;
@@ -1133,6 +1138,10 @@ function joinCoop() {
   const client = new CoopClient(url, chosenLoadout, {
     waiting: seat => {
       status.textContent = `Player ${seat + 1} · Waiting for a squadmate. Send them the invite link, or start now and they can drop in later.`;
+      if (!document.getElementById("coop-roster")) {
+        const seated = coopSeats.map(id => id === seat);
+        placeRoster(squadRosterHTML(seat, seated, seated), status);
+      }
       // Start now: the round begins with whoever is here, alone included.
       if (!document.getElementById("coop-start-now")) {
         status.insertAdjacentHTML("afterend", '<button type="button" class="secondary" id="coop-start-now">Start now</button>');
@@ -1165,6 +1174,11 @@ function joinCoop() {
         : away ? `${away.name} disconnected · Waiting for them to rejoin` : "");
       if (newRound) {
         coopEarlyHits.clear();
+        if (squadNext) {
+          const url = new URL(location.href);
+          url.searchParams.delete("squadNext");
+          window.history.replaceState(window.history.state, "", url);
+        }
         game = new Game(renderer, true, snapshot.duration, 12345, undefined, { map, humanPlayerIds: [...coopHumans],
           teamSize: snapshot.teamSize, tanks: snapshot.setup.tanks, rain: snapshot.setup.rain, humanTeam: snapshot.setup.side });
         game.localPlayerId = client.seat!;
@@ -1195,6 +1209,10 @@ function joinCoop() {
       battlefield.step(game);
     },
     rematch: packet => updateCoopRematch(packet, client.seat!),
+    squad: seated => {
+      if (started || document.getElementById("coop-rematch-status")) return;
+      placeRoster(squadRosterHTML(client.seat!, seated, seated), document.getElementById("coop-start-now") ?? status);
+    },
     // Your round striking home is marked as soon as the server says so, a
     // playout delay before the world it lands in is drawn.
     arrived: events => {
@@ -1271,15 +1289,108 @@ function showCoopDebrief() {
   const score = `${ownThenEnemy(game).map(team=>`${factions[factionFor(map,team)].name} ${game.scores[team]}`).join(" / ")}`;
   menu(result, `Operation complete · ${score}`, "Ready for rematch", () => {},
     entry + (lives.length ? casualtyReturn(game, lives) : "") + table() +
-    '<p id="coop-rematch-status" role="status">Waiting for the rematch lobby…</p>' +
+    '<p id="coop-rematch-status" role="status">Waiting for the rematch lobby…</p>' + nextBattleHTML() +
     '<button class="secondary" id="leave-room">Leave squad</button>');
   addLoadoutChoice(game.localPlayer.loadout ?? "rifleman", "Choose your kit for the next round");
   (el("primary") as HTMLButtonElement).disabled = true;
   el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
 }
-function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
+// The squad lobby on a page the squad moved to: the briefing becomes the
+// rematch screen, with no last round to show (it was fought elsewhere).
+function showSquadLobby() {
+  const status = document.getElementById("coop-status");
+  if (!status || !loadoutPicker) return false;
+  for (const part of Array.from(el("menu").querySelectorAll<HTMLElement>(".side-choice, .match-setup, .coop-invite, .squad-open, #coop-start-now")))
+    part.hidden = true;
+  status.textContent = `Your squad fights at ${map.name} next.`;
+  status.insertAdjacentHTML("afterend", '<p id="coop-rematch-status" role="status"></p>' + nextBattleHTML() +
+    '<button class="secondary" id="leave-room">Leave squad</button>');
+  el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
+  return true;
+}
+function placeRoster(html: string, after: Element | null) {
+  const old = document.getElementById("coop-roster");
+  if (old) old.outerHTML = html;
+  else after?.insertAdjacentHTML("afterend", html);
+}
+// After a round the squad leader picks where everyone fights next; the
+// others see the pick (src/coop/protocol.ts NextBattle).
+function nextBattleHTML() {
+  const maps = coopMapIds.filter(id => coopMapFor(id));
+  return `<section class="coop-next" id="coop-next" aria-label="Next battle"><h3>Next battle</h3><div class="coop-next-fields">` +
+    `<label>Battlefield <select id="coop-next-map">${maps.map(id => `<option value="${id}">${coopMapNames[id]}</option>`).join("")}</select></label>` +
+    `<label>Side <select id="coop-next-side"></select></label>` +
+    `<label>Bot difficulty <select id="coop-next-difficulty">${difficultyOptionsHTML()}</select></label></div>` +
+    `<small id="coop-next-note"></small></section>`;
+}
+function sideOptionsHTML(mapId: string) {
+  const battlefield = coopMapFor(mapId)!;
+  return (["blue", "red"] as const).map(team => `<option value="${team}">${factions[factionFor(battlefield, team)].name}</option>`).join("");
+}
+let nextSetupShown: CoopSetup | undefined;
+function syncNextBattle(packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
+  const mapPick = document.getElementById("coop-next-map") as HTMLSelectElement | null;
+  if (!mapPick) return;
+  const sidePick = el("coop-next-side") as HTMLSelectElement, levelPick = el("coop-next-difficulty") as HTMLSelectElement;
+  const leader = squadLeader(packet.seated) ?? seat, leads = leader === seat;
+  const setup = nextSetupShown = packet.setup;
+  if (sidePick.dataset.map !== setup.map) { sidePick.innerHTML = sideOptionsHTML(setup.map); sidePick.dataset.map = setup.map; }
+  mapPick.value = setup.map;
+  sidePick.value = setup.side;
+  levelPick.value = setup.difficulty;
+  for (const pick of [mapPick, sidePick, levelPick]) pick.disabled = !leads;
+  const others = packet.seated.filter(Boolean).length > 1;
+  el("coop-next-note").textContent = leads
+    ? (others ? "You lead the squad: your pick moves everyone to that battlefield, side and difficulty." : "Pick where you fight next; anyone joining comes with you.")
+    : `Player ${leader + 1} leads the squad and picks the next battle.`;
+  const send = () => {
+    const last = nextSetupShown!, battlefield = coopMapFor(mapPick.value);
+    if (!battlefield) return;
+    if (sidePick.dataset.map !== battlefield.id) {
+      const side = sidePick.value;
+      sidePick.innerHTML = sideOptionsHTML(battlefield.id);
+      sidePick.dataset.map = battlefield.id;
+      sidePick.value = side;
+    }
+    // Tanks and rain stay as they were on the same battlefield, and follow
+    // the leader's own briefing choices on another.
+    const same = battlefield.id === last.map;
+    const next = coopSetup(battlefield.id as CoopMapId, same ? last.tanks : tanksOn, same ? last.rain : rainOn,
+      sidePick.value === "red" ? "red" : "blue", readDifficulty(levelPick.value));
+    if (coopClient?.next(next)) {
+      for (const pick of [mapPick, sidePick, levelPick]) pick.disabled = true;
+      el("coop-next-note").textContent = "Telling the squad…";
+    }
+  };
+  mapPick.onchange = sidePick.onchange = levelPick.onchange = send;
+}
+// Everyone's page rebuilds the battlefield the leader picked and rejoins its
+// seat there; the seat and the squad's invite link stay the same.
+function followSquad(setup: CoopSetup) {
+  if (movingSquad) return;
+  movingSquad = true;
   const status = document.getElementById("coop-rematch-status");
-  if (!status) return;
+  if (status) status.textContent = `Moving the squad to ${coopMapNames[setup.map]}…`;
+  (el("primary") as HTMLButtonElement).disabled = true;
+  const next = new URLSearchParams(params);
+  next.set("map", setup.map);
+  next.set("side", setup.side);
+  next.set("difficulty", setup.difficulty);
+  next.set("squadNext", "1");
+  location.replace(`?${next}${location.hash}`);
+}
+function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
+  if (movingSquad) return;
+  // This page's battlefield and side: the last round's, or the briefing's.
+  const side = started && coopRoomSetup ? coopRoomSetup.side : playerSide();
+  if (packet.setup.map !== map.id || packet.setup.side !== side) {
+    followSquad(packet.setup);
+    return;
+  }
+  if (!document.getElementById("coop-rematch-status") && (started || !showSquadLobby())) return;
+  const status = el("coop-rematch-status");
+  placeRoster(squadRosterHTML(seat, packet.seated, packet.connected, packet.ready), status);
+  syncNextBattle(packet, seat);
   const button = el("primary") as HTMLButtonElement;
   const select = loadoutPicker!;
   const ready = packet.ready[seat];
@@ -1372,7 +1483,9 @@ function pause() {
   if (!started || game.phase !== "playing") return;
   if (coopMode) {
     coopClient?.input({ ...idle(), yaw, pitch, crouch: game.localPlayer.crouched, prone: game.localPlayer.prone, firstPerson: preferredFirstPerson });
+    const seat = coopClient?.seat ?? game.localPlayerId;
     menu("Operation menu", "The online match is still running.", "Resume operation", () => resume(),
+      squadRosterHTML(seat, coopSeats.map(id => coopHumans.includes(id)), coopSeats.map(id => id === seat || coopConnected[id])) +
       '<button class="secondary" id="leave-room">Leave squad</button>');
     el("leave-room").onclick = () => { coopClient?.leave(); location.reload(); };
     return;
@@ -1636,6 +1749,8 @@ function armPrimary() {
   primary.disabled = false;
   primary.removeAttribute("aria-busy");
   delete primary.dataset.label;
+  // Moved here by the squad leader: back into the seat without a click.
+  if (squadNext && !started && !coopClient) primary.click();
 }
 // Picking another map loads a new page. Mark the card at once, so the choice
 // shows while the next battlefield loads.
