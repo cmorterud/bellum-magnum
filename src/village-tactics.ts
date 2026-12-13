@@ -11,8 +11,9 @@ import {
 } from "./map";
 import { dominationRules, flagContains } from "./domination";
 import { angleDelta, turnToward } from "./awareness";
-import { buildingUnsafe, squadAnchor, squadContact, squadFeatures, squadOf } from "./squads";
+import { buildingUnsafe, heldInOverwatch, squadAnchor, squadContact, squadFeatures, squadOf } from "./squads";
 import { storming } from "./hive-storm";
+import { hiveSoldier, postRules } from "./hive-soldier";
 import { villageRoad } from "./ground-surface";
 import { botSmokeAvailable, smokeRules } from "./smoke";
 import type { Command, Game, Soldier, V3 } from "./simulation";
@@ -52,6 +53,10 @@ export interface VillagePlan {
   // Set at a window post: the yaw looking out through the window.
   window?: number;
   building?: string;
+  // When the plan was made, and when its soldier first stood at the post
+  // (hive soldiers commit to a post until they have reached it).
+  madeAt?: number;
+  reachedAt?: number;
 }
 // A deck post aboard an airship is chosen like a ground post, at its own height.
 type Post = Vec & { cover: number; capture: boolean; window?: number; building?: string; floor?: string; deck?: boolean };
@@ -226,8 +231,21 @@ export function planVillageMove(
     old.progress = { x: p.x, z: p.z };
     old.progressAt = g.tick;
   }
+  // A hive soldier commits to his post (src/hive-soldier.ts postRules): the
+  // replan timer waits until he has stood there a while or the walk has run
+  // far too long, and stopping to fire on the way is not being stuck.
+  const hive = postRules.commit && hiveSoldier(g, p);
+  if (hive && old && old.reachedAt === undefined && dist(p, old.goal) < 1.2) {
+    old.reachedAt = g.tick;
+    old.until = Math.max(old.until, g.tick + postRules.dwellTicks);
+  }
+  // Nor is holding to cover the half of the squad that is moving.
+  if (hive && old && g.tick - (heldInOverwatch.get(p) ?? -Infinity) < postRules.firedWithin) old.progressAt = g.tick;
+  const fighting = hive && g.tick - p.lastShotAt < postRules.firedWithin;
   const stalled =
-    !!old && dist(p, old.goal) > 1.2 && g.tick - old.progressAt >= 90;
+    !!old && dist(p, old.goal) > 1.2 && g.tick - old.progressAt >= 90 && !fighting;
+  const expired = !!old && old.until <= g.tick &&
+    (!hive || old.reachedAt !== undefined || g.tick - (old.madeAt ?? 0) > postRules.travelTicks);
   const unsafe =
     !!old && p.suppression > 0.3 && !villageCover(g, p, old.goal, true);
   const invalid =
@@ -235,7 +253,7 @@ export function planVillageMove(
     ((old.goal.y !== undefined ? bodyBlocked(old.goal.x,old.goal.z,old.goal.y,.65,g.map) || Math.abs(supportHeight(old.goal.x,old.goal.z,g.map,old.goal.y+.02)-old.goal.y)>.1 : blocked(old.goal.x, old.goal.z, 0.65, g.map)) ||
       (old.revision !== g.map.destruction!.revision &&
         old.cover > villageCover(g, p, old.goal) + 0.1));
-  const due = !old || old.objective !== p.objective || old.until <= g.tick || stalled || unsafe || invalid;
+  const due = !old || old.objective !== p.objective || expired || stalled || unsafe || invalid;
   // This tick's replan work so far, kept by the side's one scheduler.
   const spent = g.scheduler.used(g.tick, "villageReplan");
   const waiting = waitingSince.get(p);
@@ -393,6 +411,7 @@ export function planVillageMove(
         revision: g.map.destruction!.revision,
         progress: { x: p.x, z: p.z },
         progressAt: g.tick,
+        madeAt: g.tick,
         ...(chosen.window === undefined ? {} : { window: chosen.window, building: chosen.building }),
       };
       g.emit({

@@ -333,7 +333,7 @@
 .landing-footer span { flex: 1 1 260px; }
 .landing-footer-link { color: #d9cfb8; text-transform: uppercase; letter-spacing: .14em; text-decoration: none; }
 .landing-footer-link:hover { color: #fbf3e2; }
-.landing-footer-link.armory-link::after { content: " ↗"; }
+.landing-footer-link.armory-link::after, .landing-footer-link.map-guide-link::after { content: " ↗"; }
 
 /* The bar along the top once the hero has scrolled away. */
 .landing-nav { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; align-items: center; gap: 28px; padding: 10px clamp(22px, 4.5vw, 72px); background: #0d1717ee; border-bottom: 1px solid #ece4d01f; box-shadow: 0 8px 24px #0006; backdrop-filter: blur(8px); transition: transform .3s ease, opacity .3s ease; }

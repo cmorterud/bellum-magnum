@@ -167,6 +167,14 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     copy.textContent = link.classList.contains("training-link") ? "Training Grounds" : link.textContent;
     footer.append(copy);
   }
+  // Every battlefield from above, for anyone designing a map (src/map-guide-page.ts).
+  const guide = document.createElement("a");
+  guide.className = "landing-footer-link map-guide-link";
+  guide.href = "map-guide/";
+  guide.target = "_blank";
+  guide.rel = "noopener";
+  guide.textContent = "Map guide";
+  footer.append(guide);
   const repository = about.querySelector<HTMLAnchorElement>('a[href*="github.com"]');
   if (repository) {
     const copy = document.createElement("a");

@@ -1,9 +1,9 @@
-// Search and link-preview tags for the two pages, filled from tools/site.mjs so a
+// Search and link-preview tags for the site's pages, filled from tools/site.mjs so a
 // rebrand or a new address changes every tag at once.
 //   - {{site.name}}, {{site.url}}, {{site.title}}, {{site.description}},
-//     {{site.image}}, {{site.imageAlt}} in index.html and armory/index.html
+//     {{site.image}}, {{site.imageAlt}} in index.html, armory/index.html and map-guide/index.html
 //   - <!--seo:head--> becomes the robots tag and structured data (JSON-LD)
-//   - sitemap.xml lists both pages, with the build date as lastmod
+//   - sitemap.xml lists every page, with the build date as lastmod
 //   - robots.txt at the root points crawlers at it and keeps PR previews out
 // PR previews (base under /pr-preview/) say noindex, so search engines only
 // ever list the production site.
@@ -16,6 +16,7 @@ const scriptJSON = value => JSON.stringify(value).replace(/</g, '\\u003c');
 export const pages = [
   { path: '', file: 'index.html' },
   { path: 'armory/', file: 'armory/index.html' },
+  { path: 'map-guide/', file: 'map-guide/index.html' },
 ];
 
 // Pictures of real play, for search engines' image results.
@@ -61,7 +62,7 @@ export function headTags(site, base, page) {
 }
 
 // A standard XML sitemap (sitemaps.org 0.9). Each deploy is a new build, so
-// the build date is an honest lastmod for both pages.
+// the build date is an honest lastmod for every page.
 export function sitemap(site, date = new Date()) {
   const day = date.toISOString().slice(0, 10);
   const urls = pages.map(p => `  <url>\n    <loc>${new URL(p.path, site.url).href.replace(/&/g, '&amp;')}</loc>\n    <lastmod>${day}</lastmod>\n  </url>`);

@@ -1560,6 +1560,8 @@ export class Renderer implements CollisionWorld {
       b.d,
       b.treeStyle,
       light,
+      // A wall bitten by a blast's hole (src/wall-holes.ts) is drawn again.
+      b.architecture?.holes?.length ?? 0,
     ]);
     if (this.objectStates.get(object.id) === signature) return false;
     this.objectStates.set(object.id, signature);
