@@ -860,7 +860,7 @@ function* build() {
       : [buildKitHouse(map, plot.plan, { ...at, turns: plot.turns })];
     // Only the first house of a terrace keeps the options' upper story.
     built.forEach((house, k) => {
-      if (plot.ruin) ruinKitHouse(map, house, { ...plot.ruin, keepLevels: k ? 1 : plot.ruin.keepLevels, seed: 31 + i * 7 + k, clear: villageClear });
+      if (plot.ruin) ruinKitHouse(map, house, { furniture: 0.45, ...plot.ruin, keepLevels: k ? 1 : plot.ruin.keepLevels, seed: 31 + i * 7 + k, clear: villageClear });
       for (const part of house.parts) part.landmark = plot === hqPlot ? "B" : "E";
     });
     if (plot !== hqPlot) village.push(...built);

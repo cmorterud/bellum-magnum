@@ -27,7 +27,7 @@ export interface KitRuinOptions {
   // Rubble mounds inside, where furniture stood, and against breaches outside.
   rubble?: number;
   // Share of the ordinary furniture (tables, beds, cupboards...) left standing
-  // in the ruin, wrecked and under plaster. Hearths, ovens, counters and stalls
+  // in the ruin, wrecked and under plaster (none unless a map asks). Hearths, ovens, counters and stalls
   // are sturdier and mostly stay.
   furniture?: number;
   // Rubble never lands near these points (flags, entrances to keep clear).
@@ -79,7 +79,7 @@ export function ruinKitHouse(map: MapDefinition, built: KitBuilt, o: KitRuinOpti
     if (a.level > top) { removed.add(p.id!); continue; }
     if (a.part === "detail" && a.feature) {
       // The sturdy pieces keep the old draw from the wall stream.
-      const goes = keep.has(a.feature) ? rand() < 0.3 : furnitureRand() >= (o.furniture ?? 0.45);
+      const goes = keep.has(a.feature) ? rand() < 0.3 : furnitureRand() >= (o.furniture ?? 0);
       if (goes) {
         removed.add(p.id!);
         if (a.level === 0) furnitureSpots.push({ x: p.x, z: p.z, w: p.w, d: p.d });
