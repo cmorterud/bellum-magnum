@@ -1303,6 +1303,107 @@ export function fallStep(g: Pick<Game, "tick" | "map">, p: Soldier) {
   }
   return false;
 }
+export function planMantle(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier, c: Command): Mantle | null {
+  const direction =
+    Math.hypot(c.x, c.z) > 0.1
+      ? c
+      : { x: Math.sin(c.yaw), z: -Math.cos(c.yaw) };
+  const route = mantleRoute(p, direction, g.map);
+  if (!route) return null;
+  const to = {
+    ...route.landing,
+    y: route.landing.y ?? groundHeight(route.landing.x, route.landing.z, g.map),
+  };
+  const from = { x: p.x, y: p.y, z: p.z }, ticks = mantleTicks(from, to, route.vault);
+  const run = Math.hypot(to.x - p.x, to.z - p.z) || 1, dirX = (to.x - p.x) / run, dirZ = (to.z - p.z) / run;
+  // Only the run-up's pace toward the ledge carries in (never a sideways drift).
+  const pace = Math.max(0, p.vx * dirX + p.vz * dirZ), out = mantleExitSpeed(pace);
+  const m: Mantle = {
+    from,
+    to,
+    edge: { ...route.edge, y: route.edge.y ?? Math.max(p.y, to.y) },
+    ...(route.vault ? {vault:true} : {}),
+    entry: { x: dirX * pace, z: dirZ * pace },
+    exit: { x: dirX * out, z: dirZ * out },
+    yaw: Math.atan2(to.x - p.x, -(to.z - p.z)),
+    startTick: g.tick,
+    endTick: g.tick + ticks,
+  };
+  let previous = m.from;
+  let previousLift = 0;
+  for (let i = 1; i <= ticks; i++) {
+    const next = mantlePosition(m, g.tick + i);
+    const lift = mantleFootLift(m, g.tick + i);
+    const sideX=Math.cos(m.yaw)*.3,sideZ=Math.sin(m.yaw)*.3;
+    // While crossing, a vaulting body is tucked low enough to dive through
+    // a window opening; it stands fully at the run-up and the landing.
+    const tucked = m.vault && i / ticks > vaultTuck.from && i / ticks < vaultTuck.to;
+    for (const [ox,oz] of (m.vault ? [[0,0],[sideX,sideZ],[-sideX,-sideZ]] : [[0,0]]))
+    for (const height of tucked ? [0.1, 0.8, vaultTuck.height] : [0.1, 0.8, 1.8])
+      if (
+        g.collision.ray(
+          {
+            ...previous, x:previous.x+ox,z:previous.z+oz,
+            y: previous.y + height + (height < 0.2 ? previousLift : 0),
+          },
+          { ...next,x:next.x+ox,z:next.z+oz,y: next.y + height + (height < 0.2 ? lift : 0) },
+        ) < 0.99
+      )
+        return null;
+    previous = next;
+    previousLift = lift;
+  }
+  return m;
+}
+/**
+ * Whether this tick's jump press may start a climb or a hop. Shared with a
+ * co-op page's prediction (src/coop/prediction.ts), which starts the same
+ * jump at the press instead of a round trip later.
+ */
+export function canJump(g: Pick<Game, "tick" | "map">, p: Soldier, c: Command) {
+  return !!c.mantle && g.tick >= p.throwUntil && !p.melee && g.tick >= p.staggerUntil && !p.crouched &&
+    !p.mantle && !p.hop && !p.fall && g.tick >= p.nextMantle && g.tick >= p.nextHop && !inWire(p.x, p.z, g.map, p.team);
+}
+/** Starts a hop where there is headroom; false where something is overhead. */
+export function startHop(g: Pick<Game, "tick" | "collision">, p: Soldier) {
+  if (g.collision.ray({ x: p.x, y: p.y + 1.9, z: p.z }, { x: p.x, y: p.y + 2.05, z: p.z }) < 0.99) return false;
+  p.hop = { startTick: g.tick, height: 0, velocity: hopSpeed, originY: p.y };
+  p.mode = "Hop";
+  return true;
+}
+/** Starts a climb where a route fits; false where none does. */
+export function startClimb(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier, c: Command) {
+  const m = planMantle(g, p, c);
+  if (!m) return false;
+  p.mantle = m;
+  p.nextMantle = m.endTick + 6;
+  p.vx = p.vz = 0;
+  return true;
+}
+/**
+ * One tick of a climb under way, on the climb's own clock. Returns true on
+ * the tick it lands (the climb is then over and its pace carried on).
+ */
+export function mantleStep(g: Pick<Game, "tick">, p: Soldier, c: Command) {
+  const m = p.mantle!;
+  // The eye stays the player's own: free look within reach of the heading.
+  p.yaw = mantleLook(m, c.yaw);
+  const before = { x: p.x, z: p.z };
+  Object.assign(p, mantlePosition(m, g.tick));
+  p.vx = (p.x - before.x) * 30;
+  p.vz = (p.z - before.z) * 30;
+  p.mode = "Mantle";
+  if (g.tick < m.endTick) return false;
+  const moving = Math.hypot(c.x, c.z) > 0.1;
+  // Carry the climb's pace onto the landing; let go of the keys and it
+  // dies away within a step.
+  const keep = moving ? 1 : 0.35;
+  p.vx = (m.exit?.x ?? 0) * keep;
+  p.vz = (m.exit?.z ?? 0) * keep;
+  p.mantle = null;
+  p.landedAt = g.tick;
+  return true;
+}
 export class Game {
   // Optional scenario director; ordinary matches always use the same bot AI.
   commandOverride?: (game: Game, soldier: Soldier) => Command | undefined;
@@ -2057,39 +2158,12 @@ export class Game {
           p.protectedUntil = 0;
         } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
       }
-      if (
-        c.mantle &&
-        this.tick >= p.throwUntil &&
-        !p.melee &&
-        this.tick >= p.staggerUntil &&
-        !p.crouched &&
-        !p.mantle &&
-        !p.hop &&
-        !p.fall &&
-        this.tick >= p.nextMantle &&
-        this.tick >= p.nextHop &&
-        !inWire(p.x, p.z, this.map, p.team)
-      ) {
+      if (canJump(this, p, c)) {
         if (!this.startMantle(p, c)) this.startHop(p);
       }
       if (p.mantle) {
         const m = p.mantle;
-        // The eye stays the player's own: free look within reach of the heading.
-        p.yaw = mantleLook(m, c.yaw);
-        const before = { x: p.x, z: p.z };
-        Object.assign(p, mantlePosition(m, this.tick));
-        p.vx = (p.x - before.x) * 30;
-        p.vz = (p.z - before.z) * 30;
-        p.mode = "Mantle";
-        if (this.tick >= m.endTick) {
-          const moving = Math.hypot(c.x, c.z) > 0.1;
-          // Carry the climb's pace onto the landing; let go of the keys and it
-          // dies away within a step.
-          const keep = moving ? 1 : 0.35;
-          p.vx = (m.exit?.x ?? 0) * keep;
-          p.vz = (m.exit?.z ?? 0) * keep;
-          p.mantle = null;
-          p.landedAt = this.tick;
+        if (mantleStep(this, p, c)) {
           this.emit({
             type: "mantle",
             actor: p.id,
@@ -2266,20 +2340,7 @@ export class Game {
     }
   }
   private startHop(p: Soldier) {
-    if (
-      this.collision.ray(
-        { x: p.x, y: p.y + 1.9, z: p.z },
-        { x: p.x, y: p.y + 2.05, z: p.z },
-      ) < 0.99
-    )
-      return;
-    p.hop = {
-      startTick: this.tick,
-      height: 0,
-      velocity: hopSpeed,
-      originY: p.y,
-    };
-    p.mode = "Hop";
+    if (!startHop(this, p)) return;
     this.emit({
       type: "hop",
       actor: p.id,
@@ -2303,58 +2364,8 @@ export class Game {
     if (fallStep(this, p)) this.emit({ type: "fall", actor: p.id, phase: "land", at: { x: p.x, y: p.y, z: p.z } });
   }
   private startMantle(p: Soldier, c: Command): boolean {
-    const direction =
-      Math.hypot(c.x, c.z) > 0.1
-        ? c
-        : { x: Math.sin(c.yaw), z: -Math.cos(c.yaw) };
-    const route = mantleRoute(p, direction, this.map);
-    if (!route) return false;
-    const to = {
-      ...route.landing,
-      y: route.landing.y ?? groundHeight(route.landing.x, route.landing.z, this.map),
-    };
-    const from = { x: p.x, y: p.y, z: p.z }, ticks = mantleTicks(from, to, route.vault);
-    const run = Math.hypot(to.x - p.x, to.z - p.z) || 1, dirX = (to.x - p.x) / run, dirZ = (to.z - p.z) / run;
-    // Only the run-up's pace toward the ledge carries in (never a sideways drift).
-    const pace = Math.max(0, p.vx * dirX + p.vz * dirZ), out = mantleExitSpeed(pace);
-    const m: Mantle = {
-      from,
-      to,
-      edge: { ...route.edge, y: route.edge.y ?? Math.max(p.y, to.y) },
-      ...(route.vault ? {vault:true} : {}),
-      entry: { x: dirX * pace, z: dirZ * pace },
-      exit: { x: dirX * out, z: dirZ * out },
-      yaw: Math.atan2(to.x - p.x, -(to.z - p.z)),
-      startTick: this.tick,
-      endTick: this.tick + ticks,
-    };
-    let previous = m.from;
-    let previousLift = 0;
-    for (let i = 1; i <= ticks; i++) {
-      const next = mantlePosition(m, this.tick + i);
-      const lift = mantleFootLift(m, this.tick + i);
-      const sideX=Math.cos(m.yaw)*.3,sideZ=Math.sin(m.yaw)*.3;
-      // While crossing, a vaulting body is tucked low enough to dive through
-      // a window opening; it stands fully at the run-up and the landing.
-      const tucked = m.vault && i / ticks > vaultTuck.from && i / ticks < vaultTuck.to;
-      for (const [ox,oz] of (m.vault ? [[0,0],[sideX,sideZ],[-sideX,-sideZ]] : [[0,0]]))
-      for (const height of tucked ? [0.1, 0.8, vaultTuck.height] : [0.1, 0.8, 1.8])
-        if (
-          this.collision.ray(
-            {
-              ...previous, x:previous.x+ox,z:previous.z+oz,
-              y: previous.y + height + (height < 0.2 ? previousLift : 0),
-            },
-            { ...next,x:next.x+ox,z:next.z+oz,y: next.y + height + (height < 0.2 ? lift : 0) },
-          ) < 0.99
-        )
-          return false;
-      previous = next;
-      previousLift = lift;
-    }
-    p.mantle = m;
-    p.nextMantle = m.endTick + 6;
-    p.vx = p.vz = 0;
+    if (!startClimb(this, p, c)) return false;
+    const m = p.mantle!;
     this.emit({
       type: "mantle",
       actor: p.id,

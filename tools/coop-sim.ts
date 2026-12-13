@@ -212,12 +212,12 @@ class Motion {
     dead: boolean, correction: V3) {
     if (!this.current || !this.previous) return;
     const p = predicted ?? this.current, prev = this.previous;
-    const blend = predicted && !predicted.mantle ? 1 : alpha;
+    const blend = predicted ? 1 : alpha;
     // As src/rendering.ts: the predicted soldier is measured from where it was last drawn.
     const teleported = predicted && this.source ? Math.hypot(this.last!.x - p.x, this.last!.z - p.z) > 2 : Math.hypot(prev.x - p.x, prev.z - p.z) > 2;
     const at = teleported ? { x: p.x, y: p.y, z: p.z }
       : { x: prev.x + (p.x - prev.x) * blend, y: prev.y + (p.y - prev.y) * blend, z: prev.z + (p.z - prev.z) * blend };
-    const source = predicted ? (predicted.mantle ? "path" : "predicted") : "server";
+    const source = predicted ? "predicted" : "server";
     const v = predicted ?? this.velocity, speed = Math.hypot(v.vx, v.vz);
     // Against the way the soldier is going: pulled back. Otherwise thrown on.
     const record = (cause: string, g: { x: number; z: number }) => {

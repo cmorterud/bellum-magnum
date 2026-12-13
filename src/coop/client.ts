@@ -77,11 +77,16 @@ type Callbacks = {
   waiting(seat: Seat): void;
   state(packet: StatePacket, newRound: boolean): void;
   rematch(packet: Extract<RoomMessage, { type: "rematch" }>): void;
+  // Waiting for the first round: who is in the squad so far.
+  squad?(seated: Presence): void;
   // A snapshot's new events as it arrives, before the playout delay shows
   // it: for feedback that belongs to the moment the server decided (a hit
   // marker), not to the world the screen is drawing.
   arrived?(events: StatePacket["events"]): void;
   reconnecting(): void;
+  // The room restarted and forgot the round (a server update or reset); a
+  // fresh one starts now if the player was fighting, else they wait again.
+  restarted?(wasPlaying: boolean): void;
   // setup: the room fights on another battlefield or side; open that briefing to join.
   error(message: string, setup?: CoopSetup): void;
 };
@@ -167,7 +172,7 @@ export class CoopClient {
     // Built before the socket opens, so the open handler only sends: the
     // room gives a new connection a bounded time to say who it is.
     const join = JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(this.map), kit: this.kit,
-      resume, setup: this.setup, ...(this.listed ? { listed: true } : {}) });
+      resume, setup: this.setup, ...(this.listed ? { listed: true } : {}), ...(resume && this.round > 0 ? { playing: true } : {}) });
     const socket = this.socket = new WebSocket(this.endpoint);
     const remaining = this.retryUntil === undefined ? handshakeMs : this.retryUntil - Date.now();
     this.watchHandshake(socket, Math.max(0, Math.min(handshakeMs, remaining)));
@@ -186,14 +191,40 @@ export class CoopClient {
       if (packet.type === "error") {
         this.fail(packet.message, packet.setup);
       } else if (packet.type === "waiting") {
-        if (!resume) clearTimeout(this.socketTimer);
+        // A new token for a resume: the room restarted and forgot this seat,
+        // so this is a new seat (perhaps another number) and a new round 1.
+        const restarted = resume !== undefined && packet.token !== resume;
+        if (!resume || restarted) clearTimeout(this.socketTimer);
         this.token = packet.token;
         this.seat = packet.seat;
         this.sequence = packet.ack;
+        if (restarted) {
+          const wasPlaying = this.round > 0;
+          this.round = 0;
+          this.ended = false;
+          this.retryUntil = undefined;
+          this.saveToken(packet.token);
+          this.probe?.mark("room restarted");
+          this.callbacks.restarted?.(wasPlaying);
+          if (!wasPlaying) this.callbacks.waiting(packet.seat);
+        }
         if (!resume) this.callbacks.waiting(packet.seat);
       } else if (packet.type === "state" && this.seat !== undefined) {
         this.receiveState(socket, packet, typeof data === "string" ? data.length : 0, parseMs);
-      } else if (packet.type === "rematch" && packet.round === this.round && this.ended) {
+      } else if (packet.type === "squad") {
+        this.callbacks.squad?.(packet.seated);
+      } else if (packet.type === "rematch" && this.seat !== undefined &&
+          (packet.round === this.round && this.ended || this.round === 0 && resume)) {
+        // A page that rebuilt for the squad's next battlefield rejoins the
+        // lobby without the last round's state (it was fought elsewhere).
+        this.round = packet.round;
+        this.ended = true;
+        if (!this.ready) {
+          clearTimeout(this.socketTimer);
+          this.saveToken(this.token);
+          this.ready = true;
+          this.retryUntil = undefined;
+        }
         this.callbacks.rematch(packet);
       }
     });
@@ -370,6 +401,13 @@ export class CoopClient {
     this.disconnect();
   }
 
+  /** The squad leader's pick of where the next round fights. */
+  next(setup: CoopSetup) {
+    if (!this.ended || !this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "next", round: this.round, setup }));
+    return true;
+  }
+
   rematch(kit: Loadout | null) {
     if (!this.ended || !this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
     this.socket.send(JSON.stringify({ type: "rematch", round: this.round, kit }));
@@ -459,12 +497,6 @@ export class CoopClient {
   predict(game: Game, yaw: number, pitch: number, firstPerson: boolean, fraction = 1, now = performance.now()): Soldier | undefined {
     const base = game.localPlayer;
     this.drawn = undefined;
-    // Mid-climb the server's path is drawn as it comes, but the eye answers
-    // the mouse at once (held within the climb's look limit).
-    if (base.hp > 0 && base.mantle && !base.downed) {
-      this.predicted = undefined;
-      return { ...base, yaw: mantleLook(base.mantle, yaw), pitch, command: { ...base.command, firstPerson } };
-    }
     // At a machine gun or mortar the gun is laid by the mouse at once; the
     // server's copy trails it by the round trip. In a tank the eye and the
     // aim point follow the mouse while the hull goes as the server drives it.
@@ -509,7 +541,9 @@ export class CoopClient {
     const t = Math.max(0, Math.min(1, fraction));
     // The weapon kicks and the view climbs from the shots this page showed;
     // the server's copy of them is a round trip late.
-    const drawn: Soldier = { ...player, yaw, pitch, command: { ...player.command, firstPerson }, ...this.fire.recoil, lastShotAt: this.fire.lastShotAt };
+    // Mid-climb the eye answers the mouse at once, held within the climb's look limit.
+    const look = player.mantle ? mantleLook(player.mantle, yaw) : yaw;
+    const drawn: Soldier = { ...player, yaw: look, pitch, command: { ...player.command, firstPerson }, ...this.fire.recoil, lastShotAt: this.fire.lastShotAt };
     drawn.x = before.x + (player.x - before.x) * t + correction.x;
     drawn.y = before.y + (player.y - before.y) * t + correction.y;
     drawn.z = before.z + (player.z - before.z) * t + correction.z;
@@ -524,6 +558,7 @@ export class CoopClient {
     // A hop or fall in flight is stepped in place; the copy it came from keeps its own.
     if (soldier.hop) soldier.hop = { ...soldier.hop };
     if (soldier.fall) soldier.fall = { ...soldier.fall };
+    if (soldier.mantle) soldier.mantle = { ...soldier.mantle };
     let before = { x: soldier.x, y: soldier.y, z: soldier.z };
     for (const { command, sequence: s } of inputs) {
       const from = { x: soldier.x, y: soldier.y, z: soldier.z };

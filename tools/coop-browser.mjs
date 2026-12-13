@@ -522,9 +522,44 @@ try {
     assert.equal((await state(first)).phase, "playing");
   }
 
+  if (!dropIn) {
+    // After the round the squad stays together and moves: the host (squad
+    // leader) picks another battlefield, both pages rebuild it, rejoin their
+    // seats and fight the next round there.
+    await waitFor("the second round to end on both screens", async () => {
+      const views = await Promise.all([state(first), state(second)]);
+      return views.every(view => view?.round === 2 && view.phase === "ended");
+    }, (roundSeconds + 30) * 1000);
+    await waitFor("both rematch screens to list the squad", async () => {
+      const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
+      return host?.includes("Squad · 2 of 4") && /Player 1\s*you\s*squad leader/.test(host) &&
+        /Player 1\s*squad leader/.test(guest ?? "") && /Player 2\s*you/.test(guest ?? "");
+    });
+    // The scoreboard marks the other person apart from the bots' names.
+    assert.match(await text(first, "#menu .table .human-soldier .player-tag") ?? "", /Player 2/);
+    assert.equal(await second.evaluate("document.querySelector('#coop-next-map').disabled"), true, "only the squad leader picks the next battle");
+    await first.evaluate(`(() => { const pick = document.querySelector('#coop-next-map'); pick.value = "fort-vaux";
+      pick.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await waitFor("both pages moved to Fort Vaux and back in the squad lobby", async () => {
+      const urls = await Promise.all([first.evaluate("location.search"), second.evaluate("location.search")]);
+      const lobbies = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
+      return urls.every(url => url.includes("map=fort-vaux")) && lobbies.every(Boolean) &&
+        (await text(second, "#coop-status"))?.includes("Fort Vaux") &&
+        await first.evaluate("document.querySelector('#primary:not(:disabled)') !== null") &&
+        await second.evaluate("document.querySelector('#primary:not(:disabled)') !== null");
+    }, briefingLoad * 2);
+    await ready(first);
+    await ready(second);
+    const nextRound = await waitFor("the squad's next round on Fort Vaux, same seats", async () => {
+      const views = await Promise.all([state(first), state(second)]);
+      return views.every(view => view?.round === 3 && view.phase === "playing" && view.map === "fort-vaux") && views;
+    }, briefingLoad);
+    assert.deepEqual(nextRound.map(view => view.seat), [0, 1]);
+  }
+
   assert.deepEqual(browserErrors, []);
   console.log(`Co-op browser test passed on ${mapId}:`, results[0].cover, "destruction changes on both screens.");
-  console.log(`Co-op browser test passed: invite copying and fallback, joins, movement, voiced salute and answer, reconnect, active and post-round reloads, shared result, ready cancellation, rematch, and pinned voiced regroup markers from both seats${mapId === "fort-vaux" ? ", and third and fourth players joining the running round and one leaving" : ""}.`);
+  console.log(`Co-op browser test passed: invite copying and fallback, joins, movement, voiced salute and answer, reconnect, active and post-round reloads, shared result, ready cancellation, rematch, and pinned voiced regroup markers from both seats${mapId === "fort-vaux" ? ", and third and fourth players joining the running round and one leaving" : ", and the squad moving to Fort Vaux together for the next round"}.`);
 } catch (error) {
   try {
     for (const [name, client] of [["host", clients[0]], ["guest", clients[1]]]) if (client) console.error("DIAG", name, JSON.stringify(

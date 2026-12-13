@@ -311,7 +311,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -519,21 +519,27 @@ jobs:
         run: npm run check:coop
       # --old-asset-ttl keeps the previous build's files for a day, so a tab
       # opened before this deploy can still load the code it lazily asks for.
+      # The optional private test room (a room only its holder can open; the
+      # live tests raise their own squad now) goes up with the deploy itself:
+      # storing it with a separate secret command made a second deployment that reset
+      # every live co-op room with Cloudflare's default 5-minute update.
       - name: Deploy the site and co-op Worker
         if: steps.context.outputs.publish == 'true'
         run: |
+          secrets=()
+          if [ -n "$COOP_TEST_ROOM" ]; then
+            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ COOP_TEST_ROOM: process.env.COOP_TEST_ROOM }), { mode: 0o600 })' "$RUNNER_TEMP/coop-secrets.json"
+            secrets=(--secrets-file "$RUNNER_TEMP/coop-secrets.json")
+          fi
+          trap 'rm -f "$RUNNER_TEMP/coop-secrets.json"' EXIT
           for attempt in 1 2 3; do
             if npx wrangler deploy --config worker/wrangler.jsonc --assets playtest-artifacts/pages-site \
-                 --domain bellummagnum.com --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS"; then exit 0; fi
+                 --domain bellummagnum.com --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" \
+                 "${secrets[@]}"; then exit 0; fi
             echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
             sleep $((attempt * 20))
           done
           exit 1
-      # Optional: a private room only its holder can open (the live tests raise
-      # their own squad now). Skipped when the secret isn't set.
-      - name: Store the private test room
-        if: steps.context.outputs.publish == 'true' && env.COOP_TEST_ROOM != ''
-        run: printf '%s' "$COOP_TEST_ROOM" | npx wrangler secret put COOP_TEST_ROOM --config worker/wrangler.jsonc
       - name: Check the live Worker refuses strangers
         if: steps.context.outputs.publish == 'true'
         env:

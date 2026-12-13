@@ -11,7 +11,7 @@ it("redeploys through a recorded self-death and the normal five-second respawn, 
  expect(p.hp).toBe(0);expect(p.deaths).toBe(1);expect(p.kills).toBe(0);expect(g.scores).toEqual(scores);
  expect(p.reloadAt).toBe(0);expect(p.mantle).toBeNull();expect(p.hop).toBeNull();expect(p.fall).toBeNull();
  expect(g.events.filter(e=>e.type==="death"&&e.actor===0)).toHaveLength(1);
- const due=p.respawnAt;expect(due-g.tick).toBe(150);
+ const due=p.respawnAt;expect(due-g.tick).toBe(90);
  expect(g.redeploy()).toBe(false);expect(p.deaths).toBe(1);
  while(g.tick<due)g.step(idle());
  expect(p.hp).toBe(100);expect(p.deaths).toBe(1);expect(p.protectedUntil).toBeGreaterThan(g.tick);

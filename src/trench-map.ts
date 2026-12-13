@@ -692,12 +692,11 @@ export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" 
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, 31 July 1917: Britain
 // goes over from its own lines behind a creeping barrage and fights its way
-// east in depth (2026-12-08): first the German front trench, at either of its
-// bays (C Potsdam or D Vampir, each marked by its pillbox); then the
-// strongpoints on the support line, Beck House (E) or Borry Farm (F); then
-// Frezenberg itself (G) on its rise. Breaking in at one flag of a line rolls
-// the rest of that line up with it (breakIn): taken bay by bay, the second
-// bay drew every German reserve along the trench and never fell in audits. Britain's own flags A and B are not in
+// east in depth (2026-12-08): first the German front trench, both of its
+// bays (C Potsdam and D Vampir, each marked by its pillbox); then the
+// strongpoints on the support line, Beck House (E) and Borry Farm (F); then
+// Frezenberg itself (G) on its rise. Every flag of a line must be taken for
+// it to fall, as on every map. Britain's own flags A and B are not in
 // play: the attack is fought only for ground it can take. Britain forms up in
 // its support trench and may file up to the front trench before the whistle;
 // Germany holds its support trench, only 17 m behind the front one, so the
@@ -727,9 +726,10 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     clock: { start: 420, perPhase: 270 },
     defenderRespawn: 25,
     // Third Ypres opened with the heaviest British bombardment of the war and
-    // a creeping barrage the infantry leaned into.
-    zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 6 }, spawnClearance: 14, box: 50 },
-    breakIn: true,
+    // a creeping barrage the infantry leaned into. Played as the defender it
+    // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
+    // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
+    zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 6 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
     // Domination and capture the flag play the seven flags across the field.
     even: () => trenchMap,
   },

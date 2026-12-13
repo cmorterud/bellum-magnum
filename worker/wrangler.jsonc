@@ -25,7 +25,14 @@
       { "name": "TRAINING_BOARD", "class_name": "TrainingBoard" },
       { "name": "WAR_OFFICE", "class_name": "WarOffice" },
       { "name": "SQUAD_LOBBY", "class_name": "SquadLobby" }
-    ]
+    ],
+    // A deploy must not end a battle in progress. A co-op room ticks 30
+    // times a second while a round runs, so it never hibernates mid-match;
+    // with Cloudflare's default (deferred, 300 s) every production deploy
+    // reset each live room five minutes later and players saw "Co-op room
+    // closed" (2026-12-13). Rooms now keep their code until the squad leaves
+    // and the room goes quiet, for up to a day; new rooms start on new code.
+    "code_update_strategy": { "mode": "deferred", "max_delay": 86400 }
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["FortVauxRoom"] },

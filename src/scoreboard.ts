@@ -10,12 +10,21 @@ export function personalPoints(game: Pick<Game, "scoring">, p: Pick<Soldier, "ki
   const capture = game.scoring !== "eliminations";
   return p.kills * points.kill + (p.assists ?? 0) * points.assist + (capture ? p.captures * points.capture : 0);
 }
+/**
+ * A tag before a person's soldier, so players stand out from the bots'
+ * generated names: in co-op "Player 2" and so on (src/coop/hud.ts names).
+ */
+export function humanTag(game: Pick<Game, "localPlayerId" | "humanPlayerIds">, p: Pick<Soldier, "id">) {
+  // Your own row already reads YOU (src/soldier-names.ts).
+  if (p.id === game.localPlayerId || !game.humanPlayerIds.includes(p.id)) return "";
+  return `<span class="player-tag">Player ${p.id + 1}</span>`;
+}
 export function scoreboardTable(game: Game) {
   const capture = game.scoring !== "eliminations";
   const score = (p: Soldier) => personalPoints(game, p);
   const key = `${capture ? `${points.capture} per capture · ` : ""}${points.kill} per kill · ${points.assist} per assist`;
   const header = `<thead><tr class="row"><th scope="col">Soldier</th><th scope="col" title="Kills">K</th><th scope="col" title="Assists">A</th><th scope="col" title="Deaths">D</th>${capture ? '<th scope="col" title="Captures">CAP</th>' : ''}<th scope="col" title="Kill-to-death ratio">K/D</th><th scope="col" class="personal-points" title="Personal points">PTS</th></tr></thead>`;
-  const row = (p: Soldier, total: number) => `<tr class="row ${hue(game, p.team)}${p.id === game.localPlayerId ? " local-soldier" : ""}"><th scope="row">${soldierName(p, game.map)}</th><td>${p.kills}</td><td>${p.assists ?? 0}</td><td>${p.deaths}</td>${capture ? `<td>${p.captures}</td>` : ''}<td>${(p.kills / Math.max(1, p.deaths)).toFixed(2)}</td><td class="personal-points">${total}</td></tr>`;
+  const row = (p: Soldier, total: number) => `<tr class="row ${hue(game, p.team)}${p.id === game.localPlayerId ? " local-soldier" : ""}${humanTag(game, p) ? " human-soldier" : ""}"><th scope="row">${humanTag(game, p)}${soldierName(p, game.map)}</th><td>${p.kills}</td><td>${p.assists ?? 0}</td><td>${p.deaths}</td>${capture ? `<td>${p.captures}</td>` : ''}<td>${(p.kills / Math.max(1, p.deaths)).toFixed(2)}</td><td class="personal-points">${total}</td></tr>`;
   // Your own side first, in blue.
   const rosters = ownThenEnemy(game).map((team) => {
     const players = game.players.filter((p) => p.team === team);
