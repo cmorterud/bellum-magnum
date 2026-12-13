@@ -338,7 +338,7 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
     attacker: "red",
     phases: [
       { flags: ["A", "B", "C"], spawn: { red: { x: 148, z: 0 }, blue: { x: 28, z: 4 } } },
-      { flags: ["D", "E", "F"], spawn: { red: { x: 80, z: 2 }, blue: { x: -40, z: 4 } } },
+      { flags: ["D", "E", "F"], spawn: { red: { x: 80, z: 2 }, blue: { x: -66, z: 4 } } },
       { flags: ["G", "H"], spawn: { red: { x: 2, z: 4 }, blue: { x: -116, z: 2 } } },
     ],
     pool: { perSoldier: 3.3, perPhase: 1.65 },
