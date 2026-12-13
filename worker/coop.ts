@@ -239,8 +239,11 @@ export class FortVauxRoom extends DurableObject<Env> {
       return;
     }
     // A player whose seat was emptied while they were away joins as a newcomer.
+    // So does one whose room restarted and forgot every seat (a Cloudflare
+    // reset): they take a seat in the lobby below and, if they were fighting,
+    // a fresh round starts for them while their squadmates drop back in.
     const held = this.sessions?.some(p => p?.claim.token === message.resume);
-    if (message.resume !== undefined && (held || !this.room)) {
+    if (message.resume !== undefined && held) {
       this.rejoin(socket, message, now);
       await this.scheduleLobbyAlarm(now);
       return;
@@ -264,7 +267,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.totals.joins++;
     players.push({ socket, claim: player });
     // Two players start the round (or one pressing Start now); more can join it while it runs.
-    if (players.length >= coopStartPlayers) this.startFromLobby(now);
+    // A player who was mid-round when the room restarted doesn't wait for anyone.
+    if (players.length >= coopStartPlayers || message.playing) this.startFromLobby(now);
     await this.scheduleLobbyAlarm(now);
   }
 
