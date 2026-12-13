@@ -46,9 +46,10 @@ export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
 export const defaultCoopMapId: CoopMapId = "fort-vaux";
 export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(id as CoopMapId);
 // The Worker runs the whole battle for every player, and every soldier goes
-// to every screen 15 times a second, so the big fronts fight 32 a side in
-// co-op (about 22 KB a snapshot on Spring Offensive, 45 KB at 64).
-export const coopMaxTeamSize = 32;
+// to every screen 30 times a second. At 32 a side a live trenches room sent
+// ~550 KB/s to each player and its sockets backed up to 500 KB (2026-12-13),
+// so co-op fronts fight 16 a side.
+export const coopMaxTeamSize = 16;
 export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, resolveTeamSize(map));
 // What the first player in a room chose on the briefing; the room plays it.
 // side: the army both players fight for (the map's first army is blue).

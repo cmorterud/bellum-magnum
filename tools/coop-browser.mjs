@@ -458,13 +458,20 @@ try {
   });
   assert.ok(moved(beforeRally.players[0], anchor.at) < .6);
   assert.ok(!(await text(first, "#coop-rally")));
-  await key(first, "KeyA");
-  try {
-    await waitFor("the host to leave the regroup point", async () =>
-      moved(anchor.at, (await state(second)).players[0]) > .65);
-  } finally {
-    await key(first, "KeyA", "keyup");
+  // Walk off the point, trying another direction if a trench wall or
+  // sandbags block the first (spawn spots change with the side's size).
+  let left = false;
+  for (const direction of ["KeyA", "KeyD", "KeyW", "KeyS"]) {
+    await key(first, direction);
+    try {
+      left = Boolean(await waitFor("the host to leave the regroup point", async () =>
+        moved(anchor.at, (await state(second)).players[0]) > .65, 6_000).catch(error => /Timed out/.test(String(error)) ? false : Promise.reject(error)));
+    } finally {
+      await key(first, direction, "keyup");
+    }
+    if (left) break;
   }
+  assert.ok(left, "the host could not leave the regroup point in any direction");
   const remainingRally = (await state(second)).rallies[0];
   assert.deepEqual(remainingRally.at, anchor.at);
   assert.equal(remainingRally.tick, anchor.tick);
