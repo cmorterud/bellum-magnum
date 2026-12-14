@@ -6266,7 +6266,7 @@ export class Renderer implements CollisionWorld {
   // here, so the cost is a handful of height samples per posed soldier.
   private groundShape(p: Soldier, rig: SoldierRig, x: number, z: number, dx: number, dz: number, distance: number, speed: number, dt: number) {
     const shape = rig.groundShape ??= flatShape();
-    if (!rig.alive || p.mantle || p.hop || p.fall || p.mountedGun !== undefined) return easeShape(shape, flatShape(), dt * 4);
+    if (!rig.alive || p.mantle || p.hop || p.fall || p.mountedGun !== undefined || p.sidecar !== undefined) return easeShape(shape, flatShape(), dt * 4);
     let ground = rig.ground;
     if (!ground || Math.hypot(x - ground.x, z - ground.z) > groundGaitRules.resample || distance >= 2) {
       const y = this.people[p.id].getPosition().y;
@@ -6281,7 +6281,8 @@ export class Renderer implements CollisionWorld {
   }
   private plantFeet(p:Soldier,rig:SoldierRig,dt:number,tick:number,teleported:boolean) {
     const root=this.people[p.id],at=root.getPosition(),distance=at.distance(this.camera.getPosition());
-    if(p.hp<=0||p.mantle||p.hop||p.fall||teleported){rig.feetActive=false;rig.feet=undefined;return;}
+    // A rider's boots go with the car: nothing to plant on the ground.
+    if(p.hp<=0||p.mantle||p.hop||p.fall||teleported||p.sidecar!==undefined){rig.feetActive=false;rig.feet=undefined;return;}
     // Near soldiers fit each boot to the terrain; past that range the same
     // planted-foot gait runs on flat ground at the root, which costs no terrain
     // samples but still keeps every visible boot from skating.
@@ -6353,7 +6354,7 @@ export class Renderer implements CollisionWorld {
     const distance = Math.hypot(dx, dz);
     // Animate actual travel, not requested velocity against a wall or a respawn jump.
     const moved =
-      p.hp > 0 && rig.alive && !p.mantle && !p.hop && !p.fall && distance < 2
+      p.hp > 0 && rig.alive && !p.mantle && !p.hop && !p.fall && distance < 2 && p.sidecar === undefined
         ? distance
         : 0;
     const speed = moved / Math.max(dt, 0.001);
@@ -6438,7 +6439,7 @@ export class Renderer implements CollisionWorld {
     // Standing, the legs keep facing where the boots are planted until the aim
     // has turned past about 35 degrees, then step round after it.
     rig.standTurn ??= { legYaw: p.yaw, turning: false };
-    advanceStandTurn(rig.standTurn, p.yaw, rig.motion < .06 && speed < .2 && rig.alive, dt);
+    advanceStandTurn(rig.standTurn, p.yaw, rig.motion < .06 && speed < .2 && rig.alive && p.sidecar === undefined, dt);
     const standTwist = Math.atan2(Math.sin(rig.standTurn.legYaw - p.yaw), Math.cos(rig.standTurn.legYaw - p.yaw));
     const hipsYaw = -Math.atan2(sideways, Math.abs(forward) + 0.001) * 40 * rig.motion + weight.turn.value*1.5 - standTwist * 180 / Math.PI;
     rig.facing = p.yaw - hipsYaw * Math.PI / 180;

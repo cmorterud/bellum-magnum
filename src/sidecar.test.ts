@@ -3,6 +3,7 @@ import { Game, TestCollision, idle, type Command } from "./simulation";
 import { sawmillMap } from "./sawmill-map";
 import { board, seatAt, sidecarRules, rideOf, toWorld } from "./sidecar";
 import { groundHeight } from "./map";
+import { sidecarBotCommand } from "./bot-sidecar";
 
 function valley() {
   const map = sawmillMap;
@@ -118,4 +119,26 @@ test("over a crest at speed the car leaves the ground and comes down again", () 
   expect(top - ground).toBeGreaterThan(0.2);
   expect(bike.air).toBeUndefined();
   expect(Math.abs(bike.y - groundHeight(bike.x, bike.z, g.map))).toBeLessThan(0.5);
+});
+
+test("a bot gunner and passenger shoot at an enemy in sight while the car drives", () => {
+  const { g, p, bike } = valley();
+  const team = g.players.filter((q) => q.team === p.team && q !== p);
+  const [gunner, rider] = team;
+  board(g, bike, p, "driver");
+  board(g, bike, gunner, "gunner");
+  board(g, bike, rider, "pillion");
+  // An enemy standing in the open 35 m ahead and to the side.
+  const enemy = g.players.find((q) => q.team !== p.team)!;
+  const spot = toWorld(bike, 30, 18);
+  Object.assign(enemy, { ...spot, y: groundHeight(spot.x, spot.z, g.map), hp: 100000 });
+  const shooters = new Set<number>();
+  g.commandOverride = (game, q) => (q === gunner || q === rider ? sidecarBotCommand(game, q, idle()) : idle());
+  for (let i = 0; i < 90; i++) {
+    step(g, { drive: { throttle: 0.4, turn: 0 } });
+    for (const e of g.events as { type: string; actor?: number }[]) if (e.type === "fire" && e.actor !== undefined) shooters.add(e.actor);
+  }
+  expect(shooters.has(gunner.id)).toBe(true);
+  expect(shooters.has(rider.id)).toBe(true);
+  expect(bike.speed).toBeGreaterThan(2);
 });
