@@ -8213,7 +8213,8 @@ export class Renderer implements CollisionWorld {
     battlePerformance.end("batteries", batteryStart);
     if (g.tanks?.list.length || this.tankView) this.tanks().draw(g, alpha, this.timeAlpha(alpha));
     if (g.sidecars?.list.length || this.sidecarView)
-      (this.sidecarView ??= new SidecarView(this.app, (...a) => this.cube(...a), (c) => this.material(c))).draw(g, alpha);
+      (this.sidecarView ??= new SidecarView(this.app, (...a) => this.cube(...a), (c) => this.material(c)))
+        .draw(g, alpha, overview || !g.localPlayer ? undefined : { id: g.localPlayerId, ...weaponAim(predicted ?? g.localPlayer) });
     this.drawDroppedWeapons(g, alpha);
     for (const kit of g.flames?.kits ?? []) {
       let marker=this.flamePickups.get(kit.id);
