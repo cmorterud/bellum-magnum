@@ -7,13 +7,17 @@
 // ride a passenger seat), and the driver runs him home to his own blockhouse,
 // where the carrier gets off and walks the last metres to the stand.
 //
-// The sidecar gunner and the pillion keep shooting on the way: the usual
-// aiming lays the gun or the rifle.
-import { angleDelta } from "./awareness";
+// The gunner and the passenger keep shooting on the way. The foot soldier's
+// aiming waits for its own sight picture to settle, which a bouncing car
+// never gives, so riders have their own: the nearest enemy in clear sight,
+// the gun or rifle swung onto him at a turning rate, an aim error that
+// grows with the car's speed, and bursts from the pedestal gun.
+import { angleDelta, turnToward } from "./awareness";
+import { eyeHeightOf } from "./crouch";
 import { carriedFlag, flagPosition, rideRoleRules } from "./ctf";
 import { dist, type Vec } from "./map";
-import { pathfind, type Command, type Game, type Soldier } from "./simulation";
-import { rideOf, seatAt, sidecarRules, type Sidecar } from "./sidecar";
+import { botAimOffset, pathfind, type Command, type Game, type Soldier } from "./simulation";
+import { gunAt, rideOf, seatAt, sidecarRules, type SeatName, type Sidecar } from "./sidecar";
 
 export const botSidecarRules = {
   // The driver stops this far from the enemy's flag and lets his party off.
@@ -31,7 +35,60 @@ export const botSidecarRules = {
   reverseTicks: 30,
   // Metres right of the road's middle.
   keepRight: 1.3,
+  // The pedestal gun reaches this far; the passenger's rifle the side's usual range.
+  gunRange: 90,
+  // Turning onto a target, radians a tick: the gun on its pedestal, a rifle.
+  gunTurn: 0.09,
+  rifleTurn: 0.075,
+  // On target within this, radians, the rider fires.
+  onTarget: 0.12,
+  // The pedestal gun fires bursts this long out of every this many ticks.
+  burst: 15,
+  burstPeriod: 30,
+  // Aim error grows by this share per m/s of the car's speed.
+  speedError: 0.12,
 };
+
+// Who each rider has in his sights, and since when.
+const riderTargets = new WeakMap<Soldier, { id: number; since: number }>();
+
+/** A rider's own shooting from a moving car. */
+function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Command) {
+  const gun = seat === "gunner", settings = g.settingsOf(p.team);
+  const eye = gun ? gunAt(b) : { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
+  let best: { q: Soldier; at: { x: number; y: number; z: number } } | undefined;
+  let reach = gun ? botSidecarRules.gunRange : settings.engagementRange;
+  const held = riderTargets.get(p);
+  for (const q of g.players) {
+    if (q.team === p.team || q.hp <= 0 || q.tank !== undefined) continue;
+    const d = dist(eye, q);
+    // The man already in the sights keeps a little preference.
+    const score = held?.id === q.id ? d * 0.8 : d;
+    if (score >= reach) continue;
+    const at = { x: q.x, y: q.y + (q.prone || q.downed ? 0.25 : q.crouched ? 0.9 : 1.25), z: q.z };
+    if (g.collision.ray(eye, at) < 0.98) continue;
+    best = { q, at };
+    reach = score;
+  }
+  if (!best) { riderTargets.delete(p); return; }
+  const since = held?.id === best.q.id ? held.since : g.tick;
+  riderTargets.set(p, { id: best.q.id, since });
+  const dx = best.at.x - eye.x, dz = best.at.z - eye.z;
+  const yaw = Math.atan2(dx, -dz), pitch = Math.atan2(best.at.y - eye.y, Math.hypot(dx, dz));
+  const error = botAimOffset(p, g.tick, settings.aimError * (gun ? 1.35 : 1) * (1 + Math.abs(b.speed) * botSidecarRules.speedError + p.suppression));
+  c.yaw = turnToward(p.yaw, yaw + error.yaw, gun ? botSidecarRules.gunTurn : botSidecarRules.rifleTurn);
+  c.pitch = p.pitch + Math.max(-0.05, Math.min(0.05, pitch + error.pitch - p.pitch));
+  c.aim = !gun;
+  const ready = g.tick - since >= settings.reactionTicks && Math.abs(angleDelta(c.yaw, yaw)) < botSidecarRules.onTarget;
+  if (gun) {
+    c.fire = ready && (g.tick - since) % botSidecarRules.burstPeriod < botSidecarRules.burst;
+    p.mode = "Car gun: engaging";
+  } else {
+    c.reload = p.ammo <= 0 && !p.reloadAt;
+    c.fire = ready && !p.triggerHeld && g.tick >= p.nextShot && !p.reloadAt && p.ammo > 0;
+    p.mode = "Passenger: firing";
+  }
+}
 
 interface Drive { path: Vec[]; plannedAt: number; goal?: Vec; slowSince: number; reverseUntil: number; turn: number; swerveUntil?: number }
 const drives = new WeakMap<Soldier, Drive>();
@@ -173,6 +230,8 @@ export function sidecarBotCommand(g: Game, p: Soldier, c: Command): Command {
     steer(g, p, b, c, goal);
     return c;
   }
+  // Passengers shoot from the car (a carrier's hands are full of flag).
+  if (!carriedFlag(g, p)) riderGunnery(g, p, b, seat, c);
   // Passengers. A carrier gets off once the machine has stopped by his stand;
   // a raider once it has stopped at the drop-off.
   const stopped = Math.abs(b.speed) < 1;
