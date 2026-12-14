@@ -281,6 +281,7 @@ function showRifle(rig: { rifle: pc.Entity }, shown: boolean) {
 }
 // Scratch for leg IK, reused for every soldier each frame (no garbage per leg).
 const footResults:(ReturnType<typeof updateFootContact>)[]=[null,null];
+const carHandFrame=new pc.Mat4(),carHandLeft=new pc.Vec3(),carHandRight=new pc.Vec3(),carHandAcross=new pc.Vec3(),carHandGrip=new pc.Quat();
 const noRoll={pitch:0,raise:0,back:0};
 const carryGrip=new pc.Vec3(),carryTrigger=new pc.Vec3(),carryPull=new pc.Vec3();
 const carryTurn=new pc.Quat(),carryStep=new pc.Quat(),carryAxis=new pc.Quat();
@@ -6118,6 +6119,21 @@ export class Renderer implements CollisionWorld {
     this.poseArm(rig, 1, hands[1], armLengths.upper, armLengths.forearm);
     this.gripStaff(rig, rig.upper.getRotation().clone().mul(staffRotation(bodyGrip.along)));
   }
+  // Driving the patrol car or working its gun (src/sidecar-render.ts
+  // handHolds): the rifle slung as a flag carrier's is, both hands on the
+  // wheel's rim or the gun's grips. The passenger keeps his rifle.
+  private poseCarHands(g: Game, p: Soldier, rig: SoldierRig) {
+    const ride = rideOf(g, p), holds = ride && this.sidecarView?.handHolds(ride.bike.id, ride.seat);
+    if (!holds) return;
+    rig.rifle.setLocalPosition(0.05, 0.28, 0.24);
+    rig.rifle.setLocalEulerAngles(72, 0, 28);
+    const into = carHandFrame.copy(rig.upper.getWorldTransform()).invert();
+    this.poseArm(rig, 0, into.transformPoint(holds[0], carHandLeft), supportUpperLength, supportForearmLength);
+    this.poseArm(rig, 1, into.transformPoint(holds[1], carHandRight), armLengths.upper, armLengths.forearm);
+    // Fists closed round a bar across the hands.
+    const across = carHandAcross.sub2(holds[1], holds[0]).normalize();
+    this.gripStaff(rig, carHandGrip.setFromDirections(pc.Vec3.UP, across));
+  }
   private gripStaff(rig: Pick<SoldierRig, "arms" | "supportHand" | "supportRest">, staff: pc.Quat) {
     rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
     rig.supportHand.setPosition(rig.arms[0].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0)));
@@ -8310,7 +8326,7 @@ export class Renderer implements CollisionWorld {
       // Far enough away, a living soldier is drawn as a stand-in and its
       // jointed model is hidden and left alone (src/soldier-standins.ts).
       const standKey = `${p.team}|${kit}`;
-      if (!gesture && this.distantSoldiers && p.id !== this.localPlayerId && p.hp > 0 && rig.alive && !p.unarmed && p.mountedGun === undefined && !p.downed && !p.tending && !p.carrying && !p.prone && !carriers.has(p.id)
+      if (!gesture && this.distantSoldiers && p.id !== this.localPlayerId && p.hp > 0 && rig.alive && !p.unarmed && p.mountedGun === undefined && p.sidecar === undefined && !p.downed && !p.tending && !p.carrying && !p.prone && !carriers.has(p.id)
         && standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, this.standInDistance)) {
         if (!this.distantSoldiers.has(standKey)) this.bakeStandIn(p, standKey);
         if (!rig.standIn) {
@@ -8364,8 +8380,9 @@ export class Renderer implements CollisionWorld {
         this.pendingCasualties.delete(p.id);
         this.animateSoldier(visible, x, z, owed, tick, gesture);
         const grounded = (visible.downed || visible.tending || visible.carrying || proneAmount(visible, tick) > 0) ? this.poseCasualtyCare(g, visible, rig, tick, owed) : false;
-        showRifle(rig, p.mountedGun === undefined && !grounded && !this.handsOnMachine(p));
+        showRifle(rig, p.mountedGun === undefined && !grounded);
         if (carriers.has(p.id) && !visible.downed) this.poseFlagCarry(rig);
+        else if (p.sidecar !== undefined) this.poseCarHands(g, p, rig);
         this.applyModelDetail(p,rig);
         this.poseGasMask(rig, maskProgress(p, tick));
       } else {

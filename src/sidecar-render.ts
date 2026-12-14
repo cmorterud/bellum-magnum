@@ -16,6 +16,8 @@ type Material = (c: string) => pc.StandardMaterial;
 
 const wheelRadius = 0.4;
 const gunTurn = new pc.Quat(), gunLay = new pc.Quat();
+const postFoot = new pc.Vec3(), postFootWorld = new pc.Vec3(), postTop = new pc.Vec3(), postSpan = new pc.Vec3(), postMid = new pc.Vec3(), postTurn = new pc.Quat();
+const postYoke = new pc.Vec3(0, -0.12, 0);
 const palette = {
   blue: { paint: "#4f5a4a", trim: "#34392f" },
   red: { paint: "#555447", trim: "#3a382f" },
@@ -35,6 +37,8 @@ interface CarMesh {
   wheels: pc.Entity[];
   // The pedestal head, riding the body; the gun turns on it level with the world.
   head: pc.Entity;
+  // The pedestal post, stretched each frame from its foot on the bed to the head.
+  post: pc.Entity;
   gun: pc.Entity;
   wrecked: boolean;
   lean: number;
@@ -142,7 +146,7 @@ export class SidecarView {
     this.cube("rolled tarpaulin", -0.42, 0.8, bedFront + 0.15, 0.42, 0.16, 0.18, palette.canvas, false, frame);
     const pz = -gunPivot.f;
     this.cube("pedestal foot", gunPivot.s, 0.75, pz, 0.34, 0.05, 0.34, palette.steel, false, frame);
-    this.cylinder("pedestal", frame, gunPivot.s, (0.75 + gunPivot.y) / 2, pz, 0.05, gunPivot.y - 0.75, palette.steel, "y");
+    const post = this.cylinder("pedestal", root, 0, 0, 0, 0.05, 1, palette.steel, "y");
     for (const [x, z] of [[-0.15, 0], [0.15, 0], [0, -0.15], [0, 0.15]] as const)
       this.cube("pedestal stay", gunPivot.s + x / 2, 0.95, pz + z / 2, 0.03, 0.42, 0.03, palette.steel, false, frame).setLocalEulerAngles(z ? (z > 0 ? -20 : 20) : 0, 0, x ? (x > 0 ? 20 : -20) : 0);
     // The gun turns on the pedestal head: a cooling shroud, a pan magazine, stock and spade grips.
@@ -152,14 +156,33 @@ export class SidecarView {
     root.addChild(head);
     const gun = new pc.Entity("pedestal gun");
     head.addChild(gun);
-    this.cylinder("gun yoke", gun, 0, -0.07, 0, 0.06, 0.1, palette.steel, "y");
+    this.cylinder("gun yoke", head, 0, -0.07, 0, 0.06, 0.1, palette.steel, "y");
     this.cube("gun body", 0, 0, 0.08, 0.1, 0.13, 0.5, "#2f302d", false, gun);
     this.cylinder("gun shroud", gun, 0, 0.0, -0.45, 0.065, 0.62, "#3a3b37", "z");
     this.cylinder("gun muzzle", gun, 0, 0.0, -0.82, 0.03, 0.14, "#2a2a28", "z");
     this.cylinder("gun pan", gun, 0, 0.11, -0.02, 0.16, 0.05, "#3a3b37", "y");
     this.cube("gun stock", 0, -0.04, 0.45, 0.07, 0.11, 0.28, "#5b3f28", false, gun);
     this.cube("gun grip", 0, -0.12, 0.26, 0.04, 0.12, 0.04, "#5b3f28", false, gun);
-    return { root, frame, steerers, wheels, head, gun, wrecked: false, lean: 0 };
+    return { root, frame, steerers, wheels, head, post, gun, wrecked: false, lean: 0 };
+  }
+
+  /**
+   * Where a rider's hands go, in the world, as last drawn: the driver's on
+   * the steering wheel's rim, the gunner's on the gun's spade grips (left
+   * hand first). Undefined for the passenger, who keeps his rifle.
+   */
+  handHolds(id: number, seat: string): [pc.Vec3, pc.Vec3] | undefined {
+    const m = this.meshes.get(id);
+    if (!m) return undefined;
+    if (seat === "driver") {
+      const t = m.frame.getWorldTransform();
+      return [t.transformPoint(new pc.Vec3(-0.5, 1.2, -0.3)), t.transformPoint(new pc.Vec3(-0.22, 1.2, -0.3))];
+    }
+    if (seat === "gunner") {
+      const t = m.gun.getWorldTransform();
+      return [t.transformPoint(new pc.Vec3(-0.09, -0.03, 0.42)), t.transformPoint(new pc.Vec3(0.09, -0.03, 0.42))];
+    }
+    return undefined;
   }
 
   /**
@@ -194,6 +217,15 @@ export class SidecarView {
       const mine = look !== undefined && b.seats.gunner === look.id;
       const was = gunAt({ ...b, ...p }), now = gunAt(b);
       m.head.setPosition(lerp(was.x, now.x), lerp(was.y, now.y) - (wreck ? 0.15 : 0), lerp(was.z, now.z));
+      // The post runs from its foot on the bed (riding the body) up into the
+      // head (where the gun is laid), so the gun always sits on its stand.
+      const foot = m.frame.getWorldTransform().transformPoint(postFoot.set(gunPivot.s, 0.75, -gunPivot.f), postFootWorld);
+      const top = postTop.copy(m.head.getPosition()).add(postYoke);
+      postSpan.sub2(top, foot);
+      const length = Math.max(0.1, postSpan.length());
+      m.post.setPosition(postMid.add2(foot, top).mulScalar(0.5));
+      m.post.setRotation(postTurn.setFromDirections(pc.Vec3.UP, postSpan.normalize()));
+      m.post.setLocalScale(0.1, length, 0.1);
       const aimYaw = mine ? look.yaw : b.aimYaw;
       const aimPitch = mine ? Math.max(-sidecarRules.gunDepress, Math.min(sidecarRules.gunElevate, look.pitch)) : b.aimPitch;
       m.gun.setRotation(gunTurn.setFromEulerAngles(0, (-aimYaw * 180) / Math.PI, 0).mul(gunLay.setFromEulerAngles((aimPitch * 180) / Math.PI, 0, 0)));
