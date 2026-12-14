@@ -7,10 +7,11 @@
 // with a reason when the game would refuse the result.
 import { ctfLayout } from "./ctf";
 import type { Box, MapDefinition } from "./map";
-import { applyModePatch, coverKinds, patchMode, type CoverKind, type LayoutPatch, type ModePatch, type PatchMode } from "./map-layout-patch";
+import { supportsTanks } from "./tanks";
+import { applyModePatch, coverKinds, fieldGunsFound, patchMode, type CoverKind, type LayoutPatch, type ModePatch, type PatchMode } from "./map-layout-patch";
 
 export type Team = "blue" | "red";
-export type ItemList = "flags" | "drops" | "spawns" | "phaseSpawns" | "tankDepots" | "motorcycles" | "nests" | "weaponPickups" | "cover" | "mapCover";
+export type ItemList = "flags" | "drops" | "spawns" | "phaseSpawns" | "tankDepots" | "motorcycles" | "fieldGuns" | "nests" | "weaponPickups" | "cover" | "mapCover";
 export interface EditorItem {
   list: ItemList;
   // Which one: a flag or gun id, a side, "<phase>:<side>", "m<i>" for the
@@ -35,7 +36,7 @@ export interface EditorItem {
   removable: boolean;
 }
 // The tools that place something new.
-export type AddTool = "flag" | "stand" | "sidecar" | "nest" | "rifle" | "depot" | CoverKind;
+export type AddTool = "flag" | "stand" | "sidecar" | "atgun" | "nest" | "rifle" | "depot" | CoverKind;
 export const coverSizes: Record<CoverKind, { w: number; d: number; h: number }> = {
   sandbag: { w: 2.6, d: 0.9, h: 0.95 },
   crate: { w: 1.1, d: 0.9, h: 0.9 },
@@ -91,6 +92,15 @@ export function editorItems(base: MapDefinition, draft: ModePatch, map = applyMo
     const key = i < kept.length ? `m${kept[i]}` : `a${i - kept.length}`;
     out.push({ list: "motorcycles", key, label: `Patrol car (${m.team})`, x: m.x, z: m.z, team: m.team, yaw: m.yaw, added: key.startsWith("a"), removable: true });
   });
+  // Anti-tank field guns, on a map with tanks: the ones it finds for itself until an edit fixes them.
+  if (supportsTanks(base)) {
+    const gone = new Set(draft.fieldGuns?.remove ?? []);
+    const own = (base.fieldGuns ?? fieldGunsFound(base)).map((_, i) => i).filter((i) => !gone.has(String(i)));
+    (map.fieldGuns ?? fieldGunsFound(map)).forEach((f, i) => {
+      const key = i < own.length ? `m${own[i]}` : `a${i - own.length}`;
+      out.push({ list: "fieldGuns", key, label: `Anti-tank gun (${f.team})`, x: f.x, z: f.z, team: f.team, yaw: f.yaw, added: key.startsWith("a"), removable: true });
+    });
+  }
   const addedNest = new Set(draft.nests?.add?.map((n) => n.id)), addedGun = new Set(draft.weaponPickups?.add?.map((w) => w.id));
   for (const n of map.nests ?? []) out.push({ list: "nests", key: n.id, label: "MG nest", x: n.x, z: n.z, yaw: n.yaw, onTop: !!n.onTop, added: addedNest.has(n.id), removable: true });
   for (const w of map.weaponPickups ?? []) out.push({ list: "weaponPickups", key: w.id, label: `Scoped rifle (${w.team})`, x: w.x, z: w.z, team: w.team, yaw: w.yaw, onTop: !!w.onTop, added: addedGun.has(w.id), removable: true });
@@ -154,6 +164,11 @@ export function setItem(base: MapDefinition, draft: ModePatch, item: EditorItem,
       else (d.motorcycles ??= {}).move = { ...d.motorcycles.move, [k.slice(1)]: point(d.motorcycles.move?.[k.slice(1)] ?? {}) };
       break;
     }
+    case "fieldGuns": {
+      if (k.startsWith("a")) Object.assign(d.fieldGuns!.add![Number(k.slice(1))], point({}), props.team ? { team: props.team } : {});
+      else (d.fieldGuns ??= {}).move = { ...d.fieldGuns.move, [k.slice(1)]: point(d.fieldGuns.move?.[k.slice(1)] ?? {}) };
+      break;
+    }
     case "nests": case "weaponPickups": {
       const list = d[item.list] ??= {};
       const add = (list.add as { id: string; onTop?: boolean }[] | undefined)?.find((a) => a.id === k);
@@ -180,6 +195,12 @@ export function removeItem(base: MapDefinition, draft: ModePatch, item: EditorIt
     case "flags": drop(d.flags ??= {}); if (d.phases) d.phases = d.phases.map((p) => p.filter((f) => f !== k)).filter((p) => p.length); break;
     case "nests": drop(d.nests ??= {}); break;
     case "weaponPickups": drop(d.weaponPickups ??= {}); break;
+    case "fieldGuns": {
+      const f = (d.fieldGuns ??= {});
+      if (k.startsWith("a")) f.add = f.add!.filter((_, j) => j !== Number(k.slice(1)));
+      else { f.remove = [...(f.remove ?? []), k.slice(1)]; if (f.move) delete f.move[k.slice(1)]; }
+      break;
+    }
     case "motorcycles": {
       const m = (d.motorcycles ??= {});
       if (k.startsWith("a")) m.add = m.add!.filter((_, j) => j !== Number(k.slice(1)));
@@ -220,6 +241,13 @@ export function addItem(base: MapDefinition, draft: ModePatch, tool: AddTool, x:
       break;
     }
     case "sidecar": (d.motorcycles ??= {}).add = [...(d.motorcycles.add ?? []), { team, x, z, yaw: team === "blue" ? Math.PI / 2 : -Math.PI / 2 }]; break;
+    case "atgun": {
+      if (!supportsTanks(base)) return { error: "Anti-tank guns only stand on maps with tanks (Trench front and Spring Offensive)" };
+      // Laid toward the enemy's spawn.
+      const enemy = map.map.spawn[team === "blue" ? "red" : "blue"];
+      (d.fieldGuns ??= {}).add = [...(d.fieldGuns.add ?? []), { team, x, z, yaw: Math.atan2(enemy.x - x, -(enemy.z - z)) }];
+      break;
+    }
     case "nest": (d.nests ??= {}).add = [...(d.nests.add ?? []), { id: taken((map.map.nests ?? []).map((n) => n.id), "nest"), x, z, yaw: 0 }]; break;
     case "rifle": (d.weaponPickups ??= {}).add = [...(d.weaponPickups.add ?? []), { id: taken((map.map.weaponPickups ?? []).map((w) => w.id), "rifle"), team, x, z, yaw: 0 }]; break;
     case "depot": {

@@ -10,6 +10,9 @@ import { armouryHeight, outOfReach } from "./map-armoury";
 import { groundHeight } from "./map";
 import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
+import { ypresMap } from "./trench-map";
+import { fieldGunSites } from "./field-guns";
+import { TestCollision } from "./simulation";
 
 const ok = (edit: ReturnType<typeof moveItem>): ModePatch => {
   if ("error" in edit) throw Error(edit.error);
@@ -22,6 +25,27 @@ const sawmill = battleModes(sawmillMap, {})[0].map;
 const spring = battleModes(springOffensiveMap, {})[0].map;
 
 describe("map editor model", () => {
+  it("lists a tank map's anti-tank guns, moves one exactly, adds one and deletes one", () => {
+    const ypres = battleModes(ypresMap, {})[0].map;
+    const own = editorItems(ypres, {}).filter((i) => i.list === "fieldGuns");
+    expect(own.length).toBeGreaterThanOrEqual(2);
+    expect(own.every((g) => !g.added && g.yaw !== undefined)).toBe(true);
+    let draft = ok(moveItem(ypres, {}, own[0], own[0].x + 3, own[0].z));
+    draft = ok(addItem(ypres, draft, "atgun", -60, 0, "blue"));
+    draft = ok(removeItem(ypres, draft, find(ypres, draft, "fieldGuns", own[1].key)));
+    const laid = laidOut(ypres, draft);
+    if ("error" in laid) throw Error(laid.error);
+    const sites = fieldGunSites(laid.map, (a, b) => new TestCollision(laid.map).ray(a, b));
+    expect(sites).toHaveLength(own.length);
+    expect(sites[0]).toMatchObject({ x: own[0].x + 3, z: own[0].z, team: own[0].team });
+    // The new gun is laid toward the enemy (east of it).
+    expect(sites.at(-1)).toMatchObject({ x: -60, z: 0, team: "blue" });
+    expect(sites.at(-1)!.yaw).toBeCloseTo(Math.PI / 2, 1);
+    expect(editorItems(ypres, draft).filter((i) => i.list === "fieldGuns").map((i) => i.key)).toEqual([...own.filter((g) => g.key !== own[1].key).map((g) => g.key), "a0"]);
+    // A map without tanks has none to place.
+    expect("error" in addItem(railhead, {}, "atgun", 0, 0)).toBe(true);
+    expect(editorItems(railhead, {}).some((i) => i.list === "fieldGuns")).toBe(false);
+  });
   it("puts an MG nest on top of a blockhouse, and unticking brings it down", () => {
     const b = sawmillPlaces.blockhouse, nest = find(sawmill, {}, "nests");
     let draft = ok(moveItem(sawmill, {}, nest, b.x + 1, b.z + 1));

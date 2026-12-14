@@ -15,6 +15,8 @@
 // an error, so a stale patch fails the tests instead of silently doing
 // nothing.
 import { ctfLayout } from "./ctf";
+import { fieldGunSites } from "./field-guns";
+import { TestCollision } from "./simulation";
 import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
 import fortVaux from "./layouts/fort-vaux.json";
 import zeppelin from "./layouts/zeppelin.json";
@@ -74,6 +76,9 @@ export interface ModePatch {
   // Where each side's tanks arrive; null puts them back beside the spawn.
   tankDepots?: Partial<Record<Team, PointPatch>> | null;
   motorcycles?: ListEdits<FacingPatch, FacingPatch & Point & { team: Team }>;
+  // Anti-tank field guns on a tank map, keyed by place ("0" is the first of
+  // the guns the map finds for itself). Any edit fixes every gun where it stands.
+  fieldGuns?: ListEdits<FacingPatch, Point & { team: Team; yaw: number }>;
   // onTop: stands on the roof over its spot rather than the ground (src/map-armoury.ts).
   nests?: ListEdits<FacingPatch & OnTop, Point & OnTop & { id: string; yaw: number }>;
   weaponPickups?: ListEdits<FacingPatch & OnTop, Point & OnTop & { id: string; team: Team; yaw: number }>;
@@ -121,6 +126,11 @@ export function withLayoutPatch(map: MapDefinition, patches = layoutPatches): Ma
   return mode ? applyModePatch(map, mode) : map;
 }
 
+/** The anti-tank guns a tank map finds for itself (src/field-guns.ts), as the editor lists them. */
+export function fieldGunsFound(map: MapDefinition): NonNullable<MapDefinition["fieldGuns"]> {
+  const world = new TestCollision(map);
+  return fieldGunSites(map, (a, b) => world.ray(a, b)).map(({ team, x, z, yaw }) => ({ team, x, z, yaw }));
+}
 class PatchError extends Error {}
 const fail = (map: MapDefinition, what: string): never => {
   throw new PatchError(`Layout patch for ${map.id} (${patchMode(map)}): ${what}`);
@@ -278,6 +288,12 @@ export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinit
   if (patch.motorcycles) out.motorcycles = edit(map, map.motorcycles, patch.motorcycles, "sidecar shed", (_, i) => String(i), (m) => ({
     team: team(map, m.team, "sidecar shed"), x: need(map, m.x, "sidecar shed x"), z: need(map, m.z, "sidecar shed z"), yaw: number(map, m.yaw, "sidecar shed yaw") ?? 0,
   }));
+  if (patch.fieldGuns) {
+    const own = map.fieldGuns ?? fieldGunsFound(map);
+    out.fieldGuns = edit(map, own, patch.fieldGuns, "anti-tank gun", (_, i) => String(i), (f) => ({
+      team: team(map, f.team, "anti-tank gun"), x: need(map, f.x, "anti-tank gun x"), z: need(map, f.z, "anti-tank gun z"), yaw: need(map, f.yaw, "anti-tank gun yaw"),
+    }));
+  }
   if (patch.nests) {
     out.nests = edit(map, map.nests, patch.nests, "MG nest", (n) => n.id, (n) => ({ id: n.id, x: need(map, n.x, `MG nest ${n.id} x`), z: need(map, n.z, `MG nest ${n.id} z`), yaw: need(map, n.yaw, `MG nest ${n.id} yaw`), ...(onTop(map, n.onTop, `MG nest ${n.id}`) ? { onTop: true } : {}) }));
     uniqueIds(map, out.nests!.map((n) => n.id), "MG nest");

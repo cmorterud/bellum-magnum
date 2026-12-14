@@ -36,7 +36,7 @@ export const ruleNumbers = {
 };
 // Box kinds a soldier or marker can't stand inside.
 const solidKinds: ReadonlySet<Box["kind"]> = new Set(["building", "container", "masonry", "concrete", "bunker", "wood", "barrier", "gun", "tree", "log"]);
-const points: ReadonlySet<EditorItem["list"]> = new Set(["flags", "drops", "spawns", "phaseSpawns", "tankDepots", "motorcycles", "nests", "weaponPickups"]);
+const points: ReadonlySet<EditorItem["list"]> = new Set(["flags", "drops", "spawns", "phaseSpawns", "tankDepots", "motorcycles", "fieldGuns", "nests", "weaponPickups"]);
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // A solid box standing on the ground at this spot, if any.

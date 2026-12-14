@@ -44,6 +44,7 @@ const tools: { group: string; items: { id: "select" | AddTool; label: string; ke
   ] },
   { group: "Vehicles and guns", items: [
     { id: "sidecar", label: "Patrol car", colour: "#d7d9cf" }, { id: "depot", label: "Tank depots", colour: "#d7d9cf" },
+    { id: "atgun", label: "Anti-tank gun", colour: "#d7d9cf" },
     { id: "nest", label: "MG nest", colour: "#d7d9cf" }, { id: "rifle", label: "Scoped rifle", colour: "#d7d9cf" },
   ] },
   { group: "Cover", items: [
@@ -320,7 +321,7 @@ function renderProps() {
   }
   if (it.list === "nests" || it.list === "weaponPickups") fields.push(`<label class="me-toggle"><input type="checkbox" data-prop="onTop"${it.onTop ? " checked" : ""}><span>On top: stands on the roof here, not the ground</span></label>`);
   if (it.list === "cover") for (const [k, label] of [["w", "Width (m)"], ["d", "Depth (m)"], ["h", "Height (m)"]] as const) fields.push(num(k, label, it[k], 0.1));
-  const twin = it.added && ["flags", "motorcycles", "nests", "weaponPickups", "cover"].includes(it.list);
+  const twin = it.added && ["flags", "motorcycles", "fieldGuns", "nests", "weaponPickups", "cover"].includes(it.list);
   box.innerHTML = `<p class="me-kicker">Selected${it.added ? " · added in this patch" : it.list === "mapCover" ? " · the map's own" : ""}</p><h2>${esc(it.label)}</h2>
     ${it.list === "mapCover" ? `<p class="me-small">The map's own cover can be deleted, not moved. Place new cover where you want it.</p>` : fields.join("")}
     <div class="me-actions">${twin ? `<button type="button" id="me-twin">Add its twin on the other half</button>` : ""}${it.removable ? `<button type="button" id="me-delete" class="me-danger">Delete</button>` : ""}</div>`;
@@ -341,7 +342,7 @@ function deleteSelected() {
   if (it?.removable) apply(removeItem(base!, draft(), it));
 }
 function addTwin(it: EditorItem) {
-  const toolFor: Partial<Record<string, AddTool>> = { flags: mode === "ctf" ? "stand" : "flag", motorcycles: "sidecar", nests: "nest", weaponPickups: "rifle" };
+  const toolFor: Partial<Record<string, AddTool>> = { flags: mode === "ctf" ? "stand" : "flag", motorcycles: "sidecar", fieldGuns: "atgun", nests: "nest", weaponPickups: "rifle" };
   const t = it.list === "cover" ? (it.kind as AddTool) : toolFor[it.list];
   if (!t) return;
   const other: Team = it.team === "red" ? "blue" : "red";
