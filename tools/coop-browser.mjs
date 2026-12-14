@@ -332,12 +332,17 @@ try {
   }
   const [beforeSalute, watchingSalute] = await Promise.all([state(first), state(second)]);
   await press(first, "KeyH");
+  // Each sign counts once seen in the window: the gesture is brief, and on a
+  // slow runner the two screens' polls rarely catch its peak in the same round.
+  const fist = { marker: false, host: false, guest: false };
   await waitFor("the raised fist in first person and on the teammate, with a pulsing marker", async () => {
     const [host, guest, marker] = await Promise.all([
       state(first), state(second), text(second, "#coop-teammate[data-saluting]"),
     ]);
-    return marker && host.gestureHands.firstPerson - beforeSalute.gestureHands.firstPerson > .22 &&
-      guest.gestureHands.teammate - watchingSalute.gestureHands.teammate > .25;
+    fist.marker ||= !!marker;
+    fist.host ||= host.gestureHands.firstPerson - beforeSalute.gestureHands.firstPerson > .22;
+    fist.guest ||= guest.gestureHands.teammate - watchingSalute.gestureHands.teammate > .25;
+    return fist.marker && fist.host && fist.guest;
   }, 3_000);
   assert.equal(await text(second, "#coop-salute"), "Teammate · Hold the line!");
   await waitFor("the callout to play once in both seats", async () =>
@@ -466,11 +471,13 @@ try {
     (await state(first)).players[0].ammo === initialAmmo && (await state(second)).players[0].ammo === initialAmmo);
   const [beforeRally, watchingRally] = await Promise.all([state(first), state(second)]);
   await press(first, "KeyJ");
+  // As with the fist: each hand pose counts once seen while the beckon lasts.
+  const beckon = { host: false, guest: false };
   const anchor = await waitFor("the host's voiced beckon, painted hand poses, and pulsing guest marker", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
-    return host.coopVoicesPlayed === 1 && guest.coopVoicesPlayed === 1 &&
-      host.gestureHands.firstPerson - beforeRally.gestureHands.firstPerson > .18 &&
-      guest.gestureHands.teammate - watchingRally.gestureHands.teammate > .15 &&
+    beckon.host ||= host.gestureHands.firstPerson - beforeRally.gestureHands.firstPerson > .18;
+    beckon.guest ||= guest.gestureHands.teammate - watchingRally.gestureHands.teammate > .15;
+    return host.coopVoicesPlayed === 1 && guest.coopVoicesPlayed === 1 && beckon.host && beckon.guest &&
       (await text(second, "#coop-rally[data-pulsing]"))?.includes("On me") && guest.rallies[0]?.beckon && guest.rallies[0];
   });
   assert.ok(moved(beforeRally.players[0], anchor.at) < .6);
