@@ -283,6 +283,10 @@ export interface MapDefinition {
   nests?: MapNest[];
   // Each side's sidecar motorcycle and where its shed stands (src/sidecar.ts).
   motorcycles?: MapMotorcycle[];
+  // Where each side's anti-tank field guns stand, exactly, on a tank map
+  // (src/field-guns.ts). Unset: the guns find level open ground near the
+  // map's planned points. Set by a layout patch from the map editor.
+  fieldGuns?: { team: "blue" | "red"; x: number; z: number; yaw: number }[];
   artillery?: false;
   // One side's artillery is its warships offshore (src/naval-gunfire.ts):
   // their guns fire from these points and cannot reach dead ground.

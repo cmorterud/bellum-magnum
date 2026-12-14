@@ -111,6 +111,12 @@ const plannedSites: Record<string, { team: Team; x: number; z: number }[]> = {
 export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): FieldGunSite[] {
   const cached = siteCache.get(map);
   if (cached) return cached;
+  // Placed in the map editor: exactly where the designer put them.
+  if (map.fieldGuns) {
+    const placed = map.fieldGuns.map(f => ({ x: f.x, y: groundHeight(f.x, f.z, map), z: f.z, yaw: f.yaw, team: f.team }));
+    siteCache.set(map, placed);
+    return placed;
+  }
   const sites: FieldGunSite[] = [];
   const area = map.playArea ?? { width: map.width, depth: map.depth };
   const halfZ = area.depth / 2 - 12, halfX = area.width / 2 - 8;
