@@ -9,12 +9,13 @@
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { Game } from "./simulation";
-import { gunPivot, sidecarRules, type Sidecar } from "./sidecar";
+import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 
 type Cube = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, c: string, solid?: boolean, parent?: pc.Entity) => pc.Entity;
 type Material = (c: string) => pc.StandardMaterial;
 
 const wheelRadius = 0.4;
+const gunTurn = new pc.Quat(), gunLay = new pc.Quat();
 const palette = {
   blue: { paint: "#4f5a4a", trim: "#34392f" },
   red: { paint: "#555447", trim: "#3a382f" },
@@ -32,6 +33,8 @@ interface CarMesh {
   // The front wheels' steering knuckles.
   steerers: pc.Entity[];
   wheels: pc.Entity[];
+  // The pedestal head, riding the body; the gun turns on it level with the world.
+  head: pc.Entity;
   gun: pc.Entity;
   wrecked: boolean;
   lean: number;
@@ -143,9 +146,12 @@ export class SidecarView {
     for (const [x, z] of [[-0.15, 0], [0.15, 0], [0, -0.15], [0, 0.15]] as const)
       this.cube("pedestal stay", gunPivot.s + x / 2, 0.95, pz + z / 2, 0.03, 0.42, 0.03, palette.steel, false, frame).setLocalEulerAngles(z ? (z > 0 ? -20 : 20) : 0, 0, x ? (x > 0 ? 20 : -20) : 0);
     // The gun turns on the pedestal head: a cooling shroud, a pan magazine, stock and spade grips.
+    // The head is placed in the world each frame where the simulation puts the
+    // gun (gunAt), as the gunner's eye is, so the two keep together over bumps.
+    const head = new pc.Entity("pedestal head");
+    root.addChild(head);
     const gun = new pc.Entity("pedestal gun");
-    gun.setLocalPosition(gunPivot.s, gunPivot.y, pz);
-    frame.addChild(gun);
+    head.addChild(gun);
     this.cylinder("gun yoke", gun, 0, -0.07, 0, 0.06, 0.1, palette.steel, "y");
     this.cube("gun body", 0, 0, 0.08, 0.1, 0.13, 0.5, "#2f302d", false, gun);
     this.cylinder("gun shroud", gun, 0, 0.0, -0.45, 0.065, 0.62, "#3a3b37", "z");
@@ -153,10 +159,15 @@ export class SidecarView {
     this.cylinder("gun pan", gun, 0, 0.11, -0.02, 0.16, 0.05, "#3a3b37", "y");
     this.cube("gun stock", 0, -0.04, 0.45, 0.07, 0.11, 0.28, "#5b3f28", false, gun);
     this.cube("gun grip", 0, -0.12, 0.26, 0.04, 0.12, 0.04, "#5b3f28", false, gun);
-    return { root, frame, steerers, wheels, gun, wrecked: false, lean: 0 };
+    return { root, frame, steerers, wheels, head, gun, wrecked: false, lean: 0 };
   }
 
-  draw(g: Game, alpha: number) {
+  /**
+   * look: the local soldier's own view this frame. When he works a car's gun
+   * the gun follows that view, not the last tick's lay, so it stays still
+   * in his sights while the car bucks under it.
+   */
+  draw(g: Game, alpha: number, look?: { id: number; yaw: number; pitch: number }) {
     const list = g.sidecars?.list ?? [];
     for (const [id, m] of this.meshes)
       if (!list.some((b) => b.id === id)) { m.root.destroy(); this.meshes.delete(id); }
@@ -169,15 +180,23 @@ export class SidecarView {
       // A touch of body roll out of turns; an engine shake while it runs.
       const want = wreck ? 0 : b.steer * Math.min(1, Math.abs(b.speed) / 10) * 0.06;
       m.lean += (want - m.lean) * 0.2;
-      const shake = wreck ? 0 : Math.sin((g.tick + alpha) * 2.7 + b.id) * (0.004 + 0.006 * b.effort);
+      // The engine shake, but not under the local soldier's own eye.
+      const aboard = look !== undefined && Object.values(b.seats).includes(look.id);
+      const shake = wreck || aboard ? 0 : Math.sin((g.tick + alpha) * 2.7 + b.id) * (0.004 + 0.006 * b.effort);
       m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake - (wreck ? 0.15 : 0), lerp(p.z, b.z));
       m.root.setEulerAngles(0, (-yaw * 180) / Math.PI, 0);
       m.frame.setLocalEulerAngles((lerp(p.pitch, b.pitch) * 180) / Math.PI, 0, ((-lerp(p.roll, b.roll) + m.lean + (wreck ? 0.08 : 0)) * 180) / Math.PI);
       for (const k of m.steerers) k.setLocalEulerAngles(0, (-b.steer * 180) / Math.PI, 0);
       const spin = ((b.travel - (b.speed / 30) * (1 - alpha)) / wheelRadius) * (180 / Math.PI);
       for (const w of m.wheels) w.setLocalEulerAngles(-spin, 0, 0);
-      const rel = angleDelta(b.yaw, b.aimYaw);
-      m.gun.setLocalEulerAngles((b.aimPitch * 180) / Math.PI, (-rel * 180) / Math.PI, 0);
+      // The gun is laid in the world (yaw, then pitch) whatever the body's
+      // pitch and roll over the ground; the local gunner's gun follows his view.
+      const mine = look !== undefined && b.seats.gunner === look.id;
+      const was = gunAt({ ...b, ...p }), now = gunAt(b);
+      m.head.setPosition(lerp(was.x, now.x), lerp(was.y, now.y) - (wreck ? 0.15 : 0), lerp(was.z, now.z));
+      const aimYaw = mine ? look.yaw : b.aimYaw;
+      const aimPitch = mine ? Math.max(-sidecarRules.gunDepress, Math.min(sidecarRules.gunElevate, look.pitch)) : b.aimPitch;
+      m.gun.setRotation(gunTurn.setFromEulerAngles(0, (-aimYaw * 180) / Math.PI, 0).mul(gunLay.setFromEulerAngles((aimPitch * 180) / Math.PI, 0, 0)));
       if (wreck && !m.wrecked) {
         m.wrecked = true;
         for (const render of m.root.findComponents("render") as pc.RenderComponent[])
