@@ -183,7 +183,7 @@ export class SidecarView {
       const yaw = p.yaw + angleDelta(p.yaw, b.yaw) * alpha;
       const wreck = b.state === "wreck";
       // A touch of body roll out of turns; an engine shake while it runs.
-      const want = wreck ? 0 : b.steer * Math.min(1, Math.abs(b.speed) / 10) * 0.06;
+      const want = wreck ? 0 : b.steer * Math.min(1, Math.abs(b.speed) / 10) * 0.06 - (b.slip ?? 0) * 0.012;
       m.lean += (want - m.lean) * 0.2;
       // The engine shake, but not under the local soldier's own eye.
       const aboard = look !== undefined && Object.values(b.seats).includes(look.id);
@@ -254,10 +254,11 @@ export class SidecarView {
     const r = sidecarRules, axle = r.wheelbase / 2, wet = !!this.options?.wet?.();
     const back = { x: -fw.x * Math.sign(b.speed), y: 0, z: -fw.z * Math.sign(b.speed) };
     // Dust from about walking pace, building with speed.
-    m.dust += dt * Math.max(0, speed - 2) * (wet ? 1.2 : 0.8);
+    const slide = Math.abs(b.slip ?? 0);
+    m.dust += dt * (Math.max(0, speed - 2) * (wet ? 1.2 : 0.8) + slide * 3);
     while (m.dust >= 1) {
       m.dust--;
-      for (const side of [-1, 1]) fx.trackDust(world(side * r.track, 0.02, axle + wheelRadius * Math.sign(b.speed)), back, Math.min(1, speed / r.road), seed + side * 11, wet);
+      for (const side of [-1, 1]) fx.trackDust(world(side * r.track, 0.02, axle + wheelRadius * Math.sign(b.speed)), back, Math.min(1, speed / r.road + slide * 0.15), seed + side * 11, wet);
     }
     const ground = this.options?.ground;
     if (!ground || Math.abs(b.travel - m.print) < 0.8) return;

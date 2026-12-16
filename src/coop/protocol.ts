@@ -22,7 +22,8 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // (DestructionChange.breaks, src/wall-holes.ts); clients make the same remnants.
 // 29: Sawmill's run vehicle is a patrol car: Command.drive.toward (drive where
 // you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
-export const coopProtocol = 29;
+// 30: the patrol car slides through fast turns (Sidecar.slip) and runs faster.
+export const coopProtocol = 30;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
