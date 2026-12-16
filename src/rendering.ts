@@ -9,6 +9,7 @@ import { fieldGunFor, fieldGunModelOf, fieldGunRules, type FieldGunModel } from 
 import { TankView } from "./tank-render";
 import { SidecarView } from "./sidecar-render";
 import { rideOf } from "./sidecar";
+import { carStepFrame, startCarStep, type CarStep, type CarStepFrame } from "./car-boarding";
 import { crewTank, tankCamera } from "./tanks";
 import {handlingPath,handlingWrist} from "./handling-pose";
 import {clipBolt} from "./rifle-reload";
@@ -311,6 +312,11 @@ type SoldierRig = {
   // Where the model was last placed, and animation time owed from skipped frames.
   placed?: { x: number; y: number; z: number; yaw: number };
   owedSeconds?: number;
+  // Place in a patrol car last drawn ("bike:seat", "" on foot), and the step
+  // into or out of it being drawn (src/car-boarding.ts).
+  carPlace?: string;
+  carStep?: CarStep;
+  carFrame?: CarStepFrame;
   farDetail?: boolean;
   // Drawn as a distant stand-in (src/soldier-standins.ts) with its own gait.
   standIn?: boolean;
@@ -6134,6 +6140,31 @@ export class Renderer implements CollisionWorld {
     const across = carHandAcross.sub2(holds[1], holds[0]).normalize();
     this.gripStaff(rig, carHandGrip.setFromDirections(pc.Vec3.UP, across));
   }
+  // A soldier whose place in a patrol car changed is drawn stepping from
+  // where he was last drawn to the new place (src/car-boarding.ts).
+  private carStep(g: Game, p: Soldier, rig: SoldierRig, at: { x: number; y: number; z: number; yaw: number }, tick: number) {
+    const ride = p.hp > 0 ? rideOf(g, p) : undefined, place = ride ? `${ride.bike.id}:${ride.seat}` : "";
+    const seated = !!ride && ride.seat !== "gunner";
+    if (p.hp <= 0) rig.carStep = undefined;
+    else if (place !== rig.carPlace) {
+      const placed = rig.placed, wasSeated = rig.carFrame ? rig.carFrame.seated > 0.5 : !!rig.carPlace && !rig.carPlace.endsWith(":gunner");
+      const from = placed && Number.isFinite(placed.x) ? { x: placed.x, y: placed.y, z: placed.z, yaw: (-placed.yaw * Math.PI) / 180 } : undefined;
+      rig.carStep = startCarStep(rig.carPlace, place, from, at, tick, wasSeated, seated);
+    }
+    rig.carPlace = place;
+    rig.carFrame = rig.carStep ? carStepFrame(rig.carStep, at, tick) : undefined;
+    if (!rig.carFrame) rig.carStep = undefined;
+    return rig.carFrame;
+  }
+  // The leading leg comes up over the car's side, and the body bends a
+  // little into the climb.
+  private poseCarStep(rig: SoldierRig, frame: CarStepFrame) {
+    const leg = rig.legs[1], lift = frame.leg;
+    leg.hip.rotateLocal(62 * lift, 0, 0);
+    leg.knee.rotateLocal(-85 * lift, 0, 0);
+    rig.legs[0].knee.rotateLocal(-18 * lift, 0, 0);
+    rig.body.rotateLocal(-10 * lift, 0, 0);
+  }
   private gripStaff(rig: Pick<SoldierRig, "arms" | "supportHand" | "supportRest">, staff: pc.Quat) {
     rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
     rig.supportHand.setPosition(rig.arms[0].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0)));
@@ -8318,9 +8349,13 @@ export class Renderer implements CollisionWorld {
         if (!p.fall && !p.hop) y += (p.y - previous.y) * this.soldierLead;
       }
       if (p.id === g.localPlayerId) ({ x, y, z } = this.easeLocalHandover(predicted ? "predicted" : "server", { x, y, z }, teleported || p.hp <= 0, dt));
-      const yaw = (-(p.mantle ? mantleBodyYaw(p.mantle, p.yaw, this.drawTick(g, alpha)) : p.yaw) * 180) / Math.PI;
       const rig = this.soldiers[p.id],
         tick = this.drawTick(g, alpha);
+      let gameYaw = p.mantle ? mantleBodyYaw(p.mantle, p.yaw, tick) : p.yaw;
+      // Into or out of a patrol car: a short step instead of a jump cut.
+      const carFrame = this.carStep(g, p, rig, { x, y, z, yaw: gameYaw }, tick);
+      if (carFrame) ({ x, y, z, yaw: gameYaw } = carFrame);
+      const yaw = (-gameYaw * 180) / Math.PI;
       const gesture = gestureFor(p, tick);
       rig.bounds?.center.set(x, y + 1, z);
       // Far enough away, a living soldier is drawn as a stand-in and its
@@ -8383,6 +8418,7 @@ export class Renderer implements CollisionWorld {
         showRifle(rig, p.mountedGun === undefined && !grounded);
         if (carriers.has(p.id) && !visible.downed) this.poseFlagCarry(rig);
         else if (p.sidecar !== undefined) this.poseCarHands(g, p, rig);
+        if (rig.carFrame) this.poseCarStep(rig, rig.carFrame);
         this.applyModelDetail(p,rig);
         this.poseGasMask(rig, maskProgress(p, tick));
       } else {
@@ -8485,7 +8521,7 @@ export class Renderer implements CollisionWorld {
     const lying = (watched ?? p).downed;
     const flat = proneAmount(watched ?? p, this.drawTick(g, alpha) + 1);
     const cameraDrop = lying ? downedDrop : flat > 0 ? crouchRules.drop + (proneRules.drop - crouchRules.drop) * flat
-      : crouchRules.drop * (firstPerson ? Number(p.crouched) : this.soldiers[watched?.id ?? g.localPlayerId].crouch);
+      : crouchRules.drop * (firstPerson ? (this.soldiers[g.localPlayerId].carFrame?.seated ?? Number(p.crouched)) : this.soldiers[watched?.id ?? g.localPlayerId].crouch);
     // A tank commander looks on from behind and above the hull.
     // The eye rides with the hull: it trails a moment behind as the tank
     // moves, bobs with its springs and shudders with the engine.
