@@ -45,6 +45,12 @@ export const sidecarRules = {
   grip: { road: 10, field: 8, water: 3 },
   slideBite: 4,
   slideScrub: 0.35,
+  // Across a hillside: gravity pulls the car down the slope sideways; the
+  // tyres hold it to `holdRoll` (radians of lean) and lose their grip by
+  // `slipRoll`, so it slides off a slope too steep to cross instead of
+  // driving along it on its side.
+  holdRoll: 0.42,
+  slipRoll: 0.62,
   // Wheelbase and the steering lock, radians.
   wheelbase: 2.5,
   steer: 0.6,
@@ -209,12 +215,23 @@ const alive = (b: Sidecar) => b.state === "ready";
 function heightAt(map: MapDefinition, x: number, z: number, near: number) {
   return supportHeight(x, z, map, near + 0.6, 0.3);
 }
+// The body's underside sample points (forward, right), corners and mid-sides.
+const bodyPoints: [number, number][] = [];
+for (const f of [-sidecarRules.back, 0, sidecarRules.front]) for (const s of [-sidecarRules.left, 0, sidecarRules.right]) if (f || s) bodyPoints.push([f, s]);
 /** Ground height, pitch and roll of the machine standing at a pose. */
 export function sidecarPose(map: MapDefinition, x: number, z: number, yaw: number, near = groundHeight(x, z, map)) {
   const r = sidecarRules, at = (f: number, s: number) => { const w = toWorld({ x, z, yaw }, f, s); return heightAt(map, w.x, w.z, near); };
   const front = at(r.wheelbase / 2, 0), back = at(-r.wheelbase / 2, 0), left = at(0, -r.track), right = at(0, r.track);
-  const y = Math.max(heightAt(map, x, z, near), (front + back) / 2);
-  return { y, pitch: Math.atan2(front - back, r.wheelbase), roll: Math.atan2(right - left, r.track * 2) };
+  let y = Math.max(heightAt(map, x, z, near), (front + back) / 2);
+  const pitch = Math.atan2(front - back, r.wheelbase), roll = Math.atan2(right - left, r.track * 2);
+  // Ground rising under the body between the wheels (a hollow, the foot of
+  // a bank): lift the car so no part of the body sinks into it.
+  const tp = Math.tan(pitch), tr = Math.tan(roll);
+  for (const [f, s] of bodyPoints) {
+    const under = at(f, s) - (y + f * tp + s * tr + r.clearance);
+    if (under > 0) y += under;
+  }
+  return { y, pitch, roll };
 }
 
 // The outline's sample points: corners and the middle of each edge.
@@ -599,7 +616,10 @@ function drive(g: Game, b: Sidecar) {
   let slip = b.slip ?? 0;
   if (!flying) {
     slip -= b.speed * yawRate * dt;
-    const hold = (gripAt(g, b) + r.slideBite * Math.abs(slip)) * dt;
+    // Down a hillside it leans across (roll > 0: the right side is higher).
+    slip -= r.gravity * Math.sin(b.roll) * dt;
+    const lean = Math.abs(b.roll), held = Math.max(0, Math.min(1, (r.slipRoll - lean) / (r.slipRoll - r.holdRoll)));
+    const hold = (gripAt(g, b) + r.slideBite * Math.abs(slip)) * held * dt;
     slip = Math.abs(slip) <= hold ? 0 : slip - Math.sign(slip) * hold;
     if (slip) b.speed -= Math.sign(b.speed) * Math.min(Math.abs(b.speed), Math.abs(slip) * r.slideScrub * dt);
   }
