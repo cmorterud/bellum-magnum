@@ -14,7 +14,7 @@ type ZY = [number, number];
 export const trackPitch = 0.34;
 export const trackPhases = 10;
 
-const hexRgb = (hex: string): [number, number, number] => {
+export const hexRgb = (hex: string): [number, number, number] => {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
@@ -25,18 +25,20 @@ export interface Paint {
   // Mud caked up the lower hull: colour and how high it reaches.
   mud: string;
   mudHeight: number;
+  // Instead of the height rule: how dirty (0..1) a point is.
+  grime?: (p: number[]) => number;
 }
 
 export class TankMeshBuilder {
   readonly data: TankMeshData = { positions: [], normals: [], uvs: [], colors: [], indices: [] };
-  private n = 0;
+  protected n = 0;
   constructor(private paint: Paint = { mud: "#4a3d2c", mudHeight: 0.9 }) {}
 
   // Shade a vertex: the plate's colour, dirtied towards mud near the ground
   // and a little darker on downward faces. Output is linear.
-  private colour(rgb: [number, number, number], y: number, ny: number, tone: number) {
+  protected colour(rgb: [number, number, number], y: number, ny: number, tone: number, p?: number[]) {
     const mud = hexRgb(this.paint.mud);
-    const k = Math.max(0, Math.min(1, 1 - y / this.paint.mudHeight)) ** 1.4 * 0.85;
+    const k = this.paint.grime && p ? Math.max(0, Math.min(1, this.paint.grime(p))) : Math.max(0, Math.min(1, 1 - y / this.paint.mudHeight)) ** 1.4 * 0.85;
     const face = ny < -0.5 ? 0.62 : 1;
     return rgb.map((c, i) => Math.max(0, (c * (1 - k) + mud[i] * k) * tone * face) ** 2.2);
   }
@@ -59,7 +61,7 @@ export class TankMeshBuilder {
       // Tile the atlas cell about once a metre.
       const [u, v] = modelUV(((uv[i][0] * Math.min(du, 1)) % 1.0001), ((uv[i][1] * Math.min(dv, 1)) % 1.0001), surface);
       this.data.uvs.push(u, v);
-      const [r, g, bl] = this.colour(rgb, p[1], ny, tone);
+      const [r, g, bl] = this.colour(rgb, p[1], ny, tone, p);
       this.data.colors.push(r, g, bl, 1);
     }
     const n = this.n;
@@ -111,7 +113,7 @@ export class TankMeshBuilder {
         this.data.normals.push(flip ? -1 : 1, 0, 0);
         const [u, v] = modelUV(((z % 1) + 1) % 1, ((y % 1) + 1) % 1, surface);
         this.data.uvs.push(u, v);
-        const [r, g, b] = this.colour(rgb, y, 0, tone);
+        const [r, g, b] = this.colour(rgb, y, 0, tone, [x, y, z]);
         this.data.colors.push(r, g, b, 1);
       }
       for (let i = 1; i < n - 1; i++)

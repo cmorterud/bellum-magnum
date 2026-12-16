@@ -8261,7 +8261,12 @@ export class Renderer implements CollisionWorld {
     battlePerformance.end("batteries", batteryStart);
     if (g.tanks?.list.length || this.tankView) this.tanks().draw(g, alpha, this.timeAlpha(alpha));
     if (g.sidecars?.list.length || this.sidecarView)
-      (this.sidecarView ??= new SidecarView(this.app, (...a) => this.cube(...a), (c) => this.material(c)))
+      (this.sidecarView ??= new SidecarView(this.app, (...a) => this.cube(...a), (c) => this.material(c), {
+        meshMaterial: () => this.modelMaterial("#ffffff", true),
+        fx: () => this.battle().core,
+        ground: (x, z) => groundHeight(x, z, this.map),
+        wet: () => groundMaterial(this.map) === "mud",
+      }))
         .draw(g, alpha, overview || !g.localPlayer ? undefined : { id: g.localPlayerId, ...weaponAim(predicted ?? g.localPlayer) });
     this.drawDroppedWeapons(g, alpha);
     for (const kit of g.flames?.kits ?? []) {
