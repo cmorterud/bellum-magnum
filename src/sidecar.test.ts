@@ -142,3 +142,30 @@ test("a bot gunner and passenger shoot at an enemy in sight while the car drives
   expect(shooters.has(rider.id)).toBe(true);
   expect(bike.speed).toBeGreaterThan(2);
 });
+
+test("a fast full-lock turn slides the tail out and scrubs speed; a slow one stays planted", () => {
+  const { g, p, bike } = valley();
+  const at = toWorld(bike, 0.1, -0.9);
+  Object.assign(p, { ...at, y: groundHeight(at.x, at.z, g.map), yaw: bike.yaw });
+  step(g, { interact: true });
+  expect(rideOf(g, p)?.seat).toBe("driver");
+  // Slow: a walking-pace turn holds its line.
+  step(g, { interact: false, drive: { throttle: 0.3, turn: 0 } }, 15);
+  let slowSlip = 0;
+  for (let i = 0; i < 20; i++) { step(g, { drive: { throttle: 0, turn: 1 } }); slowSlip = Math.max(slowSlip, Math.abs(bike.slip ?? 0)); }
+  expect(Math.abs(bike.speed)).toBeLessThan(6);
+  expect(slowSlip).toBeLessThan(0.2);
+  // Fast: up to speed, then hard over.
+  Object.assign(bike, { speed: sidecarRules.field, slip: undefined, steer: 0 });
+  let fastSlip = 0;
+  for (let i = 0; i < 20; i++) { step(g, { drive: { throttle: 1, turn: 1 } }); fastSlip = Math.max(fastSlip, Math.abs(bike.slip ?? 0)); }
+  expect(fastSlip).toBeGreaterThan(1.5);
+  // Straightened up, grip takes the slide back.
+  step(g, { drive: { throttle: 0, turn: 0 } }, 45);
+  expect(Math.abs(bike.slip ?? 0)).toBeLessThan(0.3);
+});
+
+test("the patrol car is quick: top speeds on road and across country", () => {
+  expect(sidecarRules.road).toBeGreaterThanOrEqual(20);
+  expect(sidecarRules.field).toBeGreaterThanOrEqual(15);
+});

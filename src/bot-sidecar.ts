@@ -158,7 +158,10 @@ function steer(g: Game, p: Soldier, b: Sidecar, c: Command, goal: { at: Vec; sto
     return false;
   }
   const slowing = far < goal.stop + 12;
-  const throttle = Math.abs(off) > 1.2 ? 0.35 : slowing && b.speed > 6 ? 0 : 1;
+  // Off the throttle into a bend at speed, or while the tail is out, so the
+  // slide (src/sidecar.ts) doesn't carry him into the scenery.
+  const bend = (Math.abs(off) > 0.5 && b.speed > 7) || Math.abs(b.slip ?? 0) > 2;
+  const throttle = Math.abs(off) > 1.2 ? 0.35 : bend || (slowing && b.speed > 6) ? 0 : 1;
   c.drive = { throttle, turn: Math.max(-1, Math.min(1, off * 2.2)) };
   if (Math.abs(b.speed) > 1.2) d.slowSince = g.tick;
   else if (g.tick - d.slowSince > r.stuckTicks) {

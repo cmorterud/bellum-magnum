@@ -30,13 +30,21 @@ import { weaponProfile } from "./weapons";
 
 export const sidecarRules = {
   // Top speeds, m/s: on a road, across country, in water, in reverse.
-  road: 15,
-  field: 11,
+  road: 20,
+  field: 15,
   water: 3,
-  reverse: 4.5,
-  accel: 5,
+  reverse: 6,
+  accel: 7,
   brake: 10,
   coast: 1.8,
+  // Sideways grip, m/s² the tyres can pull the car round with (on a road,
+  // across country, in water), and how much harder they bite as it slides
+  // (per m/s of slide). A fast turn asks for more: the tail steps out and the
+  // car drifts, scrubbing off speed, like an arena buggy (Cody: "more
+  // slippery", "like Halo trial"). Slow turns stay planted.
+  grip: { road: 10, field: 8, water: 3 },
+  slideBite: 4,
+  slideScrub: 0.35,
   // Wheelbase and the steering lock, radians.
   wheelbase: 2.5,
   steer: 0.6,
@@ -127,6 +135,8 @@ export interface Sidecar extends V3 {
   seats: Partial<Record<SeatName, number>>;
   // The driver's throttle and steering, applied at the start of the next tick.
   input: { throttle: number; turn: number };
+  // Sideways speed, m/s to the right, while it slides (undefined when planted).
+  slip?: number;
   // Rising speed off the ground, m/s, while airborne (undefined on its wheels),
   // and the climb it was making along the ground the last tick.
   air?: number;
@@ -392,6 +402,7 @@ export function damageSidecar(g: Game, b: Sidecar, amount: number, actor: number
   b.state = "wreck";
   b.wreckedAt = g.tick;
   b.speed = 0;
+  b.slip = undefined;
   b.input = { throttle: 0, turn: 0 };
   const killer = g.players.find((q) => q.id === actor);
   if (killer && team !== null && team !== b.team) killer.kills++;
@@ -544,6 +555,13 @@ function fireGun(g: Game, b: Sidecar, p: Soldier) {
 
 // ---- Movement ----------------------------------------------------------------
 
+// The tyres' sideways grip where the car is.
+function gripAt(g: Game, b: Sidecar) {
+  const water = streamWater(b.x, b.z, g.map), grip = sidecarRules.grip;
+  if (water !== undefined && water - b.y > 0.15) return grip.water;
+  return onRoad(g.map, b.x, b.z) ? grip.road : grip.field;
+}
+
 function topSpeed(g: Game, b: Sidecar) {
   const water = streamWater(b.x, b.z, g.map);
   if (water !== undefined && water - b.y > 0.15) return sidecarRules.water;
@@ -575,9 +593,20 @@ function drive(g: Game, b: Sidecar) {
   b.steer += Math.max(-r.steerRate * dt, Math.min(r.steerRate * dt, want - b.steer));
   let yawRate = flying ? 0 : (b.speed * Math.tan(b.steer)) / r.wheelbase;
   yawRate = Math.max(-r.maxYawRate, Math.min(r.maxYawRate, yawRate));
-  if (Math.abs(b.speed) < 0.01 && !flying) { b.climb = 0; return; }
-  const yaw = b.yaw + yawRate * dt, fw = forwardOf(yaw);
-  const x = b.x + fw.x * b.speed * dt, z = b.z + fw.z * b.speed * dt;
+  // Sliding: the turn the tyres can't hold carries the car on sideways; grip
+  // pulls the slide back, harder the faster it goes; a slide scrubs speed.
+  // In the air it keeps the sideways way it had.
+  let slip = b.slip ?? 0;
+  if (!flying) {
+    slip -= b.speed * yawRate * dt;
+    const hold = (gripAt(g, b) + r.slideBite * Math.abs(slip)) * dt;
+    slip = Math.abs(slip) <= hold ? 0 : slip - Math.sign(slip) * hold;
+    if (slip) b.speed -= Math.sign(b.speed) * Math.min(Math.abs(b.speed), Math.abs(slip) * r.slideScrub * dt);
+  }
+  b.slip = slip ? slip : undefined;
+  if (Math.abs(b.speed) < 0.01 && !slip && !flying) { b.climb = 0; return; }
+  const yaw = b.yaw + yawRate * dt, fw = forwardOf(yaw), side = rightOf(yaw);
+  const x = b.x + (fw.x * b.speed + side.x * slip) * dt, z = b.z + (fw.z * b.speed + side.z * slip) * dt;
   const pose = sidecarPose(g.map, x, z, yaw, b.y + (flying ? 0.5 : 0));
   if ((!flying && pose.y - b.y > 0.45) || obstructed(g, b, x, z, yaw, Math.max(pose.y, flying ? b.y : pose.y))) {
     crash(g, b);
@@ -624,8 +653,9 @@ function land(g: Game, b: Sidecar, pose: { y: number; pitch: number; roll: numbe
 }
 
 function crash(g: Game, b: Sidecar) {
-  const hit = Math.abs(b.speed);
+  const hit = Math.hypot(b.speed, b.slip ?? 0);
   b.speed = -b.speed * 0.2;
+  b.slip = undefined;
   if (hit < 2) return;
   g.emit({ type: "sidecar", sidecar: b.id, team: b.team, phase: "crash", at: { x: b.x, y: b.y, z: b.z }, speed: hit });
   if (hit > sidecarRules.hurtRidersAbove)
