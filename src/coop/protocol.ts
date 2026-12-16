@@ -23,7 +23,8 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // 29: Sawmill's run vehicle is a patrol car: Command.drive.toward (drive where
 // you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
 // 30: the patrol car slides through fast turns (Sidecar.slip) and runs faster.
-export const coopProtocol = 30;
+// 31: the patrol car slides down hillsides too steep to cross and rides clear of rising ground.
+export const coopProtocol = 31;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

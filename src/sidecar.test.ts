@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Game, TestCollision, idle, type Command } from "./simulation";
 import { sawmillMap } from "./sawmill-map";
-import { board, seatAt, sidecarRules, rideOf, toWorld } from "./sidecar";
+import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld } from "./sidecar";
 import { groundHeight } from "./map";
 import { sidecarBotCommand } from "./bot-sidecar";
 
@@ -168,4 +168,45 @@ test("a fast full-lock turn slides the tail out and scrubs speed; a slow one sta
 test("the patrol car is quick: top speeds on road and across country", () => {
   expect(sidecarRules.road).toBeGreaterThanOrEqual(20);
   expect(sidecarRules.field).toBeGreaterThanOrEqual(15);
+});
+
+// The steepest hillside on the valley's flanks, and the heading along it.
+function steepSide(g: Game) {
+  let best = { x: 0, z: 0, slope: 0, yaw: 0 };
+  const h = (x: number, z: number) => groundHeight(x, z, g.map);
+  for (let x = -150; x <= 150; x += 4) for (let z = -100; z <= 100; z += 4) {
+    const gx = (h(x + 1, z) - h(x - 1, z)) / 2, gz = (h(x, z + 1) - h(x, z - 1)) / 2, slope = Math.atan(Math.hypot(gx, gz));
+    // Along the contour: forward (sin yaw, -cos yaw) at right angles to the fall line.
+    if (slope > best.slope && slope < 1.2) best = { x, z, slope, yaw: Math.atan2(gz, gx) };
+  }
+  return best;
+}
+
+test("driven across a hillside too steep to hold, the car slides down it instead of riding along on its side", () => {
+  const { g, p, bike } = valley();
+  const side = steepSide(g);
+  expect(side.slope).toBeGreaterThan(sidecarRules.slipRoll + 0.1);
+  const pose = sidecarPose(g.map, side.x, side.z, side.yaw);
+  Object.assign(bike, { x: side.x, z: side.z, yaw: side.yaw, ...pose, speed: 0 });
+  expect(Math.abs(bike.roll)).toBeGreaterThan(sidecarRules.slipRoll);
+  board(g, bike, p, "driver");
+  const startY = bike.y;
+  let leanTicks = 0;
+  // Stopped across it, brakes on: it still goes down sideways.
+  for (let i = 0; i < 120; i++) { step(g, { drive: { throttle: 0, turn: 0 } }); if (Math.abs(bike.roll) > sidecarRules.slipRoll + 0.15) leanTicks++; }
+  expect(bike.y).toBeLessThan(startY - 1);
+  expect(leanTicks).toBeLessThan(45);
+});
+
+test("on any ground the body sits clear of the turf between and beyond the wheels", () => {
+  const { g } = valley();
+  const r = sidecarRules;
+  for (let x = -140; x <= 140; x += 7) for (let z = -90; z <= 90; z += 9) for (const yaw of [0, 1.1, 2.3]) {
+    const pose = sidecarPose(g.map, x, z, yaw);
+    for (const [f, s] of [[r.front, 0], [-r.back, 0], [r.front, r.right], [-r.back, -r.left], [0, r.right], [0, -r.left]]) {
+      const at = toWorld({ x, z, yaw }, f, s);
+      const plane = pose.y + f * Math.tan(pose.pitch) + s * Math.tan(pose.roll);
+      expect(groundHeight(at.x, at.z, g.map) - plane, `${x},${z},${yaw}`).toBeLessThan(r.clearance + 0.05);
+    }
+  }
 });
