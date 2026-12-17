@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
-import { Game, TestCollision, idle, pathfind } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import {
   groundHeight,
   baseGroundHeight,

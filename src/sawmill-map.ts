@@ -1,4 +1,5 @@
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";

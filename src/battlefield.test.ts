@@ -8,14 +8,15 @@ import {
   intactBoard,
   type SoundCue,
 } from "./battlefield";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { industrialMap } from "./map";
-import { grenadeExplosionProfile } from "./destruction";
-import { artilleryExplosionProfile } from "./destruction";
+import { industrialMap, groundHeight } from "./map";
+import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { verdunMap } from "./verdun-map";
-import { groundHeight } from "./map";
 import { distantFlashes } from "./backdrop";
 import { weaponProfile } from "./weapons";
 function scene(trench = true) {

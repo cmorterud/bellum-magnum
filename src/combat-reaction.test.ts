@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
-import { Game, TestCollision, idle, botCommand } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { industrialMap, walkSegment, dist } from "./map";
 import { reactToThreat, reactionCoverCommand, braceCommand, combatReactionPose } from "./combat-reaction";
 import { suppressNearMiss } from "./suppression";

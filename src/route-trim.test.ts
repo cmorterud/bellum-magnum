@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
 import { walkWork } from "./map";
-import { Game, TestCollision, firingPosition, pathfind, prepareNavigation, routeTrimReach } from "./simulation";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { TestCollision } from "./collision-world";
+import { pathfind, routeTrimReach, prepareNavigation } from "./navigation";
 import { teamSpawn } from "./offensive";
 
 const mode = (map: string, id: string) => battleModes(battlefields.find((m) => m.id === map)!).find((m) => m.id === id)!.map;

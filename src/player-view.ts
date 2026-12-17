@@ -3,7 +3,8 @@ import { weaponDesign } from "./weapon-design";
 import { scoped } from "./loadouts";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
-import type { Soldier, V3 } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import type { WeaponKind } from "./weapons";
 
 export const scopeFov = 2 * Math.atan(Math.tan(70 * Math.PI / 360) / 4) * 180 / Math.PI;

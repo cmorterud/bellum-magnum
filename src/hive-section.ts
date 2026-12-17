@@ -13,9 +13,10 @@
 // the flag stands. An earlier version re-read it every plan: an order lasted
 // 14 s on average and one flanker in ten came within 10 m of the point
 // (2026-12-12), so nothing was ever flanked.
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 import { believedStrength, type Mission } from "./hive-command";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 import type { Squad } from "./squads";
 
 export const sectionRules = {

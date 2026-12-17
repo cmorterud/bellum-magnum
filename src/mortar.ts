@@ -5,9 +5,12 @@
 // blooms when the tube is moved or fired and settles while it is still.
 import { angleDelta } from "./awareness";
 import { emplacementRules, gunAim, type Emplacement } from "./emplacements";
-import { dist, groundHeight, type Vec } from "./map";
+import { dist, groundHeight } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { mortarExplosionProfile, mortarRules } from "./mortar-stats";
-import type { Command, Game, Soldier, Team, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import { spawnLineDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
 

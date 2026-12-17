@@ -1,7 +1,8 @@
 // Tanks on the HUD and in the briefing: strings only (src/tanks.ts).
 import { factionFor, factions } from "./loadouts";
 import type { MapDefinition } from "./map";
-import type { Event, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event, Soldier } from "./sim-types";
 import { angleDelta } from "./awareness";
 import { cannonBears, crewTank, machineGunMounts, nearbyTank, supportsTanks, tankGun, tankLabel, tankModelFor, tankRules, type Tank } from "./tanks";
 

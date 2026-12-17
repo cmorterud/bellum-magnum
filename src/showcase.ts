@@ -7,7 +7,9 @@
 // renderer stops drawing), and it hands its soldiers to the match deployed
 // from it, so Begin is no slower than without it.
 import { groundHeight, playArea, type MapDefinition } from "./map";
-import { botCommand, type Event, type Game } from "./simulation";
+import type { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import type { Event } from "./sim-types";
 import type { Renderer } from "./rendering";
 import type { BattlefieldFeedback } from "./battlefield";
 import { ShowcaseDirector, type ShowcaseScene, type V3 } from "./showcase-director";

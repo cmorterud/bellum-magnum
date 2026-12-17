@@ -1,5 +1,6 @@
 import type { BackdropBox } from "./backdrop";
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Gallipoli out of graybox (polish E5 PR 1): holly-oak scrub in a few
 // shapes, dugouts terraced into the gully sides with blanket doors, sandbag

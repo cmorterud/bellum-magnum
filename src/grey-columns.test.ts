@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { villageOffensiveMap } from "./village-map";
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { prepareNavigation } from "./navigation";
+import { idle } from "./command";
 import { columnRules } from "./grey-columns";
 
 it("Mons: at the whistle the German attack marches in close-order columns, then shakes out", { timeout: 240_000 }, () => {

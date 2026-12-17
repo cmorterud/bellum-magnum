@@ -4,13 +4,12 @@ import { terrainGeometry } from "./terrain-geometry";
 import { describe, it, expect } from "vitest";
 import {
   Game,
-  TestCollision,
-  idle,
-  botCommand,
-  rifleHeight,
-  type CollisionWorld,
-  type Projectile,
 } from "./simulation";
+import { rifleHeight } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { CollisionWorld, Projectile } from "./sim-types";
+import { idle } from "./command";
 import { CrouchToggle, canStand, eyeHeightOf, cameraHeightOf } from "./crouch";
 import { industrialMap, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.

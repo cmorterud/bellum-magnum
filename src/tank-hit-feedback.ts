@@ -2,7 +2,8 @@
 // a damage marker and the hull it took when the round went through (the
 // anti-tank kit), or a "no penetration" marker when it only rang off the
 // plate. Strings only; main.ts draws them.
-import type { Event, Game } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event } from "./sim-types";
 import { tankRules } from "./tanks";
 
 export type TankHit = { kind: "pierced" | "knockedOut" | "ricochet"; text: string };

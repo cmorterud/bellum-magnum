@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { prepareNavigation } from "./navigation";
+import { idle } from "./command";
 import { supportsTanks, tankRules } from "./tanks";
 
 // Shared by src/tank-progress-*.test.ts. Seeded all-bot battles on every

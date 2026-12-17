@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { industrialMap, type MapDefinition } from "./map";
-import { Game, TestCollision, idle, timberPassage, timberPassDamage, type Projectile } from "./simulation";
+import { Game } from "./simulation";
+import { timberPassage, timberPassDamage } from "./combat-rules";
+import { TestCollision } from "./collision-world";
+import type { Projectile } from "./sim-types";
+import { idle } from "./command";
 import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, artillerySplash, damageVegetation, furnitureRoundDamage, splashFloor } from "./destruction";
 import { buildKitHouse } from "./house-kit";
 import { narrowTownhouse } from "./house-kit-plans";

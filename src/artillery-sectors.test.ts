@@ -7,7 +7,9 @@ import {
   requestArtillery,
   artilleryThreat,
 } from "./artillery";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { dist } from "./map";

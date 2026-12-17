@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
 import { groundHeight, playArea, type MapDefinition } from "./map";
-import { Game, TestCollision, botCommand, prepareNavigation, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { prepareNavigation } from "./navigation";
+import type { Event } from "./sim-types";
 import { ShowcaseDirector, type ShowcaseScene } from "./showcase-director";
 import { LandingShowcase } from "./showcase";
 

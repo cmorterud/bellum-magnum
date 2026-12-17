@@ -1,7 +1,7 @@
 import { coastDistance, groundHeight, hillHeight, playArea, type MapDefinition } from "./map";
 import type { FortRect } from "./fort-vaux-map";
 import { hullRadius } from "./zeppelin-map";
-import type { Team } from "./simulation";
+import type { Team } from "./sim-types";
 import { shownTeam } from "./team-colors";
 
 // Sample real, excavated terrain only when its revision changes. No actor data.

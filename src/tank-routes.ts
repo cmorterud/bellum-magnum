@@ -4,7 +4,7 @@
 // one node to the next is open when the hull fits, facing along the step, at
 // the step's middle and at its end (src/tanks.ts tankFits). Checks are cached
 // for a while and spread over ticks, so planning stays cheap.
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 
 export const routeRules = {
   // Metres between grid nodes.

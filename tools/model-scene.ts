@@ -2,7 +2,8 @@
 // This does not submit a frame or measure browser/GPU performance.
 import * as pc from 'playcanvas';
 import {Renderer} from '../src/rendering';
-import {Game,TestCollision} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { TestCollision } from "../src/collision-world";
 import {verdunMap} from '../src/verdun-map';
 const serviceRifles={french:'Berthier Mle 1916',german:'Gewehr 98',british:'SMLE Mk III',anzac:'SMLE Mk III',ottoman:'Mauser 1903'} as const;
 export function modelScene(faction:keyof typeof serviceRifles='french',id=0) {

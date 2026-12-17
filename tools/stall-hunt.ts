@@ -13,7 +13,11 @@ import { battlefields, battleModes } from "../src/battlefields";
 import { coopTeamSize } from "../src/coop/protocol";
 import { coopNavigationChecks, coopNavigationSteps } from "../src/coop/room";
 import { HitHistory } from "../src/lag-compensation";
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import { supportsRain } from "../src/weather";
 import { supportsTanks, warmTankRoutes } from "../src/tanks";
 

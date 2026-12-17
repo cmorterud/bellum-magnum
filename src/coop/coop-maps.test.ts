@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, idle, type Event } from "../simulation";
+import { Game } from "../simulation";
+import { TestCollision } from "../collision-world";
+import type { Event } from "../sim-types";
+import { idle } from "../command";
 import { applyCoopDestruction, applyCoopSnapshot } from "./client";
 import { allCopies, coopMapIds, coopMapNames, coopSeats, coopSetup, coopTeamSize, encodeState, readChange, readClientMessage, ReceivedCopies, wireEvents, wireSnapshot } from "./protocol";
 import { battlefields } from "../battlefields";

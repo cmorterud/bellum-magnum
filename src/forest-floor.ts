@@ -1,4 +1,5 @@
-import { baseGroundHeight, groundHeight, type MapDefinition, type Vec } from "./map";
+import { baseGroundHeight, groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { forestVariant, type ForestShape } from "./forest-geometry";
 
 export type ForestFloorProp = Vec & { y: number; yaw: number; shape: ForestShape; scale: [number,number,number]; radius: number; tint: string };

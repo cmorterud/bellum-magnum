@@ -10,7 +10,9 @@ import { mountedGun } from "./emplacements";
 import { factionFor, factions } from "./loadouts";
 import { climbFor, isNest, perchGoal } from "./map-armoury";
 import { dist } from "./map";
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { botHoldsFire } from "./weapon-heat";
 
 export const botNestRules = {

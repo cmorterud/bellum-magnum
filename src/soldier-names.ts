@@ -1,5 +1,6 @@
 import { factionFor } from "./loadouts";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 export const british = {
   initials: "AEJTWCRH",

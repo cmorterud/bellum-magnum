@@ -1,5 +1,7 @@
 import { battlePerformance } from "./battle-performance";
-import type { Command, Event, Game } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event } from "./sim-types";
+import type { Command } from "./command";
 
 // Keep a fixed deadline so render timing jitter does not lower the capture rate.
 export class CaptureCadence {

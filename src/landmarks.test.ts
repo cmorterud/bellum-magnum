@@ -8,7 +8,9 @@ import {
   industrialMap,
   type MapDefinition,
 } from "./map";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import {
   grenadeExplosionProfile,
   artilleryExplosionProfile,

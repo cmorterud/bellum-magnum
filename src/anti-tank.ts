@@ -7,9 +7,13 @@
 // (src/weapon-stats.ts armour). Bots carrying the kit (src/loadouts.ts
 // antiTankSlots) turn their rifle on an enemy tank they can see.
 import { angleDelta, semiAutoIntent, turnToward } from "./awareness";
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
-import { botAimOffset, type Command, type Game, type Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import { botAimOffset } from "./bot-aim";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { tankRules, type Tank } from "./tanks";
 
 export const antiTankRules = {

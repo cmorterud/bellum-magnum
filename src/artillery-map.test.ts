@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ArtilleryMap } from "./artillery-map";
 import { headlandMap } from "./headland-map";
 import { villageMap } from "./village-map";
-import {Game,TestCollision} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
 import {industrialMap} from "./map";
 vi.mock(import("./tactical-terrain"), async (importOriginal) => ({
   ...await importOriginal(),

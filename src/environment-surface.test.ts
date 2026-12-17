@@ -12,7 +12,8 @@ import { villageMap } from "./village-map";
 import { groundHeight, terrainCut, industrialMap } from "./map";
 import { terrainGeometry } from "./terrain-geometry";
 import { artilleryExplosionProfile } from "./destruction";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world.js";
 import { Renderer } from "./rendering";
 
 it("makes deterministic detailed earth with bounded roughness and unit normals", () => {

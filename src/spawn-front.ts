@@ -1,8 +1,10 @@
-import { beyondPlayArea, blocked, coastDistance, dist, inWire, offLand, playArea, walkSegment, type MapDefinition, type TrenchLine, type Vec } from "./map";
+import { beyondPlayArea, blocked, coastDistance, dist, inWire, offLand, playArea, walkSegment, type MapDefinition, type TrenchLine } from "./map";
+import type { Vec } from "./engine/vec";
 import { dominationRules } from "./domination";
 import { teamSpawn } from "./offensive";
-import { pathfind, routesJoin, type Game, type Soldier, type Team } from "./simulation";
-
+import type { Game } from "./simulation";
+import { pathfind, routesJoin } from "./navigation";
+import type { Soldier, Team } from "./sim-types";
 // Spawning along the front. On the open battlefields a side does not appear in
 // one clump around its spawn point: it deploys in a line across the whole
 // length of its front, at the spawn's distance from the enemy, so a match

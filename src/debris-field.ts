@@ -7,7 +7,7 @@
 // away, so fought-over ground shows it. When the pool is full, the oldest
 // litter gives way first, then the oldest piece still in the air.
 import { advanceDebris, debrisPiece, debrisRadius, maxDebris, type Debris, type DebrisKind } from "./environment-effects";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export const debrisRules = {
   pieces: maxDebris,

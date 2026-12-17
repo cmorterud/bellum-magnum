@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, botCommand, idle, type Event, type Soldier, type Team } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event, Soldier, Team } from "./sim-types";
+import { idle } from "./command";
 import { finalPhase, finalPhaseTicks, lowThreshold, reinforcementRules } from "./reinforcements";
 import {
   ReinforcementNotices,

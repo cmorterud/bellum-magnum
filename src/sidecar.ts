@@ -22,9 +22,13 @@
 import { carriedFlag } from "./ctf";
 import type { ExplosionProfile } from "./destruction";
 import { factionFor, factions } from "./loadouts";
-import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition, type Vec } from "./map";
+import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import type { DamageDetails } from "./combat-history";
-import { idle, projectileRange, type Command, type Game, type Projectile, type Soldier, type Team, type V3 } from "./simulation";
+import type { Game } from "./simulation";
+import { projectileRange } from "./combat-rules";
+import type { Projectile, Soldier, Team } from "./sim-types";
+import { idle, type Command } from "./command";
 import { streamWater } from "./streams";
 import { weaponProfile } from "./weapons";
 

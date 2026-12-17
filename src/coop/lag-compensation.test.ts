@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
 import { maxRewindTicks, rewindTicks } from "../lag-compensation";
 import { periscopeEye } from "../periscope";
-import { idle, type Event, type V3 } from "../simulation";
+import type { Event } from "../sim-types";
+import { idle } from "../command";
+import type { V3 } from "../engine/vec";
 import { loadCoopMap } from "./maps";
 import { coopSetup, readClientMessage } from "./protocol";
 import { CoopRoom } from "./room";

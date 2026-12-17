@@ -1,7 +1,10 @@
 import { targetRules } from "./hive-soldier";
 import { trenchMap } from "./trench-map";
 import { it, expect } from "vitest";
-import { Game, TestCollision, idle, botCommand } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { industrialMap } from "./map";
 import { freshAwareness } from "./awareness";
 function scene(settings = {}) {

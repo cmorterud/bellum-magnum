@@ -7,7 +7,7 @@
 // tests can check them without an AudioContext.
 import { tankRules, type Tank } from "./tanks";
 import { trackPitch } from "./tank-geometry";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export interface EngineVoice {
   // Firing beat in Hz, gain 0..1, clank rate in Hz, clatter brightness.

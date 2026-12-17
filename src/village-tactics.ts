@@ -7,9 +7,9 @@ import {
   walkSegment,
   navigationStep,
   walkWork,
-  type Vec,
   type MapDefinition,
 } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { dominationRules, flagContains } from "./domination";
 import { angleDelta, turnToward } from "./awareness";
 import { buildingUnsafe, heldInOverwatch, squadAnchor, squadContact, squadFeatures, squadOf } from "./squads";
@@ -17,8 +17,10 @@ import { storming } from "./hive-storm";
 import { hiveSoldier, postRules } from "./hive-soldier";
 import { villageRoad } from "./ground-surface";
 import { botSmokeAvailable, smokeRules } from "./smoke";
-import type { Command, Game, Soldier, V3 } from "./simulation";
-import { senses } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
+import { senses } from "./bot-aim";
 import { searchWork } from "./navigation-search";
 import { battlePerformance } from "./battle-performance";
 

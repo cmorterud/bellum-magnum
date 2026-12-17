@@ -11,7 +11,8 @@
 // of each edge it crosses (so it goes through a parapet's gap, not over it),
 // and the spot. No climb (a sheer wall, a roof with no stairs) gives null:
 // bots leave that spot to players.
-import { groundHeight, standable, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, standable, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 export const roofClimbRules = {
   // The most one step may rise or drop (Sawmill's risers are 0.22 m or less).

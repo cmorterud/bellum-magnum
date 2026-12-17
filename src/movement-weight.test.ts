@@ -2,7 +2,7 @@ import {test,expect} from 'vitest';
 import {movementWeight,advanceMovementWeight,spring} from './movement-weight';
 import {modelScene} from '../tools/model-scene';
 import {industrialMap} from './map';
-import {idle} from './simulation';
+import { idle } from "./command";
 
 test('critically damped stance has a gentle start, no overshoot and frame-rate-independent settling',()=>{
  const ends:number[]=[];

@@ -10,7 +10,11 @@
 // tools/match-analytics-batch.mjs runs many of these in parallel.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
 import { dominationRules } from "../src/domination";
 import { dist, groundHeight } from "../src/map";

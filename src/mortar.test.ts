@@ -6,7 +6,9 @@ import { industrialMap, type MapDefinition } from "./map";
 import { flightTicks, mortarAim, mortarMap, mortarSpread, splashReport, tubeElevation } from "./mortar";
 import { mortarExplosionProfile, mortarFor, mortarRules } from "./mortar-stats";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
-import { Game, TestCollision, idle, type Command } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle, type Command } from "./command";
 
 function field(id: MapDefinition["id"] = "village", yaw = 0) {
   const map: MapDefinition = { ...industrialMap, id, boxes: [], ...(id === "fort-vaux" ? { artillery: false as const } : {}) };

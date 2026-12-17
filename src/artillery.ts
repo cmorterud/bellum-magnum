@@ -5,17 +5,15 @@ import { smokeBlocks } from "./smoke";
 import { spawnLineDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
 import { deadGround, shellProfileFor } from "./naval-gunfire";
-import { hillHeight, beyondPlayArea, blocked, dist, groundHeight, playArea, walkSegment, walkWork, type MapDefinition, type Vec } from "./map";
-import {
-  idle,
-  pathfind,
-  safeBotDestination,
-  type Game,
-  type Soldier,
-  type Team,
-  type V3,
-  type Command,
+import { hillHeight, beyondPlayArea, blocked, dist, groundHeight, playArea, walkSegment, walkWork, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type {
+  Game,
 } from "./simulation";
+import { safeBotDestination } from "./bot-aim";
+import { pathfind } from "./navigation";
+import type { Soldier, Team } from "./sim-types";
+import { idle, type Command } from "./command";
 import {
   artilleryExplosionProfile,
   ambientArtilleryExplosionProfile,

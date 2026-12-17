@@ -8,11 +8,13 @@ import { hillHeight,
   dist,
   mantleLanding,
   walkSegment,
-  type Vec,
 } from "./map";
+import type { Vec } from "./engine/vec";
 import { artilleryRules, artilleryThreat, barrageOffsets, type FireMission } from "./artillery";
 import { botSmokeAvailable, smokeDensity } from "./smoke";
-import type { Game, Soldier, Team, Command } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 export interface Assault {
   id: number;
   team: Team;

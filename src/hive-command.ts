@@ -18,10 +18,12 @@
 // reads its mission. For now a mission reaches the soldiers through the
 // levers squads already have: the squad's flag, the reserve, and the massed
 // assault that waits short of the flag until enough have gathered.
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 import { objectiveOpen } from "./offensive";
 import { beliefWeight, type SidePicture } from "./hive-picture";
-import type { Game, Soldier, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 import type { Squad } from "./squads";
 import { flankUnderWay, leadSection } from "./hive-section";
 import { planStorm, type Storm } from "./hive-storm";

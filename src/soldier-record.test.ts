@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { battlefields } from "./battlefields";
 import { CombatFeedback } from "./combat-feedback";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import {

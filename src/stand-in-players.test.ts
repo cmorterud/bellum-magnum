@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { dist, industrialMap, playArea } from "./map";
-import { Game, TestCollision, idle, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 import { standInKinds, standInPlayers, standInRules, type StandInKind } from "./stand-in-players";
 
 // The stand-in takes the player's seat; every other soldier stands idle, so

@@ -1,6 +1,6 @@
 // CPU-only rig/buffer audit; does not submit frames or measure GPU performance.
 import {modelScene} from './model-scene';
-import {idle} from '../src/simulation';
+import { idle } from "../src/command";
 import {groundHeight} from '../src/map';
 const {r,p,destroy}=modelScene('french');
 try{

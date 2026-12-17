@@ -3,7 +3,7 @@ import { battlefieldProps } from "./battlefield-dressing";
 import { treeHasCrown, foliageBlocks, foliageEntry, vegetationFor } from "./vegetation";
 import { blocked, groundHeight, industrialMap, type Box } from "./map";
 import { runtimeMap } from "./destruction";
-import { TestCollision } from "./simulation";
+import { TestCollision } from "./collision-world";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 

@@ -9,7 +9,7 @@
 import { shellDrop } from "./artillery";
 import { shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { mortarStats } from "./mortar-stats";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export type ShellSound =
   | "field"

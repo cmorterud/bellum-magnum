@@ -1,7 +1,8 @@
 import { coastalRules } from "./coastal-scenery";
 import { inFortRect } from "./fort-vaux-map";
 import { fieldChurn, trenchChurn } from "./ground-surface";
-import { groundHeight, trenchGround, type MapDefinition, type Vec } from "./map";
+import { groundHeight, trenchGround, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { craterPonds } from "./no-mans-land";
 import { streamWater } from "./streams";
 import { onDuckboard, rainPace, waterDepth, weatherRules } from "./weather";

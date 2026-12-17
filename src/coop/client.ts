@@ -2,10 +2,12 @@ import { replayDestruction, type DestructionChange } from "../destruction";
 import type { Loadout } from "../loadouts";
 import { gunAim, mountedGun, type Emplacement } from "../emplacements";
 import { fieldGunSeat, layFieldGun } from "../field-guns";
-import { mantleLook, type Command, type Game, type Soldier } from "../simulation";
+import type { Game } from "../simulation";
+import { mantleLook } from "../movement";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
 import { coopMapRevision, coopProtocol, coopTickRate, reconnectMs, type CoopSetup, type RoundInput, type Presence, type RoomMessage,
-  type Seat, type Snapshot } from "./protocol";
-import { ReceivedCopies, readChange, readDrop } from "./protocol";
+  type Seat, type Snapshot, ReceivedCopies, readChange, readDrop } from "./protocol";
 import type { MapDefinition } from "../map";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";

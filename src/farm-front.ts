@@ -1,4 +1,5 @@
-import {groundHeight,dist,playArea,type MapDefinition,type Box,type Depression,type Vec} from "./map";
+import {groundHeight,dist,playArea,type MapDefinition,type Box,type Depression} from "./map";
+import type { Vec } from "./engine/vec";
 import {layoutOf} from "./ypres-layout";
 
 export interface FarmFront {

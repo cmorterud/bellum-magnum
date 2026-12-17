@@ -1,10 +1,13 @@
-import {Game,TestCollision,idle,pathfind} from "./simulation";
-import {industrialMap} from "./map";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
+import {industrialMap, dist } from "./map";
 import {artilleryExplosionProfile} from "./destruction";
 import {battlePerformance} from "./battle-performance";
 import {test,expect} from "vitest";
 import {NavigationEdges} from "./navigation-edges";
-import {dist,type Vec} from "./map";
+import type { Vec } from "./engine/vec";
 // Independent full rebuild with the original bucket/order rules.
 function rebuild(nodes:Vec[],step:number,walk:(a:Vec,b:Vec)=>boolean){
  const buckets=new Map<string,number[]>();nodes.forEach((p,i)=>{const k=`${Math.floor(p.x/step)},${Math.floor(p.z/step)}`;buckets.set(k,[...(buckets.get(k)??[]),i]);});

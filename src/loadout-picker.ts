@@ -7,7 +7,7 @@
 import "./loadout-picker.css";
 import { emplacedGunName, equipLoadout, factionFor, factions, kitFor, type FactionId, type Kit, type Loadout } from "./loadouts";
 import type { MapDefinition } from "./map";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { weaponProfile, equippedStats, type WeaponKind } from "./weapons";
 import { roleLabels, soldierHealth, tankHits, weaponStats, weaponTicksPerSecond, type WeaponStats } from "./weapon-stats";
 import { mortarFor, mortarRules, mortarExplosionProfile } from "./mortar-stats";

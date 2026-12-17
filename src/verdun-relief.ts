@@ -1,4 +1,5 @@
-import { groundHeight, dist, type MapDefinition, type TerrainElevation, type Vec } from "./map";
+import { groundHeight, dist, type MapDefinition, type TerrainElevation } from "./map";
+import type { Vec } from "./engine/vec";
 import type { BackdropBox } from "./backdrop";
 import type { TrackSegment } from "./ypres-dressing";
 

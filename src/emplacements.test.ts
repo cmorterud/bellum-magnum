@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 import { emplacementRules, emplacementView, mountedGun, placementFor } from "./emplacements";
 import { grenadeExplosionProfile } from "./destruction";
 import { industrialMap, type MapDefinition } from "./map";
-import { Game, TestCollision, idle, type Command } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle, type Command } from "./command";
 import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats } from "./weapon-stats";
 
 function field(blocked = false, id: MapDefinition["id"] = "village") {

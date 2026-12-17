@@ -6,7 +6,11 @@
 // they flattened first?".
 //   npx esbuild tools/house-use-audit.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/house-use-audit.mjs
 //   node playtest-artifacts/house-use-audit.mjs [map] [mode] [seed] [teamSize]
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
 import { supportsTanks } from "../src/tanks";
 import type { Box } from "../src/map";

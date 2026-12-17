@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
 import { rememberTarget, scoredTarget, targetCost, targetRules } from "./hive-soldier";
-import { Game, TestCollision, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
 
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 // One blue soldier at the origin and red soldiers placed round him.

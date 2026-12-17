@@ -1,4 +1,4 @@
-import type { Difficulty } from "../simulation";
+import type { Difficulty } from "../sim-types";
 // Open co-op squads: anyone on the live site can raise a squad, which is a
 // room with a fresh random name, and bring friends in with its invite link.
 // The name is the only key, so it is long enough that nobody guesses one
@@ -7,7 +7,7 @@ import type { Difficulty } from "../simulation";
 export const squadRoomPattern = /^sq-[a-km-np-z2-9]{12}$/;
 /** A squad's name as players read it to each other: "sq-abcdefghjkmn" is ABCD-EFGH-JKMN. */
 export const squadCode = (room: string) => squadRoomPattern.test(room) ? room.slice(3).toUpperCase().match(/.{4}/g)!.join("-") : undefined;
-// The bot difficulties (src/simulation.ts difficulties), listed here so this file stays light.
+// The bot difficulties (src/sim-types.ts difficulties), listed here so this file stays light.
 const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
 export const difficultyNames: Record<Difficulty, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
 export const difficultyHints: Record<Difficulty, string> = { recruit: "slower, looser, fewer grenades", regular: "", veteran: "quicker, sharper, more grenades" };

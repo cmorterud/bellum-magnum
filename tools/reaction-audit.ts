@@ -1,6 +1,10 @@
 // CPU-only seeded battle audit: continued fighting and bounded reaction states.
 // This is simulation evidence, not a browser/GPU performance measurement.
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from '../src/simulation';
+import { Game } from '../src/simulation';
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import {battlePerformance} from '../src/battle-performance';
 import { verdunMap } from '../src/verdun-map';
 const seconds=Number(process.argv[2] ?? 120),seed=Number(process.argv[3] ?? 12345);

@@ -1,7 +1,7 @@
 import { finish, type Work } from "./sliced-work";
 import { lookNoise } from "./battlefield-look";
 import { craterMarkRules } from "./crater-marks";
-import { cloudShadowGLSL } from "./cloud-layer";
+import { cloudShadowGLSL } from "./cloud-shadow";
 
 const fract = (n: number) => n - Math.floor(n);
 const hash = (x: number, y: number, p: number) =>

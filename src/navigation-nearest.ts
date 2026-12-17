@@ -1,4 +1,4 @@
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 
 type Candidate = { i: number; d: number };
 // Large node sets are bucketed into square cells once, so a query visits only

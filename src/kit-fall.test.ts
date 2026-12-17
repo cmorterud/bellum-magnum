@@ -1,7 +1,10 @@
 import { expect, it } from "vitest";
 import * as pc from "playcanvas";
 import { industrialMap, type Box, type MapDefinition } from "./map";
-import { Game, TestCollision, idle, collapseDamage } from "./simulation";
+import { Game } from "./simulation";
+import { collapseDamage } from "./combat-rules";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 import { buildKitHouse } from "./house-kit";
 import { tenement } from "./house-kit-plans";

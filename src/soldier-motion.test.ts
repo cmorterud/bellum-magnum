@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
 import { deathFall, deathFallRules, throwBody } from "./soldier-presentation";
-import { idle } from "./simulation";
+import { idle } from "./command";
 
 test("a human throw winds the body up with the grenade in hand, then comes through; bots start cocked", () => {
   const { p, destroy } = modelScene("german");

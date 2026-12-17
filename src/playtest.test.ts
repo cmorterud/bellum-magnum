@@ -1,5 +1,8 @@
 import { it, expect } from "vitest";
-import { Game, TestCollision, idle, botCommand } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { CaptureCadence, PlaytestLog } from "./playtest";
 
 it("records isolated commands, timestamped snapshots and correct frame statistics", () => {

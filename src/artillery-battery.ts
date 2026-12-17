@@ -17,9 +17,10 @@ import { verdunBackdropScenery, verdunDeadZoneTrees } from "./verdun-backdrop";
 import { gasShellOffsets, gasShellTarget, gasStrikeRules } from "./gas";
 import { upcomingBarrageShells } from "./zero-hour";
 import { upcomingOpeningShells } from "./opening-shelling";
-import { groundHeight, playArea, type MapDefinition, type Vec } from "./map";
-import type { Game, Team, V3 } from "./simulation";
-
+import { groundHeight, playArea, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 export const batteryRules = {
   guns: 4,
   // Metres between guns along the battery's line.

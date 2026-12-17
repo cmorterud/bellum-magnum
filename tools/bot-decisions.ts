@@ -5,7 +5,12 @@
 //   node /tmp/bot-decisions.mjs <map> <mode> <seconds> [seed] [--bots 3,40] [--every 30] [--level regular]
 import { battlefields, battleModes } from "../src/battlefields";
 import { BotDecisionLog, botCard, flagMissions } from "../src/bot-debug";
-import { Game, TestCollision, botCommand, idle, prepareNavigation, type Difficulty } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import type { Difficulty } from "../src/sim-types";
+import { idle } from "../src/command";
 import { supportsTanks } from "../src/tanks";
 
 const flag = (name: string) => {

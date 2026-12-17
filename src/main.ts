@@ -12,12 +12,11 @@ import { emplacementRules, emplacementWeapon, gunAim, kitOwns, mountedGun, nearb
 import { applyCoopDestruction, applyCoopSnapshot, CoopClient } from "./coop/client";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
-import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
+import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing, squadCode } from "./coop/squads";
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
 import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, seatSide, seatSides, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
 import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
-import { squadCode } from "./coop/squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
 import { CoopVoices } from "./coop/salute";
@@ -47,7 +46,8 @@ import {markTrainingDone,shownHints,trainingDone} from "./onboarding";
 import {bestSplits,medalFor,recordTrialTime} from "./training-trial";
 import {onlineBoardHTML,trialResultHTML} from "./training-debrief";
 import {LeaderboardClient,cleanName,leaderboardPlayer,trainingCourseRevision,type BoardReply} from "./training-leaderboard";
-import { captureSpeed, prepareNavigation, prepareNavigationWork } from "./simulation";
+import { captureSpeed, resolveTeamSize } from "./combat-rules";
+import { prepareNavigationWork, prepareNavigation } from "./navigation";
 import { runSliced, WorkCancelled } from "./sliced-work";
 import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { battlePerformance } from "./battle-performance";
@@ -99,18 +99,13 @@ import { flagContains } from "./domination";
 import { Renderer } from "./rendering";
 import {
   Game,
-  TestCollision,
-  idle,
-  botCommand,
-  resolveTeamSize,
-  botSettingsFor,
-  difficulties,
-  type Command,
-  type Difficulty,
-  type Event,
-  type Soldier,
-  mantleLook,
 } from "./simulation";
+import { botSettingsFor } from "./bot-settings";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { mantleLook } from "./movement";
+import { difficulties, type Event, type Difficulty, type Soldier } from "./sim-types";
+import { idle, type Command } from "./command";
 import { calloutText } from "./squads";
 import { chargePromptReady, whistleNotice, whistleReadyIn } from "./charge";
 import { meleeReach, meleeReady, meleeRules } from "./melee";

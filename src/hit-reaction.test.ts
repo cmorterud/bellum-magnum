@@ -1,6 +1,8 @@
 import {test,expect} from 'vitest';
 import {flinchTicks,hitFlinch,markPlacement,recordHit,woundedPosture,woundRules,type HitRecord} from './hit-reaction';
-import {Game,TestCollision,idle} from './simulation';
+import {Game} from './simulation';
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import {industrialMap,groundHeight} from './map';
 import {artilleryExplosionProfile} from './destruction';
 import {modelScene} from '../tools/model-scene';

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Game, botCommand, idle, defaultBotSettings } from "./simulation";
+import { Game } from "./simulation";
+import { defaultBotSettings } from "./bot-settings";
+import { botCommand } from "./bot-brain";
+import { idle } from "./command";
 import { industrialMap } from "./map";
 import { trenchMap } from "./trench-map";
 import { PlaytestLog } from "./playtest";

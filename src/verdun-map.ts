@@ -1,4 +1,5 @@
-import { groundHeight, hillHeight, type MapDefinition, type Vec, type Box, type WireSegment } from "./map";
+import { groundHeight, hillHeight, type MapDefinition, type Box, type WireSegment } from "./map";
+import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
 import { finish } from "./sliced-work";

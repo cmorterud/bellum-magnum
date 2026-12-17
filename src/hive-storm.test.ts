@@ -4,7 +4,9 @@ import { commandHive } from "./hive-command";
 import { reportSighting } from "./hive-picture";
 import { stormPoint, stormRules, storming } from "./hive-storm";
 import { dist } from "./map";
-import { Game, TestCollision, type Team } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Team } from "./sim-types";
 
 // Nimy (Village) attack and defend: the attacker holds every flag of the
 // first phase but one, which the defence keeps with six men believed on it.

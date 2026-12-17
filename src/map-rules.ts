@@ -6,11 +6,12 @@
 // graph, which takes a while to build on a big map, so they are separate
 // (routeChecks) and the page runs them after the graph is ready.
 import { ctfLayout } from "./ctf";
-import { beyondPlayArea, canalDepthInto, coastDistance, groundHeight, playArea, topSurface, type Box, type MapDefinition, type Vec } from "./map";
+import { beyondPlayArea, canalDepthInto, coastDistance, groundHeight, playArea, topSurface, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { outOfReach } from "./map-armoury";
 import { editorItems, type EditorItem } from "./map-editor-model";
 import type { ModePatch } from "./map-layout-patch";
-import { routesJoin } from "./simulation";
+import { routesJoin } from "./navigation";
 
 export type RuleLevel = "ok" | "warn" | "error";
 export interface RuleResult {

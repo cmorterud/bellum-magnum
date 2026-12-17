@@ -1,6 +1,6 @@
 import { freshAwareness } from "../awareness";
-import { idle, type Command, type Soldier } from "../simulation";
-
+import type { Soldier } from "../sim-types";
+import { idle, type Command } from "../command";
 type PoseCommand = Partial<Pick<Command, "aim" | "fire" | "sprint" | "firstPerson">>;
 type TransientPose = Pick<Soldier, "melee" | "mantle" | "hop" | "fall" | "combatReaction" |
   "throwAction" | "throwUntil" | "reloadAt" | "recoilPitch" | "recoilYaw" | "recoilShots" |

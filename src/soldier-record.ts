@@ -4,7 +4,8 @@
 import { rankTitle } from "./career";
 import { factionFor, type FactionId } from "./loadouts";
 import { anzac, british, french, german, ottoman } from "./soldier-names";
-import type { Game, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 import { shownTeam } from "./team-colors";
 
 // private: what the unit called its private soldier (rank titles differ by arm).

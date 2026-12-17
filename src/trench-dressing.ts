@@ -1,7 +1,8 @@
 import type { BackdropBox } from "./backdrop";
 import { duckboards } from "./battlefield";
 import { factionFor, type FactionId } from "./loadouts";
-import { groundHeight as worldGround, hillHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight as worldGround, hillHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Presentation-only construction detail for trench lines: sandbags along the
 // parados, faction revetments, dugout entrances, signboards and the clutter of

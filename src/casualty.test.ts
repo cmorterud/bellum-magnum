@@ -2,11 +2,13 @@ import { it, expect, vi } from "vitest";
 import * as pc from "playcanvas";
 import { Renderer } from "./rendering";
 import { casualtyRules } from "./soldier-presentation";
-import { Game, TestCollision, type Soldier, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event, Soldier } from "./sim-types";
 import { industrialMap, groundHeight } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
-import { VisualWorkQueue } from "./visual-work";
+import type { VisualWorkQueue } from "./visual-work";
 import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
 

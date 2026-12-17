@@ -2,7 +2,8 @@ import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./down
 import { soldierName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 const bar = (share: number) =>
   `<div class="bar care-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, share)) * 100)}%"></i></div>`;

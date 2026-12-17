@@ -2,7 +2,9 @@ import { test, expect } from "vitest";
 import { villageMap, villageOffensiveMap } from "./village-map";
 import { mapLooks, sunDirection } from "./map-look";
 import { BattlefieldFeedback, bellRules, type SoundCue } from "./battlefield";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { groundHeight } from "./map";
 
 test("Nimy opens on a misty Sunday morning that turns hot", () => {

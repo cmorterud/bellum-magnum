@@ -1,4 +1,5 @@
-import { groundHeight, hillHeight, trenchGround, type MapDefinition, type Vec } from "./map";
+import { groundHeight, hillHeight, trenchGround, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { lookNoise, surfacePixels } from "./battlefield-look";
 import { woodlandDensity } from "./verdun-forest";
 import { villagePaving,villageYardSurface } from "./village-outdoors";

@@ -1,4 +1,6 @@
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { eyeHeightOf, hitCentres } from "./crouch";
 import { angleDelta, turnToward } from "./awareness";
 

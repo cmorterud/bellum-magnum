@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { villageMap, villageOffensiveMap, villageTerraces as terraces } from "./village-map";
 import { terraceRules } from "./village-terraces";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { artilleryExplosionProfile } from "./destruction";
 import { architectureGeometry } from "./architecture-geometry";
 const villageTerraces = terraces();

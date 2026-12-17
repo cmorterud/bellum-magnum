@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { canalCentreX, landingSteps, villageCanal, villageMap, villageOffensiveMap } from "./village-map";
 import { blocked, canalDepthInto, groundHeight, offLand, swimmingAt, swingClosed, walkSegment } from "./map";
-import { Game, TestCollision, pathfind, botCommand, idle } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import { artilleryExplosionProfile, runtimeMap } from "./destruction";
 import { advanceSwingBridges, swingRules } from "./swing-bridge";
 import { swimRules, swimming } from "./swimming";

@@ -1,4 +1,4 @@
-import type {Soldier} from './simulation';
+import type { Soldier } from "./sim-types";
 import {boltMotion} from './weapons';
 import {reloadMotion} from './soldier-presentation';
 import {clipBolt} from './rifle-reload';

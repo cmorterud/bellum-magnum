@@ -3,7 +3,12 @@ import { battlefields, battleModes } from "./battlefields";
 import { fieldGunPost } from "./bot-field-gun";
 import { flagPosition } from "./ctf";
 import { dist } from "./map";
-import { Game, TestCollision, botCommand, firingPosition, idle, prepareNavigation } from "./simulation";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { prepareNavigation } from "./navigation";
+import { idle } from "./command";
 import { supportsTanks } from "./tanks";
 import { attackLimit, attackSign } from "./zero-hour";
 

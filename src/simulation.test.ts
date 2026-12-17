@@ -2,17 +2,13 @@ import { describe, it, expect } from "vitest";
 import { raiseSights } from "./test-sights";
 import {
   Game,
-  TestCollision,
-  capture,
-  idle,
-  pathfind,
-  botCommand,
-  projectileSpeed,
-  projectileRange,
-  type Sector,
-  type Soldier,
-  type CollisionWorld,
 } from "./simulation";
+import { capture, projectileRange, projectileSpeed } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import type { CollisionWorld, Sector, Soldier } from "./sim-types";
+import { idle } from "./command";
 import { sectors, spawn, blocked, dist, industrialMap } from "./map";
 const empty: CollisionWorld = {
   move: (p, d) => ({ x: p.x + d.x, z: p.z + d.z }),

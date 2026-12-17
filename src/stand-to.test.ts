@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, botCommand, idle } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import type { MapDefinition } from "./map";

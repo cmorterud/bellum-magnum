@@ -2,7 +2,7 @@
 // a camera that finds where the fighting is and cuts between a handful of
 // shots, the way a war film's second unit would. It only reads positions, so it
 // is a pure function of what it is shown and the time.
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 
 export interface V3 { x: number; y: number; z: number }
 export interface FilmShot extends V3 { tx: number; ty: number; tz: number; fov: number }

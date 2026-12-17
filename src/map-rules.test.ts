@@ -5,7 +5,7 @@ import { applyModePatch, type ModePatch } from "./map-layout-patch";
 import { layoutChecks, routeChecks, submittable } from "./map-rules";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
-import { prepareNavigation } from "./simulation";
+import { prepareNavigation } from "./navigation";
 
 const ok = (edit: { draft: ModePatch } | { error: string }) => { if ("error" in edit) throw Error(edit.error); return edit.draft; };
 

@@ -3,7 +3,8 @@ import { hipSpread } from "./hip-fire";
 import { lmgBrace, lmgRules, lmgStride } from "./lmg-handling";
 import { industrialMap, type MapDefinition } from "./map";
 import { raiseSights } from "./test-sights";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { duel } from "../tools/lmg-duel";
 import { weaponStats } from "./weapon-stats";
 

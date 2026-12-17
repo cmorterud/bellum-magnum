@@ -8,7 +8,8 @@
 //   card.result();
 import { dominationRules } from "./domination";
 import { dist } from "./map";
-import type { Game, Soldier, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 import { suppressionRules } from "./suppression";
 
 export type HitSide = "front" | "flank" | "rear";

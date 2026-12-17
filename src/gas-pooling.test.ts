@@ -42,7 +42,9 @@ test("slides off the Souville ridge toward lower ground", () => {
 });
 
 test("a masked soldier fit to fight goes on through pooled gas; bare-faced or badly hurt, he gets out", async () => {
-  const { Game, TestCollision, prepareNavigation } = await import("./simulation");
+  const { Game } = await import("./simulation");
+  const { TestCollision } = await import("./collision-world");
+  const { prepareNavigation } = await import("./navigation");
   const { escapeGas } = await import("./gas");
   const g = new Game(new TestCollision(verdunMap), true, 5000, 12345, undefined, { map: verdunMap });
   prepareNavigation(g.map);

@@ -20,7 +20,9 @@ import {
 } from "./map-guide-data";
 import { publicAsset } from "./public-assets";
 import { artilleryRules } from "./artillery";
-import { botEngagementCap, projectileRange, strideRules } from "./simulation";
+import { projectileRange } from "./combat-rules";
+import { botEngagementCap } from "./bot-settings";
+import { strideRules } from "./movement";
 import { redeployTicks } from "./offensive";
 
 type Overheads = { map: string; commit: string; rendered: string; images: { file: string; ground: string; modes: string[] }[] };

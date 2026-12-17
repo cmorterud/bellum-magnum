@@ -15,8 +15,13 @@
 import { angleDelta, turnToward } from "./awareness";
 import { eyeHeightOf } from "./crouch";
 import { carriedFlag, flagPosition, rideRoleRules } from "./ctf";
-import { dist, type Vec } from "./map";
-import { botAimOffset, pathfind, type Command, type Game, type Soldier } from "./simulation";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import { botAimOffset } from "./bot-aim";
+import { pathfind } from "./navigation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { gunAt, rideOf, seatAt, sidecarRules, type SeatName, type Sidecar } from "./sidecar";
 
 export const botSidecarRules = {

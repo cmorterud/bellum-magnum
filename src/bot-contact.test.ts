@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, botCommand, idle, pathfind, type Command, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import type { Soldier } from "./sim-types";
+import { idle, type Command } from "./command";
 import { industrialMap, dist, type MapDefinition } from "./map";
 import { boundMover, contactRules, holdStance, holdsUnderContact } from "./bot-contact";
 import { unstick, unstickRules } from "./bot-unstick";
@@ -141,7 +146,7 @@ describe("unstick", () => {
 
   it("steps a routeless defender off toward a firing step still far away, and leaves one at its step alone", async () => {
     const { trenchMap } = await import("./trench-map");
-    const { firingPosition } = await import("./simulation");
+    const { firingPosition } = await import("./combat-rules");
     const g = new Game(new TestCollision(trenchMap), true, 1800, 12345, undefined, { map: trenchMap, humanPlayerIds: [], ambientArtillery: false, zeroHour: false });
     const p = g.players.find((q) => q.team === "red" && firingPosition(g, q))!;
     const station = firingPosition(g, p)!;

@@ -10,8 +10,10 @@
 //
 // The decision log is plain data built from game events, so the headless
 // tool tools/bot-decisions.ts prints the same lines for a match.
-import type { Event, Game, Soldier } from "./simulation";
-import { playArea, type Vec } from "./map";
+import type { Game } from "./simulation";
+import type { Event, Soldier } from "./sim-types";
+import { playArea } from "./map";
+import type { Vec } from "./engine/vec";
 import { hue } from "./team-colors";
 
 export const botDebugRules = { keep: 12, mapSize: 300, margin: 12 };

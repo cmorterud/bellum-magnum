@@ -3,7 +3,7 @@
 // to the eye. Players and bots fire through the same rule, and a gas mask
 // keeps the sights away from the eye, so a masked soldier always fires from
 // the hip.
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { equippedStats } from "./weapons";
 import { aimBlend } from "./weapon-handling";
 import type { WeaponRole } from "./weapon-stats";

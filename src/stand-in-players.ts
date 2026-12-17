@@ -12,9 +12,14 @@
 // same seeds, never as what a real player would score.
 import { angleDelta, awarenessSample, turnToward } from "./awareness";
 import { targetable } from "./downed";
-import { dist, mantleLanding, playArea, type Vec } from "./map";
+import { dist, mantleLanding, playArea } from "./map";
+import type { Vec } from "./engine/vec";
 import { objectiveOpen } from "./offensive";
-import { exposedAimHeight, idle, pathfind, rifleHeight, type Command, type Game, type Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import { exposedAimHeight, rifleHeight } from "./combat-rules";
+import { pathfind } from "./navigation";
+import type { Soldier } from "./sim-types";
+import { idle, type Command } from "./command";
 import { smokeBlocks } from "./smoke";
 
 export const standInKinds = ["rusher", "camper", "flanker", "marksman"] as const;

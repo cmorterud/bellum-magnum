@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { verdunMap, verdunSites } from "./verdun-map";
 import { hillHeight, groundHeight } from "./map";
-import { pathfind } from "./simulation";
+import { pathfind } from "./navigation";
 import { verdunRelief, verdunCorduroy, polylineDistance } from "./verdun-relief";
 import { worldTrackBoxes } from "./ypres-dressing";
 

@@ -3,7 +3,8 @@ import {Entity, Quat, Vec3} from "playcanvas";
 import {RagdollPhysics, ragdollRestRules, type RagdollPart} from "./ragdoll";
 import {TerrainPhysics} from "./physics";
 import {terrainGeometry} from "./terrain-geometry";
-import {Game, TestCollision} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
 import {industrialMap} from "./map";
 import {grenadeExplosionProfile} from "./destruction";
 

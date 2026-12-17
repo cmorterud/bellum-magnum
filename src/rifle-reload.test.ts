@@ -3,10 +3,8 @@ import * as pc from "playcanvas";
 import { clipBolt, clipCues, clipPlan, clipState, type ClipLoading } from "./rifle-reload";
 import { weaponDesign } from "./weapon-design";
 import { modelScene } from "../tools/model-scene";
-import { idle } from "./simulation";
-import { weaponProfile } from "./weapons";
-import { armLengths } from "./weapons";
-
+import { idle } from "./command";
+import { weaponProfile, armLengths } from "./weapons";
 const loadings: [ClipLoading, number][] = [["charger", 10], ["charger", 4], ["stripper", 5], ["enbloc", 5], ["single", 1]];
 describe("rifle clip plans", () => {
   it("gives each rifle family its own loading", () => {

@@ -1,7 +1,7 @@
 import { deathPose, deathStyleTicks, type DeathStyle } from "./death-style";
 import { weaponDesign } from "./weapon-design";
 import { weaponProfile } from "./weapons";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { clipPlan, clipState } from "./rifle-reload";
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => {

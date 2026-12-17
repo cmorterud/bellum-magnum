@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, idle, type Command, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle, type Command } from "./command";
 import { ypresMap } from "./trench-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { verdunOffensiveMap } from "./verdun-map";

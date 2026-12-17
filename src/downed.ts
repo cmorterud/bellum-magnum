@@ -1,6 +1,10 @@
-import { dist, supportHeight, walkSegment, type Vec } from "./map";
+import { dist, supportHeight, walkSegment } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { switchWeapon } from "./loadouts";
-import { pathfind, type Command, type Game, type Soldier, type Team, type V3 } from "./simulation";
+import type { Game } from "./simulation";
+import { pathfind } from "./navigation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import type { Wound } from "./combat-history";
 import { partyOf, sendStretchers } from "./stretcher";
 

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { zeppelinMap, zeppelinLevels, hullRadius } from "./zeppelin-map";
 import { hullSkin, skinOpening } from "./zeppelin-geometry";
-import { Game, TestCollision, botCommand, idle, pathfind, prepareNavigation } from "./simulation";
-import { bodyBlocked, groundHeight, mantleLanding, supportHeight, type Vec } from "./map";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind, prepareNavigation } from "./navigation";
+import { idle } from "./command";
+import { bodyBlocked, groundHeight, mantleLanding, supportHeight } from "./map";
+import type { Vec } from "./engine/vec";
 import { flagContains } from "./domination";
 import { footSurface } from "./battlefield";
 import { terrainPatchKeys } from "./terrain-geometry";

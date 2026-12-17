@@ -20,10 +20,11 @@
 // The picture is built when BotSettings.brain is "hive" and costs nothing
 // otherwise. Nothing acts on it yet: it reads the battle and changes none of
 // it, so a seeded round is the same with it on or off.
-import { dist, playArea, type MapDefinition, type Vec } from "./map";
+import { dist, playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import type { IntentBoard } from "./hive-command";
-import type { Event, Game, Soldier, Team } from "./simulation";
-
+import type { Game } from "./simulation";
+import type { Event, Soldier, Team } from "./sim-types";
 export const pictureRules = {
   // Side of a tactical map cell, metres.
   cell: 4,
@@ -139,7 +140,7 @@ function believe(g: Game, team: Team, enemy: Soldier | undefined, at: { x: numbe
   const tracked = known && g.tick - known.tick < forget;
   side.beliefs.set(enemy.id, { enemy: enemy.id, x: at.x, z: at.z, y: at.y, tick: g.tick, kind, by, known: tracked ? known.known : g.tick + settings.linkDelayTicks, forget });
 }
-// A soldier sees an enemy (the bot's own look, src/simulation.ts).
+// A soldier sees an enemy (the bot's own look, src/bot-brain.ts).
 export function reportSighting(g: Game, p: Soldier, q: Soldier) {
   believe(g, p.team, q, q, "seen", p.id);
 }

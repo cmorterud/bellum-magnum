@@ -11,17 +11,13 @@ import {
 import { railwayRise, trenchMap } from "./trench-map";
 import {
   Game,
-  pathfind,
-  TestCollision,
-  botCommand,
-  mantlePosition,
-  firingPosition,
-  rifleHeight,
-  resolveTeamSize,
-  projectileRange,
-  botReach,
-  botSettingsFor,
 } from "./simulation";
+import { resolveTeamSize, firingPosition, rifleHeight, projectileRange } from "./combat-rules";
+import { botSettingsFor, botReach } from "./bot-settings";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { mantlePosition } from "./movement";
 
 const createGame = (seconds = 60) =>
   new Game(new TestCollision(trenchMap), true, seconds * 30, 12345, undefined, {

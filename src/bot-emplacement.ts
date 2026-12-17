@@ -6,8 +6,11 @@
 import { angleDelta } from "./awareness";
 import { carriedFlag } from "./ctf";
 import { emplacementRules, mountedGun, placementFor } from "./emplacements";
-import { dist, supportHeight, type Vec } from "./map";
-import type { Command, Game, Soldier } from "./simulation";
+import { dist, supportHeight } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { botHoldsFire } from "./weapon-heat";
 
 export const botEmplacementRules = {

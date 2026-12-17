@@ -8,7 +8,9 @@
 // time is up. Set by MapDefinition.offensive.zeroHour.columns.
 import { objectiveOpen } from "./offensive";
 import { attackSign } from "./zero-hour";
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 
 export const columnRules = {
   // Men to a column, chosen along the start line so a column forms from neighbours.

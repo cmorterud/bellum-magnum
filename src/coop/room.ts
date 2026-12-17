@@ -3,7 +3,10 @@ import { equipLoadout, kitFor, type Loadout } from "../loadouts";
 import { fortVauxMap } from "../fort-vaux-map";
 import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
-import { Game, TestCollision, idle, type Command, type Event, type Soldier } from "../simulation";
+import { Game } from "../simulation";
+import { TestCollision } from "../collision-world";
+import type { Event, Soldier } from "../sim-types";
+import { idle, type Command } from "../command";
 import { coopSeats, coopTeamSize, coopTickRate, rallyCooldownTicks, rallyVisibleTicks,
   saluteCooldownTicks, seatSides, snapshotTicks, SentCopies, SentFields, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
 import { walkStep, walkingFreely } from "./prediction";

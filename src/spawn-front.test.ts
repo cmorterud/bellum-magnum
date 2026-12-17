@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, pathfind } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
 import { blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
 import { nightRaidMap } from "./night-map";

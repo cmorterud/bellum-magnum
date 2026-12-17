@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { classicTrenchMap } from "./classic-trench-map";
 import { artilleryExplosionProfile } from "./destruction";
@@ -133,7 +134,8 @@ it("refreshes indexed cover after insertion/removal, in-place world updates and 
 });
 
 it("keeps routes identical to a fresh graph after terrain and fallen-tree changes", async () => {
-  const { pathfind, idle } = await import("./simulation");
+  const { pathfind } = await import("./navigation");
+  const { idle } = await import("./command");
   for (const map of [
     trenchMap,
     {

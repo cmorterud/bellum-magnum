@@ -1,7 +1,11 @@
 // Simulation-only route/battle evidence; not a browser or GPU benchmark.
 import { writeFileSync } from "node:fs";
 import { headlandMap } from "../src/headland-map";
-import { Game, TestCollision, pathfind, botCommand, idle } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { pathfind } from "../src/navigation";
+import { idle } from "../src/command";
 import { groundHeight } from "../src/map";
 import { coastalGeometry,coastalGrass } from "../src/coastal-scenery";
 const label=process.argv[2]??"current",seconds=Number(process.argv[3]??120);

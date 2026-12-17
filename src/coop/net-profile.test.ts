@@ -3,7 +3,7 @@ import { CoopRoom } from "./room";
 import { readClientMessage } from "./protocol";
 import { NetProfileRecorder, netProfileFormat, netProfileName } from "./net-profile";
 import { RoomStatsWindow, summarizeWindows } from "./room-stats";
-import { idle } from "../simulation";
+import { idle } from "../command";
 
 it("records snapshots, the time each reached the screen and inputs per second", () => {
   let now = 1000;

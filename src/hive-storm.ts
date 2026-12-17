@@ -28,10 +28,13 @@
 // A storm that has not taken the keep after a while gathers again, from the
 // survivors and the men come up since. Nothing here names a map: the points
 // come from the keep, the attack's side of it, and the map's walkable ground.
-import { blocked, dist, type Vec } from "./map";
+import { blocked, dist } from "./map";
+import type { Vec } from "./engine/vec";
 import { believedStrength, type IntentBoard, type Mission } from "./hive-command";
-import { routesJoin } from "./simulation";
-import type { Command, Game, Soldier, Team } from "./simulation";
+import { routesJoin } from "./navigation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 const stormReach = (at: Vec, from: Vec, g: Game) => routesJoin(from, [at], g.map);
 import type { Squad } from "./squads";
 import { botSmokeAvailable } from "./smoke";

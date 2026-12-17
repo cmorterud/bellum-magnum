@@ -6,7 +6,7 @@ import { hillHeight,
   type MapDefinition,
 } from "./map";
 import type { Destructible } from "./destruction";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export const treeHasCrown = (b: Box) =>
   b.treeStyle !== "bare" && b.treeStyle !== "snapped";

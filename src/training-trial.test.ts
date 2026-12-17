@@ -1,7 +1,9 @@
 import {describe,it,expect} from "vitest";
 import {formatTrialTime,medalFor,nextMedal,recordTrialTime,trialBoard,trialMedals,trialTimes} from "./training-trial";
 import {TrainingSession} from "./training";
-import {Game,TestCollision,idle} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import {trainingMap} from "./training-map";
 import {trainingHUD} from "./training-ui";
 

@@ -10,7 +10,9 @@ import {
 } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { Game, idle, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";

@@ -1,6 +1,8 @@
 import { boundarySalvo } from "./artillery";
-import { beyondPlayArea, playArea, type MapDefinition, type Vec } from "./map";
-import type { Game, Soldier } from "./simulation";
+import { beyondPlayArea, playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 // Leaving the play area starts a countdown; staying out draws a salvo that
 // walks along the boundary onto the soldier, repeating until they return or

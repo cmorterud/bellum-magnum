@@ -2,7 +2,11 @@ import { expect, test } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
 import { commandHive, commandRules, type Mission } from "./hive-command";
 import { reportSighting } from "./hive-picture";
-import { Game, TestCollision, botCommand, idle, type Team } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Team } from "./sim-types";
+import { idle } from "./command";
 
 // Verdun domination: seven flags along the battle's length, A-C nearest blue,
 // D in the middle, E-G nearest red; 24 a side makes five squads.

@@ -6,29 +6,20 @@
 // fire came from, and public flag state. No hidden enemy position is read.
 import { commandHive } from "./hive-command";
 import { reportHeard } from "./hive-picture";
-import { dist, walkSegment, type Box, type Vec } from "./map";
+import { dist, walkSegment, type Box } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { insideCrushZone, kitCrushZone, kitFall, type KitFall } from "./kit-fall";
 import { angleDelta, semiAutoIntent, turnToward } from "./awareness";
 import { flagContains } from "./domination";
 import { objectiveOpen } from "./offensive";
 import { gasCost } from "./gas";
 import { maskedBotAim } from "./hip-fire";
-import {
-  exposedAimHeight,
-  grenadeBlastRadius,
-  grenadeGravity,
-  grenadeSpeed,
-  minThrowSpeed,
-  idle,
-  rifleHeight,
-  type Command,
-  type Event,
-  type Game,
-  type Soldier,
-  type Team,
-  type V3,
+import type {
+  Game,
 } from "./simulation";
-
+import { exposedAimHeight, rifleHeight, minThrowSpeed, grenadeGravity, grenadeSpeed, grenadeBlastRadius } from "./combat-rules";
+import type { Event, Soldier, Team } from "./sim-types";
+import { idle, type Command } from "./command";
 export const squadRules = {
   size: 5,
   // The commander reassigns flags every two seconds.

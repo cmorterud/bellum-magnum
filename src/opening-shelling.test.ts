@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { battlefields, battleModes } from "./battlefields";
 import { standToSeconds } from "./stand-to";
 import { openingEnd, openingRules, upcomingOpeningShells } from "./opening-shelling";

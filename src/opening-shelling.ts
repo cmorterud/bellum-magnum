@@ -17,12 +17,14 @@
 // Like zero hour, every shell is a pure function of the plan and its index
 // (and where the soldiers stand), so presentation can read the next shells
 // before they launch and the batteries fire in time (src/artillery-battery.ts).
-import { beyondPlayArea, playArea, type Vec } from "./map";
+import { beyondPlayArea, playArea } from "./map";
+import type { Vec } from "./engine/vec";
 import { launchShell } from "./artillery";
 import { teamSpawn } from "./offensive";
 import { spawnLineDistance } from "./spawn-front";
 import { deadGround } from "./naval-gunfire";
-import type { Game, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 
 export const openingRules = {
   // The first launch, and how long before the stand to ends (or the whistle

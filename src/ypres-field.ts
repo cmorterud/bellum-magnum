@@ -1,4 +1,5 @@
-import { groundHeight, type Box, type Depression, type MapDefinition, type Vec, type WireSegment } from "./map";
+import { groundHeight, type Box, type Depression, type MapDefinition, type WireSegment } from "./map";
+import type { Vec } from "./engine/vec";
 import type { TankModel } from "./tanks";
 import { craterPonds } from "./no-mans-land";
 

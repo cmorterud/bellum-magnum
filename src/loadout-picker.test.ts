@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import { battlefields } from "./battlefields";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { issuedKits, kitDetail } from "./loadout-picker";
 import { weaponTriangles } from "./kit-render";
 import { weaponStats } from "./weapon-stats";

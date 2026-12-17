@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { industrialMap } from "./map";
 import { rosterWeapon } from "./weapons";

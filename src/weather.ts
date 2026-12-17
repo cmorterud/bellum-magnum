@@ -1,5 +1,6 @@
 import { duckboards, intactBoard } from "./battlefield";
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { fillCrater } from "./no-mans-land";
 import { trenchStretches } from "./trench-dressing";
 import { lookNoise } from "./battlefield-look";

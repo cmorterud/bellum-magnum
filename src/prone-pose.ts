@@ -1,6 +1,6 @@
 import { proneAmount } from "./crouch";
 import type { RigPose, Vec3 } from "./downed-pose";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { weaponMount } from "./weapons";
 
 // Presentation only: a soldier flat on his belly (src/crouch.ts proneRules),

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, botCommand, idle, type Event, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event, Soldier } from "./sim-types";
+import { idle } from "./command";
 import { industrialMap, dist, type MapDefinition } from "./map";
 import { headlandMap } from "./headland-map";
 import {

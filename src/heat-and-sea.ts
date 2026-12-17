@@ -1,6 +1,7 @@
 import type { BackdropBox } from "./backdrop";
 import { coastalRules } from "./coastal-scenery";
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Gallipoli in the heat (polish E5 PR 2): small craft working between the
 // ships and the beach, flies over the front trenches, and heat shimmer over

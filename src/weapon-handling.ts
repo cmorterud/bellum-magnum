@@ -1,4 +1,4 @@
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { weaponProfile } from "./weapons";
 import { weaponDesign } from "./weapon-design";
 import { lmgRules } from "./lmg-rules";

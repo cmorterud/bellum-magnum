@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { Game, idle, botCommand, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { weaponAim, recoilRules } from "./recoil";
 import { industrialMap } from "./map";
 import { raiseSights } from "./test-sights";

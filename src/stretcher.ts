@@ -1,5 +1,9 @@
-import { clamp, pathfind, routesJoin, type Command, type Game, type Soldier, type Team, type V3 } from "./simulation";
-import { dist, playArea, supportHeight, type Vec } from "./map";
+import type { Game } from "./simulation";
+import { pathfind, routesJoin } from "./navigation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
+import { clamp, type V3, type Vec } from "./engine/vec";
+import { dist, playArea, supportHeight } from "./map";
 import { teamSpawn } from "./offensive";
 import { standing } from "./downed";
 

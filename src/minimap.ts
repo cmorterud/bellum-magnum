@@ -1,4 +1,5 @@
-import { playArea, type MapDefinition, type Vec } from "./map";
+import { playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import { flagPosition } from "./ctf";
 import { flagStatus } from "./offensive";
@@ -6,7 +7,7 @@ import { padlock } from "./offensive-hud";
 import { activeBarrage, attackSign } from "./zero-hour";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
-import type { Team } from "./simulation";
+import type { Team } from "./sim-types";
 import { allyMarks, drawAllyDot, fitCanvas } from "./ally-marks";
 
 // Heading-up minimap: the soldier stays in the middle with the arrow pointing

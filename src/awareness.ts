@@ -1,5 +1,7 @@
-import type { Game, Soldier, V3 } from "./simulation";
-import { senses } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { V3 } from "./engine/vec";
+import { senses } from "./bot-aim";
 import { gasRules, masked } from "./gas";
 import { botSightsReady } from "./hip-fire";
 

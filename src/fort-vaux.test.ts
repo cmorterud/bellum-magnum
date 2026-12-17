@@ -5,7 +5,12 @@ import { grenadeExplosionProfile } from "./destruction";
 import { flagContains } from "./domination";
 import { fortVauxMap, fortVaultHeight, inFortRect } from "./fort-vaux-map";
 import { bodyBlocked, supportHeight, walkSegment } from "./map";
-import { Game, TestCollision, botCommand, idle, pathfind, resolveTeamSize } from "./simulation";
+import { Game } from "./simulation";
+import { resolveTeamSize } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import { planVillageMove } from "./village-tactics";
 
 const match = (bots = true) => new Game(new TestCollision(fortVauxMap), bots, 3600, 12345, undefined,

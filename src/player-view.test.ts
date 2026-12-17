@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Entity, Vec3 } from "playcanvas";
-import { Game, idle, TestCollision, type V3 } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
+import type { V3 } from "./engine/vec";
 import { industrialMap, type MapDefinition } from "./map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";

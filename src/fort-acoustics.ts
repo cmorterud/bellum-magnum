@@ -1,5 +1,5 @@
 import type { FortLayout, FortRect } from "./fort-vaux-map";
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 
 export type FortAcoustics = { passage: number; cistern: number; yard: number };
 

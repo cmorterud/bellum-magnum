@@ -7,8 +7,11 @@
 // and damage. Bots get their CTF orders from ctfGoal; see docs/GAME_GUIDE.md.
 import { dueOn } from "./bot-scheduler";
 import { widenBy, widenedBy } from "./ypres-layout";
-import { dist, groundHeight, mantleLanding, playArea, type MapDefinition, type Vec } from "./map";
-import type { Command, Game, Soldier, Team, V3 } from "./simulation";
+import { dist, groundHeight, mantleLanding, playArea, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import { behind } from "./bot-engage";
 import { climbFor, isNest, outOfReach, perchGoal, pickupWaiting } from "./map-armoury";
 import { seatAt, seatNames, type SeatName } from "./sidecar";

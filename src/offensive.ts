@@ -1,6 +1,8 @@
-import { groundHeight, playArea, type MapDefinition, type OffensivePlan, type Vec } from "./map";
+import { groundHeight, playArea, type MapDefinition, type OffensivePlan } from "./map";
+import type { Vec } from "./engine/vec";
 import { flagContains } from "./domination";
-import type { Game, Sector, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Sector, Team } from "./sim-types";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
 // Attack and defend: an optional mode for a map that sets MapDefinition.offensive.

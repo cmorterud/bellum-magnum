@@ -1,7 +1,9 @@
 import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
 import { Renderer, standInKit } from "./rendering";
-import { Game, TestCollision, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { fortVauxMap } from "./fort-vaux-map";

@@ -11,10 +11,10 @@ import {
   overcastPixels,
 } from "./battlefield-look";
 import { terrainGeometry } from "./terrain-geometry";
-import { runtimeMap } from "./destruction";
+import { runtimeMap, grenadeExplosionProfile } from "./destruction";
 import { trenchMap } from "./trench-map";
-import { Game, TestCollision } from "./simulation";
-import { grenadeExplosionProfile } from "./destruction";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { Renderer } from "./rendering";
 
 it("keeps procedural surfaces periodic across negative world coordinates with valid normal maps", () => {

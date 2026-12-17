@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { Game, TestCollision, idle, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 import { industrialMap, groundHeight } from "./map";
 import { downedRules, targetable } from "./downed";
 import { flagOccupant } from "./domination";

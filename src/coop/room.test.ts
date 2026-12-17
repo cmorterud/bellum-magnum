@@ -4,7 +4,10 @@ import { artilleryExplosionProfile, grenadeExplosionProfile } from "../destructi
 import { fortVauxMap } from "../fort-vaux-map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "../classic-trench-map";
-import { Game, TestCollision, idle, type Event } from "../simulation";
+import { Game } from "../simulation";
+import { TestCollision } from "../collision-world";
+import type { Event } from "../sim-types";
+import { idle } from "../command";
 import { reloadMotion, throwBody } from "../soldier-presentation";
 import { weaponAim } from "../recoil";
 import { applyCoopDestruction, applyCoopSnapshot } from "./client";

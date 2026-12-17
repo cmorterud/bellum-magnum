@@ -7,7 +7,11 @@ import { ctfMap, supportsCtf } from "./ctf";
 import { battleModes } from "./battlefields";
 import { coopMapIds } from "./coop/protocol";
 import { loadCoopBattle } from "./coop/maps";
-import { Game, TestCollision, pathfind, botCommand, idle } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import { createReinforcements } from "./reinforcements";
 
 const scene = (bots = false, teamSize?: number, map = railheadMap, duration = 3600) =>

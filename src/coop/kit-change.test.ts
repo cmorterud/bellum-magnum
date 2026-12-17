@@ -1,7 +1,7 @@
 // Changing kit mid-match in co-op: the pause menu's choice rides the player's
 // inputs, the room takes it dead, downed or alive, and it comes with the next life.
 import { expect, it } from "vitest";
-import { idle } from "../simulation";
+import { idle } from "../command";
 import { CoopRoom } from "./room";
 import { readClientMessage } from "./protocol";
 

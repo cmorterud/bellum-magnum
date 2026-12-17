@@ -1,6 +1,7 @@
 import type { BackdropBox } from "./backdrop";
 import { factionFor } from "./loadouts";
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { dugouts, rearWallIntact, trenchStretches, type TrenchStretch } from "./trench-dressing";
 
 // Ypres, 1917: what tells a man which line he is looking at before any

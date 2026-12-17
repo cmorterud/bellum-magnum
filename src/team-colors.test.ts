@@ -1,7 +1,8 @@
 // Cody's rule (2026-12-06): blue is always the player's own side and red the
 // enemy, whichever army they pick. Uniforms stay historical.
 import { expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { enemyAhead, hue, ownThenEnemy, shownState, shownTeam } from "./team-colors";

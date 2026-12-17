@@ -2,7 +2,11 @@
 //   npx esbuild tools/offensive-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
 //   node <out>.mjs <map> <seed> [teamSize]
 // Prints the winner, how many phases fell and when, and what each side lost.
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import { springOffensiveMap } from "../src/spring-offensive-map";
 import { gallipoliMap } from "../src/gallipoli-map";
 import { supportsTanks } from "../src/tanks";

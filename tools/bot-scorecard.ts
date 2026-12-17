@@ -12,7 +12,12 @@ import { writeFileSync } from "node:fs";
 import { createScorecard } from "../src/bot-scorecard";
 import { battlefields, battleModes } from "../src/battlefields";
 import { battlePerformance } from "../src/battle-performance";
-import { Game, TestCollision, botCommand, difficulties, idle, prepareNavigation, type Difficulty, type Team } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { difficulties, type Difficulty, type Team } from "../src/sim-types";
+import { idle } from "../src/command";
 import { standInKinds, standInPlayers, type StandInKind } from "../src/stand-in-players";
 import { supportsTanks } from "../src/tanks";
 

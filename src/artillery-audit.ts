@@ -1,5 +1,7 @@
-import { dist, type Vec } from "./map";
-import type { Game, Team } from "./simulation";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 export interface ArtilleryAudit {
  callsNearFlags:number; repeatedFlagCalls:number; exposedSoldiers:number;
  coveredSoldiers:number; damagePrevented:number; deaths:number; captureInterruptions:number;

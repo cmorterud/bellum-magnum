@@ -1,6 +1,10 @@
 import {test,expect} from "vitest";
 import {verdunMap,verdunOffensiveMap,verdunSites,fleuryRuins as ruins} from "./verdun-map";
-import {Game,TestCollision,pathfind,botCommand,idle} from "./simulation";
+import {Game} from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import {groundHeight, hillHeight, walkSegment, blocked} from "./map";
 import { buildVerdunForest, woodlandDensity, verdunFlankX, woodZone, woodClump } from "./verdun-forest";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";

@@ -1,5 +1,8 @@
 // Seeded simulation audit; does not measure native rendering or GPU performance.
-import { Game, TestCollision, botCommand, idle } from '../src/simulation';
+import { Game } from '../src/simulation';
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import { flagOccupant } from '../src/domination';
 import { verdunMap, verdunSites } from '../src/verdun-map';
 

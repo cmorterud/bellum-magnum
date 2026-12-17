@@ -1,5 +1,7 @@
 import { test, expect } from "vitest";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { equipLoadout, switchWeapon, scoped } from "./loadouts";
 const make = () => new Game(new TestCollision(trenchMap), false, 3000, 5, undefined, {map:trenchMap, ambientArtillery:false});

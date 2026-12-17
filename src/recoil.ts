@@ -1,4 +1,4 @@
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { lmgRules, type Brace } from "./lmg-rules";
 
 export const recoilRules = {

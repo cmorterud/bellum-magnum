@@ -13,9 +13,10 @@ import { beginWeaponChange } from "./weapon-handling";
 import { bodyBlocked, supportHeight, type MapDefinition } from "./map";
 import { weaponDesign } from "./weapon-design";
 import { weaponStats } from "./weapon-stats";
-import type { Loadout, WeaponState } from "./loadouts";
-import type { Game, Soldier, Team, V3 } from "./simulation";
-import type { FactionId } from "./loadouts";
+import type { Loadout, WeaponState, FactionId } from "./loadouts";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import type { WeaponKind } from "./weapons";
 
 export const weaponDropRules = {

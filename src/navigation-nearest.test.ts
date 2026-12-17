@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { nearestCandidates } from "./navigation-nearest";
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 const reference = (points: Vec[], p: Vec, n: number) =>
   points
     .map((q, i) => ({ i, d: Math.hypot(q.x - p.x, q.z - p.z) }))

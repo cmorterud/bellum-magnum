@@ -23,6 +23,7 @@
     "test": "vitest run",
     "test:timings": "vitest run --reporter=json --outputFile=playtest-artifacts/test-timings.json && node tools/test-timings.mjs playtest-artifacts/test-timings.json",
     "check": "tsc --noEmit && vitest run",
+    "check:deps": "depcruise src worker --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err-long",
     "test:pages": "node --test tools/old-address.test.mjs tools/seo-plugin.test.mjs tools/pages-preview.test.mjs tools/visual-comparison.test.mjs tools/coverage-badge.test.mjs tools/build-env.test.mjs tools/net-profile-summary.test.mjs tools/prior-checks.test.mjs tools/test-timings.test.mjs tools/despatches.test.mjs tools/coop-sim-report.test.mjs tools/bot-scorecard-report.test.mjs",
     "coverage": "vitest run --coverage",
     "test:coop-browser": "node tools/coop-browser.mjs",
@@ -32,7 +33,8 @@
     "brand": "node tools/brand-images.mjs && node tools/brand-images.mjs --github",
     "previews": "node tools/map-previews.mjs dist public/previews",
     "dev:coop": "wrangler dev --local --config worker/wrangler.jsonc --ip 127.0.0.1 --port 8787",
-    "check:coop": "tsc --noEmit -p worker/tsconfig.json"
+    "check:coop": "tsc --noEmit -p worker/tsconfig.json",
+    "check:deps:baseline": "depcruise src worker --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",
@@ -43,6 +45,7 @@
     "@cloudflare/workers-types": "^5.20261129.1",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.0.5",
+    "dependency-cruiser": "^18.9.1",
     "typescript": "^5.9.0",
     "vite": "^7.0.0",
     "vitest": "^5.0.5",

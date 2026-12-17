@@ -1,7 +1,9 @@
 import {angleDelta} from "./awareness";
 import {combatRules,type DeathReport} from "./combat-history";
 import {soldierName} from "./soldier-names";
-import type {Event,Game,Team,V3} from "./simulation";
+import type {Game} from "./simulation";
+import type { Event, Team } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import {reinforcementCountdown} from "./reinforcement-hud";
 import {hue} from "./team-colors";
 

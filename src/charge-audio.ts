@@ -1,7 +1,7 @@
 // The officer's trench whistle and the yell of men going over the top,
 // synthesized like the rest of the battle audio: no recordings or speech.
 import type { BattleAudio } from "./battle-audio";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export function output(audio: BattleAudio, at: V3 | null, ref: number) {
   const c = audio.context;

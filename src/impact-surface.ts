@@ -2,7 +2,8 @@
 // chips and sparks it throws. Presentation only; nothing here feeds the sim.
 import { streamWater } from "./streams";
 import { craterPonds } from "./no-mans-land";
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import type { DebrisKind } from "./environment-effects";
 
 export type ImpactMaterial =

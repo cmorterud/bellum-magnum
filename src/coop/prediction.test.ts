@@ -1,6 +1,7 @@
 import { groundHeight } from "../map";
 import { expect, it } from "vitest";
-import { idle, type Command, type Soldier } from "../simulation";
+import type { Soldier } from "../sim-types";
+import { idle, type Command } from "../command";
 import { loadCoopMap } from "./maps";
 import { walkStep } from "./prediction";
 import { coopSetup, type Input } from "./protocol";

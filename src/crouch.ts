@@ -1,5 +1,7 @@
 import { groundHeight } from "./map";
-import type { Game, Soldier, Command } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 
 // Human input stays latched between key presses; bots still send desired stance.
 // Prone latches the same way: crouch from prone kneels, prone from prone stands.

@@ -2,8 +2,10 @@
 // bursts high over the target, sinks on its parachute and lights the ground
 // beneath it. Only night maps have flares. The light feeds the darkness rule
 // in src/night.ts, so a flare shows soldiers to players and bots alike.
-import { dist, playArea, type Vec } from "./map";
-import type { Game, Soldier, Team } from "./simulation";
+import { dist, playArea } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 import { artillerySector } from "./artillery-sectors";
 import { teamHasHuman } from "./artillery";
 

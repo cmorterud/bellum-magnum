@@ -1,7 +1,8 @@
 import { artilleryRules, type FireMission } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { gasAgent } from "./gas";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 // Telling the player when artillery is theirs to call, and what happened when
 // they called it. Presentation only: everything here reads the simulation.

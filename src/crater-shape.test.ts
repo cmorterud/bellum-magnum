@@ -1,6 +1,8 @@
 import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { groundHeight, walkSegment, type MapDefinition } from "./map";

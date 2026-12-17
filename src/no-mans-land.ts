@@ -1,5 +1,6 @@
 import type { BackdropBox } from "./backdrop";
-import { hillHeight, groundHeight, type MapDefinition, type Vec, type WireSegment } from "./map";
+import { hillHeight, groundHeight, type MapDefinition, type WireSegment } from "./map";
+import type { Vec } from "./engine/vec";
 
 // No-man's land dressing: wire belts (simulated in map.wireBelts and cut by
 // blasts), water standing in the old craters, and the debris of earlier

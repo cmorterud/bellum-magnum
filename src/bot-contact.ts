@@ -14,7 +14,9 @@
 // counted once a tick.
 import { lmgBrace } from "./lmg-handling";
 import { canLieDown } from "./crouch";
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { squadOf, squadRules, type Squad } from "./squads";
 
 export const contactRules = {

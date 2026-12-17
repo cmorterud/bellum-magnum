@@ -1,5 +1,6 @@
 import type { Renderer } from "../rendering";
-import type { Soldier, V3 } from "../simulation";
+import type { Soldier } from "../sim-types";
+import type { V3 } from "../engine/vec";
 import type { ConnectionStats } from "./client";
 import { saluteVisibleTicks, type RallyPoint, type Snapshot } from "./protocol";
 

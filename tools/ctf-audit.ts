@@ -1,7 +1,10 @@
 // Seeded capture-the-flag bot battles; run with esbuild's node bundle:
 //   npx esbuild tools/ctf-audit.ts --bundle --platform=node --format=esm --outfile=/tmp/ctf-audit.mjs && node /tmp/ctf-audit.mjs [map] [seeds...]
 // TEAM_SIZE and SECONDS override the map's roster and the eight-minute match.
-import { Game, TestCollision, botCommand, idle } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { verdunMap } from "../src/verdun-map";
 import { nightRaidMap } from "../src/night-map";

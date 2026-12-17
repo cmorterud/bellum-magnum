@@ -3,7 +3,10 @@
 // the match result. Bundle with esbuild for Node:
 //   esbuild tools/hipfire-audit.ts --bundle --platform=node --format=esm --packages=external --outfile=hipfire-audit.mjs
 //   node hipfire-audit.mjs [seconds]
-import { Game, TestCollision, botCommand, idle } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { verdunMap } from "../src/verdun-map";
 import { villageMap } from "../src/village-map";

@@ -1,7 +1,10 @@
 import { angleDelta } from "./awareness";
 import { bodyBlocked, groundHeight, supportHeight } from "./map";
 import { viewDirection } from "./player-view";
-import type { Command, Game, Soldier, Team, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
+import type { V3 } from "./engine/vec";
 import { weaponProfile } from "./weapons";
 import { coolBarrel, type BarrelHeat } from "./weapon-heat";
 import { mortarFor, mortarRules } from "./mortar-stats";

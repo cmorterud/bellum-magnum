@@ -3,7 +3,9 @@ import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
 import { grenadeLook } from "./grenade-look";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 
 vi.setConfig({ testTimeout: 120000 });
 

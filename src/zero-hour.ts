@@ -21,11 +21,14 @@
 //
 // Positions along the attack are measured as `u`: metres in the direction the
 // attacker moves (both attack and defend maps attack along x).
-import { beyondPlayArea, playArea, type MapDefinition, type Vec } from "./map";
+import { beyondPlayArea, playArea, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { phaseSpawn } from "./offensive";
 import { spawnLineDistance } from "./spawn-front";
 import { launchShell } from "./artillery";
-import type { Command, Game, Sector, Soldier, Team, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Sector, Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import { formColumns, type ColumnState } from "./grey-columns";
 
 export const zeroHourRules = {

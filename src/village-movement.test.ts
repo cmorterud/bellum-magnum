@@ -1,5 +1,7 @@
 import {expect,it} from "vitest";
-import {Game,TestCollision,idle} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import {villageMap} from "./village-map";
 import {trainingMap} from "./training-map";
 import {bodyBlocked,supportHeight} from "./map";

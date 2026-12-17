@@ -7,7 +7,9 @@ import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight } from "./map";
 import { deadGround, navalExplosionProfile, navalRules, shellProfileFor } from "./naval-gunfire";
 import { artilleryExplosionProfile } from "./destruction";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { headlandMap } from "./headland-map";
 

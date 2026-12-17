@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import { industrialMap, walkSegment, groundHeight, bodyBlocked, type MapDefinition } from "./map";
-import { Game, TestCollision, idle, pathfind, collapseDamage } from "./simulation";
+import { Game } from "./simulation";
+import { collapseDamage } from "./combat-rules";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import { artilleryExplosionProfile, grenadeExplosionProfile, runtimeMap } from "./destruction";
 import { buildKitHouse, buildKitTerrace, kitBay, kitStory, type KitPlacement, type KitPlan } from "./house-kit";
 import { narrowTownhouse, tenement, kitPlans } from "./house-kit-plans";

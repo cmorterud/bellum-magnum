@@ -1,4 +1,5 @@
-import type { Box, MapDefinition, Vec } from "./map";
+import type { Box, MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Zeppelin: an 8v8 Domination map aboard a German naval airship drifting above
 // the clouds at dusk. Three lanes run its length one above another: the keel

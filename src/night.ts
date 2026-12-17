@@ -2,7 +2,8 @@
 // within the map's sight distance; light restores the usual range. Every
 // source of light is declared here, so the simulation, the bots and the
 // renderer agree about what is lit. Deterministic and free of rendering.
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { brazierSites } from "./atmosphere";
 import { dugouts, trenchProps } from "./trench-dressing";
 import type { BackdropBox } from "./backdrop";

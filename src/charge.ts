@@ -6,14 +6,17 @@
 // fire, smoke or shells breaks them for a moment, and that is its reward.
 import { objectiveOpen } from "./offensive";
 import { angleDelta, awarenessSample, turnToward } from "./awareness";
-import { hillHeight, beyondPlayArea, dist, mantleLanding, walkSegment, type Vec } from "./map";
+import { hillHeight, beyondPlayArea, dist, mantleLanding, walkSegment } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { chargeStance, meleeReady } from "./melee";
 import { reactToThreat } from "./combat-reaction";
 import { smokeBlocks } from "./smoke";
 import { eyeHeightOf } from "./crouch";
 import { squadContact, squadLeader, squadOf } from "./squads";
-import { idle, pathfind, type Command, type Event, type Game, type Soldier, type Team, type V3 } from "./simulation";
-
+import type { Game } from "./simulation";
+import { pathfind } from "./navigation";
+import type { Event, Soldier, Team } from "./sim-types";
+import { idle, type Command } from "./command";
 export const chargeRules = {
   // One whistle per team every 50 s, whoever blows it.
   cooldownTicks: 50 * 30,

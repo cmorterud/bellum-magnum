@@ -6,7 +6,9 @@ import { factionFor, factions } from "./loadouts";
 import { soldierName } from "./soldier-names";
 import { carriedFlag, ctfLayout, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
 import { dist, type MapDefinition } from "./map";
-import type { Event, Game, Soldier, Team, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event, Soldier, Team } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import { hue, ownThenEnemy } from "./team-colors";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

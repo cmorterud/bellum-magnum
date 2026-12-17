@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight, hillHeight, terrainResolution } from "./map";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, grenadeExplosionProfile, type ExplosionProfile } from "./destruction";
 import { navalExplosionProfile } from "./naval-gunfire";
 

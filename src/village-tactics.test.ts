@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import {
   Game,
-  TestCollision,
-  botCommand,
-  pathfind,
-  type Soldier,
 } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import type { Soldier } from "./sim-types";
 import { villageMap } from "./village-map";
 import { groundHeight, dist, blocked, walkSegment } from "./map";
 import {
@@ -13,7 +13,7 @@ import {
   villageCover,
   villageSteering,
 } from "./village-tactics";
-import { idle } from "./simulation";
+import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 const scene = () =>
   new Game(new TestCollision(villageMap), true, 1800, 12345, undefined, {

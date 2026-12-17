@@ -1,5 +1,7 @@
 import {test,expect} from 'vitest';
-import {Game,TestCollision,idle} from './simulation';
+import {Game} from './simulation';
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import {industrialMap} from './map';
 import {weaponProfiles,type WeaponKind} from './weapons';
 import {switchRules} from './weapon-handling';

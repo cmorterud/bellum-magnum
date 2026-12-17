@@ -1,6 +1,10 @@
 // Simulation-only diagnostics, not a rendered/GPU frame-rate benchmark.
 import {writeFileSync,readFileSync} from 'node:fs';
-import {Game,TestCollision,botCommand,idle,pathfind} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { pathfind } from "../src/navigation";
+import { idle } from "../src/command";
 import {villageMap} from '../src/village-map';
 import {bodyBlocked,groundHeight,supportHeight} from '../src/map';
 import {artilleryExplosionProfile} from '../src/destruction';

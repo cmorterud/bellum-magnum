@@ -1,7 +1,8 @@
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 import { clearSpawnSpot, frontSlot, spawnFrontRules } from "./spawn-front";
-import type { Game, Soldier, Team } from "./simulation";
-
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 // Forward deployment (MapDefinition.deployments). While a side holds one of its
 // own home flags, its soldiers may deploy at that flag's deployment point: set
 // back behind the flag, outside its capture ring, so a soldier never appears on

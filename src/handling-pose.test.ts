@@ -2,7 +2,7 @@ import {test,expect} from 'vitest';
 import * as pc from 'playcanvas';
 import {handlingPath,handlingWrist} from './handling-pose';
 import {modelScene} from '../tools/model-scene';
-import {idle} from './simulation';
+import { idle } from "./command";
 import {weaponProfiles,armLengths} from './weapons';
 
 test('reload arcs pass through interaction anchors with bounded curves and deliberate contact pauses',()=>{

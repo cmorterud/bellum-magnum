@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
 import { gasStrikeRules } from "./gas";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 it("delivers a gas strike by shells: launched, whistling in, bursting into the cloud without a blast", () => {

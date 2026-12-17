@@ -1,4 +1,5 @@
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 
 // A* over a navigation graph that visits nodes in exactly the order the
 // original search did. That search kept its open nodes in a Set and scanned

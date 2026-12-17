@@ -23,7 +23,7 @@ import { layoutPatches, patchMode, type ModePatch, type PatchMode } from "./map-
 import { drawPlan } from "./map-plan";
 import { layoutChecks, routeChecks, submittable, type RuleResult } from "./map-rules";
 import { publicAsset } from "./public-assets";
-import { prepareNavigationWork } from "./simulation";
+import { prepareNavigationWork } from "./navigation";
 import { runSliced } from "./sliced-work";
 
 const root = document.getElementById("map-editor")!;

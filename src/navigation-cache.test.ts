@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { prepareNavigation } from "./navigation";
+import { idle } from "./command";
 // The classic 45 m layout: these test crater and route mechanics, not Ypres's field.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { battlePerformance } from "./battle-performance";

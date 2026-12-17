@@ -5,7 +5,10 @@ import { nightRaidMap } from "./night-map";
 import { trenchMap } from "./trench-map";
 import { groundHeight, inWire, trenchGround } from "./map";
 import { mapLooks } from "./map-look";
-import { Game, TestCollision, botCommand, resolveTeamSize, rifleHeight } from "./simulation";
+import { Game } from "./simulation";
+import { resolveTeamSize, rifleHeight } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
 
 const match = (map = nightRaidMap) => new Game(new TestCollision(map), true, 3600, 12345, undefined,
   { map, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });

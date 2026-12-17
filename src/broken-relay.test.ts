@@ -1,12 +1,14 @@
 import {expect,test} from "vitest";
 import {verdunMap} from "./verdun-map";
-import {Game,TestCollision,idle,pathfind} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import {groundHeight,blocked,walkSegment} from "./map";
 import {flagContains,dominationRules} from "./domination";
-import {artilleryExplosionProfile} from "./destruction";
+import {artilleryExplosionProfile, runtimeMap } from "./destruction";
 import * as pc from "playcanvas";
 import {Renderer} from "./rendering";
-import {runtimeMap} from "./destruction";
 import {farmPropParts} from "./farm-props";
 
 test("Broken Relay has four walkable shallow dogleg approaches and no high firing platform",()=>{

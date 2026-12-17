@@ -3,7 +3,10 @@
 // charges start and how often they land. Bundle with esbuild for Node:
 //   esbuild tools/charge-audit.ts --bundle --platform=node --format=esm --outfile=charge-audit.mjs
 //   node charge-audit.mjs [trenches|village|headland|verdun|fort-vaux] [seconds] [seed,seed,...]
-import { Game, TestCollision, botCommand, idle } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { villageMap } from "../src/village-map";
 import { headlandMap } from "../src/headland-map";

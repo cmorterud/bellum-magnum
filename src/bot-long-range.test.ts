@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { botLongAim, botLongRange, botReach, botSettingsFor } from "./simulation";
+import { botSettingsFor, botLongAim, botLongRange, botReach } from "./bot-settings";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 

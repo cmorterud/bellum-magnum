@@ -9,8 +9,10 @@
 // them. A wrecked nest is set up again after its delay.
 import { emplacementRules, type Emplacement } from "./emplacements";
 import { emplacedGunName, factionFor, factions } from "./loadouts";
-import { groundHeight, topSurface, type MapDefinition, type Vec } from "./map";
-import type { Game, Soldier, Team, V3 } from "./simulation";
+import { groundHeight, topSurface, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 import { roofClimb, type RoofClimb } from "./roof-climb";
 import { layWeapon } from "./weapon-drops";
 import { weaponProfile } from "./weapons";

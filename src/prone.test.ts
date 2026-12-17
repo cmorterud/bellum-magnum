@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { Game, TestCollision, idle, type Command, type Projectile } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Projectile } from "./sim-types";
+import { idle, type Command } from "./command";
 import { CrouchToggle, eyeHeightOf, hitCentres, proneAmount, proneRules } from "./crouch";
 import { groundHeight, industrialMap, moveOnMap, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";

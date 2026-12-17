@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { searchGraph, searchWork } from "./navigation-search";
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 
 // The search pathfind used before: the open set is a Set scanned in full for
 // the lowest score, the first in Set order winning a tie.

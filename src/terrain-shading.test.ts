@@ -4,7 +4,8 @@ import { terrainGeometry } from "./terrain-geometry";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
 import { trenchMap } from "./trench-map";
 import { industrialMap, groundHeight, type MapDefinition } from "./map";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { artilleryExplosionProfile } from "./destruction";
 
 function inspect(map: MapDefinition, keys: string[]) {

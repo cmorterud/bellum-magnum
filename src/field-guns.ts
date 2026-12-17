@@ -13,8 +13,11 @@
 // (src/tanks.ts advanceShells). Only on tank maps with tanks switched on.
 import { angleDelta, turnToward } from "./awareness";
 import type { Emplacement } from "./emplacements";
-import { bodyBlocked, groundHeight, type Vec } from "./map";
-import type { Command, Game, Soldier, Team, V3 } from "./simulation";
+import { bodyBlocked, groundHeight } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import { factionFor } from "./loadouts";
 import { fieldGunFor, fieldGunReloadTicks, fieldGunRules, fieldGunSpecs, type FieldGunModel, type FieldGunShell } from "./field-gun-stats";
 import { hullDistance, rayTanks, supportsTanks } from "./tanks";

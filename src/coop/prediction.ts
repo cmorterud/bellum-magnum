@@ -2,7 +2,10 @@ import { updateCrouch } from "../crouch";
 import { supportHeight } from "../map";
 import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
-import { advanceSoldierStride, canJump, fallStep, hopStep, mantleStep, startClimb, startHop, type Command, type Game, type Soldier } from "../simulation";
+import type { Game } from "../simulation";
+import { mantleStep, startClimb, startHop, canJump, fallStep, hopStep, advanceSoldierStride } from "../movement";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
 
 /** What a walking step needs from the game; the client's copy and the room's both have it. */
 export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> & Partial<Pick<Game, "tanks">>;
@@ -12,7 +15,7 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
  * tank or on a motorcycle, down and crawling, tending a comrade or lunging, the server's pose is
  * drawn as it comes instead. Jumps, climbs and falls are walked: each is the
  * same sum on both sides (canJump, startClimb, startHop, mantleStep, hopStep,
- * fallStep in src/simulation.ts), and drawing the server's copy there held
+ * fallStep in src/movement.ts), and drawing the server's copy there held
  * the soldier back a round trip at every jump.
  */
 export const walkingFreely = (p: Soldier) =>

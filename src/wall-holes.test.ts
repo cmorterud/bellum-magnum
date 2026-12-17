@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { breachVault, industrialMap, type Box, type MapDefinition } from "./map";
-import { Game, TestCollision, idle, planMantle, pathfind } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { planMantle } from "./movement";
+import { idle } from "./command";
 import { artilleryExplosionProfile, grenadeExplosionProfile, replayDestruction, type DestructionChange } from "./destruction";
 import { buildKitHouse } from "./house-kit";
 import { narrowTownhouse } from "./house-kit-plans";

@@ -1,6 +1,8 @@
 import { closeSwing, type DestructionChange } from "./destruction";
-import { dist, swingClosed, type Vec } from "./map";
-import type { Game, Soldier } from "./simulation";
+import { dist, swingClosed } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { swimming } from "./swimming";
 
 // The road swing bridge at Nimy (src/village-map.ts). On 23 August 1914 the

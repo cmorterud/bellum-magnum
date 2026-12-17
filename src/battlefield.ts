@@ -17,12 +17,13 @@ import { dist, hillHeight,
   playArea,
   supportHeight,
   type MapDefinition,
-  type Vec,
 } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { artilleryRules, shellDrop } from "./artillery";
 import { mortarRules } from "./mortar-stats";
-import type { Event, Game, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event } from "./sim-types";
 import { weaponDesign } from "./weapon-design";
 import { weaponProfile } from "./weapons";
 import { clipCues, clipPlan } from "./rifle-reload";

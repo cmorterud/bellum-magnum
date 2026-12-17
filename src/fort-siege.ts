@@ -1,6 +1,7 @@
 import type { BackdropBox } from "./backdrop";
 import { inFortRect, type FortLayout, type FortRect } from "./fort-vaux-map";
-import type { Box, MapDefinition, Vec } from "./map";
+import type { Box, MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Fort Vaux under siege, 2-7 June 1916 (polish E6). German heavy shells
 // land on the fort's roof all through the fight: inside, each one is a

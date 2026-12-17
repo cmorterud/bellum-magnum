@@ -4,7 +4,9 @@ import { mountedGun } from "./emplacements";
 import { rosterRoles } from "./loadouts";
 import { industrialMap, type MapDefinition } from "./map";
 import { mortarRules } from "./mortar-stats";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 
 function field() {
   const map: MapDefinition = { ...industrialMap, id: "village", boxes: [] };

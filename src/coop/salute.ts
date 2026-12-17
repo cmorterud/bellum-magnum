@@ -1,5 +1,6 @@
 import { periscopeLift } from "../periscope";
-import type { Command, Soldier } from "../simulation";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
 import { switchPose } from "../weapon-handling";
 import { weaponProfile } from "../weapons";
 import { coopSeats, type RallyPoint, type Seat, type Snapshot } from "./protocol";

@@ -1,5 +1,5 @@
-import type { Game, Soldier, Team } from "./simulation";
-
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 // Limited reinforcements in the final phase of a domination or capture the
 // flag match. Until then
 // respawns are free; from then on each one spends from a team pool, and at

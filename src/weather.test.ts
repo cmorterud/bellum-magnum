@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { footSurface, duckboards } from "./battlefield";
 import { lookFor } from "./map-look";
 import {

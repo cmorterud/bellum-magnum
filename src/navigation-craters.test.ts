@@ -1,5 +1,9 @@
 import { test, expect } from "vitest";
-import { Game, TestCollision, botCommand, idle, currentNavigationGraph, staleClosestAnswers, staleNavigationChecks } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { staleClosestAnswers, currentNavigationGraph, staleNavigationChecks } from "./navigation";
+import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { gallipoliMap } from "./gallipoli-map";
 

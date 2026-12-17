@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { battleModes } from "./battlefields";
 import { ctfLayout } from "./ctf";
-import type { MapDefinition } from "./map";
 import { addItem, editorDraft, editorDraftKey, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy, type EditorItem } from "./map-editor-model";
 import { applyModePatch, withLayoutPatch, type ModePatch } from "./map-layout-patch";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap, sawmillPlaces } from "./sawmill-map";
 import { armouryHeight, outOfReach } from "./map-armoury";
-import { groundHeight } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
 import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { ypresMap } from "./trench-map";
 import { fieldGunSites } from "./field-guns";
-import { TestCollision } from "./simulation";
+import { TestCollision } from "./collision-world";
 
 const ok = (edit: ReturnType<typeof moveItem>): ModePatch => {
   if ("error" in edit) throw Error(edit.error);

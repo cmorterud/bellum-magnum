@@ -2,7 +2,11 @@
 // tactics (BotSettings.squads), on the same seed. Bundle with esbuild for Node:
 //   esbuild tools/ai-audit.ts --bundle --platform=node --format=esm --outfile=ai-audit.mjs
 //   node ai-audit.mjs [village|headland|verdun] [seconds] [seed] [recruit|regular|veteran]
-import { Game, TestCollision, botCommand, idle, type Difficulty } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import type { Difficulty } from "../src/sim-types";
+import { idle } from "../src/command";
 import { villageMap } from "../src/village-map";
 import { headlandMap } from "../src/headland-map";
 import { verdunMap } from "../src/verdun-map";

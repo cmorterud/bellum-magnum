@@ -1,6 +1,9 @@
 import { awarenessSample } from "./awareness";
-import { dist, groundHeight, walkSegment, type Vec } from "./map";
-import { idle, type Command, type Game, type Soldier, type V3 } from "./simulation";
+import { dist, groundHeight, walkSegment } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import { idle, type Command } from "./command";
 import { inLockedRing } from "./offensive";
 import { carriedFlag } from "./ctf";
 import { canLieDown } from "./crouch";

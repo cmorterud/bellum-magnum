@@ -1,6 +1,7 @@
 import { factionFor, factions } from "./loadouts";
 import { soldierName } from "./soldier-names";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { hue, ownThenEnemy } from "./team-colors";
 
 const points = { capture: 300, kill: 100, assist: 75 };

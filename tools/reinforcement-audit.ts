@@ -2,7 +2,10 @@
 //   npx esbuild tools/reinforcement-audit.ts --bundle --platform=node --format=esm --outfile=<out>.mjs
 //   node <out>.mjs <map> <seed> [durationSeconds]
 // Every soldier, the player slot included, is a bot.
-import {Game,TestCollision,botCommand,idle} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import {trenchMap} from '../src/trench-map';
 import {nightRaidMap} from '../src/night-map';
 import {verdunMap} from '../src/verdun-map';

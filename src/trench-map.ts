@@ -10,12 +10,12 @@ import {
   type MapDefinition,
   type Ramp,
   type TerrainRect,
-  type Vec,
   type Box,
   type TrenchLine,
   type CommunicationRoute,
   type WireSegment,
 } from "./map";
+import type { Vec } from "./engine/vec";
 import { buildTrenchRelief, buildTrenchElevation } from "./terrain-relief";
 import { stretchOf, widenBy, widenedBy, ypresFront, ypresRear, ypresWiden } from "./ypres-layout";
 import { laneDistance, ypresFieldRules, ypresFieldStanding, ypresFieldTerrain, ypresLanes } from "./ypres-field";

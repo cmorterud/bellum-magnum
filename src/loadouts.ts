@@ -1,5 +1,5 @@
 import { beginWeaponChange, switchRules } from "./weapon-handling";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";

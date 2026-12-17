@@ -1,4 +1,5 @@
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import type { RearFigure } from "./rear-figures";
 import { phaseOf } from "./wind";
 

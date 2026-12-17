@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 // The classic, narrower Ypres layout, where the lines fire on each other from the start.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import {

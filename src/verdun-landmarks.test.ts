@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { verdunMap, verdunSites, verdunLandmarkBoxes as landmarkBoxes } from "./verdun-map";
-import { pathfind } from "./simulation";
+import { pathfind } from "./navigation";
 import { blocked, groundHeight } from "./map";
 import { verdunLandmarkRules } from "./verdun-landmarks";
 const verdunLandmarkBoxes = landmarkBoxes();

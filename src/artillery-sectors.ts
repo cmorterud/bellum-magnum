@@ -1,4 +1,5 @@
-import { playArea, type MapDefinition, type Vec } from "./map";
+import { playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 export const sectorSize = 16;
 export function artillerySectors(map: MapDefinition) {

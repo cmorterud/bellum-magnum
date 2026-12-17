@@ -2,7 +2,8 @@ import { it, expect } from "vitest";
 import { Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
 import { terrainGeometry, terrainPatchKeys } from "./terrain-geometry";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
-import { Game, idle } from "./simulation";
+import { Game } from "./simulation";
+import { idle } from "./command";
 
 it("initializes real Ammo wall raycasts and stops a sight-aligned traveling round without stepping physics", () => {
   const world = createPhysicsWorld();

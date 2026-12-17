@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { boundaryCountdown, boundaryRules, salvoTargets } from "./boundary";
 import { beyondPlayArea, groundHeight, inBoundaryWire, playArea } from "./map";
-import { Game, TestCollision, botCommand, idle, type Command, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle, type Command } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 

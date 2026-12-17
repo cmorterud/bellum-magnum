@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { sightLine, sightLiftReach, type V3 } from "./simulation";
+import { sightLine, sightLiftReach } from "./movement";
+import type { V3 } from "./engine/vec";
 
 // A parapet: earth from x 0.5 to 0.9, up to 1.5 m, and nothing else.
 function parapet(near = 0.5, top = 1.5) {

@@ -12,9 +12,12 @@
 // The difficulty's nerve (BotSettings.nerve) scales every drain: recruits
 // break sooner than veterans. Players have no morale; legacy bots neither,
 // nor anyone in capture the flag.
-import { dist, walkSegment, type Vec } from "./map";
-import type { Command, Event, Game, Soldier } from "./simulation";
-import { idle, pathfind } from "./simulation";
+import { dist, walkSegment } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Event, Soldier } from "./sim-types";
+import { pathfind } from "./navigation";
+import { idle, type Command } from "./command";
 
 const sameSquad = (g: Game, a: Soldier, b: Soldier) => {
   const i = g.tactics?.squadOf[a.id];

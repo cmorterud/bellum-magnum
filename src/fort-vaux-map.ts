@@ -1,4 +1,5 @@
-import type { Box, MapDefinition, Vec } from "./map";
+import type { Box, MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 export interface FortRect { x0: number; x1: number; z0: number; z1: number }
 interface FortRoom extends FortRect { id: string; name: string; vault?: true }

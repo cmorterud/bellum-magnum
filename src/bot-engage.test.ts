@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game, botCommand } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
 import { industrialMap } from "./map";
 import { respectTarget } from "./bot-engage";
 import { boundMover } from "./bot-contact";

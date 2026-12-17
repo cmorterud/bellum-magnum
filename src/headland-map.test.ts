@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { headlandMap } from "./headland-map";
 import { blocked, coastDistance, groundHeight, walkSegment } from "./map";
-import { Game, TestCollision, pathfind, botCommand, idle } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import { terrainPatchKeys } from "./terrain-geometry";
 
 const scene = (bots = false, teamSize?: number) =>

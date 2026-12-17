@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as pc from "playcanvas";
 import { stepViewWeight, viewWeight, viewWeightRules, type ViewWeightInput } from "./view-weight";
 import { modelScene } from "../tools/model-scene";
-import { idle } from "./simulation";
+import { idle } from "./command";
 import { armLengths } from "./weapons";
 
 const still: ViewWeightInput = { yaw: 0, pitch: 0, vx: 0, vz: 0, airborne: false, landedAt: -1000, tick: 0, ads: 0 };

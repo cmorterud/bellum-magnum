@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ypresWiden } from "./ypres-layout";
-import { Game, TestCollision, botCommand, idle, pathfind, type Command, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import type { Event } from "./sim-types";
+import { idle, type Command } from "./command";
 import { blocked, dist, groundHeight } from "./map";
 import { trenchMap } from "./trench-map";
 import { nightRaidMap } from "./night-map";

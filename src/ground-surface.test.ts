@@ -14,7 +14,8 @@ import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 import { groundHeight, industrialMap } from "./map";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { grenadeExplosionProfile } from "./destruction";
 import { terrainGeometry } from "./terrain-geometry";
 

@@ -4,7 +4,7 @@ import { publicAsset } from "./public-assets";
 import type { CoopVoiceLine, SoundCue } from "./battlefield";
 import { treeLandTime } from "./environment-effects";
 import { forestVoice } from "./forest-sound";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 import { shellVoices } from "./shell-sound";
 import type { FortAcoustics } from "./fort-acoustics";
 import { TankAudio } from "./tank-audio";

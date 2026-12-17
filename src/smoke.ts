@@ -1,5 +1,7 @@
 import { foliageBlocks } from "./vegetation";
-import type { Game, Soldier, V3, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { V3 } from "./engine/vec";
 
 export interface SmokeCloud extends V3 {
   id: number;

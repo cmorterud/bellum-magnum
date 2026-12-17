@@ -1,5 +1,6 @@
 import { finalPhase, finalPhaseTicks, limited, lowThreshold, reinforcementRules } from "./reinforcements";
-import type { Event, Game, Soldier, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event, Soldier, Team } from "./sim-types";
 import { hue, ownThenEnemy } from "./team-colors";
 
 // HUD text for the final phase's limited reinforcements. Strings only, so the

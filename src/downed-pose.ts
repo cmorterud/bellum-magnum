@@ -1,5 +1,5 @@
 import { bandageProgress } from "./downed";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 // Presentation only: the shape of a downed soldier, a soldier dragging one,
 // and one kneeling to bandage. Angles in degrees on the soldier rig

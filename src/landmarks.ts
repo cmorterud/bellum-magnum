@@ -1,4 +1,5 @@
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { layoutOf } from "./ypres-layout";
 import type { Destructible } from "./destruction";
 import { buildKitHouse, kitBay, type KitPlan } from "./house-kit";

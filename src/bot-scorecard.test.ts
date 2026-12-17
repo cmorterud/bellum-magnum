@@ -2,7 +2,12 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createScorecard, hitSide } from "./bot-scorecard";
 import { industrialMap } from "./map";
-import { Game, TestCollision, botCommand, botSettingsFor, idle, type Difficulty, type Team } from "./simulation";
+import { Game } from "./simulation";
+import { botSettingsFor } from "./bot-settings";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Difficulty, Team } from "./sim-types";
+import { idle } from "./command";
 
 const battle = (sideDifficulty?: Partial<Record<Team, Difficulty>>) =>
   new Game(new TestCollision(industrialMap), true, 3000, 12345, undefined,

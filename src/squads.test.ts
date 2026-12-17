@@ -2,20 +2,19 @@ import { describe, expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
 import {
   Game,
-  TestCollision,
-  botCommand,
-  botSettingsFor,
-  grenadeSpeed,
-  idle,
-  pathfind,
-  type BotSettings,
-  type Event,
-  type Soldier,
 } from "./simulation";
+import { grenadeSpeed } from "./combat-rules";
+import { botSettingsFor } from "./bot-settings";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import type { Event, BotSettings, Soldier } from "./sim-types";
+import { idle } from "./command";
 import { villageMap } from "./village-map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { industrialMap, dist, groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { industrialMap, dist, groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { canNotice } from "./awareness";
 import { planVillageMove } from "./village-tactics";
 import {

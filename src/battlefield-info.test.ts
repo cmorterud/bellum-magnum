@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { battlefieldCard, battlefieldInfo, battlefieldTeamSize, teamSizeLine } from "./battlefield-info";
 import { battlefields } from "./battlefields";
-import { resolveTeamSize } from "./simulation";
+import { resolveTeamSize } from "./combat-rules";
 
 describe("battlefield cards", () => {
   it("writes every battlefield's soldiers a side as the simulation starts it", () => {

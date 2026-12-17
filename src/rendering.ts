@@ -64,7 +64,7 @@ import {movementWeight,advanceMovementWeight,type MovementWeight} from "./moveme
 import {footRules,footCycle,gaitFrequency,updateFootContact,strideDip,advanceStandTurn,type FootContact,type StandTurn} from "./foot-placement";
 import {gaitBody,gaitLean,footRoll,advanceCarry,carryOffset,type Carry} from "./locomotion-pose";
 import {gripHandGeometry, type HandPose} from "./hand-geometry";
-import {viewCuffParts} from "./soldier-kit";
+import {viewCuffParts, anzacDress, backKit, bodyFit, collarTint, factionKit, shadeHex, uniformParts, faceParts, headPivot, headScale, putteeTint, isKitFaction, looksFor, soldierLookFor, wearsHat, type KitFaction } from "./soldier-kit";
 import {ResolvedDepthCameraFrame} from "./camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "./post-finish";
 import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "./dynamic-resolution";
@@ -112,7 +112,6 @@ import { meleeBody, parryFlinch } from "./melee-pose";
 import { characterGeometry, type CharacterShape } from "./character-geometry";
 import { kitOccluders, kitShade, shadedFigureShapes } from "./figure-geometry";
 import { RagdollPhysics, type Ragdoll, type RagdollPart } from "./ragdoll";
-import { anzacDress, backKit, bodyFit, collarTint, factionKit, shadeHex, uniformParts, faceParts, headPivot, headScale, putteeTint, isKitFaction, looksFor, soldierLookFor, wearsHat, type KitFaction } from "./soldier-kit";
 import { detailedRifleParts, detailedBoltParts, boltGrip, rifleGeometry, type RifleShape } from "./rifle-geometry";
 import { weaponSurfaceMaps, weaponSurfaceSize, weaponLooks, type WeaponSurface } from "./weapon-surfaces";
 import { armLengths, weaponMount, boltMotion } from "./weapons";
@@ -215,27 +214,17 @@ import { hillHeight, baseGroundHeight,
   moveOnMap,
   terrainPatchSize,
   type MapDefinition,
-  type Vec,
   type Box,
   swingClosed,
   type CanalCrossing,
 } from "./map";
-import {
-  type CollisionWorld,
-  type Game,
-  type V3,
-  type Event,
-  type Soldier,
-  type Mantle,
-  type Team,
-  projectileRange,
-  mantleProgress,
-  mantleBodyYaw,
-  smooth,
-  hopSpeed,
-  hopGravity,
-  rifleHeight,
+import type {
+  Game,
 } from "./simulation";
+import { rifleHeight, projectileRange } from "./combat-rules";
+import { mantleBodyYaw, mantleProgress, hopSpeed, hopGravity } from "./movement";
+import type { CollisionWorld, Mantle, Event, Soldier, Team } from "./sim-types";
+import { smooth, type Vec, type V3 } from "./engine/vec";
 const color = (hex: string) => new pc.Color().fromString(hex);
 // Whether a shadow cascade is redrawn on a given frame: the first always, the
 // second on odd frames, the third on every fourth, later ones every eighth.

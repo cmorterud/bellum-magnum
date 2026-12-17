@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, botCommand } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { factionFor } from "./loadouts";

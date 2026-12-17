@@ -1,6 +1,8 @@
 import { issuedKits } from "./loadout-picker";
 import {describe,it,expect} from "vitest";
-import {Game,TestCollision,idle,type Command} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle, type Command } from "./command";
 import {bayonetLane,trainingWire,wireMarks,trainingMap,trainingStations,trainingYaw,movementMarks,demolitionMarks,trainingRoutes,trainingTrenchExit,trainingInstructor,trainingAid,trainingTank,trainingFinale} from "./training-map";
 import {TrainingSession,benchDrills,strawDummyHp,mortarDrill,trainingLessons} from "./training";
 import {mortarRules} from "./mortar-stats";

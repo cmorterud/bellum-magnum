@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { aimBlend } from "./weapon-handling";
 import { botSightsReady, hipFireRules, hipSpread, maskBlocksAim, movementSpread } from "./hip-fire";

@@ -2,7 +2,8 @@
 // Seeded impact points on each map; the hash fingerprints every crater,
 // cover change and resulting game state so optimisations can prove equality.
 import {createHash} from 'node:crypto';
-import {Game,TestCollision} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { TestCollision } from "../src/collision-world";
 import {groundHeight} from '../src/map';
 import {artilleryExplosionProfile} from '../src/destruction';
 import {battlePerformance} from '../src/battle-performance';

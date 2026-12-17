@@ -1,29 +1,27 @@
-import { armLengths, boltMotion } from "./weapons";
+import { armLengths, boltMotion, weaponProfiles, weaponProfile } from "./weapons";
 import { meleeRules } from "./melee";
 import { it, expect, vi } from "vitest";
-import { Entity, Vec3, NullGraphicsDevice, StandardMaterial, TEXTURELOCK_READ } from "playcanvas";
+import { Entity, Vec3, NullGraphicsDevice, type StandardMaterial, TEXTURELOCK_READ } from "playcanvas";
 import { Renderer, shadowCascadeDue, soldierCadence } from "./rendering";
 import {
   soldierStyle,
   reloadMotion,
 } from "./soldier-presentation";
-import { weaponProfiles, weaponProfile } from "./weapons";
 import {
   Game,
-  idle,
-  TestCollision,
-  mantlePosition,
-  type Soldier,
 } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { mantlePosition } from "./movement";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
-import { viewDirection } from "./player-view";
+import { viewDirection, viewMuzzle } from "./player-view";
 import { boltGrip, rifleGeometry, type RifleShape } from "./rifle-geometry";
 import { weaponSurfaceSize } from "./weapon-surfaces";
 import { weaponDesign } from "./weapon-design";
-import { viewMuzzle } from "./player-view";
 import { updateAimMotion } from "./weapon-handling";
 
 // Exercise the real rig and animation transforms without a WebGL context.
@@ -54,7 +52,7 @@ type Harness = {
   createFirstPersonRig(): void;
   drawFirstPerson(p: Soldier, tick: number, dt?: number): void;
   firstPersonRig: Rig & { root: Entity; grenade: Entity; pullback: number };
-  ray(a: import("./simulation").V3, b: import("./simulation").V3): number;
+  ray(a: import("./engine/vec").V3, b: import("./engine/vec").V3): number;
   ragdollPose(p: Soldier): { parts: import("./ragdoll").RagdollPart[] };
   animateSoldier(
     p: Soldier,

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { industrialMap } from "./map";
-import { Game, TestCollision, idle, type Command, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle, type Command } from "./command";
 import { addShotHeat, botHoldsFire, coolBarrel, heatRules, ventSeconds, type BarrelHeat } from "./weapon-heat";
 import { shotInterval, weaponStats } from "./weapon-stats";
 

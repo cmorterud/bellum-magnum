@@ -1,7 +1,9 @@
 import { beginWeaponChange } from "./weapon-handling";
 import { switchWeapon } from "./loadouts";
-import { groundHeight, dist, type Vec } from "./map";
-import type { Game, Soldier, V3, Team } from "./simulation";
+import { groundHeight, dist } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
 import { viewDirection, viewMuzzle } from "./player-view";

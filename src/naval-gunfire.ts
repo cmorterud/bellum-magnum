@@ -1,4 +1,5 @@
-import { hillHeight, type MapDefinition, type Vec } from "./map";
+import { hillHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { backdropHeight } from "./backdrop";
 import { artilleryExplosionProfile, type ExplosionProfile } from "./destruction";
 

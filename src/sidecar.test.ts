@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { Game, TestCollision, idle, type Command } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle, type Command } from "./command";
 import { sawmillMap } from "./sawmill-map";
 import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld } from "./sidecar";
 import { groundHeight } from "./map";

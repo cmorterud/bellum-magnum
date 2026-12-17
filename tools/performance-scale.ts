@@ -1,7 +1,10 @@
 // CPU-only seeded diagnostic: simulation cost per tick as team size grows.
 // Usage: performance-scale <map> <ticks> <teamSize>[,<teamSize>...]
 import {createHash} from 'node:crypto';
-import {Game,TestCollision,botCommand,idle} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import {trenchMap} from '../src/trench-map';
 import {verdunMap} from '../src/verdun-map';
 import {springOffensiveMap} from '../src/spring-offensive-map';

@@ -1,6 +1,7 @@
-import { dist, groundHeight, type Vec } from "./map";
-import type { Game, Sector, Soldier } from "./simulation";
-
+import { dist, groundHeight } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Sector, Soldier } from "./sim-types";
 export const dominationRules = {
   captureTicks: 15 * 30,
   radius: 6,

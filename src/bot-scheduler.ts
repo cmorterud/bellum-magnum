@@ -29,7 +29,7 @@ export const botWorkRules = {
   // their last order to the next tick (no bot more than `maxCarry` ticks
   // running). And one route search by a bot opens at most `searchNodes`
   // nodes before it settles for the way toward the goal it has found so far
-  // (pathfind, src/simulation.ts); Infinity leaves searches whole.
+  // (pathfind, src/navigation.ts); Infinity leaves searches whole.
   tickBudget: 3000,
   maxCarry: 6,
   hardCarry: 15,

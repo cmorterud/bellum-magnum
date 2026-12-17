@@ -1,5 +1,6 @@
 import {describe,it,expect} from "vitest";
-import {capture,captureSpeed,type Sector} from "./simulation";
+import { capture, captureSpeed } from "./combat-rules";
+import type { Sector } from "./sim-types";
 
 const flag=():Sector=>({id:"A",x:0,z:0,control:0,owner:null,contested:false});
 const ticksToTake=(blue:number,red=0)=>{const s=flag();let n=0;while(!capture(s,blue,red,450)&&n<2000)n++;return n+1;};

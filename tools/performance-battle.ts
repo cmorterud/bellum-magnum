@@ -1,6 +1,9 @@
 // CPU-only seeded diagnostic; does not measure browser/GPU performance.
 import {createHash} from 'node:crypto';
-import {Game,TestCollision,botCommand,idle} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import {trenchMap} from '../src/trench-map';
 import {verdunMap} from '../src/verdun-map';
 import {battlePerformance} from '../src/battle-performance';

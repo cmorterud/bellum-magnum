@@ -9,10 +9,13 @@ import { angleDelta } from "./awareness";
 import { gunSite } from "./bot-emplacement";
 import { carriedFlag } from "./ctf";
 import { emplacementRules, mountedGun } from "./emplacements";
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 import { mortarTargetBlocked } from "./mortar";
 import { mortarRules } from "./mortar-stats";
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 
 export const botMortarRules = {
   // Seconds between bombs: slower than a person can drop them.

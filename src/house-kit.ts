@@ -1,4 +1,5 @@
-import type { Box, KitRuntime, MapDefinition, Vec } from "./map";
+import type { Box, KitRuntime, MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Reusable buildings assembled from 2.5 m bays (docs/HOUSE_KIT.md). A plan
 // describes rooms per level; walls, doors, floors, stairs and supports are

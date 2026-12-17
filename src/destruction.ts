@@ -14,8 +14,8 @@ import { hillHeight,
   terrainPatchSize,
   type Box,
   type MapDefinition,
-  type Vec,
 } from "./map";
+import type { Vec } from "./engine/vec";
 
 export type Point = Vec & { y: number };
 export interface ExplosionProfile {

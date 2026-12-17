@@ -1,6 +1,7 @@
 import { boundaryWireLayout } from "./boundary-wire";
 import { windStrength, type Wind } from "./wind";
-import { hillHeight, groundHeight, playArea, type MapDefinition, type Vec } from "./map";
+import { hillHeight, groundHeight, playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Presentation-only atmosphere for maps whose look asks for it: drifting
 // ground mist, smoke from trench braziers and fresh craters, and scraps of

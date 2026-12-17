@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { botWorkRules } from "./bot-scheduler";
 import { searchWork } from "./navigation-search";
-import { searchRoom, spendSearchRoom } from "./simulation";
-
+import { spendSearchRoom, searchRoom } from "./navigation";
 // A soldier weighing eight shelters under shellfire ran eight searches in one
 // decision, each promised the search floor: 2,400 units on top of a tick that
 // was already full (night raid, capture the flag: 8 stall ticks in 10 minutes).

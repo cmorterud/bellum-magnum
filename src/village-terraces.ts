@@ -1,4 +1,5 @@
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { villageYards } from "./village-outdoors";
 
 // Nimy's brick terraces (Cody picked the Mons revamp, 2026-12-09): rows of

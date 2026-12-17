@@ -1,4 +1,5 @@
-import { dist, groundHeight, hillHeight, playArea, type Box, type MapDefinition, type Vec } from "./map";
+import { dist, groundHeight, hillHeight, playArea, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { verdunRelief } from "./verdun-relief";
 import { verdunLandmarkClearings } from "./verdun-landmarks";
 

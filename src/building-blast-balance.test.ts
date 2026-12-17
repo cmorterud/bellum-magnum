@@ -1,5 +1,6 @@
 import {expect,it} from "vitest";
-import {Game,TestCollision} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
 import {industrialMap,type MapDefinition} from "./map";
 import {artilleryExplosionProfile,grenadeExplosionProfile} from "./destruction";
 const map:MapDefinition={...industrialMap,width:40,depth:40,spawn:{blue:{x:-10,z:0},red:{x:10,z:0}},sectors:[],boxes:[

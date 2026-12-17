@@ -3,7 +3,9 @@ import { battlefields, battleModes } from "./battlefields";
 import { commandHive } from "./hive-command";
 import { flankPoint, flankUnderWay, sectionRules, squadDrill } from "./hive-section";
 import { reportSighting } from "./hive-picture";
-import { Game, TestCollision, type Team } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Team } from "./sim-types";
 
 // Verdun domination, 24 a side (five squads): blue holds A-C, red E-G, and
 // blue believes red soldiers stand on the middle flag D.

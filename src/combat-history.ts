@@ -1,6 +1,8 @@
 import type { HitZone } from "./weapon-stats";
 import {soldierName} from "./soldier-names";
-import type {Game, Soldier, V3,Team} from "./simulation";
+import type {Game} from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { V3 } from "./engine/vec";
 
 export const combatRules={assistWindow:300,assistDamage:20,indicatorTicks:45,killerViewTicks:75,deathMarkerTicks:180};
 export type DamageKind="bullet"|"melee"|"grenade"|"artillery"|"flame"|"burn"|"redeploy"|"collapse"|"fall"|"gas";

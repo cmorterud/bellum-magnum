@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
-import {dist,groundHeight,type Vec} from "./map";
+import {dist,groundHeight} from "./map";
+import type { Vec } from "./engine/vec";
 import type {Renderer} from "./rendering";
 import type {Game} from "./simulation";
 import type {TrainingCue} from "./training-ui";

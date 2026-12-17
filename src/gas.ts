@@ -10,9 +10,13 @@ import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, tea
 import { sightLimit } from "./night";
 import { spawnLineDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
-import { baseGroundHeight, blocked, dist, playArea, walkSegment, type MapDefinition, type Vec } from "./map";
-import { idle, pathfind, safeBotDestination, type Command, type Game, type Soldier, type Team } from "./simulation";
-
+import { baseGroundHeight, blocked, dist, playArea, walkSegment, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import { safeBotDestination } from "./bot-aim";
+import { pathfind } from "./navigation";
+import type { Soldier, Team } from "./sim-types";
+import { idle, type Command } from "./command";
 // Which gas a map's shells carry. Mustard first came in July 1917; Verdun is set
 // in June 1916, when the German "Green Cross" shells were phosgene. The rules are
 // the same either way; only the names and the cloud's colour change.

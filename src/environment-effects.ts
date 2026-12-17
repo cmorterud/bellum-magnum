@@ -1,4 +1,4 @@
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 // A shell-cut tree hangs a moment first: it creaks and leans a few degrees
 // (shuddering as the last fibres tear), then goes over under its own weight

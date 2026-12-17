@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, senses, difficultyProfiles } from "./simulation";
+import { Game } from "./simulation";
+import { senses } from "./bot-aim";
+import { TestCollision } from "./collision-world";
+import { difficultyProfiles } from "./sim-types";
 import { villageMap } from "./village-map";
 import { canNotice } from "./awareness";
 

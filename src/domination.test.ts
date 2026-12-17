@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import {
   Game,
-  TestCollision,
-  idle,
-  botCommand,
-  firingPosition,
-  type Event,
 } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { industrialMap, groundHeight, dist } from "./map";

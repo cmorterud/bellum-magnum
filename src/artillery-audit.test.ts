@@ -1,5 +1,6 @@
 import {test,expect} from "vitest";
-import {Game,idle} from "./simulation";
+import {Game} from "./simulation";
+import { idle } from "./command";
 import {industrialMap} from "./map";
 import {auditArtilleryCall} from "./artillery-audit";
 import {artilleryExplosionProfile} from "./destruction";

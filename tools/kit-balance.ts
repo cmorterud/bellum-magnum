@@ -5,7 +5,11 @@
 //   npx esbuild tools/kit-balance.ts --bundle --platform=node --format=esm --outfile=/tmp/kit-balance.mjs
 //   node /tmp/kit-balance.mjs <map> <mode> <seed> [minutes] [teamSize]
 // Prints one JSON line; tools/kit-balance-batch.mjs adds many up.
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
 import { supportsTanks } from "../src/tanks";
 

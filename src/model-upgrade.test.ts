@@ -6,7 +6,7 @@ import {characterGeometry,type CharacterShape} from './character-geometry';
 import {modelSurfaceAtlas,modelSurfaces,modelUV} from './model-surfaces';
 import {rifleGeometry} from './rifle-geometry';
 import {weaponSurfaceMaps as rifleSurfaceMaps} from './weapon-surfaces';
-import {idle} from './simulation';
+import { idle } from "./command";
 import {armLengths,weaponProfiles} from './weapons';
 
 test('sculpted uniforms, boots, faces, helmets and mirrored hands have finite UVs, unit normals and bounded meshes',()=>{

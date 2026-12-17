@@ -16,8 +16,9 @@
 // nothing.
 import { ctfLayout } from "./ctf";
 import { fieldGunSites } from "./field-guns";
-import { TestCollision } from "./simulation";
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { TestCollision } from "./collision-world";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import fortVaux from "./layouts/fort-vaux.json";
 import zeppelin from "./layouts/zeppelin.json";
 import training from "./layouts/training.json";

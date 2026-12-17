@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { groundHeight, playArea, type MapDefinition } from "./map";
 import { verdunMap } from "./verdun-map";
 import { trenchMap } from "./trench-map";

@@ -1,4 +1,5 @@
-import {baseGroundHeight,groundHeight,type Box,type MapDefinition,type Vec} from "./map";
+import {baseGroundHeight,groundHeight,type Box,type MapDefinition} from "./map";
+import type { Vec } from "./engine/vec";
 import type {ForestFloorProp} from "./forest-floor";
 import {lookNoise} from "./battlefield-look";
 

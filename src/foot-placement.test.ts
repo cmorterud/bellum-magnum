@@ -3,7 +3,7 @@ import * as pc from 'playcanvas';
 import {footCycle,footSupport,updateFootContact,advanceStandTurn,strideDip} from './foot-placement';
 import {modelScene} from '../tools/model-scene';
 import {industrialMap,groundHeight,type MapDefinition} from './map';
-import {idle} from './simulation';
+import { idle } from "./command";
 const flat:MapDefinition={...industrialMap,boxes:[],width:40,depth:40};
 const slope:MapDefinition={...flat,terrain:{bankHeight:0,cellSize:1,columns:40,rows:40,heights:new Float32Array(1600),rectangles:[],ramps:[],lining:[],craters:[],elevation:{originX:-20,originZ:-20,spacing:1,columns:41,rows:41,values:Float32Array.from({length:41*41},(_,i)=>(i%41-20)*.12+Math.floor(i/41)*.03)}}};
 

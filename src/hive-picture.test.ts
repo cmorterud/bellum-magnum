@@ -2,7 +2,11 @@ import { expect, test } from "vitest";
 import {
   battleAxis, beliefWeight, believedNear, cellAt, control, drawPicture, observePicture, pictureRules, reportHeard, reportSighting,
 } from "./hive-picture";
-import { Game, TestCollision, botCommand, idle, type Event, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event, Soldier } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 

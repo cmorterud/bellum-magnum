@@ -1,5 +1,7 @@
 import { chargeStance, meleeReady, meleeRules, type MeleeAttack, type MeleeKind } from "../melee";
-import type { Command, Game, Soldier } from "../simulation";
+import type { Game } from "../simulation";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
 
 /**
  * The co-op player's own thrust, butt-stroke or charge, shown when V is

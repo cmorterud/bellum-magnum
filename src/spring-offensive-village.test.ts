@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { springOffensiveMap as map, springOffensiveVillage as villageOf } from "./spring-offensive-map";
-import { blocked, groundHeight } from "./map";
-import { Game, TestCollision, idle } from "./simulation";
-import { artilleryExplosionProfile } from "./destruction";
-import { runtimeMap } from "./destruction";
+import { blocked, groundHeight, type MapDefinition } from "./map";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
+import { artilleryExplosionProfile, runtimeMap } from "./destruction";
 import { kitStanding } from "./kit-collapse";
 import { buildKitHouse } from "./house-kit";
 import { cottage } from "./house-kit-plans";
 import { ruinKitHouse } from "./kit-ruin";
-import type { MapDefinition } from "./map";
 const village = villageOf();
 
 const ids = new Set(map.boxes.map((b) => b.id));

@@ -4,7 +4,11 @@
 import { writeFileSync, mkdirSync } from "node:fs";
 import { railheadMap } from "../src/railhead-map";
 import { ctfMap } from "../src/ctf";
-import { Game, TestCollision, pathfind, botCommand, idle } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { pathfind } from "../src/navigation";
+import { idle } from "../src/command";
 import { groundHeight, type MapDefinition } from "../src/map";
 const label = process.argv[2] ?? "current", seconds = Number(process.argv[3] ?? 480);
 const routes = [];

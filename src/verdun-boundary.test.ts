@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { boundaryWireGeometry } from "./boundary-wire";
 import { beyondPlayArea, groundHeight, inBoundaryWire, playArea } from "./map";
-import { Game, TestCollision, botCommand, idle, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle } from "./command";
 import { verdunMap } from "./verdun-map";
 
 const area = playArea(verdunMap);

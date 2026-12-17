@@ -7,7 +7,8 @@ import { FxQuads } from "./fx-quads";
 import { drawFlameJet, flameVisual, type FlameJet } from "./flame-visual";
 import { drawFlashAtlas, drawSmokeAtlas, flashColor, flashFrames, flashLayers, hash, muzzleProfile, smokeFrames, type FlashLayer, type MuzzleProfile } from "./muzzle-blast";
 import { impactStyles, type ImpactMaterial } from "./impact-surface";
-import type { Event, V3 } from "./simulation";
+import type { Event } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import type { WeaponKind } from "./weapons";
 
 export const weaponFxLimits = { flashes: 40, flashQuads: 160 + flameVisual.streams * flameVisual.quadsPerStream, particles: 360, brass: 72, lights: 2 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game, idle } from "./simulation";
+import { Game } from "./simulation";
+import { idle } from "./command";
 import { gasRules } from "./gas";
 import { hipSpread } from "./hip-fire";
 import { coneRadius, ringMinRadius, spreadRingRadius } from "./spread-reticle";

@@ -1,5 +1,7 @@
 import { it, expect } from "vitest";
-import { Game, TestCollision, pathfind } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { pathfind } from "./navigation";
 import { industrialMap, groundHeight, blocked, walkSegment } from "./map";
 import {
   artilleryExplosionProfile,

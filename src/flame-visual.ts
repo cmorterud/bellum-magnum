@@ -1,6 +1,6 @@
 import type { FxQuads } from "./fx-quads";
 import { flashFrames, hash } from "./muzzle-blast";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export interface FlameJet {
   from: V3;

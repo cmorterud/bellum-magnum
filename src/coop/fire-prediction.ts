@@ -1,7 +1,8 @@
 import { changingStance } from "../crouch";
 import { periscopeRaised } from "../periscope";
 import { kickRecoil, recoverRecoil, weaponAim } from "../recoil";
-import type { Command, Event, Soldier } from "../simulation";
+import type { Event, Soldier } from "../sim-types";
+import type { Command } from "../command";
 import { barrelReady, canOverheat } from "../weapon-heat";
 import { switchPose } from "../weapon-handling";
 import { weaponProfile } from "../weapons";

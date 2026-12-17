@@ -4,7 +4,9 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { trenchMap } from "./trench-map";
 import { armoryFactions, issuedTo, damageAt, gameMuzzleVelocity, infantryMuzzleVelocity, hitZones, reloadDuration, shotInterval, shotsToKill, soldierHealth, timeToKill, weaponStats, weaponTicksPerSecond } from "./weapon-stats";
 
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { industrialMap } from "./map";
 import { weaponProfiles } from "./weapons";
 

@@ -2,7 +2,8 @@ import type { BackdropBox } from "./backdrop";
 import { verdunCorduroy } from "./verdun-relief";
 import { layoutOf } from "./ypres-layout";
 import type { FarmPart } from "./farm-props";
-import { dist, groundHeight, playArea, type Box, type MapDefinition, type Vec } from "./map";
+import { dist, groundHeight, playArea, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { rainPonds, type RainPond } from "./weather";
 
 // Ypres, August 1917 (polish E4): the farm pillboxes as shell-scarred

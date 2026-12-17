@@ -1,13 +1,12 @@
 import {expect, test} from "vitest";
 import {terrainGeometry, TerrainGeometryCache} from "./terrain-geometry";
-import {Game, TestCollision} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
 import {trenchMap} from "./trench-map";
 import {verdunMap} from "./verdun-map";
 import {groundHeight, industrialMap} from "./map";
-import {runtimeMap} from "./destruction";
+import {runtimeMap, artilleryExplosionProfile } from "./destruction";
 import {Renderer} from "./rendering";
-import {artilleryExplosionProfile} from "./destruction";
-
 for (const map of [trenchMap, verdunMap]) test(`${map.id} cached cells match cold geometry after overlapping blasts and revision gaps`, () => {
   const g = new Game(new TestCollision(map), false, 10000, 12345, undefined, {map, ambientArtillery:false});
   const cache = new TerrainGeometryCache(g.map, 4);

@@ -2,9 +2,13 @@
 // a trench, in a corner a route doesn't fit) steps off in the first
 // direction the ground lets it, then plans again from there. Only a stuck
 // bot pays for the probes.
-import { dist, moveOnMap, walkSegment, type Vec } from "./map";
+import { dist, moveOnMap, walkSegment } from "./map";
+import type { Vec } from "./engine/vec";
 import { usesVillageTactics } from "./village-tactics";
-import { firingPosition, type Command, type Game, type Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 
 export const unstickRules = {
   // Moving less than this...

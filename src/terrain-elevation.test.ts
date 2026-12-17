@@ -14,7 +14,8 @@ import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { buildTrenchElevation } from "./terrain-relief";
 import { terrainGeometry } from "./terrain-geometry";
 import { TerrainPhysics } from "./physics";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { grenadeExplosionProfile } from "./destruction";
 
 // Terrain-only slope/earth fixtures exclude deliberately obstructing landmarks.

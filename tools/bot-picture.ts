@@ -3,7 +3,11 @@
 // Usage: bot-picture <map> [seconds] [seed] [teamSize]
 import { battlefields } from "../src/battlefields";
 import { beliefWeight, drawPicture, pictureRules } from "../src/hive-picture";
-import { Game, TestCollision, botCommand, idle, type Team } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import type { Team } from "../src/sim-types";
+import { idle } from "../src/command";
 
 const [id = "trenches", secondsArg = "120", seedArg = "1", sizeArg] = process.argv.slice(2);
 const map = battlefields.find((m) => m.id === id);

@@ -1,5 +1,6 @@
 import { lookNoise } from "./battlefield-look";
-import { hillHeight, blocked, groundHeight, type MapDefinition, type Vec } from "./map";
+import { hillHeight, blocked, groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 export type BattlefieldProp = Vec & {
   y: number;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { artilleryRules, requestArtillery } from "./artillery";
 import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, readyBanner, strikeBanner } from "./artillery-prompt";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";

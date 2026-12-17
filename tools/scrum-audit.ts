@@ -7,7 +7,11 @@
 // mode: default|domination|ctf. --coop runs the battle in a co-op room
 // (src/coop/room.ts) with no players seated, as the Worker does.
 import { createHash } from "node:crypto";
-import { Game, TestCollision, botCommand, idle, prepareNavigation } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { TestCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
 import { battlePerformance } from "../src/battle-performance";
 import { dominationRules } from "../src/domination";

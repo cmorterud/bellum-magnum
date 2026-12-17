@@ -1,9 +1,10 @@
-import { coastDistance, groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { coastDistance, groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
 import { finish } from "./sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
-import { type VillageBuilding } from "./village-buildings";
+import type { VillageBuilding } from "./village-buildings";
 import { buildKitHouse, buildKitTerrace, type KitPlacement, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, farmhouse, manor, narrowTownhouse, tenement } from "./house-kit-plans";
 

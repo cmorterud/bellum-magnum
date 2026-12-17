@@ -2,7 +2,7 @@
 // battle audio: no recordings, and no voices, only wordless breath and grunts
 // (project rule: no computer-generated speech).
 import type { BattleAudio } from "./battle-audio";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 import { cleanup, output } from "./charge-audio";
 
 function noise(c: BaseAudioContext, seconds: number) {

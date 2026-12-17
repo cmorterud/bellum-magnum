@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import type * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
 import { gripHandGeometry, handPoses, type HandPose } from "./hand-geometry";
-import { idle } from "./simulation";
+import { idle } from "./command";
 import { weaponProfiles } from "./weapons";
 
 const triangles = (mesh: pc.Mesh) => { const indices: number[] = []; mesh.getIndices(indices); return indices.length / 3; };

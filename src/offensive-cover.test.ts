@@ -1,7 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 import { reactToThreat, reactionCoverCommand } from "./combat-reaction";
 import { dominationMap, flagStatus, inLockedRing } from "./offensive";
 

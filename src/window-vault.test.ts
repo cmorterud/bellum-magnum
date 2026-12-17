@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { industrialMap, bodyBlocked, type MapDefinition } from "./map";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import { buildKitHouse, kitBay, kitStory, parseCell, type KitPlan } from "./house-kit";
 import { narrowTownhouse, kitPlans } from "./house-kit-plans";
 import { trainingMap } from "./training-map";

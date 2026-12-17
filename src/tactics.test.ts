@@ -2,13 +2,12 @@ import { describe, expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
 import {
   Game,
-  TestCollision,
-  idle,
-  botCommand,
-  firingPosition,
-  type Event,
-  type Projectile,
 } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Projectile, Event } from "./sim-types";
+import { idle } from "./command";
 import {
   smokeBlocks,
   smokeDensity,

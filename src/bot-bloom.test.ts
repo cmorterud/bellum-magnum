@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import {
   Game,
-  TestCollision,
-  idle,
-  botAimOffset,
-  type Soldier,
 } from "./simulation";
+import { botAimOffset } from "./bot-aim";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 function duel(aimError = 0.02) {

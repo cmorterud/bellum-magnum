@@ -6,7 +6,8 @@
 import { battleModes } from "./battlefields";
 import { ctfLayout, ctfRules } from "./ctf";
 import { dominationScoreLimit } from "./domination";
-import { groundHeight, playArea, type MapDefinition, type Vec } from "./map";
+import { groundHeight, playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { phaseSpawn } from "./offensive";
 import { supportsTanks } from "./tanks";
 

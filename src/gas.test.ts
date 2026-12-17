@@ -2,7 +2,11 @@ import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
 import { botGasTarget, cloudDensity, cloudExposure, cloudPatches, gasAgent, gasShellOffsets, gasShellTarget, gasStrikeSpan, gasRules, gasStrikeReason, gasStrikeRules, maskProgress, masked } from "./gas";
 import { groundHeight } from "./map";
-import { Game, TestCollision, botCommand, idle, type Command, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle, type Command } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 

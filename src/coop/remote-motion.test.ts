@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { battlefields } from "../battlefields";
-import { Game, TestCollision, idle } from "../simulation";
+import { Game } from "../simulation";
+import { TestCollision } from "../collision-world";
+import { idle } from "../command";
 import { blendLook } from "../soldier-look";
 import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";

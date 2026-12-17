@@ -1,7 +1,10 @@
 // Simulation/route diagnostics only; does not submit browser frames.
 import {writeFileSync} from "node:fs";
 import {villageMap} from "../src/village-map";
-import {Game,TestCollision,pathfind,idle} from "../src/simulation";
+import {Game} from "../src/simulation";
+import { TestCollision } from "../src/collision-world";
+import { pathfind } from "../src/navigation";
+import { idle } from "../src/command";
 import {groundHeight} from "../src/map";
 const label=process.argv[2]??"current",routes=[];
 for(const team of ["blue","red"] as const)for(const flag of villageMap.sectors) {

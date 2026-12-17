@@ -11,7 +11,8 @@ import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shot
 import { shellStreak } from "./shell-streak";
 import { factionFor } from "./loadouts";
 import type { MapDefinition } from "./map";
-import type { Game, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { V3 } from "./engine/vec";
 import type { WeaponFx } from "./weapon-fx";
 import { fieldGunMuzzle } from "./muzzle-blast";
 import type { BattleFx } from "./battle-fx";

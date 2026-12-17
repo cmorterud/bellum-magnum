@@ -1,4 +1,5 @@
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 export type NavigationBounds = {minX:number;maxX:number;minZ:number;maxZ:number};
 // A retained walk check is a small number, not an object: bit 1 = the walk
 // passed; bit 2 = recount: the check's ground did not change, but the old,

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Game, hopHeight, idle, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { hopHeight } from "./movement";
+import { idle } from "./command";
 import { eyeHeightOf } from "./crouch";
 import { groundHeight, mantleLanding } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.

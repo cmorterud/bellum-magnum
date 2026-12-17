@@ -1,7 +1,8 @@
 import {test,expect} from "vitest";
 import {trenchMap} from "./trench-map";
 import {blocked,industrialMap,groundHeight,type Box} from "./map";
-import {Game,TestCollision} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
 import {grenadeExplosionProfile,artilleryExplosionProfile} from "./destruction";
 import {farmPropParts} from "./farm-props";
 import {groundField,groundPuddles} from "./ground-surface";

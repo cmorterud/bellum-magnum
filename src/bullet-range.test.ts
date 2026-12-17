@@ -4,7 +4,12 @@ import { battlefields } from "./battlefields";
 import { FxQuads } from "./fx-quads";
 import { equipLoadout, switchWeapon } from "./loadouts";
 import { industrialMap } from "./map";
-import { Game, TestCollision, botEngagementCap, botLongRange, botReach, botSettingsFor, difficulties, idle, projectileRange, spentRound } from "./simulation";
+import { Game } from "./simulation";
+import { spentRound, projectileRange } from "./combat-rules";
+import { botSettingsFor, botLongRange, botReach, botEngagementCap } from "./bot-settings";
+import { TestCollision } from "./collision-world";
+import { difficulties } from "./sim-types";
+import { idle } from "./command";
 import { weaponStats } from "./weapon-stats";
 
 // Cody (2026-12-07): rounds fly at least as far as the longest shot any

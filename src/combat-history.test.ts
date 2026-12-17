@@ -1,5 +1,8 @@
 import {expect,it} from "vitest";
-import {Game,TestCollision,idle,type Soldier} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 import {industrialMap} from "./map";
 import {grenadeExplosionProfile,ambientArtilleryExplosionProfile} from "./destruction";
 import {combatRules,type DamageDetails} from "./combat-history";

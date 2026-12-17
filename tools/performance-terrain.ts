@@ -1,7 +1,8 @@
 // Real terrain positions/colors/normals and Ammo replacement, without a browser/GPU.
 import {createHash} from 'node:crypto';
 import {calculateNormals,Entity} from 'playcanvas';
-import {Game,TestCollision} from '../src/simulation';
+import {Game} from '../src/simulation';
+import { TestCollision } from "../src/collision-world";
 import {trenchMap} from '../src/trench-map';
 import {groundHeight} from '../src/map';
 import {artilleryExplosionProfile} from '../src/destruction';

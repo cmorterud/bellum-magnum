@@ -9,7 +9,7 @@ import * as pc from "playcanvas";
 import { FxQuads } from "./fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export type BlastKind = "grenade" | "mortar" | "tankShell" | "field" | "heavy";
 

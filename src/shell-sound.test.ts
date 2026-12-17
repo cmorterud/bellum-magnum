@@ -5,7 +5,10 @@ import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight, type MapDefinition } from "./map";
 import { mortarStats } from "./mortar-stats";
 import { ballisticPath, closestApproach, mortarSound, overheadPass, shellVoices } from "./shell-sound";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 vi.setConfig({ testTimeout: 120000 });

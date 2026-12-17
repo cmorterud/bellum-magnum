@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   Game,
-  TestCollision,
-  idle,
-  grenadeFuseTicks,
-  grenadeBlastRadius,
-  type Event,
-  type Grenade,
-  type Command,
 } from "./simulation";
+import { grenadeBlastRadius, grenadeFuseTicks } from "./combat-rules";
+import { TestCollision } from "./collision-world";
+import type { Grenade, Event } from "./sim-types";
+import { idle, type Command } from "./command";
 import { industrialMap, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";

@@ -8,7 +8,7 @@ import { hipFireOffset } from "../src/hip-fire";
 import { lmgRules } from "../src/lmg-handling";
 import { kickRecoil, recoverRecoil } from "../src/recoil";
 import { weaponStats, damageAt, shotInterval, reloadDuration, type WeaponStats } from "../src/weapon-stats";
-import type { Soldier } from "../src/simulation";
+import type { Soldier } from "../src/sim-types";
 
 // A standing man seen square on: head disc over a torso box (chest above stomach), legs below.
 const body = { headR: 0.11, headY: 0.36, torsoW: 0.44, chestTop: 0.25, chestBottom: -0.05, stomachBottom: -0.37, legsBottom: -1.25, legW: 0.34 };

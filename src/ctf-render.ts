@@ -8,7 +8,8 @@ import { groundHeight } from "./map";
 import { firstPersonView } from "./player-view";
 import { ctfRules, type CtfFlag } from "./ctf";
 import { bodyClothYaw, bodyGrip, carriedFlagScale, carriedStaffThickness, homeFlagScale, staffRotation, viewClothYaw, viewGrip, type StaffGrip } from "./flag-carry";
-import type { Game, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 import { hue } from "./team-colors";
 import type { Renderer } from "./rendering";
 

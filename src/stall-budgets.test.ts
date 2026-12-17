@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { cloudExposure, cloudPatches, gasCost, gasPoolRules, gasShellOffsets, type GasCloud } from "./gas";
-import { dist, playArea, type Vec } from "./map";
-import { Game, TestCollision } from "./simulation";
+import { dist, playArea } from "./map";
+import type { Vec } from "./engine/vec";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
 import { continueTankPlan, planTankRoute, routeRules, startTankPlan } from "./tank-routes";
 import { verdunMap } from "./verdun-map";
 
@@ -81,7 +83,9 @@ test("when a whole side wants new posts in one tick, some wait a few ticks for a
   const { battlefields, battleModes } = await import("./battlefields");
   const { battlePerformance } = await import("./battle-performance");
   const { villageReplanRules } = await import("./village-tactics");
-  const { prepareNavigation, botCommand, idle } = await import("./simulation");
+  const { prepareNavigation } = await import("./navigation");
+  const { botCommand } = await import("./bot-brain");
+  const { idle } = await import("./command");
   const map = battleModes(battlefields.find(m => m.id === "spring-offensive")!).find(m => m.id === "domination")!.map;
   const burst = (budget: number) => {
     const was = villageReplanRules.nodesPerTick;
@@ -169,7 +173,8 @@ test("the opening tanks' first routes are warmed while the map loads", async () 
 test("soldiers under a barrage plan their way out within a budget a tick, and all of them still take cover", async () => {
   const { gallipoliMap } = await import("./gallipoli-map");
   const { evadePlanRules } = await import("./artillery");
-  const { botCommand, idle } = await import("./simulation");
+  const { botCommand } = await import("./bot-brain");
+  const { idle } = await import("./command");
   const g = new Game(new TestCollision(gallipoliMap), true, 9000, 2, undefined, { map: gallipoliMap, humanPlayerIds: [] });
   // Zero hour's bombardment falls on the whole defending line at once.
   const until = (g.offensive?.zeroHour?.at ?? 0) + 20 * 30;

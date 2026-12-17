@@ -8,8 +8,12 @@ import { carriedFlag } from "./ctf";
 import { mountedGun } from "./emplacements";
 import { fieldGunRules, fieldGunSpecs, type FieldGunShell } from "./field-gun-stats";
 import { fieldGunAim, fieldGunView, fieldGuns, type FieldGun } from "./field-guns";
-import { dist, type Vec } from "./map";
-import { botAimOffset, type Command, type Game, type Soldier, type V3 } from "./simulation";
+import { dist } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import { botAimOffset } from "./bot-aim";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { tankRules, type Tank } from "./tanks";
 
 export const botFieldGunRules = {
@@ -84,7 +88,7 @@ function crewedGun(g: Game, p: Soldier): FieldGun | undefined {
 }
 
 // Where a bot called up to a gun is going: the layer's seat. Used as the
-// route goal by the bot's own movement (src/simulation.ts chooseBotCommand).
+// route goal by the bot's own movement (src/bot-brain.ts chooseBotCommand).
 export function fieldGunPost(g: Game, p: Soldier): Vec | undefined {
   if (!g.emplacements.size || p.tank !== undefined || mountedGun(g, p)) return undefined;
   const gun = crewedGun(g, p);

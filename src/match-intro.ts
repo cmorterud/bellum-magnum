@@ -12,8 +12,10 @@
 import { factions, factionFor } from "./loadouts";
 import { phaseSpawn } from "./offensive";
 import { setting } from "./soldier-record";
-import type { MapDefinition, Vec } from "./map";
-import type { Game, Team } from "./simulation";
+import type { MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 import type { FilmShot, V3 } from "./showcase-director";
 import { introRules, landmarkMaps, standToSeconds } from "./stand-to";
 

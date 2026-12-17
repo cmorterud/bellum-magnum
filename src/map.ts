@@ -6,9 +6,9 @@ import type { FortLayout } from "./fort-vaux-map";
 import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
 import type { MapMotorcycle } from "./sidecar";
+import type { Vec } from "./engine/vec";
 export const terrainResolution = 0.25;
 export const terrainPatchSize = 8;
-export type Vec = { x: number; z: number; y?: number };
 export type Box = Vec & {
   id?: string;
   w: number;

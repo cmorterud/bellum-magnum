@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { Game, idle, TestCollision, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { industrialMap } from "./map";
 import { meleeRules, botMeleeIntent, meleePose } from "./melee";
 import { PlaytestLog } from "./playtest";

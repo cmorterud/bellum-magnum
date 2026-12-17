@@ -5,7 +5,7 @@
 import { maskProgress } from "./gas";
 import { hipSpread, maskBlocksAim } from "./hip-fire";
 import { firstPersonView, sighted } from "./player-view";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import type { Brace } from "./lmg-rules";
 
 // Below this radius in pixels the ring would sit inside the crosshair glyph.

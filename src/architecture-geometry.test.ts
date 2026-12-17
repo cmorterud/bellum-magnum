@@ -5,7 +5,9 @@ import { architecturalTextures, architecturePixels } from "./architecture-surfac
 import { villageMap } from "./village-map";
 import { Renderer } from "./rendering";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 
 it("builds finite lit geometry for each house, material and furnishing without changing collision", () => {
   const examples=new Map<string,(typeof villageMap.boxes)[number]>();

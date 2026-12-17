@@ -1,8 +1,11 @@
 import { weaponProfile } from "./weapons";
 import { reactToThreat } from "./combat-reaction";
 import { stanceDrop } from "./crouch";
-import type { Game, Soldier, Projectile, V3, Command } from "./simulation";
-import { idle, firingPosition } from "./simulation";
+import type { Game } from "./simulation";
+import type { Projectile, Soldier } from "./sim-types";
+import type { V3 } from "./engine/vec";
+import { firingPosition } from "./combat-rules";
+import { idle, type Command } from "./command";
 import { dist, walkSegment } from "./map";
 export const suppressionRules = {
   radius: 1.8,

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
 import {
   Game,
-  TestCollision,
-  idle,
-  defaultBotSettings,
-  botCommand,
 } from "./simulation";
+import { defaultBotSettings } from "./bot-settings";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 

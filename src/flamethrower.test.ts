@@ -1,5 +1,7 @@
 import {test,expect} from "vitest";
-import {Game,idle,TestCollision} from "./simulation";
+import {Game} from "./simulation";
+import { TestCollision } from "./collision-world";
+import { idle } from "./command";
 import {industrialMap,groundHeight,type MapDefinition} from "./map";
 import {trenchMap} from "./trench-map";
 import {pickupFlame,advanceFlames,canDropEmptyFlame,flameRules} from "./flamethrower";

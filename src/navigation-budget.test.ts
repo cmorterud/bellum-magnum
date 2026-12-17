@@ -1,5 +1,8 @@
 import {expect,test} from "vitest";
-import {Game,TestCollision,prepareNavigation,advanceNavigation,navigationChecksPerTick,pathfind,botCommand} from "./simulation";
+import {Game} from "./simulation";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import { pathfind, prepareNavigation, advanceNavigation, navigationChecksPerTick } from "./navigation";
 import {industrialMap,walkSegment} from "./map";
 import {artilleryExplosionProfile} from "./destruction";
 import {evadeArtillery} from "./artillery";

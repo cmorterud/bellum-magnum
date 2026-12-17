@@ -2,7 +2,7 @@
 // closing passage on the end screen, the bugle call that ends the day, and
 // the battle honour written into the service record. Nimy only so far.
 import { factionFor, type FactionId } from "./loadouts";
-import type { Team } from "./simulation";
+import type { Team } from "./sim-types";
 
 export type BugleCall = "ceaseFire" | "retire";
 export interface BattleEnding {

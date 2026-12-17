@@ -1,4 +1,4 @@
-import type { Vec } from "./map";
+import type { Vec } from "./engine/vec";
 
 export interface CraterShape {
   radiusX: number;

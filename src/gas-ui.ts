@@ -4,7 +4,8 @@
 import "./gas.css";
 import { cloudPatches, cloudExposure, gasAgent, gasRules, maskProgress, masked } from "./gas";
 import { playArea } from "./map";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { BreathClock, breathing, dropletLayer, faceLayer, filmLayer, fogLayer, handsLayer, maskKindFor, maskPose, maskStyles, type MaskKind } from "./gas-mask-look";
 import { looksFor, soldierLookFor } from "./soldier-kit";
 

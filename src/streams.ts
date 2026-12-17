@@ -1,4 +1,5 @@
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Shallow streams (MapDefinition.streams): the map cuts a channel along each
 // stream's line (src/sawmill-map.ts) and water stands in it, `water` metres

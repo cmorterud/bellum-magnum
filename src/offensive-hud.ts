@@ -5,7 +5,8 @@ import { factionFor, factions } from "./loadouts";
 import { flagStatus, type OffensiveState } from "./offensive";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
 import type { MapDefinition } from "./map";
-import type { Event, Game, Sector, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Event, Sector, Team } from "./sim-types";
 import { enemyAhead, hue, hueState, viewerOf } from "./team-colors";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

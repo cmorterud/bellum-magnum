@@ -3,7 +3,7 @@
 // drop): a streak about a frame of its travel long, drawn wider with distance
 // so a shell high over the field stays a visible speck instead of vanishing.
 import type { Streak } from "./battle-fx";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export const shellStreakRules = {
   // Metres of streak per m/s of speed (a frame at 30 fps), within these bounds.

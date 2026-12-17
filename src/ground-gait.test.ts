@@ -7,7 +7,7 @@ import {gallipoliMap} from './gallipoli-map';
 import {groundHeight,industrialMap,type MapDefinition} from './map';
 import {duckboards,intactBoard} from './battlefield';
 import {floodStrips,rainPonds} from './weather';
-import {idle} from './simulation';
+import { idle } from "./command";
 
 const flat:MapDefinition={...industrialMap,boxes:[],width:40,depth:40};
 const at=(map:MapDefinition,x:number,z:number)=>({x,z,y:groundHeight(x,z,map)});

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   Game,
-  TestCollision,
-  idle,
-  botCommand,
-  firingPosition,
-  type Event,
 } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { TestCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import {
   artilleryRules,
   artilleryTargetReason,

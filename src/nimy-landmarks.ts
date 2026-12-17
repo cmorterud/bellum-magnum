@@ -1,4 +1,5 @@
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // One shape per objective that names it from across the field (Cody's rule:
 // every objective gets a landmark), for Nimy on 23 August 1914.

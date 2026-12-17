@@ -1,4 +1,5 @@
-import {type Box, type MapDefinition, type Vec} from "./map";
+import type {Box, MapDefinition} from "./map";
+import type { Vec } from "./engine/vec";
 import {buildVillageBuilding} from "./village-buildings";
 
 export const trainingStations = [

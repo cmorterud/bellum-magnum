@@ -1,5 +1,7 @@
 import { eyeHeightOf } from "./crouch";
-import { raySphere, type Game, type Soldier, type V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import { raySphere, type V3 } from "./engine/vec";
 
 // The periscope rifle (Gallipoli, ANZAC's "periscope" loadout): an SMLE
 // clamped in a wooden frame above a box periscope, fired by a wire from a

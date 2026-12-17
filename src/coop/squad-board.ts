@@ -1,6 +1,6 @@
 import { difficultyHints, difficultyNames, readSquadList, squadPhaseLabel, type SquadListing } from "./squads";
 import { coopSeats } from "./protocol";
-import type { Difficulty } from "../simulation";
+import type { Difficulty } from "../sim-types";
 
 // The landing page's co-op hub (#coop): the open squads anyone can join, read
 // from the Worker's lobby (worker/squad-lobby.ts) every 10 seconds, beside a

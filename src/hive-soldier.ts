@@ -15,7 +15,8 @@
 import { angleDelta } from "./awareness";
 import { flagContains } from "./domination";
 import { dist } from "./map";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 export const targetRules = {
   // Off, a soldier takes the nearest visible man, or the most dangerous of

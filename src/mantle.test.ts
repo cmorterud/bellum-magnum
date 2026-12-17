@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { mantleLanding, groundHeight } from "./map";
-import { Game, idle, TestCollision, mantleFootLift, mantleBodyYaw, mantleLookLimit, mantlePosition, wrapAngle } from "./simulation";
+import { Game } from "./simulation";
+import { TestCollision } from "./collision-world";
+import { mantleBodyYaw, mantleLookLimit, mantlePosition, mantleFootLift } from "./movement";
+import { idle } from "./command";
+import { wrapAngle } from "./engine/vec";
 import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
