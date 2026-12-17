@@ -24,7 +24,8 @@ export const isSquadRoom = (room: string) => squadRoomPattern.test(room);
 export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = (bytes) => crypto.getRandomValues(bytes)): string {
   const bytes = random(new Uint8Array(12));
   let name = "sq-";
-  for (const byte of bytes) name += alphabet[byte % alphabet.length];
+  // 32 letters, so the low five bits of each random byte pick one evenly.
+  for (const byte of bytes) name += alphabet[byte & 31];
   return name;
 }
 
