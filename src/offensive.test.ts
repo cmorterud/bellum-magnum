@@ -7,7 +7,7 @@ import { villageOffensiveMap } from "./village-map";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import {
@@ -34,7 +34,7 @@ vi.setConfig({ testTimeout: 120000 });
 const plan = gallipoliMap.offensive!;
 // A small, still match: nobody moves or fires unless a test puts them somewhere.
 function still(teamSize = 6, map = gallipoliMap) {
-  const g = new Game(new TestCollision(map), true, 3600, 1915, undefined, {
+  const g = new Game(new WorldCollision(map), true, 3600, 1915, undefined, {
     map,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -201,7 +201,7 @@ describe("attack and defend", () => {
   });
 
   it("sends the bots only to the open phase's flags", () => {
-    const g = new Game(new TestCollision(gallipoliMap), true, 3600, 1915, undefined, {
+    const g = new Game(new WorldCollision(gallipoliMap), true, 3600, 1915, undefined, {
       map: gallipoliMap,
       humanPlayerIds: [],
       ambientArtillery: false,

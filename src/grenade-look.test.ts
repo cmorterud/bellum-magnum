@@ -4,7 +4,7 @@ import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
 import { grenadeLook } from "./grenade-look";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 
 vi.setConfig({ testTimeout: 120000 });
@@ -18,7 +18,7 @@ it("gives Gallipoli's sides their own hand bombs and leaves the western front's 
 
 it("names a thrown bomb in the death report after its side's look", () => {
   const map = gallipoliMap;
-  const g = new Game(new TestCollision(map), true, 3600, 3, undefined, {
+  const g = new Game(new WorldCollision(map), true, 3600, 3, undefined, {
     wounds: false,
     map,
     humanPlayerIds: [],

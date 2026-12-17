@@ -3,7 +3,7 @@ import { zeppelinMap, zeppelinLevels, hullRadius } from "./zeppelin-map";
 import { hullSkin, skinOpening } from "./zeppelin-geometry";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind, prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { bodyBlocked, groundHeight, mantleLanding, supportHeight } from "./map";
@@ -15,7 +15,7 @@ import { kitFor } from "./loadouts";
 
 const { keel, gallery, top } = zeppelinLevels;
 const match = (bots = false, ticks = 3600) =>
-  new Game(new TestCollision(zeppelinMap), bots, ticks, 7, undefined, { map: zeppelinMap, humanPlayerIds: bots ? [] : undefined });
+  new Game(new WorldCollision(zeppelinMap), bots, ticks, 7, undefined, { map: zeppelinMap, humanPlayerIds: bots ? [] : undefined });
 const at = (x: number, z: number, y: number): Vec => ({ x, z, y: supportHeight(x, z, zeppelinMap, y + 0.23, 0.45) });
 
 describe("Zeppelin layout", () => {

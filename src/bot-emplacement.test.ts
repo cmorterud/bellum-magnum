@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 it("emplacement bots set their guns down, sit behind them and fire", () => {
-  const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 11, undefined, {
+  const g = new Game(new WorldCollision(springOffensiveMap), true, 30 * 600, 11, undefined, {
     map: springOffensiveMap,
     teamSize: 24,
     ambientArtillery: false,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
 import { idle, type Command } from "./command";
@@ -115,7 +115,11 @@ describe("contact drill", () => {
 
 describe("posts round a flag", () => {
   const village = () =>
-    new Game(new TestCollision(villageMap), true, 1800, 12345, undefined, { map: villageMap, humanPlayerIds: [], ambientArtillery: false });
+    new Game(new WorldCollision(villageMap), true, 1800, 12345, undefined, {
+      map: villageMap,
+      humanPlayerIds: [],
+      ambientArtillery: false,
+    });
   const plan = (g: Game, p: Soldier) => planVillageMove(g, p, (a, b) => pathfind(a, b, g.map));
 
   it("keeps one defender in a contested flag's circle and puts the rest on posts round it", () => {
@@ -132,7 +136,7 @@ describe("posts round a flag", () => {
   });
 
   it("only the men taking the flag stand in its circle on open ground", () => {
-    const g = new Game(new TestCollision(villageMap), true, 1800, 12345, undefined, {
+    const g = new Game(new WorldCollision(villageMap), true, 1800, 12345, undefined, {
       map: villageMap,
       humanPlayerIds: [],
       ambientArtillery: false,
@@ -183,7 +187,7 @@ describe("unstick", () => {
   it("steps a routeless defender off toward a firing step still far away, and leaves one at its step alone", async () => {
     const { trenchMap } = await import("./trench-map");
     const { firingPosition } = await import("./combat-rules");
-    const g = new Game(new TestCollision(trenchMap), true, 1800, 12345, undefined, {
+    const g = new Game(new WorldCollision(trenchMap), true, 1800, 12345, undefined, {
       map: trenchMap,
       humanPlayerIds: [],
       ambientArtillery: false,

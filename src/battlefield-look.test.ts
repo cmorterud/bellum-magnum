@@ -5,7 +5,7 @@ import { terrainGeometry } from "./terrain-geometry";
 import { runtimeMap, grenadeExplosionProfile } from "./destruction";
 import { trenchMap } from "./trench-map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { Renderer } from "./rendering";
 
 it("keeps procedural surfaces periodic across negative world coordinates with valid normal maps", () => {
@@ -33,7 +33,7 @@ it("places cloud variation above the horizon while matching distant fog below it
 });
 
 it("gives ground and vertical trench faces finite texture coordinates/tangents after excavation without moving collision vertices", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
   const before = terrainGeometry(g.map, "-3,-1");
   g.explode({ x: -19, y: 0.9, z: -1 }, 0, "blue", {
     ...grenadeExplosionProfile,

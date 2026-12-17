@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { groundHeight, playArea, type MapDefinition } from "./map";
 import { verdunMap } from "./verdun-map";
 import { trenchMap } from "./trench-map";
@@ -25,7 +25,7 @@ import { nightRaidMap } from "./night-map";
 import { sawmillMap } from "./sawmill-map";
 
 function setUp(map: MapDefinition, humanTeam: "blue" | "red" = "blue", short = false) {
-  const collision = new TestCollision(map);
+  const collision = new WorldCollision(map);
   const g = new Game(collision, true, 480 * 30, 7, undefined, {
     map,
     humanPlayerIds: [0],

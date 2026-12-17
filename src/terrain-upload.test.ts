@@ -3,14 +3,14 @@ import * as pc from "playcanvas";
 import { Renderer } from "./rendering";
 import { VisualWorkQueue } from "./visual-work";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { industrialMap, groundHeight } from "./map";
 import { TerrainPhysics } from "./physics";
 import { artilleryExplosionProfile } from "./destruction";
 import { terrainGeometry } from "./terrain-geometry";
 
 test("terrain colliders change immediately while coalesced uploads reuse the block's entity, mesh and buffers", () => {
-  const g = new Game(new TestCollision(industrialMap), false, 10000, 12345, undefined, { map: industrialMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(industrialMap), false, 10000, 12345, undefined, { map: industrialMap, ambientArtillery: false });
   const device = new pc.NullGraphicsDevice(),
     root = new pc.Entity(),
     physics = new TerrainPhysics();
@@ -73,7 +73,7 @@ test("terrain colliders change immediately while coalesced uploads reuse the blo
 });
 
 test("blast-reshaped terrain patches rebuild nearest the camera first, at least one per frame", () => {
-  const g = new Game(new TestCollision(industrialMap), false, 10000, 12345, undefined, { map: industrialMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(industrialMap), false, 10000, 12345, undefined, { map: industrialMap, ambientArtillery: false });
   const device = new pc.NullGraphicsDevice(),
     root = new pc.Entity(),
     physics = new TerrainPhysics();

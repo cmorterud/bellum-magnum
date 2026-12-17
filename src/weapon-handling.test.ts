@@ -1,12 +1,12 @@
 import { test, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { switchWeapon, equipLoadout } from "./loadouts";
 import { switchPose, visualWeapon } from "./weapon-handling";
 import { mechanicalVoice, shotVoice } from "./weapon-sound";
-const scene = () => new Game(new TestCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
+const scene = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
 test("switching lowers the old gun, replaces it out of view and raises the new gun within the existing readiness lock", () => {
   const g = scene(),
     p = g.players[0];

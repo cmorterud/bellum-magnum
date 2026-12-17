@@ -2,7 +2,7 @@
 // enemy, whichever army they pick. Uniforms stay historical.
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { enemyAhead, hue, ownThenEnemy, shownState, shownTeam } from "./team-colors";
@@ -13,7 +13,7 @@ import { factionFor, factions } from "./loadouts";
 import type { MapDefinition } from "./map";
 
 const game = (map: MapDefinition, humanTeam: "blue" | "red") =>
-  new Game(new TestCollision(map), true, 1800, 12345, undefined, {
+  new Game(new WorldCollision(map), true, 1800, 12345, undefined, {
     map,
     humanPlayerIds: [0],
     ambientArtillery: false,

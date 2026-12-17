@@ -3,7 +3,7 @@ import { boundaryWireGeometry } from "./boundary-wire";
 import { beyondPlayArea, groundHeight, inBoundaryWire, playArea } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle } from "./command";
 import { verdunMap } from "./verdun-map";
@@ -48,7 +48,7 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
 });
 
 it("shells a soldier who walks out past Verdun's wire and stays there", () => {
-  const g = new Game(new TestCollision(verdunMap), false, 3000, 12345, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), false, 3000, 12345, undefined, { map: verdunMap, ambientArtillery: false });
   const p = g.players[0];
   Object.assign(p, { x: -153.5, z: 4, y: groundHeight(-153.5, 4, verdunMap), vx: 0, vz: 0 });
   const events: GameEvent[] = [];
@@ -63,7 +63,7 @@ it("shells a soldier who walks out past Verdun's wire and stays there", () => {
 });
 
 it("keeps every Verdun bot inside the play area through a seeded battle", () => {
-  const g = new Game(new TestCollision(verdunMap), true, 1200, 6842, undefined, { map: verdunMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(verdunMap), true, 1200, 6842, undefined, { map: verdunMap, humanPlayerIds: [] });
   let warnings = 0,
     closest = -Infinity;
   while (g.phase === "playing") {

@@ -3,13 +3,13 @@ import { headlandMap } from "./headland-map";
 import { blocked, coastDistance, groundHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { terrainPatchKeys } from "./terrain-geometry";
 
 const scene = (bots = false, teamSize?: number) =>
-  new Game(new TestCollision(headlandMap), bots, 3600, 12345, undefined, {
+  new Game(new WorldCollision(headlandMap), bots, 3600, 12345, undefined, {
     map: headlandMap,
     humanPlayerIds: [],
     ambientArtillery: false,

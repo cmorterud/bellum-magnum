@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight, hillHeight, terrainResolution } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, grenadeExplosionProfile, type ExplosionProfile } from "./destruction";
 import { navalExplosionProfile } from "./naval-gunfire";
 
@@ -18,7 +18,7 @@ const slopes: [number, number][] = [
 
 function blast(x: number, z: number, profile: ExplosionProfile) {
   const map = gallipoliMap;
-  const g = new Game(new TestCollision(map), true, 100, 1, undefined, { map, teamSize: 1, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 100, 1, undefined, { map, teamSize: 1, ambientArtillery: false });
   g.explode({ x, y: groundHeight(x, z, g.map) + 0.1, z }, -1, null, profile);
   let cells = 0,
     reach = 0;

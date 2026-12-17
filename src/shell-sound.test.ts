@@ -6,7 +6,7 @@ import { groundHeight, type MapDefinition } from "./map";
 import { mortarStats } from "./mortar-stats";
 import { ballisticPath, closestApproach, mortarSound, overheadPass, shellVoices } from "./shell-sound";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
@@ -14,7 +14,7 @@ import { trenchMap } from "./trench-map";
 vi.setConfig({ testTimeout: 120000 });
 
 const scene = (map: MapDefinition = trenchMap, ambient = false) => {
-  const g = new Game(new TestCollision(map), true, 480 * 30, 5, undefined, {
+  const g = new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, {
     map,
     ambientArtillery: ambient,
     teamSize: 3,

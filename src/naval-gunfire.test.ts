@@ -8,7 +8,7 @@ import { groundHeight } from "./map";
 import { deadGround, navalExplosionProfile, navalRules, shellProfileFor } from "./naval-gunfire";
 import { artilleryExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { headlandMap } from "./headland-map";
@@ -51,7 +51,7 @@ it("cannot reach the dead ground behind the crest or down the gully, but reaches
 
 it("refuses a fire mission into dead ground and fires one onto the ridge from the ships", () => {
   const map = gallipoliMap;
-  const g = new Game(new TestCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: false, teamSize: 3, zeroHour: false });
+  const g = new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: false, teamSize: 3, zeroHour: false });
   g.commandOverride = () => idle();
   const human = g.players[0];
   expect(human.team).toBe("blue");
@@ -69,7 +69,7 @@ it("refuses a fire mission into dead ground and fires one onto the ridge from th
 
 it("fires the warships flat and fast all the way to where each shell bursts", () => {
   const map = gallipoliMap;
-  const g = new Game(new TestCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: false, teamSize: 3, zeroHour: false });
+  const g = new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: false, teamSize: 3, zeroHour: false });
   g.commandOverride = () => idle();
   const human = g.players[0];
   Object.assign(human, { x: 40, z: 0, y: groundHeight(40, 0, map), vx: 0, vz: 0, protectedUntil: 0 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
 import { ypresMap } from "./trench-map";
@@ -13,7 +13,7 @@ import { groundHeight } from "./map";
 import { mountedGun, nearbyGun } from "./emplacements";
 
 function scene(map = ypresMap, tanks = true) {
-  const g = new Game(new TestCollision(map), true, 30 * 600, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 12345, undefined, {
     map,
     teamSize: 4,
     ambientArtillery: false,
@@ -73,7 +73,7 @@ describe("field guns", () => {
     const a = [...fieldGuns(scene())].map((g) => ({ x: g.at.x, z: g.at.z }));
     const b = [...fieldGuns(scene())].map((g) => ({ x: g.at.x, z: g.at.z }));
     expect(a).toEqual(b);
-    expect(fieldGunSites(ypresMap, (p, q) => new TestCollision(ypresMap).ray(p, q))).toHaveLength(4);
+    expect(fieldGunSites(ypresMap, (p, q) => new WorldCollision(ypresMap).ray(p, q))).toHaveLength(4);
   });
 
   it("is manned with Interact at the seat, and the handwheels turn it slowly within its arc", () => {
@@ -241,7 +241,7 @@ describe("field guns", () => {
   });
 
   it("is crewed by a rifleman bot who lays it on an enemy tank and knocks it out", () => {
-    const g = new Game(new TestCollision(ypresMap), true, 30 * 600, 7, undefined, {
+    const g = new Game(new WorldCollision(ypresMap), true, 30 * 600, 7, undefined, {
       map: ypresMap,
       teamSize: 16,
       ambientArtillery: false,

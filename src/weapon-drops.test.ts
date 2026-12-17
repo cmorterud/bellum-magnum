@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { industrialMap, groundHeight, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
@@ -9,7 +9,7 @@ import { scoped } from "./loadouts";
 import { carriesAntiTank } from "./anti-tank";
 
 function field(map: MapDefinition = { ...industrialMap, id: "trenches", boxes: [] }) {
-  const g = new Game(new TestCollision(map), true, 10000, 5, undefined, { map, teamSize: 2, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 10000, 5, undefined, { map, teamSize: 2, ambientArtillery: false });
   g.commandOverride = () => idle();
   g.step(idle());
   const [p, ally, enemy, other] = g.players;
@@ -207,7 +207,7 @@ test("the body points come from the drawn weapon: a rifle is long, a pistol shor
 // them without it, or he dies still holding a second copy of the dropped one.
 test("co-op soldier snapshots say whose weapon fell", async () => {
   const { decodeSoldier, soldierSnapshot } = await import("./coop/soldier-snapshot");
-  const g = new Game(new TestCollision(industrialMap), false, 600, 3, undefined, { map: industrialMap, teamSize: 2 });
+  const g = new Game(new WorldCollision(industrialMap), false, 600, 3, undefined, { map: industrialMap, teamSize: 2 });
   const p = g.players.at(-1)!;
   p.weaponDropped = true;
   expect(decodeSoldier(soldierSnapshot(p, g.tick)).weaponDropped).toBe(true);

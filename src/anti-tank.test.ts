@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { groundHeight } from "./map";
@@ -15,7 +15,7 @@ import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankHits, weaponStats } from "./weapon-stats";
 
 function scene(map = trenchMap, teamSize = 3) {
-  const g = new Game(new TestCollision(map), true, 30 * 600, 12345, undefined, { map, teamSize, ambientArtillery: false, tanks: true });
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 12345, undefined, { map, teamSize, ambientArtillery: false, tanks: true });
   g.artillery.enabled = false;
   g.commandOverride = () => idle();
   for (const p of g.players) p.protectedUntil = 0;
@@ -185,7 +185,7 @@ describe("anti-tank kit", () => {
   });
 
   it("puts the kit with bots on tank maps without crowding out the riflemen", () => {
-    const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 7, undefined, {
+    const g = new Game(new WorldCollision(springOffensiveMap), true, 30 * 600, 7, undefined, {
       map: springOffensiveMap,
       ambientArtillery: false,
       tanks: true,

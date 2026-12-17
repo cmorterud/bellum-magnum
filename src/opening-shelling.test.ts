@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { battlefields, battleModes } from "./battlefields";
 import { standToSeconds } from "./stand-to";
@@ -12,7 +12,7 @@ import type { MapDefinition } from "./map";
 
 const match = (map: MapDefinition, options: { ambient?: boolean; standTo?: number; zeroHour?: boolean } = {}) => {
   const standTo = options.standTo ?? standToSeconds(map) * 30;
-  return new Game(new TestCollision(map), true, 1800, 12345, undefined, {
+  return new Game(new WorldCollision(map), true, 1800, 12345, undefined, {
     map,
     humanPlayerIds: [0],
     teamSize: 8,

@@ -4,7 +4,7 @@ import { authoredTerrainCut, baseGroundHeight, groundHeight, groundElevation, wa
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
@@ -51,8 +51,8 @@ it("never raises terrain and preserves parapets, trench floors, spawns and cover
     for (const dx of [-box.w / 2, 0, box.w / 2])
       for (const dz of [-box.d / 2, 0, box.d / 2])
         expect(groundHeight(box.x + dx, box.z + dz, trenchMap)).toBe(groundHeight(box.x + dx, box.z + dz, unscarred));
-  const world = new TestCollision(trenchMap);
-  const beforeWorld = new TestCollision(unscarred);
+  const world = new WorldCollision(trenchMap);
+  const beforeWorld = new WorldCollision(unscarred);
   let clear = 0;
   for (const station of trenchMap.terrain!.firingPositions!.filter((p) => p.team === "blue")) {
     const from = { x: station.x, y: 2.5, z: station.z },
@@ -91,7 +91,7 @@ it("matches actual Ammo ground hits to the pre-existing crater and keeps terrain
 
 it("lets grenades deepen authored craters and restores their original shape in a fresh match", () => {
   const create = () =>
-    new Game(new TestCollision(terrainOnly), false, 600, 12345, undefined, {
+    new Game(new WorldCollision(terrainOnly), false, 600, 12345, undefined, {
       map: terrainOnly,
     });
   const game = create(),

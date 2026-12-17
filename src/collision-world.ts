@@ -5,7 +5,7 @@ import { type MapDefinition, industrialMap, invalidateCoverLookup, moveOnMap, bl
 import type { CollisionWorld } from "./sim-types";
 import { terrainRayCeiling } from "./terrain-ray-bounds";
 
-export class TestCollision implements CollisionWorld {
+export class WorldCollision implements CollisionWorld {
   private boxBuckets?: {
     boxes: MapDefinition["boxes"];
     length: number;
@@ -143,5 +143,35 @@ export class TestCollision implements CollisionWorld {
       }
     }
     return nearest;
+  }
+}
+
+/**
+ * The world every host's match collides with: the box and terrain world above,
+ * whose map and destruction changes also reach listeners such as the renderer.
+ * The browser game, the co-op server and the tests then trace the same sight
+ * lines and bullets; the renderer only draws.
+ */
+export class ListenedCollision implements CollisionWorld {
+  readonly world: WorldCollision;
+  constructor(
+    map: MapDefinition,
+    private readonly listeners: readonly Pick<CollisionWorld, "setMap" | "updateWorld">[],
+  ) {
+    this.world = new WorldCollision(map);
+  }
+  setMap(map: MapDefinition) {
+    this.world.setMap(map);
+    for (const listener of this.listeners) listener.setMap?.(map);
+  }
+  updateWorld(change: DestructionChange) {
+    this.world.updateWorld(change);
+    for (const listener of this.listeners) listener.updateWorld?.(change);
+  }
+  move(from: Vec, delta: Vec) {
+    return this.world.move(from, delta);
+  }
+  ray(from: V3, to: V3) {
+    return this.world.ray(from, to);
   }
 }

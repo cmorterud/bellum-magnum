@@ -58,7 +58,7 @@ runs (browser solo, co-op Worker, tests, bot tools). Around it:
 | `src/bot-settings.ts` | bot reach and difficulty settings |
 | `src/bot-brain.ts` | `botCommand`, the per-tick decision of one bot |
 | `src/bot-aim.ts` | bot aim error, senses and safe destinations |
-| `src/collision-world.ts` | the box and terrain collision world the server and tests use |
+| `src/collision-world.ts` | `WorldCollision`, the box and terrain world every host collides with (browser, co-op server, tests, bot tools); `ListenedCollision` also passes map and destruction changes to the renderer |
 
 Import types from these modules, not from `simulation.ts`: importing
 `simulation.ts` for a type is what used to tie every feature into one cycle.

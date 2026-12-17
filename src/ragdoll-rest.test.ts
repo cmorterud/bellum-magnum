@@ -4,13 +4,13 @@ import { RagdollPhysics, ragdollRestRules, type RagdollPart } from "./ragdoll";
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { industrialMap } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 
 function fixture(shelf = false) {
   const map = { ...industrialMap, width: 16, depth: 16, boxes: shelf ? [{ kind: "wood" as const, x: 0, z: 0, w: 4, d: 4, h: 0.5 }] : [] };
-  const g = new Game(new TestCollision(map), false, 10000, 12345, undefined, { map, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), false, 10000, 12345, undefined, { map, ambientArtillery: false });
   const terrain = new TerrainPhysics(),
     root = new Entity();
   const rebuild = () => {

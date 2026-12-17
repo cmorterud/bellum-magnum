@@ -7,7 +7,7 @@ import { industrialMap } from "./map";
 import { Game } from "./simulation";
 import { spentRound, projectileRange } from "./combat-rules";
 import { botSettingsFor, botLongRange, botReach, botEngagementCap } from "./bot-settings";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { difficulties } from "./sim-types";
 import { idle } from "./command";
 import { weaponStats } from "./weapon-stats";
@@ -20,7 +20,7 @@ it("carries every round past the longest shot on any battlefield", () => {
 
 function range() {
   const map = { ...industrialMap, width: 700, depth: 700, boxes: [] };
-  const g = new Game(new TestCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
+  const g = new Game(new WorldCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
   g.commandOverride = () => idle();
   const [shooter, target] = g.players;
   Object.assign(shooter, { x: 0, y: 0, z: 0, protectedUntil: 0 });

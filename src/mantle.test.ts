@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mantleLanding, groundHeight } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { mantleBodyYaw, mantleLookLimit, mantlePosition, mantleFootLift } from "./movement";
 import { idle } from "./command";
 import { wrapAngle } from "./engine/vec";
@@ -10,7 +10,7 @@ import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 function scene() {
-  const game = new Game(new TestCollision(trenchMap), false, 300, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 300, 12345, undefined, { map: trenchMap });
   Object.assign(game.players[0], { x: -18.5, y: 0, z: -27, yaw: Math.PI / 2 });
   return { game, p: game.players[0] };
 }

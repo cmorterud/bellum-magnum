@@ -1,5 +1,5 @@
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { industrialMap, dist } from "./map";
@@ -79,7 +79,7 @@ test("a cosmetic bullet hit preserves route checks pending a local explosion reb
       { kind: "tree" as const, x: 8, z: 8, w: 1, d: 1, h: 5 },
     ],
   };
-  const g = new Game(new TestCollision(map), false, 600, 12345, undefined, { map, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), false, 600, 12345, undefined, { map, ambientArtillery: false });
   battlePerformance.enabled = true;
   battlePerformance.reset();
   try {

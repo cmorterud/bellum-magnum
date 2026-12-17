@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { supportsTanks, tankRules } from "./tanks";
@@ -22,7 +22,7 @@ export const tankProgressCases = battlefields
 export function tankProgressTest(c: (typeof tankProgressCases)[number], seed = 12345) {
   it(`${c.name}: bot tanks keep moving`, () => {
     const g = new Game(
-      new TestCollision(c.map),
+      new WorldCollision(c.map),
       true,
       600 * 30,
       seed,

@@ -5,7 +5,7 @@ import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
 import { trenchMap } from "./trench-map";
 import { industrialMap, groundHeight, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { artilleryExplosionProfile } from "./destruction";
 
 function inspect(map: MapDefinition, keys: string[]) {
@@ -45,7 +45,7 @@ it("uses continuous world-space bank lighting across duplicated vertices and pat
   expect(result.smoothed).toBeGreaterThan(100);
 });
 it("updates normals around an excavated patch boundary while keeping them finite and seam-consistent", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   g.explode({ x: -32, z: -48, y: groundHeight(-32, -48, g.map) + 0.02 }, -1, null, { ...artilleryExplosionProfile, damage: 0 });
   const result = inspect(g.map, ["-5,-7", "-4,-7", "-5,-6", "-4,-6"]);
   expect(result.duplicates).toBeGreaterThan(100);
@@ -57,7 +57,7 @@ it("retains the industrial flat-shaded material and normals", () => {
 });
 
 it("retains exact cold-cache lighting after overlapping local cuts and across neighboring patch seams", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   const keys = ["-5,-7", "-4,-7", "-5,-6", "-4,-6"];
   for (const key of keys) {
     const data = terrainGeometry(g.map, key);

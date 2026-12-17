@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dist, industrialMap, playArea } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import { standInKinds, standInPlayers, standInRules, type StandInKind } from "./stand-in-players";
@@ -9,7 +9,7 @@ import { standInKinds, standInPlayers, standInRules, type StandInKind } from "./
 // The stand-in takes the player's seat; every other soldier stands idle, so
 // only the habit is on show.
 function seat(kind: StandInKind, teamSize = 2) {
-  const g = new Game(new TestCollision(industrialMap), true, 6000, 12345, undefined, {
+  const g = new Game(new WorldCollision(industrialMap), true, 6000, 12345, undefined, {
     map: industrialMap,
     teamSize,
     humanPlayerIds: [0],

@@ -7,7 +7,7 @@
 // Prints one JSON line; tools/kit-balance-batch.mjs adds many up.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
@@ -20,7 +20,7 @@ const mode = battleModes(field).find((m) => m.id === modeId);
 if (!mode) throw Error(`Unknown mode ${modeId}`);
 const map = mode.map;
 const g = new Game(
-  new TestCollision(map),
+  new WorldCollision(map),
   true,
   480 * 30,
   Number(seedText),

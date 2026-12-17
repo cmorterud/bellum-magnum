@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { formatTrialTime, medalFor, nextMedal, recordTrialTime, trialBoard, trialMedals, trialTimes } from "./training-trial";
 import { TrainingSession } from "./training";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trainingMap } from "./training-map";
 import { trainingHUD } from "./training-ui";
@@ -17,7 +17,7 @@ const memory = () => {
   };
 };
 const begin = (session: TrainingSession) => {
-  const g = new Game(new TestCollision(trainingMap), true, 1, 12345, undefined, {
+  const g = new Game(new WorldCollision(trainingMap), true, 1, 12345, undefined, {
     map: trainingMap,
     teamSize: 4,
     ambientArtillery: false,

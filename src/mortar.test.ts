@@ -7,12 +7,12 @@ import { flightTicks, mortarAim, mortarMap, mortarSpread, splashReport, tubeElev
 import { mortarExplosionProfile, mortarFor, mortarRules } from "./mortar-stats";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 
 function field(id: MapDefinition["id"] = "village", yaw = 0) {
   const map: MapDefinition = { ...industrialMap, id, boxes: [], ...(id === "fort-vaux" ? { artillery: false as const } : {}) };
-  const game = new Game(new TestCollision(map), true, 3000, 42, undefined, { map, teamSize: 3, ambientArtillery: false });
+  const game = new Game(new WorldCollision(map), true, 3000, 42, undefined, { map, teamSize: 3, ambientArtillery: false });
   game.commandOverride = () => idle();
   const [player, teammate, enemy] = [game.players[0], game.players[1], game.players.find((p) => p.team === "red")!];
   game.selectLoadout(player, "mortar");

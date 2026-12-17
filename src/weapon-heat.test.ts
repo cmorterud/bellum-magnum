@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { industrialMap } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
 import { addShotHeat, botHoldsFire, coolBarrel, heatRules, ventSeconds, type BarrelHeat } from "./weapon-heat";
@@ -56,7 +56,7 @@ describe("barrel heat rules", () => {
 describe("an emplaced gun under sustained fire", () => {
   function mounted() {
     const map = { ...industrialMap, id: "village" as const, boxes: [] };
-    const game = new Game(new TestCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
+    const game = new Game(new WorldCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
     game.commandOverride = () => idle();
     const player = game.players[0];
     game.selectLoadout(player, "emplacement");

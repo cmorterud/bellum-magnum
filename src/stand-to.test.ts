@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import type { MapDefinition } from "./map";
 
 const game = (map: MapDefinition, standTo?: number) =>
-  new Game(new TestCollision(map), true, 1800, 12345, undefined, {
+  new Game(new WorldCollision(map), true, 1800, 12345, undefined, {
     map,
     humanPlayerIds: [0],
     ambientArtillery: false,

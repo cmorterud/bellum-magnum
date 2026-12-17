@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Projectile } from "./sim-types";
 import { idle, type Command } from "./command";
 import { CrouchToggle, eyeHeightOf, hitCentres, proneAmount, proneRules } from "./crouch";
@@ -14,7 +14,7 @@ import { reactionCoverCommand, braceCommand } from "./combat-reaction";
 
 const open: MapDefinition = { ...industrialMap, boxes: [] };
 function scene(map = open, humanPlayerIds = [0]) {
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, { map, assaults: false, humanPlayerIds });
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, { map, assaults: false, humanPlayerIds });
   Object.assign(g.players[0], { x: 0, z: 0, y: 0, protectedUntil: 0 });
   return g;
 }
@@ -94,7 +94,7 @@ describe("prone stance", () => {
     const g = scene(map),
       p = g.players[0];
     // The support walk the terrain maps use (Game's own walk on flat maps ignores stance).
-    g.collision = { move: (q, d) => moveOnMap(q, d, map), ray: (a, b) => new TestCollision(map).ray(a, b) };
+    g.collision = { move: (q, d) => moveOnMap(q, d, map), ray: (a, b) => new WorldCollision(map).ray(a, b) };
     // Standing and crouched, the wire stops the soldier; flat, he passes under.
     const reach = (c: Partial<Command>, ticks: number) => {
       Object.assign(p, { x: 0, z: 0.5, vx: 0, vz: 0 });

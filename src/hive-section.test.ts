@@ -4,7 +4,7 @@ import { commandHive } from "./hive-command";
 import { flankPoint, flankUnderWay, sectionRules, squadDrill } from "./hive-section";
 import { reportSighting } from "./hive-picture";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Team } from "./sim-types";
 
 // Verdun domination, 24 a side (five squads): blue holds A-C, red E-G, and
@@ -12,7 +12,7 @@ import type { Team } from "./sim-types";
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 function battle() {
   const g = new Game(
-    new TestCollision(map),
+    new WorldCollision(map),
     true,
     9000,
     7,
@@ -96,7 +96,7 @@ test("the order outlasts new plans, and a flanker that reaches the point turns o
 
 test("a flag nobody is believed to hold is simply walked onto", () => {
   const g = new Game(
-    new TestCollision(map),
+    new WorldCollision(map),
     true,
     9000,
     7,

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { industrialMap, walkSegment, groundHeight, bodyBlocked, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { collapseDamage } from "./combat-rules";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { artilleryExplosionProfile, grenadeExplosionProfile, runtimeMap } from "./destruction";
@@ -40,7 +40,7 @@ const placed = (plan: KitPlan, at: Partial<KitPlacement> = {}) => {
   buildKitHouse(map, plan, placement);
   return { map, placement };
 };
-const scene = (map: MapDefinition) => new Game(new TestCollision(map), false, 6000, 7, undefined, { map, ambientArtillery: false });
+const scene = (map: MapDefinition) => new Game(new WorldCollision(map), false, 6000, 7, undefined, { map, ambientArtillery: false });
 // Removes exactly the piece it is centred on.
 // Kills any wall (240 HP at most) but leaves 450 HP corner piers and chimneys.
 const pinpoint = {

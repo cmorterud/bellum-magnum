@@ -5,7 +5,7 @@ import { reportSighting } from "./hive-picture";
 import { stormPoint, stormRules, storming } from "./hive-storm";
 import { dist } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Team } from "./sim-types";
 
 // Nimy (Village) attack and defend: the attacker holds every flag of the
@@ -13,7 +13,7 @@ import type { Team } from "./sim-types";
 function keepFight() {
   const field = battleModes(battlefields.find((m) => m.id === "village")!).find((m) => m.id === "default")!.map;
   const g = new Game(
-    new TestCollision(field),
+    new WorldCollision(field),
     true,
     9000,
     7,

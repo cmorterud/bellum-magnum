@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { flinchTicks, hitFlinch, markPlacement, recordHit, woundedPosture, woundRules, type HitRecord } from "./hit-reaction";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { industrialMap, groundHeight } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
@@ -72,7 +72,7 @@ test("wounded posture starts below 35 HP, favours the body wound and limps on a 
 
 function scene() {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
   g.artillery.enabled = false;
   g.tick = 100;
   const p = g.players[1];

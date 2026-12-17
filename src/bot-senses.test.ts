@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { senses } from "./bot-aim";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { difficultyProfiles } from "./sim-types";
 import { villageMap } from "./village-map";
 import { canNotice } from "./awareness";
 
 const scene = (difficulty: "recruit" | "regular" | "veteran") => {
   const map = villageMap;
-  return new Game(new TestCollision(map), true, 1800, 7, { difficulty }, { map, humanPlayerIds: [], ambientArtillery: false });
+  return new Game(new WorldCollision(map), true, 1800, 7, { difficulty }, { map, humanPlayerIds: [], ambientArtillery: false });
 };
 
 it("a side's level sets its senses and fieldcraft", () => {

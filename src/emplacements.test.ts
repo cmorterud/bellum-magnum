@@ -3,13 +3,13 @@ import { emplacementRules, emplacementView, mountedGun, placementFor } from "./e
 import { grenadeExplosionProfile } from "./destruction";
 import { industrialMap, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats } from "./weapon-stats";
 
 function field(blocked = false, id: MapDefinition["id"] = "village") {
   const map = { ...industrialMap, id, boxes: blocked ? [{ x: 0, z: 2.65, w: 2, d: 0.35, h: 1.8, kind: "wood" as const }] : [] };
-  const game = new Game(new TestCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
+  const game = new Game(new WorldCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
   game.commandOverride = () => idle();
   const [player, teammate, target] = game.players;
   game.selectLoadout(player, "emplacement");

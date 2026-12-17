@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { groundHeight, walkSegment } from "./map";
@@ -9,7 +9,7 @@ import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destructio
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";
 const scene = () =>
-  new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, {
+  new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, {
     map: trenchMap,
   });
 it("takes a rounded side chunk out of either bank, keeps distant walls, and opens a breach with concentrated hits", () => {

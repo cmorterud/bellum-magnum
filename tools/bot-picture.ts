@@ -5,7 +5,7 @@ import { battlefields } from "../src/battlefields";
 import { beliefWeight, drawPicture, pictureRules } from "../src/hive-picture";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import type { Team } from "../src/sim-types";
 import { idle } from "../src/command";
 
@@ -13,7 +13,7 @@ const [id = "trenches", secondsArg = "120", seedArg = "1", sizeArg] = process.ar
 const map = battlefields.find((m) => m.id === id);
 if (!map) throw Error(`No battlefield "${id}": ${battlefields.map((m) => m.id).join(", ")}`);
 const seconds = Number(secondsArg);
-const g = new Game(new TestCollision(map), true, (seconds + 60) * 30, Number(seedArg), undefined, {
+const g = new Game(new WorldCollision(map), true, (seconds + 60) * 30, Number(seedArg), undefined, {
   map,
   humanPlayerIds: [],
   ...(sizeArg ? { teamSize: Number(sizeArg) } : {}),

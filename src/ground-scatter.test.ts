@@ -4,7 +4,7 @@ import { coastDistance, groundHeight, industrialMap, terrainCut } from "./map";
 import { artilleryExplosionProfile, runtimeMap, terrainPatchSize } from "./destruction";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { gallipoliMap } from "./gallipoli-map";
@@ -74,7 +74,7 @@ describe("ground scatter placement", () => {
   });
   it("refills a shelled chunk on the new ground, leaving only what survives a blast in the cut", () => {
     const source = springOffensiveMap;
-    const g = new Game(new TestCollision(source), false, 1000, 12345, undefined, { map: source, ambientArtillery: false });
+    const g = new Game(new WorldCollision(source), false, 1000, 12345, undefined, { map: source, ambientArtillery: false });
     const field = new ScatterField(g.map),
       ring = new ScatterRing(field);
     const at = { x: -40, z: 12 };
@@ -101,7 +101,7 @@ describe("ground scatter placement", () => {
   it("never touches the simulation: a seeded battle plays out the same with scatter built every tick", () => {
     const play = (scatter: boolean) => {
       const source = springOffensiveMap;
-      const g = new Game(new TestCollision(source), true, 400, 4242, undefined, { map: source, humanPlayerIds: [] });
+      const g = new Game(new WorldCollision(source), true, 400, 4242, undefined, { map: source, humanPlayerIds: [] });
       const ring = scatter ? new ScatterRing(new ScatterField(g.map)) : undefined;
       for (let t = 0; t < 150; t++) {
         g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());

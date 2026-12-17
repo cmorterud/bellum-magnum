@@ -5,12 +5,12 @@ import { industrialMap } from "./map";
 import { Game } from "./simulation";
 import { botSettingsFor } from "./bot-settings";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Difficulty, Team } from "./sim-types";
 import { idle } from "./command";
 
 const battle = (sideDifficulty?: Partial<Record<Team, Difficulty>>) =>
-  new Game(new TestCollision(industrialMap), true, 3000, 12345, undefined, {
+  new Game(new WorldCollision(industrialMap), true, 3000, 12345, undefined, {
     map: industrialMap,
     teamSize: 10,
     humanPlayerIds: [],

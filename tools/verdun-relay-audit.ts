@@ -1,14 +1,14 @@
 // Seeded simulation audit; does not measure native rendering or GPU performance.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { flagOccupant } from "../src/domination";
 import { verdunMap, verdunSites } from "../src/verdun-map";
 
 const seconds = Number(process.argv[2] ?? 180),
   seed = Number(process.argv[3] ?? 12345);
-const g = new Game(new TestCollision(verdunMap), true, seconds * 30, seed, undefined, { map: verdunMap, humanPlayerIds: [] });
+const g = new Game(new WorldCollision(verdunMap), true, seconds * 30, seed, undefined, { map: verdunMap, humanPlayerIds: [] });
 // Thiaumont relay keeps landmark C, but its domination flag letter follows the
 // map's west-to-east order (D since the seven-flag Verdun), so find it by place.
 const relay = g.sectors.find((s) => s.x === verdunSites.thiaumont.x && s.z === verdunSites.thiaumont.z)!;

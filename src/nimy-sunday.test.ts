@@ -3,7 +3,7 @@ import { villageMap, villageOffensiveMap } from "./village-map";
 import { mapLooks, sunDirection } from "./map-look";
 import { BattlefieldFeedback, bellRules, type SoundCue } from "./battlefield";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { groundHeight } from "./map";
 
@@ -27,7 +27,7 @@ test("the church bells ring for mass until the first shell, then never again", (
   // The bombardment holds off for the bells.
   const quiet = villageOffensiveMap.offensive!.zeroHour!.quietSeconds!;
   expect(quiet).toBeGreaterThanOrEqual(5);
-  const attack = new Game(new TestCollision(villageOffensiveMap), true, 5000, 12345, undefined, {
+  const attack = new Game(new WorldCollision(villageOffensiveMap), true, 5000, 12345, undefined, {
     map: villageOffensiveMap,
     humanPlayerIds: [],
   });
@@ -37,7 +37,7 @@ test("the church bells ring for mass until the first shell, then never again", (
     if (attack.events.some((e) => e.type === "artilleryImpact")) first = attack.tick;
   }
   expect(first).toBeGreaterThanOrEqual(quiet * 30);
-  const g = new Game(new TestCollision(villageMap), false, 5000, 12345, undefined, { map: villageMap });
+  const g = new Game(new WorldCollision(villageMap), false, 5000, 12345, undefined, { map: villageMap });
   Object.assign(g.players[0], { x: 20, z: 20, y: groundHeight(20, 20, villageMap), protectedUntil: 0 });
   const cues: SoundCue[] = [],
     f = new BattlefieldFeedback((c) => cues.push(c));

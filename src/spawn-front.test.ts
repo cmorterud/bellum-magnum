@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
@@ -17,7 +17,7 @@ import { frontSlot, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlong
 import { ambientArtilleryRules } from "./artillery";
 
 const game = (map: MapDefinition, humanPlayerIds: number[] = []) =>
-  new Game(new TestCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds, ambientArtillery: false });
+  new Game(new WorldCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds, ambientArtillery: false });
 
 const outdoor = [trenchMap, nightRaidMap, villageMap, verdunMap, springOffensiveMap, headlandMap];
 

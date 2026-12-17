@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { groundHeight, walkSegment } from "./map";
@@ -53,7 +53,7 @@ it("matches real Ammo to narrow floors, step ramps and banks without refining di
 
 it("seals the earth faces at narrow junctions in the rendered Ammo mesh", () => {
   const map = { ...trenchMap, boxes: [], vegetation: [] };
-  const expected = new TestCollision(map);
+  const expected = new WorldCollision(map);
   const physics = new TerrainPhysics(),
     root = new Entity("sealed junctions");
   const sites = [...map.terrain!.communicationRoutes!, ...map.terrain!.branchRoutes!].flatMap((r) => r.points);

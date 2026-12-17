@@ -151,7 +151,7 @@ import {
   navigationSegmentTouches,
   navigationWork,
 } from "./navigation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
 import { botSettingsFor, botSightReach, suppressionReach } from "./bot-settings";
 import {
@@ -261,7 +261,7 @@ export class Game {
   readonly map: MapDefinition;
   readonly scoring: "sectors" | "eliminations" | "domination" | "ctf";
   readonly scoreLimit: number | null;
-  private grenadeCollision: TestCollision;
+  private grenadeCollision: WorldCollision;
   botSettings: BotSettings;
   // A side given its own difficulty (options.sideDifficulty) reads its skill
   // settings from here; unset, both sides share botSettings as before.
@@ -351,7 +351,7 @@ export class Game {
     // Capture the flag sends its own raiding parties (src/ctf.ts).
     this.assaults.enabled = (options.assaults ?? true) && trenchGround(this.map) && this.map.scoring !== "ctf";
     this.collision.setMap?.(this.map);
-    this.grenadeCollision = new TestCollision(this.map);
+    this.grenadeCollision = new WorldCollision(this.map);
     placeFieldGuns(this, (a, b) => this.grenadeCollision.ray(a, b));
     this.scoring = this.map.scoring ?? "sectors";
     this.scoreLimit =

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { industrialMap, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { timberPassage, timberPassDamage } from "./combat-rules";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Projectile } from "./sim-types";
 import { idle } from "./command";
 import {
@@ -52,7 +52,7 @@ const map = (): MapDefinition => ({
   ],
   buildings: [{ id: "house", name: "House", x: 0, z: 0, w: 8, d: 8, stories: 1, baseY: 0, posts: [] }],
 });
-const scene = (m = map()) => new Game(new TestCollision(m), false, 6000, 3, undefined, { map: m, ambientArtillery: false });
+const scene = (m = map()) => new Game(new WorldCollision(m), false, 6000, 3, undefined, { map: m, ambientArtillery: false });
 const shell = { ...artilleryExplosionProfile, damage: 0, craterRadius: 0, craterDepth: 0, terrainReach: 0 };
 const hp = (g: Game, id: string) => g.map.destruction!.objects[id].hp;
 

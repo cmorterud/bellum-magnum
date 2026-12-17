@@ -7,7 +7,7 @@
 export { battlePerformance } from "../src/battle-performance";
 export { battlefields } from "../src/battlefields";
 export { Game } from "../src/simulation";
-export { TestCollision } from "../src/collision-world";
+export { WorldCollision } from "../src/collision-world";
 export { botCommand } from "../src/bot-brain";
 export { idle } from "../src/command";
 export { standToSeconds } from "../src/stand-to";

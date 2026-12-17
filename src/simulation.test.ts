@@ -3,7 +3,7 @@ import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
 import { capture, projectileRange, projectileSpeed } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { CollisionWorld, Sector, Soldier } from "./sim-types";
 import { idle } from "./command";
@@ -399,12 +399,12 @@ describe("navigation and headless portability", () => {
       }
   });
   it("slides along obstacles and prevents boundary tunneling", () => {
-    const c = new TestCollision();
+    const c = new WorldCollision();
     expect(c.move({ x: 48, z: 40 }, { x: 2, z: 0 }).x).toBe(48);
   });
   it("runs a repeatable complete 5v5 match with kills, captures, and valid state", () => {
     const run = () => {
-      const g = new Game(new TestCollision(), true);
+      const g = new Game(new WorldCollision(), true);
       advance(g, 14400);
       return g;
     };

@@ -8,10 +8,10 @@ import { mapLooks } from "./map-look";
 import { Game } from "./simulation";
 import { resolveTeamSize, rifleHeight } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 
 const match = (map = nightRaidMap) =>
-  new Game(new TestCollision(map), true, 3600, 12345, undefined, { map, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
+  new Game(new WorldCollision(map), true, 3600, 12345, undefined, { map, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
 
 it("is Ypres's ground after dark, with a raiding party each side", () => {
   expect(nightRaidMap.id).toBe("night-raid");

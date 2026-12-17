@@ -5,7 +5,7 @@ import { blocked, coastDistance, groundHeight, hillHeight, outOfBounds, walkSegm
 import { Game } from "./simulation";
 import { resolveTeamSize } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { dominationRules } from "./domination";
 import { coastalRules } from "./coastal-scenery";
@@ -24,7 +24,7 @@ vi.setConfig({ testTimeout: 90000 });
 // minutes with and without slumping trench walls (polish D3 PR 2). Across
 // seeds 1-11 and 1915 ANZAC got there in 10 of 12 without slumps, 8 of 12 with.
 const scene = (bots = true, teamSize?: number, seed = 7) =>
-  new Game(new TestCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
+  new Game(new WorldCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
 // Height above the sea of the finished ground.
 const above = (x: number, z: number) => groundHeight(x, z, map) - coastalRules.seaLevel;
 
@@ -140,7 +140,7 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // and seed 8 (a spur taken back) had not; seed 5 takes them at 129 s.
   // Seed 6 since morale (2026-12-13): seeds 1-8 take the first spurs at 67,
   // 74, 133, never, 155, 72, 113 and 161 s, and seed 5 lost its spurs in CI.
-  const g = new Game(new TestCollision(map), true, 180 * 30, 6, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 180 * 30, 6, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
   let shots = 0,
     deaths = 0,
     captures = 0;
@@ -192,7 +192,7 @@ it("dresses the beach and puts warships offshore", () => {
 });
 
 it("brings a Lone Pine roof down when a shell takes out its posts", () => {
-  const g = new Game(new TestCollision(map), false, 1000, 1915, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), false, 1000, 1915, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
   const roof = g.map.boxes.find((b) => b.id?.startsWith("gp-pine-roof-") && b.supports)!;
   const post = g.map.boxes.find((b) => b.id === roof.supports![0])!;
   g.explode({ x: post.x - 0.5, y: post.baseY! + 1, z: post.z }, -1, null, {

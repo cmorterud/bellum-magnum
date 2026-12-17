@@ -3,7 +3,7 @@ import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Projectile, Event } from "./sim-types";
 import { idle } from "./command";
 import { smokeBlocks, smokeDensity, smokeRules, type SmokeCloud } from "./smoke";
@@ -20,7 +20,7 @@ const open: MapDefinition = {
   spawn: { blue: { x: 0, z: 0 }, red: { x: 20, z: 0 } },
 };
 function scene(map = open) {
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, {
     map,
     assaults: false,
   });
@@ -241,7 +241,7 @@ describe("near-miss suppression", () => {
     expect(p.suppression).toBe(0);
   });
   it("moves a pinned bot off the firing step and releases it to resume its post", () => {
-    const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, assaults: false });
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, assaults: false });
     const p = g.players[1];
     Object.assign(p, {
       ...firingPosition(g, p),
@@ -285,7 +285,7 @@ describe("near-miss suppression", () => {
 
 describe("covered squad advances", () => {
   function formedSquad() {
-    const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
     g.artillery.enabled = false;
     g.botSettings.engagementRange = 0;
     for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
@@ -371,7 +371,7 @@ describe("covered squad advances", () => {
     expect(g.players.filter((p) => p.assaultId === null).length).toBeGreaterThan(40);
   });
   it("forms a small group of bots without assigning a human or sending the entire team", () => {
-    const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [1] });
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [1] });
     for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
     g.tick = 540;
     advanceAssaults(g);
@@ -453,7 +453,7 @@ describe("covered squad advances", () => {
     expect(p.forwardPost).toBeNull();
   });
   it("lets a screened squad reach the opposing trench when defenders are not firing", () => {
-    const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     g.artillery.enabled = false;
     g.botSettings.engagementRange = 0;
     for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
@@ -470,7 +470,7 @@ describe("covered squad advances", () => {
     // Seed 778: since each side spreads along its whole front to spawn, Blue's
     // second assault on seed 12345 starts just after its first one ends; 777
     // stopped fitting once sides deployed into their reserve trenches.
-    const g = new Game(new TestCollision(trenchMap), true, 90 * 30, 778, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
+    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 778, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     const log = new PlaytestLog();
     for (let i = 0; i < 90 * 30; i++) {
       const c = botCommand(g, g.players[0]);

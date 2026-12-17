@@ -3,7 +3,7 @@
 // cover change and resulting game state so optimisations can prove equality.
 import { createHash } from "node:crypto";
 import { Game } from "../src/simulation";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { groundHeight } from "../src/map";
 import { artilleryExplosionProfile } from "../src/destruction";
 import { battlePerformance } from "../src/battle-performance";
@@ -18,7 +18,7 @@ const impacts = Number(process.argv[3] ?? 40);
 const report: Record<string, unknown> = {};
 for (const [id, source] of Object.entries(maps)) {
   if (pick && pick !== "all" && pick !== id) continue;
-  const g = new Game(new TestCollision(source), false, 100000, 12345, undefined, { map: source, ambientArtillery: false });
+  const g = new Game(new WorldCollision(source), false, 100000, 12345, undefined, { map: source, ambientArtillery: false });
   let seed = 7;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const hash = createHash("sha256"),

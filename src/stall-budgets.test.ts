@@ -3,7 +3,7 @@ import { cloudExposure, cloudPatches, gasCost, gasPoolRules, gasShellOffsets, ty
 import { dist, playArea } from "./map";
 import type { Vec } from "./engine/vec";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { continueTankPlan, planTankRoute, routeRules, startTankPlan } from "./tank-routes";
 import { verdunMap } from "./verdun-map";
 
@@ -11,7 +11,7 @@ import { verdunMap } from "./verdun-map";
 // bounded without changing what bots decide.
 
 test("gas route cost answers far edges from the reach box and matches the full check everywhere", () => {
-  const g = new Game(new TestCollision(verdunMap), true, 5000, 12345, undefined, { map: verdunMap });
+  const g = new Game(new WorldCollision(verdunMap), true, 5000, 12345, undefined, { map: verdunMap });
   const clouds: GasCloud[] = [
     { id: 1, team: "red", actor: 0, x: 0, z: 30, heading: Math.PI / 2, landAt: 0, endsAt: 100_000 },
     { id: 2, team: "blue", actor: 1, x: -60, z: -20, heading: 0.4, landAt: 40, endsAt: 100_000 },
@@ -39,7 +39,7 @@ test("gas route cost answers far edges from the reach box and matches the full c
 
 test("shells that strike in the same tick burst one a tick, each where it struck", async () => {
   const { advanceArtillery, artilleryRules, launchShell } = await import("./artillery");
-  const g = new Game(new TestCollision(verdunMap), true, 5000, 12345, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), true, 5000, 12345, undefined, { map: verdunMap, ambientArtillery: false });
   const targets = [
     { x: 10, z: 0 },
     { x: 20, z: 5 },
@@ -104,7 +104,7 @@ test("when a whole side wants new posts in one tick, some wait a few ticks for a
     battlePerformance.reset();
     try {
       const g = new Game(
-        new TestCollision(map),
+        new WorldCollision(map),
         true,
         480 * 30,
         12345,
@@ -147,7 +147,7 @@ test("a tank's first route is warmed in the respawn wait, so the plan it makes o
   const { springOffensiveMap } = await import("./spring-offensive-map");
   const { activeTank, advanceTanks, damageTank, tankFits, tankObjective, tankRules } = await import("./tanks");
   const map = springOffensiveMap;
-  const g = new Game(new TestCollision(map), true, 30 * 600, 7, undefined, { map, ambientArtillery: false, tanks: true });
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 7, undefined, { map, ambientArtillery: false, tanks: true });
   advanceTanks(g);
   const first = activeTank(g, "blue")!;
   damageTank(g, first, tankRules.hp, -1, null);
@@ -183,7 +183,7 @@ test("the opening tanks' first routes are warmed while the map loads", async () 
   const { springOffensiveMap } = await import("./spring-offensive-map");
   const { activeTank, advanceTanks, tankFits, tankObjective, tankRules, warmTankRoutes } = await import("./tanks");
   const map = springOffensiveMap;
-  const g = new Game(new TestCollision(map), true, 30 * 600, 7, undefined, { map, ambientArtillery: false, tanks: true });
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 7, undefined, { map, ambientArtillery: false, tanks: true });
   warmTankRoutes(g);
   advanceTanks(g);
   for (const team of ["blue", "red"] as const) {
@@ -210,7 +210,7 @@ test("soldiers under a barrage plan their way out within a budget a tick, and al
   const { evadePlanRules } = await import("./artillery");
   const { botCommand } = await import("./bot-brain");
   const { idle } = await import("./command");
-  const g = new Game(new TestCollision(gallipoliMap), true, 9000, 2, undefined, { map: gallipoliMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(gallipoliMap), true, 9000, 2, undefined, { map: gallipoliMap, humanPlayerIds: [] });
   // Zero hour's bombardment falls on the whole defending line at once.
   const until = (g.offensive?.zeroHour?.at ?? 0) + 20 * 30;
   let worst = 0,

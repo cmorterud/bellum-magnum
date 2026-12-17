@@ -19,7 +19,7 @@ import {
 } from "./weapon-stats";
 
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { industrialMap } from "./map";
 import { weaponProfiles } from "./weapons";
@@ -76,7 +76,7 @@ it("issues ANZAC the British rifles and pistol, and the Ottomans their own Mause
 });
 
 it("sends Support out with a rifle in an army without a light machine gun", () => {
-  const g = new Game(new TestCollision(industrialMap), true, 1000, 3, undefined, {
+  const g = new Game(new WorldCollision(industrialMap), true, 1000, 3, undefined, {
     wounds: false,
     map: industrialMap,
     ambientArtillery: false,
@@ -149,7 +149,7 @@ it("gives every infantry-carried weapon one muzzle velocity, with slower pistols
 
 function weaponRange() {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
+  const g = new Game(new WorldCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
   g.commandOverride = () => idle();
   const [shooter, target] = g.players;
   Object.assign(shooter, { x: 0, y: 0, z: 24, protectedUntil: 0 });
@@ -318,7 +318,7 @@ it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => 
   // An army without a carbine keeps its rifle.
   expect(riflemanWeapon("british", "carbine")).toBe("SMLE Mk III");
   expect(riflemanWeapon("french", "service")).toBe("Berthier Mle 1916");
-  const fort = new Game(new TestCollision(fortVauxMap), true, 600, 12345, undefined, {
+  const fort = new Game(new WorldCollision(fortVauxMap), true, 600, 12345, undefined, {
     wounds: false,
     map: fortVauxMap,
     humanPlayerIds: [],
@@ -329,7 +329,7 @@ it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => 
     // Marksmen and machine gunners are unchanged where the roster has them.
     expect(p.inventory!.sidearm.id).toBe(p.team === "blue" ? "Ruby" : "P08 Luger");
   }
-  const trench = new Game(new TestCollision(trenchMap), true, 600, 12345, undefined, {
+  const trench = new Game(new WorldCollision(trenchMap), true, 600, 12345, undefined, {
     wounds: false,
     map: trenchMap,
     teamSize: 6,

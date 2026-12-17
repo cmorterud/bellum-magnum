@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { breachVault, industrialMap, type Box, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { planMantle } from "./movement";
 import { idle } from "./command";
@@ -24,7 +24,7 @@ const townhouse = () => {
     spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
   };
   buildKitHouse(m, narrowTownhouse, { id: "house", x: 0, z: 0, baseY: 0 });
-  return new Game(new TestCollision(m), false, 6000, 3, undefined, { map: m, ambientArtillery: false });
+  return new Game(new WorldCollision(m), false, 6000, 3, undefined, { map: m, ambientArtillery: false });
 };
 // A grenade or shell that only breaks walls: no crater, no one hurt.
 const blast = (p: typeof grenadeExplosionProfile) => ({ ...p, damage: 0, craterRadius: 0, craterDepth: 0, terrainReach: 0 });
@@ -229,7 +229,7 @@ describe("round blast holes through walls", () => {
         },
       };
       buildKitHouse(map, narrowTownhouse, { id: "house", x: 0, z: 0, baseY: 0 });
-      const g = new Game(new TestCollision(map), true, 6000, 5, undefined, { map, ambientArtillery: false, teamSize: 2 });
+      const g = new Game(new WorldCollision(map), true, 6000, 5, undefined, { map, ambientArtillery: false, teamSize: 2 });
       const id = "kit-house-wall-0-z-0-0-1",
         wall = g.map.boxes.find((b) => b.id === id)!,
         out = wall.architecture!.exterior!;

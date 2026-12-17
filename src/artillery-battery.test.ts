@@ -3,7 +3,7 @@ import { artilleryRules } from "./artillery";
 import { BatteryPlan, ballisticFlight, batteryGuns, batteryRules, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
@@ -13,7 +13,7 @@ import { villageMap } from "./village-map";
 import { headlandMap } from "./headland-map";
 
 const scene = (map = trenchMap, ambient = false) =>
-  new Game(new TestCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: ambient, teamSize: 3 });
+  new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: ambient, teamSize: 3 });
 
 // Run a match with the batteries planning alongside it, and check that every
 // shell the simulation launches was fired by a gun on the same side so that

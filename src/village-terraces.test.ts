@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { villageMap, villageOffensiveMap, villageTerraces as terraces } from "./village-map";
 import { terraceRules } from "./village-terraces";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { artilleryExplosionProfile } from "./destruction";
 import { architectureGeometry } from "./architecture-geometry";
 const villageTerraces = terraces();
@@ -26,7 +26,7 @@ it("lines the cross streets with brick terraces, cheaply, clear of every flag", 
   }
 });
 it("shells a terrace front down to rubble", () => {
-  const g = new Game(new TestCollision(villageMap), false, 3600, 12345, undefined, {
+  const g = new Game(new WorldCollision(villageMap), false, 3600, 12345, undefined, {
     map: villageMap,
     humanPlayerIds: [],
     ambientArtillery: false,

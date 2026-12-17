@@ -20,7 +20,7 @@ async function playAfter(prepare: "whole" | "sliced") {
   else await runSliced(sim.prepareNavigationWork(trenchMap), { budgetMs: 1 });
   battlePerformance.enabled = true;
   battlePerformance.reset();
-  const g = new sim.Game(new sim.TestCollision(trenchMap), true, 401, 12345, undefined, { map: trenchMap });
+  const g = new sim.Game(new sim.WorldCollision(trenchMap), true, 401, 12345, undefined, { map: trenchMap });
   sim.prepareNavigation(g.map);
   const hash = createHash("sha256");
   try {

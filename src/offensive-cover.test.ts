@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import { reactToThreat, reactionCoverCommand } from "./combat-reaction";
@@ -11,7 +11,7 @@ import { dominationMap, flagStatus, inLockedRing } from "./offensive";
 vi.setConfig({ testTimeout: 120000 });
 
 const game = (map = gallipoliMap) => {
-  const g = new Game(new TestCollision(map), true, 3600, 11, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize: 4 });
+  const g = new Game(new WorldCollision(map), true, 3600, 11, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize: 4 });
   g.commandOverride = () => idle();
   return g;
 };

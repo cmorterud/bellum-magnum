@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 // The classic 45 m layout: these test crater and route mechanics, not Ypres's field.
@@ -14,7 +14,7 @@ import { addDestructible, destructibles, runtimeMap } from "./destruction";
 // match must play out exactly as if it had built its own, and one match's
 // craters must not leak into the next.
 function play(ticks: number) {
-  const g = new Game(new TestCollision(trenchMap), true, ticks + 1, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), true, ticks + 1, 12345, undefined, { map: trenchMap });
   const hash = createHash("sha256");
   let destruction = 0;
   for (let i = 0; i < ticks; i++) {
@@ -37,7 +37,7 @@ describe("shared navigation graph", () => {
     battlePerformance.enabled = true;
     battlePerformance.reset();
     try {
-      const g = new Game(new TestCollision(trenchMap), true, 10, 12345, undefined, { map: trenchMap });
+      const g = new Game(new WorldCollision(trenchMap), true, 10, 12345, undefined, { map: trenchMap });
       prepareNavigation(g.map);
       g.step(idle());
       expect(battlePerformance.summary().stages.navigationBuild).toBeUndefined();

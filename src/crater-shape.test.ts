@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
@@ -32,7 +32,7 @@ const profile = {
   damage: 0,
   structuralDamage: 0,
 };
-const scene = (map = flat) => new Game(new TestCollision(map), false, 3000, 12345, undefined, { map });
+const scene = (map = flat) => new Game(new WorldCollision(map), false, 3000, 12345, undefined, { map });
 function burst(g: Game, x: number, z: number) {
   g.explode({ x, y: groundHeight(x, z, g.map) + 0.025, z }, 0, "blue", profile);
 }

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { industrialMap } from "./map";
@@ -11,7 +11,7 @@ import { weaponStats } from "./weapon-stats";
 
 it("cycles a five-round service rifle between individual clicks, preserves traveling shot damage and reloads from reserve", () => {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), false, 3000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 3000, 12345, undefined, {
     map,
   });
   const p = g.players[0];
@@ -92,7 +92,7 @@ it("keeps riflemen the majority and trench humans on bolt-action service rifles"
     expect(roles.filter((r) => r === "rifle").length).toBeGreaterThan(size * 0.9);
     for (let i = 0; i < size; i++) expect(rosterWeapon(i, size, true)).toBe("rifle");
   }
-  const g = new Game(new TestCollision(trenchMap), true, 1000, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), true, 1000, 12345, undefined, { map: trenchMap });
   for (const team of ["blue", "red"]) {
     const gunners = g.players.filter((p) => p.team === team && p.weapon === "machineGun");
     expect(gunners).toHaveLength(4);
@@ -108,7 +108,7 @@ it("keeps riflemen the majority and trench humans on bolt-action service rifles"
 });
 
 it("emits rapid four-to-six-round bursts separated by long pauses, with suppression slowing them", () => {
-  const g = new Game(new TestCollision(), false),
+  const g = new Game(new WorldCollision(), false),
     p = g.players[0];
   p.weapon = "machineGun";
   p.ammo = 60;
@@ -132,7 +132,7 @@ it("emits rapid four-to-six-round bursts separated by long pauses, with suppress
 
 it("uses the gunner's actual magazine, reload time, rate, events and respawn inventory", () => {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), false, 1000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });
   const p = g.players[0];
@@ -213,7 +213,7 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
     ["machineGun", 288],
     ["pistol", 288],
   ] as const) {
-    const g = new Game(new TestCollision({ ...industrialMap, boxes: [] }), false),
+    const g = new Game(new WorldCollision({ ...industrialMap, boxes: [] }), false),
       p = g.players[0];
     p.weapon = weapon;
     g.respawn(p);
@@ -229,7 +229,7 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
 
 it("aligns the faster bolt and clip sound events with the shortened mechanical cycle", () => {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), false, 3000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 3000, 12345, undefined, {
       map,
     }),
     p = g.players[0];

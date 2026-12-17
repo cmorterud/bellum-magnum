@@ -3,18 +3,18 @@ import { battlefields } from "./battlefields";
 import { groundHeight, playArea, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import type { Event } from "./sim-types";
 import { ShowcaseDirector, type ShowcaseScene } from "./showcase-director";
 import { LandingShowcase } from "./showcase";
 
 // The landing page's live battle on the real battlefields: real bots, real
-// ground and real walls (TestCollision stands in for the renderer's physics).
+// ground and real walls (WorldCollision stands in for the renderer's physics).
 // The camera must stay above the ground, out of the walls and over the field,
 // and find the fighting.
 function filmBattle(map: MapDefinition, seconds: number) {
-  const collision = new TestCollision(map);
+  const collision = new WorldCollision(map);
   const g = new Game(collision, true, 600 * 30, 4001, { difficulty: "regular" }, { map, teamSize: 10, humanPlayerIds: [] });
   prepareNavigation(g.map);
   const area = playArea(map),
@@ -78,7 +78,7 @@ it("films Fort Vaux from inside its rooms and passages, never through a wall or 
 describe("the live battle behind the page", () => {
   const rig = () => {
     const map = battlefields.find((m) => m.id === "fort-vaux")!;
-    const collision = new TestCollision(map),
+    const collision = new WorldCollision(map),
       calls = { kept: 0, draws: 0, resets: 0, slow: 0 };
     const renderer = {
       app: { autoRender: true },

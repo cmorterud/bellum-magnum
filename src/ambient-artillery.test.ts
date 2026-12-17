@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { advanceArtillery, ambientArtilleryRules, artilleryRules } from "./artillery";
@@ -13,7 +13,7 @@ import { blastLooks } from "./battle-fx";
 import { PlaytestLog } from "./playtest";
 
 const flat = { ...industrialMap, boxes: [], scoring: "eliminations" as const };
-const scene = (map = trenchMap, seed = 12345) => new Game(new TestCollision(map), false, 5000, seed, undefined, { wounds: false, map });
+const scene = (map = trenchMap, seed = 12345) => new Game(new WorldCollision(map), false, 5000, seed, undefined, { wounds: false, map });
 
 it("lands reproducible single stray shells at irregular intervals, independently of combat and team charges", () => {
   function run(seed: number) {
@@ -136,7 +136,11 @@ it("only enables ambient artillery on trench maps, snapshots the schedule and re
   g.step(idle());
   expect(g.artillery.shells).toHaveLength(0);
   expect(scene().artillery.ambient.nextAt).toBe(original);
-  const off = new Game(new TestCollision(trenchMap), false, 1000, 1, undefined, { wounds: false, map: trenchMap, ambientArtillery: false });
+  const off = new Game(new WorldCollision(trenchMap), false, 1000, 1, undefined, {
+    wounds: false,
+    map: trenchMap,
+    ambientArtillery: false,
+  });
   expect(off.artillery.ambient.enabled).toBe(false);
 });
 

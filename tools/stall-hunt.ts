@@ -15,7 +15,7 @@ import { coopNavigationChecks, coopNavigationSteps } from "../src/coop/room";
 import { HitHistory } from "../src/lag-compensation";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
 import { supportsRain } from "../src/weather";
@@ -42,7 +42,7 @@ const rain = flag("rain", "off") === "on" && supportsRain(map);
 const seconds = Number(flag("seconds", "480"));
 
 const g = new Game(
-  new TestCollision(map),
+  new WorldCollision(map),
   true,
   seconds * 30,
   seed,

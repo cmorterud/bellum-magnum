@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { BattlefieldFeedback, farFireRules, impactRules, duckboards, footSurface, intactBoard, type SoundCue } from "./battlefield";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
@@ -12,7 +12,7 @@ import { verdunMap } from "./verdun-map";
 import { distantFlashes } from "./backdrop";
 import { weaponProfile } from "./weapons";
 function scene(trench = true) {
-  const g = new Game(new TestCollision(trench ? trenchMap : { ...industrialMap, boxes: [] }), false, 5000, 12345, undefined, {
+  const g = new Game(new WorldCollision(trench ? trenchMap : { ...industrialMap, boxes: [] }), false, 5000, 12345, undefined, {
     map: trench ? trenchMap : { ...industrialMap, boxes: [] },
   });
   const cues: SoundCue[] = [];
@@ -23,7 +23,7 @@ function scene(trench = true) {
 const event = (e: object) => ({ tick: 0, id: 1, ...e }) as Event;
 describe("battlefield presentation", () => {
   it("mixes a co-op salute relative to the current seat and respects cover and distance", () => {
-    const g = new Game(new TestCollision(industrialMap), true, 5000, 12345, undefined, {
+    const g = new Game(new WorldCollision(industrialMap), true, 5000, 12345, undefined, {
       map: industrialMap,
       humanPlayerIds: [0, 1],
       teamSize: 2,
@@ -49,7 +49,7 @@ describe("battlefield presentation", () => {
     expect(cues[3]).toMatchObject({ line: "on-me", occluded: true, at: { x: 4, z: 7 } });
   });
   it("adds leaf steps only on intact forest floor, with irregular ambient cues that do not mutate the simulation", () => {
-    const g = new Game(new TestCollision(verdunMap), false, 5000, 12345, undefined, { map: verdunMap });
+    const g = new Game(new WorldCollision(verdunMap), false, 5000, 12345, undefined, { map: verdunMap });
     const cues: SoundCue[] = [],
       f = new BattlefieldFeedback((c) => cues.push(c));
     let point: { x: number; z: number } | undefined;
@@ -135,7 +135,7 @@ describe("battlefield presentation", () => {
     expect(cues.some((c) => c.kind === "wireSnag")).toBe(p.team !== "blue");
   });
   it("plays crown breakage and falling timber for Verdun IDs, with bounded nearby sounds", () => {
-    const g = new Game(new TestCollision(verdunMap), false, 5000, 12345, undefined, { map: verdunMap });
+    const g = new Game(new WorldCollision(verdunMap), false, 5000, 12345, undefined, { map: verdunMap });
     const source = g.map.vegetation!.find((b) => b.id!.startsWith("verdun-wood-central") && b.treeStyle === "pine")!;
     Object.assign(g.players[0], { x: source.x + 4, z: source.z, y: source.baseY!, protectedUntil: 0 });
     const cues: SoundCue[] = [],

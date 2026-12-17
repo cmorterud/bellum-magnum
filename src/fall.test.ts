@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
@@ -10,7 +10,7 @@ import { artilleryTargetReason } from "./artillery";
 import { grenadeExplosionProfile } from "./destruction";
 import { PlaytestLog } from "./playtest";
 function scene(x = -17, z = -27) {
-  const g = new Game(new TestCollision(trenchMap), false, 1800, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), false, 1800, 12345, undefined, { map: trenchMap });
   Object.assign(g.players[0], {
     x,
     z,
@@ -111,7 +111,7 @@ describe("walking off terrain edges", () => {
       expect(p.fall).toBeNull();
       expect(p.y).toBeCloseTo(groundHeight(p.x, p.z, g.map));
     }
-    const crater = new Game(new TestCollision({ ...industrialMap, boxes: [] }), false);
+    const crater = new Game(new WorldCollision({ ...industrialMap, boxes: [] }), false);
     const q = crater.players[0];
     Object.assign(q, { x: 0, z: 0, y: 0, protectedUntil: 0 });
     crater.explode({ x: 0, y: 0.1, z: 0 }, 0, "blue", {

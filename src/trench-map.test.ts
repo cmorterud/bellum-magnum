@@ -6,12 +6,12 @@ import { Game } from "./simulation";
 import { resolveTeamSize, firingPosition, rifleHeight, projectileRange } from "./combat-rules";
 import { botSettingsFor, botReach } from "./bot-settings";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { mantlePosition } from "./movement";
 
 const createGame = (seconds = 60) =>
-  new Game(new TestCollision(trenchMap), true, seconds * 30, 12345, undefined, {
+  new Game(new WorldCollision(trenchMap), true, seconds * 30, 12345, undefined, {
     map: trenchMap,
     teamSize: 50,
     assaults: false,
@@ -45,10 +45,10 @@ describe("trench prototype", () => {
   });
 
   it("defaults to 50v50, caps experimental rosters consistently, and keeps distinct firing positions", () => {
-    const game = new Game(new TestCollision(trenchMap), true, 1800, 12345, undefined, { map: trenchMap });
+    const game = new Game(new WorldCollision(trenchMap), true, 1800, 12345, undefined, { map: trenchMap });
     expect(game.teamSize).toBe(50);
     expect(game.players).toHaveLength(100);
-    expect(new Game(new TestCollision()).players).toHaveLength(10);
+    expect(new Game(new WorldCollision()).players).toHaveLength(10);
     expect(resolveTeamSize(trenchMap, 1000)).toBe(50);
     expect(resolveTeamSize(trenchMap, NaN)).toBe(50);
     expect(resolveTeamSize(trenchMap, 0)).toBe(1);
@@ -216,13 +216,13 @@ describe("trench prototype", () => {
   });
 
   it("occludes low trench rays with earth while allowing shots above the bank", () => {
-    const collision = new TestCollision(trenchMap);
+    const collision = new WorldCollision(trenchMap);
     expect(collision.ray({ x: -21, y: 1, z: -33 }, { x: 0, y: 1, z: -33 })).toBeLessThan(1);
     expect(collision.ray({ x: -21, y: 3, z: -33 }, { x: 0, y: 3, z: -33 })).toBe(1);
   });
 
   it("protects a standing soldier in the center while exposing the raised firing step", () => {
-    const collision = new TestCollision(trenchMap);
+    const collision = new WorldCollision(trenchMap);
     for (const height of [0.6, 1.1, 1.6, 1.98])
       expect(collision.ray({ x: 0, y: 3.85, z: -27 }, { x: widen(-21), y: height, z: -27 })).toBeLessThan(1);
     const game = createGame();

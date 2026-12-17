@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
@@ -38,7 +38,7 @@ const map = mode.map;
 const seed = Number(seedText);
 
 const g = new Game(
-  new TestCollision(map),
+  new WorldCollision(map),
   true,
   480 * 30,
   seed,

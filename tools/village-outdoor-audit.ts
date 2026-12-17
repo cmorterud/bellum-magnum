@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { villageMap } from "../src/village-map";
 import { Game } from "../src/simulation";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { pathfind } from "../src/navigation";
 import { idle } from "../src/command";
 import { groundHeight } from "../src/map";
@@ -10,7 +10,7 @@ const label = process.argv[2] ?? "current",
   routes = [];
 for (const team of ["blue", "red"] as const)
   for (const flag of villageMap.sectors) {
-    const g = new Game(new TestCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false }),
+    const g = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false }),
       p = g.players[0],
       start = villageMap.spawn[team];
     Object.assign(p, { ...start, y: groundHeight(start.x, start.z, g.map), protectedUntil: Infinity });

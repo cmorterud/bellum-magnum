@@ -4,7 +4,7 @@ import { fortVauxMap } from "../fort-vaux-map";
 import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
 import { Game } from "../simulation";
-import { TestCollision } from "../collision-world";
+import { WorldCollision } from "../collision-world";
 import type { Event, Soldier } from "../sim-types";
 import { idle, type Command } from "../command";
 import {
@@ -164,7 +164,7 @@ export class CoopRoom {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
     this.game = new Game(
-      new TestCollision(map),
+      new WorldCollision(map),
       true,
       (seconds ?? 480) * coopTickRate,
       12345,

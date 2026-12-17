@@ -293,7 +293,7 @@ import {
 import type { Game } from "./simulation";
 import { rifleHeight, projectileRange } from "./combat-rules";
 import { mantleBodyYaw, mantleProgress, hopSpeed, hopGravity } from "./movement";
-import type { CollisionWorld, Mantle, Event, Soldier, Team } from "./sim-types";
+import type { Mantle, Event, Soldier, Team } from "./sim-types";
 import { smooth, type Vec, type V3 } from "./engine/vec";
 import { dressed, mapTraits } from "./map-traits";
 const color = (hex: string) => new pc.Color().fromString(hex);
@@ -579,7 +579,7 @@ const forestSway: Partial<Record<ForestShape, SwayKind>> = {
   grass: "grass",
 };
 
-export class Renderer implements CollisionWorld {
+export class Renderer {
   app: pc.Application;
   camera: pc.Entity;
   cameraReaction = { pitch: 0, yaw: 0, roll: 0 };

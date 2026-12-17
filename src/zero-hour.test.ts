@@ -8,7 +8,7 @@ import { springOffensiveMap } from "./spring-offensive-map";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import { dominationMap, offensiveTicks, phaseSpawn } from "./offensive";
@@ -33,7 +33,7 @@ import { barrageProfileFor } from "./artillery";
 vi.setConfig({ testTimeout: 120000 });
 
 function match(map = springOffensiveMap, options: { zeroHour?: boolean; teamSize?: number } = {}) {
-  const g = new Game(new TestCollision(map), true, 3600, 1918, undefined, {
+  const g = new Game(new WorldCollision(map), true, 3600, 1918, undefined, {
     map,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -215,7 +215,7 @@ describe("zero hour", () => {
 
   it("gets the attack across: bots follow the barrage onto the first line", () => {
     const g = new Game(
-      new TestCollision(springOffensiveMap),
+      new WorldCollision(springOffensiveMap),
       true,
       3600,
       21,
@@ -350,7 +350,7 @@ describe("Ypres barrage weight", () => {
     expect(shellInterval(verdunOffensiveMap, zeroHourRules.creepInterval)).toBe(zeroHourRules.creepInterval);
     expect(barrageProfileFor(ypresMap).damage).toBe(180);
     expect(barrageProfileFor(verdunOffensiveMap).damage).toBe(240);
-    const g = new Game(new TestCollision(ypresMap), true, 5000, 1, undefined, { map: ypresMap });
+    const g = new Game(new WorldCollision(ypresMap), true, 5000, 1, undefined, { map: ypresMap });
     for (const b of g.offensive!.zeroHour!.barrages)
       expect(b.interval).toBe(
         shellInterval(

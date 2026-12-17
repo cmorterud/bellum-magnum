@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { BotScheduler, botWorkRules, dueOn } from "./bot-scheduler";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind, prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { searchWork } from "./navigation-search";
@@ -62,7 +62,7 @@ test("the ledger starts fresh each tick and keeps the round's total and busiest 
 });
 
 const play = (map: typeof trenchMap, teamSize: number, ticks: number) => {
-  const g = new Game(new TestCollision(map), true, ticks + 1, 12345, undefined, { map, teamSize, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, ticks + 1, 12345, undefined, { map, teamSize, humanPlayerIds: [] });
   for (let i = 0; i < ticks; i++) g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
   return g;
 };

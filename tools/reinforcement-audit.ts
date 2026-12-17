@@ -4,7 +4,7 @@
 // Every soldier, the player slot included, is a bot.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { nightRaidMap } from "../src/night-map";
@@ -27,7 +27,7 @@ const map = maps[id as keyof typeof maps];
 if (!map) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
 const seed = Number(seedText),
   duration = Number(secondsText) * 30;
-const g = new Game(new TestCollision(map), true, duration, seed, undefined, { map, humanPlayerIds: [] });
+const g = new Game(new WorldCollision(map), true, duration, seed, undefined, { map, humanPlayerIds: [] });
 const started = Date.now();
 const deaths = { blue: 0, red: 0 },
   finalDeaths = { blue: 0, red: 0 };

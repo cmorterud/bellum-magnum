@@ -8,13 +8,13 @@ import { bodyBlocked, supportHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { resolveTeamSize } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { planVillageMove } from "./village-tactics";
 
 const match = (bots = true) =>
-  new Game(new TestCollision(fortVauxMap), bots, 3600, 12345, undefined, { map: fortVauxMap, ambientArtillery: true });
+  new Game(new WorldCollision(fortVauxMap), bots, 3600, 12345, undefined, { map: fortVauxMap, ambientArtillery: true });
 
 it("defaults to six French and six German soldiers in clear spawn rooms", () => {
   const g = match();
@@ -107,7 +107,7 @@ it("breaks timber cover with grenades and preserves the fort shell, walkway and 
 });
 
 it.each([6, 12])("lets both sides contest the Cistern with %i soldiers per team", (teamSize) => {
-  const g = new Game(new TestCollision(fortVauxMap), true, 2700, 12345, undefined, { map: fortVauxMap, teamSize, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(fortVauxMap), true, 2700, 12345, undefined, { map: fortVauxMap, teamSize, humanPlayerIds: [] });
   const firstAtB = { blue: Infinity, red: Infinity };
   const routes = { blue: new Set<string>(), red: new Set<string>() };
   const fort = g.map.fort!;
@@ -153,7 +153,7 @@ it("connects each spawn through its stores to the service passage without the Ci
 });
 
 it("sends service and yard flankers round the Cistern for both teams", () => {
-  const g = new Game(new TestCollision(fortVauxMap), true, 600, 12345, undefined, { map: fortVauxMap, teamSize: 6, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(fortVauxMap), true, 600, 12345, undefined, { map: fortVauxMap, teamSize: 6, humanPlayerIds: [] });
   const fort = g.map.fort!,
     flag = (id: string) => g.sectors.findIndex((s) => s.id === id);
   for (const team of ["blue", "red"] as const) {
@@ -201,7 +201,7 @@ it("gives each gallery door of the Cistern a pier and matching cover", () => {
     expect(Math.hypot(pier.x - door.x, pier.z - door.z)).toBeLessThan(3);
   }
   // Nobody stepping through one gallery door is in view of the other.
-  const collision = new TestCollision(fortVauxMap);
+  const collision = new WorldCollision(fortVauxMap);
   for (const y of [0.6, 1.25, 1.7]) {
     expect(collision.ray({ x: -8.5, y, z: 3 }, { x: 8.5, y, z: -3 })).toBeLessThan(1);
   }

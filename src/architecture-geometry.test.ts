@@ -6,7 +6,7 @@ import { villageMap } from "./village-map";
 import { Renderer } from "./rendering";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 
 it("builds finite lit geometry for each house, material and furnishing without changing collision", () => {
@@ -240,7 +240,7 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
 });
 
 it("destroys a ceiling when its local roof supports are breached without collapsing the whole school", () => {
-  const g = new Game(new TestCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
   const roof = g.map.boxes.find((b) => b.id === "kit-school-roof-0-0")!;
   const ceiling = g.map.boxes.find((b) => b.supports?.[0] === roof.id && b.architecture?.part === "ceiling")!;
   for (const id of ceiling.supports!) {

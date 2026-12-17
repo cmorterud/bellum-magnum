@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { footSurface, duckboards } from "./battlefield";
 import { lookFor } from "./map-look";
@@ -35,8 +35,8 @@ describe("rain on Ypres", () => {
     expect(supportsRain(trenchMap)).toBe(true);
     expect(supportsRain({ id: "night-raid" })).toBe(false);
     expect(supportsRain({ id: "verdun" })).toBe(false);
-    expect(new Game(new TestCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap, rain: true }).rain).toBe(true);
-    expect(new Game(new TestCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap }).rain).toBe(false);
+    expect(new Game(new WorldCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap, rain: true }).rain).toBe(true);
+    expect(new Game(new WorldCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap }).rain).toBe(false);
   });
 
   test("the water rises through the match and then holds", () => {
@@ -89,7 +89,7 @@ describe("rain on Ypres", () => {
     const shelled = () => {
       const map = { ...trenchMap };
       void map.terrain;
-      const g = new Game(new TestCollision(map), false, 1200, 12345, undefined, { map, ambientArtillery: false });
+      const g = new Game(new WorldCollision(map), false, 1200, 12345, undefined, { map, ambientArtillery: false });
       const blast = (x: number, z: number) => g.explode({ x, y: groundHeight(x, z, g.map) + 0.15, z }, -1, null, artilleryExplosionProfile);
       return { g, blast };
     };
@@ -167,7 +167,7 @@ describe("rain on Ypres", () => {
 
   test("a rainy match is slower going than a dry one, but the same everywhere it was", () => {
     const walk = (rain: boolean) => {
-      const g = new Game(new TestCollision(trenchMap), false, 3000, 7, undefined, { map: trenchMap, rain });
+      const g = new Game(new WorldCollision(trenchMap), false, 3000, 7, undefined, { map: trenchMap, rain });
       const p = g.players[0],
         start = { x: p.x, z: p.z };
       for (let i = 0; i < 60; i++) g.step({ ...idle(), x: 0, z: 1 });

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { battlefields } from "../battlefields";
 import { Game } from "../simulation";
-import { TestCollision } from "../collision-world";
+import { WorldCollision } from "../collision-world";
 import { idle } from "../command";
 import { blendLook } from "../soldier-look";
 import { CoopClient, applyCoopSnapshot } from "./client";
@@ -48,7 +48,7 @@ async function watch() {
   const setup = coopSetup("spring-offensive", true, false);
   const room = new CoopRoom(["rifleman"], 480, setup, await loadCoopMap(setup.map));
   const map = battlefields.find((b) => b.id === setup.map)!;
-  const game = new Game(new TestCollision(map), true, room.game.duration, 12345, undefined, {
+  const game = new Game(new WorldCollision(map), true, room.game.duration, 12345, undefined, {
     map,
     humanPlayerIds: coopSeats,
     teamSize: room.game.teamSize,

@@ -5,7 +5,7 @@ import { groundHeight, hillHeight } from "./map";
 import { eyeHeightOf } from "./crouch";
 import { Game } from "./simulation";
 import { exposedAimHeight } from "./combat-rules";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle, type Command } from "./command";
 import { carriesPeriscope, mirrorPoint, periscopeLift, periscopeRules, periscopeWeapon } from "./periscope";
@@ -15,7 +15,7 @@ import { factions } from "./loadouts";
 vi.setConfig({ testTimeout: 120000 });
 
 function match(map = gallipoliMap) {
-  const g = new Game(new TestCollision(map), true, 3600, 7, undefined, { map, ambientArtillery: false, teamSize: 3 });
+  const g = new Game(new WorldCollision(map), true, 3600, 7, undefined, { map, ambientArtillery: false, teamSize: 3 });
   g.commandOverride = () => idle();
   return g;
 }

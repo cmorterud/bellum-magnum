@@ -13,7 +13,7 @@ import { groundHeight, terrainCut, industrialMap } from "./map";
 import { terrainGeometry } from "./terrain-geometry";
 import { artilleryExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world.js";
+import { WorldCollision } from "./collision-world.js";
 import { Renderer } from "./rendering";
 
 it("makes deterministic detailed earth with bounded roughness and unit normals", () => {
@@ -36,7 +36,7 @@ it("replaces both paving and grass with soil wherever shells actually excavate, 
     [trenchMap, 8, 18],
     [villageMap, 0, 18],
   ] as const) {
-    const g = new Game(new TestCollision(map), false, 500, 12345, undefined, { map, ambientArtillery: false });
+    const g = new Game(new WorldCollision(map), false, 500, 12345, undefined, { map, ambientArtillery: false });
     const key = `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
     const original = terrainGeometry(g.map, key);
     const untouched = terrainGeometry(g.map, "-8,-5");
@@ -52,7 +52,7 @@ it("replaces both paving and grass with soil wherever shells actually excavate, 
     }
     expect(replaced).toBeGreaterThan(8);
     expect(terrainGeometry(g.map, "-8,-5")).toEqual(untouched);
-    const reset = new Game(new TestCollision(map), false, 500, 12345, undefined, { map });
+    const reset = new Game(new WorldCollision(map), false, 500, 12345, undefined, { map });
     expect(terrainGeometry(reset.map, key)).toEqual(original);
   }
 });

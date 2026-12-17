@@ -7,7 +7,7 @@ import { buildTrenchElevation } from "./terrain-relief";
 import { terrainGeometry } from "./terrain-geometry";
 import { TerrainPhysics } from "./physics";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { grenadeExplosionProfile } from "./destruction";
 
 // Terrain-only slope/earth fixtures exclude deliberately obstructing landmarks.
@@ -110,7 +110,7 @@ it("uses walkable slopes and matching real Ammo triangles without globally refin
 
 it("excavates the uneven starting surface and restores it on a fresh match", () => {
   const create = () =>
-    new Game(new TestCollision(trenchMap), false, 300, 12345, undefined, {
+    new Game(new WorldCollision(trenchMap), false, 300, 12345, undefined, {
       map: trenchMap,
     });
   const g = create(),

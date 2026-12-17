@@ -3,13 +3,13 @@ import { artilleryRules } from "./artillery";
 import { gasStrikeRules } from "./gas";
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 it("delivers a gas strike by shells: launched, whistling in, bursting into the cloud without a blast", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
   g.commandOverride = () => idle();
   const human = g.players[0];
   Object.assign(human, { x: -20, z: 0, y: groundHeight(-20, 0, g.map), vx: 0, vz: 0, protectedUntil: 0 });

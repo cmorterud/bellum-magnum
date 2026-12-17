@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { staleClosestAnswers, currentNavigationGraph, staleNavigationChecks } from "./navigation";
 import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -19,7 +19,7 @@ for (const [name, map, ticks] of [
     // Seed 2: at seed 4, hive soldier scoring (src/hive-soldier.ts) left
     // Gallipoli with 43 remembered nearest answers to check, short of the 50
     // this needs to mean anything (seeds 1, 2, 5, 6 give enough).
-    const g = new Game(new TestCollision(map), true, 2000, 2, undefined, { map, teamSize: 12, humanPlayerIds: [] });
+    const g = new Game(new WorldCollision(map), true, 2000, 2, undefined, { map, teamSize: 12, humanPlayerIds: [] });
     let checked = 0,
       nearest = 0,
       carried = 0;

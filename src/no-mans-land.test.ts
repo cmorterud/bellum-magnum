@@ -4,13 +4,13 @@ import { grenadeExplosionProfile } from "./destruction";
 import { beyondPlayArea, groundHeight, inWire } from "./map";
 import { craterPonds, inCraterPond, noMansLandDebris, wireBeltGeometry, type WireCache } from "./no-mans-land";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 
-const game = () => new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+const game = () => new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
 // The old, shell-cut wire in the middle of the field no longer belongs to a front.
 const belts = trenchMap.wireBelts!.filter((b) => !b.broken);
 const gaps = { blue: [-43, 45, -1], red: [-37, 41, -1] };

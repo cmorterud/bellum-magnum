@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import { industrialMap, groundHeight } from "./map";
@@ -10,7 +10,12 @@ import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
 
 const open = { ...industrialMap, boxes: [] };
 function game(bots = false, teamSize = 4) {
-  const g = new Game(new TestCollision(open), bots, 60000, 7, undefined, { map: open, teamSize, ambientArtillery: false, assaults: false });
+  const g = new Game(new WorldCollision(open), bots, 60000, 7, undefined, {
+    map: open,
+    teamSize,
+    ambientArtillery: false,
+    assaults: false,
+  });
   for (const p of g.players) p.protectedUntil = 0;
   return g;
 }

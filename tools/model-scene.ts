@@ -3,7 +3,7 @@
 import * as pc from "playcanvas";
 import { Renderer } from "../src/rendering";
 import { Game } from "../src/simulation";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { verdunMap } from "../src/verdun-map";
 const serviceRifles = {
   french: "Berthier Mle 1916",
@@ -20,7 +20,7 @@ export function modelScene(faction: keyof typeof serviceRifles = "french", id = 
   options.componentSystems = [pc.RenderComponentSystem];
   options.devtools = false;
   app.init(options);
-  const g = new Game(new TestCollision(verdunMap), false, 1000, 42, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), false, 1000, 42, undefined, { map: verdunMap, ambientArtillery: false });
   const p = g.players[0];
   Object.assign(p, {
     id,

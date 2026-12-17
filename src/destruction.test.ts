@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { groundHeight, baseGroundHeight, industrialMap, moveOnMap, walkSegment, type MapDefinition } from "./map";
@@ -18,7 +18,7 @@ const empty: MapDefinition = {
   spawn: { blue: { x: -10, z: 0 }, red: { x: 10, z: 0 } },
 };
 function gameFor(map = empty) {
-  const game = new Game(new TestCollision(map), false, 1200, 12345, undefined, {
+  const game = new Game(new WorldCollision(map), false, 1200, 12345, undefined, {
     map,
   });
   game.botSettings.engagementRange = 0;

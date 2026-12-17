@@ -3,7 +3,7 @@ import { trenchMap } from "./trench-map";
 import { buildLandmarks, isStructure } from "./landmarks";
 import { blocked, moveOnMap, groundHeight, industrialMap, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { PlaytestLog } from "./playtest";
@@ -65,7 +65,7 @@ const blast = {
   terrainReach: 0,
 };
 const scene = () =>
-  new Game(new TestCollision(wallMap), false, 1000, 12345, undefined, {
+  new Game(new WorldCollision(wallMap), false, 1000, 12345, undefined, {
     map: wallMap,
   });
 it("breaks a wall in stages and replaces its high collider with persistent low shootable cover", () => {
@@ -114,7 +114,7 @@ it("collapses unsupported structures when unoccluded excavation removes their fo
   expect(g.map.boxes.filter((b) => b.kind === "rubble").every((b) => (b.baseY ?? 0) < 0)).toBe(true);
 });
 it("keeps concrete tougher than brick and records structural damage alongside ordinary terrain destruction", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
   // A free-standing farm wall: kit house walls bear on their neighbours.
   const wall = Object.values(g.map.destruction!.objects).find((o) => o.original.kind === "masonry" && !o.original.architecture)!;
   const concrete = Object.values(g.map.destruction!.objects).find((o) => o.original.kind === "concrete")!;
@@ -167,7 +167,7 @@ it("lets soldiers walk and fire beneath solid roofs, then drops the roof when su
       },
     ],
   };
-  const g = new Game(new TestCollision(map), false, 1000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });
   const r = g.collision;

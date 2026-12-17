@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { villageMap } from "./village-map";
 it("redeploys through a recorded self-death and the normal five-second respawn, without awarding a kill", () => {
-  const g = new Game(new TestCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false }),
+  const g = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false }),
     p = g.players[0];
   p.protectedUntil = Infinity;
   p.reloadAt = 100;

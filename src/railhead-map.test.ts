@@ -9,13 +9,13 @@ import { coopMapIds } from "./coop/protocol";
 import { loadCoopBattle } from "./coop/maps";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { createReinforcements } from "./reinforcements";
 
 const scene = (bots = false, teamSize?: number, map = railheadMap, duration = 3600) =>
-  new Game(new TestCollision(map), bots, duration, 12345, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
+  new Game(new WorldCollision(map), bots, duration, 12345, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
 
 it("is a tiny 6v6 Britain v Germany domination yard, 16 a side at most", () => {
   const g = scene(true);

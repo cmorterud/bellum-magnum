@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { verdunMap } from "./verdun-map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { groundHeight, blocked, walkSegment } from "./map";
@@ -12,7 +12,7 @@ import { Renderer } from "./rendering";
 import { farmPropParts } from "./farm-props";
 
 test("Broken Relay has four walkable shallow dogleg approaches and no high firing platform", () => {
-  const g = new Game(new TestCollision(verdunMap), false, 1000, 41, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), false, 1000, 41, undefined, { map: verdunMap, ambientArtillery: false });
   const flag = g.sectors.find((s) => s.name === "Thiaumont")!;
   expect(flag.name).toBe("Thiaumont");
   expect(flag.home).toBeUndefined();
@@ -46,7 +46,7 @@ test("Broken Relay has four walkable shallow dogleg approaches and no high firin
 });
 
 test.each(["blue", "red"] as const)("%s can capture and score the middle flag from the clearing", (team) => {
-  const g = new Game(new TestCollision(verdunMap), false, 1000, 41, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), false, 1000, 41, undefined, { map: verdunMap, ambientArtillery: false });
   const flag = g.sectors.find((s) => s.name === "Thiaumont")!,
     p = g.players[0];
   Object.assign(p, { team, x: flag.x, z: flag.z, y: groundHeight(flag.x, flag.z, g.map), protectedUntil: 0 });
@@ -57,7 +57,7 @@ test.each(["blue", "red"] as const)("%s can capture and score the middle flag fr
 });
 
 test("relay equipment is detailed and destructible; the collapsed roof loses its supports cleanly", () => {
-  const g = new Game(new TestCollision(verdunMap), false, 1000, 41, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), false, 1000, 41, undefined, { map: verdunMap, ambientArtillery: false });
   for (const id of ["relay-mast", "relay-radio"]) {
     const b = g.map.destruction!.objects[id].original;
     const detail = farmPropParts(b, b.h);

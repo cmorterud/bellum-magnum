@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { grenadeBlastRadius, grenadeFuseTicks } from "./combat-rules";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Grenade, Event } from "./sim-types";
 import { idle, type Command } from "./command";
 import { industrialMap, type MapDefinition } from "./map";
@@ -16,7 +16,7 @@ const map: MapDefinition = {
   spawn: { blue: { x: 0, z: 0 }, red: { x: 20, z: 0 } },
 };
 function scene(selected = map) {
-  const world = new TestCollision(selected);
+  const world = new WorldCollision(selected);
   const game = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, false, 600, 12345, undefined, { wounds: false, map: selected });
   game.botSettings.engagementRange = 0;
   Object.assign(game.players[0], { x: 0, y: 0, z: 0, protectedUntil: 0 });
@@ -66,7 +66,7 @@ function bomb(game: Game, at = { x: 0, y: 0.15, z: 0 }) {
 
 describe("grenades", () => {
   it("gives every soldier three per spawn and replenishes inventory and throw state on respawn", () => {
-    const game = new Game(new TestCollision(map), true, 600, 12345, undefined, { wounds: false, map, teamSize: 25 });
+    const game = new Game(new WorldCollision(map), true, 600, 12345, undefined, { wounds: false, map, teamSize: 25 });
     expect(game.players).toHaveLength(50);
     expect(game.players.every((p) => p.grenades === 3)).toBe(true);
     const p = game.players[0];
@@ -259,13 +259,13 @@ describe("grenades", () => {
     advance(short, 4);
     expect(short.phase).toBe("ended");
     expect(short.grenades).toHaveLength(0);
-    expect(new Game(new TestCollision(), false).grenades).toHaveLength(0);
+    expect(new Game(new WorldCollision(), false).grenades).toHaveLength(0);
   });
 });
 
 it("detonates a real thrown grenade inside either enemy trench and records damage even after its thrower dies", () => {
   for (const side of [-1, 1]) {
-    const world = new TestCollision(trenchMap);
+    const world = new WorldCollision(trenchMap);
     const g = new Game(
       { ray: (a, b) => world.ray(a, b), move: (p) => ({ x: p.x, z: p.z }) },
       false,

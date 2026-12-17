@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { industrialMap, walkSegment, dist } from "./map";
 import { reactToThreat, reactionCoverCommand, braceCommand, combatReactionPose } from "./combat-reaction";
@@ -12,7 +12,7 @@ import { PlaytestLog } from "./playtest";
 
 function scene(withCover = false) {
   const map = { ...industrialMap, boxes: withCover ? [{ x: 2, z: 2, w: 0.4, d: 2, h: 2, kind: "wood" as const }] : [] };
-  const g = new Game(new TestCollision(map), true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
   g.artillery.enabled = false;
   const p = g.players[1];
   Object.assign(p, { x: 0, z: 0, y: 0, protectedUntil: 0, nextThink: 1e9 });

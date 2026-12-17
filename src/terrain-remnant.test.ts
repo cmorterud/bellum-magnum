@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { baseGroundHeight, groundHeight } from "./map";
@@ -32,7 +32,7 @@ function scene() {
       ramps: t.ramps.filter((r) => Math.abs(r.z + 1) > 0.1 || Math.abs(r.x) > 25),
     },
   };
-  return new Game(new TestCollision(map), false, 3000, 12345, undefined, {
+  return new Game(new WorldCollision(map), false, 3000, 12345, undefined, {
     map,
   });
 }

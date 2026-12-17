@@ -16,7 +16,7 @@
 // nothing.
 import { ctfLayout } from "./ctf";
 import { fieldGunSites } from "./field-guns";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import fortVaux from "./layouts/fort-vaux.json";
@@ -149,7 +149,7 @@ export function withLayoutPatch(map: MapDefinition, patches = layoutPatches): Ma
 
 /** The anti-tank guns a tank map finds for itself (src/field-guns.ts), as the editor lists them. */
 export function fieldGunsFound(map: MapDefinition): NonNullable<MapDefinition["fieldGuns"]> {
-  const world = new TestCollision(map);
+  const world = new WorldCollision(map);
   return fieldGunSites(map, (a, b) => world.ray(a, b)).map(({ team, x, z, yaw }) => ({ team, x, z, yaw }));
 }
 class PatchError extends Error {}

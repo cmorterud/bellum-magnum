@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { battlefields } from "../battlefields";
 import { gunAim, type Emplacement } from "../emplacements";
 import { Game } from "../simulation";
-import { TestCollision } from "../collision-world";
+import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";
@@ -64,7 +64,7 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
   Object.assign(guest, { x, z });
   guest.y = groundHeight(guest.x, guest.z, server.map);
   const map = battlefields.find((b) => b.id === setup.map)!;
-  const game = new Game(new TestCollision(map), true, server.duration, 12345, undefined, {
+  const game = new Game(new WorldCollision(map), true, server.duration, 12345, undefined, {
     map,
     humanPlayerIds: coopSeats,
     teamSize: server.teamSize,
@@ -205,7 +205,7 @@ it("lays a mounted machine gun and a tank's aim with the mouse at once, within t
   vi.stubGlobal("WebSocket", FakeSocket);
   const setup = coopSetup("spring-offensive", false, false);
   const map = battlefields.find((b) => b.id === setup.map)!;
-  const game = new Game(new TestCollision(map), true, 14400, 12345, undefined, { map, humanPlayerIds: coopSeats });
+  const game = new Game(new WorldCollision(map), true, 14400, 12345, undefined, { map, humanPlayerIds: coopSeats });
   game.localPlayerId = 1;
   const client = new CoopClient(
     new URL("wss://example.test/coop/t"),

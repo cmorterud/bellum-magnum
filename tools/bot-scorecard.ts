@@ -14,7 +14,7 @@ import { battlefields, battleModes } from "../src/battlefields";
 import { battlePerformance } from "../src/battle-performance";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { difficulties, type Difficulty, type Team } from "../src/sim-types";
 import { idle } from "../src/command";
@@ -54,7 +54,7 @@ const map = mode.map;
 // result there is the one a player would see; an attack's own clock ends it.
 const matchSeconds = 480;
 const g = new Game(
-  new TestCollision(map),
+  new WorldCollision(map),
   true,
   (map.offensive ? 3600 : matchSeconds) * 30,
   Number(seed),

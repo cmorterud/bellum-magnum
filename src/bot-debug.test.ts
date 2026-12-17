@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { villageMap } from "./village-map";
 import { BotDecisionLog, botCard, botDebugRules, decisionLine, nearestBot } from "./bot-debug";
 
 it("the decision log keeps each bot's last decisions from game events and mode changes", () => {
-  const g = new Game(new TestCollision(villageMap), true, 1800, 3, undefined, {
+  const g = new Game(new WorldCollision(villageMap), true, 1800, 3, undefined, {
     map: villageMap,
     humanPlayerIds: [],
     ambientArtillery: false,

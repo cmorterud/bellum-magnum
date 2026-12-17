@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event, Soldier } from "./sim-types";
 import { idle } from "./command";
 import { industrialMap, dist, type MapDefinition } from "./map";
@@ -22,7 +22,7 @@ import { squadOf } from "./squads";
 // Open ground, service rifles all round, every bot parked until a test moves it.
 function field(teamSize = 8) {
   const map: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
-  const g = new Game(new TestCollision(map), true, 9000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), true, 9000, 12345, undefined, {
     map,
     teamSize,
     ambientArtillery: false,
@@ -325,7 +325,7 @@ describe("period balance", () => {
   // riflemen, with and without a smoke screen laid across the gap.
   function assault(gap: number, smoke: boolean) {
     const map: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
-    const g = new Game(new TestCollision(map), true, 9000, 12345, undefined, {
+    const g = new Game(new WorldCollision(map), true, 9000, 12345, undefined, {
       map,
       teamSize: 6,
       humanPlayerIds: [],
@@ -391,7 +391,7 @@ it("plays a seeded headland battle in which bayonets do not dominate the killing
   // rifle and brace against charges (bayonet plan PR 6), seeds 1-3 don't
   // either; seed 4 did. Since hive soldiers commit to their posts (PR 518),
   // seed 4 is the one of 1-8 with no whistle; seed 5 whistles and charges.
-  const g = new Game(new TestCollision(headlandMap), true, 120 * 30, 5, undefined, { map: headlandMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(headlandMap), true, 120 * 30, 5, undefined, { map: headlandMap, humanPlayerIds: [] });
   let deaths = 0,
     melee = 0,
     charges = 0,

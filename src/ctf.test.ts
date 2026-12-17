@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ypresWiden } from "./ypres-layout";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
@@ -22,7 +22,7 @@ import { reinforcementTally } from "./reinforcement-hud";
 // Two soldiers a side who do nothing unless a test moves them: ids 0 and 1
 // are Blue, 2 and 3 Red.
 function scene(map = ctfMap(trenchMap), duration = 20000) {
-  const g = new Game(new TestCollision(map), true, duration, 12345, undefined, { map, teamSize: 2, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, duration, 12345, undefined, { map, teamSize: 2, ambientArtillery: false });
   g.artillery.enabled = false;
   g.commandOverride = () => idle();
   for (const p of g.players) p.protectedUntil = 0;
@@ -63,7 +63,7 @@ describe("capture the flag layout", () => {
     expect(mons.sectors.filter((s) => s.home === "red").every((s) => s.x > 120)).toBe(true);
     expect(trenchMap.scoring).toBe("domination");
     expect(trenchMap.sectors.map((s) => s.id)).toEqual(["A", "B", "C", "D", "E", "F", "G"]);
-    const g = new Game(new TestCollision(trenchMap), true, 3000, 12345, undefined, { map: trenchMap, teamSize: 5 });
+    const g = new Game(new WorldCollision(trenchMap), true, 3000, 12345, undefined, { map: trenchMap, teamSize: 5 });
     expect(g.scoring).toBe("domination");
     // Seven flags play to the larger limit (src/domination.ts).
     expect(g.scoreLimit).toBe(600);
@@ -460,7 +460,7 @@ describe("capture the flag bots", () => {
     // Seed 4: a fallen flag is taken up again in about four matches of six on
     // any build (seeds 1-6, 2026-12-10), and seed 2 stopped being one of them
     // when bots began spreading their decisions over ticks.
-    const g = new Game(new TestCollision(map), true, 300 * 30, 4, undefined, { map, teamSize: 24, humanPlayerIds: [] });
+    const g = new Game(new WorldCollision(map), true, 300 * 30, 4, undefined, { map, teamSize: 24, humanPlayerIds: [] });
     const actions: Record<string, number> = {},
       captured = { blue: 0, red: 0 },
       roles = new Set<string>();

@@ -3,7 +3,7 @@ import { trenchMap } from "./trench-map";
 import { it, expect } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { industrialMap } from "./map";
 import { freshAwareness } from "./awareness";
@@ -172,7 +172,7 @@ it("reduces actual long-range head-hit accuracy as well as volume, while preserv
     let shots = 0,
       hits = 0;
     for (let id = 1; id <= 8; id++) {
-      const g = new Game(new TestCollision(trenchMap), true, 900, 12345, settings, { map: trenchMap, teamSize: 1, assaults: false });
+      const g = new Game(new WorldCollision(trenchMap), true, 900, 12345, settings, { map: trenchMap, teamSize: 1, assaults: false });
       g.artillery.enabled = false;
       const [q, p] = g.players;
       Object.assign(q, {

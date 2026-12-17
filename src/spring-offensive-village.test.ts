@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { springOffensiveMap as map, springOffensiveVillage as villageOf } from "./spring-offensive-map";
 import { blocked, groundHeight, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryExplosionProfile, runtimeMap } from "./destruction";
 import { kitStanding } from "./kit-collapse";
@@ -110,7 +110,7 @@ it("ruins a kit house the same way every time and drops only what lost its suppo
 
 it("shelters a soldier under a ruin's kept ceiling from a shell bursting on it, until the ceiling is broken", () => {
   const ceiling = village.find((h) => h.building.id === "so-bakery")!.parts.find((p) => p.architecture?.part === "ceiling")!;
-  const g = new Game(new TestCollision(map), false, 6000, 3, undefined, { map, ambientArtillery: false, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), false, 6000, 3, undefined, { map, ambientArtillery: false, humanPlayerIds: [] });
   const p = g.players[0];
   const live = g.map.boxes.find((b) => b.id === ceiling.id)!;
   // Stand a soldier on the floor under the ceiling bay, away from walls.

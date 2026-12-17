@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { verdunMap, verdunOffensiveMap, verdunSites, fleuryRuins as ruins } from "./verdun-map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { groundHeight, hillHeight, walkSegment, blocked } from "./map";
@@ -12,7 +12,7 @@ import { treeHasCrown, foliageBlocks } from "./vegetation";
 import { groundField, groundSurfacePixels } from "./ground-surface";
 const fleuryRuins = ruins();
 test("Verdun initializes French and German rosters with seven reachable flags end to end", () => {
-  const g = new Game(new TestCollision(verdunMap), true, 100, 41, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), true, 100, 41, undefined, { map: verdunMap, ambientArtillery: false });
   expect(g.players).toHaveLength(100);
   expect(g.players[0].faction).toBe("french");
   expect(g.players[50].faction).toBe("german");
@@ -106,7 +106,7 @@ test("forms dense broken woods on both sides of the relay with low undergrowth a
 });
 
 test("keeps the woodland sap trenches connected, walkable and protected, with usable exits", () => {
-  const g = new Game(new TestCollision(verdunMap), false, 100, 41, undefined, { map: verdunMap });
+  const g = new Game(new WorldCollision(verdunMap), false, 100, 41, undefined, { map: verdunMap });
   for (const r of g.map.terrain!.communicationRoutes!.slice(-3)) {
     for (const p of r.points) {
       expect(groundHeight(p.x, p.z, g.map) - hillHeight(p.x, p.z, g.map)).toBeLessThan(0.1);
@@ -123,8 +123,8 @@ test("keeps the woodland sap trenches connected, walkable and protected, with us
 });
 
 test("keeps broad cross-field breaks between central tree clusters instead of a continuous screen", () => {
-  const g = new Game(new TestCollision(verdunMap), false, 100, 41, undefined, { map: verdunMap });
-  const bare = new TestCollision({ ...g.map, boxes: g.map.boxes.filter((b) => !b.id?.startsWith("verdun-wood")) });
+  const g = new Game(new WorldCollision(verdunMap), false, 100, 41, undefined, { map: verdunMap });
+  const bare = new WorldCollision({ ...g.map, boxes: g.map.boxes.filter((b) => !b.id?.startsWith("verdun-wood")) });
   let before = 0,
     after = 0;
   for (let z = -22; z <= 22; z += 2) {
@@ -154,7 +154,7 @@ test.each(["flank", "central"])(
     )!;
     expect(source).toBeDefined();
     const map = { ...verdunMap, boxes: [], vegetation: [source] };
-    const g = new Game(new TestCollision(map), false, 100, 41, undefined, { map });
+    const g = new Game(new WorldCollision(map), false, 100, 41, undefined, { map });
     const tree = g.map.destruction!.objects[source.id!],
       base = tree.original.baseY!;
     const a = { x: source.x - 3, y: base + source.h * 0.7, z: source.z + 0.3 },
@@ -192,7 +192,7 @@ test("bakes worn woodland paths and mottled leaf litter into the deformable grou
 });
 
 test("keeps a full 100-soldier forest battle moving, fighting and capturing after destruction", () => {
-  const g = new Game(new TestCollision(verdunMap), true, 2700, 12345, undefined, { map: verdunMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(verdunMap), true, 2700, 12345, undefined, { map: verdunMap, humanPlayerIds: [] });
   let shots = 0,
     lateShots = 0,
     captures = 0,

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { headlandMap } from "./headland-map";
 import { farmPropParts } from "./farm-props";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { groundHeight } from "./map";
@@ -41,7 +41,7 @@ it("dresses gardens with low destructible furniture without filling the roads or
 it("removes garden props and their collision under a direct blast", () => {
   for (const style of ["bench", "planter", "fence"] as const) {
     const b = props.find((p) => p.farmProp === style)!,
-      g = new Game(new TestCollision(headlandMap), false, 6000, 1, undefined, { map: headlandMap, ambientArtillery: false });
+      g = new Game(new WorldCollision(headlandMap), false, 6000, 1, undefined, { map: headlandMap, ambientArtillery: false });
     g.explode({ x: b.x + b.w / 2 + 0.1, y: (b.baseY ?? 0) + b.h * 0.5, z: b.z }, -1, null, {
       ...grenadeExplosionProfile,
       damage: 0,
@@ -56,7 +56,7 @@ it("removes garden props and their collision under a direct blast", () => {
 it("lets real soldiers reach B from both spawns with nearly equal sprint times after street dressing", () => {
   const times: number[] = [];
   for (const team of ["blue", "red"] as const) {
-    const g = new Game(new TestCollision(headlandMap), false, 6000, 1, undefined, { map: headlandMap, ambientArtillery: false });
+    const g = new Game(new WorldCollision(headlandMap), false, 6000, 1, undefined, { map: headlandMap, ambientArtillery: false });
     const p = g.players[0],
       start = headlandMap.spawn[team],
       flag = g.sectors[1];

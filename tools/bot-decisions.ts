@@ -7,7 +7,7 @@ import { battlefields, battleModes } from "../src/battlefields";
 import { BotDecisionLog, botCard, flagMissions } from "../src/bot-debug";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import type { Difficulty } from "../src/sim-types";
 import { idle } from "../src/command";
@@ -24,7 +24,7 @@ if (!field) throw Error(`Unknown map ${name}; one of ${battlefields.map((m) => m
 const map = battleModes(field).find((m) => m.id === modeId)?.map;
 if (!map) throw Error(`Unknown mode ${modeId} on ${name}`);
 const g = new Game(
-  new TestCollision(map),
+  new WorldCollision(map),
   true,
   3600 * 30,
   Number(seed),

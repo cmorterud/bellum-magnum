@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { industrialMap, type MapDefinition } from "./map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 const map: MapDefinition = {
@@ -24,7 +24,7 @@ const map: MapDefinition = {
   ],
   buildings: [{ id: "house", name: "House", x: 0, z: 0, w: 8, d: 8, stories: 1, baseY: 0, posts: [] }],
 };
-const scene = () => new Game(new TestCollision(map), false, 6000, 1, undefined, { map, ambientArtillery: false });
+const scene = () => new Game(new WorldCollision(map), false, 6000, 1, undefined, { map, ambientArtillery: false });
 const blast = { ...artilleryExplosionProfile, craterRadius: 0, craterDepth: 0, terrainReach: 0 };
 it("preserves walls through nearby artillery splash while contact hits breach them", () => {
   const g = scene();

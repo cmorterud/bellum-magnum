@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { industrialMap } from "./map";
@@ -9,7 +9,7 @@ import { PlaytestLog } from "./playtest";
 
 function duel() {
   const map = { ...industrialMap, boxes: [] };
-  const world = new TestCollision(map);
+  const world = new WorldCollision(map);
   const g = new Game(world, true, 3000, 12345, undefined, {
     map,
     teamSize: 1,

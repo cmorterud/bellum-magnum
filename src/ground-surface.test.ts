@@ -7,7 +7,7 @@ import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 import { groundHeight, industrialMap } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { grenadeExplosionProfile } from "./destruction";
 import { terrainGeometry } from "./terrain-geometry";
 
@@ -82,7 +82,7 @@ it("churns Verdun where it was fought over, but keeps the leaf litter under its 
 });
 
 it("bakes a reproducible map-wide surface without a repeated three-meter color/normal/gloss tile", () => {
-  const map = new Game(new TestCollision(trenchMap), false, 500, 12345, undefined, { map: trenchMap }).map;
+  const map = new Game(new WorldCollision(trenchMap), false, 500, 12345, undefined, { map: trenchMap }).map;
   const before = JSON.stringify(map.destruction);
   const first = groundSurfacePixels(map, 160),
     second = groundSurfacePixels(map, 160);
@@ -169,7 +169,7 @@ it("places shallow level puddles inside authored hollows and low rubble near wor
 });
 
 it("gives fresh runtime cuts warmer exposed soil without changing geometry, old scars or baked material registration", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
   const before = terrainGeometry(g.map, "0,0");
   const weathered = soilColor(0, 2.4, 0, false, 0),
     fresh = soilColor(0, 2.4, 0, false, 0.7);
@@ -185,6 +185,6 @@ it("gives fresh runtime cuts warmer exposed soil without changing geometry, old 
   expect(after.colors).not.toEqual(before.colors);
   expect(groundSurfacePixels(g.map, 32)).toEqual(bakedBefore);
   expect(groundField(g.map, 0, 0)).toEqual(expected);
-  const freshMatch = new Game(new TestCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
+  const freshMatch = new Game(new WorldCollision(trenchMap), false, 1000, 12345, undefined, { map: trenchMap });
   expect(terrainGeometry(freshMatch.map, "0,0")).toEqual(before);
 });

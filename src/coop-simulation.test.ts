@@ -3,11 +3,11 @@ import { dominationRules } from "./domination";
 import { fortVauxMap } from "./fort-vaux-map";
 import { viewMuzzle } from "./player-view";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 
 function match(humanPlayerIds = [0, 1]) {
-  const game = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds });
+  const game = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds });
   game.commandOverride = () => idle();
   return game;
 }

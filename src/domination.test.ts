@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
@@ -13,7 +13,7 @@ import { advanceAssaults } from "./assault";
 import { grenadeExplosionProfile } from "./destruction";
 
 function scene() {
-  const g = new Game(new TestCollision(trenchMap), false, 5000, 12345, undefined, { map: trenchMap, assaults: false });
+  const g = new Game(new WorldCollision(trenchMap), false, 5000, 12345, undefined, { map: trenchMap, assaults: false });
   g.artillery.enabled = false;
   return g;
 }
@@ -140,7 +140,7 @@ it("requires an alive grounded soldier in the actual trench zone, respecting sol
 });
 it("does not award team points for kills and ends at the score limit or timeout", () => {
   const map = { ...industrialMap, scoring: "domination" as const, boxes: [] };
-  const g = new Game(new TestCollision(map), false, 1000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });
   const p = g.players[0];
@@ -180,7 +180,7 @@ it("does not award team points for kills and ends at the score limit or timeout"
   expect(fresh.sectors.every((s) => s.owner === null && s.control === 0)).toBe(true);
 });
 it("routes assault squads to an enemy flag that still needs capture", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
+  const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
   g.artillery.enabled = false;
   g.sectors.find((s) => s.id === "C")!.owner = "blue";
   for (const p of g.players) {
@@ -204,7 +204,7 @@ it("routes assault squads to an enemy flag that still needs capture", () => {
   expect(m.members.every((id) => !g.humanPlayerIds.includes(id) && g.players[id].weapon !== "machineGun")).toBe(true);
 });
 it("keeps home defenders near threatened flags and sends landed attackers to capture and then defend", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap });
+  const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap });
   const flag = g.sectors[0],
     posts = g.map.terrain!.firingPositions!.filter((s) => s.team === "blue");
   const guard = g.players.find(
@@ -225,7 +225,7 @@ it("keeps home defenders near threatened flags and sends landed attackers to cap
 });
 it("a landed bot physically captures an enemy flag, then holds it from a firing step", () => {
   const g = new Game(
-    new TestCollision(trenchMap),
+    new WorldCollision(trenchMap),
     true,
     3000,
     12345,

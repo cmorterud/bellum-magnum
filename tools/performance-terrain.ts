@@ -2,14 +2,14 @@
 import { createHash } from "node:crypto";
 import { calculateNormals, Entity } from "playcanvas";
 import { Game } from "../src/simulation";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { trenchMap } from "../src/trench-map";
 import { groundHeight } from "../src/map";
 import { artilleryExplosionProfile } from "../src/destruction";
 import { terrainGeometry, TerrainGeometryCache } from "../src/terrain-geometry";
 import { terrainNormals, invalidateTerrainNormals } from "../src/terrain-shading";
 import { TerrainPhysics } from "../src/physics";
-const g = new Game(new TestCollision(trenchMap), false, 10000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+const g = new Game(new WorldCollision(trenchMap), false, 10000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
 const cache = process.argv.includes("--cached") ? new TerrainGeometryCache(g.map) : undefined;
 const physics = new TerrainPhysics(),
   root = new Entity(),

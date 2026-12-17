@@ -8,11 +8,11 @@ import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { rifleHeight } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 
 const match = (map = nightRaidMap, humanPlayerIds: number[] = []) =>
-  new Game(new TestCollision(map), true, 7200, 12345, undefined, { map, teamSize: 6, humanPlayerIds, ambientArtillery: false });
+  new Game(new WorldCollision(map), true, 7200, 12345, undefined, { map, teamSize: 6, humanPlayerIds, ambientArtillery: false });
 // Steps the match, returning the flare events raised along the way.
 const run = (g: Game, ticks: number) => {
   const phases: string[] = [];

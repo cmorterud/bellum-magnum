@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { artilleryRules, artilleryTargetReason, artilleryAim, requestArtillery, botArtilleryTarget, barrageOffsets } from "./artillery";
@@ -18,7 +18,7 @@ const open: MapDefinition = {
   scoring: "eliminations",
 };
 function scene(map = open) {
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, {
     map,
   });
   Object.assign(g.players[0], {
@@ -273,7 +273,7 @@ describe("artillery damage and bots", () => {
     expect(groundHeight(3, 0, g.map)).toBeCloseTo(0, 3);
   });
   it("reserves Blue's charge for the player, lets Red coordinate, and returns bots to firing positions after retreating", () => {
-    const g = new Game(new TestCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
     g.tick = 900;
     const p = g.players[1],
       red = g.players[25];
@@ -344,7 +344,7 @@ describe("artillery damage and bots", () => {
     "reserves %s artillery for its human even while dead, and rejects bot requests in the simulation",
     (team) => {
       const humanId = team === "blue" ? 0 : 2;
-      const g = new Game(new TestCollision(open), true, 5000, 12345, undefined, {
+      const g = new Game(new WorldCollision(open), true, 5000, 12345, undefined, {
         map: open,
         teamSize: 2,
         humanPlayerIds: [humanId],
@@ -378,7 +378,7 @@ describe("artillery damage and bots", () => {
     },
   );
   it("lets either team and slot zero call automatically when no humans are playing", () => {
-    const g = new Game(new TestCollision(open), true, 5000, 12345, undefined, {
+    const g = new Game(new WorldCollision(open), true, 5000, 12345, undefined, {
       map: open,
       teamSize: 2,
       humanPlayerIds: [],

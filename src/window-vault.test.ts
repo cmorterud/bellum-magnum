@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { industrialMap, bodyBlocked, type MapDefinition } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { buildKitHouse, kitBay, kitStory, parseCell, type KitPlan } from "./house-kit";
 import { narrowTownhouse, kitPlans } from "./house-kit-plans";
@@ -31,7 +31,7 @@ const built = (plan: KitPlan) => {
     },
   };
   buildKitHouse(map, plan, { id: "house", x: 0, z: 0, baseY: 0 });
-  return new Game(new TestCollision(map), false, 6000, 5, undefined, { map, ambientArtillery: false });
+  return new Game(new WorldCollision(map), false, 6000, 5, undefined, { map, ambientArtillery: false });
 };
 const townhouse = () => built(narrowTownhouse);
 const vault = (g: Game, at: { x: number; z: number; y: number }, yaw: number) => {
@@ -74,7 +74,7 @@ it("refuses solid walls and windows above a drop", () => {
 });
 
 it("also vaults through windows from the older building generator", () => {
-  const g = new Game(new TestCollision(trainingMap), false, 6000, 5, undefined, { map: trainingMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(trainingMap), false, 6000, 5, undefined, { map: trainingMap, ambientArtillery: false });
   const sill = g.map.boxes.find((b) => b.id === "village-demolition-house-north-0-2-0")!;
   const p = g.players[0];
   const started = vault(g, { x: sill.x, z: sill.z - 0.9, y: 0 }, Math.PI);

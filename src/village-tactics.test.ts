@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
 import { villageMap } from "./village-map";
@@ -10,7 +10,7 @@ import { planVillageMove, villageCover, villageSteering } from "./village-tactic
 import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 const scene = () =>
-  new Game(new TestCollision(villageMap), true, 1800, 12345, undefined, {
+  new Game(new WorldCollision(villageMap), true, 1800, 12345, undefined, {
     map: villageMap,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -31,7 +31,7 @@ it("spreads deployments along the whole front, each with a route to its side's e
     }
   }
   // The player starts in the middle of the line.
-  const human = new Game(new TestCollision(villageMap), true, 1800, 12345, undefined, { map: villageMap });
+  const human = new Game(new WorldCollision(villageMap), true, 1800, 12345, undefined, { map: villageMap });
   expect(human.players[0].x).toBeCloseTo(villageMap.spawn.blue.x, 0);
   expect(Math.abs(human.players[0].z - villageMap.spawn.blue.z)).toBeLessThan(3);
 });

@@ -3,7 +3,7 @@ import { battlefields, battleModes } from "./battlefields";
 import { walkWork } from "./map";
 import { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind, routeTrimReach, prepareNavigation } from "./navigation";
 import { teamSpawn } from "./offensive";
 
@@ -15,7 +15,7 @@ test("trimming a long route's first anchors costs a bounded number of ground sam
   // samples in one decision. Now it stops `routeTrimReach` out.
   const map = mode("village", "ctf");
   prepareNavigation(map);
-  const g = new Game(new TestCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [] });
   const blue = teamSpawn(g, "blue"),
     red = teamSpawn(g, "red");
   pathfind(blue, red, map, true);
@@ -43,7 +43,7 @@ test("trimming a long route's first anchors costs a bounded number of ground sam
 
 test("an attacker left on the home side when his side deploys across still gets a launch point", () => {
   const map = mode("trenches", "default");
-  const g = new Game(new TestCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [], zeroHour: false });
+  const g = new Game(new WorldCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [], zeroHour: false });
   const o = g.offensive!,
     sign = o.attacker === "blue" ? 1 : -1;
   // The last phase puts the attackers' spawn across no man's land.

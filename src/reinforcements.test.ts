@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event, Soldier, Team } from "./sim-types";
 import { idle } from "./command";
 import { finalPhase, finalPhaseTicks, lowThreshold, reinforcementRules } from "./reinforcements";
@@ -19,7 +19,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 
 // Small idle sides on Ypres: the rule only needs bodies, not tactics.
 function scene(teamSize = 3, duration = 14400) {
-  const g = new Game(new TestCollision(trenchMap), true, duration, 12345, undefined, {
+  const g = new Game(new WorldCollision(trenchMap), true, duration, 12345, undefined, {
     map: trenchMap,
     teamSize,
     assaults: false,
@@ -202,7 +202,7 @@ describe("final-phase reinforcements", () => {
   });
 
   it("leaves Training, a lone soldier and the time limit alone", () => {
-    const t = new Game(new TestCollision(trainingMap), true, 14400, 1, undefined, { map: trainingMap });
+    const t = new Game(new WorldCollision(trainingMap), true, 14400, 1, undefined, { map: trainingMap });
     expect(t.reinforcements.enabled).toBe(false);
     t.tick = 20000;
     t.scores.blue = 299;
@@ -214,7 +214,7 @@ describe("final-phase reinforcements", () => {
     expect(t.events.some((e) => e.type === "reinforcements")).toBe(false);
     expect(reinforcementTally(t)).toBe("");
     // ?bots=0 has nobody to be eliminated by.
-    const solo = new Game(new TestCollision(trenchMap), false, 900, 1, undefined, { map: trenchMap, ambientArtillery: false });
+    const solo = new Game(new WorldCollision(trenchMap), false, 900, 1, undefined, { map: trenchMap, ambientArtillery: false });
     expect(solo.reinforcements.enabled).toBe(false);
     run(solo, 900);
     expect(solo.phase).toBe("ended");
@@ -274,7 +274,7 @@ describe("final-phase reinforcements", () => {
 });
 
 it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force", () => {
-  const g = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: [] });
   const respawns = { blue: 0, red: 0 };
   let finalAt: number | null = null;
   while (g.phase === "playing") {

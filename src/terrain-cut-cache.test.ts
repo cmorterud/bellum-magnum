@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { industrialMap, groundHeight } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 
 it("keeps incrementally patched terrain queries identical to fresh grids across overlapping blasts, separate craters and external revisions", () => {
   const map = { ...industrialMap, boxes: [], sectors: [] };
-  const g = new Game(new TestCollision(map), false, 1000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });
   for (const [x, z] of [

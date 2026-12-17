@@ -2,7 +2,7 @@
 import { writeFileSync, readFileSync } from "node:fs";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { pathfind } from "../src/navigation";
 import { idle } from "../src/command";
 import { villageMap } from "../src/village-map";
@@ -13,7 +13,7 @@ import { dominationRules, flagContains } from "../src/domination";
 const destructionOnly = process.argv.includes("--destruction-only");
 // The manor is the Mons station on Nimy; read its site instead of assuming the map centre.
 const manorSite = villageMap.buildings!.find((building) => building.id === "manor")!;
-const g = new Game(new TestCollision(villageMap), true, 120 * 30, 12345, undefined, { map: villageMap, humanPlayerIds: [] });
+const g = new Game(new WorldCollision(villageMap), true, 120 * 30, 12345, undefined, { map: villageMap, humanPlayerIds: [] });
 let shots = 0,
   deaths = 0,
   captures = 0,
@@ -49,7 +49,7 @@ const battle = destructionOnly
       upstairsSoldiers: [...upstairs],
     };
 if (!destructionOnly && (shots < 100 || captures < 2 || visits.size !== 2)) throw Error("Battle did not progress");
-const d = new Game(new TestCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
+const d = new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
 const initial = d.map.boxes.filter((b) => b.architecture?.building === "manor").length;
 const manor = d.map.buildings!.find((building) => building.id === "manor")!.kit!;
 const disallowedRemainders = () =>

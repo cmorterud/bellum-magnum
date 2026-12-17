@@ -2,12 +2,12 @@ import { expect, it } from "vitest";
 import { villageMap } from "./village-map";
 import { bodyBlocked, groundHeight, supportHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { flagContains } from "./domination";
 import { artilleryExplosionProfile } from "./destruction";
-const scene = () => new Game(new TestCollision(villageMap), false, 6000, 12345, undefined, { map: villageMap, ambientArtillery: false });
+const scene = () => new Game(new WorldCollision(villageMap), false, 6000, 12345, undefined, { map: villageMap, ambientArtillery: false });
 // The kit manor (Mons station) and offsets from its centre.
 const M = villageMap.buildings!.find((b) => b.id === "manor")!;
 const at = (x: number, z: number, y?: number) => ({ x: M.x + x, z: M.z + z, ...(y === undefined ? {} : { y }) });

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { headlandMap } from "../src/headland-map";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { pathfind } from "../src/navigation";
 import { idle } from "../src/command";
 import { groundHeight } from "../src/map";
@@ -13,7 +13,7 @@ const label = process.argv[2] ?? "current",
 const routes = [];
 for (const team of ["blue", "red"] as const)
   for (const flag of headlandMap.sectors) {
-    const g = new Game(new TestCollision(headlandMap), false, 6000, 12345, undefined, { map: headlandMap, ambientArtillery: false });
+    const g = new Game(new WorldCollision(headlandMap), false, 6000, 12345, undefined, { map: headlandMap, ambientArtillery: false });
     const start = headlandMap.spawn[team],
       p = g.players[0],
       target = { ...flag, y: groundHeight(flag.x, flag.z, g.map) };
@@ -41,7 +41,7 @@ for (const team of ["blue", "red"] as const)
   }
 const battles = [];
 for (const seed of [12345, 27183, 54321]) {
-  const g = new Game(new TestCollision(headlandMap), true, seconds * 30, seed, undefined, {
+  const g = new Game(new WorldCollision(headlandMap), true, seconds * 30, seed, undefined, {
     map: headlandMap,
     humanPlayerIds: [],
     ambientArtillery: false,

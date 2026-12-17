@@ -3,7 +3,7 @@ import * as pc from "playcanvas";
 import { industrialMap, type Box, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { collapseDamage } from "./combat-rules";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 import { buildKitHouse } from "./house-kit";
@@ -36,7 +36,7 @@ const flat = (): MapDefinition => ({
 const tenementScene = (bots = false) => {
   const map = flat();
   buildKitHouse(map, tenement, { id: "house", x: 0, z: 0, baseY: 0 });
-  return new Game(new TestCollision(map), bots, 6000, 7, undefined, { map, ambientArtillery: false, ...(bots ? { teamSize: 2 } : {}) });
+  return new Game(new WorldCollision(map), bots, 6000, 7, undefined, { map, ambientArtillery: false, ...(bots ? { teamSize: 2 } : {}) });
 };
 const pinpoint = {
   ...artilleryExplosionProfile,

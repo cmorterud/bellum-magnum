@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botAimOffset } from "./bot-aim";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 function duel(aimError = 0.02) {
-  const world = new TestCollision(trenchMap);
+  const world = new WorldCollision(trenchMap);
   const game = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, true, 1200, 12345, undefined, { map: trenchMap, teamSize: 1 });
   game.botSettings.aimError = aimError;
   // Isolate the established semi-auto bloom contract from service-rifle cadence.

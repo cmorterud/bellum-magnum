@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { aimBlend } from "./weapon-handling";
@@ -11,7 +11,7 @@ const sealed = (tick: number) => ({ worn: true, since: tick - gasRules.donTicks 
 
 // A bot rifleman 38 m from a target that cannot die, as in bot-bloom.test.ts.
 function duel(gap = 38, aimError = 0.02) {
-  const world = new TestCollision(trenchMap);
+  const world = new WorldCollision(trenchMap);
   const game = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, true, 1200, 12345, undefined, { map: trenchMap, teamSize: 1 });
   game.botSettings.aimError = aimError;
   for (const p of game.players) {

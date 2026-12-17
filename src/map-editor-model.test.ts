@@ -25,7 +25,7 @@ import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { ypresMap } from "./trench-map";
 import { fieldGunSites } from "./field-guns";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 
 const ok = (edit: ReturnType<typeof moveItem>): ModePatch => {
   if ("error" in edit) throw Error(edit.error);
@@ -48,7 +48,7 @@ describe("map editor model", () => {
     draft = ok(removeItem(ypres, draft, find(ypres, draft, "fieldGuns", own[1].key)));
     const laid = laidOut(ypres, draft);
     if ("error" in laid) throw Error(laid.error);
-    const sites = fieldGunSites(laid.map, (a, b) => new TestCollision(laid.map).ray(a, b));
+    const sites = fieldGunSites(laid.map, (a, b) => new WorldCollision(laid.map).ray(a, b));
     expect(sites).toHaveLength(own.length);
     expect(sites[0]).toMatchObject({ x: own[0].x + 3, z: own[0].z, team: own[0].team });
     // The new gun is laid toward the enemy (east of it).

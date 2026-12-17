@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { artilleryRules, requestArtillery } from "./artillery";
 import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, readyBanner, strikeBanner } from "./artillery-prompt";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";
@@ -12,7 +12,7 @@ const open: MapDefinition = {
   scoring: "eliminations",
 };
 function scene(map = open, humanPlayerIds?: number[], bots = false) {
-  const g = new Game(new TestCollision(map), bots, 5000, 12345, undefined, { map, teamSize: 4, humanPlayerIds });
+  const g = new Game(new WorldCollision(map), bots, 5000, 12345, undefined, { map, teamSize: 4, humanPlayerIds });
   Object.assign(g.players[0], { x: -25, z: 0, y: groundHeight(-25, 0, g.map), protectedUntil: 0 });
   return g;
 }

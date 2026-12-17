@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "../simulation";
-import { TestCollision } from "../collision-world";
+import { WorldCollision } from "../collision-world";
 import type { Event } from "../sim-types";
 import { idle } from "../command";
 import { applyCoopDestruction, applyCoopSnapshot } from "./client";
@@ -28,7 +28,7 @@ function clientGame(room: CoopRoom, seat: 0 | 1) {
   const full = room.snapshot();
   const snapshot = new ReceivedCopies().read(JSON.parse(encodeState(wireSnapshot(full))), JSON.parse(encodeState(allCopies(full))))!;
   const map = battlefields.find((b) => b.id === snapshot.setup.map)!;
-  const game = new Game(new TestCollision(map), true, snapshot.duration, 12345, undefined, {
+  const game = new Game(new WorldCollision(map), true, snapshot.duration, 12345, undefined, {
     map,
     humanPlayerIds: coopSeats,
     teamSize: snapshot.teamSize,

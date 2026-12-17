@@ -380,7 +380,7 @@ const pages: Page[] = [];
 for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
   const side = await importSide(`page${seat}`);
   const map = await side.loadCoopMap(setup.map);
-  const game = new side.Game(new side.TestCollision(map), true, room.game.duration, 12345, undefined, {
+  const game = new side.Game(new side.WorldCollision(map), true, room.game.duration, 12345, undefined, {
     map,
     humanPlayerIds: [...coopSeats.slice(0, players)],
     teamSize: room.game.teamSize,

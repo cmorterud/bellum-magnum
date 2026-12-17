@@ -2,14 +2,14 @@
 // This is simulation evidence, not a browser/GPU performance measurement.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
 import { battlePerformance } from "../src/battle-performance";
 import { verdunMap } from "../src/verdun-map";
 const seconds = Number(process.argv[2] ?? 120),
   seed = Number(process.argv[3] ?? 12345);
-const g = new Game(new TestCollision(verdunMap), true, seconds * 30, seed, undefined, { map: verdunMap, humanPlayerIds: [] });
+const g = new Game(new WorldCollision(verdunMap), true, seconds * 30, seed, undefined, { map: verdunMap, humanPlayerIds: [] });
 const kinds: Record<string, number> = {},
   cover: Record<string, number> = {},
   shotsPerMinute: number[] = [],

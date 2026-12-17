@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Entity, Vec3 } from "playcanvas";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import type { V3 } from "./engine/vec";
 import { industrialMap, type MapDefinition } from "./map";
@@ -11,7 +11,7 @@ import { firstPersonView, sighted, viewDirection, viewToWorld, weaponPullback } 
 
 const map: MapDefinition = { ...industrialMap, boxes: [] };
 function scene() {
-  const g = new Game(new TestCollision(map), false, 600, 12345, undefined, { map });
+  const g = new Game(new WorldCollision(map), false, 600, 12345, undefined, { map });
   g.players.splice(1);
   Object.assign(g.players[0], { x: 0, y: 0, z: 0, protectedUntil: 0 });
   return g;
@@ -73,7 +73,7 @@ describe("first-person sight and projectile alignment", () => {
 
   it("stops at close cover below the sight instead of spawning a round beyond the bank", () => {
     const selected = { ...map, boxes: [{ x: 0, z: -0.75, w: 2, d: 0.1, h: 1.61, kind: "barrier" as const }] };
-    const g = new Game(new TestCollision(selected), false, 600, 12345, undefined, { map: selected });
+    const g = new Game(new WorldCollision(selected), false, 600, 12345, undefined, { map: selected });
     g.players.splice(1);
     const p = g.players[0];
     Object.assign(p, { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, weapon: "serviceRifle" });

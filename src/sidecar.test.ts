@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { sawmillMap } from "./sawmill-map";
 import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld } from "./sidecar";
@@ -9,7 +9,7 @@ import { sidecarBotCommand } from "./bot-sidecar";
 
 function valley() {
   const map = sawmillMap;
-  const g = new Game(new TestCollision(map), true, 480 * 30, 3, undefined, { map, teamSize: 8, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 480 * 30, 3, undefined, { map, teamSize: 8, ambientArtillery: false });
   // Everyone else stands still, out of the way.
   g.commandOverride = () => idle();
   g.step(idle());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 // The classic, narrower Ypres layout, where the lines fire on each other from the start.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
@@ -55,7 +55,7 @@ describe("War Office tally", () => {
   });
 
   it("counts a real battle's bots, and stays inside one batch's caps for a minute of it", () => {
-    const g = new Game(new TestCollision(trenchMap), true, 30 * 600, 7, undefined, { map: trenchMap, teamSize: 12, zeroHour: false });
+    const g = new Game(new WorldCollision(trenchMap), true, 30 * 600, 7, undefined, { map: trenchMap, teamSize: 12, zeroHour: false });
     const sent: TallyBatch[] = [];
     let clock = 0;
     const reporter = new TallyReporter((b) => sent.push(b), clock);

@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { villageMap } from "./village-map";
 import { trainingMap } from "./training-map";
 import { bodyBlocked, supportHeight } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 // The training map's demolition house keeps the older generator's long straight flights.
-const scene = () => new Game(new TestCollision(trainingMap), false, 6000, 12345, undefined, { map: trainingMap, ambientArtillery: false });
+const scene = () => new Game(new WorldCollision(trainingMap), false, 6000, 12345, undefined, { map: trainingMap, ambientArtillery: false });
 it("falls across broken stair treads without snapping to the floor or entering a surviving stair", () => {
   const g = scene(),
     p = g.players[0];
@@ -94,7 +94,7 @@ it("vaults a low brick garden wall and rejects tall walls or a blocked landing",
     boxes: [{ id: "wall", x: 0, z: 0, w: 0.45, d: 8, h: 1.05, baseY: 2.4, kind: "masonry" as const }],
     vegetation: [],
   };
-  const g = new Game(new TestCollision(base), false, 6000, 1, undefined, { map: base, ambientArtillery: false }),
+  const g = new Game(new WorldCollision(base), false, 6000, 1, undefined, { map: base, ambientArtillery: false }),
     p = g.players[0];
   Object.assign(p, { x: -0.95, z: 0, y: 2.4, vx: 0, vz: 0, protectedUntil: Infinity });
   g.step({ ...idle(), x: 1, yaw: Math.PI / 2, mantle: true });
@@ -104,12 +104,12 @@ it("vaults a low brick garden wall and rejects tall walls or a blocked landing",
   expect(p.y).toBeCloseTo(2.4);
   expect(bodyBlocked(p.x, p.z, p.y, 0.45, g.map)).toBe(false);
   const blocked = { ...base, boxes: [...base.boxes, { id: "ceiling", x: 0, z: 0, w: 5, d: 8, h: 0.3, baseY: 4.5, kind: "wood" as const }] };
-  const b = new Game(new TestCollision(blocked), false, 300, 1, undefined, { map: blocked, ambientArtillery: false });
+  const b = new Game(new WorldCollision(blocked), false, 300, 1, undefined, { map: blocked, ambientArtillery: false });
   Object.assign(b.players[0], { x: -0.95, z: 0, y: 2.4 });
   b.step({ ...idle(), x: 1, yaw: Math.PI / 2, mantle: true });
   expect(b.players[0].mantle).toBeNull();
   const tall = { ...base, boxes: [{ ...base.boxes[0], h: 3 }] };
-  const t = new Game(new TestCollision(tall), false, 300, 1, undefined, { map: tall, ambientArtillery: false });
+  const t = new Game(new WorldCollision(tall), false, 300, 1, undefined, { map: tall, ambientArtillery: false });
   Object.assign(t.players[0], { x: -0.95, z: 0, y: 2.4 });
   t.step({ ...idle(), x: 1, yaw: Math.PI / 2, mantle: true });
   expect(t.players[0].mantle).toBeNull();

@@ -13,14 +13,14 @@ import {
 } from "./hive-picture";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event, Soldier } from "./sim-types";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
 const hive = (map = verdunMap, teamSize = 6) =>
-  new Game(new TestCollision(map), true, 9000, 7, undefined, { map, teamSize, humanPlayerIds: [], ambientArtillery: false });
+  new Game(new WorldCollision(map), true, 9000, 7, undefined, { map, teamSize, humanPlayerIds: [], ambientArtillery: false });
 const sides = (g: Game) => ({ blue: g.players.filter((p) => p.team === "blue"), red: g.players.filter((p) => p.team === "red") });
 const put = (p: Soldier, x: number, z: number) => {
   p.x = x;
@@ -120,7 +120,7 @@ test("the map shows each side's ground, and the front lies where its own strengt
 });
 
 test("the picture of a battle is close to the truth", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 9000, 12345, undefined, { map: trenchMap, teamSize: 16, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(trenchMap), true, 9000, 12345, undefined, { map: trenchMap, teamSize: 16, humanPlayerIds: [] });
   const until = (g.offensive?.zeroHour?.at ?? 0) + 60 * 30;
   while (g.tick < until) g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
   for (const team of ["blue", "red"] as const) {
@@ -140,7 +140,7 @@ test("the picture of a battle is close to the truth", () => {
 test("a level sets how fast a report reaches the side and how long it is kept", () => {
   const at = (difficulty: "recruit" | "regular" | "veteran") => {
     const g = new Game(
-      new TestCollision(verdunMap),
+      new WorldCollision(verdunMap),
       true,
       9000,
       7,

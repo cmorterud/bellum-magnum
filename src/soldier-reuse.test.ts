@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { Entity } from "playcanvas";
 import { Renderer, standInKit } from "./rendering";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
@@ -14,13 +14,13 @@ import { zeppelinMap } from "./zeppelin-map";
 // Begin keeps each of its soldiers whose kit the real match deploys again.
 it("deploys the same soldier kits in the warm-up stand-in as in the match", () => {
   for (const map of [trenchMap, verdunMap, fortVauxMap, headlandMap, zeppelinMap]) {
-    const standIn = new Game(new TestCollision(map), true, 30, 12345, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
+    const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
     standIn.selectLoadout(standIn.players[0], "rifleman");
     for (const [settings, humans] of [
       [{ difficulty: "veteran" }, [0]],
       [{ difficulty: "regular" }, []],
     ] as const) {
-      const match = new Game(new TestCollision(map), true, 14400, 12345, settings, { map, humanPlayerIds: [...humans] });
+      const match = new Game(new WorldCollision(map), true, 14400, 12345, settings, { map, humanPlayerIds: [...humans] });
       match.selectLoadout(match.players[0], "rifleman");
       expect(match.players.map(standInKit), map.id).toEqual(standIn.players.map(standInKit));
     }
@@ -62,7 +62,7 @@ function harness() {
 const pose = (root: Entity) => root.find(() => true).map((e) => [...e.getWorldTransform().data].map((v) => +v.toFixed(5)));
 
 it("poses a reused warm-up soldier exactly like a freshly built one", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0];
   Object.assign(p, { vx: 3, vz: 0 });
   // The warm-up soldier: built, run about, masked and posed before Begin.
@@ -110,7 +110,7 @@ it("poses a reused warm-up soldier exactly like a freshly built one", () => {
 // A weapon change swaps only the carried weapon (Renderer.swapWeapon): the
 // soldier then poses exactly like one built with that weapon from the start.
 it("poses a soldier whose weapon was swapped exactly like one built with it", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0];
   const stub = (r: Harness) =>
     Object.assign(r, { app: Object.assign(r.app, { batcher: { generate: () => {} } }), weaponBatches: [7], actorBatches: [3] });

@@ -3,7 +3,7 @@ import { boundaryCountdown, boundaryRules, salvoTargets } from "./boundary";
 import { beyondPlayArea, groundHeight, inBoundaryWire, playArea } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle, type Command } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
@@ -11,7 +11,7 @@ import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 const area = playArea(trenchMap);
 const solo = () => {
-  const g = new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
   const p = g.players[0];
   return { g, p };
 };
@@ -143,7 +143,7 @@ it("aims each salvo along the edge the soldier crossed", () => {
 });
 
 it("keeps every bot inside the play area through a seeded battle", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 1200, 6842, undefined, { map: trenchMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(trenchMap), true, 1200, 6842, undefined, { map: trenchMap, humanPlayerIds: [] });
   let warnings = 0,
     closest = -Infinity;
   while (g.phase === "playing") {

@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import { Game } from "./simulation";
 import { rifleHeight } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { CollisionWorld, Projectile } from "./sim-types";
 import { idle } from "./command";
 import { CrouchToggle, canStand, eyeHeightOf, cameraHeightOf } from "./crouch";
@@ -15,7 +15,7 @@ import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { requestArtillery } from "./artillery";
 import { PlaytestLog } from "./playtest";
 const open: MapDefinition = { ...industrialMap, boxes: [] };
-function scene(map = open, collision: CollisionWorld = new TestCollision(map)) {
+function scene(map = open, collision: CollisionWorld = new WorldCollision(map)) {
   const g = new Game(collision, false, 5000, 12345, undefined, {
     map,
     assaults: false,

@@ -4,7 +4,7 @@ import { commandHive, commandRules, type Mission } from "./hive-command";
 import { reportSighting } from "./hive-picture";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Team } from "./sim-types";
 import { idle } from "./command";
 
@@ -13,7 +13,7 @@ import { idle } from "./command";
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 const battle = (options: object = {}) =>
   new Game(
-    new TestCollision(map),
+    new WorldCollision(map),
     true,
     9000,
     7,
@@ -153,7 +153,7 @@ test("a side with nothing left to take leaves its garrison to the squads' own ru
 test("an attacker that must take every flag presses the far ones with what the main effort does not need", () => {
   const field = battleModes(battlefields.find((m) => m.id === "spring-offensive")!).find((m) => m.id === "default")!.map;
   const g = new Game(
-    new TestCollision(field),
+    new WorldCollision(field),
     true,
     9000,
     7,
@@ -178,7 +178,7 @@ test("an attacker that must take every flag presses the far ones with what the m
 const attackOn = (id: string, size: number) => {
   const field = battleModes(battlefields.find((m) => m.id === id)!).find((m) => m.id === "default")!.map;
   const g = new Game(
-    new TestCollision(field),
+    new WorldCollision(field),
     true,
     9000,
     7,

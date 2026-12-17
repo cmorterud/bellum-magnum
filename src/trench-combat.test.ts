@@ -3,13 +3,13 @@ import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
 import { defaultBotSettings } from "./bot-settings";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 function scene(range = 0) {
-  const world = new TestCollision(trenchMap);
+  const world = new WorldCollision(trenchMap);
   const game = new Game(
     { ray: (a, b) => world.ray(a, b), move: (p) => ({ x: p.x, z: p.z }) },
     false,
@@ -95,7 +95,7 @@ describe("firing-step trench combat", () => {
   });
 
   it("does not award domination points for standing in no man’s land", () => {
-    const game = new Game(new TestCollision(trenchMap), false, 330, 12345, undefined, { map: trenchMap });
+    const game = new Game(new WorldCollision(trenchMap), false, 330, 12345, undefined, { map: trenchMap });
     Object.assign(game.players[0], { x: 0, y: 2.4, z: 0 });
     const events = [];
     for (let i = 0; i < 330; i++) {
@@ -110,7 +110,7 @@ describe("firing-step trench combat", () => {
 });
 
 it("keeps the firing-step battle active through a full eight-minute match", () => {
-  const game = new Game(new TestCollision(trenchMap), true, 480 * 30, 12345, undefined, {
+  const game = new Game(new WorldCollision(trenchMap), true, 480 * 30, 12345, undefined, {
     map: { ...trenchMap, scoring: "eliminations" },
     teamSize: 25,
   });

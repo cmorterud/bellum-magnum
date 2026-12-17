@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { industrialMap, groundHeight, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
@@ -23,7 +23,7 @@ function scene(blocked = false) {
 }
 function field(boxes: MapDefinition["boxes"] = [], tanks = false) {
   const map: MapDefinition = { ...industrialMap, id: tanks ? "trenches" : "industrial", boxes };
-  const g = new Game(new TestCollision(map), true, 10000, 5, undefined, { map, teamSize: 2, ambientArtillery: false, tanks });
+  const g = new Game(new WorldCollision(map), true, 10000, 5, undefined, { map, teamSize: 2, ambientArtillery: false, tanks });
   g.commandOverride = () => idle();
   g.step(idle());
   const [p, ally, enemy, other] = g.players;
@@ -179,7 +179,7 @@ test("sustained flame burns wooden cover without deforming earth or damaging con
       { id: "concrete-test", x: 0, z: -5, w: 2, d: 0.3, h: 2, kind: "concrete" as const },
     ],
   };
-  const g = new Game(new TestCollision(map), false, 1000, 5, undefined, { map, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), false, 1000, 5, undefined, { map, ambientArtillery: false });
   const p = g.players[0];
   Object.assign(p, { x: 0, y: 0, z: 0, protectedUntil: 0 });
   g.flames = { kits: [{ id: 0, home: { x: 0, z: 0 }, at: { x: 0, z: 0 }, fuel: 240, carrier: null, readyAt: 0, droppedAt: null }] };

@@ -1,7 +1,7 @@
 // Offline simulation audit; run with esbuild's node bundle (see HANDOFF).
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { verdunMap } from "../src/verdun-map";
@@ -11,7 +11,7 @@ for (const [seed, map] of [
   [6842, verdunMap],
   [91821, verdunMap],
 ] as const) {
-  const g = new Game(new TestCollision(map), true, 480 * 30, seed, undefined, { map, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, 480 * 30, seed, undefined, { map, humanPlayerIds: [] });
   let shots = 0,
     deaths = 0,
     captures = 0,

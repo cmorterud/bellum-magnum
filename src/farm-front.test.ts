@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { trenchMap } from "./trench-map";
 import { blocked, industrialMap, groundHeight, type Box } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { farmPropParts } from "./farm-props";
 import { groundField, groundPuddles } from "./ground-surface";
@@ -14,7 +14,7 @@ test("clusters destructible farm cover while keeping deployment, firing posts an
   expect(parts.filter((b) => b.kind === "tree").length).toBeGreaterThanOrEqual(6);
   for (const p of [...Object.values(trenchMap.spawn), ...trenchMap.terrain!.firingPositions!, ...trenchMap.sectors])
     expect(blocked(p.x, p.z, 0.6, trenchMap)).toBe(false);
-  const c = new TestCollision({ ...trenchMap, boxes: parts, vegetation: [] });
+  const c = new WorldCollision({ ...trenchMap, boxes: parts, vegetation: [] });
   for (const z of [-54, -32, -18, 0, 18, 32, 54]) expect(c.ray({ x: -17, y: 4, z }, { x: 17, y: 4, z })).toBe(1);
   for (const b of parts.filter((b) => Math.abs(b.x) < 18)) expect(b.h).toBeLessThan(1.2);
   for (const b of parts.filter((b) => b.farmProp === "cart" || b.farmProp === "crate")) {
@@ -24,7 +24,7 @@ test("clusters destructible farm cover while keeping deployment, firing posts an
   }
 });
 const scene = (b: Box) =>
-  new Game(new TestCollision(), false, 600, 12345, undefined, {
+  new Game(new WorldCollision(), false, 600, 12345, undefined, {
     map: { ...industrialMap, boxes: [{ ...b, x: 0, z: 0, baseY: 0, footingY: 0 }], sectors: [] },
     ambientArtillery: false,
   });
@@ -85,8 +85,8 @@ test("excavation removes shielded farm props and collision when their footing di
 });
 
 test("retains most previously open firing-step sightlines across the front", () => {
-  const base = new TestCollision({ ...trenchMap, boxes: trenchMap.boxes.filter((b) => !b.id?.startsWith("farm-")) });
-  const full = new TestCollision(trenchMap),
+  const base = new WorldCollision({ ...trenchMap, boxes: trenchMap.boxes.filter((b) => !b.id?.startsWith("farm-")) });
+  const full = new WorldCollision(trenchMap),
     posts = trenchMap.terrain!.firingPositions!;
   let open = 0,
     retained = 0;

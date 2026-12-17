@@ -3,7 +3,7 @@ import { canalCentreX, landingSteps, villageCanal, villageMap, villageOffensiveM
 import { blocked, canalDepthInto, groundHeight, offLand, swimmingAt, swingClosed, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { artilleryExplosionProfile, runtimeMap } from "./destruction";
@@ -13,7 +13,7 @@ import { villageRoad } from "./ground-surface";
 import { footSurface } from "./battlefield";
 
 const scene = (bots = false) =>
-  new Game(new TestCollision(villageMap), bots, 3600, 12345, undefined, {
+  new Game(new WorldCollision(villageMap), bots, 3600, 12345, undefined, {
     map: villageMap,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -72,7 +72,7 @@ it("keeps the canal to its crossings and landing steps, swum in between", () => 
   expect(offLand(canalCentreX(0), 30, 1, villageMap)).toBe(true);
 });
 it("swings the bridge shut once Germany works the winch, and routes over it", () => {
-  const g = new Game(new TestCollision(villageOffensiveMap), true, 3600, 12345, undefined, {
+  const g = new Game(new WorldCollision(villageOffensiveMap), true, 3600, 12345, undefined, {
     map: villageOffensiveMap,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -101,7 +101,7 @@ it("swings the bridge shut once Germany works the winch, and routes over it", ()
   expect(walkSegment({ x: c.x + c.w / 2 + 1, z: c.z }, { x: c.x - c.w / 2 - 1, z: c.z }, g.map)).toBe(true);
 });
 it("slows swimmers and keeps their rifles out of the water", () => {
-  const g = new Game(new TestCollision(villageMap), false, 3600, 12345, undefined, {
+  const g = new Game(new WorldCollision(villageMap), false, 3600, 12345, undefined, {
     map: villageMap,
     humanPlayerIds: [0],
     ambientArtillery: false,

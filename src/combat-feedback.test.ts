@@ -4,14 +4,14 @@ import { combatRules } from "./combat-history";
 import { soldierName } from "./soldier-names";
 import { scoreboardTable } from "./scoreboard";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { industrialMap } from "./map";
 import { trenchMap } from "./trench-map";
 import { fortVauxMap } from "./fort-vaux-map";
 
 const scene = () =>
-  new Game(new TestCollision(industrialMap), true, 6000, 1, undefined, {
+  new Game(new WorldCollision(industrialMap), true, 6000, 1, undefined, {
     wounds: false,
     map: industrialMap,
     teamSize: 5,
@@ -158,7 +158,7 @@ it("confirms only credited player kills and keeps a short team-colored feed", ()
 });
 it("ranks each roster by personal points and shows K/D in every mode", () => {
   for (const map of [industrialMap, trenchMap, { ...industrialMap, scoring: "eliminations" as const }]) {
-    const g = new Game(new TestCollision(map), true, 6000, 1, undefined, { wounds: false, map, ambientArtillery: false });
+    const g = new Game(new WorldCollision(map), true, 6000, 1, undefined, { wounds: false, map, ambientArtillery: false });
     Object.assign(g.players[0], { kills: 3, assists: 2, deaths: 4, captures: 1 });
     Object.assign(g.players[1], { kills: 1, captures: 3 });
     const html = scoreboardTable(g),
@@ -176,12 +176,12 @@ it("ranks each roster by personal points and shows K/D in every mode", () => {
   }
 });
 it("keeps names distinct at full roster size and consistent after respawning", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 6000, 1, undefined, { wounds: false, map: trenchMap, teamSize: 50 });
+  const g = new Game(new WorldCollision(trenchMap), true, 6000, 1, undefined, { wounds: false, map: trenchMap, teamSize: 50 });
   const names = g.players.map((p) => soldierName(p, g.map));
   expect(names[0]).toBe("YOU");
   expect(new Set(names).size).toBe(100);
   expect(names[50]).toBe("F. Müller");
-  const fort = new Game(new TestCollision(fortVauxMap), true, 6000, 1, undefined, { wounds: false, map: fortVauxMap, teamSize: 6 });
+  const fort = new Game(new WorldCollision(fortVauxMap), true, 6000, 1, undefined, { wounds: false, map: fortVauxMap, teamSize: 6 });
   const french = fort.players[1];
   expect(soldierName(french, fort.map)).toBe("P. Bernard");
   fort.respawn(french);

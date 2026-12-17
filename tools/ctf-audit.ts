@@ -3,7 +3,7 @@
 // TEAM_SIZE and SECONDS override the map's roster and the eight-minute match.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { verdunMap } from "../src/verdun-map";
@@ -16,7 +16,7 @@ const seeds = seedArgs.length ? seedArgs.map(Number) : [12345, 6842, 91821];
 for (const seed of seeds) {
   const map = ctfMap(maps[name as keyof typeof maps]);
   const teamSize = process.env.TEAM_SIZE ? Number(process.env.TEAM_SIZE) : undefined;
-  const g = new Game(new TestCollision(map), true, Number(process.env.SECONDS ?? 480) * 30, seed, undefined, {
+  const g = new Game(new WorldCollision(map), true, Number(process.env.SECONDS ?? 480) * 30, seed, undefined, {
     map,
     humanPlayerIds: [],
     teamSize,

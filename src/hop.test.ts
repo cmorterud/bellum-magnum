@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { hopHeight } from "./movement";
 import { idle } from "./command";
 import { eyeHeightOf } from "./crouch";
@@ -9,7 +9,7 @@ import { groundHeight, mantleLanding } from "./map";
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 const scene = () => {
-  const game = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   Object.assign(game.players[0], { x: -21, y: 0, z: -27 });
   return game;
 };

@@ -175,7 +175,7 @@ import { Renderer } from "./rendering";
 import { Game } from "./simulation";
 import { botSettingsFor } from "./bot-settings";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { ListenedCollision, WorldCollision } from "./collision-world";
 import { mantleLook } from "./movement";
 import { difficulties, type Event, type Difficulty, type Soldier } from "./sim-types";
 import { idle, type Command } from "./command";
@@ -1280,7 +1280,7 @@ function start(arrival?: TrainingArrival) {
   recording?.dispose();
   recording = undefined;
   game = new Game(
-    renderer,
+    new ListenedCollision(map, [renderer]),
     training ? true : bots,
     Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
     12345,
@@ -1717,7 +1717,7 @@ function joinCoop() {
             url.searchParams.delete("join");
             window.history.replaceState(window.history.state, "", url);
           }
-          game = new Game(renderer, true, snapshot.duration, 12345, undefined, {
+          game = new Game(new ListenedCollision(map, [renderer]), true, snapshot.duration, 12345, undefined, {
             map,
             humanPlayerIds: [...coopHumans],
             teamSize: snapshot.teamSize,
@@ -2539,7 +2539,7 @@ function startShowcase() {
         map,
         create: (seed) => {
           const g = new Game(
-            renderer,
+            new ListenedCollision(map, [renderer]),
             true,
             30 * 60 * 20,
             4000 + seed,
@@ -5707,7 +5707,7 @@ try {
   const warmUp = function* () {
     if (!coopMode && (bots || training)) yield* prepareNavigationWork(map);
     if (renderReview || coopSmoke) return;
-    const standIn = new Game(new TestCollision(map), true, 30, 12345, undefined, {
+    const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
       teamSize: training ? 4 : teamSize,
       humanPlayerIds: [0],

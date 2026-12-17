@@ -5,7 +5,7 @@ import { Entity, Vec3, NullGraphicsDevice, type StandardMaterial, TEXTURELOCK_RE
 import { Renderer, shadowCascadeDue, soldierCadence } from "./rendering";
 import { soldierStyle, reloadMotion } from "./soldier-presentation";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { mantlePosition } from "./movement";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
@@ -102,7 +102,7 @@ const historicalKits = [
 
 it("keeps every faction's cloned sights on the camera ray and its visible muzzle on the firing origin throughout shouldering", () => {
   for (const [weapon, weaponId] of historicalKits) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0];
     Object.assign(p, { weapon, weaponId, landedAt: -1000, pitch: 0.3, yaw: 0.7 });
     p.command = { ...idle(), firstPerson: true, aim: true };
@@ -138,7 +138,7 @@ it("keeps every faction's cloned sights on the camera ray and its visible muzzle
 
 it("keeps cloned reload hands attached and moves the Webley frame, Luger toggle and Ruby slide with their mechanisms", () => {
   for (const [weapon, weaponId] of historicalKits) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0];
     Object.assign(p, { weapon, weaponId, landedAt: -1000, reloadAt: 100 + weaponProfiles[weapon].reloadTicks });
     p.command = { ...idle(), firstPerson: true };
@@ -171,7 +171,7 @@ it("keeps cloned reload hands attached and moves the Webley frame, Luger toggle 
 });
 
 it("uploads real wood pixels and shares detailed rifle buffers/materials between instances", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     r = rigFor(g.players[0]);
   const device = new NullGraphicsDevice();
   Object.assign(r.app, { graphicsDevice: device });
@@ -211,7 +211,7 @@ it("uploads real wood pixels and shares detailed rifle buffers/materials between
 
 it("aligns the actual cloned front post and rear notch with the camera through aim, recoil and crouch", () => {
   for (const weapon of ["rifle", "serviceRifle", "machineGun"] as const) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0];
     p.weapon = weapon;
     p.command = { ...idle(), firstPerson: true, aim: true };
@@ -281,7 +281,7 @@ it("aligns the actual cloned front post and rear notch with the camera through a
 
 it("keeps the first-person support hand attached through reloads and animates the copied clip and bolt independently", () => {
   for (const weapon of ["rifle", "serviceRifle", "machineGun"] as const) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0];
     p.weapon = weapon;
     p.command = { ...idle(), firstPerson: true, aim: true };
@@ -305,7 +305,7 @@ it("keeps the first-person support hand attached through reloads and animates th
 
 it("thrusts and butt-strikes with both wrists on the weapon, then restores the pose without changing simulation state", () => {
   for (const kind of ["bayonet", "charge", "butt"] as const) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0];
     p.weapon = kind === "butt" ? "machineGun" : "serviceRifle";
     const rule = meleeRules[kind];
@@ -337,7 +337,7 @@ it("thrusts and butt-strikes with both wrists on the weapon, then restores the p
 });
 
 it("plants both hands on the bank, keeps the support hand on the rifle laid along it, and clears the bank with tucked feet", () => {
-  const game = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   const p = game.players[0];
   Object.assign(p, { x: -18.5, y: 0, z: -27 });
   game.step({ ...idle(), yaw: Math.PI / 2, mantle: true });
@@ -368,7 +368,7 @@ it("plants both hands on the bank, keeps the support hand on the rifle laid alon
 });
 
 it("exposes the helmet and rifle while keeping the torso below the firing-step parapet", () => {
-  const game = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   const p = game.players[0];
   Object.assign(p, {
     x: -19,
@@ -400,7 +400,7 @@ it("exposes the helmet and rifle while keeping the torso below the firing-step p
 });
 
 it("crouches with bent knees and planted boots, keeps the support hand attached, and hides below the parapet", () => {
-  const game = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   const p = game.players[0];
   Object.assign(p, { x: -19, y: 0.85, z: -1, crouched: true, landedAt: -1000 });
   const r = rigFor(p),
@@ -428,7 +428,7 @@ it("crouches with bent knees and planted boots, keeps the support hand attached,
 });
 
 it("kicks the barrel and shoulder back while keeping the support wrist on the grip throughout recovery", () => {
-  const game = new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap });
   const p = game.players[0];
   game.tick = 100;
   // Shouldered on the aim (an idle soldier lets the muzzle rest low).
@@ -463,7 +463,7 @@ it("kicks the barrel and shoulder back while keeping the support wrist on the gr
 });
 
 it("tucks falling legs and keeps the rifle grip attached while the root drops", () => {
-  const game = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   const p = game.players[0];
   Object.assign(p, {
     x: -18.8,
@@ -480,7 +480,7 @@ it("tucks falling legs and keeps the rifle grip attached while the root drops", 
 });
 
 it("braces after a nearby blast without detaching the support hand, then settles", () => {
-  const game = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   const p = game.players[0],
     r = rigFor(p),
     rig = r.soldiers[0];
@@ -500,7 +500,7 @@ it("braces after a nearby blast without detaching the support hand, then settles
 });
 
 it("varies cadence and idle upper-body motion without moving planted boots or simulation state", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap }),
+  const g = new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap }),
     p = g.players[0];
   p.landedAt = -1000;
   const a = rigFor(p),
@@ -524,7 +524,7 @@ it("varies cadence and idle upper-body motion without moving planted boots or si
 });
 it("animates magazine exchanges and service-rifle clips with the support wrist attached, then restores the firing pose", () => {
   for (const weapon of ["rifle", "serviceRifle", "machineGun"] as const) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0];
     p.weapon = weapon;
     p.reloadAt = 100 + weaponProfiles[weapon].reloadTicks;
@@ -554,7 +554,7 @@ it("animates magazine exchanges and service-rifle clips with the support wrist a
   }
 });
 it("opens, retracts and closes the service bolt with the right wrist on its knob and the left wrist on the stock", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap }),
+  const g = new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap }),
     p = g.players[0];
   p.lastShotAt = 100;
   const r = rigFor(p),
@@ -578,7 +578,7 @@ it("opens, retracts and closes the service bolt with the right wrist on its knob
   expect(p).toEqual(before);
 });
 it("captures standing and crouching live rig anatomy for ragdolls without changing soldier state", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0],
     r = rigFor(p);
   const standingHead = r.ragdollPose(p).parts.find((b) => b.name === "head")!.position.y;
@@ -599,7 +599,7 @@ it("captures standing and crouching live rig anatomy for ragdolls without changi
 });
 
 it("raises and sways the first-person rifle throughout an active charge, retaining both wrists and clearing on contact or cancel", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0],
     r = rigFor(p);
   p.command = { ...idle(), firstPerson: true, sprint: true, z: -1 };
@@ -641,7 +641,7 @@ it("raises and sways the first-person rifle throughout an active charge, retaini
 });
 
 it("adds stride motion to the raised third-person charge without detaching the hands", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0],
     r = rigFor(p);
   p.command = { ...idle(), sprint: true, z: -1 };
@@ -664,7 +664,7 @@ it("adds stride motion to the raised third-person charge without detaching the h
 });
 
 it("pulls the actual barrel and bayonet in front of close cover, retaining grips and settling back after clearance", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0];
   p.weapon = "serviceRifle";
   const r = rigFor(p);
@@ -674,7 +674,7 @@ it("pulls the actual barrel and bayonet in front of close cover, retaining grips
   r.camera.lookAt(0, eyeHeightOf(p), -1);
   r.createFirstPersonRig();
   r.animateSoldier(p, 0, 0, 1 / 60, 100);
-  const wall = new TestCollision({ ...trenchMap, terrain: undefined, boxes: [{ x: 0, z: -0.55, w: 3, d: 0.1, h: 4, kind: "barrier" }] });
+  const wall = new WorldCollision({ ...trenchMap, terrain: undefined, boxes: [{ x: 0, z: -0.55, w: 3, d: 0.1, h: 4, kind: "barrier" }] });
   r.ray = (a, b) => wall.ray(a, b);
   const before = structuredClone(p);
   r.drawFirstPerson(p, 100);
@@ -703,7 +703,7 @@ it("pulls the actual barrel and bayonet in front of close cover, retaining grips
 
 it("lowers the first-person weapon during actual sprint travel and smoothly shoulders it on aiming", () => {
   for (const fps of [30, 60, 120]) {
-    const g = new Game(new TestCollision(trenchMap), false),
+    const g = new Game(new WorldCollision(trenchMap), false),
       p = g.players[0],
       r = rigFor(p);
     p.command = { ...idle(), firstPerson: true, sprint: true };
@@ -732,7 +732,7 @@ it("lowers the first-person weapon during actual sprint travel and smoothly shou
 });
 
 it("shows a grenade attached to the winding-up hand, hides it on physical release and restores the grip", () => {
-  const g = new Game(new TestCollision(trenchMap), false),
+  const g = new Game(new WorldCollision(trenchMap), false),
     p = g.players[0],
     r = rigFor(p);
   g.step({ ...idle(), firstPerson: true, grenade: true });

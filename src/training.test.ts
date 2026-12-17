@@ -1,7 +1,7 @@
 import { issuedKits } from "./loadout-picker";
 import { describe, it, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import {
   bayonetLane,
@@ -42,7 +42,7 @@ function freePractice() {
 }
 function exercise(index = 0, session = freePractice()) {
   session.select(index);
-  const g = new Game(new TestCollision(trainingMap), true, 1, 12345, undefined, {
+  const g = new Game(new WorldCollision(trainingMap), true, 1, 12345, undefined, {
     map: trainingMap,
     teamSize: 4,
     ambientArtillery: false,
@@ -101,7 +101,7 @@ describe("training grounds", () => {
     expect(mantleLanding({ x: -48, z: 57, y: 0 }, { x: 0, z: -1 }, trainingMap)).not.toBeNull();
   });
   it("keeps the target lanes clear and screens the road and other exercises behind the earth banks", () => {
-    const collision = new TestCollision(trainingMap);
+    const collision = new WorldCollision(trainingMap);
     for (const [station, end] of [
       [trainingStations[1], { x: 0, z: 19, y: 3 }],
       [trainingStations[2], { x: 48, z: 104, y: 3 }],
@@ -252,7 +252,7 @@ describe("training grounds", () => {
       fireAt();
       expect(done.has("pistol")).toBe(true);
     }
-    const normal = new Game(new TestCollision(trainingMap), false, 1, 1, undefined, { map: { ...trainingMap, id: "village" } });
+    const normal = new Game(new WorldCollision(trainingMap), false, 1, 1, undefined, { map: { ...trainingMap, id: "village" } });
     normal.step(idle());
     expect(normal.phase).toBe("ended");
   });
@@ -748,7 +748,7 @@ describe("training grounds", () => {
 
     const arrival = { x: p.x, z: p.z, yaw: p.yaw, pitch: -0.16 };
     session.select(index + 1);
-    const arrivalGame = new Game(new TestCollision(trainingMap), true, 1, 12345, undefined, {
+    const arrivalGame = new Game(new WorldCollision(trainingMap), true, 1, 12345, undefined, {
       map: trainingMap,
       teamSize: 4,
       ambientArtillery: false,

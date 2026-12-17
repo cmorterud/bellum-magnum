@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle, type Command } from "./command";
 import { groundHeight } from "./map";
@@ -28,7 +28,7 @@ import {
 import { tankChoice, tankNotice, tankPanel } from "./tank-hud";
 
 function scene(map = trenchMap, tanks = true, teamSize = 3) {
-  const g = new Game(new TestCollision(map), true, 30 * 600, 12345, undefined, { map, teamSize, ambientArtillery: false, tanks });
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 12345, undefined, { map, teamSize, ambientArtillery: false, tanks });
   g.artillery.enabled = false;
   g.commandOverride = () => idle();
   for (const p of g.players) p.protectedUntil = 0;

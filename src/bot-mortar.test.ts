@@ -5,12 +5,12 @@ import { rosterRoles } from "./loadouts";
 import { industrialMap, type MapDefinition } from "./map";
 import { mortarRules } from "./mortar-stats";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 
 function field() {
   const map: MapDefinition = { ...industrialMap, id: "village", boxes: [] };
-  const game = new Game(new TestCollision(map), true, 3000, 7, undefined, { map, teamSize: 3, ambientArtillery: false });
+  const game = new Game(new WorldCollision(map), true, 3000, 7, undefined, { map, teamSize: 3, ambientArtillery: false });
   const bot = game.players[1],
     spotter = game.players[2];
   const enemies = game.players.filter((p) => p.team === "red");

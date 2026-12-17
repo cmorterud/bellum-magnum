@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { classicTrenchMap } from "./classic-trench-map";
 import { artilleryExplosionProfile } from "./destruction";
@@ -22,7 +22,7 @@ function fullBlocked(map: MapDefinition, x: number, z: number, radius: number) {
 it("matches full-scan movement clearance at cover and cell edges, including blast-created gaps and debris", () => {
   // The plan-view index serves maps without kit buildings; Ypres's village
   // (src/landmarks.ts depthLandmarks) moves the whole map onto body checks.
-  const game = new Game(new TestCollision(classicTrenchMap), false, 1000, 12345, undefined, { map: classicTrenchMap });
+  const game = new Game(new WorldCollision(classicTrenchMap), false, 1000, 12345, undefined, { map: classicTrenchMap });
   let seed = 6789;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const check = () => {
@@ -52,7 +52,7 @@ it("refreshes movement clearance after direct world edits, array replacement, in
     destruction: undefined,
     boxes: Array.from({ length: 32 }, (_, i) => ({ x: 40 + i / 10, z: 40, w: 0.1, d: 2, h: 2, kind: "wood" })),
   };
-  const world = new TestCollision(map);
+  const world = new WorldCollision(map);
   expect(blocked(0, 0, 0.5, map)).toBe(false);
   const b = { x: 0, z: 0, w: 0.1, d: 2, h: 2, kind: "wood" as const };
   map.boxes.push(b);
@@ -82,14 +82,14 @@ it("refreshes movement clearance after direct world edits, array replacement, in
 
 // Reference keeps the prior full-box scan, including the exact terrain/slab math.
 function fullScan(map: MapDefinition) {
-  const collision = new TestCollision(map);
+  const collision = new WorldCollision(map);
   Object.defineProperty(collision, "rayBoxes", {
     value: () => collision.map.boxes,
   });
   return collision;
 }
 it("preserves full-scan hits for short sweeps, cell boundaries and long rays before/after a damaged bank", () => {
-  const indexed = new TestCollision(trenchMap);
+  const indexed = new WorldCollision(trenchMap);
   const game = new Game(indexed, false, 1000, 12345, undefined, {
     map: trenchMap,
   });
@@ -120,7 +120,7 @@ it("preserves full-scan hits for short sweeps, cell boundaries and long rays bef
 });
 it("refreshes indexed cover after insertion/removal, in-place world updates and map replacement", () => {
   const map: MapDefinition = { ...trenchMap, terrain: undefined, boxes: [] };
-  const indexed = new TestCollision(map);
+  const indexed = new WorldCollision(map);
   const a = { x: -1, y: 1, z: 0 },
     b = { x: 1, y: 1, z: 0 };
   expect(indexed.ray(a, b)).toBe(1);
@@ -161,8 +161,8 @@ it("keeps routes identical to a fresh graph after terrain and fallen-tree change
       boxes: [{ id: "tree", kind: "tree" as const, x: 0, z: 0, w: 0.8, d: 0.8, h: 5 }],
     },
   ]) {
-    const cached = new Game(new TestCollision(map), false, 1000, 12345, undefined, { map });
-    const fresh = new Game(new TestCollision(map), false, 1000, 12345, undefined, { map });
+    const cached = new Game(new WorldCollision(map), false, 1000, 12345, undefined, { map });
+    const fresh = new Game(new WorldCollision(map), false, 1000, 12345, undefined, { map });
     const routes = map.terrain
       ? map.terrain
           .communicationRoutes!.map((r) => [r.entrance, r.points.at(-1)!])
@@ -194,7 +194,7 @@ it("keeps routes identical to a fresh graph after terrain and fallen-tree change
     // changed bank/log paths; compare against a newly instantiated world again.
     cached.step(idle());
     cached.explode({ x: 25, y: 2.45, z: -25 }, -1, null, artilleryExplosionProfile);
-    const rebuilt = new Game(new TestCollision(map), false, 1000, 12345, undefined, { map });
+    const rebuilt = new Game(new WorldCollision(map), false, 1000, 12345, undefined, { map });
     rebuilt.explode(at, -1, null, artilleryExplosionProfile);
     rebuilt.step(idle());
     rebuilt.explode({ x: 25, y: 2.45, z: -25 }, -1, null, artilleryExplosionProfile);

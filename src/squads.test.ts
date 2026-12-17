@@ -4,7 +4,7 @@ import { Game } from "./simulation";
 import { grenadeSpeed } from "./combat-rules";
 import { botSettingsFor } from "./bot-settings";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { Event, BotSettings, Soldier } from "./sim-types";
 import { idle } from "./command";
@@ -36,7 +36,7 @@ import {
 
 const plainVillage = villageMap;
 const village = (settings: Partial<BotSettings> = {}) =>
-  new Game(new TestCollision(plainVillage), true, 3600, 12345, settings, {
+  new Game(new WorldCollision(plainVillage), true, 3600, 12345, settings, {
     map: plainVillage,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -48,7 +48,7 @@ function field(boxes: Box[] = [], settings: Partial<BotSettings> = {}) {
     boxes,
     spawn: { blue: { x: 0, z: 0 }, red: { x: 45, z: 0 } },
   };
-  const g = new Game(new TestCollision(map), true, 5000, 12345, settings, {
+  const g = new Game(new WorldCollision(map), true, 5000, 12345, settings, {
     map,
     teamSize: 5,
     humanPlayerIds: [],
@@ -122,7 +122,7 @@ describe("squads and the commander", () => {
   it("keeps individual flag choice for small teams and with squads turned off", () => {
     expect(field().tactics!.squads.every((s) => !s.commanded)).toBe(true);
     expect(village({ squads: false }).tactics).toBeUndefined();
-    expect(new Game(new TestCollision(villageMap), false, 100, 1, undefined, { map: villageMap }).tactics).toBeUndefined();
+    expect(new Game(new WorldCollision(villageMap), false, 100, 1, undefined, { map: villageMap }).tactics).toBeUndefined();
   });
 
   it("holds half of a squad in cover while the other half moves, then swaps", () => {

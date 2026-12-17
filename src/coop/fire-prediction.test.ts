@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { battlefields } from "../battlefields";
 import { Game } from "../simulation";
-import { TestCollision } from "../collision-world";
+import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";
@@ -54,7 +54,7 @@ async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
   // Everyone else stays out of the way and holds fire.
   room.game.commandOverride = () => idle();
   const map = battlefields.find((b) => b.id === setup.map)!;
-  const game = new Game(new TestCollision(map), true, server.duration, 12345, undefined, {
+  const game = new Game(new WorldCollision(map), true, server.duration, 12345, undefined, {
     map,
     humanPlayerIds: coopSeats,
     teamSize: server.teamSize,

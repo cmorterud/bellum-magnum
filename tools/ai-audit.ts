@@ -4,7 +4,7 @@
 //   node ai-audit.mjs [village|headland|verdun] [seconds] [seed] [recruit|regular|veteran]
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import type { Difficulty } from "../src/sim-types";
 import { idle } from "../src/command";
 import { villageMap } from "../src/village-map";
@@ -34,7 +34,7 @@ if (!map) throw Error("Unknown map " + name);
 
 function run(squads: boolean) {
   const g = new Game(
-    new TestCollision(map),
+    new WorldCollision(map),
     true,
     Number(seconds) * 30,
     Number(seed),

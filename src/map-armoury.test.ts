@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { industrialMap, groundHeight, type MapDefinition } from "./map";
@@ -22,7 +22,7 @@ const armed: MapDefinition = {
   nests: [{ id: "nest", x: 10, z: 10, yaw: 0 }],
 };
 function field() {
-  const g = new Game(new TestCollision(armed), true, 10000, 5, undefined, { map: armed, teamSize: 2, ambientArtillery: false });
+  const g = new Game(new WorldCollision(armed), true, 10000, 5, undefined, { map: armed, teamSize: 2, ambientArtillery: false });
   g.commandOverride = () => idle();
   g.step(idle());
   const [p, , enemy] = g.players;
@@ -81,7 +81,7 @@ test("Sawmill Valley issues no Marksman kit: its scoped rifles lie at the hides"
 
 test("Sawmill Valley bots climb to their hide for the scoped rifle and man the mill bridge nest", () => {
   const map = sawmillMap;
-  const g = new Game(new TestCollision(map), true, 480 * 30, 1, { difficulty: "regular" }, { map, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, 480 * 30, 1, { difficulty: "regular" }, { map, humanPlayerIds: [] });
   prepareNavigation(g.map);
   const perched = new Set<string>();
   let manned = false;
@@ -101,7 +101,7 @@ test("Sawmill Valley bots climb a blockhouse's steps to man a nest put on its ro
   const patched = applyModePatch(battleModes(sawmillMap, {})[0].map, {
     nests: { move: { "mill-north": { x: b.x + 1, z: b.z + 1, onTop: true }, "mill-south": { x: -b.x - 1, z: -b.z - 1, onTop: true } } },
   });
-  const g = new Game(new TestCollision(patched), true, 480 * 30, 1, { difficulty: "regular" }, { map: patched, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(patched), true, 480 * 30, 1, { difficulty: "regular" }, { map: patched, humanPlayerIds: [] });
   prepareNavigation(g.map);
   const roof = g.emplacements.get(nestOwner(0))!.at.y;
   expect(roof - groundHeight(b.x + 1, b.z + 1, g.map)).toBeGreaterThan(3);

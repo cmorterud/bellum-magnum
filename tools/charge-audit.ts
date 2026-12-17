@@ -5,7 +5,7 @@
 //   node charge-audit.mjs [trenches|village|headland|verdun|fort-vaux] [seconds] [seed,seed,...]
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { villageMap } from "../src/village-map";
@@ -19,7 +19,7 @@ const map = maps[name as keyof typeof maps];
 if (!map) throw Error("Unknown map " + name);
 
 function audit(seed: number) {
-  const g = new Game(new TestCollision(map), true, Number(seconds) * 30, seed, undefined, { map, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, Number(seconds) * 30, seed, undefined, { map, humanPlayerIds: [] });
   const out = {
     deaths: 0,
     melee: 0,

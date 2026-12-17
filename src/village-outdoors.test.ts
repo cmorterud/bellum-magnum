@@ -4,7 +4,7 @@ import { villageMap } from "./village-map";
 import { villageYards, villageYardSurface, villageStreetClearance, villageGardenProps, yardPaths } from "./village-outdoors";
 import { groundHeight, industrialMap, walkSegment } from "./map";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
@@ -14,7 +14,7 @@ import { groundField, groundSurfacePixels, villageRoad } from "./ground-surface"
 import { Renderer } from "./rendering";
 
 const props = villageMap.boxes.filter((b) => b.id?.startsWith("village-outdoor-"));
-const scene = () => new Game(new TestCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
+const scene = () => new Game(new WorldCollision(villageMap), false, 6000, 1, undefined, { map: villageMap, ambientArtillery: false });
 it("gives nine buildings distinct outdoor rooms and low destructible cover while preserving roads and doorway approaches", () => {
   expect(villageMap.buildings).toHaveLength(9);
   expect(villageMap.sectors).toHaveLength(7);
@@ -127,7 +127,7 @@ it("makes the street stopping places useful crouched while keeping standing fire
   const stops = props.filter((b) => b.id!.includes("-street-") && b.h < 1 && b.w > b.d);
   expect(stops.length).toBeGreaterThanOrEqual(8);
   for (const b of stops) {
-    const collision = new TestCollision({ ...villageMap, boxes: [b], vegetation: [] });
+    const collision = new WorldCollision({ ...villageMap, boxes: [b], vegetation: [] });
     const from = { x: b.x - b.w / 2 - 1, z: b.z, y: (b.baseY ?? 0) + 0.6 },
       to = { ...from, x: b.x + b.w / 2 + 1 };
     expect(collision.ray(from, to)).toBeLessThan(1);

@@ -1,10 +1,10 @@
 import { test, expect } from "vitest";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { equipLoadout, switchWeapon, scoped } from "./loadouts";
-const make = () => new Game(new TestCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
+const make = () => new Game(new WorldCollision(trenchMap), false, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false });
 test("weapon switching preserves ammo and bolt cooldown, cancels loading without free ammunition", () => {
   const g = make(),
     p = g.players[0];
@@ -38,7 +38,7 @@ test("loadout selection waits for respawn and initializes faction equipment", ()
 });
 test("100-soldier roster: riflemen are the clear majority beside every other role", () => {
   for (const tanks of [false, true]) {
-    const g = new Game(new TestCollision(trenchMap), true, 100, 5, undefined, { map: trenchMap, ambientArtillery: false, tanks });
+    const g = new Game(new WorldCollision(trenchMap), true, 100, 5, undefined, { map: trenchMap, ambientArtillery: false, tanks });
     for (const team of ["blue", "red"]) {
       const list = g.players.filter((p) => p.team === team);
       const count = (l: string) => list.filter((p) => p.loadout === l).length;
@@ -98,7 +98,7 @@ test("Gallipoli dresses ANZAC and the Ottoman army, and ?factions= can dress any
   expect(parseFactionOverride(null)).toEqual({});
   Object.assign(factionOverride, parseFactionOverride("gallipoli"));
   try {
-    const g = new Game(new TestCollision(trenchMap), true, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 4 });
+    const g = new Game(new WorldCollision(trenchMap), true, 3000, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 4 });
     g.respawn(g.players[1]);
     g.respawn(g.players[g.teamSize]);
     expect(g.players[1].faction).toBe("anzac");

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind, prepareNavigation, advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { industrialMap, walkSegment } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
@@ -10,7 +10,7 @@ import { battlePerformance } from "./battle-performance";
 
 const source = { ...industrialMap, width: 64, depth: 64, navSpacing: 2, boxes: [{ kind: "wood" as const, x: 0, z: 0, w: 2, d: 24, h: 3 }] };
 test("overlapping destruction coalesces into bounded slices, preserves distant routes and eventually publishes fresh paths", () => {
-  const g = new Game(new TestCollision(source), false, 10000, 12345, undefined, { map: source, ambientArtillery: false });
+  const g = new Game(new WorldCollision(source), false, 10000, 12345, undefined, { map: source, ambientArtillery: false });
   prepareNavigation(g.map);
   const p = g.players[0];
   Object.assign(p, { x: -20, y: 0, z: -20 });
@@ -49,7 +49,7 @@ test("overlapping destruction coalesces into bounded slices, preserves distant r
 });
 
 test("a bot rejects a stale graph segment against current physical walkability", () => {
-  const g = new Game(new TestCollision(source), true, 10000, 12345, undefined, { map: source, ambientArtillery: false });
+  const g = new Game(new WorldCollision(source), true, 10000, 12345, undefined, { map: source, ambientArtillery: false });
   prepareNavigation(g.map);
   const p = g.players[1];
   Object.assign(p, { x: -4, y: 0, z: 0, nextThink: 100, target: -1, spawnProtectedUntil: 0 });
@@ -61,7 +61,7 @@ test("a bot rejects a stale graph segment against current physical walkability",
 });
 
 test("artillery evasion uses the available graph without draining a pending rebuild", () => {
-  const g = new Game(new TestCollision(source), false, 10000, 12345, undefined, { map: source, ambientArtillery: false });
+  const g = new Game(new WorldCollision(source), false, 10000, 12345, undefined, { map: source, ambientArtillery: false });
   prepareNavigation(g.map);
   const p = g.players[0];
   Object.assign(p, { x: -15, y: 0, z: 0, nextThink: 0 });
@@ -83,7 +83,7 @@ test("artillery evasion uses the available graph without draining a pending rebu
 test("a wall-clock deadline pauses a rebuild in small steps, bookkeeping included, and publishes the same graph", () => {
   const run = (deadline: boolean) => {
     const map = structuredClone(source);
-    const g = new Game(new TestCollision(map), false, 10000, 12345, undefined, { map, ambientArtillery: false });
+    const g = new Game(new WorldCollision(map), false, 10000, 12345, undefined, { map, ambientArtillery: false });
     prepareNavigation(g.map);
     battlePerformance.enabled = true;
     battlePerformance.reset();
@@ -119,7 +119,7 @@ test("a wall-clock deadline pauses a rebuild in small steps, bookkeeping include
 test("under steady shellfire a rebuild that isn't restarted still publishes; one restarted at every crater never does", () => {
   const run = (restart: boolean) => {
     const map = structuredClone(source);
-    const g = new Game(new TestCollision(map), false, 10000, 12345, undefined, { map, ambientArtillery: false });
+    const g = new Game(new WorldCollision(map), false, 10000, 12345, undefined, { map, ambientArtillery: false });
     g.navigationRestart = restart;
     prepareNavigation(g.map);
     battlePerformance.enabled = true;

@@ -5,7 +5,7 @@ import { blocked, groundHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { resolveTeamSize } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pathfind, prepareNavigation } from "./navigation";
 import { deploymentPoints } from "./deployment";
 import { trenchMap } from "./trench-map";
@@ -22,7 +22,7 @@ const map = dominationMap(springOffensiveMap);
 vi.setConfig({ testTimeout: 60000 });
 
 const scene = (bots = true, teamSize?: number, humanPlayerIds: number[] = [], seed = 2103) =>
-  new Game(new TestCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds, ambientArtillery: false, teamSize });
+  new Game(new WorldCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds, ambientArtillery: false, teamSize });
 
 it("is a larger trench front than Verdun with British and German rosters and nine reachable flags", () => {
   const g = scene(true);
@@ -128,7 +128,7 @@ it("lays out capture the flag on the same ground: pickups on each side's front t
   const ctf = ctfMap(springOffensiveMap);
   expect(ctfLayout(springOffensiveMap)).toBe(springOffensiveCtf);
   expect(ctf.terrain).toBe(springOffensiveMap.terrain);
-  const g = new Game(new TestCollision(ctf), false, 3600, 2103, undefined, { map: ctf, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new WorldCollision(ctf), false, 3600, 2103, undefined, { map: ctf, humanPlayerIds: [], ambientArtillery: false });
   const pickups = (team: "blue" | "red") => springOffensiveCtf.pickups.filter((p) => p.team === team);
   for (const p of springOffensiveCtf.pickups) {
     expect(groundHeight(p.x, p.z, ctf), p.name).toBeLessThan(0.9);
@@ -177,7 +177,7 @@ it("plays a 100-soldier battle in which both sides fight and capture", () => {
 
 it("brings the Mark IV and the A7V up the tank lane, and they drive through the line crossings", () => {
   expect(supportsTanks(map)).toBe(true);
-  const g = new Game(new TestCollision(map), true, 30 * 600, 2103, undefined, { map, teamSize: 12, ambientArtillery: false, tanks: true });
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 2103, undefined, { map, teamSize: 12, ambientArtillery: false, tanks: true });
   g.artillery.enabled = false;
   for (let i = 0; i < 2; i++) g.step(botCommand(g, g.players[0]));
   expect(g.tanks.list.map((t) => t.model).sort()).toEqual(["a7v", "mark-iv"]);
@@ -212,7 +212,7 @@ it("never routes soldiers up the railway cutting's walls, and the cutting has wa
 
 it("plays attack and defend by default: Germany storms the forward zone, the battle zone, then the rear zone", () => {
   const attack = springOffensiveMap;
-  const g = new Game(new TestCollision(attack), true, 3600, 2103, undefined, {
+  const g = new Game(new WorldCollision(attack), true, 3600, 2103, undefined, {
     map: attack,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -260,7 +260,7 @@ it("plays attack and defend by default: Germany storms the forward zone, the bat
         expect(pathfind(at, flag, attack, true).length, `${team} ${JSON.stringify(at)} to ${id}`).toBeGreaterThan(0);
       }
   // ?mode=domination plays the same nine flags, all neutral at the start.
-  const plain = new Game(new TestCollision(map), true, 3600, 2103, undefined, {
+  const plain = new Game(new WorldCollision(map), true, 3600, 2103, undefined, {
     map,
     humanPlayerIds: [],
     ambientArtillery: false,

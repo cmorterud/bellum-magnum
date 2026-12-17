@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { artilleryExplosionProfile, grenadeExplosionProfile, slumpRules } from "./destruction";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { groundHeight, walkSegment } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 // Ypres's British front trench: floor at x -30.5..-28 (height 0), west wall
 // at x -30.06 rising to the 2.4 m bank.
-const game = () => new Game(new TestCollision(trenchMap), false, 1200, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+const game = () => new Game(new WorldCollision(trenchMap), false, 1200, 12345, undefined, { map: trenchMap, ambientArtillery: false });
 const blast = (g: Game, x: number, z: number, profile = artilleryExplosionProfile) => {
   g.explode({ x, y: groundHeight(x, z, g.map) + 0.15, z }, -1, null, profile);
   return g.events.find((e) => e.type === "destruction")?.change;

@@ -2,14 +2,14 @@
 import { createHash } from "node:crypto";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { verdunMap } from "../src/verdun-map";
 import { battlePerformance } from "../src/battle-performance";
 const map = process.argv[2] === "verdun" ? verdunMap : trenchMap;
 const ticks = Number(process.argv[3] ?? 1800);
-const g = new Game(new TestCollision(map), true, ticks + 1, 12345, undefined, { map, humanPlayerIds: [] });
+const g = new Game(new WorldCollision(map), true, ticks + 1, 12345, undefined, { map, humanPlayerIds: [] });
 battlePerformance.enabled = true;
 battlePerformance.reset();
 const hash = createHash("sha256"),

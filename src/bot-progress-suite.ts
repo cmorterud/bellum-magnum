@@ -6,7 +6,7 @@ import { dist } from "./map";
 import { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { supportsTanks } from "./tanks";
@@ -118,7 +118,7 @@ interface Life {
 
 function battle(map: (typeof botProgressCases)[number]["map"], seconds: number, seed = botProgressRules.seeds[0]) {
   const g = new Game(
-    new TestCollision(map),
+    new WorldCollision(map),
     true,
     480 * 30,
     seed,

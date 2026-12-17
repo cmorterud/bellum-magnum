@@ -4,7 +4,7 @@
 // Prints the winner, how many phases fell and when, and what each side lost.
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
-import { TestCollision } from "../src/collision-world";
+import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
 import { springOffensiveMap } from "../src/spring-offensive-map";
@@ -18,7 +18,7 @@ const map = maps[id as keyof typeof maps];
 if (!map) throw Error(`Unknown map ${id}; one of ${Object.keys(maps).join(", ")}`);
 const seed = Number(seedText);
 const g = new Game(
-  new TestCollision(map),
+  new WorldCollision(map),
   true,
   480 * 30,
   seed,

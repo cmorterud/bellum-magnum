@@ -2,13 +2,13 @@ import { expect, test } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
 import { rememberTarget, scoredTarget, targetCost, targetRules } from "./hive-soldier";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 // One blue soldier at the origin and red soldiers placed round him.
 function scene(...at: [number, number][]) {
-  const g = new Game(new TestCollision(map), true, 9000, 3, undefined, { map, teamSize: 12, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 9000, 3, undefined, { map, teamSize: 12, humanPlayerIds: [], ambientArtillery: false });
   const p = g.players.find((q) => q.team === "blue")!;
   Object.assign(p, { x: 0, z: 0, target: -1 });
   const reds = g.players.filter((q) => q.team === "red").slice(0, at.length);

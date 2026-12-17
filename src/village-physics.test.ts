@@ -3,7 +3,7 @@ import { Entity, Vec3, Quat, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
 import { villageMap } from "./village-map";
 import { createPhysicsWorld } from "./physics";
 import { Game } from "./simulation";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { pitchedBoxRay } from "./box-geometry";
 import { RagdollPhysics } from "./ragdoll";
 import { industrialMap, type MapDefinition } from "./map";
@@ -63,7 +63,7 @@ it("rests a physical corpse on an upper floor and wakes it after floor destructi
     ],
     buildings: [{ id: "test", name: "Test house", x: 0, z: 0, w: 5, d: 5, stories: 2, baseY: 0, posts: [] }],
   };
-  const g = new Game(new TestCollision(map), false, 10000, 1, undefined, { map, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), false, 10000, 1, undefined, { map, ambientArtillery: false });
   const world = createPhysicsWorld(),
     owner = new RagdollPhysics(world, g.map);
   const doll = owner.create(

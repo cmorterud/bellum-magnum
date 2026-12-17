@@ -18,7 +18,7 @@ import {
 import { groundHeight } from "./map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import type { Event as GameEvent } from "./sim-types";
 import { idle, type Command } from "./command";
 import { trenchMap } from "./trench-map";
@@ -37,7 +37,7 @@ const cloudAt = (g: Game, x: number, z: number, team: "blue" | "red" = "red", ac
   g.gas.clouds.push({ id: ++g.gas.sequence, team, actor, x, z, heading: Math.PI / 2, landAt: g.tick - 90, endsAt: g.tick + 600 });
 
 it("has no gas, creeping or otherwise, until someone fires gas shells", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 120 * 30, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(trenchMap), false, 120 * 30, 12345, undefined, { map: trenchMap, ambientArtillery: false });
   place(g, -79, 60);
   const events = run(g, 60 * 30);
   expect(events.some((e) => e.type === "gasStrike" || (e.type === "damage" && e.kind === "gas"))).toBe(false);
@@ -46,7 +46,7 @@ it("has no gas, creeping or otherwise, until someone fires gas shells", () => {
 });
 
 it("takes a second to pull the mask on, keeps the hands busy and cuts gas damage to a slow burn", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 480 * 30, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(trenchMap), false, 480 * 30, 12345, undefined, { map: trenchMap, ambientArtillery: false });
   const p = g.players[0];
   place(g, 0, 0);
   const on = run(g, 1, { gasMask: true });
@@ -77,7 +77,7 @@ it("takes a second to pull the mask on, keeps the hands busy and cuts gas damage
 });
 
 it("fires gas shells as an alternate artillery strike on the shared artillery cooldown", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
   g.commandOverride = () => idle();
   const human = g.players[0];
   place(g, -20, 0, 0);
@@ -98,7 +98,7 @@ it("fires gas shells as an alternate artillery strike on the shared artillery co
 });
 
 it("drops a cloud that lingers about 25 seconds, drifts and hurts the unmasked most", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, {
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, {
     map: trenchMap,
     ambientArtillery: false,
     teamSize: 3,
@@ -136,7 +136,7 @@ it("drops a cloud that lingers about 25 seconds, drifts and hurts the unmasked m
 });
 
 it("sends bots out of a cloud and masks them on the way", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 31, undefined, {
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 31, undefined, {
     map: trenchMap,
     ambientArtillery: false,
     teamSize: 3,
@@ -167,7 +167,7 @@ it("sends bots out of a cloud and masks them on the way", () => {
 // happen to choose gas every time in these two minutes; since wounded
 // soldiers go down and stretcher bearers fetch them, seed 3's choose only gas.
 it("finishes a seeded 20v20 battle by score with bots calling the battery on a gas front", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 120 * 30, 6, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
+  const g = new Game(new WorldCollision(trenchMap), true, 120 * 30, 6, undefined, { map: trenchMap, humanPlayerIds: [], teamSize: 20 });
   let gasCalls = 0,
     shellCalls = 0;
   while (g.phase === "playing") {
@@ -186,7 +186,7 @@ it("finishes a seeded 20v20 battle by score with bots calling the battery on a g
 }, 120_000);
 
 it("has a bot caller pick gas for a tight knot of enemies clear of its own men", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, {
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, {
     map: trenchMap,
     ambientArtillery: false,
     humanPlayerIds: [],
@@ -245,7 +245,7 @@ it("fires the same salvo as a fire mission: shell count, scatter circle and arri
 });
 
 it("leaves a patch of gas where each shell landed, the aim point gassed first", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
   g.tick = 600;
   cloudAt(g, 0, 0);
   const cloud = g.gas.clouds[0];

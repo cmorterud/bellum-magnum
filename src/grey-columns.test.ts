@@ -2,14 +2,14 @@ import { expect, it } from "vitest";
 import { villageOffensiveMap } from "./village-map";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { TestCollision } from "./collision-world";
+import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { columnRules } from "./grey-columns";
 
 it("Mons: at the whistle the German attack marches in close-order columns, then shakes out", { timeout: 240_000 }, () => {
   const map = villageOffensiveMap;
-  const g = new Game(new TestCollision(map), true, 900 * 30, 12345, { difficulty: "regular" }, { map, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, 900 * 30, 12345, { difficulty: "regular" }, { map, humanPlayerIds: [] });
   prepareNavigation(g.map);
   const z = g.offensive!.zeroHour!;
   const step = (until: number) => {
