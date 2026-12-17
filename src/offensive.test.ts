@@ -10,7 +10,16 @@ import { botCommand } from "./bot-brain";
 import { TestCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
-import { attackerSpawnRules, dominationMap, flagStatus, objectiveOpen, offensiveDuration, phaseSpawn, respawnTicks, teamSpawn } from "./offensive";
+import {
+  attackerSpawnRules,
+  dominationMap,
+  flagStatus,
+  objectiveOpen,
+  offensiveDuration,
+  phaseSpawn,
+  respawnTicks,
+  teamSpawn,
+} from "./offensive";
 import { OffensiveNotices, offensiveBrief, offensiveClock, offensiveEndReason, offensiveStrip } from "./offensive-hud";
 import { modeChoice } from "./ctf-hud";
 import { ctfMap } from "./ctf";
@@ -25,7 +34,13 @@ vi.setConfig({ testTimeout: 120000 });
 const plan = gallipoliMap.offensive!;
 // A small, still match: nobody moves or fires unless a test puts them somewhere.
 function still(teamSize = 6, map = gallipoliMap) {
-  const g = new Game(new TestCollision(map), true, 3600, 1915, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize, zeroHour: false });
+  const g = new Game(new TestCollision(map), true, 3600, 1915, undefined, {
+    map,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+    teamSize,
+    zeroHour: false,
+  });
   g.commandOverride = () => idle();
   return g;
 }
@@ -48,7 +63,9 @@ function takePhase(g: Game) {
   const team = blue(g);
   const hold = () => team.forEach((p, i) => p.hp > 0 && stand(g, p, ids[i % ids.length]));
   const phase = g.offensive!.phase;
-  run(g, dominationRules.captureTicks * 2 + 30, () => { if (g.offensive!.phase === phase) hold(); });
+  run(g, dominationRules.captureTicks * 2 + 30, () => {
+    if (g.offensive!.phase === phase) hold();
+  });
 }
 
 describe("attack and defend", () => {
@@ -87,7 +104,11 @@ describe("attack and defend", () => {
     const before = { deadline: g.offensive!.deadline, pool: g.reinforcements.remaining.blue };
     let taken: Extract<Game["events"][number], { type: "offensive" }> | undefined;
     run(g, dominationRules.captureTicks * 2 + 30, () => {
-      for (const e of g.events) if (e.type === "offensive") { taken = e; notices.event(g, e, 0); }
+      for (const e of g.events)
+        if (e.type === "offensive") {
+          taken = e;
+          notices.event(g, e, 0);
+        }
       if (!taken) blue(g).forEach((p) => stand(g, p, "B"));
     });
     expect(taken).toMatchObject({ phase: "taken", taken: 1, next: 1, flags: ["A", "B"], added: { seconds: 360, reinforcements: 9 } });
@@ -113,7 +134,8 @@ describe("attack and defend", () => {
 
   it("deploys the attacker at least 40 m behind the open phase's flags after the first phase", () => {
     for (const map of [gallipoliMap, springOffensiveMap, verdunOffensiveMap, ypresMap, villageOffensiveMap]) {
-      const plan = map.offensive!, dir = Math.sign(map.spawn[plan.attacker].x - map.spawn[plan.attacker === "red" ? "blue" : "red"].x);
+      const plan = map.offensive!,
+        dir = Math.sign(map.spawn[plan.attacker].x - map.spawn[plan.attacker === "red" ? "blue" : "red"].x);
       const end = map.width / 2 - attackerSpawnRules.endMargin;
       plan.phases.forEach((phase, i) => {
         const at = phaseSpawn(map, i, plan.attacker);
@@ -145,7 +167,8 @@ describe("attack and defend", () => {
   it("is won by the defender when the attacker's pool is spent and its last man falls", () => {
     const g = still(3);
     // Game.damage is private; a test reaches it to fell a man with no pool left.
-    const kill = (p: Soldier) => (g as unknown as { damage: (...a: unknown[]) => void }).damage(p, 200, -1, null, { kind: "redeploy", weapon: "Redeploy" });
+    const kill = (p: Soldier) =>
+      (g as unknown as { damage: (...a: unknown[]) => void }).damage(p, 200, -1, null, { kind: "redeploy", weapon: "Redeploy" });
     // The defender comes back as often as it falls, twelve seconds later.
     const r = red(g)[0];
     kill(r);
@@ -172,14 +195,24 @@ describe("attack and defend", () => {
     expect(strip).toContain("ANZAC · 23 REINFORCEMENTS");
     expect(strip.match(/class="padlock"/g)).toHaveLength(6);
     expect(reinforcementTally(g)).toBe("");
-    expect(offensiveBrief(gallipoliMap)).toContain("1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H)");
+    expect(offensiveBrief(gallipoliMap)).toContain(
+      "1: Table Top and Owen&#39;s Gully (A and B); 2: Quinn&#39;s Post and Lone Pine (C and D); 3: The Nek and Baby 700 (E and F); 4: Chunuk Bair and Scrubby Knoll (G and H)",
+    );
   });
 
   it("sends the bots only to the open phase's flags", () => {
-    const g = new Game(new TestCollision(gallipoliMap), true, 3600, 1915, undefined, { map: gallipoliMap, humanPlayerIds: [], ambientArtillery: false, zeroHour: false });
+    const g = new Game(new TestCollision(gallipoliMap), true, 3600, 1915, undefined, {
+      map: gallipoliMap,
+      humanPlayerIds: [],
+      ambientArtillery: false,
+      zeroHour: false,
+    });
     for (let i = 0; i < 60; i++) g.step(botCommand(g, g.players[0]));
     const bots = g.players.filter((p) => p.id !== 0 && p.hp > 0);
-    expect(bots.every((p) => objectiveOpen(g, p.objective)), JSON.stringify(bots.map((p) => p.objective))).toBe(true);
+    expect(
+      bots.every((p) => objectiveOpen(g, p.objective)),
+      JSON.stringify(bots.map((p) => p.objective)),
+    ).toBe(true);
     // Neither army brings a light machine gun; the slots go to riflemen.
     expect(g.players.some((p) => p.weapon === "machineGun" || p.loadout === "support")).toBe(false);
     expect(rosterRoles(50, false, true).filter((r) => r === "rifleman").length).toBeGreaterThan(25);
@@ -202,4 +235,3 @@ describe("attack and defend", () => {
     expect(modeChoice(gallipoliMap, "domination", new URLSearchParams("map=gallipoli&mode=domination"))).toContain('href="?map=gallipoli"');
   });
 });
-

@@ -62,14 +62,14 @@ function hipCone(p: Shooter) {
 }
 
 // How much ground speed (m/s) widens the hip cone.
-export const movementSpread = (speed: number) =>
-  Math.min(hipFireRules.maxMoving, hipFireRules.still + hipFireRules.perSpeed * speed);
+export const movementSpread = (speed: number) => Math.min(hipFireRules.maxMoving, hipFireRules.still + hipFireRules.perSpeed * speed);
 
 // Half-angle of the cone a shot fired now lands inside. `brace`: whether a
 // light machine gun is set down on its bipod (src/lmg-handling.ts lmgBrace).
 export function hipSpread(p: Shooter, tick: number, brace?: Brace) {
   const hip = 1 - Math.max(0, Math.min(1, aimBlend(p, tick)));
-  const speed = Math.hypot(p.vx, p.vz), moving = speed > hipFireRules.movingSpeed;
+  const speed = Math.hypot(p.vx, p.vz),
+    moving = speed > hipFireRules.movingSpeed;
   const cone = hipCone(p) * hip * movementSpread(speed) * (p.prone ? hipFireRules.prone : p.crouched ? hipFireRules.crouched : 1);
   if (p.weapon !== "machineGun") return cone;
   // The heavy gun never settles fully at the shoulder unless it rests on something.
@@ -81,11 +81,12 @@ export function hipSpread(p: Shooter, tick: number, brace?: Brace) {
 export function hipFireOffset(p: Shooter, tick: number, random: () => number, brace?: Brace) {
   const spread = hipSpread(p, tick, brace);
   if (spread <= 0) return { yaw: 0, pitch: 0 };
-  const angle = random() * Math.PI * 2, radius = Math.sqrt(random()) * spread;
+  const angle = random() * Math.PI * 2,
+    radius = Math.sqrt(random()) * spread;
   return { yaw: Math.cos(angle) * radius, pitch: Math.sin(angle) * radius };
 }
 
-export const maskedBotAim = (p: Pick<Soldier, "gasMask">) => maskBlocksAim(p) ? hipFireRules.maskedBotAim : 1;
+export const maskedBotAim = (p: Pick<Soldier, "gasMask">) => (maskBlocksAim(p) ? hipFireRules.maskedBotAim : 1);
 
 // Bots fire only once the sights are up, unless a mask means they never will be.
 export const botSightsReady = (p: Pick<Soldier, "gasMask" | "aimMotion" | "command">, tick: number) =>

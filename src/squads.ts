@@ -14,9 +14,7 @@ import { flagContains } from "./domination";
 import { objectiveOpen } from "./offensive";
 import { gasCost } from "./gas";
 import { maskedBotAim } from "./hip-fire";
-import type {
-  Game,
-} from "./simulation";
+import type { Game } from "./simulation";
 import { exposedAimHeight, rifleHeight, minThrowSpeed, grenadeGravity, grenadeSpeed, grenadeBlastRadius } from "./combat-rules";
 import type { Event, Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
@@ -47,8 +45,19 @@ export const squadRules = {
 
 // Individual behaviours, for audits that measure what each one contributes.
 export const squadFeatures = {
-  commander: true, overwatch: true, windows: true, grenades: true, suppression: true,
-  hearing: true, attention: true, threat: true, stacking: true, corners: true, danger: true, escape: true, cohesion: true,
+  commander: true,
+  overwatch: true,
+  windows: true,
+  grenades: true,
+  suppression: true,
+  hearing: true,
+  attention: true,
+  threat: true,
+  stacking: true,
+  corners: true,
+  danger: true,
+  escape: true,
+  cohesion: true,
 };
 
 export type CalloutLine = "moving" | "reloading" | "house";
@@ -96,8 +105,7 @@ export interface Tactics {
   assault: Record<Team, { flag: number; since: number } | null>;
 }
 
-const player = (g: Game, id: number) =>
-  g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id);
+const player = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
 
 export function createTactics(g: Game): Tactics | undefined {
   if (!g.bots || !g.botSettings.squads) return undefined;
@@ -148,16 +156,14 @@ export function squadOf(g: Game, p: Soldier): Squad | undefined {
   const i = t?.squadOf[p.id];
   return i === undefined ? undefined : t!.squads[i];
 }
-const living = (g: Game, s: Squad) =>
-  s.members.map((id) => player(g, id)!).filter((q) => q && q.hp > 0);
+const living = (g: Game, s: Squad) => s.members.map((id) => player(g, id)!).filter((q) => q && q.hp > 0);
 export function squadLeader(g: Game, s: Squad) {
   return living(g, s)[0];
 }
 
 // --- Danger map -----------------------------------------------------------
 const cellKey = (x: number, z: number) =>
-  (Math.floor(x / squadRules.dangerCell) + 2048) * 4096 +
-  (Math.floor(z / squadRules.dangerCell) + 2048);
+  (Math.floor(x / squadRules.dangerCell) + 2048) * 4096 + (Math.floor(z / squadRules.dangerCell) + 2048);
 export function dangerAt(g: Game, team: Team, x: number, z: number) {
   const cell = g.tactics?.danger[team].get(cellKey(x, z));
   return cell ? cell.v * Math.exp(-(g.tick - cell.t) / squadRules.dangerFadeTicks) : 0;
@@ -176,19 +182,15 @@ export function dangerCost(g: Game, team: Team) {
   // Gas is a danger every soldier can see, squad or not.
   const gas = gasCost(g);
   if (!squadFeatures.danger || !g.tactics?.danger[team].size) return gas;
-  const danger = (a: Vec, b: Vec) =>
-    dist(a, b) * squadRules.dangerWeight * dangerAt(g, team, (a.x + b.x) / 2, (a.z + b.z) / 2);
+  const danger = (a: Vec, b: Vec) => dist(a, b) * squadRules.dangerWeight * dangerAt(g, team, (a.x + b.x) / 2, (a.z + b.z) / 2);
   return gas ? (a: Vec, b: Vec) => danger(a, b) + gas(a, b) : danger;
 }
 
 // --- Buildings ------------------------------------------------------------
 export function kitBuildingAt(g: Game, at: Vec) {
-  return g.map.buildings?.find(
-    (b) => b.kit && Math.abs(at.x - b.x) < b.w / 2 && Math.abs(at.z - b.z) < b.d / 2,
-  );
+  return g.map.buildings?.find((b) => b.kit && Math.abs(at.x - b.x) < b.w / 2 && Math.abs(at.z - b.z) < b.d / 2);
 }
-export const buildingUnsafe = (g: Game, id: string | undefined) =>
-  !!id && (g.tactics?.unsafe[id] ?? 0) > g.tick;
+export const buildingUnsafe = (g: Game, id: string | undefined) => !!id && (g.tactics?.unsafe[id] ?? 0) > g.tick;
 
 type FallZone = { box: Box; fall: KitFall; zone: NonNullable<ReturnType<typeof kitCrushZone>> };
 const failingCache = new WeakMap<Game, { key: string; boxes: Box[]; zones: FallZone[] }>();
@@ -205,7 +207,8 @@ function failingPieces(g: Game) {
   const zones: FallZone[] = [];
   for (const box of boxes) {
     if (box.architecture?.part !== "wall") continue;
-    const fall = kitFall(g.map, box), zone = kitCrushZone(fall);
+    const fall = kitFall(g.map, box),
+      zone = kitCrushZone(fall);
     if (zone) zones.push({ box, fall, zone });
   }
   const entry = { key, boxes, zones };
@@ -264,8 +267,14 @@ export function advanceTactics(g: Game) {
     for (const team of ["blue", "red"] as const) {
       // Each side plans from its shared picture (src/hive-command.ts).
       // Capture the flag keeps the older plan: its raids are not flags to hold.
-      const hive = squadFeatures.commander && g.scoring !== "ctf" &&
-        commandHive(g, team, t.squads.filter((s) => s.team === team && s.commanded));
+      const hive =
+        squadFeatures.commander &&
+        g.scoring !== "ctf" &&
+        commandHive(
+          g,
+          team,
+          t.squads.filter((s) => s.team === team && s.commanded),
+        );
       if (hive) t.assault[team] = null;
       else commandTeam(g, team);
     }
@@ -275,8 +284,7 @@ export function advanceTactics(g: Game) {
   }
 }
 
-const fresh = (g: Game, c: { tick: number } | null | undefined, ticks: number) =>
-  !!c && g.tick - c.tick < ticks;
+const fresh = (g: Game, c: { tick: number } | null | undefined, ticks: number) => !!c && g.tick - c.tick < ticks;
 
 function setContact(g: Game, s: Squad, at: V3, enemy: number) {
   const building = kitBuildingAt(g, at)?.id ?? null;
@@ -328,12 +336,13 @@ function commandTeam(g: Game, team: Team) {
     .filter((s) => s.team === team && s.contact && fresh(g, s.contact, g.settingsOf(team).squadMemoryTicks))
     .map((s) => s.contact!);
   // Attack and defend: only the open phase's flags are worth sending anyone to.
-  const flags = g.sectors.map((s, i) => {
-    const owned = s.owner === team;
-    const threatened =
-      owned && (s.contested || Math.abs(s.control) < 0.97 || contacts.some((c) => dist(c, s) < 25));
-    return { s, i, owned, threatened };
-  }).filter((f) => objectiveOpen(g, f.i));
+  const flags = g.sectors
+    .map((s, i) => {
+      const owned = s.owner === team;
+      const threatened = owned && (s.contested || Math.abs(s.control) < 0.97 || contacts.some((c) => dist(c, s) < 25));
+      return { s, i, owned, threatened };
+    })
+    .filter((f) => objectiveOpen(g, f.i));
   if (!flags.length) return;
   const assigned = g.sectors.map(() => 0);
   const centre = (s: Squad) => {
@@ -352,9 +361,7 @@ function commandTeam(g: Game, team: Team) {
   const reserve = squads.length >= 4 && owned.length ? squads[squads.length - 1] : undefined;
   if (reserve) {
     const at = centre(reserve);
-    const hold = owned.sort(
-      (a, b) => Number(b.threatened) - Number(a.threatened) || dist(at, a.s) - dist(at, b.s),
-    )[0];
+    const hold = owned.sort((a, b) => Number(b.threatened) - Number(a.threatened) || dist(at, a.s) - dist(at, b.s))[0];
     reserve.reserve = true;
     reserve.objective = hold.i;
     assigned[hold.i]++;
@@ -441,16 +448,14 @@ const moving = (q: Soldier) => Math.hypot(q.vx, q.vz) > 5.5;
 export function audible(g: Game, p: Soldier, q: Soldier) {
   if (!squadFeatures.hearing) return false;
   const d = Math.hypot(q.x - p.x, q.z - p.z);
-  const lastShot = q.mountedGun === undefined ? q.lastShotAt : g.emplacements.get(q.mountedGun)?.lastShotAt ?? q.lastShotAt;
-  return (
-    (d < g.settingsOf(p.team).hearingRange && (moving(q) || q.reloadAt > 0)) ||
-    (g.tick - lastShot < 20 && d < 40)
-  );
+  const lastShot = q.mountedGun === undefined ? q.lastShotAt : (g.emplacements.get(q.mountedGun)?.lastShotAt ?? q.lastShotAt);
+  return (d < g.settingsOf(p.team).hearingRange && (moving(q) || q.reloadAt > 0)) || (g.tick - lastShot < 20 && d < 40);
 }
 export function listen(g: Game, p: Soldier) {
   const t = g.tactics;
   if (!t) return;
-  let best: Soldier | undefined, nearest = Infinity;
+  let best: Soldier | undefined,
+    nearest = Infinity;
   for (const q of g.players) {
     if (q.team === p.team || q.hp <= 0) continue;
     const d = dist(p, q);
@@ -474,9 +479,7 @@ export function heard(g: Game, p: Soldier) {
 export function threatScore(g: Game, p: Soldier, q: Soldier) {
   const d = dist(p, q);
   if (!squadFeatures.threat) return d;
-  const aiming =
-    q.command.aim &&
-    Math.abs(angleDelta(q.yaw, Math.atan2(p.x - q.x, q.z - p.z))) < 0.12;
+  const aiming = q.command.aim && Math.abs(angleDelta(q.yaw, Math.atan2(p.x - q.x, q.z - p.z))) < 0.12;
   const onFlag = g.sectors.some((s) => s.owner === p.team && flagContains(g, q, s));
   return d - (aiming ? 15 : 0) - (q.weapon === "machineGun" || q.mountedGun !== undefined ? 8 : 0) - (onFlag ? 10 : 0);
 }
@@ -486,7 +489,8 @@ const yawTo = (from: Vec, to: Vec) => Math.atan2(to.x - from.x, from.z - to.z);
 
 // Sprint off along the first of these directions that is clear.
 function flee(g: Game, p: Soldier, options: { x: number; z: number }[], primary: { x: number; z: number }): Command {
-  const way = options.find((d) => walkSegment(p, { x: p.x + d.x * 1.5, z: p.z + d.z * 1.5, ...(p.y > 0.5 ? { y: p.y } : {}) }, g.map)) ?? primary;
+  const way =
+    options.find((d) => walkSegment(p, { x: p.x + d.x * 1.5, z: p.z + d.z * 1.5, ...(p.y > 0.5 ? { y: p.y } : {}) }, g.map)) ?? primary;
   const c = idle();
   c.x = way.x;
   c.z = way.z;
@@ -505,11 +509,7 @@ export function collapseEscape(g: Game, p: Soldier): Command | null {
   if (!g.tactics || !squadFeatures.escape || p.mantle || p.fall) return null;
   for (const b of failingBoxes(g)) {
     const base = b.baseY ?? 0;
-    const near =
-      Math.abs(p.x - b.x) < b.w / 2 + 0.6 &&
-      Math.abs(p.z - b.z) < b.d / 2 + 0.6 &&
-      base + b.h > p.y - 0.3 &&
-      base < p.y + 6;
+    const near = Math.abs(p.x - b.x) < b.w / 2 + 0.6 && Math.abs(p.z - b.z) < b.d / 2 + 0.6 && base + b.h > p.y - 0.3 && base < p.y + 6;
     if (!near) continue;
     // Off the nearest edge of the piece, or straight away from a wall.
     const ox = (p.x - b.x) / Math.max(0.1, b.w / 2),
@@ -562,10 +562,7 @@ export function stackAtDoor(g: Game, p: Soldier, c: Command) {
   if (!s || !plan || !contact?.building || !squadFeatures.stacking) return false;
   const building = kitBuildingAt(g, plan.goal);
   if (!building || building.id !== contact.building || kitBuildingAt(g, p)?.id === building.id) return false;
-  const door = building.kit!.entrances.reduce<Vec | undefined>(
-    (a, b) => (!a || dist(p, b) < dist(p, a) ? b : a),
-    undefined,
-  );
+  const door = building.kit!.entrances.reduce<Vec | undefined>((a, b) => (!a || dist(p, b) < dist(p, a) ? b : a), undefined);
   if (!door || dist(p, door) > 3.5) return false;
   if (!s.breach || s.breach.building !== building.id || g.tick - s.breach.until > 300)
     s.breach = { building: building.id, until: g.tick + squadRules.stackTicks };
@@ -582,9 +579,7 @@ export function stackAtDoor(g: Game, p: Soldier, c: Command) {
 export function checkCorners(g: Game, p: Soldier, c: Command) {
   const building = squadFeatures.corners ? kitBuildingAt(g, p) : undefined;
   if (!building || Math.hypot(c.x, c.z) < 0.1) return false;
-  const doorway = building.kit!.doorways.some(
-    (d) => Math.abs((d.y ?? 0) - p.y) < 1 && Math.hypot(d.x - p.x, d.z - p.z) < 1.4,
-  );
+  const doorway = building.kit!.doorways.some((d) => Math.abs((d.y ?? 0) - p.y) < 1 && Math.hypot(d.x - p.x, d.z - p.z) < 1.4);
   if (!doorway) return false;
   c.yaw = turnToward(p.yaw, Math.atan2(c.x, -c.z) + Math.sin((g.tick + p.id * 13) * 0.22) * 0.9, 0.12);
   p.mode = "Clearing";
@@ -603,8 +598,7 @@ export function suppressiveFire(g: Game, p: Soldier, c: Command) {
     const contact = squadContact(g, p);
     if (contact && g.tick - contact.tick < 90) point = contact;
     else if (p.awareness.observed && own !== null && own < 90) point = p.awareness.observed;
-  } else if (p.id % 3 === 0 && p.awareness.observed && own !== null && own >= 10 && own < 60)
-    point = p.awareness.observed;
+  } else if (p.id % 3 === 0 && p.awareness.observed && own !== null && own >= 10 && own < 60) point = p.awareness.observed;
   if (!point) return false;
   const d = dist(p, point);
   if (d < 6 || d > 45) return false;

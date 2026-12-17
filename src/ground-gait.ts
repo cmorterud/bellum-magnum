@@ -53,22 +53,23 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 // `y` is the soldier's root height, `flood` the Ypres flood level when it rains.
 export function groundGait(map: MapDefinition, at: Vec & { y: number }, flood?: number): GroundGait {
-  const { x, z } = at, ground = groundHeight(x, z, map);
+  const { x, z } = at,
+    ground = groundHeight(x, z, map);
   // Up on a fire step, a floor or a duckboard the ground under the root is
   // not the terrain: no water, no mud.
   const raised = at.y > ground + 0.12;
-  let depth = 0, mud = 0, drag = 0;
+  let depth = 0,
+    mud = 0,
+    drag = 0;
   if (map.fort && inFortRect(at, map.fort.water)) depth = Math.max(depth, map.fort.waterHeight - at.y);
   if (!raised && map.terrain) {
     if (flood !== undefined) {
       depth = Math.max(depth, waterDepth(at, map, flood));
       // Mud alone is weatherRules.mudPace; anything slower is the water.
       drag = clamp((weatherRules.mudPace - rainPace(at, map, flood)) / (weatherRules.mudPace - weatherRules.deepWade), 0, 1);
-    }
-    else
+    } else
       for (const pond of craterPonds(map))
-        if (Math.abs(x - pond.x) < pond.radius + 2 && Math.abs(z - pond.z) < pond.radius + 2)
-          depth = Math.max(depth, pond.y - ground);
+        if (Math.abs(x - pond.x) < pond.radius + 2 && Math.abs(z - pond.z) < pond.radius + 2) depth = Math.max(depth, pond.y - ground);
     if (map.coast) depth = Math.max(depth, coastalRules.seaLevel - ground);
     if (map.streams) {
       const water = streamWater(x, z, map);
@@ -76,18 +77,27 @@ export function groundGait(map: MapDefinition, at: Vec & { y: number }, flood?: 
     }
     const boards = ground < 0.08 && onDuckboard(at, map);
     if (!boards)
-      mud = flood !== undefined ? 0.6 + 0.4 * flood
-        : trenchGround(map) ? trenchChurn(map, x, z) * 0.7
-        : map.noMansLand ? fieldChurn(map, x, z) * 0.7 : 0;
+      mud =
+        flood !== undefined
+          ? 0.6 + 0.4 * flood
+          : trenchGround(map)
+            ? trenchChurn(map, x, z) * 0.7
+            : map.noMansLand
+              ? fieldChurn(map, x, z) * 0.7
+              : 0;
   }
   // The gentler of the two one-sided differences on each axis, so a trench
   // wall or a bank beside a soldier on a level floor doesn't read as a hill.
-  const d = 0.5, grade = (ahead: number, behind: number) => {
-    const f = (ahead - ground) / d, r = (ground - behind) / d;
-    return Math.sign(f) !== Math.sign(r) ? 0 : Math.abs(f) < Math.abs(r) ? f : r;
-  };
+  const d = 0.5,
+    grade = (ahead: number, behind: number) => {
+      const f = (ahead - ground) / d,
+        r = (ground - behind) / d;
+      return Math.sign(f) !== Math.sign(r) ? 0 : Math.abs(f) < Math.abs(r) ? f : r;
+    };
   return {
-    depth: Math.max(0, depth), mud: clamp(mud, 0, 1), drag,
+    depth: Math.max(0, depth),
+    mud: clamp(mud, 0, 1),
+    drag,
     gx: grade(groundHeight(x + d, z, map), groundHeight(x - d, z, map)),
     gz: grade(groundHeight(x, z + d, map), groundHeight(x, z - d, map)),
   };
@@ -101,7 +111,8 @@ export function gaitShape(ground: GroundGait, dirX: number, dirZ: number, yaw: n
   const wade = Math.max(ground.drag, clamp((ground.depth - r.splash) / (r.wadeDepth - r.splash), 0, 1));
   const travel = clamp(ground.gx * dirX + ground.gz * dirZ, -r.maxGrade, r.maxGrade) / r.maxGrade;
   const ahead = clamp(ground.gx * Math.sin(yaw) - ground.gz * Math.cos(yaw), -r.maxGrade, r.maxGrade) / r.maxGrade;
-  const uphill = Math.max(0, travel), downhill = Math.max(0, -travel);
+  const uphill = Math.max(0, travel),
+    downhill = Math.max(0, -travel);
   // Lean into the hill in front of the chest, back off one falling away.
   const lean = ahead >= 0 ? -r.uphillLean * ahead : r.downhillLean * -ahead;
   const cadence = (1 - (1 - r.wadeCadence) * wade) * (1 + r.downhillCadence * downhill + r.uphillCadence * uphill);

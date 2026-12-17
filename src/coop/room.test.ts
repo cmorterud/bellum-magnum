@@ -11,7 +11,20 @@ import { idle } from "../command";
 import { reloadMotion, throwBody } from "../soldier-presentation";
 import { weaponAim } from "../recoil";
 import { applyCoopDestruction, applyCoopSnapshot } from "./client";
-import { coopIdleKickMs, coopIdleWarnMs, coopSeats, rallyCooldownTicks, rallyVisibleTicks, readChange, readClientMessage, saluteCooldownTicks, seatSide, coopSetup, wireChange, wireEvents } from "./protocol";
+import {
+  coopIdleKickMs,
+  coopIdleWarnMs,
+  coopSeats,
+  rallyCooldownTicks,
+  rallyVisibleTicks,
+  readChange,
+  readClientMessage,
+  saluteCooldownTicks,
+  seatSide,
+  coopSetup,
+  wireChange,
+  wireEvents,
+} from "./protocol";
 import { CoopRoom } from "./room";
 import { beckonDurationTicks, coopGesture, saluteDurationTicks } from "./salute";
 
@@ -24,7 +37,8 @@ function testRoom() {
 it("acknowledges independent seat inputs and clears stale movement without ejecting a player", () => {
   const room = testRoom();
   const [first, second] = room.game.players;
-  const firstStart = first.x, secondStart = second.x;
+  const firstStart = first.x,
+    secondStart = second.x;
   room.input(0, { type: "input", sequence: 1, command: { ...idle(), x: -1 } }, 0);
   room.input(1, { type: "input", sequence: 3, command: { ...idle(), x: 1, yaw: 1, fire: true } }, 0);
   room.input(1, { type: "input", sequence: 2, command: idle() }, 0);
@@ -33,7 +47,7 @@ it("acknowledges independent seat inputs and clears stale movement without eject
   expect(second.x).toBeGreaterThan(secondStart);
   expect(second.loadout).toBe("marksman");
   expect([room.ack(0), room.ack(1)]).toEqual([1, 3]);
-  expect(room.takeEvents().some(e => e.type === "fire" && e.actor === 1)).toBe(true);
+  expect(room.takeEvents().some((e) => e.type === "fire" && e.actor === 1)).toBe(true);
   room.step(533);
   expect(second.command).toMatchObject({ x: 0, fire: false, yaw: 1 });
   room.input(1, { type: "input", sequence: 4, command: { ...idle(), x: -1 } }, 540);
@@ -73,7 +87,7 @@ it("seats third and fourth players in bots' places mid-round and hands an empty 
   room.step(133);
   expect(room.ack(1)).toBe(1);
   expect(room.game.players[1].command.x).toBe(-1);
-  expect(room.game.players.slice(0, 4).every(p => p.team === "blue")).toBe(true);
+  expect(room.game.players.slice(0, 4).every((p) => p.team === "blue")).toBe(true);
 });
 
 it("tells an idle player from one who moves, looks, presses or calls", () => {
@@ -100,25 +114,26 @@ it("tells an idle player from one who moves, looks, presses or calls", () => {
 
 it("replicates destructible cover and its collision from the round's history", () => {
   const room = testRoom();
-  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats });
+  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: coopSeats });
   client.localPlayerId = 1;
   const coverId = "fort-cistern-barricade";
-  const box = room.game.map.boxes.find(b => b.id === coverId)!;
-  const from = { x: box.x, y: .5, z: box.z - .6 };
-  const to = { x: box.x, y: .5, z: box.z + .6 };
+  const box = room.game.map.boxes.find((b) => b.id === coverId)!;
+  const from = { x: box.x, y: 0.5, z: box.z - 0.6 };
+  const to = { x: box.x, y: 0.5, z: box.z + 0.6 };
   expect(client.collision.ray(from, to)).toBeLessThan(1);
   // Blasts set off outside a tick: the room keeps the changes a tick emits.
   for (let i = 0; i < 3; i++) room.game.explode({ ...from, y: 1 }, 0, "blue", grenadeExplosionProfile);
-  room.history.push(...room.game.events.flatMap(e => e.type === "destruction" ? [e.change] : []));
-  const { state, local, history } = JSON.parse(JSON.stringify({ state: room.snapshot(), local: room.localSnapshot(1), history: room.history }));
+  room.history.push(...room.game.events.flatMap((e) => (e.type === "destruction" ? [e.change] : [])));
+  const { state, local, history } = JSON.parse(
+    JSON.stringify({ state: room.snapshot(), local: room.localSnapshot(1), history: room.history }),
+  );
   applyCoopSnapshot(client, state, local);
   expect(applyCoopDestruction(client, history.slice(1))).toBe(false);
   expect(applyCoopDestruction(client, history)).toBe(true);
   expect(client.localPlayer.id).toBe(1);
   expect(client.map.destruction!.revision).toBe(state.world);
   expect(client.map.destruction!.objects[coverId].stage).toBe(2);
-  expect(client.map.boxes.map(b => [b.id, b.h])).toEqual(room.game.map.boxes.map(b => [b.id, b.h]));
+  expect(client.map.boxes.map((b) => [b.id, b.h])).toEqual(room.game.map.boxes.map((b) => [b.id, b.h]));
   expect(client.collision.ray(from, to)).toBe(1);
 });
 
@@ -126,13 +141,12 @@ it("sends only the owning seat's detail and restores remote poses after skipped 
   const room = testRoom();
   const [host, guest, bot] = room.game.players;
   expect(host.inventory?.primary.id).not.toBe(guest.inventory?.primary.id);
-  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats });
+  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: coopSeats });
   client.localPlayerId = 1;
   room.game.tick = 20;
-  Object.assign(host, { reloadAt: 38, recoilPitch: .01, recoilYaw: .006, kills: 2 });
+  Object.assign(host, { reloadAt: 38, recoilPitch: 0.01, recoilYaw: 0.006, kills: 2 });
   Object.assign(bot, { throwUntil: 30, command: { ...idle(), sprint: true } });
-  Object.assign(guest, { vx: .64624137, staggerUntil: 28, command: { ...idle(), x: .6, firstPerson: true } });
+  Object.assign(guest, { vx: 0.64624137, staggerUntil: 28, command: { ...idle(), x: 0.6, firstPerson: true } });
   const apply = () => {
     const { state, local } = JSON.parse(JSON.stringify({ state: room.snapshot(), local: room.localSnapshot(1) }));
     applyCoopSnapshot(client, state, local);
@@ -163,14 +177,22 @@ it("keeps sampled Fort Vaux packets under a 12.5 KB average per seat", () => {
   const bytes = coopSeats.map(() => 0);
   let samples = 0;
   for (let tick = 1; tick <= 900; tick++) {
-    room.step(tick * 1000 / 30);
+    room.step((tick * 1000) / 30);
     if (!room.updateDue()) continue;
-    const state = room.snapshot(), events = room.takeEvents();
+    const state = room.snapshot(),
+      events = room.takeEvents();
     for (const seat of coopSeats) {
-      bytes[seat] += encoder.encode(JSON.stringify({
-        type: "state", round: 1, state, local: room.localSnapshot(seat),
-        events, connected: coopSeats.map(() => true), ack: room.ack(seat),
-      })).length;
+      bytes[seat] += encoder.encode(
+        JSON.stringify({
+          type: "state",
+          round: 1,
+          state,
+          local: room.localSnapshot(seat),
+          events,
+          connected: coopSeats.map(() => true),
+          ack: room.ack(seat),
+        }),
+      ).length;
     }
     samples++;
   }
@@ -204,7 +226,7 @@ it("lets either seat answer a salute and enforces cooldown per seat", () => {
   signal(1, 1);
   signal(0, 2);
   expect(room.snapshot().salutes).toEqual([0, 1, -saluteCooldownTicks, -saluteCooldownTicks]);
-  expect(room.takeEvents().some(event => event.type === "whistle")).toBe(false);
+  expect(room.takeEvents().some((event) => event.type === "whistle")).toBe(false);
   while (room.game.tick < saluteCooldownTicks) room.step(0);
   signal(0, 3);
   expect(room.snapshot().salutes).toEqual([saluteCooldownTicks, 1, -saluteCooldownTicks, -saluteCooldownTicks]);
@@ -242,14 +264,15 @@ it("pins On me to each caller, expires the marker, and preserves movement and fi
 });
 
 it("sweeps an idle caller's hand in and cancels the gesture when they aim", () => {
-  const room = testRoom(), [host] = room.game.players;
+  const room = testRoom(),
+    [host] = room.game.players;
   room.input(0, { type: "input", sequence: 1, command: idle(), rally: true }, 0);
   room.step(0);
   const point = room.snapshot().rallies[0]!;
   expect(point.beckon).toBe(true);
   const reaching = coopGesture(host, 5, undefined, point);
   expect(reaching).toMatchObject({ kind: "beckon", lift: 1 });
-  expect(reaching?.kind === "beckon" && reaching.sweep).toBeLessThan(.1);
+  expect(reaching?.kind === "beckon" && reaching.sweep).toBeLessThan(0.1);
   expect(coopGesture(host, 13, undefined, point)).toMatchObject({ kind: "beckon", sweep: 1 });
   expect(coopGesture(host, beckonDurationTicks, undefined, point)).toBeUndefined();
 
@@ -265,7 +288,9 @@ it("sweeps an idle caller's hand in and cancels the gesture when they aim", () =
 it("lowers the saluting player's weapon while movement and the teammate's fire continue", () => {
   const room = testRoom();
   const [host, guest] = room.game.players;
-  const startX = host.x, hostAmmo = host.ammo, guestAmmo = guest.ammo;
+  const startX = host.x,
+    hostAmmo = host.ammo,
+    guestAmmo = guest.ammo;
   const fire = { ...idle(), x: -1, aim: true, fire: true };
   room.input(1, { type: "input", sequence: 1, command: { ...idle(), fire: true } }, 0);
   for (let tick = 0; tick < saluteDurationTicks; tick++) {
@@ -299,10 +324,17 @@ it("rejects malformed moves and keeps actor IDs and bot actions out of the wire 
   const command = { ...idle(), x: 1, throwSpeed: 100, mortarRange: 80 };
   const valid = { type: "input", round: 1, sequence: 2, seat: 1, command };
   expect(readClientMessage(JSON.stringify(valid))).toEqual({
-    type: "input", round: 1, sequence: 2, command: { ...idle(), x: 1 },
+    type: "input",
+    round: 1,
+    sequence: 2,
+    command: { ...idle(), x: 1 },
   });
   expect(readClientMessage(JSON.stringify({ ...valid, rally: true, at: { x: 9, y: 9, z: 9 } }))).toEqual({
-    type: "input", round: 1, sequence: 2, command: { ...idle(), x: 1 }, rally: true,
+    type: "input",
+    round: 1,
+    sequence: 2,
+    command: { ...idle(), x: 1 },
+    rally: true,
   });
   expect(readClientMessage(JSON.stringify({ ...valid, command: { ...command, x: 100 } }))).toBeUndefined();
   expect(readClientMessage(JSON.stringify({ ...valid, command: { ...command, fire: 1 } }))).toBeUndefined();
@@ -311,32 +343,65 @@ it("rejects malformed moves and keeps actor IDs and bot actions out of the wire 
 });
 
 it("passes the tactical map's calls, the gas mask, tank driving and a kit change, and rejects bad ones", () => {
-  const command = { ...idle(), artillery: { x: 12.5, z: -4, area: true }, flare: { x: 1, z: 2 }, gasStrike: { x: -3, z: 9 },
-    gasMask: true, drive: { throttle: 1, turn: -.5 }, loadout: "antiTank" };
+  const command = {
+    ...idle(),
+    artillery: { x: 12.5, z: -4, area: true },
+    flare: { x: 1, z: 2 },
+    gasStrike: { x: -3, z: 9 },
+    gasMask: true,
+    drive: { throttle: 1, turn: -0.5 },
+    loadout: "antiTank",
+  };
   const valid = { type: "input", round: 1, sequence: 2, command };
   expect(readClientMessage(JSON.stringify(valid))).toEqual({ type: "input", round: 1, sequence: 2, command: { ...idle(), ...command } });
-  for (const bad of [{ artillery: { x: "1", z: 0 } }, { flare: { x: 1e6, z: 0 } }, { gasMask: 1 },
-    { drive: { throttle: 3, turn: 0 } }, { drive: null }])
+  for (const bad of [
+    { artillery: { x: "1", z: 0 } },
+    { flare: { x: 1e6, z: 0 } },
+    { gasMask: 1 },
+    { drive: { throttle: 3, turn: 0 } },
+    { drive: null },
+  ])
     expect(readClientMessage(JSON.stringify({ ...valid, command: { ...command, ...bad } }))).toBeUndefined();
   expect(readClientMessage(JSON.stringify({ ...valid, command: { ...command, loadout: "general" } }))?.type).toBe("input");
 });
 
 it("puts both seats on the side the room's first player picked, on the server and both screens", () => {
-  expect((readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman",
-    setup: { map: "trenches", side: "red" } })) as { setup: unknown }).setup).toMatchObject({ map: "trenches", side: "red" });
-  expect((readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman",
-    setup: { map: "trenches", side: "green" } })) as { setup: unknown }).setup).toMatchObject({ side: "blue" });
-  const room = new CoopRoom(["rifleman", "marksman"], 480, { map: "fort-vaux", tanks: false, rain: false, side: "red", difficulty: "regular", mode: "map" });
+  expect(
+    (
+      readClientMessage(
+        JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman", setup: { map: "trenches", side: "red" } }),
+      ) as { setup: unknown }
+    ).setup,
+  ).toMatchObject({ map: "trenches", side: "red" });
+  expect(
+    (
+      readClientMessage(
+        JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman", setup: { map: "trenches", side: "green" } }),
+      ) as { setup: unknown }
+    ).setup,
+  ).toMatchObject({ side: "blue" });
+  const room = new CoopRoom(["rifleman", "marksman"], 480, {
+    map: "fort-vaux",
+    tanks: false,
+    rain: false,
+    side: "red",
+    difficulty: "regular",
+    mode: "map",
+  });
   const [host, guest] = room.game.players;
   expect([host.team, guest.team]).toEqual(["red", "red"]);
   expect([host.faction, guest.faction]).toEqual(["german", "german"]);
   const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
-  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, {
+    map: fortVauxMap,
+    humanPlayerIds: coopSeats,
+    teamSize: state.teamSize,
+    humanTeam: state.setup.side,
+  });
   client.localPlayerId = 1;
   applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(1))));
   expect(client.localPlayer.team).toBe("red");
-  expect(client.players.map(p => p.team)).toEqual(room.game.players.map(p => p.team));
+  expect(client.players.map((p) => p.team)).toEqual(room.game.players.map((p) => p.team));
 });
 
 it("accepts a kit or a ready cancellation for a specific finished round", () => {
@@ -351,7 +416,8 @@ it("accepts a kit or a ready cancellation for a specific finished round", () => 
 it("drains an input backlog left by a lag spike without losing presses", () => {
   const room = testRoom();
   const host = room.game.players[0];
-  let now = 0, sequence = 0;
+  let now = 0,
+    sequence = 0;
   const send = (command = idle()) => room.input(0, { type: "input", sequence: ++sequence, command }, now);
   // A 200 ms stall, then six inputs land together; one of them is a click.
   for (let i = 0; i < 6; i++) send(i === 1 ? { ...idle(), fire: true } : { ...idle(), x: 1 });
@@ -361,7 +427,7 @@ it("drains an input backlog left by a lag spike without losing presses", () => {
     now += 33;
     send({ ...idle(), x: 1 });
     room.step(now);
-    fired ||= room.takeEvents().some(e => e.type === "fire" && e.actor === 0);
+    fired ||= room.takeEvents().some((e) => e.type === "fire" && e.actor === 0);
     backlog.push(room.backlog(0));
   }
   expect(fired).toBe(true);
@@ -374,7 +440,8 @@ it("drains an input backlog left by a lag spike without losing presses", () => {
 it("folds away a standing backlog of inputs but leaves a jitter cushion alone", () => {
   const steady = (bunchEvery: number) => {
     const room = testRoom();
-    let now = 0, sequence = 0;
+    let now = 0,
+      sequence = 0;
     const send = () => room.input(0, { type: "input", sequence: ++sequence, command: { ...idle(), x: 1 } }, now);
     // One input already waiting, then one a tick: a tick of delay on every
     // input that never drains by itself.
@@ -383,14 +450,23 @@ it("folds away a standing backlog of inputs but leaves a jitter cushion alone", 
     for (let tick = 0; tick < 60; tick++) {
       now += 33;
       // A jittery page: now and then an input is late and lands with the next.
-      if (bunchEvery && tick % bunchEvery === 0) { /* held back */ } else { send(); if (bunchEvery && tick % bunchEvery === 1) send(); }
+      if (bunchEvery && tick % bunchEvery === 0) {
+        /* held back */
+      } else {
+        send();
+        if (bunchEvery && tick % bunchEvery === 1) send();
+      }
       room.step(now);
       backlog.push(room.backlog(0));
     }
     return backlog;
   };
   // Standing: drained within a second, so each input is taken the tick it lands.
-  expect(steady(0).slice(-15).every(depth => depth === 0)).toBe(true);
+  expect(
+    steady(0)
+      .slice(-15)
+      .every((depth) => depth === 0),
+  ).toBe(true);
   // A late input now and then empties the queue on its own; the cushion stays.
   expect(Math.max(...steady(7).slice(-30))).toBeGreaterThanOrEqual(1);
 });
@@ -408,7 +484,12 @@ it("keeps a big co-op battle's server ticks short: bounded route rebuilds", asyn
   const { loadCoopMap } = await import("./maps");
   const { coopSetup, coopMaxTeamSize } = await import("./protocol");
   const { coopNavigationChecks, coopNavigationSteps } = await import("./room");
-  const spring = new CoopRoom(["rifleman", "rifleman"], 480, coopSetup("spring-offensive", true, false), await loadCoopMap("spring-offensive"));
+  const spring = new CoopRoom(
+    ["rifleman", "rifleman"],
+    480,
+    coopSetup("spring-offensive", true, false),
+    await loadCoopMap("spring-offensive"),
+  );
   expect(spring.game.teamSize).toBe(coopMaxTeamSize);
   expect([spring.game.navigationChecks, spring.game.navigationSteps]).toEqual([coopNavigationChecks, coopNavigationSteps]);
 });
@@ -416,21 +497,20 @@ it("keeps a big co-op battle's server ticks short: bounded route rebuilds", asyn
 it("sends a crater's dug ground as compact runs that replay to the same cuts", () => {
   const setup = coopSetup("trenches", false, false);
   const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, trenchMap);
-  const client = new Game(new TestCollision(trenchMap), true, 14400, 12345, undefined,
-    { map: trenchMap, humanPlayerIds: coopSeats });
+  const client = new Game(new TestCollision(trenchMap), true, 14400, 12345, undefined, { map: trenchMap, humanPlayerIds: coopSeats });
   // Shells on the open ground of the spawn line, behind the reserve trench the soldiers deploy into.
   for (const p of room.game.players.slice(2, 12)) {
     const x = trenchMap.spawn[p.team].x;
     room.game.explode({ x, y: groundHeight(x, p.z, trenchMap), z: p.z }, 0, "blue", artilleryExplosionProfile);
   }
-  const changes = room.game.events.flatMap(e => e.type === "destruction" ? [e.change] : []);
-  const dug = changes.find(c => c.terrain.length > 4)!;
+  const changes = room.game.events.flatMap((e) => (e.type === "destruction" ? [e.change] : []));
+  const dug = changes.find((c) => c.terrain.length > 4)!;
   expect(dug).toBeDefined();
   const wire = JSON.stringify(wireEvents(room.game.events));
   expect(wire.length).toBeLessThan(JSON.stringify(room.game.events).length / 3);
-  const back = (JSON.parse(wire) as Event[]).flatMap(e => e.type === "destruction" ? [readChange(e.change)] : []);
-  const read = back.find(c => c.revision === dug.revision)!;
-  expect(read.terrain.map(t => t.key)).toEqual(dug.terrain.map(t => t.key));
+  const back = (JSON.parse(wire) as Event[]).flatMap((e) => (e.type === "destruction" ? [readChange(e.change)] : []));
+  const read = back.find((c) => c.revision === dug.revision)!;
+  expect(read.terrain.map((t) => t.key)).toEqual(dug.terrain.map((t) => t.key));
   for (const [i, t] of read.terrain.entries()) expect(t.depth).toBeCloseTo(dug.terrain[i].depth, 6);
   expect(applyCoopDestruction(client, back)).toBe(true);
   for (const { key, depth } of dug.terrain) expect(client.map.destruction!.cuts[key]).toBeCloseTo(depth, 6);
@@ -443,7 +523,8 @@ it("sends a crater's dug ground as compact runs that replay to the same cuts", (
 
 it("holds a round for the match intro and tells every player when it ends", () => {
   const room = new CoopRoom(["rifleman", "marksman"], 480, undefined, undefined, 60);
-  const [first] = room.game.players, start = first.x;
+  const [first] = room.game.players,
+    start = first.x;
   room.input(0, { type: "input", sequence: 1, command: { ...idle(), x: -1, yaw: 0.5 } }, 0);
   room.step(33);
   expect(first.x).toBe(start);
@@ -478,16 +559,18 @@ it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the 
   // The valley plays capture the flag in co-op too.
   expect(room.game.ctf?.flags.length).toBeGreaterThan(0);
   room.game.commandOverride = () => idle();
-  let now = 0, sequence = 0;
+  let now = 0,
+    sequence = 0;
   const send = (command: ReturnType<typeof idle>) => {
     room.input(0, { type: "input", sequence: ++sequence, command }, now);
     now += 33;
     room.step(now);
   };
   for (let i = 0; i < 10 && !room.game.sidecars.list.length; i++) send(idle());
-  const bike = room.game.sidecars.list.find(b => b.team === room.game.players[0].team)!;
+  const bike = room.game.sidecars.list.find((b) => b.team === room.game.players[0].team)!;
   expect(bike).toBeDefined();
-  const rider = room.game.players[0], seat = seatAt(bike, "driver");
+  const rider = room.game.players[0],
+    seat = seatAt(bike, "driver");
   Object.assign(rider, { x: seat.x + 0.6, z: seat.z, y: seat.y });
   send({ ...idle(), interact: true });
   send(idle());
@@ -497,11 +580,15 @@ it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the 
   for (let i = 0; i < 45; i++) send({ ...idle(), drive: { throttle: 1, turn: 0 } });
   expect(Math.hypot(bike.x - start.x, bike.z - start.z)).toBeGreaterThan(3);
   const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
-  const client = new Game(new TestCollision(map), true, 14400, 12345, undefined,
-    { map, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+  const client = new Game(new TestCollision(map), true, 14400, 12345, undefined, {
+    map,
+    humanPlayerIds: coopSeats,
+    teamSize: state.teamSize,
+    humanTeam: state.setup.side,
+  });
   client.localPlayerId = 0;
   applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(0))));
-  const seen = client.sidecars.list.find(b => b.id === bike.id)!;
+  const seen = client.sidecars.list.find((b) => b.id === bike.id)!;
   expect(seen.seats.driver).toBe(rider.id);
   expect(seen.x).toBeCloseTo(bike.x, 5);
   expect(client.localPlayer.sidecar).toBe(bike.id);
@@ -511,22 +598,35 @@ it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the 
 it("splits a squad between the two sides: Players 2 and 4 fight the leader, every side still full", () => {
   const setup = coopSetup("fort-vaux", false, false, "blue", "regular", "map", true);
   expect(setup.versus).toBe(true);
-  expect(readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman",
-    setup: { map: "trenches", side: "blue", versus: true } }))).toMatchObject({ setup: { versus: true } });
+  expect(
+    readClientMessage(
+      JSON.stringify({
+        type: "join",
+        version: 1,
+        mapRevision: "x",
+        kit: "rifleman",
+        setup: { map: "trenches", side: "blue", versus: true },
+      }),
+    ),
+  ).toMatchObject({ setup: { versus: true } });
   const room = new CoopRoom(["rifleman", "rifleman", "rifleman", "rifleman"], 480, setup);
   const g = room.game;
-  expect(coopSeats.map(s => g.players[s].team)).toEqual(["blue", "red", "blue", "red"]);
-  expect(coopSeats.map(s => seatSide(setup, s))).toEqual(["blue", "red", "blue", "red"]);
+  expect(coopSeats.map((s) => g.players[s].team)).toEqual(["blue", "red", "blue", "red"]);
+  expect(coopSeats.map((s) => seatSide(setup, s))).toEqual(["blue", "red", "blue", "red"]);
   for (const team of ["blue", "red"] as const) {
-    const side = g.players.filter(p => p.team === team);
+    const side = g.players.filter((p) => p.team === team);
     expect(side).toHaveLength(g.teamSize);
-    expect(side.map(p => p.teamIndex)).toEqual(side.map((_, i) => i));
+    expect(side.map((p) => p.teamIndex)).toEqual(side.map((_, i) => i));
   }
   // A screen built from the snapshot shows Player 2 on the other side.
   const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
   expect(state.setup.versus).toBe(true);
-  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+  const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, {
+    map: fortVauxMap,
+    humanPlayerIds: coopSeats,
+    teamSize: state.teamSize,
+    humanTeam: state.setup.side,
+  });
   client.localPlayerId = 1;
   applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(1))));
   expect(client.localPlayer.team).toBe("red");

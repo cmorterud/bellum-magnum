@@ -62,10 +62,16 @@ export const createArmoury = (): ArmouryState => ({ pickups: {}, nests: {} });
 
 function layPickup(g: Game, spot: MapPickup) {
   const f = factions[factionFor(g.map, spot.team)];
-  const id = f.scoped, profile = weaponProfile({ weapon: "serviceRifle", weaponId: id });
+  const id = f.scoped,
+    profile = weaponProfile({ weapon: "serviceRifle", weaponId: id });
   const at: V3 = { x: spot.x, y: armouryHeight(spot, g.map), z: spot.z };
-  const drop = layWeapon(g, { kind: "serviceRifle", id, ammo: profile.magazine, reserve: profile.reserve, nextShot: 0, lastShotAt: -1000 },
-    at, spot.yaw, { team: spot.team, faction: factionFor(g.map, spot.team) });
+  const drop = layWeapon(
+    g,
+    { kind: "serviceRifle", id, ammo: profile.magazine, reserve: profile.reserve, nextShot: 0, lastShotAt: -1000 },
+    at,
+    spot.yaw,
+    { team: spot.team, faction: factionFor(g.map, spot.team) },
+  );
   drop.pickup = spot.id;
   g.armoury.pickups[spot.id] = { drop: drop.id };
 }
@@ -78,9 +84,24 @@ function setNest(g: Game, nest: MapNest, index: number) {
   const weaponId = emplacedGunName("german", g.map.era);
   const { magazine, reserve } = weaponProfile({ weapon: "machineGun", weaponId });
   g.emplacements.set(nestOwner(index), {
-    at, seat, baseYaw: nest.yaw, yaw: nest.yaw, pitch: 0, owner: nestOwner(index), team: "blue", neutral: true, turns: true,
-    weaponId, hp: emplacementRules.durability, readyAt: g.tick, ammo: magazine, reserve: reserve * 2,
-    reloadAt: 0, nextShot: g.tick, lastShotAt: -1000, barrel: { heat: 0, overheated: false },
+    at,
+    seat,
+    baseYaw: nest.yaw,
+    yaw: nest.yaw,
+    pitch: 0,
+    owner: nestOwner(index),
+    team: "blue",
+    neutral: true,
+    turns: true,
+    weaponId,
+    hp: emplacementRules.durability,
+    readyAt: g.tick,
+    ammo: magazine,
+    reserve: reserve * 2,
+    reloadAt: 0,
+    nextShot: g.tick,
+    lastShotAt: -1000,
+    barrel: { heat: 0, overheated: false },
   });
   g.armoury.nests[nest.id] = {};
 }
@@ -94,7 +115,7 @@ export function layOutArmoury(g: Game) {
 export function advanceArmoury(g: Game) {
   const map = g.map;
   for (const spot of map.weaponPickups ?? []) {
-    const state = g.armoury.pickups[spot.id] ??= {};
+    const state = (g.armoury.pickups[spot.id] ??= {});
     if (state.drop !== undefined && !g.weaponDrops.list.some((d) => d.id === state.drop)) {
       state.drop = undefined;
       state.takenAt = g.tick;
@@ -102,7 +123,7 @@ export function advanceArmoury(g: Game) {
     if (state.drop === undefined && g.tick - (state.takenAt ?? -Infinity) >= armouryRules.pickupSeconds * 30) layPickup(g, spot);
   }
   (map.nests ?? []).forEach((nest, i) => {
-    const state = g.armoury.nests[nest.id] ??= {};
+    const state = (g.armoury.nests[nest.id] ??= {});
     if (g.emplacements.has(nestOwner(i))) return;
     state.destroyedAt ??= g.tick;
     if (g.tick - state.destroyedAt >= armouryRules.nestSeconds * 30) setNest(g, nest, i);
@@ -120,11 +141,15 @@ export function perchGoal(g: Game, id: string): V3 | undefined {
 }
 /** The nest a soldier is closest to and could take, within `range`. */
 export function freeNestNear(g: Game, p: Pick<Soldier, "x" | "z">, range: number) {
-  let best: Emplacement | undefined, distance = range;
+  let best: Emplacement | undefined,
+    distance = range;
   for (const gun of g.emplacements.values()) {
     if (!isNest(gun) || gun.operator !== undefined) continue;
     const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
-    if (d < distance) { best = gun; distance = d; }
+    if (d < distance) {
+      best = gun;
+      distance = d;
+    }
   }
   return best;
 }

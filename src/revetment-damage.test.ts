@@ -2,7 +2,17 @@ import { expect, it } from "vitest";
 import { brokenDuckboard, damagedRevetment, panelSeed, wreckedRevetment, type RevetmentPanel } from "./revetment-damage";
 
 const panel = (over: Partial<RevetmentPanel> = {}): RevetmentPanel => ({
-  x: -30, z: -60, w: 0.12, d: 1, h: 0.45, base: 0, floorSide: 1, style: "timber", seed: panelSeed("lining-0-4"), floor: 0, ...over,
+  x: -30,
+  z: -60,
+  w: 0.12,
+  d: 1,
+  h: 0.45,
+  base: 0,
+  floorSide: 1,
+  style: "timber",
+  seed: panelSeed("lining-0-4"),
+  floor: 0,
+  ...over,
 });
 
 it("leans a damaged lining out over the trench floor, never into the bank", () => {
@@ -51,6 +61,7 @@ it("lays a broken duckboard's halves on the cratered ground", () => {
   expect(pieces.length).toBe(6);
   for (const p of pieces) expect(p.y).toBeCloseTo(bowl(p.x, p.z) + 0.03);
   // Pitched to follow the bowl: the half nearer its centre tilts the other way.
-  const a = pieces.filter((p) => p.z < 0), b = pieces.filter((p) => p.z > 0);
+  const a = pieces.filter((p) => p.z < 0),
+    b = pieces.filter((p) => p.z > 0);
   expect(Math.sign(a[0].rx)).not.toBe(Math.sign(b[0].rx));
 });

@@ -42,7 +42,11 @@ export const periscopeRaised = (p: Pick<Soldier, "periscope">) => periscopeLift(
 
 // The point the sights and muzzle sweep from: the eye, lifted.
 export const periscopeEye = (p: Soldier): V3 => ({ x: p.x, y: p.y + eyeHeightOf(p) + periscopeLift(p), z: p.z });
-export const mirrorPoint = (p: Soldier): V3 => ({ x: p.x, y: p.y + eyeHeightOf(p) + periscopeLift(p) + periscopeRules.mirrorAbove, z: p.z });
+export const mirrorPoint = (p: Soldier): V3 => ({
+  x: p.x,
+  y: p.y + eyeHeightOf(p) + periscopeLift(p) + periscopeRules.mirrorAbove,
+  z: p.z,
+});
 
 // Once a tick: raise the frame while aiming with it, lower it otherwise. It
 // stops under a roof (Lone Pine's head cover) rather than rising through it.
@@ -52,7 +56,8 @@ export function advancePeriscope(g: Game, p: Soldier) {
     return;
   }
   const state = (p.periscope ??= { lift: 0, broken: false });
-  const up = p.hp > 0 && !!p.command.aim && !state.broken && !p.reloadAt && !p.mantle && !p.melee && !p.hop && !p.fall && g.tick >= p.throwUntil;
+  const up =
+    p.hp > 0 && !!p.command.aim && !state.broken && !p.reloadAt && !p.mantle && !p.melee && !p.hop && !p.fall && g.tick >= p.throwUntil;
   let target = up ? periscopeRules.lift : 0;
   if (target) {
     const eye = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };

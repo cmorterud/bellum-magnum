@@ -1,8 +1,6 @@
 import * as pc from "playcanvas";
 import type { MapDefinition } from "./map";
-import {
-  aircraftAt, RatPack, ratRules, type Aircraft, type AircraftType, type V3,
-} from "./sky-life";
+import { aircraftAt, RatPack, ratRules, type Aircraft, type AircraftType, type V3 } from "./sky-life";
 
 // Everything in sky-life.ts drawn as boxes in one dynamic mesh: one draw
 // call, no shadows, no colliders. Each box is 24 vertices in a fixed index
@@ -16,7 +14,8 @@ export type Part = { c: [number, number, number]; s: [number, number, number]; c
 const linear = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as [number, number, number];
 
 const markingParts = (marking: AircraftType["marking"], x: number, y: number, z: number, size: number, below: boolean): Part[] => {
-  const dy = below ? -1 : 1, layer = (k: number) => y + dy * (0.065 + k * 0.004);
+  const dy = below ? -1 : 1,
+    layer = (k: number) => y + dy * (0.065 + k * 0.004);
   if (marking === "cross") {
     // A black cross on a white square (the 1916-17 Eisernes Kreuz).
     return [
@@ -36,10 +35,14 @@ const markingParts = (marking: AircraftType["marking"], x: number, y: number, z:
 
 // The three airframes, from a type's colours and markings.
 export function airframeParts(type: AircraftType): Part[] {
-  const f = type.fabric, m = type.metal, wood = "#3b2e22", dark = "#1d1c1a";
+  const f = type.fabric,
+    m = type.metal,
+    wood = "#3b2e22",
+    dark = "#1d1c1a";
   const parts: Part[] = [];
   const add = (c: Part["c"], s: Part["s"], color: string, part?: Part["part"]) => parts.push({ c, s, color, ...(part ? { part } : {}) });
-  const span = type.kind === "twoSeater" ? 12.6 : type.kind === "scout" ? 9 : 9.5, length = type.kind === "twoSeater" ? 7.2 : 6.6;
+  const span = type.kind === "twoSeater" ? 12.6 : type.kind === "scout" ? 9 : 9.5,
+    length = type.kind === "twoSeater" ? 7.2 : 6.6;
   const nose = -length / 2;
   // Fuselage tapering to the tail in three steps, cowling and propeller.
   add([0, 0, nose + 1.6], [0.95, 1.0, 2.6], f);
@@ -52,23 +55,35 @@ export function airframeParts(type: AircraftType): Part[] {
   if (type.kind === "twoSeater") add([0, 0.47, nose + 3.6], [0.55, 0.06, 0.7], dark);
   if (type.kind === "monoplane") {
     add([0, -0.15, nose + 1.9], [span, 0.1, 1.85], f);
-    parts.push(...markingParts(type.marking, span * 0.36, -0.15, nose + 1.9, 1.1, false), ...markingParts(type.marking, -span * 0.36, -0.15, nose + 1.9, 1.1, false));
-    parts.push(...markingParts(type.marking, span * 0.36, -0.15, nose + 1.9, 1.1, true), ...markingParts(type.marking, -span * 0.36, -0.15, nose + 1.9, 1.1, true));
+    parts.push(
+      ...markingParts(type.marking, span * 0.36, -0.15, nose + 1.9, 1.1, false),
+      ...markingParts(type.marking, -span * 0.36, -0.15, nose + 1.9, 1.1, false),
+    );
+    parts.push(
+      ...markingParts(type.marking, span * 0.36, -0.15, nose + 1.9, 1.1, true),
+      ...markingParts(type.marking, -span * 0.36, -0.15, nose + 1.9, 1.1, true),
+    );
     add([0, 0.55, nose + 1.6], [0.06, 0.7, 0.06], wood);
   } else {
     // Biplane: upper and lower wings, interplane struts. A Nieuport-style
     // scout's lower wing is a narrow sesquiplane one.
-    const chord = type.kind === "twoSeater" ? 1.75 : 1.5, lowerSpan = type.kind === "scout" ? span * 0.88 : span * 0.92;
+    const chord = type.kind === "twoSeater" ? 1.75 : 1.5,
+      lowerSpan = type.kind === "scout" ? span * 0.88 : span * 0.92;
     const lowerChord = type.marking === "cocarde" ? chord * 0.55 : chord;
     add([0, 1.05, nose + 1.9], [span, 0.11, chord], f);
     add([0, -0.5, nose + 2.05], [lowerSpan, 0.11, lowerChord], f);
-    for (const x of type.kind === "twoSeater" ? [-4.6, -2.2, 2.2, 4.6] : [-3.1, 3.1])
-      add([x, 0.27, nose + 1.95], [0.07, 1.5, 0.08], wood);
+    for (const x of type.kind === "twoSeater" ? [-4.6, -2.2, 2.2, 4.6] : [-3.1, 3.1]) add([x, 0.27, nose + 1.95], [0.07, 1.5, 0.08], wood);
     add([-0.35, 0.75, nose + 1.6], [0.06, 0.6, 0.06], wood);
     add([0.35, 0.75, nose + 1.6], [0.06, 0.6, 0.06], wood);
     const mx = span * 0.36;
-    parts.push(...markingParts(type.marking, mx, 1.05, nose + 1.9, chord * 0.85, false), ...markingParts(type.marking, -mx, 1.05, nose + 1.9, chord * 0.85, false));
-    parts.push(...markingParts(type.marking, mx * 0.95, -0.5, nose + 2.05, lowerChord * 0.85, true), ...markingParts(type.marking, -mx * 0.95, -0.5, nose + 2.05, lowerChord * 0.85, true));
+    parts.push(
+      ...markingParts(type.marking, mx, 1.05, nose + 1.9, chord * 0.85, false),
+      ...markingParts(type.marking, -mx, 1.05, nose + 1.9, chord * 0.85, false),
+    );
+    parts.push(
+      ...markingParts(type.marking, mx * 0.95, -0.5, nose + 2.05, lowerChord * 0.85, true),
+      ...markingParts(type.marking, -mx * 0.95, -0.5, nose + 2.05, lowerChord * 0.85, true),
+    );
   }
   // Tail: tailplane, fin and a rudder in national colours.
   add([0, 0.12, nose + 6.6], [type.kind === "twoSeater" ? 3.6 : 3, 0.08, 1.0], f);
@@ -99,9 +114,36 @@ export const skyLifeCaps = { boxes: 640, aircraft: 4 };
 
 // Box corners and faces: 6 faces x 4 corners.
 const faces: [number[], number[], number[]][] = [
-  [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
-  [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
-  [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
+  [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  [
+    [-1, 0, 0],
+    [0, 0, 1],
+    [0, 1, 0],
+  ],
+  [
+    [0, 1, 0],
+    [0, 0, 1],
+    [1, 0, 0],
+  ],
+  [
+    [0, -1, 0],
+    [1, 0, 0],
+    [0, 0, 1],
+  ],
+  [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0, 1, 0],
+  ],
+  [
+    [0, 0, -1],
+    [0, 1, 0],
+    [1, 0, 0],
+  ],
 ];
 
 // Writes boxes, transformed, into flat arrays: the pure half, testable without a GPU.
@@ -124,17 +166,26 @@ export class BoxWriter {
         this.indices.set([v, v + 1, v + 2, v, v + 2, v + 3], b * 36 + f * 6);
       }
   }
-  begin() { this.count = 0; }
+  begin() {
+    this.count = 0;
+  }
   // Basis: right (r), up (u) and back (k, = -nose) in world space, origin o, scale.
   model(parts: readonly Part[], o: V3, basis: number[], scale: number, prop = 0) {
     for (const p of parts) {
       if (this.count >= this.capacity) return;
-      const cx = p.c[0] * scale, cy = p.c[1] * scale, cz = p.c[2] * scale, sx = p.s[0] * scale, sy = p.s[1] * scale, sz = p.s[2] * scale;
+      const cx = p.c[0] * scale,
+        cy = p.c[1] * scale,
+        cz = p.c[2] * scale,
+        sx = p.s[0] * scale,
+        sy = p.s[1] * scale,
+        sz = p.s[2] * scale;
       // Local axes of the box itself (identity unless a prop turns).
-      let ax = [1, 0, 0], ay = [0, 1, 0];
+      let ax = [1, 0, 0],
+        ay = [0, 1, 0];
       const az = [0, 0, 1];
       if (p.part === "prop") {
-        const c = Math.cos(prop), s = Math.sin(prop);
+        const c = Math.cos(prop),
+          s = Math.sin(prop);
         ax = [c, s, 0];
         ay = [-s, c, 0];
       }
@@ -146,9 +197,27 @@ export class BoxWriter {
     if (!c) this.colorCache.set(hex, (c = linear(hex)));
     return c;
   }
-  private box(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, ax: number[], ay: number[], az: number[], o: V3, B: number[], tint: number[]) {
-    const b = this.count++, P = this.positions, N = this.normals, C = this.colors;
-    const R = Math.round(tint[0] * 255), G = Math.round(tint[1] * 255), Bl = Math.round(tint[2] * 255);
+  private box(
+    cx: number,
+    cy: number,
+    cz: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    ax: number[],
+    ay: number[],
+    az: number[],
+    o: V3,
+    B: number[],
+    tint: number[],
+  ) {
+    const b = this.count++,
+      P = this.positions,
+      N = this.normals,
+      C = this.colors;
+    const R = Math.round(tint[0] * 255),
+      G = Math.round(tint[1] * 255),
+      Bl = Math.round(tint[2] * 255);
     // Local box axis -> model space -> world.
     const toWorld = (x: number, y: number, z: number, out: number[], at: number, add: boolean) => {
       const mx = (add ? cx : 0) + ax[0] * x + ay[0] * y + az[0] * z;
@@ -164,11 +233,25 @@ export class BoxWriter {
       toWorld(n[0], n[1], n[2], tmp, 0, false);
       const shade = n[1] < 0 ? 0.7 : 1;
       for (let k = 0; k < 4; k++) {
-        const p = k === 0 || k === 3 ? -1 : 1, q = k < 2 ? -1 : 1, i = (b * 24 + f * 4 + k) * 3;
-        toWorld(((n[0] + u[0] * p + v[0] * q) * sx) / 2, ((n[1] + u[1] * p + v[1] * q) * sy) / 2, ((n[2] + u[2] * p + v[2] * q) * sz) / 2, P as unknown as number[], i, true);
-        N[i] = tmp[0]; N[i + 1] = tmp[1]; N[i + 2] = tmp[2];
+        const p = k === 0 || k === 3 ? -1 : 1,
+          q = k < 2 ? -1 : 1,
+          i = (b * 24 + f * 4 + k) * 3;
+        toWorld(
+          ((n[0] + u[0] * p + v[0] * q) * sx) / 2,
+          ((n[1] + u[1] * p + v[1] * q) * sy) / 2,
+          ((n[2] + u[2] * p + v[2] * q) * sz) / 2,
+          P as unknown as number[],
+          i,
+          true,
+        );
+        N[i] = tmp[0];
+        N[i + 1] = tmp[1];
+        N[i + 2] = tmp[2];
         const c = (b * 24 + f * 4 + k) * 4;
-        C[c] = R * shade; C[c + 1] = G * shade; C[c + 2] = Bl * shade; C[c + 3] = 255;
+        C[c] = R * shade;
+        C[c + 1] = G * shade;
+        C[c + 2] = Bl * shade;
+        C[c + 3] = 255;
       }
     }
   }
@@ -177,7 +260,12 @@ export class BoxWriter {
 // Heading (yaw, nose toward (sin yaw, 0, -cos yaw)), nose pitch up and bank
 // to the right, as world right/up/back columns.
 export function basisFor(yaw: number, pitch: number, roll: number): number[] {
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  const cy = Math.cos(yaw),
+    sy = Math.sin(yaw),
+    cp = Math.cos(pitch),
+    sp = Math.sin(pitch),
+    cr = Math.cos(roll),
+    sr = Math.sin(roll);
   const f = [sy * cp, sp, -cy * cp];
   const r0 = [cy, 0, sy];
   const u0 = [r0[1] * f[2] - r0[2] * f[1], r0[2] * f[0] - r0[0] * f[2], r0[0] * f[1] - r0[1] * f[0]];
@@ -197,7 +285,13 @@ export class SkyLifeView {
   readonly rats: RatPack;
   private lastCount = -1;
   stats = { aircraft: 0, rats: 0, boxes: 0 };
-  constructor(app: pc.AppBase, parent: pc.Entity, readonly map: MapDefinition, readonly quality: string, private ground: (x: number, z: number) => number) {
+  constructor(
+    app: pc.AppBase,
+    parent: pc.Entity,
+    readonly map: MapDefinition,
+    readonly quality: string,
+    private ground: (x: number, z: number) => number,
+  ) {
     this.root = new pc.Entity("sky and trench life");
     parent.addChild(this.root);
     this.rats = new RatPack(map, ratRules.count[quality] ?? ratRules.count.medium);
@@ -211,7 +305,8 @@ export class SkyLifeView {
     mesh.setColors32(this.writer.colors);
     mesh.setIndices(this.writer.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES, false);
-    const entity = new pc.Entity("sky life mesh"), instance = new pc.MeshInstance(mesh, material, entity);
+    const entity = new pc.Entity("sky life mesh"),
+      instance = new pc.MeshInstance(mesh, material, entity);
     instance.castShadow = false;
     // Spans the sky and moves every frame.
     instance.cull = false;
@@ -241,7 +336,8 @@ export class SkyLifeView {
     this.upload();
   }
   private upload() {
-    const w = this.writer, live = w.count;
+    const w = this.writer,
+      live = w.count;
     if (live === 0 && this.lastCount === 0) return;
     // At least one (degenerate) box keeps the draw valid for the shader warm-up.
     const boxes = Math.max(1, live);

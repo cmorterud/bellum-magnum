@@ -36,7 +36,9 @@ it("bakes darker shade into a trench floor than onto open ground", () => {
   // A 1.2 m wide, 2 m deep trench running along z.
   const height = (x: number) => (Math.abs(x) < 0.6 ? -2 : 0);
   const shade = skyShade((x) => height(x), -8, 8, -8, 8);
-  const open = shade(5, 0, 0), floor = shade(0, -2, 0), wallFoot = shade(0.55, -2, 0);
+  const open = shade(5, 0, 0),
+    floor = shade(0, -2, 0),
+    wallFoot = shade(0.55, -2, 0);
   expect(open).toBe(1);
   expect(floor).toBeLessThan(0.75);
   expect(wallFoot).toBeLessThan(0.8);

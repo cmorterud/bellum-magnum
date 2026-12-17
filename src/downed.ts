@@ -73,15 +73,18 @@ export type DownedEvent =
 
 const rejected = new Set(["gas", "burn", "flame", "fall", "redeploy", "melee"]);
 // Whether a hit that would kill leaves the soldier down instead.
-export function woundsInstead(
-  g: Pick<Game, "map" | "wounds">,
-  p: Soldier,
-  amount: number,
-  kind: string,
-  zone?: string,
-) {
-  return g.wounds && !mapTraits(g.map).practice && !p.downed && !p.downedThisLife && p.tank === undefined && !p.unarmed &&
-    !rejected.has(kind) && zone !== "head" && amount <= downedRules.maxHit;
+export function woundsInstead(g: Pick<Game, "map" | "wounds">, p: Soldier, amount: number, kind: string, zone?: string) {
+  return (
+    g.wounds &&
+    !mapTraits(g.map).practice &&
+    !p.downed &&
+    !p.downedThisLife &&
+    p.tank === undefined &&
+    !p.unarmed &&
+    !rejected.has(kind) &&
+    zone !== "head" &&
+    amount <= downedRules.maxHit
+  );
 }
 
 // Can be shot at: on their feet, or down but firing.
@@ -133,12 +136,16 @@ function revive(g: Game, q: Soldier, by: Soldier) {
 
 // The downed comrade within reach, nearest first.
 export function casualtyInReach(g: Game, p: Soldier, reach = downedRules.reach): Soldier | undefined {
-  let best: Soldier | undefined, bestDistance = reach;
+  let best: Soldier | undefined,
+    bestDistance = reach;
   for (const q of g.players) {
     if (q === p || q.team !== p.team || !q.downed || q.hp <= 0) continue;
     if (q.downed.rescuer !== undefined && q.downed.rescuer !== p.id && g.players[q.downed.rescuer]?.tending?.target === q.id) continue;
     const d = dist(p, q);
-    if (d <= bestDistance && Math.abs(q.y - p.y) < 1.2) { best = q; bestDistance = d; }
+    if (d <= bestDistance && Math.abs(q.y - p.y) < 1.2) {
+      best = q;
+      bestDistance = d;
+    }
   }
   return best;
 }
@@ -166,9 +173,11 @@ export function restrainDowned(g: Game, p: Soldier, c: Command): boolean {
 export function updateTending(g: Game, p: Soldier, c: Command): boolean {
   const busy = !c.interact || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined || p.mantle || p.melee;
   const current = p.tending ? g.players[p.tending.target] : undefined;
-  const target = busy ? undefined
-    : current?.downed && current.hp > 0 && dist(p, current) <= downedRules.reach + 0.8 ? current
-    : casualtyInReach(g, p);
+  const target = busy
+    ? undefined
+    : current?.downed && current.hp > 0 && dist(p, current) <= downedRules.reach + 0.8
+      ? current
+      : casualtyInReach(g, p);
   if (!target) {
     stopTending(g, p);
     return false;
@@ -189,8 +198,17 @@ export function updateTending(g: Game, p: Soldier, c: Command): boolean {
 
 // Hold Interact with a light wound to dress it yourself, once a life.
 export function updateDressing(g: Game, p: Soldier, c: Command) {
-  if (!c.interact || p.downed || p.dressed || p.hp >= downedRules.dressHp || p.hp <= 0 ||
-      p.tank !== undefined || p.mountedGun !== undefined || p.mantle || p.melee) {
+  if (
+    !c.interact ||
+    p.downed ||
+    p.dressed ||
+    p.hp >= downedRules.dressHp ||
+    p.hp <= 0 ||
+    p.tank !== undefined ||
+    p.mountedGun !== undefined ||
+    p.mantle ||
+    p.melee
+  ) {
     p.dressing = 0;
     return;
   }
@@ -232,7 +250,9 @@ export function advanceDowned(g: Game, finish: (p: Soldier, fate: DownedFate) =>
 
 // The casualty is hauled along behind, head first toward the rescuer.
 function drag(g: Game, p: Soldier, q: Soldier) {
-  const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+  const dx = p.x - q.x,
+    dz = p.z - q.z,
+    d = Math.hypot(dx, dz);
   if (d > downedRules.dragGap) {
     const pull = (d - downedRules.dragGap) / d;
     const at = g.collision.move(q, { x: dx * pull, z: dz * pull });
@@ -257,10 +277,23 @@ function assignRescuers(g: Game) {
     if (!q.downed || q.hp <= 0 || partyOf(g, q)) continue;
     const helper = q.downed.rescuer !== undefined ? g.players[q.downed.rescuer] : undefined;
     if (helper && standing(helper) && (helper.rescueOf === q.id || helper.tending?.target === q.id)) continue;
-    let best: Soldier | undefined, bestDistance = downedRules.rescueRange;
+    let best: Soldier | undefined,
+      bestDistance = downedRules.rescueRange;
     for (const p of g.players) {
-      if (p.team !== q.team || !standing(p) || g.humanPlayerIds.includes(p.id) || p.rescueOf !== undefined || p.tending ||
-          p.tank !== undefined || p.mountedGun !== undefined || p.charge || p.unarmed || p.assaultId !== null || partyOf(g, p)) continue;
+      if (
+        p.team !== q.team ||
+        !standing(p) ||
+        g.humanPlayerIds.includes(p.id) ||
+        p.rescueOf !== undefined ||
+        p.tending ||
+        p.tank !== undefined ||
+        p.mountedGun !== undefined ||
+        p.charge ||
+        p.unarmed ||
+        p.assaultId !== null ||
+        partyOf(g, p)
+      )
+        continue;
       // Raiders, flag carriers and escorts keep to their orders.
       const role = g.ctf?.roles[p.id]?.kind;
       if (role && role !== "guard") continue;
@@ -268,7 +301,8 @@ function assignRescuers(g: Game) {
       if (d >= bestDistance || Math.abs(p.y - q.y) > 3 || gaveUpOn.get(p) === q.id) continue;
       // Someone in a fight stays in it unless the casualty is right there.
       if (p.target >= 0 && d > 6) continue;
-      best = p; bestDistance = d;
+      best = p;
+      bestDistance = d;
     }
     if (best) {
       best.rescueOf = q.id;
@@ -301,7 +335,13 @@ export function exposed(g: Game, q: Soldier): boolean {
 // failing that to one side, along open ground.
 function dragGoal(g: Game, p: Soldier, q: Soldier): Vec | undefined {
   const rear = q.team === "blue" ? -1 : 1;
-  for (const [x, z] of [[rear, 0], [rear * 0.7, 0.7], [rear * 0.7, -0.7], [0, 1], [0, -1]]) {
+  for (const [x, z] of [
+    [rear, 0],
+    [rear * 0.7, 0.7],
+    [rear * 0.7, -0.7],
+    [0, 1],
+    [0, -1],
+  ]) {
     const goal = { x: q.x + x * downedRules.dragDistance, z: q.z + z * downedRules.dragDistance };
     if (walkSegment(q, goal, g.map) && walkSegment(p, goal, g.map)) return goal;
   }
@@ -335,16 +375,19 @@ export function rescueBotCommand(g: Game, p: Soldier, base: () => Command): Comm
       rescueRoutes.set(p, route);
     }
     let progress = rescueProgress.get(p);
-    if (!progress || progress.casualty !== q.id) rescueProgress.set(p, progress = { casualty: q.id, best: d, tick: g.tick });
-    else if (d < progress.best - 0.5) { progress.best = d; progress.tick = g.tick; }
-    else if (g.tick - progress.tick > rescueGiveUpTicks) {
+    if (!progress || progress.casualty !== q.id) rescueProgress.set(p, (progress = { casualty: q.id, best: d, tick: g.tick }));
+    else if (d < progress.best - 0.5) {
+      progress.best = d;
+      progress.tick = g.tick;
+    } else if (g.tick - progress.tick > rescueGiveUpTicks) {
       rescueProgress.delete(p);
       gaveUpOn.set(p, q.id);
       releaseRescue(p, q);
       return null;
     }
     while (route.path.length > 1 && dist(p, route.path[0]) < 0.8) route.path.shift();
-    const step = route.path[0] ?? q, s = Math.max(0.1, dist(p, step));
+    const step = route.path[0] ?? q,
+      s = Math.max(0.1, dist(p, step));
     c.x = (step.x - p.x) / s;
     c.z = (step.z - p.z) / s;
     c.sprint = d > 5 && !c.aim;
@@ -383,7 +426,20 @@ export function dressBotCommand(g: Game, p: Soldier): Command | null {
   const last = p.recentDamage?.at(-1)?.tick ?? -Infinity;
   if (!p.dressing && (p.target >= 0 || g.tick - last < 90)) return null;
   p.mode = "Dressing";
-  return { x: 0, z: 0, yaw: p.yaw, pitch: p.pitch, sprint: false, aim: false, fire: false, reload: false, mantle: false, grenade: false, interact: true, crouch: p.crouched };
+  return {
+    x: 0,
+    z: 0,
+    yaw: p.yaw,
+    pitch: p.pitch,
+    sprint: false,
+    aim: false,
+    fire: false,
+    reload: false,
+    mantle: false,
+    grenade: false,
+    interact: true,
+    crouch: p.crouched,
+  };
 }
 
 // Presentation: how far along a bandage is (0..1), for the rescuer and the HUD.

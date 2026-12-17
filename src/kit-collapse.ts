@@ -24,7 +24,8 @@ export function kitStanding(map: MapDefinition, kit: KitRuntime, excluded: Set<s
   };
   // Another building's piece (a shared party wall) is that building's concern.
   const external = (id: string) => !own.has(id) && alive(id);
-  const standing = new Set<string>(), direct = new Set<string>();
+  const standing = new Set<string>(),
+    direct = new Set<string>();
   for (let pass = 0, changed = true; changed && pass < 96; pass++) {
     changed = false;
     for (const id of kit.parts) {
@@ -32,9 +33,12 @@ export function kitStanding(map: MapDefinition, kit: KitRuntime, excluded: Set<s
       const b = state.objects[id].original;
       const carried = !b.supports || b.supports.some((s) => direct.has(s) || standing.has(s) || external(s));
       if (carried) {
-        direct.add(id); standing.add(id); changed = true;
+        direct.add(id);
+        standing.add(id);
+        changed = true;
       } else if (!standing.has(id) && b.spanSupports?.some((s) => direct.has(s))) {
-        standing.add(id); changed = true;
+        standing.add(id);
+        changed = true;
       }
     }
   }
@@ -48,7 +52,7 @@ export function settleKitBuildings(map: MapDefinition, changes: Change[], apply:
   const changed = new Set(changes.map((c) => c.id));
   for (const building of map.buildings ?? []) {
     const kit = building.kit;
-    if (!kit || !kit.parts.some((id) => changed.has(id)) && !kit.survivors.some((id) => changed.has(id))) continue;
+    if (!kit || (!kit.parts.some((id) => changed.has(id)) && !kit.survivors.some((id) => changed.has(id)))) continue;
     const doomed = new Set<string>();
     const survivors = new Set(kit.survivors);
     const wingsOf = new Map<string, string[]>();
@@ -58,21 +62,24 @@ export function settleKitBuildings(map: MapDefinition, changes: Change[], apply:
       const before = doomed.size;
       for (const id of kit.parts) if (alive(id) && !standing.has(id)) doomed.add(id);
       // A wing that loses most of its bearing walls comes down as a unit.
-      const failed = new Set(kit.wings.filter((wing) => wing.bearing.length &&
-        wing.bearing.filter(alive).length / wing.bearing.length < kitBearingFloor).map((w) => w.id));
-      if (failed.size) for (const wing of kit.wings) {
-        if (!failed.has(wing.id)) continue;
-        for (const id of wing.parts) {
-          const b = state.objects[id]?.original;
-          if (!b || !alive(id) || survivors.has(id) || !b.supports && b.architecture?.part === "floor") continue;
-          if ((wingsOf.get(id) ?? []).every((w) => failed.has(w))) doomed.add(id);
+      const failed = new Set(
+        kit.wings
+          .filter((wing) => wing.bearing.length && wing.bearing.filter(alive).length / wing.bearing.length < kitBearingFloor)
+          .map((w) => w.id),
+      );
+      if (failed.size)
+        for (const wing of kit.wings) {
+          if (!failed.has(wing.id)) continue;
+          for (const id of wing.parts) {
+            const b = state.objects[id]?.original;
+            if (!b || !alive(id) || survivors.has(id) || (!b.supports && b.architecture?.part === "floor")) continue;
+            if ((wingsOf.get(id) ?? []).every((w) => failed.has(w))) doomed.add(id);
+          }
         }
-      }
       // Never strand an upper floor: with every route up broken, it drops.
       for (let level = 1; level < kit.routes.length; level++) {
         if (kit.routes[level].some((route) => route.every(alive))) continue;
-        for (let upper = level; upper < kit.floors.length; upper++)
-          for (const id of kit.floors[upper]) if (alive(id)) doomed.add(id);
+        for (let upper = level; upper < kit.floors.length; upper++) for (const id of kit.floors[upper]) if (alive(id)) doomed.add(id);
         break;
       }
       if (doomed.size === before) break;
@@ -85,27 +92,33 @@ export function settleKitBuildings(map: MapDefinition, changes: Change[], apply:
   // Rubble grows with the number of levels that came down over each cell.
   for (const change of changes.slice()) {
     if (change.stage !== 2) continue;
-    const o = state.objects[change.id], a = o?.original.architecture;
+    const o = state.objects[change.id],
+      a = o?.original.architecture;
     const building = a && map.buildings?.find((b) => b.id === a.building && b.kit);
     if (!o || !a || !building || a.part === "detail" || a.part === "stair" || a.fragment) continue;
     addKitRubble(map, building, o.original, changes);
   }
 }
 
-function addKitRubble(map: MapDefinition, building: NonNullable<MapDefinition["buildings"]>[number], piece: Box,
-  changes: Change[]) {
-  const state = map.destruction!, kit = building.kit!, a = piece.architecture!;
-  const cx = Math.round(piece.x / 4), cz = Math.round(piece.z / 4), key = cx + "," + cz;
-  const levels = kit.fallen[key] ??= [];
+function addKitRubble(map: MapDefinition, building: NonNullable<MapDefinition["buildings"]>[number], piece: Box, changes: Change[]) {
+  const state = map.destruction!,
+    kit = building.kit!,
+    a = piece.architecture!;
+  const cx = Math.round(piece.x / 4),
+    cz = Math.round(piece.z / 4),
+    key = cx + "," + cz;
+  const levels = (kit.fallen[key] ??= []);
   const level = a.part === "wall" ? -1 : a.part === "roof" ? building.stories : a.level;
   if (level > 0 && !levels.includes(level)) levels.push(level);
   const tier = Math.min(kitRubbleHeights.length - 1, Math.max(0, levels.length - 1));
-  const x = cx * 4 + 0.6, z = cz * 4 - 0.6;
+  const x = cx * 4 + 0.6,
+    z = cz * 4 - 0.6;
   if (map.sectors.some((s) => Math.hypot(s.x - x, s.z - z) < 3.2)) return;
   if (kit.doorways.some((d) => Math.hypot(d.x - x, d.z - z) < 1.6)) return;
   const id = "village-rubble-" + building.id + "-" + cx + "-" + cz;
   const h = kitRubbleHeights[tier] + ((cx * 7 + cz * 11) & 3) * 0.03;
-  const w = 1.25 + tier * 0.35, d = 1.05 + tier * 0.35;
+  const w = 1.25 + tier * 0.35,
+    d = 1.05 + tier * 0.35;
   const existing = state.objects[id];
   if (existing) {
     if (existing.stage === 2 || existing.original.h >= h - 0.001) return;

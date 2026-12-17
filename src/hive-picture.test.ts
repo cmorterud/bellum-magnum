@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import {
-  battleAxis, beliefWeight, believedNear, cellAt, control, drawPicture, observePicture, pictureRules, reportHeard, reportSighting,
+  battleAxis,
+  beliefWeight,
+  believedNear,
+  cellAt,
+  control,
+  drawPicture,
+  observePicture,
+  pictureRules,
+  reportHeard,
+  reportSighting,
 } from "./hive-picture";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
@@ -13,7 +22,10 @@ import { verdunMap } from "./verdun-map";
 const hive = (map = verdunMap, teamSize = 6) =>
   new Game(new TestCollision(map), true, 9000, 7, undefined, { map, teamSize, humanPlayerIds: [], ambientArtillery: false });
 const sides = (g: Game) => ({ blue: g.players.filter((p) => p.team === "blue"), red: g.players.filter((p) => p.team === "red") });
-const put = (p: Soldier, x: number, z: number) => { p.x = x; p.z = z; };
+const put = (p: Soldier, x: number, z: number) => {
+  p.x = x;
+  p.z = z;
+};
 
 test("every bot battle keeps a picture for each side", () => {
   const g = hive();
@@ -127,14 +139,24 @@ test("the picture of a battle is close to the truth", () => {
 
 test("a level sets how fast a report reaches the side and how long it is kept", () => {
   const at = (difficulty: "recruit" | "regular" | "veteran") => {
-    const g = new Game(new TestCollision(verdunMap), true, 9000, 7, { difficulty }, { map: verdunMap, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
+    const g = new Game(
+      new TestCollision(verdunMap),
+      true,
+      9000,
+      7,
+      { difficulty },
+      { map: verdunMap, teamSize: 6, humanPlayerIds: [], ambientArtillery: false },
+    );
     const { blue, red } = sides(g);
     put(red[0], 30, 4);
     reportSighting(g, blue[1], red[0]);
     const known = () => believedNear(g, "blue", { x: 30, z: 4 }, 10).length;
     const settings = g.settingsOf("blue");
     let delay = 0;
-    while (!known() && delay < 600) { g.tick++; delay++; }
+    while (!known() && delay < 600) {
+      g.tick++;
+      delay++;
+    }
     expect(delay).toBe(settings.linkDelayTicks);
     // In contact, a fresh sighting moves him at once: no second wait.
     put(red[0], 33, 4);
@@ -147,7 +169,9 @@ test("a level sets how fast a report reaches the side and how long it is kept", 
     expect(known()).toBe(0);
     return settings;
   };
-  const recruit = at("recruit"), regular = at("regular"), veteran = at("veteran");
+  const recruit = at("recruit"),
+    regular = at("regular"),
+    veteran = at("veteran");
   expect(recruit.linkDelayTicks).toBeGreaterThan(regular.linkDelayTicks);
   expect(regular.linkDelayTicks).toBeGreaterThan(veteran.linkDelayTicks);
   expect(veteran.pictureMemoryTicks).toBeGreaterThan(regular.pictureMemoryTicks);

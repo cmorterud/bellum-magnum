@@ -11,10 +11,17 @@ const figure = (n: number) => Math.floor(n).toLocaleString("en-GB");
 
 /** Markup for the board; hidden until the first totals arrive. */
 export function warOfficeHTML(added?: TallyCounts): string {
-  const cells = tallyKeys.map(key =>
-    `<li data-key="${key}"><b data-tally="${key}">${ticker.ready ? figure(ticker.values(performance.now())[key]) : "—"}</b><span>${tallyLabels[key].name}</span></li>`).join("");
-  const parts = added ? tallyKeys.filter(key => added[key] > 0).map(key =>
-    `<b>${figure(added[key])}</b> ${added[key] === 1 ? tallyLabels[key].one : tallyLabels[key].name.toLowerCase()}`) : [];
+  const cells = tallyKeys
+    .map(
+      (key) =>
+        `<li data-key="${key}"><b data-tally="${key}">${ticker.ready ? figure(ticker.values(performance.now())[key]) : "—"}</b><span>${tallyLabels[key].name}</span></li>`,
+    )
+    .join("");
+  const parts = added
+    ? tallyKeys
+        .filter((key) => added[key] > 0)
+        .map((key) => `<b>${figure(added[key])}</b> ${added[key] === 1 ? tallyLabels[key].one : tallyLabels[key].name.toLowerCase()}`)
+    : [];
   const yours = parts.length ? `<p class="war-office-added">Your battle added ${parts.join(" · ")}.</p>` : "";
   return `<section class="war-office" aria-labelledby="war-office-title"${ticker.ready ? "" : " hidden"}><h2 id="war-office-title"><span>WAR OFFICE</span> The war so far, every battle by every player</h2><ul>${cells}</ul>${yours}</section>`;
 }
@@ -42,22 +49,48 @@ export function runWarOffice(root: ParentNode, client: TallyClient): void {
     const now = performance.now();
     if (fetching || now - lastFetch < pollMs || document.visibilityState !== "visible") return;
     lastFetch = now;
-    fetching = client.totals()
-      .then(reply => { if (reply) { ticker.update(reply, performance.now()); paint(); } })
+    fetching = client
+      .totals()
+      .then((reply) => {
+        if (reply) {
+          ticker.update(reply, performance.now());
+          paint();
+        }
+      })
       .catch(() => undefined)
-      .finally(() => { fetching = undefined; });
+      .finally(() => {
+        fetching = undefined;
+      });
   };
   let slow = false;
-  try { slow = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* ignore */ }
-  const timer = setInterval(() => {
-    try {
-      if (!boards().length) { clearInterval(timer); running = false; return; }
-      refresh();
-      paint();
-    } catch { /* The board is decoration; never let it throw into the page. */ }
-  }, slow ? 1000 : 120);
+  try {
+    slow = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    /* ignore */
+  }
+  const timer = setInterval(
+    () => {
+      try {
+        if (!boards().length) {
+          clearInterval(timer);
+          running = false;
+          return;
+        }
+        refresh();
+        paint();
+      } catch {
+        /* The board is decoration; never let it throw into the page. */
+      }
+    },
+    slow ? 1000 : 120,
+  );
   running = true;
-  try { refresh(); paint(); } catch { /* ignore */ }
+  try {
+    refresh();
+    paint();
+  } catch {
+    /* ignore */
+  }
 }
 let running = false;
 /** True while a board is being kept up to date. */

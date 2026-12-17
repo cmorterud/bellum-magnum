@@ -12,7 +12,18 @@
 
 /** Where a soldier stood: enough for the hit spheres (src/crouch.ts hitCentres). */
 export type HitPose = { x: number; y: number; z: number; yaw: number; crouched: boolean; prone: boolean; downed: boolean; alive: boolean };
-type Posed = { id: number; x: number; y: number; z: number; yaw: number; crouched: boolean; prone?: boolean; downed?: unknown; hp: number; tank?: number };
+type Posed = {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  crouched: boolean;
+  prone?: boolean;
+  downed?: unknown;
+  hp: number;
+  tank?: number;
+};
 
 // 400 ms: a 250 ms round trip plus the largest playout delay a bad
 // connection settles on. Anything further back is judged at this age.
@@ -24,8 +35,17 @@ export class HitHistory {
 
   record(tick: number, players: readonly Posed[]) {
     const poses: HitPose[] = [];
-    for (const p of players) poses[p.id] = { x: p.x, y: p.y, z: p.z, yaw: p.yaw, crouched: p.crouched, prone: !!p.prone, downed: !!p.downed,
-      alive: p.hp > 0 && p.tank === undefined };
+    for (const p of players)
+      poses[p.id] = {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        yaw: p.yaw,
+        crouched: p.crouched,
+        prone: !!p.prone,
+        downed: !!p.downed,
+        alive: p.hp > 0 && p.tank === undefined,
+      };
     const slot = tick % (maxRewindTicks + 2);
     this.ticks[slot] = tick;
     this.poses[slot] = poses;

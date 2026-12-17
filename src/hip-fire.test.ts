@@ -14,7 +14,10 @@ function duel(gap = 38, aimError = 0.02) {
   const world = new TestCollision(trenchMap);
   const game = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, true, 1200, 12345, undefined, { map: trenchMap, teamSize: 1 });
   game.botSettings.aimError = aimError;
-  for (const p of game.players) { p.weapon = "rifle"; game.respawn(p); }
+  for (const p of game.players) {
+    p.weapon = "rifle";
+    game.respawn(p);
+  }
   game.artillery.enabled = false;
   game.botSettings.reactionTicks = 0;
   const [target, shooter] = game.players;
@@ -24,13 +27,21 @@ function duel(gap = 38, aimError = 0.02) {
 }
 function measure(masked: boolean, gap = 38, aimError?: number) {
   const { game, shooter } = duel(gap, aimError);
-  let hits = 0, shots = 0, aimedShots = 0;
+  let hits = 0,
+    shots = 0,
+    aimedShots = 0;
   for (let i = 0; i < 900; i++) {
     // Keep the mask on: there is no cloud, so the bot would otherwise take it off.
-    if (masked) { shooter.gasMask = sealed(game.tick); shooter.gasClearSince = game.tick; }
+    if (masked) {
+      shooter.gasMask = sealed(game.tick);
+      shooter.gasClearSince = game.tick;
+    }
     game.step(idle());
     for (const e of game.events) {
-      if (e.type === "fire" && e.actor === shooter.id) { shots++; if (aimBlend(shooter, game.tick) >= 0.99) aimedShots++; }
+      if (e.type === "fire" && e.actor === shooter.id) {
+        shots++;
+        if (aimBlend(shooter, game.tick) >= 0.99) aimedShots++;
+      }
       if (e.type === "impact" && e.hit && e.actor === shooter.id) hits++;
     }
   }
@@ -66,7 +77,8 @@ describe("hip fire", () => {
     for (let i = 0; i < 10; i++) g.step({ ...idle(), aim: true });
     expect(hipSpread(p, g.tick)).toBe(0);
     p.crouched = true;
-    p.aimMotion = undefined; p.command = idle();
+    p.aimMotion = undefined;
+    p.command = idle();
     expect(hipSpread(p, g.tick)).toBeCloseTo(hipFireRules.generic.serviceRifle * hipFireRules.still * hipFireRules.crouched);
   });
 
@@ -75,7 +87,11 @@ describe("hip fire", () => {
     const p = g.players[0];
     p.weapon = "serviceRifle";
     p.weaponId = undefined;
-    const at = (vx: number) => { p.vx = vx; p.vz = 0; return hipSpread(p, g.tick); };
+    const at = (vx: number) => {
+      p.vx = vx;
+      p.vz = 0;
+      return hipSpread(p, g.tick);
+    };
     const base = hipFireRules.generic.serviceRifle;
     expect(at(0)).toBeLessThan(base);
     expect(at(4.5)).toBeCloseTo(base * 1.5);
@@ -100,14 +116,16 @@ describe("hip fire", () => {
       return out;
     };
     const spread = (yaws: number[]) => Math.max(...yaws) - Math.min(...yaws);
-    const aimed = directions(true), hip = directions(false);
+    const aimed = directions(true),
+      hip = directions(false);
     expect(aimed.length).toBeGreaterThan(2);
     expect(hip.length).toBe(aimed.length);
     expect(spread(hip)).toBeGreaterThan(spread(aimed) + 0.02);
   });
 
   it("makes bots raise their sights before firing, and miss more in a mask", () => {
-    const aimed = measure(false), masked = measure(true);
+    const aimed = measure(false),
+      masked = measure(true);
     expect(aimed.shots).toBeGreaterThan(10);
     // Every unmasked bot round leaves with the sights up.
     expect(aimed.aimedShots).toBe(aimed.shots);
@@ -120,7 +138,8 @@ describe("hip fire", () => {
     // At 8 m, with the trench's own bot aim, the cone alone barely matters;
     // the masked bot's worse aim does.
     const aimError = new Game({ ray: () => 1, move: (p) => p }, false, 1200, 1, undefined, { map: trenchMap }).botSettings.aimError;
-    const aimed = measure(false, 8, aimError), masked = measure(true, 8, aimError);
+    const aimed = measure(false, 8, aimError),
+      masked = measure(true, 8, aimError);
     expect(masked.shots).toBeGreaterThan(10);
     expect(masked.hits / masked.shots).toBeLessThan((aimed.hits / aimed.shots) * 0.6);
   });

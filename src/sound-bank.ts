@@ -17,7 +17,10 @@ export class SoundBank {
   private idle = false;
   private waiters: (() => void)[] = [];
   stats = { groups: 0, takes: 0, bytes: 0, workerless: false };
-  constructor(private context: BaseAudioContext, useWorker = typeof Worker !== "undefined") {
+  constructor(
+    private context: BaseAudioContext,
+    useWorker = typeof Worker !== "undefined",
+  ) {
     if (useWorker) {
       try {
         this.worker = new Worker(new URL("./sound-bank.worker.ts", import.meta.url), { type: "module" });
@@ -40,8 +43,12 @@ export class SoundBank {
     }
     if (!this.worker) this.pump();
   }
-  core() { this.want(...coreGroups); }
-  has(key: string) { return this.sounds.has(key); }
+  core() {
+    this.want(...coreGroups);
+  }
+  has(key: string) {
+    return this.sounds.has(key);
+  }
   // One take of a sound, chosen by seed, or undefined until it is built.
   take(key: string, seed: number) {
     const takes = this.sounds.get(key);
@@ -50,7 +57,7 @@ export class SoundBank {
   }
   // Resolves once everything asked for so far is in the bank.
   ready() {
-    return this.pending.size ? new Promise<void>(resolve => this.waiters.push(resolve)) : Promise.resolve();
+    return this.pending.size ? new Promise<void>((resolve) => this.waiters.push(resolve)) : Promise.resolve();
   }
   private dropWorker() {
     this.worker?.terminate();
@@ -87,15 +94,22 @@ export class SoundBank {
       while (performance.now() - started < 4) {
         if (!this.jobs.length) {
           const group = this.queue.shift();
-          if (!group) { this.idle = false; return; }
+          if (!group) {
+            this.idle = false;
+            return;
+          }
           this.jobs.push({ group, left: groupJobs(group) });
         }
-        const head = this.jobs[0], job = head.left.shift();
+        const head = this.jobs[0],
+          job = head.left.shift();
         if (job) {
           const r: Rendered = job.render();
           this.store(job.key, job.take, r.rate, r.channels ?? [r.data]);
         }
-        if (!head.left.length) { this.jobs.shift(); this.finish(head.group); }
+        if (!head.left.length) {
+          this.jobs.shift();
+          this.finish(head.group);
+        }
       }
       later(slice);
     };

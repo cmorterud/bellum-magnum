@@ -24,7 +24,11 @@ import type { MapLook } from "./map-look";
 // Switched by a uniform (bmFog.x), so a map without it compiles nothing
 // different; `?heightfog=0` keeps the engine chunk for profiling. Presentation only: bots' sight is untouched.
 
-export interface HeightFog { falloff: number; ref: number; glow: number }
+export interface HeightFog {
+  falloff: number;
+  ref: number;
+  glow: number;
+}
 
 // Maps tune with MapLook.heightFog; these defaults suit open ground at dawn.
 export const heightFogDefault: HeightFog = { falloff: 0.07, ref: 0, glow: 0.45 };
@@ -131,11 +135,17 @@ export function installHeightFog(device: pc.GraphicsDevice) {
   return true;
 }
 
-const viewProj = new pc.Mat4(), inverse = new pc.Mat4();
+const viewProj = new pc.Mat4(),
+  inverse = new pc.Mat4();
 
 // Per frame: the camera, the sun and the map's settings.
-export function applyHeightFog(device: pc.GraphicsDevice, camera: pc.CameraComponent, fog: HeightFog | undefined,
-  sun: [number, number, number], glow: [number, number, number]) {
+export function applyHeightFog(
+  device: pc.GraphicsDevice,
+  camera: pc.CameraComponent,
+  fog: HeightFog | undefined,
+  sun: [number, number, number],
+  glow: [number, number, number],
+) {
   const scope = device.scope;
   scope.resolve("bmFog").setValue(fog ? [1, fog.falloff, fog.ref, fog.glow] : [0, 0, 0, 0]);
   if (!fog) return;

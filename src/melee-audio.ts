@@ -14,9 +14,21 @@ function noise(c: BaseAudioContext, seconds: number) {
 
 // A short wordless voice: a buzzy throat through an "uh" formant pair, with a
 // breath of noise, pitch falling. `pitch` in Hz, `length` in seconds.
-function grunt(audio: BattleAudio, node: AudioNode, when: number, pitch: number, length: number, volume: number, nodes: AudioNode[], sources: AudioScheduledSourceNode[]) {
+function grunt(
+  audio: BattleAudio,
+  node: AudioNode,
+  when: number,
+  pitch: number,
+  length: number,
+  volume: number,
+  nodes: AudioNode[],
+  sources: AudioScheduledSourceNode[],
+) {
   const c = audio.context;
-  const throat = c.createOscillator(), low = c.createBiquadFilter(), high = c.createBiquadFilter(), env = c.createGain();
+  const throat = c.createOscillator(),
+    low = c.createBiquadFilter(),
+    high = c.createBiquadFilter(),
+    env = c.createGain();
   throat.type = "sawtooth";
   throat.frequency.setValueAtTime(pitch * 1.15, when);
   throat.frequency.exponentialRampToValueAtTime(pitch * 0.8, when + length);
@@ -29,7 +41,9 @@ function grunt(audio: BattleAudio, node: AudioNode, when: number, pitch: number,
   env.gain.exponentialRampToValueAtTime(0.0001, when + length);
   throat.connect(low).connect(env);
   throat.connect(high).connect(env);
-  const breath = c.createBufferSource(), band = c.createBiquadFilter(), air = c.createGain();
+  const breath = c.createBufferSource(),
+    band = c.createBiquadFilter(),
+    air = c.createGain();
   breath.buffer = noise(c, length);
   band.type = "bandpass";
   band.frequency.value = 1400;
@@ -49,10 +63,14 @@ function grunt(audio: BattleAudio, node: AudioNode, when: number, pitch: number,
 // and the man's own exhale as he drives it in. `at` null plays it as yours.
 export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, volume = 0.09) {
   if (!audio.live) return;
-  const c = audio.context, now = c.currentTime + 0.005;
+  const c = audio.context,
+    now = c.currentTime + 0.005;
   const { node, extra } = output(audio, at, 6);
-  const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [...extra];
-  const swish = c.createBufferSource(), band = c.createBiquadFilter(), env = c.createGain();
+  const sources: AudioScheduledSourceNode[] = [],
+    nodes: AudioNode[] = [...extra];
+  const swish = c.createBufferSource(),
+    band = c.createBiquadFilter(),
+    env = c.createGain();
   swish.buffer = noise(c, 0.3);
   band.type = "bandpass";
   band.Q.value = 1.6;
@@ -67,7 +85,10 @@ export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, vol
   nodes.push(band, env);
   // Sling swivel and bayonet rattling in their fittings.
   for (let i = 0; i < 3; i++) {
-    const click = c.createBufferSource(), ring = c.createBiquadFilter(), level = c.createGain(), when = now + 0.03 + i * 0.045;
+    const click = c.createBufferSource(),
+      ring = c.createBiquadFilter(),
+      level = c.createGain(),
+      when = now + 0.03 + i * 0.045;
     click.buffer = noise(c, 0.012);
     ring.type = "bandpass";
     ring.frequency.value = 3200 + i * 450;
@@ -86,10 +107,13 @@ export function playThrust(audio: BattleAudio, at: V3 | null, butt: boolean, vol
 // rifle butt, and the struck man's choked wordless grunt.
 export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, killed: boolean, volume = 0.16, straw = false) {
   if (!audio.live) return;
-  const c = audio.context, now = c.currentTime + 0.005;
+  const c = audio.context,
+    now = c.currentTime + 0.005;
   const { node, extra } = output(audio, at, 6);
-  const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [...extra];
-  const body = c.createOscillator(), bodyEnv = c.createGain();
+  const sources: AudioScheduledSourceNode[] = [],
+    nodes: AudioNode[] = [...extra];
+  const body = c.createOscillator(),
+    bodyEnv = c.createGain();
   body.type = "sine";
   body.frequency.setValueAtTime(butt ? 140 : 85, now);
   body.frequency.exponentialRampToValueAtTime(butt ? 70 : 45, now + 0.14);
@@ -101,7 +125,10 @@ export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, k
   body.stop(now + 0.2);
   sources.push(body);
   nodes.push(bodyEnv);
-  const hit = c.createBufferSource(), shape = c.createBiquadFilter(), wood = c.createBiquadFilter(), hitEnv = c.createGain();
+  const hit = c.createBufferSource(),
+    shape = c.createBiquadFilter(),
+    wood = c.createBiquadFilter(),
+    hitEnv = c.createGain();
   hit.buffer = noise(c, 0.12);
   shape.type = butt ? "bandpass" : "lowpass";
   shape.frequency.value = butt ? 2200 : 900;
@@ -117,7 +144,9 @@ export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, k
   nodes.push(shape, wood, hitEnv);
   if (straw) {
     // A straw sack: a dry crunch and rustle of straw, and no voice.
-    const rustle = c.createBufferSource(), dry = c.createBiquadFilter(), rustleEnv = c.createGain();
+    const rustle = c.createBufferSource(),
+      dry = c.createBiquadFilter(),
+      rustleEnv = c.createGain();
     rustle.buffer = noise(c, 0.3);
     dry.type = "highpass";
     dry.frequency.value = 2600;
@@ -137,12 +166,20 @@ export function playBladeHit(audio: BattleAudio, at: V3 | null, butt: boolean, k
 // A charger's heavy breath, in and out: `effort` 0 fresh to 1 spent.
 export function playBreath(audio: BattleAudio, effort: number, volume = 0.05) {
   if (!audio.live) return;
-  const c = audio.context, now = c.currentTime + 0.005;
+  const c = audio.context,
+    now = c.currentTime + 0.005;
   const { node, extra } = output(audio, null, 1);
-  const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [...extra];
+  const sources: AudioScheduledSourceNode[] = [],
+    nodes: AudioNode[] = [...extra];
   const level = volume * (0.6 + effort * 0.6);
-  for (const [at, length, pitch] of [[0, 0.16, 900], [0.2, 0.22, 650]] as const) {
-    const air = c.createBufferSource(), band = c.createBiquadFilter(), env = c.createGain(), when = now + at;
+  for (const [at, length, pitch] of [
+    [0, 0.16, 900],
+    [0.2, 0.22, 650],
+  ] as const) {
+    const air = c.createBufferSource(),
+      band = c.createBiquadFilter(),
+      env = c.createGain(),
+      when = now + at;
     air.buffer = noise(c, length);
     band.type = "bandpass";
     band.frequency.value = pitch + effort * 250;

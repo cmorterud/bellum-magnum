@@ -7,48 +7,91 @@
 export type FigureMesh = { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; shade?: number[] };
 type Point = [number, number, number];
 
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 const bump = (d2: number, width: number) => Math.exp(-d2 / (width * width));
 
 // A grid of (cols + 1) x (rows + 1) points; u runs round the part (x = cos,
 // z = sin, the same winding as the lofted rings), v from bottom to top.
 // Normals are the area-weighted face normals, shared by points that coincide
 // (the seam and the poles), so poles do not pinch.
-export function gridMesh(cols: number, rows: number, at: (u: number, v: number) => Point, shade?: (u: number, v: number) => number): FigureMesh {
-  const positions: number[] = [], uvs: number[] = [], indices: number[] = [], shades: number[] = [];
-  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
-    const u = c / cols, v = r / rows, p = at(u, v);
-    positions.push(...p); uvs.push(u, v);
-    if (shade) shades.push(Math.min(1, Math.max(0, shade(u, v))));
-  }
-  for (let r = 1; r <= rows; r++) for (let c = 0; c < cols; c++) {
-    const a = (r - 1) * (cols + 1) + c, b = a + 1, d = r * (cols + 1) + c, e = d + 1;
-    indices.push(a, d, e, a, e, b);
-  }
+export function gridMesh(
+  cols: number,
+  rows: number,
+  at: (u: number, v: number) => Point,
+  shade?: (u: number, v: number) => number,
+): FigureMesh {
+  const positions: number[] = [],
+    uvs: number[] = [],
+    indices: number[] = [],
+    shades: number[] = [];
+  for (let r = 0; r <= rows; r++)
+    for (let c = 0; c <= cols; c++) {
+      const u = c / cols,
+        v = r / rows,
+        p = at(u, v);
+      positions.push(...p);
+      uvs.push(u, v);
+      if (shade) shades.push(Math.min(1, Math.max(0, shade(u, v))));
+    }
+  for (let r = 1; r <= rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const a = (r - 1) * (cols + 1) + c,
+        b = a + 1,
+        d = r * (cols + 1) + c,
+        e = d + 1;
+      indices.push(a, d, e, a, e, b);
+    }
   return { positions, normals: smoothNormals(positions, indices), indices, uvs, ...(shade ? { shade: shades } : {}) };
 }
 
 export function smoothNormals(positions: number[], indices: number[]) {
   const sums = new Array<number>(positions.length).fill(0);
   for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
-    const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2];
-    const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    for (const at of [a, b, c]) { sums[at] += nx; sums[at + 1] += ny; sums[at + 2] += nz; }
+    const a = indices[i] * 3,
+      b = indices[i + 1] * 3,
+      c = indices[i + 2] * 3;
+    const ux = positions[b] - positions[a],
+      uy = positions[b + 1] - positions[a + 1],
+      uz = positions[b + 2] - positions[a + 2];
+    const vx = positions[c] - positions[a],
+      vy = positions[c + 1] - positions[a + 1],
+      vz = positions[c + 2] - positions[a + 2];
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx;
+    for (const at of [a, b, c]) {
+      sums[at] += nx;
+      sums[at + 1] += ny;
+      sums[at + 2] += nz;
+    }
   }
   // Points at the same place share one normal.
   const shared = new Map<string, number[]>();
   for (let i = 0; i < positions.length; i += 3) {
     const key = `${Math.round(positions[i] * 1e4)},${Math.round(positions[i + 1] * 1e4)},${Math.round(positions[i + 2] * 1e4)}`;
-    const list = shared.get(key); if (list) list.push(i); else shared.set(key, [i]);
+    const list = shared.get(key);
+    if (list) list.push(i);
+    else shared.set(key, [i]);
   }
   const normals = new Array<number>(positions.length).fill(0);
   for (const list of shared.values()) {
-    let x = 0, y = 0, z = 0;
-    for (const i of list) { x += sums[i]; y += sums[i + 1]; z += sums[i + 2]; }
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (const i of list) {
+      x += sums[i];
+      y += sums[i + 1];
+      z += sums[i + 2];
+    }
     const length = Math.hypot(x, y, z) || 1;
-    for (const i of list) { normals[i] = x / length; normals[i + 1] = y / length; normals[i + 2] = z / length; }
+    for (const i of list) {
+      normals[i] = x / length;
+      normals[i + 1] = y / length;
+      normals[i + 2] = z / length;
+    }
   }
   return normals;
 }
@@ -57,46 +100,67 @@ export function smoothNormals(positions: number[], indices: number[]) {
 // a narrower jaw and a chin, the back of the skull fuller than the face.
 // The nose, ears, brows and moustache stay separate parts (they vary by face).
 export function sculptedHead(detail: "near" | "far"): FigureMesh {
-  const cols = detail === "near" ? 22 : 10, rows = detail === "near" ? 16 : 8;
+  const cols = detail === "near" ? 22 : 10,
+    rows = detail === "near" ? 16 : 8;
   const surface = (u: number, v: number): { p: Point; shade: number } => {
-    const a = u * Math.PI * 2, lat = (v - .5) * Math.PI;
-    let x = Math.cos(lat) * Math.cos(a), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(a);
-    const front = Math.max(0, -z), side = Math.abs(x);
+    const a = u * Math.PI * 2,
+      lat = (v - 0.5) * Math.PI;
+    let x = Math.cos(lat) * Math.cos(a),
+      y = Math.sin(lat),
+      z = Math.cos(lat) * Math.sin(a);
+    const front = Math.max(0, -z),
+      side = Math.abs(x);
     // Jaw and chin: the lower face narrows and squares; the chin leads a little.
-    const low = smooth(.05, -.75, y);
-    x *= 1 - .13 * low * (.5 + .5 * front);
-    z *= 1 - .08 * low * (z > 0 ? 1.6 : .4);
+    const low = smooth(0.05, -0.75, y);
+    x *= 1 - 0.13 * low * (0.5 + 0.5 * front);
+    z *= 1 - 0.08 * low * (z > 0 ? 1.6 : 0.4);
     // The back of the skull is fuller and the crown a little longer.
-    if (z > 0) z *= 1 + .08 * smooth(-.3, .5, y);
+    if (z > 0) z *= 1 + 0.08 * smooth(-0.3, 0.5, y);
     // The face is flatter than the skull.
     if (z < 0) z = -Math.pow(-z, 1.25) * 1.04;
     const fz = -z;
     let shade = 1;
     // Brow ridge above the eyes, and the eye sockets under it.
-    const brow = bump((y - .2) ** 2, .08) * bump(x * x, .38) * front;
-    const sockets = bump((y - .07) ** 2 + (side - .36) ** 2 * .9, .13) * front;
-    const cheek = bump((y + .1) ** 2 + (side - .55) ** 2, .16) * front;
-    const mouth = bump((y + .44) ** 2 * 3 + x * x * .6, .1) * front;
-    const chin = bump((y + .72) ** 2 + x * x * .8, .17) * front;
-    const temple = bump((y - .2) ** 2 + (side - .78) ** 2, .14);
-    const lift = .06 * brow - .1 * sockets + .045 * cheek - .025 * mouth + .05 * chin - .03 * temple;
+    const brow = bump((y - 0.2) ** 2, 0.08) * bump(x * x, 0.38) * front;
+    const sockets = bump((y - 0.07) ** 2 + (side - 0.36) ** 2 * 0.9, 0.13) * front;
+    const cheek = bump((y + 0.1) ** 2 + (side - 0.55) ** 2, 0.16) * front;
+    const mouth = bump((y + 0.44) ** 2 * 3 + x * x * 0.6, 0.1) * front;
+    const chin = bump((y + 0.72) ** 2 + x * x * 0.8, 0.17) * front;
+    const temple = bump((y - 0.2) ** 2 + (side - 0.78) ** 2, 0.14);
+    const lift = 0.06 * brow - 0.1 * sockets + 0.045 * cheek - 0.025 * mouth + 0.05 * chin - 0.03 * temple;
     const len = Math.hypot(x, y, z) || 1;
-    x += x / len * lift; y += y / len * lift; z += z / len * lift;
-    shade -= .55 * sockets + .12 * mouth + .1 * smooth(-.4, -.95, y) * (1 - front * .6);
+    x += (x / len) * lift;
+    y += (y / len) * lift;
+    z += (z / len) * lift;
+    shade -= 0.55 * sockets + 0.12 * mouth + 0.1 * smooth(-0.4, -0.95, y) * (1 - front * 0.6);
     // Under the chin and jaw line, out of the light.
-    shade -= .14 * smooth(-.55, -1, y) * Math.max(0, -fz + .2);
-    return { p: [x * .5, y * .5, z * .5], shade };
+    shade -= 0.14 * smooth(-0.55, -1, y) * Math.max(0, -fz + 0.2);
+    return { p: [x * 0.5, y * 0.5, z * 0.5], shade };
   };
-  return gridMesh(cols, rows, (u, v) => surface(u, v).p, (u, v) => surface(u, v).shade);
+  return gridMesh(
+    cols,
+    rows,
+    (u, v) => surface(u, v).p,
+    (u, v) => surface(u, v).shade,
+  );
 }
 
 // A lathe whose profile depends on the heading: profile(θ) lists points
 // (radius, y) from the crown out to the rim and back inside, so the shell has
 // a thickness and an inside to see from below.
-function lathe(cols: number, profile: (fb: number, side: number) => [number, number][], shade?: (i: number, n: number, fb: number) => number): FigureMesh {
-  const sample = profile(1, 0), rows = sample.length - 1;
+function lathe(
+  cols: number,
+  profile: (fb: number, side: number) => [number, number][],
+  shade?: (i: number, n: number, fb: number) => number,
+): FigureMesh {
+  const sample = profile(1, 0),
+    rows = sample.length - 1;
   const at = (u: number, v: number): Point => {
-    const a = u * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), fb = -s, side = Math.abs(c);
+    const a = u * Math.PI * 2,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      fb = -s,
+      side = Math.abs(c);
     const ring = profile(fb, side)[Math.round(v * rows)];
     return [ring[0] * c, ring[1], ring[0] * s];
   };
@@ -104,11 +168,17 @@ function lathe(cols: number, profile: (fb: number, side: number) => [number, num
 }
 // Outer surface from crown to rim, then the inside back up, offset by `thick`.
 function shell(outer: [number, number][], thick: number): [number, number][] {
-  const inner = outer.slice().reverse().map(([r, y]) => [Math.max(0, r - thick), y - thick] as [number, number]);
+  const inner = outer
+    .slice()
+    .reverse()
+    .map(([r, y]) => [Math.max(0, r - thick), y - thick] as [number, number]);
   return [...outer, ...inner];
 }
 const domeArc = (radius: number, top: number, height: number, steps: number, to = Math.PI / 2) =>
-  Array.from({ length: steps + 1 }, (_, i) => { const a = i / steps * to; return [radius * Math.sin(a), top - height * (1 - Math.cos(a))] as [number, number]; });
+  Array.from({ length: steps + 1 }, (_, i) => {
+    const a = (i / steps) * to;
+    return [radius * Math.sin(a), top - height * (1 - Math.cos(a))] as [number, number];
+  });
 
 // Stahlhelm M1916: a deep dome, a short visor in front, the skirt dropping
 // to a flared neck guard behind and over the ears at the sides.
@@ -116,39 +186,51 @@ export function stahlhelmShell(detail: "near" | "far"): FigureMesh {
   const cols = detail === "near" ? 20 : 12;
   const steps = detail === "near" ? 7 : 4;
   const profile = (fb: number, side: number) => {
-    const back = Math.max(0, -fb), front = Math.max(0, fb);
-    const depth = .12 + .27 * side + .31 * back - .02 * front;
-    const flare = .045 + .02 * side + .055 * back + .06 * Math.pow(front, 3);
-    const dome = domeArc(.405, .5, .5, steps);
-    const skirt: [number, number][] = [.3, .6, .85, 1].map((s) => [.405 + flare * s * s + .008 * s, 0 - depth * s] as [number, number]);
-    return shell([...dome, ...skirt], .028);
+    const back = Math.max(0, -fb),
+      front = Math.max(0, fb);
+    const depth = 0.12 + 0.27 * side + 0.31 * back - 0.02 * front;
+    const flare = 0.045 + 0.02 * side + 0.055 * back + 0.06 * Math.pow(front, 3);
+    const dome = domeArc(0.405, 0.5, 0.5, steps);
+    const skirt: [number, number][] = [0.3, 0.6, 0.85, 1].map(
+      (s) => [0.405 + flare * s * s + 0.008 * s, 0 - depth * s] as [number, number],
+    );
+    return shell([...dome, ...skirt], 0.028);
   };
-  return lathe(cols, profile, (i, n) => i > n * .75 ? .62 : i > n * .45 ? .9 : 1);
+  return lathe(cols, profile, (i, n) => (i > n * 0.75 ? 0.62 : i > n * 0.45 ? 0.9 : 1));
 }
 // The French Adrian M1915: a rounder dome with a peak in front, a longer
 // sloping peak behind and a narrow brim over the ears. The crest is its own part.
 export function adrianShell(detail: "near" | "far"): FigureMesh {
-  const cols = detail === "near" ? 20 : 12, steps = detail === "near" ? 7 : 4;
+  const cols = detail === "near" ? 20 : 12,
+    steps = detail === "near" ? 7 : 4;
   const profile = (fb: number, side: number) => {
-    const back = Math.max(0, -fb), front = Math.max(0, fb);
-    const reach = .1 + .06 * front + .12 * back - .02 * side;
-    const drop = .05 + .1 * front + .2 * back;
-    const dome = domeArc(.36, .5, .58, steps);
-    const base: [number, number] = [.37, -.13];
-    const brim: [number, number][] = [.35, .7, 1].map((s) => [.37 + reach * s, -.13 - drop * s * s - .02 * s] as [number, number]);
-    return shell([...dome, base, ...brim], .03);
+    const back = Math.max(0, -fb),
+      front = Math.max(0, fb);
+    const reach = 0.1 + 0.06 * front + 0.12 * back - 0.02 * side;
+    const drop = 0.05 + 0.1 * front + 0.2 * back;
+    const dome = domeArc(0.36, 0.5, 0.58, steps);
+    const base: [number, number] = [0.37, -0.13];
+    const brim: [number, number][] = [0.35, 0.7, 1].map((s) => [0.37 + reach * s, -0.13 - drop * s * s - 0.02 * s] as [number, number]);
+    return shell([...dome, base, ...brim], 0.03);
   };
-  return lathe(cols, profile, (i, n) => i > n * .7 ? .64 : 1);
+  return lathe(cols, profile, (i, n) => (i > n * 0.7 ? 0.64 : 1));
 }
 // The Brodie (Mk I): a shallow bowl on a wide flat brim with a rolled edge.
 export function brodieShell(detail: "near" | "far"): FigureMesh {
-  const cols = detail === "near" ? 20 : 12, steps = detail === "near" ? 6 : 3;
+  const cols = detail === "near" ? 20 : 12,
+    steps = detail === "near" ? 6 : 3;
   const profile = () => {
-    const bowl = domeArc(.3, .5, .62, steps);
-    const brim: [number, number][] = [[.31, -.17], [.36, -.24], [.43, -.3], [.485, -.36], [.5, -.42]];
-    return shell([...bowl, ...brim], .045);
+    const bowl = domeArc(0.3, 0.5, 0.62, steps);
+    const brim: [number, number][] = [
+      [0.31, -0.17],
+      [0.36, -0.24],
+      [0.43, -0.3],
+      [0.485, -0.36],
+      [0.5, -0.42],
+    ];
+    return shell([...bowl, ...brim], 0.045);
   };
-  return lathe(cols, profile, (i, n) => i > n * .6 ? .66 : i > n * .45 ? .85 : 1);
+  return lathe(cols, profile, (i, n) => (i > n * 0.6 ? 0.66 : i > n * 0.45 ? 0.85 : 1));
 }
 
 // An ankle boot: a thick sole with a heel, a rounded toe and the upper rising
@@ -157,36 +239,61 @@ export function ankleBoot(detail: "near" | "far"): FigureMesh {
   const cols = detail === "near" ? 14 : 8;
   // Rings bottom to top: y, half width, half length, centre z.
   const rings: [number, number, number, number][] = [
-    [-.5, .44, .48, 0], [-.4, .47, .5, 0], [-.36, .45, .49, 0], [-.22, .42, .46, .02],
-    [-.02, .36, .36, .1], [.18, .33, .28, .18], [.5, .32, .26, .2],
+    [-0.5, 0.44, 0.48, 0],
+    [-0.4, 0.47, 0.5, 0],
+    [-0.36, 0.45, 0.49, 0],
+    [-0.22, 0.42, 0.46, 0.02],
+    [-0.02, 0.36, 0.36, 0.1],
+    [0.18, 0.33, 0.28, 0.18],
+    [0.5, 0.32, 0.26, 0.2],
   ];
   const at = (u: number, v: number): Point => {
-    const [y, rx, rz, cz] = rings[Math.round(v * (rings.length - 1))], a = u * Math.PI * 2;
-    const c = Math.cos(a), s = Math.sin(a);
+    const [y, rx, rz, cz] = rings[Math.round(v * (rings.length - 1))],
+      a = u * Math.PI * 2;
+    const c = Math.cos(a),
+      s = Math.sin(a);
     // A flatter, squarer sole than an ellipse; the toe (front, -z) rounded.
-    const k = 2 / (y < -.3 ? 3 : 2.4), sx = Math.sign(c) * Math.abs(c) ** k, sz = Math.sign(s) * Math.abs(s) ** k;
+    const k = 2 / (y < -0.3 ? 3 : 2.4),
+      sx = Math.sign(c) * Math.abs(c) ** k,
+      sz = Math.sign(s) * Math.abs(s) ** k;
     return [rx * sx, y, cz + rz * sz];
   };
-  const mesh = gridMesh(cols, rings.length - 1, at, (_, v) => v < .2 ? .55 : v < .34 ? .78 : 1);
+  const mesh = gridMesh(cols, rings.length - 1, at, (_, v) => (v < 0.2 ? 0.55 : v < 0.34 ? 0.78 : 1));
   return closeEnds(mesh, cols, rings.length - 1);
 }
 // Caps the bottom and top rings of a grid mesh with fans.
 function closeEnds(mesh: FigureMesh, cols: number, rows: number): FigureMesh {
   const { positions, indices, uvs, shade } = mesh;
-  for (const [row, sign] of [[0, -1], [rows, 1]] as const) {
-    let cx = 0, cy = 0, cz = 0;
-    for (let c = 0; c < cols; c++) { const i = (row * (cols + 1) + c) * 3; cx += positions[i]; cy += positions[i + 1]; cz += positions[i + 2]; }
+  for (const [row, sign] of [
+    [0, -1],
+    [rows, 1],
+  ] as const) {
+    let cx = 0,
+      cy = 0,
+      cz = 0;
+    for (let c = 0; c < cols; c++) {
+      const i = (row * (cols + 1) + c) * 3;
+      cx += positions[i];
+      cy += positions[i + 1];
+      cz += positions[i + 2];
+    }
     const center = positions.length / 3;
-    positions.push(cx / cols, cy / cols, cz / cols); uvs.push(.5, .5); shade?.push(shade[row * (cols + 1)]);
+    positions.push(cx / cols, cy / cols, cz / cols);
+    uvs.push(0.5, 0.5);
+    shade?.push(shade[row * (cols + 1)]);
     const ring: number[] = [];
     for (let c = 0; c <= cols; c++) {
-      const i = (row * (cols + 1) + c) * 3; ring.push(positions.length / 3);
-      positions.push(positions[i], positions[i + 1], positions[i + 2]); uvs.push(uvs[(row * (cols + 1) + c) * 2], sign > 0 ? 1 : 0); shade?.push(shade[row * (cols + 1) + c]);
+      const i = (row * (cols + 1) + c) * 3;
+      ring.push(positions.length / 3);
+      positions.push(positions[i], positions[i + 1], positions[i + 2]);
+      uvs.push(uvs[(row * (cols + 1) + c) * 2], sign > 0 ? 1 : 0);
+      shade?.push(shade[row * (cols + 1) + c]);
     }
     for (let c = 0; c < cols; c++) indices.push(...(sign > 0 ? [center, ring[c + 1], ring[c]] : [center, ring[c], ring[c + 1]]));
   }
   // Cap normals point straight out of the ends; the sides keep their own.
-  const sideNormals = mesh.normals, normals = smoothNormals(positions, indices);
+  const sideNormals = mesh.normals,
+    normals = smoothNormals(positions, indices);
   for (let i = 0; i < sideNormals.length; i++) normals[i] = sideNormals[i];
   const capStart = sideNormals.length / 3;
   for (let v = capStart; v < positions.length / 3; v++) normals.splice(v * 3, 3, 0, positions[v * 3 + 1] > 0 ? 1 : -1, 0);
@@ -199,25 +306,39 @@ export function noseShape(detail: "near" | "far"): FigureMesh {
   const cols = detail === "near" ? 10 : 6;
   // y, half width, half depth, centre z
   const rings: [number, number, number, number][] = [
-    [-.5, .3, .22, -.02], [-.42, .5, .4, .02], [-.25, .4, .46, 0], [0, .27, .36, .08], [.3, .22, .26, .18], [.5, .2, .16, .3],
+    [-0.5, 0.3, 0.22, -0.02],
+    [-0.42, 0.5, 0.4, 0.02],
+    [-0.25, 0.4, 0.46, 0],
+    [0, 0.27, 0.36, 0.08],
+    [0.3, 0.22, 0.26, 0.18],
+    [0.5, 0.2, 0.16, 0.3],
   ];
   const at = (u: number, v: number): Point => {
-    const [y, rx, rz, cz] = rings[Math.round(v * (rings.length - 1))], a = u * Math.PI * 2;
+    const [y, rx, rz, cz] = rings[Math.round(v * (rings.length - 1))],
+      a = u * Math.PI * 2;
     return [rx * Math.cos(a), y, cz + rz * Math.sin(a)];
   };
-  return closeEnds(gridMesh(cols, rings.length - 1, at, (u, v) => v < .2 ? .72 : 1), cols, rings.length - 1);
+  return closeEnds(
+    gridMesh(cols, rings.length - 1, at, (u, v) => (v < 0.2 ? 0.72 : 1)),
+    cols,
+    rings.length - 1,
+  );
 }
 
 // Puttees: cloth bands wound spirally up the shin, each band's lower edge
 // standing a little proud of the one below.
 export function putteeWrap(detail: "near" | "far"): FigureMesh {
-  const cols = detail === "near" ? 10 : 8, rows = detail === "near" ? 16 : 8, bands = 5.5;
+  const cols = detail === "near" ? 10 : 8,
+    rows = detail === "near" ? 16 : 8,
+    bands = 5.5;
   const at = (u: number, v: number): Point => {
-    const a = u * Math.PI * 2, y = v - .5;
+    const a = u * Math.PI * 2,
+      y = v - 0.5;
     // Tapers from the calf down to the ankle.
-    const taper = .4 + .1 * smooth(-.5, .25, y) - .03 * smooth(.3, .5, y);
+    const taper = 0.4 + 0.1 * smooth(-0.5, 0.25, y) - 0.03 * smooth(0.3, 0.5, y);
     // A smooth helical rise, not a sawtooth: the silhouette stays clean.
-    const ridge = detail === "near" ? .018 * (.5 + .5 * Math.sin((v * bands + u) * Math.PI * 2)) * smooth(0, .1, v) * smooth(1, .9, v) : 0;
+    const ridge =
+      detail === "near" ? 0.018 * (0.5 + 0.5 * Math.sin((v * bands + u) * Math.PI * 2)) * smooth(0, 0.1, v) * smooth(1, 0.9, v) : 0;
     const r = taper + ridge;
     return [r * Math.cos(a), y, r * Math.sin(a) * 1.08];
   };
@@ -237,41 +358,74 @@ export type Occluder = { m: Float32Array | number[]; inv: number[]; cx: number; 
 export function kitOccluders(matrices: { data: Float32Array | number[] }[]): Occluder[] {
   return matrices.map(({ data: m }) => {
     const inv = invert(Array.from(m));
-    const sx = Math.hypot(m[0], m[1], m[2]), sy = Math.hypot(m[4], m[5], m[6]), sz = Math.hypot(m[8], m[9], m[10]);
-    return { m, inv, cx: m[12], cy: m[13], cz: m[14], reach: Math.hypot(sx, sy, sz) * .5 + aoReach };
+    const sx = Math.hypot(m[0], m[1], m[2]),
+      sy = Math.hypot(m[4], m[5], m[6]),
+      sz = Math.hypot(m[8], m[9], m[10]);
+    return { m, inv, cx: m[12], cy: m[13], cz: m[14], reach: Math.hypot(sx, sy, sz) * 0.5 + aoReach };
   });
 }
-const aoReach = .07;
+const aoReach = 0.07;
 export function kitShade(list: Occluder[], self: number, x: number, y: number, z: number, nx: number, ny: number, nz: number) {
   let occlusion = 0;
   for (let j = 0; j < list.length; j++) {
     if (j === self) continue;
-    const o = list[j], dx = x - o.cx, dy = y - o.cy, dz = z - o.cz;
+    const o = list[j],
+      dx = x - o.cx,
+      dy = y - o.cy,
+      dz = z - o.cz;
     if (dx * dx + dy * dy + dz * dz > o.reach * o.reach) continue;
     const i = o.inv;
     // Into the part's unit space, clamp to the (shrunk) box, and back.
-    const lx = Math.max(-.4, Math.min(.4, i[0] * x + i[4] * y + i[8] * z + i[12]));
-    const ly = Math.max(-.4, Math.min(.4, i[1] * x + i[5] * y + i[9] * z + i[13]));
-    const lz = Math.max(-.4, Math.min(.4, i[2] * x + i[6] * y + i[10] * z + i[14]));
-    const m = o.m, px = m[0] * lx + m[4] * ly + m[8] * lz + m[12], py = m[1] * lx + m[5] * ly + m[9] * lz + m[13], pz = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
-    const ex = px - x, ey = py - y, ez = pz - z, d = Math.hypot(ex, ey, ez);
+    const lx = Math.max(-0.4, Math.min(0.4, i[0] * x + i[4] * y + i[8] * z + i[12]));
+    const ly = Math.max(-0.4, Math.min(0.4, i[1] * x + i[5] * y + i[9] * z + i[13]));
+    const lz = Math.max(-0.4, Math.min(0.4, i[2] * x + i[6] * y + i[10] * z + i[14]));
+    const m = o.m,
+      px = m[0] * lx + m[4] * ly + m[8] * lz + m[12],
+      py = m[1] * lx + m[5] * ly + m[9] * lz + m[13],
+      pz = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
+    const ex = px - x,
+      ey = py - y,
+      ez = pz - z,
+      d = Math.hypot(ex, ey, ez);
     if (d < 1e-5 || d > aoReach) continue;
     const facing = Math.max(0, (ex * nx + ey * ny + ez * nz) / d);
-    occlusion += (1 - d / aoReach) ** 1.5 * (.25 + .75 * facing);
+    occlusion += (1 - d / aoReach) ** 1.5 * (0.25 + 0.75 * facing);
   }
-  const sky = .86 + .14 * (ny * .5 + .5);
-  return sky * (1 - Math.min(.5, occlusion * .45));
+  const sky = 0.86 + 0.14 * (ny * 0.5 + 0.5);
+  return sky * (1 - Math.min(0.5, occlusion * 0.45));
 }
 function invert(m: number[]) {
   const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
-  const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
-  const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
-  const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
-  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06, k = det ? 1 / det : 0;
+  const b00 = a00 * a11 - a01 * a10,
+    b01 = a00 * a12 - a02 * a10,
+    b02 = a00 * a13 - a03 * a10,
+    b03 = a01 * a12 - a02 * a11;
+  const b04 = a01 * a13 - a03 * a11,
+    b05 = a02 * a13 - a03 * a12,
+    b06 = a20 * a31 - a21 * a30,
+    b07 = a20 * a32 - a22 * a30;
+  const b08 = a20 * a33 - a23 * a30,
+    b09 = a21 * a32 - a22 * a31,
+    b10 = a21 * a33 - a23 * a31,
+    b11 = a22 * a33 - a23 * a32;
+  const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06,
+    k = det ? 1 / det : 0;
   return [
-    (a11 * b11 - a12 * b10 + a13 * b09) * k, (a02 * b10 - a01 * b11 - a03 * b09) * k, (a31 * b05 - a32 * b04 + a33 * b03) * k, (a22 * b04 - a21 * b05 - a23 * b03) * k,
-    (a12 * b08 - a10 * b11 - a13 * b07) * k, (a00 * b11 - a02 * b08 + a03 * b07) * k, (a32 * b02 - a30 * b05 - a33 * b01) * k, (a20 * b05 - a22 * b02 + a23 * b01) * k,
-    (a10 * b10 - a11 * b08 + a13 * b06) * k, (a01 * b08 - a00 * b10 - a03 * b06) * k, (a30 * b04 - a31 * b02 + a33 * b00) * k, (a21 * b02 - a20 * b04 - a23 * b00) * k,
-    (a11 * b07 - a10 * b09 - a12 * b06) * k, (a00 * b09 - a01 * b07 + a02 * b06) * k, (a31 * b01 - a30 * b03 - a32 * b00) * k, (a20 * b03 - a21 * b01 + a22 * b00) * k,
+    (a11 * b11 - a12 * b10 + a13 * b09) * k,
+    (a02 * b10 - a01 * b11 - a03 * b09) * k,
+    (a31 * b05 - a32 * b04 + a33 * b03) * k,
+    (a22 * b04 - a21 * b05 - a23 * b03) * k,
+    (a12 * b08 - a10 * b11 - a13 * b07) * k,
+    (a00 * b11 - a02 * b08 + a03 * b07) * k,
+    (a32 * b02 - a30 * b05 - a33 * b01) * k,
+    (a20 * b05 - a22 * b02 + a23 * b01) * k,
+    (a10 * b10 - a11 * b08 + a13 * b06) * k,
+    (a01 * b08 - a00 * b10 - a03 * b06) * k,
+    (a30 * b04 - a31 * b02 + a33 * b00) * k,
+    (a21 * b02 - a20 * b04 - a23 * b00) * k,
+    (a11 * b07 - a10 * b09 - a12 * b06) * k,
+    (a00 * b09 - a01 * b07 + a02 * b06) * k,
+    (a31 * b01 - a30 * b03 - a32 * b00) * k,
+    (a20 * b03 - a21 * b01 + a22 * b00) * k,
   ];
 }

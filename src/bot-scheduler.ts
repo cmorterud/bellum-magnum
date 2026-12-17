@@ -106,7 +106,10 @@ export class BotScheduler {
     const units = this.unitsThisTick();
     this.ticks++;
     this.total += units;
-    if (units > this.peak) { this.peak = units; this.peakTick = this.at; }
+    if (units > this.peak) {
+      this.peak = units;
+      this.peakTick = this.at;
+    }
     if (units >= botWorkRules.busy) this.busy++;
     if (units >= botWorkRules.stall) this.stalls++;
   }
@@ -132,9 +135,15 @@ export class BotScheduler {
     const units = this.unitsThisTick();
     const ticks = this.ticks + (this.at >= 0 ? 1 : 0);
     const peak = Math.max(this.peak, units);
-    return { ticks, total: this.total + units, average: (this.total + units) / Math.max(1, ticks), peak,
+    return {
+      ticks,
+      total: this.total + units,
+      average: (this.total + units) / Math.max(1, ticks),
+      peak,
       peakTick: units > this.peak ? this.at : this.peakTick,
-      busy: this.busy + (units >= botWorkRules.busy ? 1 : 0), stalls: this.stalls + (units >= botWorkRules.stall ? 1 : 0) };
+      busy: this.busy + (units >= botWorkRules.busy ? 1 : 0),
+      stalls: this.stalls + (units >= botWorkRules.stall ? 1 : 0),
+    };
   }
 
   // In big battles each bot decides every `stride` ticks, the ids spread over

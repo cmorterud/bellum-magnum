@@ -8,7 +8,7 @@ const file = (path: string) => new URL(`../${path}`, import.meta.url);
 it("has a filmed clip, a poster and a set piece for every feature row", () => {
   const pieces = readFileSync(file("tools/readme-set-pieces.mjs"), "utf8");
   for (const clip of landingClips) {
-    expect(pieces, clip.name).toContain(`name:'${clip.name}'`);
+    expect(pieces, clip.name).toMatch(new RegExp(`name:\\s*["']${clip.name}["']`));
     // Small enough to start on a phone connection: well under a megabyte each.
     expect(statSync(file(`public/clips/${clip.name}.mp4`)).size, clip.name).toBeLessThan(900_000);
     expect(statSync(file(`public/clips/${clip.name}.jpg`)).size, clip.name).toBeLessThan(120_000);

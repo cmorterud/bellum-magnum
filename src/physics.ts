@@ -1,11 +1,4 @@
-import {
-  AmmoPhysicsWorld,
-  Entity,
-  Quat,
-  Vec3,
-  BODYGROUP_STATIC,
-  BODYMASK_ALL,
-} from "playcanvas";
+import { AmmoPhysicsWorld, type Entity, Quat, Vec3, BODYGROUP_STATIC, BODYMASK_ALL } from "playcanvas";
 import type { TerrainGeometry } from "./terrain-geometry";
 import Ammo from "sync-ammo/dist/ammo.module.js";
 
@@ -46,9 +39,11 @@ export class TerrainPhysics {
   budget = terrainTriangleBudget();
   /** False when the patch kept its last shape because the heap has no room for the new one. */
   setPatch(key: string, data: TerrainGeometry, entity: Entity): boolean {
-    const old = this.patches.get(key), count = data.indices.length / 3;
+    const old = this.patches.get(key),
+      count = data.indices.length / 3;
     if (this.triangles - (old?.count ?? 0) + count > this.budget && count > (old?.count ?? 0)) {
-      if (this.refused++ === 0) console.warn(`Ground collision is full (${this.triangles} triangles): new craters keep their old collision shape`);
+      if (this.refused++ === 0)
+        console.warn(`Ground collision is full (${this.triangles} triangles): new craters keep their old collision shape`);
       return false;
     }
     this.triangles += count - (old?.count ?? 0);
@@ -76,8 +71,7 @@ export class TerrainPhysics {
         }
         indices.push(index);
       }
-      triangles.getIndexedMeshArray().at(0).m_numTriangles =
-        data.indices.length / 3;
+      triangles.getIndexedMeshArray().at(0).m_numTriangles = data.indices.length / 3;
       for (const index of data.indices) triangles.addIndex(indices[index]);
     } finally {
       Ammo.destroy(point);
@@ -95,13 +89,9 @@ export class TerrainPhysics {
     this.patches.set(key, { body, shape, triangles, count });
     return true;
   }
-  ray(
-    a: { x: number; y: number; z: number },
-    b: { x: number; y: number; z: number },
-  ) {
+  ray(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) {
     return (
-      this.world.raycastFirst(new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z), { filterCollisionMask: BODYGROUP_STATIC })
-        ?.hitFraction ?? 1
+      this.world.raycastFirst(new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z), { filterCollisionMask: BODYGROUP_STATIC })?.hitFraction ?? 1
     );
   }
   destroy() {

@@ -18,13 +18,36 @@ const hash = (n: number, salt = 0) => {
   return s - Math.floor(s);
 };
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
-const smooth = (t: number) => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const smooth = (t: number) => {
+  t = clamp01(t);
+  return t * t * (3 - 2 * t);
+};
 
 // --- French scouts ----------------------------------------------------------
 
 // Speeds are relative to the airship, which is itself making 20 m/s or so.
-export const nieuport17: AircraftType = { name: "Nieuport 17", kind: "scout", marking: "cocarde", fabric: "#c7c1a6", metal: "#a7a69e", speed: 46, low: 0, high: 0, pair: true };
-export const spad7: AircraftType = { name: "SPAD S.VII", kind: "scout", marking: "cocarde", fabric: "#b9ad86", metal: "#9a988e", speed: 54, low: 0, high: 0, pair: true };
+export const nieuport17: AircraftType = {
+  name: "Nieuport 17",
+  kind: "scout",
+  marking: "cocarde",
+  fabric: "#c7c1a6",
+  metal: "#a7a69e",
+  speed: 46,
+  low: 0,
+  high: 0,
+  pair: true,
+};
+export const spad7: AircraftType = {
+  name: "SPAD S.VII",
+  kind: "scout",
+  marking: "cocarde",
+  fabric: "#b9ad86",
+  metal: "#9a988e",
+  speed: 54,
+  low: 0,
+  high: 0,
+  pair: true,
+};
 
 export const raidRules = {
   // The first pass, and one every `every` seconds give or take a third.
@@ -50,10 +73,17 @@ export const raidRules = {
 };
 
 export type RaidPass = {
-  n: number; type: AircraftType; start: number; duration: number;
+  n: number;
+  type: AircraftType;
+  start: number;
+  duration: number;
   // Straight-line path: start point and unit direction; the plane weaves
   // `weave` metres to its right and back.
-  from: V3; dir: V3; weave: number; weaveRate: number; phase: number;
+  from: V3;
+  dir: V3;
+  weave: number;
+  weaveRate: number;
+  phase: number;
   // The point on the hull the pilot aims for.
   aim: V3;
 };
@@ -65,17 +95,22 @@ export function raidPass(n: number): RaidPass | undefined {
   const r = (salt: number) => hash(n * 3.17 + 0.5, salt);
   const type = r(1) < 0.55 ? nieuport17 : spad7;
   const start = raidRules.first + n * raidRules.every + (r(2) - 0.5) * raidRules.every * 0.66;
-  const kind = r(3), { axis, half, radius } = zeppelinHull, reach = raidRules.reach;
-  const side = r(4) < 0.5 ? -1 : 1, ahead = r(5) < 0.5 ? -1 : 1;
+  const kind = r(3),
+    { axis, half, radius } = zeppelinHull,
+    reach = raidRules.reach;
+  const side = r(4) < 0.5 ? -1 : 1,
+    ahead = r(5) < 0.5 ? -1 : 1;
   let from: V3, dir: V3;
   if (kind < 0.45) {
     // Along the hull, off one flank, a little above or below the axis.
-    const off = radius + raidRules.clearance + 8 + r(6) * 55, height = axis - 12 + r(7) * 34;
+    const off = radius + raidRules.clearance + 8 + r(6) * 55,
+      height = axis - 12 + r(7) * 34;
     dir = { x: ahead, y: 0, z: 0 };
     from = { x: -ahead * reach, y: height, z: side * off };
   } else if (kind < 0.8) {
     // Across the hull, over or under it, somewhere along its length.
-    const over = r(6) < 0.6, x = (r(7) - 0.5) * half * 1.4;
+    const over = r(6) < 0.6,
+      x = (r(7) - 0.5) * half * 1.4;
     const height = over ? axis + radius + raidRules.clearance + 4 + r(8) * 22 : axis - radius - raidRules.clearance - 4 - r(8) * 26;
     const slant = (r(9) - 0.5) * 0.6;
     dir = norm({ x: Math.sin(slant), y: 0, z: side * Math.cos(slant) });
@@ -88,30 +123,53 @@ export function raidPass(n: number): RaidPass | undefined {
   }
   const aimX = Math.max(-half + 10, Math.min(half - 10, (r(10) - 0.5) * half * 1.6));
   return {
-    n, type, start, duration: (reach * 2) / type.speed, from, dir,
-    weave: kind < 0.45 ? 6 + r(11) * 10 : 2 + r(11) * 4, weaveRate: 0.12 + r(12) * 0.1, phase: r(13) * 6.28,
+    n,
+    type,
+    start,
+    duration: (reach * 2) / type.speed,
+    from,
+    dir,
+    weave: kind < 0.45 ? 6 + r(11) * 10 : 2 + r(11) * 4,
+    weaveRate: 0.12 + r(12) * 0.1,
+    phase: r(13) * 6.28,
     aim: { x: aimX, y: axis + (r(14) - 0.5) * radius, z: 0 },
   };
 }
 
-function norm(v: V3): V3 { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; }
+function norm(v: V3): V3 {
+  const l = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / l, y: v.y / l, z: v.z / l };
+}
 
 // Where a pass's plane `w` (0 lead, 1 wingman) is `t` seconds into it.
 function passPose(pass: RaidPass, w: number, t: number) {
-  const tt = t - w * 0.9, speed = pass.type.speed, { dir } = pass;
+  const tt = t - w * 0.9,
+    speed = pass.type.speed,
+    { dir } = pass;
   // Right of the heading, in the horizontal.
-  const h = Math.hypot(dir.x, dir.z) || 1, rx = -dir.z / h, rz = dir.x / h;
+  const h = Math.hypot(dir.x, dir.z) || 1,
+    rx = -dir.z / h,
+    rz = dir.x / h;
   const s = Math.sin(tt * pass.weaveRate + pass.phase) * pass.weave;
   const sRate = Math.cos(tt * pass.weaveRate + pass.phase) * pass.weave * pass.weaveRate;
   const sAcc = -Math.sin(tt * pass.weaveRate + pass.phase) * pass.weave * pass.weaveRate ** 2;
-  const wing = w * 12, up = w * 4;
+  const wing = w * 12,
+    up = w * 4;
   const x = pass.from.x + dir.x * speed * tt + rx * (s + wing);
-  let y = pass.from.y + dir.y * speed * tt + up, z = pass.from.z + dir.z * speed * tt + rz * (s + wing);
+  let y = pass.from.y + dir.y * speed * tt + up,
+    z = pass.from.z + dir.z * speed * tt + rz * (s + wing);
   // A pilot never flies closer to the skin than the clearance: a dive pulls
   // out over the top walk, a wingman edges off.
-  const dy = y - zeppelinHull.axis, off = Math.hypot(dy, z) || 1, keep = hullRadius(x) + raidRules.clearance;
-  if (off < keep) { y = zeppelinHull.axis + dy / off * keep; z = z / off * keep; }
-  const vx = dir.x * speed + rx * sRate, vy = dir.y * speed, vz = dir.z * speed + rz * sRate;
+  const dy = y - zeppelinHull.axis,
+    off = Math.hypot(dy, z) || 1,
+    keep = hullRadius(x) + raidRules.clearance;
+  if (off < keep) {
+    y = zeppelinHull.axis + (dy / off) * keep;
+    z = (z / off) * keep;
+  }
+  const vx = dir.x * speed + rx * sRate,
+    vy = dir.y * speed,
+    vz = dir.z * speed + rz * sRate;
   return { x, y, z, vx, vy, vz, roll: Math.atan2(sAcc, 9.8) * 5 };
 }
 
@@ -125,11 +183,21 @@ export function raidFighters(seconds: number, out: Aircraft[] = []): Aircraft[] 
     const t = seconds - pass.start;
     if (t < 0 || t > pass.duration + 2) continue;
     for (let w = 0; w < (pass.type.pair ? 2 : 1); w++) {
-      const p = passPose(pass, w, t), speed = Math.hypot(p.vx, p.vy, p.vz) || 1;
+      const p = passPose(pass, w, t),
+        speed = Math.hypot(p.vx, p.vy, p.vz) || 1;
       out.push({
-        x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz,
-        yaw: Math.atan2(p.vx, -p.vz), roll: p.roll, pitch: p.vy / speed,
-        prop: seconds * 130 + w, type: pass.type, id: 10_000 + pass.n * 2 + w,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        vx: p.vx,
+        vy: p.vy,
+        vz: p.vz,
+        yaw: Math.atan2(p.vx, -p.vz),
+        roll: p.roll,
+        pitch: p.vy / speed,
+        prop: seconds * 130 + w,
+        type: pass.type,
+        id: 10_000 + pass.n * 2 + w,
       });
     }
   }
@@ -154,7 +222,8 @@ function shots(t0: number, t1: number, each: (s: Shot) => void) {
         // Bursts: a second and a half on, a second off, per plane.
         const beat = (te + w * 0.7 + pass.phase) % 2.5;
         if (te < 0 || te > pass.duration || beat > 1.5) continue;
-        const p = passPose(pass, w, te), toAim = { x: pass.aim.x - p.x, y: pass.aim.y - p.y, z: pass.aim.z - p.z };
+        const p = passPose(pass, w, te),
+          toAim = { x: pass.aim.x - p.x, y: pass.aim.y - p.y, z: pass.aim.z - p.z };
         const range = Math.hypot(toAim.x, toAim.y, toAim.z);
         if (range > raidRules.range || range < 12) continue;
         // Only when the hull is ahead of the nose, not behind.
@@ -176,7 +245,9 @@ export function raidRounds(seconds: number, out: RaidRound[] = []): RaidRound[] 
   out.length = 0;
   shots(seconds - raidRules.roundLife, seconds, ({ te, from, dir }) => {
     const travel = (seconds - te) * raidRules.muzzle;
-    const x = from.x + dir.x * travel, y = from.y + dir.y * travel, z = from.z + dir.z * travel;
+    const x = from.x + dir.x * travel,
+      y = from.y + dir.y * travel,
+      z = from.z + dir.z * travel;
     // Rounds that would pass inside the skin are spent on it.
     if (Math.hypot(y - zeppelinHull.axis, z) < hullRadius(x) + 0.3) return;
     out.push({ x, y, z, dx: dir.x, dy: dir.y, dz: dir.z });
@@ -196,7 +267,8 @@ export function raidGunfire(t0: number, t1: number): V3[] {
 export type RaidBurst = { tick: number; x: number; y: number; z: number; seed: number };
 /** Shrapnel bursts with ticks in [from, to] once the match is under way (after `standTo`). */
 export function raidFlak(from: number, to: number, standTo: number): RaidBurst[] {
-  const out: RaidBurst[] = [], { half, radius, axis } = zeppelinHull;
+  const out: RaidBurst[] = [],
+    { half, radius, axis } = zeppelinHull;
   let tick = standTo + 90;
   for (let i = 0; tick <= to; i++) {
     if (tick >= from) {
@@ -204,7 +276,13 @@ export function raidFlak(from: number, to: number, standTo: number): RaidBurst[]
       const off = radius + raidRules.flakClearance + hash(i, 22) * (raidRules.flakReach - raidRules.flakClearance);
       // Mostly below and to the sides: the guns are on the ground.
       const below = hash(i, 23) < 0.65 ? -1 : 1;
-      out.push({ tick, x: (hash(i, 24) - 0.5) * (half * 2 + 120), y: axis + below * Math.abs(Math.sin(a)) * off, z: Math.cos(a) * off, seed: (i * 6151 + 29) >>> 0 });
+      out.push({
+        tick,
+        x: (hash(i, 24) - 0.5) * (half * 2 + 120),
+        y: axis + below * Math.abs(Math.sin(a)) * off,
+        z: Math.cos(a) * off,
+        seed: (i * 6151 + 29) >>> 0,
+      });
     }
     tick += Math.round((raidRules.flakGap + hash(i, 25) * raidRules.flakSpread) * 30);
   }
@@ -240,9 +318,14 @@ export const fallRules = {
 };
 
 export type SisterPose = {
-  name: string; x: number; y: number; z: number; scale: number;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
   // Nose up about the ship's own beam (radians) and roll.
-  pitch: number; roll: number;
+  pitch: number;
+  roll: number;
   // 0 untouched; 0..1 how far the fire has run from the stern.
   fire: number;
   // 0..1 how much skin has burned off (the frame shows through).
@@ -254,11 +337,19 @@ export type SisterPose = {
 export function sisterPoses(seconds: number, out: SisterPose[] = []): SisterPose[] {
   out.length = 0;
   for (const s of sisterShips) {
-    const bob = Math.sin(seconds * 0.11 + s.phase) * 2.2, sway = Math.sin(seconds * 0.07 + s.phase * 2) * 4;
+    const bob = Math.sin(seconds * 0.11 + s.phase) * 2.2,
+      sway = Math.sin(seconds * 0.07 + s.phase * 2) * 4;
     const pose: SisterPose = {
-      name: s.name, x: s.x + sway, y: s.y + bob, z: s.z, scale: s.scale,
-      pitch: Math.sin(seconds * 0.09 + s.phase) * 0.012, roll: Math.sin(seconds * 0.13 + s.phase) * 0.01,
-      fire: 0, burnt: 0, visible: true,
+      name: s.name,
+      x: s.x + sway,
+      y: s.y + bob,
+      z: s.z,
+      scale: s.scale,
+      pitch: Math.sin(seconds * 0.09 + s.phase) * 0.012,
+      roll: Math.sin(seconds * 0.13 + s.phase) * 0.01,
+      fire: 0,
+      burnt: 0,
+      visible: true,
     };
     if ("falls" in s && s.falls) {
       const t = seconds - fallRules.hit;
@@ -269,8 +360,10 @@ export function sisterPoses(seconds: number, out: SisterPose[] = []): SisterPose
         pose.pitch = tip * fallRules.pitch;
         pose.roll += tip * 0.18;
         // Falls under gravity once the stern goes, to a top speed.
-        const ft = Math.max(0, t - fallRules.sag), tReach = fallRules.terminal / fallRules.accel;
-        const drop = ft < tReach ? 0.5 * fallRules.accel * ft * ft : 0.5 * fallRules.accel * tReach * tReach + fallRules.terminal * (ft - tReach);
+        const ft = Math.max(0, t - fallRules.sag),
+          tReach = fallRules.terminal / fallRules.accel;
+        const drop =
+          ft < tReach ? 0.5 * fallRules.accel * ft * ft : 0.5 * fallRules.accel * tReach * tReach + fallRules.terminal * (ft - tReach);
         pose.y -= drop;
         // The way comes off it: it drifts back behind the others as it falls.
         pose.x -= ft * ft * 0.08;
@@ -287,7 +380,10 @@ export function sisterPoses(seconds: number, out: SisterPose[] = []): SisterPose
 export function sisterFireSites(pose: SisterPose, out: (V3 & { heat: number; id: number })[] = []) {
   out.length = 0;
   if (pose.fire <= 0 || !pose.visible) return out;
-  const { half } = zeppelinHull, n = 11, c = Math.cos(pose.pitch), s = Math.sin(pose.pitch);
+  const { half } = zeppelinHull,
+    n = 11,
+    c = Math.cos(pose.pitch),
+    s = Math.sin(pose.pitch);
   for (let i = 0; i < n; i++) {
     const u = i / (n - 1); // 0 stern .. 1 bow
     const lit = clamp01((pose.fire * 1.25 - u) * 4);
@@ -295,7 +391,13 @@ export function sisterFireSites(pose: SisterPose, out: (V3 & { heat: number; id:
     const lx = (-half + u * half * 2) * pose.scale * 0.92;
     // Upper side of the hull, where the hydrogen burns through first.
     const ly = hullRadius(lx / pose.scale) * pose.scale * 0.6;
-    out.push({ x: pose.x + lx * c - ly * s, y: pose.y + lx * s + ly * c, z: pose.z + Math.sin(i * 2.3) * 2, heat: lit * (1 - pose.burnt * 0.55), id: i });
+    out.push({
+      x: pose.x + lx * c - ly * s,
+      y: pose.y + lx * s + ly * c,
+      z: pose.z + Math.sin(i * 2.3) * 2,
+      heat: lit * (1 - pose.burnt * 0.55),
+      id: i,
+    });
   }
   return out;
 }
@@ -319,11 +421,13 @@ export function cloudBanks(seconds: number, out: CloudBank[] = []): CloudBank[] 
   const { loop, speed, inner, banks } = cloudRules;
   for (let i = 0; i < banks; i++) {
     const r = (salt: number) => hash(i * 5.7 + 2, salt);
-    const x0 = r(1) * loop, travel = (x0 - seconds * speed) % loop;
+    const x0 = r(1) * loop,
+      travel = (x0 - seconds * speed) % loop;
     const x = (travel < 0 ? travel + loop : travel) - loop / 2;
     // Mostly below the ship (the deck it sails above), some level with it.
     const below = r(2) < 0.7;
-    const side = r(3) < 0.5 ? -1 : 1, size = 22 + r(6) * 34;
+    const side = r(3) < 0.5 ? -1 : 1,
+      size = 22 + r(6) * 34;
     // Level with the ship, a bank keeps its whole width clear of the hull.
     const z = side * (inner + (below ? 0 : size) + r(4) * 200);
     const y = below ? -30 - size * 0.5 - r(5) * 60 : zeppelinHull.axis - 15 + r(5) * 40;

@@ -41,7 +41,19 @@ export type Box = Vec & {
   // Starting hit points when below maxHp: a ruin's walls begin the match cracked.
   startHp?: number;
   baseY?: number;
-  farmProp?: "crate" | "cart" | "fence" | "relayMast" | "radio" | "bench" | "planter" | "fountain" | "timber" | "worktable" | "trough" | "barrels";
+  farmProp?:
+    | "crate"
+    | "cart"
+    | "fence"
+    | "relayMast"
+    | "radio"
+    | "bench"
+    | "planter"
+    | "fountain"
+    | "timber"
+    | "worktable"
+    | "trough"
+    | "barrels";
   footingY?: number;
   // A house's rubble heap (src/kit-ruin.ts): the palette of the house it fell
   // from, so the heap is drawn as its brick, plaster and tile. Looks only.
@@ -62,7 +74,22 @@ export type Box = Vec & {
     gableSlope?: number;
     ridge?: number;
     eave?: -1 | 1;
-    feature?: "bookcase" | "desk" | "table" | "chair" | "bed" | "oven" | "hearth" | "counter" | "stall" | "cupboard" | "workbench" | "bell" | "clock" | "barricade" | "tricolour";
+    feature?:
+      | "bookcase"
+      | "desk"
+      | "table"
+      | "chair"
+      | "bed"
+      | "oven"
+      | "hearth"
+      | "counter"
+      | "stall"
+      | "cupboard"
+      | "workbench"
+      | "bell"
+      | "clock"
+      | "barricade"
+      | "tricolour";
     // A steep slate mansard slope standing in for the top story's facade.
     mansard?: boolean;
     // Palette name when it differs from the building id (kit buildings).
@@ -247,7 +274,20 @@ export interface OffensivePlan {
 }
 
 export interface MapDefinition {
-  id: "industrial" | "trenches" | "night-raid" | "village" | "verdun" | "headland" | "training" | "fort-vaux" | "zeppelin" | "spring-offensive" | "gallipoli" | "sawmill" | "railhead";
+  id:
+    | "industrial"
+    | "trenches"
+    | "night-raid"
+    | "village"
+    | "verdun"
+    | "headland"
+    | "training"
+    | "fort-vaux"
+    | "zeppelin"
+    | "spring-offensive"
+    | "gallipoli"
+    | "sawmill"
+    | "railhead";
   // A night map (src/night.ts): an unlit soldier is seen only within `sight`
   // metres. Light from lamps, flares and bursts restores the usual range.
   night?: { sight: number };
@@ -315,8 +355,15 @@ export interface MapDefinition {
   zeppelin?: ZeppelinLayout;
   navigationPoints?: Vec[];
   buildings?: {
-    id: string; name: string; x: number; z: number; w: number; d: number;
-    stories: number; baseY: number; flag?: string;
+    id: string;
+    name: string;
+    x: number;
+    z: number;
+    w: number;
+    d: number;
+    stories: number;
+    baseY: number;
+    flag?: string;
     posts: Vec[];
     kit?: KitRuntime;
   }[];
@@ -420,7 +467,14 @@ const rampKey = (col: number, row: number) => (col + 32768) * 65536 + (row + 327
 // A dense array over the cells the ramps cover: a Map keyed by numbers past
 // the small-integer range hashed every query, and ground height asks here for
 // every sample (tank hull checks, walk checks, shell rays).
-interface RampGrid { length: number; c0: number; r0: number; columns: number; rows: number; cells: (Ramp[] | undefined)[] }
+interface RampGrid {
+  length: number;
+  c0: number;
+  r0: number;
+  columns: number;
+  rows: number;
+  cells: (Ramp[] | undefined)[];
+}
 const rampGrids = new WeakMap<Ramp[], RampGrid>();
 let lastRamps: Ramp[] | undefined, lastRampGrid: RampGrid | undefined;
 export function rampsNear(ramps: Ramp[], x: number, z: number): Ramp[] {
@@ -428,66 +482,57 @@ export function rampsNear(ramps: Ramp[], x: number, z: number): Ramp[] {
   let grid = ramps === lastRamps ? lastRampGrid : rampGrids.get(ramps);
   if (!grid || grid.length !== ramps.length) {
     const span = ramps.map((ramp) => [
-      Math.floor((ramp.x - ramp.w / 2 - 1e-6) / rampCell), Math.floor((ramp.x + ramp.w / 2 + 1e-6) / rampCell),
-      Math.floor((ramp.z - ramp.d / 2 - 1e-6) / rampCell), Math.floor((ramp.z + ramp.d / 2 + 1e-6) / rampCell),
+      Math.floor((ramp.x - ramp.w / 2 - 1e-6) / rampCell),
+      Math.floor((ramp.x + ramp.w / 2 + 1e-6) / rampCell),
+      Math.floor((ramp.z - ramp.d / 2 - 1e-6) / rampCell),
+      Math.floor((ramp.z + ramp.d / 2 + 1e-6) / rampCell),
     ]);
-    const c0 = Math.min(...span.map((s) => s[0])), r0 = Math.min(...span.map((s) => s[2]));
-    const columns = Math.max(...span.map((s) => s[1])) - c0 + 1, rows = Math.max(...span.map((s) => s[3])) - r0 + 1;
+    const c0 = Math.min(...span.map((s) => s[0])),
+      r0 = Math.min(...span.map((s) => s[2]));
+    const columns = Math.max(...span.map((s) => s[1])) - c0 + 1,
+      rows = Math.max(...span.map((s) => s[3])) - r0 + 1;
     grid = { length: ramps.length, c0, r0, columns, rows, cells: new Array(columns * rows) };
     ramps.forEach((ramp, k) => {
       for (let c = span[k][0]; c <= span[k][1]; c++)
         for (let r = span[k][2]; r <= span[k][3]; r++) {
-          const at = (r - r0) * columns + (c - c0), list = grid!.cells[at];
-          if (list) list.push(ramp); else grid!.cells[at] = [ramp];
+          const at = (r - r0) * columns + (c - c0),
+            list = grid!.cells[at];
+          if (list) list.push(ramp);
+          else grid!.cells[at] = [ramp];
         }
     });
     rampGrids.set(ramps, grid);
   }
-  lastRamps = ramps; lastRampGrid = grid;
-  const col = Math.floor(x / rampCell) - grid.c0, row = Math.floor(z / rampCell) - grid.r0;
+  lastRamps = ramps;
+  lastRampGrid = grid;
+  const col = Math.floor(x / rampCell) - grid.c0,
+    row = Math.floor(z / rampCell) - grid.r0;
   if (col < 0 || row < 0 || col >= grid.columns || row >= grid.rows) return noRamps;
   return grid.cells[row * grid.columns + col] ?? noRamps;
 }
-export const rampAlong = (ramp: Ramp, x: number, z: number) =>
-  ramp.axis === "z" ? (z - ramp.z) / ramp.d : (x - ramp.x) / ramp.w;
-function authoredMapHeight(
-  x: number,
-  z: number,
-  map: MapDefinition = industrialMap,
-): number {
+export const rampAlong = (ramp: Ramp, x: number, z: number) => (ramp.axis === "z" ? (z - ramp.z) / ramp.d : (x - ramp.x) / ramp.w);
+function authoredMapHeight(x: number, z: number, map: MapDefinition = industrialMap): number {
   const terrain = map.terrain;
   if (!terrain) return 0;
   for (const ramp of rampsNear(terrain.ramps, x, z))
-    if (
-      Math.abs(x - ramp.x) <= ramp.w / 2 &&
-      Math.abs(z - ramp.z) < ramp.d / 2
-    ) {
-      const t = Math.max(
-        0,
-        Math.min(1, 0.5 + rampAlong(ramp, x, z) * ramp.direction),
-      );
+    if (Math.abs(x - ramp.x) <= ramp.w / 2 && Math.abs(z - ramp.z) < ramp.d / 2) {
+      const t = Math.max(0, Math.min(1, 0.5 + rampAlong(ramp, x, z) * ramp.direction));
       return ramp.low + (ramp.high - ramp.low) * t;
     }
   const gx = (x + map.width / 2) / terrain.cellSize,
     gz = (z + map.depth / 2) / terrain.cellSize,
     col = Math.floor(gx),
     row = Math.floor(gz);
-  if (col < 0 || col >= terrain.columns || row < 0 || row >= terrain.rows)
-    return terrain.bankHeight;
+  if (col < 0 || col >= terrain.columns || row < 0 || row >= terrain.rows) return terrain.bankHeight;
   const height = terrain.heights[row * terrain.columns + col];
   // The authored lane/step stays flat. Most soldier queries never need the
   // denser shoulder field; ramps already returned their exact height above.
   if (height < terrain.bankHeight - 0.01) return height;
   const banks = terrain.banks;
-  if (
-    banks?.cells[Math.floor(row / 2) * banks.cellColumns + Math.floor(col / 2)]
-  ) {
+  if (banks?.cells[Math.floor(row / 2) * banks.cellColumns + Math.floor(col / 2)]) {
     const rounded = groundElevationField(x, z, banks);
     if (Math.abs(rounded) < 1e-8) return 0;
-    return (
-      rounded +
-      (rounded >= terrain.bankHeight - 0.01 ? groundElevation(x, z, map) : 0)
-    );
+    return rounded + (rounded >= terrain.bankHeight - 0.01 ? groundElevation(x, z, map) : 0);
   }
   // Floors, steps and ramps are protected from elevation. Reuse the authored
   // cell lookup for open ground instead of doing a second grid lookup per ray.
@@ -518,20 +563,18 @@ export function vertexBaseHeight(ix: number, iz: number, map: MapDefinition): nu
   if (!terrain) return localBaseHeight(ix * terrainResolution, iz * terrainResolution, map);
   let cache = vertexBases.get(map);
   if (!cache || cache.terrain !== terrain || cache.ramps !== terrain.ramps.length || cache.heights !== terrain.heights)
-    vertexBases.set(map, cache = { terrain, ramps: terrain.ramps.length, heights: terrain.heights, blocks: new Map() });
-  const bx = Math.floor(ix / vertexBlock), bz = Math.floor(iz / vertexBlock), key = (bx + 4096) * 8192 + bz + 4096;
+    vertexBases.set(map, (cache = { terrain, ramps: terrain.ramps.length, heights: terrain.heights, blocks: new Map() }));
+  const bx = Math.floor(ix / vertexBlock),
+    bz = Math.floor(iz / vertexBlock),
+    key = (bx + 4096) * 8192 + bz + 4096;
   let block = cache.blocks.get(key);
-  if (!block) cache.blocks.set(key, block = new Float64Array(vertexBlock * vertexBlock).fill(NaN));
+  if (!block) cache.blocks.set(key, (block = new Float64Array(vertexBlock * vertexBlock).fill(NaN)));
   const at = (ix - bx * vertexBlock) * vertexBlock + (iz - bz * vertexBlock);
   let value = block[at];
   if (value !== value) block[at] = value = localBaseHeight(ix * terrainResolution, iz * terrainResolution, map);
   return value;
 }
-export function baseGroundHeight(
-  x: number,
-  z: number,
-  map: MapDefinition = industrialMap,
-): number {
+export function baseGroundHeight(x: number, z: number, map: MapDefinition = industrialMap): number {
   if (map.sky) return map.sky.floor;
   return localBaseHeight(x, z, map) + hillHeight(x, z, map);
 }
@@ -548,11 +591,7 @@ export function hillHeight(x: number, z: number, map: Pick<MapDefinition, "terra
 }
 // The same diagonal as terrainGeometry's two-meter surface quads. Interpolating
 // this cached field keeps movement, ray queries and the coarse mesh in agreement.
-export function groundElevation(
-  x: number,
-  z: number,
-  map: MapDefinition,
-): number {
+export function groundElevation(x: number, z: number, map: MapDefinition): number {
   const field = map.terrain?.elevation;
   if (!field) return 0;
   return groundElevationField(x, z, field);
@@ -560,70 +599,44 @@ export function groundElevation(
 function groundElevationField(x: number, z: number, field: TerrainElevation) {
   const gx = (x - field.originX) / field.spacing,
     gz = (z - field.originZ) / field.spacing;
-  if (gx < 0 || gz < 0 || gx > field.columns - 1 || gz > field.rows - 1)
-    return 0;
+  if (gx < 0 || gz < 0 || gx > field.columns - 1 || gz > field.rows - 1) return 0;
   const ix = Math.min(field.columns - 2, Math.floor(gx)),
     iz = Math.min(field.rows - 2, Math.floor(gz)),
     tx = gx - ix,
     tz = gz - iz;
   return elevationCell(field, ix, iz, tx, tz);
 }
-function elevationCell(
-  field: TerrainElevation,
-  ix: number,
-  iz: number,
-  tx: number,
-  tz: number,
-) {
+function elevationCell(field: TerrainElevation, ix: number, iz: number, tx: number, tz: number) {
   const i = iz * field.columns + ix,
     a = field.values[i],
     b = field.values[i + 1],
     c = field.values[i + field.columns],
     d = field.values[i + field.columns + 1];
-  return tx <= tz
-    ? a + (d - c) * tx + (c - a) * tz
-    : a + (b - a) * tx + (d - b) * tz;
+  return tx <= tz ? a + (d - c) * tx + (c - a) * tz : a + (b - a) * tx + (d - b) * tz;
 }
-export function authoredTerrainCut(
-  x: number,
-  z: number,
-  map: MapDefinition,
-): number {
+export function authoredTerrainCut(x: number, z: number, map: MapDefinition): number {
   return sampleTerrainCuts(x, z, map.terrain?.relief);
 }
-export function groundHeight(
-  x: number,
-  z: number,
-  map: MapDefinition = industrialMap,
-): number {
+export function groundHeight(x: number, z: number, map: MapDefinition = industrialMap): number {
   if (map.sky) return map.sky.floor;
   if (map.canal && swingDeck(x, z, map)) return map.terrain!.bankHeight;
   return Math.max(-0.9, localBaseHeight(x, z, map) - terrainCut(x, z, map)) + hillHeight(x, z, map);
 }
 // Numeric lookup keeps repeated movement/ray queries cheap after large barrages.
 // Sparse, serializable cuts remain authoritative; the cache expires per revision.
-const runtimeCutGrids = new WeakMap<
-  DestructionState,
-  { revision: number; relief: TerrainRelief }
->();
+const runtimeCutGrids = new WeakMap<DestructionState, { revision: number; relief: TerrainRelief }>();
 // Official explosion edits can patch the existing numeric grid. Rebuilding it
 // from every accumulated sparse sample for each shell grows with match age.
-export function updateTerrainCutGrid(
-  map: MapDefinition,
-  previous: number,
-  edits: Map<string, number>,
-) {
+export function updateTerrainCutGrid(map: MapDefinition, previous: number, edits: Map<string, number>) {
   const state = map.destruction;
   const cached = state && runtimeCutGrids.get(state);
-  if (!state || !cached || cached.revision !== previous || !cached.relief.grid)
-    return;
+  if (!state || !cached || cached.revision !== previous || !cached.relief.grid) return;
   const grid = cached.relief.grid;
   for (const [key, depth] of edits) {
     const comma = key.indexOf(","),
       col = Number(key.slice(0, comma)) - grid.originX,
       row = Number(key.slice(comma + 1)) - grid.originZ;
-    if (col >= 0 && row >= 0 && col < grid.columns && row < grid.rows)
-      grid.values[row * grid.columns + col] = depth;
+    if (col >= 0 && row >= 0 && col < grid.columns && row < grid.rows) grid.values[row * grid.columns + col] = depth;
   }
   cached.revision = state.terrainRevision ?? state.revision;
 }
@@ -642,8 +655,7 @@ export function terrainCut(x: number, z: number, map: MapDefinition): number {
       const [ix, iz] = key.split(",").map(Number);
       const col = ix - originX,
         row = iz - originZ;
-      if (col >= 0 && col < columns && row >= 0 && row < rows)
-        values[row * columns + col] = depth;
+      if (col >= 0 && col < columns && row >= 0 && row < rows) values[row * columns + col] = depth;
     }
     cached = {
       revision,
@@ -657,12 +669,7 @@ export function terrainCut(x: number, z: number, map: MapDefinition): number {
   }
   return sampleTerrainCuts(x, z, cached.relief, map);
 }
-function sampleTerrainCuts(
-  x: number,
-  z: number,
-  state?: TerrainRelief,
-  runtimeMap?: MapDefinition,
-): number {
+function sampleTerrainCuts(x: number, z: number, state?: TerrainRelief, runtimeMap?: MapDefinition): number {
   if (!state) return 0;
   const gx = x / terrainResolution,
     gz = z / terrainResolution;
@@ -675,20 +682,14 @@ function sampleTerrainCuts(
     const grid = state.grid,
       col = ix - grid.originX,
       row = iz - grid.originZ;
-    if (col < 0 || row < 0 || col + 1 >= grid.columns || row + 1 >= grid.rows)
-      return 0;
+    if (col < 0 || row < 0 || col + 1 >= grid.columns || row + 1 >= grid.rows) return 0;
     const i = row * grid.columns + col;
     a = grid.values[i];
     b = grid.values[i + 1];
     c = grid.values[i + grid.columns];
     d = grid.values[i + grid.columns + 1];
   } else {
-    if (
-      !state.patches[
-        `${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`
-      ]
-    )
-      return 0;
+    if (!state.patches[`${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`]) return 0;
     a = state.cuts[`${ix},${iz}`] ?? 0;
     b = state.cuts[`${ix + 1},${iz}`] ?? 0;
     c = state.cuts[`${ix},${iz + 1}`] ?? 0;
@@ -705,17 +706,9 @@ function sampleTerrainCuts(
   const terrain = runtimeMap?.terrain;
   const cliffCell =
     terrain &&
-    (((ix + 1) * terrainResolution + runtimeMap.width / 2) %
-      terrain.cellSize ===
-      0 ||
-      ((iz + 1) * terrainResolution + runtimeMap.depth / 2) %
-        terrain.cellSize ===
-        0);
-  if (
-    runtimeMap &&
-    (Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.3 ||
-      (cliffCell && Math.max(a, b, c, d) > 0.15))
-  ) {
+    (((ix + 1) * terrainResolution + runtimeMap.width / 2) % terrain.cellSize === 0 ||
+      ((iz + 1) * terrainResolution + runtimeMap.depth / 2) % terrain.cellSize === 0);
+  if (runtimeMap && (Math.max(a, b, c, d) - Math.min(a, b, c, d) > 0.3 || (cliffCell && Math.max(a, b, c, d) > 0.15))) {
     const x0 = ix * terrainResolution,
       x1 = (ix + 1) * terrainResolution,
       z0 = iz * terrainResolution,
@@ -740,27 +733,18 @@ function sampleTerrainCuts(
         (base2 > low + 0.3 && h2 < base2 - 0.15) ||
         (base3 > low + 0.3 && h3 < base3 - 0.15)
       )
-        return Math.max(
-          0,
-          localBaseHeight(x, z, runtimeMap) -
-            interpolateCell(tx, tz, h0, h1, h2, h3),
-        );
+        return Math.max(0, localBaseHeight(x, z, runtimeMap) - interpolateCell(tx, tz, h0, h1, h2, h3));
     }
   }
   return interpolateCell(tx, tz, a, b, c, d);
 }
 function interpolateCell(tx: number, tz: number, a: number, b: number, c: number, d: number) {
-  return tx <= tz
-    ? a + (d - c) * tx + (c - a) * tz
-    : a + (b - a) * tx + (d - b) * tz;
+  return tx <= tz ? a + (d - c) * tx + (c - a) * tz : a + (b - a) * tx + (d - b) * tz;
 }
 function cliffSide(x: number, z: number, base: number, cut: number, map: MapDefinition) {
   return Math.max(-0.9, Math.min(localBaseHeight(x, z, map), base - cut));
 }
-const coverLookup = new WeakMap<
-  MapDefinition,
-  { boxes: Box[]; length: number; revision: number; cells: Map<number, Box[]> }
->();
+const coverLookup = new WeakMap<MapDefinition, { boxes: Box[]; length: number; revision: number; cells: Map<number, Box[]> }>();
 const noCover: Box[] = [];
 export function invalidateCoverLookup(map: MapDefinition): void {
   coverLookup.delete(map);
@@ -768,33 +752,15 @@ export function invalidateCoverLookup(map: MapDefinition): void {
 // Broad phase only. Expand cell membership by the largest ordinary movement
 // radius so a point query needs no temporary set or neighboring-cell scans.
 // Every candidate still goes through the original exact collision predicates.
-function nearbyCover(
-  x: number,
-  z: number,
-  radius: number,
-  map: MapDefinition,
-): Box[] {
+function nearbyCover(x: number, z: number, radius: number, map: MapDefinition): Box[] {
   if (radius > 0.75 || map.boxes.length < 32) return map.boxes;
   const revision = map.destruction?.revision ?? 0;
   let lookup = coverLookup.get(map);
-  if (
-    !lookup ||
-    lookup.boxes !== map.boxes ||
-    lookup.length !== map.boxes.length ||
-    lookup.revision !== revision
-  ) {
+  if (!lookup || lookup.boxes !== map.boxes || lookup.length !== map.boxes.length || lookup.revision !== revision) {
     const cells = new Map<number, Box[]>();
     for (const b of map.boxes)
-      for (
-        let ix = Math.floor((b.x - b.w / 2 - 0.75) / 8);
-        ix <= Math.floor((b.x + b.w / 2 + 0.75) / 8);
-        ix++
-      )
-        for (
-          let iz = Math.floor((b.z - b.d / 2 - 0.75) / 8);
-          iz <= Math.floor((b.z + b.d / 2 + 0.75) / 8);
-          iz++
-        ) {
+      for (let ix = Math.floor((b.x - b.w / 2 - 0.75) / 8); ix <= Math.floor((b.x + b.w / 2 + 0.75) / 8); ix++)
+        for (let iz = Math.floor((b.z - b.d / 2 - 0.75) / 8); iz <= Math.floor((b.z + b.d / 2 + 0.75) / 8); iz++) {
           const key = rampKey(ix, iz),
             bucket = cells.get(key);
           if (bucket) bucket.push(b);
@@ -812,15 +778,16 @@ function nearbyCover(
 // Box kinds whose tops a soldier can stand on (unless a roof).
 const solidTopKinds = new Set<string>(["masonry", "wood", "sandbag", "barrier", "rubble", "concrete", "container", "log"]);
 /** Whether a soldier can stand on the box's top (src/roof-climb.ts). */
-export const standable = (b: Box) => !!b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof");
+export const standable = (b: Box) =>
+  !!b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof");
 export function supportHeight(x: number, z: number, map: MapDefinition, maxY = Infinity, radius = 0): number {
   let height = groundHeight(x, z, map);
   if (!map.buildings) return height;
   for (const b of nearbyCover(x, z, radius, map)) {
     const top = (b.baseY ?? 0) + b.h;
     // Cheap numeric tests first; the kind test only for a box that would lift the height.
-    if (top > maxY + 0.001 || top <= height ||
-      Math.abs(x - b.x) > b.w / 2 + radius + 0.001 || Math.abs(z - b.z) > b.d / 2 + radius + 0.001) continue;
+    if (top > maxY + 0.001 || top <= height || Math.abs(x - b.x) > b.w / 2 + radius + 0.001 || Math.abs(z - b.z) > b.d / 2 + radius + 0.001)
+      continue;
     if (b.walkable || (solidTopKinds.has(b.kind) && b.architecture?.part !== "roof")) height = top;
   }
   return height;
@@ -857,22 +824,30 @@ export function coastDistance(x: number, z: number, map: MapDefinition): number 
   if (!coast) return Infinity;
   let field = coastFields.get(coast);
   if (!field) {
-    const columns = map.width * 2, rows = map.depth * 2, values = new Float32Array(columns * rows);
-    for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
-      const px = -map.width / 2 + (col + 0.5) / 2, pz = -map.depth / 2 + (row + 0.5) / 2;
-      let inside = false, nearest = Infinity;
-      for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
-        const a = coast[i], b = coast[j];
-        if ((a.z > pz) !== (b.z > pz) && px < ((b.x - a.x) * (pz - a.z)) / (b.z - a.z) + a.x) inside = !inside;
-        const dx = b.x - a.x, dz = b.z - a.z;
-        const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
-        nearest = Math.min(nearest, Math.hypot(px - a.x - dx * t, pz - a.z - dz * t));
+    const columns = map.width * 2,
+      rows = map.depth * 2,
+      values = new Float32Array(columns * rows);
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++) {
+        const px = -map.width / 2 + (col + 0.5) / 2,
+          pz = -map.depth / 2 + (row + 0.5) / 2;
+        let inside = false,
+          nearest = Infinity;
+        for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
+          const a = coast[i],
+            b = coast[j];
+          if (a.z > pz !== b.z > pz && px < ((b.x - a.x) * (pz - a.z)) / (b.z - a.z) + a.x) inside = !inside;
+          const dx = b.x - a.x,
+            dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          nearest = Math.min(nearest, Math.hypot(px - a.x - dx * t, pz - a.z - dz * t));
+        }
+        values[row * columns + col] = inside ? nearest : -nearest;
       }
-      values[row * columns + col] = inside ? nearest : -nearest;
-    }
     coastFields.set(coast, (field = { columns, rows, values }));
   }
-  const col = Math.floor((x + map.width / 2) * 2), row = Math.floor((z + map.depth / 2) * 2);
+  const col = Math.floor((x + map.width / 2) * 2),
+    row = Math.floor((z + map.depth / 2) * 2);
   if (col < 0 || row < 0 || col >= field.columns || row >= field.rows) return -Infinity;
   return field.values[row * field.columns + col];
 }
@@ -893,7 +868,8 @@ export interface Canal {
   crossings: CanalCrossing[];
 }
 const canalFields = new WeakMap<Canal, { columns: number; rows: number; values: Float32Array }>();
-const inside = (c: Vec & { w: number; d: number }, x: number, z: number) => Math.max(Math.abs(x - c.x) - c.w / 2, Math.abs(z - c.z) - c.d / 2);
+const inside = (c: Vec & { w: number; d: number }, x: number, z: number) =>
+  Math.max(Math.abs(x - c.x) - c.w / 2, Math.abs(z - c.z) - c.d / 2);
 export function swingClosed(c: CanalCrossing, map: Pick<MapDefinition, "destruction">) {
   return !!c.swing && (c.swing.start === "closed" || !!map.destruction?.swings?.[c.id]);
 }
@@ -906,33 +882,43 @@ export function canalDepthInto(x: number, z: number, map: Pick<MapDefinition, "c
   if (!canal) return -Infinity;
   let field = canalFields.get(canal);
   if (!field) {
-    const columns = map.width * 2, rows = map.depth * 2, values = new Float32Array(columns * rows), half = canal.width / 2;
-    for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
-      const px = -map.width / 2 + (col + 0.5) / 2, pz = -map.depth / 2 + (row + 0.5) / 2;
-      let nearest = Infinity;
-      for (let i = 1; i < canal.points.length; i++) {
-        const a = canal.points[i - 1], b = canal.points[i], dx = b.x - a.x, dz = b.z - a.z;
-        const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
-        nearest = Math.min(nearest, Math.hypot(px - a.x - dx * t, pz - a.z - dz * t));
+    const columns = map.width * 2,
+      rows = map.depth * 2,
+      values = new Float32Array(columns * rows),
+      half = canal.width / 2;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++) {
+        const px = -map.width / 2 + (col + 0.5) / 2,
+          pz = -map.depth / 2 + (row + 0.5) / 2;
+        let nearest = Infinity;
+        for (let i = 1; i < canal.points.length; i++) {
+          const a = canal.points[i - 1],
+            b = canal.points[i],
+            dx = b.x - a.x,
+            dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          nearest = Math.min(nearest, Math.hypot(px - a.x - dx * t, pz - a.z - dz * t));
+        }
+        let into = half - nearest;
+        for (const c of canal.crossings) {
+          if (c.swing) continue;
+          const gap = inside(c, px, pz);
+          if (gap < 0) into = Math.min(into, gap);
+        }
+        values[row * columns + col] = into;
       }
-      let into = half - nearest;
-      for (const c of canal.crossings) {
-        if (c.swing) continue;
-        const gap = inside(c, px, pz);
-        if (gap < 0) into = Math.min(into, gap);
-      }
-      values[row * columns + col] = into;
-    }
     canalFields.set(canal, (field = { columns, rows, values }));
   }
-  const col = Math.floor((x + map.width / 2) * 2), row = Math.floor((z + map.depth / 2) * 2);
+  const col = Math.floor((x + map.width / 2) * 2),
+    row = Math.floor((z + map.depth / 2) * 2);
   if (col < 0 || row < 0 || col >= field.columns || row >= field.rows) return -Infinity;
   let into = field.values[row * field.columns + col];
-  if (into > -4) for (const c of canal.crossings) {
-    if (!c.swing || !swingClosed(c, map)) continue;
-    const gap = inside(c, x, z);
-    if (gap < 0) into = Math.min(into, gap);
-  }
+  if (into > -4)
+    for (const c of canal.crossings) {
+      if (!c.swing || !swingClosed(c, map)) continue;
+      const gap = inside(c, x, z);
+      if (gap < 0) into = Math.min(into, gap);
+    }
   return into;
 }
 // The deck of a shut swing span, where the ground stands at bank height.
@@ -949,8 +935,7 @@ export function swimmingAt(x: number, z: number, feet: number, map: MapDefinitio
 // not out of bounds: soldiers swim it, and climb out only where the quays
 // give way to landing steps (src/village-map.ts).
 export function outOfBounds(x: number, z: number, margin: number, map: MapDefinition): boolean {
-  return Math.abs(x) > map.width / 2 - margin || Math.abs(z) > map.depth / 2 - margin ||
-    (!!map.coast && coastDistance(x, z, map) < margin);
+  return Math.abs(x) > map.width / 2 - margin || Math.abs(z) > map.depth / 2 - margin || (!!map.coast && coastDistance(x, z, map) < margin);
 }
 // Nowhere to deploy: out of bounds or in the canal.
 export function offLand(x: number, z: number, margin: number, map: MapDefinition): boolean {
@@ -978,16 +963,18 @@ export function inWire(x: number, z: number, map: MapDefinition, team?: "blue" |
   return !!map.wireBelts?.some((b) => b.team !== team && !cut?.[b.id] && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
 }
 export function bodyBlocked(x: number, z: number, feet: number, r: number, map: MapDefinition, bodyHeight = 1.8): boolean {
-  return outOfBounds(x, z, 1 + r, map) ||
-    nearbyCover(x, z, r, map).some(b => Math.abs(x-b.x) < b.w/2+r && Math.abs(z-b.z) < b.d/2+r &&
-      (b.baseY ?? 0) + b.h > feet + (b.walkable ? 0.23 : 0.025) && (b.baseY ?? 0) < feet + bodyHeight - 0.025);
+  return (
+    outOfBounds(x, z, 1 + r, map) ||
+    nearbyCover(x, z, r, map).some(
+      (b) =>
+        Math.abs(x - b.x) < b.w / 2 + r &&
+        Math.abs(z - b.z) < b.d / 2 + r &&
+        (b.baseY ?? 0) + b.h > feet + (b.walkable ? 0.23 : 0.025) &&
+        (b.baseY ?? 0) < feet + bodyHeight - 0.025,
+    )
+  );
 }
-export function blocked(
-  x: number,
-  z: number,
-  r = 0.5,
-  map: MapDefinition = industrialMap,
-): boolean {
+export function blocked(x: number, z: number, r = 0.5, map: MapDefinition = industrialMap): boolean {
   if (map.buildings) return bodyBlocked(x, z, groundHeight(x, z, map), r, map);
   return (
     outOfBounds(x, z, 1 + r, map) ||
@@ -1001,47 +988,69 @@ export function blocked(
 }
 // Keep the actor's actual vertical position when a tread/floor ends. Only
 // small grounded steps can adjust it immediately; larger drops enter gravity.
-function moveAcrossSupports(p:Vec & {fall?:unknown;hop?:unknown;crouched?:boolean;prone?:boolean},d:Vec,map:MapDefinition):Vec {
-  let x=p.x,z=p.z,feet=p.y??groundHeight(x,z,map);
-  const floor=supportHeight(x,z,map,feet+.23,.45);
-  let airborne=!!(p.hop||p.fall)||feet-floor>.23;
-  if(!airborne)feet=floor;
-  const n=Math.max(1,Math.ceil(Math.hypot(d.x,d.z)/.15));
-  const area=(b:Box,nx:number,nz:number)=>Math.max(0,b.w/2+.45-Math.abs(nx-b.x))*Math.max(0,b.d/2+.45-Math.abs(nz-b.z));
-  const advance=(nx:number,nz:number)=>{
-    const next=supportHeight(nx,nz,map,feet+(airborne?0:.23),.45);
-    const targetFeet=!airborne&&next>=feet-.23?next:feet;
-    if(outOfBounds(nx,nz,1.45,map))return;
+function moveAcrossSupports(
+  p: Vec & { fall?: unknown; hop?: unknown; crouched?: boolean; prone?: boolean },
+  d: Vec,
+  map: MapDefinition,
+): Vec {
+  let x = p.x,
+    z = p.z,
+    feet = p.y ?? groundHeight(x, z, map);
+  const floor = supportHeight(x, z, map, feet + 0.23, 0.45);
+  let airborne = !!(p.hop || p.fall) || feet - floor > 0.23;
+  if (!airborne) feet = floor;
+  const n = Math.max(1, Math.ceil(Math.hypot(d.x, d.z) / 0.15));
+  const area = (b: Box, nx: number, nz: number) =>
+    Math.max(0, b.w / 2 + 0.45 - Math.abs(nx - b.x)) * Math.max(0, b.d / 2 + 0.45 - Math.abs(nz - b.z));
+  const advance = (nx: number, nz: number) => {
+    const next = supportHeight(nx, nz, map, feet + (airborne ? 0 : 0.23), 0.45);
+    const targetFeet = !airborne && next >= feet - 0.23 ? next : feet;
+    if (outOfBounds(nx, nz, 1.45, map)) return;
     // Nobody walks off a quay into the canal by mistake: they go in by the
     // landing steps, or jump (src/swimming.ts).
-    if(map.canal&&!airborne&&next<feet-.23&&canalDepthInto(nx,nz,map)>-1)return;
-    if(map.terrain?.banks&&!airborne&&next>feet+.00001 && groundHeight(x+Math.sign(nx-x)*.15,z+Math.sign(nz-z)*.15,map)-feet>.23)return;
-    const collision=nearbyCover(nx,nz,.45,map).some(b=>{
-      const overlap=area(b,nx,nz);
-      if(!overlap || (b.baseY??0)+b.h<=targetFeet+.025 || (b.baseY??0)>=targetFeet+(p.prone?.55:p.crouched?1.25:1.8)-.025)return false;
-      if(b.walkable && (b.baseY??0)+b.h<=targetFeet+.23)return false;
+    if (map.canal && !airborne && next < feet - 0.23 && canalDepthInto(nx, nz, map) > -1) return;
+    if (
+      map.terrain?.banks &&
+      !airborne &&
+      next > feet + 0.00001 &&
+      groundHeight(x + Math.sign(nx - x) * 0.15, z + Math.sign(nz - z) * 0.15, map) - feet > 0.23
+    )
+      return;
+    const collision = nearbyCover(nx, nz, 0.45, map).some((b) => {
+      const overlap = area(b, nx, nz);
+      if (
+        !overlap ||
+        (b.baseY ?? 0) + b.h <= targetFeet + 0.025 ||
+        (b.baseY ?? 0) >= targetFeet + (p.prone ? 0.55 : p.crouched ? 1.25 : 1.8) - 0.025
+      )
+        return false;
+      if (b.walkable && (b.baseY ?? 0) + b.h <= targetFeet + 0.23) return false;
       // A survivor of a previously embedded state may move OUT of a tread;
       // this never permits entry into another solid or through a brick wall.
-      return !(b.walkable && area(b,x,z)>0 && overlap<area(b,x,z)-.000001);
+      return !(b.walkable && area(b, x, z) > 0 && overlap < area(b, x, z) - 0.000001);
     });
-    if(collision)return;
-    x=nx;z=nz;
-    if(!airborne&&next<feet-.23)airborne=true;
-    feet=targetFeet;
+    if (collision) return;
+    x = nx;
+    z = nz;
+    if (!airborne && next < feet - 0.23) airborne = true;
+    feet = targetFeet;
   };
-  for(let i=0;i<n;i++){advance(x+d.x/n,z);advance(x,z+d.z/n);}
-  return {x,z,y:feet};
+  for (let i = 0; i < n; i++) {
+    advance(x + d.x / n, z);
+    advance(x, z + d.z / n);
+  }
+  return { x, z, y: feet };
 }
 export function moveOnMap(
   p: Vec & { y?: number; fall?: unknown; hop?: { velocity: number } | null; crouched?: boolean; prone?: boolean },
   d: Vec,
   map: MapDefinition = industrialMap,
 ): Vec {
-  if(map.buildings)return moveAcrossSupports(p,d,map);
+  if (map.buildings) return moveAcrossSupports(p, d, map);
   const steps = Math.max(1, Math.ceil(Math.hypot(d.x, d.z) / 0.15));
   let x = p.x,
     z = p.z;
-  let support = supportHeight(x, z, map, (p.y ?? groundHeight(x,z,map)) + 0.23);
+  let support = supportHeight(x, z, map, (p.y ?? groundHeight(x, z, map)) + 0.23);
   const airborne = p.y !== undefined && p.y > support + 0.23;
   const canMove = (nx: number, nz: number) => {
     const ground = support,
@@ -1054,13 +1063,7 @@ export function moveOnMap(
       map.terrain?.banks &&
       !airborne &&
       next > ground + 0.00001 &&
-      groundHeight(
-        x + Math.sign(nx - x) * 0.15,
-        z + Math.sign(nz - z) * 0.15,
-        map,
-      ) -
-        ground >
-        0.23;
+      groundHeight(x + Math.sign(nx - x) * 0.15, z + Math.sign(nz - z) * 0.15, map) - ground > 0.23;
     // A hopping soldier may step up onto ground it nearly clears, but not
     // onto a bank face that keeps rising past that point: a hop backed into
     // a trench wall would otherwise perch the soldier partway up it.
@@ -1069,88 +1072,69 @@ export function moveOnMap(
       airborne &&
       !!p.hop &&
       next > feet + 0.00001 &&
-      groundHeight(
-        nx + Math.sign(nx - x) * 0.15,
-        nz + Math.sign(nz - z) * 0.15,
-        map,
-      ) -
-        next >
-        0.23;
-    if (
-      uphill ||
-      ontoFace ||
-      next - feet > 0.23 ||
-      outOfBounds(nx, nz, 1.45, map)
-    )
-      return false;
+      groundHeight(nx + Math.sign(nx - x) * 0.15, nz + Math.sign(nz - z) * 0.15, map) - next > 0.23;
+    if (uphill || ontoFace || next - feet > 0.23 || outOfBounds(nx, nz, 1.45, map)) return false;
     return !nearbyCover(nx, nz, 0.45, map).some((b) => {
-      if (
-        Math.abs(nx - b.x) >= b.w / 2 + 0.45 ||
-        Math.abs(nz - b.z) >= b.d / 2 + 0.45
-      )
-        return false;
+      if (Math.abs(nx - b.x) >= b.w / 2 + 0.45 || Math.abs(nz - b.z) >= b.d / 2 + 0.45) return false;
       if (b.supports && feet + 1.8 < (b.baseY ?? 0)) return false;
       if (b.id?.startsWith("lining-")) {
         // Step over the recessed timber crest, then fall beside its earth face.
         if ((p.y ?? ground) >= (b.baseY ?? 0) + b.h - 0.01) return false;
-        if (
-          (p.fall || (p.hop && p.hop.velocity < 0)) &&
-          (p.y ?? ground) > next + 0.23
-        )
-          return false;
-        const overlapping =
-          Math.abs(x - b.x) < b.w / 2 + 0.45 &&
-          Math.abs(z - b.z) < b.d / 2 + 0.45;
-        if (
-          overlapping &&
-          Math.hypot(nx - b.x, nz - b.z) > Math.hypot(x - b.x, z - b.z)
-        )
-          return false;
+        if ((p.fall || (p.hop && p.hop.velocity < 0)) && (p.y ?? ground) > next + 0.23) return false;
+        const overlapping = Math.abs(x - b.x) < b.w / 2 + 0.45 && Math.abs(z - b.z) < b.d / 2 + 0.45;
+        if (overlapping && Math.hypot(nx - b.x, nz - b.z) > Math.hypot(x - b.x, z - b.z)) return false;
       }
       return true;
     });
   };
   for (let i = 0; i < steps; i++) {
     const nx = x + d.x / steps;
-    if (canMove(nx, z)) { x = nx; support = supportHeight(x,z,map,(airborne ? p.y! : support)+0.23); }
+    if (canMove(nx, z)) {
+      x = nx;
+      support = supportHeight(x, z, map, (airborne ? p.y! : support) + 0.23);
+    }
     const nz = z + d.z / steps;
-    if (canMove(x, nz)) { z = nz; support = supportHeight(x,z,map,(airborne ? p.y! : support)+0.23); }
+    if (canMove(x, nz)) {
+      z = nz;
+      support = supportHeight(x, z, map, (airborne ? p.y! : support) + 0.23);
+    }
   }
   return { x, z };
 }
 // Ground samples every walk check has taken, ever: per-tick budgets of route
 // planning read it before and after (src/village-tactics.ts).
 export const walkWork = { samples: 0 };
-export function walkSegment(
-  a: Vec,
-  b: Vec,
-  map: MapDefinition = industrialMap,
-): boolean {
+export function walkSegment(a: Vec, b: Vec, map: MapDefinition = industrialMap): boolean {
   const n = Math.max(1, Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.25));
   // Each 0.25 m sample may climb or drop at most 0.23 m, so a larger height
   // difference can never pass (for example, between floors of a building).
   if (map.buildings && a.y !== undefined && b.y !== undefined && Math.abs(b.y - a.y) >= 0.23 * (n + 2)) return false;
-  let height = map.buildings ? a.y ?? groundHeight(a.x, a.z, map) : groundHeight(a.x, a.z, map);
-  const sx = Math.sign(b.x - a.x) * 0.15, sz = Math.sign(b.z - a.z) * 0.15;
-  let px = a.x, pz = a.z, steep = false;
+  let height = map.buildings ? (a.y ?? groundHeight(a.x, a.z, map)) : groundHeight(a.x, a.z, map);
+  const sx = Math.sign(b.x - a.x) * 0.15,
+    sz = Math.sign(b.z - a.z) * 0.15;
+  let px = a.x,
+    pz = a.z,
+    steep = false;
   for (let i = 0; i <= n; i++) {
     walkWork.samples++;
     const x = a.x + ((b.x - a.x) * i) / n,
       z = a.z + ((b.z - a.z) * i) / n;
-    const next = supportHeight(x, z, map, height + 0.23, map.buildings ? .45 : 0);
-    if ((map.buildings ? bodyBlocked(x,z,next,0.6,map) : blocked(x,z,0.6,map)) || Math.abs(next - height) > 0.23) return false;
+    const next = supportHeight(x, z, map, height + 0.23, map.buildings ? 0.45 : 0);
+    if ((map.buildings ? bodyBlocked(x, z, next, 0.6, map) : blocked(x, z, 0.6, map)) || Math.abs(next - height) > 0.23) return false;
     // moveOnMap moves along x and z separately and refuses either step where
     // a rounded bank rises more than 0.23 m within 15 cm on that axis. A long
     // slanting segment can pass the check above while climbing such a face a
     // little at a time; note it and walk it the way a soldier would.
-    steep ||= !!map.terrain?.banks && next > height + 0.00001 &&
-      ((!!sx && groundHeight(px + sx, pz, map) - height > 0.23) ||
-        (!!sz && groundHeight(px, pz + sz, map) - height > 0.23));
+    steep ||=
+      !!map.terrain?.banks &&
+      next > height + 0.00001 &&
+      ((!!sx && groundHeight(px + sx, pz, map) - height > 0.23) || (!!sz && groundHeight(px, pz + sz, map) - height > 0.23));
     height = next;
-    px = x; pz = z;
+    px = x;
+    pz = z;
   }
   if (steep && !walksUpBank(a, b, map)) return false;
-  return !map.buildings || Math.abs(height - (b.y ?? groundHeight(b.x,b.z,map))) < 0.23;
+  return !map.buildings || Math.abs(height - (b.y ?? groundHeight(b.x, b.z, map))) < 0.23;
 }
 // Steer a soldier from a to b with moveOnMap, the movement the simulation
 // uses, re-aiming at every step. A slanting route up a steep bank fails here:
@@ -1159,13 +1143,14 @@ export function walkSegment(
 // component that the bank stops (a route brushing a trench wall) still
 // arrives.
 function walksUpBank(a: Vec, b: Vec, map: MapDefinition) {
-  const length = dist(a, b), stride = 0.2;
+  const length = dist(a, b),
+    stride = 0.2;
   let at = { x: a.x, z: a.z, y: groundHeight(a.x, a.z, map) };
   for (let i = 0, limit = Math.ceil(length / stride) * 2 + 8; i < limit; i++) {
     const left = dist(at, b);
     if (left < 0.5) return Math.abs(at.y - groundHeight(b.x, b.z, map)) < 0.5;
     const step = Math.min(stride, left);
-    const next = moveOnMap(at, { x: (b.x - at.x) / left * step, z: (b.z - at.z) / left * step }, map);
+    const next = moveOnMap(at, { x: ((b.x - at.x) / left) * step, z: ((b.z - at.z) / left) * step }, map);
     if (dist(next, at) < 0.01) return false;
     at = { ...next, y: supportHeight(next.x, next.z, map, at.y + 0.23) };
   }
@@ -1180,7 +1165,8 @@ export function breachVault(a: Vec, b: Vec, map: MapDefinition) {
   if (!holes?.length) return false;
   const d = dist(a, b);
   if (d < 0.6 || d > 3.2) return false;
-  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+  const mx = (a.x + b.x) / 2,
+    mz = (a.z + b.z) / 2;
   if (!holes.some((h) => Math.abs(mx - h.x) < 1.6 && Math.abs(mz - h.z) < 1.6)) return false;
   const route = mantleRoute(a, { x: b.x - a.x, z: b.z - a.z }, map);
   if (!route?.vault || dist(route.landing, b) > 1.1) return false;
@@ -1191,54 +1177,78 @@ export const navigationStep = (a: Vec, b: Vec, map: MapDefinition) => walkSegmen
 
 const vaultIgnoredKinds = new Set<string>(["tree", "brush", "wire"]);
 // Low solid cover uses a vault with an explicitly clear far-side landing.
-function coverVaultRoute(p:Vec,direction:Vec,map:MapDefinition):{landing:Vec;edge:Vec;vault:true}|null {
-  const length=Math.hypot(direction.x,direction.z);if(length<.1)return null;
-  const dx=direction.x/length,dz=direction.z/length,from=p.y??groundHeight(p.x,p.z,map);
-  const hits:{b:Box;near:number;far:number}[]=[];
-  for(const b of nearbyCover(p.x+dx,p.z+dz,2.8,map)) {
+function coverVaultRoute(p: Vec, direction: Vec, map: MapDefinition): { landing: Vec; edge: Vec; vault: true } | null {
+  const length = Math.hypot(direction.x, direction.z);
+  if (length < 0.1) return null;
+  const dx = direction.x / length,
+    dz = direction.z / length,
+    from = p.y ?? groundHeight(p.x, p.z, map);
+  const hits: { b: Box; near: number; far: number }[] = [];
+  for (const b of nearbyCover(p.x + dx, p.z + dz, 2.8, map)) {
     // A hit needs an entry point within 1.5 m of p (near <= 1.5 below), so a
     // box farther than that on either axis can never count: skip it before
     // the slab test. The query radius returns every box on the map.
-    if(Math.abs(p.x-b.x)>b.w/2+1.6 || Math.abs(p.z-b.z)>b.d/2+1.6)continue;
-    if(vaultIgnoredKinds.has(b.kind) || (b.baseY??0)>from+1.8 || (b.baseY??0)+b.h<from+.26)continue;
-    let near=-Infinity,far=Infinity;
-    for(const [a,c,half,v] of [[p.x,b.x,b.w/2,dx],[p.z,b.z,b.d/2,dz]]) {
-      if(Math.abs(v)<.0001){if(Math.abs(a-c)>half){near=Infinity;break;}continue;}
-      const t1=(c-half-a)/v,t2=(c+half-a)/v;
-      near=Math.max(near,Math.min(t1,t2));far=Math.min(far,Math.max(t1,t2));
+    if (Math.abs(p.x - b.x) > b.w / 2 + 1.6 || Math.abs(p.z - b.z) > b.d / 2 + 1.6) continue;
+    if (vaultIgnoredKinds.has(b.kind) || (b.baseY ?? 0) > from + 1.8 || (b.baseY ?? 0) + b.h < from + 0.26) continue;
+    let near = -Infinity,
+      far = Infinity;
+    for (const [a, c, half, v] of [
+      [p.x, b.x, b.w / 2, dx],
+      [p.z, b.z, b.d / 2, dz],
+    ]) {
+      if (Math.abs(v) < 0.0001) {
+        if (Math.abs(a - c) > half) {
+          near = Infinity;
+          break;
+        }
+        continue;
+      }
+      const t1 = (c - half - a) / v,
+        t2 = (c + half - a) / v;
+      near = Math.max(near, Math.min(t1, t2));
+      far = Math.min(far, Math.max(t1, t2));
     }
-    if(near<=far && near>=-.1 && near<=1.5 && far>0)hits.push({b,near,far});
+    if (near <= far && near >= -0.1 && near <= 1.5 && far > 0) hits.push({ b, near, far });
   }
-  hits.sort((a,b)=>a.near-b.near);
-  const first=hits[0];if(!first)return null;
+  hits.sort((a, b) => a.near - b.near);
+  const first = hits[0];
+  if (!first) return null;
   // The face met first may be several boxes stacked (a wall's courses, or
   // the brick a blast left under a hole, src/wall-holes.ts): climb onto the
   // top of the stack that rises from the lowest of them, not whichever box
   // happened to sort first, and pass through the gap above it.
-  const layer=hits.filter(h=>h.near<=first.near+.12).map(h=>h.b).sort((a,b)=>(a.baseY??0)-(b.baseY??0));
-  let top=(layer[0].baseY??0)+layer[0].h;
-  for(const b of layer)if((b.baseY??0)<=top+.05)top=Math.max(top,(b.baseY??0)+b.h);
-  if(top-from>1.6)return null;
-  for(let distance=Math.max(first.far+.8,first.near+1);distance<=3.6;distance+=.15) {
-    const x=p.x+dx*distance,z=p.z+dz*distance;
-    const y=supportHeight(x,z,map,top+.05);
-    if(y-from>1.6 || from-y>1 || bodyBlocked(x,z,y,.45,map,1.98))continue;
-    if([[0,0],[-.45,0],[.45,0],[0,-.45],[0,.45]].some(([ox,oz])=>
-      Math.abs(supportHeight(x+ox,z+oz,map,y+.23)-y)>.23))continue;
-    return {landing:{x,z,y},edge:{x:p.x+dx*first.near,z:p.z+dz*first.near,y:top},vault:true};
+  const layer = hits
+    .filter((h) => h.near <= first.near + 0.12)
+    .map((h) => h.b)
+    .sort((a, b) => (a.baseY ?? 0) - (b.baseY ?? 0));
+  let top = (layer[0].baseY ?? 0) + layer[0].h;
+  for (const b of layer) if ((b.baseY ?? 0) <= top + 0.05) top = Math.max(top, (b.baseY ?? 0) + b.h);
+  if (top - from > 1.6) return null;
+  for (let distance = Math.max(first.far + 0.8, first.near + 1); distance <= 3.6; distance += 0.15) {
+    const x = p.x + dx * distance,
+      z = p.z + dz * distance;
+    const y = supportHeight(x, z, map, top + 0.05);
+    if (y - from > 1.6 || from - y > 1 || bodyBlocked(x, z, y, 0.45, map, 1.98)) continue;
+    if (
+      [
+        [0, 0],
+        [-0.45, 0],
+        [0.45, 0],
+        [0, -0.45],
+        [0, 0.45],
+      ].some(([ox, oz]) => Math.abs(supportHeight(x + ox, z + oz, map, y + 0.23) - y) > 0.23)
+    )
+      continue;
+    return { landing: { x, z, y }, edge: { x: p.x + dx * first.near, z: p.z + dz * first.near, y: top }, vault: true };
   }
   return null;
 }
 
 // Preserve the terrain ledge route, with a separate checked route for low cover.
-export function mantleRoute(
-  p: Vec,
-  direction: Vec,
-  map: MapDefinition,
-): { landing: Vec; edge: Vec; vault?: boolean } | null {
-  const cover=coverVaultRoute(p,direction,map);
-  if(cover)return cover;
-  if (!map.terrain || (p.y!==undefined && Math.abs(p.y-groundHeight(p.x,p.z,map))>.24)) return null;
+export function mantleRoute(p: Vec, direction: Vec, map: MapDefinition): { landing: Vec; edge: Vec; vault?: boolean } | null {
+  const cover = coverVaultRoute(p, direction, map);
+  if (cover) return cover;
+  if (!map.terrain || (p.y !== undefined && Math.abs(p.y - groundHeight(p.x, p.z, map)) > 0.24)) return null;
   const length = Math.hypot(direction.x, direction.z);
   if (length < 0.1) return null;
   const dx = direction.x / length,
@@ -1259,11 +1269,7 @@ export function mantleRoute(
     const landingReach = map.terrain.banks ? 1.35 : 0.85;
     const landing = { x: x + dx * landingReach, z: z + dz * landingReach };
     const height = groundHeight(landing.x, landing.z, map);
-    if (
-      map.terrain.banks
-        ? height - fromHeight <= 0 || height - fromHeight > 2.5
-        : Math.abs(height - fromHeight - rise) > 0.12
-    )
+    if (map.terrain.banks ? height - fromHeight <= 0 || height - fromHeight > 2.5 : Math.abs(height - fromHeight - rise) > 0.12)
       return null;
     // Leave a full soldier footprint on a stable landing surface.
     for (const [ox, oz] of [
@@ -1273,22 +1279,14 @@ export function mantleRoute(
       [0, -0.45],
       [0, 0.45],
     ])
-      if (
-        blocked(landing.x + ox, landing.z + oz, 0.45, map) ||
-        Math.abs(groundHeight(landing.x + ox, landing.z + oz, map) - height) >
-          0.12
-      )
+      if (blocked(landing.x + ox, landing.z + oz, 0.45, map) || Math.abs(groundHeight(landing.x + ox, landing.z + oz, map) - height) > 0.12)
         return null;
     return { landing, edge: { x, z } };
   }
   return null;
 }
 
-export function mantleLanding(
-  p: Vec,
-  direction: Vec,
-  map: MapDefinition,
-): Vec | null {
+export function mantleLanding(p: Vec, direction: Vec, map: MapDefinition): Vec | null {
   return mantleRoute(p, direction, map)?.landing ?? null;
 }
 

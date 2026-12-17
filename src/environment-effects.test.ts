@@ -50,8 +50,7 @@ it("keeps debris frame-rate independent and lets wood settle flat rather than sl
 it("bounces fragments off a trench face, freezes on pause and falls again if support is excavated", () => {
   const piece = debrisPiece({ x: -0.5, y: 0.3, z: 0 }, "earth", 5);
   piece.velocity = { x: 12, y: 0, z: 0 };
-  for (let i = 0; i < 120; i++)
-    advanceDebris(piece, 1 / 120, (x) => (x >= 0 ? 2.4 : 0));
+  for (let i = 0; i < 120; i++) advanceDebris(piece, 1 / 120, (x) => (x >= 0 ? 2.4 : 0));
   expect(piece.at.x).toBeLessThan(0);
   expect(piece.resting).toBe(true);
   const before = structuredClone(piece);
@@ -73,12 +72,7 @@ type Harness = {
   startTreeFall(o: Destructible): void;
   drawEnvironmentEffects(dt: number): void;
   clearEnvironmentEffects(): void;
-  spawnDebris(
-    at: { x: number; y: number; z: number },
-    kind: "wood",
-    count: number,
-    seed: number,
-  ): void;
+  spawnDebris(at: { x: number; y: number; z: number }, kind: "wood", count: number, seed: number): void;
 };
 function harness() {
   const r = Object.create(Renderer.prototype) as Harness;
@@ -115,9 +109,7 @@ it("rotates real scene transforms toward the final log and retires old standing 
     trunk.setLocalScale(1, 4, 1);
     const originalFind = root.findComponents.bind(root);
     root.findComponents = ((type: string) =>
-      type === "rigidbody"
-        ? [{ entity: collider }]
-        : originalFind(type)) as typeof root.findComponents;
+      type === "rigidbody" ? [{ entity: collider }] : originalFind(type)) as typeof root.findComponents;
     r.objectVisuals.set("tree-test", root);
     r.objectStates.set("tree-test", JSON.stringify([1]));
     const source = {
@@ -158,13 +150,9 @@ it("rotates real scene transforms toward the final log and retires old standing 
     };
     r.startTreeFall(object);
     expect(collider.parent).toBeNull();
-    expect(trunk.getPosition().distance(new Vec3(10, 4, 12))).toBeLessThan(
-      0.0001,
-    );
+    expect(trunk.getPosition().distance(new Vec3(10, 4, 12))).toBeLessThan(0.0001);
     r.drawEnvironmentEffects(treeLandTime);
-    expect(
-      trunk.getPosition().distance(new Vec3(log.x, 2.5, log.z)),
-    ).toBeLessThan(0.0001);
+    expect(trunk.getPosition().distance(new Vec3(log.x, 2.5, log.z))).toBeLessThan(0.0001);
     const top = trunk.getWorldTransform().transformPoint(new Vec3(0, 0.5, 0));
     expect(top.y).toBeCloseTo(2.5);
     r.drawEnvironmentEffects(treeSettleTime + 0.001);

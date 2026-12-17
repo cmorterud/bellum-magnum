@@ -46,7 +46,9 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#8a979e", horizon: "#b4b1a3", ground: "#77725f", clouds: 0.55, cloud: "#c9c4b5", glow: "#f3e2bd" },
     fog: { start: 35, end: 115 },
     grade: { brightness: 0, contrast: 1, saturation: 0.9, tint: "#fff3e3" },
-    vignette: 0.22, exposure: 1.08, ambient: 1.95,
+    vignette: 0.22,
+    exposure: 1.08,
+    ambient: 1.95,
   },
   // Cold grey dawn over no man's land: a low warm sun under a heavy cloud
   // deck, long shadows, mist lying in the field and pooled in the trenches.
@@ -59,7 +61,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // renderer: a Blue player faces east into this sun, at banks lit only by
     // the sky. Ambient this high keeps them readable; the sky does the mood.
     grade: { brightness: 0, contrast: 1.06, saturation: 0.78, tint: "#e4ecf3" },
-    vignette: 0.36, exposure: 1.1, ambient: 1.9, farClip: 420,
+    vignette: 0.36,
+    exposure: 1.1,
+    ambient: 1.9,
+    farClip: 420,
     atmosphere: { fieldMist: 0.2, trenchMist: 0.16 },
   },
   // A moonless, overcast night. The sky gives almost nothing: unlit ground is
@@ -70,7 +75,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#1c2536", horizon: "#0b0f15", ground: "#07090c", clouds: 0.7, cloud: "#161d2a", glow: "#141b28" },
     fog: { start: 60, end: 260 },
     grade: { brightness: 0, contrast: 1.04, saturation: 0.6, tint: "#c8d8f6" },
-    vignette: 0.45, exposure: 1.4, ambient: 1.0, farClip: 420,
+    vignette: 0.45,
+    exposure: 1.4,
+    ambient: 1.0,
+    farClip: 420,
     atmosphere: { fieldMist: 0.03, trenchMist: 0.03 },
     nightVision: { color: "#a9bfe6", intensity: 1.5, range: 21 },
   },
@@ -84,7 +92,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // Ten minutes of the morning: the low sun climbs out of the fog and whitens.
     sunPath: { seconds: 600, elevation: 33, azimuth: 64, intensity: 1.32, color: "#f7ead8", shadowStrength: 0.68 },
     grade: { brightness: 0, contrast: 1.05, saturation: 0.8, tint: "#eef0ee" },
-    vignette: 0.34, exposure: 1.1, ambient: 1.8, farClip: 440,
+    vignette: 0.34,
+    exposure: 1.1,
+    ambient: 1.8,
+    farClip: 440,
     atmosphere: { fieldMist: 0.26, trenchMist: 0.2, fieldWidth: 140 },
   },
   // Midday in August at Anzac: a hard, high sun bleaching the scrub and the
@@ -94,7 +105,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#6d93c2", horizon: "#e8dfc8", ground: "#7a6f56", clouds: 0.1, cloud: "#f6eedd", glow: "#fff2d2" },
     fog: { start: 70, end: 340 },
     grade: { brightness: 0.02, contrast: 1.1, saturation: 0.86, tint: "#fff6e6" },
-    vignette: 0.22, exposure: 1.06, ambient: 1.3, farClip: 440,
+    vignette: 0.22,
+    exposure: 1.06,
+    ambient: 1.3,
+    farClip: 440,
   },
   // Dawn, 23 June 1916 (proposal item 5, 2026-12-09): the attack goes in at
   // first light. A low sun over the German side warms the mist through the
@@ -107,7 +121,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // The dawn mist close in at the whistle, thinning over the first five minutes.
     fogLift: { start: 14, end: 120, seconds: 300 },
     grade: { brightness: 0.02, contrast: 1.06, saturation: 0.9, tint: "#fff3e4" },
-    vignette: 0.28, exposure: 1.2, ambient: 1.55, farClip: 400,
+    vignette: 0.28,
+    exposure: 1.2,
+    ambient: 1.55,
+    farClip: 400,
     // Ten minutes of the morning: the sun climbs out of the mist and whitens.
     sunPath: { seconds: 600, elevation: 27, azimuth: 78, intensity: 1.3, color: "#f5ebdc", shadowStrength: 0.68 },
     // Mist lies thick through the woods and pools in the trenches.
@@ -123,7 +140,9 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // Mist close in at the whistle, gone after the first four minutes.
     fogLift: { start: 12, end: 105, seconds: 240 },
     grade: { brightness: 0.01, contrast: 1.02, saturation: 0.9, tint: "#fff6ea" },
-    vignette: 0.24, exposure: 1.08, ambient: 1.8,
+    vignette: 0.24,
+    exposure: 1.08,
+    ambient: 1.8,
     // Fifteen minutes into the day: a high white sun, hard shadows, heat haze.
     sunPath: { seconds: 900, elevation: 46, azimuth: 40, intensity: 1.85, color: "#fff4e4", shadowStrength: 0.76 },
     // Mist lying along the canal and the water meadows.
@@ -135,7 +154,9 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#5b8cc2", horizon: "#c8d7de", ground: "#7a857b", clouds: 0.25, cloud: "#f4f6f4", glow: "#fff6e3" },
     fog: { start: 70, end: 195 },
     grade: { brightness: 0, contrast: 1, saturation: 1.06, tint: "#f6fbff" },
-    vignette: 0.18, exposure: 1.03, ambient: 2,
+    vignette: 0.18,
+    exposure: 1.03,
+    ambient: 2,
   },
   // A clear Vosges morning: low sun over the eastern ridge, cool shade in the
   // pines, haze filling the far end of the valley.
@@ -144,7 +165,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#5d8fc4", horizon: "#cdd9dc", ground: "#6f7a5e", clouds: 0.3, cloud: "#f5f6f2", glow: "#fff1d6" },
     fog: { start: 80, end: 230 },
     grade: { brightness: 0, contrast: 1.02, saturation: 1.05, tint: "#f8fbf4" },
-    vignette: 0.18, exposure: 1.03, ambient: 2, farClip: 240,
+    vignette: 0.18,
+    exposure: 1.03,
+    ambient: 2,
+    farClip: 240,
     atmosphere: { fieldMist: 0.14, trenchMist: 0, fieldWidth: 200 },
   },
   // Plain daylight for practice.
@@ -155,7 +179,10 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // Clear air at height: the raid's other ships read out to 300 m and more.
     fog: { start: 170, end: 680 },
     grade: { brightness: 0, contrast: 1.06, saturation: 1.05, tint: "#fff1e2" },
-    vignette: 0.26, exposure: 1.02, ambient: 1.1, farClip: 820,
+    vignette: 0.26,
+    exposure: 1.02,
+    ambient: 1.1,
+    farClip: 820,
     cloudSea: { top: "#f6d6bb", shade: "#9a7f88", scale: 2.4 },
     heightFog: null,
   },
@@ -166,7 +193,9 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     grade: { brightness: 0, contrast: 1.05, saturation: 0.91, tint: "#f2f0e7" },
     // Lifted 2026-12-06 (Cody: "too dark"): the shade stays cool and the lamps
     // still pool, but the far end of a gallery reads.
-    vignette: 0.2, exposure: 1.1, ambient: 1.1,
+    vignette: 0.2,
+    exposure: 1.1,
+    ambient: 1.1,
     heightFog: null,
   },
   // Late afternoon in March over the goods yard: a pale sun low behind the
@@ -178,7 +207,9 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#75879a", horizon: "#c2b9a6", ground: "#5e584c", clouds: 0.6, cloud: "#d6cdbd", glow: "#f6d7aa" },
     fog: { start: 40, end: 150 },
     grade: { brightness: 0.01, contrast: 1.04, saturation: 0.86, tint: "#fff2e2" },
-    vignette: 0.24, exposure: 1.1, ambient: 1.95,
+    vignette: 0.24,
+    exposure: 1.1,
+    ambient: 1.95,
   },
   // Full, even daylight (2026-12-06): a stronger sky fill and a lighter
   // ground bounce so shaded berm faces and walls don't read as lit by one lamp.
@@ -187,7 +218,9 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sky: { zenith: "#7c98b4", horizon: "#c3c7c1", ground: "#7d7a66", clouds: 0.45, cloud: "#e6e6df", glow: "#fbeed5" },
     fog: { start: 50, end: 170 },
     grade: { brightness: 0.01, contrast: 1, saturation: 1, tint: "#ffffff" },
-    vignette: 0.16, exposure: 1.1, ambient: 2.1,
+    vignette: 0.16,
+    exposure: 1.1,
+    ambient: 2.1,
   },
 };
 
@@ -200,7 +233,10 @@ export const rainLooks: Partial<Record<MapDefinition["id"], MapLook>> = {
     sky: { zenith: "#4c5560", horizon: "#8a9196", ground: "#3c3d37", clouds: 1, cloud: "#6f767c", glow: "#a5abae" },
     fog: { start: 14, end: 190 },
     grade: { brightness: 0, contrast: 1.05, saturation: 0.76, tint: "#eaeceb" },
-    vignette: 0.38, exposure: 1.2, ambient: 2.35, farClip: 420,
+    vignette: 0.38,
+    exposure: 1.2,
+    ambient: 2.35,
+    farClip: 420,
     atmosphere: { fieldMist: 0.2, trenchMist: 0.16 },
   },
 };
@@ -210,7 +246,8 @@ export const lookFor = (map: Pick<MapDefinition, "id">, rain = false) =>
 
 // Unit vector pointing toward the sun.
 export function sunDirection(look: MapLook): [number, number, number] {
-  const e = look.sun.elevation * Math.PI / 180, a = look.sun.azimuth * Math.PI / 180;
+  const e = (look.sun.elevation * Math.PI) / 180,
+    a = (look.sun.azimuth * Math.PI) / 180;
   return [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)];
 }
 

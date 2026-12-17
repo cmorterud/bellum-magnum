@@ -4,7 +4,12 @@
 // integer hashing, no trigonometry: the co-op server and every browser must
 // agree to the last bit on which brick a hole took.
 
-export interface WallHole { u: number; v: number; r: number; s: number }
+export interface WallHole {
+  u: number;
+  v: number;
+  r: number;
+  s: number;
+}
 // How far the ragged edge wanders from the circle (share of the radius).
 export const holeWobble = 0.2;
 // Points round the edge with their own radius; the edge runs straight between them.
@@ -23,12 +28,17 @@ function turn(du: number, dv: number) {
 }
 /** The hole's edge in the direction (du, dv): its radius, wandering with the seed. */
 export function holeReach(h: WallHole, du: number, dv: number) {
-  const t = (turn(du, dv) / 4) * knots, k = Math.floor(t) % knots, f = t - Math.floor(t);
-  const a = knotShare(h.s, k), b = knotShare(h.s, (k + 1) % knots);
+  const t = (turn(du, dv) / 4) * knots,
+    k = Math.floor(t) % knots,
+    f = t - Math.floor(t);
+  const a = knotShare(h.s, k),
+    b = knotShare(h.s, (k + 1) % knots);
   return h.r * (1 + holeWobble * ((a + (b - a) * f) * 2 - 1));
 }
 export function insideHole(h: WallHole, u: number, v: number) {
-  const du = u - h.u, dv = v - h.v, r = holeReach(h, du, dv);
+  const du = u - h.u,
+    dv = v - h.v,
+    r = holeReach(h, du, dv);
   return du * du + dv * dv < r * r;
 }
 // Where a horizontal line at height v crosses a hole, as [from, to] along u.
@@ -43,6 +53,7 @@ export function holeChord(h: WallHole, v: number): [number, number] | null {
     }
     return hw;
   };
-  const left = side(-1), right = side(1);
+  const left = side(-1),
+    right = side(1);
   return left + right > 0.02 ? [h.u - left, h.u + right] : null;
 }

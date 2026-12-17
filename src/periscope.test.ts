@@ -30,7 +30,8 @@ const aimAt = (p: Soldier, x: number, y: number, z: number, extra: Partial<Comma
   return { ...idle(), aim: true, yaw: Math.atan2(x - p.x, -(z - p.z)), pitch: Math.atan2(y - eye, Math.hypot(x - p.x, z - p.z)), ...extra };
 };
 function armed(map = gallipoliMap) {
-  const g = match(map), p = g.players[0];
+  const g = match(map),
+    p = g.players[0];
   g.selectLoadout(p, "periscope");
   g.respawn(p);
   return { g, p };
@@ -47,7 +48,8 @@ describe("periscope rifle", () => {
     expect(carriesPeriscope(p)).toBe(true);
     expect(equippedStats(p)?.role).toBe("periscope");
     // Elsewhere the choice is refused and the soldier keeps the rifle.
-    const other = match(trenchMap), q = other.players[0];
+    const other = match(trenchMap),
+      q = other.players[0];
     other.selectLoadout(q, "periscope");
     other.respawn(q);
     expect(q.weaponId).not.toBe(periscopeWeapon);
@@ -70,9 +72,13 @@ describe("periscope rifle", () => {
   it("fires over the parapet from below it, out of a captured trench at Lone Pine", () => {
     const { g, p } = armed();
     // An Ottoman front-line bay, looking east to their next line.
-    const x = 14, z = 42, tx = 27, ty = hillHeight(tx, z, g.map) + g.map.terrain!.bankHeight + 0.4;
+    const x = 14,
+      z = 42,
+      tx = 27,
+      ty = hillHeight(tx, z, g.map) + g.map.terrain!.bankHeight + 0.4;
     place(g, p, x, z, tx, z);
-    const eye = { x, y: p.y + eyeHeightOf(p), z }, target = { x: tx, y: ty, z };
+    const eye = { x, y: p.y + eyeHeightOf(p), z },
+      target = { x: tx, y: ty, z };
     // Standing on the floor the parapet hides the top of the next line; the raised mirror sees it.
     expect(g.collision.ray(eye, target)).toBeLessThan(1);
     expect(g.collision.ray({ ...eye, y: eye.y + periscopeRules.lift }, target)).toBe(1);
@@ -103,10 +109,22 @@ describe("periscope rifle", () => {
     const { g, p } = armed();
     place(g, p, -40, 0, 0, 0);
     for (let i = 0; i < periscopeRules.raiseTicks + 2; i++) g.step(aimAt(p, 0, p.y + 2, 0));
-    const mirror = mirrorPoint(p), enemy = g.players.find((q) => q.team === "red")!;
+    const mirror = mirrorPoint(p),
+      enemy = g.players.find((q) => q.team === "red")!;
     // An Ottoman round fired straight through the glass.
     const from = { x: mirror.x + 10, y: mirror.y, z: mirror.z };
-    g.projectiles.push({ id: 9999, actor: enemy.id, team: "red", ...from, vx: -288, vy: 0, vz: 0, remaining: 60, bornAt: g.tick - 1, damage: 85 });
+    g.projectiles.push({
+      id: 9999,
+      actor: enemy.id,
+      team: "red",
+      ...from,
+      vx: -288,
+      vy: 0,
+      vz: 0,
+      remaining: 60,
+      bornAt: g.tick - 1,
+      damage: 85,
+    });
     let broken = false;
     for (let i = 0; i < 4 && !broken; i++) {
       g.step(aimAt(p, 0, p.y + 2, 0));

@@ -12,13 +12,18 @@ function scene(...at: [number, number][]) {
   const p = g.players.find((q) => q.team === "blue")!;
   Object.assign(p, { x: 0, z: 0, target: -1 });
   const reds = g.players.filter((q) => q.team === "red").slice(0, at.length);
-  reds.forEach((q, k) => Object.assign(q, { x: at[k][0], z: at[k][1], target: -1, hp: 100, weapon: "serviceRifle", mountedGun: undefined }));
+  reds.forEach((q, k) =>
+    Object.assign(q, { x: at[k][0], z: at[k][1], target: -1, hp: 100, weapon: "serviceRifle", mountedGun: undefined }),
+  );
   for (const q of g.players) if (q !== p && !reds.includes(q)) Object.assign(q, { x: 500, z: 500, target: -1 });
   g.sectors.forEach((s) => (s.owner = null));
   const ranged = () => reds.map((q) => ({ q, d: Math.hypot(q.x, q.z) }));
   return { g, p, reds, ranged };
 }
-const aimAt = (q: Soldier, p: Soldier) => { q.command.aim = true; q.yaw = Math.atan2(p.x - q.x, q.z - p.z); };
+const aimAt = (q: Soldier, p: Soldier) => {
+  q.command.aim = true;
+  q.yaw = Math.atan2(p.x - q.x, q.z - p.z);
+};
 const seen = () => true;
 
 test("a fresh choice goes to the man aiming at the soldier over a nearer man who is not", () => {

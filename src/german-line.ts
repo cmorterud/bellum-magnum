@@ -31,7 +31,11 @@ export const germanLineRules = {
 
 export const germanConcrete = (map: MapDefinition) => !!map.layoutWiden && factionFor(map, "red") === "german";
 
-const concrete = "#6a675f", roofTone = "#625f58", shadow = "#141311", steel = "#2f302c", earth = "#6b5d44";
+const concrete = "#6a675f",
+  roofTone = "#625f58",
+  shadow = "#141311",
+  steel = "#2f302c",
+  earth = "#6b5d44";
 const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 7.23) * 43758.5453;
   return s - Math.floor(s);
@@ -46,11 +50,14 @@ export function mebuSites(map: MapDefinition): MebuSite[] {
   const out: MebuSite[] = [];
   for (const s of trenchStretches(map)) {
     if (s.team !== "red" || !s.front || s.z1 - s.z0 < germanLineRules.mebuStretch) continue;
-    const length = s.z1 - s.z0, mid = (s.z0 + s.z1) / 2;
-    const wanted = length >= germanLineRules.mebuStretch * 2 ? [mid - germanLineRules.mebuSpacing / 2, mid + germanLineRules.mebuSpacing / 2] : [mid];
+    const length = s.z1 - s.z0,
+      mid = (s.z0 + s.z1) / 2;
+    const wanted =
+      length >= germanLineRules.mebuStretch * 2 ? [mid - germanLineRules.mebuSpacing / 2, mid + germanLineRules.mebuSpacing / 2] : [mid];
     for (const z0 of wanted)
       for (const dz of [0, 2, -2, 4, -4]) {
-        const z = z0 + dz, at = { x: rearWall(s), z };
+        const z = z0 + dz,
+          at = { x: rearWall(s), z };
         if (z < s.z0 + 2.5 || z > s.z1 - 2.5 || !rearWallIntact(map, s, z, 1.8)) continue;
         if ((map.landmarks ?? []).some((l) => Math.hypot(l.x - at.x, l.z - at.z) < germanLineRules.landmarkClear)) continue;
         out.push({ s, z });
@@ -63,7 +70,10 @@ export function mebuSites(map: MapDefinition): MebuSite[] {
 // The pillbox's face in the back wall, with its loophole and steel door, and
 // the slab roof with its skin of earth just showing above the bank behind.
 export function mebuBoxes(map: MapDefinition, { s, z }: MebuSite): BackdropBox[] {
-  const x0 = rearWall(s), r = s.rear, floor = floorAt(s, z, map), bank = map.terrain?.bankHeight ?? 2.4;
+  const x0 = rearWall(s),
+    r = s.rear,
+    floor = floorAt(s, z, map),
+    bank = map.terrain?.bankHeight ?? 2.4;
   return [
     { x: x0 - r * 0.12, y: floor, z, w: 0.24, h: bank - floor + 0.28, d: 3.4, color: concrete },
     { x: x0 - r * 0.25, y: floor + 1.45, z: z - 0.35, w: 0.03, h: 0.22, d: 1.3, color: shadow },
@@ -98,7 +108,10 @@ export function stollenSites(map: MapDefinition): { s: TrenchStretch; z: number 
 }
 
 export function stollenBoxes(map: MapDefinition, { s, z }: { s: TrenchStretch; z: number }): BackdropBox[] {
-  const x0 = rearWall(s), r = s.rear, floor = floorAt(s, z, map), x = x0 - r * 0.1;
+  const x0 = rearWall(s),
+    r = s.rear,
+    floor = floorAt(s, z, map),
+    x = x0 - r * 0.1;
   return [
     { x, y: floor, z: z - 0.72, w: 0.26, h: 2.0, d: 0.26, color: concrete },
     { x, y: floor, z: z + 0.72, w: 0.26, h: 2.0, d: 0.26, color: concrete },
@@ -114,7 +127,9 @@ export function stollenBoxes(map: MapDefinition, { s, z }: { s: TrenchStretch; z
 // the way and in two places where shells have cut it.
 export function feldbahnTrack(map: MapDefinition): BackdropBox[] {
   if (!germanConcrete(map) || !map.layoutRear) return [];
-  const out: BackdropBox[] = [], x = germanLineRules.railX, half = map.depth / 2 - 18;
+  const out: BackdropBox[] = [],
+    x = germanLineRules.railX,
+    half = map.depth / 2 - 18;
   const blocked = (z: number) =>
     map.boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + 1.2 && Math.abs(b.z - z) < b.d / 2 + 0.6) ||
     (map.sectors ?? []).some((f) => Math.hypot(f.x - x, f.z - z) < 7);
@@ -122,13 +137,15 @@ export function feldbahnTrack(map: MapDefinition): BackdropBox[] {
   const cut = (z: number) => cuts.some((c) => Math.abs(z - c) < 1.6);
   for (let z = -half, i = 0; z <= half; z += germanLineRules.sleeperSpacing, i++) {
     if (blocked(z)) continue;
-    const y = groundHeight(x, z, map), skew = cut(z) ? (hash(i) - 0.5) * 0.9 : (hash(i) - 0.5) * 0.08;
+    const y = groundHeight(x, z, map),
+      skew = cut(z) ? (hash(i) - 0.5) * 0.9 : (hash(i) - 0.5) * 0.08;
     out.push({ x: x + (hash(i * 3.1) - 0.5) * 0.06, y: y - 0.03, z, w: 1.15, h: 0.08, d: 0.16, yaw: skew, color: "#3a3127" });
     if (i % 2 || cut(z)) continue;
     // Rails in 1.5 m lengths so they follow the ground.
-    const y2 = groundHeight(x, z + 1.5, map), lean = Math.atan2(y2 - y, 1.5);
+    const y2 = groundHeight(x, z + 1.5, map),
+      lean = Math.atan2(y2 - y, 1.5);
     for (const side of [-1, 1])
-      out.push({ x: x + side * germanLineRules.gauge / 2, y: y + 0.05, z: z + 0.75, w: 0.05, h: 0.07, d: 1.52, lean, color: "#3d3a36" });
+      out.push({ x: x + (side * germanLineRules.gauge) / 2, y: y + 0.05, z: z + 0.75, w: 0.05, h: 0.07, d: 1.52, lean, color: "#3d3a36" });
   }
   return out;
 }
@@ -141,18 +158,24 @@ export function feldbahnWagons(map: MapDefinition): Box[] {
   return wagonSpots.flatMap((z, i) => {
     const y = Math.min(groundHeight(x, z - 0.8, map), groundHeight(x, z + 0.8, map), groundHeight(x, z, map));
     if (map.boxes.some((b) => Math.abs(b.x - x) < b.w / 2 + 1.5 && Math.abs(b.z - z) < b.d / 2 + 1.5)) return [];
-    return [{ id: `feldbahn-wagon-${i}`, kind: "wood" as const, x, z, w: 1.0, d: 1.6, h: 1.05 + groundHeight(x, z, map) - y, baseY: y - 0.02 }];
+    return [
+      { id: `feldbahn-wagon-${i}`, kind: "wood" as const, x, z, w: 1.0, d: 1.6, h: 1.05 + groundHeight(x, z, map) - y, baseY: y - 0.02 },
+    ];
   });
 }
 
 // The wagons' iron underframes and wheels, drawn under the timber bodies.
 export function feldbahnWagonDetail(map: MapDefinition): BackdropBox[] {
-  return map.boxes.filter((b) => b.id?.startsWith("feldbahn-wagon")).flatMap((b) => {
-    const y = b.baseY ?? 0, wheels: BackdropBox[] = [];
-    for (const side of [-1, 1]) for (const along of [-0.5, 0.5])
-      wheels.push({ x: b.x + side * 0.53, y: y + 0.02, z: b.z + along, w: 0.06, h: 0.3, d: 0.3, color: "#2a2826" });
-    return [...wheels, { x: b.x, y: y + 0.25, z: b.z, w: 1.04, h: 0.09, d: 1.7, color: steel }];
-  });
+  return map.boxes
+    .filter((b) => b.id?.startsWith("feldbahn-wagon"))
+    .flatMap((b) => {
+      const y = b.baseY ?? 0,
+        wheels: BackdropBox[] = [];
+      for (const side of [-1, 1])
+        for (const along of [-0.5, 0.5])
+          wheels.push({ x: b.x + side * 0.53, y: y + 0.02, z: b.z + along, w: 0.06, h: 0.3, d: 0.3, color: "#2a2826" });
+      return [...wheels, { x: b.x, y: y + 0.25, z: b.z, w: 1.04, h: 0.09, d: 1.7, color: steel }];
+    });
 }
 
 // The British-style sandbags along the parados give way to a pillbox's roof.

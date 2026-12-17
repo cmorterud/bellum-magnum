@@ -35,13 +35,22 @@ export function settledPieces(pelvis: BonePose, torso: BonePose, ground: number,
   spine.normalize();
   // Columns: x across the back, y along the spine, z up (the chest faces down).
   const basis = (y: pc.Vec3, at: pc.Vec3) => {
-    const z = pc.Vec3.UP, x = new pc.Vec3().cross(y, z).normalize();
+    const z = pc.Vec3.UP,
+      x = new pc.Vec3().cross(y, z).normalize();
     const m = new pc.Mat4();
     const d = m.data;
-    d[0] = x.x; d[1] = x.y; d[2] = x.z;
-    d[4] = y.x; d[5] = y.y; d[6] = y.z;
-    d[8] = z.x; d[9] = z.y; d[10] = z.z;
-    d[12] = at.x; d[13] = at.y; d[14] = at.z;
+    d[0] = x.x;
+    d[1] = x.y;
+    d[2] = x.z;
+    d[4] = y.x;
+    d[5] = y.y;
+    d[6] = y.z;
+    d[8] = z.x;
+    d[9] = z.y;
+    d[10] = z.z;
+    d[12] = at.x;
+    d[13] = at.y;
+    d[14] = at.z;
     return m;
   };
   const origin = new pc.Vec3(pelvis.position.x, ground + 0.13, pelvis.position.z);
@@ -49,7 +58,11 @@ export function settledPieces(pelvis: BonePose, torso: BonePose, ground: number,
   const across = new pc.Vec3().cross(spine, pc.Vec3.UP).normalize();
   const legs = [-1, 1].map((side) => {
     // The leg hangs down its -y: point that back along the body, splayed out.
-    const back = spine.clone().mulScalar(-1).add(across.clone().mulScalar(side * splay)).normalize();
+    const back = spine
+      .clone()
+      .mulScalar(-1)
+      .add(across.clone().mulScalar(side * splay))
+      .normalize();
     return basis(back.mulScalar(-1), origin.clone().add(across.clone().mulScalar(side * 0.1)));
   }) as [pc.Mat4, pc.Mat4];
   return { torso: torsoMatrix, left: legs[0], right: legs[1] };
@@ -64,8 +77,16 @@ const hash = (n: number) => {
 // its helmet beside it, and where: rolled off 0.5-1 m from the body.
 export function droppedKitFor(seed: number, at: { x: number; y: number; z: number }, helmet: string, always = false): DroppedKit | null {
   if (!always && hash(seed) >= settledRules.kitShare) return null;
-  const angle = hash(seed + 1) * Math.PI * 2, reach = 0.5 + hash(seed + 2) * 0.5;
-  return { kind: "helmet", x: at.x + Math.sin(angle) * reach, y: at.y, z: at.z - Math.cos(angle) * reach, yaw: hash(seed + 4) * Math.PI * 2, tint: helmet };
+  const angle = hash(seed + 1) * Math.PI * 2,
+    reach = 0.5 + hash(seed + 2) * 0.5;
+  return {
+    kind: "helmet",
+    x: at.x + Math.sin(angle) * reach,
+    y: at.y,
+    z: at.z - Math.cos(angle) * reach,
+    yaw: hash(seed + 4) * Math.PI * 2,
+    tint: helmet,
+  };
 }
 
 // Boxes for the dropped kit's merged mesh. `ground` gives the terrain height.

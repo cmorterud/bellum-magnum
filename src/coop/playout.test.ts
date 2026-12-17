@@ -7,7 +7,9 @@ const tickMs = 1000 / 30;
 const snapshotMs = snapshotTicks * tickMs;
 
 // Deterministic jitter, so the test doesn't depend on Math.random.
-function noise(i: number) { return ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1; }
+function noise(i: number) {
+  return (((Math.sin(i * 12.9898) * 43758.5453) % 1) + 1) % 1;
+}
 
 function play(jitter: number, seconds = 6) {
   const playout = new Playout();
@@ -15,7 +17,8 @@ function play(jitter: number, seconds = 6) {
   for (let tick = 0; tick < seconds * 30; tick += snapshotTicks) arrivals.push([tick, 40 + tick * tickMs + noise(tick) * jitter]);
   arrivals.sort((a, b) => a[1] - b[1]);
   const shown: number[] = [];
-  let next = 0, newest = -1;
+  let next = 0,
+    newest = -1;
   for (let now = 0; now < seconds * 1000; now += 1000 / 60) {
     while (next < arrivals.length && arrivals[next][1] <= now) {
       newest = Math.max(newest, arrivals[next][0]);
@@ -47,7 +50,7 @@ describe("snapshot playout", () => {
     expect(playout.jitterMs).toBeGreaterThan(60);
     expect(playout.delayMs).toBeGreaterThan(snapshotMs + 60);
     expect(playout.delayMs).toBeLessThanOrEqual(maxPlayoutDelayMs);
-    expect(held).toBeLessThan(shown.length * .02);
+    expect(held).toBeLessThan(shown.length * 0.02);
     // Each frame advances about half a tick at 60 fps; never a jump.
     const steps = shown.slice(1).map((tick, i) => tick - shown[i]);
     expect(Math.max(...steps)).toBeLessThan(1);
@@ -64,7 +67,7 @@ describe("snapshot playout", () => {
     // The late snapshot lands; the clock goes on from where it was.
     playout.arrive(60 + snapshotTicks, 60 * tickMs + 410);
     const after = playout.tick(60 * tickMs + 420);
-    expect(after).toBeGreaterThanOrEqual(60 + bridgeTicks - .01);
+    expect(after).toBeGreaterThanOrEqual(60 + bridgeTicks - 0.01);
   });
 });
 
@@ -95,9 +98,12 @@ describe("connection report", () => {
   it("names each player in a fuller room and warns about the slow one", () => {
     const base = { latencyMs: 55, jitterMs: 8, bufferMs: 75, silentMs: 30 };
     const others = mates(1, [0, 1, 3], [true, true, false, true], [40, 55, null, 300]);
-    expect(others.map(m => m.name)).toEqual(["Player 1", "Player 4"]);
-    expect(connectionText(base, others)).toEqual({ line: "You 55 ms · Player 1 40 ms · Player 4 300 ms",
-      warning: "Player 4's connection is slow", quality: "poor" });
+    expect(others.map((m) => m.name)).toEqual(["Player 1", "Player 4"]);
+    expect(connectionText(base, others)).toEqual({
+      line: "You 55 ms · Player 1 40 ms · Player 4 300 ms",
+      warning: "Player 4's connection is slow",
+      quality: "poor",
+    });
     expect(mates(0, [0], [true], [null])).toEqual([]);
   });
 });

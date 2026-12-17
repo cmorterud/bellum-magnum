@@ -3,9 +3,19 @@ import { swimming } from "./swimming";
 import { forwardDeployment } from "./deployment";
 import { frontSpawn } from "./spawn-front";
 import { fireFieldGun, isFieldGun, placeFieldGuns, rayShields } from "./field-guns";
-import { advanceEmplacements, checkEmplacementSupport, damageEmplacements, dismount, emplacementCommand, emplacementView, mountedGun, operateGun, type Emplacement } from "./emplacements";
+import {
+  advanceEmplacements,
+  checkEmplacementSupport,
+  damageEmplacements,
+  dismount,
+  emplacementCommand,
+  emplacementView,
+  mountedGun,
+  operateGun,
+  type Emplacement,
+} from "./emplacements";
 import { damageAt, soldierHealth, type HitZone } from "./weapon-stats";
-import {rememberWound,reportDeath,type DamageDetails,type Wound} from "./combat-history";
+import { rememberWound, reportDeath, type DamageDetails, type Wound } from "./combat-history";
 import { recordHit } from "./hit-reaction";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
 import { advanceDowned, putDown, restrainDowned, updateDressing, updateTending, woundsInstead, type DownedFate } from "./downed";
@@ -19,31 +29,55 @@ import { reloadCue, switchPose, switchRules, updateAimMotion } from "./weapon-ha
 import { freshArtilleryAudit } from "./artillery-audit";
 import { advanceMortars, createMortarState, mortarMap, operateMortar, type MortarState } from "./mortar";
 import { supportsRain } from "./weather";
-import { advanceTanks, bulletOnTank, createTanks, crewOnRespawn, crewTank, explosionOnTanks, keepClearOfTanks, leave as leaveTank, operateTank, rayTanks, tankBotCommand, tankInteraction, type TankState } from "./tanks";
-import { advanceSidecars, bulletOnSidecar, createSidecars, explosionOnSidecars, keepClearOfSidecars, operateSidecar, raySidecars, rideOf, sidecarInteraction, type SidecarState } from "./sidecar";
+import {
+  advanceTanks,
+  bulletOnTank,
+  createTanks,
+  crewOnRespawn,
+  crewTank,
+  explosionOnTanks,
+  keepClearOfTanks,
+  leave as leaveTank,
+  operateTank,
+  rayTanks,
+  tankBotCommand,
+  tankInteraction,
+  type TankState,
+} from "./tanks";
+import {
+  advanceSidecars,
+  bulletOnSidecar,
+  createSidecars,
+  explosionOnSidecars,
+  keepClearOfSidecars,
+  operateSidecar,
+  raySidecars,
+  rideOf,
+  sidecarInteraction,
+  type SidecarState,
+} from "./sidecar";
 import { advanceArmoury, createArmoury, layOutArmoury, type ArmouryState } from "./map-armoury";
 import { createWeaponDrops, dropOnDeath, advanceWeaponDrops, pickUpWeapon, wakeWeaponDrops, type WeaponDropState } from "./weapon-drops";
-import { createFlames, pickupFlame, canDropEmptyFlame, dropFlame, advanceFlames, fireFlame, evadeFlame, type FlameState } from "./flamethrower";
+import {
+  createFlames,
+  pickupFlame,
+  canDropEmptyFlame,
+  dropFlame,
+  advanceFlames,
+  fireFlame,
+  evadeFlame,
+  type FlameState,
+} from "./flamethrower";
 import { grenadeLook } from "./grenade-look";
 import { advancePeriscope, breakMirror, mirrorOnPath, periscopeEye, periscopeLift, periscopeRaised, periscopeRules } from "./periscope";
-import { equipLoadout, kitFor, lightMachineGuns, loadoutIds, switchWeapon, factionFor, factions, rosterLoadout, type Loadout } from "./loadouts";
+import { equipLoadout, kitFor, lightMachineGuns, loadoutIds, switchWeapon, factionFor, rosterLoadout, type Loadout } from "./loadouts";
 import { kitIssued, scopedAtPerches } from "./issued-kits";
-import {
-  villageSpawn,
-  usesVillageTactics,
-} from "./village-tactics";
+import { villageSpawn, usesVillageTactics } from "./village-tactics";
 import { BotScheduler } from "./bot-scheduler";
 import { advancePicture, createPicture, observePicture, type Picture } from "./hive-picture";
 import { observeMorale } from "./hive-morale";
-import {
-  startMelee,
-  cancelMelee,
-  meleeMovement,
-  advanceMelee,
-} from "./melee";
-import {
-  freshAwareness,
-} from "./awareness";
+import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
+import { freshAwareness } from "./awareness";
 import {
   stanceDrop,
   eyeHeightOf,
@@ -63,29 +97,13 @@ import { addShotHeat, barrelReady, canOverheat, coolBarrel } from "./weapon-heat
 import { hipFireOffset, maskBlocksAim } from "./hip-fire";
 import { lmgBrace } from "./lmg-handling";
 import { firstPersonView, viewMuzzle } from "./player-view";
-import {
-  suppressNearMiss,
-  suppressionRules,
-} from "./suppression";
+import { suppressNearMiss, suppressionRules } from "./suppression";
 import { createAssaultState, advanceAssaults } from "./assault";
-import {
-  createArtilleryState,
-  requestArtillery,
-  advanceArtillery,
-  artilleryRules,
-} from "./artillery";
+import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
 import { advanceZeroHour, createZeroHour } from "./zero-hour";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
 import { insideCrushZone, kitCrushZone, kitFall } from "./kit-fall";
-import { dist,
-  industrialMap,
-  groundHeight,
-  supportHeight,
-  bodyBlocked,
-  type Box,
-  type MapDefinition,
-  trenchGround,
-} from "./map";
+import { dist, industrialMap, groundHeight, supportHeight, bodyBlocked, type Box, type MapDefinition, trenchGround } from "./map";
 import {
   runtimeMap,
   deformExplosion,
@@ -96,51 +114,77 @@ import {
   type DestructionChange,
   type ExplosionProfile,
 } from "./destruction";
-import {
-  serviceRifleAction,
-  rosterWeapon,
-  weaponProfiles,
-  weaponProfile,
-  equippedStats,
-  weaponMount,
-} from "./weapons";
+import { serviceRifleAction, rosterWeapon, weaponProfiles, weaponProfile, equippedStats, weaponMount } from "./weapons";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
-import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, respawnTicks, teamSpawn, type OffensiveState } from "./offensive";
-import { advanceReinforcements, createReinforcements, reinforcementsLeft, takeReinforcement, type ReinforcementState } from "./reinforcements";
+import {
+  advanceOffensive,
+  createOffensive,
+  objectiveOpen,
+  offensiveDuration,
+  respawnTicks,
+  teamSpawn,
+  type OffensiveState,
+} from "./offensive";
+import {
+  advanceReinforcements,
+  createReinforcements,
+  reinforcementsLeft,
+  takeReinforcement,
+  type ReinforcementState,
+} from "./reinforcements";
 import type { HitHistory, HitPose } from "./lag-compensation";
-import {
-  advanceTactics, createTactics, 
-  observeTactics, 
-  type Tactics,
-} from "./squads";
-import {
-  advanceCharges, createChargeState, observeCharges, blowWhistle, 
-  type ChargeState,
-} from "./charge";
+import { advanceTactics, createTactics, observeTactics, type Tactics } from "./squads";
+import { advanceCharges, createChargeState, observeCharges, blowWhistle, type ChargeState } from "./charge";
 import { clamp, raySphere, type V3, type Vec } from "./engine/vec";
 import { type Command, idle } from "./command";
 import type { BotSettings, CollisionWorld, Difficulty, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
 import { advanceSoldierStride, canJump, fallStep, hopStep, mantleStep, sightLine, startClimb, startHop } from "./movement";
-import { advanceNavigation, carryClosestMemo, invalidateNavigationSegments, navigation, navigationChangeBounds, navigationChecksPerTick, navigationSegments, navigationSegmentTouches, navigationWork } from "./navigation";
+import {
+  advanceNavigation,
+  carryClosestMemo,
+  invalidateNavigationSegments,
+  navigation,
+  navigationChangeBounds,
+  navigationChecksPerTick,
+  navigationSegments,
+  navigationSegmentTouches,
+  navigationWork,
+} from "./navigation";
 import { TestCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
 import { botSettingsFor, botSightReach, suppressionReach } from "./bot-settings";
-import { capture, collapseDamage, collapseRepeatTicks, grenadeBlastRadius, grenadeFuseTicks, grenadeGravity, grenadeRadius, grenadeSpeed, minThrowSpeed, projectileRange, resolveTeamSize, rifleHeight, smokeSpeed, spentRound, timberPassage, timberPassDamage } from "./combat-rules";
+import {
+  capture,
+  collapseDamage,
+  collapseRepeatTicks,
+  grenadeBlastRadius,
+  grenadeFuseTicks,
+  grenadeGravity,
+  grenadeRadius,
+  grenadeSpeed,
+  minThrowSpeed,
+  projectileRange,
+  resolveTeamSize,
+  rifleHeight,
+  smokeSpeed,
+  spentRound,
+  timberPassage,
+  timberPassDamage,
+} from "./combat-rules";
 import { mapTraits } from "./map-traits";
 const localPlayerIds = [0] as const;
 const crushedAt = new WeakMap<Soldier, number>();
-type EventInput = Event extends infer E
-  ? E extends Event
-    ? Omit<E, "id" | "tick">
-    : never
-  : never;
+type EventInput = Event extends infer E ? (E extends Event ? Omit<E, "id" | "tick"> : never) : never;
 // A team's flags from its own spawn outward. Aboard the airship each side's
 // soldiers start on flags in this order, so the team at the other end is
 // sent soldier for soldier to the same places, turned about.
 function nearestFlags(map: MapDefinition, team: Team) {
   const s = map.spawn[team];
-  return map.sectors.map((f, i) => ({ i, d: dist(f, s) })).sort((a, b) => a.d - b.d || a.i - b.i).map((f) => f.i);
+  return map.sectors
+    .map((f, i) => ({ i, d: dist(f, s) }))
+    .sort((a, b) => a.d - b.d || a.i - b.i)
+    .map((f) => f.i);
 }
 // Where a round struck a prone soldier, by how far along the body it landed.
 function proneZone(victim: Soldier, at: V3, side: number): HitZone {
@@ -153,7 +197,7 @@ export class Game {
   // Optional scenario director; ordinary matches always use the same bot AI.
   commandOverride?: (game: Game, soldier: Soldier) => Command | undefined;
   artilleryAudit = freshArtilleryAudit();
-  flames: FlameState = {kits:[]};
+  flames: FlameState = { kits: [] };
   weaponDrops: WeaponDropState = createWeaponDrops();
   // Timber burning after flame or a shell (src/timber-fire.ts).
   fires: FireState = createFires();
@@ -190,7 +234,9 @@ export class Game {
   players: Soldier[] = [];
   // Client presentation only. Authoritative soldier IDs never change between peers.
   localPlayerId = 0;
-  get localPlayer() { return this.players[this.localPlayerId]; }
+  get localPlayer() {
+    return this.players[this.localPlayerId];
+  }
   projectiles: Projectile[] = [];
   // Co-op only: where soldiers stood each tick, and how many ticks behind the
   // server each player's screen is (src/lag-compensation.ts).
@@ -289,9 +335,12 @@ export class Game {
     this.rain = !!options.rain && supportsRain(options.map ?? industrialMap);
     this.humanPlayerIds = [...(options.humanPlayerIds ?? [0])];
     this.map = runtimeMap(options.map ?? industrialMap);
-    this.tanks = createTanks(this, !!options.tanks,
+    this.tanks = createTanks(
+      this,
+      !!options.tanks,
       (p, n, source, team, details) => this.damage(p, n, source, team, details),
-      (actor, change) => this.applyDestruction(actor, change));
+      (actor, change) => this.applyDestruction(actor, change),
+    );
     this.sidecars = createSidecars((p, n, source, team, details) => this.damage(p, n, source, team, details));
     this.flames = createFlames(this.map);
     this.artillery = createArtilleryState(
@@ -300,15 +349,17 @@ export class Game {
     );
     this.artillery.enabled = this.map.artillery !== false;
     // Capture the flag sends its own raiding parties (src/ctf.ts).
-    this.assaults.enabled =
-      (options.assaults ?? true) && trenchGround(this.map) && this.map.scoring !== "ctf";
+    this.assaults.enabled = (options.assaults ?? true) && trenchGround(this.map) && this.map.scoring !== "ctf";
     this.collision.setMap?.(this.map);
     this.grenadeCollision = new TestCollision(this.map);
     placeFieldGuns(this, (a, b) => this.grenadeCollision.ray(a, b));
     this.scoring = this.map.scoring ?? "sectors";
     this.scoreLimit =
-      this.scoring === "ctf" ? this.map.ctfCaptureLimit ?? ctfRules.captureLimit :
-      this.scoring === "domination" && !mapTraits(this.map).practice && !this.map.offensive ? dominationScoreLimit(this.map.sectors.length) : null;
+      this.scoring === "ctf"
+        ? (this.map.ctfCaptureLimit ?? ctfRules.captureLimit)
+        : this.scoring === "domination" && !mapTraits(this.map).practice && !this.map.offensive
+          ? dominationScoreLimit(this.map.sectors.length)
+          : null;
     this.ctf = createCtf(this.map);
     layOutArmoury(this);
     this.botSettings = {
@@ -319,10 +370,12 @@ export class Game {
       this.sideSettings = {};
       for (const team of ["blue", "red"] as const) {
         const level = options.sideDifficulty?.[team];
-        if (level) this.sideSettings[team] = {
-          ...botSettingsFor(this.map, level ?? this.botSettings.difficulty), ...botSettings,
-          difficulty: level,
-        };
+        if (level)
+          this.sideSettings[team] = {
+            ...botSettingsFor(this.map, level ?? this.botSettings.difficulty),
+            ...botSettings,
+            difficulty: level,
+          };
       }
     }
     this.teamSize = bots ? resolveTeamSize(this.map, options.teamSize) : 1;
@@ -348,10 +401,18 @@ export class Game {
       }
     }
     // The attack keeps its own clock; the match lasts as long as it could.
-    this.duration = mapTraits(this.map).practice ? Number.MAX_SAFE_INTEGER :
-      this.map.offensive ? Math.min(offensiveDuration(this.map.offensive) + 1 + (this.offensive?.zeroHour?.at ?? 0), options.capDuration ? duration : Infinity) : duration;
-    const first: Team = options.humanTeam ?? "blue", second: Team = first === "blue" ? "red" : "blue";
-    const fixedSides = options.humanSides ?? {}, places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
+    this.duration = mapTraits(this.map).practice
+      ? Number.MAX_SAFE_INTEGER
+      : this.map.offensive
+        ? Math.min(
+            offensiveDuration(this.map.offensive) + 1 + (this.offensive?.zeroHour?.at ?? 0),
+            options.capDuration ? duration : Infinity,
+          )
+        : duration;
+    const first: Team = options.humanTeam ?? "blue",
+      second: Team = first === "blue" ? "red" : "blue";
+    const fixedSides = options.humanSides ?? {},
+      places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
     for (const side of Object.values(fixedSides)) if (side) places[side]--;
     const filled: Record<Team, number> = { blue: 0, red: 0 };
     for (let i = 0; i < (bots ? this.teamSize * 2 : 1); i++) {
@@ -432,7 +493,9 @@ export class Game {
         deaths: 0,
         captures: 0,
         command: idle(),
-        objective: this.map.sky ? nearestFlags(this.map, team)[(place) % Math.max(1, this.sectors.length)] : i % Math.max(1, this.sectors.length),
+        objective: this.map.sky
+          ? nearestFlags(this.map, team)[place % Math.max(1, this.sectors.length)]
+          : i % Math.max(1, this.sectors.length),
         path: [],
         nextThink: 0,
         target: -1,
@@ -475,7 +538,9 @@ export class Game {
     this.standTo -= cut;
     this.shiftClocks(-cut);
   }
-  get standingTo() { return this.tick < this.standTo; }
+  get standingTo() {
+    return this.tick < this.standTo;
+  }
   random() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
     return this.seed / 4294967296;
@@ -532,7 +597,8 @@ export class Game {
   }
   selectLoadout(p: Soldier, loadout: Loadout) {
     // The server's check too: a co-op page may only ask for a kit its army issues here.
-    if (!loadoutIds.includes(loadout) || !kitIssued(this.map, p.faction ?? factionFor(this.map, p.team), loadout, this.tanks.enabled)) return;
+    if (!loadoutIds.includes(loadout) || !kitIssued(this.map, p.faction ?? factionFor(this.map, p.team), loadout, this.tanks.enabled))
+      return;
     p.pendingLoadout = loadout;
     if (this.tick === 0) equipLoadout(p, loadout, kitFor(this.map));
   }
@@ -547,16 +613,25 @@ export class Game {
     }
     p.emplacementLost = false;
     p.packedEmplacement = undefined;
-    dropFlame(this,p); p.burnUntil=0; p.flameThreatUntil=0;
+    dropFlame(this, p);
+    p.burnUntil = 0;
+    p.flameThreatUntil = 0;
     const retainedPrimary = p.pendingLoadout === p.loadout && !p.scavenged ? p.inventory?.primary : undefined;
     const legacyWeapon = p.inventory && p.inventory[p.equippedSlot ?? "primary"].kind !== p.weapon ? p.weapon : undefined;
     p.faction = factionFor(this.map, p.team);
     const rostered = rosterLoadout(p.teamIndex, this.teamSize, p.weapon, this.tanks.enabled, mortarMap(this.map));
-    equipLoadout(p, p.pendingLoadout ?? (this.humanPlayerIds.includes(p.id) ? "rifleman" : rostered === "marksman" && scopedAtPerches(this.map) ? "rifleman" : rostered), kitFor(this.map));
+    equipLoadout(
+      p,
+      p.pendingLoadout ??
+        (this.humanPlayerIds.includes(p.id) ? "rifleman" : rostered === "marksman" && scopedAtPerches(this.map) ? "rifleman" : rostered),
+      kitFor(this.map),
+    );
     const retainedKind = legacyWeapon ?? (retainedPrimary?.kind !== "flamethrower" ? retainedPrimary?.kind : undefined);
     if (retainedKind && p.inventory && p.loadout !== "emplacement" && p.loadout !== "mortar") {
-      p.weapon = retainedKind; p.inventory.primary.kind = retainedKind;
-      p.weaponId = retainedPrimary?.id ?? p.weaponId; p.inventory.primary.id = p.weaponId!;
+      p.weapon = retainedKind;
+      p.inventory.primary.kind = retainedKind;
+      p.weaponId = retainedPrimary?.id ?? p.weaponId;
+      p.inventory.primary.id = p.weaponId!;
     }
     const s = teamSpawn(this, p.team);
     if (this.teamSize <= 5 && !this.map.terrain) {
@@ -590,21 +665,19 @@ export class Game {
       // The airship is the same both ways round, so the team at the other end
       // stands in the same places turned about: soldier for soldier, each
       // starts as far from its stair tower as its opposite number.
-      if (p.team === "red") { p.x = 2 * s.x - p.x; p.z = 2 * s.z - p.z; }
+      if (p.team === "red") {
+        p.x = 2 * s.x - p.x;
+        p.z = 2 * s.z - p.z;
+      }
       // Off the deck is a long fall: keep every slot inside the spawn area.
       const area = sky.spawnAreas[p.team];
       p.x = clamp(p.x, area.x0 + 0.5, area.x1 - 0.5);
       p.z = clamp(p.z, area.z0 + 0.5, area.z1 - 0.5);
       p.y = supportHeight(p.x, p.z, this.map, (s.y ?? 0) + 0.23, 0.45);
     } else p.y = groundHeight(p.x, p.z, this.map);
-    p.yaw =
-      !mapTraits(this.map).testRange
-        ? p.team === "blue"
-          ? Math.PI / 2
-          : -Math.PI / 2
-        : 0;
+    p.yaw = !mapTraits(this.map).testRange ? (p.team === "blue" ? Math.PI / 2 : -Math.PI / 2) : 0;
     p.hp = soldierHealth;
-    p.recentDamage=[];
+    p.recentDamage = [];
     p.melee = null;
     p.nextMelee = this.tick;
     p.meleeHeld = false;
@@ -673,14 +746,17 @@ export class Game {
     this.emit({ type: "respawn", actor: p.id });
   }
   redeploy(actor = 0): boolean {
-    const p=this.players[actor];
+    const p = this.players[actor];
     // With the pool spent there is nobody to redeploy as.
-    if(this.phase!=="playing" || !p || p.hp<=0 || !reinforcementsLeft(this,p.team))return false;
+    if (this.phase !== "playing" || !p || p.hp <= 0 || !reinforcementsLeft(this, p.team)) return false;
     // Down and bleeding, redeploying is giving up.
-    if(p.downed){this.finishDowned(p,"gaveUp");return true;}
+    if (p.downed) {
+      this.finishDowned(p, "gaveUp");
+      return true;
+    }
     // Intentional self-death follows the same corpse/action/respawn lifecycle,
     // without awarding anyone a kill or changing domination team scores.
-    this.damage(p,p.hp,-1,null,{kind:"redeploy",weapon:"Redeploy"});
+    this.damage(p, p.hp, -1, null, { kind: "redeploy", weapon: "Redeploy" });
     return true;
   }
   // A downed soldier dies of the wound that put them down: the soldier who
@@ -689,8 +765,11 @@ export class Game {
     const d = p.downed;
     if (!d || p.hp <= 0) return;
     this.dyingFate = fate;
-    try { this.damage(p, p.hp, d.wound.source, d.team, { kind: d.wound.kind, weapon: d.wound.weapon, from: d.wound.from, zone: d.wound.zone }); }
-    finally { this.dyingFate = undefined; }
+    try {
+      this.damage(p, p.hp, d.wound.source, d.team, { kind: d.wound.kind, weapon: d.wound.weapon, from: d.wound.from, zone: d.wound.zone });
+    } finally {
+      this.dyingFate = undefined;
+    }
   }
   private dyingFate?: DownedFate;
   // Brought in by stretcher bearers: back in the fight from the aid post at
@@ -702,7 +781,7 @@ export class Game {
   }
   step(human: Command) {
     // The browser and bot demos have always driven soldier zero through this entry point.
-    this.advance(localPlayerIds, (id) => id === 0 ? human : undefined);
+    this.advance(localPlayerIds, (id) => (id === 0 ? human : undefined));
   }
   stepPlayers(commands: ReadonlyMap<number, Command>) {
     this.advance(this.humanPlayerIds, (id) => {
@@ -713,7 +792,11 @@ export class Game {
   }
   private advance(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
     this.stepping = true;
-    try { this.advanceTick(playerIds, commandFor); } finally { this.stepping = false; }
+    try {
+      this.advanceTick(playerIds, commandFor);
+    } finally {
+      this.stepping = false;
+    }
   }
   private advanceTick(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
     observeTactics(this, this.events);
@@ -738,7 +821,8 @@ export class Game {
     if (this.tick <= this.standTo) {
       // Standing to: the players may look about; nothing else moves.
       for (const id of playerIds) {
-        const c = commandFor(id), p = this.players[id];
+        const c = commandFor(id),
+          p = this.players[id];
         if (!c || !p || p.hp <= 0) continue;
         p.yaw = c.yaw;
         p.pitch = c.pitch;
@@ -757,10 +841,12 @@ export class Game {
     const failure = advanceStructuralFailures(this.map, this.tick);
     if (failure) this.structuralFailure(failure);
     advanceFires(this.fires, this.tick, (f) => {
-      const objects = this.map.destruction?.objects, stages = new Map<string, number>();
+      const objects = this.map.destruction?.objects,
+        stages = new Map<string, number>();
       if (!objects) return;
       for (const o of destructibles(this.map.destruction!).all)
-        if (o.stage < 2 && Math.abs(o.original.x - f.x) < o.original.w / 2 + 2 && Math.abs(o.original.z - f.z) < o.original.d / 2 + 2) stages.set(o.id, o.stage);
+        if (o.stage < 2 && Math.abs(o.original.x - f.x) < o.original.w / 2 + 2 && Math.abs(o.original.z - f.z) < o.original.d / 2 + 2)
+          stages.set(o.id, o.stage);
       const change = deformExplosion(this.map, f, timberFireBite, () => 1);
       if (!change) return;
       change.kind = "fire";
@@ -775,7 +861,14 @@ export class Game {
     for (const p of this.players) coolBarrel(p.barrel);
     advanceTanks(this);
     advanceSidecars(this);
-    advanceNavigation(this.map, this.players.filter(p => p.hp > 0), this.navigationChecks, this.navigationDeadline, this.navigationSteps, this.navigationRestart);
+    advanceNavigation(
+      this.map,
+      this.players.filter((p) => p.hp > 0),
+      this.navigationChecks,
+      this.navigationDeadline,
+      this.navigationSteps,
+      this.navigationRestart,
+    );
     this.smokeClouds = this.smokeClouds.filter((s) => {
       if (this.tick < s.expiresAt) return true;
       this.emit({ type: "smokeEnd", cloud: s.id });
@@ -809,24 +902,33 @@ export class Game {
           continue;
         }
       }
-      p.suppression = Math.max(
-        0,
-        p.suppression - suppressionRules.recoveryPerTick,
-      );
+      p.suppression = Math.max(0, p.suppression - suppressionRules.recoveryPerTick);
       const crewed = crewTank(this, p);
       let override: Command | undefined;
       if (crewed && !this.humanPlayerIds.includes(p.id)) p.command = tankBotCommand(this, p, crewed);
       else if (playerControlled) {
         // A missing update leaves the seat idle and preserves its last view and stance.
-        p.command = input ?? { ...idle(), yaw: p.yaw, pitch: p.pitch, crouch: p.crouched, prone: p.prone, firstPerson: p.command.firstPerson };
+        p.command = input ?? {
+          ...idle(),
+          yaw: p.yaw,
+          pitch: p.pitch,
+          crouch: p.crouched,
+          prone: p.prone,
+          firstPerson: p.command.firstPerson,
+        };
       }
       // An override that returns nothing leaves that soldier to its bot.
       else if (this.commandOverride && (override = this.commandOverride(this, p))) p.command = override;
       else if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id))
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
-        p.command = { ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing ? { interact: p.command.interact } : {}) };
-      else { p.command = botCommand(this, p); this.scheduler.thoughtOn(this.tick, p.id); }
+        p.command = {
+          ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
+          ...(p.tending || p.dressing ? { interact: p.command.interact } : {}),
+        };
+      else {
+        p.command = botCommand(this, p);
+        this.scheduler.thoughtOn(this.tick, p.id);
+      }
       const c = p.command;
       // No sights to the eye through a gas mask's eyepieces. A tank's main
       // gun is laid from inside the hull and fired by the right button, so a
@@ -834,8 +936,11 @@ export class Game {
       if (maskBlocksAim(p) && p.tank === undefined) c.aim = false;
       ctfCommand(this, p, c);
       // Swimming the canal: no weapon up, no stance but upright, no sprint.
-      if (swimming(this.map, p)) { c.fire = c.aim = c.sprint = c.crouch = c.prone = c.grenade = c.mantle = false; c.reload = false; }
-      if (!playerControlled) evadeFlame(this,p);
+      if (swimming(this.map, p)) {
+        c.fire = c.aim = c.sprint = c.crouch = c.prone = c.grenade = c.mantle = false;
+        c.reload = false;
+      }
+      if (!playerControlled) evadeFlame(this, p);
       const interactPressed = !!c.interact && !p.commandInteractHeld;
       p.commandInteractHeld = !!c.interact;
       // Down: crawl and pistol only; held Interact gives up. On your feet,
@@ -843,16 +948,25 @@ export class Game {
       // otherwise dresses a light wound of your own.
       let rescuing = false;
       if (p.downed) {
-        if (restrainDowned(this, p, c)) { this.finishDowned(p, "gaveUp"); continue; }
+        if (restrainDowned(this, p, c)) {
+          this.finishDowned(p, "gaveUp");
+          continue;
+        }
         // Wounded in the canal, a soldier in full kit goes under.
-        if (swimming(this.map, p)) { this.finishDowned(p, "bled"); continue; }
+        if (swimming(this.map, p)) {
+          this.finishDowned(p, "bled");
+          continue;
+        }
         // On a stretcher: carried, nothing else.
-        if (carried(this, p)) { c.x = c.z = 0; c.fire = c.aim = c.reload = false; }
+        if (carried(this, p)) {
+          c.x = c.z = 0;
+          c.fire = c.aim = c.reload = false;
+        }
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
-      const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this,p);
-      if (droppedFlame) dropFlame(this,p);
+      const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
+      if (droppedFlame) dropFlame(this, p);
       const interact = interactPressed && !droppedFlame && !rescuing;
       const bikeAction = sidecarInteraction(this, p, interact);
       const ride = rideOf(this, p);
@@ -870,14 +984,18 @@ export class Game {
         else operateGun(this, p, gun, c);
         continue;
       }
-      if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this,p)) pickUpWeapon(this,p);
+      if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this, p)) pickUpWeapon(this, p);
       if (!rescuing) updateDressing(this, p, c);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
-      if(switched)this.emit({type:"weaponAction",actor:p.id,action:"holster",weaponId:p.weaponChange?.fromId});
-      if(p.weaponChange && this.tick===p.weaponChange.tick+switchRules.lowerTicks)
-        this.emit({type:"weaponAction",actor:p.id,action:"draw",weaponId:p.weaponId});
-      updateAimMotion(p,this.tick);
-      p.triggerPressed = !droppedFlame && !switched && c.fire && (!p.triggerHeld || (p.weapon === "machineGun" && playerControlled) || p.weapon === "flamethrower");
+      if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
+      if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)
+        this.emit({ type: "weaponAction", actor: p.id, action: "draw", weaponId: p.weaponId });
+      updateAimMotion(p, this.tick);
+      p.triggerPressed =
+        !droppedFlame &&
+        !switched &&
+        c.fire &&
+        (!p.triggerHeld || (p.weapon === "machineGun" && playerControlled) || p.weapon === "flamethrower");
       p.triggerHeld = c.fire;
       recoverRecoil(p);
       if (p.melee) c.crouch = p.crouched;
@@ -891,22 +1009,14 @@ export class Game {
       if (c.artillery) requestArtillery(this, p, c.artillery);
       else if (c.gasStrike) requestGasStrike(this, p, c.gasStrike);
       if (c.flare) requestFlare(this, p, c.flare);
-      if (
-        !c.fire ||
-        p.reloadAt ||
-        p.mantle ||
-        p.ammo <= 0 ||
-        this.tick < p.throwUntil
-      )
-        p.aimBloom = Math.max(0, p.aimBloom - 1 / 18);
+      if (!c.fire || p.reloadAt || p.mantle || p.ammo <= 0 || this.tick < p.throwUntil) p.aimBloom = Math.max(0, p.aimBloom - 1 / 18);
       p.yaw = c.yaw;
       p.pitch = clamp(c.pitch, -1.1, 1.1);
       if (p.throwAction && this.tick >= p.throwUntil) p.throwAction = null;
       if (p.throwAction && !p.throwAction.released && this.tick >= p.throwAction.releaseTick) {
         const action = p.throwAction;
         action.released = true;
-        if (!p.mantle && !p.melee && !p.reloadAt && this.tick >= p.staggerUntil)
-          this.throwGrenade(p, action.smoke);
+        if (!p.mantle && !p.melee && !p.reloadAt && this.tick >= p.staggerUntil) this.throwGrenade(p, action.smoke);
         else {
           p.throwAction = null;
           p.throwUntil = this.tick;
@@ -950,7 +1060,7 @@ export class Game {
           keepClearOfTanks(this, p);
           keepClearOfSidecars(this, p);
         }
-        const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, .45);
+        const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, 0.45);
         if (p.hop) this.advanceHop(p);
         else {
           if (!p.fall && p.y - ground > 0.23) this.startFall(p);
@@ -958,15 +1068,11 @@ export class Game {
           else p.y = ground;
         }
         // Under an airship's decks there is only sky.
-        if (this.map.sky && p.y < this.map.sky.fallLimit)
-          this.damage(p, p.hp, -1, null, { kind: "fall", weapon: "Fell from the airship" });
+        if (this.map.sky && p.y < this.map.sky.fallLimit) this.damage(p, p.hp, -1, null, { kind: "fall", weapon: "Fell from the airship" });
       }
       const profile = weaponProfile(p);
       if (p.reloadAt && this.tick >= p.reloadAt) {
-        const n = Math.min(
-          profile.magazine - p.ammo,
-          p.reserve,
-        );
+        const n = Math.min(profile.magazine - p.ammo, p.reserve);
         p.ammo += n;
         p.reserve -= n;
         p.reloadAt = 0;
@@ -981,20 +1087,36 @@ export class Game {
         p.ammo < profile.magazine &&
         p.reserve > 0
       ) {
-        p.reloadAt = this.tick + profile.reloadTicks + (switchPose(p,this.tick).active ? Math.max(0,p.weaponChange!.tick+switchRules.readyTicks-this.tick) : 0);
+        p.reloadAt =
+          this.tick +
+          profile.reloadTicks +
+          (switchPose(p, this.tick).active ? Math.max(0, p.weaponChange!.tick + switchRules.readyTicks - this.tick) : 0);
         this.emit({ type: "reload", actor: p.id });
       }
       if (p.weapon === "serviceRifle" && !p.melee) {
         const action = serviceRifleAction(p, this.tick);
-        if (action) this.emit({ type: "weaponAction", actor: p.id, action:action === "clip" && weaponDesign(p)?.reload === "tube" ? "cartridges" : action, weaponId:p.weaponId });
+        if (action)
+          this.emit({
+            type: "weaponAction",
+            actor: p.id,
+            action: action === "clip" && weaponDesign(p)?.reload === "tube" ? "cartridges" : action,
+            weaponId: p.weaponId,
+          });
       }
     }
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
-    for(const p of this.players){const action=reloadCue(p,this.tick);if(action)this.emit({type:"weaponAction",actor:p.id,action,weaponId:p.weaponId});}
+    for (const p of this.players) {
+      const action = reloadCue(p, this.tick);
+      if (action) this.emit({ type: "weaponAction", actor: p.id, action, weaponId: p.weaponId });
+    }
     for (const p of this.players) advancePeriscope(this, p);
     advanceMelee(this, (target, amount, source, team, kind) =>
-      this.damage(target, amount, source, team,{kind:"melee",weapon:kind==="charge"?"Bayonet charge":kind==="bayonet"?"Bayonet":"Rifle butt",from:this.attackOrigin(source)}),
+      this.damage(target, amount, source, team, {
+        kind: "melee",
+        weapon: kind === "charge" ? "Bayonet charge" : kind === "bayonet" ? "Bayonet" : "Rifle butt",
+        from: this.attackOrigin(source),
+      }),
     );
     for (const p of this.players)
       if (
@@ -1014,14 +1136,32 @@ export class Game {
       if (gun.operator === undefined || gun.mortar) continue;
       const p = this.players[gun.operator];
       if (isFieldGun(gun)) {
-        if (p.hp > 0 && !p.downed && p.command.fire && gun.ammo > 0 && !gun.reloadAt && this.tick >= gun.nextShot && this.tick >= p.staggerUntil)
+        if (
+          p.hp > 0 &&
+          !p.downed &&
+          p.command.fire &&
+          gun.ammo > 0 &&
+          !gun.reloadAt &&
+          this.tick >= gun.nextShot &&
+          this.tick >= p.staggerUntil
+        )
           fireFieldGun(this, p, gun);
         continue;
       }
-      if (p.hp > 0 && p.command.fire && gun.ammo > 0 && !gun.reloadAt &&
-          this.tick >= gun.nextShot && this.tick >= p.staggerUntil && barrelReady(gun.barrel)) this.fire(p, gun, playerIds.includes(p.id));
+      if (
+        p.hp > 0 &&
+        p.command.fire &&
+        gun.ammo > 0 &&
+        !gun.reloadAt &&
+        this.tick >= gun.nextShot &&
+        this.tick >= p.staggerUntil &&
+        barrelReady(gun.barrel)
+      )
+        this.fire(p, gun, playerIds.includes(p.id));
     }
-    advanceFlames(this,(p,n,source,team)=>this.damage(p,n,source,team,{kind:"burn",weapon:"Flamethrower burn",from:p.burnFrom}));
+    advanceFlames(this, (p, n, source, team) =>
+      this.damage(p, n, source, team, { kind: "burn", weapon: "Flamethrower burn", from: p.burnFrom }),
+    );
     advanceWeaponDrops(this);
     this.advanceProjectiles();
     this.advanceGrenades();
@@ -1044,9 +1184,7 @@ export class Game {
         return this.offensive ? Math.min(1, n) : n;
       };
       const occupants = this.players.filter((p) =>
-          this.scoring === "domination"
-            ? flagOccupant(this, p, s)
-            : p.hp > 0 && !p.downed && !p.mantle && dist(p, s) <= 8,
+          this.scoring === "domination" ? flagOccupant(this, p, s) : p.hp > 0 && !p.downed && !p.mantle && dist(p, s) <= 8,
         ),
         was = s.contested,
         owner = s.owner;
@@ -1073,17 +1211,11 @@ export class Game {
       for (const s of this.sectors) if (s.owner) this.scores[s.owner]++;
       this.emit({ type: "score" });
     }
-    if (
-      this.scoring === "domination" && !this.offensive &&
-      this.tick % dominationRules.scoreInterval === 0
-    ) {
+    if (this.scoring === "domination" && !this.offensive && this.tick % dominationRules.scoreInterval === 0) {
       const held = { blue: 0, red: 0 };
       for (const s of this.sectors)
         if (s.owner && !s.contested) {
-          this.scores[s.owner] = Math.min(
-            this.scoreLimit ?? Infinity,
-            this.scores[s.owner] + 1,
-          );
+          this.scores[s.owner] = Math.min(this.scoreLimit ?? Infinity, this.scores[s.owner] + 1);
           held[s.owner]++;
         }
       this.emit({ type: "score", points: { ...this.scores }, held });
@@ -1092,8 +1224,7 @@ export class Game {
     if (
       decided ||
       this.tick >= this.duration ||
-      (this.scoreLimit !== null &&
-        Math.max(this.scores.blue, this.scores.red) >= this.scoreLimit)
+      (this.scoreLimit !== null && Math.max(this.scores.blue, this.scores.red) >= this.scoreLimit)
     ) {
       this.phase = "ended";
       for (const p of this.players) {
@@ -1108,12 +1239,7 @@ export class Game {
       this.artillery.shells = [];
       this.smokeClouds = [];
       this.assaults.missions = [];
-      this.winner = decided ?? (
-        this.scores.blue === this.scores.red
-          ? "draw"
-          : this.scores.blue > this.scores.red
-            ? "blue"
-            : "red");
+      this.winner = decided ?? (this.scores.blue === this.scores.red ? "draw" : this.scores.blue > this.scores.red ? "blue" : "red");
       this.emit({ type: "end", winner: this.winner });
     }
   }
@@ -1154,7 +1280,16 @@ export class Game {
     return true;
   }
   fire(p: Soldier, gun?: Emplacement, playerControlled = p.id === 0 || this.humanPlayerIds.includes(p.id)) {
-    if (!gun && p.weapon === "flamethrower") { fireFlame(this,p,(q,n,source,team)=>this.damage(q,n,source,team,{kind:"flame",weapon:p.weaponId??"Flamethrower",from:this.attackOrigin(source)}),c=>this.applyDestruction(p.id,c)); return; }
+    if (!gun && p.weapon === "flamethrower") {
+      fireFlame(
+        this,
+        p,
+        (q, n, source, team) =>
+          this.damage(q, n, source, team, { kind: "flame", weapon: p.weaponId ?? "Flamethrower", from: this.attackOrigin(source) }),
+        (c) => this.applyDestruction(p.id, c),
+      );
+      return;
+    }
     const weapon = gun ? "machineGun" : p.weapon;
     const weaponId = gun?.weaponId ?? p.weaponId;
     const pose = gun ? emplacementView(gun) : undefined;
@@ -1168,7 +1303,8 @@ export class Game {
     } else {
       // Fired from the hip, or before the sights are up, a shot wanders.
       const hip = hipFireOffset(p, this.tick, () => this.random(), brace);
-      yaw += hip.yaw; pitch += hip.pitch;
+      yaw += hip.yaw;
+      pitch += hip.pitch;
       // Laid from a mirror image, a periscope rifle's shot wanders a little.
       if (periscopeRaised(p)) {
         yaw += (this.random() - 0.5) * 2 * periscopeRules.spread;
@@ -1197,8 +1333,9 @@ export class Game {
     };
     const f = this.collision.ray(pivot, desired) * 0.95;
     const firstPerson = firstPersonView(p, playerControlled);
-    const camera = pose?.eye ?? (
-      playerControlled && !firstPerson
+    const camera =
+      pose?.eye ??
+      (playerControlled && !firstPerson
         ? {
             x: pivot.x + (desired.x - pivot.x) * f,
             y: pivot.y + (desired.y - pivot.y) * f,
@@ -1216,22 +1353,13 @@ export class Game {
     };
     let first = Math.min(this.collision.ray(camera, aim), this.tanks.list.length ? rayTanks(this, camera, aim).t : 1);
     // A co-op player's sights were on the soldiers their screen showed.
-    const rewind = gun ? 0 : this.viewLag.get(p.id) ?? 0;
+    const rewind = gun ? 0 : (this.viewLag.get(p.id) ?? 0);
     const past = rewind ? this.hitHistory?.at(this.tick - rewind) : undefined;
     for (const q of this.players)
       if (q !== p && q.hp > 0 && q.tank === undefined) {
         const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
         if (!s || (past && !past[q.id]?.alive)) continue;
-        for (const centre of hitCentres(s))
-          first = Math.min(
-            first,
-            raySphere(
-              camera,
-              aim,
-              centre,
-              hitRadius(s),
-            ),
-          );
+        for (const centre of hitCentres(s)) first = Math.min(first, raySphere(camera, aim, centre, hitRadius(s)));
       }
     aim = {
       x: camera.x + (aim.x - camera.x) * first,
@@ -1240,11 +1368,17 @@ export class Game {
     };
     const muzzle = profile.muzzle;
     // A raised periscope rifle's sights and muzzle are on the mirror's line.
-    let from = pose?.muzzle ?? (periscopeRaised(p) ? { x: pivot.x + dir.x * 0.6, y: pivot.y + dir.y * 0.6, z: pivot.z + dir.z * 0.6 } : firstPerson ? viewMuzzle(p, this.tick) : {
-      x: p.x + Math.cos(yaw) * weaponMount.x + dir.x * muzzle,
-      y: p.y + rifleHeight(this.map, p) + periscopeLift(p),
-      z: p.z + Math.sin(yaw) * weaponMount.x + dir.z * muzzle,
-    });
+    let from =
+      pose?.muzzle ??
+      (periscopeRaised(p)
+        ? { x: pivot.x + dir.x * 0.6, y: pivot.y + dir.y * 0.6, z: pivot.z + dir.z * 0.6 }
+        : firstPerson
+          ? viewMuzzle(p, this.tick)
+          : {
+              x: p.x + Math.cos(yaw) * weaponMount.x + dir.x * muzzle,
+              y: p.y + rifleHeight(this.map, p) + periscopeLift(p),
+              z: p.z + Math.sin(yaw) * weaponMount.x + dir.z * muzzle,
+            });
     // The barrel sits below the eye, so a round aimed just over a parapet
     // the sights clear would bury itself in the lip a hand's width from the
     // muzzle. When the eye's line clears what the barrel's meets that close,
@@ -1253,13 +1387,12 @@ export class Game {
       const start = sightLine(this.collision, pivot, from, aim);
       if (start) from = start;
     }
-    const length = Math.max(
-      0.001,
-      Math.hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z),
-    );
+    const length = Math.max(0.001, Math.hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z));
     const speed = profile.projectileSpeed;
     const shot: Projectile = {
-      origin:{...from},weapon,weaponId,
+      origin: { ...from },
+      weapon,
+      weaponId,
       id: ++this.projectileSequence,
       damage: profile.damage,
       actor: p.id,
@@ -1294,21 +1427,12 @@ export class Game {
     let obstruction = this.collision.ray(pivot, from);
     // Native mesh rays can miss a muzzle starting exactly on a bank face.
     // A crouched barrel must also clear the authoritative height field/cover.
-    if (p.crouched)
-      obstruction = Math.min(
-        obstruction,
-        this.grenadeCollision.ray(pivot, from),
-      );
+    if (p.crouched) obstruction = Math.min(obstruction, this.grenadeCollision.ray(pivot, from));
     let muzzleVictim: Soldier | undefined;
     for (const q of this.players)
       if (q !== p && q.hp > 0 && q.tank === undefined)
         for (const centre of hitCentres(q)) {
-          const t = raySphere(
-            pivot,
-            from,
-            centre,
-            hitRadius(q),
-          );
+          const t = raySphere(pivot, from, centre, hitRadius(q));
           if (t < obstruction) {
             obstruction = t;
             muzzleVictim = q;
@@ -1385,30 +1509,22 @@ export class Game {
             }
           }
         }
-      } else for (
-        let cx = Math.floor((Math.min(from.x, to.x) - hitReach) / 4);
-        cx <= Math.floor((Math.max(from.x, to.x) + hitReach) / 4);
-        cx++
-      )
-        for (
-          let cz = Math.floor((Math.min(from.z, to.z) - hitReach) / 4);
-          cz <= Math.floor((Math.max(from.z, to.z) + hitReach) / 4);
-          cz++
-        )
-          for (const q of cells.get(`${cx},${cz}`) ?? [])
-            if (q.id !== shot.actor && q.hp > 0 && (crew === undefined || q.sidecar !== crew))
-              for (const centre of hitCentres(q)) {
-                const t = raySphere(
-                  from,
-                  to,
-                  centre,
-                  hitRadius(q),
-                );
-                if (t < nearest) {
-                  nearest = t;
-                  victim = q;
+      } else
+        for (let cx = Math.floor((Math.min(from.x, to.x) - hitReach) / 4); cx <= Math.floor((Math.max(from.x, to.x) + hitReach) / 4); cx++)
+          for (
+            let cz = Math.floor((Math.min(from.z, to.z) - hitReach) / 4);
+            cz <= Math.floor((Math.max(from.z, to.z) + hitReach) / 4);
+            cz++
+          )
+            for (const q of cells.get(`${cx},${cz}`) ?? [])
+              if (q.id !== shot.actor && q.hp > 0 && (crew === undefined || q.sidecar !== crew))
+                for (const centre of hitCentres(q)) {
+                  const t = raySphere(from, to, centre, hitRadius(q));
+                  if (t < nearest) {
+                    nearest = t;
+                    victim = q;
+                  }
                 }
-              }
       // A raised periscope's mirror, if the round reaches it first.
       const mirror = mirrors.length ? mirrorOnPath(mirrors, from, to, shot.actor, nearest) : undefined;
       if (mirror) {
@@ -1425,83 +1541,150 @@ export class Game {
       shot.x = from.x + (to.x - from.x) * nearest;
       shot.y = from.y + (to.y - from.y) * nearest;
       shot.z = from.z + (to.z - from.z) * nearest;
-      const o = shot.origin, nerveReach = !o || Math.hypot(from.x - o.x, from.y - o.y, from.z - o.z) < suppressionReach;
-      if (nerveReach) for (
-        let cx = Math.floor(
-          (Math.min(from.x, shot.x) - suppressionRules.radius) / 4,
-        );
-        cx <=
-        Math.floor((Math.max(from.x, shot.x) + suppressionRules.radius) / 4);
-        cx++
-      )
+      const o = shot.origin,
+        nerveReach = !o || Math.hypot(from.x - o.x, from.y - o.y, from.z - o.z) < suppressionReach;
+      if (nerveReach)
         for (
-          let cz = Math.floor(
-            (Math.min(from.z, shot.z) - suppressionRules.radius) / 4,
-          );
-          cz <=
-          Math.floor((Math.max(from.z, shot.z) + suppressionRules.radius) / 4);
-          cz++
+          let cx = Math.floor((Math.min(from.x, shot.x) - suppressionRules.radius) / 4);
+          cx <= Math.floor((Math.max(from.x, shot.x) + suppressionRules.radius) / 4);
+          cx++
         )
-          for (const q of cells.get(`${cx},${cz}`) ?? [])
-            suppressNearMiss(this, q, shot, from, shot);
+          for (
+            let cz = Math.floor((Math.min(from.z, shot.z) - suppressionRules.radius) / 4);
+            cz <= Math.floor((Math.max(from.z, shot.z) + suppressionRules.radius) / 4);
+            cz++
+          )
+            for (const q of cells.get(`${cx},${cz}`) ?? []) suppressNearMiss(this, q, shot, from, shot);
       const before = shot.remaining;
       shot.remaining = Math.max(0, shot.remaining - travel);
-      const through = nearest < 1 && !victim && !shot.penetrated && !(armour.tank && nearest === armour.t) && !(frame.bike && nearest === frame.t)
-        ? timberPassage(this.map, shot, { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }) : null;
+      const through =
+        nearest < 1 && !victim && !shot.penetrated && !(armour.tank && nearest === armour.t) && !(frame.bike && nearest === frame.t)
+          ? timberPassage(this.map, shot, { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z })
+          : null;
       if (plate.t < 1 && nearest === plate.t && !mirror) {
-        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false, shield: true });
+        this.emit({
+          type: "impact",
+          actor: shot.actor,
+          projectile: shot.id,
+          at: { x: shot.x, y: shot.y, z: shot.z },
+          target: null,
+          hit: false,
+          shield: true,
+        });
       } else if (mirror) {
         breakMirror(this, mirror.owner, shot.actor);
-        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false });
+        this.emit({
+          type: "impact",
+          actor: shot.actor,
+          projectile: shot.id,
+          at: { x: shot.x, y: shot.y, z: shot.z },
+          target: null,
+          hit: false,
+        });
       } else if (through) {
         // Stone stops bullets, wood doesn't: one thin partition, at half damage.
-        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false });
+        this.emit({
+          type: "impact",
+          actor: shot.actor,
+          projectile: shot.id,
+          at: { x: shot.x, y: shot.y, z: shot.z },
+          target: null,
+          hit: false,
+        });
         const crossed = travel * nearest + Math.hypot(through.x - shot.x, through.y - shot.y, through.z - shot.z);
-        Object.assign(shot, through, { penetrated: true, damage: (shot.damage ?? 25) * timberPassDamage, remaining: Math.max(0, before - crossed) });
+        Object.assign(shot, through, {
+          penetrated: true,
+          damage: (shot.damage ?? 25) * timberPassDamage,
+          remaining: Math.max(0, before - crossed),
+        });
         if (shot.remaining > 0) active.push(shot);
       } else if (nearest < 1 && !victim && frame.bike && nearest === frame.t) {
         bulletOnSidecar(this, frame.bike, shot);
-        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false });
+        this.emit({
+          type: "impact",
+          actor: shot.actor,
+          projectile: shot.id,
+          at: { x: shot.x, y: shot.y, z: shot.z },
+          target: null,
+          hit: false,
+        });
       } else if (nearest < 1 && !victim && armour.tank && nearest === armour.t) {
         bulletOnTank(this, armour.tank, shot);
-        this.emit({ type: "impact", actor: shot.actor, projectile: shot.id, at: { x: shot.x, y: shot.y, z: shot.z }, target: null, hit: false, tank: armour.tank.id });
+        this.emit({
+          type: "impact",
+          actor: shot.actor,
+          projectile: shot.id,
+          at: { x: shot.x, y: shot.y, z: shot.z },
+          target: null,
+          hit: false,
+          tank: armour.tank.id,
+        });
       } else if (nearest < 1)
-        this.impact(shot, shift ? { x: shot.x + shift.x, y: shot.y + shift.y, z: shot.z + shift.z } : { x: shot.x, y: shot.y, z: shot.z }, victim, from);
+        this.impact(
+          shot,
+          shift ? { x: shot.x + shift.x, y: shot.y + shift.y, z: shot.z + shift.z } : { x: shot.x, y: shot.y, z: shot.z },
+          victim,
+          from,
+        );
       else if (shot.remaining > 0 && !spentRound(this.map, shot)) active.push(shot);
     }
     this.projectiles = active;
   }
-  private attackOrigin(source:number):V3|undefined {
-    const p=this.players.find(p=>p.id===source);
-    return p?{x:p.x,y:p.y+eyeHeightOf(p),z:p.z}:undefined;
+  private attackOrigin(source: number): V3 | undefined {
+    const p = this.players.find((p) => p.id === source);
+    return p ? { x: p.x, y: p.y + eyeHeightOf(p), z: p.z } : undefined;
   }
-  private damage(
-    victim: Soldier,
-    amount: number,
-    source: number,
-    team: Team | null,
-    details?:DamageDetails,
-  ) {
-    if(victim.hp<=0||!Number.isFinite(amount)||amount<=0)return;
+  private damage(victim: Soldier, amount: number, source: number, team: Team | null, details?: DamageDetails) {
+    if (victim.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
     // Down, any further wound is the last.
-    if(victim.downed)amount=victim.hp;
-    const actual=Math.min(victim.hp,amount),shooter=this.players.find(p=>p.id===source);
-    const wound:Wound={...(details??{kind:"bullet",weapon:shooter?.weaponId??(shooter?weaponProfiles[shooter.weapon].label:"Unknown attack"),from:this.attackOrigin(source)}),source,tick:this.tick,damage:actual};
+    if (victim.downed) amount = victim.hp;
+    const actual = Math.min(victim.hp, amount),
+      shooter = this.players.find((p) => p.id === source);
+    const wound: Wound = {
+      ...(details ?? {
+        kind: "bullet",
+        weapon: shooter?.weaponId ?? (shooter ? weaponProfiles[shooter.weapon].label : "Unknown attack"),
+        from: this.attackOrigin(source),
+      }),
+      source,
+      tick: this.tick,
+      damage: actual,
+    };
     const downs = amount >= victim.hp && woundsInstead(this, victim, amount, wound.kind, wound.zone);
     victim.hp = Math.max(0, victim.hp - actual);
-    rememberWound(victim,wound);
+    rememberWound(victim, wound);
     if (downs) {
-      this.emit({ type: "damage", actor: victim.id, source,amount:actual,at:{x:victim.x,y:victim.y,z:victim.z},kind:wound.kind,weapon:wound.weapon,from:wound.from,...(wound.zone?{zone:wound.zone}:{}) });
+      this.emit({
+        type: "damage",
+        actor: victim.id,
+        source,
+        amount: actual,
+        at: { x: victim.x, y: victim.y, z: victim.z },
+        kind: wound.kind,
+        weapon: wound.weapon,
+        from: wound.from,
+        ...(wound.zone ? { zone: wound.zone } : {}),
+      });
       dismount(this, victim);
-      dropFlame(this,victim);
+      dropFlame(this, victim);
       cancelMelee(this, victim);
       victim.meleeThreat = null;
       putDown(this, victim, wound, team);
       return;
     }
-    this.emit({ type: "damage", actor: victim.id, source,amount:actual,at:{x:victim.x,y:victim.y,z:victim.z},kind:wound.kind,weapon:wound.weapon,from:wound.from,...(wound.zone?{zone:wound.zone}:{}) });
+    this.emit({
+      type: "damage",
+      actor: victim.id,
+      source,
+      amount: actual,
+      at: { x: victim.x, y: victim.y, z: victim.z },
+      kind: wound.kind,
+      weapon: wound.weapon,
+      from: wound.from,
+      ...(wound.zone ? { zone: wound.zone } : {}),
+    });
     if (!victim.hp) {
-      const fate = victim.downed ? this.dyingFate ?? "finished" : undefined;
+      const fate = victim.downed ? (this.dyingFate ?? "finished") : undefined;
       victim.downed = null;
       victim.tending = null;
       dismount(this, victim);
@@ -1509,11 +1692,12 @@ export class Game {
       if (wound.kind !== "redeploy") dropOnDeath(this, victim, { from: wound.from, kind: wound.kind });
       else victim.weaponDropped = false;
       leaveTank(this, victim);
-      dropFlame(this,victim);
+      dropFlame(this, victim);
       cancelMelee(this, victim);
       victim.meleeThreat = null;
       victim.deaths++;
-      const report=reportDeath(this,victim,wound,team);victim.lastDeath=report;
+      const report = reportDeath(this, victim, wound, team);
+      victim.lastDeath = report;
       let killer: number | undefined;
       if (team !== null && victim.team !== team) {
         if (shooter) {
@@ -1525,9 +1709,9 @@ export class Game {
           this.emit({ type: "score" });
         }
       }
-      for(const credit of report.assists) {
-        this.players.find(p=>p.id===credit.actor)!.assists++;
-        this.emit({type:"assist",actor:credit.actor,target:victim.id,damage:credit.damage});
+      for (const credit of report.assists) {
+        this.players.find((p) => p.id === credit.actor)!.assists++;
+        this.emit({ type: "assist", actor: credit.actor, target: victim.id, damage: credit.damage });
       }
       victim.respawnAt = this.tick + respawnTicks(this, victim.team);
       victim.mode = "Respawn";
@@ -1562,13 +1746,15 @@ export class Game {
     return damageAt(stats, zone, distance) * (shot.penetrated ? timberPassDamage : 1);
   }
   private impact(shot: Projectile, at: V3, victim?: Soldier, from = at) {
-    const hit =
-      !!victim &&
-      victim.team !== shot.team &&
-      this.tick >= victim.protectedUntil;
+    const hit = !!victim && victim.team !== shot.team && this.tick >= victim.protectedUntil;
     if (hit && victim) {
-      this.damage(victim, this.projectileDamage(shot, at, victim), shot.actor, shot.team,{kind:"bullet",weapon:shot.weaponId??weaponProfiles[shot.weapon??this.players[shot.actor]?.weapon??"rifle"].label,from:shot.origin??this.attackOrigin(shot.actor)??from,...(shot.zone?{zone:shot.zone}:{})});
-      reactToThreat(this, victim, from, "hit", .95);
+      this.damage(victim, this.projectileDamage(shot, at, victim), shot.actor, shot.team, {
+        kind: "bullet",
+        weapon: shot.weaponId ?? weaponProfiles[shot.weapon ?? this.players[shot.actor]?.weapon ?? "rifle"].label,
+        from: shot.origin ?? this.attackOrigin(shot.actor) ?? from,
+        ...(shot.zone ? { zone: shot.zone } : {}),
+      });
+      reactToThreat(this, victim, from, "hit", 0.95);
       if (victim.hp > 0) recordHit(victim, this.tick, shot.zone ?? "chest", shot.origin ?? from, at);
     }
     if (!victim) {
@@ -1616,12 +1802,14 @@ export class Game {
     return fraction;
   }
   private throwGrenade(p: Soldier, smoke = false, botSpeed?: number) {
-    const speed = smoke ? smokeSpeed : botSpeed && !this.humanPlayerIds.includes(p.id) ? clamp(botSpeed, minThrowSpeed, grenadeSpeed) : grenadeSpeed;
+    const speed = smoke
+      ? smokeSpeed
+      : botSpeed && !this.humanPlayerIds.includes(p.id)
+        ? clamp(botSpeed, minThrowSpeed, grenadeSpeed)
+        : grenadeSpeed;
     const human = this.humanPlayerIds.includes(p.id);
     // A planned bot frag may skim low through a doorway.
-    const elevation = human
-      ? clamp(p.pitch + 0.1, -1.1, 1.25)
-      : clamp(p.pitch + 0.65, botSpeed && !smoke ? 0.05 : 0.15, 1.25);
+    const elevation = human ? clamp(p.pitch + 0.1, -1.1, 1.25) : clamp(p.pitch + 0.65, botSpeed && !smoke ? 0.05 : 0.15, 1.25);
     // Timber can extend slightly beyond the height-field bank. Find clearance
     // within the soldier's footprint before releasing; never start inside it.
     const origin = {
@@ -1642,22 +1830,23 @@ export class Game {
         z: origin.z - Math.cos(p.yaw) * 0.35,
       },
       { ...origin, y: origin.y + 0.4 },
-    ].find((candidate) =>
-      (!human || this.grenadeSweep({ x: p.x, y: origin.y, z: p.z }, candidate) >= 1) &&
-      (["x", "y", "z"] as const).every((axis) =>
-        [-1, 1].every((sign) => {
-          const edge = {
-            ...candidate,
-            [axis]: candidate[axis] + sign * (grenadeRadius + 0.02),
-          };
-          return (
-            this.collision.ray(candidate, edge) >= 1 &&
-            this.collision.ray(edge, candidate) >= 1 &&
-            this.grenadeCollision.ray(candidate, edge) >= 1 &&
-            this.grenadeCollision.ray(edge, candidate) >= 1
-          );
-        }),
-      ),
+    ].find(
+      (candidate) =>
+        (!human || this.grenadeSweep({ x: p.x, y: origin.y, z: p.z }, candidate) >= 1) &&
+        (["x", "y", "z"] as const).every((axis) =>
+          [-1, 1].every((sign) => {
+            const edge = {
+              ...candidate,
+              [axis]: candidate[axis] + sign * (grenadeRadius + 0.02),
+            };
+            return (
+              this.collision.ray(candidate, edge) >= 1 &&
+              this.collision.ray(edge, candidate) >= 1 &&
+              this.grenadeCollision.ray(candidate, edge) >= 1 &&
+              this.grenadeCollision.ray(edge, candidate) >= 1
+            );
+          }),
+        ),
     );
     if (!from) return;
     const desired = {
@@ -1705,12 +1894,7 @@ export class Game {
   private advanceGrenades() {
     const active: Grenade[] = [];
     for (const g of this.grenades) {
-      if (
-        this.tick >= g.explodeAt &&
-        (g.kind !== "smoke" ||
-          g.y - groundHeight(g.x, g.z, this.map) < 0.5 ||
-          this.tick - g.bornAt >= 180)
-      ) {
+      if (this.tick >= g.explodeAt && (g.kind !== "smoke" || g.y - groundHeight(g.x, g.z, this.map) < 0.5 || this.tick - g.bornAt >= 180)) {
         this.explodeGrenade(g);
         continue;
       }
@@ -1730,8 +1914,7 @@ export class Game {
             const from = { x: g.x, y: g.y, z: g.z };
             const to = { ...from, [axis]: from[axis] + delta };
             const f = this.grenadeSweep(from, to);
-            g[axis] +=
-              delta * (f < 1 ? Math.max(0, f - 0.003 / Math.abs(delta)) : 1);
+            g[axis] += delta * (f < 1 ? Math.max(0, f - 0.003 / Math.abs(delta)) : 1);
             if (f < 1) {
               if (Math.abs(g[velocity]) > 2.25) bounced = true;
               g[velocity] *= -0.38;
@@ -1801,56 +1984,65 @@ export class Game {
         const reach = profile.radius * 1.8;
         const distance = Math.hypot(p.x - at.x, p.y + 1 - at.y, p.z - at.z);
         if (distance < reach) {
-          const sheltered = this.collision.ray(at, {x: p.x, y: p.y + 1, z: p.z}) < .98;
-          reactToThreat(this, p, at, "blast", (1 - distance / reach) * (sheltered ? .3 : 1));
+          const sheltered = this.collision.ray(at, { x: p.x, y: p.y + 1, z: p.z }) < 0.98;
+          reactToThreat(this, p, at, "blast", (1 - distance / reach) * (sheltered ? 0.3 : 1));
         }
       }
-      if (
-        p.hp <= 0 ||
-        p.tank !== undefined ||
-        (p.team === team && p.id !== actor && !profile.friendlyFire) ||
-        this.tick < p.protectedUntil
-      )
+      if (p.hp <= 0 || p.tank !== undefined || (p.team === team && p.id !== actor && !profile.friendlyFire) || this.tick < p.protectedUntil)
         continue;
-      const distance = Math.hypot(
-        p.x - at.x,
-        p.y + (p.prone ? 0.2 : p.crouched ? 0.6 : 0.9) - at.y,
-        p.z - at.z,
-      );
+      const distance = Math.hypot(p.x - at.x, p.y + (p.prone ? 0.2 : p.crouched ? 0.6 : 0.9) - at.y, p.z - at.z);
       if (distance >= profile.radius) continue;
       const probes = hitCentres(p);
-      const exposed = probes.filter(
-        (centre) => this.collision.ray(at, centre) >= 0.999,
-      ).length;
-      const rawDamage = Math.ceil(profile.damage * (1-distance/profile.radius));
+      const exposed = probes.filter((centre) => this.collision.ray(at, centre) >= 0.999).length;
+      const rawDamage = Math.ceil(profile.damage * (1 - distance / profile.radius));
       const artillery = profile.kind.startsWith("artillery");
       if (artillery) {
         this.artilleryAudit.exposedSoldiers++;
-        if(exposed < probes.length) this.artilleryAudit.coveredSoldiers++;
+        if (exposed < probes.length) this.artilleryAudit.coveredSoldiers++;
       }
-      if (!exposed) { if(artillery)this.artilleryAudit.damagePrevented+=rawDamage; continue; }
-      const damage = Math.ceil(
-        profile.damage *
-          (1 - distance / profile.radius) *
-          (profile.partialCover ? exposed / probes.length : 1),
-      );
-      const capturing = this.scoring === "domination" && this.sectors.some(s=>s.owner!==p.team && flagOccupant(this,p,s));
+      if (!exposed) {
+        if (artillery) this.artilleryAudit.damagePrevented += rawDamage;
+        continue;
+      }
+      const damage = Math.ceil(profile.damage * (1 - distance / profile.radius) * (profile.partialCover ? exposed / probes.length : 1));
+      const capturing = this.scoring === "domination" && this.sectors.some((s) => s.owner !== p.team && flagOccupant(this, p, s));
       hits.push({ target: p.id, damage });
       const hpBefore = p.hp;
-      this.damage(p, damage, actor, team,{kind:artillery?"artillery":"grenade",weapon:profile.label??(artillery?(profile.kind==="artillery-ambient"?"Ambient artillery":profile.kind==="artillery-boundary"?"Left the battlefield":"Artillery strike"):profile.kind==="tank-shell"?"Tank gun":"Fragmentation grenade"),from:{...at}});
+      this.damage(p, damage, actor, team, {
+        kind: artillery ? "artillery" : "grenade",
+        weapon:
+          profile.label ??
+          (artillery
+            ? profile.kind === "artillery-ambient"
+              ? "Ambient artillery"
+              : profile.kind === "artillery-boundary"
+                ? "Left the battlefield"
+                : "Artillery strike"
+            : profile.kind === "tank-shell"
+              ? "Tank gun"
+              : "Fragmentation grenade"),
+        from: { ...at },
+      });
       if (p.hp > 0 && p.hp < hpBefore) recordHit(p, this.tick, "blast", at, { x: p.x, y: p.y + 1, z: p.z }, 1 - distance / profile.radius);
-      if(artillery) {
-        this.artilleryAudit.damagePrevented+=rawDamage-damage;
-        if(p.hp<=0) { this.artilleryAudit.deaths++; if(capturing)this.artilleryAudit.captureInterruptions++; }
+      if (artillery) {
+        this.artilleryAudit.damagePrevented += rawDamage - damage;
+        if (p.hp <= 0) {
+          this.artilleryAudit.deaths++;
+          if (capturing) this.artilleryAudit.captureInterruptions++;
+        }
       }
     }
     damageEmplacements(this, at, profile.radius, profile.damage);
     explosionOnTanks(this, at, actor, team, profile);
     explosionOnSidecars(this, at, actor, team, profile);
     const deformStart = battlePerformance.begin();
-    const change = deformExplosion(this.map, at, profile, (a, b) =>
-      this.collision.ray(a, b),
-    this.stepping ? (settle) => this.settling.push({ actor, settle }) : undefined);
+    const change = deformExplosion(
+      this.map,
+      at,
+      profile,
+      (a, b) => this.collision.ray(a, b),
+      this.stepping ? (settle) => this.settling.push({ actor, settle }) : undefined,
+    );
     battlePerformance.end("explosionDeform", deformStart);
     const applyStart = battlePerformance.begin();
     if (change) this.applyDestruction(actor, change);
@@ -1861,17 +2053,31 @@ export class Game {
   // warning ends, and toppling walls whoever is where they land
   // (src/kit-fall.ts); the collapse itself never kills outright.
   private structuralFailure(change: DestructionChange) {
-    const fallen = change.objects.map(o => this.map.destruction!.objects[o.id]?.original)
-      .filter((b): b is Box => !!b?.architecture && (b.architecture.part === "floor" || b.architecture.part === "roof") && b.architecture.level > 0);
-    const struck = this.players.filter(p => p.hp > 0 && fallen.some(b =>
-      Math.abs(p.x - b.x) <= b.w / 2 + .2 && Math.abs(p.z - b.z) <= b.d / 2 + .2 &&
-      p.y < (b.baseY ?? 0) && p.y > (b.baseY ?? 0) - 4.5));
+    const fallen = change.objects
+      .map((o) => this.map.destruction!.objects[o.id]?.original)
+      .filter(
+        (b): b is Box =>
+          !!b?.architecture && (b.architecture.part === "floor" || b.architecture.part === "roof") && b.architecture.level > 0,
+      );
+    const struck = this.players.filter(
+      (p) =>
+        p.hp > 0 &&
+        fallen.some(
+          (b) =>
+            Math.abs(p.x - b.x) <= b.w / 2 + 0.2 &&
+            Math.abs(p.z - b.z) <= b.d / 2 + 0.2 &&
+            p.y < (b.baseY ?? 0) &&
+            p.y > (b.baseY ?? 0) - 4.5,
+        ),
+    );
     // A tall wall goes over onto whoever stands in the strip it lands on.
-    const zones = change.objects.map(o => this.map.destruction!.objects[o.id]?.original)
+    const zones = change.objects
+      .map((o) => this.map.destruction!.objects[o.id]?.original)
       .filter((b): b is Box => b?.architecture?.part === "wall")
-      .map(b => kitCrushZone(kitFall(this.map, b))).filter(z => !!z);
-    if (zones.length) for (const p of this.players)
-      if (p.hp > 0 && !struck.includes(p) && zones.some(z => insideCrushZone(z, p))) struck.push(p);
+      .map((b) => kitCrushZone(kitFall(this.map, b)))
+      .filter((z) => !!z);
+    if (zones.length)
+      for (const p of this.players) if (p.hp > 0 && !struck.includes(p) && zones.some((z) => insideCrushZone(z, p))) struck.push(p);
     this.applyDestruction(-1, change);
     // One building coming down hurts a soldier once, however many pieces land on them.
     for (const p of struck) {
@@ -1892,7 +2098,8 @@ export class Game {
       // of discarding all its directed checks on the next path request.
       const memo = navigationSegments.get(this.map);
       if (memo && memo.revision === change.revision - 1) memo.revision = change.revision;
-      const cached = navigation.get(this.map), pending = navigationWork.get(this.map);
+      const cached = navigation.get(this.map),
+        pending = navigationWork.get(this.map);
       carryClosestMemo(this.map, cached, change.revision, { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
       if (cached?.revision === change.revision - 1) cached.revision = change.revision;
       if (pending) pending.revision = change.revision;
@@ -1900,7 +2107,8 @@ export class Game {
       this.emit({ type: "destruction", actor, change });
       return;
     }
-    const bounds = navigationChangeBounds(this.map, change), cells = navigationChangeBounds(this.map, change, true);
+    const bounds = navigationChangeBounds(this.map, change),
+      cells = navigationChangeBounds(this.map, change, true);
     invalidateNavigationSegments(this.map, change, cells, bounds);
     carryClosestMemo(this.map, navigation.get(this.map), change.revision, cells);
     // Keep the last complete graph available while new checks are scheduled.
@@ -1913,10 +2121,14 @@ export class Game {
       // A crater settling (src/destruction.ts) only eases the bowl the blast
       // just cut, and that blast already sent the soldiers over it to plan
       // again: a second time a tick later held them up twice per shell.
-      const affected = change.kind !== "settle" && (!bounds || p.path.some(point => {
-        const touches = navigationSegmentTouches(previous, point, bounds);
-        previous = point; return touches;
-      }));
+      const affected =
+        change.kind !== "settle" &&
+        (!bounds ||
+          p.path.some((point) => {
+            const touches = navigationSegmentTouches(previous, point, bounds);
+            previous = point;
+            return touches;
+          }));
       if (affected) {
         p.path = [];
         p.nextThink = this.tick + (p.id % 30);
@@ -1924,15 +2136,15 @@ export class Game {
       if (p.mantle) {
         const m = p.mantle;
         if (
-          Math.abs(supportHeight(m.from.x,m.from.z,this.map,m.from.y+.05) - m.from.y) <
-            0.02 &&
-          Math.abs(supportHeight(m.to.x,m.to.z,this.map,m.to.y+.05) - m.to.y) < 0.02 && !bodyBlocked(m.to.x,m.to.z,m.to.y,.45,this.map)
+          Math.abs(supportHeight(m.from.x, m.from.z, this.map, m.from.y + 0.05) - m.from.y) < 0.02 &&
+          Math.abs(supportHeight(m.to.x, m.to.z, this.map, m.to.y + 0.05) - m.to.y) < 0.02 &&
+          !bodyBlocked(m.to.x, m.to.z, m.to.y, 0.45, this.map)
         )
           continue;
         p.mantle = null;
         p.landedAt = this.tick;
       }
-      const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, .45);
+      const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, 0.45);
       if (!p.hop && !p.fall) {
         if (p.hp > 0 && p.y - ground > 0.23) this.startFall(p);
         else p.y = ground;
@@ -1942,4 +2154,13 @@ export class Game {
   }
 }
 // A flaming site biting the timber it sits on and touches.
-const timberFireBite = { kind: "flame", radius: 0, damage: 0, structuralRadius: fireRules.reach, structuralDamage: fireRules.bite, craterRadius: 0, craterDepth: 0, terrainReach: 0 };
+const timberFireBite = {
+  kind: "flame",
+  radius: 0,
+  damage: 0,
+  structuralRadius: fireRules.reach,
+  structuralDamage: fireRules.bite,
+  craterRadius: 0,
+  craterDepth: 0,
+  terrainReach: 0,
+};

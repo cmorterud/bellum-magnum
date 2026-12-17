@@ -13,7 +13,12 @@ import type { MapDefinition } from "./map";
 const match = (map: MapDefinition, options: { ambient?: boolean; standTo?: number; zeroHour?: boolean } = {}) => {
   const standTo = options.standTo ?? standToSeconds(map) * 30;
   return new Game(new TestCollision(map), true, 1800, 12345, undefined, {
-    map, humanPlayerIds: [0], teamSize: 8, standTo, ambientArtillery: options.ambient, zeroHour: options.zeroHour,
+    map,
+    humanPlayerIds: [0],
+    teamSize: 8,
+    standTo,
+    ambientArtillery: options.ambient,
+    zeroHour: options.zeroHour,
   });
 };
 
@@ -25,7 +30,8 @@ function playIntro(g: Game) {
   const until = openingEnd(g) + artilleryRules.flightTicks + 4;
   while (g.tick < until) {
     g.step(idle());
-    for (const e of g.events) if (e.type === "artilleryImpact" && missions.has(e.mission)) bursts.push({ x: e.at.x, z: e.at.z, tick: g.tick });
+    for (const e of g.events)
+      if (e.type === "artilleryImpact" && missions.has(e.mission)) bursts.push({ x: e.at.x, z: e.at.z, tick: g.tick });
   }
   return bursts;
 }
@@ -47,9 +53,10 @@ describe("the opening shelling", () => {
         expect(bursts.length).toBeGreaterThanOrEqual(zero ? 6 : 8);
         // Both sides' lines get shelled where both are.
         if (!zero) {
-          const mid = (g.map.spawn.blue.x + g.map.spawn.red.x) / 2, blueLeft = g.map.spawn.blue.x < mid;
-          expect(bursts.some((b) => (b.x < mid) === blueLeft)).toBe(true);
-          expect(bursts.some((b) => (b.x < mid) !== blueLeft)).toBe(true);
+          const mid = (g.map.spawn.blue.x + g.map.spawn.red.x) / 2,
+            blueLeft = g.map.spawn.blue.x < mid;
+          expect(bursts.some((b) => b.x < mid === blueLeft)).toBe(true);
+          expect(bursts.some((b) => b.x < mid !== blueLeft)).toBe(true);
         }
         // A backdrop: nobody hurt, every burst well clear of where the men stood.
         if (!zero) expect(g.players.every((p) => p.hp === 100)).toBe(true);

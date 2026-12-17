@@ -8,7 +8,9 @@ import { hue, ownThenEnemy } from "./team-colors";
 type Names = (team: Team) => string;
 const clock = (ticks: number) => {
   const s = Math.ceil(ticks / 30);
-  return `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+  return `${Math.floor(s / 60)
+    .toString()
+    .padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 };
 const noticeMs = 6000;
 
@@ -25,8 +27,7 @@ export function reinforcementTally(g: Game): string {
 }
 
 // Whether this soldier is down for the rest of the match.
-export const outOfReinforcements = (g: Game, p: Soldier) =>
-  p.hp <= 0 && limited(g, p.team) && g.reinforcements.remaining[p.team] <= 0;
+export const outOfReinforcements = (g: Game, p: Soldier) => p.hp <= 0 && limited(g, p.team) && g.reinforcements.remaining[p.team] <= 0;
 
 // The death card's line in place of the respawn countdown, if it changes.
 export function reinforcementCountdown(g: Game, p: Soldier, seconds: number): string | undefined {
@@ -53,31 +54,41 @@ export function spectateTarget(g: Game, current: number | null, next = false): n
 export function reinforcementEndReason(g: Game, names: Names): string {
   const out = g.reinforcements.eliminated;
   if (!out.length) return "";
-  return out.length === 2
-    ? "Both sides ran out of reinforcements"
-    : `${names(out[0])} ran out of reinforcements`;
+  return out.length === 2 ? "Both sides ran out of reinforcements" : `${names(out[0])} ran out of reinforcements`;
 }
 
 // Banners for the phase change and for either side running low or dry,
 // worded from the player's side.
 export class ReinforcementNotices {
   private notice = { text: "", until: 0, urgent: false };
-  reset() { this.notice = { text: "", until: 0, urgent: false }; }
+  reset() {
+    this.notice = { text: "", until: 0, urgent: false };
+  }
   event(g: Game, e: Event, now: number, names: Names) {
     if (e.type !== "reinforcements" || !g.reinforcements.enabled) return;
     const mine = g.localPlayer.team;
-    const show = (text: string, urgent = false) => { this.notice = { text, until: now + noticeMs, urgent }; };
+    const show = (text: string, urgent = false) => {
+      this.notice = { text, until: now + noticeMs, urgent };
+    };
     if (e.phase === "final") {
       const pools = `${e.pool[mine]} REINFORCEMENTS ${e.pool.blue === e.pool.red ? "EACH" : "FOR YOUR SIDE"}`;
       const leader = g.scores.blue >= g.scores.red ? "blue" : "red";
-      show(`FINAL PHASE${e.trigger === "score" ? ` · ${names(leader).toUpperCase()} NEARS VICTORY` : ""} · ${pools} · THEN THE FALLEN STAY DOWN`);
-    } else if (e.phase === "low" && e.team === mine)
-      show(`REINFORCEMENTS LOW · ${e.remaining} LEFT`, true);
+      show(
+        `FINAL PHASE${e.trigger === "score" ? ` · ${names(leader).toUpperCase()} NEARS VICTORY` : ""} · ${pools} · THEN THE FALLEN STAY DOWN`,
+      );
+    } else if (e.phase === "low" && e.team === mine) show(`REINFORCEMENTS LOW · ${e.remaining} LEFT`, true);
     else if (e.phase === "empty")
-      show(e.team === mine
-        ? "NO REINFORCEMENTS LEFT · HOLD ON · IF YOUR SIDE FALLS, IT LOSES"
-        : `${names(e.team).toUpperCase()} HAS NO REINFORCEMENTS · FINISH THEM`, e.team === mine);
+      show(
+        e.team === mine
+          ? "NO REINFORCEMENTS LEFT · HOLD ON · IF YOUR SIDE FALLS, IT LOSES"
+          : `${names(e.team).toUpperCase()} HAS NO REINFORCEMENTS · FINISH THEM`,
+        e.team === mine,
+      );
   }
-  text(now: number) { return now < this.notice.until ? this.notice.text : ""; }
-  urgent(now: number) { return now < this.notice.until && this.notice.urgent; }
+  text(now: number) {
+    return now < this.notice.until ? this.notice.text : "";
+  }
+  urgent(now: number) {
+    return now < this.notice.until && this.notice.urgent;
+  }
 }

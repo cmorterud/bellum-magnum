@@ -10,13 +10,18 @@ import { navalExplosionProfile } from "./naval-gunfire";
 // shaped against the slope it falls on: before, the slope itself read as a
 // ledge to the crater rules, and one bomb on a steep spur cut a scar tens of
 // metres long and over 3 m deep, which also stalled the tick it fell on.
-const slopes: [number, number][] = [[24, -12.4], [-18.7, -24.6], [-65.3, 36.9]];
+const slopes: [number, number][] = [
+  [24, -12.4],
+  [-18.7, -24.6],
+  [-65.3, 36.9],
+];
 
 function blast(x: number, z: number, profile: ExplosionProfile) {
   const map = gallipoliMap;
   const g = new Game(new TestCollision(map), true, 100, 1, undefined, { map, teamSize: 1, ambientArtillery: false });
   g.explode({ x, y: groundHeight(x, z, g.map) + 0.1, z }, -1, null, profile);
-  let cells = 0, reach = 0;
+  let cells = 0,
+    reach = 0;
   for (const [key, depth] of Object.entries(g.map.destruction!.cuts)) {
     if (!depth) continue;
     const [cx, cz] = key.split(",").map(Number);
@@ -29,7 +34,11 @@ function blast(x: number, z: number, profile: ExplosionProfile) {
 describe("craters on a hillside", () => {
   it("are steep ground, not a ledge", () => {
     for (const [x, z] of slopes) {
-      const rise = Math.hypot(hillHeight(x + 1, z, gallipoliMap) - hillHeight(x - 1, z, gallipoliMap), hillHeight(x, z + 1, gallipoliMap) - hillHeight(x, z - 1, gallipoliMap)) / 2;
+      const rise =
+        Math.hypot(
+          hillHeight(x + 1, z, gallipoliMap) - hillHeight(x - 1, z, gallipoliMap),
+          hillHeight(x, z + 1, gallipoliMap) - hillHeight(x, z - 1, gallipoliMap),
+        ) / 2;
       expect(rise).toBeGreaterThan(0.45);
     }
   });

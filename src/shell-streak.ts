@@ -17,11 +17,19 @@ export const shellStreakRules = {
 };
 
 export function shellStreak(at: V3, velocity: V3, eye?: V3): Streak {
-  const r = shellStreakRules, speed = Math.hypot(velocity.x, velocity.y, velocity.z) || 1;
+  const r = shellStreakRules,
+    speed = Math.hypot(velocity.x, velocity.y, velocity.z) || 1;
   const distance = eye ? Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z) : 0;
   const width = Math.min(r.maxWidth, Math.max(1, distance / r.fullSizeWithin));
   return {
-    x: at.x, y: at.y, z: at.z, dx: velocity.x / speed, dy: velocity.y / speed, dz: velocity.z / speed,
-    length: Math.min(r.maxLength, Math.max(r.minLength, speed * r.perSpeed)) * Math.sqrt(width), kind: "shell", width,
+    x: at.x,
+    y: at.y,
+    z: at.z,
+    dx: velocity.x / speed,
+    dy: velocity.y / speed,
+    dz: velocity.z / speed,
+    length: Math.min(r.maxLength, Math.max(r.minLength, speed * r.perSpeed)) * Math.sqrt(width),
+    kind: "shell",
+    width,
   };
 }

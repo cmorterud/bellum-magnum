@@ -40,7 +40,7 @@ export const rallyVisibleTicks = 8 * coopTickRate;
 // the others can join it at any time, taking over a bot of their side where
 // it stands, and a seat left empty goes back to its bot.
 export const coopSeats = [0, 1, 2, 3] as const;
-export type Seat = typeof coopSeats[number];
+export type Seat = (typeof coopSeats)[number];
 export const coopStartPlayers = 2;
 // Idle detection: a connected player whose inputs change nothing (no move,
 // look, press or kit change) is warned after a minute, and after 90 seconds
@@ -54,9 +54,17 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 // map's own mode (attack and defend where it plans one, else domination).
 // Names only: src/coop/maps.ts loads the maps themselves.
 export const coopMapNames = {
-  "fort-vaux": "Fort Vaux", zeppelin: "Zeppelin", trenches: "Ypres", "night-raid": "Ypres at night", village: "Nimy, Mons 1914",
-  verdun: "Verdun sector", "spring-offensive": "Spring Offensive", gallipoli: "Gallipoli", headland: "Lighthouse point",
-  sawmill: "Sawmill Valley", railhead: "Railhead",
+  "fort-vaux": "Fort Vaux",
+  zeppelin: "Zeppelin",
+  trenches: "Ypres",
+  "night-raid": "Ypres at night",
+  village: "Nimy, Mons 1914",
+  verdun: "Verdun sector",
+  "spring-offensive": "Spring Offensive",
+  gallipoli: "Gallipoli",
+  headland: "Lighthouse point",
+  sawmill: "Sawmill Valley",
+  railhead: "Railhead",
 } as const;
 export type CoopMapId = keyof typeof coopMapNames;
 export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
@@ -78,22 +86,46 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // plans one), "domination" plain domination, "ctf" capture the flag where the
 // map lays it out; the Worker settles a mode the map can't play to "map".
 export const coopModes = ["map", "domination", "ctf"] as const;
-export type CoopMode = typeof coopModes[number];
-export const readCoopMode = (value: unknown): CoopMode => coopModes.includes(value as CoopMode) ? value as CoopMode : "map";
+export type CoopMode = (typeof coopModes)[number];
+export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
 // versus: the squad splits, friends fighting each other: Players 2 and 4
 // (seats 1 and 3) take the other side (seatSide). side stays the leader's.
-export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty; mode: CoopMode; versus?: true };
-export const readDifficulty = (value: unknown): Difficulty => difficulties.includes(value as Difficulty) ? value as Difficulty : "regular";
-export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular", mode: CoopMode = "map", versus = false): CoopSetup {
-  return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty), mode: readCoopMode(mode),
-    ...(versus ? { versus: true as const } : {}) };
+export type CoopSetup = {
+  map: CoopMapId;
+  tanks: boolean;
+  rain: boolean;
+  side: Team;
+  difficulty: Difficulty;
+  mode: CoopMode;
+  versus?: true;
+};
+export const readDifficulty = (value: unknown): Difficulty =>
+  difficulties.includes(value as Difficulty) ? (value as Difficulty) : "regular";
+export function coopSetup(
+  map: CoopMapId,
+  tanks: boolean,
+  rain: boolean,
+  side: Team = "blue",
+  difficulty: Difficulty = "regular",
+  mode: CoopMode = "map",
+  versus = false,
+): CoopSetup {
+  return {
+    map,
+    tanks: tanks && supportsTanks({ id: map }),
+    rain: rain && supportsRain({ id: map }),
+    side,
+    difficulty: readDifficulty(difficulty),
+    mode: readCoopMode(mode),
+    ...(versus ? { versus: true as const } : {}),
+  };
 }
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;
 /** Each seat's side, for Game's humanSides, in a split squad. */
 export const seatSides = (setup: Pick<CoopSetup, "side" | "versus">) =>
-  setup.versus ? Object.fromEntries(coopSeats.map(seat => [seat, seatSide(setup, seat)])) as Partial<Record<number, Team>> : undefined;
+  setup.versus ? (Object.fromEntries(coopSeats.map((seat) => [seat, seatSide(setup, seat)])) as Partial<Record<number, Team>>) : undefined;
 
 // Includes authored collision, spawns, sectors and geometry in the handshake.
 // Taken once per map object, before a game runs on it: a battle fills in
@@ -106,7 +138,7 @@ export function coopMapRevision(map: MapDefinition) {
   let hash = 2166136261;
   const authoredMap = JSON.stringify(map);
   for (let i = 0; i < authoredMap.length; i++) hash = Math.imul(hash ^ authoredMap.charCodeAt(i), 16777619);
-  revisions.set(map, revision = (hash >>> 0).toString(16));
+  revisions.set(map, (revision = (hash >>> 0).toString(16)));
   return revision;
 }
 
@@ -114,16 +146,32 @@ export function coopMapRevision(map: MapDefinition) {
 // quick-join list (src/coop/squads.ts). Only the room's first player decides.
 // playing: a resume from a player who was already in a round, so a room that
 // restarted (and forgot it) starts a fresh round for them at once.
-export type Join = { type: "join"; version: number; mapRevision: string; kit: Loadout; resume?: string;
-  setup: CoopSetup; listed?: true; playing?: true };
+export type Join = {
+  type: "join";
+  version: number;
+  mapRevision: string;
+  kit: Loadout;
+  resume?: string;
+  setup: CoopSetup;
+  listed?: true;
+  playing?: true;
+};
 // ping: the sender's measured input round trip in ms, sent now and then so
 // each player can see the other's connection.
 // view: the server tick, to a tenth, the sender's screen was drawing when
 // this input was taken; the room judges their shots there (src/lag-compensation.ts).
 // profile: the sender is recording a profile (src/coop/net-profile.ts), so the
 // room adds its own numbers to that player's snapshots once a second.
-export type Input = { type: "input"; sequence: number; command: Command; salute?: true; rally?: true; ping?: number; view?: number;
-  profile?: true };
+export type Input = {
+  type: "input";
+  sequence: number;
+  command: Command;
+  salute?: true;
+  rally?: true;
+  ping?: number;
+  view?: number;
+  profile?: true;
+};
 export type RallyPoint = { tick: number; at: V3; beckon?: true };
 export type RoundInput = Input & { round: number };
 export type Rematch = { type: "rematch"; round: number; kit: Loadout | null };
@@ -137,15 +185,35 @@ export type MusterReady = { type: "ready"; kit: Loadout | null };
 // The squad leader lists the squad on the open squads board, or takes it off.
 export type SquadListed = { type: "listed"; listed: boolean };
 /** The squad leader: the player in the lowest seat with someone in it. */
-export const squadLeader = (seated: Presence) => coopSeats.find(seat => seated[seat]);
+export const squadLeader = (seated: Presence) => coopSeats.find((seat) => seated[seat]);
 // One entry per seat (coopSeats).
 export type Presence = readonly boolean[];
 export type Pings = readonly (number | null)[];
 export const maxReportedPing = 9999;
-export type Snapshot = Pick<Game,
-  "tick" | "duration" | "phase" | "winner" | "sectors" | "scores" |
-  "projectiles" | "grenades" | "smokeClouds" | "charges" | "flames" | "gas" |
-  "mortars" | "reinforcements" | "stretchers" | "flares" | "fires" | "offensive" | "rainSince" | "standTo" | "ctf"> & {
+export type Snapshot = Pick<
+  Game,
+  | "tick"
+  | "duration"
+  | "phase"
+  | "winner"
+  | "sectors"
+  | "scores"
+  | "projectiles"
+  | "grenades"
+  | "smokeClouds"
+  | "charges"
+  | "flames"
+  | "gas"
+  | "mortars"
+  | "reinforcements"
+  | "stretchers"
+  | "flares"
+  | "fires"
+  | "offensive"
+  | "rainSince"
+  | "standTo"
+  | "ctf"
+> & {
   setup: CoopSetup;
   teamSize: number;
   // Fallen weapons without their physics; a resting one without last tick's pose.
@@ -171,34 +239,67 @@ export function wireDrop({ previous, velocity: _velocity, quiet: _quiet, local: 
 }
 const still = (): V3 => ({ x: 0, y: 0, z: 0 });
 export function readDrop(drop: WireDrop): DroppedWeapon {
-  return { ...drop, previous: drop.previous ?? drop.points, velocity: [still(), still(), still()], quiet: 0,
-    local: dropShape(drop.weapon.kind, drop.weapon.id) };
+  return {
+    ...drop,
+    previous: drop.previous ?? drop.points,
+    velocity: [still(), still(), still()],
+    quiet: 0,
+    local: dropShape(drop.weapon.kind, drop.weapon.id),
+  };
 }
 // The room's last second, measured on the Worker (src/coop/room-stats.ts).
 // A Worker's clock stands still while code runs, so this counts ticks and
 // timer gaps rather than timing the simulation: a room short of CPU shows
 // fewer ticks, bigger catch-up bursts and a growing backlog.
 export type RoomStats = {
-  windowMs: number; ticks: number; publishes: number;
+  windowMs: number;
+  ticks: number;
+  publishes: number;
   // Ticks owed after the timer ran (0 when on time) and the most run in one go.
-  behindMax: number; burstMax: number;
+  behindMax: number;
+  burstMax: number;
   // Longest wait between timer callbacks; they're due every 33 ms.
-  timerGapMaxMs: number; lateTimers: number;
+  timerGapMaxMs: number;
+  lateTimers: number;
   snapshotBytes: { mean: number; max: number };
   historyBytes: number;
   // Per seat: inputs received, inputs folded together (a backlog), the
   // deepest backlog and the most bytes the socket held unsent.
-  inputs: number[]; folded: number[]; backlogMax: number[]; bufferedMax: number[];
-  soldiers: number; projectiles: number; events: number;
+  inputs: number[];
+  folded: number[];
+  backlogMax: number[];
+  bufferedMax: number[];
+  soldiers: number;
+  projectiles: number;
+  events: number;
 };
 // What seldom changes goes out only when it does, and each client keeps the
 // last copy: a soldier's side, kit, weapon, score and wounds (his "card"), and
 // a fallen weapon once it lies still. At 32 a side on Spring Offensive these
 // were about 60% of every snapshot. A player who joins again gets every copy.
-export const cardKeys = ["team", "teamIndex", "faction", "loadout", "unarmed", "weapon", "weaponId", "weaponChange",
-  "equippedSlot", "mountedGun", "tank", "sidecar", "gasMask", "periscope", "kills", "assists", "deaths", "captures", "woundMarks",
-  "weaponDropped"] as const;
-type CardKey = typeof cardKeys[number];
+export const cardKeys = [
+  "team",
+  "teamIndex",
+  "faction",
+  "loadout",
+  "unarmed",
+  "weapon",
+  "weaponId",
+  "weaponChange",
+  "equippedSlot",
+  "mountedGun",
+  "tank",
+  "sidecar",
+  "gasMask",
+  "periscope",
+  "kills",
+  "assists",
+  "deaths",
+  "captures",
+  "woundMarks",
+  "weaponDropped",
+] as const;
+type CardKey = (typeof cardKeys)[number];
 export type SoldierCard = Pick<SoldierSnapshot, CardKey>;
 export type WireSoldier = Omit<SoldierSnapshot, CardKey>;
 // A soldier as sent: id and the hot fields that changed since the room's last
@@ -206,15 +307,16 @@ export type WireSoldier = Omit<SoldierSnapshot, CardKey>;
 export type WireSoldierChange = { id: number } & { [key: string]: unknown };
 // The rest of a snapshot goes key by key, each only when it changed (flags,
 // emplacements, fires, scores... mostly stand still); gone: keys now absent.
-export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> & Pick<Snapshot, "tick"> & {
-  gone?: string[];
-  players: WireSoldierChange[];
-  // Cards that changed since the last snapshot, by soldier id.
-  cards?: [number, SoldierCard][];
-  // list: weapons still moving; resting: ids of those lying still; settled:
-  // the ones that came to rest (or changed) since the last snapshot.
-  weaponDrops: { list: WireDrop[]; sequence: number; resting: number[]; settled?: WireDrop[] };
-};
+export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> &
+  Pick<Snapshot, "tick"> & {
+    gone?: string[];
+    players: WireSoldierChange[];
+    // Cards that changed since the last snapshot, by soldier id.
+    cards?: [number, SoldierCard][];
+    // list: weapons still moving; resting: ids of those lying still; settled:
+    // the ones that came to rest (or changed) since the last snapshot.
+    weaponDrops: { list: WireDrop[]; sequence: number; resting: number[]; settled?: WireDrop[] };
+  };
 export type Copies = { cards: [number, SoldierCard][]; drops: WireDrop[]; hot?: WireSoldier[]; rest?: Record<string, unknown> };
 /** The last copy of each card or still weapon a room sent, as JSON. */
 export class SentCopies {
@@ -225,10 +327,16 @@ export class SentCopies {
     this.sent.set(id, json);
     return true;
   }
-  keepOnly(ids: Set<number>) { for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id); }
+  keepOnly(ids: Set<number>) {
+    for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id);
+  }
 }
-const compactValue = (value: unknown) => typeof value === "number" ? compactNumber("", value) :
-  value !== null && typeof value === "object" ? JSON.stringify(value, compactNumber) : value;
+const compactValue = (value: unknown) =>
+  typeof value === "number"
+    ? compactNumber("", value)
+    : value !== null && typeof value === "object"
+      ? JSON.stringify(value, compactNumber)
+      : value;
 /**
  * The hot fields of each soldier a room last sent. A soldier's position,
  * look and motion change every tick; his timers, poses and actions seldom:
@@ -237,25 +345,36 @@ const compactValue = (value: unknown) => typeof value === "number" ? compactNumb
 export class SentFields {
   private readonly sent = new Map<number, Map<string, unknown>>();
   change(hot: WireSoldier): WireSoldierChange {
-    const fields = hot as unknown as Record<string, unknown>, id = hot.id;
+    const fields = hot as unknown as Record<string, unknown>,
+      id = hot.id;
     let last = this.sent.get(id);
-    if (!last) this.sent.set(id, last = new Map());
+    if (!last) this.sent.set(id, (last = new Map()));
     const out: WireSoldierChange = { id };
     for (const key in fields) {
       const value = fields[key];
       if (value === undefined || key === "id") continue;
       const compact = compactValue(value);
-      if (last.get(key) !== compact) { out[key] = value; last.set(key, compact); }
+      if (last.get(key) !== compact) {
+        out[key] = value;
+        last.set(key, compact);
+      }
     }
     const gone: string[] = [];
-    for (const key of last.keys()) if (fields[key] === undefined) { gone.push(key); last.delete(key); }
+    for (const key of last.keys())
+      if (fields[key] === undefined) {
+        gone.push(key);
+        last.delete(key);
+      }
     if (gone.length) out["-"] = gone;
     return out;
   }
-  keepOnly(ids: Set<number>) { for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id); }
+  keepOnly(ids: Set<number>) {
+    for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id);
+  }
 }
 function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
-  const hot: Record<string, unknown> = { ...pose }, card: Record<string, unknown> = {};
+  const hot: Record<string, unknown> = { ...pose },
+    card: Record<string, unknown> = {};
   for (const key of cardKeys) {
     if (hot[key] !== undefined) card[key] = hot[key];
     delete hot[key];
@@ -263,9 +382,13 @@ function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   return [hot as WireSoldier, card as SoldierCard];
 }
 /** A snapshot as sent. sent: what this room sent before; without it, everything goes. */
-export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentFields }): WireSnapshot {
+export function wireSnapshot(
+  snapshot: Snapshot,
+  sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentFields },
+): WireSnapshot {
   const { players: poses, weaponDrops, ...whole } = snapshot;
-  let rest: Record<string, unknown> = whole, gone: string[] = [];
+  let rest: Record<string, unknown> = whole,
+    gone: string[] = [];
   if (sent?.rest) {
     const { id: _, "-": removed, ...change } = sent.rest.change({ id: 0, ...whole } as unknown as WireSoldier);
     rest = change;
@@ -273,28 +396,38 @@ export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; dro
     rest.tick = whole.tick;
   }
   const cards: [number, SoldierCard][] = [];
-  const players = poses.map(pose => {
+  const players = poses.map((pose) => {
     const [hot, card] = splitSoldier(pose);
     if (!sent || sent.cards.changed(pose.id, card)) cards.push([pose.id, card]);
-    return sent?.hot ? sent.hot.change(hot) : hot as WireSoldierChange;
+    return sent?.hot ? sent.hot.change(hot) : (hot as WireSoldierChange);
   });
-  sent?.hot?.keepOnly(new Set(poses.map(pose => pose.id)));
-  const list: WireDrop[] = [], resting: number[] = [], settled: WireDrop[] = [];
+  sent?.hot?.keepOnly(new Set(poses.map((pose) => pose.id)));
+  const list: WireDrop[] = [],
+    resting: number[] = [],
+    settled: WireDrop[] = [];
   for (const drop of weaponDrops.list) {
-    if (!drop.resting) { list.push(drop); continue; }
+    if (!drop.resting) {
+      list.push(drop);
+      continue;
+    }
     resting.push(drop.id);
     if (!sent || sent.drops.changed(drop.id, drop)) settled.push(drop);
   }
   sent?.drops.keepOnly(new Set(resting));
-  return { ...rest as Pick<Snapshot, "tick">, ...(gone.length ? { gone } : {}), players, ...(cards.length ? { cards } : {}),
-    weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) } };
+  return {
+    ...(rest as Pick<Snapshot, "tick">),
+    ...(gone.length ? { gone } : {}),
+    players,
+    ...(cards.length ? { cards } : {}),
+    weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) },
+  };
 }
 /** Every card and still weapon in a full snapshot, for a player who joins again. */
 export function allCopies(snapshot: Snapshot): Copies {
   return {
-    cards: snapshot.players.map(pose => [pose.id, splitSoldier(pose)[1]]),
-    drops: snapshot.weaponDrops.list.filter(drop => drop.resting),
-    hot: snapshot.players.map(pose => splitSoldier(pose)[0]),
+    cards: snapshot.players.map((pose) => [pose.id, splitSoldier(pose)[1]]),
+    drops: snapshot.weaponDrops.list.filter((drop) => drop.resting),
+    hot: snapshot.players.map((pose) => splitSoldier(pose)[0]),
     rest: (({ players: _p, weaponDrops: _w, ...rest }) => rest)(snapshot),
   };
 }
@@ -304,7 +437,12 @@ export class ReceivedCopies {
   private readonly drops = new Map<number, WireDrop>();
   private readonly hot = new Map<number, Record<string, unknown>>();
   private rest: Record<string, unknown> = {};
-  clear() { this.cards.clear(); this.drops.clear(); this.hot.clear(); this.rest = {}; }
+  clear() {
+    this.cards.clear();
+    this.drops.clear();
+    this.hot.clear();
+    this.rest = {};
+  }
   /** undefined when a copy is missing, so the client rejoins for all of them. */
   read(wire: WireSnapshot, copies?: Copies): Snapshot | undefined {
     if (copies) {
@@ -314,7 +452,13 @@ export class ReceivedCopies {
       for (const pose of copies.hot ?? []) this.hot.set(pose.id, { ...pose });
       this.rest = { ...copies.rest };
     }
-    const { players: hot, cards, gone, weaponDrops: { list: moving, sequence, resting, settled }, ...changed } = wire;
+    const {
+      players: hot,
+      cards,
+      gone,
+      weaponDrops: { list: moving, sequence, resting, settled },
+      ...changed
+    } = wire;
     // A first snapshot carries every key; after it, the last copy of each fills in.
     // Kept copies are cloned out: a screen may change what it is handed
     // (as it could each freshly parsed snapshot), never the copy itself.
@@ -326,7 +470,7 @@ export class ReceivedCopies {
     for (const drop of settled ?? []) this.drops.set(drop.id, drop);
     const still = new Set(resting);
     for (const id of this.drops.keys()) if (!still.has(id)) this.drops.delete(id);
-    if (this.drops.size !== still.size || hot.some(pose => !this.cards.has(pose.id))) return;
+    if (this.drops.size !== still.size || hot.some((pose) => !this.cards.has(pose.id))) return;
     // Each soldier's hot fields: the last copy with this snapshot's changes.
     const poses: Record<string, unknown>[] = [];
     for (const change of hot) {
@@ -341,7 +485,9 @@ export class ReceivedCopies {
     this.hot.clear();
     for (const pose of poses) this.hot.set(pose.id as number, pose);
     const list = [...moving, ...this.drops.values()].sort((a, b) => a.id - b.id);
-    const players = poses.map(pose => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot);
+    const players = poses.map(
+      (pose) => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot,
+    );
     return { ...structuredClone(rest), players, weaponDrops: { list, sequence } } as unknown as Snapshot;
   }
 }
@@ -350,24 +496,41 @@ export type RoomMessage =
   | { type: "waiting"; seat: Seat; token: string; ack: number }
   // Something the squad should know that changes nothing else, such as a start that failed and can be tried again.
   | { type: "notice"; message: string }
-  | { type: "state"; round: number; state: WireSnapshot; local: LocalSoldierSnapshot; ack: number; events: Event[];
+  | {
+      type: "state";
+      round: number;
+      state: WireSnapshot;
+      local: LocalSoldierSnapshot;
+      ack: number;
+      events: Event[];
       // After a (re)join: every soldier's card and every weapon lying still.
       copies?: Copies;
       // This connection's count of state messages: a gap means a diff never
       // arrived, so the client rejoins for every copy (only a bug could cause one).
       n?: number;
-      connected: Presence; pings: Pings;
+      connected: Presence;
+      pings: Pings;
       // To an idle player only: whole seconds until a bot takes their soldier.
       idle?: number;
       // After a (re)join: every destruction change of the round so far, in order.
       history?: DestructionChange[];
       // Once a second, to a player recording a profile: how the room kept up.
-      server?: RoomStats }
+      server?: RoomStats;
+    }
   // seated: the seats with a player in the room, connected or not.
   // setup: where the next round fights, as the squad leader last chose it.
   // kits: each seat's kit (null where empty); listed: on the open squads board.
-  | { type: "rematch"; round: number; ready: Presence; connected: Presence; seated: Presence; kit: Loadout | null; setup: CoopSetup;
-      kits: (Loadout | null)[]; listed: boolean }
+  | {
+      type: "rematch";
+      round: number;
+      ready: Presence;
+      connected: Presence;
+      seated: Presence;
+      kit: Loadout | null;
+      setup: CoopSetup;
+      kits: (Loadout | null)[];
+      listed: boolean;
+    }
   // To players mustering for the first round: who is in, their kits and readiness, the match and the listing.
   // away: a seat held for a player whose page is reloading.
   | { type: "squad"; seated: Presence; ready: Presence; kits: (Loadout | null)[]; setup: CoopSetup; listed: boolean; away?: Presence }
@@ -391,9 +554,13 @@ const micrometres = 1e6;
 export function wireChange(change: DestructionChange): WireChange {
   if (!change.terrain.length) return change;
   const cells: number[] = [];
-  let rowX = NaN, nextZ = NaN, countAt = -1;
+  let rowX = NaN,
+    nextZ = NaN,
+    countAt = -1;
   for (const { key, depth } of change.terrain) {
-    const comma = key.indexOf(","), x = Number(key.slice(0, comma)), z = Number(key.slice(comma + 1));
+    const comma = key.indexOf(","),
+      x = Number(key.slice(0, comma)),
+      z = Number(key.slice(comma + 1));
     if (comma < 0 || !Number.isSafeInteger(x) || !Number.isSafeInteger(z) || !Number.isFinite(depth)) return change;
     if (x !== rowX || z !== nextZ) {
       rowX = x;
@@ -410,8 +577,10 @@ export function readChange(change: WireChange): DestructionChange {
   const { cells, ...rest } = change;
   if (!cells) return change;
   const terrain: DestructionChange["terrain"] = [];
-  for (let i = 0; i < cells.length;) {
-    const x = cells[i++], z = cells[i++], count = cells[i++];
+  for (let i = 0; i < cells.length; ) {
+    const x = cells[i++],
+      z = cells[i++],
+      count = cells[i++];
     for (let n = 0; n < count; n++) terrain.push({ key: `${x},${z + n}`, depth: cells[i++] / micrometres });
   }
   return { ...rest, terrain };
@@ -420,12 +589,26 @@ export function readChange(change: WireChange): DestructionChange {
 // Bots' attention and positioning notes are for solo playtests and tests; no
 // screen draws them, so they stay on the server (about 3 KB a second).
 const serverOnlyEvents = new Set<Event["type"]>(["botAttention", "botPosition"]);
-export const wireEvents = (events: readonly Event[]) => events.flatMap(e => serverOnlyEvents.has(e.type) ? []
-  : [e.type === "destruction" ? { ...e, change: wireChange(e.change) } : e]);
+export const wireEvents = (events: readonly Event[]) =>
+  events.flatMap((e) => (serverOnlyEvents.has(e.type) ? [] : [e.type === "destruction" ? { ...e, change: wireChange(e.change) } : e]));
 
 const booleanKeys = [
-  "sprint", "aim", "fire", "reload", "mantle", "grenade", "smoke", "melee", "crouch", "prone",
-  "firstPerson", "interact", "deployGun", "packGun", "redeploy", "whistle",
+  "sprint",
+  "aim",
+  "fire",
+  "reload",
+  "mantle",
+  "grenade",
+  "smoke",
+  "melee",
+  "crouch",
+  "prone",
+  "firstPerson",
+  "interact",
+  "deployGun",
+  "packGun",
+  "redeploy",
+  "whistle",
 ] as const;
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -441,43 +624,74 @@ function roundNumber(value: unknown): value is number {
 function readSetup(value: unknown): CoopSetup | undefined {
   const setup = record(value) ? value : { map: defaultCoopMapId };
   if (!isCoopMap(setup.map)) return;
-  return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty), readCoopMode(setup.mode), setup.versus === true);
+  return coopSetup(
+    setup.map,
+    setup.tanks === true,
+    setup.rain === true,
+    setup.side === "red" ? "red" : "blue",
+    readDifficulty(setup.difficulty),
+    readCoopMode(setup.mode),
+    setup.versus === true,
+  );
 }
-export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | MusterReady | SquadListed | { type: "leave" } | { type: "start" } | undefined {
+export function readClientMessage(
+  data: unknown,
+): Join | RoundInput | Rematch | NextBattle | MusterReady | SquadListed | { type: "leave" } | { type: "start" } | undefined {
   if (typeof data !== "string" || data.length > 2048) return;
   let value: unknown;
-  try { value = JSON.parse(data); } catch { return; }
+  try {
+    value = JSON.parse(data);
+  } catch {
+    return;
+  }
   if (!record(value)) return;
   if (value.type === "leave") return { type: "leave" };
   if (value.type === "start") return { type: "start" };
-  if (value.type === "rematch" && roundNumber(value.round) &&
-      (value.kit === null || typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))) {
+  if (
+    value.type === "rematch" &&
+    roundNumber(value.round) &&
+    (value.kit === null || (typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout)))
+  ) {
     return { type: "rematch", round: value.round, kit: value.kit as Loadout | null };
   }
-  if (value.type === "ready" && (value.kit === null || typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout)))
+  if (value.type === "ready" && (value.kit === null || (typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))))
     return { type: "ready", kit: value.kit as Loadout | null };
   if (value.type === "listed" && typeof value.listed === "boolean") return { type: "listed", listed: value.listed };
   if (value.type === "next" && (value.round === 0 || roundNumber(value.round)) && record(value.setup)) {
     const setup = readSetup(value.setup);
     return setup && { type: "next", round: value.round, setup };
   }
-  if (value.type === "join" && typeof value.version === "number" && typeof value.mapRevision === "string" &&
-      typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout)) {
-    if (value.resume !== undefined &&
-        (typeof value.resume !== "string" || !/^[0-9a-f-]{36}$/.test(value.resume))) return;
+  if (
+    value.type === "join" &&
+    typeof value.version === "number" &&
+    typeof value.mapRevision === "string" &&
+    typeof value.kit === "string" &&
+    loadoutIds.includes(value.kit as Loadout)
+  ) {
+    if (value.resume !== undefined && (typeof value.resume !== "string" || !/^[0-9a-f-]{36}$/.test(value.resume))) return;
     // A client from before maps were offered fights at Fort Vaux.
     const setup = readSetup(value.setup);
     if (!setup) return;
-    return { type: "join", version: value.version, mapRevision: value.mapRevision,
-      kit: value.kit as Loadout, resume: value.resume, setup,
+    return {
+      type: "join",
+      version: value.version,
+      mapRevision: value.mapRevision,
+      kit: value.kit as Loadout,
+      resume: value.resume,
+      setup,
       ...(value.listed === true ? { listed: true as const } : {}),
-      ...(value.playing === true && value.resume !== undefined ? { playing: true as const } : {}) };
+      ...(value.playing === true && value.resume !== undefined ? { playing: true as const } : {}),
+    };
   }
-  if (value.type !== "input" || !roundNumber(value.round) || !roundNumber(value.sequence) ||
-      !record(value.command)) return;
+  if (value.type !== "input" || !roundNumber(value.round) || !roundNumber(value.sequence) || !record(value.command)) return;
   const source = value.command;
-  if (!numberWithin(source.x, -1.5, 1.5) || !numberWithin(source.z, -1.5, 1.5) ||
-      !numberWithin(source.yaw, -Math.PI, Math.PI) || !numberWithin(source.pitch, -1.1, 1.1)) return;
+  if (
+    !numberWithin(source.x, -1.5, 1.5) ||
+    !numberWithin(source.z, -1.5, 1.5) ||
+    !numberWithin(source.yaw, -Math.PI, Math.PI) ||
+    !numberWithin(source.pitch, -1.1, 1.1)
+  )
+    return;
   const command: Command = { ...idle(), x: source.x, z: source.z, yaw: source.yaw, pitch: source.pitch };
   for (const key of booleanKeys) {
     if (source[key] !== undefined && typeof source[key] !== "boolean") return;
@@ -489,8 +703,13 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
   for (const key of ["artillery", "flare", "gasStrike"] as const) {
     const target = source[key];
     if (target === undefined) continue;
-    if (!record(target) || !numberWithin(target.x, -2000, 2000) || !numberWithin(target.z, -2000, 2000) ||
-        (target.area !== undefined && typeof target.area !== "boolean")) return;
+    if (
+      !record(target) ||
+      !numberWithin(target.x, -2000, 2000) ||
+      !numberWithin(target.z, -2000, 2000) ||
+      (target.area !== undefined && typeof target.area !== "boolean")
+    )
+      return;
     command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
   }
   if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;

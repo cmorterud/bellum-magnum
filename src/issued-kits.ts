@@ -15,8 +15,15 @@ export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">,
   const f = factions[faction];
   // Sawmill Valley's scoped rifles lie at the ridge perches (src/map-armoury.ts).
   const marksman = !scopedAtPerches(map);
-  return ["rifleman", ...(marksman ? ["marksman" as const] : []), ...(f.periscope ? ["periscope" as const] : []), ...(lightMachineGuns(map, faction) ? ["support" as const] : []), "emplacement",
-    ...(mortarMap(map) ? ["mortar" as const] : []), ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : [])];
+  return [
+    "rifleman",
+    ...(marksman ? ["marksman" as const] : []),
+    ...(f.periscope ? ["periscope" as const] : []),
+    ...(lightMachineGuns(map, faction) ? ["support" as const] : []),
+    "emplacement",
+    ...(mortarMap(map) ? ["mortar" as const] : []),
+    ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : []),
+  ];
 }
 
 /** Whether a soldier of this faction may take the kit here. */

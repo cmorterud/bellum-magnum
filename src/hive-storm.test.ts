@@ -12,18 +12,39 @@ import type { Team } from "./sim-types";
 // first phase but one, which the defence keeps with six men believed on it.
 function keepFight() {
   const field = battleModes(battlefields.find((m) => m.id === "village")!).find((m) => m.id === "default")!.map;
-  const g = new Game(new TestCollision(field), true, 9000, 7, { linkDelayTicks: 0 }, { map: field, teamSize: 50, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(
+    new TestCollision(field),
+    true,
+    9000,
+    7,
+    { linkDelayTicks: 0 },
+    { map: field, teamSize: 50, humanPlayerIds: [], ambientArtillery: false },
+  );
   const team: Team = g.offensive!.attacker;
   const open = g.offensive!.phases[g.offensive!.phase];
   const keep = open[open.length - 1];
-  for (const i of open) Object.assign(g.sectors[i], i === keep ? { owner: team === "blue" ? "red" : "blue", control: team === "blue" ? -1 : 1 } : { owner: team, control: team === "blue" ? 1 : -1 }, { contested: false });
+  for (const i of open)
+    Object.assign(
+      g.sectors[i],
+      i === keep
+        ? { owner: team === "blue" ? "red" : "blue", control: team === "blue" ? -1 : 1 }
+        : { owner: team, control: team === "blue" ? 1 : -1 },
+      { contested: false },
+    );
   const own = g.players.find((p) => p.team === team)!;
-  g.players.filter((p) => p.team !== team).slice(0, 6).forEach((q, k) => {
-    q.x = g.sectors[keep].x + (k % 3) * 2; q.z = g.sectors[keep].z + Math.floor(k / 3) * 2;
-    reportSighting(g, own, q);
-  });
+  g.players
+    .filter((p) => p.team !== team)
+    .slice(0, 6)
+    .forEach((q, k) => {
+      q.x = g.sectors[keep].x + (k % 3) * 2;
+      q.z = g.sectors[keep].z + Math.floor(k / 3) * 2;
+      reportSighting(g, own, q);
+    });
   const squads = () => g.tactics!.squads.filter((s) => s.team === team && s.commanded);
-  const plan = () => { expect(commandHive(g, team, squads())).toBe(true); return g.picture!.sides[team]!.board!; };
+  const plan = () => {
+    expect(commandHive(g, team, squads())).toBe(true);
+    return g.picture!.sides[team]!.board!;
+  };
   return { g, team, keep, squads, plan };
 }
 
@@ -49,8 +70,15 @@ test("an attack down to a phase's last flag gathers on three sides of it, then p
   expect(stormPoint(g, p, s)).toEqual({ at: point, there: false });
   // Everyone arrives: after the shortest gathering the storm prepares, and
   // with no fire mission it goes once the smoke has had its time.
-  for (const x of squads()) if (storm.groups[x.id] !== undefined)
-    for (const id of x.members) { const q = g.players[id]; const at = storm.points[storm.groups[x.id]]; q.x = at.x; q.z = at.z; q.objective = keep; }
+  for (const x of squads())
+    if (storm.groups[x.id] !== undefined)
+      for (const id of x.members) {
+        const q = g.players[id];
+        const at = storm.points[storm.groups[x.id]];
+        q.x = at.x;
+        q.z = at.z;
+        q.objective = keep;
+      }
   expect(stormPoint(g, p, s)!.there).toBe(true);
   g.tick += stormRules.minGatherTicks;
   expect(plan().storm!.stage).toBe("prepare");

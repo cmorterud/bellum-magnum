@@ -23,7 +23,14 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
   // A battlefield laid out for capture the flag alone offers nothing else.
   if (ctfOnly(map)) return "";
   const modes: [GameMode, string, string][] = [];
-  if (map.offensive) modes.push(["offensive", "Attack and defend", map.offensive.phases.length > 1 ? `${map.offensive.phases.length} phases in order · against the clock` : "One line to take · against the clock"]);
+  if (map.offensive)
+    modes.push([
+      "offensive",
+      "Attack and defend",
+      map.offensive.phases.length > 1
+        ? `${map.offensive.phases.length} phases in order · against the clock`
+        : "One line to take · against the clock",
+    ]);
   if (map.offensive || supportsCtf(map)) modes.push(["domination", "Domination", "Hold flags to score"]);
   if (supportsCtf(map)) modes.push(["ctf", "Capture the flag", `Three flags a side · first to ${ctfRules.captureLimit}`]);
   if (modes.length < 2) return "";
@@ -39,7 +46,8 @@ export function modeChoice(map: MapDefinition, mode: GameMode, query: URLSearchP
 }
 
 export function ctfBrief(g: Pick<Game, "map">) {
-  const layout = ctfLayout(g.map), limit = g.map.ctfCaptureLimit ?? ctfRules.captureLimit;
+  const layout = ctfLayout(g.map),
+    limit = g.map.ctfCaptureLimit ?? ctfRules.captureLimit;
   // One flag a side, standing at home: the capture is at your own stand.
   if (layout && layout.pickups.length === 2) {
     const [a, b] = layout.pickups;
@@ -56,12 +64,21 @@ export function ctfStrip(g: Game) {
     : `<span class="mode-tag ctf-mode"><b>⚑</b> CAPTURE THE FLAG<small>FIRST TO ${g.scoreLimit} CAPTURES</small></span>`;
   const chip = (f: CtfFlag) => {
     const note =
-      f.state === "carried" ? "⚑" : f.state === "dropped" ? seconds(ctfRules.returnTicks - (g.tick - f.since)) + "s" :
-      f.state === "restocking" ? seconds(ctfRules.restockTicks - (g.tick - f.since)) + "s" : "";
+      f.state === "carried"
+        ? "⚑"
+        : f.state === "dropped"
+          ? seconds(ctfRules.returnTicks - (g.tick - f.since)) + "s"
+          : f.state === "restocking"
+            ? seconds(ctfRules.restockTicks - (g.tick - f.since)) + "s"
+            : "";
     const title = `${f.id} · ${teamName(g, f.team)} flag · ${f.state === "home" ? "on its stand" : f.state === "carried" ? "carried" : f.state === "dropped" ? "dropped, returning" : "restocking"}`;
     return `<span class="sector ctf-flag ${hue(g, f.team)} ${f.state}" title="${escape(title)}">${f.id}<small>${note || "⚑"}</small></span>`;
   };
-  const side = (team: Team) => ctf.flags.filter((f) => f.team === team).map(chip).join("");
+  const side = (team: Team) =>
+    ctf.flags
+      .filter((f) => f.team === team)
+      .map(chip)
+      .join("");
   const [own, enemy] = ownThenEnemy(g);
   return `${side(own)}${tag}${side(enemy)}`;
 }
@@ -73,7 +90,8 @@ export const flagLabelHeight = { home: 5.2, carried: 3.9 };
 // A line under the "deploying" card on every deploy: which mode this is and
 // what to do in it, coloured as the flags are.
 export function ctfDeployLine(g: Game) {
-  const own = hue(g, g.localPlayer.team), enemy = own === "blue" ? "red" : "blue";
+  const own = hue(g, g.localPlayer.team),
+    enemy = own === "blue" ? "red" : "blue";
   return `<em class="mode-line"><b>⚑ CAPTURE THE FLAG</b> Take a <i class="${enemy}">⚑ ${enemy === "red" ? "red" : "blue"} flag</i>, carry it to your <i class="${own}">DROP</i> point · Guard your <i class="${own}">⚑ ${own === "blue" ? "blue" : "red"} flag${g.ctf && g.ctf.flags.length > 2 ? "s" : ""}</i> · First to ${g.scoreLimit ?? ctfRules.captureLimit}</em>`;
 }
 
@@ -94,9 +112,36 @@ export function ctfLabels(g: Game, project: (p: V3) => { x: number; y: number; z
     // Each label says what the flag asks of the viewer: take theirs, guard
     // ours, stop the man running off with ours, escort the man bringing theirs.
     const ours = f.team === viewer.team;
-    if (f.state === "home") out.push(label(at, flagLabelHeight.home, `${hue(g, f.team)} home`, `${ours ? "GUARD" : "TAKE"} <b>⚑ ${f.id}</b>`, `${ours ? "Your" : "Enemy"} flag ${f.id}`));
-    else if (f.state === "dropped") out.push(label(at, 1.6, `${hue(g, f.team)} dropped`, `${ours ? "RETURN" : "PICK UP"} <b>⚑ ${f.id}</b> · ${seconds(ctfRules.returnTicks - (g.tick - f.since))}s`, `Dropped flag ${f.id}`));
-    else if (f.carrier !== viewer.id) out.push(label(at, flagLabelHeight.carried, `${hue(g, f.team)} carried`, `${ours ? "STOP" : "ESCORT"} <b>⚑ ${f.id}</b>`, `Flag ${f.id} carrier`));
+    if (f.state === "home")
+      out.push(
+        label(
+          at,
+          flagLabelHeight.home,
+          `${hue(g, f.team)} home`,
+          `${ours ? "GUARD" : "TAKE"} <b>⚑ ${f.id}</b>`,
+          `${ours ? "Your" : "Enemy"} flag ${f.id}`,
+        ),
+      );
+    else if (f.state === "dropped")
+      out.push(
+        label(
+          at,
+          1.6,
+          `${hue(g, f.team)} dropped`,
+          `${ours ? "RETURN" : "PICK UP"} <b>⚑ ${f.id}</b> · ${seconds(ctfRules.returnTicks - (g.tick - f.since))}s`,
+          `Dropped flag ${f.id}`,
+        ),
+      );
+    else if (f.carrier !== viewer.id)
+      out.push(
+        label(
+          at,
+          flagLabelHeight.carried,
+          `${hue(g, f.team)} carried`,
+          `${ours ? "STOP" : "ESCORT"} <b>⚑ ${f.id}</b>`,
+          `Flag ${f.id} carrier`,
+        ),
+      );
   }
   const drop = ctf.drops[viewer.team];
   out.push(label(drop, 3.4, `${hue(g, viewer.team)} drop`, "DROP", "Your drop point"));
@@ -116,31 +161,50 @@ export function ctfPrompt(g: Game, p: Soldier) {
   return "";
 }
 
-interface Line { tick: number; text: string; team: Team; personal: boolean }
+interface Line {
+  tick: number;
+  text: string;
+  team: Team;
+  personal: boolean;
+}
 // Announcer lines and kill-feed entries from flag events.
 export class CtfAnnouncer {
   private lines: Line[] = [];
-  reset() { this.lines = []; }
+  reset() {
+    this.lines = [];
+  }
   event(g: Game, e: Event) {
     if (e.type !== "flag") return;
     const text = this.describe(g, e);
     if (!text) return;
     const actor = e.actor === undefined ? undefined : g.players[e.actor];
     // Coloured by the side the news is good for.
-    const team = e.action === "take" || e.action === "pickup" || e.action === "capture" ? other(e.team) : e.action === "overtime" ? g.localPlayer.team : e.team;
+    const team =
+      e.action === "take" || e.action === "pickup" || e.action === "capture"
+        ? other(e.team)
+        : e.action === "overtime"
+          ? g.localPlayer.team
+          : e.team;
     this.lines.push({ tick: e.tick, text, team: actor?.team ?? team, personal: e.actor === 0 });
     this.lines = this.lines.slice(-5);
   }
   private describe(g: Game, e: CtfEvent & { tick: number }) {
     const who = e.actor === undefined ? "" : e.actor === 0 ? "You" : soldierName(g.players[e.actor], g.map);
     switch (e.action) {
-      case "take": return `${who} took the flag at ${e.flag}`;
-      case "pickup": return `${who} picked up flag ${e.flag}`;
-      case "drop": return `${who} dropped flag ${e.flag}`;
-      case "return": return e.auto ? `Flag ${e.flag} returned to its stand` : `${who} returned flag ${e.flag}`;
-      case "capture": return `${teamName(g, other(e.team))} captured flag ${e.flag} · ${g.scores.blue}–${g.scores.red}`;
-      case "restock": return `Flag ${e.flag} restocked`;
-      case "overtime": return "Overtime · the next capture wins";
+      case "take":
+        return `${who} took the flag at ${e.flag}`;
+      case "pickup":
+        return `${who} picked up flag ${e.flag}`;
+      case "drop":
+        return `${who} dropped flag ${e.flag}`;
+      case "return":
+        return e.auto ? `Flag ${e.flag} returned to its stand` : `${who} returned flag ${e.flag}`;
+      case "capture":
+        return `${teamName(g, other(e.team))} captured flag ${e.flag} · ${g.scores.blue}–${g.scores.red}`;
+      case "restock":
+        return `Flag ${e.flag} restocked`;
+      case "overtime":
+        return "Overtime · the next capture wins";
     }
   }
   // The latest line, for a few seconds, across the middle of the screen.

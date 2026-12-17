@@ -14,7 +14,11 @@ test("a periodic job falls due once a period for every id, the ids spread over t
     const perTick = new Array(period).fill(0);
     for (let id = 0; id < 128; id++) {
       let due = 0;
-      for (let tick = 0; tick < period * 4; tick++) if (dueOn(tick, id, period)) { due++; perTick[tick % period]++; }
+      for (let tick = 0; tick < period * 4; tick++)
+        if (dueOn(tick, id, period)) {
+          due++;
+          perTick[tick % period]++;
+        }
       expect(due).toBe(4);
     }
     // 128 ids over the period's ticks, as evenly as whole soldiers divide.
@@ -25,14 +29,14 @@ test("a periodic job falls due once a period for every id, the ids spread over t
 test("with a stride of two, half the bots think on each tick, and one that missed its last turn thinks at once", () => {
   const s = new BotScheduler();
   for (let id = 0; id < 8; id++) s.thoughtOn(9, id);
-  const thinking = [...Array(8).keys()].filter(id => s.thinksOn(10, id, 2));
+  const thinking = [...Array(8).keys()].filter((id) => s.thinksOn(10, id, 2));
   expect(thinking).toEqual([0, 2, 4, 6]);
   // Soldier 1 was dead on tick 9: no order to carry, so it decides now.
   const t = new BotScheduler();
   t.thoughtOn(5, 1);
   expect(t.thinksOn(10, 1, 2)).toBe(true);
   // Small battles: everyone, every tick.
-  expect([...Array(8).keys()].every(id => s.thinksOn(10, id, 1))).toBe(true);
+  expect([...Array(8).keys()].every((id) => s.thinksOn(10, id, 1))).toBe(true);
 });
 
 test("the ledger starts fresh each tick and keeps the round's total and busiest tick", () => {
@@ -64,7 +68,8 @@ const play = (map: typeof trenchMap, teamSize: number, ticks: number) => {
 };
 
 test("a seeded round's bot work is the same count every time it is played", () => {
-  const a = play(trenchMap, 12, 150).scheduler.summary(), b = play(trenchMap, 12, 150).scheduler.summary();
+  const a = play(trenchMap, 12, 150).scheduler.summary(),
+    b = play(trenchMap, 12, 150).scheduler.summary();
   expect(a.total).toBeGreaterThan(0);
   expect(b).toEqual(a);
 });
@@ -119,13 +124,18 @@ test("once a tick is past its ceiling, a bot carries its order longer before it 
 
 test("a bot's search takes only the room the tick has left, and never less than the floor", () => {
   prepareNavigation(springOffensiveMap);
-  const a = { x: -60, z: 0 }, b = { x: 60, z: 10 };
+  const a = { x: -60, z: 0 },
+    b = { x: 60, z: 10 };
   // A cost on every edge, as a danger map lays, makes the search spread wide.
   const danger = (u: { x: number; z: number }, v: { x: number; z: number }) => 4 * Math.hypot(u.x - v.x, u.z - v.z);
   const count = (room: number) => {
     const before = searchWork.expanded;
     searchWork.room = room;
-    try { pathfind(a, b, springOffensiveMap, true, danger); } finally { searchWork.room = Infinity; }
+    try {
+      pathfind(a, b, springOffensiveMap, true, danger);
+    } finally {
+      searchWork.room = Infinity;
+    }
     return searchWork.expanded - before;
   };
   const whole = count(Infinity);
@@ -137,7 +147,11 @@ test("a bot's search takes only the room the tick has left, and never less than 
   // The player's and the tools' searches are never cut.
   const before = searchWork.expanded;
   searchWork.room = 0;
-  try { pathfind(a, b, springOffensiveMap, false, danger); } finally { searchWork.room = Infinity; }
+  try {
+    pathfind(a, b, springOffensiveMap, false, danger);
+  } finally {
+    searchWork.room = Infinity;
+  }
   expect(searchWork.expanded - before).toBeGreaterThanOrEqual(whole);
 });
 
@@ -153,7 +167,8 @@ test("the lookup of the nearest route point can be cut short and taken up again,
   for (let k = 0; k < 40; k++) {
     const p = { x: (random() - 0.5) * 120, z: (random() - 0.5) * 120 };
     const whole = closestNode(nodes, p, villageMap);
-    let part = closestNode(nodes, p, villageMap, 60), calls = 1;
+    let part = closestNode(nodes, p, villageMap, 60),
+      calls = 1;
     while ("stage" in part) {
       const began = walkWork.samples;
       part = closestNode(nodes, p, villageMap, 60, part);
@@ -184,7 +199,9 @@ test("past the ceiling only a few overdue bots decide in one tick, the rest a ti
   expect(next.some((id) => through.includes(id))).toBe(false);
   // Under the ceiling nobody overdue is held back.
   s.charge(late + 2, "think", botWorkRules.tickBudget);
-  expect([...Array(12).keys()].filter((id) => !through.includes(id) && !next.includes(id)).every((id) => !s.crowded(late + 2, id))).toBe(true);
+  expect([...Array(12).keys()].filter((id) => !through.includes(id) && !next.includes(id)).every((id) => !s.crowded(late + 2, id))).toBe(
+    true,
+  );
   // The worst such tick stays under a stall.
   expect(botWorkRules.ceiling + botWorkRules.overdueAtOnce * (botWorkRules.searchFloor + 200)).toBeLessThan(botWorkRules.stall);
 });

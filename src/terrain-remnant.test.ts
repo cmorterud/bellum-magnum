@@ -18,9 +18,7 @@ function scene() {
     for (let col = 0; col < t.columns; col++) {
       const x = -trenchMap.width / 2 + (col + 0.5) * t.cellSize;
       const z = -trenchMap.depth / 2 + (row + 0.5) * t.cellSize;
-      if (x >= -32 && x < -18 && z >= -8 && z < 8)
-        heights[row * t.columns + col] =
-          x < -26 || x >= -24 || z < -4 ? 0 : 2.4;
+      if (x >= -32 && x < -18 && z >= -8 && z < 8) heights[row * t.columns + col] = x < -26 || x >= -24 || z < -4 ? 0 : 2.4;
     }
   const map = {
     ...trenchMap,
@@ -31,9 +29,7 @@ function scene() {
       heights,
       banks: undefined, // This fixture authors a different, deliberately square traverse.
       lining: [],
-      ramps: t.ramps.filter(
-        (r) => Math.abs(r.z + 1) > 0.1 || Math.abs(r.x) > 25,
-      ),
+      ramps: t.ramps.filter((r) => Math.abs(r.z + 1) > 0.1 || Math.abs(r.x) > 25),
     },
   };
   return new Game(new TestCollision(map), false, 3000, 12345, undefined, {
@@ -62,10 +58,7 @@ it("slumps damaged narrow earth traverses instead of retaining tall jutting shee
   for (let x = -26; x <= -24; x += 0.25)
     for (let z = -3.5; z <= -1; z += 0.25) {
       const height = groundHeight(x, z, g.map);
-      const shoulders = Math.max(
-        groundHeight(x, z - 1.25, g.map),
-        groundHeight(x, z + 1.25, g.map),
-      );
+      const shoulders = Math.max(groundHeight(x, z - 1.25, g.map), groundHeight(x, z + 1.25, g.map));
       expect(height - shoulders).toBeLessThanOrEqual(0.751);
       expect(height).toBeGreaterThanOrEqual(-0.9);
       expect(height).toBeLessThanOrEqual(baseGroundHeight(x, z, g.map));
@@ -98,15 +91,10 @@ it("removes the remnant from actual Ammo collision as well as simulation terrain
   const physics = new TerrainPhysics(),
     root = new Entity("collapsed remnant");
   try {
-    if (change?.type === "destruction")
-      for (const key of change.change.patches)
-        physics.setPatch(key, terrainGeometry(g.map, key), root);
+    if (change?.type === "destruction") for (const key of change.change.patches) physics.setPatch(key, terrainGeometry(g.map, key), root);
     expect(physics.ray(from, to)).toBe(1);
     const y = groundHeight(-25.25, -2.5, g.map);
-    const fraction = physics.ray(
-      { x: -25.25, y: 5, z: -2.5 },
-      { x: -25.25, y: -2, z: -2.5 },
-    );
+    const fraction = physics.ray({ x: -25.25, y: 5, z: -2.5 }, { x: -25.25, y: -2, z: -2.5 });
     expect(5 - fraction * 7).toBeCloseTo(y, 2);
   } finally {
     physics.destroy();
@@ -132,7 +120,5 @@ it("keeps protected foundations and distant intact traverses during repeated bla
   expect(groundHeight(-25.25, -2.5, g.map)).toBe(base);
   expect(groundHeight(-25, -13, g.map)).toBe(distant);
   expect(g.map.boxes.some((b) => b.id === "protected footing")).toBe(true);
-  expect(Object.values(g.map.destruction!.cuts).every(Number.isFinite)).toBe(
-    true,
-  );
+  expect(Object.values(g.map.destruction!.cuts).every(Number.isFinite)).toBe(true);
 });

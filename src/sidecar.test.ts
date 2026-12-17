@@ -18,7 +18,9 @@ function valley() {
   for (const q of g.players) if (q !== p) Object.assign(q, { x: q.team === "blue" ? -158 : 158, z: q.teamIndex * 1.5 - 6 });
   return { g, p, bike };
 }
-const step = (g: Game, c: Partial<Command>, n = 1) => { for (let i = 0; i < n; i++) g.step({ ...idle(), yaw: g.players[0].yaw, ...c }); };
+const step = (g: Game, c: Partial<Command>, n = 1) => {
+  for (let i = 0; i < n; i++) g.step({ ...idle(), yaw: g.players[0].yaw, ...c });
+};
 
 test("each side's patrol car stands at its shed", () => {
   const { g } = valley();
@@ -57,7 +59,20 @@ test("a wrecked machine throws its riders and a new one stands at the shed later
   expect(p.sidecar).toBe(bike.id);
   bike.hp = 1;
   const enemy = g.players.find((q) => q.team !== p.team)!;
-  g.projectiles.push({ id: 999, actor: enemy.id, team: enemy.team, x: bike.x, y: bike.y + 3, z: bike.z, vx: 0, vy: -288, vz: 0, remaining: 50, bornAt: g.tick, damage: 100 });
+  g.projectiles.push({
+    id: 999,
+    actor: enemy.id,
+    team: enemy.team,
+    x: bike.x,
+    y: bike.y + 3,
+    z: bike.z,
+    vx: 0,
+    vy: -288,
+    vz: 0,
+    remaining: 50,
+    bornAt: g.tick,
+    damage: 100,
+  });
   step(g, {}, 2);
   expect(bike.state).toBe("wreck");
   expect(p.sidecar).toBeUndefined();
@@ -79,7 +94,8 @@ test("the pedestal gun fires straight back over the crew, and its rounds pass th
   crew.forEach((q, i) => board(g, bike, q, i ? "pillion" : "driver"));
   step(g, {}, 1);
   expect(crew.map((q) => q.sidecar)).toEqual([bike.id, bike.id]);
-  const hp = crew.map((q) => q.hp), ammo = bike.gun.ammo;
+  const hp = crew.map((q) => q.hp),
+    ammo = bike.gun.ammo;
   // Facing dead ahead, then round over the bonnet, the seats and the tail.
   for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
     step(g, { yaw: bike.yaw + turn, pitch: -0.1, fire: true }, 6);
@@ -90,7 +106,8 @@ test("the pedestal gun fires straight back over the crew, and its rounds pass th
   expect(crew.map((q) => q.hp)).toEqual(hp);
   // The gunner walks round the pedestal, opposite the muzzle.
   step(g, { yaw: bike.yaw + Math.PI }, 1);
-  const pivot = toWorld(bike, -1.15, 0), ahead = { x: Math.sin(bike.yaw), z: -Math.cos(bike.yaw) };
+  const pivot = toWorld(bike, -1.15, 0),
+    ahead = { x: Math.sin(bike.yaw), z: -Math.cos(bike.yaw) };
   expect((p.x - pivot.x) * ahead.x + (p.z - pivot.z) * ahead.z).toBeGreaterThan(0.4);
 });
 
@@ -117,7 +134,10 @@ test("over a crest at speed the car leaves the ground and comes down again", () 
   step(g, {}, 1);
   expect(bike.air).toBeDefined();
   let top = bike.y;
-  for (let i = 0; i < 60 && bike.air !== undefined; i++) { step(g, {}, 1); top = Math.max(top, bike.y); }
+  for (let i = 0; i < 60 && bike.air !== undefined; i++) {
+    step(g, {}, 1);
+    top = Math.max(top, bike.y);
+  }
   expect(top - ground).toBeGreaterThan(0.2);
   expect(bike.air).toBeUndefined();
   expect(Math.abs(bike.y - groundHeight(bike.x, bike.z, g.map))).toBeLessThan(0.5);
@@ -154,13 +174,19 @@ test("a fast full-lock turn slides the tail out and scrubs speed; a slow one sta
   // Slow: a walking-pace turn holds its line.
   step(g, { interact: false, drive: { throttle: 0.3, turn: 0 } }, 15);
   let slowSlip = 0;
-  for (let i = 0; i < 20; i++) { step(g, { drive: { throttle: 0, turn: 1 } }); slowSlip = Math.max(slowSlip, Math.abs(bike.slip ?? 0)); }
+  for (let i = 0; i < 20; i++) {
+    step(g, { drive: { throttle: 0, turn: 1 } });
+    slowSlip = Math.max(slowSlip, Math.abs(bike.slip ?? 0));
+  }
   expect(Math.abs(bike.speed)).toBeLessThan(6);
   expect(slowSlip).toBeLessThan(0.2);
   // Fast: up to speed, then hard over.
   Object.assign(bike, { speed: sidecarRules.field, slip: undefined, steer: 0 });
   let fastSlip = 0;
-  for (let i = 0; i < 20; i++) { step(g, { drive: { throttle: 1, turn: 1 } }); fastSlip = Math.max(fastSlip, Math.abs(bike.slip ?? 0)); }
+  for (let i = 0; i < 20; i++) {
+    step(g, { drive: { throttle: 1, turn: 1 } });
+    fastSlip = Math.max(fastSlip, Math.abs(bike.slip ?? 0));
+  }
   expect(fastSlip).toBeGreaterThan(1.5);
   // Straightened up, grip takes the slide back.
   step(g, { drive: { throttle: 0, turn: 0 } }, 45);
@@ -176,11 +202,14 @@ test("the patrol car is quick: top speeds on road and across country", () => {
 function steepSide(g: Game) {
   let best = { x: 0, z: 0, slope: 0, yaw: 0 };
   const h = (x: number, z: number) => groundHeight(x, z, g.map);
-  for (let x = -150; x <= 150; x += 4) for (let z = -100; z <= 100; z += 4) {
-    const gx = (h(x + 1, z) - h(x - 1, z)) / 2, gz = (h(x, z + 1) - h(x, z - 1)) / 2, slope = Math.atan(Math.hypot(gx, gz));
-    // Along the contour: forward (sin yaw, -cos yaw) at right angles to the fall line.
-    if (slope > best.slope && slope < 1.2) best = { x, z, slope, yaw: Math.atan2(gz, gx) };
-  }
+  for (let x = -150; x <= 150; x += 4)
+    for (let z = -100; z <= 100; z += 4) {
+      const gx = (h(x + 1, z) - h(x - 1, z)) / 2,
+        gz = (h(x, z + 1) - h(x, z - 1)) / 2,
+        slope = Math.atan(Math.hypot(gx, gz));
+      // Along the contour: forward (sin yaw, -cos yaw) at right angles to the fall line.
+      if (slope > best.slope && slope < 1.2) best = { x, z, slope, yaw: Math.atan2(gz, gx) };
+    }
   return best;
 }
 
@@ -195,7 +224,10 @@ test("driven across a hillside too steep to hold, the car slides down it instead
   const startY = bike.y;
   let leanTicks = 0;
   // Stopped across it, brakes on: it still goes down sideways.
-  for (let i = 0; i < 120; i++) { step(g, { drive: { throttle: 0, turn: 0 } }); if (Math.abs(bike.roll) > sidecarRules.slipRoll + 0.15) leanTicks++; }
+  for (let i = 0; i < 120; i++) {
+    step(g, { drive: { throttle: 0, turn: 0 } });
+    if (Math.abs(bike.roll) > sidecarRules.slipRoll + 0.15) leanTicks++;
+  }
   expect(bike.y).toBeLessThan(startY - 1);
   expect(leanTicks).toBeLessThan(45);
 });
@@ -203,12 +235,21 @@ test("driven across a hillside too steep to hold, the car slides down it instead
 test("on any ground the body sits clear of the turf between and beyond the wheels", () => {
   const { g } = valley();
   const r = sidecarRules;
-  for (let x = -140; x <= 140; x += 7) for (let z = -90; z <= 90; z += 9) for (const yaw of [0, 1.1, 2.3]) {
-    const pose = sidecarPose(g.map, x, z, yaw);
-    for (const [f, s] of [[r.front, 0], [-r.back, 0], [r.front, r.right], [-r.back, -r.left], [0, r.right], [0, -r.left]]) {
-      const at = toWorld({ x, z, yaw }, f, s);
-      const plane = pose.y + f * Math.tan(pose.pitch) + s * Math.tan(pose.roll);
-      expect(groundHeight(at.x, at.z, g.map) - plane, `${x},${z},${yaw}`).toBeLessThan(r.clearance + 0.05);
-    }
-  }
+  for (let x = -140; x <= 140; x += 7)
+    for (let z = -90; z <= 90; z += 9)
+      for (const yaw of [0, 1.1, 2.3]) {
+        const pose = sidecarPose(g.map, x, z, yaw);
+        for (const [f, s] of [
+          [r.front, 0],
+          [-r.back, 0],
+          [r.front, r.right],
+          [-r.back, -r.left],
+          [0, r.right],
+          [0, -r.left],
+        ]) {
+          const at = toWorld({ x, z, yaw }, f, s);
+          const plane = pose.y + f * Math.tan(pose.pitch) + s * Math.tan(pose.roll);
+          expect(groundHeight(at.x, at.z, g.map) - plane, `${x},${z},${yaw}`).toBeLessThan(r.clearance + 0.05);
+        }
+      }
 });

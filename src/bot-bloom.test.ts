@@ -1,7 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  Game,
-} from "./simulation";
+import { Game } from "./simulation";
 import { botAimOffset } from "./bot-aim";
 import { TestCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
@@ -10,14 +8,7 @@ import { trenchMap } from "./trench-map";
 
 function duel(aimError = 0.02) {
   const world = new TestCollision(trenchMap);
-  const game = new Game(
-    { ray: (a, b) => world.ray(a, b), move: (p) => p },
-    true,
-    1200,
-    12345,
-    undefined,
-    { map: trenchMap, teamSize: 1 },
-  );
+  const game = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, true, 1200, 12345, undefined, { map: trenchMap, teamSize: 1 });
   game.botSettings.aimError = aimError;
   // Isolate the established semi-auto bloom contract from service-rifle cadence.
   for (const p of game.players) {
@@ -74,20 +65,11 @@ it("keeps smoothly drifting aim within the approved first-shot and sustained-fir
     for (let tick = 0; tick < 300; tick++) {
       shooter.aimBloom = 0;
       const fresh = botAimOffset(shooter, tick, 0.026);
-      greatestFresh = Math.max(
-        greatestFresh,
-        40 * Math.tan(Math.hypot(fresh.yaw, fresh.pitch)),
-      );
+      greatestFresh = Math.max(greatestFresh, 40 * Math.tan(Math.hypot(fresh.yaw, fresh.pitch)));
       shooter.aimBloom = 1;
       const bloom = botAimOffset(shooter, tick, 0.026);
-      greatestBloom = Math.max(
-        greatestBloom,
-        40 * Math.tan(Math.hypot(bloom.yaw, bloom.pitch)),
-      );
-      if (previous)
-        expect(
-          Math.hypot(bloom.yaw - previous.yaw, bloom.pitch - previous.pitch),
-        ).toBeLessThan(0.006);
+      greatestBloom = Math.max(greatestBloom, 40 * Math.tan(Math.hypot(bloom.yaw, bloom.pitch)));
+      if (previous) expect(Math.hypot(bloom.yaw - previous.yaw, bloom.pitch - previous.pitch)).toBeLessThan(0.006);
       previous = bloom;
     }
   }
@@ -96,9 +78,7 @@ it("keeps smoothly drifting aim within the approved first-shot and sustained-fir
   expect(greatestBloom).toBeGreaterThan(1.7);
   expect(greatestBloom).toBeLessThan(1.822);
   const other = { ...shooter, id: 100 } as Soldier;
-  expect(botAimOffset(shooter, 50, 0.02)).not.toEqual(
-    botAimOffset(other, 50, 0.02),
-  );
+  expect(botAimOffset(shooter, 50, 0.02)).not.toEqual(botAimOffset(other, 50, 0.02));
   const perfect = botAimOffset(shooter, 50, 0);
   expect(perfect.yaw).toBeCloseTo(0);
   expect(perfect.pitch).toBeCloseTo(0);
@@ -133,8 +113,7 @@ it("leaves human rifle trajectories unchanged regardless of bloom state", () => 
   const games = [0, 1].map((aimBloom) => {
     const game = new Game({ ray: () => 1, move: (p) => p }, false);
     Object.assign(game.players[0], { x: 0, y: 0, z: 0, aimBloom });
-    for (let i = 0; i < 15; i++)
-      game.step({ ...idle(), fire: true, yaw: 0.4, pitch: 0.1 });
+    for (let i = 0; i < 15; i++) game.step({ ...idle(), fire: true, yaw: 0.4, pitch: 0.1 });
     return game;
   });
   expect(games[0].projectiles).toEqual(games[1].projectiles);

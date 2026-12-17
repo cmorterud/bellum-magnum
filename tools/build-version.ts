@@ -4,8 +4,11 @@
 import { execFileSync } from "node:child_process";
 
 const git = (...args: string[]) => {
-  try { return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
-  catch { return ""; }
+  try {
+    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
 };
 
 export function buildVersion(env: NodeJS.ProcessEnv = process.env): string {

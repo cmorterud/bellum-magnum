@@ -36,7 +36,9 @@
     "dev:coop": "wrangler dev --local --config worker/wrangler.jsonc --ip 127.0.0.1 --port 8787",
     "check:coop": "tsc --noEmit -p worker/tsconfig.json",
     "check:tools": "tsc --noEmit -p tools/tsconfig.json",
-    "check:deps:baseline": "depcruise src worker --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json"
+    "check:deps:baseline": "depcruise src worker --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json",
+    "lint": "biome check .",
+    "format": "biome check --write ."
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",
@@ -44,6 +46,7 @@
     "sync-ammo": "^0.1.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@cloudflare/workers-types": "^5.20261129.1",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.0.5",

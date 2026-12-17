@@ -12,10 +12,13 @@ describe("map traits", () => {
     expect(sorted(mapsWith((t) => t.tanks))).toEqual(sorted(["trenches", "spring-offensive"]));
     expect(sorted(mapsWith((t) => t.rain))).toEqual(["trenches"]);
     expect(sorted(mapsWith((t) => t.mortars === false))).toEqual(sorted(["industrial", "training", "headland", "sawmill"]));
-    expect(sorted(mapsWith((t) => t.front))).toEqual(sorted(["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"]));
+    expect(sorted(mapsWith((t) => t.front))).toEqual(
+      sorted(["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"]),
+    );
     expect(sorted(mapsWith((t) => t.trenchSpawns))).toEqual(sorted(["trenches", "night-raid", "verdun"]));
     expect(sorted(mapsWith((t) => t.coverPosts))).toEqual(
-      sorted(["village", "verdun", "spring-offensive", "gallipoli", "headland", "sawmill", "fort-vaux", "zeppelin"]));
+      sorted(["village", "verdun", "spring-offensive", "gallipoli", "headland", "sawmill", "fort-vaux", "zeppelin"]),
+    );
     expect(sorted(mapsWith((t) => t.brick))).toEqual(sorted(["spring-offensive", "trenches", "night-raid", "railhead"]));
     expect(sorted(mapsWith((t) => t.landmark))).toEqual(sorted(["headland", "village", "industrial", "spring-offensive", "sawmill"]));
     expect(mapsWith((t) => t.ctfOnly)).toEqual(["sawmill"]);
@@ -28,17 +31,33 @@ describe("map traits", () => {
 
   it("dress each side in the armies it always had", () => {
     const old = (id: string, team: "blue" | "red") =>
-      id === "gallipoli" ? (team === "blue" ? "anzac" : "ottoman")
-        : id === "industrial" ? (team === "blue" ? "trainingBlue" : "trainingRed")
-        : team === "red" ? "german"
-        : ["verdun", "headland", "sawmill", "fort-vaux", "zeppelin"].includes(id) ? "french" : "british";
-    for (const map of battlefields) for (const team of ["blue", "red"] as const)
-      expect(factionFor({ id: map.id }, team), `${map.id} ${team}`).toBe(old(map.id, team));
+      id === "gallipoli"
+        ? team === "blue"
+          ? "anzac"
+          : "ottoman"
+        : id === "industrial"
+          ? team === "blue"
+            ? "trainingBlue"
+            : "trainingRed"
+          : team === "red"
+            ? "german"
+            : ["verdun", "headland", "sawmill", "fort-vaux", "zeppelin"].includes(id)
+              ? "french"
+              : "british";
+    for (const map of battlefields)
+      for (const team of ["blue", "red"] as const) expect(factionFor({ id: map.id }, team), `${map.id} ${team}`).toBe(old(map.id, team));
     expect(kitFor({ id: "industrial" })).toBe("industrial");
   });
 
   it("keep each battlefield's ground material", () => {
-    const old: Record<string, string> = { "spring-offensive": "chalk", gallipoli: "sand", trenches: "mud", "night-raid": "mud", "fort-vaux": "stone", zeppelin: "metal" };
+    const old: Record<string, string> = {
+      "spring-offensive": "chalk",
+      gallipoli: "sand",
+      trenches: "mud",
+      "night-raid": "mud",
+      "fort-vaux": "stone",
+      zeppelin: "metal",
+    };
     for (const map of battlefields) expect(groundMaterial({ id: map.id }), map.id).toBe(old[map.id] ?? "earth");
   });
 

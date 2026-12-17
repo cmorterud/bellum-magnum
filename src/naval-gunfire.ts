@@ -41,7 +41,9 @@ export function navalGun(map: MapDefinition, target: Vec) {
 // The lie of the land, without the trenches cut into it: a shell that clears
 // a crest bursts on the parapet whether or not men crouch in the trench below.
 const land = (map: MapDefinition, x: number, z: number) =>
-  Math.abs(x) > map.width / 2 || Math.abs(z) > map.depth / 2 ? backdropHeight(map, x, z) : hillHeight(x, z, map) + (map.terrain?.bankHeight ?? 0);
+  Math.abs(x) > map.width / 2 || Math.abs(z) > map.depth / 2
+    ? backdropHeight(map, x, z)
+    : hillHeight(x, z, map) + (map.terrain?.bankHeight ?? 0);
 
 // Whether a team's guns cannot reach this ground: true only for a naval side,
 // when the land toward the ship rises above the shell's line of descent.
@@ -49,8 +51,10 @@ export function deadGround(map: MapDefinition, team: "blue" | "red", target: Vec
   if (map.navalGunfire?.team !== team) return false;
   const gun = navalGun(map, target);
   const length = Math.hypot(gun.x - target.x, gun.z - target.z);
-  const ux = (gun.x - target.x) / length, uz = (gun.z - target.z) / length;
-  const slope = Math.tan((navalRules.descent * Math.PI) / 180), y0 = land(map, target.x, target.z) + navalRules.aim;
+  const ux = (gun.x - target.x) / length,
+    uz = (gun.z - target.z) / length;
+  const slope = Math.tan((navalRules.descent * Math.PI) / 180),
+    y0 = land(map, target.x, target.z) + navalRules.aim;
   for (let d = navalRules.step; d < length; d += navalRules.step) {
     const line = y0 + d * slope;
     if (line > gun.y + 60) return false;

@@ -6,7 +6,13 @@ import { createHash } from "node:crypto";
 // Fresh modules each time, so the two runs share no cached graph.
 async function playAfter(prepare: "whole" | "sliced") {
   vi.resetModules();
-  const sim = { ...(await import("./simulation")), ...(await import("./navigation")), ...(await import("./collision-world")), ...(await import("./bot-brain")), ...(await import("./command")) };
+  const sim = {
+    ...(await import("./simulation")),
+    ...(await import("./navigation")),
+    ...(await import("./collision-world")),
+    ...(await import("./bot-brain")),
+    ...(await import("./command")),
+  };
   const { trenchMap } = await import("./trench-map");
   const { runSliced } = await import("./sliced-work");
   const { battlePerformance } = await import("./battle-performance");

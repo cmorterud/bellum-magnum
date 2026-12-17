@@ -25,7 +25,7 @@ export const qualityProfiles: Record<Quality, QualityProfile> = {
 
 export const qualityStorageKey = "sector-control-quality";
 export function parseQuality(value: string | null | undefined): QualityChoice | undefined {
-  return (qualityChoices as string[]).includes(value ?? "") ? value as QualityChoice : undefined;
+  return (qualityChoices as string[]).includes(value ?? "") ? (value as QualityChoice) : undefined;
 }
 
 // Watches real frame times during play. After a settling period it checks a
@@ -56,11 +56,15 @@ export class AutoQuality {
     if (this.elapsed < AutoQuality.settleMs) return null;
     this.frames.push(ms);
     if (this.elapsed < AutoQuality.settleMs + AutoQuality.windowMs) return null;
-    const sorted = [...this.frames].sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
+    const sorted = [...this.frames].sort((a, b) => a - b),
+      median = sorted[Math.floor(sorted.length / 2)];
     const hitches = sorted.filter((f) => f > AutoQuality.hitchMs).length / sorted.length;
     this.frames = [];
     this.elapsed = 0;
-    if (this.quality === "low") { this.done = true; return null; }
+    if (this.quality === "low") {
+      this.done = true;
+      return null;
+    }
     if (median <= AutoQuality.budgetMs && (this.quality !== "high" || hitches <= AutoQuality.hitchShare)) {
       this.done = ++this.passed >= AutoQuality.passes;
       return null;

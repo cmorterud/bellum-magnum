@@ -91,19 +91,16 @@ export const createChargeState = (): ChargeState => ({
   kills: [],
 });
 
-const player = (g: Game, id: number) =>
-  g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id);
+const player = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
 const bearing = (from: Vec, to: Vec) => Math.atan2(to.x - from.x, from.z - to.z);
 const human = (g: Game, p: Soldier) => g.humanPlayerIds.includes(p.id);
 
 // Running in the open with a levelled bayonet: what makes a charger easy to hit.
 export const charging = (p: Soldier) =>
-  p.hp > 0 &&
-  ((p.melee?.kind === "charge" && !p.melee.struck) || (!!p.charge && Math.hypot(p.vx, p.vz) > 4.5));
+  p.hp > 0 && ((p.melee?.kind === "charge" && !p.melee.struck) || (!!p.charge && Math.hypot(p.vx, p.vz) > 4.5));
 
 // The HUD's "V · BAYONET CHARGE": pressing melee now would start a charge.
-export const chargePromptReady = (g: Game, p: Soldier) =>
-  p.mountedGun === undefined && meleeReady(g, p) && chargeStance(p, p.command);
+export const chargePromptReady = (g: Game, p: Soldier) => p.mountedGun === undefined && meleeReady(g, p) && chargeStance(p, p.command);
 
 export const whistleReadyIn = (g: Game, team: Team) => Math.max(0, g.charges.readyAt[team] - g.tick);
 
@@ -111,11 +108,12 @@ export const whistleReadyIn = (g: Game, team: Team) => Math.max(0, g.charges.rea
 // front trench, roughly where the whistler looks; else the ground they aim at.
 export function whistleTarget(g: Game, p: Soldier, yaw: number, pitch: number): Vec {
   const cone = 0.4;
-  const ahead = (v: Vec, range: number) =>
-    dist(p, v) > 6 && dist(p, v) < range && Math.abs(angleDelta(yaw, bearing(p, v))) < cone;
+  const ahead = (v: Vec, range: number) => dist(p, v) > 6 && dist(p, v) < range && Math.abs(angleDelta(yaw, bearing(p, v))) < cone;
   const nearest = (vs: Vec[]) => vs.sort((a, b) => dist(p, a) - dist(p, b))[0];
   // In capture the flag the sectors are pickup points; skip your own side's.
-  const flag = nearest(g.sectors.filter((s) => s.owner !== p.team && (g.scoring !== "ctf" || s.home !== p.team) && objectiveOpen(g, s) && ahead(s, 70)));
+  const flag = nearest(
+    g.sectors.filter((s) => s.owner !== p.team && (g.scoring !== "ctf" || s.home !== p.team) && objectiveOpen(g, s) && ahead(s, 70)),
+  );
   if (flag) return { x: flag.x, z: flag.z };
   const enemy = p.team === "blue" ? "red" : "blue";
   const front = g.map.terrain?.trenchLines?.find((l) => l.team === enemy && l.role === "front");
@@ -148,9 +146,7 @@ export function whistleRecruits(g: Game, p: Soldier) {
     q.tank === undefined &&
     q.charge?.kind !== "squad";
   const near = g.players.filter((q) => able(q) && dist(p, q) <= chargeRules.squadRadius);
-  const own = human(g, p)
-    ? near.filter((q) => dist(p, q) <= chargeRules.recruitRadius).sort((a, b) => dist(p, a) - dist(p, b))[0]
-    : p;
+  const own = human(g, p) ? near.filter((q) => dist(p, q) <= chargeRules.recruitRadius).sort((a, b) => dist(p, a) - dist(p, b))[0] : p;
   const squad = own && squadOf(g, own);
   const inSquad = (q: Soldier) => !!squad && squad.members.includes(q.id);
   return near
@@ -161,14 +157,22 @@ export function whistleRecruits(g: Game, p: Soldier) {
 
 export function blowWhistle(g: Game, p: Soldier, aim: { yaw: number; pitch: number }, goal?: Vec) {
   const state = g.charges;
-  if (p.hp <= 0 || g.phase !== "playing" || p.mountedGun !== undefined || p.tank !== undefined || g.tick < state.readyAt[p.team]) return null;
+  if (p.hp <= 0 || g.phase !== "playing" || p.mountedGun !== undefined || p.tank !== undefined || g.tick < state.readyAt[p.team])
+    return null;
   state.readyAt[p.team] = g.tick + chargeRules.cooldownTicks;
   const target = goal ?? whistleTarget(g, p, aim.yaw, aim.pitch);
   const recruits = whistleRecruits(g, p);
   const members = human(g, p) ? recruits : [p, ...recruits];
   const charge: Charge = {
-    id: ++state.sequence, team: p.team, actor: p.id, target, startedAt: g.tick,
-    members: members.map((q) => q.id), landed: 0, lost: 0, reached: 0,
+    id: ++state.sequence,
+    team: p.team,
+    actor: p.id,
+    target,
+    startedAt: g.tick,
+    members: members.map((q) => q.id),
+    landed: 0,
+    lost: 0,
+    reached: 0,
   };
   state.active.push(charge);
   // A line abreast: each soldier keeps his place across the direction of the
@@ -199,11 +203,15 @@ export function blowWhistle(g: Game, p: Soldier, aim: { yaw: number; pitch: numb
   // The enemy hears it too: a whistle gives the charge away.
   if (g.tactics)
     for (const q of g.players)
-      if (q.team !== p.team && q.hp > 0 && dist(p, q) < chargeRules.hearing)
-        g.tactics.heard[q.id] = { x: p.x, z: p.z, tick: g.tick };
+      if (q.team !== p.team && q.hp > 0 && dist(p, q) < chargeRules.hearing) g.tactics.heard[q.id] = { x: p.x, z: p.z, tick: g.tick };
   g.emit({
-    type: "whistle", actor: p.id, team: p.team, charge: charge.id,
-    at: { x: p.x, y: p.y + eyeHeightOf(p), z: p.z }, target: { ...target }, recruits: recruits.map((q) => q.id),
+    type: "whistle",
+    actor: p.id,
+    team: p.team,
+    charge: charge.id,
+    at: { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
+    target: { ...target },
+    recruits: recruits.map((q) => q.id),
   });
   return charge;
 }
@@ -219,7 +227,8 @@ function release(g: Game, p: Soldier, reached = false) {
   if (charge && reached) charge.reached++;
   // Survivors who reach the enemy trench hold it, as trench assaults do.
   const terrain = g.map.terrain;
-  if (reached && own.kind === "squad" && terrain?.firingPositions && p.y - hillHeight(p.x, p.z, g.map) < terrain.bankHeight - 0.5) p.forwardPost = { x: p.x, z: p.z };
+  if (reached && own.kind === "squad" && terrain?.firingPositions && p.y - hillHeight(p.x, p.z, g.map) < terrain.bankHeight - 0.5)
+    p.forwardPost = { x: p.x, z: p.z };
 }
 
 // Reads the previous tick's events before they are cleared.
@@ -250,7 +259,15 @@ export function advanceCharges(g: Game) {
   }
   state.active = state.active.filter((c) => {
     if (c.members.some((id) => player(g, id)?.charge?.id === c.id)) return true;
-    g.emit({ type: "chargeEnd", charge: c.id, team: c.team, members: c.members.length, landed: c.landed, lost: c.lost, reached: c.reached });
+    g.emit({
+      type: "chargeEnd",
+      charge: c.id,
+      team: c.team,
+      members: c.members.length,
+      landed: c.landed,
+      lost: c.lost,
+      reached: c.reached,
+    });
     return false;
   });
   if (g.tick % 3 === 0) shock(g);
@@ -326,7 +343,10 @@ function botWhistle(g: Game, p: Soldier) {
   const m = p.assaultId !== null ? g.assaults.missions.find((m) => m.id === p.assaultId) : undefined;
   if (m) {
     const leader = player(g, m.leader);
-    const lead = leader && leader.hp > 0 && leader.assaultId === m.id ? leader : m.members.map((id) => player(g, id)!).find((q) => q.hp > 0 && q.assaultId === m.id);
+    const lead =
+      leader && leader.hp > 0 && leader.assaultId === m.id
+        ? leader
+        : m.members.map((id) => player(g, id)!).find((q) => q.hp > 0 && q.assaultId === m.id);
     const d = dist(p, m.route[2]);
     if (lead === p && m.progress[p.id] === 2 && p.mode === "Advancing with squad" && d > 10 && d < 40) goal = m.route[2];
   } else {
@@ -334,7 +354,9 @@ function botWhistle(g: Game, p: Soldier) {
     const flag = s && s.commanded && s.objective >= 0 ? g.sectors[s.objective] : undefined;
     if (s && flag && squadLeader(g, s) === p && flag.owner && flag.owner !== p.team && squadContact(g, p)) {
       const d = dist(p, flag);
-      const riflemen = s.members.map((id) => player(g, id)!).filter((q) => q !== p && q.hp > 0 && q.weapon === "serviceRifle" && dist(p, q) < chargeRules.squadRadius).length;
+      const riflemen = s.members
+        .map((id) => player(g, id)!)
+        .filter((q) => q !== p && q.hp > 0 && q.weapon === "serviceRifle" && dist(p, q) < chargeRules.squadRadius).length;
       if (d > 8 && d < 35 && riflemen >= 2) goal = { x: flag.x, z: flag.z };
     }
   }
@@ -387,12 +409,13 @@ export function chargeCommand(g: Game, p: Soldier): Command | null {
     return c;
   }
   // Among buildings, run the route; across open ground, run straight and climb.
-  if (own.kind === "squad" && g.map.buildings && !own.path) own.path = walkSegment(p, own.target, g.map) ? [] : pathfind(p, own.target, g.map, true).slice(0, -1);
+  if (own.kind === "squad" && g.map.buildings && !own.path)
+    own.path = walkSegment(p, own.target, g.map) ? [] : pathfind(p, own.target, g.map, true).slice(0, -1);
   while (own.path?.length && dist(p, own.path[0]) < 1.2) own.path.shift();
   let goal: Vec = own.path?.[0] ?? own.target;
   const close = enemy ?? (p.target >= 0 ? player(g, p.target) : undefined);
-  if (close && close.hp > 0 && dist(p, close) < chargeRules.lungeRange &&
-    Math.abs(angleDelta(bearing(p, goal), bearing(p, close))) < 0.7) goal = close;
+  if (close && close.hp > 0 && dist(p, close) < chargeRules.lungeRange && Math.abs(angleDelta(bearing(p, goal), bearing(p, close))) < 0.7)
+    goal = close;
   const want = bearing(p, goal);
   c.yaw = p.melee ? want : turnToward(p.yaw, want, 0.15);
   c.x = Math.sin(c.yaw);

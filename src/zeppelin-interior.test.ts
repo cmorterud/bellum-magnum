@@ -24,7 +24,8 @@ describe("inside the Zeppelin's hull", () => {
     expect(curved.colors.length / 4).toBe(curved.positions.length / 3);
   });
   it("keeps clear of where a soldier stands on every walkway", () => {
-    const struts = backdropBoxMesh(boxes), points: number[][] = [];
+    const struts = backdropBoxMesh(boxes),
+      points: number[][] = [];
     for (const m of [struts.positions, curved.positions]) for (let i = 0; i < m.length; i += 3) points.push([m[i], m[i + 1], m[i + 2]]);
     for (const n of zeppelinMap.navigationPoints!) {
       const y = n.y ?? 0;

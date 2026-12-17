@@ -2,9 +2,7 @@ import { Entity } from "playcanvas";
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";
 import { describe, it, expect } from "vitest";
-import {
-  Game,
-} from "./simulation";
+import { Game } from "./simulation";
 import { rifleHeight } from "./combat-rules";
 import { botCommand } from "./bot-brain";
 import { TestCollision } from "./collision-world";
@@ -108,15 +106,12 @@ describe("desired crouch stance", () => {
     expect(g.snapshot().players[0].crouched).toBe(true);
     g.step(idle());
     expect(p.crouched).toBe(false);
-    expect(g.events).toContainEqual(
-      expect.objectContaining({ type: "stance", crouched: false }),
-    );
+    expect(g.events).toContainEqual(expect.objectContaining({ type: "stance", crouched: false }));
   });
   it("moves at half walking speed and cannot sprint or gain speed diagonally while crouched", () => {
     const distance = (crouch: boolean, sprint = false, z = 0) => {
       const g = scene();
-      for (let i = 0; i < 120; i++)
-        g.step({ ...idle(), x: 1, z, crouch, sprint });
+      for (let i = 0; i < 120; i++) g.step({ ...idle(), x: 1, z, crouch, sprint });
       return Math.hypot(g.players[0].x, g.players[0].z);
     };
     const walking = distance(false),
@@ -129,8 +124,7 @@ describe("desired crouch stance", () => {
     let ceiling = true;
     const world: CollisionWorld = {
       move: (p, d) => ({ x: p.x + d.x, z: p.z + d.z }),
-      ray: (a, b) =>
-        ceiling && a.x > 0.2 && a.y < 1.6 && b.y >= 1.6 ? 0.5 : 1,
+      ray: (a, b) => (ceiling && a.x > 0.2 && a.y < 1.6 && b.y >= 1.6 ? 0.5 : 1),
     };
     const g = scene(open, world),
       p = g.players[0];
@@ -221,13 +215,9 @@ describe("crouching combat profile", () => {
       g.fire(g.players[0]);
       return g;
     };
-    expect(
-      fire(false).events.some((e) => e.type === "impact" && e.target === 1),
-    ).toBe(true);
+    expect(fire(false).events.some((e) => e.type === "impact" && e.target === 1)).toBe(true);
     const low = fire(true);
-    expect(low.events.some((e) => e.type === "impact" && e.target === 1)).toBe(
-      false,
-    );
+    expect(low.events.some((e) => e.type === "impact" && e.target === 1)).toBe(false);
     expect(low.projectiles).toHaveLength(1);
   });
   it("hides the head on a firing step, drops the enemy target immediately, and blocks spotting until standing", () => {
@@ -261,9 +251,7 @@ describe("crouching combat profile", () => {
     // The rounded shoulder lies just beyond the muzzle rather than inside it.
     for (let i = 0; i < 3 && g.projectiles.length; i++) g.step(idle());
     expect(g.projectiles).toHaveLength(0);
-    expect(g.events.some((e) => e.type === "impact" && e.target === null)).toBe(
-      true,
-    );
+    expect(g.events.some((e) => e.type === "impact" && e.target === null)).toBe(true);
     g.step(idle());
     p.nextShot = 0;
     g.step({ ...idle(), fire: true, yaw: Math.PI / 2 });
@@ -293,9 +281,7 @@ it("keeps a flat crouched muzzle behind the bank with actual Ammo terrain contac
   });
   try {
     physics.setPatch("-3,-1", terrainGeometry(g.map, "-3,-1"), entity);
-    expect(
-      physics.ray({ x: -17, y: 4, z: -1 }, { x: -17, y: 1, z: -1 }),
-    ).toBeCloseTo((4 - 2.4) / 3, 3);
+    expect(physics.ray({ x: -17, y: 4, z: -1 }, { x: -17, y: 1, z: -1 })).toBeCloseTo((4 - 2.4) / 3, 3);
     const p = g.players[0];
     Object.assign(p, {
       x: -18 - 1e-8,
@@ -307,9 +293,7 @@ it("keeps a flat crouched muzzle behind the bank with actual Ammo terrain contac
     });
     g.fire(p);
     expect(g.projectiles).toHaveLength(0);
-    expect(g.events.some((e) => e.type === "impact" && e.target === null)).toBe(
-      true,
-    );
+    expect(g.events.some((e) => e.type === "impact" && e.target === null)).toBe(true);
   } finally {
     physics.destroy();
     entity.destroy();

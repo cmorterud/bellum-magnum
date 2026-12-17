@@ -19,19 +19,28 @@ describe("tank look and feel", () => {
         expect(Math.max(...data.indices)).toBeLessThan(Math.min(vertices, 65536));
         // Every normal is a unit vector: no folded quad left without one.
         for (let i = 0; i < data.normals.length; i += 3)
-          expect(Math.abs(Math.hypot(data.normals[i], data.normals[i + 1], data.normals[i + 2]) - 1), `${model} normal ${i / 3}`).toBeLessThan(1e-4);
+          expect(
+            Math.abs(Math.hypot(data.normals[i], data.normals[i + 1], data.normals[i + 2]) - 1),
+            `${model} normal ${i / 3}`,
+          ).toBeLessThan(1e-4);
         // Colours are linear and in range.
-        expect(data.colors.every(c => c >= 0 && c <= 1)).toBe(true);
+        expect(data.colors.every((c) => c >= 0 && c <= 1)).toBe(true);
       }
   });
 
   it("run the track round so the last baked phase leads into the first", () => {
     for (const model of models) {
-      const start = trackGeometry(model, 1, 0, colours).positions, end = trackGeometry(model, 1, trackPitch, colours).positions;
+      const start = trackGeometry(model, 1, 0, colours).positions,
+        end = trackGeometry(model, 1, trackPitch, colours).positions;
       expect(end.length).toBe(start.length);
       // One full shoe pitch on, every shoe and wheel is back where another stood.
-      const key = (p: number[]) => { const set = new Set<string>(); for (let i = 0; i < p.length; i += 3) set.add(`${p[i].toFixed(2)},${p[i + 1].toFixed(2)},${p[i + 2].toFixed(2)}`); return set; };
-      const a = key(start), b = key(end);
+      const key = (p: number[]) => {
+        const set = new Set<string>();
+        for (let i = 0; i < p.length; i += 3) set.add(`${p[i].toFixed(2)},${p[i + 1].toFixed(2)},${p[i + 2].toFixed(2)}`);
+        return set;
+      };
+      const a = key(start),
+        b = key(end);
       let shared = 0;
       for (const k of b) if (a.has(k)) shared++;
       expect(shared / b.size, model).toBeGreaterThan(0.9);
@@ -42,7 +51,8 @@ describe("tank look and feel", () => {
   it("sound the engine harder under load and fall silent when knocked out", () => {
     const ear = { x: 0, y: 0, z: 0 };
     const tank = { x: 10, y: 0, z: 0, speed: 0, effort: 0, state: "mobile" as const };
-    const idle = tankEngineVoice(tank, ear, false)!, flat = tankEngineVoice({ ...tank, speed: tankRules.maxSpeed, effort: 1 }, ear, false)!;
+    const idle = tankEngineVoice(tank, ear, false)!,
+      flat = tankEngineVoice({ ...tank, speed: tankRules.maxSpeed, effort: 1 }, ear, false)!;
     expect(flat.beat).toBeGreaterThan(idle.beat);
     expect(flat.level).toBeGreaterThan(idle.level);
     expect(flat.clank).toBeGreaterThan(idle.clank);

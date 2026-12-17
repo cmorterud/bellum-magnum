@@ -33,14 +33,19 @@ const browserErrors = [];
 
 function launch(name, command, args) {
   const child = spawn(command, args, {
-    detached: true, stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
   });
   const entry = { name, child, log: "" };
   for (const stream of [child.stdout, child.stderr]) {
-    stream.on("data", chunk => { entry.log = (entry.log + chunk).slice(-6000); });
+    stream.on("data", (chunk) => {
+      entry.log = (entry.log + chunk).slice(-6000);
+    });
   }
-  child.on("error", error => { entry.log += String(error); });
+  child.on("error", (error) => {
+    entry.log += String(error);
+  });
   processes.push(entry);
 }
 
@@ -65,7 +70,12 @@ async function waitFor(label, check, timeout = 20_000) {
     } catch (error) {
       // A page part way through loading (a reload, or a new round's
       // document) has no review hook yet: like a destroyed context, try again.
-      if (!/context was destroyed|Cannot find context|Cannot find default execution context|Inspected target navigated or closed|sectorCoopReview is not a function/.test(String(error))) throw error;
+      if (
+        !/context was destroyed|Cannot find context|Cannot find default execution context|Inspected target navigated or closed|sectorCoopReview is not a function/.test(
+          String(error),
+        )
+      )
+        throw error;
     }
     await delay(100);
   }
@@ -73,8 +83,11 @@ async function waitFor(label, check, timeout = 20_000) {
 }
 
 async function status(url, code) {
-  try { return (await fetch(url, { signal: AbortSignal.timeout(800) })).status === code; }
-  catch { return false; }
+  try {
+    return (await fetch(url, { signal: AbortSignal.timeout(800) })).status === code;
+  } catch {
+    return false;
+  }
 }
 
 // The guest plays over a simulated home connection: each direction waits
@@ -83,7 +96,7 @@ const guestLag = process.env.NO_LAG ? { baseMs: 0, jitterMs: 0 } : { baseMs: 45,
 
 async function openBrowser(port, player, url, lag) {
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const target = targets.find(entry => entry.type === "page");
+  const target = targets.find((entry) => entry.type === "page");
   assert.ok(target, `${player}'s Chrome instance has no page`);
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -93,12 +106,14 @@ async function openBrowser(port, player, url, lag) {
   const client = new CDP(socket);
   clients.push(client);
   client.on("Runtime.exceptionThrown", ({ exceptionDetails }) =>
-    browserErrors.push(`${player}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`));
+    browserErrors.push(`${player}: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`),
+  );
   await client.send("Runtime.enable");
   await client.send("Page.enable");
   await client.send("Emulation.setFocusEmulationEnabled", { enabled: true });
   // Record the real game socket so the test can sever its transport once.
-  await client.send("Page.addScriptToEvaluateOnNewDocument", { source: `
+  await client.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `
     const lag = ${JSON.stringify(lag ?? null)};
     // In-order delivery after a jittered delay, one queue per direction. A
     // single timer drains the queue, since separate timers can swap order.
@@ -140,51 +155,92 @@ async function openBrowser(port, player, url, lag) {
         this.outbound(() => { if (this.readyState === WebSocket.OPEN) super.send(data); });
       }
     };
-  ` });
+  `,
+  });
   await client.send("Page.navigate", { url: url.href });
-  await waitFor(`${player}'s briefing`, () =>
-    client.evaluate("Boolean(document.querySelector('#primary:not(:disabled)') && window.sectorCoopReview)"), briefingLoad);
+  await waitFor(
+    `${player}'s briefing`,
+    () => client.evaluate("Boolean(document.querySelector('#primary:not(:disabled)') && window.sectorCoopReview)"),
+    briefingLoad,
+  );
   return client;
 }
 
-const state = browser => browser.evaluate("window.sectorCoopReview()");
-const text = (browser, selector) => browser.evaluate(
-  `document.querySelector(${JSON.stringify(selector + ":not([hidden])")})?.textContent`);
-const key = (browser, code, type = "keydown") => browser.evaluate(
-  `dispatchEvent(new KeyboardEvent(${JSON.stringify(type)}, { code: ${JSON.stringify(code)}, bubbles: true }))`);
-const press = async (browser, code) => { await key(browser, code); await key(browser, code, "keyup"); };
-const joinRound = browser => browser.evaluate("document.querySelector('#primary').click()");
+const state = (browser) => browser.evaluate("window.sectorCoopReview()");
+const text = (browser, selector) => browser.evaluate(`document.querySelector(${JSON.stringify(selector + ":not([hidden])")})?.textContent`);
+const key = (browser, code, type = "keydown") =>
+  browser.evaluate(`dispatchEvent(new KeyboardEvent(${JSON.stringify(type)}, { code: ${JSON.stringify(code)}, bubbles: true }))`);
+const press = async (browser, code) => {
+  await key(browser, code);
+  await key(browser, code, "keyup");
+};
+const joinRound = (browser) => browser.evaluate("document.querySelector('#primary').click()");
 const pill = (browser, seat) => browser.evaluate(`document.querySelector('#coop-roster tr[data-seat="${seat}"] .pill')?.textContent`);
 const moved = (from, to) => Math.hypot(from.x - to.x, from.z - to.z);
 
 try {
   launch("Vite preview", process.execPath, [
-    "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "4173", "--strictPort", "--base", base,
+    "node_modules/vite/bin/vite.js",
+    "preview",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "4173",
+    "--strictPort",
+    "--base",
+    base,
   ]);
   launch("Wrangler", process.execPath, [
-    "node_modules/wrangler/bin/wrangler.js", "dev", "--local", "--config", "worker/wrangler.jsonc",
-    "--ip", "127.0.0.1", "--port", "8787", "--persist-to", join(profile, "worker"), "--var", `COOP_TEST_SECONDS:${roundSeconds}`,
-    "--var", `COOP_TEST_RETURN_SECONDS:${returnSeconds}`,
+    "node_modules/wrangler/bin/wrangler.js",
+    "dev",
+    "--local",
+    "--config",
+    "worker/wrangler.jsonc",
+    "--ip",
+    "127.0.0.1",
+    "--port",
+    "8787",
+    "--persist-to",
+    join(profile, "worker"),
+    "--var",
+    `COOP_TEST_SECONDS:${roundSeconds}`,
+    "--var",
+    `COOP_TEST_RETURN_SECONDS:${returnSeconds}`,
     // Players here wait on each other for long stretches; idle detection has unit tests.
-    "--var", `COOP_TEST_IDLE_SECONDS:${process.env.COOP_TEST_IDLE_SECONDS ?? 600}`,
+    "--var",
+    `COOP_TEST_IDLE_SECONDS:${process.env.COOP_TEST_IDLE_SECONDS ?? 600}`,
     // Ypres's briefing reload during the rematch lobby can take most of the
     // real 60 s window on a CI runner.
-    "--var", `COOP_TEST_REMATCH_SECONDS:${process.env.COOP_TEST_REMATCH_SECONDS ?? 150}`,
+    "--var",
+    `COOP_TEST_REMATCH_SECONDS:${process.env.COOP_TEST_REMATCH_SECONDS ?? 150}`,
   ]);
   // Fort Vaux also seats a third and fourth player in the running rematch.
   const dropIn = mapId === "fort-vaux";
   const players = dropIn ? ["Host", "Guest", "Third", "Fourth"] : ["Host", "Guest"];
-  const ports = players.map(player => {
+  const ports = players.map((player) => {
     const userData = join(profile, player);
     launch(`${player} Chrome`, process.env.CHROME_PATH ?? "/usr/bin/google-chrome", [
-      "--headless=new", `--user-data-dir=${userData}`, "--remote-debugging-port=0",
-      "--no-first-run", "--mute-audio", "--window-size=960,640", "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader", "about:blank",
+      "--headless=new",
+      `--user-data-dir=${userData}`,
+      "--remote-debugging-port=0",
+      "--no-first-run",
+      "--mute-audio",
+      "--window-size=960,640",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "about:blank",
     ]);
-    return waitFor(`${player}'s Chrome debugging port`, async () => {
-      try { return (await readFile(join(userData, "DevToolsActivePort"), "utf8")).split("\n")[0]; }
-      catch { return false; }
-    }, chromeStart);
+    return waitFor(
+      `${player}'s Chrome debugging port`,
+      async () => {
+        try {
+          return (await readFile(join(userData, "DevToolsActivePort"), "utf8")).split("\n")[0];
+        } catch {
+          return false;
+        }
+      },
+      chromeStart,
+    );
   });
   const [hostPort, guestPort, ...waiting] = await Promise.all([
     ...ports,
@@ -205,13 +261,15 @@ try {
     } });
     document.querySelector("#muster-invite").click();
   `);
-  await waitFor("the manual copy fallback", () => first.evaluate(`
+  await waitFor("the manual copy fallback", () =>
+    first.evaluate(`
     (() => {
       const field = document.querySelector("#muster-invite-url");
       return !field.hidden && document.activeElement === field &&
         field.selectionStart === 0 && field.selectionEnd === field.value.length;
     })()
-  `));
+  `),
+  );
   const manualInvite = await first.evaluate('document.querySelector("#muster-invite-url").value');
   await first.evaluate(`
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
@@ -219,8 +277,7 @@ try {
     } });
     document.querySelector("#muster-invite").click();
   `);
-  await waitFor("copy confirmation", async () =>
-    (await text(first, "#muster-invite-status")) === "Invite link copied.");
+  await waitFor("copy confirmation", async () => (await text(first, "#muster-invite-status")) === "Invite link copied.");
   assert.equal(await first.evaluate('document.querySelector("#muster-invite-url").hidden'), true);
   const copiedInvite = await first.evaluate("window.reviewCopiedInvite");
   assert.equal(copiedInvite, manualInvite);
@@ -228,7 +285,15 @@ try {
   assert.equal(invite.origin, frontend);
   assert.equal(invite.pathname, match.pathname);
   // The muster's invite puts the friend straight into the squad.
-  assert.deepEqual([...invite.searchParams], [["coop", room], ["map", mapId], ["side", side], ["join", "1"]]);
+  assert.deepEqual(
+    [...invite.searchParams],
+    [
+      ["coop", room],
+      ["map", mapId],
+      ["side", side],
+      ["join", "1"],
+    ],
+  );
   assert.equal(invite.hash, "");
   // Opt the guest into the loopback-only automation hooks after checking the invite.
   invite.searchParams.set("coopReview", "smoke");
@@ -236,23 +301,38 @@ try {
   // A guest who opens the room without the battlefield (an older invite) is
   // taken to the one the room is fighting on.
   const bare = new URL(invite);
-  if (mapId !== "fort-vaux") { bare.searchParams.delete("map"); bare.searchParams.delete("side"); }
+  if (mapId !== "fort-vaux") {
+    bare.searchParams.delete("map");
+    bare.searchParams.delete("side");
+  }
   const second = await openBrowser(guestPort, "Guest", bare, guestLag);
   if (mapId !== "fort-vaux") {
     // The briefing asks the room what it's fighting and follows it before the
     // guest touches anything.
-    await waitFor("the guest to be sent to the room's battlefield before joining", async () =>
-      new URL(await second.evaluate("location.href")).searchParams.get("map") === mapId &&
-      new URL(await second.evaluate("location.href")).searchParams.get("side") === side &&
-      second.evaluate("Boolean(document.querySelector('#primary:not(:disabled)') && window.sectorCoopReview)"), 45_000);
+    await waitFor(
+      "the guest to be sent to the room's battlefield before joining",
+      async () =>
+        new URL(await second.evaluate("location.href")).searchParams.get("map") === mapId &&
+        new URL(await second.evaluate("location.href")).searchParams.get("side") === side &&
+        second.evaluate("Boolean(document.querySelector('#primary:not(:disabled)') && window.sectorCoopReview)"),
+      45_000,
+    );
   }
   // Both pages list both soldiers, not ready, before anyone readies up.
-  await waitFor("both musters to list the squad", async () => {
-    const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
-    return host?.includes("2 of 4") && /Player 1\s*you\s*squad leader/.test(host) &&
-      (await pill(first, 1)) === "not ready" &&
-      /Player 2\s*you/.test(guest ?? "") && (await text(second, "#primary"))?.startsWith("Ready");
-  }, 45_000);
+  await waitFor(
+    "both musters to list the squad",
+    async () => {
+      const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
+      return (
+        host?.includes("2 of 4") &&
+        /Player 1\s*you\s*squad leader/.test(host) &&
+        (await pill(first, 1)) === "not ready" &&
+        /Player 2\s*you/.test(guest ?? "") &&
+        (await text(second, "#primary"))?.startsWith("Ready")
+      );
+    },
+    45_000,
+  );
   assert.equal(await second.evaluate("Boolean(document.querySelector('#coop-next-map'))"), false, "only the squad leader sets the match");
   assert.equal(await first.evaluate("document.querySelector('#coop-next-map')?.value"), mapId);
   await second.evaluate(`(() => {
@@ -261,54 +341,85 @@ try {
     kit.dispatchEvent(new Event("change", { bubbles: true }));
   })()`);
   await joinRound(second);
-  await waitFor("the host to see the guest ready with their kit", async () => (await pill(first, 1)) === "ready" &&
-    (await first.evaluate(`document.querySelector('#coop-roster tr[data-seat="1"]')?.textContent`))?.includes("Marksman"));
+  await waitFor(
+    "the host to see the guest ready with their kit",
+    async () =>
+      (await pill(first, 1)) === "ready" &&
+      (await first.evaluate(`document.querySelector('#coop-roster tr[data-seat="1"]')?.textContent`))?.includes("Marksman"),
+  );
   await joinRound(first);
   const starting = await waitFor("two players and teammate markers", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
-    return host?.seat === 0 && guest?.seat === 1 &&
+    return (
+      host?.seat === 0 &&
+      guest?.seat === 1 &&
       (await text(first, "#coop-teammate"))?.includes("Teammate") &&
-      (await text(second, "#coop-teammate"))?.includes("Teammate") && [host, guest];
+      (await text(second, "#coop-teammate"))?.includes("Teammate") && [host, guest]
+    );
   });
   assert.equal(starting[0].players[1].loadout, "marksman");
-  for (const view of starting) assert.deepEqual(view.players.slice(0, 2).map(p => p.team), [side, side]);
+  for (const view of starting)
+    assert.deepEqual(
+      view.players.slice(0, 2).map((p) => p.team),
+      [side, side],
+    );
   // Each player sees both connections; the guest's lag shows on both screens.
-  const pings = await waitFor("both players' latency in the corner", async () => {
-    const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
-    const value = (line, who) => Number(line?.match(new RegExp(who + " (\\d+) ms"))?.[1]);
-    const result = { host: value(host, "You"), guestSeenByHost: value(host, "Teammate"), guest: value(guest, "You") };
-    return Object.values(result).every(Number.isFinite) && result;
-  }, 10_000);
+  const pings = await waitFor(
+    "both players' latency in the corner",
+    async () => {
+      const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
+      const value = (line, who) => Number(line?.match(new RegExp(who + " (\\d+) ms"))?.[1]);
+      const result = { host: value(host, "You"), guestSeenByHost: value(host, "Teammate"), guest: value(guest, "You") };
+      return Object.values(result).every(Number.isFinite) && result;
+    },
+    10_000,
+  );
   assert.ok(pings.guest > 2 * guestLag.baseMs, `guest latency ${pings.guest} ms includes the simulated lag`);
   assert.ok(pings.guestSeenByHost > 2 * guestLag.baseMs, "the host sees the guest's latency");
   // On a big battlefield a shared CI runner's simulation load (32 a side in the
   // local Worker, two software-rendered browsers) adds 200+ ms to both seats,
   // which swamps the guest's ~80 ms of simulated lag; compare them on Fort Vaux.
-  if (mapId === "fort-vaux") assert.ok(pings.host < pings.guest, `the host's clean connection reads lower (${pings.host} vs ${pings.guest} ms)`);
-  if (process.env.COOP_SCREENSHOTS) for (const [name, browser] of [["host", first], ["guest", second]]) {
-    const { data } = await browser.send("Page.captureScreenshot", { format: "png" });
-    await writeFile(join(process.env.COOP_SCREENSHOTS, `${name}.png`), Buffer.from(data, "base64"));
-  }
+  if (mapId === "fort-vaux")
+    assert.ok(pings.host < pings.guest, `the host's clean connection reads lower (${pings.host} vs ${pings.guest} ms)`);
+  if (process.env.COOP_SCREENSHOTS)
+    for (const [name, browser] of [
+      ["host", first],
+      ["guest", second],
+    ]) {
+      const { data } = await browser.send("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(process.env.COOP_SCREENSHOTS, `${name}.png`), Buffer.from(data, "base64"));
+    }
   assert.equal(starting[1].players[1].loadout, "marksman");
   for (const [seat, browser] of [first, second].entries()) {
     const other = 1 - seat;
     const before = await state(browser);
     await key(browser, "KeyW");
     try {
-      const views = await waitFor(`player ${seat + 1}'s movement on both screens`, async () => {
-        const result = await Promise.all([state(first), state(second)]);
-        return result.every(view => moved(before.players[seat], view.players[seat]) > .8) && result;
-      }, 8_000);
-      assert.ok(views.every(view => moved(before.players[other], view.players[other]) < .45),
-        `player ${other + 1} moved without an input`);
+      const views = await waitFor(
+        `player ${seat + 1}'s movement on both screens`,
+        async () => {
+          const result = await Promise.all([state(first), state(second)]);
+          return result.every((view) => moved(before.players[seat], view.players[seat]) > 0.8) && result;
+        },
+        8_000,
+      );
+      assert.ok(
+        views.every((view) => moved(before.players[other], view.players[other]) < 0.45),
+        `player ${other + 1} moved without an input`,
+      );
     } catch (error) {
-      const reports = await Promise.all([first, second].map(async client => ({
-        match: await client.evaluate("(() => { const view = window.sectorCoopReview(); return { ...view, players: view.players.slice(0, 2) }; })()"),
-        input: await client.evaluate("window.lastReviewInput"),
-      })));
+      const reports = await Promise.all(
+        [first, second].map(async (client) => ({
+          match: await client.evaluate(
+            "(() => { const view = window.sectorCoopReview(); return { ...view, players: view.players.slice(0, 2) }; })()",
+          ),
+          input: await client.evaluate("window.lastReviewInput"),
+        })),
+      );
       const idleBefore = before.players[other];
-      const near = (await state(first)).players.filter(p => p.id !== other && moved(p, idleBefore) < 4)
-        .map(p => ({ id: p.id, team: p.team, hp: p.hp, x: p.x, z: p.z }));
+      const near = (await state(first)).players
+        .filter((p) => p.id !== other && moved(p, idleBefore) < 4)
+        .map((p) => ({ id: p.id, team: p.team, hp: p.hp, x: p.x, z: p.z }));
       console.error("Movement state", JSON.stringify({ idleBefore, near, reports }));
       throw error;
     } finally {
@@ -320,115 +431,171 @@ try {
     // through the keys it has queued, so the soldier must stay put across half
     // a second of server ticks on both screens, not just between two looks.
     let rest;
-    await waitFor(`player ${seat + 1} to come to rest on both screens`, async () => {
-      const views = await Promise.all([state(first), state(second)]);
-      const at = views.map(view => view.players[seat]);
-      if (moved(at[0], at[1]) >= .05 || !rest || at.some((p, i) => moved(p, rest.at[i]) >= .02)) {
-        rest = { at, ticks: views.map(view => view.tick) };
-        return false;
-      }
-      return views.every((view, i) => view.tick >= rest.ticks[i] + 15);
-    }, 8_000);
+    await waitFor(
+      `player ${seat + 1} to come to rest on both screens`,
+      async () => {
+        const views = await Promise.all([state(first), state(second)]);
+        const at = views.map((view) => view.players[seat]);
+        if (moved(at[0], at[1]) >= 0.05 || !rest || at.some((p, i) => moved(p, rest.at[i]) >= 0.02)) {
+          rest = { at, ticks: views.map((view) => view.tick) };
+          return false;
+        }
+        return views.every((view, i) => view.tick >= rest.ticks[i] + 15);
+      },
+      8_000,
+    );
   }
   const [beforeSalute, watchingSalute] = await Promise.all([state(first), state(second)]);
   await press(first, "KeyH");
   // Each sign counts once seen in the window: the gesture is brief, and on a
   // slow runner the two screens' polls rarely catch its peak in the same round.
   const fist = { marker: false, host: false, guest: false };
-  await waitFor("the raised fist in first person and on the teammate, with a pulsing marker", async () => {
-    const [host, guest, marker] = await Promise.all([
-      state(first), state(second), text(second, "#coop-teammate[data-saluting]"),
-    ]);
-    fist.marker ||= !!marker;
-    fist.host ||= host.gestureHands.firstPerson - beforeSalute.gestureHands.firstPerson > .22;
-    fist.guest ||= guest.gestureHands.teammate - watchingSalute.gestureHands.teammate > .25;
-    return fist.marker && fist.host && fist.guest;
-  }, 3_000);
+  await waitFor(
+    "the raised fist in first person and on the teammate, with a pulsing marker",
+    async () => {
+      const [host, guest, marker] = await Promise.all([state(first), state(second), text(second, "#coop-teammate[data-saluting]")]);
+      fist.marker ||= !!marker;
+      fist.host ||= host.gestureHands.firstPerson - beforeSalute.gestureHands.firstPerson > 0.22;
+      fist.guest ||= guest.gestureHands.teammate - watchingSalute.gestureHands.teammate > 0.25;
+      return fist.marker && fist.host && fist.guest;
+    },
+    3_000,
+  );
   assert.equal(await text(second, "#coop-salute"), "Teammate · Hold the line!");
-  await waitFor("the callout to play once in both seats", async () =>
-    (await state(first)).coopVoicesPlayed === 1 && (await state(second)).coopVoicesPlayed === 1, 3_000);
+  await waitFor(
+    "the callout to play once in both seats",
+    async () => (await state(first)).coopVoicesPlayed === 1 && (await state(second)).coopVoicesPlayed === 1,
+    3_000,
+  );
   await press(second, "KeyH");
-  await waitFor("the salute answer on both screens", async () =>
-    (await text(first, "#coop-salute")) === "Together · Hold the line!" &&
-    (await text(second, "#coop-salute")) === "Together · Hold the line!" &&
-    (await state(first)).coopVoicesPlayed === 2 && (await state(second)).coopVoicesPlayed === 2, 3_000);
+  await waitFor(
+    "the salute answer on both screens",
+    async () =>
+      (await text(first, "#coop-salute")) === "Together · Hold the line!" &&
+      (await text(second, "#coop-salute")) === "Together · Hold the line!" &&
+      (await state(first)).coopVoicesPlayed === 2 &&
+      (await state(second)).coopVoicesPlayed === 2,
+    3_000,
+  );
 
   const beforeDrop = await state(second);
   await second.evaluate('window.reviewSocket.close(4000, "Playtest interruption")');
-  await waitFor("a disconnected teammate notice", async () =>
-    (await text(first, "#coop-connection"))?.includes("Teammate disconnected"), 5_000);
-  const resumed = await waitFor("the guest to rejoin the same running round", async () => {
-    const guest = await state(second);
-    return guest.seat === beforeDrop.seat && guest.tick > beforeDrop.tick + 20 &&
-      (await text(second, "#coop-connection")) === undefined &&
-      (await text(first, "#coop-connection")) === undefined && guest;
-  }, 8_000);
+  await waitFor(
+    "a disconnected teammate notice",
+    async () => (await text(first, "#coop-connection"))?.includes("Teammate disconnected"),
+    5_000,
+  );
+  const resumed = await waitFor(
+    "the guest to rejoin the same running round",
+    async () => {
+      const guest = await state(second);
+      return (
+        guest.seat === beforeDrop.seat &&
+        guest.tick > beforeDrop.tick + 20 &&
+        (await text(second, "#coop-connection")) === undefined &&
+        (await text(first, "#coop-connection")) === undefined &&
+        guest
+      );
+    },
+    8_000,
+  );
   assert.equal(resumed.players[1].loadout, "marksman");
   assert.equal(resumed.coopVoicesPlayed, 2);
   // Back the way the first walk came: that ground is known to be clear, where
   // forward may now be a trench wall (Ypres spawns in the reserve trench).
   await key(second, "KeyS");
-  await waitFor("the host to see the resumed player's new movement", async () =>
-    moved(resumed.players[1], (await state(first)).players[1]) > .65, 6_000);
+  await waitFor(
+    "the host to see the resumed player's new movement",
+    async () => moved(resumed.players[1], (await state(first)).players[1]) > 0.65,
+    6_000,
+  );
   await key(second, "KeyS", "keyup");
 
   // A reload rebuilds the whole battlefield, as the first load does, while the
   // host's round keeps running, so it gets the first load's time.
   await second.send("Page.reload");
-  await waitFor("the refreshed briefing during the round", async () =>
-    second.evaluate("Boolean(document.querySelector('#coop-status') && document.querySelector('#primary:not(:disabled)'))"), briefingLoad);
+  await waitFor(
+    "the refreshed briefing during the round",
+    async () => second.evaluate("Boolean(document.querySelector('#coop-status') && document.querySelector('#primary:not(:disabled)'))"),
+    briefingLoad,
+  );
   await joinRound(second);
-  const afterReload = await waitFor("the original seat and kit after a mid-round tab reload", async () => {
-    const view = await state(second);
-    return view?.seat === 1 && view.round === 1 && view.phase === "playing" && view.tick > resumed.tick && view;
-  }, briefingLoad);
+  const afterReload = await waitFor(
+    "the original seat and kit after a mid-round tab reload",
+    async () => {
+      const view = await state(second);
+      return view?.seat === 1 && view.round === 1 && view.phase === "playing" && view.tick > resumed.tick && view;
+    },
+    briefingLoad,
+  );
   assert.equal(afterReload.players[1].loadout, "marksman");
 
-  const results = await waitFor("both players to finish the round", async () => {
-    const views = await Promise.all([state(first), state(second)]);
-    return views.every(view => view?.phase === "ended") && views;
-  }, (roundSeconds + 10) * 1000);
+  const results = await waitFor(
+    "both players to finish the round",
+    async () => {
+      const views = await Promise.all([state(first), state(second)]);
+      return views.every((view) => view?.phase === "ended") && views;
+    },
+    (roundSeconds + 10) * 1000,
+  );
   assert.equal(results[0].tick, results[1].tick);
   assert.deepEqual(results[0].scores, results[1].scores);
   // Both screens replayed the same craters and broken cover.
   for (const view of results) assert.equal(view.map, mapId);
-  assert.deepEqual(results.map(view => [view.cover, view.craters, view.cuts]),
-    [[results[0].cover, results[0].craters, results[0].cuts], [results[0].cover, results[0].craters, results[0].cuts]]);
+  assert.deepEqual(
+    results.map((view) => [view.cover, view.craters, view.cuts]),
+    [
+      [results[0].cover, results[0].craters, results[0].cuts],
+      [results[0].cover, results[0].craters, results[0].cuts],
+    ],
+  );
   if (mapId !== "fort-vaux") assert.ok(results[0].cover > 0, "shells changed the battlefield during the round");
-  const pickKit = (browser, kit) => browser.evaluate(
-    `(() => { const input = document.querySelector('#loadout input[name="loadout"][value="${kit}"]'); input.checked = true; input.dispatchEvent(new Event("change", { bubbles: true })); })()`);
-  const ready = browser => browser.evaluate('document.querySelector("#primary:not(:disabled)")?.click()');
-  await waitFor("both rematch scoreboards", async () =>
-    (await text(first, "#coop-rematch-status"))?.includes("Both players") &&
-    (await text(second, "#coop-rematch-status"))?.includes("Both players"));
+  const pickKit = (browser, kit) =>
+    browser.evaluate(
+      `(() => { const input = document.querySelector('#loadout input[name="loadout"][value="${kit}"]'); input.checked = true; input.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+    );
+  const ready = (browser) => browser.evaluate('document.querySelector("#primary:not(:disabled)")?.click()');
+  await waitFor(
+    "both rematch scoreboards",
+    async () =>
+      (await text(first, "#coop-rematch-status"))?.includes("Both players") &&
+      (await text(second, "#coop-rematch-status"))?.includes("Both players"),
+  );
   await pickKit(first, "marksman");
   await ready(first);
-  await waitFor("one player ready without starting the next round", async () =>
-    (await text(second, "#coop-rematch-status")) === "Your teammate is ready");
+  await waitFor(
+    "one player ready without starting the next round",
+    async () => (await text(second, "#coop-rematch-status")) === "Your teammate is ready",
+  );
   await ready(first);
-  await waitFor("ready cancellation", async () =>
-    (await text(second, "#coop-rematch-status"))?.includes("Both players"));
+  await waitFor("ready cancellation", async () => (await text(second, "#coop-rematch-status"))?.includes("Both players"));
   assert.equal((await state(first)).round, 1);
 
   await pickKit(second, "rifleman");
   await ready(second);
-  await waitFor("the guest's ready selection", async () =>
-    (await text(second, "#primary")) === "Cancel ready");
+  await waitFor("the guest's ready selection", async () => (await text(second, "#primary")) === "Cancel ready");
   await second.send("Page.reload");
-  await waitFor("the refreshed guest briefing", async () =>
-    second.evaluate("Boolean(document.querySelector('#coop-status') && document.querySelector('#primary:not(:disabled)'))"), briefingLoad);
+  await waitFor(
+    "the refreshed guest briefing",
+    async () => second.evaluate("Boolean(document.querySelector('#coop-status') && document.querySelector('#primary:not(:disabled)'))"),
+    briefingLoad,
+  );
   await joinRound(second);
-  await waitFor("the guest's final score and ready selection to survive reload", async () =>
-    (await state(second))?.phase === "ended" && (await text(second, "#primary")) === "Cancel ready" &&
-      await second.evaluate('document.querySelector("#loadout input[name=loadout]:checked")?.value') === "rifleman");
+  await waitFor(
+    "the guest's final score and ready selection to survive reload",
+    async () =>
+      (await state(second))?.phase === "ended" &&
+      (await text(second, "#primary")) === "Cancel ready" &&
+      (await second.evaluate('document.querySelector("#loadout input[name=loadout]:checked")?.value')) === "rifleman",
+  );
   assert.deepEqual((await state(second)).scores, results[1].scores);
   await ready(first);
   let lastRematch;
   const rematch = await waitFor("both players in a fresh round using their selected kits", async () => {
     const views = await Promise.all([state(first), state(second)]);
-    lastRematch = views.map(view => view && { seat: view.seat, round: view.round, phase: view.phase, ready: view.ready });
-    return views.every(view => view?.round === 2 && view.phase === "playing") && views;
-  }).catch(async error => {
+    lastRematch = views.map((view) => view && { seat: view.seat, round: view.round, phase: view.phase, ready: view.ready });
+    return views.every((view) => view?.round === 2 && view.phase === "playing") && views;
+  }).catch(async (error) => {
     const buttons = await Promise.all([text(first, "#primary"), text(second, "#primary")]);
     const status = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
     throw Error(`${error.message}: ${JSON.stringify({ views: lastRematch, buttons, status })}`);
@@ -439,24 +606,37 @@ try {
     // runner before this read: on Ypres attack and defend Germany holds all
     // five objectives (C to G) at the whistle.
     for (const team of ["blue", "red"])
-      assert.ok(view.scores[team] <= 5 && view.scores[team] < Math.max(6, results[0].scores[team] + 1), `the rematch starts with fresh scores (${JSON.stringify(view.scores)} at tick ${view.tick}, last round ${JSON.stringify(results[0].scores)})`);
+      assert.ok(
+        view.scores[team] <= 5 && view.scores[team] < Math.max(6, results[0].scores[team] + 1),
+        `the rematch starts with fresh scores (${JSON.stringify(view.scores)} at tick ${view.tick}, last round ${JSON.stringify(results[0].scores)})`,
+      );
     // The battlefield starts fresh. On a slow runner the first shells of the
     // new round can land before this read, so a crater or two is allowed, and
     // on Ypres attack and defend zero hour's bombardment opens at once, so up
     // to a third of the last round's; carried-over destruction would be all of it.
-    assert.ok(view.cover <= Math.max(Math.min(3, Math.max(0, results[0].cover - 1)), Math.floor(results[0].cover / 3)), `the rematch starts on a fresh battlefield (cover ${view.cover} at tick ${view.tick}, last round ${results[0].cover})`);
-    assert.deepEqual(view.players.slice(0, 2).map(player => player.loadout), ["marksman", "rifleman"]);
+    assert.ok(
+      view.cover <= Math.max(Math.min(3, Math.max(0, results[0].cover - 1)), Math.floor(results[0].cover / 3)),
+      `the rematch starts on a fresh battlefield (cover ${view.cover} at tick ${view.tick}, last round ${results[0].cover})`,
+    );
+    assert.deepEqual(
+      view.players.slice(0, 2).map((player) => player.loadout),
+      ["marksman", "rifleman"],
+    );
   }
   // The third and fourth briefings build (slow on a CI runner) while the two
   // play on, so they can join well inside the round.
   // Without &join=1 the briefing waits for them to press Deploy, as the test does below.
   const dropInvite = new URL(invite);
   dropInvite.searchParams.delete("join");
-  const extra = dropIn ? Promise.all([openBrowser(waiting[0], "Third", dropInvite), openBrowser(waiting[1], "Fourth", dropInvite)]) : undefined;
+  const extra = dropIn
+    ? Promise.all([openBrowser(waiting[0], "Third", dropInvite), openBrowser(waiting[1], "Fourth", dropInvite)])
+    : undefined;
   extra?.catch(() => {}); // Awaited below; this keeps an early failure from going unhandled.
   await key(first, "KeyW");
-  await waitFor("fresh input accepted after the round tick and sequence resets", async () =>
-    moved(rematch[0].players[0], (await state(second)).players[0]) > .65);
+  await waitFor(
+    "fresh input accepted after the round tick and sequence resets",
+    async () => moved(rematch[0].players[0], (await state(second)).players[0]) > 0.65,
+  );
   await key(first, "KeyW", "keyup");
   const initialAmmo = rematch[0].players[0].ammo;
   await first.evaluate(`for (const type of ["mousedown", "mouseup"])
@@ -467,20 +647,29 @@ try {
     const view = await state(second);
     return view.players[0].reloadAt > view.tick;
   });
-  await waitFor("both browsers see the completed reload", async () =>
-    (await state(first)).players[0].ammo === initialAmmo && (await state(second)).players[0].ammo === initialAmmo);
+  await waitFor(
+    "both browsers see the completed reload",
+    async () => (await state(first)).players[0].ammo === initialAmmo && (await state(second)).players[0].ammo === initialAmmo,
+  );
   const [beforeRally, watchingRally] = await Promise.all([state(first), state(second)]);
   await press(first, "KeyJ");
   // As with the fist: each hand pose counts once seen while the beckon lasts.
   const beckon = { host: false, guest: false };
   const anchor = await waitFor("the host's voiced beckon, painted hand poses, and pulsing guest marker", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
-    beckon.host ||= host.gestureHands.firstPerson - beforeRally.gestureHands.firstPerson > .18;
-    beckon.guest ||= guest.gestureHands.teammate - watchingRally.gestureHands.teammate > .15;
-    return host.coopVoicesPlayed === 1 && guest.coopVoicesPlayed === 1 && beckon.host && beckon.guest &&
-      (await text(second, "#coop-rally[data-pulsing]"))?.includes("On me") && guest.rallies[0]?.beckon && guest.rallies[0];
+    beckon.host ||= host.gestureHands.firstPerson - beforeRally.gestureHands.firstPerson > 0.18;
+    beckon.guest ||= guest.gestureHands.teammate - watchingRally.gestureHands.teammate > 0.15;
+    return (
+      host.coopVoicesPlayed === 1 &&
+      guest.coopVoicesPlayed === 1 &&
+      beckon.host &&
+      beckon.guest &&
+      (await text(second, "#coop-rally[data-pulsing]"))?.includes("On me") &&
+      guest.rallies[0]?.beckon &&
+      guest.rallies[0]
+    );
   });
-  assert.ok(moved(beforeRally.players[0], anchor.at) < .6);
+  assert.ok(moved(beforeRally.players[0], anchor.at) < 0.6);
   assert.ok(!(await text(first, "#coop-rally")));
   // Walk off the point, trying another direction if a trench wall or
   // sandbags block the first (spawn spots change with the side's size).
@@ -488,8 +677,13 @@ try {
   for (const direction of ["KeyA", "KeyD", "KeyW", "KeyS"]) {
     await key(first, direction);
     try {
-      left = Boolean(await waitFor("the host to leave the regroup point", async () =>
-        moved(anchor.at, (await state(second)).players[0]) > .65, 6_000).catch(error => /Timed out/.test(String(error)) ? false : Promise.reject(error)));
+      left = Boolean(
+        await waitFor(
+          "the host to leave the regroup point",
+          async () => moved(anchor.at, (await state(second)).players[0]) > 0.65,
+          6_000,
+        ).catch((error) => (/Timed out/.test(String(error)) ? false : Promise.reject(error))),
+      );
     } finally {
       await key(first, direction, "keyup");
     }
@@ -499,37 +693,63 @@ try {
   const remainingRally = (await state(second)).rallies[0];
   assert.deepEqual(remainingRally.at, anchor.at);
   assert.equal(remainingRally.tick, anchor.tick);
-  await waitFor("the pulse to end while the point stays visible", async () =>
-    (await text(second, "#coop-rally"))?.includes("On me") && !(await text(second, "#coop-rally[data-pulsing]")));
+  await waitFor(
+    "the pulse to end while the point stays visible",
+    async () => (await text(second, "#coop-rally"))?.includes("On me") && !(await text(second, "#coop-rally[data-pulsing]")),
+  );
 
   await press(second, "KeyJ");
   await waitFor("the guest's voiced regroup call and host marker", async () => {
     const [host, guest] = await Promise.all([state(first), state(second)]);
-    return host.coopVoicesPlayed === 2 && guest.coopVoicesPlayed === 2 && host.rallies[1] &&
-      (await text(first, "#coop-rally"))?.includes("On me");
+    return (
+      host.coopVoicesPlayed === 2 &&
+      guest.coopVoicesPlayed === 2 &&
+      host.rallies[1] &&
+      (await text(first, "#coop-rally"))?.includes("On me")
+    );
   });
-  await waitFor("both regroup markers to expire", async () =>
-    !(await text(first, "#coop-rally")) && !(await text(second, "#coop-rally")), 12_000);
+  await waitFor(
+    "both regroup markers to expire",
+    async () => !(await text(first, "#coop-rally")) && !(await text(second, "#coop-rally")),
+    12_000,
+  );
 
   if (dropIn) {
     // A third and fourth player open the invite while the round runs: each
     // takes a bot's place on the host's side, and everyone sees them.
     const [third, fourth] = await extra;
     await joinRound(third);
-    const joined = await waitFor("a third player in the running round, named on every screen", async () => {
-      const view = await state(third);
-      const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
-      return view?.seat === 2 && view.round === 2 && view.phase === "playing" &&
-        host?.includes("Player 3") && guest?.includes("Player 3") && view;
-    }, 60_000);
+    const joined = await waitFor(
+      "a third player in the running round, named on every screen",
+      async () => {
+        const view = await state(third);
+        const [host, guest] = await Promise.all([text(first, "#coop-ping span"), text(second, "#coop-ping span")]);
+        return (
+          view?.seat === 2 &&
+          view.round === 2 &&
+          view.phase === "playing" &&
+          host?.includes("Player 3") &&
+          guest?.includes("Player 3") &&
+          view
+        );
+      },
+      60_000,
+    );
     assert.equal(joined.players[2].team, side);
     await joinRound(fourth);
-    await waitFor("four players, each seeing the other three", async () => {
-      const views = await Promise.all([state(first), state(second), state(third), state(fourth)]);
-      const lines = await Promise.all([first, second, third, fourth].map(b => text(b, "#coop-ping span")));
-      return views[3]?.seat === 3 && views.every(view => view?.round === 2) &&
-        lines.every(line => (line?.match(/Player \d/g) ?? []).length === 3);
-    }, 60_000);
+    await waitFor(
+      "four players, each seeing the other three",
+      async () => {
+        const views = await Promise.all([state(first), state(second), state(third), state(fourth)]);
+        const lines = await Promise.all([first, second, third, fourth].map((b) => text(b, "#coop-ping span")));
+        return (
+          views[3]?.seat === 3 &&
+          views.every((view) => view?.round === 2) &&
+          lines.every((line) => (line?.match(/Player \d/g) ?? []).length === 3)
+        );
+      },
+      60_000,
+    );
     if (process.env.COOP_SCREENSHOTS) {
       const { data } = await first.send("Page.captureScreenshot", { format: "png" });
       await writeFile(join(process.env.COOP_SCREENSHOTS, "four-players-host.png"), Buffer.from(data, "base64"));
@@ -537,7 +757,7 @@ try {
     const before = (await state(first)).players[2];
     await key(third, "KeyW");
     try {
-      await waitFor("the host sees the third player move", async () => moved(before, (await state(first)).players[2]) > .65);
+      await waitFor("the host sees the third player move", async () => moved(before, (await state(first)).players[2]) > 0.65);
     } finally {
       await key(third, "KeyW", "keyup");
     }
@@ -546,10 +766,14 @@ try {
     await press(third, "Escape");
     await waitFor("the third player's pause menu", () => third.evaluate("Boolean(document.querySelector('#leave-room'))"));
     await third.evaluate("document.querySelector('#leave-room').click()");
-    await waitFor("the third seat emptied on the others' screens", async () => {
-      const [host, last] = await Promise.all([text(first, "#coop-ping span"), text(fourth, "#coop-ping span")]);
-      return host?.includes("Player 4") && !host.includes("Player 3") && last?.includes("Player 1") && !last.includes("Player 3");
-    }, 20_000);
+    await waitFor(
+      "the third seat emptied on the others' screens",
+      async () => {
+        const [host, last] = await Promise.all([text(first, "#coop-ping span"), text(fourth, "#coop-ping span")]);
+        return host?.includes("Player 4") && !host.includes("Player 3") && last?.includes("Player 1") && !last.includes("Player 3");
+      },
+      20_000,
+    );
     assert.equal((await state(first)).phase, "playing");
   }
 
@@ -557,66 +781,118 @@ try {
     // After the round the squad stays together and moves: the host (squad
     // leader) picks another battlefield and mode, both pages rebuild it,
     // rejoin their seats and fight the next round there.
-    await waitFor("the second round to end on both screens", async () => {
-      const views = await Promise.all([state(first), state(second)]);
-      return views.every(view => view?.round === 2 && view.phase === "ended");
-    }, (roundSeconds + 30) * 1000);
+    await waitFor(
+      "the second round to end on both screens",
+      async () => {
+        const views = await Promise.all([state(first), state(second)]);
+        return views.every((view) => view?.round === 2 && view.phase === "ended");
+      },
+      (roundSeconds + 30) * 1000,
+    );
     await waitFor("both rematch screens to list the squad", async () => {
       const [host, guest] = await Promise.all([text(first, "#coop-roster"), text(second, "#coop-roster")]);
-      return host?.includes("2 of 4") && /Player 1\s*you\s*squad leader/.test(host) &&
-        /Player 1\s*squad leader/.test(guest ?? "") && /Player 2\s*you/.test(guest ?? "");
+      return (
+        host?.includes("2 of 4") &&
+        /Player 1\s*you\s*squad leader/.test(host) &&
+        /Player 1\s*squad leader/.test(guest ?? "") &&
+        /Player 2\s*you/.test(guest ?? "")
+      );
     });
     // The scoreboard marks the other person apart from the bots' names.
-    assert.match(await text(first, "#menu .table .human-soldier .player-tag") ?? "", /Player 2/);
-    assert.equal(await second.evaluate("Boolean(document.querySelector('#coop-next-map'))"), false, "only the squad leader picks the next battle");
-    assert.match(await text(second, "#muster-match") ?? "", /Player 1 leads the squad/);
-    const pick = (id, value) => first.evaluate(`(() => { const pick = document.querySelector('#${id}'); pick.value = "${value}";
+    assert.match((await text(first, "#menu .table .human-soldier .player-tag")) ?? "", /Player 2/);
+    assert.equal(
+      await second.evaluate("Boolean(document.querySelector('#coop-next-map'))"),
+      false,
+      "only the squad leader picks the next battle",
+    );
+    assert.match((await text(second, "#muster-match")) ?? "", /Player 1 leads the squad/);
+    const pick = (id, value) =>
+      first.evaluate(`(() => { const pick = document.querySelector('#${id}'); pick.value = "${value}";
       pick.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await pick("coop-next-map", "night-raid");
     // Picking alone moves nobody: the leader presses the button when done.
-    assert.match(await text(first, "#coop-next-go") ?? "", /Move the squad to Ypres at night/);
+    assert.match((await text(first, "#coop-next-go")) ?? "", /Move the squad to Ypres at night/);
     await pick("coop-next-mode", "ctf");
     assert.equal(await first.evaluate("location.search.includes('night-raid')"), false);
     await first.evaluate("document.querySelector('#coop-next-go').click()");
-    await waitFor("both pages moved to Ypres at night, capture the flag, and back in the squad lobby", async () => {
-      const urls = await Promise.all([first.evaluate("location.search"), second.evaluate("location.search")]);
-      const lobbies = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
-      return urls.every(url => url.includes("map=night-raid") && url.includes("mode=ctf")) && lobbies.every(Boolean) &&
-        (await text(second, "#muster-match"))?.includes("Ypres at night") && (await text(second, "#muster-match"))?.includes("Capture the flag") &&
-        await first.evaluate("document.querySelector('#primary:not(:disabled)') !== null") &&
-        await second.evaluate("document.querySelector('#primary:not(:disabled)') !== null");
-    }, briefingLoad * 2);
+    await waitFor(
+      "both pages moved to Ypres at night, capture the flag, and back in the squad lobby",
+      async () => {
+        const urls = await Promise.all([first.evaluate("location.search"), second.evaluate("location.search")]);
+        const lobbies = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
+        return (
+          urls.every((url) => url.includes("map=night-raid") && url.includes("mode=ctf")) &&
+          lobbies.every(Boolean) &&
+          (await text(second, "#muster-match"))?.includes("Ypres at night") &&
+          (await text(second, "#muster-match"))?.includes("Capture the flag") &&
+          (await first.evaluate("document.querySelector('#primary:not(:disabled)') !== null")) &&
+          (await second.evaluate("document.querySelector('#primary:not(:disabled)') !== null"))
+        );
+      },
+      briefingLoad * 2,
+    );
     await ready(first);
     await ready(second);
-    const nextRound = await waitFor("the squad's next round: capture the flag at Ypres at night, same seats", async () => {
-      const views = await Promise.all([state(first), state(second)]);
-      return views.every(view => view?.round === 3 && view.phase === "playing" && view.map === "night-raid" &&
-        view.scoring === "ctf" && view.ctfFlags === 6) && views;
-    }, briefingLoad);
-    assert.deepEqual(nextRound.map(view => view.seat), [0, 1]);
+    const nextRound = await waitFor(
+      "the squad's next round: capture the flag at Ypres at night, same seats",
+      async () => {
+        const views = await Promise.all([state(first), state(second)]);
+        return (
+          views.every(
+            (view) =>
+              view?.round === 3 && view.phase === "playing" && view.map === "night-raid" && view.scoring === "ctf" && view.ctfFlags === 6,
+          ) && views
+        );
+      },
+      briefingLoad,
+    );
+    assert.deepEqual(
+      nextRound.map((view) => view.seat),
+      [0, 1],
+    );
   }
 
   assert.deepEqual(browserErrors, []);
   console.log(`Co-op browser test passed on ${mapId}:`, results[0].cover, "destruction changes on both screens.");
-  console.log(`Co-op browser test passed: invite copying and fallback, joins, movement, voiced salute and answer, reconnect, active and post-round reloads, shared result, ready cancellation, rematch, and pinned voiced regroup markers from both seats${mapId === "fort-vaux" ? ", and third and fourth players joining the running round and one leaving" : ", and the squad moving together to capture the flag at Ypres at night for the next round"}.`);
+  console.log(
+    `Co-op browser test passed: invite copying and fallback, joins, movement, voiced salute and answer, reconnect, active and post-round reloads, shared result, ready cancellation, rematch, and pinned voiced regroup markers from both seats${mapId === "fort-vaux" ? ", and third and fourth players joining the running round and one leaving" : ", and the squad moving together to capture the flag at Ypres at night for the next round"}.`,
+  );
 } catch (error) {
   try {
-    for (const [name, client] of [["host", clients[0]], ["guest", clients[1]]]) if (client) console.error("DIAG", name, JSON.stringify(
-      await client.evaluate(`(() => { const v = window.sectorCoopReview?.(); return { href: location.href,
+    for (const [name, client] of [
+      ["host", clients[0]],
+      ["guest", clients[1]],
+    ])
+      if (client)
+        console.error(
+          "DIAG",
+          name,
+          JSON.stringify(
+            await client.evaluate(`(() => { const v = window.sectorCoopReview?.(); return { href: location.href,
         status: document.querySelector("#coop-status")?.textContent, primary: document.querySelector("#primary")?.outerHTML.slice(0, 160),
         ...(v && { tick: v.tick, phase: v.phase, voices: v.coopVoicesPlayed, salutes: v.salutes,
-        salute: document.querySelector("#coop-salute")?.textContent, ping: document.querySelector("#coop-ping")?.textContent }) }; })()`)));
-  } catch { /* diagnostics only */ }
+        salute: document.querySelector("#coop-salute")?.textContent, ping: document.querySelector("#coop-ping")?.textContent }) }; })()`),
+          ),
+        );
+  } catch {
+    /* diagnostics only */
+  }
   for (const { name, log } of processes) console.error(`${name}:\n${log}`);
   if (browserErrors.length) console.error(browserErrors.join("\n"));
   throw error;
 } finally {
   for (const client of clients) client.close();
-  await Promise.all(processes.map(({ child }) => {
-    if (!child.pid || child.exitCode !== null || child.signalCode) return;
-    const exited = new Promise(resolve => child.once("exit", resolve));
-    try { process.kill(-child.pid, "SIGTERM"); } catch { return; }
-    return Promise.race([exited, delay(3_000, undefined, { ref: false })]);
-  }));
+  await Promise.all(
+    processes.map(({ child }) => {
+      if (!child.pid || child.exitCode !== null || child.signalCode) return;
+      const exited = new Promise((resolve) => child.once("exit", resolve));
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        return;
+      }
+      return Promise.race([exited, delay(3_000, undefined, { ref: false })]);
+    }),
+  );
   await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

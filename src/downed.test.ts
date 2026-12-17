@@ -14,14 +14,15 @@ function game(bots = false, teamSize = 4) {
   for (const p of g.players) p.protectedUntil = 0;
   return g;
 }
-const place = (g: Game, p: Soldier, x: number, z: number) =>
-  Object.assign(p, { x, z, y: groundHeight(x, z, g.map), vx: 0, vz: 0 });
+const place = (g: Game, p: Soldier, x: number, z: number) => Object.assign(p, { x, z, y: groundHeight(x, z, g.map), vx: 0, vz: 0 });
 const hurt = (g: Game, p: Soldier, amount: number, source: number, team: "blue" | "red" | null, details: object) =>
   (g as any).damage(p, amount, source, team, details);
 const rifle = (zone = "chest") => ({ kind: "bullet", weapon: "Rifle", zone });
 
 test("a heavy hit that would just kill leaves the soldier down and bleeding, not dead", () => {
-  const g = game(true), p = g.players[1], shooter = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    p = g.players[1],
+    shooter = g.players.find((q) => q.team === "red")!;
   hurt(g, p, 85, shooter.id, "red", rifle());
   expect(p.hp).toBe(100 - 85);
   hurt(g, p, 85, shooter.id, "red", rifle());
@@ -41,7 +42,9 @@ test("a heavy hit that would just kill leaves the soldier down and bleeding, not
 });
 
 test("head shots, crushing overkill, gas and fire still kill outright, and only one down a life", () => {
-  const g = game(true), [a, b, c, d] = g.players.filter((q) => q.team === "blue"), red = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    [a, b, c, d] = g.players.filter((q) => q.team === "blue"),
+    red = g.players.find((q) => q.team === "red")!;
   hurt(g, a, 150, red.id, "red", rifle("head"));
   expect(a.hp).toBe(0);
   hurt(g, b, downedRules.maxHit + 1, red.id, "red", { kind: "artillery", weapon: "Artillery strike" });
@@ -51,13 +54,16 @@ test("head shots, crushing overkill, gas and fire still kill outright, and only 
   // Downed, bandaged, then hit again: this time it kills.
   hurt(g, d, 100, red.id, "red", { kind: "grenade", weapon: "Grenade" });
   expect(d.downed).toBeTruthy();
-  d.downed = null; d.hp = 30;
+  d.downed = null;
+  d.hp = 30;
   hurt(g, d, 40, red.id, "red", rifle());
   expect(d.hp).toBe(0);
 });
 
 test("unhelped, a downed soldier bleeds out and the soldier who downed them gets the kill", () => {
-  const g = game(true), p = g.players[1], red = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    p = g.players[1],
+    red = g.players.find((q) => q.team === "red")!;
   g.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
   hurt(g, p, 100, red.id, "red", rifle());
   for (let i = 0; i < downedRules.bleedTicks - 1; i++) g.step(idle());
@@ -70,7 +76,9 @@ test("unhelped, a downed soldier bleeds out and the soldier who downed them gets
 });
 
 test("a downed player crawls slowly, fires only the pistol, can't capture, and can give up at once", () => {
-  const g = game(true), p = g.players[0], red = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    p = g.players[0],
+    red = g.players.find((q) => q.team === "red")!;
   g.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
   place(g, p, 0, 0);
   hurt(g, p, 100, red.id, "red", rifle());
@@ -89,7 +97,9 @@ test("a downed player crawls slowly, fires only the pistol, can't capture, and c
 });
 
 test("redeploying while down is giving up, credited to the shooter", () => {
-  const g = game(true), p = g.players[0], red = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    p = g.players[0],
+    red = g.players.find((q) => q.team === "red")!;
   hurt(g, p, 100, red.id, "red", rifle());
   expect(g.redeploy()).toBe(true);
   expect(p.hp).toBe(0);
@@ -97,7 +107,10 @@ test("redeploying while down is giving up, credited to the shooter", () => {
 });
 
 test("a comrade holding Interact drags the casualty while moving and bandages them while still", () => {
-  const g = game(true), rescuer = g.players[0], p = g.players[1], red = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    rescuer = g.players[0],
+    p = g.players[1],
+    red = g.players.find((q) => q.team === "red")!;
   g.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
   place(g, rescuer, 0, 0);
   place(g, p, 1.2, 0);
@@ -124,11 +137,15 @@ test("a comrade holding Interact drags the casualty while moving and bandages th
 });
 
 test("a revive saves the reinforcement a death and respawn would have cost", () => {
-  const g = game(true), rescuer = g.players[0], p = g.players[1], red = g.players.find((q) => q.team === "red")!;
+  const g = game(true),
+    rescuer = g.players[0],
+    p = g.players[1],
+    red = g.players.find((q) => q.team === "red")!;
   g.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
   Object.assign(g.reinforcements, { enabled: true, finalAt: 0 });
   const before = g.reinforcements.remaining.blue;
-  place(g, rescuer, 0, 0); place(g, p, 1, 0);
+  place(g, rescuer, 0, 0);
+  place(g, p, 1, 0);
   hurt(g, p, 100, red.id, "red", rifle());
   for (let i = 0; i < downedRules.bandageTicks; i++) g.step({ ...idle(), interact: true });
   expect(p.hp).toBe(downedRules.reviveHp);
@@ -137,7 +154,8 @@ test("a revive saves the reinforcement a death and respawn would have cost", () 
 });
 
 test("bots leave a downed enemy alone unless he fires", () => {
-  const g = game(true), p = g.players[1];
+  const g = game(true),
+    p = g.players[1];
   hurt(g, p, 100, g.players.find((q) => q.team === "red")!.id, "red", rifle());
   expect(targetable(g, p)).toBe(false);
   p.lastShotAt = g.tick;
@@ -149,14 +167,20 @@ test("bots leave a downed enemy alone unless he fires", () => {
 test("a bot goes to a downed comrade and bandages them, the player included", () => {
   for (const casualty of [1, 0]) {
     const g = game(true);
-    const blue = g.players.filter((q) => q.team === "blue"), red = g.players.filter((q) => q.team === "red");
+    const blue = g.players.filter((q) => q.team === "blue"),
+      red = g.players.filter((q) => q.team === "red");
     // Enemies far off and harmless; the helper only.
-    for (const q of red) { place(g, q, 200, 200); q.protectedUntil = Infinity; }
+    for (const q of red) {
+      place(g, q, 200, 200);
+      q.protectedUntil = Infinity;
+    }
     for (const q of blue) place(g, q, -40, 30);
-    const p = g.players[casualty], helper = blue.find((q) => q.id !== 0 && q.id !== casualty)!;
-    place(g, p, 0, 0); place(g, helper, -10, 3);
+    const p = g.players[casualty],
+      helper = blue.find((q) => q.id !== 0 && q.id !== casualty)!;
+    place(g, p, 0, 0);
+    place(g, helper, -10, 3);
     const others = new Set(blue.filter((q) => q !== helper && q !== p).map((q) => q.id));
-    g.commandOverride = (_, q) => others.has(q.id) || red.includes(q) ? { ...idle(), yaw: q.yaw } : undefined as any;
+    g.commandOverride = (_, q) => (others.has(q.id) || red.includes(q) ? { ...idle(), yaw: q.yaw } : (undefined as any));
     hurt(g, p, 100, red[0].id, "red", rifle());
     let revived = -1;
     for (let i = 0; i < 30 * 20 && revived < 0; i++) {
@@ -171,11 +195,23 @@ test("a bot goes to a downed comrade and bandages them, the player included", ()
 test("in big battles, where bots think every other tick, a helper's held Interact still carries", () => {
   const g = game(true);
   g.botThinkStride = 2;
-  const blue = g.players.filter((q) => q.team === "blue"), red = g.players.filter((q) => q.team === "red");
-  for (const q of red) { place(g, q, 200, 200); q.protectedUntil = Infinity; q.hp = 0; q.respawnAt = Infinity; }
-  for (const q of blue) { place(g, q, -40, 30); q.protectedUntil = Infinity; }
-  const p = g.players[1], helper = blue.find((q) => q.id !== 0 && q.id !== 1)!;
-  place(g, p, 0, 0); place(g, helper, -10, 3); p.protectedUntil = 0;
+  const blue = g.players.filter((q) => q.team === "blue"),
+    red = g.players.filter((q) => q.team === "red");
+  for (const q of red) {
+    place(g, q, 200, 200);
+    q.protectedUntil = Infinity;
+    q.hp = 0;
+    q.respawnAt = Infinity;
+  }
+  for (const q of blue) {
+    place(g, q, -40, 30);
+    q.protectedUntil = Infinity;
+  }
+  const p = g.players[1],
+    helper = blue.find((q) => q.id !== 0 && q.id !== 1)!;
+  place(g, p, 0, 0);
+  place(g, helper, -10, 3);
+  p.protectedUntil = 0;
   hurt(g, p, 100, red[0].id, "red", rifle());
   let revived = false;
   for (let i = 0; i < 30 * 20 && !revived; i++) {
@@ -186,7 +222,8 @@ test("in big battles, where bots think every other tick, a helper's held Interac
 });
 
 test("a light wound can be dressed once a life by holding Interact", () => {
-  const g = game(true), p = g.players[0];
+  const g = game(true),
+    p = g.players[0];
   g.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
   p.hp = 40;
   for (let i = 0; i < downedRules.dressTicks; i++) g.step({ ...idle(), interact: true });
@@ -198,10 +235,13 @@ test("a light wound can be dressed once a life by holding Interact", () => {
 });
 
 test("co-op guests see who is down and who is tending them", () => {
-  const g = game(true), p = g.players[1], r = g.players[0];
+  const g = game(true),
+    p = g.players[1],
+    r = g.players[0];
   hurt(g, p, 100, g.players.find((q) => q.team === "red")!.id, "red", rifle());
   r.tending = { target: 1, since: 0, progress: 30, dragging: false };
-  const seen = decodeSoldier(soldierSnapshot(p, g.tick)), rescuer = decodeSoldier(soldierSnapshot(r, g.tick));
+  const seen = decodeSoldier(soldierSnapshot(p, g.tick)),
+    rescuer = decodeSoldier(soldierSnapshot(r, g.tick));
   expect(seen.downed).toBeTruthy();
   expect(rescuer.tending).toMatchObject({ target: 1, progress: 30 });
 });
@@ -209,13 +249,19 @@ test("co-op guests see who is down and who is tending them", () => {
 test("stretcher bearers fetch a casualty nobody else can reach and bring them in without a death", async () => {
   const { stretcherRules } = await import("./stretcher");
   const g = game(true);
-  const blue = g.players.filter((q) => q.team === "blue"), red = g.players.filter((q) => q.team === "red");
-  for (const q of red) { place(g, q, 200, 200); q.protectedUntil = Infinity; }
+  const blue = g.players.filter((q) => q.team === "blue"),
+    red = g.players.filter((q) => q.team === "red");
+  for (const q of red) {
+    place(g, q, 200, 200);
+    q.protectedUntil = Infinity;
+  }
   const p = blue[1];
   place(g, p, 10, 0);
   // Out of a lone helper's reach, inside the bearers'.
-  place(g, blue[2], 10 - 45, 2); place(g, blue[3], 10 - 47, -2); place(g, blue[0], -60, 30);
-  g.commandOverride = (_, q) => red.includes(q) || q.id === 0 ? { ...idle(), yaw: q.yaw } : undefined as any;
+  place(g, blue[2], 10 - 45, 2);
+  place(g, blue[3], 10 - 47, -2);
+  place(g, blue[0], -60, 30);
+  g.commandOverride = (_, q) => (red.includes(q) || q.id === 0 ? { ...idle(), yaw: q.yaw } : (undefined as any));
   Object.assign(g.reinforcements, { enabled: true, finalAt: 0 });
   const pool = g.reinforcements.remaining.blue;
   hurt(g, p, 100, red[0].id, "red", rifle());
@@ -243,14 +289,24 @@ test("stretcher bearers fetch a casualty nobody else can reach and bring them in
 
 test("a fallen bearer drops the stretcher and the casualty bleeds again", () => {
   const g = game(true);
-  const blue = g.players.filter((q) => q.team === "blue"), red = g.players.filter((q) => q.team === "red");
-  for (const q of red) { place(g, q, 200, 200); q.protectedUntil = Infinity; }
+  const blue = g.players.filter((q) => q.team === "blue"),
+    red = g.players.filter((q) => q.team === "red");
+  for (const q of red) {
+    place(g, q, 200, 200);
+    q.protectedUntil = Infinity;
+  }
   const p = blue[1];
-  place(g, p, 10, 0); place(g, blue[2], 10 - 45, 2); place(g, blue[3], 10 - 47, -2); place(g, blue[0], -60, 30);
-  g.commandOverride = (_, q) => red.includes(q) || q.id === 0 ? { ...idle(), yaw: q.yaw } : undefined as any;
+  place(g, p, 10, 0);
+  place(g, blue[2], 10 - 45, 2);
+  place(g, blue[3], 10 - 47, -2);
+  place(g, blue[0], -60, 30);
+  g.commandOverride = (_, q) => (red.includes(q) || q.id === 0 ? { ...idle(), yaw: q.yaw } : (undefined as any));
   hurt(g, p, 100, red[0].id, "red", rifle());
   let lifted = false;
-  for (let i = 0; i < 30 * 40 && !lifted; i++) { g.step(idle()); lifted = g.stretchers.parties[0]?.liftedAt !== undefined; }
+  for (let i = 0; i < 30 * 40 && !lifted; i++) {
+    g.step(idle());
+    lifted = g.stretchers.parties[0]?.liftedAt !== undefined;
+  }
   expect(lifted).toBe(true);
   const party = g.stretchers.parties[0];
   hurt(g, g.players[party.back], 150, red[0].id, "red", rifle("head"));

@@ -16,7 +16,11 @@ const seeds = seedArgs.length ? seedArgs.map(Number) : [12345, 6842, 91821];
 for (const seed of seeds) {
   const map = ctfMap(maps[name as keyof typeof maps]);
   const teamSize = process.env.TEAM_SIZE ? Number(process.env.TEAM_SIZE) : undefined;
-  const g = new Game(new TestCollision(map), true, Number(process.env.SECONDS ?? 480) * 30, seed, undefined, { map, humanPlayerIds: [], teamSize });
+  const g = new Game(new TestCollision(map), true, Number(process.env.SECONDS ?? 480) * 30, seed, undefined, {
+    map,
+    humanPlayerIds: [],
+    teamSize,
+  });
   const started = Date.now();
   const actions: Record<string, number> = {};
   const captures: { tick: number; team: string; flag: string }[] = [];
@@ -28,5 +32,18 @@ for (const seed of seeds) {
         if (e.action === "capture") captures.push({ tick: e.tick, team: e.team === "blue" ? "red" : "blue", flag: e.flag });
       }
   }
-  console.log(JSON.stringify({ map: name, seed, ticks: g.tick, seconds: (Date.now() - started) / 1000, scores: g.scores, winner: g.winner, overtime: g.ctf!.overtime, takes: g.ctf!.takes, actions, captures }));
+  console.log(
+    JSON.stringify({
+      map: name,
+      seed,
+      ticks: g.tick,
+      seconds: (Date.now() - started) / 1000,
+      scores: g.scores,
+      winner: g.winner,
+      overtime: g.ctf!.overtime,
+      takes: g.ctf!.takes,
+      actions,
+      captures,
+    }),
+  );
 }

@@ -10,8 +10,8 @@ import { resolveTeamSize, rifleHeight } from "./combat-rules";
 import { botCommand } from "./bot-brain";
 import { TestCollision } from "./collision-world";
 
-const match = (map = nightRaidMap) => new Game(new TestCollision(map), true, 3600, 12345, undefined,
-  { map, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
+const match = (map = nightRaidMap) =>
+  new Game(new TestCollision(map), true, 3600, 12345, undefined, { map, teamSize: 6, humanPlayerIds: [], ambientArtillery: false });
 
 it("is Ypres's ground after dark, with a raiding party each side", () => {
   expect(nightRaidMap.id).toBe("night-raid");
@@ -30,7 +30,8 @@ it("is Ypres's ground after dark, with a raiding party each side", () => {
 });
 
 it("has a night look: no sun shadows, a near-black sky, and the eye reaching about the sight distance", () => {
-  const look = mapLooks["night-raid"], day = mapLooks.trenches;
+  const look = mapLooks["night-raid"],
+    day = mapLooks.trenches;
   expect(look.sun.shadowStrength).toBe(0);
   expect(look.sun.intensity).toBeLessThanOrEqual(day.sun.intensity);
   const brightness = (hex: string) => [1, 3, 5].reduce((n, i) => n + parseInt(hex.slice(i, i + 2), 16), 0) / 3;
@@ -98,7 +99,9 @@ it("limits sight to fifteen meters in the dark and restores it in lamplight", ()
 
 // One soldier looks at another across open, level ground with a clear line between them.
 function facing(map: typeof nightRaidMap, distance: number, at = { x: 0, z: 22 }) {
-  const g = match(map), p = g.players[0], enemy = g.players[g.teamSize];
+  const g = match(map),
+    p = g.players[0],
+    enemy = g.players[g.teamSize];
   for (const q of g.players) if (q !== p && q !== enemy) Object.assign(q, { x: q.team === "blue" ? -70 : 70, z: 55, hp: 0 });
   Object.assign(enemy, { x: at.x, z: at.z, y: groundHeight(at.x, at.z, g.map) });
   Object.assign(p, { x: at.x - distance, z: at.z, yaw: Math.PI / 2 });
@@ -121,17 +124,25 @@ it("lets a bot see an unlit enemy only within the sight distance", () => {
 
 it("lets a bot see an enemy standing by a brazier from well beyond the sight distance", () => {
   // Find lamps with a clear line from 22 m away, on either side.
-  const g = match(), p = g.players[0], enemy = g.players[g.teamSize];
+  const g = match(),
+    p = g.players[0],
+    enemy = g.players[g.teamSize];
   for (const q of g.players) if (q !== p && q !== enemy) Object.assign(q, { x: q.team === "blue" ? -70 : 70, z: 55, hp: 0 });
-  const sightings = nightLamps(nightRaidMap).filter((lamp) => lamp.reveals).flatMap((lamp) => [-22, 22].map((offset) => {
-    Object.assign(enemy, { x: lamp.x, z: lamp.z, y: groundHeight(lamp.x, lamp.z, g.map) });
-    Object.assign(p, { x: lamp.x, z: lamp.z + offset, yaw: offset > 0 ? 0 : Math.PI, target: -1 });
-    p.y = groundHeight(p.x, p.z, g.map);
-    p.awareness.nextLook = g.tick;
-    const clear = g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: enemy.x, y: enemy.y + 1.25, z: enemy.z }) > 0.99;
-    botCommand(g, p);
-    return { clear, seen: p.target === enemy.id };
-  })).filter((s) => s.clear);
+  const sightings = nightLamps(nightRaidMap)
+    .filter((lamp) => lamp.reveals)
+    .flatMap((lamp) =>
+      [-22, 22].map((offset) => {
+        Object.assign(enemy, { x: lamp.x, z: lamp.z, y: groundHeight(lamp.x, lamp.z, g.map) });
+        Object.assign(p, { x: lamp.x, z: lamp.z + offset, yaw: offset > 0 ? 0 : Math.PI, target: -1 });
+        p.y = groundHeight(p.x, p.z, g.map);
+        p.awareness.nextLook = g.tick;
+        const clear =
+          g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: enemy.x, y: enemy.y + 1.25, z: enemy.z }) > 0.99;
+        botCommand(g, p);
+        return { clear, seen: p.target === enemy.id };
+      }),
+    )
+    .filter((s) => s.clear);
   expect(sightings.length).toBeGreaterThanOrEqual(3);
   expect(sightings.every((s) => s.seen)).toBe(true);
 });
@@ -157,7 +168,8 @@ it("tapes the lanes each side left through its own wire", () => {
 });
 
 it("shows the ground around a burst for a moment, and only at night", () => {
-  const g = match(), at = { x: 4, y: groundHeight(4, 12, g.map) + 0.1, z: 12 };
+  const g = match(),
+    at = { x: 4, y: groundHeight(4, 12, g.map) + 0.1, z: 12 };
   g.tick = 600;
   expect(lightAt(g, { x: 14, z: 12 })).toBe(0);
   g.explode(at, -1, null, artilleryExplosionProfile);
@@ -187,7 +199,9 @@ it("shows the ground around a burst for a moment, and only at night", () => {
 });
 
 it("gives a bot a glimpse of an enemy by a burst's flash", () => {
-  const g = match(), p = g.players[0], enemy = g.players[g.teamSize];
+  const g = match(),
+    p = g.players[0],
+    enemy = g.players[g.teamSize];
   for (const q of g.players) if (q !== p && q !== enemy) Object.assign(q, { x: q.team === "blue" ? -70 : 70, z: 55, hp: 0 });
   const look = () => {
     Object.assign(enemy, { x: 0, z: 12, y: groundHeight(0, 12, g.map), hp: 100, lastShotAt: -1000 });
@@ -208,7 +222,9 @@ it("gives a bot a glimpse of an enemy by a burst's flash", () => {
 });
 
 it("gives away a soldier who has just fired", () => {
-  const g = match(), p = g.players[0], enemy = g.players[g.teamSize];
+  const g = match(),
+    p = g.players[0],
+    enemy = g.players[g.teamSize];
   for (const q of g.players) if (q !== p && q !== enemy) Object.assign(q, { x: q.team === "blue" ? -70 : 70, z: 55, hp: 0 });
   const look = (distance: number, firedAgo: number) => {
     Object.assign(enemy, { x: 0, z: 12, y: groundHeight(0, 12, g.map), hp: 100, lastShotAt: g.tick - firedAgo });

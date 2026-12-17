@@ -7,16 +7,26 @@ const batch: TallyBatch = { v: tallyVersion, seconds: 60, counts: { ...emptyCoun
 const good = { totals: { ...emptyCounts(), rounds: 9 }, perSecond: emptyCounts(), at: 1 };
 const memory = () => {
   const data = new Map<string, string>();
-  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k), data };
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+    data,
+  };
 };
-const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function client(answer: () => Promise<Response> | Response, timeoutMs = 8_000) {
   const calls: string[] = [];
-  const c = new TallyClient("https://coop.example", (async (_url: unknown, init?: RequestInit) => {
-    calls.push(init?.method ?? "GET");
-    return answer();
-  }) as typeof fetch, new Backoff(), timeoutMs);
+  const c = new TallyClient(
+    "https://coop.example",
+    (async (_url: unknown, init?: RequestInit) => {
+      calls.push(init?.method ?? "GET");
+      return answer();
+    }) as typeof fetch,
+    new Backoff(),
+    timeoutMs,
+  );
   return { c, calls };
 }
 
@@ -29,7 +39,12 @@ describe("War Office out of reach", () => {
     ["answers HTML instead of JSON", () => new Response("<html>captive portal</html>", { status: 200 })],
     ["answers JSON of the wrong shape", () => Response.json({ totals: { rounds: "lots" } })],
     ["answers negative or infinite numbers", () => Response.json({ ...good, totals: { ...good.totals, shells: -5 } })],
-    ["throws while fetching", () => { throw Error("fetch blew up"); }],
+    [
+      "throws while fetching",
+      () => {
+        throw Error("fetch blew up");
+      },
+    ],
   ] as [string, () => Promise<Response> | Response][]) {
     it(`shows nothing and backs off when it ${name}`, async () => {
       const { c, calls } = client(answer);
@@ -44,10 +59,17 @@ describe("War Office out of reach", () => {
 
   it("gives up on a server that never answers", async () => {
     let aborted = false;
-    const c = new TallyClient("https://coop.example", ((_u: unknown, init?: RequestInit) => {
-      init?.signal?.addEventListener("abort", () => { aborted = true; });
-      return new Promise<Response>(() => undefined);
-    }) as typeof fetch, new Backoff(), 30);
+    const c = new TallyClient(
+      "https://coop.example",
+      ((_u: unknown, init?: RequestInit) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return new Promise<Response>(() => undefined);
+      }) as typeof fetch,
+      new Backoff(),
+      30,
+    );
     const started = Date.now();
     await expect(c.totals()).resolves.toBeUndefined();
     expect(Date.now() - started).toBeLessThan(2_000);
@@ -64,20 +86,34 @@ describe("War Office out of reach", () => {
   });
 
   it("backs off on 429 and 5xx, but not on a refused batch", async () => {
-    for (const [status, waits] of [[429, true], [503, true], [422, false], [204, false]] as const) {
+    for (const [status, waits] of [
+      [429, true],
+      [503, true],
+      [422, false],
+      [204, false],
+    ] as const) {
       const { c } = client(() => new Response(null, { status }));
       c.send(batch);
-      await settle(); await settle();
+      await settle();
+      await settle();
       expect(c.backoff.ready(), String(status)).toBe(!waits);
     }
   });
 
   it("survives a fetch that throws synchronously and a missing or broken URL", async () => {
-    const thrower = new TallyClient("https://coop.example", (() => { throw Error("no fetch here"); }) as typeof fetch, new Backoff());
+    const thrower = new TallyClient(
+      "https://coop.example",
+      (() => {
+        throw Error("no fetch here");
+      }) as typeof fetch,
+      new Backoff(),
+    );
     expect(() => thrower.send(batch)).not.toThrow();
     await expect(thrower.totals()).resolves.toBeUndefined();
     for (const base of [undefined, "", "not a url"]) {
-      const c = new TallyClient(base, (() => { throw Error("must not be called"); }) as typeof fetch);
+      const c = new TallyClient(base, (() => {
+        throw Error("must not be called");
+      }) as typeof fetch);
       expect(c.available).toBe(false);
       await expect(c.totals()).resolves.toBeUndefined();
       expect(() => c.send(batch)).not.toThrow();
@@ -87,14 +123,20 @@ describe("War Office out of reach", () => {
   it("recovers once the War Office answers again", async () => {
     let up = false;
     const backoff = new Backoff(undefined, 0);
-    const c = new TallyClient("https://coop.example", (async () => up ? Response.json(good) : new Response("", { status: 502 })) as typeof fetch, backoff);
+    const c = new TallyClient(
+      "https://coop.example",
+      (async () => (up ? Response.json(good) : new Response("", { status: 502 }))) as typeof fetch,
+      backoff,
+    );
     await expect(c.totals()).resolves.toBeUndefined();
     up = true;
     await expect(c.totals()).resolves.toEqual(good);
   });
 
   it("keeps counting the battle when a report can't be sent", () => {
-    const r = new TallyReporter(() => { throw Error("network gone"); }, 0);
+    const r = new TallyReporter(() => {
+      throw Error("network gone");
+    }, 0);
     r.observe([{ type: "fire" }, { type: "death" }]);
     expect(() => r.tick(60_000)).not.toThrow();
     expect(() => r.flush(61_000)).not.toThrow();
@@ -126,8 +168,21 @@ describe("Backoff", () => {
     new Backoff(store).succeed();
     store.setItem("sector-control-war-office-down", "{not json");
     expect(new Backoff(store).ready(0)).toBe(true);
-    const blocked = { getItem: () => { throw Error("SecurityError"); }, setItem: () => { throw Error("SecurityError"); }, removeItem: () => { throw Error("SecurityError"); } };
+    const blocked = {
+      getItem: () => {
+        throw Error("SecurityError");
+      },
+      setItem: () => {
+        throw Error("SecurityError");
+      },
+      removeItem: () => {
+        throw Error("SecurityError");
+      },
+    };
     const b = new Backoff(blocked);
-    expect(() => { b.fail(0); b.succeed(); }).not.toThrow();
+    expect(() => {
+      b.fail(0);
+      b.succeed();
+    }).not.toThrow();
   });
 });

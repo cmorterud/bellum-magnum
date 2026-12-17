@@ -11,18 +11,31 @@ import { springOffensiveMap } from "./spring-offensive-map";
 import { createHash } from "node:crypto";
 
 function* counting(log: string[]): Work<number> {
-  for (let i = 0; i < 5; i++) { log.push(`step ${i}`); yield i % 2 ? "odd" : "even"; }
+  for (let i = 0; i < 5; i++) {
+    log.push(`step ${i}`);
+    yield i % 2 ? "odd" : "even";
+  }
   return 42;
 }
-const digest = (...parts: Uint8Array[]) => { const h = createHash("sha256"); for (const p of parts) h.update(p); return h.digest("hex"); };
+const digest = (...parts: Uint8Array[]) => {
+  const h = createHash("sha256");
+  for (const p of parts) h.update(p);
+  return h.digest("hex");
+};
 
 describe("sliced work", () => {
   it("runs a job straight through or in slices with the same result", async () => {
-    const straight: string[] = [], sliced: string[] = [];
+    const straight: string[] = [],
+      sliced: string[] = [];
     expect(finish(counting(straight))).toBe(42);
-    let clock = 0, pauses = 0;
+    let clock = 0,
+      pauses = 0;
     const result = await runSliced(counting(sliced), {
-      budgetMs: 2, now: () => clock++, pause: async () => { pauses++; },
+      budgetMs: 2,
+      now: () => clock++,
+      pause: async () => {
+        pauses++;
+      },
     });
     expect(result).toBe(42);
     expect(sliced).toEqual(straight);
@@ -30,21 +43,34 @@ describe("sliced work", () => {
     expect(pauses).toBeGreaterThanOrEqual(2);
   });
   it("reports stages and slow steps", async () => {
-    const stages: (string | undefined)[] = [], slow: string[] = [];
+    const stages: (string | undefined)[] = [],
+      slow: string[] = [];
     let clock = 0;
     await runSliced(counting([]), {
-      budgetMs: 1000, now: () => (clock += 10), pause: async () => {},
-      onSlice: (stage) => stages.push(stage), onSlowStep: (stage) => slow.push(stage ?? ""), slowMs: 5,
+      budgetMs: 1000,
+      now: () => (clock += 10),
+      pause: async () => {},
+      onSlice: (stage) => stages.push(stage),
+      onSlowStep: (stage) => slow.push(stage ?? ""),
+      slowMs: 5,
     });
     expect(stages.at(-1)).toBe("even");
     expect(slow).toContain("odd");
   });
   it("stops between steps once cancelled and closes the job", async () => {
     const log: string[] = [];
-    let stop = false, closed = false;
+    let stop = false,
+      closed = false;
     function* job(): Work {
-      try { for (let i = 0; i < 10; i++) { log.push(String(i)); if (i === 2) stop = true; yield; } }
-      finally { closed = true; }
+      try {
+        for (let i = 0; i < 10; i++) {
+          log.push(String(i));
+          if (i === 2) stop = true;
+          yield;
+        }
+      } finally {
+        closed = true;
+      }
     }
     await expect(runSliced(job(), { budgetMs: 0, pause: async () => {}, cancelled: () => stop })).rejects.toBeInstanceOf(WorkCancelled);
     expect(log).toEqual(["0", "1", "2"]);
@@ -53,10 +79,15 @@ describe("sliced work", () => {
   it("hands the thread back between slices", async () => {
     vi.useRealTimers();
     let timerRan = false;
-    setTimeout(() => { timerRan = true; });
+    setTimeout(() => {
+      timerRan = true;
+    });
     // Long enough for a busy CI runner, which can hold a 0 ms timer back for
     // tens of milliseconds, to reach its timer phase between slices.
-    function* long(): Work { const end = performance.now() + 250; while (performance.now() < end && !timerRan) yield; }
+    function* long(): Work {
+      const end = performance.now() + 250;
+      while (performance.now() < end && !timerRan) yield;
+    }
     await runSliced(long(), { budgetMs: 4 });
     expect(timerRan).toBe(true);
   });
@@ -89,7 +120,8 @@ describe("baked textures as jobs", () => {
     expect(digest(earth.diffuse, earth.normal, earth.gloss)).toBe(recorded.earth);
     const chalk = earthPixels(64, true);
     expect(digest(chalk.diffuse, chalk.normal, chalk.gloss)).toBe(recorded.chalk);
-    const look = lookFor(trenchMap), sun: [number, number, number] = [0.3, 0.8, 0.5];
+    const look = lookFor(trenchMap),
+      sun: [number, number, number] = [0.3, 0.8, 0.5];
     expect(digest(...skyCubemapFaces(look, sun, 16, 0.6))).toBe(recorded.sky);
     expect(digest(...(await runSliced(skyCubemapFacesWork(look, sun, 16, 0.6), { budgetMs: 0 })))).toBe(recorded.sky);
   });
@@ -99,7 +131,12 @@ describe("work that waits on a worker", () => {
   it("runSliced waits for a yielded promise; finish runs past it", async () => {
     let arrived = false;
     const job = function* (): Work<boolean> {
-      yield new Promise<void>((done) => setTimeout(() => { arrived = true; done(); }, 20));
+      yield new Promise<void>((done) =>
+        setTimeout(() => {
+          arrived = true;
+          done();
+        }, 20),
+      );
       return arrived;
     };
     expect(await runSliced(job())).toBe(true);

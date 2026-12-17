@@ -6,17 +6,22 @@ import type { Difficulty } from "../sim-types";
 // private test room and the pipeline's rooms.
 export const squadRoomPattern = /^sq-[a-km-np-z2-9]{12}$/;
 /** A squad's name as players read it to each other: "sq-abcdefghjkmn" is ABCD-EFGH-JKMN. */
-export const squadCode = (room: string) => squadRoomPattern.test(room) ? room.slice(3).toUpperCase().match(/.{4}/g)!.join("-") : undefined;
+export const squadCode = (room: string) =>
+  squadRoomPattern.test(room) ? room.slice(3).toUpperCase().match(/.{4}/g)!.join("-") : undefined;
 // The bot difficulties (src/sim-types.ts difficulties), listed here so this file stays light.
 const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
 export const difficultyNames: Record<Difficulty, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
-export const difficultyHints: Record<Difficulty, string> = { recruit: "slower, looser, fewer grenades", regular: "", veteran: "quicker, sharper, more grenades" };
+export const difficultyHints: Record<Difficulty, string> = {
+  recruit: "slower, looser, fewer grenades",
+  regular: "",
+  veteran: "quicker, sharper, more grenades",
+};
 const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 
 export const isSquadRoom = (room: string) => squadRoomPattern.test(room);
 
 /** A new squad's room name; `random` fills bytes (crypto.getRandomValues in browsers). */
-export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = bytes => crypto.getRandomValues(bytes)): string {
+export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = (bytes) => crypto.getRandomValues(bytes)): string {
   const bytes = random(new Uint8Array(12));
   let name = "sq-";
   for (const byte of bytes) name += alphabet[byte % alphabet.length];
@@ -26,8 +31,23 @@ export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = bytes =
 /** The landing page's link that raises a squad on this battlefield and side. */
 // mode: "domination" or "ctf"; the battlefield's own mode leaves it out.
 // join: the page goes straight into the squad once its battlefield is built.
-export function squadLink(path: string, room: string, map: string, side: string, difficulty?: Difficulty, mode?: string, join = false): string {
-  const query = new URLSearchParams({ coop: room, map, side, ...(difficulty ? { difficulty } : {}), ...(mode && mode !== "map" ? { mode } : {}), ...(join ? { join: "1" } : {}) });
+export function squadLink(
+  path: string,
+  room: string,
+  map: string,
+  side: string,
+  difficulty?: Difficulty,
+  mode?: string,
+  join = false,
+): string {
+  const query = new URLSearchParams({
+    coop: room,
+    map,
+    side,
+    ...(difficulty ? { difficulty } : {}),
+    ...(mode && mode !== "map" ? { mode } : {}),
+    ...(join ? { join: "1" } : {}),
+  });
   return `${path}?${query}`;
 }
 
@@ -47,26 +67,48 @@ const phases: readonly SquadPhase[] = ["waiting", "playing", "ended"];
 /** Squads worth showing, best first: free seats, then waiting to start, then the fullest. */
 export function openSquads(squads: readonly (SquadListing & { updated: number })[], seats: number, now: number): SquadListing[] {
   return squads
-    .filter(s => now - s.updated < squadListingMs && s.players > 0 && s.players < seats)
+    .filter((s) => now - s.updated < squadListingMs && s.players > 0 && s.players < seats)
     .sort((a, b) => Number(b.phase === "waiting") - Number(a.phase === "waiting") || b.players - a.players || b.updated - a.updated)
     .slice(0, squadListSize)
-    .map(({ room, map, side, players, phase, difficulty }) => ({ room, map, side, players, phase, ...(difficulties.includes(difficulty as Difficulty) ? { difficulty } : {}) }));
+    .map(({ room, map, side, players, phase, difficulty }) => ({
+      room,
+      map,
+      side,
+      players,
+      phase,
+      ...(difficulties.includes(difficulty as Difficulty) ? { difficulty } : {}),
+    }));
 }
 
 /** A checked listing, or undefined: the room and the browser both read through this. */
 export function readListing(value: unknown): SquadListing | undefined {
   if (!value || typeof value !== "object") return;
   const v = value as Record<string, unknown>;
-  if (typeof v.room !== "string" || !isSquadRoom(v.room) || typeof v.map !== "string" || !/^[a-z-]{1,32}$/.test(v.map) ||
-      (v.side !== "blue" && v.side !== "red") || !Number.isInteger(v.players) || (v.players as number) < 1 || (v.players as number) > 8 ||
-      !phases.includes(v.phase as SquadPhase)) return;
-  return { room: v.room, map: v.map, side: v.side, players: v.players as number, phase: v.phase as SquadPhase,
-    ...(difficulties.includes(v.difficulty as Difficulty) ? { difficulty: v.difficulty as Difficulty } : {}) };
+  if (
+    typeof v.room !== "string" ||
+    !isSquadRoom(v.room) ||
+    typeof v.map !== "string" ||
+    !/^[a-z-]{1,32}$/.test(v.map) ||
+    (v.side !== "blue" && v.side !== "red") ||
+    !Number.isInteger(v.players) ||
+    (v.players as number) < 1 ||
+    (v.players as number) > 8 ||
+    !phases.includes(v.phase as SquadPhase)
+  )
+    return;
+  return {
+    room: v.room,
+    map: v.map,
+    side: v.side,
+    players: v.players as number,
+    phase: v.phase as SquadPhase,
+    ...(difficulties.includes(v.difficulty as Difficulty) ? { difficulty: v.difficulty as Difficulty } : {}),
+  };
 }
 
 export function readSquadList(value: unknown): SquadList {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  const squads = Array.isArray(v.squads) ? v.squads.flatMap(s => readListing(s) ?? []).slice(0, squadListSize) : [];
+  const squads = Array.isArray(v.squads) ? v.squads.flatMap((s) => readListing(s) ?? []).slice(0, squadListSize) : [];
   return { squads, at: typeof v.at === "number" ? v.at : 0 };
 }
 

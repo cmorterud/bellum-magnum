@@ -8,14 +8,11 @@ import { idle } from "./command";
 import { industrialMap } from "./map";
 import { freshAwareness } from "./awareness";
 function scene(settings = {}) {
-  const g = new Game(
-    { ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) },
-    true,
-    5000,
-    12345,
-    settings,
-    { map: { ...industrialMap, boxes: [] }, teamSize: 1, assaults: false },
-  );
+  const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 5000, 12345, settings, {
+    map: { ...industrialMap, boxes: [] },
+    teamSize: 1,
+    assaults: false,
+  });
   const [target, p] = g.players;
   Object.assign(target, {
     x: 0,
@@ -120,8 +117,7 @@ it("uses irregular single trigger pulls, longer regrouping pauses, and never bea
   const shots: number[] = [];
   for (let i = 0; i < 450; i++) {
     g.step(idle());
-    if (g.events.some((e) => e.type === "fire" && e.actor === p.id))
-      shots.push(g.tick);
+    if (g.events.some((e) => e.type === "fire" && e.actor === p.id)) shots.push(g.tick);
   }
   const gaps = shots.slice(1).map((n, i) => n - shots[i]);
   expect(shots.length).toBeGreaterThan(6);
@@ -156,9 +152,7 @@ it("still hits real soldiers but fires and hits less consistently than the perfe
     soft = run({});
   expect(soft.hits, JSON.stringify({ perfect, soft })).toBeGreaterThan(0);
   expect(soft.shots).toBeLessThan(perfect.shots);
-  expect(soft.hits / soft.shots).toBeLessThan(
-    (perfect.hits / perfect.shots) * 0.6,
-  );
+  expect(soft.hits / soft.shots).toBeLessThan((perfect.hits / perfect.shots) * 0.6);
   expect(soft.shots - soft.hits).toBeGreaterThan(soft.hits);
 });
 it("serializes isolated perception and resets recognition and firing plans on respawn", () => {
@@ -178,14 +172,7 @@ it("reduces actual long-range head-hit accuracy as well as volume, while preserv
     let shots = 0,
       hits = 0;
     for (let id = 1; id <= 8; id++) {
-      const g = new Game(
-        new TestCollision(trenchMap),
-        true,
-        900,
-        12345,
-        settings,
-        { map: trenchMap, teamSize: 1, assaults: false },
-      );
+      const g = new Game(new TestCollision(trenchMap), true, 900, 12345, settings, { map: trenchMap, teamSize: 1, assaults: false });
       g.artillery.enabled = false;
       const [q, p] = g.players;
       Object.assign(q, {
@@ -229,9 +216,7 @@ it("reduces actual long-range head-hit accuracy as well as volume, while preserv
     distractionMaxTicks: 36,
   });
   const current = measure({});
-  expect(current.hits, JSON.stringify({ priorAim, current })).toBeGreaterThan(
-    0,
-  );
+  expect(current.hits, JSON.stringify({ priorAim, current })).toBeGreaterThan(0);
   expect(current.hits).toBeLessThan(priorAim.hits);
   expect(current.rate).toBeLessThan(priorAim.rate * 0.8);
 }, 30000);

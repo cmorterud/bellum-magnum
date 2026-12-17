@@ -14,7 +14,10 @@ import { battleModes } from "./battlefields";
 import { applyModePatch } from "./map-layout-patch";
 
 const armed: MapDefinition = {
-  ...industrialMap, id: "trenches", boxes: [], artillery: false,
+  ...industrialMap,
+  id: "trenches",
+  boxes: [],
+  artillery: false,
   weaponPickups: [{ id: "hide", team: "blue", kind: "scoped", yaw: 0, x: 0, z: 0 }],
   nests: [{ id: "nest", x: 10, z: 10, yaw: 0 }],
 };
@@ -52,7 +55,7 @@ test("either side mans the nest, it turns all the way round, and it is set up ag
   const { g, enemy } = field();
   const gun = g.emplacements.get(nestOwner(0))!;
   expect(isNest(gun)).toBe(true);
-  g.commandOverride = (_, q) => q === enemy ? { ...idle(), interact: true, yaw: Math.PI * 0.9 } : idle();
+  g.commandOverride = (_, q) => (q === enemy ? { ...idle(), interact: true, yaw: Math.PI * 0.9 } : idle());
   Object.assign(enemy, { ...gun.seat, protectedUntil: 0 });
   g.step(idle());
   expect(mountedGun(g, enemy)).toBe(gun);
@@ -95,7 +98,9 @@ test("Sawmill Valley bots climb to their hide for the scoped rifle and man the m
 
 test("Sawmill Valley bots climb a blockhouse's steps to man a nest put on its roof", () => {
   const b = sawmillPlaces.blockhouse;
-  const patched = applyModePatch(battleModes(sawmillMap, {})[0].map, { nests: { move: { "mill-north": { x: b.x + 1, z: b.z + 1, onTop: true }, "mill-south": { x: -b.x - 1, z: -b.z - 1, onTop: true } } } });
+  const patched = applyModePatch(battleModes(sawmillMap, {})[0].map, {
+    nests: { move: { "mill-north": { x: b.x + 1, z: b.z + 1, onTop: true }, "mill-south": { x: -b.x - 1, z: -b.z - 1, onTop: true } } },
+  });
   const g = new Game(new TestCollision(patched), true, 480 * 30, 1, { difficulty: "regular" }, { map: patched, humanPlayerIds: [] });
   prepareNavigation(g.map);
   const roof = g.emplacements.get(nestOwner(0))!.at.y;

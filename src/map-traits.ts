@@ -51,39 +51,90 @@ export interface MapTraits {
 }
 
 export type Dressing =
-  | "ypres-ground" | "ypres-field" | "verdun-relief" | "verdun-backdrop" | "verdun-trench-signs" | "gallipoli-scrub" | "heat-and-sea"
-  | "village-outdoors" | "railhead-yard" | "training-camp";
+  | "ypres-ground"
+  | "ypres-field"
+  | "verdun-relief"
+  | "verdun-backdrop"
+  | "verdun-trench-signs"
+  | "gallipoli-scrub"
+  | "heat-and-sea"
+  | "village-outdoors"
+  | "railhead-yard"
+  | "training-camp";
 
 const traits: Record<string, MapTraits> = {
-  industrial: { testRange: true, armies: { blue: "trainingBlue", red: "trainingRed" }, mortars: false, landmark: { boxes: "", label: "THE WORKS" } },
+  industrial: {
+    testRange: true,
+    armies: { blue: "trainingBlue", red: "trainingRed" },
+    mortars: false,
+    landmark: { boxes: "", label: "THE WORKS" },
+  },
   training: { practice: true, armies: { blue: "british", red: "german" }, mortars: false, dressing: ["training-camp"] },
   trenches: {
-    armies: { blue: "british", red: "german" }, ground: "mud", brick: true, tanks: true, rain: true, front: true, trenchSpawns: true,
+    armies: { blue: "british", red: "german" },
+    ground: "mud",
+    brick: true,
+    tanks: true,
+    rain: true,
+    front: true,
+    trenchSpawns: true,
     dressing: ["ypres-ground", "ypres-field"],
   },
-  "night-raid": { armies: { blue: "british", red: "german" }, ground: "mud", brick: true, front: true, trenchSpawns: true, dressing: ["ypres-ground"] },
+  "night-raid": {
+    armies: { blue: "british", red: "german" },
+    ground: "mud",
+    brick: true,
+    front: true,
+    trenchSpawns: true,
+    dressing: ["ypres-ground"],
+  },
   "spring-offensive": {
-    armies: { blue: "british", red: "german" }, ground: "chalk", brick: true, tanks: true, front: true, coverPosts: true,
+    armies: { blue: "british", red: "german" },
+    ground: "chalk",
+    brick: true,
+    tanks: true,
+    front: true,
+    coverPosts: true,
     landmark: { boxes: "so-church-tower", label: "THE CHURCH" },
   },
   verdun: {
-    armies: { blue: "french", red: "german" }, phosgene: true, gasPools: true, lightShafts: true, front: true, trenchSpawns: true, coverPosts: true,
+    armies: { blue: "french", red: "german" },
+    phosgene: true,
+    gasPools: true,
+    lightShafts: true,
+    front: true,
+    trenchSpawns: true,
+    coverPosts: true,
     dressing: ["verdun-relief", "verdun-backdrop", "verdun-trench-signs"],
   },
   gallipoli: {
-    armies: { blue: "anzac", red: "ottoman" }, ground: "sand", gully: true, front: true, coverPosts: true,
+    armies: { blue: "anzac", red: "ottoman" },
+    ground: "sand",
+    gully: true,
+    front: true,
+    coverPosts: true,
     dressing: ["gallipoli-scrub", "heat-and-sea"],
   },
   village: {
-    armies: { blue: "british", red: "german" }, front: true, coverPosts: true,
-    landmark: { boxes: "village-church-tower", label: "NIMY CHURCH" }, dressing: ["village-outdoors"],
+    armies: { blue: "british", red: "german" },
+    front: true,
+    coverPosts: true,
+    landmark: { boxes: "village-church-tower", label: "NIMY CHURCH" },
+    dressing: ["village-outdoors"],
   },
   headland: {
-    armies: { blue: "french", red: "german" }, mortars: false, front: true, coverPosts: true,
+    armies: { blue: "french", red: "german" },
+    mortars: false,
+    front: true,
+    coverPosts: true,
     landmark: { boxes: "headland-lighthouse", label: "THE LIGHTHOUSE" },
   },
   sawmill: {
-    armies: { blue: "french", red: "german" }, mortars: false, coverPosts: true, scopedPerches: true, ctfOnly: true,
+    armies: { blue: "french", red: "german" },
+    mortars: false,
+    coverPosts: true,
+    scopedPerches: true,
+    ctfOnly: true,
     landmark: { boxes: "kit-mill-", label: "THE SAWMILL" },
   },
   "fort-vaux": { armies: { blue: "french", red: "german" }, ground: "stone", coverPosts: true },

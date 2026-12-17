@@ -16,17 +16,30 @@ import { dressed } from "./map-traits";
 // already authored follow it down and up (as on Gallipoli's hillside): a
 // trench that crosses the ravine dips with it and stays a trench.
 
-const smooth = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+const smooth = (t: number) => {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+};
 
 // Distance from p to a polyline, and how far along it (0..1) the nearest point lies.
 export function polylineDistance(points: readonly Vec[], p: Vec) {
-  let best = Infinity, at = 0, run = 0, total = 0;
+  let best = Infinity,
+    at = 0,
+    run = 0,
+    total = 0;
   for (let i = 1; i < points.length; i++) total += dist(points[i - 1], points[i]);
   for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+    const a = points[i - 1],
+      b = points[i],
+      dx = b.x - a.x,
+      dz = b.z - a.z,
+      len = Math.hypot(dx, dz);
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (len * len)));
     const d = Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
-    if (d < best) { best = d; at = (run + t * len) / total; }
+    if (d < best) {
+      best = d;
+      at = (run + t * len) / total;
+    }
     run += len;
   }
   return { distance: best, t: at, length: total };
@@ -36,24 +49,76 @@ export const verdunRelief = {
   // Ravin de la Dame: floor half-width, then sides that climb out over `side`
   // metres (steepest about 1 in 3, walkable everywhere).
   ravine: {
-    points: [{ x: 140, z: -50 }, { x: 108, z: -38 }, { x: 74, z: -29 }, { x: 44, z: -26 }, { x: 18, z: -30 }],
-    depth: 2.6, floor: 2.5, side: 11, ends: 14,
+    points: [
+      { x: 140, z: -50 },
+      { x: 108, z: -38 },
+      { x: 74, z: -29 },
+      { x: 44, z: -26 },
+      { x: 18, z: -30 },
+    ],
+    depth: 2.6,
+    floor: 2.5,
+    side: 11,
+    ends: 14,
   },
   // Crest lines and heights; the ground falls away either side over `fall` metres.
   ridges: [
     // Fort Souville's ridge, north to south across the French rear.
-    { name: "Souville", points: [{ x: -130, z: -70 }, { x: -128, z: 0 }, { x: -134, z: 70 }], height: 3.4, fall: 26 },
+    {
+      name: "Souville",
+      points: [
+        { x: -130, z: -70 },
+        { x: -128, z: 0 },
+        { x: -134, z: 70 },
+      ],
+      height: 3.4,
+      fall: 26,
+    },
     // The Fleury ridge, from the French rear out toward Thiaumont.
-    { name: "Fleury", points: [{ x: -96, z: 52 }, { x: -60, z: 30 }, { x: -40, z: 22 }, { x: -28, z: 14 }], height: 2.4, fall: 18, ends: 10 },
+    {
+      name: "Fleury",
+      points: [
+        { x: -96, z: 52 },
+        { x: -60, z: 30 },
+        { x: -40, z: 22 },
+        { x: -28, z: 14 },
+      ],
+      height: 2.4,
+      fall: 18,
+      ends: 10,
+    },
     // The Hardaumont spur the Germans hold opposite it.
-    { name: "Hardaumont", points: [{ x: 116, z: 48 }, { x: 80, z: 36 }, { x: 50, z: 30 }, { x: 36, z: 20 }], height: 2, fall: 16, ends: 10 },
+    {
+      name: "Hardaumont",
+      points: [
+        { x: 116, z: 48 },
+        { x: 80, z: 36 },
+        { x: 50, z: 30 },
+        { x: 36, z: 20 },
+      ],
+      height: 2,
+      fall: 16,
+      ends: 10,
+    },
   ],
   // Ground the woods' rear tracks run along, laid with logs across them.
   corduroy: [
     // From the French rear over the Souville ridge down to the support line.
-    [{ x: -150, z: -16 }, { x: -132, z: -12 }, { x: -116, z: -18 }, { x: -100, z: -10 }, { x: -86, z: -4 }],
+    [
+      { x: -150, z: -16 },
+      { x: -132, z: -12 },
+      { x: -116, z: -18 },
+      { x: -100, z: -10 },
+      { x: -86, z: -4 },
+    ],
     // A German supply track out of Caillette Wood toward the Dame ravine.
-    [{ x: 150, z: 14 }, { x: 132, z: 10 }, { x: 116, z: 14 }, { x: 100, z: 8 }, { x: 86, z: 4 }],
+    [
+      { x: 150, z: 14 },
+      { x: 132, z: 10 },
+      { x: 116, z: 14 },
+      { x: 100, z: 8 },
+      { x: 86, z: 4 },
+    ],
   ] as Vec[][],
   corduroyWidth: 2.6,
 };
@@ -66,7 +131,8 @@ export function verdunHillAt(x: number, z: number, width: number, depth: number)
     const ends = r.ends ? smooth((t * length) / r.ends) * smooth(((1 - t) * length) / r.ends) : 1;
     h = Math.max(h, r.height * ends * (1 - smooth(distance / r.fall)));
   }
-  const v = verdunRelief.ravine, { distance, t, length } = polylineDistance(v.points, { x, z });
+  const v = verdunRelief.ravine,
+    { distance, t, length } = polylineDistance(v.points, { x, z });
   const ends = smooth((t * length) / v.ends) * smooth(((1 - t) * length) / v.ends);
   const cut = v.depth * ends * (1 - smooth((distance - v.floor) / v.side));
   // Nothing at the map's own edge, so the backdrop meets the ground level.
@@ -75,7 +141,10 @@ export function verdunHillAt(x: number, z: number, width: number, depth: number)
 }
 
 export function buildVerdunHill(width: number, depth: number): TerrainElevation {
-  const spacing = 2, columns = width / spacing + 1, rows = depth / spacing + 1, values = new Float32Array(columns * rows);
+  const spacing = 2,
+    columns = width / spacing + 1,
+    rows = depth / spacing + 1,
+    values = new Float32Array(columns * rows);
   for (let row = 0; row < rows; row++)
     for (let col = 0; col < columns; col++)
       values[row * columns + col] = verdunHillAt(-width / 2 + col * spacing, -depth / 2 + row * spacing, width, depth);
@@ -84,28 +153,55 @@ export function buildVerdunHill(width: number, depth: number): TerrainElevation 
 
 // Corduroy road: logs laid side by side across the track, bedded into the
 // mud. Visual only (feet pass over them); one mesh with the duckboards.
-const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+const hash = (n: number) => {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return s - Math.floor(s);
+};
 export function verdunCorduroy(map: MapDefinition): TrackSegment[] {
   if (!dressed(map, "verdun-relief")) return [];
-  const out: TrackSegment[] = [], top = map.terrain?.bankHeight ?? 0, half = verdunRelief.corduroyWidth / 2;
+  const out: TrackSegment[] = [],
+    top = map.terrain?.bankHeight ?? 0,
+    half = verdunRelief.corduroyWidth / 2;
   verdunRelief.corduroy.forEach((route, n) => {
     for (let i = 1; i < route.length; i++) {
-      const a = route[i - 1], b = route[i], length = dist(a, b), steps = Math.max(1, Math.round(length / 2.4));
+      const a = route[i - 1],
+        b = route[i],
+        length = dist(a, b),
+        steps = Math.max(1, Math.round(length / 2.4));
       const yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      const along = { x: Math.sin(yaw), z: Math.cos(yaw) }, across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+      const along = { x: Math.sin(yaw), z: Math.cos(yaw) },
+        across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
       for (let k = 0; k < steps; k++) {
-        const t = (k + 0.5) / steps, c = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, id = n * 1000 + i * 50 + k;
-        if (Object.values(map.spawn).some((s) => dist(s, c) < 6) || map.boxes.some((q) => Math.abs(q.x - c.x) < q.w / 2 + 1.4 && Math.abs(q.z - c.z) < q.d / 2 + 1.4)) continue;
+        const t = (k + 0.5) / steps,
+          c = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t },
+          id = n * 1000 + i * 50 + k;
+        if (
+          Object.values(map.spawn).some((s) => dist(s, c) < 6) ||
+          map.boxes.some((q) => Math.abs(q.x - c.x) < q.w / 2 + 1.4 && Math.abs(q.z - c.z) < q.d / 2 + 1.4)
+        )
+          continue;
         const at = (u: number, v: number) => groundHeight(c.x + across.x * u + along.x * v, c.z + across.z * u + along.z * v, map);
         // Never down into a trench, sap or shelter bay, nor across a tilted bank.
-        if (map.terrain?.rectangles.some((r) => r.h < top && Math.abs(r.x - c.x) < r.w / 2 + 2 && Math.abs(r.z - c.z) < r.d / 2 + 2)) continue;
+        if (map.terrain?.rectangles.some((r) => r.h < top && Math.abs(r.x - c.x) < r.w / 2 + 2 && Math.abs(r.z - c.z) < r.d / 2 + 2))
+          continue;
         if ([-1.2, 1.2].some((v) => Math.abs(at(-half, v) - at(half, v)) > 0.5)) continue;
         const boxes: BackdropBox[] = [];
         for (let s = 0; s < 12; s++) {
           if (hash(id * 7 + s) < 0.07) continue; // a log rotted or burnt out
-          const v = -1.1 + s * 0.2, wear = hash(id * 11 + s) - 0.5, len = verdunRelief.corduroyWidth + wear * 0.5;
+          const v = -1.1 + s * 0.2,
+            wear = hash(id * 11 + s) - 0.5,
+            len = verdunRelief.corduroyWidth + wear * 0.5;
           const y = (at(-len / 2, v) + at(len / 2, v)) / 2;
-          boxes.push({ x: wear * 0.25, y: y - 0.05, z: v, w: len, h: 0.14, d: 0.17, yaw: wear * 0.1, color: s % 4 ? (wear > 0.2 ? "#5d4d39" : "#54452f") : "#463a2a" });
+          boxes.push({
+            x: wear * 0.25,
+            y: y - 0.05,
+            z: v,
+            w: len,
+            h: 0.14,
+            d: 0.17,
+            yaw: wear * 0.1,
+            color: s % 4 ? (wear > 0.2 ? "#5d4d39" : "#54452f") : "#463a2a",
+          });
         }
         out.push({ x: c.x, z: c.z, yaw, boxes });
       }

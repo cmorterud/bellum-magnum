@@ -20,7 +20,7 @@ import { allyMarks, drawAllyDot, fitCanvas } from "./ally-marks";
 // Position and markers follow the HUD's 20 Hz update; the turn itself follows
 // the view every frame (`turn`), so the map never lags the mouse.
 export const minimapRadius = 75;
-export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin">) => map.fort || map.zeppelin ? 36 : minimapRadius;
+export const minimapRadiusFor = (map: Pick<MapDefinition, "fort" | "zeppelin">) => (map.fort || map.zeppelin ? 36 : minimapRadius);
 // How far out (as a share of the radius) a marker on the rim sits.
 const rimShare = 0.86;
 // The ally canvas's side as a share of the frame's: covers the corners at 45°.
@@ -29,9 +29,15 @@ const allyCanvasShare = 1.42;
 // Where a point sits in the minimap's (unturned) frame, in percent, with the
 // player in the middle. A point beyond the rim is pulled in along its bearing.
 export function minimapPoint(centre: Vec, point: Vec, radius = minimapRadius) {
-  let dx = point.x - centre.x, dz = point.z - centre.z;
-  const distance = Math.hypot(dx, dz), rim = radius * rimShare, edge = distance > rim;
-  if (edge) { dx *= rim / distance; dz *= rim / distance; }
+  let dx = point.x - centre.x,
+    dz = point.z - centre.z;
+  const distance = Math.hypot(dx, dz),
+    rim = radius * rimShare,
+    edge = distance > rim;
+  if (edge) {
+    dx *= rim / distance;
+    dz *= rim / distance;
+  }
   return { left: 50 + (dx / (2 * radius)) * 100, top: 50 + (dz / (2 * radius)) * 100, edge };
 }
 
@@ -39,7 +45,11 @@ export class Minimap {
   // A CPU-backed canvas (willReadFrequently): a GPU-accelerated one becomes its
   // own composited layer, turned with the rotor over the 3D view, which costs
   // the game canvas its own display layer on macOS (see .minimap-rotor).
-  private canvas = (() => { const c = document.createElement("canvas"); c.getContext("2d", { willReadFrequently: true }); return c; })();
+  private canvas = (() => {
+    const c = document.createElement("canvas");
+    c.getContext("2d", { willReadFrequently: true });
+    return c;
+  })();
   // The rotor turns with the view around the minimap's middle; the plane is
   // the whole battlefield inside it, slid so the player sits in the middle.
   private rotor = document.createElement("div");
@@ -50,7 +60,13 @@ export class Minimap {
   private loose: HTMLElement[] = [];
   // Friendly soldiers (src/ally-marks.ts): one CPU canvas over the plane,
   // larger than the frame so its corners stay covered at any turn.
-  private allies = (() => { const c = document.createElement("canvas"); c.className = "minimap-allies"; c.setAttribute("aria-hidden", "true"); c.getContext("2d", { willReadFrequently: true }); return c; })();
+  private allies = (() => {
+    const c = document.createElement("canvas");
+    c.className = "minimap-allies";
+    c.setAttribute("aria-hidden", "true");
+    c.getContext("2d", { willReadFrequently: true });
+    return c;
+  })();
   private frameSize = 0;
   private player = document.createElement("i");
   private barrage = document.createElement("i");
@@ -73,7 +89,9 @@ export class Minimap {
     this.north.className = "minimap-north";
     this.north.textContent = "N";
     this.north.title = "North";
-    addEventListener("resize", () => { this.frameSize = 0; });
+    addEventListener("resize", () => {
+      this.frameSize = 0;
+    });
   }
 
   // Turn the map so the way the player looks (yaw 0 = north) points up.
@@ -90,7 +108,8 @@ export class Minimap {
       this.viewer = viewerOf(g);
       this.terrainRevision = -1;
       this.nextDraw = 0;
-      const { width, depth } = playArea(map), radius = this.radius = minimapRadiusFor(map);
+      const { width, depth } = playArea(map),
+        radius = (this.radius = minimapRadiusFor(map));
       this.plane.style.width = `${(width / (2 * radius)) * 100}%`;
       this.plane.style.height = `${(depth / (2 * radius)) * 100}%`;
       const routes = createTacticalRoutes(map, this.viewer);
@@ -145,7 +164,15 @@ export class Minimap {
         position(flag, sector);
         const f = g.ctf?.flags[i];
         // A pickup point shows its team while its flag is on the stand.
-        flag.dataset.state = f ? (f.state === "home" ? hue(g, f.team) : "empty") : sector.contested ? "contested" : sector.owner ? hue(g, sector.owner) : "neutral";
+        flag.dataset.state = f
+          ? f.state === "home"
+            ? hue(g, f.team)
+            : "empty"
+          : sector.contested
+            ? "contested"
+            : sector.owner
+              ? hue(g, sector.owner)
+              : "neutral";
         // Attack and defend: a flag outside the open phase is greyed with a padlock.
         const status = flagStatus(g, i);
         if (flag.dataset.status !== status) {
@@ -159,7 +186,8 @@ export class Minimap {
       if (showFlags) position(drop, g.ctf!.drops[i ? "red" : "blue"]);
     });
     this.loose.forEach((marker, i) => {
-      const f = g.ctf!.flags[i], at = f.state === "carried" || f.state === "dropped" ? flagPosition(g, f) : null;
+      const f = g.ctf!.flags[i],
+        at = f.state === "carried" || f.state === "dropped" ? flagPosition(g, f) : null;
       marker.hidden = !showFlags || !at;
       if (at && showFlags) {
         position(marker, at);
@@ -173,8 +201,10 @@ export class Minimap {
     this.barrage.hidden = !band;
     if (band && g.offensive) {
       const d = attackSign(g.offensive.attacker);
-      const a = band.near * d, b = band.far * d;
-      const left = (Math.min(a, b) / width + 0.5) * 100, right = (Math.max(a, b) / width + 0.5) * 100;
+      const a = band.near * d,
+        b = band.far * d;
+      const left = (Math.min(a, b) / width + 0.5) * 100,
+        right = (Math.max(a, b) / width + 0.5) * 100;
       this.barrage.style.left = `${Math.max(0, left)}%`;
       this.barrage.style.width = `${Math.max(0.8, Math.min(100, right) - Math.max(0, left))}%`;
       this.barrage.classList.toggle("waiting", !band.firing);
@@ -186,15 +216,21 @@ export class Minimap {
     // The frame's size only changes with the window; reading it every HUD
     // update would force a layout, so it is read again only after a resize.
     if (!this.frameSize) this.frameSize = this.frame.clientWidth;
-    const size = this.frameSize * allyCanvasShare, ctx = fitCanvas(this.allies, size, size);
+    const size = this.frameSize * allyCanvasShare,
+      ctx = fitCanvas(this.allies, size, size);
     if (!ctx) return;
-    const scale = this.frameSize / (2 * this.radius), mid = size / 2;
-    const reach = (allyCanvasShare / 2) * 2 * this.radius, rim = this.radius * rimShare;
+    const scale = this.frameSize / (2 * this.radius),
+      mid = size / 2;
+    const reach = (allyCanvasShare / 2) * 2 * this.radius,
+      rim = this.radius * rimShare;
     for (const a of allyMarks(g)) {
-      let dx = a.x - this.centre.x, dz = a.z - this.centre.z;
+      let dx = a.x - this.centre.x,
+        dz = a.z - this.centre.z;
       const distance = Math.hypot(dx, dz);
-      if (a.human && distance > rim) { dx *= rim / distance; dz *= rim / distance; }
-      else if (distance > reach) continue;
+      if (a.human && distance > rim) {
+        dx *= rim / distance;
+        dz *= rim / distance;
+      } else if (distance > reach) continue;
       drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1);
     }
   }

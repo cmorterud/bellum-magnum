@@ -18,14 +18,23 @@ export const blobGrowth = (distance: number, shadowDistance: number) => {
 };
 
 function blobTexture(device: pc.GraphicsDevice) {
-  const size = 32, data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const d = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
-    const a = Math.max(0, 1 - d) ** 1.6;
-    data.set([255, 255, 255, Math.round(a * 255)], (y * size + x) * 4);
-  }
-  const texture = new pc.Texture(device, { name: "contact blob", width: size, height: size, format: pc.PIXELFORMAT_RGBA8, mipmaps: true,
-    addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE });
+  const size = 32,
+    data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      const a = Math.max(0, 1 - d) ** 1.6;
+      data.set([255, 255, 255, Math.round(a * 255)], (y * size + x) * 4);
+    }
+  const texture = new pc.Texture(device, {
+    name: "contact blob",
+    width: size,
+    height: size,
+    format: pc.PIXELFORMAT_RGBA8,
+    mipmaps: true,
+    addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+    addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+  });
   (texture.lock() as Uint8Array).set(data);
   texture.unlock();
   return texture;
@@ -40,7 +49,11 @@ export class ContactBlobs {
   private position = new pc.Vec3();
   private scale = new pc.Vec3();
   count = 0;
-  constructor(app: pc.AppBase, parent: pc.Entity, readonly capacity = 320) {
+  constructor(
+    app: pc.AppBase,
+    parent: pc.Entity,
+    readonly capacity = 320,
+  ) {
     const device = app.graphicsDevice;
     const material = new pc.StandardMaterial();
     material.diffuse = new pc.Color(0, 0, 0);
@@ -55,7 +68,10 @@ export class ContactBlobs {
     material.update();
     const mesh = pc.Mesh.fromGeometry(device, new pc.PlaneGeometry({ halfExtents: new pc.Vec2(0.5, 0.5) }));
     this.data = new Float32Array(capacity * 16);
-    this.buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), capacity, { usage: pc.BUFFER_DYNAMIC, data: this.data });
+    this.buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), capacity, {
+      usage: pc.BUFFER_DYNAMIC,
+      data: this.data,
+    });
     const entity = new pc.Entity("contact blobs");
     parent.addChild(entity);
     this.instance = new pc.MeshInstance(mesh, material, entity);
@@ -72,9 +88,10 @@ export class ContactBlobs {
       if (n >= this.capacity) break;
       const grow = blobGrowth(Math.hypot(c.x - eye.x, c.z - eye.z), shadowDistance);
       if (grow <= 0) continue;
-      const w = c.radius * 2 * grow, l = (c.length ?? c.radius) * 2 * grow;
+      const w = c.radius * 2 * grow,
+        l = (c.length ?? c.radius) * 2 * grow;
       // Game headings face (sin yaw, -cos yaw); a plane runs its length along local z.
-      this.rotation.setFromAxisAngle(pc.Vec3.UP, -c.yaw * 180 / Math.PI);
+      this.rotation.setFromAxisAngle(pc.Vec3.UP, (-c.yaw * 180) / Math.PI);
       this.matrix.setTRS(this.position.set(c.x, c.y + contactBlobRules.lift, c.z), this.rotation, this.scale.set(w, 1, l));
       this.data.set(this.matrix.data, n * 16);
       n++;

@@ -7,8 +7,7 @@ import { TestCollision } from "./collision-world";
 import { idle } from "./command";
 
 function match(humanPlayerIds = [0, 1]) {
-  const game = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds });
+  const game = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds });
   game.commandOverride = () => idle();
   return game;
 }
@@ -16,10 +15,10 @@ function match(humanPlayerIds = [0, 1]) {
 it("drives two of six allied soldiers independently and ignores commands for bots", () => {
   const game = match();
   const [first, second, bot] = game.players;
-  expect(game.players.filter(p => p.team === "blue")).toHaveLength(6);
-  expect(game.players.filter(p => p.team === "red")).toHaveLength(6);
+  expect(game.players.filter((p) => p.team === "blue")).toHaveLength(6);
+  expect(game.players.filter((p) => p.team === "red")).toHaveLength(6);
   expect([first.team, second.team]).toEqual(["blue", "blue"]);
-  expect(game.tactics?.squads.filter(squad => squad.team === "blue").flatMap(squad => squad.members)).toEqual([2, 3, 4, 5]);
+  expect(game.tactics?.squads.filter((squad) => squad.team === "blue").flatMap((squad) => squad.members)).toEqual([2, 3, 4, 5]);
 
   const [firstX, secondX, botX] = [first.x, second.x, bot.x];
   const commands = new Map([
@@ -49,21 +48,30 @@ it("fires both rifles from their own first-person muzzles and credits each hit",
   Object.assign(firstTarget, { x: first.x, z: -2, hp: 1, protectedUntil: 0 });
   Object.assign(secondTarget, { x: second.x, z: -2, hp: 1, protectedUntil: 0 });
   const look = { ...idle(), aim: true, firstPerson: true };
-  const aiming = new Map([[first.id, look], [second.id, look]]);
+  const aiming = new Map([
+    [first.id, look],
+    [second.id, look],
+  ]);
   for (let i = 0; i < 20; i++) game.stepPlayers(aiming);
-  const muzzles = [first, second].map(p => viewMuzzle(p, game.tick + 1));
+  const muzzles = [first, second].map((p) => viewMuzzle(p, game.tick + 1));
   const ammo = [first.ammo, second.ammo];
 
   const fire = { ...look, fire: true };
-  game.stepPlayers(new Map([[first.id, fire], [second.id, fire]]));
-  const shots = game.events.filter(e => e.type === "fire");
-  expect(shots.map(e => e.actor)).toEqual([first.id, second.id]);
-  expect(shots.map(e => e.from)).toEqual(muzzles);
-  expect([first.ammo, second.ammo]).toEqual(ammo.map(count => count - 1));
+  game.stepPlayers(
+    new Map([
+      [first.id, fire],
+      [second.id, fire],
+    ]),
+  );
+  const shots = game.events.filter((e) => e.type === "fire");
+  expect(shots.map((e) => e.actor)).toEqual([first.id, second.id]);
+  expect(shots.map((e) => e.from)).toEqual(muzzles);
+  expect([first.ammo, second.ammo]).toEqual(ammo.map((count) => count - 1));
   game.stepPlayers(aiming);
-  const deaths = game.events.filter(e => e.type === "death");
-  expect(deaths.map(e => [e.actor, e.killer])).toEqual([
-    [firstTarget.id, first.id], [secondTarget.id, second.id],
+  const deaths = game.events.filter((e) => e.type === "death");
+  expect(deaths.map((e) => [e.actor, e.killer])).toEqual([
+    [firstTarget.id, first.id],
+    [secondTarget.id, second.id],
   ]);
 });
 
@@ -72,7 +80,12 @@ it("isolates shared input objects when a rule changes one player's command", () 
   const [first, second] = game.players;
   first.gasMask = { worn: true, since: 0, from: 1 };
   const shared = Object.freeze({ ...idle(), aim: true });
-  game.stepPlayers(new Map([[first.id, shared], [second.id, shared]]));
+  game.stepPlayers(
+    new Map([
+      [first.id, shared],
+      [second.id, shared],
+    ]),
+  );
   expect(first.command.aim).toBe(false);
   expect(second.command.aim).toBe(true);
 });
@@ -98,7 +111,7 @@ it("redeploys each seat with its own kit and spends from the same team pool", ()
   game.stepPlayers(new Map([[second.id, held]]));
   game.stepPlayers(new Map([[second.id, held]]));
   expect(game.events).toContainEqual(expect.objectContaining({ type: "respawn", actor: second.id }));
-  expect(game.events.some(e => e.type === "fire")).toBe(false);
+  expect(game.events.some((e) => e.type === "fire")).toBe(false);
   expect(second.loadout).toBe("marksman");
   expect(first.hp).toBe(0);
   expect(game.reinforcements.remaining.blue).toBe(5);
@@ -118,7 +131,10 @@ it("contests, captures and scores one shared objective with both players present
   Object.assign(second, { x: flag.x + 0.5, z: flag.z });
   const spawn = { x: opponent.x, z: opponent.z };
   Object.assign(opponent, { x: flag.x, z: flag.z + 0.5 });
-  const commands = new Map([[first.id, idle()], [second.id, idle()]]);
+  const commands = new Map([
+    [first.id, idle()],
+    [second.id, idle()],
+  ]);
   game.stepPlayers(commands);
   expect(flag.contested).toBe(true);
   expect(flag.control).toBe(0);

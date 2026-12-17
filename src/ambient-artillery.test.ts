@@ -4,15 +4,8 @@ import { Game } from "./simulation";
 import { TestCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
-import {
-  advanceArtillery,
-  ambientArtilleryRules,
-  artilleryRules,
-} from "./artillery";
-import {
-  ambientArtilleryExplosionProfile,
-  artilleryExplosionProfile,
-} from "./destruction";
+import { advanceArtillery, ambientArtilleryRules, artilleryRules } from "./artillery";
+import { ambientArtilleryExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { industrialMap, dist } from "./map";
 import { trenchMap } from "./trench-map";
 import { Renderer } from "./rendering";
@@ -20,8 +13,7 @@ import { blastLooks } from "./battle-fx";
 import { PlaytestLog } from "./playtest";
 
 const flat = { ...industrialMap, boxes: [], scoring: "eliminations" as const };
-const scene = (map = trenchMap, seed = 12345) =>
-  new Game(new TestCollision(map), false, 5000, seed, undefined, { wounds: false, map });
+const scene = (map = trenchMap, seed = 12345) => new Game(new TestCollision(map), false, 5000, seed, undefined, { wounds: false, map });
 
 it("lands reproducible single stray shells at irregular intervals, independently of combat and team charges", () => {
   function run(seed: number) {
@@ -63,14 +55,9 @@ it("lands reproducible single stray shells at irregular intervals, independently
       expect(e.radius).toBe(18);
       expect(Math.abs(e.at.x)).toBeLessThan(g.map.width / 2 - 7.9);
       expect(Math.abs(e.at.z)).toBeLessThan(g.map.depth / 2 - 7.9);
-      for (const spawn of Object.values(g.map.spawn))
-        expect(dist(e.at, spawn)).toBeGreaterThan(33.9);
+      for (const spawn of Object.values(g.map.spawn)) expect(dist(e.at, spawn)).toBeGreaterThan(33.9);
     }
-    expect(
-      g.map.destruction!.craters.some(
-        (c) => c.shape && c.shape.radiusX > 3 && c.shape.radiusZ > 3,
-      ),
-    ).toBe(true);
+    expect(g.map.destruction!.craters.some((c) => c.shape && c.shape.radiusX > 3 && c.shape.radiusZ > 3)).toBe(true);
     const log = new PlaytestLog();
     log.events.push(...events);
     expect(log.summary().ambientArtilleryImpacts).toBe(8);
@@ -108,39 +95,19 @@ it("damages both teams beyond the guided shell radius without awarding kills or 
   expect(g.players[1].hp).toBe(g.players[0].hp);
   expect(g.players[2].hp).toBe(100);
   for (const player of g.players.slice(0, 2)) player.hp = 1;
-  g.explode(
-    { x: 0, y: 0.05, z: 0 },
-    -1,
-    null,
-    ambientArtilleryExplosionProfile,
-  );
-  expect(
-    g.players
-      .slice(0, 2)
-      .every((p) => p.hp === 0 && p.deaths === 1 && p.kills === 0),
-  ).toBe(true);
+  g.explode({ x: 0, y: 0.05, z: 0 }, -1, null, ambientArtilleryExplosionProfile);
+  expect(g.players.slice(0, 2).every((p) => p.hp === 0 && p.deaths === 1 && p.kills === 0)).toBe(true);
   expect(g.scores).toEqual({ blue: 0, red: 0 });
-  expect(ambientArtilleryExplosionProfile.radius).toBe(
-    artilleryExplosionProfile.radius * 2,
-  );
-  expect(ambientArtilleryExplosionProfile.craterRadius).toBe(
-    artilleryExplosionProfile.craterRadius * 2,
-  );
-  expect(ambientArtilleryExplosionProfile.damage).toBe(
-    artilleryExplosionProfile.damage,
-  );
+  expect(ambientArtilleryExplosionProfile.radius).toBe(artilleryExplosionProfile.radius * 2);
+  expect(ambientArtilleryExplosionProfile.craterRadius).toBe(artilleryExplosionProfile.craterRadius * 2);
+  expect(ambientArtilleryExplosionProfile.damage).toBe(artilleryExplosionProfile.damage);
 });
 
 it("keeps intact trench earth protective against a heavy shell", () => {
   const g = scene(),
     p = g.players[0];
   Object.assign(p, { x: -21, z: -33, y: 0, protectedUntil: 0 });
-  const hits = g.explode(
-    { x: -15, y: 2.45, z: -33 },
-    -1,
-    null,
-    ambientArtilleryExplosionProfile,
-  );
+  const hits = g.explode({ x: -15, y: 2.45, z: -33 }, -1, null, ambientArtilleryExplosionProfile);
   expect(hits).toEqual([]);
   expect(p.hp).toBe(100);
 });
@@ -169,14 +136,7 @@ it("only enables ambient artillery on trench maps, snapshots the schedule and re
   g.step(idle());
   expect(g.artillery.shells).toHaveLength(0);
   expect(scene().artillery.ambient.nextAt).toBe(original);
-  const off = new Game(
-    new TestCollision(trenchMap),
-    false,
-    1000,
-    1,
-    undefined,
-    { wounds: false, map: trenchMap, ambientArtillery: false },
-  );
+  const off = new Game(new TestCollision(trenchMap), false, 1000, 1, undefined, { wounds: false, map: trenchMap, ambientArtillery: false });
   expect(off.artillery.ambient.enabled).toBe(false);
 });
 

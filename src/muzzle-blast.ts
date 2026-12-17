@@ -40,13 +40,39 @@ const profiles: Record<WeaponKind | "emplaced", MuzzleProfile> = {
 
 // A tank's main gun: a big flash, a long jet and a heavy cloud off the barrel.
 export const tankGunMuzzle = "tank gun";
-const tankGun: MuzzleProfile = { flash: 1.5, jet: 1.9, smoke: 16, smokeSize: 3.6, smokeAlpha: 0.9, smokeRise: 2.2, smokeLift: 1.1, flashLife: 0.09, dust: 6, brass: 0, light: 6, lightRange: 16 };
+const tankGun: MuzzleProfile = {
+  flash: 1.5,
+  jet: 1.9,
+  smoke: 16,
+  smokeSize: 3.6,
+  smokeAlpha: 0.9,
+  smokeRise: 2.2,
+  smokeLift: 1.1,
+  flashLife: 0.09,
+  dust: 6,
+  brass: 0,
+  light: 6,
+  lightRange: 16,
+};
 
 // A field gun behind the lines (src/battery-render.ts): seen from a hundred
 // metres and more, so the flash is metres across, the jet long and the cloud
 // of smoke big enough to hang over the battery after the shot.
 export const fieldGunMuzzle = "field gun";
-const fieldGun: MuzzleProfile = { flash: 8, jet: 11, smoke: 14, smokeSize: 9, smokeAlpha: 0.8, smokeRise: 3, smokeLift: 0.6, flashLife: 0.18, dust: 0, brass: 0, light: 9, lightRange: 35 };
+const fieldGun: MuzzleProfile = {
+  flash: 8,
+  jet: 11,
+  smoke: 14,
+  smokeSize: 9,
+  smokeAlpha: 0.8,
+  smokeRise: 3,
+  smokeLift: 0.6,
+  flashLife: 0.18,
+  dust: 0,
+  brass: 0,
+  light: 9,
+  lightRange: 35,
+};
 
 export function muzzleProfile(weapon: WeaponKind | undefined, weaponId: string | undefined, mounted: boolean): MuzzleProfile {
   if (weaponId === tankGunMuzzle) return tankGun;
@@ -56,8 +82,20 @@ export function muzzleProfile(weapon: WeaponKind | undefined, weaponId: string |
   // A revolver keeps its empties in the cylinder; a short carbine barrel
   // burns more powder in the open air.
   if (weaponId === "Webley Mk VI") return { ...base, brass: 0, flash: base.flash * 1.25 };
-  if (weaponId === "Tankgewehr M1918") return { ...base, flash: base.flash * 1.8, jet: base.jet * 2, smoke: 6, smokeSize: base.smokeSize * 1.6, dust: 4, brass: 0.1, light: base.light * 1.5, lightRange: 14 };
-  if (weaponId === "Karabiner 98AZ" || weaponId === "Berthier Mle 1892 M16") return { ...base, flash: base.flash * 1.2, jet: base.jet * 1.15 };
+  if (weaponId === "Tankgewehr M1918")
+    return {
+      ...base,
+      flash: base.flash * 1.8,
+      jet: base.jet * 2,
+      smoke: 6,
+      smokeSize: base.smokeSize * 1.6,
+      dust: 4,
+      brass: 0.1,
+      light: base.light * 1.5,
+      lightRange: 14,
+    };
+  if (weaponId === "Karabiner 98AZ" || weaponId === "Berthier Mle 1892 M16")
+    return { ...base, flash: base.flash * 1.2, jet: base.jet * 1.15 };
   return base;
 }
 
@@ -69,9 +107,23 @@ export function hash(seed: number, salt = 0) {
 
 // The atlas both effect materials use: a 4 × 4 grid.
 export const flashFrames = { blast: [0, 1, 2, 3, 4, 5, 6, 7, 14, 15], jet: [8, 9, 10, 11], glow: 12, spark: 13 };
-export const smokeFrames = { puff: [0, 1, 2, 3, 4, 5], wisp: [6, 7], brass: 8, steam: [9, 10, 11], streak: 12, clod: 13, splash: 14, dense: 15 };
+export const smokeFrames = {
+  puff: [0, 1, 2, 3, 4, 5],
+  wisp: [6, 7],
+  brass: 8,
+  steam: [9, 10, 11],
+  streak: 12,
+  clod: 13,
+  splash: 14,
+  dense: 15,
+};
 
-export interface Petal { angle: number; length: number; width: number; bend: number }
+export interface Petal {
+  angle: number;
+  length: number;
+  width: number;
+  bend: number;
+}
 // One front-flash shape: a handful of ragged tongues at uneven angles around
 // a lumpy core. Between five and nine tongues, their spacing, length, width
 // and curl all drawn separately, so no shape is a regular star.
@@ -81,7 +133,7 @@ export function blastShape(variant: number) {
   let angle = hash(variant, 2) * Math.PI * 2;
   for (let i = 0; i < count; i++) {
     // Uneven gaps: anywhere from a third to nearly twice the even spacing.
-    angle += (Math.PI * 2 / count) * (0.35 + hash(variant, 10 + i) * 1.4);
+    angle += ((Math.PI * 2) / count) * (0.35 + hash(variant, 10 + i) * 1.4);
     const long = hash(variant, 30 + i);
     petals.push({
       angle,
@@ -112,14 +164,50 @@ export function flashLayers(profile: MuzzleProfile, seed: number): FlashLayer[] 
   const pick = (list: number[], salt: number) => list[Math.floor(r(salt) * list.length) % list.length];
   const size = profile.flash * (0.75 + r(1) * 0.5);
   const layers: FlashLayer[] = [
-    { kind: "blast", frame: pick(flashFrames.blast, 2), offset: 0.02, width: size * (0.8 + r(3) * 0.4), height: size * (0.8 + r(4) * 0.4), roll: r(5) * Math.PI * 2, warmth: r(6) * 0.5, intensity: 1.1 + r(7) * 0.4 },
-    { kind: "glow", frame: flashFrames.glow, offset: 0.04, width: size * 1.2, height: size * 1.2, roll: 0, warmth: 0.6, intensity: 0.14 + r(8) * 0.1 },
+    {
+      kind: "blast",
+      frame: pick(flashFrames.blast, 2),
+      offset: 0.02,
+      width: size * (0.8 + r(3) * 0.4),
+      height: size * (0.8 + r(4) * 0.4),
+      roll: r(5) * Math.PI * 2,
+      warmth: r(6) * 0.5,
+      intensity: 1.1 + r(7) * 0.4,
+    },
+    {
+      kind: "glow",
+      frame: flashFrames.glow,
+      offset: 0.04,
+      width: size * 1.2,
+      height: size * 1.2,
+      roll: 0,
+      warmth: 0.6,
+      intensity: 0.14 + r(8) * 0.1,
+    },
   ];
   // A second, smaller tongue of fire on about two shots in three.
   if (r(9) < 0.65)
-    layers.push({ kind: "blast", frame: pick(flashFrames.blast, 10), offset: 0.08 + r(11) * 0.1, width: size * (0.4 + r(12) * 0.35), height: size * (0.35 + r(13) * 0.4), roll: r(14) * Math.PI * 2, warmth: 0.4 + r(15) * 0.5, intensity: 0.7 });
+    layers.push({
+      kind: "blast",
+      frame: pick(flashFrames.blast, 10),
+      offset: 0.08 + r(11) * 0.1,
+      width: size * (0.4 + r(12) * 0.35),
+      height: size * (0.35 + r(13) * 0.4),
+      roll: r(14) * Math.PI * 2,
+      warmth: 0.4 + r(15) * 0.5,
+      intensity: 0.7,
+    });
   if (profile.jet > 0)
-    layers.push({ kind: "jet", frame: pick(flashFrames.jet, 16), offset: 0, width: profile.jet * (0.6 + r(17) * 0.8), height: size * (0.35 + r(18) * 0.25), roll: 0, warmth: r(19) * 0.6, intensity: 0.8 + r(20) * 0.3 });
+    layers.push({
+      kind: "jet",
+      frame: pick(flashFrames.jet, 16),
+      offset: 0,
+      width: profile.jet * (0.6 + r(17) * 0.8),
+      height: size * (0.35 + r(18) * 0.25),
+      roll: 0,
+      warmth: r(19) * 0.6,
+      intensity: 0.8 + r(20) * 0.3,
+    });
   return layers;
 }
 
@@ -147,7 +235,10 @@ export function drawFlashAtlas(ctx: CanvasRenderingContext2D, size: number) {
     ctx.fill();
   };
   flashFrames.blast.forEach((frame, variant) => {
-    const [ox, oy] = origin(frame), cx = ox + cell / 2, cy = oy + cell / 2, R = cell * 0.48;
+    const [ox, oy] = origin(frame),
+      cx = ox + cell / 2,
+      cy = oy + cell / 2,
+      R = cell * 0.48;
     const shape = blastShape(variant + 1);
     ctx.save();
     ctx.beginPath();
@@ -157,12 +248,16 @@ export function drawFlashAtlas(ctx: CanvasRenderingContext2D, size: number) {
       // A tapered tongue, curling to one side, drawn in a few shrinking passes
       // so its root is hot and its tip ragged.
       for (let pass = 0; pass < 3; pass++) {
-        const reach = R * petal.length * (1 - pass * 0.22), half = R * petal.width * (1 - pass * 0.3);
-        const a = petal.angle + petal.bend * 0.15 * pass, bend = petal.bend;
+        const reach = R * petal.length * (1 - pass * 0.22),
+          half = R * petal.width * (1 - pass * 0.3);
+        const a = petal.angle + petal.bend * 0.15 * pass,
+          bend = petal.bend;
         const tip = [cx + Math.cos(a + bend * 0.5) * reach, cy + Math.sin(a + bend * 0.5) * reach];
-        const side = (s: number) => [cx + Math.cos(a + s * Math.PI / 2) * half, cy + Math.sin(a + s * Math.PI / 2) * half];
-        const mid = (s: number) => [cx + Math.cos(a + bend * 0.25) * reach * 0.55 + Math.cos(a + s * Math.PI / 2) * half * 0.6,
-          cy + Math.sin(a + bend * 0.25) * reach * 0.55 + Math.sin(a + s * Math.PI / 2) * half * 0.6];
+        const side = (s: number) => [cx + Math.cos(a + (s * Math.PI) / 2) * half, cy + Math.sin(a + (s * Math.PI) / 2) * half];
+        const mid = (s: number) => [
+          cx + Math.cos(a + bend * 0.25) * reach * 0.55 + Math.cos(a + (s * Math.PI) / 2) * half * 0.6,
+          cy + Math.sin(a + bend * 0.25) * reach * 0.55 + Math.sin(a + (s * Math.PI) / 2) * half * 0.6,
+        ];
         const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, reach);
         const heat = 1 - pass * 0.25;
         g.addColorStop(0, `rgba(255,250,225,${0.75 * heat})`);
@@ -170,7 +265,8 @@ export function drawFlashAtlas(ctx: CanvasRenderingContext2D, size: number) {
         g.addColorStop(0.75, `rgba(240,120,40,${0.3 * heat})`);
         g.addColorStop(1, "rgba(160,50,10,0)");
         ctx.fillStyle = g;
-        const [l, r] = [side(-1), side(1)], [ml, mr] = [mid(-1), mid(1)];
+        const [l, r] = [side(-1), side(1)],
+          [ml, mr] = [mid(-1), mid(1)];
         ctx.beginPath();
         ctx.moveTo(l[0], l[1]);
         ctx.quadraticCurveTo(ml[0], ml[1], tip[0], tip[1]);
@@ -181,19 +277,34 @@ export function drawFlashAtlas(ctx: CanvasRenderingContext2D, size: number) {
     }
     // A lumpy core: overlapping hot blobs rather than one round disc.
     for (let i = 0; i < shape.lumps; i++) {
-      const a = hash(variant, 90 + i) * Math.PI * 2, d = R * shape.core * 0.5 * hash(variant, 110 + i);
-      glowAt(cx + Math.cos(a) * d, cy + Math.sin(a) * d, R * shape.core * (0.6 + hash(variant, 130 + i) * 0.6), "rgba(255,255,240,0.7)", "rgba(255,190,90,0)");
+      const a = hash(variant, 90 + i) * Math.PI * 2,
+        d = R * shape.core * 0.5 * hash(variant, 110 + i);
+      glowAt(
+        cx + Math.cos(a) * d,
+        cy + Math.sin(a) * d,
+        R * shape.core * (0.6 + hash(variant, 130 + i) * 0.6),
+        "rgba(255,255,240,0.7)",
+        "rgba(255,190,90,0)",
+      );
     }
     // Sparks thrown out past the tongues.
     for (let i = 0; i < 6; i++) {
-      const a = hash(variant, 150 + i) * Math.PI * 2, d = R * (0.45 + hash(variant, 170 + i) * 0.5);
-      glowAt(cx + Math.cos(a) * d, cy + Math.sin(a) * d, cell * 0.012 + hash(variant, 190 + i) * cell * 0.012, "rgba(255,230,160,0.9)", "rgba(255,140,40,0)");
+      const a = hash(variant, 150 + i) * Math.PI * 2,
+        d = R * (0.45 + hash(variant, 170 + i) * 0.5);
+      glowAt(
+        cx + Math.cos(a) * d,
+        cy + Math.sin(a) * d,
+        cell * 0.012 + hash(variant, 190 + i) * cell * 0.012,
+        "rgba(255,230,160,0.9)",
+        "rgba(255,140,40,0)",
+      );
     }
     ctx.restore();
   });
   // Side-on jets: the muzzle sits at the left edge (u = 0) and the flame runs right.
   flashFrames.jet.forEach((frame, variant) => {
-    const [ox, oy] = origin(frame), cy = oy + cell / 2;
+    const [ox, oy] = origin(frame),
+      cy = oy + cell / 2;
     ctx.save();
     ctx.beginPath();
     ctx.rect(ox, oy, cell, cell);
@@ -248,22 +359,32 @@ export function drawSmokeAtlas(ctx: CanvasRenderingContext2D, size: number) {
   };
   for (const [variant, frame] of [...smokeFrames.puff, ...smokeFrames.steam].entries())
     clipped(frame, (ox, oy) => {
-      const lumps = 7 + Math.floor(hash(variant, 300) * 5), steam = variant >= smokeFrames.puff.length;
+      const lumps = 7 + Math.floor(hash(variant, 300) * 5),
+        steam = variant >= smokeFrames.puff.length;
       for (let i = 0; i < lumps; i++) {
-        const a = hash(variant, 310 + i) * Math.PI * 2, d = cell * 0.17 * hash(variant, 330 + i);
-        blob(ox + cell / 2 + Math.cos(a) * d, oy + cell / 2 + Math.sin(a) * d, cell * (0.16 + hash(variant, 350 + i) * 0.14), steam ? 0.28 : 0.36);
+        const a = hash(variant, 310 + i) * Math.PI * 2,
+          d = cell * 0.17 * hash(variant, 330 + i);
+        blob(
+          ox + cell / 2 + Math.cos(a) * d,
+          oy + cell / 2 + Math.sin(a) * d,
+          cell * (0.16 + hash(variant, 350 + i) * 0.14),
+          steam ? 0.28 : 0.36,
+        );
       }
     });
   for (const [variant, frame] of smokeFrames.wisp.entries())
     clipped(frame, (ox, oy) => {
       for (let i = 0; i < 9; i++) {
-        const t = i / 8, x = ox + cell / 2 + Math.sin(t * 5 + variant * 2) * cell * 0.12;
+        const t = i / 8,
+          x = ox + cell / 2 + Math.sin(t * 5 + variant * 2) * cell * 0.12;
         blob(x, oy + cell * (0.9 - t * 0.8), cell * (0.07 + t * 0.06), 0.3 * (1 - t * 0.5));
       }
     });
   clipped(smokeFrames.brass, (ox, oy) => {
     // A casing seen side-on: base rim on the left, shoulder and neck to the right.
-    const y = oy + cell / 2, h = cell * 0.36, g = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2);
+    const y = oy + cell / 2,
+      h = cell * 0.36,
+      g = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2);
     g.addColorStop(0, "rgba(255,255,255,1)");
     g.addColorStop(0.35, "rgba(235,235,235,1)");
     g.addColorStop(1, "rgba(150,150,150,1)");
@@ -285,19 +406,23 @@ export function drawSmokeAtlas(ctx: CanvasRenderingContext2D, size: number) {
   clipped(smokeFrames.streak, (ox, oy) => {
     const y = oy + cell / 2;
     for (let i = 0; i < 14; i++) {
-      const t = i / 13, x = ox + cell * (0.06 + t * 0.84);
+      const t = i / 13,
+        x = ox + cell * (0.06 + t * 0.84);
       const wobble = (hash(5, 400 + i) - 0.5) * cell * 0.08 * (1 - t);
       blob(x, y + wobble, cell * (0.05 + t * 0.12) * (0.7 + hash(5, 420 + i) * 0.5), 0.35 + t * 0.55);
     }
   });
   // A clod of earth or a shell body: a hard-edged, irregular lump.
   clipped(smokeFrames.clod, (ox, oy) => {
-    const cx = ox + cell / 2, cy = oy + cell / 2;
+    const cx = ox + cell / 2,
+      cy = oy + cell / 2;
     ctx.fillStyle = "rgba(255,255,255,1)";
     ctx.beginPath();
     for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2, r = cell * (0.28 + hash(6, 440 + i) * 0.16);
-      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); else ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      const a = (i / 9) * Math.PI * 2,
+        r = cell * (0.28 + hash(6, 440 + i) * 0.16);
+      if (i === 0) ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      else ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
     }
     ctx.closePath();
     ctx.fill();
@@ -305,14 +430,16 @@ export function drawSmokeAtlas(ctx: CanvasRenderingContext2D, size: number) {
   // A column of water thrown up by a round: a ragged spout with a crown.
   clipped(smokeFrames.splash, (ox, oy) => {
     for (let i = 0; i < 16; i++) {
-      const t = i / 15, spread = (hash(7, 460 + i) - 0.5) * cell * 0.5 * t;
+      const t = i / 15,
+        spread = (hash(7, 460 + i) - 0.5) * cell * 0.5 * t;
       blob(ox + cell / 2 + spread, oy + cell * (0.92 - t * 0.8), cell * (0.08 + t * 0.07), 0.55 - t * 0.2);
     }
   });
   // A dense, dark-cored billow for the column of a shell burst.
   clipped(smokeFrames.dense, (ox, oy) => {
     for (let i = 0; i < 22; i++) {
-      const a = hash(8, 480 + i) * Math.PI * 2, d = cell * 0.27 * Math.sqrt(hash(8, 500 + i));
+      const a = hash(8, 480 + i) * Math.PI * 2,
+        d = cell * 0.27 * Math.sqrt(hash(8, 500 + i));
       blob(ox + cell / 2 + Math.cos(a) * d, oy + cell / 2 + Math.sin(a) * d * 0.9, cell * (0.07 + hash(8, 520 + i) * 0.12), 0.5);
     }
   });

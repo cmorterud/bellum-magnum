@@ -15,7 +15,8 @@ export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
   const time = (tick + p.id * 7) / 30;
   const index = Math.floor(time);
   const blend = smooth(time - index);
-  const a = sample(index), b = sample(index + 1);
+  const a = sample(index),
+    b = sample(index + 1);
   const spread = baseSpread * (1 + 0.75 * p.aimBloom);
   return {
     yaw: (a.yaw + (b.yaw - a.yaw) * blend) * spread,
@@ -30,8 +31,9 @@ export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
   if (dest && (checked?.revision !== revision || checked.point !== dest)) {
     navigationSteps.set(p, { revision, point: dest });
     if (!navigationStep(p, dest, g.map)) {
-      p.path = []; dest = undefined;
-      p.nextThink = Math.min(p.nextThink, g.tick + 1 + p.id % 5);
+      p.path = [];
+      dest = undefined;
+      p.nextThink = Math.min(p.nextThink, g.tick + 1 + (p.id % 5));
     }
   }
   return dest;

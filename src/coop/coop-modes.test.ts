@@ -13,7 +13,8 @@ it("settles a co-op mode to what the battlefield plays", async () => {
 });
 
 it("reads the mode from a join, the battlefield's own when missing or unknown", () => {
-  const join = (setup: object) => readClientMessage(JSON.stringify({ type: "join", version: 22, mapRevision: "x", kit: "rifleman", setup }));
+  const join = (setup: object) =>
+    readClientMessage(JSON.stringify({ type: "join", version: 22, mapRevision: "x", kit: "rifleman", setup }));
   expect(join({ map: "verdun", mode: "ctf" })).toMatchObject({ setup: { mode: "ctf" } });
   expect(join({ map: "verdun" })).toMatchObject({ setup: { mode: "map" } });
   expect(join({ map: "verdun", mode: "royale" })).toMatchObject({ setup: { mode: "map" } });

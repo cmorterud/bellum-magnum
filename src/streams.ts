@@ -7,9 +7,12 @@ import type { Vec } from "./engine/vec";
 // wade it (src/ground-gait.ts); the renderer draws the surface as a ribbon.
 export const streamRules = {
   // The channel the map cuts: this deep in the middle, flat this far out, easing up to the bank.
-  depth: 0.8, bed: 0.9, bank: 2.6,
+  depth: 0.8,
+  bed: 0.9,
+  bank: 2.6,
   // The water's surface above the bed, and its half width.
-  water: 0.42, half: 1.45,
+  water: 0.42,
+  half: 1.45,
   // Ribbon samples along the line, metres.
   step: 1,
   // Past a map's culvert gap the channel deepens over this many metres.
@@ -17,12 +20,21 @@ export const streamRules = {
 };
 
 function nearest(p: Vec, points: Vec[]) {
-  let best = Infinity, at: Vec = points[0];
+  let best = Infinity,
+    at: Vec = points[0];
   for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i], dx = b.x - a.x, dz = b.z - a.z;
+    const a = points[i - 1],
+      b = points[i],
+      dx = b.x - a.x,
+      dz = b.z - a.z;
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
-    const x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(p.x - x, p.z - z);
-    if (d < best) { best = d; at = { x, z }; }
+    const x = a.x + dx * t,
+      z = a.z + dz * t,
+      d = Math.hypot(p.x - x, p.z - z);
+    if (d < best) {
+      best = d;
+      at = { x, z };
+    }
   }
   return { distance: best, at };
 }
@@ -61,17 +73,29 @@ export function streamChannel(x: number, z: number, streams: NonNullable<MapDefi
  */
 export function streamRibbons(map: MapDefinition) {
   // uvs: u across the stream, v metres along it over 2, for ripples that run downstream.
-  const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const positions: number[] = [],
+    indices: number[] = [],
+    uvs: number[] = [];
   for (const s of map.streams ?? []) {
-    let run = -1, along = 0;
+    let run = -1,
+      along = 0;
     for (let i = 1; i < s.points.length; i++) {
-      const a = s.points[i - 1], b = s.points[i], len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(len / streamRules.step));
-      const ux = (b.x - a.x) / len, uz = (b.z - a.z) / len;
+      const a = s.points[i - 1],
+        b = s.points[i],
+        len = Math.hypot(b.x - a.x, b.z - a.z),
+        n = Math.max(1, Math.ceil(len / streamRules.step));
+      const ux = (b.x - a.x) / len,
+        uz = (b.z - a.z) / len;
       for (let k = i === 1 ? 0 : 1; k <= n; k++) {
-        const x = a.x + (b.x - a.x) * (k / n), z = a.z + (b.z - a.z) * (k / n);
+        const x = a.x + (b.x - a.x) * (k / n),
+          z = a.z + (b.z - a.z) * (k / n);
         if (k > 0) along += len / n;
-        if (s.gap && Math.hypot(x, z) < s.gap + streamRules.culvertFade * 0.6) { run = -1; continue; }
-        const y = groundHeight(x, z, map) + streamRules.water, base = positions.length / 3;
+        if (s.gap && Math.hypot(x, z) < s.gap + streamRules.culvertFade * 0.6) {
+          run = -1;
+          continue;
+        }
+        const y = groundHeight(x, z, map) + streamRules.water,
+          base = positions.length / 3;
         positions.push(x - uz * streamRules.half, y, z + ux * streamRules.half, x + uz * streamRules.half, y, z - ux * streamRules.half);
         uvs.push(0, along / 2, 1, along / 2);
         if (run >= 0) indices.push(run, base, run + 1, run + 1, base, base + 1);

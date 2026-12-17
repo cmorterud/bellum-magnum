@@ -2,7 +2,23 @@ import { battlePerformance } from "./battle-performance";
 import { botWorkRules } from "./bot-scheduler";
 import { runtimeMap, runtimeSource, type DestructionChange } from "./destruction";
 import type { Vec } from "./engine/vec";
-import { blocked, bodyBlocked, canalDepthInto, dist, groundHeight, industrialMap, navigationStep, playArea, supportHeight, swimmingAt, terrainPatchSize, terrainResolution, walkSegment, walkWork, type MapDefinition } from "./map";
+import {
+  blocked,
+  bodyBlocked,
+  canalDepthInto,
+  dist,
+  groundHeight,
+  industrialMap,
+  navigationStep,
+  playArea,
+  supportHeight,
+  swimmingAt,
+  terrainPatchSize,
+  terrainResolution,
+  walkSegment,
+  walkWork,
+  type MapDefinition,
+} from "./map";
 import { NavigationEdges, type NavigationBounds } from "./navigation-edges";
 import { nearestCandidates } from "./navigation-nearest";
 import { searchGraph, searchWork } from "./navigation-search";
@@ -10,42 +26,43 @@ import type { Work } from "./sliced-work";
 import { swimRules } from "./swimming";
 
 // Each map owns a cached height-aware navigation graph.
-export const navigation = new WeakMap<
-  MapDefinition,
-  { nodes: Vec[]; edges: number[][]; revision: number }
->();
+export const navigation = new WeakMap<MapDefinition, { nodes: Vec[]; edges: number[][]; revision: number }>();
 // Reuse unchanged graph-edge walk checks across local explosions. Directed keys
 // preserve the original sample order and exact route tie-breaking.
 export const navigationSegments = new WeakMap<MapDefinition, { revision: number; edges: NavigationEdges }>();
 export function navigationSegmentTouches(a: Vec, b: Vec, bounds: NavigationBounds) {
-  return Math.min(a.x, b.x) - .7 <= bounds.maxX && Math.max(a.x, b.x) + .7 >= bounds.minX &&
-    Math.min(a.z, b.z) - .7 <= bounds.maxZ && Math.max(a.z, b.z) + .7 >= bounds.minZ;
+  return (
+    Math.min(a.x, b.x) - 0.7 <= bounds.maxX &&
+    Math.max(a.x, b.x) + 0.7 >= bounds.minX &&
+    Math.min(a.z, b.z) - 0.7 <= bounds.maxZ &&
+    Math.max(a.z, b.z) + 0.7 >= bounds.minZ
+  );
 }
 // The region whose retained walk checks a change makes stale. By default the
 // 8 m terrain patches it touched (soldiers' paths through them are dropped).
 // With `cells`, only the cut cells and one cell around them: the ground moved
 // nowhere else, and a height between cells is read from its four neighbours.
 export function navigationChangeBounds(map: MapDefinition, change: DestructionChange, cells = false): NavigationBounds | undefined {
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
   const include = (x0: number, x1: number, z0: number, z1: number) => {
     minX = Math.min(minX, x0);
     maxX = Math.max(maxX, x1);
     minZ = Math.min(minZ, z0);
     maxZ = Math.max(maxZ, z1);
   };
-  if (cells) for (const { key } of change.terrain) {
-    const [x, z] = key.split(",").map(Number);
-    include((x - 1) * terrainResolution, (x + 1) * terrainResolution, (z - 1) * terrainResolution, (z + 1) * terrainResolution);
-  }
-  else for (const key of change.patches) {
-    const [x, z] = key.split(",").map(Number);
-    include(
-      x * terrainPatchSize,
-      (x + 1) * terrainPatchSize,
-      z * terrainPatchSize,
-      (z + 1) * terrainPatchSize
-    );
-  }
+  if (cells)
+    for (const { key } of change.terrain) {
+      const [x, z] = key.split(",").map(Number);
+      include((x - 1) * terrainResolution, (x + 1) * terrainResolution, (z - 1) * terrainResolution, (z + 1) * terrainResolution);
+    }
+  else
+    for (const key of change.patches) {
+      const [x, z] = key.split(",").map(Number);
+      include(x * terrainPatchSize, (x + 1) * terrainPatchSize, z * terrainPatchSize, (z + 1) * terrainPatchSize);
+    }
   for (const object of change.objects) {
     const b = map.destruction?.objects[object.id]?.original;
     if (b) include(b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2);
@@ -59,20 +76,36 @@ export function navigationChangeBounds(map: MapDefinition, change: DestructionCh
 // Checks over `bounds` walk again; the rest of `recount` only count as walked
 // (NavigationEdges.invalidate), so graphs publish on the same tick as when
 // all of `recount` was walked again and seeded battles stay the same.
-export function invalidateNavigationSegments(map: MapDefinition, change: DestructionChange, bounds?: NavigationBounds, recount?: NavigationBounds) {
+export function invalidateNavigationSegments(
+  map: MapDefinition,
+  change: DestructionChange,
+  bounds?: NavigationBounds,
+  recount?: NavigationBounds,
+) {
   const memo = navigationSegments.get(map);
   if (!memo) return;
   memo.edges.invalidate(recount && bounds, recount);
   memo.revision = map.destruction?.revision ?? 0;
 }
-export const navigationWork = new WeakMap<MapDefinition, {
-  revision: number;
-  work: Generator<boolean, { nodes: Vec[]; edges: number[][] }>;
-}>();
+export const navigationWork = new WeakMap<
+  MapDefinition,
+  {
+    revision: number;
+    work: Generator<boolean, { nodes: Vec[]; edges: number[][] }>;
+  }
+>();
 export function* navigationRebuild(map: MapDefinition, near: Vec[]): Generator<boolean, { nodes: Vec[]; edges: number[][] }> {
   const { nodes, nodeKeys } = yield* navigationNodeWork(map);
-  const edges = yield* navigationMemo(map).slices(nodes, nodeKeys, map.navSpacing,
-    (a, b) => { battlePerformance.count("navigationChecks"); return navigationStep(a, b, map); }, near);
+  const edges = yield* navigationMemo(map).slices(
+    nodes,
+    nodeKeys,
+    map.navSpacing,
+    (a, b) => {
+      battlePerformance.count("navigationChecks");
+      return navigationStep(a, b, map);
+    },
+    near,
+  );
   return { nodes, edges };
 }
 export const navigationChecksPerTick = 256;
@@ -83,8 +116,14 @@ export const navigationChecksPerTick = 256;
 // frame, so catch-up ticks after a slow frame don't multiply the work.
 // maxSteps also caps the bookkeeping steps (the co-op Worker, whose clock
 // can't serve as a deadline).
-export function advanceNavigation(map: MapDefinition, near: Vec[] = [], budget = navigationChecksPerTick, deadline = Infinity,
-  maxSteps = Infinity, restart = true) {
+export function advanceNavigation(
+  map: MapDefinition,
+  near: Vec[] = [],
+  budget = navigationChecksPerTick,
+  deadline = Infinity,
+  maxSteps = Infinity,
+  restart = true,
+) {
   const revision = map.destruction?.revision ?? 0;
   const cached = navigation.get(map);
   if (cached?.revision === revision || (!cached && !revision)) return;
@@ -106,7 +145,9 @@ export function advanceNavigation(map: MapDefinition, near: Vec[] = [], budget =
       if (result.value) checks++;
       if (deadline !== Infinity && performance.now() >= deadline) return;
     }
-  } finally { battlePerformance.end("navigationSlice", start); }
+  } finally {
+    battlePerformance.end("navigationSlice", start);
+  }
 }
 export function navigationMemo(map: MapDefinition) {
   const revision = map.destruction?.revision ?? 0;
@@ -126,18 +167,27 @@ export function navigationNodes(map: MapDefinition) {
   return result.value;
 }
 export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { nodes: Vec[]; nodeKeys: string[] }> {
-  const step = map.navSpacing, nodes: Vec[] = [], nodeKeys: string[] = [];
+  const step = map.navSpacing,
+    nodes: Vec[] = [],
+    nodeKeys: string[] = [];
   const unique = new Set<string>();
   const candidates: [number, number, number | undefined][] = [];
-  const add = (x: number, z: number, y?: number) => { candidates.push([x, z, y]); };
+  const add = (x: number, z: number, y?: number) => {
+    candidates.push([x, z, y]);
+  };
   const evaluate = (x: number, z: number, y?: number) => {
     // Match soldiers' support footprint on narrow treads. A point sample can
     // leave an otherwise valid stair anchor embedded in the next riser.
-    if (map.buildings) y = supportHeight(x, z, map, (y ?? groundHeight(x, z, map)) + .23, .45);
+    if (map.buildings) y = supportHeight(x, z, map, (y ?? groundHeight(x, z, map)) + 0.23, 0.45);
     // In the sky, a point with no deck under it is open air, not a route.
     if (map.sky && y! < map.sky.fallLimit) return;
     const key = `${x},${z}${y === undefined ? "" : "," + y}`;
-    if (!unique.has(key) && !(map.buildings ? bodyBlocked(x, z, y!, .6, map) || Math.abs(supportHeight(x, z, map, y! + .02, .45) - y!) > .1 : blocked(x, z, 0.7, map))) {
+    if (
+      !unique.has(key) &&
+      !(map.buildings
+        ? bodyBlocked(x, z, y!, 0.6, map) || Math.abs(supportHeight(x, z, map, y! + 0.02, 0.45) - y!) > 0.1
+        : blocked(x, z, 0.7, map))
+    ) {
       unique.add(key);
       nodes.push(y === undefined ? { x, z } : { x, z, y });
       nodeKeys.push(key);
@@ -146,16 +196,13 @@ export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { no
   // The lattice covers the play area only: bots never route through a dead zone.
   const area = playArea(map);
   for (let x = -area.width / 2 + step; x <= area.width / 2 - step; x += step)
-    for (let z = -area.depth / 2 + step; z <= area.depth / 2 - step; z += step)
-      add(x, z);
+    for (let z = -area.depth / 2 + step; z <= area.depth / 2 - step; z += step) add(x, z);
   for (const point of map.navigationPoints ?? []) add(point.x, point.z, point.y);
   for (const b of map.buildings ?? []) for (const post of b.posts) add(post.x, post.z, post.y);
   // Include the actual ends/middle of narrow ramps. A regular lattice alone can
   // strand one mirrored firing step when a node falls exactly on a bank edge.
   for (const r of map.terrain?.ramps ?? []) {
-    for (const x of [r.x - r.w / 2, r.x, r.x + r.w / 2])
-      for (const z of [r.z - r.d / 2 + 0.8, r.z, r.z + r.d / 2 - 0.8])
-        add(x, z);
+    for (const x of [r.x - r.w / 2, r.x, r.x + r.w / 2]) for (const z of [r.z - r.d / 2 + 0.8, r.z, r.z + r.d / 2 - 0.8]) add(x, z);
     // Leave a ramp on its low side before going around its longitudinal end.
     // Tight, offset sections may otherwise have no lattice point on that floor.
     const lowX = r.x - r.direction * (r.w / 2 + 0.4);
@@ -164,23 +211,18 @@ export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { no
   // Authored communication bends can fall between the regular nav lattice.
   for (const line of map.terrain?.trenchLines ?? [])
     line.sections.forEach((s, index) => {
-      for (let z = s.z - s.length / 2 + 0.5; z < s.z + s.length / 2; z += 1)
-        add(s.x, z);
+      for (let z = s.z - s.length / 2 + 0.5; z < s.z + s.length / 2; z += 1) add(s.x, z);
       const next = line.sections[index + 1];
       if (!next) return;
       const end = s.z + s.length / 2;
-      for (let x = Math.min(s.x, next.x); x <= Math.max(s.x, next.x); x += 1)
-        add(x, end);
+      for (let x = Math.min(s.x, next.x); x <= Math.max(s.x, next.x); x += 1) add(x, end);
     });
-  for (const route of [
-    ...(map.terrain?.communicationRoutes ?? []),
-    ...(map.terrain?.branchRoutes ?? []),
-  ])
+  for (const route of [...(map.terrain?.communicationRoutes ?? []), ...(map.terrain?.branchRoutes ?? [])])
     for (let i = 0; i < route.points.length - 1; i++) {
-      const a = route.points[i], b = route.points[i + 1];
+      const a = route.points[i],
+        b = route.points[i + 1];
       const steps = Math.ceil(dist(a, b) / (step / 2));
-      for (let j = 0; j <= steps; j++)
-        add(a.x + ((b.x - a.x) * j) / steps, a.z + ((b.z - a.z) * j) / steps);
+      for (let j = 0; j <= steps; j++) add(a.x + ((b.x - a.x) * j) / steps, a.z + ((b.z - a.z) * j) / steps);
     }
   for (const crater of map.destruction?.craters ?? [])
     for (const [dx, dz] of [
@@ -192,8 +234,7 @@ export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { no
     ])
       add(crater.x + dx * crater.radius, crater.z + dz * crater.radius);
   // Either side of a blast hole through a ground-floor wall (breachVault).
-  for (const h of map.destruction?.breaches ?? [])
-    for (const side of [-1.1, 1.1]) add(h.x + h.nx * side, h.z + h.nz * side);
+  for (const h of map.destruction?.breaches ?? []) for (const side of [-1.1, 1.1]) add(h.x + h.nx * side, h.z + h.nz * side);
   for (let i = 0; i < candidates.length; i++) {
     evaluate(...candidates[i]);
     if (i % 16 === 15) yield false;
@@ -209,7 +250,8 @@ export const pristineNavigation = new WeakMap<MapDefinition, PristineGraph>();
 export function pristineGraph(source: MapDefinition): PristineGraph {
   let pristine = pristineNavigation.get(source);
   if (!pristine) {
-    const map = runtimeMap(source), built = graph(map, false);
+    const map = runtimeMap(source),
+      built = graph(map, false);
     pristine = { nodes: built.nodes, edges: built.edges, checks: navigationMemo(map) };
     pristineNavigation.set(source, pristine);
   }
@@ -231,7 +273,8 @@ export function graph(map: MapDefinition, shared = true): NavigationGraph {
   const start = battlePerformance.begin();
   const { nodes, nodeKeys } = navigationNodes(map);
   const edges = navigationMemo(map).build(nodes, nodeKeys, map.navSpacing, (a, b) => {
-    battlePerformance.count("navigationChecks"); return navigationStep(a, b, map);
+    battlePerformance.count("navigationChecks");
+    return navigationStep(a, b, map);
   });
   const result = { nodes, edges, revision };
   navigation.set(map, result);
@@ -267,13 +310,18 @@ export function prepareNavigation(map: MapDefinition) {
 // the graph behind the briefing. It builds the same graph as pristineGraph,
 // by the same steps in the same order.
 export function* prepareNavigationWork(map: MapDefinition): Work {
-  if (runtimeSource(map)) { graph(map); return; }
+  if (runtimeSource(map)) {
+    graph(map);
+    return;
+  }
   if (pristineNavigation.has(map)) return;
-  const runtime = runtimeMap(map), revision = runtime.destruction?.revision ?? 0;
+  const runtime = runtimeMap(map),
+    revision = runtime.destruction?.revision ?? 0;
   const start = battlePerformance.begin();
   const { nodes, nodeKeys } = yield* navigationNodeWork(runtime);
   const edges = yield* navigationMemo(runtime).slices(nodes, nodeKeys, runtime.navSpacing, (a, b) => {
-    battlePerformance.count("navigationChecks"); return navigationStep(a, b, runtime);
+    battlePerformance.count("navigationChecks");
+    return navigationStep(a, b, runtime);
   });
   navigation.set(runtime, { nodes, edges, revision });
   navigationWork.delete(runtime);
@@ -289,18 +337,36 @@ export const componentCache = new WeakMap<object, Int32Array>();
 // elsewhere keeps it: only answers whose checks the blast's cells touch go.
 export type ClosestFound = { at: Vec; i: number | undefined; revision?: number; minX: number; maxX: number; minZ: number; maxZ: number };
 export const closestMemoSize = 4096;
-export const closestMemo = new WeakMap<object, { revision: number; found: Map<string, ClosestFound>; unfinished?: Map<string, ClosestProgress> }>();
+export const closestMemo = new WeakMap<
+  object,
+  { revision: number; found: Map<string, ClosestFound>; unfinished?: Map<string, ClosestProgress> }
+>();
 // A lookup from a spot no node can be walked to from is the dearest thing a
 // bot does (every candidate from the spot and from sixteen spots round it,
 // some 13,000 ground samples, 2,600 units of work). `limit` ground samples
 // are spent on it in one call; a lookup that needs more hands back its place
 // (`resume`) and the next call carries on from there.
 export type ClosestProgress = { box: ClosestFound; stage: number; index: number };
-export function closestNode(nodes: Vec[], p: Vec, map: MapDefinition, limit = Infinity, resume?: ClosestProgress): ClosestFound | ClosestProgress {
-  const box: ClosestFound = resume?.box ?? { at: { x: p.x, z: p.z, ...(p.y === undefined ? {} : { y: p.y }) }, i: undefined, minX: p.x - .4, maxX: p.x + .4, minZ: p.z - .4, maxZ: p.z + .4 };
+export function closestNode(
+  nodes: Vec[],
+  p: Vec,
+  map: MapDefinition,
+  limit = Infinity,
+  resume?: ClosestProgress,
+): ClosestFound | ClosestProgress {
+  const box: ClosestFound = resume?.box ?? {
+    at: { x: p.x, z: p.z, ...(p.y === undefined ? {} : { y: p.y }) },
+    i: undefined,
+    minX: p.x - 0.4,
+    maxX: p.x + 0.4,
+    minZ: p.z - 0.4,
+    maxZ: p.z + 0.4,
+  };
   const walk = (from: Vec, node: Vec) => {
-    box.minX = Math.min(box.minX, node.x); box.maxX = Math.max(box.maxX, node.x);
-    box.minZ = Math.min(box.minZ, node.z); box.maxZ = Math.max(box.maxZ, node.z);
+    box.minX = Math.min(box.minX, node.x);
+    box.maxX = Math.max(box.maxX, node.x);
+    box.minZ = Math.min(box.minZ, node.z);
+    box.maxZ = Math.max(box.maxZ, node.z);
     return walkSegment(from, node, map);
   };
   const candidates = nearestCandidates(nodes, p);
@@ -312,11 +378,15 @@ export function closestNode(nodes: Vec[], p: Vec, map: MapDefinition, limit = In
   // first node. The airship's narrow stairs and catwalks need it, and so
   // does a soldier pressed against the corner of a prop on open ground.
   for (let stage = resume?.stage ?? 0, index = resume?.index ?? 0; stage <= 16; stage++, index = 0) {
-    const k = (stage - 1) % 8, reach = stage <= 8 ? 0.2 : 0.4;
-    const from = stage === 0 ? p : { ...p, x: p.x + Math.cos(k * Math.PI / 4) * reach, z: p.z + Math.sin(k * Math.PI / 4) * reach };
+    const k = (stage - 1) % 8,
+      reach = stage <= 8 ? 0.2 : 0.4;
+    const from = stage === 0 ? p : { ...p, x: p.x + Math.cos((k * Math.PI) / 4) * reach, z: p.z + Math.sin((k * Math.PI) / 4) * reach };
     for (; index < candidates.length; index++) {
       if (walkWork.samples - began >= limit) return { box, stage, index };
-      if (walk(from, nodes[candidates[index].i])) { box.i = candidates[index].i; return box; }
+      if (walk(from, nodes[candidates[index].i])) {
+        box.i = candidates[index].i;
+        return box;
+      }
     }
   }
   return box;
@@ -324,9 +394,11 @@ export function closestNode(nodes: Vec[], p: Vec, map: MapDefinition, limit = In
 // Every nearest node remembered for the map's graph, against a fresh search
 // now. Tests check none went stale through a barrage.
 export function staleClosestAnswers(map: MapDefinition) {
-  const available = navigation.get(map), memo = available && closestMemo.get(available);
+  const available = navigation.get(map),
+    memo = available && closestMemo.get(available);
   const stale: { key: string; kept?: number; now?: number }[] = [];
-  let checked = 0, carried = 0;
+  let checked = 0,
+    carried = 0;
   if (memo && memo.revision === (map.destruction?.revision ?? 0))
     for (const [key, f] of memo.found) {
       if (f.revision !== memo.revision) carried++;
@@ -340,21 +412,36 @@ export function carryClosestMemo(map: MapDefinition, graph: object | undefined, 
   const memo = graph && closestMemo.get(graph);
   if (!memo || memo.revision !== revision - 1) return;
   memo.revision = revision;
-  if (!bounds) { memo.found.clear(); return; }
+  if (!bounds) {
+    memo.found.clear();
+    return;
+  }
   for (const [key, f] of memo.found)
-    if (f.minX - .7 <= bounds.maxX && f.maxX + .7 >= bounds.minX && f.minZ - .7 <= bounds.maxZ && f.maxZ + .7 >= bounds.minZ) memo.found.delete(key);
+    if (f.minX - 0.7 <= bounds.maxX && f.maxX + 0.7 >= bounds.minX && f.minZ - 0.7 <= bounds.maxZ && f.maxZ + 0.7 >= bounds.minZ)
+      memo.found.delete(key);
 }
 export function navigationComponents(graph: { nodes: Vec[]; edges: number[][] }) {
   let component = componentCache.get(graph);
   if (component) return component;
-  const n = graph.nodes.length, links: number[][] = Array.from({ length: n }, () => []);
-  graph.edges.forEach((out, u) => { for (const v of out) { links[u].push(v); links[v]?.push(u); } });
+  const n = graph.nodes.length,
+    links: number[][] = Array.from({ length: n }, () => []);
+  graph.edges.forEach((out, u) => {
+    for (const v of out) {
+      links[u].push(v);
+      links[v]?.push(u);
+    }
+  });
   component = new Int32Array(n).fill(-1);
   for (let i = 0, id = 0; i < n; i++) {
     if (component[i] >= 0) continue;
     const stack = [i];
     component[i] = id;
-    while (stack.length) for (const v of links[stack.pop()!]) if (component[v] < 0) { component[v] = id; stack.push(v); }
+    while (stack.length)
+      for (const v of links[stack.pop()!])
+        if (component[v] < 0) {
+          component[v] = id;
+          stack.push(v);
+        }
     id++;
   }
   componentCache.set(graph, component);
@@ -367,7 +454,7 @@ export function rememberedClosest(available: NavigationGraph, map: MapDefinition
   const nodes = available.nodes;
   let memo = closestMemo.get(available);
   const revision = map.destruction?.revision ?? 0;
-  if (!memo || memo.revision !== revision) closestMemo.set(available, memo = { revision, found: new Map() });
+  if (!memo || memo.revision !== revision) closestMemo.set(available, (memo = { revision, found: new Map() }));
   const key = p.x.toFixed(2) + "," + p.z.toFixed(2) + "," + (p.y === undefined ? "" : p.y.toFixed(2));
   const answers = memo.found;
   const known = answers.get(key);
@@ -375,10 +462,17 @@ export function rememberedClosest(available: NavigationGraph, map: MapDefinition
   // asks about the same spot every few ticks, and that answer is the dearest
   // (some 13,000 ground samples). Clearing everything at a size cap, with
   // a hundred soldiers' positions pouring in, lost it every few seconds.
-  if (known) { answers.delete(key); answers.set(key, known); return known.i; }
+  if (known) {
+    answers.delete(key);
+    answers.set(key, known);
+    return known.i;
+  }
   if (answers.size >= closestMemoSize) {
     let drop = closestMemoSize / 4;
-    for (const old of answers.keys()) { answers.delete(old); if (--drop <= 0) break; }
+    for (const old of answers.keys()) {
+      answers.delete(old);
+      if (--drop <= 0) break;
+    }
   }
   // A bot's decision spends on this only what its tick has left (botCommand).
   const limit = Number.isFinite(searchWork.room) ? searchRoom() * botWorkRules.samplesPerUnit : Infinity;
@@ -405,7 +499,10 @@ export function routesJoin(a: Vec, goals: readonly Vec[], map: MapDefinition): b
   const from = rememberedClosest(available, map, a);
   if (from === undefined) return false;
   const component = navigationComponents(available);
-  return goals.some((b) => { const to = rememberedClosest(available, map, b); return to !== undefined && component[to] === component[from]; });
+  return goals.some((b) => {
+    const to = rememberedClosest(available, map, b);
+    return to !== undefined && component[to] === component[from];
+  });
 }
 export const routeTrimReach = 30;
 export function pathfind(
@@ -417,26 +514,32 @@ export function pathfind(
   extra?: (a: Vec, b: Vec) => number,
   // No route longer than this (in metres, with any extra cost) is wanted:
   // the search stops as soon as none can exist.
-  limit = Infinity
+  limit = Infinity,
 ): Vec[] {
   if (walkSegment(a, b, map)) return [{ ...b }];
-  const available = deferred ? navigation.get(map) ?? ((map.destruction?.revision ?? 0) ? undefined : graph(map)) : graph(map);
+  const available = deferred ? (navigation.get(map) ?? ((map.destruction?.revision ?? 0) ? undefined : graph(map))) : graph(map);
   if (!available) return [];
   const { nodes, edges } = available;
   const closest = (p: Vec) => rememberedClosest(available, map, p);
-  const start = closest(a), goal = closest(b);
+  const start = closest(a),
+    goal = closest(b);
   if (start === undefined || goal === undefined) return [];
   // Different components can never connect: skip a search that would visit
   // every node it can reach before failing.
   const component = navigationComponents(available);
   if (component[start] !== component[goal]) return [];
   // A metre swum costs a planner several walked (src/swimming.ts).
-  const swim = map.canal ? (u: Vec, v: Vec) => {
-    const x = (u.x + v.x) / 2, z = (u.z + v.z) / 2;
-    // The canal's baked field first: off the water no ground height is needed
-    // (it was a fifth of all bot time at Nimy, for edges nowhere near the canal).
-    return canalDepthInto(x, z, map) > -0.5 && swimmingAt(x, z, groundHeight(x, z, map), map) ? dist(u, v) * (swimRules.routeCost - 1) : 0;
-  } : undefined;
+  const swim = map.canal
+    ? (u: Vec, v: Vec) => {
+        const x = (u.x + v.x) / 2,
+          z = (u.z + v.z) / 2;
+        // The canal's baked field first: off the water no ground height is needed
+        // (it was a fifth of all bot time at Nimy, for edges nowhere near the canal).
+        return canalDepthInto(x, z, map) > -0.5 && swimmingAt(x, z, groundHeight(x, z, map), map)
+          ? dist(u, v) * (swimRules.routeCost - 1)
+          : 0;
+      }
+    : undefined;
   // Bots' searches (the deferred ones) open at most botWorkRules.searchNodes
   // nodes. One cut short leads toward the goal as far as it got, and the
   // walker asks again from there.
@@ -444,7 +547,7 @@ export function pathfind(
   // room the tick has left, and never less than `searchFloor`.
   const cap = deferred ? Math.min(botWorkRules.searchNodes, searchRoom()) : Infinity;
   const opened = searchWork.expanded;
-  const found = searchGraph(nodes, edges, start, goal, swim && extra ? (u, v) => swim(u, v) + extra(u, v) : swim ?? extra, limit, cap);
+  const found = searchGraph(nodes, edges, start, goal, swim && extra ? (u, v) => swim(u, v) + extra(u, v) : (swim ?? extra), limit, cap);
   if (deferred) spendSearchRoom(searchWork.expanded - opened);
   if (!found) return [];
   const route: Vec[] = found.map((i) => nodes[i]);
@@ -456,7 +559,8 @@ export function pathfind(
   // flag). The walker asks again long before it gets that far.
   // The first anchor is always tested, however far the next lies: it may be
   // behind the walker.
-  for (let first = true; route.length > 1 && (first || dist(a, route[1]) <= routeTrimReach) && walkSegment(a, route[1], map); first = false) route.shift();
+  for (let first = true; route.length > 1 && (first || dist(a, route[1]) <= routeTrimReach) && walkSegment(a, route[1], map); first = false)
+    route.shift();
   return route;
 }
 // What the next search of a bot's decision may spend: the room its tick has

@@ -63,8 +63,10 @@ export class ArtilleryMap {
     this.impact.className = "map-impact";
     this.reach.className = "map-reach";
     this.keys.className = "map-keys";
-    this.death.className="map-death";this.death.textContent="×";
-    this.death.title="Last death location";this.death.setAttribute("aria-label","Last death location");
+    this.death.className = "map-death";
+    this.death.textContent = "×";
+    this.death.title = "Last death location";
+    this.death.setAttribute("aria-label", "Last death location");
     this.closeButton.onclick = () => this.close();
     this.modeButton.className = "map-mode";
     this.modeButton.onclick = () => this.toggleMode();
@@ -78,21 +80,30 @@ export class ArtilleryMap {
   }
   // The three things you can do with the map open, spelled out in key caps.
   private describeKeys() {
-    const cap = (k: string) => { const b = document.createElement("kbd"); b.textContent = k; return b; };
-    const text = (t: string) => { const s = document.createElement("span"); s.textContent = t; return s; };
+    const cap = (k: string) => {
+      const b = document.createElement("kbd");
+      b.textContent = k;
+      return b;
+    };
+    const text = (t: string) => {
+      const s = document.createElement("span");
+      s.textContent = t;
+      return s;
+    };
     this.keys.hidden = !this.targeting;
     if (!this.targeting) return;
     const verb = this.mode === "flare" ? "SEND A FLARE" : this.mode === "gas" ? "FIRE GAS SHELLS" : "FIRE";
     // Cancel has its own button below; this row says how to fire.
     const parts: Node[] = [cap("CLICK"), text(` A SECTOR TO ${verb}`)];
-    const modes = this.modes(), next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
-    if (modes.length > 1) parts.push(text("   "), cap("F"), text(` ${next === "flare" ? "FLARE" : next === "gas" ? "GAS SHELLS" : "ARTILLERY"} INSTEAD`));
+    const modes = this.modes(),
+      next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
+    if (modes.length > 1)
+      parts.push(text("   "), cap("F"), text(` ${next === "flare" ? "FLARE" : next === "gas" ? "GAS SHELLS" : "ARTILLERY"} INSTEAD`));
     this.keys.replaceChildren(...parts);
   }
   close() {
     this.open = false;
-    if (this.panel.contains(document.activeElement))
-      (document.activeElement as HTMLElement).blur();
+    if (this.panel.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.panel.classList.add("hidden");
   }
   private modes(): MapCall[] {
@@ -108,14 +119,27 @@ export class ArtilleryMap {
     this.update();
   }
   private describe() {
-    const g = this.game(), artillery = g.map.artillery !== false, flare = this.mode === "flare", gas = this.mode === "gas";
-    this.heading.textContent = !artillery ? "FORT VAUX · FLOOR PLAN" : flare ? "FLARE · CHOOSE A SECTOR" : gas ? `${gasAgent(g.map).shells} · CHOOSE A SECTOR` : "ARTILLERY · CHOOSE A SECTOR";
+    const g = this.game(),
+      artillery = g.map.artillery !== false,
+      flare = this.mode === "flare",
+      gas = this.mode === "gas";
+    this.heading.textContent = !artillery
+      ? "FORT VAUX · FLOOR PLAN"
+      : flare
+        ? "FLARE · CHOOSE A SECTOR"
+        : gas
+          ? `${gasAgent(g.map).shells} · CHOOSE A SECTOR`
+          : "ARTILLERY · CHOOSE A SECTOR";
     this.exerciseIntro = false;
-    this.intro.textContent = !artillery ? "Barracks, cistern and east casemate. Battle continues."
-      : flare ? `Lights about ${flareRules.radius} m of ground for ${flareRules.burnTicks / 30} seconds. Its own cooldown. Battle continues.`
-      : gas ? `${gasStrikeRules.shells} shells over the same ground as a fire mission, each leaving a low cloud about ${gasStrikeRules.radius * 2} m across for ${gasStrikeRules.lifetime / 30} seconds, drifting slowly along the front. It harms anyone unmasked, your own side too. Uses the artillery cooldown. Battle continues.`
-      : "Broad coordinates, imperfect fire. Battle continues.";
-    const modes = this.modes(), next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
+    this.intro.textContent = !artillery
+      ? "Barracks, cistern and east casemate. Battle continues."
+      : flare
+        ? `Lights about ${flareRules.radius} m of ground for ${flareRules.burnTicks / 30} seconds. Its own cooldown. Battle continues.`
+        : gas
+          ? `${gasStrikeRules.shells} shells over the same ground as a fire mission, each leaving a low cloud about ${gasStrikeRules.radius * 2} m across for ${gasStrikeRules.lifetime / 30} seconds, drifting slowly along the front. It harms anyone unmasked, your own side too. Uses the artillery cooldown. Battle continues.`
+          : "Broad coordinates, imperfect fire. Battle continues.";
+    const modes = this.modes(),
+      next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
     this.modeButton.hidden = modes.length < 2;
     this.modeButton.textContent = `F · SWITCH TO ${next === "flare" ? "FLARE" : next === "gas" ? gasAgent(g.map).shells : "ARTILLERY"}`;
     this.modeButton.setAttribute("aria-pressed", String(this.mode !== "shell"));
@@ -129,14 +153,14 @@ export class ArtilleryMap {
     const g = this.game(),
       p = g.localPlayer;
     if (p.hp <= 0) return;
-    const artillery = this.targeting = g.map.artillery !== false;
+    const artillery = (this.targeting = g.map.artillery !== false);
     this.panel.setAttribute("aria-label", artillery ? "Artillery tactical map" : "Fort floor plan");
     if (!this.modes().includes(this.mode)) this.mode = "shell";
     this.describe();
     this.status.hidden = !artillery;
     this.setShortcut(this.shortcut);
     this.open = true;
-    this.panel.style.setProperty("--tactical-aspect",String(playArea(g.map).width/playArea(g.map).depth));
+    this.panel.style.setProperty("--tactical-aspect", String(playArea(g.map).width / playArea(g.map).depth));
     const sectors = artillery ? artillerySectors(g.map) : [];
     this.grid.replaceChildren();
     this.grid.style.gridTemplateColumns = `repeat(${Math.ceil(playArea(g.map).width / 16)}, 1fr)`;
@@ -182,14 +206,21 @@ export class ArtilleryMap {
         }
         this.flagMarkers.push({ id: s.id, dot });
       }
-    if(mapTraits(g.map).practice){
-      const mark=this.exerciseMarker=document.createElementNS("http://www.w3.org/2000/svg","g");
-      const ring=document.createElementNS(svg.namespaceURI,"circle");
-      ring.setAttribute("r","7");ring.setAttribute("fill","none");ring.setAttribute("stroke","#f3d16a");ring.setAttribute("stroke-width",".8");
-      const label=document.createElementNS(svg.namespaceURI,"text");
-      label.setAttribute("y","-9");label.setAttribute("text-anchor","middle");label.setAttribute("font-size","2.3");
-      label.setAttribute("fill","#f8e9b2");label.textContent="EXERCISE AREA";
-      mark.append(ring,label);svg.append(mark);
+    if (mapTraits(g.map).practice) {
+      const mark = (this.exerciseMarker = document.createElementNS("http://www.w3.org/2000/svg", "g"));
+      const ring = document.createElementNS(svg.namespaceURI, "circle");
+      ring.setAttribute("r", "7");
+      ring.setAttribute("fill", "none");
+      ring.setAttribute("stroke", "#f3d16a");
+      ring.setAttribute("stroke-width", ".8");
+      const label = document.createElementNS(svg.namespaceURI, "text");
+      label.setAttribute("y", "-9");
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("font-size", "2.3");
+      label.setAttribute("fill", "#f8e9b2");
+      label.textContent = "EXERCISE AREA";
+      mark.append(ring, label);
+      svg.append(mark);
     }
     this.allies.className = "map-allies";
     this.allies.setAttribute("aria-hidden", "true");
@@ -236,8 +267,11 @@ export class ArtilleryMap {
   }
   private reason(target: Vec & { area: true }) {
     const g = this.game();
-    return this.mode === "flare" ? flareTargetReason(g, g.localPlayer, target)
-      : this.mode === "gas" ? gasStrikeReason(g, g.localPlayer, target) : artilleryTargetReason(g, g.localPlayer, target);
+    return this.mode === "flare"
+      ? flareTargetReason(g, g.localPlayer, target)
+      : this.mode === "gas"
+        ? gasStrikeReason(g, g.localPlayer, target)
+        : artilleryTargetReason(g, g.localPlayer, target);
   }
   private selected() {
     const g = this.game();
@@ -260,58 +294,72 @@ export class ArtilleryMap {
       this.terrainRevision = revision;
     }
     if (g.map.artillery !== false) {
-      const sectors = artillerySectors(g.map), selected = this.selected();
+      const sectors = artillerySectors(g.map),
+        selected = this.selected();
       const exercise = this.exerciseTarget?.();
       const exerciseSector = exercise ? artillerySector(g.map, exercise.at).name : undefined;
       const exerciseMode = !!exercise && exercise.mode === this.mode;
-      if(this.exerciseMarker){
-        const area=playArea(g.map);
-        this.exerciseMarker.style.display=exercise&&!exercise.gridExercise?"":"none";
-        if(exercise) this.exerciseMarker.setAttribute("transform",`translate(${exercise.at.x+area.width/2} ${exercise.at.z+area.depth/2})`);
+      if (this.exerciseMarker) {
+        const area = playArea(g.map);
+        this.exerciseMarker.style.display = exercise && !exercise.gridExercise ? "" : "none";
+        if (exercise)
+          this.exerciseMarker.setAttribute("transform", `translate(${exercise.at.x + area.width / 2} ${exercise.at.z + area.depth / 2})`);
       }
       this.modeButton.classList.toggle("exercise-mode", !!exercise?.mode && !exerciseMode);
       if (exercise?.mode) {
         const shells = exercise.mode === "gas" ? "Gas Shells" : "Artillery";
-        const intro = !exerciseMode ? `Switch to ${shells} with F or the button below.` :
-          exercise.gridExercise ? `Find grid ${exerciseSector}. The letter is the column and the number is the row.` :
-            `Click highlighted sector ${exerciseSector} to fire.`;
+        const intro = !exerciseMode
+          ? `Switch to ${shells} with F or the button below.`
+          : exercise.gridExercise
+            ? `Find grid ${exerciseSector}. The letter is the column and the number is the row.`
+            : `Click highlighted sector ${exerciseSector} to fire.`;
         if (this.intro.textContent !== intro) this.intro.textContent = intro;
         this.exerciseIntro = true;
-      } else if(this.exerciseIntro) this.describe();
+      } else if (this.exerciseIntro) this.describe();
       this.buttons.forEach((b, i) => {
         const reason = this.reason({ ...sectors[i], area: true });
         // Keep unavailable cells in the mouse event path so right-click cancel
         // and cursor tracking work even over a dimmed sector.
         b.setAttribute("aria-disabled", String(!!reason));
-        b.title = reason ?? (this.mode === "flare" ? "Send a flare over this sector" : this.mode === "gas" ? "Fire gas shells into this sector" : "Request broad sector");
+        b.title =
+          reason ??
+          (this.mode === "flare"
+            ? "Send a flare over this sector"
+            : this.mode === "gas"
+              ? "Fire gas shells into this sector"
+              : "Request broad sector");
         b.classList.toggle("selected", sectors[i].name === selected.name);
         b.classList.toggle("exercise-sector", exerciseMode && !exercise?.gridExercise && sectors[i].name === exerciseSector);
       });
-      const flare = this.mode === "flare", gas = this.mode === "gas", reason = this.reason({ ...selected, area: true });
-      const ready = Math.max(
-        0,
-        Math.ceil(((flare ? g.flares.readyAt[p.team] : g.artillery.readyAt[p.team]) - g.tick) / 30),
-      );
+      const flare = this.mode === "flare",
+        gas = this.mode === "gas",
+        reason = this.reason({ ...selected, area: true });
+      const ready = Math.max(0, Math.ceil(((flare ? g.flares.readyAt[p.team] : g.artillery.readyAt[p.team]) - g.tick) / 30));
       const error = artilleryUncertainty(g, p, selected);
       this.status.textContent = flare
         ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : "CLICK TO SEND A FLARE"} · light in ${flareRules.flightTicks / 30}s`
-        : gas ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `CLICK TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
-        : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : "CLICK TO FIRE"} · shells in ${artilleryRules.warning / 30}s · ${error === 10 ? "BLIND" : "OBSERVED"} ±${error}m drift + shell scatter`;
+        : gas
+          ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `CLICK TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
+          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : "CLICK TO FIRE"} · shells in ${artilleryRules.warning / 30}s · ${error === 10 ? "BLIND" : "OBSERVED"} ±${error}m drift + shell scatter`;
       this.status.classList.toggle("can-fire", !reason);
       // The circle the shells (or the gas, or the flare's light) will cover.
       const area = playArea(g.map);
-      const radius = flare ? flareRules.radius : gas ? gasStrikeRules.shellScatter + gasStrikeRules.radius : artilleryRules.scatterRadius + error;
+      const radius = flare
+        ? flareRules.radius
+        : gas
+          ? gasStrikeRules.shellScatter + gasStrikeRules.radius
+          : artilleryRules.scatterRadius + error;
       this.impact.style.left = `${(selected.x / area.width + 0.5) * 100}%`;
       this.impact.style.top = `${(selected.z / area.depth + 0.5) * 100}%`;
-      this.impact.style.width = `${(radius * 2 / area.width) * 100}%`;
-      this.impact.style.height = `${(radius * 2 / area.depth) * 100}%`;
+      this.impact.style.width = `${((radius * 2) / area.width) * 100}%`;
+      this.impact.style.height = `${((radius * 2) / area.depth) * 100}%`;
       this.impact.classList.toggle("blocked", !!reason);
       // Shells and gas reach 15–70 m from you; a flare goes anywhere.
       this.reach.hidden = flare;
       this.reach.style.left = `${(p.x / area.width + 0.5) * 100}%`;
       this.reach.style.top = `${(p.z / area.depth + 0.5) * 100}%`;
-      this.reach.style.width = `${(artilleryRules.maxRange * 2 / area.width) * 100}%`;
-      this.reach.style.height = `${(artilleryRules.maxRange * 2 / area.depth) * 100}%`;
+      this.reach.style.width = `${((artilleryRules.maxRange * 2) / area.width) * 100}%`;
+      this.reach.style.height = `${((artilleryRules.maxRange * 2) / area.depth) * 100}%`;
       this.marker.style.left = `${this.cursor.x * 100}%`;
       this.marker.style.top = `${this.cursor.z * 100}%`;
     }
@@ -322,18 +370,15 @@ export class ArtilleryMap {
     // The map stays north-up, like the briefing and the landing circle; the
     // cone shows which way you are looking.
     this.you.style.setProperty("--yaw", `${p.yaw.toFixed(3)}rad`);
-    const death=this.deathLocation?.();this.death.hidden=!death;
-    if(death){this.death.style.left=`${edge(death.x/playArea(g.map).width)}%`;this.death.style.top=`${edge(death.z/playArea(g.map).depth)}%`;}
+    const death = this.deathLocation?.();
+    this.death.hidden = !death;
+    if (death) {
+      this.death.style.left = `${edge(death.x / playArea(g.map).width)}%`;
+      this.death.style.top = `${edge(death.z / playArea(g.map).depth)}%`;
+    }
     for (const marker of this.flagMarkers) {
       const s = g.sectors.find((s) => s.id === marker.id)!;
-      marker.dot.setAttribute(
-        "fill",
-        s.contested
-          ? "#efd07b"
-          : s.owner
-            ? hue(g, s.owner) === "blue" ? "#64bdd6" : "#e38e77"
-            : "#d0c7a3",
-      );
+      marker.dot.setAttribute("fill", s.contested ? "#efd07b" : s.owner ? (hue(g, s.owner) === "blue" ? "#64bdd6" : "#e38e77") : "#d0c7a3");
     }
     this.drawAllies(g);
     this.decorate?.(this.grid);
@@ -341,14 +386,16 @@ export class ArtilleryMap {
   // Your side's soldiers as blue dots, people in a co-op squad as green dots
   // with their "P2"-style tag.
   private drawAllies(g: Game) {
-    const { width, height } = this.alliesSize, ctx = fitCanvas(this.allies, width, height);
+    const { width, height } = this.alliesSize,
+      ctx = fitCanvas(this.allies, width, height);
     if (!ctx) return;
     const area = playArea(g.map);
     const at = (v: number, span: number, size: number) => Math.max(0, Math.min(1, v / span + 0.5)) * size;
     ctx.font = "700 10px system-ui, sans-serif";
     ctx.textAlign = "center";
     for (const a of allyMarks(g)) {
-      const x = at(a.x, area.width, width), y = at(a.z, area.depth, height);
+      const x = at(a.x, area.width, width),
+        y = at(a.z, area.depth, height);
       drawAllyDot(ctx, x, y, a.human, a.human ? 1.15 : 1.45);
       if (a.human) {
         ctx.lineWidth = 3;

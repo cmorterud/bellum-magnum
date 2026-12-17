@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
-import {
-  Game,
-} from "./simulation";
+import { Game } from "./simulation";
 import { grenadeSpeed } from "./combat-rules";
 import { botSettingsFor } from "./bot-settings";
 import { botCommand } from "./bot-brain";
@@ -111,8 +109,7 @@ describe("squads and the commander", () => {
       // No flag is owned yet, so nobody is held back.
       expect(squads.some((s) => s.reserve)).toBe(false);
     }
-    for (const p of g.players.filter((p) => p.id !== 0))
-      expect(p.objective).toBe(squadOf(g, p)!.objective);
+    for (const p of g.players.filter((p) => p.id !== 0)) expect(p.objective).toBe(squadOf(g, p)!.objective);
     // Once a flag is owned, one squad holds it in reserve.
     Object.assign(g.sectors[0], { owner: "blue", control: 1 });
     g.tactics!.nextCommand = g.tick;
@@ -220,7 +217,10 @@ describe("shared memory and perception", () => {
     botCommand(g, p);
     expect(p.target).toBe(q.id);
     // Recruits hear 10 m, veterans 20 m.
-    for (const [difficulty, heard] of [["recruit", false], ["veteran", true]] as const) {
+    for (const [difficulty, heard] of [
+      ["recruit", false],
+      ["veteran", true],
+    ] as const) {
       const h = field([], { difficulty });
       const a = blue(h)[0],
         b = h.players.find((r) => r.team === "red")!;
@@ -266,20 +266,26 @@ describe("buildings", () => {
     const g = village();
     const flag = g.sectors.findIndex((s) => s.name === "Mons station");
     Object.assign(g.sectors[flag], { owner: "blue", control: 1 });
-    const defenders = blue(g).filter((p) => p.weapon !== "machineGun").slice(0, 14);
+    const defenders = blue(g)
+      .filter((p) => p.weapon !== "machineGun")
+      .slice(0, 14);
     for (const [i, p] of defenders.entries()) {
       // Start just outside the manor's doors.
       const manor = g.map.buildings!.find((b) => b.id === "manor")!;
       const door = manor.kit!.entrances[i % manor.kit!.entrances.length];
       const away = Math.hypot(door.x - manor.x, door.z - manor.z);
-      Object.assign(p, { x: door.x + ((door.x - manor.x) / away) * (1.5 + Math.floor(i / 4)), z: door.z + ((door.z - manor.z) / away) * (1.5 + Math.floor(i / 4)), objective: flag, villagePlan: null });
+      Object.assign(p, {
+        x: door.x + ((door.x - manor.x) / away) * (1.5 + Math.floor(i / 4)),
+        z: door.z + ((door.z - manor.z) / away) * (1.5 + Math.floor(i / 4)),
+        objective: flag,
+        villagePlan: null,
+      });
       planVillageMove(g, p, (a, b) => pathfind(a, b, g.map));
     }
     const windows = defenders.filter((p) => p.villagePlan?.window !== undefined);
     expect(windows.length).toBeGreaterThanOrEqual(3);
     for (const p of windows)
-      for (const q of windows)
-        if (p !== q) expect(dist(p.villagePlan!.goal, q.villagePlan!.goal)).toBeGreaterThan(0.5);
+      for (const q of windows) if (p !== q) expect(dist(p.villagePlan!.goal, q.villagePlan!.goal)).toBeGreaterThan(0.5);
     // Enemies come from the east: nobody watches a west window.
     for (const p of windows) expect(Math.sin(p.villagePlan!.window!)).toBeGreaterThan(-0.5);
   });
@@ -291,9 +297,10 @@ describe("buildings", () => {
     const [thrower, ...squad] = blue(g).slice(0, 5);
     const enemy = g.players.find((q) => q.team === "red")!;
     for (const door of school.kit!.entrances) {
-      const out = Math.abs(door.x - school.x) / school.w > Math.abs(door.z - school.z) / school.d
-        ? { x: Math.sign(door.x - school.x), z: 0 }
-        : { x: 0, z: Math.sign(door.z - school.z) };
+      const out =
+        Math.abs(door.x - school.x) / school.w > Math.abs(door.z - school.z) / school.d
+          ? { x: Math.sign(door.x - school.x), z: 0 }
+          : { x: 0, z: Math.sign(door.z - school.z) };
       Object.assign(thrower, { x: door.x + out.x * 8, z: door.z + out.z * 8 });
       thrower.y = groundHeight(thrower.x, thrower.z, g.map);
       Object.assign(enemy, { x: door.x - out.x * 3.5, z: door.z - out.z * 3.5 });
@@ -371,7 +378,9 @@ describe("buildings", () => {
     const floors = g.map.boxes.filter(
       (b) => b.architecture?.building === "manor" && b.architecture.part === "floor" && b.architecture.level === 1,
     );
-    const at = g.map.navigationPoints!.find((n) => n.y !== undefined && floors.some((b) => Math.abs(n.x - b.x) < 0.6 && Math.abs(n.z - b.z) < 0.6))!;
+    const at = g.map.navigationPoints!.find(
+      (n) => n.y !== undefined && floors.some((b) => Math.abs(n.x - b.x) < 0.6 && Math.abs(n.z - b.z) < 0.6),
+    )!;
     const floor = floors.find((b) => Math.abs(at.x - b.x) < 0.6 && Math.abs(at.z - b.z) < 0.6)!;
     const p = blue(g)[0];
     Object.assign(p, { x: at.x, z: at.z, y: at.y });

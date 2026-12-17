@@ -105,7 +105,14 @@ const depthLayout = (map: Pick<MapDefinition, "layoutWiden" | "landmarks">): Ctf
     const l = map.landmarks?.find((m) => m.id === id);
     return l && { id: as, team, name: l.name, x: l.x, z: l.z };
   };
-  const pickups = [at("H", "A", "blue"), at("I", "B", "blue"), at("J", "C", "blue"), at("G", "D", "red"), at("E", "E", "red"), at("F", "F", "red")];
+  const pickups = [
+    at("H", "A", "blue"),
+    at("I", "B", "blue"),
+    at("J", "C", "blue"),
+    at("G", "D", "red"),
+    at("E", "E", "red"),
+    at("F", "F", "red"),
+  ];
   if (pickups.some((p) => !p)) return undefined;
   return { pickups: pickups as CtfPoint[], drops: trenchLayout(map.layoutWiden ?? 0).drops };
 };
@@ -118,7 +125,9 @@ const layouts: Partial<Record<MapDefinition["id"], (map: LayoutSource) => CtfLay
 };
 // A map can also carry its own layout (MapDefinition.ctfLayout), which wins:
 // a layout patch (src/map-layout-patch.ts) moves a listed map's stands so.
-export const ctfLayout = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">): CtfLayout | undefined => map.ctfLayout ?? layouts[map.id]?.(map);
+export const ctfLayout = (
+  map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">,
+): CtfLayout | undefined => map.ctfLayout ?? layouts[map.id]?.(map);
 // Battlefields laid out for capture the flag alone: their own mode is it.
 // By id, so asking never lays an unbuilt battlefield out (src/lazy-map.ts).
 export const ctfOnly = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).ctfOnly;
@@ -208,8 +217,7 @@ export function createCtf(map: MapDefinition): CtfState | undefined {
   };
 }
 
-export const carriedFlag = (g: Game, p: Pick<Soldier, "id">) =>
-  g.ctf?.flags.find((f) => f.state === "carried" && f.carrier === p.id);
+export const carriedFlag = (g: Game, p: Pick<Soldier, "id">) => g.ctf?.flags.find((f) => f.state === "carried" && f.carrier === p.id);
 // Where a flag is now: on its stand, on the ground, or on a carrier's back.
 export function flagPosition(g: Game, f: CtfFlag): V3 | null {
   if (f.state === "home") return f.home;
@@ -244,7 +252,10 @@ function take(g: Game, f: CtfFlag, p: Soldier, action: "take" | "pickup") {
   p.protectedUntil = Math.min(p.protectedUntil, g.tick);
   // Both hands go to the staff: a reload or a throw under way is abandoned.
   p.reloadAt = 0;
-  if (p.throwAction && !p.throwAction.released) { p.throwAction = null; p.throwUntil = g.tick; }
+  if (p.throwAction && !p.throwAction.released) {
+    p.throwAction = null;
+    p.throwUntil = g.tick;
+  }
   if (action === "take") g.ctf!.takes[p.team]++;
   g.emit({ type: "flag", action, team: f.team, flag: f.id, actor: p.id, at: { x: from.x, z: from.z } });
 }
@@ -346,7 +357,16 @@ export function ctfBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (g.ctf) pressOn(g, p, c);
   return c;
 }
-const aroundCompass = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [0.71, -0.71], [-0.71, 0.71], [-0.71, -0.71]].map(([x, z]) => ({ x, z }));
+const aroundCompass = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0.71, 0.71],
+  [0.71, -0.71],
+  [-0.71, 0.71],
+  [-0.71, -0.71],
+].map(([x, z]) => ({ x, z }));
 const sidestep = new WeakMap<Soldier, { x: number; z: number; until: number; turn: number }>();
 // Where each party member stood a second ago, to tell a wedged one.
 const headway = new WeakMap<Soldier, { x: number; z: number; tick: number }>();
@@ -397,9 +417,12 @@ function pressOn(g: Game, p: Soldier, c: Command) {
     if ((!step || g.tick >= step.until + 30) && wedged(g, p) && !mantleLanding(p, c, g.map)) {
       // Alternate sides each time, so a corner that turns one way is left the other.
       const turn = (step?.turn ?? (p.id % 2 ? 1 : -1)) * -1;
-      sidestep.set(p, step = { x: -c.z * turn, z: c.x * turn, until: g.tick + 45, turn });
+      sidestep.set(p, (step = { x: -c.z * turn, z: c.x * turn, until: g.tick + 45, turn }));
     }
-    if (step && g.tick < step.until) { c.x = step.x; c.z = step.z; }
+    if (step && g.tick < step.until) {
+      c.x = step.x;
+      c.z = step.z;
+    }
   }
   if (direct && g.tick >= p.nextMantle && dueOn(g.tick, p.id, 6) && !p.crouched) {
     // Straight for the goal first; in a trench corner, where that runs into
@@ -417,7 +440,11 @@ function pressOn(g: Game, p: Soldier, c: Command) {
       const landing = mantleLanding(p, way, g.map);
       if (!landing || dist(landing, goal) + (way === c ? 0.3 : -2) >= dist(p, goal)) continue;
       c.mantle = true;
-      if (way !== c) { c.x = way.x; c.z = way.z; if (!c.aim) c.yaw = Math.atan2(c.x, -c.z); }
+      if (way !== c) {
+        c.x = way.x;
+        c.z = way.z;
+        if (!c.aim) c.yaw = Math.atan2(c.x, -c.z);
+      }
       break;
     }
   }
@@ -430,7 +457,8 @@ function pressOn(g: Game, p: Soldier, c: Command) {
   if (!jumpOff || p.smokes <= 0 || g.tick < p.botSmokeReadyAt || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall) return;
   const d = Math.max(1, dist(p, goal));
   const aim = { x: p.x + ((goal.x - p.x) / d) * 14, z: p.z + ((goal.z - p.z) / d) * 14 };
-  const screened = g.smokeClouds.some((s) => s.expiresAt - g.tick > 150 && dist(s, aim) < 10) ||
+  const screened =
+    g.smokeClouds.some((s) => s.expiresAt - g.tick > 150 && dist(s, aim) < 10) ||
     g.grenades.some((s) => s.kind === "smoke" && dist(s, aim) < 10);
   if (screened) return;
   c.smoke = true;
@@ -444,14 +472,16 @@ function pressOn(g: Game, p: Soldier, c: Command) {
 function screenCarrier(g: Game, p: Soldier, c: Command, role: CtfRole) {
   const carrier = role.carrier !== undefined ? g.players[role.carrier] : undefined;
   if (!carrier || carrier.hp <= 0 || dist(p, carrier) > 14) return;
-  const own = frontLine(g, p.team), enemy = frontLine(g, other(p.team));
+  const own = frontLine(g, p.team),
+    enemy = frontLine(g, other(p.team));
   if (own === undefined || enemy === undefined) return;
   // Only out in no man's land, short of our own line by more than a few metres.
   const side = own < enemy ? 1 : -1;
   if (side * (carrier.x - own) < 4 || side * (enemy - carrier.x) < 0) return;
   if (p.smokes <= 0 || g.tick < p.botSmokeReadyAt || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall || p.mantle) return;
   const aim = { x: carrier.x + side * 9, z: carrier.z };
-  const screened = g.smokeClouds.some((s) => s.expiresAt - g.tick > 150 && dist(s, aim) < 10) ||
+  const screened =
+    g.smokeClouds.some((s) => s.expiresAt - g.tick > 150 && dist(s, aim) < 10) ||
     g.grenades.some((s) => s.kind === "smoke" && dist(s, aim) < 10);
   if (screened) return;
   c.smoke = true;
@@ -474,7 +504,13 @@ function frontLine(g: Game, team: Team) {
 // --- Bot orders -------------------------------------------------------------
 // Escort places around a carrier: metres ahead (toward his drop point) and to
 // his right. The point man first, then the flanks, then the rear.
-export const escortSlots: [number, number][] = [[5, 0], [2, -4], [2, 4], [-4, 0], [5, -3]];
+export const escortSlots: [number, number][] = [
+  [5, 0],
+  [2, -4],
+  [2, 4],
+  [-4, 0],
+  [5, -3],
+];
 // Bots know only public flag state: which flags are home, dropped where, or
 // on whose back (the carried flag stands out above the trench line).
 function nearestFree(free: Soldier[], at: Vec, n: number, range = Infinity) {
@@ -504,7 +540,9 @@ function orderTeam(g: Game, team: Team) {
   const free = g.players.filter((q) => q.team === team && q.hp > 0 && !g.humanPlayerIds.includes(q.id));
   const previous = new Map(free.map((q) => [q.id, ctf.roles[q.id]] as const));
   for (const q of free) delete ctf.roles[q.id];
-  const give = (qs: Soldier[], role: CtfRole) => { for (const q of qs) ctf.roles[q.id] = role; };
+  const give = (qs: Soldier[], role: CtfRole) => {
+    for (const q of qs) ctf.roles[q.id] = role;
+  };
   for (const f of ctf.flags.filter((f) => f.state === "carried")) {
     const carrier = g.players[f.carrier!];
     if (carrier.team === team && free.includes(carrier)) {
@@ -518,7 +556,8 @@ function orderTeam(g: Game, team: Team) {
   for (const b of g.sidecars.list) {
     if (b.team !== team || b.state !== "ready") continue;
     for (const seat of seatNames) {
-      const id = b.seats[seat], q = id === undefined ? undefined : g.players[id];
+      const id = b.seats[seat],
+        q = id === undefined ? undefined : g.players[id];
       if (!q || !free.includes(q) || carriedFlag(g, q)) continue;
       free.splice(free.indexOf(q), 1);
       ctf.roles[q.id] = { kind: "ride", bike: b.id, seat };
@@ -558,7 +597,10 @@ function orderTeam(g: Game, team: Team) {
 export const armouryRoleRules = { nestReach: 40, perchHold: 4 };
 function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, CtfRole | undefined>) {
   const ctf = g.ctf!;
-  const keep = (q: Soldier, role: CtfRole) => { free.splice(free.indexOf(q), 1); ctf.roles[q.id] = role; };
+  const keep = (q: Soldier, role: CtfRole) => {
+    free.splice(free.indexOf(q), 1);
+    ctf.roles[q.id] = role;
+  };
   for (const gun of g.emplacements.values()) {
     if (!isNest(gun) || nestRested(g, gun.owner, team)) continue;
     const gunner = gun.operator === undefined ? undefined : g.players[gun.operator];
@@ -570,14 +612,24 @@ function armouryRoles(g: Game, team: Team, free: Soldier[], previous: Map<number
     const spot = g.map.nests?.[-100 - gun.owner];
     if (spot && outOfReach(spot, g.map)) continue;
     const was = free.find((q) => previous.get(q.id)?.kind === "man" && previous.get(q.id)?.nest === gun.owner);
-    const taker = was ?? nearestFree(free.filter((q) => raidGroup(g, q) >= 0), gun.seat, 1, armouryRoleRules.nestReach)[0];
+    const taker =
+      was ??
+      nearestFree(
+        free.filter((q) => raidGroup(g, q) >= 0),
+        gun.seat,
+        1,
+        armouryRoleRules.nestReach,
+      )[0];
     if (taker) keep(taker, { kind: "man", nest: gun.owner });
   }
   for (const spot of g.map.weaponPickups ?? []) {
     if (spot.team !== team) continue;
     // Whoever holds the spot's weapon already keeps the ridge.
     const holder = free.find((q) => q.weaponId === factions[factionFor(g.map, team)].scoped && q.equippedSlot !== "sidearm" && q.scavenged);
-    if (holder) { keep(holder, { kind: "perch", pickup: spot.id }); continue; }
+    if (holder) {
+      keep(holder, { kind: "perch", pickup: spot.id });
+      continue;
+    }
     if (!pickupWaiting(g, spot) || outOfReach(spot, g.map)) continue;
     const was = free.find((q) => previous.get(q.id)?.kind === "perch");
     const guards = free.filter((q) => raidGroup(g, q) < 0).sort((a, b) => b.teamIndex - a.teamIndex);
@@ -593,18 +645,36 @@ function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, C
   const ctf = g.ctf!;
   for (const b of g.sidecars.list) {
     if (b.team !== team || b.state !== "ready") continue;
-    const keep = (q: Soldier, seat: SeatName) => { free.splice(free.indexOf(q), 1); ctf.roles[q.id] = { kind: "ride", bike: b.id, seat }; };
+    const keep = (q: Soldier, seat: SeatName) => {
+      free.splice(free.indexOf(q), 1);
+      ctf.roles[q.id] = { kind: "ride", bike: b.id, seat };
+    };
     for (const seat of seatNames) {
-      const id = b.seats[seat], q = id === undefined ? undefined : g.players[id];
+      const id = b.seats[seat],
+        q = id === undefined ? undefined : g.players[id];
       if (q && free.includes(q) && !carriedFlag(g, q)) keep(q, seat);
     }
     const target = ctf.flags.some((f) => f.team !== team && f.state === "home");
     if (!target || dist(b, b.home) > rideRoleRules.shed) continue;
     for (const seat of seatNames) {
       if (b.seats[seat] !== undefined) continue;
-      if (seat !== "driver" && b.seats.driver === undefined && !Object.values(ctf.roles).some((r) => r.kind === "ride" && r.bike === b.id && r.seat === "driver")) continue;
-      const was = free.find((q) => previous.get(q.id)?.kind === "ride" && previous.get(q.id)?.bike === b.id && previous.get(q.id)?.seat === seat);
-      const rider = was ?? nearestFree(free.filter((q) => raidGroup(g, q) >= 0), seatAt(b, seat), 1, rideRoleRules.reach)[0];
+      if (
+        seat !== "driver" &&
+        b.seats.driver === undefined &&
+        !Object.values(ctf.roles).some((r) => r.kind === "ride" && r.bike === b.id && r.seat === "driver")
+      )
+        continue;
+      const was = free.find(
+        (q) => previous.get(q.id)?.kind === "ride" && previous.get(q.id)?.bike === b.id && previous.get(q.id)?.seat === seat,
+      );
+      const rider =
+        was ??
+        nearestFree(
+          free.filter((q) => raidGroup(g, q) >= 0),
+          seatAt(b, seat),
+          1,
+          rideRoleRules.reach,
+        )[0];
       if (rider) keep(rider, seat);
     }
   }
@@ -613,7 +683,7 @@ function rideRoles(g: Game, team: Team, free: Soldier[], previous: Map<number, C
 const nestRest = new WeakMap<Game, Map<string, number>>();
 export function restNest(g: Game, owner: number, team: Team) {
   let m = nestRest.get(g);
-  if (!m) nestRest.set(g, m = new Map());
+  if (!m) nestRest.set(g, (m = new Map()));
   m.set(`${team}:${owner}`, g.tick + 30 * 30);
 }
 const nestRested = (g: Game, owner: number, team: Team) => (nestRest.get(g)?.get(`${team}:${owner}`) ?? 0) > g.tick;
@@ -642,8 +712,15 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
     if (!carriedFlag(g, p)) return undefined;
     // A teammate's motorcycle come to fetch him: to its free passenger seat.
     if (p.sidecar === undefined) {
-      const lift = g.sidecars.list.find((b) => b.team === p.team && b.state === "ready" && b.seats.driver !== undefined &&
-        dist(b, p) < 30 && Math.abs(b.speed) < 3 && (b.seats.pillion === undefined || b.seats.gunner === undefined));
+      const lift = g.sidecars.list.find(
+        (b) =>
+          b.team === p.team &&
+          b.state === "ready" &&
+          b.seats.driver !== undefined &&
+          dist(b, p) < 30 &&
+          Math.abs(b.speed) < 3 &&
+          (b.seats.pillion === undefined || b.seats.gunner === undefined),
+      );
       if (lift) return seatAt(lift, lift.seats.pillion === undefined ? "pillion" : "gunner");
     }
     return ctf.drops[p.team];
@@ -656,7 +733,10 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
     const gun = g.emplacements.get(role.nest!);
     return gun && gun.operator === undefined ? upTo(g, p, gun.seat) : undefined;
   }
-  if (role.kind === "perch") { const spot = perchGoal(g, role.pickup!); return spot && upTo(g, p, spot); }
+  if (role.kind === "perch") {
+    const spot = perchGoal(g, role.pickup!);
+    return spot && upTo(g, p, spot);
+  }
   if (!f) return undefined;
   if (role.kind === "intercept" || role.kind === "escort") {
     if (f.state !== "carried") return undefined;
@@ -664,8 +744,10 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
     // Escorts close up round the carrier in a diamond facing home: the
     // point clears the way, two flank him and one covers the rear.
     if (role.kind === "escort") {
-      const home = ctf.drops[q.team], d = Math.max(1, dist(q, home));
-      const ax = (home.x - q.x) / d, az = (home.z - q.z) / d;
+      const home = ctf.drops[q.team],
+        d = Math.max(1, dist(q, home));
+      const ax = (home.x - q.x) / d,
+        az = (home.z - q.z) / d;
       const [ahead, right] = escortSlots[(role.slot ?? 0) % escortSlots.length];
       // Within the last few metres the drop point itself is the place to be.
       const reach = Math.min(1, d / 6);
@@ -677,6 +759,7 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
   if (role.kind === "raid") return f.state === "home" ? f.home : undefined;
   // Guards spread on a ring around their point.
   if (guardAtPoint.get(p) === f.id) return { x: f.home.x, z: f.home.z };
-  const a = (p.teamIndex * 2.39996) % (Math.PI * 2), r = 6 + (p.teamIndex % 3) * 4;
+  const a = (p.teamIndex * 2.39996) % (Math.PI * 2),
+    r = 6 + (p.teamIndex % 3) * 4;
   return { x: f.home.x + Math.cos(a) * r, z: f.home.z + Math.sin(a) * r };
 }

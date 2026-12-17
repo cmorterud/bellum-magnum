@@ -6,8 +6,26 @@ import { groundHeight, type MapDefinition } from "./map";
 import type { Crater } from "./destruction";
 import { duckboardTracks, floatingAt, floatingDebris, trackSurface, type FloatingPiece } from "./ypres-dressing";
 import {
-  freshPondLevel, freshPondRules, measureFreshPond, floodStrips, measurePond, pondHolds, pondLevel, puddleMaskPixels, puddleThreshold, rainAtlasPixels, rainDirection,
-  rainDropCount, rainDrops, rainPonds, rainRippleNormals, trenchFloorWeight, trenchWaterLevel, weatherRules, type FloodStrip, type RainDrop, type RainPond,
+  freshPondLevel,
+  freshPondRules,
+  measureFreshPond,
+  floodStrips,
+  measurePond,
+  pondHolds,
+  pondLevel,
+  puddleMaskPixels,
+  puddleThreshold,
+  rainAtlasPixels,
+  rainDirection,
+  rainDropCount,
+  rainDrops,
+  rainPonds,
+  rainRippleNormals,
+  trenchFloorWeight,
+  trenchWaterLevel,
+  type FloodStrip,
+  type RainDrop,
+  type RainPond,
 } from "./weather";
 
 type Quality = keyof typeof rainDropCount;
@@ -44,7 +62,15 @@ export class RainView {
   // Plank tops (trench duckboards and Ypres tracks) on a half-metre grid.
   private boards = new Map<string, number>();
   private tracks: (x: number, z: number) => number | undefined;
-  private floating: { mesh: pc.Mesh; pieces: FloatingPiece[]; local: { positions: number[]; normals: number[] }[]; positions: Float32Array; normals: Float32Array } | undefined;
+  private floating:
+    | {
+        mesh: pc.Mesh;
+        pieces: FloatingPiece[];
+        local: { positions: number[]; normals: number[] }[];
+        positions: Float32Array;
+        normals: Float32Array;
+      }
+    | undefined;
   private seconds = 0;
   private ponds: { mesh: pc.Mesh; positions: Float32Array; flood: number } | undefined;
   // The old shell holes' ponds as they stand now (a copy of rainPonds, kept
@@ -57,23 +83,41 @@ export class RainView {
   // Craters blown during the match, filling (polish D4).
   private fresh: { x: number; z: number; low: number; high: number; edge: number[]; bornAt: number; crater: Crater }[] = [];
   private freshMesh: { entity: pc.Entity; mesh: pc.Mesh; positions: Float32Array; dirty: boolean; levels: number[] } | undefined;
-  private trench: {
-    entity: pc.Entity; material: pc.StandardMaterial; flood: number; mesh: pc.Mesh;
-    xz: Float32Array; colors: Uint8Array; strips: FloodStrip[];
-  } | undefined;
+  private trench:
+    | {
+        entity: pc.Entity;
+        material: pc.StandardMaterial;
+        flood: number;
+        mesh: pc.Mesh;
+        xz: Float32Array;
+        colors: Uint8Array;
+        strips: FloodStrip[];
+      }
+    | undefined;
   private water: pc.StandardMaterial;
   private textures: pc.Texture[] = [];
   private rippleTime = 0;
   stats = { drops: 0, splashes: 0, rings: 0, floating: 0 };
-  constructor(private app: pc.AppBase, parent: pc.Entity, private map: MapDefinition, private quality: Quality) {
+  constructor(
+    private app: pc.AppBase,
+    parent: pc.Entity,
+    private map: MapDefinition,
+    private quality: Quality,
+  ) {
     const device = app.graphicsDevice;
     this.root = new pc.Entity("rain");
     parent.addChild(this.root);
     const texture = (name: string, width: number, height: number, pixels: Uint8Array, repeat: boolean) => {
       const t = new pc.Texture(device, {
-        name, width, height, format: pc.PIXELFORMAT_RGBA8, mipmaps: true,
-        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR,
-        addressU: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE, addressV: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE,
+        name,
+        width,
+        height,
+        format: pc.PIXELFORMAT_RGBA8,
+        mipmaps: true,
+        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+        magFilter: pc.FILTER_LINEAR,
+        addressU: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE,
+        addressV: repeat ? pc.ADDRESS_REPEAT : pc.ADDRESS_CLAMP_TO_EDGE,
       });
       (t.lock() as Uint8Array).set(pixels);
       t.unlock();
@@ -106,7 +150,8 @@ export class RainView {
     mesh.setColors32(this.quads.colors);
     mesh.setIndices(this.quads.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
-    const drops = new pc.Entity("falling rain"), instance = new pc.MeshInstance(mesh, streaks, drops);
+    const drops = new pc.Entity("falling rain"),
+      instance = new pc.MeshInstance(mesh, streaks, drops);
     instance.castShadow = false;
     // The box follows the eye; never cull it.
     instance.cull = false;
@@ -147,17 +192,29 @@ export class RainView {
     while (this.fresh.length > freshPondRules.cap) this.fresh.shift();
     this.buildFreshPonds();
   }
-  get freshPonds() { return this.fresh.length; }
+  get freshPonds() {
+    return this.fresh.length;
+  }
   private buildFreshPonds() {
-    if (this.freshMesh) { this.freshMesh.entity.destroy(); this.freshMesh.mesh.destroy(); this.freshMesh = undefined; }
+    if (this.freshMesh) {
+      this.freshMesh.entity.destroy();
+      this.freshMesh.mesh.destroy();
+      this.freshMesh = undefined;
+    }
     if (!this.fresh.length) return;
-    const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+    const positions: number[] = [],
+      normals: number[] = [],
+      uvs: number[] = [],
+      indices: number[] = [];
     for (const p of this.fresh) {
-      const centre = positions.length / 3, n = p.edge.length;
+      const centre = positions.length / 3,
+        n = p.edge.length;
       positions.push(p.x, p.low, p.z);
       uvs.push(p.x / 2, p.z / 2);
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, x = p.x + Math.cos(a) * p.edge[i], z = p.z + Math.sin(a) * p.edge[i];
+        const a = (i / n) * Math.PI * 2,
+          x = p.x + Math.cos(a) * p.edge[i],
+          z = p.z + Math.sin(a) * p.edge[i];
         positions.push(x, p.low, z);
         uvs.push(x / 2, z / 2);
         indices.push(centre, centre + 1 + ((i + 1) % n), centre + 1 + i);
@@ -178,11 +235,15 @@ export class RainView {
   private drawFreshPonds(seconds: number, flood: number) {
     const m = this.freshMesh;
     if (!m) return;
-    let k = 0, changed = m.dirty;
+    let k = 0,
+      changed = m.dirty;
     this.fresh.forEach((p, j) => {
       const y = freshPondLevel(p, seconds - p.bornAt, flood);
       const move = Math.abs(y - m.levels[j]) > 0.004;
-      if (move) { m.levels[j] = y; changed = true; }
+      if (move) {
+        m.levels[j] = y;
+        changed = true;
+      }
       for (let i = 0; i <= p.edge.length; i++, k++) if (move) m.positions[k * 3 + 1] = y;
     });
     if (!changed) return;
@@ -193,13 +254,19 @@ export class RainView {
   private buildPonds() {
     this.old = rainPonds(this.map).map((p) => ({ ...p, edge: [...p.edge] }));
     if (!this.old.length) return;
-    const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+    const positions: number[] = [],
+      normals: number[] = [],
+      uvs: number[] = [],
+      indices: number[] = [];
     for (const p of this.old) {
-      const centre = positions.length / 3, n = p.edge.length;
+      const centre = positions.length / 3,
+        n = p.edge.length;
       positions.push(p.x, p.high, p.z);
       uvs.push(p.x / 2, p.z / 2);
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2, x = p.x + Math.cos(a) * p.edge[i], z = p.z + Math.sin(a) * p.edge[i];
+        const a = (i / n) * Math.PI * 2,
+          x = p.x + Math.cos(a) * p.edge[i],
+          z = p.z + Math.sin(a) * p.edge[i];
         positions.push(x, p.high, z);
         uvs.push(x / 2, z / 2);
         indices.push(centre, centre + 1 + ((i + 1) % n), centre + 1 + i);
@@ -222,7 +289,8 @@ export class RainView {
   private placeOldPond(index: number) {
     const ponds = this.ponds;
     if (!ponds) return;
-    const p = this.old[index], n = p.edge.length;
+    const p = this.old[index],
+      n = p.edge.length;
     let k = 0;
     for (let j = 0; j < index; j++) k += this.old[j].edge.length + 1;
     const y = p.gone ? -100 : pondLevel(p, ponds.flood < 0 ? this.flood : ponds.flood);
@@ -254,22 +322,35 @@ export class RainView {
     material.gloss = 0.45;
     material.specular = new pc.Color().fromString("#3a3d38");
     material.update();
-    const entity = new pc.Entity("floating wreckage"), instance = new pc.MeshInstance(mesh, material, entity);
+    const entity = new pc.Entity("floating wreckage"),
+      instance = new pc.MeshInstance(mesh, material, entity);
     // Pieces move every frame; the ponds' spread is small, never cull.
     instance.cull = false;
     entity.addComponent("render", { meshInstances: [instance], castShadows: false });
     this.root.addChild(entity);
-    this.floating = { mesh, pieces, local, positions: new Float32Array(all.positions.length), normals: new Float32Array(all.normals.length) };
+    this.floating = {
+      mesh,
+      pieces,
+      local,
+      positions: new Float32Array(all.positions.length),
+      normals: new Float32Array(all.normals.length),
+    };
   }
   private drawFloating(flood: number) {
     const f = this.floating;
     if (!f) return;
     let o = 0;
     f.pieces.forEach((piece, i) => {
-      const pond = this.old[piece.pond], at = floatingAt(piece, pond, pond.gone ? -100 : pondLevel(pond, flood), this.seconds);
-      const c = Math.cos(at.yaw), s = Math.sin(at.yaw), { positions, normals } = f.local[i];
+      const pond = this.old[piece.pond],
+        at = floatingAt(piece, pond, pond.gone ? -100 : pondLevel(pond, flood), this.seconds);
+      const c = Math.cos(at.yaw),
+        s = Math.sin(at.yaw),
+        { positions, normals } = f.local[i];
       for (let k = 0; k < positions.length; k += 3, o += 3) {
-        const x = positions[k], z = positions[k + 2], nx = normals[k], nz = normals[k + 2];
+        const x = positions[k],
+          z = positions[k + 2],
+          nx = normals[k],
+          nz = normals[k + 2];
         f.positions[o] = at.x + x * c + z * s;
         f.positions[o + 1] = at.y + positions[k + 1] - piece.box.h * 0.6;
         f.positions[o + 2] = at.z - x * s + z * c;
@@ -289,24 +370,32 @@ export class RainView {
   private buildTrenchWater(mask: pc.Texture, ripples: pc.Texture) {
     const strips = floodStrips(this.map);
     if (!strips.length) return;
-    const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+    const positions: number[] = [],
+      normals: number[] = [],
+      uvs: number[] = [],
+      indices: number[] = [];
     for (const s of strips) {
       const first = positions.length / 3;
-      const nx = Math.max(1, Math.ceil((s.x1 - s.x0) / trenchGridStep)), nz = Math.max(1, Math.ceil((s.z1 - s.z0) / trenchGridStep));
+      const nx = Math.max(1, Math.ceil((s.x1 - s.x0) / trenchGridStep)),
+        nz = Math.max(1, Math.ceil((s.z1 - s.z0) / trenchGridStep));
       for (let j = 0; j <= nz; j++)
         for (let i = 0; i <= nx; i++) {
-          const x = s.x0 + ((s.x1 - s.x0) * i) / nx, z = s.z0 + ((s.z1 - s.z0) * j) / nz;
+          const x = s.x0 + ((s.x1 - s.x0) * i) / nx,
+            z = s.z0 + ((s.z1 - s.z0) * j) / nz;
           positions.push(x, 0, z);
           normals.push(0, 1, 0);
           uvs.push(x / 5, z / 5);
         }
       for (let j = 0; j < nz; j++)
         for (let i = 0; i < nx; i++) {
-          const a = first + j * (nx + 1) + i, b = a + nx + 1;
+          const a = first + j * (nx + 1) + i,
+            b = a + nx + 1;
           indices.push(a, b, b + 1, a, b + 1, a + 1);
         }
     }
-    const count = positions.length / 3, xz = new Float32Array(count * 2), colors = new Uint8Array(count * 4).fill(255);
+    const count = positions.length / 3,
+      xz = new Float32Array(count * 2),
+      colors = new Uint8Array(count * 4).fill(255);
     for (let v = 0; v < count; v++) {
       xz[v * 2] = positions[v * 3];
       xz[v * 2 + 1] = positions[v * 3 + 2];
@@ -338,7 +427,8 @@ export class RainView {
   // Shells reshape the ground: re-weigh the trench water and test every pond
   // again, a slice each frame so a barrage never stalls a frame.
   private followGround() {
-    const state = this.map.destruction, revision = state ? state.terrainRevision ?? state.revision : 0;
+    const state = this.map.destruction,
+      revision = state ? (state.terrainRevision ?? state.revision) : 0;
     if (revision !== this.groundRevision) {
       this.groundRevision = revision;
       if (this.trench) this.trenchCursor = 0;
@@ -347,11 +437,15 @@ export class RainView {
     }
     const trench = this.trench;
     if (trench && this.trenchCursor >= 0) {
-      const count = trench.xz.length / 2, end = Math.min(count, this.trenchCursor + waterRecheck.vertices);
+      const count = trench.xz.length / 2,
+        end = Math.min(count, this.trenchCursor + waterRecheck.vertices);
       let changed = false;
       for (let v = this.trenchCursor; v < end; v++) {
         const w = Math.round(trenchFloorWeight(groundHeight(trench.xz[v * 2], trench.xz[v * 2 + 1], this.map)) * 255);
-        if (trench.colors[v * 4 + 3] !== w) { trench.colors[v * 4 + 3] = w; changed = true; }
+        if (trench.colors[v * 4 + 3] !== w) {
+          trench.colors[v * 4 + 3] = w;
+          changed = true;
+        }
       }
       this.trenchCursor = end >= count ? -1 : end;
       if (changed) {
@@ -359,9 +453,12 @@ export class RainView {
         trench.mesh.update(pc.PRIMITIVE_TRIANGLES, false);
       }
     }
-    let tests = waterRecheck.tests, measures = waterRecheck.measures, oldMoved = false;
+    let tests = waterRecheck.tests,
+      measures = waterRecheck.measures,
+      oldMoved = false;
     while (tests > 0 && measures > 0 && this.oldQueue.length) {
-      const i = this.oldQueue.shift()!, p = this.old[i];
+      const i = this.oldQueue.shift()!,
+        p = this.old[i];
       if (p.gone) continue;
       tests--;
       if (pondHolds(p, this.map)) continue;
@@ -378,7 +475,8 @@ export class RainView {
     }
     let freshChanged = false;
     while (tests > 0 && measures > 0 && this.freshQueue.length) {
-      const i = this.freshQueue.shift()!, p = this.fresh[i];
+      const i = this.freshQueue.shift()!,
+        p = this.fresh[i];
       if (!p) continue;
       tests--;
       if (pondHolds(p, this.map)) continue;
@@ -398,7 +496,8 @@ export class RainView {
   // How deep the drawn water stands at a point: the rain's rings and
   // splashes land on the water as it is drawn, ponds re-measured included.
   private depthAt(x: number, z: number) {
-    let ground: number | undefined, depth = 0;
+    let ground: number | undefined,
+      depth = 0;
     const flood = this.flood;
     for (const p of this.old) {
       if (p.gone || Math.abs(x - p.x) > p.reach || Math.abs(z - p.z) > p.reach) continue;
@@ -407,7 +506,8 @@ export class RainView {
     }
     const levels = this.freshMesh?.levels;
     this.fresh.forEach((p, j) => {
-      const reach = Math.max(...p.edge), level = levels?.[j];
+      const reach = Math.max(...p.edge),
+        level = levels?.[j];
       if (level === undefined || Math.abs(x - p.x) > reach || Math.abs(z - p.z) > reach) return;
       ground ??= groundHeight(x, z, this.map);
       depth = Math.max(depth, level - ground);
@@ -418,7 +518,9 @@ export class RainView {
     }
     return Math.max(0, depth);
   }
-  setQuality(quality: Quality) { this.quality = quality; }
+  setQuality(quality: Quality) {
+    this.quality = quality;
+  }
   // `intensity` is the shower's strength (src/weather.ts rainIntensity).
   draw(eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3, seconds: number, flood: number, intensity: number, dt: number) {
     this.seconds = seconds;
@@ -430,9 +532,11 @@ export class RainView {
     q.begin([eye.x, eye.y, eye.z], [right.x, right.y, right.z], [up.x, up.y, up.z]);
     // Between showers only a drizzle falls.
     const count = Math.round(rainDropCount[this.quality] * (0.1 + 0.9 * intensity));
-    const drops = rainDrops(eye, seconds, count, this.drops), [dx, dy, dz] = rainDirection;
+    const drops = rainDrops(eye, seconds, count, this.drops),
+      [dx, dy, dz] = rainDirection;
     for (let i = 0; i < drops; i++) {
-      const d = this.drops[i], distance = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z);
+      const d = this.drops[i],
+        distance = Math.hypot(d.x - eye.x, d.y - eye.y, d.z - eye.z);
       // About a pixel wide wherever it falls.
       q.axial(d.x, d.y, d.z, dx, dy, dz, d.length, 0.009 + distance * 0.0014, 0, 0.8, 0.84, 0.87, d.alpha * (0.2 + 0.14 * intensity));
     }
@@ -456,10 +560,12 @@ export class RainView {
       s.age += dt;
       if (s.age >= s.life) {
         if (i >= wanted) continue;
-        const a = Math.random() * Math.PI * 2, r = 1 + Math.sqrt(Math.random()) * 10;
+        const a = Math.random() * Math.PI * 2,
+          r = 1 + Math.sqrt(Math.random()) * 10;
         s.x = eye.x + Math.cos(a) * r;
         s.z = eye.z + Math.sin(a) * r;
-        const ground = groundHeight(s.x, s.z, this.map), depth = this.depthAt(s.x, s.z);
+        const ground = groundHeight(s.x, s.z, this.map),
+          depth = this.depthAt(s.x, s.z);
         // A plank above the water takes the drop: it bursts on the wood.
         const board = this.boardTop(s.x, s.z);
         s.board = board !== undefined && board > ground + depth;
@@ -469,8 +575,24 @@ export class RainView {
         s.size = s.board ? 0.16 : depth > 0 ? 0.13 : 0.1;
         s.water = depth > 0 && !s.board;
       }
-      const t = s.age / s.life, grow = 0.5 + t * 0.8;
-      if (this.quads.sprite(s.x, s.y + t * (s.board ? 0.07 : 0.04), s.z, s.size * grow, s.size * 0.6 * grow, 0, 1, 0.82, 0.86, 0.88, (1 - t) * (s.board ? 0.6 : s.water ? 0.32 : 0.45))) live++;
+      const t = s.age / s.life,
+        grow = 0.5 + t * 0.8;
+      if (
+        this.quads.sprite(
+          s.x,
+          s.y + t * (s.board ? 0.07 : 0.04),
+          s.z,
+          s.size * grow,
+          s.size * 0.6 * grow,
+          0,
+          1,
+          0.82,
+          0.86,
+          0.88,
+          (1 - t) * (s.board ? 0.6 : s.water ? 0.32 : 0.45),
+        )
+      )
+        live++;
     }
     this.stats.splashes = live;
   }
@@ -487,21 +609,31 @@ export class RainView {
         // A few tries for a spot on the water; else wait a beat and try again.
         r.life = 0;
         for (let k = 0; k < 4; k++) {
-          const a = Math.random() * Math.PI * 2, d = 0.8 + Math.sqrt(Math.random()) * 9;
-          const x = eye.x + Math.cos(a) * d, z = eye.z + Math.sin(a) * d, depth = this.depthAt(x, z);
+          const a = Math.random() * Math.PI * 2,
+            d = 0.8 + Math.sqrt(Math.random()) * 9;
+          const x = eye.x + Math.cos(a) * d,
+            z = eye.z + Math.sin(a) * d,
+            depth = this.depthAt(x, z);
           if (depth <= 0.005) continue;
-          const board = this.boardTop(x, z), y = groundHeight(x, z, this.map) + depth;
+          const board = this.boardTop(x, z),
+            y = groundHeight(x, z, this.map) + depth;
           if (board !== undefined && board > y) continue;
-          r.x = x; r.z = z; r.y = y + 0.006;
+          r.x = x;
+          r.z = z;
+          r.y = y + 0.006;
           r.life = 0.45 + Math.random() * 0.35;
           r.size = 0.16 + Math.random() * 0.16;
           break;
         }
         r.age = r.life ? 0 : -Math.random() * 0.2;
-        if (!r.life) { r.life = 0.001; continue; }
+        if (!r.life) {
+          r.life = 0.001;
+          continue;
+        }
       }
       if (r.age < 0) continue;
-      const t = r.age / r.life, radius = r.size * (0.25 + t * 0.9);
+      const t = r.age / r.life,
+        radius = r.size * (0.25 + t * 0.9);
       if (this.quads.oriented(r.x, r.y, r.z, radius, 0, 0, 0, 0, radius, 2, 0.78, 0.82, 0.84, (1 - t) ** 1.5 * 0.42)) live++;
     }
     this.stats.rings = live;
@@ -513,7 +645,8 @@ export class RainView {
     this.rippleTime += dt;
     if (this.rippleTime > 1 / 12) {
       this.rippleTime = 0;
-      const u = Math.random(), v = Math.random();
+      const u = Math.random(),
+        v = Math.random();
       this.water.normalMapOffset.set(u, v);
       this.water.update();
       if (this.trench) {

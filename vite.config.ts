@@ -21,12 +21,25 @@ function mapGuideBuild(define: Record<string, string>): Plugin {
   return {
     name: "map-guide-build",
     apply: "build",
-    configResolved(resolved) { config = resolved; },
+    configResolved(resolved) {
+      config = resolved;
+    },
     async closeBundle() {
       await build({
-        configFile: false, root: config.root, base: config.base, publicDir: false, logLevel: "warn", define,
+        configFile: false,
+        root: config.root,
+        base: config.base,
+        publicDir: false,
+        logLevel: "warn",
+        define,
         plugins: [seoPlugin(), physicsHeapPlugin()],
-        build: { outDir: config.build.outDir, emptyOutDir: false, rollupOptions: { input: { mapGuide: resolve(__dirname, "map-guide/index.html"), mapEditor: resolve(__dirname, "map-editor/index.html") } } },
+        build: {
+          outDir: config.build.outDir,
+          emptyOutDir: false,
+          rollupOptions: {
+            input: { mapGuide: resolve(__dirname, "map-guide/index.html"), mapEditor: resolve(__dirname, "map-editor/index.html") },
+          },
+        },
       });
     },
   };
@@ -40,9 +53,16 @@ function mapLayoutSave(): Plugin {
     apply: "serve",
     configureServer(server) {
       server.middlewares.use("/__map-layout", (req, res) => {
-        if (req.method !== "POST") { res.statusCode = 405; res.end(); return; }
+        if (req.method !== "POST") {
+          res.statusCode = 405;
+          res.end();
+          return;
+        }
         let body = "";
-        req.on("data", (chunk) => { body += chunk; if (body.length > 1 << 20) req.destroy(); });
+        req.on("data", (chunk) => {
+          body += chunk;
+          if (body.length > 1 << 20) req.destroy();
+        });
         req.on("end", () => {
           try {
             const { map, text } = JSON.parse(body) as { map: string; text: string };
@@ -51,7 +71,10 @@ function mapLayoutSave(): Plugin {
             if ((JSON.parse(text) as { map?: string }).map !== map) throw Error("The file is for another map");
             writeFileSync(file, text);
             res.end("saved");
-          } catch (e) { res.statusCode = 400; res.end(String(e)); }
+          } catch (e) {
+            res.statusCode = 400;
+            res.end(String(e));
+          }
         });
       });
     },
@@ -61,17 +84,17 @@ function mapLayoutSave(): Plugin {
 export default defineConfig(async () => {
   const define = { __BUILD_VERSION__: JSON.stringify(buildVersion()), __DESPATCHES__: JSON.stringify(await readDespatches()) };
   return {
-  ...(profileBuild ? { resolve: { conditions: ["profiler", ...defaultClientConditions] } } : {}),
-  plugins: [seoPlugin(), physicsHeapPlugin(), mapGuideBuild(define), mapLayoutSave()],
-  define,
-  build: {
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, "index.html"),
-        armory: resolve(__dirname, "armory/index.html"),
-        engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
+    ...(profileBuild ? { resolve: { conditions: ["profiler", ...defaultClientConditions] } } : {}),
+    plugins: [seoPlugin(), physicsHeapPlugin(), mapGuideBuild(define), mapLayoutSave()],
+    define,
+    build: {
+      rollupOptions: {
+        input: {
+          main: resolve(__dirname, "index.html"),
+          armory: resolve(__dirname, "armory/index.html"),
+          engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
+        },
       },
     },
-  },
-};
+  };
 });

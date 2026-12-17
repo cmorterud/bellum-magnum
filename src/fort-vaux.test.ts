@@ -13,20 +13,24 @@ import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { planVillageMove } from "./village-tactics";
 
-const match = (bots = true) => new Game(new TestCollision(fortVauxMap), bots, 3600, 12345, undefined,
-  { map: fortVauxMap, ambientArtillery: true });
+const match = (bots = true) =>
+  new Game(new TestCollision(fortVauxMap), bots, 3600, 12345, undefined, { map: fortVauxMap, ambientArtillery: true });
 
 it("defaults to six French and six German soldiers in clear spawn rooms", () => {
   const g = match();
   expect(g.scoring).toBe("domination");
   expect(g.teamSize).toBe(6);
-  expect(g.players.filter(p => p.faction === "french")).toHaveLength(6);
-  expect(g.players.filter(p => p.faction === "german")).toHaveLength(6);
+  expect(g.players.filter((p) => p.faction === "french")).toHaveLength(6);
+  expect(g.players.filter((p) => p.faction === "german")).toHaveLength(6);
   expect(resolveTeamSize(fortVauxMap, 12)).toBe(12);
-  expect(g.sectors.map(s => [s.id, s.name])).toEqual([["A", "Barracks"], ["B", "Cistern"], ["C", "East Casemate"]]);
+  expect(g.sectors.map((s) => [s.id, s.name])).toEqual([
+    ["A", "Barracks"],
+    ["B", "Cistern"],
+    ["C", "East Casemate"],
+  ]);
   for (const p of g.players) {
-    expect(bodyBlocked(p.x, p.z, p.y, .6, g.map)).toBe(false);
-    expect(inFortRect(p, fortVauxMap.fort!.rooms.find(r => r.id === (p.team === "blue" ? "rear" : "breach"))!)).toBe(true);
+    expect(bodyBlocked(p.x, p.z, p.y, 0.6, g.map)).toBe(false);
+    expect(inFortRect(p, fortVauxMap.fort!.rooms.find((r) => r.id === (p.team === "blue" ? "rear" : "breach"))!)).toBe(true);
   }
 });
 
@@ -39,9 +43,24 @@ it("lets both teams reach each sector and cross through the service and yard loo
       expect(flagContains(g, { ...flag, y: 0 }, flag)).toBe(true);
     }
   }
-  const north = [{ x: -52, z: -4 }, { x: -52, z: -11 }, { x: -48, z: -11 }, { x: -48, z: -17 },
-    { x: -26, z: -17 }, { x: -26, z: -19 }, { x: -18, z: -19 }, { x: -18, z: -16 }, { x: 0, z: -16 }, { x: 0, z: -5 }];
-  const south = [{ x: -29, z: 3 }, { x: -29, z: 19 }, { x: 29, z: 19 }, { x: 29, z: 3 }];
+  const north = [
+    { x: -52, z: -4 },
+    { x: -52, z: -11 },
+    { x: -48, z: -11 },
+    { x: -48, z: -17 },
+    { x: -26, z: -17 },
+    { x: -26, z: -19 },
+    { x: -18, z: -19 },
+    { x: -18, z: -16 },
+    { x: 0, z: -16 },
+    { x: 0, z: -5 },
+  ];
+  const south = [
+    { x: -29, z: 3 },
+    { x: -29, z: 19 },
+    { x: 29, z: 19 },
+    { x: 29, z: 3 },
+  ];
   const walk = (points: typeof north) => {
     for (let i = 1; i < points.length; i++)
       expect(walkSegment(points[i - 1], points[i], g.map), `${JSON.stringify(points[i - 1])} to ${JSON.stringify(points[i])}`).toBe(true);
@@ -62,12 +81,13 @@ it("lets both teams reach each sector and cross through the service and yard loo
 
 it("keeps artillery disabled even when explicitly requested or when ambient shells are enabled by the caller", () => {
   const g = match(false);
-  const p = g.players[0], target = { x: -25, z: 0, area: true as const };
+  const p = g.players[0],
+    target = { x: -25, z: 0, area: true as const };
   expect(g.artillery.enabled).toBe(false);
   expect(g.artillery.ambient.enabled).toBe(false);
   for (let i = 0; i < 2400; i++) {
     g.step(i % 30 === 0 ? { ...idle(), artillery: target } : idle());
-    expect(g.events.some(e => e.type === "artilleryCall" || e.type === "artilleryImpact")).toBe(false);
+    expect(g.events.some((e) => e.type === "artilleryCall" || e.type === "artilleryImpact")).toBe(false);
   }
   expect(artilleryTargetReason(g, p, target)).toBeTruthy();
   expect(botArtilleryTarget(g, p)).toBeNull();
@@ -77,13 +97,13 @@ it("keeps artillery disabled even when explicitly requested or when ambient shel
 
 it("breaks timber cover with grenades and preserves the fort shell, walkway and footing", () => {
   const g = match(false);
-  const barricade = g.map.boxes.find(b => b.id === "fort-cistern-barricade")!;
-  g.explode({ x: barricade.x, y: .5, z: barricade.z - .25 }, -1, null, grenadeExplosionProfile);
-  expect(g.map.boxes.some(b => b.id === barricade.id)).toBe(false);
-  expect(g.map.boxes.filter(b => b.kind === "bunker")).toHaveLength(fortVauxMap.boxes.filter(b => b.kind === "bunker").length);
-  expect(supportHeight(7, 5.7, g.map, .23)).toBeCloseTo(.18);
+  const barricade = g.map.boxes.find((b) => b.id === "fort-cistern-barricade")!;
+  g.explode({ x: barricade.x, y: 0.5, z: barricade.z - 0.25 }, -1, null, grenadeExplosionProfile);
+  expect(g.map.boxes.some((b) => b.id === barricade.id)).toBe(false);
+  expect(g.map.boxes.filter((b) => b.kind === "bunker")).toHaveLength(fortVauxMap.boxes.filter((b) => b.kind === "bunker").length);
+  expect(supportHeight(7, 5.7, g.map, 0.23)).toBeCloseTo(0.18);
   expect(footSurface({ x: 0, z: 0, y: 0 }, g.map, [])).toBe("splash");
-  expect(footSurface({ x: 7, z: 5.7, y: .18 }, g.map, [])).toBe("concrete");
+  expect(footSurface({ x: 7, z: 5.7, y: 0.18 }, g.map, [])).toBe("concrete");
 });
 
 it.each([6, 12])("lets both sides contest the Cistern with %i soldiers per team", (teamSize) => {
@@ -118,7 +138,7 @@ it.each([6, 12])("lets both sides contest the Cistern with %i soldiers per team"
   expect(contested).toBe(true);
 });
 
-const crossesCistern = (path: { x: number; z: number }[]) => path.some(q => Math.abs(q.x) < 8 && Math.abs(q.z) < 7);
+const crossesCistern = (path: { x: number; z: number }[]) => path.some((q) => Math.abs(q.x) < 8 && Math.abs(q.z) < 7);
 
 it("connects each spawn through its stores to the service passage without the Cistern", () => {
   const { spawn, fort } = fortVauxMap;
@@ -134,9 +154,10 @@ it("connects each spawn through its stores to the service passage without the Ci
 
 it("sends service and yard flankers round the Cistern for both teams", () => {
   const g = new Game(new TestCollision(fortVauxMap), true, 600, 12345, undefined, { map: fortVauxMap, teamSize: 6, humanPlayerIds: [] });
-  const fort = g.map.fort!, flag = (id: string) => g.sectors.findIndex(s => s.id === id);
+  const fort = g.map.fort!,
+    flag = (id: string) => g.sectors.findIndex((s) => s.id === id);
   for (const team of ["blue", "red"] as const) {
-    const soldier = (index: number) => g.players.find(p => p.team === team && p.teamIndex === index)!;
+    const soldier = (index: number) => g.players.find((p) => p.team === team && p.teamIndex === index)!;
     for (const [p, objective, approach] of [
       [soldier(1), flag("B"), fort.approach.serviceEntry[team]],
       [soldier(2), flag(team === "blue" ? "C" : "A"), fort.approach.yard],
@@ -151,19 +172,27 @@ it("sends service and yard flankers round the Cistern for both teams", () => {
 });
 
 it("gives each gallery door of the Cistern a pier and matching cover", () => {
-  const room = fortVauxMap.fort!.rooms.find(r => r.id === "cistern")!;
-  const flag = fortVauxMap.sectors.find(s => s.id === "B")!;
+  const room = fortVauxMap.fort!.rooms.find((r) => r.id === "cistern")!;
+  const flag = fortVauxMap.sectors.find((s) => s.id === "B")!;
   expect(flag).toMatchObject({ x: 0, z: 0 });
-  const added = fortVauxMap.boxes.filter(b => /^fort-(pier-|cistern-barricade|crate-cistern-)/.test(b.id ?? ""));
-  expect(added.map(b => b.id).sort()).toEqual(["fort-cistern-barricade", "fort-cistern-barricade-east",
-    "fort-crate-cistern-north", "fort-crate-cistern-south", "fort-pier-0", "fort-pier-1"]);
+  const added = fortVauxMap.boxes.filter((b) => /^fort-(pier-|cistern-barricade|crate-cistern-)/.test(b.id ?? ""));
+  expect(added.map((b) => b.id).sort()).toEqual([
+    "fort-cistern-barricade",
+    "fort-cistern-barricade-east",
+    "fort-crate-cistern-north",
+    "fort-crate-cistern-south",
+    "fort-pier-0",
+    "fort-pier-1",
+  ]);
   // Whatever one team finds on its side, the other finds mirrored through the flag.
   for (const b of added) {
-    expect(added.some(q => q !== b && Math.abs(q.x + b.x) < 1e-9 && Math.abs(q.z + b.z) < 1e-9 && q.w === b.w && q.d === b.d && q.h === b.h),
-      `${b.id} has a twin`).toBe(true);
+    expect(
+      added.some((q) => q !== b && Math.abs(q.x + b.x) < 1e-9 && Math.abs(q.z + b.z) < 1e-9 && q.w === b.w && q.d === b.d && q.h === b.h),
+      `${b.id} has a twin`,
+    ).toBe(true);
     expect(inFortRect(b, room)).toBe(true);
   }
-  const piers = added.filter(b => b.id!.startsWith("fort-pier-"));
+  const piers = added.filter((b) => b.id!.startsWith("fort-pier-"));
   for (const pier of piers) {
     // Stone from the floor into the vault, a step or two inside its door.
     expect(pier.kind).toBe("bunker");
@@ -173,16 +202,19 @@ it("gives each gallery door of the Cistern a pier and matching cover", () => {
   }
   // Nobody stepping through one gallery door is in view of the other.
   const collision = new TestCollision(fortVauxMap);
-  for (const y of [.6, 1.25, 1.7]) {
+  for (const y of [0.6, 1.25, 1.7]) {
     expect(collision.ray({ x: -8.5, y, z: 3 }, { x: 8.5, y, z: -3 })).toBeLessThan(1);
   }
   // The doors stay open: a soldier can walk in and round either side of the pier to the flag.
   for (const side of [-1, 1]) {
     const door = { x: side * 9.5, z: side * -3 };
-    for (const beside of [{ x: side * 5.6, z: side * -4.2 }, { x: side * 5.6, z: side * -.4 }]) {
+    for (const beside of [
+      { x: side * 5.6, z: side * -4.2 },
+      { x: side * 5.6, z: side * -0.4 },
+    ]) {
       const path = pathfind(door, beside, fortVauxMap);
       expect(path.length, `past the pier at ${beside.x}, ${beside.z}`).toBeGreaterThan(0);
-      expect(path.every(q => Math.abs(q.x) < 12)).toBe(true);
+      expect(path.every((q) => Math.abs(q.x) < 12)).toBe(true);
     }
     expect(pathfind(door, flag, fortVauxMap).length).toBeGreaterThan(0);
   }

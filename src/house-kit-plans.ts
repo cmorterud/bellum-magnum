@@ -22,11 +22,19 @@ export const narrowTownhouse: KitPlan = {
         a: { type: "stair", name: "Stair" },
         h: { type: "hall", name: "Hall" },
       },
-      stone: [["A2", "A3"], ["B2", "B3"], ["C2", "C3"]],
+      stone: [
+        ["A2", "A3"],
+        ["B2", "B3"],
+        ["C2", "C3"],
+      ],
       open: [["A4", "A5"]],
-      doors: [["C2", "C3"], ["A5", "B5"]],
+      doors: [
+        ["C2", "C3"],
+        ["A5", "B5"],
+      ],
       openings: [
-        { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "double" },
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "double" },
         { at: "C1", side: "north", kind: "window" },
         // The rear door sits under the outside stair's landing.
         { at: "C5", side: "south", kind: "door" },
@@ -47,13 +55,18 @@ export const narrowTownhouse: KitPlan = {
         B: { type: "bedroom", name: "Back room" },
         v: { type: "void", name: "Stairwell" },
       },
-      stone: [["B2", "B3"], ["C2", "C3"]],
+      stone: [
+        ["B2", "B3"],
+        ["C2", "C3"],
+      ],
       open: [["A2", "A3"]],
       doors: [["C2", "C3"]],
       openings: [
-        { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "window" },
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "window" },
         { at: "C1", side: "north", kind: "window" },
-        { at: "A5", side: "south", kind: "window" }, { at: "B5", side: "south", kind: "window" },
+        { at: "A5", side: "south", kind: "window" },
+        { at: "B5", side: "south", kind: "window" },
         { at: "C5", side: "south", kind: "door" },
       ],
       furniture: [
@@ -79,8 +92,17 @@ export const narrowTownhouse: KitPlan = {
 // Tenement: 4 × 5 bays, two stone stories and a mansard floor, corner variant
 // with the east wall shared. The stone stair core (A3–B4) is open through
 // every story: two eight-step half-flights per story and a mid landing.
-const coreStone: [string, string][] = [["B3", "C3"], ["B4", "C4"], ["A4", "B4"]];
-const spine: [string, string][] = [["A2", "A3"], ["B2", "B3"], ["C2", "C3"], ["D2", "D3"]];
+const coreStone: [string, string][] = [
+  ["B3", "C3"],
+  ["B4", "C4"],
+  ["A4", "B4"],
+];
+const spine: [string, string][] = [
+  ["A2", "A3"],
+  ["B2", "B3"],
+  ["C2", "C3"],
+  ["D2", "D3"],
+];
 export const tenement: KitPlan = {
   id: "tenement",
   name: "Tenement",
@@ -100,13 +122,25 @@ export const tenement: KitPlan = {
         h: { type: "hall", name: "Hall" },
       },
       stone: [...spine, ...coreStone],
-      open: [["A3", "A4"], ["B3", "B4"], ["A4", "A5"], ["B4", "B5"]],
-      doors: [["D2", "D3"], ["B5", "C5"]],
+      open: [
+        ["A3", "A4"],
+        ["B3", "B4"],
+        ["A4", "A5"],
+        ["B4", "B5"],
+      ],
+      doors: [
+        ["D2", "D3"],
+        ["B5", "C5"],
+      ],
       openings: [
-        { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "window" },
-        { at: "C1", side: "north", kind: "double" }, { at: "D1", side: "north", kind: "window" },
-        { at: "A1", side: "west", kind: "window" }, { at: "A2", side: "west", kind: "window" },
-        { at: "A5", side: "south", kind: "door" }, { at: "D5", side: "south", kind: "window" },
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "window" },
+        { at: "C1", side: "north", kind: "double" },
+        { at: "D1", side: "north", kind: "window" },
+        { at: "A1", side: "west", kind: "window" },
+        { at: "A2", side: "west", kind: "window" },
+        { at: "A5", side: "south", kind: "door" },
+        { at: "D5", side: "south", kind: "window" },
       ],
       furniture: [
         { at: "B2", feature: "table", w: 1.8, d: 1, h: 0.85, dx: -1.25, dz: -1.25 },
@@ -127,13 +161,26 @@ export const tenement: KitPlan = {
         L: { type: "landing", name: "Landing" },
       },
       stone: [...spine, ...coreStone],
-      open: [["A3", "A4"], ["B3", "B4"], ["A4", "A5"], ["B4", "B5"]],
-      doors: [["D2", "D3"], ["B5", "C5"], ["B1", "C1"]],
+      open: [
+        ["A3", "A4"],
+        ["B3", "B4"],
+        ["A4", "A5"],
+        ["B4", "B5"],
+      ],
+      doors: [
+        ["D2", "D3"],
+        ["B5", "C5"],
+        ["B1", "C1"],
+      ],
       openings: [
-        { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "window" },
-        { at: "C1", side: "north", kind: "window" }, { at: "D1", side: "north", kind: "window" },
-        { at: "A1", side: "west", kind: "window" }, { at: "A2", side: "west", kind: "window" },
-        { at: "A5", side: "south", kind: "window" }, { at: "C5", side: "south", kind: "window" },
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "window" },
+        { at: "C1", side: "north", kind: "window" },
+        { at: "D1", side: "north", kind: "window" },
+        { at: "A1", side: "west", kind: "window" },
+        { at: "A2", side: "west", kind: "window" },
+        { at: "A5", side: "south", kind: "window" },
+        { at: "C5", side: "south", kind: "window" },
         { at: "D5", side: "south", kind: "window" },
       ],
       furniture: [
@@ -155,10 +202,16 @@ export const tenement: KitPlan = {
       },
       stone: [...spine, ["B3", "C3"], ["B4", "C4"]],
       open: [["B4", "B5"]],
-      doors: [["D2", "D3"], ["B5", "C5"], ["B1", "C1"]],
+      doors: [
+        ["D2", "D3"],
+        ["B5", "C5"],
+        ["B1", "C1"],
+      ],
       openings: [
-        { at: "B1", side: "north", kind: "window" }, { at: "D1", side: "north", kind: "window" },
-        { at: "A2", side: "west", kind: "window" }, { at: "C5", side: "south", kind: "window" },
+        { at: "B1", side: "north", kind: "window" },
+        { at: "D1", side: "north", kind: "window" },
+        { at: "A2", side: "west", kind: "window" },
+        { at: "C5", side: "south", kind: "window" },
       ],
       furniture: [
         { at: "A2", feature: "bed", w: 1.8, d: 2.3, h: 0.85, dx: -0.12, dz: -0.6 },
@@ -189,8 +242,20 @@ export const tenement: KitPlan = {
 // the entrance hall (C1–D2). A stone stair core behind it (C3–D4) opens onto
 // a rear hall, so the hall has no straight shot through to the back. Upstairs
 // the rooms form a ring around the stairwell.
-const manorSpine: [string, string][] = [["A2", "A3"], ["B2", "B3"], ["C2", "C3"], ["D2", "D3"], ["E2", "E3"], ["F2", "F3"]];
-const manorCore: [string, string][] = [["B3", "C3"], ["B4", "C4"], ["D3", "E3"], ["D4", "E4"]];
+const manorSpine: [string, string][] = [
+  ["A2", "A3"],
+  ["B2", "B3"],
+  ["C2", "C3"],
+  ["D2", "D3"],
+  ["E2", "E3"],
+  ["F2", "F3"],
+];
+const manorCore: [string, string][] = [
+  ["B3", "C3"],
+  ["B4", "C4"],
+  ["D3", "E3"],
+  ["D4", "E4"],
+];
 export const manor: KitPlan = {
   id: "manor",
   name: "Manor",
@@ -212,16 +277,35 @@ export const manor: KitPlan = {
         b: { type: "stair", name: "Stair" },
       },
       stone: [...manorSpine, ...manorCore, ["C4", "D4"]],
-      open: [["C3", "C4"], ["D3", "D4"], ["C4", "C5"], ["D4", "D5"]],
-      doors: [["B2", "C2"], ["D1", "E1"], ["A2", "A3"], ["F2", "F3"], ["B5", "C5"], ["D5", "E5"]],
+      open: [
+        ["C3", "C4"],
+        ["D3", "D4"],
+        ["C4", "C5"],
+        ["D4", "D5"],
+      ],
+      doors: [
+        ["B2", "C2"],
+        ["D1", "E1"],
+        ["A2", "A3"],
+        ["F2", "F3"],
+        ["B5", "C5"],
+        ["D5", "E5"],
+      ],
       openings: [
-        { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "window" },
-        { at: "C1", side: "north", kind: "double" }, { at: "D1", side: "north", kind: "window" },
-        { at: "E1", side: "north", kind: "window" }, { at: "F1", side: "north", kind: "window" },
-        { at: "A2", side: "west", kind: "window" }, { at: "A4", side: "west", kind: "window" },
-        { at: "F2", side: "east", kind: "window" }, { at: "F4", side: "east", kind: "door" },
-        { at: "B5", side: "south", kind: "window" }, { at: "C5", side: "south", kind: "door" },
-        { at: "D5", side: "south", kind: "window" }, { at: "E5", side: "south", kind: "window" },
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "window" },
+        { at: "C1", side: "north", kind: "double" },
+        { at: "D1", side: "north", kind: "window" },
+        { at: "E1", side: "north", kind: "window" },
+        { at: "F1", side: "north", kind: "window" },
+        { at: "A2", side: "west", kind: "window" },
+        { at: "A4", side: "west", kind: "window" },
+        { at: "F2", side: "east", kind: "window" },
+        { at: "F4", side: "east", kind: "door" },
+        { at: "B5", side: "south", kind: "window" },
+        { at: "C5", side: "south", kind: "door" },
+        { at: "D5", side: "south", kind: "window" },
+        { at: "E5", side: "south", kind: "window" },
       ],
       furniture: [
         { at: "B2", feature: "table", w: 1.8, d: 1, h: 0.85, dx: -1.25, dz: -1.25 },
@@ -246,14 +330,27 @@ export const manor: KitPlan = {
       },
       stone: [...manorSpine, ...manorCore],
       open: [["D4", "D5"]],
-      doors: [["B2", "C2"], ["D2", "E2"], ["A2", "A3"], ["F2", "F3"], ["B5", "C5"], ["D5", "E5"]],
+      doors: [
+        ["B2", "C2"],
+        ["D2", "E2"],
+        ["A2", "A3"],
+        ["F2", "F3"],
+        ["B5", "C5"],
+        ["D5", "E5"],
+      ],
       openings: [
-        { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "window" },
-        { at: "C1", side: "north", kind: "window" }, { at: "D1", side: "north", kind: "window" },
-        { at: "E1", side: "north", kind: "window" }, { at: "F1", side: "north", kind: "window" },
-        { at: "A2", side: "west", kind: "window" }, { at: "A4", side: "west", kind: "window" },
-        { at: "F2", side: "east", kind: "window" }, { at: "F4", side: "east", kind: "window" },
-        { at: "A5", side: "south", kind: "window" }, { at: "C5", side: "south", kind: "window" },
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "window" },
+        { at: "C1", side: "north", kind: "window" },
+        { at: "D1", side: "north", kind: "window" },
+        { at: "E1", side: "north", kind: "window" },
+        { at: "F1", side: "north", kind: "window" },
+        { at: "A2", side: "west", kind: "window" },
+        { at: "A4", side: "west", kind: "window" },
+        { at: "F2", side: "east", kind: "window" },
+        { at: "F4", side: "east", kind: "window" },
+        { at: "A5", side: "south", kind: "window" },
+        { at: "C5", side: "south", kind: "window" },
         { at: "F5", side: "south", kind: "window" },
       ],
       furniture: [
@@ -289,32 +386,47 @@ export const cottage: KitPlan = {
   style: "cottage",
   bays: { x: 4, z: 4 },
   paved: ["kitchen", "store"],
-  levels: [{
-    cells: ["PPKK", "PPKK", "BBSS", "BBSS"],
-    rooms: {
-      P: { type: "parlour", name: "Parlour" },
-      K: { type: "kitchen", name: "Kitchen" },
-      B: { type: "bedroom", name: "Bedroom" },
-      S: { type: "store", name: "Scullery" },
+  levels: [
+    {
+      cells: ["PPKK", "PPKK", "BBSS", "BBSS"],
+      rooms: {
+        P: { type: "parlour", name: "Parlour" },
+        K: { type: "kitchen", name: "Kitchen" },
+        B: { type: "bedroom", name: "Bedroom" },
+        S: { type: "store", name: "Scullery" },
+      },
+      stone: [
+        ["A2", "A3"],
+        ["B2", "B3"],
+        ["C2", "C3"],
+        ["D2", "D3"],
+      ],
+      doors: [
+        ["B2", "C2"],
+        ["A2", "A3"],
+        ["D2", "D3"],
+        ["B4", "C4"],
+      ],
+      openings: [
+        { at: "A1", side: "north", kind: "window" },
+        { at: "B1", side: "north", kind: "door" },
+        { at: "C1", side: "north", kind: "window" },
+        { at: "A2", side: "west", kind: "window" },
+        { at: "A3", side: "west", kind: "window" },
+        { at: "D2", side: "east", kind: "window" },
+        { at: "B4", side: "south", kind: "window" },
+        { at: "C4", side: "south", kind: "door" },
+        { at: "D4", side: "south", kind: "window" },
+      ],
+      furniture: [
+        { at: "B2", feature: "table", w: 1.8, d: 1, h: 0.85, dx: -1.25, dz: -1.25 },
+        { at: "D1", feature: "hearth", w: 0.75, d: 1.6, h: 1.2, dx: 0.6 },
+        { at: "C1", feature: "table", w: 1.4, d: 0.8, h: 0.8, dx: 0.4, dz: 0.3 },
+        { at: "A4", feature: "bed", w: 1.8, d: 2.3, h: 0.85, dx: -0.12, dz: -0.15 },
+        { at: "D4", feature: "cupboard", w: 0.6, d: 1.6, h: 1.6, dx: 0.72 },
+      ],
     },
-    stone: [["A2", "A3"], ["B2", "B3"], ["C2", "C3"], ["D2", "D3"]],
-    doors: [["B2", "C2"], ["A2", "A3"], ["D2", "D3"], ["B4", "C4"]],
-    openings: [
-      { at: "A1", side: "north", kind: "window" }, { at: "B1", side: "north", kind: "door" },
-      { at: "C1", side: "north", kind: "window" },
-      { at: "A2", side: "west", kind: "window" }, { at: "A3", side: "west", kind: "window" },
-      { at: "D2", side: "east", kind: "window" },
-      { at: "B4", side: "south", kind: "window" }, { at: "C4", side: "south", kind: "door" },
-      { at: "D4", side: "south", kind: "window" },
-    ],
-    furniture: [
-      { at: "B2", feature: "table", w: 1.8, d: 1, h: 0.85, dx: -1.25, dz: -1.25 },
-      { at: "D1", feature: "hearth", w: 0.75, d: 1.6, h: 1.2, dx: 0.6 },
-      { at: "C1", feature: "table", w: 1.4, d: 0.8, h: 0.8, dx: 0.4, dz: 0.3 },
-      { at: "A4", feature: "bed", w: 1.8, d: 2.3, h: 0.85, dx: -0.12, dz: -0.15 },
-      { at: "D4", feature: "cupboard", w: 0.6, d: 1.6, h: 1.6, dx: 0.72 },
-    ],
-  }],
+  ],
   flights: [],
   chimneys: [{ at: "D1", side: "east" }],
   wings: [{ id: "house", from: "A1", to: "D4" }],
@@ -327,15 +439,17 @@ export const bakery: KitPlan = {
   id: "bakery",
   name: "Bakery",
   style: "bakery",
-  levels: [{
-    ...cottage.levels[0],
-    rooms: { ...cottage.levels[0].rooms, K: { type: "kitchen", name: "Bakehouse" }, S: { type: "store", name: "Flour store" } },
-    furniture: [
-      ...cottage.levels[0].furniture!.filter((f) => f.feature !== "hearth" && f.feature !== "cupboard"),
-      { at: "D1", feature: "oven", w: 0.9, d: 1.8, h: 1.3, dx: 0.52 },
-      { at: "C3", feature: "workbench", w: 1.8, d: 0.85, h: 0.9, dz: -0.2 },
-    ],
-  }],
+  levels: [
+    {
+      ...cottage.levels[0],
+      rooms: { ...cottage.levels[0].rooms, K: { type: "kitchen", name: "Bakehouse" }, S: { type: "store", name: "Flour store" } },
+      furniture: [
+        ...cottage.levels[0].furniture!.filter((f) => f.feature !== "hearth" && f.feature !== "cupboard"),
+        { at: "D1", feature: "oven", w: 0.9, d: 1.8, h: 1.3, dx: 0.52 },
+        { at: "C3", feature: "workbench", w: 1.8, d: 0.85, h: 0.9, dz: -0.2 },
+      ],
+    },
+  ],
 };
 
 // Barn or workshop: 6 × 4 bays, one story, plank walls. Cart doors at
@@ -348,28 +462,32 @@ export const barn: KitPlan = {
   bays: { x: 6, z: 4 },
   exterior: "timber",
   paved: ["barn"],
-  levels: [{
-    cells: ["BBBBBB", "BBBBBB", "BBBBBB", "BBBBBB"],
-    rooms: { B: { type: "barn", name: "Workshop" } },
-    openings: [
-      { at: "A2", side: "west", kind: "double" }, { at: "F3", side: "east", kind: "double" },
-      { at: "C1", side: "north", kind: "window" }, { at: "C4", side: "south", kind: "door" },
-    ],
-    furniture: [
-      { at: "B1", feature: "stall", w: 2, d: 1, h: 1.05, dz: -0.6 },
-      { at: "D1", feature: "stall", w: 2, d: 1, h: 1.05, dz: -0.6 },
-      { at: "B4", feature: "stall", w: 2, d: 1, h: 1.05, dz: 0.53 },
-      { at: "E4", feature: "stall", w: 2, d: 1, h: 1.05, dz: 0.53 },
-      // Across the line in from each cart door.
-      { at: "B2", feature: "workbench", w: 1.8, d: 0.85, h: 0.9 },
-      { at: "E3", feature: "workbench", w: 1.8, d: 0.85, h: 0.9 },
-      // Working clutter in the middle bays breaks the diagonals between posts.
-      { at: "C2", feature: "workbench", w: 1.6, d: 0.85, h: 0.9, dx: 0.3 },
-      { at: "D3", feature: "workbench", w: 1.6, d: 0.85, h: 0.9, dx: -0.3 },
-      { at: "F1", feature: "stall", w: 1, d: 2, h: 1.05, dx: 0.53 },
-      { at: "A4", feature: "stall", w: 1, d: 2, h: 1.05, dx: -0.53 },
-    ],
-  }],
+  levels: [
+    {
+      cells: ["BBBBBB", "BBBBBB", "BBBBBB", "BBBBBB"],
+      rooms: { B: { type: "barn", name: "Workshop" } },
+      openings: [
+        { at: "A2", side: "west", kind: "double" },
+        { at: "F3", side: "east", kind: "double" },
+        { at: "C1", side: "north", kind: "window" },
+        { at: "C4", side: "south", kind: "door" },
+      ],
+      furniture: [
+        { at: "B1", feature: "stall", w: 2, d: 1, h: 1.05, dz: -0.6 },
+        { at: "D1", feature: "stall", w: 2, d: 1, h: 1.05, dz: -0.6 },
+        { at: "B4", feature: "stall", w: 2, d: 1, h: 1.05, dz: 0.53 },
+        { at: "E4", feature: "stall", w: 2, d: 1, h: 1.05, dz: 0.53 },
+        // Across the line in from each cart door.
+        { at: "B2", feature: "workbench", w: 1.8, d: 0.85, h: 0.9 },
+        { at: "E3", feature: "workbench", w: 1.8, d: 0.85, h: 0.9 },
+        // Working clutter in the middle bays breaks the diagonals between posts.
+        { at: "C2", feature: "workbench", w: 1.6, d: 0.85, h: 0.9, dx: 0.3 },
+        { at: "D3", feature: "workbench", w: 1.6, d: 0.85, h: 0.9, dx: -0.3 },
+        { at: "F1", feature: "stall", w: 1, d: 2, h: 1.05, dx: 0.53 },
+        { at: "A4", feature: "stall", w: 1, d: 2, h: 1.05, dx: -0.53 },
+      ],
+    },
+  ],
   // A staggered grid: no straight run across the floor misses a post.
   posts: [{ at: [2, 1] }, { at: [4, 1] }, { at: [1, 2] }, { at: [3, 2] }, { at: [5, 2] }, { at: [2, 3] }, { at: [4, 3] }],
   flights: [],
@@ -382,74 +500,127 @@ export const barn: KitPlan = {
 // lobby and the lobby's door to the back are offset, so no line runs
 // through. Variants change only the rooms' names and furniture.
 type Furniture = NonNullable<KitPlan["levels"][number]["furniture"]>;
-const captureHouse = (id: string, name: string, rooms: Record<"W" | "H" | "L" | "E" | "S" | "B" | "K", string>, furniture: Furniture): KitPlan => ({
+const captureHouse = (
+  id: string,
+  name: string,
+  rooms: Record<"W" | "H" | "L" | "E" | "S" | "B" | "K", string>,
+  furniture: Furniture,
+): KitPlan => ({
   id,
   name,
   style: id,
   bays: { x: 6, z: 5 },
   paved: ["hall", "kitchen", "store"],
-  levels: [{
-    cells: ["WWHHEE", "WWHHEE", "WWLLEE", "SSBBKK", "SSBBKK"],
-    rooms: {
-      W: { type: "parlour", name: rooms.W }, H: { type: "hall", name: rooms.H }, L: { type: "hall", name: rooms.L }, E: { type: "parlour", name: rooms.E },
-      S: { type: "store", name: rooms.S }, B: { type: "parlour", name: rooms.B }, K: { type: "kitchen", name: rooms.K },
+  levels: [
+    {
+      cells: ["WWHHEE", "WWHHEE", "WWLLEE", "SSBBKK", "SSBBKK"],
+      rooms: {
+        W: { type: "parlour", name: rooms.W },
+        H: { type: "hall", name: rooms.H },
+        L: { type: "hall", name: rooms.L },
+        E: { type: "parlour", name: rooms.E },
+        S: { type: "store", name: rooms.S },
+        B: { type: "parlour", name: rooms.B },
+        K: { type: "kitchen", name: rooms.K },
+      },
+      stone: [
+        ["A3", "A4"],
+        ["B3", "B4"],
+        ["C3", "C4"],
+        ["D3", "D4"],
+        ["E3", "E4"],
+        ["F3", "F4"],
+      ],
+      // The hall doorways sit on offset rows, so no line crosses the house.
+      doors: [
+        ["B1", "C1"],
+        ["D2", "E2"],
+        ["C2", "C3"],
+        ["D3", "D4"],
+        ["B3", "B4"],
+        ["E3", "E4"],
+        ["B5", "C5"],
+        ["D5", "E5"],
+      ],
+      openings: [
+        { at: "A1", side: "north", kind: "window" },
+        { at: "C1", side: "north", kind: "double" },
+        { at: "F1", side: "north", kind: "window" },
+        // Each team's approach gets a full-bay door straight into a side room
+        // beside the hall, so a 50-strong side doesn't funnel through back rooms.
+        { at: "A1", side: "west", kind: "window" },
+        { at: "A2", side: "west", kind: "double" },
+        { at: "F1", side: "east", kind: "window" },
+        { at: "F2", side: "east", kind: "double" },
+        { at: "A5", side: "west", kind: "door" },
+        { at: "F4", side: "east", kind: "door" },
+        { at: "C5", side: "south", kind: "door" },
+        { at: "E5", side: "south", kind: "window" },
+      ],
+      // Cupboards mid-wall in the side rooms and beside the front door break
+      // the long lines past the windows and in from the doorway.
+      furniture: [
+        { at: "A3", feature: "cupboard", w: 0.6, d: 1.6, h: 1.6, dx: -0.72 },
+        { at: "F3", feature: "cupboard", w: 0.6, d: 1.6, h: 1.6, dx: 0.72 },
+        { at: "D1", feature: "cupboard", w: 1.6, d: 0.6, h: 1.6, dz: -0.72 },
+        // A small table between the east room's two doors breaks the run past them.
+        { at: "E2", feature: "table", w: 0.7, d: 0.7, h: 0.85, dx: 1.05 },
+        ...furniture,
+      ],
     },
-    stone: [["A3", "A4"], ["B3", "B4"], ["C3", "C4"], ["D3", "D4"], ["E3", "E4"], ["F3", "F4"]],
-    // The hall doorways sit on offset rows, so no line crosses the house.
-    doors: [["B1", "C1"], ["D2", "E2"], ["C2", "C3"], ["D3", "D4"], ["B3", "B4"], ["E3", "E4"], ["B5", "C5"], ["D5", "E5"]],
-    openings: [
-      { at: "A1", side: "north", kind: "window" }, { at: "C1", side: "north", kind: "double" },
-      { at: "F1", side: "north", kind: "window" },
-      // Each team's approach gets a full-bay door straight into a side room
-      // beside the hall, so a 50-strong side doesn't funnel through back rooms.
-      { at: "A1", side: "west", kind: "window" }, { at: "A2", side: "west", kind: "double" },
-      { at: "F1", side: "east", kind: "window" }, { at: "F2", side: "east", kind: "double" },
-      { at: "A5", side: "west", kind: "door" }, { at: "F4", side: "east", kind: "door" },
-      { at: "C5", side: "south", kind: "door" }, { at: "E5", side: "south", kind: "window" },
-    ],
-    // Cupboards mid-wall in the side rooms and beside the front door break
-    // the long lines past the windows and in from the doorway.
-    furniture: [
-      { at: "A3", feature: "cupboard", w: 0.6, d: 1.6, h: 1.6, dx: -0.72 },
-      { at: "F3", feature: "cupboard", w: 0.6, d: 1.6, h: 1.6, dx: 0.72 },
-      { at: "D1", feature: "cupboard", w: 1.6, d: 0.6, h: 1.6, dz: -0.72 },
-      // A small table between the east room's two doors breaks the run past them.
-      { at: "E2", feature: "table", w: 0.7, d: 0.7, h: 0.85, dx: 1.05 },
-      ...furniture,
-    ],
-  }],
+  ],
   flights: [],
   chimneys: [{ at: "F5", side: "east" }],
-  wings: [{ id: "west", from: "A1", to: "B5" }, { id: "centre", from: "C1", to: "D5" }, { id: "east", from: "E1", to: "F5" }],
+  wings: [
+    { id: "west", from: "A1", to: "B5" },
+    { id: "centre", from: "C1", to: "D5" },
+    { id: "east", from: "E1", to: "F5" },
+  ],
 });
 const kitchenHearth: Furniture = [{ at: "F5", feature: "hearth", w: 0.75, d: 1.6, h: 1.2, dx: 0.6, dz: 0.2 }];
-export const schoolhouse = captureHouse("school", "Schoolhouse",
-  { W: "Classroom", H: "Entrance hall", L: "Cloakroom", E: "Aid post", S: "Store", B: "Teacher's room", K: "Kitchen" }, [
+export const schoolhouse = captureHouse(
+  "school",
+  "Schoolhouse",
+  { W: "Classroom", H: "Entrance hall", L: "Cloakroom", E: "Aid post", S: "Store", B: "Teacher's room", K: "Kitchen" },
+  [
     { at: "B2", feature: "desk", w: 1.6, d: 0.8, h: 0.8, dx: -0.6 },
     { at: "E1", feature: "bed", w: 0.9, d: 2, h: 0.7, dx: -0.7 },
     { at: "C4", feature: "desk", w: 1.6, d: 0.8, h: 0.8, dz: -0.3 },
     ...kitchenHearth,
-  ]);
-export const farmhouse = captureHouse("farm", "Farmhouse",
-  { W: "Parlour", H: "Farm hall", L: "Boot room", E: "Dairy", S: "Feed store", B: "Back kitchen", K: "Kitchen" }, [
+  ],
+);
+export const farmhouse = captureHouse(
+  "farm",
+  "Farmhouse",
+  { W: "Parlour", H: "Farm hall", L: "Boot room", E: "Dairy", S: "Feed store", B: "Back kitchen", K: "Kitchen" },
+  [
     { at: "B2", feature: "table", w: 1.8, d: 1, h: 0.85, dx: -0.6 },
     { at: "E1", feature: "workbench", w: 1.8, d: 0.85, h: 0.9, dx: 0.4, dz: 0.5 },
     { at: "C4", feature: "table", w: 1.6, d: 0.9, h: 0.85, dz: -0.3 },
     ...kitchenHearth,
-  ]);
-export const villageInn = captureHouse("inn", "Inn",
-  { W: "Bar", H: "Common room", L: "Passage", E: "Dining room", S: "Cellar store", B: "Back room", K: "Kitchen" }, [
+  ],
+);
+export const villageInn = captureHouse(
+  "inn",
+  "Inn",
+  { W: "Bar", H: "Common room", L: "Passage", E: "Dining room", S: "Cellar store", B: "Back room", K: "Kitchen" },
+  [
     { at: "B2", feature: "counter", w: 0.8, d: 2.2, h: 1.05, dx: -0.6 },
     { at: "E1", feature: "table", w: 1.8, d: 1, h: 0.85, dx: 0.4, dz: 0.5 },
     { at: "C4", feature: "table", w: 1.6, d: 0.9, h: 0.85, dz: -0.3 },
     ...kitchenHearth,
-  ]);
-export const townHall = captureHouse("hall", "Town hall",
-  { W: "Post office", H: "Public hall", L: "Corridor", E: "Mayor's office", S: "Archive", B: "Clerk's room", K: "Kitchen" }, [
+  ],
+);
+export const townHall = captureHouse(
+  "hall",
+  "Town hall",
+  { W: "Post office", H: "Public hall", L: "Corridor", E: "Mayor's office", S: "Archive", B: "Clerk's room", K: "Kitchen" },
+  [
     { at: "B2", feature: "counter", w: 0.8, d: 2.2, h: 1.05, dx: -0.6 },
     { at: "E1", feature: "desk", w: 1.6, d: 0.85, h: 0.9, dx: 0.4, dz: 0.5 },
     { at: "C4", feature: "desk", w: 1.6, d: 0.8, h: 0.8, dz: -0.3 },
     ...kitchenHearth,
-  ]);
+  ],
+);
 
 export const kitPlans = [narrowTownhouse, tenement, manor, cottage, bakery, barn, schoolhouse, farmhouse, villageInn, townHall];

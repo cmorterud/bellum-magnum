@@ -7,7 +7,8 @@ import { type BotSettings, type Difficulty, difficultyProfiles } from "./sim-typ
 export const botEngagementCap = 59;
 // Ypres's lines stand ~95 m apart: there (Cody, 2026-12-07) bots open fire
 // out to botLongRange.reach, their long shots loosened by botLongAim.
-export const botReach = (map: Pick<MapDefinition, "layoutWiden">, settings: Pick<BotSettings, "engagementRange">) => Math.min(map.layoutWiden ? botLongRange.reach : botEngagementCap, settings.engagementRange);
+export const botReach = (map: Pick<MapDefinition, "layoutWiden">, settings: Pick<BotSettings, "engagementRange">) =>
+  Math.min(map.layoutWiden ? botLongRange.reach : botEngagementCap, settings.engagementRange);
 // Where a bot's sights converge with its barrel when nothing nearer is under
 // them: the old 60 m reach, which its aim was tuned against.
 export const botSightReach = 60;
@@ -18,7 +19,7 @@ export const suppressionReach = 60;
 // Past `from` metres a bot's aim error grows by `per` of itself for every
 // further `step` metres, on top of the angle already widening the miss.
 export const botLongRange = { reach: 110, from: 60, step: 50, per: 1 };
-export const botLongAim = (d: number) => d > botLongRange.from ? 1 + (botLongRange.per * (d - botLongRange.from)) / botLongRange.step : 1;
+export const botLongAim = (d: number) => (d > botLongRange.from ? 1 + (botLongRange.per * (d - botLongRange.from)) / botLongRange.step : 1);
 export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "regular"): BotSettings {
   const base = {
     ...defaultBotSettings,

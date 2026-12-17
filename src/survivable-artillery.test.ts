@@ -3,24 +3,15 @@ import { Game } from "./simulation";
 import { TestCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { industrialMap, groundHeight, blocked, walkSegment } from "./map";
-import {
-  artilleryExplosionProfile,
-  grenadeExplosionProfile,
-} from "./destruction";
-import {
-  requestArtillery,
-  perceivedArtillery,
-  evadeArtillery,
-} from "./artillery";
+import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
+import { requestArtillery, perceivedArtillery, evadeArtillery } from "./artillery";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { terrainRayCeiling } from "./terrain-ray-bounds";
 import { Renderer } from "./rendering";
 const flat = { ...industrialMap, boxes: [] };
 const scene = () => {
-  const g = new Game(new TestCollision(flat), false, 5000, 12345, undefined, { wounds: false,
-    map: flat,
-  });
+  const g = new Game(new TestCollision(flat), false, 5000, 12345, undefined, { wounds: false, map: flat });
   Object.assign(g.players[0], { x: -25, z: 0, y: 0, protectedUntil: 0 });
   return g;
 };
@@ -31,8 +22,7 @@ const cosmetic = {
 };
 it("keeps peak damage while shrinking the blast radius and excavation footprint by a quarter", () => {
   const g = scene();
-  for (const [i, x] of [0, 3, 5, 7, 9, 13].entries())
-    g.players.push({ ...g.players[0], id: i + 1, x, team: "red", hp: 100 });
+  for (const [i, x] of [0, 3, 5, 7, 9, 13].entries()) g.players.push({ ...g.players[0], id: i + 1, x, team: "red", hp: 100 });
   g.explode({ x: 0, y: 0.9, z: 0 }, 0, "blue", cosmetic);
   // ceil(240 x (1 - d / 9)): an unshielded soldier dies within 5.25 m.
   expect(g.players.slice(1).map((p) => p.hp)).toEqual([0, 0, 0, 46, 100, 100]);
@@ -63,14 +53,7 @@ it("protects partially exposed bodies and crouched soldiers behind earth without
   expect(g.players[1].hp).toBe(20);
 });
 it("lets actual trench earth shield the floor and crouched step while exposed heads take damage", () => {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    false,
-    5000,
-    12345,
-    undefined,
-    { wounds: false, map: trenchMap },
-  );
+  const g = new Game(new TestCollision(trenchMap), false, 5000, 12345, undefined, { wounds: false, map: trenchMap });
   Object.assign(g.players[0], { x: -60, z: 0, protectedUntil: 0 });
   const p = {
     ...g.players[0],
@@ -147,45 +130,29 @@ it("gives bots no advance mission knowledge and lets physical flight/impact memo
   expect(evadeArtillery(g, p)).toBeNull();
 });
 it("connects the extra trench loops and six screened shelter bays with walkable, covered routes", () => {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    false,
-    5000,
-    12345,
-    undefined,
-    { wounds: false, map: trenchMap },
-  );
+  const g = new Game(new TestCollision(trenchMap), false, 5000, 12345, undefined, { wounds: false, map: trenchMap });
   expect(g.map.terrain!.branchRoutes).toHaveLength(12);
   expect(g.map.terrain!.shelterBays).toHaveLength(6);
   for (const route of g.map.terrain!.branchRoutes!) {
     for (let i = 1; i < route.points.length; i++)
-      expect(
-        walkSegment(route.points[i - 1], route.points[i], g.map),
-        JSON.stringify(route),
-      ).toBe(true);
+      expect(walkSegment(route.points[i - 1], route.points[i], g.map), JSON.stringify(route)).toBe(true);
     const target = route.points.at(-1)!;
     expect(pathfind(route.points[0], target, g.map).length).toBeGreaterThan(0);
   }
   for (const bay of g.map.terrain!.shelterBays!) {
     expect(groundHeight(bay.x, bay.z, g.map)).toBe(0);
     expect(blocked(bay.x, bay.z, 0.7, g.map)).toBe(false);
-    expect(
-      g.collision.ray({ x: 0, y: 2.6, z: bay.z }, { ...bay, y: 1.05 }),
-    ).toBeLessThan(1);
+    expect(g.collision.ray({ x: 0, y: 2.6, z: bay.z }, { ...bay, y: 1.05 })).toBeLessThan(1);
   }
 });
 it("keeps high-ray rejection conservative across raised terrain, solid cover and map boundaries", () => {
   const world = new TestCollision(trenchMap);
   expect(terrainRayCeiling(trenchMap, -20, 20, -2, 2)).toBeLessThan(2.5);
   expect(world.ray({ x: -15, y: 2.5, z: 0 }, { x: 15, y: 2.5, z: 0 })).toBe(1);
-  expect(
-    world.ray({ x: -21, y: 1, z: -1 }, { x: -15, y: 1, z: -1 }),
-  ).toBeLessThan(1);
+  expect(world.ray({ x: -21, y: 1, z: -1 }, { x: -15, y: 1, z: -1 })).toBeLessThan(1);
   // The terrain edge, beyond the dead zone, still stops low rays.
   const edge = trenchMap.width / 2;
-  expect(world.ray({ x: edge - 3, y: 3, z: 0 }, { x: edge + 1, y: 3, z: 0 })).toBeLessThan(
-    1,
-  );
+  expect(world.ray({ x: edge - 3, y: 3, z: 0 }, { x: edge + 1, y: 3, z: 0 })).toBeLessThan(1);
   const wall = new TestCollision({
     ...flat,
     boxes: [{ x: 0, z: 0, w: 1, d: 4, h: 8, kind: "building" }],

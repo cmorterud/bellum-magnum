@@ -59,7 +59,8 @@ const riderTargets = new WeakMap<Soldier, { id: number; since: number }>();
 
 /** A rider's own shooting from a moving car. */
 function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Command) {
-  const gun = seat === "gunner", settings = g.settingsOf(p.team);
+  const gun = seat === "gunner",
+    settings = g.settingsOf(p.team);
   const eye = gun ? gunAt(b) : { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   let best: { q: Soldier; at: { x: number; y: number; z: number } } | undefined;
   let reach = gun ? botSidecarRules.gunRange : settings.engagementRange;
@@ -75,12 +76,21 @@ function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Comman
     best = { q, at };
     reach = score;
   }
-  if (!best) { riderTargets.delete(p); return; }
+  if (!best) {
+    riderTargets.delete(p);
+    return;
+  }
   const since = held?.id === best.q.id ? held.since : g.tick;
   riderTargets.set(p, { id: best.q.id, since });
-  const dx = best.at.x - eye.x, dz = best.at.z - eye.z;
-  const yaw = Math.atan2(dx, -dz), pitch = Math.atan2(best.at.y - eye.y, Math.hypot(dx, dz));
-  const error = botAimOffset(p, g.tick, settings.aimError * (gun ? 1.35 : 1) * (1 + Math.abs(b.speed) * botSidecarRules.speedError + p.suppression));
+  const dx = best.at.x - eye.x,
+    dz = best.at.z - eye.z;
+  const yaw = Math.atan2(dx, -dz),
+    pitch = Math.atan2(best.at.y - eye.y, Math.hypot(dx, dz));
+  const error = botAimOffset(
+    p,
+    g.tick,
+    settings.aimError * (gun ? 1.35 : 1) * (1 + Math.abs(b.speed) * botSidecarRules.speedError + p.suppression),
+  );
   c.yaw = turnToward(p.yaw, yaw + error.yaw, gun ? botSidecarRules.gunTurn : botSidecarRules.rifleTurn);
   c.pitch = p.pitch + Math.max(-0.05, Math.min(0.05, pitch + error.pitch - p.pitch));
   c.aim = !gun;
@@ -95,7 +105,15 @@ function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Comman
   }
 }
 
-interface Drive { path: Vec[]; plannedAt: number; goal?: Vec; slowSince: number; reverseUntil: number; turn: number; swerveUntil?: number }
+interface Drive {
+  path: Vec[];
+  plannedAt: number;
+  goal?: Vec;
+  slowSince: number;
+  reverseUntil: number;
+  turn: number;
+  swerveUntil?: number;
+}
 const drives = new WeakMap<Soldier, Drive>();
 // When a passenger found nobody at the bars.
 const waiting = new WeakMap<Soldier, number>();
@@ -182,24 +200,32 @@ function steer(g: Game, p: Soldier, b: Sidecar, c: Command, goal: { at: Vec; sto
 // Along the map's road where it has one: from the road point nearest the
 // machine to the one nearest the goal, a waypoint every couple of metres.
 function roadRoute(g: Game, from: Vec, to: Vec): Vec[] | undefined {
-  let best: Vec[] | undefined, cost = Infinity;
+  let best: Vec[] | undefined,
+    cost = Infinity;
   for (const street of g.map.streets ?? []) {
     const pts: Vec[] = [];
     for (let i = 1; i < street.points.length; i++) {
-      const a = street.points[i - 1], c = street.points[i], n = Math.max(1, Math.ceil(dist(a, c) / 2));
+      const a = street.points[i - 1],
+        c = street.points[i],
+        n = Math.max(1, Math.ceil(dist(a, c) / 2));
       for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push({ x: a.x + (c.x - a.x) * (k / n), z: a.z + (c.z - a.z) * (k / n) });
     }
     const nearest = (p: Vec) => pts.reduce((bi, q, i) => (dist(q, p) < dist(pts[bi], p) ? i : bi), 0);
-    const i = nearest(from), j = nearest(to);
+    const i = nearest(from),
+      j = nearest(to);
     const total = dist(from, pts[i]) + dist(to, pts[j]);
     // Only worth it when the road actually goes the way.
     if (total > dist(from, to) * 0.8 || total >= cost) continue;
     cost = total;
-    const step = j >= i ? 1 : -1, route: Vec[] = [];
+    const step = j >= i ? 1 : -1,
+      route: Vec[] = [];
     // Keep to the right of the crown, so two machines pass on the bridge.
     for (let k = i; k !== j + step; k += step) {
-      const a = pts[Math.max(0, Math.min(pts.length - 1, k - step))], c = pts[Math.max(0, Math.min(pts.length - 1, k + step))];
-      const len = Math.max(0.01, dist(a, c)), fx = (c.x - a.x) / len, fz = (c.z - a.z) / len;
+      const a = pts[Math.max(0, Math.min(pts.length - 1, k - step))],
+        c = pts[Math.max(0, Math.min(pts.length - 1, k + step))];
+      const len = Math.max(0.01, dist(a, c)),
+        fx = (c.x - a.x) / len,
+        fz = (c.z - a.z) / len;
       route.push({ x: pts[k].x - fz * botSidecarRules.keepRight, z: pts[k].z + fx * botSidecarRules.keepRight });
     }
     best = route;
@@ -218,7 +244,8 @@ export function sidecarBotCommand(g: Game, p: Soldier, c: Command): Command {
     const b = g.sidecars.list.find((o) => o.id === role.bike && o.state === "ready");
     // Only at the shed: a raider let off at the enemy's door doesn't climb back on.
     if (!b || b.seats[role.seat] !== undefined || dist(b, b.home) > rideRoleRules.shed) return c;
-    const at = seatAt(b, role.seat), d = dist(p, at);
+    const at = seatAt(b, role.seat),
+      d = dist(p, at);
     if (d < sidecarRules.boardRange - 0.6) {
       Object.assign(c, { x: 0, z: 0, sprint: false });
       c.interact = !p.commandInteractHeld;
@@ -233,7 +260,10 @@ export function sidecarBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (seat === "driver") {
     c.fire = false;
     c.interact = false;
-    if (!goal) { c.drive = { throttle: 0, turn: 0 }; return c; }
+    if (!goal) {
+      c.drive = { throttle: 0, turn: 0 };
+      return c;
+    }
     p.mode = goal.why;
     steer(g, p, b, c, goal);
     return c;
@@ -246,7 +276,8 @@ export function sidecarBotCommand(g: Game, p: Soldier, c: Command): Command {
   const carrying = carriedFlag(g, p);
   const home = g.ctf?.drops[p.team];
   if (carrying && home && stopped && dist(b, home) < botSidecarRules.homeOff + 4) c.interact = !p.commandInteractHeld;
-  else if (!carrying && goal?.why === "Driving the raid" && stopped && dist(b, goal.at) < goal.stop + 4) c.interact = !p.commandInteractHeld;
+  else if (!carrying && goal?.why === "Driving the raid" && stopped && dist(b, goal.at) < goal.stop + 4)
+    c.interact = !p.commandInteractHeld;
   // No driver for a while: off and on foot.
   else if (b.seats.driver === undefined && stopped && g.tick - (waiting.get(p) ?? g.tick) > 8 * 30) c.interact = !p.commandInteractHeld;
   else c.interact = false;

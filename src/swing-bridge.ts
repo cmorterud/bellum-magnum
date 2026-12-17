@@ -29,18 +29,24 @@ export const swingRules = {
 
 // Winding progress per span, in ticks.
 const winding = new WeakMap<Game, Map<string, number>>();
-export function swingWinding(g: Game, id: string) { return (winding.get(g)?.get(id) ?? 0) / (swingRules.seconds * 30); }
+export function swingWinding(g: Game, id: string) {
+  return (winding.get(g)?.get(id) ?? 0) / (swingRules.seconds * 30);
+}
 
 export function advanceSwingBridges(g: Game): DestructionChange[] {
-  const canal = g.map.canal, attacker = g.offensive?.attacker;
+  const canal = g.map.canal,
+    attacker = g.offensive?.attacker;
   if (!canal || !attacker) return [];
   const defender = attacker === "red" ? "blue" : "red";
   const changes: DestructionChange[] = [];
   for (const c of canal.crossings) {
     if (!c.swing || swingClosed(c, g.map)) continue;
-    const winch = c.swing.winch, bank = g.map.terrain?.bankHeight ?? 0;
-    const at = (team: string) => g.players.some((p) => p.hp > 0 && !p.downed && p.team === team &&
-      dist(p, winch) < swingRules.reach && Math.abs((p.y ?? bank) - bank) < 0.6);
+    const winch = c.swing.winch,
+      bank = g.map.terrain?.bankHeight ?? 0;
+    const at = (team: string) =>
+      g.players.some(
+        (p) => p.hp > 0 && !p.downed && p.team === team && dist(p, winch) < swingRules.reach && Math.abs((p.y ?? bank) - bank) < 0.6,
+      );
     let progress = winding.get(g)?.get(c.id) ?? 0;
     if (at(attacker) && !at(defender)) progress++;
     else if (!at(attacker)) progress = Math.max(0, progress - 1);
@@ -63,7 +69,8 @@ export function swingWinchGoal(g: Game, p: Soldier): Vec | undefined {
   if (!canal || g.offensive?.attacker !== p.team || p.id % swingRules.share || swimming(g.map, p)) return undefined;
   for (const c of canal.crossings) {
     if (!c.swing || swingClosed(c, g.map)) continue;
-    const w = c.swing.winch, side = Math.sign(w.x - c.x) || -1;
+    const w = c.swing.winch,
+      side = Math.sign(w.x - c.x) || -1;
     if (dist(p, w) > swingRules.muster) continue;
     return { x: w.x + side * 1.3, z: w.z };
   }

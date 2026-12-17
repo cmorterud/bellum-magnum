@@ -23,7 +23,11 @@ const jobs = Number(flag("jobs", Math.max(1, cpus().length - 1)));
 mkdirSync(out, { recursive: true });
 
 const bundle = join(out, ".match-analytics.mjs");
-execFileSync("npx", ["esbuild", "tools/match-analytics.ts", "--bundle", "--platform=node", "--format=esm", `--outfile=${bundle}`, "--log-level=warning"], { stdio: "inherit" });
+execFileSync(
+  "npx",
+  ["esbuild", "tools/match-analytics.ts", "--bundle", "--platform=node", "--format=esm", `--outfile=${bundle}`, "--log-level=warning"],
+  { stdio: "inherit" },
+);
 // Which modes each map offers comes from the game itself.
 const modesBundle = join(out, ".modes.mjs");
 execFileSync("npx", ["esbuild", "--bundle", "--platform=node", "--format=esm", `--outfile=${modesBundle}`, "--log-level=warning"], {
@@ -38,8 +42,8 @@ const queue = [];
 for (let seed = lo; seed <= hi; seed++)
   for (const map of maps) {
     if (!offered[map]) throw Error(`Unknown map ${map}; one of ${Object.keys(offered).join(", ")}`);
-    for (const mode of offered[map]) if (wanted.includes(mode))
-      if (!existsSync(join(out, `${map}.${mode}.${seed}.json`))) queue.push([map, mode, String(seed)]);
+    for (const mode of offered[map])
+      if (wanted.includes(mode)) if (!existsSync(join(out, `${map}.${mode}.${seed}.json`))) queue.push([map, mode, String(seed)]);
   }
 console.log(`${queue.length} matches, ${jobs} at a time -> ${out}`);
 const started = Date.now();

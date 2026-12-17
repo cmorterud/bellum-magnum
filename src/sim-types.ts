@@ -229,215 +229,317 @@ export type Difficulty = "recruit" | "regular" | "veteran";
 // Recruit reaction, measured on the full-size ladder (48 matches each,
 // 2026-12-11): at 1.35 a Regular side beat a Recruit side in 60% of matches,
 // at 1.5 in 65%, at 1.7 in 85%. The band aimed for is 65 to 80%.
-export const difficultyProfiles: Record<Difficulty, {
-  reaction: number; aim: number; grenadeGapTicks: number; squadMemoryTicks: number; overwatch: boolean; hearingRange: number;
-  linkDelayTicks: number; pictureMemoryTicks: number; nerve: number;
-  sight: number; view: number; shotNotice: number; coverSense: number;
-}> = {
-  recruit: { reaction: 1.6, aim: 1.35, grenadeGapTicks: 600, squadMemoryTicks: 75, overwatch: false, hearingRange: 10, linkDelayTicks: 90, pictureMemoryTicks: 300, nerve: 1.15, sight: 0.8, view: 0.9, shotNotice: 30, coverSense: 0.6 },
-  regular: { reaction: 1, aim: 1, grenadeGapTicks: 240, squadMemoryTicks: 150, overwatch: true, hearingRange: 15, linkDelayTicks: 15, pictureMemoryTicks: 600, nerve: 1, sight: 1, view: 1.1, shotNotice: 40, coverSense: 1 },
-  veteran: { reaction: 0.75, aim: 0.8, grenadeGapTicks: 150, squadMemoryTicks: 240, overwatch: true, hearingRange: 20, linkDelayTicks: 0, pictureMemoryTicks: 900, nerve: 0.75, sight: 1, view: 1.3, shotNotice: 50, coverSense: 1.3 },
+export const difficultyProfiles: Record<
+  Difficulty,
+  {
+    reaction: number;
+    aim: number;
+    grenadeGapTicks: number;
+    squadMemoryTicks: number;
+    overwatch: boolean;
+    hearingRange: number;
+    linkDelayTicks: number;
+    pictureMemoryTicks: number;
+    nerve: number;
+    sight: number;
+    view: number;
+    shotNotice: number;
+    coverSense: number;
+  }
+> = {
+  recruit: {
+    reaction: 1.6,
+    aim: 1.35,
+    grenadeGapTicks: 600,
+    squadMemoryTicks: 75,
+    overwatch: false,
+    hearingRange: 10,
+    linkDelayTicks: 90,
+    pictureMemoryTicks: 300,
+    nerve: 1.15,
+    sight: 0.8,
+    view: 0.9,
+    shotNotice: 30,
+    coverSense: 0.6,
+  },
+  regular: {
+    reaction: 1,
+    aim: 1,
+    grenadeGapTicks: 240,
+    squadMemoryTicks: 150,
+    overwatch: true,
+    hearingRange: 15,
+    linkDelayTicks: 15,
+    pictureMemoryTicks: 600,
+    nerve: 1,
+    sight: 1,
+    view: 1.1,
+    shotNotice: 40,
+    coverSense: 1,
+  },
+  veteran: {
+    reaction: 0.75,
+    aim: 0.8,
+    grenadeGapTicks: 150,
+    squadMemoryTicks: 240,
+    overwatch: true,
+    hearingRange: 20,
+    linkDelayTicks: 0,
+    pictureMemoryTicks: 900,
+    nerve: 0.75,
+    sight: 1,
+    view: 1.3,
+    shotNotice: 50,
+    coverSense: 1.3,
+  },
 };
 export const difficulties = Object.keys(difficultyProfiles) as Difficulty[];
-export type Event = { id: number; tick: number } & ({
-  type: "botAttention";
-  actor: number;
-  target: number;
-  phase: "acquired" | "lost" | "distracted";
-  until: number;
-} |
-{ type: "flare"; phase: "call" | "burst"; flare: number; actor: number; team: Team; at: Vec; burstAt: number; endsAt: number } |
-{
-  type: "artilleryCall";
-  actor: number;
-  team: Team;
-  mission: number;
-  target: Vec;
-  firstImpactAt: number;
-  endsAt: number;
-  radius: number;
-  uncertainty?: number;
-} |
-{
-  type: "artilleryLaunch";
-  ambient?: boolean;
-  actor: number;
-  mission: number;
-  shell: number;
-  from: V3;
-} |
-{
-  type: "artilleryImpact";
-  ambient?: boolean;
-  actor: number;
-  mission: number;
-  shell: number;
-  at: V3;
-  radius: number;
-  hits: { target: number; damage: number }[];
-} |
-{
-  type: "smokeBloom";
-  actor: number;
-  grenade: number;
-  cloud: number;
-  at: V3;
-  expiresAt: number;
-} |
-{
-  type: "botPosition";
-  actor: number;
-  objective: string;
-  goal: Vec;
-  cover: number;
-  capture: boolean;
-  reason: "deploy" |
-  "objective" |
-  "stuck" |
-  "underFire" |
-  "coverLost" |
-  "reposition";
-} |
-{ type: "smokeEnd"; cloud: number } |
-{ type: "suppression"; actor: number; source: number; level: number } |
-{ type: "morale"; actor: number; state: import("./hive-morale").MoraleState; nerve: number } |
-{ type: "combatReaction"; actor: number; kind: import("./combat-reaction").ReactionKind; from: V3; strength: number; pauseUntil: number; braceUntil: number } |
-{ type: "reactionCover"; actor: number; phase: "move" | "arrived" | "resume"; kind: import("./combat-reaction").ReactionKind; goal: Vec } |
-{
-  type: "nearMiss";
-  actor: number;
-  source: number;
-  at: V3;
-  distance: number;
-} |
-{ type: "duck"; actor: number; phase: "start" | "end" } |
-{
-  type: "assaultStart";
-  mission: number;
-  team: Team;
-  members: number[];
-  launch: Vec;
-  route: Vec[];
-  objective?: string;
-} |
-{
-  type: "assaultProgress";
-  mission: number;
-  actor: number;
-  stage: "crater" | "forwardCrater" | "trench";
-  at: Vec;
-} |
-{ type: "assaultEnd"; mission: number; team: Team; reached: number } |
-{ type: "artilleryEnd"; mission: number } |
-{ type: "artilleryEvade"; actor: number; mission: number; to: Vec } |
-{ type: "destruction"; actor: number; change: DestructionChange } |
-{
-  type: "grenadeThrow" | "smokeThrow";
-  actor: number;
-  grenade: number;
-  from: V3;
-  velocity: V3;
-  explodeAt: number;
-} |
-{ type: "grenadeBounce"; actor: number; grenade: number; at: V3 } |
-{
-  type: "grenadeExplosion";
-  actor: number;
-  grenade: number;
-  at: V3;
-  radius: number;
-  hits: { target: number; damage: number }[];
-  // A trench mortar bomb's burst (src/mortar.ts).
-  mortar?: boolean;
-} |
-{
-  type: "fire";
-  weapon?: WeaponKind;
-  weaponId?: string;
-  actor: number;
-  projectile: number;
-  from: V3;
-  to: V3;
-  recoil: { pitch: number; yaw: number };
-  // Barrel heat after this round, and the owner of the mounted gun that fired it.
-  heat?: number;
-  emplacement?: number;
-} |
-{ type: "overheat"; actor: number; at: V3; emplacement?: number } |
-{
-  type: "impact";
-  actor: number;
-  projectile: number;
-  at: V3;
-  target: number | null;
-  hit: boolean;
-  // A round that struck a tank's plates, or a field gun's shield.
-  tank?: number;
-  shield?: boolean;
-} |
-{
-  type: "melee";
-  phase: "start" | "strike" | "end" | "cancel";
-  actor: number;
-  kind: MeleeAttack["kind"];
-  target: number | null;
-  at: V3;
-  damage?: number;
-  killed?: boolean;
-  // Strike only: a blade into the body or only a limb past cover.
-  zone?: "body" | "limb";
-} |
-{
-  type: "weaponAction";
-  actor: number;
-  weaponId?: string;
-  action: "boltOpen" | "boltClose" | "clip" | "holster" | "draw" | "magazineOut" | "magazineIn" | "rack" | "cylinderOpen" | "cylinderClose" | "cartridges";
-} |
-{ type: "flamePickup" | "flameDrop"; actor: number; kit: number; fuel: number } |
-{ type: "weaponDrop"; actor: number; weaponId: string } |
-{ type: "weaponPickup"; actor: number; weaponId: string; ammo: number; reserve: number; owner: number } |
-{ type: "flame"; actor: number; from: V3; to: V3; fuel: number; impact: boolean } |
-{ type: "damage"; actor: number; source: number; amount?: number; at?: V3; from?: V3; kind?: DamageDetails["kind"]; weapon?: string; zone?: DamageDetails["zone"] } |
-{ type: "death"; actor: number; report?: DeathReport; killer?: number; fate?: DownedFate } |
-  DownedEvent |
-  StretcherEvent |
-{ type: "assist"; actor: number; target: number; damage: number } |
-{ type: "respawn" | "reload"; actor: number } |
-{ type: "hop"; actor: number; phase: "start" | "land"; at: V3 } |
-{ type: "boundary"; actor: number; phase: "warning" | "clear" | "salvo"; deadline?: number } |
-  GasEvent |
-{ type: "mantle"; actor: number; phase: "start" | "end"; from: V3; to: V3 } |
-{ type: "capture"; sector: string; team: Team } |
-{ type: "neutralized"; sector: string; previous: Team; team: Team } |
-{ type: "contested"; sector: string } |
-{ type: "stance"; actor: number; crouched: boolean; prone?: boolean } |
-{ type: "fall"; actor: number; phase: "start" | "land"; at: V3 } |
-{
-  type: "score";
-  points?: Record<Team, number>;
-  held?: Record<Team, number>;
-} |
-{ type: "end"; winner: Team | "draw" } |
-  import("./reinforcements").ReinforcementEvent |
-  import("./offensive").OffensiveEvent |
-  import("./zero-hour").ZeroHourEvent |
-{ type: "periscope"; phase: "broken"; owner: number; actor: number; at: V3 } |
-{ type: "emplacement"; actor: number; phase: "deploy" | "mount" | "dismount" | "reload" | "pack" | "destroy"; owner: number }
+export type Event = { id: number; tick: number } & (
+  | {
+      type: "botAttention";
+      actor: number;
+      target: number;
+      phase: "acquired" | "lost" | "distracted";
+      until: number;
+    }
+  | { type: "flare"; phase: "call" | "burst"; flare: number; actor: number; team: Team; at: Vec; burstAt: number; endsAt: number }
+  | {
+      type: "artilleryCall";
+      actor: number;
+      team: Team;
+      mission: number;
+      target: Vec;
+      firstImpactAt: number;
+      endsAt: number;
+      radius: number;
+      uncertainty?: number;
+    }
+  | {
+      type: "artilleryLaunch";
+      ambient?: boolean;
+      actor: number;
+      mission: number;
+      shell: number;
+      from: V3;
+    }
+  | {
+      type: "artilleryImpact";
+      ambient?: boolean;
+      actor: number;
+      mission: number;
+      shell: number;
+      at: V3;
+      radius: number;
+      hits: { target: number; damage: number }[];
+    }
+  | {
+      type: "smokeBloom";
+      actor: number;
+      grenade: number;
+      cloud: number;
+      at: V3;
+      expiresAt: number;
+    }
+  | {
+      type: "botPosition";
+      actor: number;
+      objective: string;
+      goal: Vec;
+      cover: number;
+      capture: boolean;
+      reason: "deploy" | "objective" | "stuck" | "underFire" | "coverLost" | "reposition";
+    }
+  | { type: "smokeEnd"; cloud: number }
+  | { type: "suppression"; actor: number; source: number; level: number }
+  | { type: "morale"; actor: number; state: import("./hive-morale").MoraleState; nerve: number }
+  | {
+      type: "combatReaction";
+      actor: number;
+      kind: import("./combat-reaction").ReactionKind;
+      from: V3;
+      strength: number;
+      pauseUntil: number;
+      braceUntil: number;
+    }
+  | {
+      type: "reactionCover";
+      actor: number;
+      phase: "move" | "arrived" | "resume";
+      kind: import("./combat-reaction").ReactionKind;
+      goal: Vec;
+    }
+  | {
+      type: "nearMiss";
+      actor: number;
+      source: number;
+      at: V3;
+      distance: number;
+    }
+  | { type: "duck"; actor: number; phase: "start" | "end" }
+  | {
+      type: "assaultStart";
+      mission: number;
+      team: Team;
+      members: number[];
+      launch: Vec;
+      route: Vec[];
+      objective?: string;
+    }
+  | {
+      type: "assaultProgress";
+      mission: number;
+      actor: number;
+      stage: "crater" | "forwardCrater" | "trench";
+      at: Vec;
+    }
+  | { type: "assaultEnd"; mission: number; team: Team; reached: number }
+  | { type: "artilleryEnd"; mission: number }
+  | { type: "artilleryEvade"; actor: number; mission: number; to: Vec }
+  | { type: "destruction"; actor: number; change: DestructionChange }
+  | {
+      type: "grenadeThrow" | "smokeThrow";
+      actor: number;
+      grenade: number;
+      from: V3;
+      velocity: V3;
+      explodeAt: number;
+    }
+  | { type: "grenadeBounce"; actor: number; grenade: number; at: V3 }
+  | {
+      type: "grenadeExplosion";
+      actor: number;
+      grenade: number;
+      at: V3;
+      radius: number;
+      hits: { target: number; damage: number }[];
+      // A trench mortar bomb's burst (src/mortar.ts).
+      mortar?: boolean;
+    }
+  | {
+      type: "fire";
+      weapon?: WeaponKind;
+      weaponId?: string;
+      actor: number;
+      projectile: number;
+      from: V3;
+      to: V3;
+      recoil: { pitch: number; yaw: number };
+      // Barrel heat after this round, and the owner of the mounted gun that fired it.
+      heat?: number;
+      emplacement?: number;
+    }
+  | { type: "overheat"; actor: number; at: V3; emplacement?: number }
+  | {
+      type: "impact";
+      actor: number;
+      projectile: number;
+      at: V3;
+      target: number | null;
+      hit: boolean;
+      // A round that struck a tank's plates, or a field gun's shield.
+      tank?: number;
+      shield?: boolean;
+    }
+  | {
+      type: "melee";
+      phase: "start" | "strike" | "end" | "cancel";
+      actor: number;
+      kind: MeleeAttack["kind"];
+      target: number | null;
+      at: V3;
+      damage?: number;
+      killed?: boolean;
+      // Strike only: a blade into the body or only a limb past cover.
+      zone?: "body" | "limb";
+    }
+  | {
+      type: "weaponAction";
+      actor: number;
+      weaponId?: string;
+      action:
+        | "boltOpen"
+        | "boltClose"
+        | "clip"
+        | "holster"
+        | "draw"
+        | "magazineOut"
+        | "magazineIn"
+        | "rack"
+        | "cylinderOpen"
+        | "cylinderClose"
+        | "cartridges";
+    }
+  | { type: "flamePickup" | "flameDrop"; actor: number; kit: number; fuel: number }
+  | { type: "weaponDrop"; actor: number; weaponId: string }
+  | { type: "weaponPickup"; actor: number; weaponId: string; ammo: number; reserve: number; owner: number }
+  | { type: "flame"; actor: number; from: V3; to: V3; fuel: number; impact: boolean }
+  | {
+      type: "damage";
+      actor: number;
+      source: number;
+      amount?: number;
+      at?: V3;
+      from?: V3;
+      kind?: DamageDetails["kind"];
+      weapon?: string;
+      zone?: DamageDetails["zone"];
+    }
+  | { type: "death"; actor: number; report?: DeathReport; killer?: number; fate?: DownedFate }
+  | DownedEvent
+  | StretcherEvent
+  | { type: "assist"; actor: number; target: number; damage: number }
+  | { type: "respawn" | "reload"; actor: number }
+  | { type: "hop"; actor: number; phase: "start" | "land"; at: V3 }
+  | { type: "boundary"; actor: number; phase: "warning" | "clear" | "salvo"; deadline?: number }
+  | GasEvent
+  | { type: "mantle"; actor: number; phase: "start" | "end"; from: V3; to: V3 }
+  | { type: "capture"; sector: string; team: Team }
+  | { type: "neutralized"; sector: string; previous: Team; team: Team }
+  | { type: "contested"; sector: string }
+  | { type: "stance"; actor: number; crouched: boolean; prone?: boolean }
+  | { type: "fall"; actor: number; phase: "start" | "land"; at: V3 }
+  | {
+      type: "score";
+      points?: Record<Team, number>;
+      held?: Record<Team, number>;
+    }
+  | { type: "end"; winner: Team | "draw" }
+  | import("./reinforcements").ReinforcementEvent
+  | import("./offensive").OffensiveEvent
+  | import("./zero-hour").ZeroHourEvent
+  | { type: "periscope"; phase: "broken"; owner: number; actor: number; at: V3 }
+  | { type: "emplacement"; actor: number; phase: "deploy" | "mount" | "dismount" | "reload" | "pack" | "destroy"; owner: number }
   // Trench mortar bombs: leaving the tube, whistling down, bursting, or an
   // aim point refused for being on a deployment line.
-  |
-
-{ type: "mortar"; phase: "launch" | "whistle" | "impact" | "refused"; actor: number; owner: number; at: V3; bomb?: number; landsAt?: number; aim?: Vec; from?: V3; hits?: { target: number; damage: number }[] } |
-{ type: "callout"; actor: number; line: CalloutLine; at: Vec } |
-  TankEvent
+  | {
+      type: "mortar";
+      phase: "launch" | "whistle" | "impact" | "refused";
+      actor: number;
+      owner: number;
+      at: V3;
+      bomb?: number;
+      landsAt?: number;
+      aim?: Vec;
+      from?: V3;
+      hits?: { target: number; damage: number }[];
+    }
+  | { type: "callout"; actor: number; line: CalloutLine; at: Vec }
+  | TankEvent
   // A field gun (src/field-guns.ts): a round fired, the gun knocked out or
   // put right again.
-  |
-
-{ type: "fieldGun"; phase: "fire" | "knockedOut" | "restored"; gun: number; actor: number; at: V3; to?: V3; shell?: import("./field-gun-stats").FieldGunShell } |
-  SidecarEvent |
-  CtfEvent |
-  ChargeEvent);
+  | {
+      type: "fieldGun";
+      phase: "fire" | "knockedOut" | "restored";
+      gun: number;
+      actor: number;
+      at: V3;
+      to?: V3;
+      shell?: import("./field-gun-stats").FieldGunShell;
+    }
+  | SidecarEvent
+  | CtfEvent
+  | ChargeEvent
+);
 export interface Projectile extends V3 {
   origin?: V3;
   // Set when the round strikes a soldier, for the hit's body reaction.

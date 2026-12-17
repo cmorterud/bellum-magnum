@@ -2,7 +2,7 @@ import { groundHeight, hillHeight, trenchGround, type MapDefinition } from "./ma
 import type { Vec } from "./engine/vec";
 import { lookNoise, surfacePixels } from "./battlefield-look";
 import { woodlandDensity } from "./verdun-forest";
-import { villagePaving,villageYardSurface } from "./village-outdoors";
+import { villagePaving, villageYardSurface } from "./village-outdoors";
 import { finish, type Work } from "./sliced-work";
 import { gallipoliPaths } from "./gallipoli-dressing";
 import { dressed, mapTraits } from "./map-traits";
@@ -12,28 +12,22 @@ const smooth = (a: number, b: number, n: number) => {
   const t = clamp((n - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const streetSegments=new WeakMap<NonNullable<MapDefinition["streets"]>,Segment[]>();
-type Segment = { a: Vec; b: Vec; width?:number };
+const streetSegments = new WeakMap<NonNullable<MapDefinition["streets"]>, Segment[]>();
+type Segment = { a: Vec; b: Vec; width?: number };
 function distance(p: Vec, { a, b }: Segment) {
   const dx = b.x - a.x,
     dz = b.z - a.z;
-  const t = clamp(
-    ((p.x - a.x) * dx + (p.z - a.z) * dz) / Math.max(0.001, dx * dx + dz * dz),
-  );
+  const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / Math.max(0.001, dx * dx + dz * dz));
   return Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t);
 }
-const contexts = new WeakMap<
-  NonNullable<MapDefinition["terrain"]>,
-  { paths: Segment[]; farmPaths:Segment[]; base: MapDefinition }
->();
+const contexts = new WeakMap<NonNullable<MapDefinition["terrain"]>, { paths: Segment[]; farmPaths: Segment[]; base: MapDefinition }>();
 function context(map: MapDefinition) {
   let c = contexts.get(map.terrain!);
   if (!c) {
     const paths: Segment[] = [];
     for (const r of map.terrain?.communicationRoutes ?? []) {
       const points = [map.spawn[r.team], r.entrance, ...r.points];
-      for (let i = 1; i < points.length; i++)
-        paths.push({ a: points[i - 1], b: points[i] });
+      for (let i = 1; i < points.length; i++) paths.push({ a: points[i - 1], b: points[i] });
     }
     // Faint, broken crossing tracks, independent of live bots or their RNG.
     for (const z of [-39, -12, 19, 43]) {
@@ -43,18 +37,16 @@ function context(map: MapDefinition) {
         { x: 9, z: z - 2 },
         { x: 31, z: z + 1 },
       ];
-      for (let i = 1; i < points.length; i++)
-        paths.push({ a: points[i - 1], b: points[i] });
+      for (let i = 1; i < points.length; i++) paths.push({ a: points[i - 1], b: points[i] });
     }
-    const farmPaths:Segment[]=[];
-    for(const track of map.farmland?.tracks??[])for(let i=1;i<track.points.length;i++)farmPaths.push({a:track.points[i-1],b:track.points[i],width:track.width});
+    const farmPaths: Segment[] = [];
+    for (const track of map.farmland?.tracks ?? [])
+      for (let i = 1; i < track.points.length; i++) farmPaths.push({ a: track.points[i - 1], b: track.points[i], width: track.width });
     for (const track of map.woodland?.tracks ?? [])
-      for (let i = 1; i < track.points.length; i++)
-        paths.push({ a: track.points[i - 1], b: track.points[i] });
+      for (let i = 1; i < track.points.length; i++) paths.push({ a: track.points[i - 1], b: track.points[i] });
     // Gallipoli's trodden paths up the gullies (polish E5).
     if (dressed(map, "gallipoli-scrub"))
-      for (const track of gallipoliPaths())
-        for (let i = 1; i < track.length; i++) paths.push({ a: track[i - 1], b: track[i] });
+      for (const track of gallipoliPaths()) for (let i = 1; i < track.length; i++) paths.push({ a: track[i - 1], b: track[i] });
     c = { paths, farmPaths, base: { ...map, destruction: undefined } };
     contexts.set(map.terrain!, c);
   }
@@ -64,24 +56,28 @@ function context(map: MapDefinition) {
 // a separate road mesh floating over an excavated crater.
 export function villageRoad(map: MapDefinition, x: number, z: number) {
   if (!dressed(map, "village-outdoors") && !map.streets) return 0;
-  if(map.streets) {
-    let segments=streetSegments.get(map.streets);
-    if(!segments){segments=map.streets.flatMap(s=>s.points.slice(1).map((b,i)=>({a:s.points[i],b,width:s.width})));streetSegments.set(map.streets,segments);}
-    let value=0;const p={x,z};
-    for(const segment of segments)value=Math.max(value,1-smooth(segment.width!/2-.6,segment.width!/2+.6,distance(p,segment)));
-    return Math.max(value,villagePaving(map,x,z));
+  if (map.streets) {
+    let segments = streetSegments.get(map.streets);
+    if (!segments) {
+      segments = map.streets.flatMap((s) => s.points.slice(1).map((b, i) => ({ a: s.points[i], b, width: s.width })));
+      streetSegments.set(map.streets, segments);
+    }
+    let value = 0;
+    const p = { x, z };
+    for (const segment of segments)
+      value = Math.max(value, 1 - smooth(segment.width! / 2 - 0.6, segment.width! / 2 + 0.6, distance(p, segment)));
+    return Math.max(value, villagePaving(map, x, z));
   }
   const edge = (lookNoise(x * 0.28 + 53, z * 0.28) - 0.5) * 1.1;
   const main = 1 - smooth(2.6 + edge, 4.1 + edge, Math.abs(x));
-  const cross =
-    (1 - smooth(2 + edge, 3.4 + edge, Math.abs(z))) *
-    (1 - smooth(29, 36, Math.abs(x)));
+  const cross = (1 - smooth(2 + edge, 3.4 + edge, Math.abs(z))) * (1 - smooth(29, 36, Math.abs(x)));
   return Math.max(main, cross);
 }
 // 1 in no-man's land and beside a trench, falling to 0 on the open rear ground.
 export function trenchChurn(map: MapDefinition, x: number, z: number) {
   const lines = map.terrain?.trenchLines ?? [];
-  let front = Infinity, trench = Infinity;
+  let front = Infinity,
+    trench = Infinity;
   for (const line of lines)
     for (const s of line.sections) {
       if (line.role === "front") front = Math.min(front, Math.abs(s.x));
@@ -101,9 +97,12 @@ const churnGrids = new WeakMap<object, { columns: number; rows: number; values: 
 export function* fieldChurnWork(map: MapDefinition): Work {
   const key = map.terrain ?? map;
   if (churnGrids.has(key)) return;
-  const columns = map.width * 2 + 1, rows = map.depth * 2 + 1, values = new Float32Array(columns * rows);
+  const columns = map.width * 2 + 1,
+    rows = map.depth * 2 + 1,
+    values = new Float32Array(columns * rows);
   for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < columns; col++) values[row * columns + col] = exactFieldChurn(map, col / 2 - map.width / 2, row / 2 - map.depth / 2);
+    for (let col = 0; col < columns; col++)
+      values[row * columns + col] = exactFieldChurn(map, col / 2 - map.width / 2, row / 2 - map.depth / 2);
     yield;
   }
   if (!churnGrids.has(key)) churnGrids.set(key, { columns, rows, values });
@@ -115,13 +114,22 @@ export function fieldChurn(map: MapDefinition, x: number, z: number) {
     finish(fieldChurnWork(map));
     grid = churnGrids.get(key)!;
   }
-  const gx = Math.max(0, Math.min(grid.columns - 1.001, (x + map.width / 2) * 2)), gz = Math.max(0, Math.min(grid.rows - 1.001, (z + map.depth / 2) * 2));
-  const c = Math.floor(gx), r = Math.floor(gz), fx = gx - c, fz = gz - r, v = grid.values, n = grid.columns;
-  const top = v[r * n + c] * (1 - fx) + v[r * n + c + 1] * fx, bottom = v[(r + 1) * n + c] * (1 - fx) + v[(r + 1) * n + c + 1] * fx;
+  const gx = Math.max(0, Math.min(grid.columns - 1.001, (x + map.width / 2) * 2)),
+    gz = Math.max(0, Math.min(grid.rows - 1.001, (z + map.depth / 2) * 2));
+  const c = Math.floor(gx),
+    r = Math.floor(gz),
+    fx = gx - c,
+    fz = gz - r,
+    v = grid.values,
+    n = grid.columns;
+  const top = v[r * n + c] * (1 - fx) + v[r * n + c + 1] * fx,
+    bottom = v[(r + 1) * n + c] * (1 - fx) + v[(r + 1) * n + c + 1] * fx;
   return top * (1 - fz) + bottom * fz;
 }
 export function exactFieldChurn(map: MapDefinition, x: number, z: number) {
-  let front = Infinity, trench = Infinity, scar = 0;
+  let front = Infinity,
+    trench = Infinity,
+    scar = 0;
   for (const line of map.terrain?.trenchLines ?? []) {
     const half = line.floor?.half ?? (line.role === "front" ? 2 : 1);
     for (const s of line.sections) {
@@ -142,33 +150,44 @@ export function exactFieldChurn(map: MapDefinition, x: number, z: number) {
   const open = (1 - smooth(front - 10, front - 2, Math.abs(x))) * (1 - woods * 0.55) * (0.55 + lookNoise(x * 0.09 + 3, z * 0.09) * 0.3);
   // In the shelled woods the middle of no man's land is churned almost
   // everywhere, not only around each mapped scar.
-  const drumfire = map.woodland ? (1 - smooth(18, 44, Math.abs(x))) * (1 - woods * 0.7) * (0.72 + lookNoise(x * 0.17 + 9, z * 0.17) * 0.25) : 0;
+  const drumfire = map.woodland
+    ? (1 - smooth(18, 44, Math.abs(x))) * (1 - woods * 0.7) * (0.72 + lookNoise(x * 0.17 + 9, z * 0.17) * 0.25)
+    : 0;
   return Math.max((1 - smooth(1, 6, trench)) * 0.85, scar * 0.9, open, drumfire);
 }
 export function groundField(map: MapDefinition, x: number, z: number) {
   const c = context(map);
   const wx = x + (lookNoise(x * 0.028 + 17, z * 0.028) - 0.5) * 9;
   const wz = z + (lookNoise(x * 0.028, z * 0.028 + 31) - 0.5) * 9;
-  let road=0,ruts=0;
-  for(const path of c.farmPaths){const d=distance({x,z},path);road=Math.max(road,1-smooth(path.width!/2,path.width!/2+1,d));ruts=Math.max(ruts,Math.exp(-(((d-.72)/.16)**2))*(1-smooth(path.width!/2,path.width!/2+.5,d)));}
-  let wet = Math.max(smooth(0.28, 0.73, lookNoise(wx * 0.057 + 40, wz * 0.057 + 17)),ruts*.85);
-  for(const pool of map.farmland?.pools??[])wet=Math.max(wet,(1-smooth(.8,2.8,Math.hypot(x-pool.x,z-pool.z)))*.95);
-  const dry =
-    smooth(0.32, 0.76, lookNoise(wx * 0.041 - 13, wz * 0.041 + 9)) *
-    (1 - wet * 0.75);
+  let road = 0,
+    ruts = 0;
+  for (const path of c.farmPaths) {
+    const d = distance({ x, z }, path);
+    road = Math.max(road, 1 - smooth(path.width! / 2, path.width! / 2 + 1, d));
+    ruts = Math.max(ruts, Math.exp(-(((d - 0.72) / 0.16) ** 2)) * (1 - smooth(path.width! / 2, path.width! / 2 + 0.5, d)));
+  }
+  let wet = Math.max(smooth(0.28, 0.73, lookNoise(wx * 0.057 + 40, wz * 0.057 + 17)), ruts * 0.85);
+  for (const pool of map.farmland?.pools ?? []) wet = Math.max(wet, (1 - smooth(0.8, 2.8, Math.hypot(x - pool.x, z - pool.z))) * 0.95);
+  const dry = smooth(0.32, 0.76, lookNoise(wx * 0.041 - 13, wz * 0.041 + 9)) * (1 - wet * 0.75);
   let near = 1e9;
   for (const path of c.paths) near = Math.min(near, distance({ x, z }, path));
-  const wear = Math.max((1-smooth(.3,2.3,near))*(.35+lookNoise(x*.29,z*.29)*.65),road*(.7+lookNoise(x*.7,z*.7)*.3));
+  const wear = Math.max(
+    (1 - smooth(0.3, 2.3, near)) * (0.35 + lookNoise(x * 0.29, z * 0.29) * 0.65),
+    road * (0.7 + lookNoise(x * 0.7, z * 0.7) * 0.3),
+  );
   const litter = map.woodland
-    ? woodlandDensity(map.woodland, wx, wz) * (1 - wear * .9) * (.65 + lookNoise(x * .21, z * .21) * .35)
+    ? woodlandDensity(map.woodland, wx, wz) * (1 - wear * 0.9) * (0.65 + lookNoise(x * 0.21, z * 0.21) * 0.35)
     : 0;
   const grass =
     smooth(0.51, 0.76, lookNoise(wx * 0.047 + 3, wz * 0.047 - 20)) *
     (1 - wet * 0.65) *
     (1 - wear) *
-    (0.35 + smooth(8, 42, Math.abs(x)) * 0.65) * (1 - litter * .85);
-  const indoors=map.buildings?.some(b=>Math.abs(x-b.x)<b.w/2 && Math.abs(z-b.z)<b.d/2);
-  const yard=villageYardSurface(map,x,z),gravel=indoors?0:Math.max(yard.gravel,yard.path),garden=indoors?0:yard.garden;
+    (0.35 + smooth(8, 42, Math.abs(x)) * 0.65) *
+    (1 - litter * 0.85);
+  const indoors = map.buildings?.some((b) => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
+  const yard = villageYardSurface(map, x, z),
+    gravel = indoors ? 0 : Math.max(yard.gravel, yard.path),
+    garden = indoors ? 0 : yard.garden;
   // Ypres is churned: no-man's land between the front lines is
   // bare, wet earth, and the ground within a few metres of any trench is
   // trodden mud. Grass survives only on the rear ground.
@@ -177,8 +196,15 @@ export function groundField(map: MapDefinition, x: number, z: number) {
     wet = Math.max(wet, churn * (0.4 + lookNoise(x * 0.13 + 5, z * 0.13 - 8) * 0.55));
     return { wet, dry: dry * (1 - churn * 0.8), grass: grass * (1 - churn), wear: Math.max(wear, churn * 0.55), litter, gravel, garden };
   }
-  return { wet, dry, grass:indoors?0:grass*(1-Math.max(gravel,yard.paving)),
-    wear:indoors?Math.max(.8,wear):Math.max(wear,gravel*.8,yard.paving*.9), litter, gravel,garden };
+  return {
+    wet,
+    dry,
+    grass: indoors ? 0 : grass * (1 - Math.max(gravel, yard.paving)),
+    wear: indoors ? Math.max(0.8, wear) : Math.max(wear, gravel * 0.8, yard.paving * 0.9),
+    litter,
+    gravel,
+    garden,
+  };
 }
 
 // Chalk downland (Spring Offensive, St Quentin): the topsoil is thin, so
@@ -189,7 +215,8 @@ export const chalkCountry = (map: Pick<MapDefinition, "id">) => mapTraits(map).g
 export function chalkField(map: MapDefinition, x: number, z: number) {
   if (!chalkCountry(map)) return 0;
   const churn = map.noMansLand ? fieldChurn(map, x, z) : 0;
-  const patches = smooth(0.38, 0.72, lookNoise(x * 0.23 + 9, z * 0.23 - 4)) * 0.75 + smooth(0.6, 0.85, lookNoise(x * 0.9 - 3, z * 0.9 + 21)) * 0.25;
+  const patches =
+    smooth(0.38, 0.72, lookNoise(x * 0.23 + 9, z * 0.23 - 4)) * 0.75 + smooth(0.6, 0.85, lookNoise(x * 0.9 - 3, z * 0.9 + 21)) * 0.25;
   // A faint scatter of chalk lumps survives in the grass on the rear ground.
   const rear = smooth(0.7, 0.9, lookNoise(x * 0.6 + 40, z * 0.6 - 12)) * 0.18;
   return clamp(Math.max(churn * patches * 0.95, rear));
@@ -201,7 +228,10 @@ export function groundSurfacePixels(map: MapDefinition, size = 1024) {
   return finish(groundSurfacePixelsWork(map, size));
 }
 // The same bake as a job that yields once a row, for building behind the briefing.
-export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<{ diffuse: Uint8Array; normal: Uint8Array; gloss: Uint8Array }> {
+export function* groundSurfacePixelsWork(
+  map: MapDefinition,
+  size = 1024,
+): Work<{ diffuse: Uint8Array; normal: Uint8Array; gloss: Uint8Array }> {
   const sourceSize = 256,
     source = surfacePixels("mud", sourceSize);
   const diffuse = new Uint8Array(size * size * 4),
@@ -211,20 +241,18 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
   const spacing = 0.5,
     columns = Math.ceil(map.width / spacing) + 1,
     rows = Math.ceil(map.depth / spacing) + 1;
-  const chalky=chalkCountry(map),channels=chalky?8:dressed(map, "village-outdoors")?7:5,fields = new Float32Array(columns * rows * channels);
+  const chalky = chalkCountry(map),
+    channels = chalky ? 8 : dressed(map, "village-outdoors") ? 7 : 5,
+    fields = new Float32Array(columns * rows * channels);
   // groundField's first lookup on a churned map bakes the whole churn grid; do it in slices first.
   if (map.terrain && !trenchGround(map) && map.noMansLand) yield* fieldChurnWork(map);
   for (let row = 0; row < rows; row++)
     for (let col = 0; col < columns; col++) {
       if (col === 0) yield;
-      const f = groundField(
-        map,
-        -map.width / 2 + col * spacing,
-        -map.depth / 2 + row * spacing,
-      );
-      const values=[f.wet,f.dry,f.grass,f.wear,f.litter];
-      if(channels>=7)values.push(f.gravel,f.garden);
-      if(channels===8)values.push(chalkField(map,-map.width / 2 + col * spacing,-map.depth / 2 + row * spacing));
+      const f = groundField(map, -map.width / 2 + col * spacing, -map.depth / 2 + row * spacing);
+      const values = [f.wet, f.dry, f.grass, f.wear, f.litter];
+      if (channels >= 7) values.push(f.gravel, f.garden);
+      if (channels === 8) values.push(chalkField(map, -map.width / 2 + col * spacing, -map.depth / 2 + row * spacing));
       fields.set(values, (row * columns + col) * channels);
     }
   const sample = (x: number, y: number) => {
@@ -234,14 +262,8 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
       iy = Math.floor(y),
       fx = x - ix,
       fy = y - iy;
-    const at = (dx: number, dy: number) =>
-      source.diffuse[
-        (((iy + dy) % sourceSize) * sourceSize + ((ix + dx) % sourceSize)) * 4
-      ] / 255;
-    return (
-      (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) +
-      (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy
-    );
+    const at = (dx: number, dy: number) => source.diffuse[(((iy + dy) % sourceSize) * sourceSize + ((ix + dx) % sourceSize)) * 4] / 255;
+    return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
   };
   for (let row = 0; row < size; row++)
     for (let col = 0; col < size; col++) {
@@ -256,32 +278,24 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
         fx = gx - ix,
         fz = gz - iz;
       const channel = (k: number) => {
-        if(k>=channels)return 0;
-        const at = (dx: number, dz: number) =>
-          fields[((iz + dz) * columns + ix + dx) * channels + k];
-        return (
-          (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fz) +
-          (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fz
-        );
+        if (k >= channels) return 0;
+        const at = (dx: number, dz: number) => fields[((iz + dz) * columns + ix + dx) * channels + k];
+        return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fz) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fz;
       };
       const wet = channel(0),
         dry = channel(1),
         grass = channel(2),
         wear = channel(3),
-        litter = channel(4),gravel=channel(5),garden=channel(6),chalk=channel(7);
+        litter = channel(4),
+        gravel = channel(5),
+        garden = channel(6),
+        chalk = channel(7);
       const warp = (wet - dry) * 0.8;
-      const a = sample(
-        (x * 0.857 - z * 0.515) / 4.7 + warp,
-        (x * 0.515 + z * 0.857) / 4.7,
-      );
-      const b = sample(
-        (x * 0.602 + z * 0.799) / 8.3,
-        (-x * 0.799 + z * 0.602) / 8.3 - warp,
-      );
+      const a = sample((x * 0.857 - z * 0.515) / 4.7 + warp, (x * 0.515 + z * 0.857) / 4.7);
+      const b = sample((x * 0.602 + z * 0.799) / 8.3, (-x * 0.799 + z * 0.602) / 8.3 - warp);
       const blend = clamp(wet * 0.6 + dry * 0.4),
         detail = a * (1 - blend) + b * blend - 0.78;
-      const shade =
-        0.83 + dry * 0.18 - wet * 0.25 - wear * 0.12 + detail * 0.52;
+      const shade = 0.83 + dry * 0.18 - wet * 0.25 - wear * 0.12 + detail * 0.52;
       const i = (row * size + col) * 4;
       // Ypres grass is winter-dead straw rather than green.
       const tint = trenchGround(map) ? [0.05, 0.03, 0.17] : [0.15, -0.015, 0.105];
@@ -294,60 +308,57 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
         ],
         i,
       );
-      if (litter > .01) {
+      if (litter > 0.01) {
         // Broken leaves and needles are baked into the same deformable atlas;
         // fresh blast cuts expose the ordinary soil through the existing mask.
         const fleck = lookNoise(x * 3.1 + 71, z * 3.1 - 29);
-        const mix = litter * .7;
-        const leaf = [.48 + fleck * .13, .40 + fleck * .10, .28 + fleck * .07];
-        for (let c = 0; c < 3; c++)
-          diffuse[i + c] = diffuse[i + c] * (1 - mix) + leaf[c] * 255 * mix;
+        const mix = litter * 0.7;
+        const leaf = [0.48 + fleck * 0.13, 0.4 + fleck * 0.1, 0.28 + fleck * 0.07];
+        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - mix) + leaf[c] * 255 * mix;
       }
-      if(gravel>.01||garden>.01) {
-        const grit=lookNoise(x*8.3+43,z*8.3-11),furrow=Math.sin(x*6.8+Math.sin(z*.3)*.3)*.025;
-        const colors=[.64+grit*.13,.59+grit*.13,.48+grit*.12];
-        for(let c=0;c<3;c++)diffuse[i+c]=diffuse[i+c]*(1-gravel*.82)+colors[c]*255*gravel*.82;
-        const soil=[.43+furrow+grit*.06,.38+furrow+grit*.05,.27+grit*.04];
-        for(let c=0;c<3;c++)diffuse[i+c]=diffuse[i+c]*(1-garden*.78)+soil[c]*255*garden*.78;
+      if (gravel > 0.01 || garden > 0.01) {
+        const grit = lookNoise(x * 8.3 + 43, z * 8.3 - 11),
+          furrow = Math.sin(x * 6.8 + Math.sin(z * 0.3) * 0.3) * 0.025;
+        const colors = [0.64 + grit * 0.13, 0.59 + grit * 0.13, 0.48 + grit * 0.12];
+        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - gravel * 0.82) + colors[c] * 255 * gravel * 0.82;
+        const soil = [0.43 + furrow + grit * 0.06, 0.38 + furrow + grit * 0.05, 0.27 + grit * 0.04];
+        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - garden * 0.78) + soil[c] * 255 * garden * 0.78;
       }
-      if (chalk > .01) {
+      if (chalk > 0.01) {
         // Broken chalk: off-white lumps with grey flint and a little soil between.
-        const lump = lookNoise(x * 4.3 - 17, z * 4.3 + 5), flint = lookNoise(x * 9.1 + 3, z * 9.1 - 7) > .82 ? .45 : 1;
-        const mix = chalk * (.55 + lump * .45);
-        const white = [(.8 + lump * .1) * flint, (.79 + lump * .1) * flint, (.74 + lump * .09) * flint];
+        const lump = lookNoise(x * 4.3 - 17, z * 4.3 + 5),
+          flint = lookNoise(x * 9.1 + 3, z * 9.1 - 7) > 0.82 ? 0.45 : 1;
+        const mix = chalk * (0.55 + lump * 0.45);
+        const white = [(0.8 + lump * 0.1) * flint, (0.79 + lump * 0.1) * flint, (0.74 + lump * 0.09) * flint];
         for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - mix) + white[c] * 255 * mix;
       }
       // Nimy's slag heap: black colliery shale with grey flecks of burnt spoil.
-      const slag = dressed(map, "village-outdoors") ? Math.max(0, Math.min(1, (hillHeight(x, z, map) - .15) / .8)) : 0;
-      if (slag > .01) {
-        const grain = lookNoise(x * 5.7 + 9, z * 5.7 - 3), burnt = lookNoise(x * 11.3 - 5, z * 11.3 + 7) > .86 ? 1.9 : 1;
-        const shale = [(.16 + grain * .05) * burnt, (.15 + grain * .045) * burnt, (.145 + grain * .04) * burnt];
-        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - slag * .92) + shale[c] * 255 * slag * .92;
+      const slag = dressed(map, "village-outdoors") ? Math.max(0, Math.min(1, (hillHeight(x, z, map) - 0.15) / 0.8)) : 0;
+      if (slag > 0.01) {
+        const grain = lookNoise(x * 5.7 + 9, z * 5.7 - 3),
+          burnt = lookNoise(x * 11.3 - 5, z * 11.3 + 7) > 0.86 ? 1.9 : 1;
+        const shale = [(0.16 + grain * 0.05) * burnt, (0.15 + grain * 0.045) * burnt, (0.145 + grain * 0.04) * burnt];
+        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - slag * 0.92) + shale[c] * 255 * slag * 0.92;
       }
       const road = villageRoad(map, x, z);
-      let pavingRelief=0;
+      let pavingRelief = 0;
       if (road > 0) {
         const pavingRow = Math.floor(z / 0.43),
           px = (((x / 0.6 + (pavingRow % 2) * 0.5) % 1) + 1) % 1,
           pz = (((z / 0.43) % 1) + 1) % 1;
         const joint = Math.min(px, 1 - px, pz, 1 - pz) < 0.075;
-        const block=lookNoise(Math.floor(x/.6+(pavingRow%2)*.5)*3,pavingRow*3);
-        const stone = (joint ? 0.49 : 0.67+block*.17) + lookNoise(x * 12, z * 12) * 0.055;
+        const block = lookNoise(Math.floor(x / 0.6 + (pavingRow % 2) * 0.5) * 3, pavingRow * 3);
+        const stone = (joint ? 0.49 : 0.67 + block * 0.17) + lookNoise(x * 12, z * 12) * 0.055;
         const mix = road * (0.88 + lookNoise(x * 0.7, z * 0.7) * 0.12);
-        for (let c = 0; c < 3; c++)
-          diffuse[i + c] = diffuse[i + c] * (1 - mix) + stone * 255 * mix;
-        pavingRelief=joint?-.018:.018+Math.sin(px*Math.PI)*Math.sin(pz*Math.PI)*.025;
+        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - mix) + stone * 255 * mix;
+        pavingRelief = joint ? -0.018 : 0.018 + Math.sin(px * Math.PI) * Math.sin(pz * Math.PI) * 0.025;
       }
-      const shine = (18 + wet * 112 + wear * wet * 65) * (1 - litter * .45)*(1-gravel*.65)*(1-garden*.6)*(1-chalk*.5);
+      const shine = (18 + wet * 112 + wear * wet * 65) * (1 - litter * 0.45) * (1 - gravel * 0.65) * (1 - garden * 0.6) * (1 - chalk * 0.5);
       gloss.set([shine, shine, shine, 255], i);
       heights[row * size + col] =
-        (detail * (0.7 - wet * 0.35) + wear * (a - b) * 0.18 + garden*Math.sin(x*6.8)*.045)*(1-road)+pavingRelief*road;
+        (detail * (0.7 - wet * 0.35) + wear * (a - b) * 0.18 + garden * Math.sin(x * 6.8) * 0.045) * (1 - road) + pavingRelief * road;
     }
-  const h = (x: number, z: number) =>
-    heights[
-      Math.max(0, Math.min(size - 1, z)) * size +
-        Math.max(0, Math.min(size - 1, x))
-    ];
+  const h = (x: number, z: number) => heights[Math.max(0, Math.min(size - 1, z)) * size + Math.max(0, Math.min(size - 1, x))];
   for (let z = 0; z < size; z++)
     for (let x = 0; x < size; x++) {
       if (x === 0 && z % 64 === 0) yield;
@@ -355,12 +366,7 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
         dz = (h(x, z - 1) - h(x, z + 1)) * 1.4,
         length = Math.hypot(dx, dz, 1);
       normal.set(
-        [
-          ((dx / length) * 0.5 + 0.5) * 255,
-          ((dz / length) * 0.5 + 0.5) * 255,
-          ((1 / length) * 0.5 + 0.5) * 255,
-          255,
-        ],
+        [((dx / length) * 0.5 + 0.5) * 255, ((dz / length) * 0.5 + 0.5) * 255, ((1 / length) * 0.5 + 0.5) * 255, 255],
         (z * size + x) * 4,
       );
     }
@@ -376,11 +382,8 @@ export interface GroundPuddle extends Vec {
 export function groundPuddles(map: MapDefinition): GroundPuddle[] {
   if (!map.terrain) return [];
   const base = context(map).base;
-  const candidates = [
-    ...(map.terrain.shellScars ?? []),
-    ...(map.terrain.depressions ?? []),
-  ];
-  return [...candidates.slice(0,9),...(map.farmland?.pools??[])].flatMap((c, index) => {
+  const candidates = [...(map.terrain.shellScars ?? []), ...(map.terrain.depressions ?? [])];
+  return [...candidates.slice(0, 9), ...(map.farmland?.pools ?? [])].flatMap((c, index) => {
     let center = { x: c.x, z: c.z },
       low = groundHeight(c.x, c.z, base);
     for (let x = c.x - 0.6; x <= c.x + 0.6; x += 0.3)
@@ -401,12 +404,7 @@ export function groundPuddles(map: MapDefinition): GroundPuddle[] {
       z,
       level: Math.max(
         groundHeight(x, z, base) + 0.012 - y,
-        (Math.hypot(
-          (x - center.x) / 1.5,
-          (z - center.z) / (0.95 + (index % 3) * 0.15),
-        ) -
-          1) *
-          0.2,
+        (Math.hypot((x - center.x) / 1.5, (z - center.z) / (0.95 + (index % 3) * 0.15)) - 1) * 0.2,
       ),
     });
     const triangle = (vertices: Point[]) => {
@@ -426,8 +424,7 @@ export function groundPuddles(map: MapDefinition): GroundPuddle[] {
       }
       const start = positions.length / 3;
       for (const p of clipped) positions.push(p.x, y, p.z);
-      for (let i = 1; i < clipped.length - 1; i++)
-        indices.push(start, start + i, start + i + 1);
+      for (let i = 1; i < clipped.length - 1; i++) indices.push(start, start + i, start + i + 1);
     };
     for (let x = center.x - radius; x < center.x + radius; x += 0.25)
       for (let z = center.z - radius; z < center.z + radius; z += 0.25) {

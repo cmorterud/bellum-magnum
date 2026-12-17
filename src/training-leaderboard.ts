@@ -8,18 +8,46 @@ import { trainingStations } from "./training-map";
 export const trainingCourseRevision = "2026-12-05";
 export const leaderboardSize = 20;
 
-export interface LeaderboardEntry { name: string; ticks: number; splits: number[]; at: string }
-export interface LeaderboardSubmission { revision: string; player: string; name: string; ticks: number; splits: number[] }
+export interface LeaderboardEntry {
+  name: string;
+  ticks: number;
+  splits: number[];
+  at: string;
+}
+export interface LeaderboardSubmission {
+  revision: string;
+  player: string;
+  name: string;
+  ticks: number;
+  splits: number[];
+}
 
 const seconds = (s: number) => Math.round(s * ticksPerSecond);
 // The quickest any trainee can physically clear each station's own drills,
 // plus the road leg into it, with generous slack below a perfect run. Times
 // under these come from an edited client, not a fast player.
-export const stationFloorTicks: readonly number[] = trainingStations.map(s => seconds(({
-  movement: 12, weapons: 20, grenades: 6, bayonet: 6, artillery: 10,
-  destruction: 12, gas: 15, tank: 15, squad: 6, finale: 15,
-} as Record<string, number>)[s.id] ?? 5));
-export const courseFloorTicks = Math.max(seconds(180), stationFloorTicks.reduce((a, b) => a + b, 0));
+export const stationFloorTicks: readonly number[] = trainingStations.map((s) =>
+  seconds(
+    (
+      {
+        movement: 12,
+        weapons: 20,
+        grenades: 6,
+        bayonet: 6,
+        artillery: 10,
+        destruction: 12,
+        gas: 15,
+        tank: 15,
+        squad: 6,
+        finale: 15,
+      } as Record<string, number>
+    )[s.id] ?? 5,
+  ),
+);
+export const courseFloorTicks = Math.max(
+  seconds(180),
+  stationFloorTicks.reduce((a, b) => a + b, 0),
+);
 export const courseCeilingTicks = seconds(2 * 60 * 60);
 
 export const namePattern = /^[A-Za-z0-9][A-Za-z0-9 _.-]{1,14}[A-Za-z0-9._-]$/;
@@ -35,9 +63,12 @@ export function submissionProblem(s: unknown): string | null {
   const { revision, player, name, ticks, splits } = s as Partial<LeaderboardSubmission>;
   if (revision !== trainingCourseRevision) return "This course has changed since the run";
   if (typeof player !== "string" || !playerPattern.test(player)) return "Missing player id";
-  if (typeof name !== "string" || cleanName(name) !== name || !namePattern.test(name)) return "Names are 3 to 16 letters, digits, spaces, dots, dashes or underscores";
-  if (!Number.isInteger(ticks) || ticks! < courseFloorTicks || ticks! > courseCeilingTicks) return "That time is outside the possible range";
-  if (!Array.isArray(splits) || splits.length !== trainingStations.length || !splits.every(Number.isInteger)) return "Every station needs a split";
+  if (typeof name !== "string" || cleanName(name) !== name || !namePattern.test(name))
+    return "Names are 3 to 16 letters, digits, spaces, dots, dashes or underscores";
+  if (!Number.isInteger(ticks) || ticks! < courseFloorTicks || ticks! > courseCeilingTicks)
+    return "That time is outside the possible range";
+  if (!Array.isArray(splits) || splits.length !== trainingStations.length || !splits.every(Number.isInteger))
+    return "Every station needs a split";
   if (splits.at(-1) !== ticks) return "The splits don't add up to the time";
   let previous = 0;
   for (const [i, split] of splits.entries()) {
@@ -53,18 +84,33 @@ export function leaderboardPlayer(storage?: Pick<Storage, "getItem" | "setItem">
   try {
     const saved = storage?.getItem(key);
     if (saved && playerPattern.test(saved)) return saved;
-  } catch { /* Storage can be blocked. */ }
+  } catch {
+    /* Storage can be blocked. */
+  }
   const bytes = crypto.getRandomValues(new Uint8Array(18));
-  const id = Array.from(bytes, b => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b & 63]).join("");
-  try { storage?.setItem(key, id); } catch { /* Storage can be blocked. */ }
+  const id = Array.from(bytes, (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b & 63]).join("");
+  try {
+    storage?.setItem(key, id);
+  } catch {
+    /* Storage can be blocked. */
+  }
   return id;
 }
 
-export interface BoardReply { entries: LeaderboardEntry[]; rank?: number; best?: number }
+export interface BoardReply {
+  entries: LeaderboardEntry[];
+  rank?: number;
+  best?: number;
+}
 
 export class LeaderboardClient {
-  constructor(private base: string | undefined, private fetcher: typeof fetch = (...a) => fetch(...a)) {}
-  get available() { return !!this.base; }
+  constructor(
+    private base: string | undefined,
+    private fetcher: typeof fetch = (...a) => fetch(...a),
+  ) {}
+  get available() {
+    return !!this.base;
+  }
   private url(player?: string) {
     const url = new URL(`/leaderboard/training/${trainingCourseRevision}`, this.base);
     if (player) url.searchParams.set("player", player);
@@ -73,7 +119,7 @@ export class LeaderboardClient {
   async top(player?: string): Promise<BoardReply> {
     if (!this.base) throw Error("No leaderboard server");
     const response = await this.fetcher(this.url(player), { headers: { Accept: "application/json" } });
-    if (!response.ok) throw Error(await response.text() || `Leaderboard error ${response.status}`);
+    if (!response.ok) throw Error((await response.text()) || `Leaderboard error ${response.status}`);
     return response.json();
   }
   async submit(entry: LeaderboardSubmission): Promise<BoardReply> {
@@ -81,9 +127,11 @@ export class LeaderboardClient {
     const problem = submissionProblem(entry);
     if (problem) throw Error(problem);
     const response = await this.fetcher(this.url(), {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(entry),
     });
-    if (!response.ok) throw Error(await response.text() || `Leaderboard error ${response.status}`);
+    if (!response.ok) throw Error((await response.text()) || `Leaderboard error ${response.status}`);
     return response.json();
   }
 }

@@ -5,8 +5,11 @@ import { trenchMap } from "./trench-map";
 import { verdunBackdropScenery, verdunDeadZoneTrees, verdunLandmarks } from "./verdun-backdrop";
 import { verdunMap } from "./verdun-map";
 
-const hx = verdunMap.width / 2, hz = verdunMap.depth / 2, bank = verdunMap.terrain!.bankHeight;
-const scenery = verdunBackdropScenery(verdunMap), mesh = backdropBoxMesh(scenery.boxes);
+const hx = verdunMap.width / 2,
+  hz = verdunMap.depth / 2,
+  bank = verdunMap.terrain!.bankHeight;
+const scenery = verdunBackdropScenery(verdunMap),
+  mesh = backdropBoxMesh(scenery.boxes);
 const trees = verdunDeadZoneTrees(verdunMap);
 
 it("carries the woods past the wire into the dead zone, clear of the wire itself", () => {
@@ -35,7 +38,8 @@ it("stands every silhouette beyond the terrain edge, wound outward and within bu
   let inward = 0;
   for (let i = 0; i < mesh.indices.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((j) => mesh.positions[mesh.indices[i + k] * 3 + j]));
-    const u = [0, 1, 2].map((j) => b[j] - a[j]), v = [0, 1, 2].map((j) => c[j] - a[j]);
+    const u = [0, 1, 2].map((j) => b[j] - a[j]),
+      v = [0, 1, 2].map((j) => c[j] - a[j]);
     const n = [0, 1, 2].map((j) => mesh.normals[mesh.indices[i] * 3 + j]);
     if ((u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] <= 0) inward++;
   }
@@ -47,17 +51,26 @@ it("stands every silhouette beyond the terrain edge, wound outward and within bu
 });
 
 it("climbs into hill country, with the fort on a ridge and the village in a clearing", () => {
-  for (const [x, z] of [[hx, 0], [-hx, 40], [30, hz], [-60, -hz], [hx + 20, hz + 10]])
+  for (const [x, z] of [
+    [hx, 0],
+    [-hx, 40],
+    [30, hz],
+    [-60, -hz],
+    [hx + 20, hz + 10],
+  ])
     expect(backdropHeight(verdunMap, x, z)).toBeCloseTo(bank, 6);
   // The edge of the terrain itself is the dead zone's level ground.
   expect(groundHeight(hx - 1, 0, verdunMap)).toBeCloseTo(bank, 1);
-  const far = (map: typeof verdunMap) => Array.from({ length: 64 }, (_, i) => {
-    const a = (i / 64) * Math.PI * 2, r = 160 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
-    return backdropHeight(map, Math.cos(a) * (r + map.width / 2), Math.sin(a) * (r + map.depth / 2));
-  });
+  const far = (map: typeof verdunMap) =>
+    Array.from({ length: 64 }, (_, i) => {
+      const a = (i / 64) * Math.PI * 2,
+        r = 160 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+      return backdropHeight(map, Math.cos(a) * (r + map.width / 2), Math.sin(a) * (r + map.depth / 2));
+    });
   const mean = (v: number[]) => v.reduce((n, h) => n + h, 0) / v.length;
   expect(mean(far(verdunMap)) - bank).toBeGreaterThan(mean(far(trenchMap)) - trenchMap.terrain!.bankHeight + 3);
-  const { fort, village } = verdunLandmarks, hill = backdropRelief(verdunMap).hills[0];
+  const { fort, village } = verdunLandmarks,
+    hill = backdropRelief(verdunMap).hills[0];
   expect(Math.hypot(fort.x - hill.x, fort.z - hill.z)).toBeLessThan(1);
   expect(backdropHeight(verdunMap, fort.x, fort.z)).toBeGreaterThan(backdropHeight(verdunMap, fort.x - 60, fort.z) + 4);
   const trunks = scenery.boxes.filter((b) => b.color === "#4d4236" || b.color === "#574a3c" || b.color === "#5a4c3d");

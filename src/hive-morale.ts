@@ -59,8 +59,7 @@ type Nerve = { v: number; at: number; calmFrom: number; brokenUntil: number; rou
 const nerves = new WeakMap<Soldier, Nerve>();
 
 // Capture the flag is a game of raids, not of holding ground: no morale there.
-const feels = (g: Game, p: Soldier) =>
-  moraleRules.on && !g.ctf && p.hp > 0 && !g.humanPlayerIds.includes(p.id);
+const feels = (g: Game, p: Soldier) => moraleRules.on && !g.ctf && p.hp > 0 && !g.humanPlayerIds.includes(p.id);
 
 function nerveOf(g: Game, p: Soldier): Nerve {
   let n = nerves.get(p);
@@ -82,7 +81,12 @@ function settle(g: Game, p: Soldier, n: Nerve) {
     let near = 0;
     for (const q of g.players) {
       if (q === p || q.hp <= 0 || q.team !== p.team || !sameSquad(g, p, q)) continue;
-      if (Math.abs(q.x - p.x) < moraleRules.togetherReach && Math.abs(q.z - p.z) < moraleRules.togetherReach && ++near >= moraleRules.together) break;
+      if (
+        Math.abs(q.x - p.x) < moraleRules.togetherReach &&
+        Math.abs(q.z - p.z) < moraleRules.togetherReach &&
+        ++near >= moraleRules.together
+      )
+        break;
     }
     n.v += moraleRules.recoverPerSecond * seconds * (near >= moraleRules.together ? moraleRules.togetherBoost : 1);
   }
@@ -110,13 +114,20 @@ export function observeMorale(g: Game, events: readonly Event[]) {
       const dead = g.players.find((q) => q.id === e.actor);
       if (!dead) continue;
       for (const q of g.players) {
-        if (q === dead || !feels(g, q) || Math.abs(q.x - dead.x) > moraleRules.deathReach || Math.abs(q.z - dead.z) > moraleRules.deathReach) continue;
+        if (
+          q === dead ||
+          !feels(g, q) ||
+          Math.abs(q.x - dead.x) > moraleRules.deathReach ||
+          Math.abs(q.z - dead.z) > moraleRules.deathReach
+        )
+          continue;
         if (dist(q, dead) > moraleRules.deathReach) continue;
         if (q.team === dead.team) shift(g, q, -(moraleRules.comradeDies + (sameSquad(g, q, dead) ? moraleRules.squadmateDies : 0)));
         else shift(g, q, moraleRules.kill);
       }
       const killer = e.killer === undefined ? undefined : g.players.find((q) => q.id === e.killer);
-      if (killer && killer.team !== dead.team && feels(g, killer) && dist(killer, dead) > moraleRules.deathReach) shift(g, killer, moraleRules.kill);
+      if (killer && killer.team !== dead.team && feels(g, killer) && dist(killer, dead) > moraleRules.deathReach)
+        shift(g, killer, moraleRules.kill);
     }
   }
 }

@@ -18,9 +18,9 @@ export const gripRules = {
   aimSlot: 3.4,
   // How long one shift takes, at ease and aiming.
   play: 1.15,
-  aimPlay: .8,
+  aimPlay: 0.8,
   // Share of slots with no shift at all.
-  rest: .2,
+  rest: 0.2,
 };
 
 const hash = (a: number, b: number) => {
@@ -28,7 +28,10 @@ const hash = (a: number, b: number) => {
   return s - Math.floor(s);
 };
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
-const ease = (v: number) => { v = clamp(v); return v * v * (3 - 2 * v); };
+const ease = (v: number) => {
+  v = clamp(v);
+  return v * v * (3 - 2 * v);
+};
 
 // Offsets in the weapon's own frame (metres along +z is back toward the
 // stock, +y up) and degrees.
@@ -53,35 +56,38 @@ export type GripShift = {
 // reloading or other handling). Null between shifts.
 export function gripShift(id: number, still: number, aiming: boolean): GripShift | null {
   if (still < gripRules.after) return null;
-  const slotLength = aiming ? gripRules.aimSlot : gripRules.slot, play = aiming ? gripRules.aimPlay : gripRules.play;
+  const slotLength = aiming ? gripRules.aimSlot : gripRules.slot,
+    play = aiming ? gripRules.aimPlay : gripRules.play;
   const t = still - gripRules.after + hash(id, 1) * slotLength;
   const slot = Math.floor(t / slotLength);
   if (hash(id, slot * 3 + 2) < gripRules.rest) return null;
   // Within the slot the shift starts anywhere it still fits.
-  const start = hash(id, slot * 3 + 5) * (slotLength - play), at = t - slot * slotLength - start;
+  const start = hash(id, slot * 3 + 5) * (slotLength - play),
+    at = t - slot * slotLength - start;
   if (at < 0 || at > play) return null;
   const u = at / play;
   // Loosen, move, grip again: the hand leaves quickly, travels, and settles
   // with a slight overshoot so it reads as weight landing, not a tween.
-  const weight = ease(u / .3) * (1 - ease((u - .62) / .38));
-  const travel = Math.sin(Math.PI * clamp((u - .12) / .76));
-  const settle = Math.sin(Math.PI * clamp((u - .7) / .3)) * .25;
+  const weight = ease(u / 0.3) * (1 - ease((u - 0.62) / 0.38));
+  const travel = Math.sin(Math.PI * clamp((u - 0.12) / 0.76));
+  const settle = Math.sin(Math.PI * clamp((u - 0.7) / 0.3)) * 0.25;
   const kinds: GripKind[] = aiming ? ["support", "support", "trigger"] : ["support", "trigger", "heft", "support"];
   const kind = kinds[Math.floor(hash(id, slot * 3 + 7) * kinds.length) % kinds.length];
-  const side = hash(id, slot * 3 + 11) < .5 ? -1 : 1, scale = aiming ? .4 : 1;
+  const side = hash(id, slot * 3 + 11) < 0.5 ? -1 : 1,
+    scale = aiming ? 0.4 : 1;
   const shift: GripShift = { kind, weight, lift: 0, slide: 0, turn: 0, drop: 0, wrist: 0, roll: 0, heft: 0 };
   if (kind === "support" || kind === "heft") {
-    shift.lift = .014 * weight * scale;
-    shift.slide = side * .035 * travel * scale;
+    shift.lift = 0.014 * weight * scale;
+    shift.slide = side * 0.035 * travel * scale;
     shift.turn = side * 9 * travel * scale;
   }
   if (kind === "trigger" || kind === "heft") {
-    shift.drop = .02 * weight * scale;
+    shift.drop = 0.02 * weight * scale;
     shift.wrist = -side * 14 * travel * scale;
   }
   if (kind === "heft" && !aiming) {
     shift.roll = side * 5 * travel - side * 1.2 * settle;
-    shift.heft = .018 * travel - .006 * settle;
+    shift.heft = 0.018 * travel - 0.006 * settle;
   }
   return shift;
 }

@@ -9,9 +9,27 @@ import { trainingMap } from "./training-map";
 
 // Flat terrain gives soldiers the support-aware movement used on building maps.
 const built = (plan: KitPlan) => {
-  const map: MapDefinition = { ...industrialMap, width: 60, depth: 60, boxes: [], buildings: [], navigationPoints: [], sectors: [],
+  const map: MapDefinition = {
+    ...industrialMap,
+    width: 60,
+    depth: 60,
+    boxes: [],
+    buildings: [],
+    navigationPoints: [],
+    sectors: [],
     spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
-    terrain: { bankHeight: 0, cellSize: 1, columns: 60, rows: 60, heights: new Float32Array(3600), rectangles: [], ramps: [], lining: [], craters: [] } };
+    terrain: {
+      bankHeight: 0,
+      cellSize: 1,
+      columns: 60,
+      rows: 60,
+      heights: new Float32Array(3600),
+      rectangles: [],
+      ramps: [],
+      lining: [],
+      craters: [],
+    },
+  };
   buildKitHouse(map, plan, { id: "house", x: 0, z: 0, baseY: 0 });
   return new Game(new TestCollision(map), false, 6000, 5, undefined, { map, ambientArtillery: false });
 };
@@ -27,7 +45,8 @@ const vault = (g: Game, at: { x: number; z: number; y: number }, yaw: number) =>
 
 it("vaults in through a ground-floor window and lands clear inside", () => {
   // The townhouse's front window at C1 is centred on x = 2.5 in the north facade (z = -6.25).
-  const g = townhouse(), p = g.players[0];
+  const g = townhouse(),
+    p = g.players[0];
   const started = vault(g, { x: 2.5, z: -7.1, y: 0 }, Math.PI);
   expect(started?.vault).toBe(true);
   expect(p.z).toBeGreaterThan(-5.9);
@@ -37,13 +56,15 @@ it("vaults in through a ground-floor window and lands clear inside", () => {
 });
 
 it("vaults back out through the same window", () => {
-  const g = townhouse(), p = g.players[0];
+  const g = townhouse(),
+    p = g.players[0];
   expect(vault(g, { x: 2.5, z: -5.4, y: 0.02 }, 0)?.vault).toBe(true);
   expect(p.z).toBeLessThan(-6.6);
 });
 
 it("refuses solid walls and windows above a drop", () => {
-  const g = townhouse(), p = g.players[0];
+  const g = townhouse(),
+    p = g.players[0];
   // A solid party wall stays solid: the soldier hops instead of vaulting.
   expect(vault(g, { x: -3, z: 0, y: 0 }, -Math.PI / 2)?.vault).toBeFalsy();
   expect(p.x).toBeGreaterThan(-3.6);
@@ -65,12 +86,16 @@ it("also vaults through windows from the older building generator", () => {
 it("keeps every kit ground-floor window vaultable in and out", () => {
   const facing = { north: [0, -1, 0], south: [0, 1, Math.PI], west: [-1, 0, -Math.PI / 2], east: [1, 0, Math.PI / 2] } as const;
   for (const plan of kitPlans) {
-    const g = built(plan), p = g.players[0];
-    const W = plan.bays.x * kitBay, D = plan.bays.z * kitBay;
+    const g = built(plan),
+      p = g.players[0];
+    const W = plan.bays.x * kitBay,
+      D = plan.bays.z * kitBay;
     for (const o of plan.levels[0].openings ?? []) {
       if (o.kind !== "window") continue;
-      const { col, row } = parseCell(o.at), [nx, nz, outward] = facing[o.side];
-      const cx = -W / 2 + (col + 0.5) * kitBay + nx * kitBay / 2, cz = -D / 2 + (row + 0.5) * kitBay + nz * kitBay / 2;
+      const { col, row } = parseCell(o.at),
+        [nx, nz, outward] = facing[o.side];
+      const cx = -W / 2 + (col + 0.5) * kitBay + (nx * kitBay) / 2,
+        cz = -D / 2 + (row + 0.5) * kitBay + (nz * kitBay) / 2;
       const label = plan.id + " " + o.at + " " + o.side;
       expect(vault(g, { x: cx + nx * 0.85, z: cz + nz * 0.85, y: 0 }, outward + Math.PI)?.vault, label + " in").toBe(true);
       expect((p.x - cx) * nx + (p.z - cz) * nz, label + " landed inside").toBeLessThan(-0.5);

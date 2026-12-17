@@ -35,7 +35,8 @@ it("fires ANZAC's artillery from the warships offshore", () => {
 });
 
 it("cannot reach the dead ground behind the crest or down the gully, but reaches every flag", () => {
-  const cells = artillerySectors(gallipoliMap), dead = cells.filter((c) => deadGround(gallipoliMap, "blue", c));
+  const cells = artillerySectors(gallipoliMap),
+    dead = cells.filter((c) => deadGround(gallipoliMap, "blue", c));
   // The Ottoman rear behind the last ridge.
   expect(dead.filter((c) => c.x > 80).length).toBeGreaterThanOrEqual(5);
   // The deep gully below the Nek.
@@ -75,7 +76,9 @@ it("fires the warships flat and fast all the way to where each shell bursts", ()
   g.tick = artilleryRules.initialDelay;
   const flag = map.sectors.find((s) => s.id === "H")!;
   g.step({ ...idle(), artillery: { x: flag.x, z: flag.z, area: true } });
-  const plan = new BatteryPlan(), seen = new Map<string, BatteryShot>(), bursts = new Map<number, { x: number; y: number; z: number; tick: number }>();
+  const plan = new BatteryPlan(),
+    seen = new Map<string, BatteryShot>(),
+    bursts = new Map<number, { x: number; y: number; z: number; tick: number }>();
   const born = new Map<number, number>();
   for (let i = 0; i < artilleryRules.warning + artilleryRules.barrageDuration + 40; i++) {
     for (const shot of plan.update(g)) seen.set(shot.key, shot);
@@ -91,7 +94,9 @@ it("fires the warships flat and fast all the way to where each shell bursts", ()
     expect(shot, `shell ${id}`).toBeDefined();
     expect(shot.toBurst).toBe(true);
     expect(shot.endTick).toBe(burst.tick);
-    const seconds = (shot.endTick - shot.fireTick) / 30, end = shotPosition(shot, seconds), v = shotVelocity(shot, seconds);
+    const seconds = (shot.endTick - shot.fireTick) / 30,
+      end = shotPosition(shot, seconds),
+      v = shotVelocity(shot, seconds);
     expect(Math.hypot(end.x - burst.x, end.y - (burst.y - 0.025), end.z - burst.z)).toBeLessThan(0.05);
     // Flat: it comes down at the shallow angle a ship's gun gives, never
     // climbing far over the line, and fast.

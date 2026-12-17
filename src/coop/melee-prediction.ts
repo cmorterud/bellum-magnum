@@ -44,15 +44,21 @@ export class MeleePrediction {
   input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number): MeleeAttack | undefined {
     const pressed = !!command.melee && !this.held;
     this.held = !!command.melee;
-    if (p.hp <= 0) { this.reset(); return; }
+    if (p.hp <= 0) {
+      this.reset();
+      return;
+    }
     if (!pressed || this.active(viewTick) || p.mountedGun !== undefined || p.tank !== undefined || p.downed) return;
     if (!meleeReady({ tick: serverTick } as Game, p)) return;
     const kind: MeleeKind = p.weapon !== "serviceRifle" ? "butt" : chargeStance(p, command) ? "charge" : "bayonet";
     const rule = meleeRules[kind];
     const attack: MeleeAttack = {
-      kind, startTick: viewTick, strikeTick: viewTick + rule.windup,
+      kind,
+      startTick: viewTick,
+      strikeTick: viewTick + rule.windup,
       endTick: kind === "charge" ? Number.MAX_SAFE_INTEGER : viewTick + rule.duration,
-      yaw: command.yaw, struck: false,
+      yaw: command.yaw,
+      struck: false,
     };
     this.shown = { attack, sequence, confirmed: false };
     this.fresh = attack;
@@ -78,7 +84,10 @@ export class MeleePrediction {
     const shown = this.shown;
     if (!shown) return server;
     if (server) {
-      if (server.kind !== shown.attack.kind) { this.shown = undefined; return server; }
+      if (server.kind !== shown.attack.kind) {
+        this.shown = undefined;
+        return server;
+      }
       shown.confirmed = true;
       // The server's attack on the page's clock.
       const shift = shown.attack.startTick - server.startTick;
@@ -88,8 +97,7 @@ export class MeleePrediction {
     // Taken by the server and over, or never taken: stop showing it.
     // (A snapshot that has taken the input carries its attack, so an acked
     // input with none was refused.)
-    if (shown.confirmed || ackedSequence >= shown.sequence ||
-      viewTick >= shown.attack.startTick + meleePredictionRules.expireTicks) {
+    if (shown.confirmed || ackedSequence >= shown.sequence || viewTick >= shown.attack.startTick + meleePredictionRules.expireTicks) {
       this.shown = undefined;
       return null;
     }

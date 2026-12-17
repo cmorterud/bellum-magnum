@@ -8,7 +8,11 @@ import { villageMap } from "./village-map";
 import { BotDecisionLog, botCard, botDebugRules, decisionLine, nearestBot } from "./bot-debug";
 
 it("the decision log keeps each bot's last decisions from game events and mode changes", () => {
-  const g = new Game(new TestCollision(villageMap), true, 1800, 3, undefined, { map: villageMap, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new TestCollision(villageMap), true, 1800, 3, undefined, {
+    map: villageMap,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+  });
   prepareNavigation(g.map);
   const log = new BotDecisionLog();
   while (g.tick < 600) {

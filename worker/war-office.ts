@@ -1,7 +1,18 @@
 import { DurableObject } from "cloudflare:workers";
 import { originAllowed, requestOrigin } from "./origins";
-import { RateLimit, addCounts, batchProblem, emptyCounts, isTallyKey, ratesFrom, tallyBadge, tallyKeys,
-  type TallyBatch, type TallyCounts, type WarOfficeReply } from "../src/war-tally";
+import {
+  RateLimit,
+  addCounts,
+  batchProblem,
+  emptyCounts,
+  isTallyKey,
+  ratesFrom,
+  tallyBadge,
+  tallyKeys,
+  type TallyBatch,
+  type TallyCounts,
+  type WarOfficeReply,
+} from "../src/war-tally";
 
 // The War Office: one SQLite-backed object adds up every battle's counts
 // (src/war-tally.ts). Free-plan friendly: a POST writes two rows (the totals
@@ -23,16 +34,24 @@ const perMinuteOverall = 600;
 let cached: { at: number; body: string } | undefined;
 
 function cors(origin: string) {
-  return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", Vary: "Origin" };
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
 }
 
 /** The totals as JSON from the 30 s isolate copy; a failing object falls back to the last copy, however old. */
 async function cachedTotals(env: WarOfficeEnv): Promise<string | undefined> {
   const now = Date.now();
   if (!cached || now - cached.at > cacheMs) {
-    try { cached = { at: now, body: JSON.stringify(await env.WAR_OFFICE.getByName("war").totals()) }; }
-    catch { /* keep the last copy, if any */ }
+    try {
+      cached = { at: now, body: JSON.stringify(await env.WAR_OFFICE.getByName("war").totals()) };
+    } catch {
+      /* keep the last copy, if any */
+    }
   }
   return cached?.body;
 }
@@ -47,12 +66,19 @@ async function badgeResponse(url: URL, env: WarOfficeEnv): Promise<Response> {
   const key = isTallyKey(count) ? count : "shells";
   const body = await cachedTotals(env);
   let totals;
-  try { totals = body ? (JSON.parse(body) as WarOfficeReply).totals : undefined; } catch { totals = undefined; }
+  try {
+    totals = body ? (JSON.parse(body) as WarOfficeReply).totals : undefined;
+  } catch {
+    totals = undefined;
+  }
   const badge = tallyBadge(totals, key);
-  return new Response(JSON.stringify(badge), { headers: {
-    "Content-Type": "application/json", "Access-Control-Allow-Origin": "*",
-    "Cache-Control": `public, max-age=${badge.isError ? 60 : 300}`,
-  } });
+  return new Response(JSON.stringify(badge), {
+    headers: {
+      "Content-Type": "application/json",
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": `public, max-age=${badge.isError ? 60 : 300}`,
+    },
+  });
 }
 
 /** Handles /war-office and /war-office/badge; returns null for any other path. */
@@ -80,12 +106,19 @@ export async function warOfficeRequest(request: Request, env: WarOfficeEnv): Pro
   const text = await request.text();
   if (text.length > 1024) return new Response("Too large", { status: 413, headers });
   let batch: TallyBatch;
-  try { batch = JSON.parse(text); } catch { return new Response("Not JSON", { status: 400, headers }); }
+  try {
+    batch = JSON.parse(text);
+  } catch {
+    return new Response("Not JSON", { status: 400, headers });
+  }
   const problem = batchProblem(batch);
   if (problem) return new Response(problem, { status: 422, headers });
   let status: 204 | 429;
-  try { status = await office.add(batch.counts, request.headers.get("CF-Connecting-IP") ?? "local"); }
-  catch { return new Response("War Office unavailable", { status: 503, headers }); }
+  try {
+    status = await office.add(batch.counts, request.headers.get("CF-Connecting-IP") ?? "local");
+  } catch {
+    return new Response("War Office unavailable", { status: 503, headers });
+  }
   return new Response(status === 204 ? null : "Too many reports; try again later", { status, headers });
 }
 
@@ -93,13 +126,13 @@ type Row = Record<TallyKey, number>;
 type TallyKey = (typeof tallyKeys)[number];
 const columns = tallyKeys.join(", ");
 const params = tallyKeys.map(() => "?").join(", ");
-const increments = tallyKeys.map(k => `${k} = ${k} + ?`).join(", ");
+const increments = tallyKeys.map((k) => `${k} = ${k} + ?`).join(", ");
 
 export class WarOffice extends DurableObject<WarOfficeEnv> {
   private minuteBatches = { minute: 0, n: 0 };
   constructor(ctx: DurableObjectState, env: WarOfficeEnv) {
     super(ctx, env);
-    const cols = tallyKeys.map(k => `${k} INTEGER NOT NULL DEFAULT 0`).join(", ");
+    const cols = tallyKeys.map((k) => `${k} INTEGER NOT NULL DEFAULT 0`).join(", ");
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS totals (id INTEGER PRIMARY KEY CHECK (id = 1), ${cols})`);
     ctx.storage.sql.exec(`INSERT OR IGNORE INTO totals (id) VALUES (1)`);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS minutes (minute INTEGER PRIMARY KEY, ${cols})`);
@@ -108,27 +141,36 @@ export class WarOffice extends DurableObject<WarOfficeEnv> {
   totals(): WarOfficeReply {
     const now = Date.now();
     const totals = this.ctx.storage.sql.exec<Row>(`SELECT ${columns} FROM totals WHERE id = 1`).one();
-    const minutes = this.ctx.storage.sql.exec<Row & { minute: number }>(`SELECT minute, ${columns} FROM minutes ORDER BY minute`).toArray()
+    const minutes = this.ctx.storage.sql
+      .exec<Row & { minute: number }>(`SELECT minute, ${columns} FROM minutes ORDER BY minute`)
+      .toArray()
       .map(({ minute, ...counts }) => ({ minute, counts: counts as TallyCounts }));
     return { totals: addCounts(emptyCounts(), totals), perSecond: ratesFrom(minutes, now), at: now };
   }
 
   /** Adds a checked batch; 204 when added, 429 when a limit refused it. */
   add(counts: TallyCounts, address: string, trusted = false): 204 | 429 {
-    const now = Date.now(), minute = Math.floor(now / 60_000);
+    const now = Date.now(),
+      minute = Math.floor(now / 60_000);
     if (!trusted) {
       if (this.minuteBatches.minute !== minute) this.minuteBatches = { minute, n: 0 };
       if (this.minuteBatches.n >= perMinuteOverall || !perAddress.take(address, now)) return 429;
       this.minuteBatches.n++;
     }
-    const values = tallyKeys.map(k => Math.max(0, Math.floor(counts[k] ?? 0)));
+    const values = tallyKeys.map((k) => Math.max(0, Math.floor(counts[k] ?? 0)));
     this.ctx.storage.sql.exec(`UPDATE totals SET ${increments} WHERE id = 1`, ...values);
-    this.ctx.storage.sql.exec(`INSERT INTO minutes (minute, ${columns}) VALUES (?, ${params}) ON CONFLICT (minute) DO UPDATE SET ${increments}`,
-      minute, ...values, ...values);
+    this.ctx.storage.sql.exec(
+      `INSERT INTO minutes (minute, ${columns}) VALUES (?, ${params}) ON CONFLICT (minute) DO UPDATE SET ${increments}`,
+      minute,
+      ...values,
+      ...values,
+    );
     this.ctx.storage.sql.exec(`DELETE FROM minutes WHERE minute < ?`, minute - keepMinutes);
     return 204;
   }
 
   /** A co-op room's counts: the room ran the battle itself, so no client limits apply. */
-  addFromRoom(counts: TallyCounts): void { this.add(counts, "room", true); }
+  addFromRoom(counts: TallyCounts): void {
+    this.add(counts, "room", true);
+  }
 }

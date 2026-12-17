@@ -59,7 +59,8 @@ export function createReinforcements(g: Game): ReinforcementState {
   // (src/offensive.ts); the defender comes back as often as it falls.
   const plan = g.offensive && g.map.offensive;
   if (plan) {
-    const attacker = plan.attacker, defender = attacker === "blue" ? "red" : "blue";
+    const attacker = plan.attacker,
+      defender = attacker === "blue" ? "red" : "blue";
     const pool = { [attacker]: Math.max(1, Math.round(size[attacker] * plan.pool.perSoldier)), [defender]: 0 } as Record<Team, number>;
     return {
       enabled: size.blue > 0 && size.red > 0,
@@ -96,8 +97,7 @@ export function createReinforcements(g: Game): ReinforcementState {
 export const finalPhase = (g: Game) => g.reinforcements.enabled && g.reinforcements.finalAt !== null;
 
 // Whether a soldier of this team could come back now.
-export const reinforcementsLeft = (g: Game, team: Team) =>
-  !limited(g, team) || g.reinforcements.remaining[team] > 0;
+export const reinforcementsLeft = (g: Game, team: Team) => !limited(g, team) || g.reinforcements.remaining[team] > 0;
 
 // Whether this side's respawns are counted now.
 export const limited = (g: Game, team: Team) => finalPhase(g) && g.reinforcements.unlimited !== team;
@@ -137,14 +137,12 @@ export function advanceReinforcements(g: Game): Team | "draw" | undefined {
     g.emit({ type: "reinforcements", phase: "final", trigger, pool: { ...r.pool } });
   }
   const counted = teams.filter((team) => team !== r.unlimited);
+  // A side short of men holds what it has rather than charging across
+  // open ground it can no longer replace.
   for (const team of counted)
-    // A side short of men holds what it has rather than charging across
-    // open ground it can no longer replace.
     if (r.remaining[team] <= lowThreshold(g, team))
       g.assaults.readyAt[team] = Math.max(g.assaults.readyAt[team], g.tick + reinforcementRules.assaultHoldTicks);
-  const out = counted.filter(
-    (team) => !r.remaining[team] && !g.players.some((p) => p.team === team && p.hp > 0),
-  );
+  const out = counted.filter((team) => !r.remaining[team] && !g.players.some((p) => p.team === team && p.hp > 0));
   if (!out.length) return undefined;
   r.eliminated = out;
   for (const team of out) g.emit({ type: "reinforcements", phase: "eliminated", team });

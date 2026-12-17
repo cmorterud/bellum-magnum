@@ -27,38 +27,76 @@ export const interiorTints = {
 // A gas cell bulging out of a wall into the space before it: a cushion over
 // a rectangle of the wall, `bulge` deep at its centre, falling to nothing at
 // its edges. `facing` is the wall's outward normal into the room (+z or -z).
-export function cushion(x0: number, x1: number, y0: number, y1: number, z: number, facing: 1 | -1, bulge: number, out: ColouredMesh, hex = interiorTints.cell, shade = interiorTints.cellShade) {
-  const n = 8, m = 10, base = out.positions.length / 3, light = linear(hex), dark = linear(shade);
+export function cushion(
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  z: number,
+  facing: 1 | -1,
+  bulge: number,
+  out: ColouredMesh,
+  hex = interiorTints.cell,
+  shade = interiorTints.cellShade,
+) {
+  const n = 8,
+    m = 10,
+    base = out.positions.length / 3,
+    light = linear(hex),
+    dark = linear(shade);
   const depth = (u: number, v: number) => bulge * Math.sin(Math.PI * u) ** 0.7 * Math.sin(Math.PI * v) ** 0.7;
   for (let i = 0; i <= n; i++)
     for (let j = 0; j <= m; j++) {
-      const u = i / n, v = j / m, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * v;
+      const u = i / n,
+        v = j / m,
+        x = x0 + (x1 - x0) * u,
+        y = y0 + (y1 - y0) * v;
       out.positions.push(x, y, z + facing * depth(u, v));
       // Normal from the bulge's slope.
-      const e = 1e-3, du = (depth(Math.min(1, u + e), v) - depth(Math.max(0, u - e), v)) / (2 * e * (x1 - x0));
+      const e = 1e-3,
+        du = (depth(Math.min(1, u + e), v) - depth(Math.max(0, u - e), v)) / (2 * e * (x1 - x0));
       const dv = (depth(u, Math.min(1, v + e)) - depth(u, Math.max(0, v - e))) / (2 * e * (y1 - y0));
-      const nx = -du * facing, ny = -dv * facing, l = Math.hypot(nx, ny, 1);
-      out.normals.push(nx / l * facing, ny / l * facing, facing / l);
+      const nx = -du * facing,
+        ny = -dv * facing,
+        l = Math.hypot(nx, ny, 1);
+      out.normals.push((nx / l) * facing, (ny / l) * facing, facing / l);
       // Folds of the skin darken toward the frames.
       const t = Math.pow(Math.sin(Math.PI * u) * Math.sin(Math.PI * v), 0.6);
       out.colors.push(dark[0] + (light[0] - dark[0]) * t, dark[1] + (light[1] - dark[1]) * t, dark[2] + (light[2] - dark[2]) * t, 1);
     }
   for (let i = 0; i < n; i++)
     for (let j = 0; j < m; j++) {
-      const a = base + i * (m + 1) + j, b = a + m + 1;
+      const a = base + i * (m + 1) + j,
+        b = a + m + 1;
       if (facing > 0) out.indices.push(a, b, a + 1, a + 1, b, b + 1);
       else out.indices.push(a, a + 1, b, a + 1, b + 1, b);
     }
 }
 
 // A body of revolution about the x axis: radius profile r(t), t 0..1 along x0..x1.
-export function lathe(x0: number, x1: number, y: number, z: number, profile: (t: number) => number, hex: string, out: ColouredMesh, segments = 10, rings = 8) {
-  const base = out.positions.length / 3, c = linear(hex);
+export function lathe(
+  x0: number,
+  x1: number,
+  y: number,
+  z: number,
+  profile: (t: number) => number,
+  hex: string,
+  out: ColouredMesh,
+  segments = 10,
+  rings = 8,
+) {
+  const base = out.positions.length / 3,
+    c = linear(hex);
   for (let i = 0; i <= rings; i++) {
-    const t = i / rings, x = x0 + (x1 - x0) * t, r = profile(t);
+    const t = i / rings,
+      x = x0 + (x1 - x0) * t,
+      r = profile(t);
     const slope = (profile(Math.min(1, t + 0.01)) - profile(Math.max(0, t - 0.01))) / (0.02 * (x1 - x0));
     for (let j = 0; j <= segments; j++) {
-      const a = (j / segments) * Math.PI * 2, cy = Math.cos(a), sz = Math.sin(a), l = Math.hypot(slope, 1);
+      const a = (j / segments) * Math.PI * 2,
+        cy = Math.cos(a),
+        sz = Math.sin(a),
+        l = Math.hypot(slope, 1);
       out.positions.push(x, y + r * cy, z + r * sz);
       out.normals.push(-slope / l, cy / l, sz / l);
       out.colors.push(c[0], c[1], c[2], 1);
@@ -66,19 +104,28 @@ export function lathe(x0: number, x1: number, y: number, z: number, profile: (t:
   }
   for (let i = 0; i < rings; i++)
     for (let j = 0; j < segments; j++) {
-      const a = base + i * (segments + 1) + j, b = a + segments + 1;
+      const a = base + i * (segments + 1) + j,
+        b = a + segments + 1;
       out.indices.push(a, a + 1, b, a + 1, b + 1, b);
     }
 }
 
-function linear(hex: string) { return [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); }
+function linear(hex: string) {
+  return [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
+}
 
 // The stern half's walls where gas cells show, as [x0, x1, y0, y1, z, facing]:
 // the keel corridor's walls behind its girders, the gallery's walls between
 // its frames, and the upper walls of the engine station and bomb bay.
 type Wall = [number, number, number, number, number, 1 | -1];
-const keelBays: [number, number][] = [[-48.75, -36], [-24, -10.5]];
-const galleryBays: [number, number][] = [[-49, -36], [-24, -10]];
+const keelBays: [number, number][] = [
+  [-48.75, -36],
+  [-24, -10.5],
+];
+const galleryBays: [number, number][] = [
+  [-49, -36],
+  [-24, -10],
+];
 // The bay tower climbs from the gallery bridge against the bay's -z wall here.
 const inBayTower = (x: number, z: number) => x < -2 && x > -10.5 && z < -1.8;
 // The gun platform's tower opens off the gallery's -z wall here.
@@ -88,7 +135,8 @@ export function cellWalls(): Wall[] {
   const bays = (spans: [number, number][], step: number, y0: number, y1: number, z: number, bulge: number) => {
     for (const [a, b] of spans)
       for (let x = a; x < b - 0.5; x += step) {
-        const x0 = x + 0.08, x1 = Math.min(b, x + step) - 0.08;
+        const x0 = x + 0.08,
+          x1 = Math.min(b, x + step) - 0.08;
         for (const zz of [z, -z]) if (!(zz === -1.5 && gunDoor(x0, x1, zz))) walls.push([x0, x1, y0, y1, zz, zz > 0 ? -1 : 1]);
       }
     void bulge;
@@ -97,7 +145,10 @@ export function cellWalls(): Wall[] {
   bays(galleryBays, 5, gallery + 0.25, deckUnderside - 0.25, 1.5, 0.22);
   // Engine station (x -36..-24, z +-4.5) and bomb bay (x -10..0, z +-5),
   // above the gallery bridge, between frames every 4 m or so.
-  for (const [a, b, z] of [[-36, -24, 4.5], [-10, 0, 5]] as const)
+  for (const [a, b, z] of [
+    [-36, -24, 4.5],
+    [-10, 0, 5],
+  ] as const)
     for (let x = a; x < b - 0.5; x += (b - a) / 3) {
       const x1 = x + (b - a) / 3;
       walls.push([x + 0.1, x1 - 0.1, gallery + 2.6, 9.5, z, -1]);
@@ -109,33 +160,58 @@ export const cellBulge = (w: Wall) => (Math.abs(w[4]) === 2 ? 0.2 : Math.abs(w[4
 
 // Girders, netting, pipes, bomb racks and doors as boxes (stern half).
 export function interiorBoxes(): BackdropBox[] {
-  const out: BackdropBox[] = [], g = interiorTints.girder;
+  const out: BackdropBox[] = [],
+    g = interiorTints.girder;
   // The keel's triangulated girders: a diagonal across every 2.5 m panel of
   // each wall, alternating, so the walls read as Warren trusses.
   for (const [a, b] of keelBays)
     for (let x = a, k = 0; x < b - 0.5; x += 2.5, k++) {
-      const run = Math.min(2.5, b - x), rise = 2.55, length = Math.hypot(run, rise), lean = Math.atan2(run, rise);
+      const run = Math.min(2.5, b - x),
+        rise = 2.55,
+        length = Math.hypot(run, rise),
+        lean = Math.atan2(run, rise);
       for (const z of [-1.93, 1.93]) {
         const up = (k + (z > 0 ? 1 : 0)) % 2 === 0;
         out.push({ x: up ? x : x + run, y: keel + 0.12, z, w: 0.05, h: length, d: 0.05, lean: up ? -lean : lean, color: g });
       }
       // A longitudinal at hand height and one under the ceiling.
-      for (const z of [-1.92, 1.92]) for (const y of [keel + 1.05, keel + 2.6]) out.push({ x: x + run / 2, y, z, w: run, h: 0.05, d: 0.05, color: g });
+      for (const z of [-1.92, 1.92])
+        for (const y of [keel + 1.05, keel + 2.6]) out.push({ x: x + run / 2, y, z, w: run, h: 0.05, d: 0.05, color: g });
     }
   // Fuel and water lines along the keel, under its ceiling.
-  for (const [a, b] of [[-48.75, -36], [-24, -10]])
-    for (const [z, y, t] of [[1.6, keel + 2.48, interiorTints.pipe], [1.45, keel + 2.4, "#6d726b"], [-1.6, keel + 2.48, interiorTints.pipe]] as const)
+  for (const [a, b] of [
+    [-48.75, -36],
+    [-24, -10],
+  ])
+    for (const [z, y, t] of [
+      [1.6, keel + 2.48, interiorTints.pipe],
+      [1.45, keel + 2.4, "#6d726b"],
+      [-1.6, keel + 2.48, interiorTints.pipe],
+    ] as const)
       out.push({ x: (a + b) / 2, y, z, w: b - a, h: 0.07, d: 0.07, color: t });
   // Netting over the gallery's gas cells: two wires along each wall.
-  for (const [a, b] of galleryBays) for (const z of [-1.38, 1.38]) for (const y of [gallery + 2.2, gallery + 4.6, gallery + 6.6])
-    for (const [x0, x1] of z < 0 && gunDoor(a, b, z) ? [[a, -23.2], [-20.8, b]] : [[a, b]])
-      out.push({ x: (x0 + x1) / 2, y, z, w: x1 - x0, h: 0.025, d: 0.025, color: interiorTints.netting });
+  for (const [a, b] of galleryBays)
+    for (const z of [-1.38, 1.38])
+      for (const y of [gallery + 2.2, gallery + 4.6, gallery + 6.6])
+        for (const [x0, x1] of z < 0 && gunDoor(a, b, z)
+          ? [
+              [a, -23.2],
+              [-20.8, b],
+            ]
+          : [[a, b]])
+          out.push({ x: (x0 + x1) / 2, y, z, w: x1 - x0, h: 0.025, d: 0.025, color: interiorTints.netting });
   // Netting over the station's and bay's cells: a coarse grid of cords.
-  for (const [a, b, z] of [[-36, -24, 4.5], [-10, 0, 5]] as const)
+  for (const [a, b, z] of [
+    [-36, -24, 4.5],
+    [-10, 0, 5],
+  ] as const)
     for (const zz of [z - 0.5, -z + 0.5]) {
-      for (let x = a + 0.75; x < b; x += 1.5) if (!inBayTower(x, zz)) out.push({ x, y: gallery + 2.7, z: zz, w: 0.025, h: 9.4 - gallery - 2.7, d: 0.025, color: interiorTints.netting });
+      for (let x = a + 0.75; x < b; x += 1.5)
+        if (!inBayTower(x, zz))
+          out.push({ x, y: gallery + 2.7, z: zz, w: 0.025, h: 9.4 - gallery - 2.7, d: 0.025, color: interiorTints.netting });
       for (const y of [gallery + 3.3, gallery + 3.9]) {
-        const x0 = inBayTower(a + 1, zz) ? -2 : a, x1 = b;
+        const x0 = inBayTower(a + 1, zz) ? -2 : a,
+          x1 = b;
         out.push({ x: (x0 + x1) / 2, y, z: zz, w: x1 - x0, h: 0.025, d: 0.025, color: interiorTints.netting });
       }
     }
@@ -145,9 +221,23 @@ export function interiorBoxes(): BackdropBox[] {
   for (let x = -9.2; x <= -1.8; x += 1.85) out.push({ x, y: keel + 3.1, z: -4.62, w: 0.06, h: 0.32, d: 0.06, color: interiorTints.rack });
   // The bomb doors hang open under the floor, each leaf hinged at its outer
   // edge and swung down and out.
-  for (const [z0, z1] of [[1.7, 3.4], [-3.4, -1.7]] as const) {
-    const outer = Math.abs(z1) > Math.abs(z0) ? z1 : z0, side = Math.sign(outer);
-    out.push({ x: -0.7, y: keel - 1.75, z: outer + side * 0.25, w: 0.04, h: 1.7, d: 1.36, yaw: Math.PI / 2, lean: side * 0.28, color: interiorTints.door });
+  for (const [z0, z1] of [
+    [1.7, 3.4],
+    [-3.4, -1.7],
+  ] as const) {
+    const outer = Math.abs(z1) > Math.abs(z0) ? z1 : z0,
+      side = Math.sign(outer);
+    out.push({
+      x: -0.7,
+      y: keel - 1.75,
+      z: outer + side * 0.25,
+      w: 0.04,
+      h: 1.7,
+      d: 1.36,
+      yaw: Math.PI / 2,
+      lean: side * 0.28,
+      color: interiorTints.door,
+    });
   }
   return out;
 }
@@ -156,8 +246,19 @@ export function interiorBoxes(): BackdropBox[] {
 // under the rack (stern half).
 export function bombs(out: ColouredMesh) {
   for (let x = -9.2, i = 0; x <= -1.8; x += 1.85, i++) {
-    const heavy = i % 2 === 0, r = heavy ? 0.2 : 0.15, length = heavy ? 1.5 : 1.15, y = keel + 3.0 - r;
-    lathe(x - length / 2, x + length / 2, y, -4.62, (t) => r * Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 0.5 * (t > 0.7 ? 1 - (t - 0.7) * 1.6 : 1), interiorTints.bomb, out);
+    const heavy = i % 2 === 0,
+      r = heavy ? 0.2 : 0.15,
+      length = heavy ? 1.5 : 1.15,
+      y = keel + 3.0 - r;
+    lathe(
+      x - length / 2,
+      x + length / 2,
+      y,
+      -4.62,
+      (t) => r * Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 0.5 * (t > 0.7 ? 1 - (t - 0.7) * 1.6 : 1),
+      interiorTints.bomb,
+      out,
+    );
     lathe(x - length * 0.05, x + length * 0.05, y, -4.62, () => r * 1.03, interiorTints.bombBand, out, 10, 1);
   }
 }
@@ -165,12 +266,14 @@ export function bombs(out: ColouredMesh) {
 /** Every piece of the interior for both halves: boxes and the curved mesh. */
 export function zeppelinInterior() {
   const turn = (b: BackdropBox): BackdropBox => ({ ...b, x: -b.x, z: -b.z, yaw: (b.yaw ?? 0) + Math.PI });
-  const half = interiorBoxes(), boxes = [...half, ...half.map(turn)];
+  const half = interiorBoxes(),
+    boxes = [...half, ...half.map(turn)];
   const curved: ColouredMesh = { positions: [], normals: [], colors: [], indices: [] };
   for (const w of cellWalls()) cushion(w[0], w[1], w[2], w[3], w[4], w[5], cellBulge(w), curved);
   bombs(curved);
   // The bow half: every vertex turned 180 degrees about the vertical axis.
-  const n = curved.positions.length / 3, count = curved.indices.length;
+  const n = curved.positions.length / 3,
+    count = curved.indices.length;
   for (let i = 0; i < n; i++) {
     curved.positions.push(-curved.positions[i * 3], curved.positions[i * 3 + 1], -curved.positions[i * 3 + 2]);
     curved.normals.push(-curved.normals[i * 3], curved.normals[i * 3 + 1], -curved.normals[i * 3 + 2]);

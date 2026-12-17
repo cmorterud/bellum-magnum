@@ -80,7 +80,10 @@ export type DeathFrame = {
 };
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
-const smooth = (n: number) => { const t = clamp(n); return t * t * (3 - 2 * t); };
+const smooth = (n: number) => {
+  const t = clamp(n);
+  return t * t * (3 - 2 * t);
+};
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // Ticks the fall takes: the style's own fall and lie, so the eye lands as
@@ -92,19 +95,25 @@ export function fallTicks(style: DeathStyle, low = false) {
 }
 
 export function deathTimeline(style: DeathStyle, low = false) {
-  const r = deathSequenceRules, fall = fallTicks(style, low);
-  const lie = Math.max(r.lieEnd, fall + r.lieMin), dark = lie + r.darkTicks, lift = dark + r.liftTicks;
+  const r = deathSequenceRules,
+    fall = fallTicks(style, low);
+  const lie = Math.max(r.lieEnd, fall + r.lieMin),
+    dark = lie + r.darkTicks,
+    lift = dark + r.liftTicks;
   return { fall, lie, dark, lift };
 }
 
 // side: +1 or -1, which cheek the head comes to rest on.
 export function deathFrame(style: DeathStyle, age: number, side: 1 | -1, low = false, previousAge = age): DeathFrame {
-  const r = deathSequenceRules, t = deathTimeline(style, low), land = deathLandings[style];
+  const r = deathSequenceRules,
+    t = deathTimeline(style, low),
+    land = deathLandings[style];
   const a = Math.max(0, age);
   const fall = a >= t.fall ? 1 : fallCurve(style, a / t.fall);
   // Pitch rushes to the falling look, then settles to the resting look.
   const fallP = clamp(a / t.fall);
-  const pitchFall = fallP < 0.6 ? mix(0, land.fallPitch, smooth(fallP / 0.6)) : mix(land.fallPitch, land.restPitch, smooth((fallP - 0.6) / 0.4));
+  const pitchFall =
+    fallP < 0.6 ? mix(0, land.fallPitch, smooth(fallP / 0.6)) : mix(land.fallPitch, land.restPitch, smooth((fallP - 0.6) / 0.4));
   const roll = side * land.roll * smooth((fallP - 0.25) / 0.75);
   const turn = side * land.turn * smooth(fallP);
   // The head lands, rebounds a hand's breadth and settles.
@@ -121,25 +130,66 @@ export function deathFrame(style: DeathStyle, age: number, side: 1 | -1, low = f
   const red = clamp(1 - a / 20) * 0.75;
   // Blur jolts as the head strikes, then the eyes lose focus.
   const strike = since >= 0 && since < 10 ? (1 - since / 10) * 2.2 : 0;
-  const blur = phase === "fall" ? 1.2 * fallP
-    : phase === "lift" || phase === "after" ? mix(4.5, 0.8, smooth(liftP))
-    : mix(1.4, 4.5, smooth(phase === "lie" ? lieP : 1)) + strike;
-  const saturation = phase === "fall" ? mix(1, 0.6, fallP)
-    : phase === "lie" ? mix(0.6, 0.18, smooth(lieP))
-    : phase === "dark" ? 0.12 : mix(0.12, 0.3, smooth(liftP));
-  const dark = phase === "fall" ? 0.35 * fallP
-    : phase === "lie" ? mix(0.35, 0.62, smooth(lieP))
-    : phase === "dark" ? mix(0.62, 0.94, smooth(darkP))
-    : mix(0.94, 0.42, smooth(liftP));
-  const muffle = phase === "fall" ? mix(0.15, 0.78, fallP)
-    : phase === "lie" ? mix(0.78, 0.9, lieP)
-    : phase === "dark" ? 0.92 : mix(0.92, 0.55, smooth(liftP));
+  const blur =
+    phase === "fall"
+      ? 1.2 * fallP
+      : phase === "lift" || phase === "after"
+        ? mix(4.5, 0.8, smooth(liftP))
+        : mix(1.4, 4.5, smooth(phase === "lie" ? lieP : 1)) + strike;
+  const saturation =
+    phase === "fall"
+      ? mix(1, 0.6, fallP)
+      : phase === "lie"
+        ? mix(0.6, 0.18, smooth(lieP))
+        : phase === "dark"
+          ? 0.12
+          : mix(0.12, 0.3, smooth(liftP));
+  const dark =
+    phase === "fall"
+      ? 0.35 * fallP
+      : phase === "lie"
+        ? mix(0.35, 0.62, smooth(lieP))
+        : phase === "dark"
+          ? mix(0.62, 0.94, smooth(darkP))
+          : mix(0.94, 0.42, smooth(liftP));
+  const muffle =
+    phase === "fall"
+      ? mix(0.15, 0.78, fallP)
+      : phase === "lie"
+        ? mix(0.78, 0.9, lieP)
+        : phase === "dark"
+          ? 0.92
+          : mix(0.92, 0.55, smooth(liftP));
   // The heart races, slows, and stops as the view goes out.
-  const heart = phase === "fall" ? r.heartStart
-    : phase === "lie" ? mix(r.heartStart, r.heartEnd + 12, smooth(lieP))
-    : phase === "dark" ? (darkP < 0.75 ? r.heartEnd : 0) : 0;
+  const heart =
+    phase === "fall"
+      ? r.heartStart
+      : phase === "lie"
+        ? mix(r.heartStart, r.heartEnd + 12, smooth(lieP))
+        : phase === "dark"
+          ? darkP < 0.75
+            ? r.heartEnd
+            : 0
+          : 0;
   const card = smooth((a - t.fall) / r.cardFade);
-  return { phase, fall, knock, lift: smooth(liftP), pitch: pitchFall, roll, turn, towardKiller, blur, saturation, dark, red, muffle, heart, card, landed };
+  return {
+    phase,
+    fall,
+    knock,
+    lift: smooth(liftP),
+    pitch: pitchFall,
+    roll,
+    turn,
+    towardKiller,
+    blur,
+    saturation,
+    dark,
+    red,
+    muffle,
+    heart,
+    card,
+    landed,
+  };
 }
 
 // The body's drop over the fall: slow at first as the knees give, fastest
@@ -148,11 +198,15 @@ export function deathFrame(style: DeathStyle, age: number, side: 1 | -1, low = f
 export function fallCurve(style: DeathStyle, p: number) {
   const t = clamp(p);
   switch (style) {
-    case "crumple": return 1 - (1 - t) * (1 - t);
-    case "thrown": return t < 0.25 ? -0.15 * Math.sin((t / 0.25) * Math.PI / 2) : -0.15 + 1.15 * ((t - 0.25) / 0.75) ** 2;
+    case "crumple":
+      return 1 - (1 - t) * (1 - t);
+    case "thrown":
+      return t < 0.25 ? -0.15 * Math.sin(((t / 0.25) * Math.PI) / 2) : -0.15 + 1.15 * ((t - 0.25) / 0.75) ** 2;
     case "sag":
-    case "doubled": return t < 0.5 ? 0.45 * smooth(t / 0.5) : 0.45 + 0.55 * ((t - 0.5) / 0.5) ** 1.6;
-    default: return t * t;
+    case "doubled":
+      return t < 0.5 ? 0.45 * smooth(t / 0.5) : 0.45 + 0.55 * ((t - 0.5) / 0.5) ** 1.6;
+    default:
+      return t * t;
   }
 }
 
@@ -161,8 +215,7 @@ export const deathSide = (id: number, life: number): 1 | -1 => (((id * 73856093)
 
 // `?deathcam=0` keeps the old over-the-shoulder death view, for before/after
 // shots.
-export const deathSequenceEnabled = () =>
-  typeof location === "undefined" || new URLSearchParams(location.search).get("deathcam") !== "0";
+export const deathSequenceEnabled = () => typeof location === "undefined" || new URLSearchParams(location.search).get("deathcam") !== "0";
 
 // The canvas filter and veil for a frame (null = clear).
 export function deathScreen(f: DeathFrame | null) {

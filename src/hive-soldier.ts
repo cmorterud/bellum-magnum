@@ -100,14 +100,16 @@ export function targetCost(g: Game, p: Soldier, q: Soldier, d = dist(p, q), hold
   const aiming = q.command.aim && Math.abs(angleDelta(q.yaw, Math.atan2(p.x - q.x, q.z - p.z))) < 0.12;
   const victim = q.target >= 0 ? soldierById(g, q.target) : undefined;
   const others = shootersOn(g, q.id) - (p.target === q.id ? 1 : 0);
-  return d
-    - (aiming ? r.aimingAtMe : 0)
-    - (q.weapon === "machineGun" || q.mountedGun !== undefined ? r.gun : 0)
-    - (g.sectors.some((s) => s.owner === p.team && flagContains(g, q, s)) ? r.onOurFlag : 0)
-    - (victim && victim.team === p.team && victim !== p ? r.shootingOurs : 0)
-    - (q.hp < r.woundedHp ? r.wounded : 0)
-    - (!holding && lately(g, p, q) ? r.lately : 0)
-    + (holding ? 0 : Math.max(0, others - r.freeShooters) * r.crowd);
+  return (
+    d -
+    (aiming ? r.aimingAtMe : 0) -
+    (q.weapon === "machineGun" || q.mountedGun !== undefined ? r.gun : 0) -
+    (g.sectors.some((s) => s.owner === p.team && flagContains(g, q, s)) ? r.onOurFlag : 0) -
+    (victim && victim.team === p.team && victim !== p ? r.shootingOurs : 0) -
+    (q.hp < r.woundedHp ? r.wounded : 0) -
+    (!holding && lately(g, p, q) ? r.lately : 0) +
+    (holding ? 0 : Math.max(0, others - r.freeShooters) * r.crowd)
+  );
 }
 
 // The enemy a hive soldier fights: `ranged` holds the enemies within reach
@@ -120,7 +122,9 @@ export function scoredTarget(
   visible: (q: Soldier) => boolean,
 ): Soldier | undefined {
   const keep = existing && visible(existing) ? existing : undefined;
-  const pool = ranged.sort((a, b) => a.d - b.d).slice(0, targetRules.pool)
+  const pool = ranged
+    .sort((a, b) => a.d - b.d)
+    .slice(0, targetRules.pool)
     .map((r) => ({ q: r.q, cost: targetCost(g, p, r.q, r.d, !!keep) }))
     .sort((a, b) => a.cost - b.cost);
   const best = pool.find((c) => c.q === keep || visible(c.q));

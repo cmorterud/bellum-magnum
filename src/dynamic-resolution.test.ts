@@ -3,7 +3,10 @@ import { DynamicResolution, dynamicResolutionRules as rules, pixelRatioFor, snap
 
 const run = (d: DynamicResolution, ms: number, windows: number, active = true) => {
   const changes: number[] = [];
-  for (let i = 0; i < windows * rules.window; i++) { const s = d.frame(ms, active); if (s !== undefined) changes.push(s); }
+  for (let i = 0; i < windows * rules.window; i++) {
+    const s = d.frame(ms, active);
+    if (s !== undefined) changes.push(s);
+  }
   return changes;
 };
 

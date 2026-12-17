@@ -1,4 +1,15 @@
-import { beyondPlayArea, blocked, coastDistance, dist, inWire, offLand, playArea, walkSegment, type MapDefinition, type TrenchLine } from "./map";
+import {
+  beyondPlayArea,
+  blocked,
+  coastDistance,
+  dist,
+  inWire,
+  offLand,
+  playArea,
+  walkSegment,
+  type MapDefinition,
+  type TrenchLine,
+} from "./map";
 import type { Vec } from "./engine/vec";
 import { dominationRules } from "./domination";
 import { teamSpawn } from "./offensive";
@@ -34,18 +45,18 @@ export const spawnFrontRules = {
 };
 
 // The open, outdoor battlefields, where a side holds a front.
-export const spreadsAlongFront = (map: Pick<MapDefinition, "id" | "sky">) =>
-  !map.sky && !!mapTraits(map).front;
+export const spreadsAlongFront = (map: Pick<MapDefinition, "id" | "sky">) => !map.sky && !!mapTraits(map).front;
 
 // The fronts whose sides come up out of their own trenches: Ypres by day and
 // night, and Verdun. The village front's spawn line already stands just
 // behind its short trench stretches, among the houses, and the Spring
 // Offensive keeps its own deployment (forward points, phase spawns).
-export const spawnsInTrenches = (map: Pick<MapDefinition, "id" | "sky">) =>
-  spreadsAlongFront(map) && !!mapTraits(map).trenchSpawns;
+export const spawnsInTrenches = (map: Pick<MapDefinition, "id" | "sky">) => spreadsAlongFront(map) && !!mapTraits(map).trenchSpawns;
 
 export interface SpawnFront {
-  x: number; z0: number; z1: number;
+  x: number;
+  z0: number;
+  z1: number;
   // When the side spawns in its trenches: the floors, rearmost first. `x`
   // above is then the rearmost trench's mean line.
   trenches?: TrenchSpawn[];
@@ -53,21 +64,30 @@ export interface SpawnFront {
 // A trench to spawn in: its overall extent along the front, and the stretches
 // of it actually dug (sections run on into each other at Ypres, but stand
 // apart at the village front).
-export interface TrenchSpawn { line: TrenchLine; z0: number; z1: number; spans: [number, number][] }
+export interface TrenchSpawn {
+  line: TrenchLine;
+  z0: number;
+  z1: number;
+  spans: [number, number][];
+}
 
 // The dug stretches of a line within lo..hi, a metre in from each open end.
 // Sections closer than `join` metres are taken to be joined by a junction.
 function trenchSpans(line: TrenchLine, lo: number, hi: number, join = 3): [number, number][] {
   const spans: [number, number][] = [];
   for (const q of [...line.sections].sort((a, b) => a.z - b.z)) {
-    const a = q.z - q.length / 2, b = q.z + q.length / 2, last = spans.at(-1);
+    const a = q.z - q.length / 2,
+      b = q.z + q.length / 2,
+      last = spans.at(-1);
     if (last && a - last[1] <= join) last[1] = Math.max(last[1], b);
     else spans.push([a, b]);
   }
-  return spans
-    .map(([a, b]) => [Math.max(lo, a + 1), Math.min(hi, b - 1)] as [number, number])
-    // Short stubs (a line running on past the wire) are left out.
-    .filter(([a, b]) => b - a >= 12);
+  return (
+    spans
+      .map(([a, b]) => [Math.max(lo, a + 1), Math.min(hi, b - 1)] as [number, number])
+      // Short stubs (a line running on past the wire) are left out.
+      .filter(([a, b]) => b - a >= 12)
+  );
 }
 
 // Where to stand on a trench floor at z: in the rear half of the floor, clear
@@ -76,7 +96,8 @@ function trenchSpans(line: TrenchLine, lo: number, hi: number, join = 3): [numbe
 export function trenchStandX(line: TrenchLine, z: number) {
   const side = line.team === "blue" ? -1 : 1;
   const floor = line.floor ?? (line.role === "front" ? { offset: 1, half: 2 } : { offset: 0, half: 1 });
-  const section = line.sections.find((q) => Math.abs(q.z - z) <= q.length / 2) ??
+  const section =
+    line.sections.find((q) => Math.abs(q.z - z) <= q.length / 2) ??
     line.sections.reduce((a, b) => (Math.abs(a.z - z) - a.length / 2 < Math.abs(b.z - z) - b.length / 2 ? a : b));
   return section.x - side * floor.offset + side * floor.half * 0.5;
 }
@@ -109,14 +130,16 @@ export function spawnFront(map: MapDefinition, team: Team, s: Vec = map.spawn[te
   const m = spawnFrontRules.edgeMargin;
   let limit = playArea(map).depth / 2 - m;
   const lines = map.terrain?.trenchLines?.filter((l) => l.team === team) ?? [];
-  let lo = -limit, hi = limit;
+  let lo = -limit,
+    hi = limit;
   if (lines.length) {
     lo = Math.max(lo, Math.min(...lines.flatMap((l) => l.sections.map((q) => q.z - q.length / 2))));
     hi = Math.min(hi, Math.max(...lines.flatMap((l) => l.sections.map((q) => q.z + q.length / 2))));
   }
   // Walk out from the spawn while there is land under foot.
   const land = (z: number) => !offLand(s.x, z, 2, map) && (!map.coast || coastDistance(s.x, z, map) > 4);
-  let z0 = s.z, z1 = s.z;
+  let z0 = s.z,
+    z1 = s.z;
   while (z0 - 1 >= lo && land(z0 - 1)) z0--;
   while (z1 + 1 <= hi && land(z1 + 1)) z1++;
   const trenches = spawnsInTrenches(map) ? spawnTrenches(map, team, s, -limit, limit) : [];
@@ -155,7 +178,10 @@ function routed(map: MapDefinition, team: Team, x: number, z: number, front?: re
   if (ok === undefined) {
     const path = dist({ x, z }, map.spawn[team]) < 1 ? [map.spawn[team]] : pathfind({ x, z }, map.spawn[team], map, true);
     // The first leg must leave from the spot itself, not a step beside it.
-    memo.known.set(key, (ok = path.length > 0 && walkSegment({ x, z }, path[0], map) && (!front || routesJoin({ x, z }, front, map) !== false)));
+    memo.known.set(
+      key,
+      (ok = path.length > 0 && walkSegment({ x, z }, path[0], map) && (!front || routesJoin({ x, z }, front, map) !== false)),
+    );
   }
   return ok;
 }
@@ -166,15 +192,27 @@ function routed(map: MapDefinition, team: Team, x: number, z: number, front?: re
 export function clearSpawnSpot(g: Game, p: Soldier, at: Vec, back: number, reach = 6, front?: readonly Vec[]): Vec | null {
   const flags: Vec[] = [...g.sectors, ...(g.ctf?.flags.map((f) => f.home) ?? [])];
   const ok = (x: number, z: number) =>
-    !blocked(x, z, 0.5, g.map) && beyondPlayArea(x, z, g.map) < -3 && !inWire(x, z, g.map, p.team) &&
+    !blocked(x, z, 0.5, g.map) &&
+    beyondPlayArea(x, z, g.map) < -3 &&
+    !inWire(x, z, g.map, p.team) &&
     (!g.map.coast || coastDistance(x, z, g.map) > 4) &&
     !flags.some((f) => dist(f, { x, z }) < spawnFrontRules.flagClearance) &&
     !g.tanks?.list.some((t) => dist(t, { x, z }) < spawnFrontRules.tankClearance) &&
     !g.players.some((q) => q !== p && q.hp > 0 && Math.abs(q.x - x) < 1.4 && Math.abs(q.z - z) < 1.4) &&
     routed(g.map, p.team, x, z, front);
   for (let r = 0; r <= reach; r++)
-    for (const [dx, dz] of r ? [[r, 0], [0, r * 0.6], [0, -r * 0.6], [r, r * 0.6], [r, -r * 0.6], [-r * 0.5, 0]] : [[0, 0]]) {
-      const x = at.x + dx * back, z = at.z + dz;
+    for (const [dx, dz] of r
+      ? [
+          [r, 0],
+          [0, r * 0.6],
+          [0, -r * 0.6],
+          [r, r * 0.6],
+          [r, -r * 0.6],
+          [-r * 0.5, 0],
+        ]
+      : [[0, 0]]) {
+      const x = at.x + dx * back,
+        z = at.z + dz;
       if (ok(x, z)) return { x, z };
     }
   return null;
@@ -188,9 +226,11 @@ export function clearSpawnSpot(g: Game, p: Soldier, at: Vec, back: number, reach
 export function frontSlot(front: SpawnFront, index: number, size: number) {
   const length = Math.max(1, front.z1 - front.z0);
   const most = Math.max(1, Math.floor(length / spawnFrontRules.spacing) + 1);
-  const rows = Math.min(3, Math.ceil(size / most)), columns = Math.max(1, Math.ceil(size / rows));
+  const rows = Math.min(3, Math.ceil(size / most)),
+    columns = Math.max(1, Math.ceil(size / rows));
   const row = Math.floor(index / columns) % rows;
-  const column = (index + Math.floor(columns / 2)) % columns, stagger = rows > 1 ? row / rows : 0.5;
+  const column = (index + Math.floor(columns / 2)) % columns,
+    stagger = rows > 1 ? row / rows : 0.5;
   return { z: front.z0 + ((column + stagger) / columns) * length, row };
 }
 
@@ -206,7 +246,8 @@ export function trenchSlot(front: SpawnFront, index: number, size: number): (Vec
     if (index < first + here) {
       const column = (index - first + Math.floor(here / 2)) % here;
       // Walk that far along the dug stretches, skipping the gaps between them.
-      let along = ((column + 0.5) / here) * length, z = t.spans[0][0];
+      let along = ((column + 0.5) / here) * length,
+        z = t.spans[0][0];
       for (const [a, b] of t.spans) {
         z = a + Math.min(along, b - a);
         if (along <= b - a) break;
@@ -226,7 +267,8 @@ export function frontSpawn(g: Game, p: Soldier): Vec | null {
   const back = -Math.sign(g.map.spawn[p.team === "blue" ? "red" : "blue"].x - front.x) || (p.team === "blue" ? -1 : 1);
   const dug = trenchSlot(front, p.teamIndex, g.teamSize);
   // The middle of each dug stretch of the side's front trench.
-  const ahead = front.trenches?.at(-1), reaches = ahead?.spans.map(([a, b]) => ({ x: trenchStandX(ahead.line, (a + b) / 2), z: (a + b) / 2 }));
+  const ahead = front.trenches?.at(-1),
+    reaches = ahead?.spans.map(([a, b]) => ({ x: trenchStandX(ahead.line, (a + b) / 2), z: (a + b) / 2 }));
   if (dug) {
     // Search only along the trench floor first, so a crowded spot does not
     // push a soldier up onto the parapet.

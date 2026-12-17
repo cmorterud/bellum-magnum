@@ -6,10 +6,30 @@ import { carryHash } from "../tools/old-address.mjs";
 
 const memory = (entries: Record<string, string> = {}) => {
   const data = new Map(Object.entries(entries));
-  return { data, get length() { return data.size; }, key: (i: number) => [...data.keys()][i] ?? null,
-    getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
+  return {
+    data,
+    get length() {
+      return data.size;
+    },
+    key: (i: number) => [...data.keys()][i] ?? null,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+    },
+  };
 };
-const battle = (b: Partial<BattleReport> = {}): BattleReport => ({ map: "verdun", result: "victory", kills: 5, assists: 0, captures: 1, deaths: 1, points: 800, topOfSide: false, wounded: false, ...b });
+const battle = (b: Partial<BattleReport> = {}): BattleReport => ({
+  map: "verdun",
+  result: "victory",
+  kills: 5,
+  assists: 0,
+  captures: 1,
+  deaths: 1,
+  points: 800,
+  topOfSide: false,
+  wounded: false,
+  ...b,
+});
 
 describe("carrying the old address's storage over", () => {
   it("round-trips the forward page's hash, keeping only sector-control- entries", () => {
@@ -24,7 +44,10 @@ describe("carrying the old address's storage over", () => {
   });
 
   it("fills missing settings, folds the records together, and only once", () => {
-    const oldRecord = enterBattle(enterBattle(freshRecord(new Date("2026-11-01")), battle()).record, battle({ map: "trenches", result: "defeat" })).record;
+    const oldRecord = enterBattle(
+      enterBattle(freshRecord(new Date("2026-11-01")), battle()).record,
+      battle({ map: "trenches", result: "defeat" }),
+    ).record;
     const old = memory({ [careerStorageKey]: JSON.stringify(oldRecord), "sector-control-side": "red", "sector-control-quality": "low" });
     const hereRecord = enterBattle(freshRecord(), battle({ kills: 2, points: 200 })).record;
     const here = memory({ [careerStorageKey]: JSON.stringify(hereRecord), "sector-control-quality": "high" });

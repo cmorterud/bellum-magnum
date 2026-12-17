@@ -43,7 +43,9 @@ export function canNotice(g: Game, p: Soldier, q: Soldier) {
   // side's level (BotSettings.view, shotNotice).
   const sense = senses(g, p);
   return (
-    distance < 7 || angle < (masked(p, g.tick) ? Math.min(gasRules.maskedView, sense.view) : sense.view) || (g.tick - q.lastShotAt < 20 && distance < sense.shotNotice)
+    distance < 7 ||
+    angle < (masked(p, g.tick) ? Math.min(gasRules.maskedView, sense.view) : sense.view) ||
+    (g.tick - q.lastShotAt < 20 && distance < sense.shotNotice)
   );
 }
 export function observeTarget(g: Game, p: Soldier, q: Soldier, aimY: number) {
@@ -78,22 +80,15 @@ export function semiAutoIntent(g: Game, p: Soldier) {
   const a = p.awareness;
   a.stringShots++;
   if (p.weapon === "machineGun") {
-    const pause =
-      a.stringShots >= 4 + Math.floor(awarenessSample(p, p.spottedAt, 311) * 3);
-    a.nextTrigger =
-      g.tick +
-      (pause ? 45 + Math.floor(awarenessSample(p, g.tick, 313) * 46) : 3) +
-      Math.floor(p.suppression * 10);
+    const pause = a.stringShots >= 4 + Math.floor(awarenessSample(p, p.spottedAt, 311) * 3);
+    a.nextTrigger = g.tick + (pause ? 45 + Math.floor(awarenessSample(p, g.tick, 313) * 46) : 3) + Math.floor(p.suppression * 10);
     if (pause) a.stringShots = 0;
     return true;
   }
-  const pause =
-    a.stringShots >= 2 + Math.floor(awarenessSample(p, p.spottedAt, 311) * 2);
+  const pause = a.stringShots >= 2 + Math.floor(awarenessSample(p, p.spottedAt, 311) * 2);
   a.nextTrigger =
     g.tick +
-    (pause
-      ? 20 + Math.floor(awarenessSample(p, g.tick, 313) * 26)
-      : 7 + Math.floor(awarenessSample(p, g.tick, 317) * 9)) +
+    (pause ? 20 + Math.floor(awarenessSample(p, g.tick, 313) * 26) : 7 + Math.floor(awarenessSample(p, g.tick, 317) * 9)) +
     Math.floor(p.suppression * 10);
   if (pause) a.stringShots = 0;
   return true;

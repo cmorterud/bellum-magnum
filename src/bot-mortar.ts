@@ -41,16 +41,28 @@ export const botMortarRules = {
 };
 
 type Memory = {
-  nextTry: number; tries: number; idleSince: number; nextPick: number; nextFire: number;
-  spot?: Vec; walkTo?: Vec;
-  target?: number; aimAt?: Vec; error: number; offset: number;
+  nextTry: number;
+  tries: number;
+  idleSince: number;
+  nextPick: number;
+  nextFire: number;
+  spot?: Vec;
+  walkTo?: Vec;
+  target?: number;
+  aimAt?: Vec;
+  error: number;
+  offset: number;
 };
 const memory = new WeakMap<Game, Map<number, Memory>>();
 function remember(g: Game, p: Soldier): Memory {
   let list = memory.get(g);
-  if (!list) memory.set(g, list = new Map());
+  if (!list) memory.set(g, (list = new Map()));
   let m = list.get(p.id);
-  if (!m) list.set(p.id, m = { nextTry: 0, tries: 0, idleSince: g.tick, nextPick: 0, nextFire: 0, error: botMortarRules.firstError, offset: 0 });
+  if (!m)
+    list.set(
+      p.id,
+      (m = { nextTry: 0, tries: 0, idleSince: g.tick, nextPick: 0, nextFire: 0, error: botMortarRules.firstError, offset: 0 }),
+    );
   return m;
 }
 
@@ -62,7 +74,7 @@ const bearing = (from: Vec, to: Vec) => Math.atan2(to.x - from.x, -(to.z - from.
 export function mortarTarget(g: Game, p: Soldier, from: Vec, baseYaw: number): { id: number; at: Vec } | undefined {
   const spotted = new Set<number>();
   for (const q of g.players) if (q.team === p.team && q.hp > 0 && q.target >= 0) spotted.add(q.target);
-  const enemies = g.players.filter(q => q.team !== p.team && q.hp > 0 && q.tank === undefined);
+  const enemies = g.players.filter((q) => q.team !== p.team && q.hp > 0 && q.tank === undefined);
   let best: { id: number; at: Vec; score: number } | undefined;
   for (const q of enemies) {
     if (!spotted.has(q.id) && q.mountedGun === undefined) continue;
@@ -70,7 +82,7 @@ export function mortarTarget(g: Game, p: Soldier, from: Vec, baseYaw: number): {
     if (d < mortarRules.minRange || d > mortarRules.maxRange) continue;
     if (Math.abs(angleDelta(baseYaw, bearing(from, q))) > emplacementRules.traverse) continue;
     if (mortarTargetBlocked(g, q)) continue;
-    const group = enemies.filter(r => dist(r, q) < botMortarRules.groupRadius).length;
+    const group = enemies.filter((r) => dist(r, q) < botMortarRules.groupRadius).length;
     const score = group + (q.mountedGun !== undefined ? 2 : 0);
     if (!best || score > best.score) best = { id: q.id, at: { x: q.x, z: q.z }, score };
   }
@@ -84,7 +96,10 @@ export function dodgeMortar(g: Game, p: Soldier, c: Command): Command {
     if (!bomb.whistled) continue;
     const d = dist(bomb.target, p);
     if (d >= botMortarRules.dodgeRadius) continue;
-    const away = d > 0.1 ? { x: (p.x - bomb.target.x) / d, z: (p.z - bomb.target.z) / d } : { x: Math.sin(p.yaw + Math.PI / 2), z: -Math.cos(p.yaw + Math.PI / 2) };
+    const away =
+      d > 0.1
+        ? { x: (p.x - bomb.target.x) / d, z: (p.z - bomb.target.z) / d }
+        : { x: Math.sin(p.yaw + Math.PI / 2), z: -Math.cos(p.yaw + Math.PI / 2) };
     p.mode = "Diving clear";
     return { ...c, x: away.x, z: away.z, sprint: true, crouch: false, fire: false };
   }
@@ -117,7 +132,7 @@ export function mortarBotCommand(g: Game, p: Soldier, c: Command): Command {
       }
       if (pick) m.aimAt = pick.at;
     }
-    const target = g.players.find(q => q.id === m.target && q.hp > 0);
+    const target = g.players.find((q) => q.id === m.target && q.hp > 0);
     if (!target || !m.aimAt) {
       m.target = undefined;
       const idle = g.tick - m.idleSince > botMortarRules.idleTicks;
@@ -129,7 +144,10 @@ export function mortarBotCommand(g: Game, p: Soldier, c: Command): Command {
     // Follow the target, missing by the bracket's current error.
     m.aimAt = { x: target.x, z: target.z };
     const aim = { x: m.aimAt.x + Math.cos(m.offset) * m.error, z: m.aimAt.z + Math.sin(m.offset) * m.error };
-    const turn = Math.max(-emplacementRules.traverse, Math.min(emplacementRules.traverse, angleDelta(mounted.baseYaw, bearing(mounted.at, aim))));
+    const turn = Math.max(
+      -emplacementRules.traverse,
+      Math.min(emplacementRules.traverse, angleDelta(mounted.baseYaw, bearing(mounted.at, aim))),
+    );
     const yaw = mounted.baseYaw + turn;
     const range = Math.max(mortarRules.minRange, Math.min(mortarRules.maxRange, dist(mounted.at, aim)));
     const laid = Math.abs(angleDelta(mounted.yaw, yaw)) < 0.02 && Math.abs(mounted.mortar.range - range) < 0.6;
@@ -156,7 +174,10 @@ export function mortarBotCommand(g: Game, p: Soldier, c: Command): Command {
     if (d < 1.6 && g.tick >= own.readyAt && own.operator === undefined) {
       Object.assign(c, { x: 0, z: 0, sprint: false });
       if (moveOn) c.packGun = true;
-      else { c.interact = !p.commandInteractHeld; m.idleSince = g.tick; }
+      else {
+        c.interact = !p.commandInteractHeld;
+        m.idleSince = g.tick;
+      }
       return c;
     }
     if (!moveOn && d < 8 && own.operator === undefined) {
@@ -179,7 +200,8 @@ export function mortarBotCommand(g: Game, p: Soldier, c: Command): Command {
   // Set the tube down once the bot holds its place with an enemy a trench
   // line ahead and none on top of it.
   const settled = !!m.walkTo || p.mode === "Firing step" || p.mode.endsWith("flag");
-  let ahead: Soldier | undefined, close = false;
+  let ahead: Soldier | undefined,
+    close = false;
   for (const q of g.players) {
     if (q.team === p.team || q.hp <= 0) continue;
     const d = dist(p, q);
@@ -187,7 +209,10 @@ export function mortarBotCommand(g: Game, p: Soldier, c: Command): Command {
     else if (d >= botMortarRules.setUpBetween[0] && d <= botMortarRules.setUpBetween[1] && (!ahead || d < dist(p, ahead))) ahead = q;
   }
   if (!settled || !ahead || close || p.emplacementLost || g.tick < m.nextTry || p.mantle || p.hop || p.fall) return c;
-  if (!m.spot || dist(m.spot, p) > 3) { m.spot = { x: p.x, z: p.z }; m.tries = 0; }
+  if (!m.spot || dist(m.spot, p) > 3) {
+    m.spot = { x: p.x, z: p.z };
+    m.tries = 0;
+  }
   if (m.tries >= botMortarRules.attempts) return c;
   m.nextTry = g.tick + botMortarRules.retryTicks;
   m.tries++;

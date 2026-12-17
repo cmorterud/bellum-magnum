@@ -77,7 +77,22 @@ interface State {
   sidestepUntil: number;
   sidestepTurn: number;
 }
-const fresh = (): State => ({ target: -1, seenAt: 0, nextTrigger: 0, path: [], plannedAt: -1000, plannedFor: "", leg: 0, flag: -1, alive: false, markAt: -1, markX: 0, markZ: 0, sidestepUntil: 0, sidestepTurn: 1 });
+const fresh = (): State => ({
+  target: -1,
+  seenAt: 0,
+  nextTrigger: 0,
+  path: [],
+  plannedAt: -1000,
+  plannedFor: "",
+  leg: 0,
+  flag: -1,
+  alive: false,
+  markAt: -1,
+  markX: 0,
+  markZ: 0,
+  sidestepUntil: 0,
+  sidestepTurn: 1,
+});
 
 const openFlags = (g: Game) => g.sectors.map((s, i) => ({ s, i })).filter((f) => objectiveOpen(g, f.i));
 const nearest = <T extends { s: Vec }>(from: Vec, flags: T[]) =>
@@ -85,12 +100,23 @@ const nearest = <T extends { s: Vec }>(from: Vec, flags: T[]) =>
 // The nearest open flag his side does not hold, else the nearest open flag.
 function attackFlag(g: Game, p: Soldier) {
   const open = openFlags(g);
-  return nearest(p, open.filter((f) => f.s.owner !== p.team)) ?? nearest(p, open);
+  return (
+    nearest(
+      p,
+      open.filter((f) => f.s.owner !== p.team),
+    ) ?? nearest(p, open)
+  );
 }
 // The open flag his side holds nearest its own spawn, else the open flag nearest the spawn.
 function homeFlag(g: Game, p: Soldier) {
-  const open = openFlags(g), spawn = g.map.spawn[p.team];
-  return nearest(spawn, open.filter((f) => f.s.owner === p.team)) ?? nearest(spawn, open);
+  const open = openFlags(g),
+    spawn = g.map.spawn[p.team];
+  return (
+    nearest(
+      spawn,
+      open.filter((f) => f.s.owner === p.team),
+    ) ?? nearest(spawn, open)
+  );
 }
 
 function sees(g: Game, p: Soldier, q: Soldier, range: number) {
@@ -135,7 +161,9 @@ function moveTo(g: Game, p: Soldier, st: State, c: Command, goal: Vec, key: stri
     st.markZ = p.z;
   }
   if (g.tick < st.sidestepUntil) {
-    const a = st.sidestepTurn * 1.2, x = c.x * Math.cos(a) - c.z * Math.sin(a), z = c.x * Math.sin(a) + c.z * Math.cos(a);
+    const a = st.sidestepTurn * 1.2,
+      x = c.x * Math.cos(a) - c.z * Math.sin(a),
+      z = c.x * Math.sin(a) + c.z * Math.cos(a);
     c.x = x;
     c.z = z;
   }
@@ -172,13 +200,17 @@ function engage(g: Game, p: Soldier, st: State, c: Command, range: number) {
   c.z *= standInRules.engagedPace;
   if (
     g.tick - st.seenAt >= standInRules.reactionTicks &&
-    g.tick >= st.nextTrigger && g.tick >= p.nextShot && !p.reloadAt && p.ammo > 0 &&
+    g.tick >= st.nextTrigger &&
+    g.tick >= p.nextShot &&
+    !p.reloadAt &&
+    p.ammo > 0 &&
     Math.abs(angleDelta(c.yaw, yaw)) < standInRules.fireWithin
   ) {
     c.fire = true;
     st.nextTrigger = g.tick + standInRules.triggerGapTicks;
     // The shot goes where the sights are when the trigger breaks, off by his error.
-    const error = standInRules.steadyError +
+    const error =
+      standInRules.steadyError +
       standInRules.movingError * Math.min(1, Math.hypot(p.vx, p.vz) / standInRules.movingSpeed) +
       standInRules.freshError * Math.max(0, 1 - (g.tick - st.seenAt - standInRules.reactionTicks) / standInRules.settleTicks);
     c.yaw += (awarenessSample(p, g.tick, 701) * 2 - 1) * error;
@@ -211,7 +243,8 @@ export function standInPlayers(seats: ReadonlyMap<number, StandInKind>) {
     // An attacker waits in place for zero hour, as the briefing tells a player to.
     const zero = g.offensive?.zeroHour;
     if (zero && g.offensive!.attacker === p.team && g.tick < zero.at) return c;
-    const area = playArea(g.map), spawn = g.map.spawn[p.team];
+    const area = playArea(g.map),
+      spawn = g.map.spawn[p.team];
     if (kind === "rusher") {
       // Straight for the nearest flag to take, never stopping for cover.
       const flag = attackFlag(g, p);
@@ -241,7 +274,8 @@ export function standInPlayers(seats: ReadonlyMap<number, StandInKind>) {
         const z = Math.max(-area.depth / 2 + 8, Math.min(area.depth / 2 - 8, flag.s.z + side * area.depth * standInRules.flankShare));
         const legs: Vec[] = [{ x: (spawn.x + flag.s.x) / 2, z }, { x: flag.s.x, z }, flag.s];
         const leg = Math.min(st.leg, legs.length - 1);
-        if (moveTo(g, p, st, c, legs[leg], `flank${flag.i}.${leg}`, leg === legs.length - 1 ? 2 : 4) && leg < legs.length - 1) st.leg = leg + 1;
+        if (moveTo(g, p, st, c, legs[leg], `flank${flag.i}.${leg}`, leg === legs.length - 1 ? 2 : 4) && leg < legs.length - 1)
+          st.leg = leg + 1;
       }
       engage(g, p, st, c, standInRules.sightMetres);
     } else {

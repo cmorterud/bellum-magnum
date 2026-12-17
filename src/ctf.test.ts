@@ -110,7 +110,8 @@ describe("capture the flag layout", () => {
 describe("capture the flag rules", () => {
   it("takes an enemy flag on touch, but never your own", () => {
     const g = scene();
-    const b = flag(g, "B"), e = flag(g, "E");
+    const b = flag(g, "B"),
+      e = flag(g, "E");
     place(g, 0, b.home.x, b.home.z);
     run(g, 5);
     expect(b.state).toBe("home");
@@ -146,7 +147,9 @@ describe("capture the flag rules", () => {
   it("slows the carrier to a walk and lets him fire, swing or throw nothing", () => {
     const { g, p } = carrying();
     expect(p.inventory).toBeDefined();
-    const slot = p.equippedSlot, ammo = p.ammo, reserve = p.reserve;
+    const slot = p.equippedSlot,
+      ammo = p.ammo,
+      reserve = p.reserve;
     run(g, 10, { equip: slot === "primary" ? "sidearm" : "primary" });
     expect(p.equippedSlot).toBe(slot);
     run(g, 60, { fire: true, aim: true });
@@ -159,7 +162,8 @@ describe("capture the flag rules", () => {
     expect(p.reserve).toBe(reserve);
     run(g, 2, { melee: true });
     expect(p.melee).toBeFalsy();
-    const grenades = p.grenades, smokes = p.smokes;
+    const grenades = p.grenades,
+      smokes = p.smokes;
     run(g, 40, { grenade: true });
     run(g, 40, { smoke: true });
     expect(p.grenades).toBe(grenades);
@@ -186,7 +190,8 @@ describe("capture the flag rules", () => {
   it("puts Ypres's drop point in each side's own front trench, off its centre pickup", () => {
     const layout = ctfLayout(trenchMap)!;
     for (const team of ["blue", "red"] as const) {
-      const drop = layout.drops[team], front = trenchMap.terrain!.trenchLines!.find((l) => l.team === team && l.role === "front")!;
+      const drop = layout.drops[team],
+        front = trenchMap.terrain!.trenchLines!.find((l) => l.team === team && l.role === "front")!;
       expect(drop.name).toBe("Front trench");
       expect(groundHeight(drop.x, drop.z, trenchMap)).toBe(0);
       expect(blocked(drop.x, drop.z, 0.5, trenchMap)).toBe(false);
@@ -396,8 +401,10 @@ describe("capture the flag rules", () => {
 
 describe("capture the flag presentation", () => {
   it("announces takes and captures by name, in the feed and on the flag strip", () => {
-    const g = scene(), announcer = new CtfAnnouncer();
-    const e = flag(g, "E"), name = soldierName(g.players[1], g.map);
+    const g = scene(),
+      announcer = new CtfAnnouncer();
+    const e = flag(g, "E"),
+      name = soldierName(g.players[1], g.map);
     place(g, 1, e.home.x, e.home.z);
     for (const v of run(g, 1)) announcer.event(g, v);
     expect(announcer.notice(g)).toContain(`${name} took the flag at E`);
@@ -454,7 +461,9 @@ describe("capture the flag bots", () => {
     // any build (seeds 1-6, 2026-12-10), and seed 2 stopped being one of them
     // when bots began spreading their decisions over ticks.
     const g = new Game(new TestCollision(map), true, 300 * 30, 4, undefined, { map, teamSize: 24, humanPlayerIds: [] });
-    const actions: Record<string, number> = {}, captured = { blue: 0, red: 0 }, roles = new Set<string>();
+    const actions: Record<string, number> = {},
+      captured = { blue: 0, red: 0 },
+      roles = new Set<string>();
     while (g.phase === "playing") {
       g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
       for (const e of g.events)

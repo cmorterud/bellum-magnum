@@ -8,9 +8,7 @@ import { idle, type Command } from "./command";
 import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats } from "./weapon-stats";
 
 function field(blocked = false, id: MapDefinition["id"] = "village") {
-  const map = { ...industrialMap, id, boxes: blocked ? [
-    { x: 0, z: 2.65, w: 2, d: 0.35, h: 1.8, kind: "wood" as const },
-  ] : [] };
+  const map = { ...industrialMap, id, boxes: blocked ? [{ x: 0, z: 2.65, w: 2, d: 0.35, h: 1.8, kind: "wood" as const }] : [] };
   const game = new Game(new TestCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
   game.commandOverride = () => idle();
   const [player, teammate, target] = game.players;
@@ -31,7 +29,7 @@ function field(blocked = false, id: MapDefinition["id"] = "village") {
 
 it.each(["industrial", "trenches", "verdun", "village", "headland", "training", "fort-vaux"] as const)(
   "offers the kit and accepts a clear placement on %s",
-  id => {
+  (id) => {
     const { game, player, step } = field(false, id);
     expect(player.loadout).toBe("emplacement");
     expect(placementFor(game, player, 0).valid).toBe(true);
@@ -63,7 +61,7 @@ it("gates setup time, limits traverse, ignores movement, and fires from the empl
   expect(gun.yaw).toBeCloseTo(emplacementRules.traverse);
   expect(gun.pitch).toBe(emplacementRules.pitchMax);
   expect(player.x).toBe(gun.seat.x);
-  const stats = weaponStats.find(w => w.name === gun.weaponId)!;
+  const stats = weaponStats.find((w) => w.name === gun.weaponId)!;
   step({ aim: true, fire: true });
   const shot = game.projectiles[0];
   expect(shot.origin).toEqual(emplacementView(gun).muzzle);
@@ -81,7 +79,7 @@ it("preserves a reload across operators and retains ammo and damage on packing",
   const gun = setup();
   step({ interact: true, fire: true }); // Mount and spend a round.
   step({ reload: true });
-  const stats = weaponStats.find(w => w.name === gun.weaponId)!;
+  const stats = weaponStats.find((w) => w.name === gun.weaponId)!;
   const due = gun.reloadAt;
   expect(due - game.tick).toBe(reloadDuration(stats));
   step({ interact: true });
@@ -121,7 +119,10 @@ it("unseats a dead operator and destroys the emplacement in a nearby blast", () 
   expect(gun.operator).toBeUndefined();
   expect(game.emplacements.has(player.id)).toBe(true);
   game.explode({ ...gun.at, y: gun.at.y + 0.52 }, -1, null, {
-    ...grenadeExplosionProfile, damage: emplacementRules.durability + 1, terrainReach: 0, structuralRadius: 0,
+    ...grenadeExplosionProfile,
+    damage: emplacementRules.durability + 1,
+    terrainReach: 0,
+    structuralRadius: 0,
   });
   expect(game.emplacements.size).toBe(0);
   expect(player.emplacementLost).toBe(true);

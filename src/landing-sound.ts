@@ -36,7 +36,10 @@ export const soundscapeRates = {
 export class SoundscapeScheduler {
   private next: Record<Kind, number>;
   private lastWhistle = -Infinity;
-  constructor(private rng: Rng, start = 0) {
+  constructor(
+    private rng: Rng,
+    start = 0,
+  ) {
     // A gun first, once the fade-in has begun; the rest follow.
     this.next = {
       gun: start + 1.2 + rng() * 1.2,
@@ -61,7 +64,13 @@ export class SoundscapeScheduler {
       const pan = (r() * 2 - 1) * 0.8;
       let t = at;
       for (let i = 0; i < roll; i++) {
-        out.push({ kind: "gun", at: t, level: (0.45 + r() * 0.55) * (0.6 + 0.4 * near), pan: clampPan(pan + (r() - 0.5) * 0.3), size: r() });
+        out.push({
+          kind: "gun",
+          at: t,
+          level: (0.45 + r() * 0.55) * (0.6 + 0.4 * near),
+          pan: clampPan(pan + (r() - 0.5) * 0.3),
+          size: r(),
+        });
         t += 0.35 + r() * 0.9;
       }
       this.next.gun = t + this.gap(mix("gun"));
@@ -69,7 +78,14 @@ export class SoundscapeScheduler {
     while (this.next.mg < until) {
       const at = this.next.mg;
       // A Maxim's cyclic rate, give or take: 7-10 rounds a second, in bursts.
-      out.push({ kind: "mg", at, level: (0.4 + r() * 0.6) * (0.5 + 0.5 * near), pan: (r() * 2 - 1) * 0.9, rounds: 5 + Math.floor(r() * 14), every: 0.1 + r() * 0.035 });
+      out.push({
+        kind: "mg",
+        at,
+        level: (0.4 + r() * 0.6) * (0.5 + 0.5 * near),
+        pan: (r() * 2 - 1) * 0.9,
+        rounds: 5 + Math.floor(r() * 14),
+        every: 0.1 + r() * 0.035,
+      });
       // Often a second burst from the same gun a moment later.
       this.next.mg = at + (r() < 0.4 ? 1.6 + r() * 2 : this.gap(mix("mg")));
     }
@@ -90,7 +106,7 @@ export class SoundscapeScheduler {
 /** A seeded die for the sample renders. */
 export function seeded(seed: number): Rng {
   let s = seed >>> 0 || 1;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
 /** Lowpass `x` in place with `poles` one-pole stages at `hz`. */
@@ -180,7 +196,8 @@ export function fieldEcho(rate: number, rng: Rng, seconds = 4.5): Float32Array[]
   const n = Math.floor(rate * seconds);
   return [0, 1].map(() => {
     const x = new Float32Array(n);
-    let y1 = 0, y2 = 0;
+    let y1 = 0,
+      y2 = 0;
     for (let i = 0; i < n; i++) {
       const f = i / n;
       const hz = 900 * Math.pow(120 / 900, f);
@@ -205,16 +222,24 @@ export function soundChoice(): "on" | "off" | undefined {
   try {
     const v = localStorage.getItem(storageKey);
     return v === "on" || v === "off" ? v : undefined;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 function remember(v: "on" | "off") {
-  try { localStorage.setItem(storageKey, v); } catch { /* private mode */ }
+  try {
+    localStorage.setItem(storageKey, v);
+  } catch {
+    /* private mode */
+  }
 }
 
 const speaker = (on: boolean) =>
-  `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${on
-    ? `<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`
-    : `<path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`}</svg>`;
+  `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${
+    on
+      ? `<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`
+      : `<path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>`
+  }</svg>`;
 
 /** Overall loudness of the soundscape at full page volume: background, not foreground. */
 export const landingMix = { master: 0.5, fadeIn: 2.2, fadeOut: 0.25 } as const;
@@ -242,14 +267,19 @@ export class LandingSoundscape {
     document.addEventListener("visibilitychange", () => this.apply());
   }
 
-  get playing() { return this.on; }
+  get playing() {
+    return this.on;
+  }
 
   /** A toggle for the page (hero corner, nav bar). */
   button(className: string) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = `landing-sound ${className}`;
-    b.addEventListener("click", (e) => { e.stopPropagation(); this.set(!this.on, true); });
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.set(!this.on, true);
+    });
     // A repainted menu leaves its old toggles behind.
     for (const old of this.buttons) if (!old.isConnected) this.buttons.delete(old);
     this.buttons.add(b);
@@ -264,7 +294,10 @@ export class LandingSoundscape {
   listen(page: HTMLElement) {
     this.left = false;
     if (!this.allowed || soundChoice() !== "on") return;
-    if (navigator.userActivation?.hasBeenActive) { this.set(true, false); return; }
+    if (navigator.userActivation?.hasBeenActive) {
+      this.set(true, false);
+      return;
+    }
     const first = (e: Event) => {
       // The toggle speaks for itself; Begin leaves the page at once.
       if ((e.target as Element | null)?.closest?.(".landing-sound, #primary")) return;
@@ -290,7 +323,10 @@ export class LandingSoundscape {
   /** The soldier deploys: fade out and let go of the speakers. */
   leave() {
     this.left = true;
-    if (this.on) { this.on = false; this.apply(); }
+    if (this.on) {
+      this.on = false;
+      this.apply();
+    }
     this.paint();
   }
 
@@ -326,7 +362,9 @@ export class LandingSoundscape {
       this.tick();
     } else {
       // Let the fade finish, then stop the clock so nothing runs behind the match.
-      window.setTimeout(() => { if (!this.on || document.hidden) void c.suspend(); }, 1500);
+      window.setTimeout(() => {
+        if (!this.on || document.hidden) void c.suspend();
+      }, 1500);
     }
   }
 
@@ -340,7 +378,8 @@ export class LandingSoundscape {
   private build() {
     if (this.context) return;
     const c = (this.context = new AudioContext());
-    const rate = c.sampleRate, rng = seeded(1916);
+    const rate = c.sampleRate,
+      rng = seeded(1916);
     this.master = c.createGain();
     this.master.gain.value = 0;
     const limiter = c.createDynamicsCompressor();
@@ -362,7 +401,7 @@ export class LandingSoundscape {
     const wet = c.createGain();
     wet.gain.value = 0.7;
     this.hall.connect(dull).connect(wet).connect(this.master);
-    this.guns = [0, 0.2, 0.45, 0.7, 0.9, 1].map(size => this.buffer([farGun(rate, size, rng)]));
+    this.guns = [0, 0.2, 0.45, 0.7, 0.9, 1].map((size) => this.buffer([farGun(rate, size, rng)]));
     this.rounds = [0, 1, 2, 3].map(() => this.buffer([farRound(rate, rng)]));
     // Wind: a low moving body of air, all below a few hundred hertz, its
     // gusts set from the clock (tick) rather than a steady breathing cycle.
@@ -373,7 +412,8 @@ export class LandingSoundscape {
     const fold = Math.floor(rate * 0.5);
     for (let i = 0; i < fold; i++) {
       // Cross-fade the loop's seam.
-      const k = i / fold, j = noise.length - fold + i;
+      const k = i / fold,
+        j = noise.length - fold + i;
       noise[i] = noise[i] * k + noise[j] * (1 - k);
     }
     const air = c.createBufferSource();
@@ -420,7 +460,8 @@ export class LandingSoundscape {
     const c = this.context!;
     const p = c.createStereoPanner();
     p.pan.value = pan;
-    const direct = c.createGain(), send = c.createGain();
+    const direct = c.createGain(),
+      send = c.createGain();
     direct.gain.value = dryLevel;
     send.gain.value = wetness;
     p.connect(direct).connect(dry);
@@ -464,12 +505,15 @@ export class LandingSoundscape {
     const out = this.out(e.pan, 1, soft, 0.7);
     let t = e.at;
     for (const length of e.blasts) {
-      const o = c.createOscillator(), g = c.createGain();
+      const o = c.createOscillator(),
+        g = c.createGain();
       o.type = "triangle";
       o.frequency.setValueAtTime(2850, t);
       o.frequency.linearRampToValueAtTime(2950, t + length);
       // The pea rattling inside: a fast flutter of loudness and pitch.
-      const pea = c.createOscillator(), depth = c.createGain(), pitch = c.createGain();
+      const pea = c.createOscillator(),
+        depth = c.createGain(),
+        pitch = c.createGain();
       pea.frequency.value = 34;
       depth.gain.value = 0.005 * e.level;
       pitch.gain.value = 70;
@@ -481,7 +525,10 @@ export class LandingSoundscape {
       g.gain.setValueAtTime(peak, t + length - 0.06);
       g.gain.exponentialRampToValueAtTime(0.0001, t + length);
       o.connect(g).connect(out);
-      for (const n of [o, pea]) { n.start(t); n.stop(t + length + 0.05); }
+      for (const n of [o, pea]) {
+        n.start(t);
+        n.stop(t + length + 0.05);
+      }
       t += length + 0.22;
     }
   }

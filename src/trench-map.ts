@@ -1,4 +1,4 @@
-import {buildFarmFront,farmDrainage} from "./farm-front";
+import { buildFarmFront, farmDrainage } from "./farm-front";
 import { feldbahnWagons } from "./german-line";
 import { buildLandmarks } from "./landmarks";
 import { buildTrenchBanks } from "./trench-banks";
@@ -114,8 +114,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   const shelterBays: (Vec & { team: "blue" | "red" })[] = [];
   for (const line of trenchLines) {
     const side = line.team === "blue" ? -1 : 1;
-    const counts =
-      line.team === "blue" ? [8, 8, 4, 8, 8, 7, 7] : [7, 7, 6, 6, 6, 6, 6, 6];
+    const counts = line.team === "blue" ? [8, 8, 4, 8, 8, 7, 7] : [7, 7, 6, 6, 6, 6, 6, 6];
     line.sections.forEach((section, i) => {
       const { x, z, length } = section;
       floors.push({
@@ -134,11 +133,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
         });
       for (const edge of [-1, 1])
         liningCandidates.push({
-          x:
-            x +
-            (line.role === "front" && edge === -side
-              ? -side * 3.06
-              : edge * 1.06),
+          x: x + (line.role === "front" && edge === -side ? -side * 3.06 : edge * 1.06),
           z,
           w: 0.12,
           d: Math.max(2, length - 2),
@@ -172,9 +167,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
           firingPositions.push({
             team: line.team,
             x: section.x - side * 2.5,
-            z:
-              (section.stepZ ?? section.z) +
-              (row - (counts[segment] - 1) / 2) * 1.2,
+            z: (section.stepZ ?? section.z) + (row - (counts[segment] - 1) / 2) * 1.2,
           });
         });
   }
@@ -198,7 +191,10 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   const trenchBlocks: (Vec & { w: number })[] = [];
   for (const line of trenchLines) {
     const side = line.team === "blue" ? -1 : 1;
-    for (const [section, north] of [[line.sections[0], -1], [line.sections.at(-1)!, 1]] as const) {
+    for (const [section, north] of [
+      [line.sections[0], -1],
+      [line.sections.at(-1)!, 1],
+    ] as const) {
       const end = section.z + (north * section.length) / 2,
         edge = (north * depth) / 2,
         x = section.x - (line.role === "front" ? side : 0),
@@ -219,8 +215,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
     const front = trenchLines.find((l) => l.team === team && l.role === "front")!;
     const rear = trenchLines.find((l) => l.team === team && l.role === "rear")!;
     for (const z of team === "blue" ? [-43, -1, 45] : [-45, -1, 41]) {
-      const near = (line: TrenchLine) =>
-        line.sections.find((s) => Math.abs(s.z - z) < s.length / 2)!.x;
+      const near = (line: TrenchLine) => line.sections.find((s) => Math.abs(s.z - z) < s.length / 2)!.x;
       const f = near(front),
         r = near(rear),
         middle = (f + r) / 2;
@@ -289,9 +284,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       rear = trenchLines.find((l) => l.team === route.team && l.role === "rear")!;
     const atZ = (z: number) =>
       rear.sections.find((s) => Math.abs(s.z - z) < s.length / 2) ??
-      rear.sections.reduce((a, b) =>
-        Math.abs(a.z - z) < Math.abs(b.z - z) ? a : b,
-      );
+      rear.sections.reduce((a, b) => (Math.abs(a.z - z) < Math.abs(b.z - z) ? a : b));
     const z =
       [-13, -17, -9, 9, 13, 17, -5]
         .map((offset) => route.entrance.z + offset)
@@ -301,18 +294,8 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
             lo = Math.min(section.x, middle) - 0.8,
             hi = Math.max(section.x, middle) + 0.8;
           return (
-            !platforms.some(
-              (p) =>
-                p.x + p.w / 2 > lo &&
-                p.x - p.w / 2 < hi &&
-                Math.abs(p.z - z) < p.d / 2 + 1.2,
-            ) &&
-            !cover.some(
-              (b) =>
-                b.x + b.w / 2 > lo &&
-                b.x - b.w / 2 < hi &&
-                Math.abs(b.z - z) < b.d / 2 + 2,
-            )
+            !platforms.some((p) => p.x + p.w / 2 > lo && p.x - p.w / 2 < hi && Math.abs(p.z - z) < p.d / 2 + 1.2) &&
+            !cover.some((b) => b.x + b.w / 2 > lo && b.x - b.w / 2 < hi && Math.abs(b.z - z) < b.d / 2 + 2)
           );
         }) ?? route.entrance.z - 9;
     const section = atZ(z),
@@ -337,11 +320,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       bayRear = atZ(rearZ),
       neckX = bayRear.x + side * 4,
       approachZ = bay.z + (rearZ < bay.z ? -2 : 2);
-    carveRoute(route.team, [
-      start,
-      { x: middle, z },
-      { x: middle, z: route.points[2].z },
-    ]);
+    carveRoute(route.team, [start, { x: middle, z }, { x: middle, z: route.points[2].z }]);
     // The first point remains in an existing rear trench; no new field entrance.
     carveRoute(route.team, [
       { x: bayRear.x, z: rearZ },
@@ -390,25 +369,16 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   function stretched<T extends { x: number; radiusX: number }>(d: T): T {
     return { ...d, x: widen(d.x), radiusX: Math.abs(d.x) < ypresFront ? d.radiusX * stretchOf(gap) : d.radiusX };
   }
-  const inside = (x: number, z: number, r: Vec & { w: number; d: number }) =>
-    Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
+  const inside = (x: number, z: number, r: Vec & { w: number; d: number }) => Math.abs(x - r.x) < r.w / 2 && Math.abs(z - r.z) < r.d / 2;
   const heights = new Float32Array(columns * rows);
   for (let row = 0; row < rows; row++)
     for (let col = 0; col < columns; col++) {
       const x = -width / 2 + (col + 0.5) * cellSize,
         z = -depth / 2 + (row + 0.5) * cellSize;
       let h = floors.some((f) => inside(x, z, f)) ? 0 : bankHeight;
-      for (const platform of platforms)
-        if (inside(x, z, platform)) h = platform.h;
+      for (const platform of platforms) if (inside(x, z, platform)) h = platform.h;
       if (ramps.some((r) => inside(x, z, r))) h = 0;
-      if (
-        cover.some(
-          (b) =>
-            Math.abs(x - b.x) < b.w / 2 + 0.5 &&
-            Math.abs(z - b.z) < b.d / 2 + 0.5,
-        )
-      )
-        h = bankHeight;
+      if (cover.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5)) h = bankHeight;
       heights[row * columns + col] = h;
     }
   // Merge equal-height terrain cells into a small number of static earth blocks.
@@ -421,19 +391,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       if (!h || used[index]) continue;
       let w = 1,
         d = 1;
-      while (col + w < columns && !used[index + w] && heights[index + w] === h)
-        w++;
+      while (col + w < columns && !used[index + w] && heights[index + w] === h) w++;
       outer: while (row + d < rows) {
         for (let dx = 0; dx < w; dx++)
-          if (
-            used[(row + d) * columns + col + dx] ||
-            heights[(row + d) * columns + col + dx] !== h
-          )
-            break outer;
+          if (used[(row + d) * columns + col + dx] || heights[(row + d) * columns + col + dx] !== h) break outer;
         d++;
       }
-      for (let dz = 0; dz < d; dz++)
-        for (let dx = 0; dx < w; dx++) used[(row + dz) * columns + col + dx] = 1;
+      for (let dz = 0; dz < d; dz++) for (let dx = 0; dx < w; dx++) used[(row + dz) * columns + col + dx] = 1;
       rectangles.push({
         x: -width / 2 + (col + w / 2) * cellSize,
         z: -depth / 2 + (row + d / 2) * cellSize,
@@ -490,13 +454,13 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       ].map(widened),
       depressions: [
         ...farmDrainage.map(stretched),
-      ...[
-        { x: -3, z: -49, radiusX: 10, radiusZ: 14, depth: 0.16 },
-        { x: 4, z: -27, radiusX: 9, radiusZ: 12, depth: 0.14 },
-        { x: -2, z: -1, radiusX: 12, radiusZ: 22, depth: 0.18 },
-        { x: 3, z: 39, radiusX: 10, radiusZ: 14, depth: 0.15 },
-        { x: -1, z: 61, radiusX: 10, radiusZ: 10, depth: 0.12 },
-      ].map(stretched),
+        ...[
+          { x: -3, z: -49, radiusX: 10, radiusZ: 14, depth: 0.16 },
+          { x: 4, z: -27, radiusX: 9, radiusZ: 12, depth: 0.14 },
+          { x: -2, z: -1, radiusX: 12, radiusZ: 22, depth: 0.18 },
+          { x: 3, z: 39, radiusX: 10, radiusZ: 14, depth: 0.15 },
+          { x: -1, z: 61, radiusX: 10, radiusZ: 10, depth: 0.12 },
+        ].map(stretched),
       ],
     },
   };
@@ -536,21 +500,25 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       { x: 7, z: 39, radiusX: 1.5, radiusZ: 2.1, depth: 0.18 },
       { x: -6, z: 56, radiusX: 2.3, radiusZ: 1.5, depth: 0.22 },
       { x: 5, z: 64, radiusX: 1.8, radiusZ: 2.4, depth: 0.2 },
-    ].map(widened).map((scar, i) => ({
-      ...scar,
-      rotation: i * 1.39,
-      irregularity: 0.12,
-      phase: i * 1.73,
-    })),
+    ]
+      .map(widened)
+      .map((scar, i) => ({
+        ...scar,
+        rotation: i * 1.39,
+        irregularity: 0.12,
+        phase: i * 1.73,
+      })),
     ...(field?.scars ?? []),
   ];
   // Hollows reach to three metres short of the front parapets, which stand
   // `ypresWiden` further out than the layout this was tuned on.
   yield "map";
-  trenchMap.terrain!.relief = buildTrenchRelief(trenchMap, [
-    ...trenchMap.terrain!.shellScars,
-    ...trenchMap.terrain!.depressions!,
-  ], 16 + gap, field ? 1.3 : undefined);
+  trenchMap.terrain!.relief = buildTrenchRelief(
+    trenchMap,
+    [...trenchMap.terrain!.shellScars, ...trenchMap.terrain!.depressions!],
+    16 + gap,
+    field ? 1.3 : undefined,
+  );
   yield "map";
   trenchMap.terrain!.elevation = buildTrenchElevation(trenchMap, 30 + gap, rear ? ypresRise : undefined, rear ? depthPlots : []);
 
@@ -573,10 +541,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
       const middle = (z + Math.min(z + 0.5, end)) / 2;
       const left = groundHeight(wall.x - 0.2, middle, trenchMap);
       const right = groundHeight(wall.x + 0.2, middle, trenchMap);
-      const againstEarth =
-        Math.max(left, right) >=
-          (trenchMap.terrain!.banks ? 0.3 : bankHeight - 0.05) &&
-        Math.abs(left - right) > 0.3;
+      const againstEarth = Math.max(left, right) >= (trenchMap.terrain!.banks ? 0.3 : bankHeight - 0.05) && Math.abs(left - right) > 0.3;
       if (againstEarth) start ??= z;
       else addPanel(z);
     }
@@ -601,8 +566,7 @@ export function* buildTrenchMapWork(gap: number, rear = 0): Work<MapDefinition> 
   const landmarkLayout = buildLandmarks(trenchMap);
   trenchMap.landmarks = landmarkLayout.landmarks;
   trenchMap.boxes.push(...landmarkLayout.parts);
-  for (const sector of trenchMap.sectors)
-    sector.name = trenchMap.landmarks.find((l) => l.id === sector.id)?.name;
+  for (const sector of trenchMap.sectors) sector.name = trenchMap.landmarks.find((l) => l.id === sector.id)?.name;
   yield "map";
   const farmLayout = buildFarmFront(trenchMap);
   trenchMap.farmland = farmLayout.farm;
@@ -648,7 +612,8 @@ export const frezenbergRise = (x: number, z: number) => villageRise(x, z) + vill
 // ypresLanes) stands proud of the mud, a bank a man can shelter behind from
 // fire down its length.
 export const railwayRise = (x: number, z: number) => {
-  const r = ypresLanes.railway, { distance, t, length } = laneDistance(r, x, z);
+  const r = ypresLanes.railway,
+    { distance, t, length } = laneDistance(r, x, z);
   // The embankment rises out of the ground at its ends rather than stopping in a wall.
   const ends = smoothStep((t * length) / 6) * smoothStep(((1 - t) * length) / 6);
   return r.height * smoothStep((r.top + r.slope - distance) / r.slope) * ends;
@@ -658,35 +623,42 @@ export const ypresRise = (x: number, z: number) => frezenbergRise(x, z) + railwa
 // Ypres as played: no man's land about 90 m across, and the German rear
 // reaching back to Frezenberg.
 const ypres = onceWork(function* () {
-const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, ypresRear)) };
-// The front-trench flags the layout is built round (Plum Farm, Stump Wood,
-// Potsdam, Vampir): attack and defend opens on the German pair.
-const frontFlags = trenchMap.sectors.map((s) => ({ ...s }));
-const flagAt = (id: string, as = id, home?: "blue" | "red") => {
-  const l = trenchMap.landmarks!.find((m) => m.id === id)!;
-  return { id: as, name: l.name, x: l.x, z: l.z, ...(home ? { home } : {}) };
-};
-// Domination and capture the flag use the whole field too (Cody,
-// 2026-12-08): seven flags from Wieltje in the British rear to Frezenberg in
-// the German, through each side's support-line strongpoints and the
-// Hanebeek culvert in the middle of no man's land, which nobody holds at the
-// start. The front trenches are the ground fought across between them.
-trenchMap.sectors = [
-  flagAt("H", "A", "blue"), flagAt("I", "B", "blue"), flagAt("J", "C", "blue"), flagAt("K", "D"),
-  flagAt("F", "E", "red"), flagAt("E", "F", "red"), flagAt("G", "G", "red"),
-];
-// Each side starts holding its own three.
-trenchMap.homesHeld = true;
-// The field's stumps and old wire were laid round the front-trench flags:
-// clear them from the new flags' rings.
-const ringClear = (b: { id?: string; x: number; z: number }) =>
-  !/^(field-|old-wire-)/.test(b.id ?? "") || trenchMap.sectors.every((s) => Math.hypot(b.x - s.x, b.z - s.z) >= 10);
-trenchMap.boxes = trenchMap.boxes.filter(ringClear);
-trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
-return { trenchMap, frontFlags, flagAt };
+  const trenchMap: MapDefinition = { ...(yield* buildTrenchMapWork(ypresWiden, ypresRear)) };
+  // The front-trench flags the layout is built round (Plum Farm, Stump Wood,
+  // Potsdam, Vampir): attack and defend opens on the German pair.
+  const frontFlags = trenchMap.sectors.map((s) => ({ ...s }));
+  const flagAt = (id: string, as = id, home?: "blue" | "red") => {
+    const l = trenchMap.landmarks!.find((m) => m.id === id)!;
+    return { id: as, name: l.name, x: l.x, z: l.z, ...(home ? { home } : {}) };
+  };
+  // Domination and capture the flag use the whole field too (Cody,
+  // 2026-12-08): seven flags from Wieltje in the British rear to Frezenberg in
+  // the German, through each side's support-line strongpoints and the
+  // Hanebeek culvert in the middle of no man's land, which nobody holds at the
+  // start. The front trenches are the ground fought across between them.
+  trenchMap.sectors = [
+    flagAt("H", "A", "blue"),
+    flagAt("I", "B", "blue"),
+    flagAt("J", "C", "blue"),
+    flagAt("K", "D"),
+    flagAt("F", "E", "red"),
+    flagAt("E", "F", "red"),
+    flagAt("G", "G", "red"),
+  ];
+  // Each side starts holding its own three.
+  trenchMap.homesHeld = true;
+  // The field's stumps and old wire were laid round the front-trench flags:
+  // clear them from the new flags' rings.
+  const ringClear = (b: { id?: string; x: number; z: number }) =>
+    !/^(field-|old-wire-)/.test(b.id ?? "") || trenchMap.sectors.every((s) => Math.hypot(b.x - s.x, b.z - s.z) >= 10);
+  trenchMap.boxes = trenchMap.boxes.filter(ringClear);
+  trenchMap.wireBelts = trenchMap.wireBelts?.filter(ringClear);
+  return { trenchMap, frontFlags, flagAt };
 });
 // Built on first use (src/lazy-map.ts).
-export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () { return (yield* ypres()).trenchMap; });
+export const trenchMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }, function* () {
+  return (yield* ypres()).trenchMap;
+});
 // Ypres as it opens by default: attack and defend (?mode=domination for the
 // seven flags, ?mode=ctf for the raids). Frezenberg, 31 July 1917: Britain
 // goes over from its own lines behind a creeping barrage and fights its way
@@ -706,29 +678,29 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
   const { frontFlags, flagAt } = yield* ypres();
   yield* mapWork(trenchMap);
   return {
-  ...trenchMap,
-  // The attack plays the new brain as the even layout does (its hitches came
-  // down to 1.5 a ten minutes under either brain), and so does capture the flag.
-  // The attack sets its own owners and raids (src/offensive.ts).
-  homesHeld: false,
-  sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
-  offensive: {
-    attacker: "blue",
-    phases: [
-      { flags: ["C", "D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 68, z: -1 } } },
-      { flags: ["E", "F"], spawn: { blue: { x: 57, z: -1 }, red: { x: 118, z: -1 } } },
-      { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } } },
-    ],
-    pool: { perSoldier: 6, perPhase: 2.25 },
-    clock: { start: 630, perPhase: 405 },
-    defenderRespawn: 15,
-    // Third Ypres opened with the heaviest British bombardment of the war and
-    // a creeping barrage the infantry leaned into. Played as the defender it
-    // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
-    // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
-    zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 6 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
-    // Domination and capture the flag play the seven flags across the field.
-    even: () => trenchMap,
-  },
-};
+    ...trenchMap,
+    // The attack plays the new brain as the even layout does (its hitches came
+    // down to 1.5 a ten minutes under either brain), and so does capture the flag.
+    // The attack sets its own owners and raids (src/offensive.ts).
+    homesHeld: false,
+    sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
+    offensive: {
+      attacker: "blue",
+      phases: [
+        { flags: ["C", "D"], spawn: { blue: { x: -50, z: -1 }, red: { x: 68, z: -1 } } },
+        { flags: ["E", "F"], spawn: { blue: { x: 57, z: -1 }, red: { x: 118, z: -1 } } },
+        { flags: ["G"], spawn: { blue: { x: 84, z: -1 }, red: { x: 124, z: -1 } } },
+      ],
+      pool: { perSoldier: 6, perPhase: 2.25 },
+      clock: { start: 630, perPhase: 405 },
+      defenderRespawn: 15,
+      // Third Ypres opened with the heaviest British bombardment of the war and
+      // a creeping barrage the infantry leaned into. Played as the defender it
+      // was overwhelming at full weight (Cody, 2026-12-13): 60% of the shells,
+      // each lethal to 4 m rather than 5.25 m, and a 35 s box. Bot audits 2-2.
+      zeroHour: { bombardSeconds: 25, creep: { liftMetres: 8, liftSeconds: 6 }, spawnClearance: 14, box: 35, rate: 0.6, shellDamage: 180 },
+      // Domination and capture the flag play the seven flags across the field.
+      even: () => trenchMap,
+    },
+  };
 });

@@ -51,47 +51,93 @@ export interface TankRoute {
 }
 
 type Fits = (x: number, z: number, yaw: number) => boolean;
-interface Cache { tick: number; steps: Map<number, { ok: boolean; tick: number }>; blocked: Map<number, number> }
+interface Cache {
+  tick: number;
+  steps: Map<number, { ok: boolean; tick: number }>;
+  blocked: Map<number, number>;
+}
 const caches = new WeakMap<object, Cache>();
 
 // Eight neighbours, clockwise from north (-z), with their headings.
-const steps = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]] as const;
+const steps = [
+  [0, -1],
+  [1, -1],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+] as const;
 const headings = steps.map(([dx, dz]) => Math.atan2(dx, -dz));
 const nodeKey = (i: number, j: number) => (i + 2048) * 4096 + (j + 2048);
 const stepKey = (i: number, j: number, d: number) => nodeKey(i, j) * 8 + d;
 
 function cacheFor(owner: object) {
   let c = caches.get(owner);
-  if (!c) caches.set(owner, c = { tick: 0, steps: new Map(), blocked: new Map() });
+  if (!c) caches.set(owner, (c = { tick: 0, steps: new Map(), blocked: new Map() }));
   return c;
 }
 
 // Close the step a tank stuck on (the node it was heading for) for a while.
 export function blockRouteNear(owner: object, at: Vec, tick: number) {
-  const c = cacheFor(owner), cell = routeRules.cell;
-  const i = Math.round(at.x / cell), j = Math.round(at.z / cell);
-  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++)
-    if (!di || !dj) c.blocked.set(nodeKey(i + di, j + dj), tick + routeRules.blockedTicks);
+  const c = cacheFor(owner),
+    cell = routeRules.cell;
+  const i = Math.round(at.x / cell),
+    j = Math.round(at.z / cell);
+  for (let di = -1; di <= 1; di++)
+    for (let dj = -1; dj <= 1; dj++) if (!di || !dj) c.blocked.set(nodeKey(i + di, j + dj), tick + routeRules.blockedTicks);
 }
 
 // A plan in progress: the A* search state, kept between ticks so a long
 // search spreads over several of them (continueTankPlan).
 export interface TankPlan {
-  from: Vec; goal: Vec; standoff: number; started: number;
-  si: number; sj: number; gi: number; gj: number; start: number;
-  g: Map<number, number>; parent: Map<number, number>; where: Map<number, [number, number]>;
-  heap: [number, number][]; closed: Set<number>;
-  best: number; bestH: number; expansions: number;
+  from: Vec;
+  goal: Vec;
+  standoff: number;
+  started: number;
+  si: number;
+  sj: number;
+  gi: number;
+  gj: number;
+  start: number;
+  g: Map<number, number>;
+  parent: Map<number, number>;
+  where: Map<number, [number, number]>;
+  heap: [number, number][];
+  closed: Set<number>;
+  best: number;
+  bestH: number;
+  expansions: number;
 }
 
 export function startTankPlan(from: Vec, goal: Vec, tick: number, standoff = 0): TankPlan {
   const cell = routeRules.cell;
-  const si = Math.round(from.x / cell), sj = Math.round(from.z / cell);
-  const gi = Math.round(goal.x / cell), gj = Math.round(goal.z / cell);
-  const start = nodeKey(si, sj), h0 = Math.hypot(si - gi, sj - gj);
-  return { from: { x: from.x, z: from.z }, goal: { x: goal.x, z: goal.z }, standoff, started: tick, si, sj, gi, gj, start,
-    g: new Map([[start, 0]]), parent: new Map(), where: new Map([[start, [si, sj]]]), heap: [[h0, start]], closed: new Set(),
-    best: start, bestH: h0, expansions: 0 };
+  const si = Math.round(from.x / cell),
+    sj = Math.round(from.z / cell);
+  const gi = Math.round(goal.x / cell),
+    gj = Math.round(goal.z / cell);
+  const start = nodeKey(si, sj),
+    h0 = Math.hypot(si - gi, sj - gj);
+  return {
+    from: { x: from.x, z: from.z },
+    goal: { x: goal.x, z: goal.z },
+    standoff,
+    started: tick,
+    si,
+    sj,
+    gi,
+    gj,
+    start,
+    g: new Map([[start, 0]]),
+    parent: new Map(),
+    where: new Map([[start, [si, sj]]]),
+    heap: [[h0, start]],
+    closed: new Set(),
+    best: start,
+    bestH: h0,
+    expansions: 0,
+  };
 }
 
 /**
@@ -101,14 +147,16 @@ export function startTankPlan(from: Vec, goal: Vec, tick: number, standoff = 0):
  * up to 57,600 of them in one tick (253 ms measured, 2026-12-09).
  */
 export function continueTankPlan(owner: object, plan: TankPlan, tick: number, fits: Fits, budget = Infinity): TankRoute | undefined {
-  const c = cacheFor(owner), cell = routeRules.cell;
+  const c = cacheFor(owner),
+    cell = routeRules.cell;
   c.tick = tick;
   const { gi, gj, heap } = plan;
   let checks = 0;
   const open = (i: number, j: number, d: number) => {
     const blockedUntil = c.blocked.get(nodeKey(i + steps[d][0], j + steps[d][1]));
     if (blockedUntil !== undefined && blockedUntil > tick) return false;
-    const key = stepKey(i, j, d), known = c.steps.get(key);
+    const key = stepKey(i, j, d),
+      known = c.steps.get(key);
     if (known && tick - known.tick < routeRules.cacheTicks) return known.ok;
     // The hull must fit facing along the step from where it starts to where
     // it ends: it turns onto the step at the start and crosses at an angle.
@@ -125,7 +173,7 @@ export function continueTankPlan(owner: object, plan: TankPlan, tick: number, fi
   // A plain binary heap of [f, key].
   const push = (item: [number, number]) => {
     heap.push(item);
-    for (let n = heap.length - 1; n > 0;) {
+    for (let n = heap.length - 1; n > 0; ) {
       const up = (n - 1) >> 1;
       if (heap[up][0] <= heap[n][0]) break;
       [heap[up], heap[n]] = [heap[n], heap[up]];
@@ -133,11 +181,13 @@ export function continueTankPlan(owner: object, plan: TankPlan, tick: number, fi
     }
   };
   const pop = () => {
-    const top = heap[0], last = heap.pop()!;
+    const top = heap[0],
+      last = heap.pop()!;
     if (heap.length) {
       heap[0] = last;
-      for (let n = 0; ;) {
-        const l = n * 2 + 1, r = l + 1;
+      for (let n = 0; ; ) {
+        const l = n * 2 + 1,
+          r = l + 1;
         let m = n;
         if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
         if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
@@ -161,10 +211,19 @@ export function continueTankPlan(owner: object, plan: TankPlan, tick: number, fi
     plan.expansions++;
     const [i, j] = where.get(key)!;
     const left = h(i, j);
-    if (left < plan.bestH) { plan.bestH = left; plan.best = key; }
-    if (left <= Math.max(0.5, near)) { plan.best = key; reached = true; break; }
+    if (left < plan.bestH) {
+      plan.bestH = left;
+      plan.best = key;
+    }
+    if (left <= Math.max(0.5, near)) {
+      plan.best = key;
+      reached = true;
+      break;
+    }
     for (let d = 0; d < 8; d++) {
-      const ni = i + steps[d][0], nj = j + steps[d][1], next = nodeKey(ni, nj);
+      const ni = i + steps[d][0],
+        nj = j + steps[d][1],
+        next = nodeKey(ni, nj);
       if (closed.has(next) || !open(i, j, d)) continue;
       const cost = (g.get(key) ?? 0) + (d % 2 ? Math.SQRT2 : 1);
       if (cost >= (g.get(next) ?? Infinity)) continue;
@@ -182,8 +241,13 @@ export function continueTankPlan(owner: object, plan: TankPlan, tick: number, fi
   chain.reverse();
   const goal = plan.goal;
   if (reached && chain.length) chain.push({ x: goal.x, z: goal.z });
-  return { goal: { x: goal.x, z: goal.z }, points: smooth(plan.from, chain, fits), until: tick + routeRules.replanTicks, complete: reached,
-    exhausted: !reached && plan.expansions >= routeRules.expansions };
+  return {
+    goal: { x: goal.x, z: goal.z },
+    points: smooth(plan.from, chain, fits),
+    until: tick + routeRules.replanTicks,
+    complete: reached,
+    exhausted: !reached && plan.expansions >= routeRules.expansions,
+  };
 }
 
 // A* from a tank's position towards a goal, all at once. Returns waypoints
@@ -197,11 +261,15 @@ export function planTankRoute(owner: object, from: Vec, goal: Vec, tick: number,
 function smooth(from: Vec, points: Vec[], fits: Fits) {
   if (points.length < 3) return points;
   const out: Vec[] = [];
-  let anchor = from, i = 0;
+  let anchor = from,
+    i = 0;
   while (i < points.length) {
     let far = i;
     for (let k = Math.min(points.length - 1, i + 6); k > i; k--)
-      if (straight(anchor, points[k], fits)) { far = k; break; }
+      if (straight(anchor, points[k], fits)) {
+        far = k;
+        break;
+      }
     out.push(points[far]);
     anchor = points[far];
     i = far + 1;
@@ -210,7 +278,8 @@ function smooth(from: Vec, points: Vec[], fits: Fits) {
 }
 
 function straight(a: Vec, b: Vec, fits: Fits) {
-  const length = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, a.z - b.z);
+  const length = Math.hypot(b.x - a.x, b.z - a.z),
+    yaw = Math.atan2(b.x - a.x, a.z - b.z);
   for (let d = 0.75; d < length; d += 0.75) {
     const k = d / length;
     if (!fits(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, yaw)) return false;

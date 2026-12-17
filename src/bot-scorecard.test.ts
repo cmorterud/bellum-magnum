@@ -10,8 +10,13 @@ import type { Difficulty, Team } from "./sim-types";
 import { idle } from "./command";
 
 const battle = (sideDifficulty?: Partial<Record<Team, Difficulty>>) =>
-  new Game(new TestCollision(industrialMap), true, 3000, 12345, undefined,
-    { map: industrialMap, teamSize: 10, humanPlayerIds: [], ambientArtillery: false, ...(sideDifficulty ? { sideDifficulty } : {}) });
+  new Game(new TestCollision(industrialMap), true, 3000, 12345, undefined, {
+    map: industrialMap,
+    teamSize: 10,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+    ...(sideDifficulty ? { sideDifficulty } : {}),
+  });
 const step = (g: Game) => g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
 
 describe("bot scorecard", () => {
@@ -31,7 +36,8 @@ describe("bot scorecard", () => {
       const g = battle();
       const card = measure ? createScorecard(g) : undefined;
       const hash = createHash("sha256");
-      let shots = 0, deaths = 0;
+      let shots = 0,
+        deaths = 0;
       for (let i = 0; i < 1500; i++) {
         card?.before();
         step(g);
@@ -44,7 +50,8 @@ describe("bot scorecard", () => {
       }
       return { shots, deaths, hash: hash.digest("hex"), result: card?.result() };
     };
-    const plain = run(false), measured = run(true);
+    const plain = run(false),
+      measured = run(true);
     expect(measured.hash).toBe(plain.hash);
     const { sides } = measured.result!;
     expect(plain.shots).toBeGreaterThan(20);

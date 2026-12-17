@@ -18,8 +18,14 @@ const hash = (n: number) => {
 // ragdolls, so a cache keeps each segment's geometry: only segments whose cut
 // state changed, or that `stale` picks out, are sampled against the ground again.
 export type WireCache = Map<string, { cut: boolean; boxes: BackdropBox[]; lines: number[] }>;
-export function wireBeltGeometry(map: MapDefinition, cache?: WireCache, stale?: (segment: WireSegment) => boolean): { boxes: BackdropBox[]; lines: number[] } {
-  const boxes: BackdropBox[] = [], lines: number[] = [], cut = map.destruction?.wire ?? {};
+export function wireBeltGeometry(
+  map: MapDefinition,
+  cache?: WireCache,
+  stale?: (segment: WireSegment) => boolean,
+): { boxes: BackdropBox[]; lines: number[] } {
+  const boxes: BackdropBox[] = [],
+    lines: number[] = [],
+    cut = map.destruction?.wire ?? {};
   (map.wireBelts ?? []).forEach((s, n) => {
     const isCut = !!cut[s.id];
     let entry = cache?.get(s.id);
@@ -33,20 +39,37 @@ export function wireBeltGeometry(map: MapDefinition, cache?: WireCache, stale?: 
   return { boxes, lines };
 }
 function segmentGeometry(map: MapDefinition, s: WireSegment, n: number, isCut: boolean) {
-  const boxes: BackdropBox[] = [], lines: number[] = [];
+  const boxes: BackdropBox[] = [],
+    lines: number[] = [];
   const ground = (x: number, z: number) => groundHeight(x, z, map);
   const line = (a: number[], b: number[]) => lines.push(...a, ...b);
   {
-    const z0 = s.z - s.d / 2, z1 = s.z + s.d / 2, rows = [s.x - s.w / 2 + 0.5, s.x + s.w / 2 - 0.5];
+    const z0 = s.z - s.d / 2,
+      z1 = s.z + s.d / 2,
+      rows = [s.x - s.w / 2 + 0.5, s.x + s.w / 2 - 0.5];
     if (isCut) {
       for (let i = 0; i < 3; i++) {
-        const x = s.x + (hash(n * 3 + i) - 0.5) * s.w, z = z0 + hash(n * 5 + i) * s.d;
-        boxes.push({ x, y: ground(x, z) - 0.05, z, w: 0.06, h: 0.5 + hash(n + i) * 0.5, d: 0.06, lean: 0.6 + hash(n * 7 + i), yaw: hash(n * 11 + i) * 6, color: "#3a332a" });
+        const x = s.x + (hash(n * 3 + i) - 0.5) * s.w,
+          z = z0 + hash(n * 5 + i) * s.d;
+        boxes.push({
+          x,
+          y: ground(x, z) - 0.05,
+          z,
+          w: 0.06,
+          h: 0.5 + hash(n + i) * 0.5,
+          d: 0.06,
+          lean: 0.6 + hash(n * 7 + i),
+          yaw: hash(n * 11 + i) * 6,
+          color: "#3a332a",
+        });
       }
       for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 4, r = 0.5 + 0.3 * Math.sin(i * 1.3);
+        const a = (i / 18) * Math.PI * 4,
+          r = 0.5 + 0.3 * Math.sin(i * 1.3);
         const p = (k: number) => {
-          const t = a + k * 0.7, x = s.x + Math.cos(t) * r * 1.2, z = s.z + Math.sin(t) * r * 1.6;
+          const t = a + k * 0.7,
+            x = s.x + Math.cos(t) * r * 1.2,
+            z = s.z + Math.sin(t) * r * 1.6;
           return [x, ground(x, z) + 0.12 + 0.1 * Math.sin(t * 3), z];
         };
         line(p(0), p(1));
@@ -62,7 +85,8 @@ function segmentGeometry(map: MapDefinition, s: WireSegment, n: number, isCut: b
       }
       for (const h of [0.35, 0.75, 1.08])
         for (let i = 1; i < posts.length; i++) {
-          const a = [posts[i - 1][0], posts[i - 1][1] + h, posts[i - 1][2]], b = [posts[i][0], posts[i][1] + h, posts[i][2]];
+          const a = [posts[i - 1][0], posts[i - 1][1] + h, posts[i - 1][2]],
+            b = [posts[i][0], posts[i][1] + h, posts[i][2]];
           const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.06, (a[2] + b[2]) / 2];
           line(a, mid);
           line(mid, b);
@@ -79,7 +103,9 @@ function segmentGeometry(map: MapDefinition, s: WireSegment, n: number, isCut: b
     }
     let previous: number[] | null = null;
     for (let z = z0; z <= z1; z += 0.04) {
-      const t = (z / 0.32) * Math.PI * 2, x = s.x - Math.cos(t) * 0.42, point = [x, ground(x, z) + 0.48 + Math.sin(t) * 0.42, z];
+      const t = (z / 0.32) * Math.PI * 2,
+        x = s.x - Math.cos(t) * 0.42,
+        point = [x, ground(x, z) + 0.48 + Math.sin(t) * 0.42, z];
       if (previous) line(previous, point);
       previous = point;
     }
@@ -117,22 +143,39 @@ export function craterPonds(map: MapDefinition): CraterPond[] {
 // `shallowest` above its floor at which the rim closes all round.
 // `strict` (rising water) also lowers the level until every edge vertex can
 // tuck in under a bank that stands clear of the water.
-export function fillCrater(c: Vec & { radius: number }, map: MapDefinition, deepest: number, shallowest: number, strict = false): (CraterPond & { floor: number }) | undefined {
+export function fillCrater(
+  c: Vec & { radius: number },
+  map: MapDefinition,
+  deepest: number,
+  shallowest: number,
+  strict = false,
+): (CraterPond & { floor: number }) | undefined {
   const step = 0.05;
   // The bowl's floor: the lowest ground near the middle.
-  let floor = Infinity, fx = c.x, fz = c.z;
+  let floor = Infinity,
+    fx = c.x,
+    fz = c.z;
   for (let r = 0; r <= c.radius * 0.5; r += 0.25)
     for (let i = 0; i < (r ? 12 : 1); i++) {
-      const x = c.x + Math.cos((i / 12) * Math.PI * 2) * r, z = c.z + Math.sin((i / 12) * Math.PI * 2) * r, h = groundHeight(x, z, map);
-      if (h < floor) { floor = h; fx = x; fz = z; }
+      const x = c.x + Math.cos((i / 12) * Math.PI * 2) * r,
+        z = c.z + Math.sin((i / 12) * Math.PI * 2) * r,
+        h = groundHeight(x, z, map);
+      if (h < floor) {
+        floor = h;
+        fx = x;
+        fz = z;
+      }
     }
   // Walk out from the floor in each direction to where the ground rises
   // above the water. A side that never closes within the scar would spill,
   // so lower the water and try again.
   for (let depth = deepest; depth >= shallowest; depth -= 0.01) {
-    const y = floor + depth, shore: number[] = [];
+    const y = floor + depth,
+      shore: number[] = [];
     for (let i = 0; i < pondDirections; i++) {
-      const a = (i / pondDirections) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+      const a = (i / pondDirections) * Math.PI * 2,
+        dx = Math.cos(a),
+        dz = Math.sin(a);
       let r = 0;
       while (r < c.radius * 1.5 && groundHeight(fx + dx * (r + step), fz + dz * (r + step), map) < y) r += step;
       if (r >= c.radius * 1.5) break;
@@ -153,17 +196,25 @@ export function fillCrater(c: Vec & { radius: number }, map: MapDefinition, deep
     // Where bowls overlap the shore is ragged: the outline's straight sides
     // between vertices (and the vertices themselves) must stay under the bank, or the water shows.
     const n = edge.length;
-    const chordsBuried = edge.every((e, i) => [0, 0.25, 0.5, 0.75].every((t) => {
-      const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2, f = edge[(i + 1) % n];
-      return groundHeight(fx + Math.cos(a) * e * (1 - t) + Math.cos(b) * f * t, fz + Math.sin(a) * e * (1 - t) + Math.sin(b) * f * t, map) >= y;
-    }));
+    const chordsBuried = edge.every((e, i) =>
+      [0, 0.25, 0.5, 0.75].every((t) => {
+        const a = (i / n) * Math.PI * 2,
+          b = ((i + 1) / n) * Math.PI * 2,
+          f = edge[(i + 1) % n];
+        return (
+          groundHeight(fx + Math.cos(a) * e * (1 - t) + Math.cos(b) * f * t, fz + Math.sin(a) * e * (1 - t) + Math.sin(b) * f * t, map) >= y
+        );
+      }),
+    );
     if (!chordsBuried) continue;
     return { x: fx, z: fz, y, floor, radius: Math.min(...shore) - 0.05, edge };
   }
   return undefined;
 }
 export const inCraterPond = (p: Vec, map: MapDefinition) =>
-  craterPonds(map).some((pond) => Math.hypot(p.x - pond.x, p.z - pond.z) < pond.radius && (p.y ?? groundHeight(p.x, p.z, map)) < pond.y + 0.1);
+  craterPonds(map).some(
+    (pond) => Math.hypot(p.x - pond.x, p.z - pond.z) < pond.radius && (p.y ?? groundHeight(p.x, p.z, map)) < pond.y + 0.1,
+  );
 
 // Rifles, helmets, planks, spilled sandbags and shell cases, all lying flat.
 export function noMansLandDebris(map: MapDefinition): BackdropBox[] {
@@ -175,11 +226,15 @@ export function noMansLandDebris(map: MapDefinition): BackdropBox[] {
     { w: 0.34, h: 0.15, d: 0.5, color: "#74674c" },
     { w: 0.09, h: 0.09, d: 0.3, color: "#7d6838" },
   ];
-  const out: BackdropBox[] = [], wet = craterPonds(map), belts = map.wireBelts ?? [];
+  const out: BackdropBox[] = [],
+    wet = craterPonds(map),
+    belts = map.wireBelts ?? [];
   // Seventy pieces across Ypres's 32 m band; the same density on a wider one.
-  const width = map.noMansLand?.width ?? 32, count = Math.round((70 * width) / 32);
+  const width = map.noMansLand?.width ?? 32,
+    count = Math.round((70 * width) / 32);
   for (let i = 0; out.length < count && i < count * 6; i++) {
-    const x = (hash(i * 1.3) - 0.5) * width, z = (hash(i * 2.1) - 0.5) * 118;
+    const x = (hash(i * 1.3) - 0.5) * width,
+      z = (hash(i * 2.1) - 0.5) * 118;
     if (wet.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 0.4)) continue;
     if (belts.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5)) continue;
     const y = groundHeight(x, z, map);

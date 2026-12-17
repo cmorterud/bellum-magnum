@@ -11,13 +11,16 @@ const hard = { perSecond: 90, burst: 360 };
 class Bucket {
   private available: number;
 
-  constructor(private readonly rule: { perSecond: number; burst: number }, private updatedAt: number) {
+  constructor(
+    private readonly rule: { perSecond: number; burst: number },
+    private updatedAt: number,
+  ) {
     this.available = rule.burst;
   }
 
   take(now: number) {
     if (now > this.updatedAt) {
-      this.available = Math.min(this.rule.burst, this.available + (now - this.updatedAt) * this.rule.perSecond / 1000);
+      this.available = Math.min(this.rule.burst, this.available + ((now - this.updatedAt) * this.rule.perSecond) / 1000);
       this.updatedAt = now;
     }
     if (this.available < 1) return false;

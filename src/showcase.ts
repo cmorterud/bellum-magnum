@@ -34,9 +34,15 @@ export interface ShowcaseOptions {
 export const showcasePace = { graceSeconds: 3, windowSeconds: 4, slowestFrame: 1 / 18 };
 
 /** Why the landing shows the still picture instead of the live battle. */
-export function showcaseRefusal(params: URLSearchParams, context: {
-  landing: boolean; phone: boolean; reducedMotion: boolean; scripted: boolean;
-}) {
+export function showcaseRefusal(
+  params: URLSearchParams,
+  context: {
+    landing: boolean;
+    phone: boolean;
+    reducedMotion: boolean;
+    scripted: boolean;
+  },
+) {
   if (params.get("showcase") === "0") return "turned off";
   if (params.get("showcase") === "1") return null;
   if (!context.landing) return "not the landing page";
@@ -60,14 +66,17 @@ export class LandingShowcase {
   private stopped = false;
   private scene: ShowcaseScene;
 
-  constructor(private options: ShowcaseOptions, seed = 1) {
+  constructor(
+    private options: ShowcaseOptions,
+    seed = 1,
+  ) {
     this.seed = seed;
     const { map, renderer } = options;
     const area = playArea(map);
     this.scene = {
       soldiers: [],
       blasts: this.blasts,
-      ground: (x, z) => map.sky ? Number.NaN : groundHeight(x, z, this.game.map),
+      ground: (x, z) => (map.sky ? Number.NaN : groundHeight(x, z, this.game.map)),
       // Walls and trunks from physics, and tree crowns, which have none.
       ray: (from, to) => Math.min(renderer.ray(from, to), foliageEntry(this.game.map, from, to)),
       spawn: map.spawn,
@@ -93,17 +102,25 @@ export class LandingShowcase {
     this.visible = visible;
     // A hidden hero costs nothing: the renderer stops drawing until it returns.
     this.options.renderer.app.autoRender = visible;
-    if (visible) { this.accumulator = 0; this.paced = { seconds: 0, frames: 0, total: 0 }; }
+    if (visible) {
+      this.accumulator = 0;
+      this.paced = { seconds: 0, frames: 0, total: 0 };
+    }
   }
 
-  get running() { return this.visible && !this.stopped; }
+  get running() {
+    return this.visible && !this.stopped;
+  }
 
   private paced = { seconds: 0, frames: 0, total: 0 };
 
   frame(dt: number) {
     if (!this.running) return;
     const { renderer } = this.options;
-    if (this.tooSlow(dt)) { this.options.onSlow?.(); return; }
+    if (this.tooSlow(dt)) {
+      this.options.onSlow?.();
+      return;
+    }
     this.accumulator += Math.min(Math.max(dt, 0), 0.1);
     let steps = 0;
     while (this.accumulator >= tick && steps++ < 2) {
@@ -136,15 +153,18 @@ export class LandingShowcase {
     dt = Math.min(dt, 2);
     pace.seconds += dt;
     if (pace.seconds < showcasePace.graceSeconds) return false;
-    pace.frames++; pace.total += dt;
+    pace.frames++;
+    pace.total += dt;
     if (pace.total < showcasePace.windowSeconds) return false;
     const slow = pace.total / pace.frames > showcasePace.slowestFrame;
-    pace.frames = 0; pace.total = 0;
+    pace.frames = 0;
+    pace.total = 0;
     return slow;
   }
 
   private step() {
-    const { renderer, battlefield } = this.options, game = this.game;
+    const { renderer, battlefield } = this.options,
+      game = this.game;
     renderer.remember(game);
     game.navigationDeadline = performance.now() + 3;
     game.step({ ...botCommand(game, game.players[0]), firstPerson: false });

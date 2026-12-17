@@ -5,20 +5,25 @@ import { industrialMap } from "./map";
 import { respectTarget } from "./bot-engage";
 import { boundMover } from "./bot-contact";
 
-const raiseSights = (p: { aimMotion?: unknown }) => { p.aimMotion = { tick: 0, from: 1, to: 1, duration: 6 }; };
+const raiseSights = (p: { aimMotion?: unknown }) => {
+  p.aimMotion = { tick: 0, from: 1, to: 1, duration: 6 };
+};
 
 // A bot walking a route east with an enemy (or none) somewhere else.
 function scene(enemyAt: { x: number; z: number } | null) {
-  const g = new Game(
-    { ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) },
-    true, 1800, 12345, undefined,
-    { map: { ...industrialMap, boxes: [] }, teamSize: 1, assaults: false },
-  );
+  const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 1800, 12345, undefined, {
+    map: { ...industrialMap, boxes: [] },
+    teamSize: 1,
+    assaults: false,
+  });
   const [enemy, p] = g.players;
   Object.assign(enemy, { x: enemyAt?.x ?? 0, y: 0, z: enemyAt?.z ?? 0, hp: enemyAt ? 1e6 : 0, protectedUntil: 0 });
   Object.assign(p, { x: 20, y: 0, z: 0, nextThink: 1e9, protectedUntil: 0 });
   g.sectors[p.objective] = { ...g.sectors[p.objective], x: 60, z: 0 };
-  p.path = [{ x: 40, z: 0 }, { x: 60, z: 0 }];
+  p.path = [
+    { x: 40, z: 0 },
+    { x: 60, z: 0 },
+  ];
   g.botSettings.awareness = false;
   raiseSights(p);
   g.tick = 1;
@@ -26,7 +31,9 @@ function scene(enemyAt: { x: number; z: number } | null) {
 }
 // Route motion only (the sidestep every few seconds is a separate move), on
 // a tick when bot 1 looks around without awareness timers.
-const routeTick = (g: Game) => { g.tick = 31; };
+const routeTick = (g: Game) => {
+  g.tick = 31;
+};
 
 describe("bots engaging a target", () => {
   it("still walks its route when nobody is in sight", () => {
@@ -94,8 +101,8 @@ describe("bots engaging a target", () => {
       const c = botCommand(g, p);
       // Integrate the command the way the movement step does (route + sidestep).
       const len = Math.max(1, Math.hypot(c.x, c.z));
-      p.x += (c.x / len) * 4.5 / 30;
-      p.z += (c.z / len) * 4.5 / 30;
+      p.x += ((c.x / len) * 4.5) / 30;
+      p.z += ((c.z / len) * 4.5) / 30;
     }
     expect(p.target).toBe(0);
     expect(p.x - start).toBeLessThan(0.5);

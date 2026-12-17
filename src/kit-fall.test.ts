@@ -12,33 +12,63 @@ import { insideCrushZone, kitCrushZone, kitFall, kitFallPose, kitFallSeconds, ki
 import { collapseEscape } from "./squads";
 import { KitCollapseView, kitCollapseRules, type KitCollapseHost } from "./kit-collapse-view";
 
-const flat = (): MapDefinition => ({ ...industrialMap, width: 90, depth: 90, boxes: [], buildings: [], navigationPoints: [],
+const flat = (): MapDefinition => ({
+  ...industrialMap,
+  width: 90,
+  depth: 90,
+  boxes: [],
+  buildings: [],
+  navigationPoints: [],
   spawn: { blue: { x: -38, z: 0 }, red: { x: 38, z: 0 } },
   sectors: [{ id: "A", name: "A", x: 36, z: 36 }] as MapDefinition["sectors"],
-  terrain: { bankHeight: 0, cellSize: 1, columns: 90, rows: 90, heights: new Float32Array(90 * 90), rectangles: [], ramps: [], lining: [], craters: [] } });
+  terrain: {
+    bankHeight: 0,
+    cellSize: 1,
+    columns: 90,
+    rows: 90,
+    heights: new Float32Array(90 * 90),
+    rectangles: [],
+    ramps: [],
+    lining: [],
+    craters: [],
+  },
+});
 const tenementScene = (bots = false) => {
   const map = flat();
   buildKitHouse(map, tenement, { id: "house", x: 0, z: 0, baseY: 0 });
   return new Game(new TestCollision(map), bots, 6000, 7, undefined, { map, ambientArtillery: false, ...(bots ? { teamSize: 2 } : {}) });
 };
-const pinpoint = { ...artilleryExplosionProfile, damage: 0, structuralDamage: 300, structuralRadius: 0.05, craterRadius: 0, craterDepth: 0, terrainReach: 0 };
+const pinpoint = {
+  ...artilleryExplosionProfile,
+  damage: 0,
+  structuralDamage: 300,
+  structuralRadius: 0.05,
+  craterRadius: 0,
+  craterDepth: 0,
+  terrainReach: 0,
+};
 // Knock out the tenement's front wing bearing walls (from outside the north face).
 const dropFrontWing = (g: Game) => {
-  const kit = g.map.buildings![0].kit!, wing = (id: string) => kit.wings.find((w) => w.id === id)!;
+  const kit = g.map.buildings![0].kit!,
+    wing = (id: string) => kit.wings.find((w) => w.id === id)!;
   const shared = new Set([...wing("core").parts, ...wing("rear").parts]);
   for (const id of wing("front").bearing.filter((id) => !shared.has(id))) {
     const b = g.map.destruction!.objects[id].original;
-    if (g.map.destruction!.objects[id].stage !== 2) g.explode({ x: b.x, y: (b.baseY ?? 0) + b.h / 2, z: b.z - b.d / 2 - 0.005 }, -1, null, pinpoint);
+    if (g.map.destruction!.objects[id].stage !== 2)
+      g.explode({ x: b.x, y: (b.baseY ?? 0) + b.h / 2, z: b.z - b.d / 2 - 0.005 }, -1, null, pinpoint);
   }
 };
-const failingWalls = (g: Game) => Object.keys(g.map.destruction!.failing ?? {}).map((id) => g.map.destruction!.objects[id].original)
-  .filter((b) => b.architecture?.part === "wall");
+const failingWalls = (g: Game) =>
+  Object.keys(g.map.destruction!.failing ?? {})
+    .map((id) => g.map.destruction!.objects[id].original)
+    .filter((b) => b.architecture?.part === "wall");
 
 it("topples exterior walls outward and interior walls to a side fixed by their id", () => {
   const g = tenementScene();
   const walls = g.map.boxes.filter((b) => b.architecture?.part === "wall");
   for (const b of walls.filter((b) => b.architecture!.exterior)) {
-    const f = kitFall(g.map, b), along = b.w >= b.d;
+    const f = kitFall(g.map, b),
+      along = b.w >= b.d;
     expect(f.mode).toBe("topple");
     expect(along ? f.dir.z : f.dir.x).toBe(b.architecture!.exterior);
     // The hinge sits on the face it falls toward, at the piece's foot.
@@ -52,10 +82,21 @@ it("topples exterior walls outward and interior walls to a side fixed by their i
 });
 
 it("only lets a wall whose top stands well above the ground hurt anyone, out to where it lands", () => {
-  const low: Box = { id: "low", x: 0, z: 0, w: 2.5, d: 0.44, h: 1, baseY: 0, kind: "masonry", architecture: { building: "b", part: "wall", level: 0, exterior: 1 } };
+  const low: Box = {
+    id: "low",
+    x: 0,
+    z: 0,
+    w: 2.5,
+    d: 0.44,
+    h: 1,
+    baseY: 0,
+    kind: "masonry",
+    architecture: { building: "b", part: "wall", level: 0, exterior: 1 },
+  };
   expect(kitCrushZone(kitFall(flat(), low))).toBeNull();
   const high: Box = { ...low, id: "high", baseY: 3.4, h: 1.15 };
-  const fall = kitFall(flat(), high), zone = kitCrushZone(fall)!;
+  const fall = kitFall(flat(), high),
+    zone = kitCrushZone(fall)!;
   expect(fall.reach).toBeCloseTo(1.15 + kitFallRules.thrown * 3.4, 5);
   expect(insideCrushZone(zone, { x: 0, y: 0, z: 0.22 + fall.reach - 0.1 })).toBe(true);
   expect(insideCrushZone(zone, { x: 0, y: 0, z: 0.22 + fall.reach + 0.6 })).toBe(false);
@@ -66,7 +107,17 @@ it("only lets a wall whose top stands well above the ground hurt anyone, out to 
 });
 
 it("leans a little through the warning, then goes over flat and lands on the ground", () => {
-  const high: Box = { id: "high", x: 0, z: 0, w: 2.5, d: 0.44, h: 1.15, baseY: 3.4, kind: "masonry", architecture: { building: "b", part: "wall", level: 1, exterior: -1 } };
+  const high: Box = {
+    id: "high",
+    x: 0,
+    z: 0,
+    w: 2.5,
+    d: 0.44,
+    h: 1.15,
+    baseY: 3.4,
+    kind: "masonry",
+    architecture: { building: "b", part: "wall", level: 1, exterior: -1 },
+  };
   const fall = kitFall(flat(), high);
   expect(kitWarningPose(fall, 0, 0).angle).toBeCloseTo(0, 5);
   const late = kitWarningPose(fall, 1, 1.2).angle;
@@ -81,17 +132,31 @@ it("leans a little through the warning, then goes over flat and lands on the gro
   expect(end.drop).toBeCloseTo(3.4, 5);
   // Where it lies (thrown out plus its own height) is where it hurts.
   expect(end.out + high.h).toBeCloseTo(fall.reach, 5);
-  const slab: Box = { id: "slab", x: 0, z: 0, w: 2.5, d: 2.5, h: 0.2, baseY: 3.4, kind: "wood", architecture: { building: "b", part: "floor", level: 1 } };
-  const drop = kitFall(flat(), slab), down = kitFallPose(drop, slab.h, kitFallSeconds(drop, slab.h));
+  const slab: Box = {
+    id: "slab",
+    x: 0,
+    z: 0,
+    w: 2.5,
+    d: 2.5,
+    h: 0.2,
+    baseY: 3.4,
+    kind: "wood",
+    architecture: { building: "b", part: "floor", level: 1 },
+  };
+  const drop = kitFall(flat(), slab),
+    down = kitFallPose(drop, slab.h, kitFallSeconds(drop, slab.h));
   expect(down.drop).toBeCloseTo(3.4, 5);
   expect(down.angle).toBeGreaterThan(20);
 });
 
 it("hurts a soldier standing where a toppling wall lands, and not one beside its strip", () => {
   const standAt = (at: (zone: NonNullable<ReturnType<typeof kitCrushZone>>) => { x: number; z: number }) => {
-    const g = tenementScene(), p = g.players[0];
+    const g = tenementScene(),
+      p = g.players[0];
     dropFrontWing(g);
-    const zone = failingWalls(g).map((b) => kitCrushZone(kitFall(g.map, b))).find((z) => !!z && z.minZ < -8)!;
+    const zone = failingWalls(g)
+      .map((b) => kitCrushZone(kitFall(g.map, b)))
+      .find((z) => !!z && z.minZ < -8)!;
     expect(zone).toBeTruthy();
     Object.assign(p, { ...at(zone), y: 0, protectedUntil: 0 });
     for (let i = 0; i < 60; i++) g.step(idle());
@@ -104,7 +169,9 @@ it("hurts a soldier standing where a toppling wall lands, and not one beside its
 it("sends a bot in a toppling wall's strip along the wall, out of it", () => {
   const g = tenementScene(true);
   dropFrontWing(g);
-  const walls = failingWalls(g).map((b) => ({ b, f: kitFall(g.map, b) })).filter(({ f }) => kitCrushZone(f));
+  const walls = failingWalls(g)
+    .map((b) => ({ b, f: kitFall(g.map, b) }))
+    .filter(({ f }) => kitCrushZone(f));
   const { b, f } = walls.find(({ f }) => f.dir.z === -1)!;
   const p = g.players.find((q) => !g.humanPlayerIds.includes(q.id))!;
   Object.assign(p, { x: b.x + 0.3, z: f.hinge.z - 1.2, y: 0, mantle: null, fall: null });
@@ -119,17 +186,32 @@ it("sends a bot in a toppling wall's strip along the wall, out of it", () => {
 it("leans failing pieces near the camera, drops them when let go and raises one dust cloud per landing spot", () => {
   const g = tenementScene();
   const add = pc.Entity.prototype.addComponent;
-  pc.Entity.prototype.addComponent = function () { return null as never; };
+  pc.Entity.prototype.addComponent = function () {
+    return null as never;
+  };
   try {
     const visuals = new Map<string, pc.Entity>();
     const root = new pc.Entity("root");
-    for (const b of g.map.boxes) if (b.id && b.architecture) { const e = new pc.Entity(b.id); root.addChild(e); visuals.set(b.id, e); }
+    for (const b of g.map.boxes)
+      if (b.id && b.architecture) {
+        const e = new pc.Entity(b.id);
+        root.addChild(e);
+        visuals.set(b.id, e);
+      }
     const thrown: number[] = [];
     const host: KitCollapseHost = {
-      root, map: g.map, wind: { dir: { x: 1, z: 0 }, strength: 0.3, gust: 0 },
+      root,
+      map: g.map,
+      wind: { dir: { x: 1, z: 0 }, strength: 0.3, gust: 0 },
       camera: () => new pc.Vec3(0, 2, -20),
-      take: (id) => { const e = visuals.get(id) ?? null; visuals.delete(id); return e; },
-      debris: (_at, _kind, count) => { thrown.push(count); },
+      take: (id) => {
+        const e = visuals.get(id) ?? null;
+        visuals.delete(id);
+        return e;
+      },
+      debris: (_at, _kind, count) => {
+        thrown.push(count);
+      },
       debrisKind: () => "stone",
       dustMaterial: () => new pc.StandardMaterial(),
       faceCamera: () => {},

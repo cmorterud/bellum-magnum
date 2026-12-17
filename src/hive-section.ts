@@ -55,23 +55,31 @@ export function leadSection(g: Game, s: Squad, mission: Mission | undefined, cen
   const side = g.picture?.sides[s.team];
   const flag = mission ? g.sectors[mission.flag] : undefined;
   const attacking = !!mission && !!flag && (mission.kind === "assault" || mission.kind === "fix") && flag.owner !== s.team;
-  if (!side || !attacking) { drills.delete(s); return; }
+  if (!side || !attacking) {
+    drills.delete(s);
+    return;
+  }
   const old = drills.get(s);
   // Kept while the squad is sent against this flag: a flank changed every
   // plan is no flank.
   if (old && old.flag === mission!.flag) return;
   drills.delete(s);
-  const dx = flag!.x - centre.x, dz = flag!.z - centre.z, d = Math.hypot(dx, dz);
+  const dx = flag!.x - centre.x,
+    dz = flag!.z - centre.z,
+    d = Math.hypot(dx, dz);
   if (d < sectionRules.offset || d > sectionRules.from) return;
   if (believedStrength(side, g.tick, flag!) < sectionRules.flankAt) return;
   // Left and right of the squad's line of approach, kept inside the map.
-  const halfW = g.map.width / 2 - sectionRules.margin, halfD = g.map.depth / 2 - sectionRules.margin;
+  const halfW = g.map.width / 2 - sectionRules.margin,
+    halfD = g.map.depth / 2 - sectionRules.margin;
   const point = (sign: number): Vec => ({
     x: Math.max(-halfW, Math.min(halfW, flag!.x - (dz / d) * sign * sectionRules.offset)),
     z: Math.max(-halfD, Math.min(halfD, flag!.z + (dx / d) * sign * sectionRules.offset)),
   });
-  const left = point(1), right = point(-1);
-  const foeLeft = believedStrength(side, g.tick, left, sectionRules.reach), foeRight = believedStrength(side, g.tick, right, sectionRules.reach);
+  const left = point(1),
+    right = point(-1);
+  const foeLeft = believedStrength(side, g.tick, left, sectionRules.reach),
+    foeRight = believedStrength(side, g.tick, right, sectionRules.reach);
   // The emptier side; on a tie, odd and even squads take different sides.
   const pick = foeLeft < foeRight || (foeLeft === foeRight && s.id % 2 === 0) ? left : right;
   const alive = s.members.filter((id) => g.players[id].hp > 0);
@@ -88,7 +96,10 @@ export function flankPoint(g: Game, p: Soldier, s: Squad | undefined): Vec | nul
   if (!s) return null;
   const drill = drills.get(s);
   if (!drill || drill.flag !== p.objective || !drill.party.has(p.id) || drill.done.has(p.id)) return null;
-  if (Math.hypot(p.x - drill.side.x, p.z - drill.side.z) <= sectionRules.arrive) { drill.done.add(p.id); return null; }
+  if (Math.hypot(p.x - drill.side.x, p.z - drill.side.z) <= sectionRules.arrive) {
+    drill.done.add(p.id);
+    return null;
+  }
   return drill.side;
 }
 // A flanker with no way to the point goes in with the rest.

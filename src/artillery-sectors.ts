@@ -22,13 +22,7 @@ export function artillerySector(map: MapDefinition, target: Vec) {
   const { width, depth } = playArea(map);
   const columns = Math.ceil(width / sectorSize),
     rows = Math.ceil(depth / sectorSize);
-  const col = Math.max(
-    0,
-    Math.min(columns - 1, Math.floor((target.x / width + 0.5) * columns)),
-  );
-  const row = Math.max(
-    0,
-    Math.min(rows - 1, Math.floor((target.z / depth + 0.5) * rows)),
-  );
+  const col = Math.max(0, Math.min(columns - 1, Math.floor((target.x / width + 0.5) * columns)));
+  const row = Math.max(0, Math.min(rows - 1, Math.floor((target.z / depth + 0.5) * rows)));
   return artillerySectors(map)[row * columns + col];
 }

@@ -26,7 +26,10 @@ export function decisionLine(g: Pick<Game, "sectors" | "players">, e: Event): { 
   switch (e.type) {
     case "botPosition": {
       const goal = any.goal as Vec;
-      return { actor: e.actor, text: `post for ${any.objective} at ${goal.x.toFixed(0)},${goal.z.toFixed(0)} (${any.reason}${any.capture ? ", capture" : ""}, cover ${Number(any.cover).toFixed(1)})` };
+      return {
+        actor: e.actor,
+        text: `post for ${any.objective} at ${goal.x.toFixed(0)},${goal.z.toFixed(0)} (${any.reason}${any.capture ? ", capture" : ""}, cover ${Number(any.cover).toFixed(1)})`,
+      };
     }
     case "botAttention":
       return { actor: e.actor, text: `${any.phase} #${any.target}` };
@@ -96,20 +99,30 @@ export function botCard(g: Game, p: Soldier, log: BotDecisionLog) {
   const head = [
     `#${p.id} ${p.team} ${p.weapon} · ${p.mode}`,
     `hp ${Math.round(p.hp)} · suppression ${p.suppression.toFixed(2)}${target ? ` · on #${target.id} at ${Math.hypot(target.x - p.x, target.z - p.z).toFixed(0)} m` : ""}`,
-    plan ? `post ${plan.goal.x.toFixed(0)},${plan.goal.z.toFixed(0)} for ${g.sectors[plan.objective]?.id ?? "?"} · ${Math.hypot(plan.goal.x - p.x, plan.goal.z - p.z).toFixed(0)} m off${plan.capture ? " · capture" : ""}` : "no post",
+    plan
+      ? `post ${plan.goal.x.toFixed(0)},${plan.goal.z.toFixed(0)} for ${g.sectors[plan.objective]?.id ?? "?"} · ${Math.hypot(plan.goal.x - p.x, plan.goal.z - p.z).toFixed(0)} m off${plan.capture ? " · capture" : ""}`
+      : "no post",
     mission ? `squad ${mission.kind} on ${g.sectors[mission.flag]?.id ?? "?"}` : squad === undefined ? "no squad" : "squad: no mission",
   ];
-  const lines = log.of(p.id).slice().reverse().map((d) => `${((g.tick - d.tick) / 30).toFixed(1)}s ago · ${d.text}`);
+  const lines = log
+    .of(p.id)
+    .slice()
+    .reverse()
+    .map((d) => `${((g.tick - d.tick) / 30).toFixed(1)}s ago · ${d.text}`);
   return [...head, ...lines].join("\n");
 }
 
 // The soldier nearest a point on the ground, alive, not the player.
 export function nearestBot(g: Game, at: Vec) {
-  let best: Soldier | undefined, d = Infinity;
+  let best: Soldier | undefined,
+    d = Infinity;
   for (const p of g.players) {
     if (p.hp <= 0 || g.humanPlayerIds.includes(p.id)) continue;
     const e = Math.hypot(p.x - at.x, p.z - at.z);
-    if (e < d) { d = e; best = p; }
+    if (e < d) {
+      d = e;
+      best = p;
+    }
   }
   return best;
 }
@@ -125,7 +138,8 @@ export class BotDebugView {
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
     this.root.id = "bot-debug";
-    this.root.style.cssText = "position:fixed;left:8px;top:120px;z-index:1000;background:rgba(10,12,14,.94);color:#dfe6ea;font:11px/1.35 ui-monospace,monospace;padding:6px;border-radius:4px;pointer-events:none;max-width:320px";
+    this.root.style.cssText =
+      "position:fixed;left:8px;top:120px;z-index:1000;background:rgba(10,12,14,.94);color:#dfe6ea;font:11px/1.35 ui-monospace,monospace;padding:6px;border-radius:4px;pointer-events:none;max-width:320px";
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = botDebugRules.mapSize;
     this.canvas.style.cssText = `width:${botDebugRules.mapSize}px;height:${botDebugRules.mapSize}px;display:block`;
@@ -143,16 +157,28 @@ export class BotDebugView {
     const ctx = this.canvas.getContext("2d");
     if (!ctx) return;
     // Framed on the open flags and the living, with a margin, inside the field.
-    const area = playArea(g.map), size = botDebugRules.mapSize;
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    const take = (v: Vec) => { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); };
+    const area = playArea(g.map),
+      size = botDebugRules.mapSize;
+    let x0 = Infinity,
+      x1 = -Infinity,
+      z0 = Infinity,
+      z1 = -Infinity;
+    const take = (v: Vec) => {
+      x0 = Math.min(x0, v.x);
+      x1 = Math.max(x1, v.x);
+      z0 = Math.min(z0, v.z);
+      z1 = Math.max(z1, v.z);
+    };
     for (const s of g.sectors) take(s);
     for (const p of g.players) if (p.hp > 0) take(p);
     const margin = botDebugRules.margin;
-    x0 = Math.max(-area.width / 2, x0 - margin); x1 = Math.min(area.width / 2, x1 + margin);
-    z0 = Math.max(-area.depth / 2, z0 - margin); z1 = Math.min(area.depth / 2, z1 + margin);
+    x0 = Math.max(-area.width / 2, x0 - margin);
+    x1 = Math.min(area.width / 2, x1 + margin);
+    z0 = Math.max(-area.depth / 2, z0 - margin);
+    z1 = Math.min(area.depth / 2, z1 + margin);
     const scale = size / Math.max(1, x1 - x0, z1 - z0);
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const cx = (x0 + x1) / 2,
+      cz = (z0 + z1) / 2;
     const px = (v: Vec) => [size / 2 + (v.x - cx) * scale, size / 2 + (v.z - cz) * scale] as const;
     ctx.clearRect(0, 0, size, size);
     const missions = { blue: flagMissions(g, "blue"), red: flagMissions(g, "red") };
@@ -180,18 +206,31 @@ export class BotDebugView {
       if (p.villagePlan && p === focused) {
         const [gx, gy] = px(p.villagePlan.goal);
         ctx.strokeStyle = "rgba(255,255,255,.6)";
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(gx, gy); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(gx, gy);
+        ctx.stroke();
       }
       const target = p.target >= 0 ? g.players.find((q) => q.id === p.target) : undefined;
       if (target) {
         const [tx, ty] = px(target);
         ctx.strokeStyle = p.team === "blue" ? "rgba(90,160,255,.35)" : "rgba(255,90,90,.35)";
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
       }
       ctx.fillStyle = colour(g, p.team);
-      ctx.beginPath(); ctx.arc(x, y, p === focused ? 3.5 : 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x, y, p === focused ? 3.5 : 2, 0, Math.PI * 2);
+      ctx.fill();
       const ring = moraleRing[p.mode === "Falling back" ? "broken" : p.mode === "Pinned" ? "pinned" : ""];
-      if (ring) { ctx.strokeStyle = ring; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.stroke(); }
+      if (ring) {
+        ctx.strokeStyle = ring;
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     const text = focused ? botCard(g, focused, this.log) : "no bot";
     if (this.card.textContent !== text) this.card.textContent = text;

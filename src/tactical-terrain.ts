@@ -7,22 +7,35 @@ import { shownTeam } from "./team-colors";
 // Sample real, excavated terrain only when its revision changes. No actor data.
 export function tacticalRelief(map: MapDefinition, size = 256) {
   const area = playArea(map);
-  const width = size, height = Math.round(size * area.depth / area.width);
+  const width = size,
+    height = Math.round((size * area.depth) / area.width);
   const pixels = new Uint8ClampedArray(width * height * 4);
   // Texels are written one channel at a time: a temporary array per texel
   // (tens of thousands per redraw) fed garbage-collection pauses mid-battle.
-  const put = (i: number, r: number, g: number, b: number) => { pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = b; pixels[i + 3] = 255; };
-  for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) {
-    const wx = (x / width - 0.5) * area.width, wz = (z / height - 0.5) * area.depth;
-    const ground = groundHeight(wx, wz, map), hill = hillHeight(wx, wz, map);
-    const i = (z * width + x) * 4;
-    if (map.coast && coastDistance(wx, wz, map) < 0) { put(i, 62, 86, 98); continue; }
-    // Trenches read against the local ground; a hillside (Gallipoli) adds a
-    // gentle wash that lightens with height, so the climb shows too.
-    const h = ground - hill, slope = groundHeight(wx + 0.5, wz - 0.5, map) - ground;
-    const shade = Math.max(-40, Math.min(35, h * 8 + slope * 22)) + (hill ? Math.max(-24, Math.min(24, hill * 0.9 - 18)) : 0);
-    put(i, 108 + shade, 105 + shade, 78 + shade);
-  }
+  const put = (i: number, r: number, g: number, b: number) => {
+    pixels[i] = r;
+    pixels[i + 1] = g;
+    pixels[i + 2] = b;
+    pixels[i + 3] = 255;
+  };
+  for (let z = 0; z < height; z++)
+    for (let x = 0; x < width; x++) {
+      const wx = (x / width - 0.5) * area.width,
+        wz = (z / height - 0.5) * area.depth;
+      const ground = groundHeight(wx, wz, map),
+        hill = hillHeight(wx, wz, map);
+      const i = (z * width + x) * 4;
+      if (map.coast && coastDistance(wx, wz, map) < 0) {
+        put(i, 62, 86, 98);
+        continue;
+      }
+      // Trenches read against the local ground; a hillside (Gallipoli) adds a
+      // gentle wash that lightens with height, so the climb shows too.
+      const h = ground - hill,
+        slope = groundHeight(wx + 0.5, wz - 0.5, map) - ground;
+      const shade = Math.max(-40, Math.min(35, h * 8 + slope * 22)) + (hill ? Math.max(-24, Math.min(24, hill * 0.9 - 18)) : 0);
+      put(i, 108 + shade, 105 + shade, 78 + shade);
+    }
   return { width, height, pixels };
 }
 // Fallen trees and broken cover change the destruction revision but not the
@@ -33,9 +46,9 @@ function cachedRelief(map: MapDefinition, size: number) {
   if (!state) return tacticalRelief(map, size);
   const terrainRevision = state.terrainRevision ?? state.revision;
   let bySize = reliefCache.get(state);
-  if (!bySize) reliefCache.set(state, bySize = new Map());
+  if (!bySize) reliefCache.set(state, (bySize = new Map()));
   let entry = bySize.get(size);
-  if (entry?.terrainRevision !== terrainRevision) bySize.set(size, entry = { terrainRevision, raster: tacticalRelief(map, size) });
+  if (entry?.terrainRevision !== terrainRevision) bySize.set(size, (entry = { terrainRevision, raster: tacticalRelief(map, size) }));
   return entry.raster;
 }
 export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinition, size = map.fort || map.zeppelin ? 720 : 256) {
@@ -43,9 +56,10 @@ export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinitio
   // filled in, the top walk over them in a lighter wash, the gallery as the
   // line along the middle and each stair tower dark.
   if (map.zeppelin) {
-    const z = map.zeppelin, area = playArea(map);
+    const z = map.zeppelin,
+      area = playArea(map);
     canvas.width = size;
-    canvas.height = Math.round(size * area.depth / area.width);
+    canvas.height = Math.round((size * area.depth) / area.width);
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#2c3149";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -56,13 +70,22 @@ export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinitio
     for (let x = z.hull.half; x >= -z.hull.half; x -= 1) ctx.lineTo(x, hullRadius(x));
     ctx.fillStyle = "#8f8b7d";
     ctx.fill();
-    const fill = (rects: FortRect[], color: string) => { ctx.fillStyle = color; for (const r of rects) ctx.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); };
+    const fill = (rects: FortRect[], color: string) => {
+      ctx.fillStyle = color;
+      for (const r of rects) ctx.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
+    };
     fill(z.plan.keel, "#d8c79f");
     ctx.globalAlpha = 0.35;
     fill(z.plan.top, "#f4ead0");
     ctx.globalAlpha = 1;
-    fill(z.plan.gallery.map((r) => ({ ...r, z0: -0.35, z1: 0.35 })), "#f6eccb");
-    fill(z.towers.map((t) => t.interior), "#5e5b52");
+    fill(
+      z.plan.gallery.map((r) => ({ ...r, z0: -0.35, z1: 0.35 })),
+      "#f6eccb",
+    );
+    fill(
+      z.towers.map((t) => t.interior),
+      "#5e5b52",
+    );
     fill(z.bombDoors, "#2c3149");
     ctx.fillStyle = "#f0dfb4";
     ctx.font = "1.7px sans-serif";
@@ -74,7 +97,7 @@ export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinitio
   }
   if (map.fort) {
     canvas.width = size;
-    canvas.height = Math.round(canvas.width * playArea(map).depth / playArea(map).width);
+    canvas.height = Math.round((canvas.width * playArea(map).depth) / playArea(map).width);
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#222d2b";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -95,15 +118,24 @@ export function drawTacticalTerrain(canvas: HTMLCanvasElement, map: MapDefinitio
     return;
   }
   const raster = cachedRelief(map, size);
-  canvas.width = raster.width; canvas.height = raster.height;
+  canvas.width = raster.width;
+  canvas.height = raster.height;
   const ctx = canvas.getContext("2d")!;
   ctx.putImageData(new ImageData(raster.pixels, raster.width, raster.height), 0, 0);
-  const sx = canvas.width / playArea(map).width, sz = canvas.height / playArea(map).depth;
+  const sx = canvas.width / playArea(map).width,
+    sz = canvas.height / playArea(map).depth;
   for (const b of map.boxes) {
     ctx.fillStyle = ["building", "container", "masonry", "concrete", "bunker"].includes(b.kind)
-      ? "#3c4142" : b.kind === "tree" || b.kind === "brush" ? "#52614a" : "#85765c";
-    ctx.fillRect((b.x - b.w / 2 + playArea(map).width / 2) * sx,
-      (b.z - b.d / 2 + playArea(map).depth / 2) * sz, Math.max(1, b.w * sx), Math.max(1, b.d * sz));
+      ? "#3c4142"
+      : b.kind === "tree" || b.kind === "brush"
+        ? "#52614a"
+        : "#85765c";
+    ctx.fillRect(
+      (b.x - b.w / 2 + playArea(map).width / 2) * sx,
+      (b.z - b.d / 2 + playArea(map).depth / 2) * sz,
+      Math.max(1, b.w * sx),
+      Math.max(1, b.d * sz),
+    );
   }
 }
 
@@ -115,7 +147,9 @@ export function createTacticalRoutes(map: MapDefinition, viewer: Team = "blue") 
   svg.setAttribute("viewBox", `0 0 ${playArea(map).width} ${playArea(map).depth}`);
   svg.setAttribute("preserveAspectRatio", "none");
   for (const street of map.streets ?? []) {
-    const d=street.points.map((p,i)=>(i ? "L" : "M")+(p.x+playArea(map).width/2)+","+(p.z+playArea(map).depth/2)).join(" ");
+    const d = street.points
+      .map((p, i) => (i ? "L" : "M") + (p.x + playArea(map).width / 2) + "," + (p.z + playArea(map).depth / 2))
+      .join(" ");
     const road = document.createElementNS(svg.namespaceURI, "path");
     road.setAttribute("d", d);
     road.setAttribute("stroke", "#b1a587");
@@ -126,35 +160,18 @@ export function createTacticalRoutes(map: MapDefinition, viewer: Team = "blue") 
   for (const line of map.terrain?.trenchLines ?? [])
     for (const s of line.sections) {
       const path = document.createElementNS(svg.namespaceURI, "path");
-      path.setAttribute(
-        "d",
-        `M${s.x + playArea(map).width / 2},${s.z - s.length / 2 + playArea(map).depth / 2} v${s.length}`,
-      );
-      path.setAttribute(
-        "stroke",
-        ink(line.team),
-      );
+      path.setAttribute("d", `M${s.x + playArea(map).width / 2},${s.z - s.length / 2 + playArea(map).depth / 2} v${s.length}`);
+      path.setAttribute("stroke", ink(line.team));
       path.setAttribute("stroke-width", "2");
       svg.append(path);
     }
-  for (const route of [
-    ...(map.terrain?.communicationRoutes ?? []),
-    ...(map.terrain?.branchRoutes ?? []),
-  ]) {
+  for (const route of [...(map.terrain?.communicationRoutes ?? []), ...(map.terrain?.branchRoutes ?? [])]) {
     const path = document.createElementNS(svg.namespaceURI, "path");
     path.setAttribute(
       "d",
-      route.points
-        .map(
-          (p, i) =>
-            `${i ? "L" : "M"}${p.x + playArea(map).width / 2},${p.z + playArea(map).depth / 2}`,
-        )
-        .join(" "),
+      route.points.map((p, i) => `${i ? "L" : "M"}${p.x + playArea(map).width / 2},${p.z + playArea(map).depth / 2}`).join(" "),
     );
-    path.setAttribute(
-      "stroke",
-      ink(route.team),
-    );
+    path.setAttribute("stroke", ink(route.team));
     path.setAttribute("stroke-width", "1.5");
     path.setAttribute("fill", "none");
     svg.append(path);

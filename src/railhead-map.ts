@@ -29,7 +29,10 @@ export const railheadRules = {
   sidings: [-7, 7] as const,
   wallHeight: 4.2,
 };
-const width = 48, depth = 48, ground = railheadRules.ground, half = railheadRules.yard / 2;
+const width = 48,
+  depth = 48,
+  ground = railheadRules.ground,
+  half = railheadRules.yard / 2;
 
 // Spawns stand behind each side's ration store, at its home end.
 const spawn = { blue: { x: -18.6, z: -5 }, red: { x: 18.6, z: 5 } };
@@ -39,7 +42,18 @@ const sectors: MapDefinition["sectors"] = [
   { id: "C", name: "Goods platform", x: 15, z: -12, home: "red" },
 ];
 
-type Piece = { id: string; x: number; z: number; w: number; d: number; h: number; kind: Box["kind"]; farmProp?: Box["farmProp"]; baseY?: number; maxHp?: number };
+type Piece = {
+  id: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  kind: Box["kind"];
+  farmProp?: Box["farmProp"];
+  baseY?: number;
+  maxHp?: number;
+};
 // Wagons on the west siding, south to north: [kind, centre z, length, height].
 // The east siding carries the same rake turned half round.
 export const railheadWagons = [
@@ -53,9 +67,17 @@ export const wagonWidth = 2.5;
 const westHalf: Piece[] = [
   // The ration store screens the spawn from the far siding's gaps.
   { id: "store", x: -13.5, z: -5, w: 3.2, d: 6.5, h: 3.2, kind: "container" },
-  ...railheadWagons.map((wagon, i): Piece => ({
-    id: `wagon-${i}`, x: railheadRules.sidings[0], z: wagon.z, w: wagonWidth, d: wagon.length, h: wagon.height, kind: "container",
-  })),
+  ...railheadWagons.map(
+    (wagon, i): Piece => ({
+      id: `wagon-${i}`,
+      x: railheadRules.sidings[0],
+      z: wagon.z,
+      w: wagonWidth,
+      d: wagon.length,
+      h: wagon.height,
+      kind: "container",
+    }),
+  ),
   // The flat wagon's load: two crates lashed on the deck.
   { id: "deck-crate-0", x: -7, z: 11.4, w: 1.5, d: 1.5, h: 1.2, kind: "wood", farmProp: "crate", baseY: ground + 1.1 },
   { id: "deck-crate-1", x: -7, z: 13.7, w: 1.4, d: 1.3, h: 0.95, kind: "wood", farmProp: "crate", baseY: ground + 1.1 },
@@ -100,7 +122,8 @@ const railhead = onceWork(function* () {
   const boxes: Box[] = pieces.map(({ id, baseY, ...p }) => ({ id: "railhead-" + id, ...p, baseY: baseY ?? ground }));
   // The yard walls: a brick goods shed along the north, timber fences
   // elsewhere. Solid and too tall to climb.
-  const wall = railheadRules.wallHeight, t = 1;
+  const wall = railheadRules.wallHeight,
+    t = 1;
   boxes.push(
     { id: "railhead-wall-north", x: 0, z: -(half + t / 2), w: railheadRules.yard + 2 * t, d: t, h: wall, kind: "building", baseY: ground },
     { id: "railhead-wall-south", x: 0, z: half + t / 2, w: railheadRules.yard + 2 * t, d: t, h: wall, kind: "building", baseY: ground },
@@ -108,27 +131,51 @@ const railhead = onceWork(function* () {
     { id: "railhead-wall-east", x: half + t / 2, z: 0, w: t, d: railheadRules.yard, h: wall, kind: "building", baseY: ground },
   );
   const map: MapDefinition = {
-    id: "railhead", name: "Railhead", width, depth, navSpacing: 1.5,
-    defaultTeamSize: 6, maxTeamSize: 16,
+    id: "railhead",
+    name: "Railhead",
+    width,
+    depth,
+    navSpacing: 1.5,
+    defaultTeamSize: 6,
+    maxTeamSize: 16,
     // Bot battles here lose about five soldiers per man in two minutes (the
     // open fronts one to three), so the final phase's pool is four a man.
     reinforcementsPerSoldier: 4,
     scoring: "domination",
     // A walled yard behind the lines: no fire missions, gas, mortars or flame
     // in a fight this close; grenades and rifles do the work.
-    artillery: false, gas: false, flamethrower: false,
+    artillery: false,
+    gas: false,
+    flamethrower: false,
     playArea: { width: railheadRules.yard, depth: railheadRules.yard },
-    spawn, sectors, ctfLayout,
+    spawn,
+    sectors,
+    ctfLayout,
     // Fine waypoints through every wagon gap and round each stack.
     navigationPoints: [],
     boxes,
-    terrain: { columns: width, rows: depth, cellSize: 1, heights, bankHeight: ground, rectangles: [], ramps: [],
-      trenchLines: [], communicationRoutes: [], lining: [], craters: [], shellScars: [] },
+    terrain: {
+      columns: width,
+      rows: depth,
+      cellSize: 1,
+      heights,
+      bankHeight: ground,
+      rectangles: [],
+      ramps: [],
+      trenchLines: [],
+      communicationRoutes: [],
+      lining: [],
+      craters: [],
+      shellScars: [],
+    },
   };
-  for (let x = -half + 1; x <= half - 1; x += 1) for (let z = -half + 1; z <= half - 1; z += 1) {
-    const clear = boxes.every((b) => (b.baseY ?? 0) > ground + 0.5 || Math.abs(x - b.x) > b.w / 2 + 0.55 || Math.abs(z - b.z) > b.d / 2 + 0.55);
-    if (clear) map.navigationPoints!.push({ x, z });
-  }
+  for (let x = -half + 1; x <= half - 1; x += 1)
+    for (let z = -half + 1; z <= half - 1; z += 1) {
+      const clear = boxes.every(
+        (b) => (b.baseY ?? 0) > ground + 0.5 || Math.abs(x - b.x) > b.w / 2 + 0.55 || Math.abs(z - b.z) > b.d / 2 + 0.55,
+      );
+      if (clear) map.navigationPoints!.push({ x, z });
+    }
   yield "map";
   const terrain = map.terrain!;
   terrain.banks = buildTrenchBanks(map);
@@ -142,7 +189,14 @@ export const railheadMap: MapDefinition = lazyMap({ id: "railhead", name: "Railh
 
 /** The yard's dressing reads these: wagons and where each stands. */
 export function railheadWagonPlacements(): (Vec & { type: "van" | "open" | "flat"; length: number; height: number; turned: boolean })[] {
-  return railheadRules.sidings.flatMap((x, side) => railheadWagons.map((w) => ({
-    type: w.type, length: w.length, height: w.height, x, z: side ? -w.z : w.z, turned: side === 1,
-  })));
+  return railheadRules.sidings.flatMap((x, side) =>
+    railheadWagons.map((w) => ({
+      type: w.type,
+      length: w.length,
+      height: w.height,
+      x,
+      z: side ? -w.z : w.z,
+      turned: side === 1,
+    })),
+  );
 }

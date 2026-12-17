@@ -11,46 +11,83 @@ export class FxQuads {
   private right = [1, 0, 0];
   private up = [0, 1, 0];
   private eye = [0, 0, 0];
-  constructor(readonly capacity: number, readonly columns = 4, readonly rows = 4) {
+  constructor(
+    readonly capacity: number,
+    readonly columns = 4,
+    readonly rows = 4,
+  ) {
     if (!Number.isInteger(capacity) || capacity < 1 || capacity * 4 > 65535) throw Error("Invalid effect capacity");
     this.positions = new Float32Array(capacity * 12);
     this.colors = new Uint8Array(capacity * 16);
     this.uvs = new Float32Array(capacity * 8);
     this.indices = new Uint16Array(capacity * 6);
-    for (let q = 0; q < capacity; q++)
-      this.indices.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
+    for (let q = 0; q < capacity; q++) this.indices.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
   }
   // Start a frame with the camera's world position and right and up vectors.
   begin(eye: ArrayLike<number>, right: ArrayLike<number>, up: ArrayLike<number>) {
     this.count = 0;
-    for (let i = 0; i < 3; i++) { this.eye[i] = eye[i]; this.right[i] = right[i]; this.up[i] = up[i]; }
+    for (let i = 0; i < 3; i++) {
+      this.eye[i] = eye[i];
+      this.right[i] = right[i];
+      this.up[i] = up[i];
+    }
   }
   // Every quad is written in place: thousands a frame, so no arrays are made
   // per quad (they fed long garbage-collection pauses).
   private corner(i: number, x: number, y: number, z: number) {
-    const p = this.positions, o = (this.count * 4 + i) * 3;
-    p[o] = x; p[o + 1] = y; p[o + 2] = z;
+    const p = this.positions,
+      o = (this.count * 4 + i) * 3;
+    p[o] = x;
+    p[o + 1] = y;
+    p[o + 2] = z;
   }
   private quad(frame: number, r: number, g: number, b: number, a: number) {
     const q = this.count++;
-    const column = frame % this.columns, row = Math.floor(frame / this.columns) % this.rows;
-    const u0 = column / this.columns, u1 = (column + 1) / this.columns;
+    const column = frame % this.columns,
+      row = Math.floor(frame / this.columns) % this.rows;
+    const u0 = column / this.columns,
+      u1 = (column + 1) / this.columns;
     // Atlas rows count down from the top of the canvas, which uploads at
     // v = 0; a quad's lower edge (v0) takes the lower edge of its cell.
-    const v0 = (row + 1) / this.rows, v1 = row / this.rows;
-    const t = this.uvs, o = q * 8;
-    t[o] = u0; t[o + 1] = v0; t[o + 2] = u1; t[o + 3] = v0; t[o + 4] = u1; t[o + 5] = v1; t[o + 6] = u0; t[o + 7] = v1;
-    const c = this.colors, k = q * 16;
-    const R = byte(r), G = byte(g), B = byte(b), A = byte(a);
-    for (let i = 0; i < 4; i++) { c[k + i * 4] = R; c[k + i * 4 + 1] = G; c[k + i * 4 + 2] = B; c[k + i * 4 + 3] = A; }
+    const v0 = (row + 1) / this.rows,
+      v1 = row / this.rows;
+    const t = this.uvs,
+      o = q * 8;
+    t[o] = u0;
+    t[o + 1] = v0;
+    t[o + 2] = u1;
+    t[o + 3] = v0;
+    t[o + 4] = u1;
+    t[o + 5] = v1;
+    t[o + 6] = u0;
+    t[o + 7] = v1;
+    const c = this.colors,
+      k = q * 16;
+    const R = byte(r),
+      G = byte(g),
+      B = byte(b),
+      A = byte(a);
+    for (let i = 0; i < 4; i++) {
+      c[k + i * 4] = R;
+      c[k + i * 4 + 1] = G;
+      c[k + i * 4 + 2] = B;
+      c[k + i * 4 + 3] = A;
+    }
   }
   // A camera-facing quad of width w and height h, rolled about the view by
   // `roll` radians.
   sprite(x: number, y: number, z: number, w: number, h: number, roll: number, frame: number, r = 1, g = 1, b = 1, a = 1) {
     if (this.count >= this.capacity || a <= 0.002 || w <= 0 || h <= 0) return false;
-    const c = Math.cos(roll), s = Math.sin(roll), R = this.right, U = this.up;
-    const ax0 = (R[0] * c + U[0] * s) * w / 2, ax1 = (R[1] * c + U[1] * s) * w / 2, ax2 = (R[2] * c + U[2] * s) * w / 2;
-    const ay0 = (U[0] * c - R[0] * s) * h / 2, ay1 = (U[1] * c - R[1] * s) * h / 2, ay2 = (U[2] * c - R[2] * s) * h / 2;
+    const c = Math.cos(roll),
+      s = Math.sin(roll),
+      R = this.right,
+      U = this.up;
+    const ax0 = ((R[0] * c + U[0] * s) * w) / 2,
+      ax1 = ((R[1] * c + U[1] * s) * w) / 2,
+      ax2 = ((R[2] * c + U[2] * s) * w) / 2;
+    const ay0 = ((U[0] * c - R[0] * s) * h) / 2,
+      ay1 = ((U[1] * c - R[1] * s) * h) / 2,
+      ay2 = ((U[2] * c - R[2] * s) * h) / 2;
     this.corner(0, x - ax0 - ay0, y - ax1 - ay1, z - ax2 - ay2);
     this.corner(1, x + ax0 - ay0, y + ax1 - ay1, z + ax2 - ay2);
     this.corner(2, x + ax0 + ay0, y + ax1 + ay1, z + ax2 + ay2);
@@ -61,18 +98,47 @@ export class FxQuads {
   // A quad that runs `length` from a point along a direction, turned about
   // that direction to face the camera: a flame jet, a tracer or a casing seen
   // side-on. Its atlas cell's u runs along the direction.
-  axial(x: number, y: number, z: number, dx: number, dy: number, dz: number, length: number, width: number, frame: number, r = 1, g = 1, b = 1, a = 1) {
+  axial(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    length: number,
+    width: number,
+    frame: number,
+    r = 1,
+    g = 1,
+    b = 1,
+    a = 1,
+  ) {
     if (this.count >= this.capacity || a <= 0.002 || length <= 0 || width <= 0) return false;
     const n = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-    dx /= n; dy /= n; dz /= n;
-    const vx = x - this.eye[0], vy = y - this.eye[1], vz = z - this.eye[2];
+    dx /= n;
+    dy /= n;
+    dz /= n;
+    const vx = x - this.eye[0],
+      vy = y - this.eye[1],
+      vz = z - this.eye[2];
     // Across the jet and across the view: the quad's width direction.
-    let sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx;
+    let sx = dy * vz - dz * vy,
+      sy = dz * vx - dx * vz,
+      sz = dx * vy - dy * vx;
     let m = Math.sqrt(sx * sx + sy * sy + sz * sz);
-    if (m < 1e-6) { sx = this.up[0]; sy = this.up[1]; sz = this.up[2]; m = 1; }
+    if (m < 1e-6) {
+      sx = this.up[0];
+      sy = this.up[1];
+      sz = this.up[2];
+      m = 1;
+    }
     const hw = width / 2 / m;
-    sx *= hw; sy *= hw; sz *= hw;
-    const ex = x + dx * length, ey = y + dy * length, ez = z + dz * length;
+    sx *= hw;
+    sy *= hw;
+    sz *= hw;
+    const ex = x + dx * length,
+      ey = y + dy * length,
+      ez = z + dz * length;
     this.corner(0, x - sx, y - sy, z - sz);
     this.corner(1, ex - sx, ey - sy, ez - sz);
     this.corner(2, ex + sx, ey + sy, ez + sz);
@@ -81,7 +147,22 @@ export class FxQuads {
     return true;
   }
   // A quad fixed in the world: centre and two half-axes (a decal on a wall).
-  oriented(x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, frame: number, r = 1, g = 1, b = 1, a = 1) {
+  oriented(
+    x: number,
+    y: number,
+    z: number,
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    frame: number,
+    r = 1,
+    g = 1,
+    b = 1,
+    a = 1,
+  ) {
     if (this.count >= this.capacity || a <= 0.002) return false;
     this.corner(0, x - ax - bx, y - ay - by, z - az - bz);
     this.corner(1, x + ax - bx, y + ay - by, z + az - bz);

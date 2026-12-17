@@ -22,30 +22,10 @@ export function buildLandmarks(map: MapDefinition): {
   // Keep complete soldier-width clearance around every existing low trench lane.
   const place = (b: Box, low = false): Box | undefined => {
     const ys: number[] = [];
-    for (
-      let x = b.x - b.w / 2 - 0.7;
-      x <= b.x + b.w / 2 + 0.7 + 0.001;
-      x += 0.4
-    )
-      for (
-        let z = b.z - b.d / 2 - 0.7;
-        z <= b.z + b.d / 2 + 0.7 + 0.001;
-        z += 0.4
-      )
-        ys.push(groundHeight(x, z, map));
-    if (
-      (!low && Math.min(...ys) < 1.9) ||
-      Math.max(...ys) - Math.min(...ys) > (low ? 0.9 : 0.55)
-    )
-      return;
-    if (
-      map.boxes.some(
-        (q) =>
-          Math.abs(q.x - b.x) < (q.w + b.w) / 2 + 0.4 &&
-          Math.abs(q.z - b.z) < (q.d + b.d) / 2 + 0.4,
-      )
-    )
-      return;
+    for (let x = b.x - b.w / 2 - 0.7; x <= b.x + b.w / 2 + 0.7 + 0.001; x += 0.4)
+      for (let z = b.z - b.d / 2 - 0.7; z <= b.z + b.d / 2 + 0.7 + 0.001; z += 0.4) ys.push(groundHeight(x, z, map));
+    if ((!low && Math.min(...ys) < 1.9) || Math.max(...ys) - Math.min(...ys) > (low ? 0.9 : 0.55)) return;
+    if (map.boxes.some((q) => Math.abs(q.x - b.x) < (q.w + b.w) / 2 + 0.4 && Math.abs(q.z - b.z) < (q.d + b.d) / 2 + 0.4)) return;
     const bottom = Math.min(...ys) - 0.04;
     return {
       ...b,
@@ -55,15 +35,7 @@ export function buildLandmarks(map: MapDefinition): {
   };
   const house = (c: Vec) => {
     const boxes: Box[] = [];
-    const wall = (
-      id: string,
-      x: number,
-      z: number,
-      w: number,
-      d: number,
-      h: number,
-      kind: Box["kind"] = "masonry",
-    ) => {
+    const wall = (id: string, x: number, z: number, w: number, d: number, h: number, kind: Box["kind"] = "masonry") => {
       const p = place({
         id: `landmark-A-${id}`,
         landmark: "A",
@@ -79,14 +51,7 @@ export function buildLandmarks(map: MapDefinition): {
     for (const z of [-3.5, 3.5])
       for (const x of [-3, -1, 1, 3]) {
         if ((z < 0 && x === 1) || (z > 0 && x === -1)) continue; // two broad ruined doorways
-        wall(
-          `wall-${x}-${z}`,
-          x,
-          z,
-          1.8,
-          0.48,
-          x === -3 ? 1.8 : x === 3 ? .9 : 1.25,
-        );
+        wall(`wall-${x}-${z}`, x, z, 1.8, 0.48, x === -3 ? 1.8 : x === 3 ? 0.9 : 1.25);
       }
     for (const x of [-4, 4])
       for (const z of [-2.4, 0, 2.4]) {
@@ -94,8 +59,7 @@ export function buildLandmarks(map: MapDefinition): {
         wall(`end-${x}-${z}`, x, z, 0.48, 1.8, z === 0 ? 2.1 : 1.1);
       }
     wall("chimney", -2.7, 2.3, 1.1, 1.1, 4.8);
-    for (const x of [-3.4, 3.4])
-      wall(`timber-${x}`, x, 1, 0.22, 0.25, 2.9, "wood");
+    for (const x of [-3.4, 3.4]) wall(`timber-${x}`, x, 1, 0.22, 0.25, 2.9, "wood");
     return boxes;
   };
   const choices = [
@@ -104,9 +68,7 @@ export function buildLandmarks(map: MapDefinition): {
     { x: -33, z: -49 },
     { x: -32, z: -39 },
   ].map(widened);
-  const selected = choices
-    .map((c) => ({ c, parts: house(c) }))
-    .sort((a, b) => b.parts.length - a.parts.length)[0];
+  const selected = choices.map((c) => ({ c, parts: house(c) })).sort((a, b) => b.parts.length - a.parts.length)[0];
   landmarks.push({
     id: "A",
     // A British name for a ruin behind the British line (the Hanebeek itself
@@ -117,9 +79,7 @@ export function buildLandmarks(map: MapDefinition): {
     ...selected.c,
   });
   parts.push(...selected.parts);
-  const houseSupports = selected.parts.filter((b) =>
-    ["landmark-A-end--4-0", "landmark-A-timber--3.4"].includes(b.id!),
-  );
+  const houseSupports = selected.parts.filter((b) => ["landmark-A-end--4-0", "landmark-A-timber--3.4"].includes(b.id!));
   if (houseSupports.length === 2)
     parts.push({
       id: "landmark-A-roof",
@@ -135,8 +95,8 @@ export function buildLandmarks(map: MapDefinition): {
     });
 
   // Copse and gun pit stand just out past each side's wire, in front of the
-// flag they name: shifted with the lines rather than stretched into the
-// middle of no man's land (src/ypres-layout.ts).
+  // flag they name: shifted with the lines rather than stretched into the
+  // middle of no man's land (src/ypres-layout.ts).
   // The old copse out past the British wire stays as cover in no man's land.
   const wood = { x: -13 - (gap * 3) / 4, z: 46 };
   for (const [i, [dx, dz]] of [
@@ -148,30 +108,36 @@ export function buildLandmarks(map: MapDefinition): {
     [4, 4],
     [-4, 4],
   ].entries()) {
-    const tree = place({
-      id: `tree-landmark-B-${i}`,
-      landmark: "B",
-      kind: "tree",
-      x: wood.x + dx,
-      z: wood.z + dz,
-      w: 0.75,
-      d: 0.75,
-      h: 3.2 + (i % 3) * 1.7,
-      treeStyle: i % 2 ? "bare" : "snapped",
-    }, true);
+    const tree = place(
+      {
+        id: `tree-landmark-B-${i}`,
+        landmark: "B",
+        kind: "tree",
+        x: wood.x + dx,
+        z: wood.z + dz,
+        w: 0.75,
+        d: 0.75,
+        h: 3.2 + (i % 3) * 1.7,
+        treeStyle: i % 2 ? "bare" : "snapped",
+      },
+      true,
+    );
     if (tree) parts.push(tree);
   }
   for (const [i, dx] of [-2, 2].entries()) {
-    const log = place({
-      id: `landmark-B-log-${i}`,
-      landmark: "B",
-      kind: "log",
-      x: wood.x + dx,
-      z: wood.z + 1,
-      w: 2.7,
-      d: 0.6,
-      h: 0.6,
-    }, true);
+    const log = place(
+      {
+        id: `landmark-B-log-${i}`,
+        landmark: "B",
+        kind: "log",
+        x: wood.x + dx,
+        z: wood.z + 1,
+        w: 2.7,
+        d: 0.6,
+        h: 0.6,
+      },
+      true,
+    );
     if (log) parts.push(log);
   }
 
@@ -180,15 +146,39 @@ export function buildLandmarks(map: MapDefinition): {
   // name used to belong to the copse out in no man's land).
   const flagB = map.sectors.find((s) => s.id === "B");
   if (flagB) {
-    const stumps = [[-9, 4], [-11, -2], [-8, 9], [-13, 6], [-7, -6], [-12, 11], [-15, 1], [-10, -9], [-6, 12], [-14, -5], [-16, 8], [-5, 7], [-17, -2], [-7, 15]] as const;
+    const stumps = [
+      [-9, 4],
+      [-11, -2],
+      [-8, 9],
+      [-13, 6],
+      [-7, -6],
+      [-12, 11],
+      [-15, 1],
+      [-10, -9],
+      [-6, 12],
+      [-14, -5],
+      [-16, 8],
+      [-5, 7],
+      [-17, -2],
+      [-7, 15],
+    ] as const;
     let planted = 0;
     for (const [i, [dx, dz]] of stumps.entries()) {
       const tree = place({
-        id: `tree-landmark-B-wood-${i}`, landmark: "B", kind: "tree",
-        x: flagB.x + dx, z: flagB.z + dz, w: 0.8, d: 0.8, h: 4.2 + (i % 3) * 1.9,
+        id: `tree-landmark-B-wood-${i}`,
+        landmark: "B",
+        kind: "tree",
+        x: flagB.x + dx,
+        z: flagB.z + dz,
+        w: 0.8,
+        d: 0.8,
+        h: 4.2 + (i % 3) * 1.9,
         treeStyle: i % 3 === 1 ? "bare" : "snapped",
       });
-      if (tree) { parts.push(tree); planted++; }
+      if (tree) {
+        parts.push(tree);
+        planted++;
+      }
     }
     landmarks.push({ id: "B", name: "Stump Wood", kind: "woodland", radius: 7, x: flagB.x - 10, z: flagB.z + 2 });
     void planted;
@@ -312,14 +302,10 @@ export function buildLandmarks(map: MapDefinition): {
   return { landmarks, parts };
 }
 export const isStructure = (b: Box) =>
-  ["masonry", "concrete", "gun"].includes(b.kind) ||
-  (b.kind === "wood" && !!b.landmark && !b.farmProp);
+  ["masonry", "concrete", "gun"].includes(b.kind) || (b.kind === "wood" && !!b.landmark && !b.farmProp);
 // Persistent, low collision pieces. No recursive rubble generation or tall
 // invisible walls; loose visual fragments are handled separately by the renderer.
-export function collapsedStructureParts(
-  map: MapDefinition,
-  object: Destructible,
-): Box[] {
+export function collapsedStructureParts(map: MapDefinition, object: Destructible): Box[] {
   const b = object.original,
     alongX = b.w >= b.d;
   const result: Box[] = [];
@@ -359,13 +345,15 @@ type Pillbox = (flag: string, id: string, sites: Vec[]) => Vec | null;
 // stands on the bank within 0.6 m of level.
 export function kitSite(map: MapDefinition, plan: KitPlan, turns: 0 | 1 | 2 | 3, candidates: Vec[], others: Box[]) {
   const odd = turns % 2 === 1;
-  const w = (odd ? plan.bays.z : plan.bays.x) * kitBay, d = (odd ? plan.bays.x : plan.bays.z) * kitBay;
+  const w = (odd ? plan.bays.z : plan.bays.x) * kitBay,
+    d = (odd ? plan.bays.x : plan.bays.z) * kitBay;
   for (const c of candidates) {
     const ys: number[] = [];
     for (let x = c.x - w / 2 - 1; x <= c.x + w / 2 + 1.001; x += 0.5)
       for (let z = c.z - d / 2 - 1; z <= c.z + d / 2 + 1.001; z += 0.5) ys.push(groundHeight(x, z, map));
     if (Math.min(...ys) < (map.terrain?.bankHeight ?? 0) - 0.3 || Math.max(...ys) - Math.min(...ys) > 0.6) continue;
-    if ([...map.boxes, ...others].some((q) => Math.abs(q.x - c.x) < (q.w + w) / 2 + 0.6 && Math.abs(q.z - c.z) < (q.d + d) / 2 + 0.6)) continue;
+    if ([...map.boxes, ...others].some((q) => Math.abs(q.x - c.x) < (q.w + w) / 2 + 0.6 && Math.abs(q.z - c.z) < (q.d + d) / 2 + 0.6))
+      continue;
     return { ...c, w, d, baseY: Math.max(...ys) };
   }
   return null;
@@ -374,8 +362,8 @@ export function kitSite(map: MapDefinition, plan: KitPlan, turns: 0 | 1 | 2 | 3,
 const near = (c: Vec, reach: number, step = 1) => {
   const out: Vec[] = [{ ...c }];
   for (let r = step; r <= reach; r += step)
-    for (let dx = -r; dx <= r; dx += step) for (let dz = -r; dz <= r; dz += step)
-      if (Math.max(Math.abs(dx), Math.abs(dz)) === r) out.push({ x: c.x + dx, z: c.z + dz });
+    for (let dx = -r; dx <= r; dx += step)
+      for (let dz = -r; dz <= r; dz += step) if (Math.max(Math.abs(dx), Math.abs(dz)) === r) out.push({ x: c.x + dx, z: c.z + dz });
   return out;
 };
 
@@ -392,11 +380,30 @@ const near = (c: Vec, reach: number, step = 1) => {
 // the summer of 1917; the map puts them on the German support line.
 export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, pillbox: Pillbox): Landmark[] {
   const landmarks: Landmark[] = [];
-  const kitHouse = (flag: string, id: string, name: string, plan: KitPlan, turns: 0 | 1 | 2 | 3, at: Vec, style: string, seed: number, clear: Vec[]) => {
+  const kitHouse = (
+    flag: string,
+    id: string,
+    name: string,
+    plan: KitPlan,
+    turns: 0 | 1 | 2 | 3,
+    at: Vec,
+    style: string,
+    seed: number,
+    clear: Vec[],
+  ) => {
     const site = kitSite(map, plan, turns, near(at, 6), parts);
     if (!site) return null;
     const built = buildKitHouse(map, plan, { id, name, x: site.x, z: site.z, baseY: site.baseY, turns, style, flag, variant: seed });
-    ruinKitHouse(map, built, { keepLevels: 1, open: 0.2, sill: 0.35, topless: 0.35, rubble: 3, partitions: 0.5, seed, clear: clear.map((c) => ({ ...c, r: 3.2 })) });
+    ruinKitHouse(map, built, {
+      keepLevels: 1,
+      open: 0.2,
+      sill: 0.35,
+      topless: 0.35,
+      rubble: 3,
+      partitions: 0.5,
+      seed,
+      clear: clear.map((c) => ({ ...c, r: 3.2 })),
+    });
     for (const part of built.parts) part.landmark = flag;
     // The ruin's rubble belongs to the landmark as well.
     for (const b of map.boxes) if (!b.landmark && b.id?.startsWith(`kit-${id}-`)) b.landmark = flag;
@@ -415,15 +422,23 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   // F: Borry Farm. The cluster's centre is the flag; each pillbox takes the
   // best site near its own spot.
   const borry = { x: 84, z: 46 };
-  const offsets = [[-4.5, -4.5], [4.5, -2.5], [-0.5, 5.5]] as const;
-  let bestCentre: Vec | null = null, bestCount = -1;
+  const offsets = [
+    [-4.5, -4.5],
+    [4.5, -2.5],
+    [-0.5, 5.5],
+  ] as const;
+  let bestCentre: Vec | null = null,
+    bestCount = -1;
   for (const c of near(borry, 4)) {
     const count = offsets.reduce((n, [dx, dz]) => {
       const probe = { x: c.x + dx, z: c.z + dz };
       const ok = place({ id: "probe", kind: "concrete", ...probe, w: 6.4, d: 4.8, h: 2.7 });
       return n + (ok ? 1 : 0);
     }, 0);
-    if (count > bestCount) { bestCount = count; bestCentre = c; }
+    if (count > bestCount) {
+      bestCount = count;
+      bestCentre = c;
+    }
     if (count === offsets.length) break;
   }
   if (bestCentre) {
@@ -431,8 +446,12 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
     offsets.forEach(([dx, dz], i) => pillbox("F", `F${i}`, near({ x: c.x + dx, z: c.z + dz }, 1)));
     // The farmyard's brick walls, broken to stumps with wide gaps.
     for (const [i, [dx, dz, w, d, h]] of [
-      [-9, -2, 0.45, 5, 1.1], [-9, 6, 0.45, 3, 0.7], [-3, -10, 4, 0.45, 1.3], [5, -9.5, 3, 0.45, 0.8],
-      [9.5, 2, 0.45, 4, 1.2], [3, 10, 5, 0.45, 0.9],
+      [-9, -2, 0.45, 5, 1.1],
+      [-9, 6, 0.45, 3, 0.7],
+      [-3, -10, 4, 0.45, 1.3],
+      [5, -9.5, 3, 0.45, 0.8],
+      [9.5, 2, 0.45, 4, 1.2],
+      [3, 10, 5, 0.45, 0.9],
     ].entries()) {
       const wall = place({ id: `landmark-F-wall-${i}`, landmark: "F", kind: "masonry", x: c.x + dx, z: c.z + dz, w, d, h });
       if (wall) parts.push(wall);
@@ -447,26 +466,41 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   // British line, the roofless nave running east behind it.
   const tower = { x: 102, z: -13 };
   for (const [i, [dx, dz, w, d, h]] of [
-    [-1.3, -1.3, 1.3, 1.3, 12], [1.3, -1.3, 1.3, 1.3, 9.6], [-1.3, 1.3, 1.3, 1.3, 10.8], [1.3, 1.3, 1.3, 1.3, 6.8],
-    [0, -1.6, 1.3, 0.6, 7.6], [-1.6, 0, 0.6, 1.3, 8.4],
+    [-1.3, -1.3, 1.3, 1.3, 12],
+    [1.3, -1.3, 1.3, 1.3, 9.6],
+    [-1.3, 1.3, 1.3, 1.3, 10.8],
+    [1.3, 1.3, 1.3, 1.3, 6.8],
+    [0, -1.6, 1.3, 0.6, 7.6],
+    [-1.6, 0, 0.6, 1.3, 8.4],
   ].entries()) {
     const pier = place({ id: `landmark-G-tower-${i}`, landmark: "G", kind: "masonry", x: tower.x + dx, z: tower.z + dz, w, d, h }, true);
     if (pier) parts.push(pier);
   }
   for (const [i, [dx, dz, w, d, h]] of [
-    [6, -4, 6, 0.6, 3.6], [12.5, -4, 4, 0.6, 2.2], [6, 4, 5, 0.6, 2.6], [12, 4, 3, 0.6, 3.9],
-    [15.5, 0, 0.6, 7, 4.4], [9, 0, 1.6, 1.4, 0.7],
+    [6, -4, 6, 0.6, 3.6],
+    [12.5, -4, 4, 0.6, 2.2],
+    [6, 4, 5, 0.6, 2.6],
+    [12, 4, 3, 0.6, 3.9],
+    [15.5, 0, 0.6, 7, 4.4],
+    [9, 0, 1.6, 1.4, 0.7],
   ].entries()) {
-    const wall = place({ id: `landmark-G-nave-${i}`, landmark: "G", kind: i === 5 ? "rubble" : "masonry", x: tower.x + dx, z: tower.z + dz, w, d, h }, true);
+    const wall = place(
+      { id: `landmark-G-nave-${i}`, landmark: "G", kind: i === 5 ? "rubble" : "masonry", x: tower.x + dx, z: tower.z + dz, w, d, h },
+      true,
+    );
     if (wall) parts.push(wall);
   }
   kitHouse("G", "ypres-frezenberg-cottage", "Frezenberg cottage", cottage, 0, { x: 103, z: 13 }, "flanders-brick", 53, clear);
   kitHouse("G", "ypres-frezenberg-bakery", "Frezenberg bakery", bakery, 2, { x: 116, z: 13 }, "flanders-brick-dark", 59, clear);
   kitHouse("G", "ypres-frezenberg-north", "Frezenberg farm", cottage, 3, { x: 111, z: -29 }, "flanders-brick-dark", 61, clear);
   // Square cover: the well, a cart and a sandbagged post.
-  for (const [i, [dx, dz, w, d, h, kind]] of ([
-    [3, -3, 1.4, 1.4, 0.9, "masonry"], [-4, 4, 3, 0.7, 0.75, "sandbag"], [5, 4, 2.6, 1.4, 1.1, "wood"],
-  ] as const).entries()) {
+  for (const [i, [dx, dz, w, d, h, kind]] of (
+    [
+      [3, -3, 1.4, 1.4, 0.9, "masonry"],
+      [-4, 4, 3, 0.7, 0.75, "sandbag"],
+      [5, 4, 2.6, 1.4, 1.1, "wood"],
+    ] as const
+  ).entries()) {
     const prop = place({ id: `landmark-G-square-${i}`, landmark: "G", kind, x: square.x + dx, z: square.z + dz, w, d, h }, true);
     if (prop) parts.push(prop);
   }
@@ -485,42 +519,93 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   if (cross) {
     landmarks.push({ id: "I", name: "Cross Roads Farm", kind: "farmhouse", radius: 7, x: cross.x, z: cross.z + cross.d / 2 + 3.5 });
     // Laid in courses of single bags, as the trenches' own walls are.
-    for (const [i, [dx, dz, w, d]] of [[0, -3, 1.2, 4], [0, 2.5, 1.2, 3.5], [-1.5, 5, 3, 1.2]].entries()) {
-      const long = Math.max(w, d), n = Math.round(long / 1.1);
+    for (const [i, [dx, dz, w, d]] of [
+      [0, -3, 1.2, 4],
+      [0, 2.5, 1.2, 3.5],
+      [-1.5, 5, 3, 1.2],
+    ].entries()) {
+      const long = Math.max(w, d),
+        n = Math.round(long / 1.1);
       for (let k = 0; k < n; k++) {
         const off = -long / 2 + (k + 0.5) * (long / n);
-        const bag = place({ id: `landmark-I-breastwork-${i}-${k}`, landmark: "I", kind: "sandbag",
-          x: cross.x + cross.w / 2 + 4.5 + dx + (w > d ? off : 0), z: cross.z + dz + (w > d ? 0 : off), w: w > d ? long / n : 0.7, d: w > d ? 0.7 : long / n, h: 1.3 });
+        const bag = place({
+          id: `landmark-I-breastwork-${i}-${k}`,
+          landmark: "I",
+          kind: "sandbag",
+          x: cross.x + cross.w / 2 + 4.5 + dx + (w > d ? off : 0),
+          z: cross.z + dz + (w > d ? 0 : off),
+          w: w > d ? long / n : 0.7,
+          d: w > d ? 0.7 : long / n,
+          h: 1.3,
+        });
         if (bag) parts.push(bag);
       }
     }
   }
   const mill = { x: -84, z: -46 };
-  const millSite = near(mill, 4).find((c) => [[0, 0], [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].every(([dx, dz]) =>
-    !!place({ id: "probe", kind: "masonry", x: c.x - 6 + dx, z: c.z - 4 + dz, w: 1.6, d: 1.6, h: 7 })));
+  const millSite = near(mill, 4).find((c) =>
+    [
+      [0, 0],
+      [-1.6, -1.6],
+      [1.6, -1.6],
+      [-1.6, 1.6],
+      [1.6, 1.6],
+    ].every(([dx, dz]) => !!place({ id: "probe", kind: "masonry", x: c.x - 6 + dx, z: c.z - 4 + dz, w: 1.6, d: 1.6, h: 7 })),
+  );
   if (millSite) {
     // The tower: four thick brick piers in a ring, broken off at different heights.
     const t = { x: millSite.x - 6, z: millSite.z - 4 };
-    for (const [i, [dx, dz, h]] of [[-1.6, -1.6, 8.5], [1.6, -1.6, 6.2], [-1.6, 1.6, 7.4], [1.6, 1.6, 4.6], [0, -2, 5.4], [-2, 0, 3.8]].entries()) {
-      const pier = place({ id: `landmark-J-mill-${i}`, landmark: "J", kind: "masonry", x: t.x + dx, z: t.z + dz, w: i > 3 ? 1.4 : 1.5, d: i > 3 ? 0.9 : 1.5, h });
+    for (const [i, [dx, dz, h]] of [
+      [-1.6, -1.6, 8.5],
+      [1.6, -1.6, 6.2],
+      [-1.6, 1.6, 7.4],
+      [1.6, 1.6, 4.6],
+      [0, -2, 5.4],
+      [-2, 0, 3.8],
+    ].entries()) {
+      const pier = place({
+        id: `landmark-J-mill-${i}`,
+        landmark: "J",
+        kind: "masonry",
+        x: t.x + dx,
+        z: t.z + dz,
+        w: i > 3 ? 1.4 : 1.5,
+        d: i > 3 ? 0.9 : 1.5,
+        h,
+      });
       if (pier) parts.push(pier);
     }
-    kitHouse("J", "ypres-mill-cottage", "Mill Cottages", cottage, 0, { x: millSite.x + 5, z: millSite.z + 5 }, "flanders-brick", 47, [millSite]);
+    kitHouse("J", "ypres-mill-cottage", "Mill Cottages", cottage, 0, { x: millSite.x + 5, z: millSite.z + 5 }, "flanders-brick", 47, [
+      millSite,
+    ]);
     landmarks.push({ id: "J", name: "Mill Cottages", kind: "farmhouse", radius: 7, ...millSite });
   }
   const wieltje = { x: -110, z: 0 };
   const wClear = [wieltje];
   const chimney = { x: -102, z: 13 };
-  for (const [i, [dx, dz, w, d, h]] of [[0, 0, 1.7, 1.7, 15], [-1.6, 0, 1.4, 3.2, 2.6], [1.6, 0, 1.4, 3.2, 3.4], [0, -2.4, 4.6, 0.6, 3.1], [0, 2.4, 3, 0.6, 2]].entries()) {
-    const part = place({ id: `landmark-H-brewery-${i}`, landmark: "H", kind: "masonry", x: chimney.x + dx, z: chimney.z + dz, w, d, h }, true);
+  for (const [i, [dx, dz, w, d, h]] of [
+    [0, 0, 1.7, 1.7, 15],
+    [-1.6, 0, 1.4, 3.2, 2.6],
+    [1.6, 0, 1.4, 3.2, 3.4],
+    [0, -2.4, 4.6, 0.6, 3.1],
+    [0, 2.4, 3, 0.6, 2],
+  ].entries()) {
+    const part = place(
+      { id: `landmark-H-brewery-${i}`, landmark: "H", kind: "masonry", x: chimney.x + dx, z: chimney.z + dz, w, d, h },
+      true,
+    );
     if (part) parts.push(part);
   }
   kitHouse("H", "ypres-wieltje-cottage", "Wieltje cottage", cottage, 2, { x: -103, z: -13 }, "flanders-brick-dark", 67, wClear);
   kitHouse("H", "ypres-wieltje-inn", "Wieltje inn", bakery, 0, { x: -116, z: -13 }, "flanders-brick", 71, wClear);
   kitHouse("H", "ypres-wieltje-south", "Wieltje farm", cottage, 1, { x: -111, z: 29 }, "flanders-brick", 73, wClear);
-  for (const [i, [dx, dz, w, d, h, kind]] of ([
-    [-3, 3, 1.4, 1.4, 0.9, "masonry"], [4, -4, 3, 0.7, 0.75, "sandbag"], [-5, -4, 2.6, 1.4, 1.1, "wood"],
-  ] as const).entries()) {
+  for (const [i, [dx, dz, w, d, h, kind]] of (
+    [
+      [-3, 3, 1.4, 1.4, 0.9, "masonry"],
+      [4, -4, 3, 0.7, 0.75, "sandbag"],
+      [-5, -4, 2.6, 1.4, 1.1, "wood"],
+    ] as const
+  ).entries()) {
     const prop = place({ id: `landmark-H-square-${i}`, landmark: "H", kind, x: wieltje.x + dx, z: wieltje.z + dz, w, d, h }, true);
     if (prop) parts.push(prop);
   }
@@ -530,10 +615,16 @@ export function depthLandmarks(map: MapDefinition, parts: Box[], place: Place, p
   // old road: the brick abutments of its culvert, both still standing waist
   // high, and the rubble of the arch between them.
   const brook = { x: 8.5, z: -4 };
-  for (const [i, [dx, dz, w, d, h, kind]] of ([
-    [-3.2, 0, 1.2, 3.6, 1.2, "masonry"], [3.2, 0.4, 1.2, 3.2, 1.0, "masonry"], [0.4, 2.6, 2, 1.2, 0.5, "rubble"], [-0.6, -2.8, 1.6, 1, 0.45, "rubble"],
-    [-4.4, 2.6, 0.8, 1.4, 0.8, "masonry"], [4.6, -2.2, 0.8, 1.2, 0.6, "masonry"],
-  ] as const).entries()) {
+  for (const [i, [dx, dz, w, d, h, kind]] of (
+    [
+      [-3.2, 0, 1.2, 3.6, 1.2, "masonry"],
+      [3.2, 0.4, 1.2, 3.2, 1.0, "masonry"],
+      [0.4, 2.6, 2, 1.2, 0.5, "rubble"],
+      [-0.6, -2.8, 1.6, 1, 0.45, "rubble"],
+      [-4.4, 2.6, 0.8, 1.4, 0.8, "masonry"],
+      [4.6, -2.2, 0.8, 1.2, 0.6, "masonry"],
+    ] as const
+  ).entries()) {
     const part = place({ id: `landmark-K-culvert-${i}`, landmark: "K", kind, x: brook.x + dx, z: brook.z + dz, w, d, h }, true);
     if (part) parts.push(part);
   }

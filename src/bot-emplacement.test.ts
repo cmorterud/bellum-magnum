@@ -6,9 +6,14 @@ import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 it("emplacement bots set their guns down, sit behind them and fire", () => {
-  const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 11, undefined, { map: springOffensiveMap, teamSize: 24, ambientArtillery: false, humanPlayerIds: [] });
+  const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 11, undefined, {
+    map: springOffensiveMap,
+    teamSize: 24,
+    ambientArtillery: false,
+    humanPlayerIds: [],
+  });
   g.artillery.enabled = false;
-  const gunners = g.players.filter(p => p.loadout === "emplacement");
+  const gunners = g.players.filter((p) => p.loadout === "emplacement");
   expect(gunners.length).toBe(2);
   const seen = new Set<string>();
   let gunShots = 0;

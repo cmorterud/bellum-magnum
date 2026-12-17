@@ -32,7 +32,6 @@ export const introRules = {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-
 // Whether a map's flight also frames a landmark (src/match-intro.ts introLandmark).
 export const framesLandmark = (map: MapDefinition) => !!mapTraits(map).landmark || !!map.navalGunfire?.guns.length;
 
@@ -56,4 +55,3 @@ export function standToSeconds(map: MapDefinition, short = false) {
   if (mapTraits(map).practice || map.offensive?.zeroHour) return 0;
   return (short ? introRules.title + introRules.shortPush : flightSeconds(map)) + introRules.drop;
 }
-

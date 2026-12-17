@@ -14,6 +14,15 @@ export { standToSeconds } from "../src/stand-to";
 export { CoopClient, applyCoopDestruction, applyCoopSnapshot } from "../src/coop/client";
 export { loadCoopMap } from "../src/coop/maps";
 export {
-  allCopies, coopMapIds, coopProtocol, coopSeats, coopSetup, coopTickRate, encodeState, readClientMessage, snapshotTicks, wireEvents,
+  allCopies,
+  coopMapIds,
+  coopProtocol,
+  coopSeats,
+  coopSetup,
+  coopTickRate,
+  encodeState,
+  readClientMessage,
+  snapshotTicks,
+  wireEvents,
 } from "../src/coop/protocol";
 export { CoopRoom } from "../src/coop/room";

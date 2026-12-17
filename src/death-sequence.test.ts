@@ -38,7 +38,9 @@ describe("player death sequence", () => {
 
   it("drains the colour, closes in, muffles and stops the heart before lifting out", () => {
     const t = deathTimeline("fall");
-    const lie = deathFrame("fall", (t.fall + t.lie) / 2, 1), dark = deathFrame("fall", t.dark - 1, 1), after = deathFrame("fall", t.lift + 5, 1);
+    const lie = deathFrame("fall", (t.fall + t.lie) / 2, 1),
+      dark = deathFrame("fall", t.dark - 1, 1),
+      after = deathFrame("fall", t.lift + 5, 1);
     expect(lie.saturation).toBeLessThan(0.6);
     expect(lie.muffle).toBeGreaterThan(0.75);
     expect(dark.dark).toBeGreaterThan(0.9);

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
-import {
-  Game,
-} from "./simulation";
+import { Game } from "./simulation";
 import { defaultBotSettings } from "./bot-settings";
 import { botCommand } from "./bot-brain";
 import { TestCollision } from "./collision-world";
@@ -97,14 +95,7 @@ describe("firing-step trench combat", () => {
   });
 
   it("does not award domination points for standing in no man’s land", () => {
-    const game = new Game(
-      new TestCollision(trenchMap),
-      false,
-      330,
-      12345,
-      undefined,
-      { map: trenchMap },
-    );
+    const game = new Game(new TestCollision(trenchMap), false, 330, 12345, undefined, { map: trenchMap });
     Object.assign(game.players[0], { x: 0, y: 2.4, z: 0 });
     const events = [];
     for (let i = 0; i < 330; i++) {
@@ -119,14 +110,10 @@ describe("firing-step trench combat", () => {
 });
 
 it("keeps the firing-step battle active through a full eight-minute match", () => {
-  const game = new Game(
-    new TestCollision(trenchMap),
-    true,
-    480 * 30,
-    12345,
-    undefined,
-    { map: { ...trenchMap, scoring: "eliminations" }, teamSize: 25 },
-  );
+  const game = new Game(new TestCollision(trenchMap), true, 480 * 30, 12345, undefined, {
+    map: { ...trenchMap, scoring: "eliminations" },
+    teamSize: 25,
+  });
   let shots = 0,
     lateShots = 0,
     deaths = 0,

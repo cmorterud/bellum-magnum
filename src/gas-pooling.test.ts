@@ -4,7 +4,16 @@ import { trenchMap } from "./trench-map";
 import { baseGroundHeight, playArea } from "./map";
 import { cloudExposure, cloudPatches, gasPoolRules, gasPools, gasShellOffsets, gasShellTarget, type GasCloud } from "./gas";
 
-const cloud = (x: number, z: number, id = 3): GasCloud => ({ id, team: "red", actor: 0, x, z, heading: Math.PI / 2, landAt: 0, endsAt: 100_000 });
+const cloud = (x: number, z: number, id = 3): GasCloud => ({
+  id,
+  team: "red",
+  actor: 0,
+  x,
+  z,
+  heading: Math.PI / 2,
+  landAt: 0,
+  endsAt: 100_000,
+});
 const settled = (c: GasCloud) => gasShellOffsets(c)[0] + (gasPoolRules.settleSeconds + 2) * 30;
 const state = (c: GasCloud, tick: number, map = verdunMap) => ({ gas: { clouds: [c], sequence: 1 }, tick, map });
 
@@ -19,7 +28,9 @@ test("runs down off the bank into the trench beside it and fills it, thin on the
   const bank = verdunMap.terrain!.bankHeight;
   const front = verdunMap.terrain!.trenchLines!.find((l) => l.team === "blue" && l.role === "front")!.sections[1];
   // A shell on the bank 4 m in front of Blue's front trench.
-  const c = cloud(front.x + 4, front.z), area = playArea(verdunMap), first = gasShellTarget(c, 0, area);
+  const c = cloud(front.x + 4, front.z),
+    area = playArea(verdunMap),
+    first = gasShellTarget(c, 0, area);
   const landed = baseGroundHeight(first.x, first.z, verdunMap);
   const patch = cloudPatches(c, settled(c), area, verdunMap).find((p) => p.index === 0)!;
   expect(patch.floor!).toBeLessThan(landed - 1);
@@ -33,7 +44,9 @@ test("runs down off the bank into the trench beside it and fills it, thin on the
 });
 
 test("slides off the Souville ridge toward lower ground", () => {
-  const c = cloud(-128, 30, 7), area = playArea(verdunMap), first = gasShellTarget(c, 0, area);
+  const c = cloud(-128, 30, 7),
+    area = playArea(verdunMap),
+    first = gasShellTarget(c, 0, area);
   const patch = cloudPatches(c, settled(c), area, verdunMap).find((p) => p.index === 0)!;
   expect(patch.floor!).toBeLessThan(baseGroundHeight(first.x, first.z, verdunMap) - 0.2);
   // Before it lands nothing has moved; just after, it has hardly begun to.

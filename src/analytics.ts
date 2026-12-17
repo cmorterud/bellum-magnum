@@ -28,14 +28,21 @@ export function countEndpoint(env: AnalyticsEnv): string | undefined {
   if (env.webdriver) return undefined;
   if (env.hostname === "localhost" || env.hostname === "127.0.0.1" || env.hostname === "[::1]") return undefined;
   const params = new URLSearchParams(env.search);
-  if (reviewParams.some(name => params.has(name))) return undefined;
+  if (reviewParams.some((name) => params.has(name))) return undefined;
   return `https://${code}.goatcounter.com/count`;
 }
 
 /** Event names are short slash-separated paths, safe for GoatCounter's path field. */
 export const eventName = (...parts: (string | undefined)[]): string =>
-  parts.filter((part): part is string => !!part)
-    .map(part => part.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "unknown")
+  parts
+    .filter((part): part is string => !!part)
+    .map(
+      (part) =>
+        part
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "unknown",
+    )
     .join("/");
 
 export function countUrl(endpoint: string, path: string, opts: { title?: string; referrer?: string; event: boolean }): string {
@@ -58,7 +65,9 @@ function liveEndpoint(): string | undefined {
         search: location.search,
         webdriver: navigator.webdriver === true,
       });
-    } catch { endpoint = undefined; }
+    } catch {
+      endpoint = undefined;
+    }
   }
   return endpoint;
 }
@@ -72,7 +81,9 @@ function send(path: string, opts: { title?: string; referrer?: string; event: bo
     const pixel = new Image();
     pixel.referrerPolicy = "no-referrer-when-downgrade";
     pixel.src = url;
-  } catch { /* counting must never disturb the game */ }
+  } catch {
+    /* counting must never disturb the game */
+  }
 }
 
 let visited = false;
@@ -81,7 +92,11 @@ export function countVisit(): void {
   if (visited) return;
   visited = true;
   let referrer = "";
-  try { if (document.referrer && new URL(document.referrer).host !== location.host) referrer = document.referrer; } catch { /* ignore */ }
+  try {
+    if (document.referrer && new URL(document.referrer).host !== location.host) referrer = document.referrer;
+  } catch {
+    /* ignore */
+  }
   send(location.pathname, { title: document.title, referrer, event: false });
 }
 

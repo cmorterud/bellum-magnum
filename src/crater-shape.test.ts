@@ -32,8 +32,7 @@ const profile = {
   damage: 0,
   structuralDamage: 0,
 };
-const scene = (map = flat) =>
-  new Game(new TestCollision(map), false, 3000, 12345, undefined, { map });
+const scene = (map = flat) => new Game(new TestCollision(map), false, 3000, 12345, undefined, { map });
 function burst(g: Game, x: number, z: number) {
   g.explode({ x, y: groundHeight(x, z, g.map) + 0.025, z }, 0, "blue", profile);
 }
@@ -49,23 +48,13 @@ it("makes artillery bowls asymmetric, varied and repeatable without raising terr
   expect(g.map.destruction!.cuts).toEqual(repeat.map.destruction!.cuts);
   const craters = g.map.destruction!.craters;
   expect(new Set(craters.map((c) => c.depth.toFixed(3))).size).toBe(3);
-  expect(new Set(craters.map((c) => c.shape!.rotation.toFixed(3))).size).toBe(
-    3,
-  );
+  expect(new Set(craters.map((c) => c.shape!.rotation.toFixed(3))).size).toBe(3);
   const depths = Array.from(
     { length: 16 },
-    (_, i) =>
-      2.4 -
-      groundHeight(
-        Math.cos((i * Math.PI) / 8) * 2.5,
-        Math.sin((i * Math.PI) / 8) * 2.5,
-        g.map,
-      ),
+    (_, i) => 2.4 - groundHeight(Math.cos((i * Math.PI) / 8) * 2.5, Math.sin((i * Math.PI) / 8) * 2.5, g.map),
   );
   expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(0.12);
-  expect(
-    Math.max(...depths.slice(0, 8).map((d, i) => Math.abs(d - depths[i + 8]))),
-  ).toBeGreaterThan(0.04);
+  expect(Math.max(...depths.slice(0, 8).map((d, i) => Math.abs(d - depths[i + 8])))).toBeGreaterThan(0.04);
   for (let x = -6; x <= 6; x += 0.25)
     for (let z = -6; z <= 6; z += 0.25) {
       const h = groundHeight(x, z, g.map);
@@ -89,16 +78,12 @@ it("excavates a tight firing bay while preserving remote ledges and an exit back
   const g = scene(trenchMap),
     p = g.players[0];
   Object.assign(p, { x: -19, z: 3.2, y: 0.85, hp: 100, protectedUntil: 0 });
-  expect(
-    Math.abs(groundHeight(-19, 3.999, g.map) - groundHeight(-19, 4.001, g.map)),
-  ).toBeGreaterThan(0.8);
+  expect(Math.abs(groundHeight(-19, 3.999, g.map) - groundHeight(-19, 4.001, g.map))).toBeGreaterThan(0.8);
   const distant = groundHeight(-19, 35, g.map);
   burst(g, -19, 3.2);
   expect(groundHeight(-19, 3.2, g.map)).toBeLessThan(0.4);
   for (let x = -18.875; x <= -18.25; x += 0.25)
-    expect(
-      Math.abs(groundHeight(x, 3.999, g.map) - groundHeight(x, 4.001, g.map)),
-    ).toBeLessThan(0.04);
+    expect(Math.abs(groundHeight(x, 3.999, g.map) - groundHeight(x, 4.001, g.map))).toBeLessThan(0.04);
   // Leave the narrower firing step via its ramp, then walk along the floor.
   expect(walkSegment({ x: -19, z: 2.2 }, { x: -21, z: 2.2 }, g.map)).toBe(true);
   expect(walkSegment({ x: -21, z: 2.2 }, { x: -21, z: 6.5 }, g.map)).toBe(true);
@@ -120,16 +105,12 @@ it("keeps actual Ammo collision aligned with the rounded step pocket", () => {
   const physics = new TerrainPhysics(),
     entity = new Entity("rounded crater");
   try {
-    for (const key of Object.keys(g.map.destruction!.patches))
-      physics.setPatch(key, terrainGeometry(g.map, key), entity);
+    for (const key of Object.keys(g.map.destruction!.patches)) physics.setPatch(key, terrainGeometry(g.map, key), entity);
     for (const z of [2.2, 3.9, 4.1, 5.5])
       for (const x of [-20.1, -19.5, -19.00001, -19, -18.99999, -18.5]) {
         const f = physics.ray({ x, y: 4, z }, { x, y: -2, z });
         expect(f).toBeLessThan(1);
-        expect(4 - 6 * f, `${x},${z}`).toBeCloseTo(
-          groundHeight(x, z, g.map),
-          2,
-        );
+        expect(4 - 6 * f, `${x},${z}`).toBeCloseTo(groundHeight(x, z, g.map), 2);
       }
   } finally {
     physics.destroy();

@@ -44,15 +44,23 @@ type Crew = { bot: number; since: number };
 const crews = new WeakMap<Game, { tick: number; byGun: Map<number, Crew> }>();
 
 function eligible(g: Game, q: Soldier, gun: FieldGun) {
-  return q.hp > 0 && !q.downed && q.team === gun.team && q.loadout === "rifleman" && q.tank === undefined &&
-    !g.humanPlayerIds.includes(q.id) && !carriedFlag(g, q) && (q.mountedGun === undefined || q.mountedGun === gun.owner);
+  return (
+    q.hp > 0 &&
+    !q.downed &&
+    q.team === gun.team &&
+    q.loadout === "rifleman" &&
+    q.tank === undefined &&
+    !g.humanPlayerIds.includes(q.id) &&
+    !carriedFlag(g, q) &&
+    (q.mountedGun === undefined || q.mountedGun === gun.owner)
+  );
 }
 
 // Who crews each gun: kept while he lives and stays near, else the nearest
 // rifleman of the gun's side within call.
 function roster(g: Game) {
   let state = crews.get(g);
-  if (!state) crews.set(g, state = { tick: -Infinity, byGun: new Map() });
+  if (!state) crews.set(g, (state = { tick: -Infinity, byGun: new Map() }));
   if (g.tick - state.tick < botFieldGunRules.rosterTicks) return state.byGun;
   state.tick = g.tick;
   const taken = new Set<number>();
@@ -65,11 +73,15 @@ function roster(g: Game) {
   }
   for (const gun of fieldGuns(g)) {
     if (state.byGun.has(gun.owner) || gun.field.downUntil !== undefined || gun.operator !== undefined) continue;
-    let best: Soldier | undefined, bestD = botFieldGunRules.callUp;
+    let best: Soldier | undefined,
+      bestD = botFieldGunRules.callUp;
     for (const q of g.players) {
       if (taken.has(q.id) || q.mountedGun !== undefined || !eligible(g, q, gun)) continue;
       const d = dist(q, gun.seat);
-      if (d < bestD) { best = q; bestD = d; }
+      if (d < bestD) {
+        best = q;
+        bestD = d;
+      }
     }
     if (best) {
       state.byGun.set(gun.owner, { bot: best.id, since: g.tick });
@@ -80,10 +92,11 @@ function roster(g: Game) {
 }
 
 function crewedGun(g: Game, p: Soldier): FieldGun | undefined {
-  for (const [owner, crew] of roster(g)) if (crew.bot === p.id) {
-    const gun = g.emplacements.get(owner);
-    return gun && gun.field ? gun as FieldGun : undefined;
-  }
+  for (const [owner, crew] of roster(g))
+    if (crew.bot === p.id) {
+      const gun = g.emplacements.get(owner);
+      return gun && gun.field ? (gun as FieldGun) : undefined;
+    }
   return undefined;
 }
 
@@ -104,14 +117,16 @@ function choose(g: Game, gun: FieldGun, p: Soldier): Lay | undefined {
   const seen = (to: V3) => g.collision.ray(eye, to) > 0.995;
   const inArc = (yaw: number) => Math.abs(angleDelta(gun.baseYaw, yaw)) <= fieldGunRules.traverse;
   const speed = fieldGunSpecs[gun.field.model].shellSpeed;
-  let best: Lay | undefined, bestD = Infinity;
+  let best: Lay | undefined,
+    bestD = Infinity;
   for (const t of g.tanks.list) {
     if (t.team === gun.team || t.state === "wreck") continue;
     const d = Math.hypot(t.x - eye.x, t.z - eye.z);
     if (d > botFieldGunRules.tankRange || d >= bestD) continue;
     // Lead it by the round's flight.
     const flight = d / speed;
-    const x = t.x + Math.sin(t.yaw) * t.speed * flight, z = t.z - Math.cos(t.yaw) * t.speed * flight;
+    const x = t.x + Math.sin(t.yaw) * t.speed * flight,
+      z = t.z - Math.cos(t.yaw) * t.speed * flight;
     const aim = { x, y: t.y + tankRules.height * 0.5, z };
     const yaw = Math.atan2(aim.x - eye.x, -(aim.z - eye.z));
     if (!inArc(yaw) || !seen(aim)) continue;
@@ -131,14 +146,32 @@ export function fieldGunBotCommand(g: Game, p: Soldier, c: Command): Command {
     const want = choose(g, gun, p);
     // Each round laid a little off; the error drifts between rounds.
     const error = botAimOffset(p, gun.lastShotAt * 31, g.settingsOf(p.team).aimError * botFieldGunRules.layError);
-    if (want) { want.yaw += error.yaw; want.pitch += error.pitch * 0.5; }
+    if (want) {
+      want.yaw += error.yaw;
+      want.pitch += error.pitch * 0.5;
+    }
     const laid = want ? fieldGunAim(gun, want.yaw, want.pitch) : { yaw: gun.baseYaw, pitch: 0 };
-    const out: Command = { ...c, x: 0, z: 0, sprint: false, aim: false, fire: false, reload: false, interact: false,
-      grenade: false, melee: false, yaw: laid.yaw, pitch: laid.pitch };
+    const out: Command = {
+      ...c,
+      x: 0,
+      z: 0,
+      sprint: false,
+      aim: false,
+      fire: false,
+      reload: false,
+      interact: false,
+      grenade: false,
+      melee: false,
+      yaw: laid.yaw,
+      pitch: laid.pitch,
+    };
     if (!want) return out;
     out.shell = want.shell;
-    const onTarget = Math.abs(angleDelta(gun.yaw, laid.yaw)) < botFieldGunRules.laid + (want.tank ? Math.atan2(tankRules.width / 3, Math.max(1, dist(gun.at, want.tank))) : 0) &&
-      Math.abs(gun.pitch - laid.pitch) < botFieldGunRules.laid && Math.abs(angleDelta(laid.yaw, want.yaw)) < 0.01;
+    const onTarget =
+      Math.abs(angleDelta(gun.yaw, laid.yaw)) <
+        botFieldGunRules.laid + (want.tank ? Math.atan2(tankRules.width / 3, Math.max(1, dist(gun.at, want.tank))) : 0) &&
+      Math.abs(gun.pitch - laid.pitch) < botFieldGunRules.laid &&
+      Math.abs(angleDelta(laid.yaw, want.yaw)) < 0.01;
     out.fire = onTarget && gun.ammo > 0 && !gun.reloadAt && gun.field.loaded === want.shell;
     return out;
   }
@@ -148,7 +181,16 @@ export function fieldGunBotCommand(g: Game, p: Soldier, c: Command): Command {
   const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
   if (d < fieldGunRules.mountReach - 0.5 && Math.abs(gun.seat.y - p.y) < botFieldGunRules.seatLevel) {
     p.mode = "Manning field gun";
-    return { ...c, x: 0, z: 0, sprint: false, fire: false, aim: false, interact: !p.commandInteractHeld, yaw: turnToward(p.yaw, gun.yaw, 0.3) };
+    return {
+      ...c,
+      x: 0,
+      z: 0,
+      sprint: false,
+      fire: false,
+      aim: false,
+      interact: !p.commandInteractHeld,
+      yaw: turnToward(p.yaw, gun.yaw, 0.3),
+    };
   }
   // The last steps straight to the seat.
   if (d < 6) {

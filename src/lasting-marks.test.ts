@@ -7,7 +7,8 @@ import { runtimeMap } from "./destruction";
 
 const core = (quality = "high") => new BattleFxCore(() => 0, { quality, night: false, earth: earthTint("chalk") });
 const write = (c: BattleFxCore) => {
-  const fire = new FxQuads(10), smoke = new FxQuads(battleFxLimits.smoke + 300 + battleFxLimits.holes * 2 + battleFxLimits.marks * 2);
+  const fire = new FxQuads(10),
+    smoke = new FxQuads(battleFxLimits.smoke + 300 + battleFxLimits.holes * 2 + battleFxLimits.marks * 2);
   fire.begin([0, 2, 30], [1, 0, 0], [0, 1, 0]);
   smoke.begin([0, 2, 30], [1, 0, 0], [0, 1, 0]);
   c.write(fire, smoke, { x: 0, y: 2, z: 30 });

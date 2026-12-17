@@ -24,7 +24,11 @@ export function artilleryReadiness(g: Game, p: Soldier): ArtilleryReadiness {
 }
 
 /** A banner across the middle of the screen: the battery is ready, or a strike is on its way. */
-export interface ArtilleryBanner { tone: "ready" | "mission" | "ally"; title: string; detail: string }
+export interface ArtilleryBanner {
+  tone: "ready" | "mission" | "ally";
+  title: string;
+  detail: string;
+}
 
 export const artilleryPromptRules = {
   /** How long the ready banner stays up. */
@@ -68,12 +72,14 @@ const secondsTo = (g: Game, tick: number) => Math.max(0, Math.ceil((tick - g.tic
  */
 export function strikeBanner(g: Game, p: Soldier): ArtilleryBanner | null {
   const mine = (actor: number) => actor === p.id;
-  const sideMission = g.artillery.missions.find((m) => m.team === p.team && mine(m.actor))
-    ?? g.artillery.missions.find((m) => m.team === p.team && humanActor(g, m.actor, p));
+  const sideMission =
+    g.artillery.missions.find((m) => m.team === p.team && mine(m.actor)) ??
+    g.artillery.missions.find((m) => m.team === p.team && humanActor(g, m.actor, p));
   if (sideMission) return missionBanner(g, p, sideMission);
   const cloud = g.gas.clouds.find((c) => c.team === p.team && g.tick < c.landAt && (mine(c.actor) || humanActor(g, c.actor, p)));
   if (cloud) {
-    const sector = artillerySector(g.map, cloud).name, shells = gasAgent(g.map).shells;
+    const sector = artillerySector(g.map, cloud).name,
+      shells = gasAgent(g.map).shells;
     return mine(cloud.actor)
       ? { tone: "mission", title: `${shells} ON ${sector}`, detail: `Cloud in ${secondsTo(g, cloud.landAt)}s · keep your mask close` }
       : { tone: "ally", title: `TEAMMATE CALLED ${shells}`, detail: `Sector ${sector} · cloud in ${secondsTo(g, cloud.landAt)}s` };
@@ -90,10 +96,18 @@ function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
   const sector = artillerySector(g.map, m.target).name;
   const landing = g.tick >= m.firstImpactAt;
   if (m.actor !== p.id)
-    return { tone: "ally", title: "TEAMMATE CALLED ARTILLERY", detail: `Sector ${sector} · ${landing ? "shells landing" : `first shell in ${secondsTo(g, m.firstImpactAt)}s`}` };
+    return {
+      tone: "ally",
+      title: "TEAMMATE CALLED ARTILLERY",
+      detail: `Sector ${sector} · ${landing ? "shells landing" : `first shell in ${secondsTo(g, m.firstImpactAt)}s`}`,
+    };
   return landing
     ? { tone: "mission", title: `SHELLS LANDING ON ${sector}`, detail: `${artilleryRules.shellCount} rounds over about four seconds` }
-    : { tone: "mission", title: `FIRE MISSION · ${sector}`, detail: `First shell in ${secondsTo(g, m.firstImpactAt)}s · keep clear of the sector` };
+    : {
+        tone: "mission",
+        title: `FIRE MISSION · ${sector}`,
+        detail: `First shell in ${secondsTo(g, m.firstImpactAt)}s · keep clear of the sector`,
+      };
 }
 
 export function readyBanner(key: string, gas: boolean): ArtilleryBanner {

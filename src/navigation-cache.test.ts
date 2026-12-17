@@ -49,9 +49,17 @@ describe("shared navigation graph", () => {
 
 describe("destructible lists", () => {
   it("include objects added after the lists were first read", () => {
-    const map = runtimeMap(trenchMap), state = map.destruction!;
+    const map = runtimeMap(trenchMap),
+      state = map.destruction!;
     const before = destructibles(state).all.length;
-    addDestructible(state, { id: "added", original: { id: "added", kind: "rubble", x: 0, z: 0, w: 1, d: 1, h: 0.4 }, hp: 10, maxHp: 10, stage: 0, lining: false });
+    addDestructible(state, {
+      id: "added",
+      original: { id: "added", kind: "rubble", x: 0, z: 0, w: 1, d: 1, h: 0.4 },
+      hp: 10,
+      maxHp: 10,
+      stage: 0,
+      lining: false,
+    });
     expect(destructibles(state).all.length).toBe(before + 1);
     expect(destructibles(state).all.at(-1)?.id).toBe("added");
     expect(destructibles(state).all.map((o) => o.id)).toEqual(Object.keys(state.objects));

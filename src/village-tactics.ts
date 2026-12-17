@@ -1,14 +1,4 @@
-import {
-  blocked,
-  bodyBlocked,
-  supportHeight,
-  dist,
-  groundHeight,
-  walkSegment,
-  navigationStep,
-  walkWork,
-  type MapDefinition,
-} from "./map";
+import { blocked, bodyBlocked, supportHeight, dist, groundHeight, walkSegment, navigationStep, walkWork, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import { dominationRules, flagContains } from "./domination";
 import { angleDelta, turnToward } from "./awareness";
@@ -65,10 +55,7 @@ export interface VillagePlan {
 }
 // A deck post aboard an airship is chosen like a ground post, at its own height.
 type Post = Vec & { cover: number; capture: boolean; window?: number; building?: string; floor?: string; deck?: boolean };
-const catalogs = new WeakMap<
-  MapDefinition,
-  Map<string, { until: number; posts: Post[] }>
->();
+const catalogs = new WeakMap<MapDefinition, Map<string, { until: number; posts: Post[] }>>();
 // Toward the enemy's spawn along x, so a map may put either team on either side.
 const forward = (g: Game, p: Soldier) =>
   Math.sign(g.map.spawn[p.team === "blue" ? "red" : "blue"].x - g.map.spawn[p.team].x) || (p.team === "blue" ? 1 : -1);
@@ -92,10 +79,7 @@ const reached = (p: Soldier, at: Vec) => dist(p, at) < 1.5 && (at.y === undefine
 // threat. No hidden enemy position or future artillery plan is consulted.
 export function villageCover(g: Game, p: Soldier, at: Vec, observed = false) {
   const y = at.y ?? groundHeight(at.x, at.z, g.map);
-  const memory =
-    observed && p.awareness.observed && g.tick - p.awareness.seenAt < 90
-      ? p.awareness.observed
-      : null;
+  const memory = observed && p.awareness.observed && g.tick - p.awareness.seenAt < 90 ? p.awareness.observed : null;
   const end = memory ?? { x: at.x + forward(g, p) * 7, y: y + 0.65, z: at.z };
   if (dist(at, end) < 1.5) return 0;
   const low = g.collision.ray({ ...at, y: y + 0.65 }, end) < 0.98;
@@ -111,10 +95,15 @@ export const garrisonRules = { every: 3, slot: 1, pull: 18 };
 
 // Posts whose live cover is checked when a soldier under fire picks one.
 const liveCoverChecks = 16;
-export const supportRing = { radii: [13, 16, 19], directions: 16,
+export const supportRing = {
+  radii: [13, 16, 19],
+  directions: 16,
   // Preferred distance from the flag: a defender's post, an outpost on the
   // approach (every third defender), and an attacker's base of fire.
-  defend: 7, outpost: 15, baseOfFire: 16 };
+  defend: 7,
+  outpost: 15,
+  baseOfFire: 16,
+};
 function posts(g: Game, p: Soldier) {
   let cache = catalogs.get(g.map);
   if (!cache) catalogs.set(g.map, (cache = new Map()));
@@ -125,74 +114,113 @@ function posts(g: Game, p: Soldier) {
     found: Post[] = [];
   // Aboard an airship the posts are the deck anchors round the flag: its own
   // floor to capture from, and the bridge or balcony above it for cover.
-  if (g.map.sky) for (const at of g.map.navigationPoints ?? []) {
-    if (at.y === undefined || dist(at, flag) > 10 || Math.abs(at.y - (flag.y ?? 0)) > 6) continue;
-    if (found.some((q) => dist(q, at) < 0.9 && Math.abs(q.y! - at.y!) < 1)) continue;
-    if (bodyBlocked(at.x, at.z, at.y, 0.6, g.map) || Math.abs(supportHeight(at.x, at.z, g.map, at.y + 0.02, 0.45) - at.y) > 0.1) continue;
-    found.push({ x: at.x, z: at.z, y: at.y, deck: true, capture: flagContains(g, { ...at, y: at.y }, flag), cover: villageCover(g, p, at) });
-  }
-  // Offset positions include both capture space and a wider supporting perimeter.
-  if (!g.map.sky) for (let dx = -8.4; dx <= 8.5; dx += 2.1)
-    for (let dz = -8.4; dz <= 8.5; dz += 2.1) {
-      const at = { x: flag.x + dx, z: flag.z + dz };
-      if (dist(at, flag) > 10 || blocked(at.x, at.z, 0.7, g.map)) continue;
-      const y = groundHeight(at.x, at.z, g.map);
-      if (
-        [
-          [-0.45, 0],
-          [0.45, 0],
-          [0, -0.45],
-          [0, 0.45],
-        ].some(
-          ([x, z]) =>
-            Math.abs(groundHeight(at.x + x, at.z + z, g.map) - y) > 0.22,
-        )
-      )
-        continue;
+  if (g.map.sky)
+    for (const at of g.map.navigationPoints ?? []) {
+      if (at.y === undefined || dist(at, flag) > 10 || Math.abs(at.y - (flag.y ?? 0)) > 6) continue;
+      if (found.some((q) => dist(q, at) < 0.9 && Math.abs(q.y! - at.y!) < 1)) continue;
+      if (bodyBlocked(at.x, at.z, at.y, 0.6, g.map) || Math.abs(supportHeight(at.x, at.z, g.map, at.y + 0.02, 0.45) - at.y) > 0.1) continue;
       found.push({
-        ...at,
-        capture: flagContains(g, { ...at, y }, flag),
+        x: at.x,
+        z: at.z,
+        y: at.y,
+        deck: true,
+        capture: flagContains(g, { ...at, y: at.y }, flag),
         cover: villageCover(g, p, at),
       });
     }
+  // Offset positions include both capture space and a wider supporting perimeter.
+  if (!g.map.sky)
+    for (let dx = -8.4; dx <= 8.5; dx += 2.1)
+      for (let dz = -8.4; dz <= 8.5; dz += 2.1) {
+        const at = { x: flag.x + dx, z: flag.z + dz };
+        if (dist(at, flag) > 10 || blocked(at.x, at.z, 0.7, g.map)) continue;
+        const y = groundHeight(at.x, at.z, g.map);
+        if (
+          [
+            [-0.45, 0],
+            [0.45, 0],
+            [0, -0.45],
+            [0, 0.45],
+          ].some(([x, z]) => Math.abs(groundHeight(at.x + x, at.z + z, g.map) - y) > 0.22)
+        )
+          continue;
+        found.push({
+          ...at,
+          capture: flagContains(g, { ...at, y }, flag),
+          cover: villageCover(g, p, at),
+        });
+      }
   // On open battlefields, an outer ring of fire positions: a base of fire
   // for attackers short of the flag, outposts on the approaches for its
   // defenders (src/bot-contact.ts). Shots are traded from here rather than
   // in a scrum on the flag itself.
-  if (g.map.terrain && !g.map.sky && !g.map.fort && !g.ctf) for (const r of supportRing.radii)
-    for (let i = 0; i < supportRing.directions; i++) {
-      const a = (i + (r / 3) % 1 * 0.5) * Math.PI * 2 / supportRing.directions;
-      const at = { x: flag.x + Math.sin(a) * r, z: flag.z - Math.cos(a) * r };
-      if (blocked(at.x, at.z, 0.7, g.map)) continue;
-      const y = groundHeight(at.x, at.z, g.map);
-      if ([[-0.45, 0], [0.45, 0], [0, -0.45], [0, 0.45]].some(([x, z]) => Math.abs(groundHeight(at.x + x, at.z + z, g.map) - y) > 0.22)) continue;
-      found.push({ ...at, capture: false, cover: villageCover(g, p, at) });
-    }
+  if (g.map.terrain && !g.map.sky && !g.map.fort && !g.ctf)
+    for (const r of supportRing.radii)
+      for (let i = 0; i < supportRing.directions; i++) {
+        const a = ((i + ((r / 3) % 1) * 0.5) * Math.PI * 2) / supportRing.directions;
+        const at = { x: flag.x + Math.sin(a) * r, z: flag.z - Math.cos(a) * r };
+        if (blocked(at.x, at.z, 0.7, g.map)) continue;
+        const y = groundHeight(at.x, at.z, g.map);
+        if (
+          [
+            [-0.45, 0],
+            [0.45, 0],
+            [0, -0.45],
+            [0, 0.45],
+          ].some(([x, z]) => Math.abs(groundHeight(at.x + x, at.z + z, g.map) - y) > 0.22)
+        )
+          continue;
+        found.push({ ...at, capture: false, cover: villageCover(g, p, at) });
+      }
   // A kit capture room is too small for the coarse grid alone: its clear
   // navigation anchors give soldiers more distinct spots near the flag.
   for (const building of g.map.buildings ?? []) {
     if (!building.kit || Math.abs(building.x - flag.x) > building.w / 2 || Math.abs(building.z - flag.z) > building.d / 2) continue;
     for (const at of g.map.navigationPoints ?? []) {
-      if (at.y !== undefined || dist(at, flag) > dominationRules.radius || Math.abs(at.x - building.x) > building.w / 2 ||
-        Math.abs(at.z - building.z) > building.d / 2 || found.some((q) => dist(q, at) < 0.9) || blocked(at.x, at.z, 0.7, g.map)) continue;
+      if (
+        at.y !== undefined ||
+        dist(at, flag) > dominationRules.radius ||
+        Math.abs(at.x - building.x) > building.w / 2 ||
+        Math.abs(at.z - building.z) > building.d / 2 ||
+        found.some((q) => dist(q, at) < 0.9) ||
+        blocked(at.x, at.z, 0.7, g.map)
+      )
+        continue;
       const y = groundHeight(at.x, at.z, g.map);
       found.push({ x: at.x, z: at.z, capture: flagContains(g, { ...at, y }, flag), cover: villageCover(g, p, at) });
     }
   }
   // Upstairs posts in buildings near the flag (on a deep map a far one is no post for it).
-  for(const building of g.map.buildings??[])for(const at of building.posts) {
-    if(at.y===undefined || dist(at,flag)>25 || bodyBlocked(at.x,at.z,at.y,.6,g.map) || Math.abs(supportHeight(at.x,at.z,g.map,at.y+.02)-at.y)>.1)continue;
-    found.push({...at,capture:false,cover:villageCover(g,p,at),building:building.id,floor:floorUnder(g,at)});
-  }
+  for (const building of g.map.buildings ?? [])
+    for (const at of building.posts) {
+      if (
+        at.y === undefined ||
+        dist(at, flag) > 25 ||
+        bodyBlocked(at.x, at.z, at.y, 0.6, g.map) ||
+        Math.abs(supportHeight(at.x, at.z, g.map, at.y + 0.02) - at.y) > 0.1
+      )
+        continue;
+      found.push({ ...at, capture: false, cover: villageCover(g, p, at), building: building.id, floor: floorUnder(g, at) });
+    }
   // Window firing posts on every floor of kit buildings near the flag.
   for (const building of g.map.buildings ?? []) {
     if (!building.kit || dist(building, flag) > 25) continue;
     for (const w of building.kit.windows) {
       const at = { x: w.x, z: w.z, ...(w.y === undefined ? {} : { y: w.y }) };
-      if (at.y !== undefined ? bodyBlocked(at.x, at.z, at.y, 0.6, g.map) || Math.abs(supportHeight(at.x, at.z, g.map, at.y + 0.02) - at.y) > 0.1
-        : blocked(at.x, at.z, 0.65, g.map)) continue;
-      found.push({ ...at, capture: false, cover: villageCover(g, p, at), window: w.yaw, building: building.id,
-        ...(at.y === undefined ? {} : { floor: floorUnder(g, at) }) });
+      if (
+        at.y !== undefined
+          ? bodyBlocked(at.x, at.z, at.y, 0.6, g.map) || Math.abs(supportHeight(at.x, at.z, g.map, at.y + 0.02) - at.y) > 0.1
+          : blocked(at.x, at.z, 0.65, g.map)
+      )
+        continue;
+      found.push({
+        ...at,
+        capture: false,
+        cover: villageCover(g, p, at),
+        window: w.yaw,
+        building: building.id,
+        ...(at.y === undefined ? {} : { floor: floorUnder(g, at) }),
+      });
     }
   }
   cache.set(key, { until: g.tick + 180, posts: found });
@@ -201,8 +229,14 @@ function posts(g: Game, p: Soldier) {
 
 // The upper floor piece a post stands on, so a damaged floor can be avoided.
 function floorUnder(g: Game, at: Vec) {
-  return g.map.boxes.find((b) => b.walkable && b.architecture?.part === "floor" && Math.abs(at.x - b.x) < b.w / 2 &&
-    Math.abs(at.z - b.z) < b.d / 2 && Math.abs((b.baseY ?? 0) + b.h - (at.y ?? 0)) < 0.1)?.id;
+  return g.map.boxes.find(
+    (b) =>
+      b.walkable &&
+      b.architecture?.part === "floor" &&
+      Math.abs(at.x - b.x) < b.w / 2 &&
+      Math.abs(at.z - b.z) < b.d / 2 &&
+      Math.abs((b.baseY ?? 0) + b.h - (at.y ?? 0)) < 0.1,
+  )?.id;
 }
 const weakened = (g: Game, at: Post) =>
   buildingUnsafe(g, at.building) ||
@@ -213,8 +247,7 @@ const weakened = (g: Game, at: Post) =>
 export function villageSpawn(g: Game, p: Soldier): Vec | null {
   // Maps with forward deployment points keep the spawn grid and their own points.
   if (!usesVillageTactics(g.map) || g.map.deployments || g.humanPlayerIds.includes(p.id)) return null;
-  const routes =
-    g.map.terrain?.communicationRoutes?.filter((r) => r.team === p.team) ?? [];
+  const routes = g.map.terrain?.communicationRoutes?.filter((r) => r.team === p.team) ?? [];
   if (!routes.length) return null;
   const entrance = routes[p.teamIndex % routes.length].entrance;
   const slot = Math.floor(p.teamIndex / routes.length),
@@ -225,11 +258,7 @@ export function villageSpawn(g: Game, p: Soldier): Vec | null {
   };
 }
 
-export function planVillageMove(
-  g: Game,
-  p: Soldier,
-  route: (a: Vec, b: Vec) => Vec[],
-) {
+export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => Vec[]) {
   const old = p.villagePlan;
   if (old && dist(p, old.progress) > 0.65) {
     old.progress = { x: p.x, z: p.z };
@@ -246,17 +275,17 @@ export function planVillageMove(
   // Nor is holding to cover the half of the squad that is moving.
   if (hive && old && g.tick - (heldInOverwatch.get(p) ?? -Infinity) < postRules.firedWithin) old.progressAt = g.tick;
   const fighting = hive && g.tick - p.lastShotAt < postRules.firedWithin;
-  const stalled =
-    !!old && dist(p, old.goal) > 1.2 && g.tick - old.progressAt >= 90 && !fighting;
-  const expired = !!old && old.until <= g.tick &&
-    (!hive || old.reachedAt !== undefined || g.tick - (old.madeAt ?? 0) > postRules.travelTicks);
-  const unsafe =
-    !!old && p.suppression > 0.3 && !villageCover(g, p, old.goal, true);
+  const stalled = !!old && dist(p, old.goal) > 1.2 && g.tick - old.progressAt >= 90 && !fighting;
+  const expired =
+    !!old && old.until <= g.tick && (!hive || old.reachedAt !== undefined || g.tick - (old.madeAt ?? 0) > postRules.travelTicks);
+  const unsafe = !!old && p.suppression > 0.3 && !villageCover(g, p, old.goal, true);
   const invalid =
     !!old &&
-    ((old.goal.y !== undefined ? bodyBlocked(old.goal.x,old.goal.z,old.goal.y,.65,g.map) || Math.abs(supportHeight(old.goal.x,old.goal.z,g.map,old.goal.y+.02)-old.goal.y)>.1 : blocked(old.goal.x, old.goal.z, 0.65, g.map)) ||
-      (old.revision !== g.map.destruction!.revision &&
-        old.cover > villageCover(g, p, old.goal) + 0.1));
+    ((old.goal.y !== undefined
+      ? bodyBlocked(old.goal.x, old.goal.z, old.goal.y, 0.65, g.map) ||
+        Math.abs(supportHeight(old.goal.x, old.goal.z, g.map, old.goal.y + 0.02) - old.goal.y) > 0.1
+      : blocked(old.goal.x, old.goal.z, 0.65, g.map)) ||
+      (old.revision !== g.map.destruction!.revision && old.cover > villageCover(g, p, old.goal) + 0.1));
   const due = !old || old.objective !== p.objective || expired || stalled || unsafe || invalid;
   // This tick's replan work so far, kept by the side's one scheduler.
   const spent = g.scheduler.used(g.tick, "villageReplan");
@@ -271,12 +300,8 @@ export function planVillageMove(
   if (due && !deferred) {
     if (invalid) catalogs.get(g.map)?.delete(`${p.team}:${p.objective}`);
     const flag = g.sectors[p.objective];
-    const allies = g.players.filter(
-      (q) => q !== p && q.hp > 0 && q.team === p.team,
-    );
-    const reserved = allies.filter(
-      (q) => q.villagePlan?.objective === p.objective,
-    );
+    const allies = g.players.filter((q) => q !== p && q.hp > 0 && q.team === p.team);
+    const reserved = allies.filter((q) => q.villagePlan?.objective === p.objective);
     // A contested flag the team holds keeps one man in its circle to hold it;
     // the rest clear it by fire from the posts round it, rather than piling
     // in to shoot it out with the attackers on the flag.
@@ -288,7 +313,7 @@ export function planVillageMove(
       // (src/hive-storm.ts); otherwise a few take it under the rest's fire.
       (storming(g, p, squadOf(g, p)) ||
         reserved.filter((q) => q.villagePlan!.capture).length < (holdingIn ? 1 : flag.contested && !g.ctf ? 2 : 3));
-    const manorPost = !!g.map.buildings && !g.map.sky && !capture && p.teamIndex%11===4;
+    const manorPost = !!g.map.buildings && !g.map.sky && !capture && p.teamIndex % 11 === 4;
     const tactics = !!g.tactics && squadFeatures.windows;
     // Threat direction for window choice: a squad sighting, or the enemy side.
     const contact = tactics ? squadContact(g, p) : null;
@@ -305,18 +330,25 @@ export function planVillageMove(
     // flag hang back as a base of fire on their own side of it.
     const ring = !!g.map.terrain && !g.map.sky && !g.map.fort && !g.ctf;
     const held = !!flag.owner && !defending;
-    const want = !ring ? 7 : defending ? supportRing.defend
-      : held || contact ? supportRing.baseOfFire : 7;
+    const want = !ring ? 7 : defending ? supportRing.defend : held || contact ? supportRing.baseOfFire : 7;
     const homeYaw = Math.atan2(p.x - flag.x, flag.z - p.z);
     const anchor = tactics ? squadAnchor(g, p) : undefined;
     const spots: number[] = [];
-    for (const q of allies) { const at = q.villagePlan?.goal ?? q; spots.push(at.x, at.z); }
+    for (const q of allies) {
+      const at = q.villagePlan?.goal ?? q;
+      spots.push(at.x, at.z);
+    }
     const taken = (at: Post) => allies.some((q) => q.villagePlan?.window !== undefined && dist(q.villagePlan.goal, at) < 0.6);
     // How much cover counts in his choice: his side's fieldcraft.
     const cover = senses(g, p).coverSense;
     const candidates = posts(g, p)
       .filter((at) => manorPost || at.y === undefined || at.deck || (tactics && !capture && at.window !== undefined))
-      .filter((at) => !tactics || ((at.y === undefined || at.deck) && at.window === undefined) || (!weakened(g, at) && !(at.window !== undefined && taken(at))))
+      .filter(
+        (at) =>
+          !tactics ||
+          ((at.y === undefined || at.deck) && at.window === undefined) ||
+          (!weakened(g, at) && !(at.window !== undefined && taken(at))),
+      )
       .filter((at) => tactics || at.window === undefined)
       .map((at, index) => {
         const distance = dist(at, flag);
@@ -324,17 +356,25 @@ export function planVillageMove(
         // test the square first.
         let crowd = 0;
         for (let i = 0; i < spots.length; i += 2) {
-          const dx = at.x - spots[i], dz = at.z - spots[i + 1], d2 = dx * dx + dz * dz;
+          const dx = at.x - spots[i],
+            dz = at.z - spots[i + 1],
+            d2 = dx * dx + dz * dz;
           if (d2 < 5.76) crowd += (2.4 - Math.sqrt(d2)) * 8;
         }
         const knownCover = at.cover;
         // One defender per window; windows facing the threat first.
         const facing = at.window === undefined ? 0 : Math.cos(angleDelta(at.window, threatYaw));
         const bearing = distance > 1 ? angleDelta(Math.atan2(at.x - flag.x, flag.z - at.z), threatYaw) : 0;
-        const approach = capture || distance <= 1 ? 0
-          : flanker ? -5 * Math.abs(Math.sin(bearing))
-          : defending && ring ? -4 * Math.cos(bearing)
-          : want > 7 ? -4 * Math.cos(angleDelta(Math.atan2(at.x - flag.x, flag.z - at.z), homeYaw)) : 0;
+        const approach =
+          capture || distance <= 1
+            ? 0
+            : flanker
+              ? -5 * Math.abs(Math.sin(bearing))
+              : defending && ring
+                ? -4 * Math.cos(bearing)
+                : want > 7
+                  ? -4 * Math.cos(angleDelta(Math.atan2(at.x - flag.x, flag.z - at.z), homeYaw))
+                  : 0;
         return {
           at,
           index,
@@ -365,23 +405,25 @@ export function planVillageMove(
     let chosen: Post | undefined;
     let path: Vec[] = [];
     let approach: Vec | null = null;
-    const routes =
-      g.map.terrain?.communicationRoutes?.filter((r) => r.team === p.team) ??
-      [];
+    const routes = g.map.terrain?.communicationRoutes?.filter((r) => r.team === p.team) ?? [];
     const lane = routes[p.teamIndex % Math.max(1, routes.length)];
     if (lane) {
       const end = lane.points.at(-1)!;
       const exit = { x: end.x + forward(g, p) * 9.3, z: end.z };
-      if ((exit.x - p.x) * forward(g, p) > 3 && !blocked(exit.x,exit.z,.7,g.map)) approach = exit;
+      if ((exit.x - p.x) * forward(g, p) > 3 && !blocked(exit.x, exit.z, 0.7, g.map)) approach = exit;
     }
-    const waypoint = !stalled && !unsafe && p.suppression < .28 ? laneWaypoint(g, p, flag) : null;
+    const waypoint = !stalled && !unsafe && p.suppression < 0.28 ? laneWaypoint(g, p, flag) : null;
     if (waypoint) approach = waypoint;
-    if (g.map.fort && !stalled && !unsafe && p.suppression < .28) {
+    if (g.map.fort && !stalled && !unsafe && p.suppression < 0.28) {
       // Reserve most soldiers for the short galleries. A few approaching the
       // center or opposite flag use a side route, then resume ordinary cover play.
       const entry = g.map.fort.approach.serviceEntry[p.team];
-      const flank = flag.id === "B" && p.teamIndex % 4 === 1 ? entry
-        : flag.home && flag.home !== p.team && p.teamIndex % 4 === 2 ? g.map.fort.approach.yard : null;
+      const flank =
+        flag.id === "B" && p.teamIndex % 4 === 1
+          ? entry
+          : flag.home && flag.home !== p.team && p.teamIndex % 4 === 2
+            ? g.map.fort.approach.yard
+            : null;
       // A service flanker is only sent to the entry while still behind it, so
       // one who has passed it carries on along the passage.
       const behind = flank === entry ? (p.x - entry.x) * forward(g, p) < -1.5 : p.x * forward(g, p) < -15;
@@ -390,13 +432,12 @@ export function planVillageMove(
     // Reachability matters more than a cover score. Only a bounded shortlist
     // needs full A*: the shared catalog uses cheap footprint/height checks.
     for (const { at } of candidates.slice(0, 10)) {
-      if (spent + replanCost() - searched >= villageReplanRules.nodesPerTick) { stopped = true; break; }
-      if (at.y !== undefined ? bodyBlocked(at.x,at.z,at.y,.65,g.map) : blocked(at.x, at.z, 0.65, g.map)) continue;
-      if (
-        capture &&
-        !flagContains(g, { ...at, y: at.y ?? groundHeight(at.x, at.z, g.map) }, flag)
-      )
-        continue;
+      if (spent + replanCost() - searched >= villageReplanRules.nodesPerTick) {
+        stopped = true;
+        break;
+      }
+      if (at.y !== undefined ? bodyBlocked(at.x, at.z, at.y, 0.65, g.map) : blocked(at.x, at.z, 0.65, g.map)) continue;
+      if (capture && !flagContains(g, { ...at, y: at.y ?? groundHeight(at.x, at.z, g.map) }, flag)) continue;
       const candidateRoute = route(approach ?? p, at);
       if (!candidateRoute.length) continue;
       chosen = at;
@@ -409,7 +450,7 @@ export function planVillageMove(
     } else if (chosen) {
       p.villagePlan = {
         objective: p.objective,
-        goal: { x: chosen.x, z: chosen.z, ...(chosen.y===undefined ? {} : {y:chosen.y}) },
+        goal: { x: chosen.x, z: chosen.z, ...(chosen.y === undefined ? {} : { y: chosen.y }) },
         approach,
         capture: chosen.capture,
         cover: villageCover(g, p, chosen),
@@ -456,7 +497,10 @@ export function planVillageMove(
     // that reached the gallery by another stair must not walk back to it.
     if (old.approach && g.map.zeppelin) {
       const next = laneWaypoint(g, p, g.sectors[old.objective]);
-      if (next !== old.approach) { old.approach = next; p.path = []; }
+      if (next !== old.approach) {
+        old.approach = next;
+        p.path = [];
+      }
     }
     if (old.approach && reached(p, old.approach)) {
       // Carry on to the lane's next waypoint, if it has one.
@@ -464,8 +508,7 @@ export function planVillageMove(
       p.path = [];
     }
     const destination = old.approach ?? old.goal;
-    if (!p.path.length || !navigationStep(p, p.path[0], g.map))
-      p.path = route(p, destination);
+    if (!p.path.length || !navigationStep(p, p.path[0], g.map)) p.path = route(p, destination);
   }
 }
 
@@ -492,7 +535,7 @@ export function villageSteering(
       dz = c.z / length;
     let steer = 0;
     for (const q of g.players) {
-      if (q === p || q.hp <= 0 || q.team !== p.team || Math.abs(q.y-p.y)>1.8) continue;
+      if (q === p || q.hp <= 0 || q.team !== p.team || Math.abs(q.y - p.y) > 1.8) continue;
       const x = q.x - p.x,
         z = q.z - p.z;
       if (Math.abs(x) > 2.6 || Math.abs(z) > 2.6) continue;
@@ -500,10 +543,7 @@ export function villageSteering(
       if (d < 0.01 || d > 2.6) continue;
       // Anticipate friends ahead, and give each pair a consistent passing side.
       if (x * dx + z * dz > 0 && Math.abs(x * dz - z * dx) < 1.1)
-        steer +=
-          (q.vx * dx + q.vz * dz < -0.4 ? 1 : p.id < q.id ? 1 : -1) *
-          (2.6 - d) *
-          0.55;
+        steer += (q.vx * dx + q.vz * dz < -0.4 ? 1 : p.id < q.id ? 1 : -1) * (2.6 - d) * 0.55;
       if (d < 1.5) {
         c.x -= (x / d) * (1.5 - d) * 0.7;
         c.z -= (z / d) * (1.5 - d) * 0.7;
@@ -538,45 +578,57 @@ export function villageSteering(
   }
   const protectedPost = dist(p, plan.goal) < 1.5 && villageCover(g, p, p) > 0.8;
   if (protectedPost) {
-    c.crouch =
-      !!p.reloadAt ||
-      c.reload ||
-      p.suppression > 0.2 ||
-      p.target < 0 ||
-      (g.tick + p.id * 11) % 90 < 30;
+    c.crouch = !!p.reloadAt || c.reload || p.suppression > 0.2 || p.target < 0 || (g.tick + p.id * 11) % 90 < 30;
     p.mode = c.crouch ? "Sheltering" : "Covering approach";
   }
 }
 
 export function screenCrossing(g: Game, p: Soldier, c: Command, objective: Vec) {
   if (
-    !g.map.terrain || p.weapon !== "serviceRifle" || p.id % 8 !== 0 ||
-    !botSmokeAvailable(g, p) || p.reloadAt || g.tick < p.nextGrenade ||
-    g.tick < p.throwUntil || g.tick < p.staggerUntil ||
-    p.crouched || c.crouch || p.mantle || p.hop || p.fall || p.melee
-  ) return;
+    !g.map.terrain ||
+    p.weapon !== "serviceRifle" ||
+    p.id % 8 !== 0 ||
+    !botSmokeAvailable(g, p) ||
+    p.reloadAt ||
+    g.tick < p.nextGrenade ||
+    g.tick < p.throwUntil ||
+    g.tick < p.staggerUntil ||
+    p.crouched ||
+    c.crouch ||
+    p.mantle ||
+    p.hop ||
+    p.fall ||
+    p.melee
+  )
+    return;
 
-  const dx = objective.x - p.x, dz = objective.z - p.z;
+  const dx = objective.x - p.x,
+    dz = objective.z - p.z;
   if (c.x * dx + c.z * dz <= 1) return;
   const yaw = Math.atan2(dx, -dz);
   // Use existing observations and suppression to decide if the crossing needs smoke.
   const seen = p.awareness.observed;
-  const threatAhead = seen && g.tick - p.awareness.seenAt < 60 && dist(p, seen) > 8 &&
+  const threatAhead =
+    seen &&
+    g.tick - p.awareness.seenAt < 60 &&
+    dist(p, seen) > 8 &&
     Math.abs(angleDelta(yaw, Math.atan2(seen.x - p.x, p.z - seen.z))) < 0.8;
   if (p.suppression < 0.16 && !threatAhead) return;
 
   const atCrossing = g.map.streets
-    ? Math.abs(dx) > 12 && p.y < groundHeight(p.x, p.z, g.map) + 0.25 &&
-      (villageRoad(g.map, p.x, p.z) > 0.65 ||
-        villageRoad(g.map, p.x + Math.sign(dx) * 3, p.z) > 0.65)
+    ? Math.abs(dx) > 12 &&
+      p.y < groundHeight(p.x, p.z, g.map) + 0.25 &&
+      (villageRoad(g.map, p.x, p.z) > 0.65 || villageRoad(g.map, p.x + Math.sign(dx) * 3, p.z) > 0.65)
     : Math.abs(p.x) > 6 && Math.abs(p.x) < 19 && p.x * objective.x < 0;
   if (!atCrossing) return;
 
   const ahead = { x: p.x + Math.sin(yaw) * 12, z: p.z - Math.cos(yaw) * 12 };
-  const nearCrossing = (at: V3) =>
-    Math.abs(at.y - p.y) < 4 && (dist(p, at) < 12 || dist(ahead, at) < 10);
-  if (g.grenades.some((grenade) => grenade.kind === "smoke" && nearCrossing(grenade)) ||
-    g.smokeClouds.some((cloud) => cloud.expiresAt - g.tick > smokeRules.fade && nearCrossing(cloud))) return;
+  const nearCrossing = (at: V3) => Math.abs(at.y - p.y) < 4 && (dist(p, at) < 12 || dist(ahead, at) < 10);
+  if (
+    g.grenades.some((grenade) => grenade.kind === "smoke" && nearCrossing(grenade)) ||
+    g.smokeClouds.some((cloud) => cloud.expiresAt - g.tick > smokeRules.fade && nearCrossing(cloud))
+  )
+    return;
 
   c.smoke = true;
   c.fire = c.reload = c.aim = c.sprint = false;

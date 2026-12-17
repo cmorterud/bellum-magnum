@@ -13,13 +13,7 @@ const cache = new WeakMap<
     peaks: Float32Array;
   }
 >();
-export function terrainRayCeiling(
-  map: MapDefinition,
-  minX: number,
-  maxX: number,
-  minZ: number,
-  maxZ: number,
-) {
+export function terrainRayCeiling(map: MapDefinition, minX: number, maxX: number, minZ: number, maxZ: number) {
   const t = map.terrain;
   if (!t) return 0;
   let bound = cache.get(t);
@@ -46,8 +40,7 @@ export function terrainRayCeiling(
             for (const dz of [0, -0.00001]) {
               const ix = Math.floor((wx + dx) / terrainPatchSize) - x,
                 iz = Math.floor((wz + dz) / terrainPatchSize) - z;
-              if (ix >= 0 && iz >= 0 && ix < columns && iz < rows)
-                out[iz * columns + ix] = Math.max(out[iz * columns + ix], height);
+              if (ix >= 0 && iz >= 0 && ix < columns && iz < rows) out[iz * columns + ix] = Math.max(out[iz * columns + ix], height);
             }
         }
       return out;
@@ -64,17 +57,12 @@ export function terrainRayCeiling(
   let peak = 0;
   for (
     let z = Math.max(0, Math.floor(minZ / terrainPatchSize) - bound.z);
-    z <=
-    Math.min(bound.rows - 1, Math.floor(maxZ / terrainPatchSize) - bound.z);
+    z <= Math.min(bound.rows - 1, Math.floor(maxZ / terrainPatchSize) - bound.z);
     z++
   )
     for (
       let x = Math.max(0, Math.floor(minX / terrainPatchSize) - bound.x);
-      x <=
-      Math.min(
-        bound.columns - 1,
-        Math.floor(maxX / terrainPatchSize) - bound.x,
-      );
+      x <= Math.min(bound.columns - 1, Math.floor(maxX / terrainPatchSize) - bound.x);
       x++
     )
       peak = Math.max(peak, bound.peaks[z * bound.columns + x]);

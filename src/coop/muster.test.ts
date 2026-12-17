@@ -4,11 +4,32 @@ import { readClientMessage } from "./protocol";
 
 const setup = { map: "verdun", tanks: false, rain: true, side: "blue", difficulty: "veteran", mode: "map" } as const;
 const view = (over: Partial<MusterView> = {}): MusterView => ({
-  phase: "muster", localSeat: 1, seated: [true, true, false, false], ready: [true, false, false, false],
-  away: [false, false, false, false], kits: ["Rifleman", "Marksman", null, null], setup, listed: true, code: "ABCD-EFGH-JKMN", ...over,
+  phase: "muster",
+  localSeat: 1,
+  seated: [true, true, false, false],
+  ready: [true, false, false, false],
+  away: [false, false, false, false],
+  kits: ["Rifleman", "Marksman", null, null],
+  setup,
+  listed: true,
+  code: "ABCD-EFGH-JKMN",
+  ...over,
 });
-const maps: MusterMap[] = [{ id: "verdun", name: "Verdun", preview: "v.jpg", sides: { blue: "France", red: "Germany" },
-  modes: [{ id: "map", label: "Attack and defend" }, { id: "domination", label: "Domination" }], size: 32, tanks: false, rain: true }];
+const maps: MusterMap[] = [
+  {
+    id: "verdun",
+    name: "Verdun",
+    preview: "v.jpg",
+    sides: { blue: "France", red: "Germany" },
+    modes: [
+      { id: "map", label: "Attack and defend" },
+      { id: "domination", label: "Domination" },
+    ],
+    size: 32,
+    tanks: false,
+    rain: true,
+  },
+];
 
 describe("squad muster", () => {
   it("lists every seat: who leads, kits, ready or not, and open places as bots", () => {
@@ -35,9 +56,13 @@ describe("squad muster", () => {
   it("says what the squad waits for", () => {
     expect(musterStatus(view())).toMatch(/Everyone else is ready/);
     expect(musterStatus(view({ ready: [false, true, false, false] }))).toBe("You’re ready · Waiting for Player 1");
-    expect(musterStatus(view({ seated: [false, true, false, false], ready: [false, false, false, false] }))).toMatch(/^Waiting for squadmates/);
+    expect(musterStatus(view({ seated: [false, true, false, false], ready: [false, false, false, false] }))).toMatch(
+      /^Waiting for squadmates/,
+    );
     // A seat held for a reloading page neither blocks the start nor leads.
-    expect(musterStatus(view({ away: [true, false, false, false], ready: [false, true, false, false] }))).toMatch(/^Everyone here is ready. Starting; Player 1 can drop in/);
+    expect(musterStatus(view({ away: [true, false, false, false], ready: [false, true, false, false] }))).toMatch(
+      /^Everyone here is ready. Starting; Player 1 can drop in/,
+    );
     expect(musterLeader(view({ away: [true, false, false, false] }))).toBe(1);
     expect(musterMatchHTML(view({ away: [true, false, false, false] }), maps, true)).toContain("You lead the squad");
   });

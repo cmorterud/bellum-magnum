@@ -23,7 +23,10 @@ describe("terrain blocks", () => {
     expect(terrainBlockKey("-1,0")).toBe("-1,0");
   });
   it("merges patches with offset indices, in key order", () => {
-    const parts = new Map([["1,0", patch(100, 3)], ["0,0", patch(0, 4)]]);
+    const parts = new Map([
+      ["1,0", patch(100, 3)],
+      ["0,0", patch(0, 4)],
+    ]);
     const merged = mergeTerrainPatches(parts);
     expect(merged.vertices).toBe(7);
     expect([...merged.indices]).toEqual([0, 1, 2, 4, 5, 6]);
@@ -34,7 +37,14 @@ describe("terrain blocks", () => {
   });
   it("leaves tangents out when a patch has none", () => {
     const flat = { ...patch(0, 3), tangents: undefined };
-    expect(mergeTerrainPatches(new Map([["0,0", flat], ["1,0", patch(0, 3)]])).tangents).toBeUndefined();
+    expect(
+      mergeTerrainPatches(
+        new Map([
+          ["0,0", flat],
+          ["1,0", patch(0, 3)],
+        ]),
+      ).tangents,
+    ).toBeUndefined();
   });
   it("switches to 32-bit indices past 65,535 vertices", () => {
     const merged = mergeTerrainPatches(new Map([["0,0", patch(0, 70000)]]));

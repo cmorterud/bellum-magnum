@@ -11,8 +11,9 @@ import { idle } from "./command";
 function field() {
   const map: MapDefinition = { ...industrialMap, id: "village", boxes: [] };
   const game = new Game(new TestCollision(map), true, 3000, 7, undefined, { map, teamSize: 3, ambientArtillery: false });
-  const bot = game.players[1], spotter = game.players[2];
-  const enemies = game.players.filter(p => p.team === "red");
+  const bot = game.players[1],
+    spotter = game.players[2];
+  const enemies = game.players.filter((p) => p.team === "red");
   game.selectLoadout(bot, "mortar");
   game.respawn(bot);
   Object.assign(bot, { x: 0, z: 30, y: 0, yaw: 0, mode: "Firing step", protectedUntil: 0 });
@@ -31,8 +32,8 @@ describe("mortar bots", () => {
   it("are 2 of a 50-man side on mortar maps, keeping riflemen the clear majority", () => {
     for (const tanks of [false, true]) {
       const roles = rosterRoles(50, tanks, true);
-      expect(roles.filter(r => r === "mortar")).toHaveLength(2);
-      expect(roles.filter(r => r === "rifleman").length / 50).toBeGreaterThanOrEqual(0.7);
+      expect(roles.filter((r) => r === "mortar")).toHaveLength(2);
+      expect(roles.filter((r) => r === "rifleman").length / 50).toBeGreaterThanOrEqual(0.7);
       expect(roles[0]).toBe("rifleman");
     }
     expect(rosterRoles(50, false, false)).not.toContain("mortar");
@@ -45,7 +46,8 @@ describe("mortar bots", () => {
     for (let i = 0; i < 30 * 30 && misses.length < 3; i++) {
       game.step(idle());
       for (const e of game.events)
-        if (e.type === "mortar" && e.phase === "impact" && e.actor === bot.id) misses.push(Math.hypot(e.at.x - enemies[0].x, e.at.z - enemies[0].z));
+        if (e.type === "mortar" && e.phase === "impact" && e.actor === bot.id)
+          misses.push(Math.hypot(e.at.x - enemies[0].x, e.at.z - enemies[0].z));
       if (enemies[0].hp <= 0) break;
     }
     const gun = game.emplacements.get(bot.id);
@@ -54,7 +56,7 @@ describe("mortar bots", () => {
     expect(misses.length).toBeGreaterThan(0);
     // The bracket closes: the first bomb is the widest, or the target is already down.
     if (misses.length > 1) expect(Math.min(...misses.slice(1))).toBeLessThan(misses[0]);
-    expect(enemies.some(q => q.hp < 100)).toBe(true);
+    expect(enemies.some((q) => q.hp < 100)).toBe(true);
   });
 
   it("only pick targets in the band, inside the arc, that someone sees", () => {
@@ -71,8 +73,25 @@ describe("mortar bots", () => {
 
   it("dive away from a bomb whistling down close by", () => {
     const { game, spotter } = field();
-    game.mortars.bombs.push({ id: 1, actor: 99, team: "red", owner: 99, from: { x: 0, y: 1, z: -40 }, aim: { x: 4, z: 28 }, target: { x: 4, y: 0, z: 28 },
-      weaponId: "Granatenwerfer 16", x: 4, y: 10, z: 28, vx: 0, vy: -5, vz: 0, bornAt: 0, landsAt: 30, whistled: true });
+    game.mortars.bombs.push({
+      id: 1,
+      actor: 99,
+      team: "red",
+      owner: 99,
+      from: { x: 0, y: 1, z: -40 },
+      aim: { x: 4, z: 28 },
+      target: { x: 4, y: 0, z: 28 },
+      weaponId: "Granatenwerfer 16",
+      x: 4,
+      y: 10,
+      z: 28,
+      vx: 0,
+      vy: -5,
+      vz: 0,
+      bornAt: 0,
+      landsAt: 30,
+      whistled: true,
+    });
     const c = dodgeMortar(game, spotter, idle());
     expect(c.sprint).toBe(true);
     expect(Math.hypot(c.x, c.z)).toBeCloseTo(1, 5);

@@ -21,13 +21,24 @@ export function timberPassage(map: MapDefinition, at: V3, d: V3): V3 | null {
   const length = Math.hypot(d.x, d.y, d.z);
   if (length < 1e-6) return null;
   const u = { x: d.x / length, y: d.y / length, z: d.z / length };
-  const panel = map.boxes.find(b => b.kind === "wood" && b.architecture?.part === "wall" && !b.architecture.mansard &&
-    Math.min(b.w, b.d) <= 0.2 && Math.abs(at.x - b.x) <= b.w / 2 + 0.03 && Math.abs(at.z - b.z) <= b.d / 2 + 0.03 &&
-    at.y >= (b.baseY ?? 0) - 0.03 && at.y <= (b.baseY ?? 0) + b.h + 0.03);
+  const panel = map.boxes.find(
+    (b) =>
+      b.kind === "wood" &&
+      b.architecture?.part === "wall" &&
+      !b.architecture.mansard &&
+      Math.min(b.w, b.d) <= 0.2 &&
+      Math.abs(at.x - b.x) <= b.w / 2 + 0.03 &&
+      Math.abs(at.z - b.z) <= b.d / 2 + 0.03 &&
+      at.y >= (b.baseY ?? 0) - 0.03 &&
+      at.y <= (b.baseY ?? 0) + b.h + 0.03,
+  );
   if (!panel) return null;
   let exit = Infinity;
-  for (const [p, v, low, high] of [[at.x, u.x, panel.x - panel.w / 2, panel.x + panel.w / 2], [at.y, u.y, panel.baseY ?? 0, (panel.baseY ?? 0) + panel.h],
-  [at.z, u.z, panel.z - panel.d / 2, panel.z + panel.d / 2]] as const)
+  for (const [p, v, low, high] of [
+    [at.x, u.x, panel.x - panel.w / 2, panel.x + panel.w / 2],
+    [at.y, u.y, panel.baseY ?? 0, (panel.baseY ?? 0) + panel.h],
+    [at.z, u.z, panel.z - panel.d / 2, panel.z + panel.d / 2],
+  ] as const)
     if (Math.abs(v) > 1e-9) exit = Math.min(exit, ((v > 0 ? high : low) - p) / v);
   // A grazing round skims along the panel rather than through it.
   if (!(exit >= 0) || exit > 0.6) return null;
@@ -51,19 +62,17 @@ export const projectileCeiling = 120;
 // A round past the battlefield's edge, or climbing above anything it could
 // strike, flies on unseen; drop it so long reach costs nothing there.
 export function spentRound(map: MapDefinition, shot: { x: number; y: number; z: number; vy: number }) {
-  return Math.abs(shot.x) > map.width / 2 + 2 || Math.abs(shot.z) > map.depth / 2 + 2 ||
-    (shot.y > projectileCeiling && shot.vy >= 0);
+  return Math.abs(shot.x) > map.width / 2 + 2 || Math.abs(shot.z) > map.depth / 2 + 2 || (shot.y > projectileCeiling && shot.vy >= 0);
 }
 export const rifleHeight = (map: MapDefinition, p?: Soldier) => Math.max(0.3, (map.terrain ? 1.65 : 1.45) - stanceDrop(p));
 // Where a bot looks for and aims at an enemy. A raised periscope rifle shows
 // only its mirror over the parapet, so that is what draws the fire.
-export const exposedAimHeight = (map: MapDefinition, p?: Soldier) => p?.periscope && !p.periscope.broken && p.periscope.lift > 0.05
-  ? eyeHeightOf(p) + p.periscope.lift + periscopeRules.mirrorAbove
-  : Math.max(0.25, (map.terrain ? 1.65 : 1.25) - stanceDrop(p));
+export const exposedAimHeight = (map: MapDefinition, p?: Soldier) =>
+  p?.periscope && !p.periscope.broken && p.periscope.lift > 0.05
+    ? eyeHeightOf(p) + p.periscope.lift + periscopeRules.mirrorAbove
+    : Math.max(0.25, (map.terrain ? 1.65 : 1.25) - stanceDrop(p));
 export function firingPosition(g: Game, p: Soldier): Vec | undefined {
-  const positions = g.map.terrain?.firingPositions?.filter(
-    (position) => position.team === p.team
-  );
+  const positions = g.map.terrain?.firingPositions?.filter((position) => position.team === p.team);
   // Attacking in attack and defend (only Ypres has firing steps), a side
   // files up to the launch points along its front trench instead, ready to
   // go over in waves at the whistle (src/assault.ts).
@@ -82,7 +91,8 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
     const facing = (q: { z: number; stepZ?: number }) => Math.min(...open.map((f) => Math.abs((q.stepZ ?? q.z) - f.z)), Infinity);
     const points = Math.max(1, Math.min(front.sections.length, Math.ceil(g.teamSize / 8)));
     const chosen = [...front.sections].sort((a, b) => facing(a) - facing(b)).slice(0, points);
-    const section = chosen[p.teamIndex % chosen.length], side = p.team === "blue" ? -1 : 1;
+    const section = chosen[p.teamIndex % chosen.length],
+      side = p.team === "blue" ? -1 : 1;
     return { x: section.x - side * 2, z: section.stepZ ?? section.z };
   }
   const original = positions?.[p.teamIndex % positions.length];
@@ -90,41 +100,31 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   if (flagPost) return flagPost;
   if (p.forwardPost) return p.forwardPost;
   if (!original || !g.map.destruction?.revision) return original;
-  const intact = (v: Vec) => groundHeight(v.x, v.z, g.map) - hillHeight(v.x, v.z, g.map) + rifleHeight(g.map) >=
-    g.map.terrain!.bankHeight + 0.04;
+  const intact = (v: Vec) =>
+    groundHeight(v.x, v.z, g.map) - hillHeight(v.x, v.z, g.map) + rifleHeight(g.map) >= g.map.terrain!.bankHeight + 0.04;
   if (intact(original)) return original;
-  return (
-    positions!
-      .filter(intact)
-      .sort((a, b) => dist(a, original) - dist(b, original))[0] ?? original
-  );
+  return positions!.filter(intact).sort((a, b) => dist(a, original) - dist(b, original))[0] ?? original;
 }
 export function resolveTeamSize(map: MapDefinition, requested?: number) {
-  const traits = mapTraits(map), fallback = map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
-  return clamp(
-    Number.isFinite(requested) ? Math.round(requested!) : fallback,
-    1,
-    map.maxTeamSize ?? 50
-  );
+  const traits = mapTraits(map),
+    fallback = map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
+  return clamp(Number.isFinite(requested) ? Math.round(requested!) : fallback, 1, map.maxTeamSize ?? 50);
 }
 // More soldiers on an uncontested flag move it faster: each one after the
 // first adds a quarter of the base rate, up to twice as fast with five.
 export const captureCrowd = { perExtra: 0.25, max: 2 };
-export const captureSpeed = (soldiers: number) => soldiers <= 0 ? 0 : Math.min(captureCrowd.max, 1 + captureCrowd.perExtra * (soldiers - 1));
-export function capture(
-  s: Sector,
-  blue: boolean | number,
-  red: boolean | number,
-  ticks = 300
-): Team | null {
-  const blues = Number(blue), reds = Number(red);
+export const captureSpeed = (soldiers: number) =>
+  soldiers <= 0 ? 0 : Math.min(captureCrowd.max, 1 + captureCrowd.perExtra * (soldiers - 1));
+export function capture(s: Sector, blue: boolean | number, red: boolean | number, ticks = 300): Team | null {
+  const blues = Number(blue),
+    reds = Number(red);
   s.contested = blues > 0 && reds > 0;
   s.capturers = s.contested ? 0 : blues + reds;
   if (!blues === !reds) return null;
-  const previous = s.control, sign = blues ? 1 : -1;
+  const previous = s.control,
+    sign = blues ? 1 : -1;
   s.control = clamp(s.control + (sign * captureSpeed(blues || reds)) / ticks, -1, 1);
-  if ((s.owner === "blue" && s.control <= 1e-8) ||
-    (s.owner === "red" && s.control >= -1e-8)) {
+  if ((s.owner === "blue" && s.control <= 1e-8) || (s.owner === "red" && s.control >= -1e-8)) {
     s.owner = null;
     s.control = 0;
   }

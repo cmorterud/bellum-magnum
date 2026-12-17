@@ -10,12 +10,15 @@ import { publicAsset } from "./public-assets";
 import { mapTraits } from "./map-traits";
 
 /** The hero's one-line pitch (main.ts landingHeroHTML shows the same). */
-export const heroPitch = "Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.";
+export const heroPitch =
+  "Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.";
 export { wordmarkURL };
 /** The hero's Co-op button, beside Deploy, to the landing's co-op hub (#coop). */
-export const heroCoopHTML = () => `<a class="hero-coop" href="#coop">Co-op <small id="hero-coop-count">Play with up to three friends</small></a>`;
+export const heroCoopHTML = () =>
+  `<a class="hero-coop" href="#coop">Co-op <small id="hero-coop-count">Play with up to three friends</small></a>`;
 // Co-op shows where the build has a co-op Worker (main.ts coopEndpoint).
-const coopOffered = () => !!import.meta.env.VITE_COOP_URL ||
+const coopOffered = () =>
+  !!import.meta.env.VITE_COOP_URL ||
   (typeof location !== "undefined" && (location.hostname === "localhost" || location.hostname === "127.0.0.1"));
 
 // Battlefield names by id, as src/battlefields.ts names them (landing-shell.test.ts
@@ -44,14 +47,29 @@ export function shellMapId(params: URLSearchParams, lastMap: string | null): str
   // Co-op lobbies, scripted runs and reviews open on their own screens.
   for (const key of ["coop", "autoplay", "demo", "coopReview"]) if (params.has(key)) return undefined;
   const requested = params.get("map") ?? (params.has("mode") ? null : lastMap);
-  const id = requested && requested in shellBattlefieldNames ? requested : requested && mapTraits({ id: requested }).testRange ? undefined : firstVisitMap;
+  const id =
+    requested && requested in shellBattlefieldNames
+      ? requested
+      : requested && mapTraits({ id: requested }).testRange
+        ? undefined
+        : firstVisitMap;
   return id && mapTraits({ id }).practice ? undefined : id;
 }
 
-const storage = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
+const storage = (key: string) => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
 const returning = () => {
   if (storage("sector-control-loadout") !== null) return true;
-  try { return Number(JSON.parse(storage("sector-control-career") ?? "{}").battles) > 0; } catch { return false; }
+  try {
+    return Number(JSON.parse(storage("sector-control-career") ?? "{}").battles) > 0;
+  } catch {
+    return false;
+  }
 };
 
 export function landingShellHTML(id: string, wasHere = returning(), coop = coopOffered()) {

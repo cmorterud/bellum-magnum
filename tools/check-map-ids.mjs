@@ -8,11 +8,30 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
-const ids = ["industrial", "trenches", "night-raid", "village", "verdun", "headland", "training", "fort-vaux", "zeppelin",
-  "spring-offensive", "gallipoli", "sawmill", "railhead"];
+const ids = [
+  "industrial",
+  "trenches",
+  "night-raid",
+  "village",
+  "verdun",
+  "headland",
+  "training",
+  "fort-vaux",
+  "zeppelin",
+  "spring-offensive",
+  "gallipoli",
+  "sawmill",
+  "railhead",
+];
 const content = new Set([
-  "src/map-traits.ts", "src/briefings.ts", "src/ground-scatter.ts", "src/backdrop.ts", "src/battlefield-info.ts",
-  "src/sky-life.ts", "src/fronts-map.ts", "src/map-guide-page.ts",
+  "src/map-traits.ts",
+  "src/briefings.ts",
+  "src/ground-scatter.ts",
+  "src/backdrop.ts",
+  "src/battlefield-info.ts",
+  "src/sky-life.ts",
+  "src/fronts-map.ts",
+  "src/map-guide-page.ts",
 ]);
 // Files left for later refactor items, with how many checks they hold now.
 // loadouts.ts: a URL shorthand and the "industrial" kit, which share names with battlefields.
@@ -42,7 +61,9 @@ for (const path of files(join(root, "src"))) {
     for (const hit of hits) console.error(`  ${hit}`);
   } else if (hits.length < allowed) {
     failed = true;
-    console.error(`${file} now compares battlefield ids ${hits.length} times: lower its ratchet in tools/check-map-ids.mjs to ${hits.length}.`);
+    console.error(
+      `${file} now compares battlefield ids ${hits.length} times: lower its ratchet in tools/check-map-ids.mjs to ${hits.length}.`,
+    );
   }
 }
 if (failed) process.exit(1);

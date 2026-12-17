@@ -14,10 +14,10 @@ it("distinguishes the Fort Vaux rooms using the listener position", () => {
 });
 
 it("blends at the cistern and both yard thresholds", () => {
-  expect(at(0, -7)).toEqual({ passage: .5, cistern: .5, yard: 0 });
+  expect(at(0, -7)).toEqual({ passage: 0.5, cistern: 0.5, yard: 0 });
   for (const side of [-1, 1]) {
     expect(at(side * 8.5, 19).yard).toBe(0);
-    expect(at(side * 8, 19).yard).toBe(.5);
+    expect(at(side * 8, 19).yard).toBe(0.5);
     expect(at(side * 7.5, 19).yard).toBe(1);
   }
 });

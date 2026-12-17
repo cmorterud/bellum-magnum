@@ -83,19 +83,30 @@ export class KitCollapseView {
   stats = { leaning: 0, falling: 0, clouds: 0, peak: 0, landed: 0 };
   constructor(private host: KitCollapseHost) {}
 
-  holds(id: string) { return this.moving.has(id); }
+  holds(id: string) {
+    return this.moving.has(id);
+  }
 
   // Lift newly failing pieces near the camera out of the world to lean them.
   private adopt(failing: Record<string, number>, tick: number) {
     for (const id of this.passed) if (!(id in failing)) this.passed.delete(id);
     const fresh = Object.keys(failing).filter((id) => !this.moving.has(id) && !this.passed.has(id));
     if (!fresh.length) return;
-    const camera = this.host.camera(), objects = this.host.map.destruction!.objects;
-    const distance = (id: string) => { const b = objects[id]?.original; return b ? Math.hypot(b.x - camera.x, b.z - camera.z) : Infinity; };
+    const camera = this.host.camera(),
+      objects = this.host.map.destruction!.objects;
+    const distance = (id: string) => {
+      const b = objects[id]?.original;
+      return b ? Math.hypot(b.x - camera.x, b.z - camera.z) : Infinity;
+    };
     fresh.sort((a, b) => distance(a) - distance(b));
     for (const id of fresh) {
       const b = objects[id]?.original;
-      if (!b?.architecture || this.moving.size >= kitCollapseRules.moving || distance(id) > kitCollapseRules.range || !this.lift(id, b, tick, failing[id])) {
+      if (
+        !b?.architecture ||
+        this.moving.size >= kitCollapseRules.moving ||
+        distance(id) > kitCollapseRules.range ||
+        !this.lift(id, b, tick, failing[id])
+      ) {
         this.passed.add(id);
       }
     }
@@ -114,7 +125,20 @@ export class KitCollapseView {
     // Nothing on a moving piece should still block the camera or a ray.
     for (const body of visual.findComponents("rigidbody")) body.entity.destroy();
     for (const body of visual.findComponents("collision")) body.entity.destroy();
-    this.moving.set(id, { id, box, fall, pivot, kind: this.host.debrisKind(box), seed: hash(id), start: tick, due: Math.max(due, tick + 1), age: 0, falling: -1, grit: 0, rank: this.moving.size });
+    this.moving.set(id, {
+      id,
+      box,
+      fall,
+      pivot,
+      kind: this.host.debrisKind(box),
+      seed: hash(id),
+      start: tick,
+      due: Math.max(due, tick + 1),
+      age: 0,
+      falling: -1,
+      grit: 0,
+      rank: this.moving.size,
+    });
     return true;
   }
 
@@ -126,8 +150,14 @@ export class KitCollapseView {
         // A piece that fell without a warning we saw: drop it if there's room.
         const b = this.host.map.destruction!.objects[id]?.original;
         const camera = this.host.camera();
-        if (!b?.architecture || b.architecture.part === "detail" || this.moving.size >= kitCollapseRules.moving ||
-          Math.hypot(b.x - camera.x, b.z - camera.z) > kitCollapseRules.range || !this.lift(id, b, tick, tick)) continue;
+        if (
+          !b?.architecture ||
+          b.architecture.part === "detail" ||
+          this.moving.size >= kitCollapseRules.moving ||
+          Math.hypot(b.x - camera.x, b.z - camera.z) > kitCollapseRules.range ||
+          !this.lift(id, b, tick, tick)
+        )
+          continue;
         m = this.moving.get(id)!;
       }
       if (m.falling >= 0) continue;
@@ -148,7 +178,8 @@ export class KitCollapseView {
   update(dt: number, tick: number, alpha: number) {
     const failing = this.host.map.destruction?.failing;
     if (failing) this.adopt(failing, tick);
-    let leaning = 0, falling = 0;
+    let leaning = 0,
+      falling = 0;
     for (const m of [...this.moving.values()]) {
       m.age += dt;
       let pose: KitFallPose;
@@ -159,9 +190,11 @@ export class KitCollapseView {
         m.grit -= dt;
         if (m.grit <= 0 && m.rank < kitCollapseRules.trickling) {
           m.grit = kitCollapseRules.grit * (0.6 + ((m.seed + Math.floor(m.age * 10)) % 7) / 7);
-          const b = m.box, top = m.fall.mode === "topple" ? (b.baseY ?? 0) + b.h : b.baseY ?? 0;
+          const b = m.box,
+            top = m.fall.mode === "topple" ? (b.baseY ?? 0) + b.h : (b.baseY ?? 0);
           const along = ((m.seed >> 3) % 9) / 8 - 0.5 + Math.sin(m.age * 5) * 0.3;
-          const x = b.x + (b.w >= b.d ? along * b.w : 0), z = b.z + (b.w >= b.d ? 0 : along * b.d);
+          const x = b.x + (b.w >= b.d ? along * b.w : 0),
+            z = b.z + (b.w >= b.d ? 0 : along * b.d);
           this.host.debris({ x, y: top - 0.05, z }, m.kind, 1, m.seed + Math.floor(m.age * 97), { scale: 0.3, speed: 0.25, litter: 12 });
         }
         // A piece the simulation dropped without our hearing of it.
@@ -170,7 +203,10 @@ export class KitCollapseView {
         falling++;
         m.falling += dt;
         pose = kitFallPose(m.fall, m.box.h, m.falling);
-        if (pose.landed) { this.land(m); continue; }
+        if (pose.landed) {
+          this.land(m);
+          continue;
+        }
       }
       this.place(m, pose);
     }
@@ -194,9 +230,10 @@ export class KitCollapseView {
     const floor = fall.floor + 0.25;
     // Chunks along the line it struck: a toppled wall's length, a slab's span.
     const reach = fall.mode === "topple" ? fall.reach : Math.max(box.w, box.d) * 0.5;
-    const centre = fall.mode === "topple"
-      ? { x: fall.hinge.x + fall.dir.x * (reach - box.h * 0.5), y: floor, z: fall.hinge.z + fall.dir.z * (reach - box.h * 0.5) }
-      : { x: box.x, y: floor, z: box.z };
+    const centre =
+      fall.mode === "topple"
+        ? { x: fall.hinge.x + fall.dir.x * (reach - box.h * 0.5), y: floor, z: fall.hinge.z + fall.dir.z * (reach - box.h * 0.5) }
+        : { x: box.x, y: floor, z: box.z };
     const across = { x: -fall.dir.z, z: fall.dir.x };
     for (const s of [-0.45, 0.45]) {
       const at = { x: centre.x + across.x * s * fall.halfSpan, y: floor, z: centre.z + across.z * s * fall.halfSpan };
@@ -210,7 +247,10 @@ export class KitCollapseView {
 
   private dust(at: { x: number; y: number; z: number }, size: number, kind: DebrisKind, seed: number) {
     const young = this.clouds.find((c) => c.age < 0.7 && Math.hypot(c.at.x - at.x, c.at.z - at.z) < kitCollapseRules.mergeDistance);
-    if (young) { young.size = Math.min(6, Math.max(young.size, size) + 0.4); return; }
+    if (young) {
+      young.size = Math.min(6, Math.max(young.size, size) + 0.4);
+      return;
+    }
     if (this.clouds.length >= kitCollapseRules.clouds) this.dropCloud(this.clouds[0]);
     const root = new pc.Entity("collapse dust");
     this.host.root.addChild(root);
@@ -232,18 +272,24 @@ export class KitCollapseView {
   }
 
   private drawClouds(dt: number) {
-    const wind = this.host.wind, pace = 0.15 + 0.5 * driftSpeed(wind.strength);
+    const wind = this.host.wind,
+      pace = 0.15 + 0.5 * driftSpeed(wind.strength);
     for (const cloud of [...this.clouds]) {
       cloud.age += dt;
-      const t = cloud.age, life = kitCollapseRules.dustLife;
-      if (t >= life) { this.dropCloud(cloud); continue; }
+      const t = cloud.age,
+        life = kitCollapseRules.dustLife;
+      if (t >= life) {
+        this.dropCloud(cloud);
+        continue;
+      }
       // Billows out low and fast, then rises slowly and thins downwind.
       const swell = 1 - Math.exp(-t * 2.2);
       cloud.root.setPosition(cloud.at.x + wind.dir.x * pace * t, cloud.at.y, cloud.at.z + wind.dir.z * pace * t);
       cloud.material.opacity = Math.min(0.85, t * 6) * (1 - t / life) ** 1.4;
       cloud.material.update();
       for (let i = 0; i < cloud.puffs.length; i++) {
-        const angle = i * 2.39996 + cloud.seed * 0.01, ring = i === 0 ? 0 : 0.35 + (i % 3) * 0.25;
+        const angle = i * 2.39996 + cloud.seed * 0.01,
+          ring = i === 0 ? 0 : 0.35 + (i % 3) * 0.25;
         const spread = cloud.size * ring * swell;
         const puff = cloud.puffs[i];
         puff.setLocalPosition(Math.sin(angle) * spread, 0.4 + swell * (0.6 + (i % 2) * 0.5) + t * 0.18, Math.cos(angle) * spread);

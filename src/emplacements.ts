@@ -9,7 +9,16 @@ import { weaponProfile } from "./weapons";
 import { coolBarrel, type BarrelHeat } from "./weapon-heat";
 import { mortarFor, mortarRules } from "./mortar-stats";
 import { emplacedGunName, type FactionId } from "./loadouts";
-import { advanceFieldGun, fieldGunAim, fieldGunSeat, fieldGunView, isFieldGun, knockOutFieldGun, operateFieldGun, type FieldGunState } from "./field-guns";
+import {
+  advanceFieldGun,
+  fieldGunAim,
+  fieldGunSeat,
+  fieldGunView,
+  isFieldGun,
+  knockOutFieldGun,
+  operateFieldGun,
+  type FieldGunState,
+} from "./field-guns";
 import { fieldGunRules } from "./field-gun-stats";
 
 export const emplacementRules = {
@@ -73,8 +82,13 @@ export function mountedGun(g: Game, p: Soldier) {
 
 function footprintClear(g: Game, point: V3, radius: number, height: number) {
   if (bodyBlocked(point.x, point.z, point.y, radius, g.map, height)) return false;
-  return [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]].every(([dx, dz]) =>
-    Math.abs(supportHeight(point.x + dx, point.z + dz, g.map, point.y + 0.18) - point.y) <= 0.16);
+  return [
+    [0, 0],
+    [radius, 0],
+    [-radius, 0],
+    [0, radius],
+    [0, -radius],
+  ].every(([dx, dz]) => Math.abs(supportHeight(point.x + dx, point.z + dz, g.map, point.y + 0.18) - point.y) <= 0.16);
 }
 
 export function placementFor(g: Game, p: Soldier, yaw: number): Placement {
@@ -84,23 +98,49 @@ export function placementFor(g: Game, p: Soldier, yaw: number): Placement {
   const seat = offset(at, yaw, -(mortar ? mortarRules.operatorOffset : emplacementRules.operatorOffset));
   seat.y = supportHeight(seat.x, seat.z, g.map, at.y + 0.18);
   const placement = { at, seat, baseYaw: yaw, ...(mortar ? { mortar: true } : {}) };
-  if (!setsUpKit(p) || p.hp <= 0 || p.emplacementLost ||
-      p.mantle || p.hop || p.fall || p.melee || p.mountedGun !== undefined || p.flameKit !== undefined ||
-      Math.abs(p.y - at.y) > 0.18 || g.tick < p.staggerUntil || g.tick < p.throwUntil)
+  if (
+    !setsUpKit(p) ||
+    p.hp <= 0 ||
+    p.emplacementLost ||
+    p.mantle ||
+    p.hop ||
+    p.fall ||
+    p.melee ||
+    p.mountedGun !== undefined ||
+    p.flameKit !== undefined ||
+    Math.abs(p.y - at.y) > 0.18 ||
+    g.tick < p.staggerUntil ||
+    g.tick < p.throwUntil
+  )
     return { ...placement, valid: false, reason: "You need a ready kit and level ground" };
   if (g.emplacements.has(p.id)) return { ...placement, valid: false, reason: "Pack up your existing emplacement first" };
   // A machine gun needs a clear line ahead; a mortar needs open sky above.
   const breech = offset(at, yaw, 0, 0, mortar ? mortarRules.muzzleHeight : emplacementRules.pivotHeight);
   const muzzle = mortar ? offset(breech, yaw, 0.6, 0, 4) : offset(breech, yaw, emplacementRules.barrelLength);
-  if (!footprintClear(g, at, mortar ? 0.4 : 0.52, 1.22) || !footprintClear(g, seat, 0.4, 1.42) ||
-      Math.abs(seat.y - at.y) > 0.16 || g.collision.ray(breech, muzzle) < 0.999)
-    return { ...placement, valid: false, reason: mortar ? "Find level ground with open sky above the tube" : "Find room for the gun and operator on level ground" };
+  if (
+    !footprintClear(g, at, mortar ? 0.4 : 0.52, 1.22) ||
+    !footprintClear(g, seat, 0.4, 1.42) ||
+    Math.abs(seat.y - at.y) > 0.16 ||
+    g.collision.ray(breech, muzzle) < 0.999
+  )
+    return {
+      ...placement,
+      valid: false,
+      reason: mortar ? "Find level ground with open sky above the tube" : "Find room for the gun and operator on level ground",
+    };
   for (const gun of g.emplacements.values()) {
     if (Math.abs(gun.at.y - at.y) < 1.3 && Math.hypot(gun.at.x - at.x, gun.at.z - at.z) < 1.8)
       return { ...placement, valid: false, reason: "Too close to another emplacement" };
   }
-  if (g.players.some(q => q !== p && q.hp > 0 && Math.abs(q.y - at.y) < 1.3 &&
-    (Math.hypot(q.x - at.x, q.z - at.z) < 0.75 || Math.hypot(q.x - seat.x, q.z - seat.z) < 0.65)))
+  if (
+    g.players.some(
+      (q) =>
+        q !== p &&
+        q.hp > 0 &&
+        Math.abs(q.y - at.y) < 1.3 &&
+        (Math.hypot(q.x - at.x, q.z - at.z) < 0.75 || Math.hypot(q.x - seat.x, q.z - seat.z) < 0.65),
+    )
+  )
     return { ...placement, valid: false, reason: "Another soldier is in the way" };
   return { ...placement, valid: true };
 }
@@ -112,11 +152,20 @@ export function nearbyGun(g: Game, p: Soldier) {
     // A field gun answers to whoever reaches its seat first, either side; a
     // map's nest (src/map-armoury.ts) to whoever reaches it while it's free.
     const field = isFieldGun(gun);
-    if (field ? gun.field.downUntil !== undefined || (gun.team !== p.team && gun.operator !== undefined) : gun.team !== p.team && !(gun.neutral && gun.operator === undefined)) continue;
+    if (
+      field
+        ? gun.field.downUntil !== undefined || (gun.team !== p.team && gun.operator !== undefined)
+        : gun.team !== p.team && !(gun.neutral && gun.operator === undefined)
+    )
+      continue;
     if (Math.abs(gun.seat.y - p.y) > (field ? 0.45 : 0.32)) continue;
     const d = Math.hypot(gun.seat.x - p.x, gun.seat.z - p.z);
-    if (d >= (field ? fieldGunRules.mountReach : 1.85) || d >= distance ||
-        g.collision.ray(offset(p, 0, 0, 0, 1), offset(gun.seat, 0, 0, 0, 1)) < 0.999) continue;
+    if (
+      d >= (field ? fieldGunRules.mountReach : 1.85) ||
+      d >= distance ||
+      g.collision.ray(offset(p, 0, 0, 0, 1), offset(gun.seat, 0, 0, 0, 1)) < 0.999
+    )
+      continue;
     result = gun;
     distance = d;
   }
@@ -153,14 +202,25 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
   if (c.deployGun) {
     const placement = placementFor(g, p, c.yaw);
     if (placement.valid) {
-      const weaponId = emplacementWeapon(p, g.map.era), mortar = p.loadout === "mortar";
+      const weaponId = emplacementWeapon(p, g.map.era),
+        mortar = p.loadout === "mortar";
       const { at, seat, baseYaw } = placement;
       const packed = p.packedEmplacement;
       g.emplacements.set(p.id, {
-        at, seat, baseYaw, owner: p.id, team: p.team, weaponId, hp: emplacementRules.durability,
-        readyAt: g.tick + emplacementRules.setupTicks, yaw: baseYaw, pitch: 0,
+        at,
+        seat,
+        baseYaw,
+        owner: p.id,
+        team: p.team,
+        weaponId,
+        hp: emplacementRules.durability,
+        readyAt: g.tick + emplacementRules.setupTicks,
+        yaw: baseYaw,
+        pitch: 0,
         ...(packed ? { ammo: packed.ammo, reserve: packed.reserve, hp: packed.hp } : supply(weaponId, mortar)),
-        reloadAt: 0, nextShot: g.tick, lastShotAt: -1000,
+        reloadAt: 0,
+        nextShot: g.tick,
+        lastShotAt: -1000,
         barrel: { heat: 0, overheated: false },
         ...(mortar ? { mortar: { range: packed?.range ?? mortarRules.startRange, bloom: mortarRules.bloomMax } } : {}),
       });
@@ -172,8 +232,17 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
   }
   const gun = nearbyGun(g, p);
   if (!gun) return false;
-  if (p.mantle || p.hop || p.fall || p.melee || g.tick < p.staggerUntil || g.tick < p.throwUntil ||
-      gun.operator !== undefined || g.tick < gun.readyAt) return true;
+  if (
+    p.mantle ||
+    p.hop ||
+    p.fall ||
+    p.melee ||
+    g.tick < p.staggerUntil ||
+    g.tick < p.throwUntil ||
+    gun.operator !== undefined ||
+    g.tick < gun.readyAt
+  )
+    return true;
   if (c.packGun) {
     if (gun.owner === p.id && kitOwns(p, gun)) {
       p.packedEmplacement = { ammo: gun.ammo, reserve: gun.reserve, hp: gun.hp, ...(gun.mortar ? { range: gun.mortar.range } : {}) };
@@ -185,8 +254,11 @@ export function emplacementCommand(g: Game, p: Soldier, c: Command, interactPres
   // A field gun's seat is the trail's side on rough, cratered ground: only
   // something standing in it stops the layer, not the lie of the earth.
   const seatClear = gun.field ? !bodyBlocked(gun.seat.x, gun.seat.z, gun.seat.y, 0.3, g.map, 1.42) : footprintClear(g, gun.seat, 0.4, 1.42);
-  if (!seatClear || g.players.some(q => q !== p && q.hp > 0 &&
-    Math.abs(q.y - gun.seat.y) < 1.3 && Math.hypot(q.x - gun.seat.x, q.z - gun.seat.z) < 0.6)) return true;
+  if (
+    !seatClear ||
+    g.players.some((q) => q !== p && q.hp > 0 && Math.abs(q.y - gun.seat.y) < 1.3 && Math.hypot(q.x - gun.seat.x, q.z - gun.seat.z) < 0.6)
+  )
+    return true;
   gun.operator = p.id;
   if (gun.field || gun.neutral) gun.team = p.team;
   p.mountedGun = gun.owner;
@@ -208,7 +280,9 @@ export function gunAim(gun: Pick<Emplacement, "baseYaw" | "mortar" | "field" | "
   const arc = angleDelta(gun.baseYaw, yaw);
   return {
     yaw: gun.baseYaw + Math.max(-emplacementRules.traverse, Math.min(emplacementRules.traverse, arc)),
-    pitch: gun.mortar ? Math.max(-0.45, Math.min(0.5, pitch)) : Math.max(emplacementRules.pitchMin, Math.min(emplacementRules.pitchMax, pitch)),
+    pitch: gun.mortar
+      ? Math.max(-0.45, Math.min(0.5, pitch))
+      : Math.max(emplacementRules.pitchMin, Math.min(emplacementRules.pitchMax, pitch)),
   };
 }
 
@@ -219,9 +293,22 @@ export function operateGun(g: Game, p: Soldier, gun: Emplacement, c: Command) {
   // A pivot nest: the gunner walks round behind the gun as it turns.
   if (gun.turns) {
     gun.baseYaw = gun.yaw;
-    gun.seat = { x: gun.at.x - Math.sin(gun.yaw) * emplacementRules.operatorOffset, y: gun.seat.y, z: gun.at.z + Math.cos(gun.yaw) * emplacementRules.operatorOffset };
+    gun.seat = {
+      x: gun.at.x - Math.sin(gun.yaw) * emplacementRules.operatorOffset,
+      y: gun.seat.y,
+      z: gun.at.z + Math.cos(gun.yaw) * emplacementRules.operatorOffset,
+    };
   }
-  Object.assign(p, gun.seat, { yaw: gun.yaw, pitch: gun.pitch, crouched: true, prone: false, vx: 0, vz: 0, triggerPressed: false, triggerHeld: c.fire });
+  Object.assign(p, gun.seat, {
+    yaw: gun.yaw,
+    pitch: gun.pitch,
+    crouched: true,
+    prone: false,
+    vx: 0,
+    vz: 0,
+    triggerPressed: false,
+    triggerHeld: c.fire,
+  });
   const profile = profileFor(gun);
   if ((c.reload || (c.fire && gun.ammo === 0)) && gun.ammo < profile.magazine && gun.reserve > 0 && !gun.reloadAt) {
     gun.reloadAt = g.tick + profile.reloadTicks;
@@ -285,7 +372,12 @@ export function resupplyEmplacement(g: Game, p: Soldier) {
   p.emplacementLost = false;
   p.packedEmplacement = undefined;
   const gun = g.emplacements.get(p.id);
-  if (gun) Object.assign(gun, supply(gun.weaponId, !!gun.mortar), { hp: emplacementRules.durability, reloadAt: 0, barrel: { heat: 0, overheated: false } });
+  if (gun)
+    Object.assign(gun, supply(gun.weaponId, !!gun.mortar), {
+      hp: emplacementRules.durability,
+      reloadAt: 0,
+      barrel: { heat: 0, overheated: false },
+    });
 }
 
 export function emplacementView(gun: Emplacement) {
@@ -302,7 +394,8 @@ export function emplacementView(gun: Emplacement) {
   }
   const pivot = { ...gun.at, y: gun.at.y + emplacementRules.pivotHeight };
   // Both sights sit above the barrel on the rotating assembly.
-  const back = emplacementRules.operatorOffset, up = emplacementRules.sightHeight;
+  const back = emplacementRules.operatorOffset,
+    up = emplacementRules.sightHeight;
   const eye = {
     x: pivot.x - dir.x * back - Math.sin(gun.yaw) * Math.sin(gun.pitch) * up,
     y: pivot.y - dir.y * back + Math.cos(gun.pitch) * up,

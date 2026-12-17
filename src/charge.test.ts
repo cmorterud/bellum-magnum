@@ -23,13 +23,27 @@ import { squadOf } from "./squads";
 function field(teamSize = 8) {
   const map: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
   const g = new Game(new TestCollision(map), true, 9000, 12345, undefined, {
-    map, teamSize, ambientArtillery: false, assaults: false,
+    map,
+    teamSize,
+    ambientArtillery: false,
+    assaults: false,
   });
   g.artillery.enabled = false;
   for (const p of g.players)
     Object.assign(p, {
-      x: p.team === "blue" ? 40 : -40, z: p.teamIndex * 2, y: 0, vx: 0, vz: 0, yaw: 0, pitch: 0,
-      weapon: "serviceRifle", ammo: 5, reserve: 60, protectedUntil: 0, nextThink: Infinity, target: -1,
+      x: p.team === "blue" ? 40 : -40,
+      z: p.teamIndex * 2,
+      y: 0,
+      vx: 0,
+      vz: 0,
+      yaw: 0,
+      pitch: 0,
+      weapon: "serviceRifle",
+      ammo: 5,
+      reserve: 60,
+      protectedUntil: 0,
+      nextThink: Infinity,
+      target: -1,
     });
   return g;
 }
@@ -38,7 +52,8 @@ const whistles = (events: Event[]) => events.filter((e) => e.type === "whistle")
 
 describe("discoverability", () => {
   it("shows the charge prompt exactly when pressing melee would start a charge", () => {
-    const g = field(2), p = g.players[0];
+    const g = field(2),
+      p = g.players[0];
     at(p, 0, 0);
     const sprinting = () => {
       Object.assign(p, { vz: -7, vx: 0, crouched: false, reloadAt: 0, weapon: "serviceRifle", nextMelee: 0 });
@@ -64,7 +79,9 @@ describe("discoverability", () => {
   });
 
   it("tells the player whose whistle it was, and warns of the enemy's", () => {
-    const g = field(8), p = g.players[0], red = g.players[8];
+    const g = field(8),
+      p = g.players[0],
+      red = g.players[8];
     at(p, 0, 0);
     at(g.players[1], 3, 0);
     blowWhistle(g, p, { yaw: 0, pitch: 0 });
@@ -79,7 +96,8 @@ describe("discoverability", () => {
 
 describe("the whistle", () => {
   it("shares one team cooldown and recruits the squad from further off than other riflemen", () => {
-    const g = field(8), p = g.players[0];
+    const g = field(8),
+      p = g.players[0];
     at(p, 0, 0);
     // Blue bots 1-5 form the first squad, 6-7 the second.
     expect(squadOf(g, g.players[1])!.members).toEqual([1, 2, 3, 4, 5]);
@@ -109,7 +127,8 @@ describe("the whistle", () => {
   });
 
   it("sends the charge at an enemy flag roughly where the whistler aims", () => {
-    const g = field(2), p = g.players[0];
+    const g = field(2),
+      p = g.players[0];
     at(p, 0, 0);
     Object.assign(g.sectors[0], { x: 8, z: -40, owner: "red" });
     blowWhistle(g, p, { yaw: 0.1, pitch: -0.2 });
@@ -140,7 +159,8 @@ describe("the whistle", () => {
 
 describe("charging bots", () => {
   it("fix bayonets, run at the target with bayonets levelled, then return to their squads", () => {
-    const g = field(8), p = g.players[0];
+    const g = field(8),
+      p = g.players[0];
     g.botSettings.engagementRange = 0;
     at(p, 0, 0);
     for (const id of [1, 2, 3]) at(g.players[id], id * 3, 2);
@@ -148,7 +168,8 @@ describe("charging bots", () => {
     const recruits = [1, 2, 3].map((id) => g.players[id]);
     const start = recruits.map((q) => ({ x: q.x, z: q.z }));
     const target = whistles(g.events)[0].target;
-    const modes = new Set<string>(), events: Event[] = [];
+    const modes = new Set<string>(),
+      events: Event[] = [];
     let levelled = 0;
     for (let i = 0; i < chargeRules.durationTicks + 30; i++) {
       g.step(idle());
@@ -171,7 +192,9 @@ describe("charging bots", () => {
   });
 
   it("charge an enemy a few metres off when caught out of ammunition", () => {
-    const g = field(1), p = g.players[0], q = g.players[1];
+    const g = field(1),
+      p = g.players[0],
+      q = g.players[1];
     at(p, 0, 0);
     p.hp = 10000;
     Object.assign(q, { x: 0, z: -6.5, yaw: Math.PI, ammo: 0, reserve: 0, nextThink: 0 });
@@ -186,7 +209,9 @@ describe("charging bots", () => {
   });
 
   it("may drop a half-loaded clip to rush a close enemy, but never at range or with rounds in the rifle", () => {
-    const g = field(1), p = g.players[0], q = g.players[1];
+    const g = field(1),
+      p = g.players[0],
+      q = g.players[1];
     at(p, 0, 0);
     Object.assign(q, { x: 0, z: -6, ammo: 0, reserve: 30 });
     q.awareness.visible = true;
@@ -211,7 +236,8 @@ describe("charging bots", () => {
 describe("shock", () => {
   // Three blue chargers 8 m short of a red defender, running at him.
   function incoming(chargers = 3) {
-    const g = field(4), d = g.players[5];
+    const g = field(4),
+      d = g.players[5];
     at(d, 0, 0);
     Object.assign(d, { yaw: Math.PI });
     for (let i = 0; i < chargers; i++) {
@@ -300,14 +326,27 @@ describe("period balance", () => {
   function assault(gap: number, smoke: boolean) {
     const map: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
     const g = new Game(new TestCollision(map), true, 9000, 12345, undefined, {
-      map, teamSize: 6, humanPlayerIds: [], ambientArtillery: false, assaults: false,
+      map,
+      teamSize: 6,
+      humanPlayerIds: [],
+      ambientArtillery: false,
+      assaults: false,
     });
     g.artillery.enabled = false;
     for (const p of g.players) {
       const blue = p.team === "blue";
       Object.assign(p, {
-        x: blue ? (p.teamIndex - 2.5) * 2.5 : (p.teamIndex - 1) * 3, z: blue ? gap : 0, y: 0, vx: 0, vz: 0,
-        yaw: blue ? 0 : Math.PI, weapon: "serviceRifle", ammo: 5, reserve: 60, protectedUntil: 0, nextThink: Infinity,
+        x: blue ? (p.teamIndex - 2.5) * 2.5 : (p.teamIndex - 1) * 3,
+        z: blue ? gap : 0,
+        y: 0,
+        vx: 0,
+        vz: 0,
+        yaw: blue ? 0 : Math.PI,
+        weapon: "serviceRifle",
+        ammo: 5,
+        reserve: 60,
+        protectedUntil: 0,
+        nextThink: Infinity,
       });
       // Red holds the line: three defenders, the rest out of the fight.
       if (!blue && p.teamIndex > 2) Object.assign(p, { x: 45, z: -45, hp: 0, respawnAt: 1e9 });
@@ -316,8 +355,7 @@ describe("period balance", () => {
     // machine gun wanders (src/lmg-rules.ts).
     Object.assign(g.players[7], { weapon: "machineGun", ammo: 60, reserve: 240, prone: true, crouched: false });
     if (smoke)
-      for (const x of [-6, 0, 6])
-        g.smokeClouds.push({ id: x + 10, actor: 1, team: "blue", x, y: 1.2, z: 9, bornAt: -100, expiresAt: 900 });
+      for (const x of [-6, 0, 6]) g.smokeClouds.push({ id: x + 10, actor: 1, team: "blue", x, y: 1.2, z: 9, bornAt: -100, expiresAt: 900 });
     // Let the defenders see what is coming before the whistle.
     for (let i = 0; i < 45; i++) g.step(idle());
     blowWhistle(g, g.players[1], { yaw: 0, pitch: 0 }, { x: 0, z: -2 });
@@ -325,8 +363,7 @@ describe("period balance", () => {
     const fallen = new Set<number>();
     for (let i = 0; i < chargeRules.durationTicks + 60; i++) {
       g.step(idle());
-      for (const e of g.events)
-        if (e.type === "death" || e.type === "downed") fallen.add(e.actor);
+      for (const e of g.events) if (e.type === "death" || e.type === "downed") fallen.add(e.actor);
     }
     const lost = [...fallen].filter((id) => g.players[id].team === "blue").length;
     return { lost, killed: fallen.size - lost };
@@ -355,7 +392,10 @@ it("plays a seeded headland battle in which bayonets do not dominate the killing
   // either; seed 4 did. Since hive soldiers commit to their posts (PR 518),
   // seed 4 is the one of 1-8 with no whistle; seed 5 whistles and charges.
   const g = new Game(new TestCollision(headlandMap), true, 120 * 30, 5, undefined, { map: headlandMap, humanPlayerIds: [] });
-  let deaths = 0, melee = 0, charges = 0, whistled = 0;
+  let deaths = 0,
+    melee = 0,
+    charges = 0,
+    whistled = 0;
   while (g.phase === "playing") {
     g.step(botCommand(g, g.players[0]));
     for (const e of g.events) {

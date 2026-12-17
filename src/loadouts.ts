@@ -7,13 +7,28 @@ export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | 
 export type Loadout = "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar";
 export const loadoutIds: Loadout[] = ["rifleman", "marksman", "periscope", "support", "emplacement", "antiTank", "mortar"];
 export type WeaponSlot = "primary" | "sidearm";
-export interface WeaponState { kind: WeaponKind; id: string; ammo: number; reserve: number; nextShot: number; lastShotAt: number }
+export interface WeaponState {
+  kind: WeaponKind;
+  id: string;
+  ammo: number;
+  reserve: number;
+  nextShot: number;
+  lastShotAt: number;
+}
 function factionWeapons(faction: FactionId) {
-  const find = (role: WeaponRole) => weaponStats.find(w => issuedTo(w, faction) && w.role === role)?.name;
+  const find = (role: WeaponRole) => weaponStats.find((w) => issuedTo(w, faction) && w.role === role)?.name;
   const name = (role: WeaponRole) => find(role)!;
   // Only the armies that fight indoors have a carbine; the Gallipoli armies
   // have no light machine gun and no anti-tank kit (no tanks before 1916).
-  return { rifle: name("rifle"), carbine: find("carbine"), scoped: name("scoped"), periscope: find("periscope"), support: find("machineGun"), antiTank: find("antiTank"), pistol: name("pistol") };
+  return {
+    rifle: name("rifle"),
+    carbine: find("carbine"),
+    scoped: name("scoped"),
+    periscope: find("periscope"),
+    support: find("machineGun"),
+    antiTank: find("antiTank"),
+    pistol: name("pistol"),
+  };
 }
 export const factions = {
   british: { name: "Britain", shirt: "#77745a", trousers: "#68644f", helmet: "#62644e", ...factionWeapons("british") },
@@ -24,8 +39,32 @@ export const factions = {
   // `helmet` is the hat's colour: neither army had steel helmets in 1915.
   anzac: { name: "ANZAC", shirt: "#8f8160", trousers: "#7d7154", helmet: "#76654a", ...factionWeapons("anzac") },
   ottoman: { name: "Ottoman Empire", shirt: "#776c4c", trousers: "#6a6045", helmet: "#94855d", ...factionWeapons("ottoman") },
-  trainingBlue: { name: "Blue training", shirt: "#597f91", trousers: "#4d5853", helmet: "#586c68", rifle: "AR-01", carbine: undefined, scoped: "Scoped training rifle", periscope: undefined, support: "Training LMG", antiTank: undefined, pistol: "Training pistol" },
-  trainingRed: { name: "Red training", shirt: "#9f685a", trousers: "#62594b", helmet: "#796d57", rifle: "AR-01", carbine: undefined, scoped: "Scoped training rifle", periscope: undefined, support: "Training LMG", antiTank: undefined, pistol: "Training pistol" },
+  trainingBlue: {
+    name: "Blue training",
+    shirt: "#597f91",
+    trousers: "#4d5853",
+    helmet: "#586c68",
+    rifle: "AR-01",
+    carbine: undefined,
+    scoped: "Scoped training rifle",
+    periscope: undefined,
+    support: "Training LMG",
+    antiTank: undefined,
+    pistol: "Training pistol",
+  },
+  trainingRed: {
+    name: "Red training",
+    shirt: "#9f685a",
+    trousers: "#62594b",
+    helmet: "#796d57",
+    rifle: "AR-01",
+    carbine: undefined,
+    scoped: "Scoped training rifle",
+    periscope: undefined,
+    support: "Training LMG",
+    antiTank: undefined,
+    pistol: "Training pistol",
+  },
 };
 // A debug override (?factions=anzac,ottoman) that dresses both sides of any
 // map in other armies, to try a faction's kit on familiar ground.
@@ -36,7 +75,7 @@ export function parseFactionOverride(value: string | null): Partial<Record<"blue
   const known = (id?: string): id is FactionId => !!id && id in factions;
   return { ...(known(ids[0]) ? { blue: ids[0] } : {}), ...(known(ids[1]) ? { red: ids[1] } : {}) };
 }
-export function factionFor(map: {id:string}, team: "blue"|"red"): FactionId {
+export function factionFor(map: { id: string }, team: "blue" | "red"): FactionId {
   const override = factionOverride[team];
   if (override) return override;
   return mapTraits(map).armies[team];
@@ -56,7 +95,7 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
   const roles: Loadout[] = Array.from({ length: size }, () => "rifleman");
   const gunners = Math.floor(size / 12);
   for (let i = 0; i < gunners; i++) roles[Math.floor(((i + 0.5) * size) / gunners)] = "support";
-  const count = (share: number, from: number) => size >= from ? Math.max(1, Math.round(size * share)) : 0;
+  const count = (share: number, from: number) => (size >= from ? Math.max(1, Math.round(size * share)) : 0);
   const spread: [Loadout, number, number][] = [
     ["marksman", count(rosterShares.marksman, 12), 0.2],
     ["emplacement", count(rosterShares.emplacement, 10), 0.7],
@@ -73,7 +112,7 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
   rosterCache.set(key, roles);
   return roles;
 }
-export function rosterLoadout(index:number, size:number, kind:WeaponKind, tanks = false, mortars = false): Loadout {
+export function rosterLoadout(index: number, size: number, kind: WeaponKind, tanks = false, mortars = false): Loadout {
   if (kind === "machineGun") return "support";
   const role = rosterRoles(size, tanks, mortars)[index] ?? "rifleman";
   // A machine-gun slot without the gun (a human's, say) carries a rifle.
@@ -91,15 +130,17 @@ export const lightMachineGuns = (map: { era?: 1914 }, faction: FactionId) => map
 // The emplaced gun a side sets up: the BEF of 1914 still had the Maxim, which
 // the Vickers was replacing.
 export function emplacedGunName(faction: FactionId | undefined, era?: 1914) {
-  if (era === 1914 && faction === "british") return weaponStats.find(w => w.id === "maxim-303")!.name;
-  return weaponStats.find(w => w.role === "emplaced" && w.faction === faction)?.name ?? weaponStats.find(w => w.id === "vickers")!.name;
+  if (era === 1914 && faction === "british") return weaponStats.find((w) => w.id === "maxim-303")!.name;
+  return weaponStats.find((w) => w.role === "emplaced" && w.faction === faction)?.name ?? weaponStats.find((w) => w.id === "vickers")!.name;
 }
-export const riflemanWeapon = (faction: FactionId, kit: Kit) =>
-  (kit === "carbine" && factions[faction].carbine) || factions[faction].rifle;
+export const riflemanWeapon = (faction: FactionId, kit: Kit) => (kit === "carbine" && factions[faction].carbine) || factions[faction].rifle;
 export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service") {
   const industrial = kit === "industrial";
-  p.loadout = loadout; p.pendingLoadout = loadout; p.equippedSlot = "primary";
-  p.scavenged = false; p.weaponDropped = false;
+  p.loadout = loadout;
+  p.pendingLoadout = loadout;
+  p.equippedSlot = "primary";
+  p.scavenged = false;
+  p.weaponDropped = false;
   const f = factions[p.faction ?? "british"];
   const make = (kind: WeaponKind, id: string): WeaponState => {
     const profile = weaponProfile({ weapon: kind, weaponId: id });
@@ -107,35 +148,54 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
   };
   const antiTank = loadout === "antiTank" ? f.antiTank : undefined;
   // Only ANZAC has a periscope rifle; anyone else asking gets the scoped rifle.
-  const periscope = loadout === "periscope" ? f.periscope ?? f.scoped : undefined;
+  const periscope = loadout === "periscope" ? (f.periscope ?? f.scoped) : undefined;
   // An army without a light machine gun (Gallipoli, 1915) sends Support out
   // with the service rifle.
   const gunner = loadout === "support" && !!f.support && kit !== "1914";
   p.inventory = {
-    primary: make(gunner ? "machineGun" : industrial && loadout === "rifleman" ? "rifle" : "serviceRifle", gunner ? f.support! : loadout === "marksman" ? f.scoped : periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
+    primary: make(
+      gunner ? "machineGun" : industrial && loadout === "rifleman" ? "rifle" : "serviceRifle",
+      gunner ? f.support! : loadout === "marksman" ? f.scoped : (periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
+    ),
     sidearm: make("pistol", f.pistol),
   };
   // The set-up kits leave only the pistol in hand.
   if (loadout === "emplacement" || loadout === "mortar") p.equippedSlot = "sidearm";
   const primary = p.inventory[p.equippedSlot];
-  p.ammo = primary.ammo; p.reserve = primary.reserve; p.nextShot = primary.nextShot; p.lastShotAt = primary.lastShotAt;
-  p.weapon = primary.kind; p.weaponId = primary.id;
-  p.reloadAt = 0; p.aimSince = -1; p.weaponChange=undefined; p.aimMotion=undefined;
+  p.ammo = primary.ammo;
+  p.reserve = primary.reserve;
+  p.nextShot = primary.nextShot;
+  p.lastShotAt = primary.lastShotAt;
+  p.weapon = primary.kind;
+  p.weaponId = primary.id;
+  p.reloadAt = 0;
+  p.aimSince = -1;
+  p.weaponChange = undefined;
+  p.aimMotion = undefined;
   // A fresh life brings a whole mirror.
   p.periscope = undefined;
 }
-export function switchWeapon(p:Soldier, slot:WeaponSlot, tick:number) {
-  if ((p.loadout === "emplacement" || p.loadout === "mortar") && slot === "primary" && p.inventory?.primary.kind !== "flamethrower") return false;
+export function switchWeapon(p: Soldier, slot: WeaponSlot, tick: number) {
+  if ((p.loadout === "emplacement" || p.loadout === "mortar") && slot === "primary" && p.inventory?.primary.kind !== "flamethrower")
+    return false;
   if (!p.inventory || p.equippedSlot === slot || p.hp <= 0 || p.mantle || p.melee || tick < p.throwUntil) return false;
-  beginWeaponChange(p,tick);
+  beginWeaponChange(p, tick);
   const old = p.inventory[p.equippedSlot ?? "primary"];
-  Object.assign(old, {ammo:p.ammo,reserve:p.reserve,nextShot:p.nextShot,lastShotAt:p.lastShotAt});
+  Object.assign(old, { ammo: p.ammo, reserve: p.reserve, nextShot: p.nextShot, lastShotAt: p.lastShotAt });
   const next = p.inventory[slot];
-  p.equippedSlot = slot; p.weapon = next.kind; p.weaponId = next.id;
-  p.ammo = next.ammo; p.reserve = next.reserve; p.lastShotAt = next.lastShotAt;
-  p.nextShot = Math.max(next.nextShot, tick + switchRules.readyTicks); p.reloadAt = 0;
-  p.triggerHeld = true; p.triggerPressed = false; p.aimSince = -1;
+  p.equippedSlot = slot;
+  p.weapon = next.kind;
+  p.weaponId = next.id;
+  p.ammo = next.ammo;
+  p.reserve = next.reserve;
+  p.lastShotAt = next.lastShotAt;
+  p.nextShot = Math.max(next.nextShot, tick + switchRules.readyTicks);
+  p.reloadAt = 0;
+  p.triggerHeld = true;
+  p.triggerPressed = false;
+  p.aimSince = -1;
   p.recoilPitch = p.recoilYaw = p.recoilShots = 0;
   return true;
 }
-export const scoped = (p: Pick<Soldier,"loadout"|"weapon"|"equippedSlot">) => p.loadout === "marksman" && p.weapon === "serviceRifle" && p.equippedSlot !== "sidearm";
+export const scoped = (p: Pick<Soldier, "loadout" | "weapon" | "equippedSlot">) =>
+  p.loadout === "marksman" && p.weapon === "serviceRifle" && p.equippedSlot !== "sidearm";

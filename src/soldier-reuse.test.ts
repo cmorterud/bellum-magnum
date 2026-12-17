@@ -16,7 +16,10 @@ it("deploys the same soldier kits in the warm-up stand-in as in the match", () =
   for (const map of [trenchMap, verdunMap, fortVauxMap, headlandMap, zeppelinMap]) {
     const standIn = new Game(new TestCollision(map), true, 30, 12345, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
     standIn.selectLoadout(standIn.players[0], "rifleman");
-    for (const [settings, humans] of [[{ difficulty: "veteran" }, [0]], [{ difficulty: "regular" }, []]] as const) {
+    for (const [settings, humans] of [
+      [{ difficulty: "veteran" }, [0]],
+      [{ difficulty: "regular" }, []],
+    ] as const) {
       const match = new Game(new TestCollision(map), true, 14400, 12345, settings, { map, humanPlayerIds: [...humans] });
       match.selectLoadout(match.players[0], "rifleman");
       expect(match.players.map(standInKit), map.id).toEqual(standIn.players.map(standInKit));
@@ -59,7 +62,8 @@ function harness() {
 const pose = (root: Entity) => root.find(() => true).map((e) => [...e.getWorldTransform().data].map((v) => +v.toFixed(5)));
 
 it("poses a reused warm-up soldier exactly like a freshly built one", () => {
-  const g = new Game(new TestCollision(trenchMap), false), p = g.players[0];
+  const g = new Game(new TestCollision(trenchMap), false),
+    p = g.players[0];
   Object.assign(p, { vx: 3, vz: 0 });
   // The warm-up soldier: built, run about, masked and posed before Begin.
   const warm = harness();
@@ -67,7 +71,8 @@ it("poses a reused warm-up soldier exactly like a freshly built one", () => {
   for (let tick = 1; tick < 40; tick++) warm.animateSoldier(p, p.x + tick * 0.1, p.z, 1 / 30, tick);
   warm.soldiers[0].gasMask?.setLocalScale(1, 1, 1);
   warm.soldiers[0].magazine.setLocalScale(0, 0, 0);
-  const [root] = warm.people, [rig] = warm.soldiers;
+  const [root] = warm.people,
+    [rig] = warm.soldiers;
   warm.people = [];
   warm.soldiers = [];
   warm.reuseSoldier(p, root, rig);
@@ -76,9 +81,23 @@ it("poses a reused warm-up soldier exactly like a freshly built one", () => {
 
   const fresh = harness();
   fresh.createSoldier(p);
-  const { bounds: _a, ...reused } = warm.soldiers[0], { bounds: _b, ...built } = fresh.soldiers[0];
+  const { bounds: _a, ...reused } = warm.soldiers[0],
+    { bounds: _b, ...built } = fresh.soldiers[0];
   expect(Object.keys(reused).sort()).toEqual(Object.keys(built).sort());
-  for (const key of ["maskShown", "forward", "sideways", "deathAt", "remnantCreated", "x", "z", "phase", "motion", "sprint", "crouch", "alive"])
+  for (const key of [
+    "maskShown",
+    "forward",
+    "sideways",
+    "deathAt",
+    "remnantCreated",
+    "x",
+    "z",
+    "phase",
+    "motion",
+    "sprint",
+    "crouch",
+    "alive",
+  ])
     expect(reused[key], key).toEqual(built[key]);
   Object.assign(p, { vx: 0, vz: 0 });
   for (let tick = 40; tick < 46; tick++) {
@@ -91,8 +110,10 @@ it("poses a reused warm-up soldier exactly like a freshly built one", () => {
 // A weapon change swaps only the carried weapon (Renderer.swapWeapon): the
 // soldier then poses exactly like one built with that weapon from the start.
 it("poses a soldier whose weapon was swapped exactly like one built with it", () => {
-  const g = new Game(new TestCollision(trenchMap), false), p = g.players[0];
-  const stub = (r: Harness) => Object.assign(r, { app: Object.assign(r.app, { batcher: { generate: () => {} } }), weaponBatches: [7], actorBatches: [3] });
+  const g = new Game(new TestCollision(trenchMap), false),
+    p = g.players[0];
+  const stub = (r: Harness) =>
+    Object.assign(r, { app: Object.assign(r.app, { batcher: { generate: () => {} } }), weaponBatches: [7], actorBatches: [3] });
   const swapped = stub(harness()) as unknown as Harness & { swapWeapon(p: Soldier): void };
   swapped.createSoldier(p);
   for (let tick = 1; tick < 20; tick++) swapped.animateSoldier(p, p.x, p.z, 1 / 30, tick);
@@ -104,7 +125,11 @@ it("poses a soldier whose weapon was swapped exactly like one built with it", ()
     swapped.animateSoldier(pistol, p.x, p.z, 1 / 30, tick);
     fresh.animateSoldier(pistol, p.x, p.z, 1 / 30, tick);
   }
-  const named = (root: Entity) => root.find(() => true).map((e) => `${e.name} ${pose(e as Entity)[0]}`).sort();
+  const named = (root: Entity) =>
+    root
+      .find(() => true)
+      .map((e) => `${e.name} ${pose(e as Entity)[0]}`)
+      .sort();
   expect(named(swapped.people[0])).toEqual(named(fresh.people[0]));
   const rig = swapped.soldiers[0] as Record<string, unknown>;
   expect(swapped.people[0].findByName("pistol grip")).toBeTruthy();

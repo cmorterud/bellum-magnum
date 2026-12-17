@@ -14,7 +14,7 @@ function field(id: MapDefinition["id"] = "village", yaw = 0) {
   const map: MapDefinition = { ...industrialMap, id, boxes: [], ...(id === "fort-vaux" ? { artillery: false as const } : {}) };
   const game = new Game(new TestCollision(map), true, 3000, 42, undefined, { map, teamSize: 3, ambientArtillery: false });
   game.commandOverride = () => idle();
-  const [player, teammate, enemy] = [game.players[0], game.players[1], game.players.find(p => p.team === "red")!];
+  const [player, teammate, enemy] = [game.players[0], game.players[1], game.players.find((p) => p.team === "red")!];
   game.selectLoadout(player, "mortar");
   Object.assign(player, { x: 0, z: 30, yaw });
   for (const q of game.players) if (q !== player) Object.assign(q, { x: 20, z: 45, protectedUntil: 0 });
@@ -98,7 +98,7 @@ describe("trench mortar", () => {
     const spread = mortarSpread(gun);
     step({ fire: true });
     expect(gun.ammo).toBe(mortarRules.bombs - 1);
-    const launch = game.events.find(e => e.type === "mortar" && e.phase === "launch");
+    const launch = game.events.find((e) => e.type === "mortar" && e.phase === "launch");
     expect(launch).toBeDefined();
     let impact: Extract<(typeof game.events)[number], { type: "mortar" }> | undefined;
     let ticks = 0;
@@ -120,7 +120,7 @@ describe("trench mortar", () => {
     let shots = 0;
     for (let i = 0; i < 30 * 20; i++) {
       step({ fire: true });
-      shots += game.events.filter(e => e.type === "mortar" && e.phase === "launch").length;
+      shots += game.events.filter((e) => e.type === "mortar" && e.phase === "launch").length;
     }
     expect(shots).toBe(mortarRules.bombs);
     expect(gun.ammo).toBe(0);
@@ -136,12 +136,13 @@ describe("trench mortar", () => {
     const { game, step, mount } = field("village", Math.PI / 2);
     const gun = mount();
     step({ fire: true, yaw: Math.PI / 2 });
-    expect(game.events.some(e => e.type === "mortar" && e.phase === "refused")).toBe(true);
+    expect(game.events.some((e) => e.type === "mortar" && e.phase === "refused")).toBe(true);
     expect(gun.ammo).toBe(mortarRules.bombs);
   });
 
   it("reads the splash along and across the line of fire", () => {
-    const from = { x: 0, z: 0 }, aim = { x: 0, z: -60 };
+    const from = { x: 0, z: 0 },
+      aim = { x: 0, z: -60 };
     expect(splashReport(from, aim, { x: 0, z: -56 })).toBe("SHORT 4 m");
     expect(splashReport(from, aim, { x: 3, z: -65 })).toBe("LONG 5 m · RIGHT 3 m");
     expect(splashReport(from, aim, { x: -3, z: -60 })).toBe("LEFT 3 m");
@@ -150,7 +151,10 @@ describe("trench mortar", () => {
 
   it("bolds the mortar's own controls", () => {
     const settings = freshControls();
-    const bold = (s: Parameters<typeof controlHints>[1]) => controlHints(settings, s).filter(h => h.context).map(h => h.text);
+    const bold = (s: Parameters<typeof controlHints>[1]) =>
+      controlHints(settings, s)
+        .filter((h) => h.context)
+        .map((h) => h.text);
     expect(bold({ kind: "mortar" })).toEqual(["MOUSE TRAVERSE", "W/S RANGE", "LMB DROP BOMB", "E STAND UP"]);
     expect(bold({ kind: "foot", emplacement: "carry", mortar: true })).toEqual(["B SET UP MORTAR"]);
     expect(bold({ kind: "foot", emplacement: "placed", mortar: true })).toEqual(["B PACK UP MORTAR"]);

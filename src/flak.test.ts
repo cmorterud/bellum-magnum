@@ -4,7 +4,8 @@ import { hullRadius, zeppelinHull } from "./zeppelin-map";
 
 describe("Archie round the airship while the match stands to", () => {
   it("bursts every second or so, clear of the hull, and stops before the count", () => {
-    const standTo = 360, bursts = flakBursts(0, 10_000, standTo);
+    const standTo = 360,
+      bursts = flakBursts(0, 10_000, standTo);
     expect(bursts.length).toBeGreaterThanOrEqual(8);
     expect(Math.max(...bursts.map((b) => b.tick))).toBeLessThanOrEqual(standTo - flakRules.stop);
     for (const b of bursts) {

@@ -36,39 +36,56 @@ function prepare(n: number) {
     sequence = new Float64Array(capacity);
     generation = 0;
   }
-  if (++generation === 0xffffffff) { stamp.fill(0); generation = 1; }
+  if (++generation === 0xffffffff) {
+    stamp.fill(0);
+    generation = 1;
+  }
   heapNode.length = heapScore.length = heapSeq.length = 0;
 }
 
-const before = (a: number, b: number) =>
-  heapScore[a] < heapScore[b] || (heapScore[a] === heapScore[b] && heapSeq[a] < heapSeq[b]);
+const before = (a: number, b: number) => heapScore[a] < heapScore[b] || (heapScore[a] === heapScore[b] && heapSeq[a] < heapSeq[b]);
 function swap(a: number, b: number) {
-  let t = heapNode[a]; heapNode[a] = heapNode[b]; heapNode[b] = t;
-  t = heapScore[a]; heapScore[a] = heapScore[b]; heapScore[b] = t;
-  t = heapSeq[a]; heapSeq[a] = heapSeq[b]; heapSeq[b] = t;
+  let t = heapNode[a];
+  heapNode[a] = heapNode[b];
+  heapNode[b] = t;
+  t = heapScore[a];
+  heapScore[a] = heapScore[b];
+  heapScore[b] = t;
+  t = heapSeq[a];
+  heapSeq[a] = heapSeq[b];
+  heapSeq[b] = t;
 }
 function push(node: number, score: number, seq: number) {
   let i = heapNode.length;
-  heapNode.push(node); heapScore.push(score); heapSeq.push(seq);
+  heapNode.push(node);
+  heapScore.push(score);
+  heapSeq.push(seq);
   while (i > 0) {
     const parent = (i - 1) >> 1;
     if (!before(i, parent)) break;
-    swap(i, parent); i = parent;
+    swap(i, parent);
+    i = parent;
   }
 }
 function pop() {
   const last = heapNode.length - 1;
   swap(0, last);
-  const node = heapNode.pop()!, score = heapScore.pop()!, seq = heapSeq.pop()!;
-  for (let i = 0; ;) {
-    const l = 2 * i + 1, r = l + 1;
+  const node = heapNode.pop()!,
+    score = heapScore.pop()!,
+    seq = heapSeq.pop()!;
+  for (let i = 0; ; ) {
+    const l = 2 * i + 1,
+      r = l + 1;
     let m = i;
     if (l < heapNode.length && before(l, m)) m = l;
     if (r < heapNode.length && before(r, m)) m = r;
     if (m === i) break;
-    swap(i, m); i = m;
+    swap(i, m);
+    i = m;
   }
-  popped.node = node; popped.score = score; popped.seq = seq;
+  popped.node = node;
+  popped.score = score;
+  popped.seq = seq;
 }
 const popped = { node: -1, score: 0, seq: 0 };
 
@@ -98,16 +115,23 @@ export function searchGraph(
   maxExpanded = Infinity,
 ): number[] | undefined {
   prepare(nodes.length);
-  const g = generation, target = nodes[goal];
-  let nextSeq = 0, opened = 0, nearest = -1;
+  const g = generation,
+    target = nodes[goal];
+  let nextSeq = 0,
+    opened = 0,
+    nearest = -1;
   searchWork.cut = false;
   const touch = (v: number) => {
     if (stamp[v] === g) return;
-    stamp[v] = g; cost[v] = Infinity; came[v] = -1; sequence[v] = -1;
+    stamp[v] = g;
+    cost[v] = Infinity;
+    came[v] = -1;
+    sequence[v] = -1;
     heuristic[v] = dist(nodes[v], target);
   };
   touch(start);
-  cost[start] = 0; sequence[start] = nextSeq++;
+  cost[start] = 0;
+  sequence[start] = nextSeq++;
   push(start, cost[start] + heuristic[start], sequence[start]);
   while (heapNode.length) {
     pop();
@@ -131,7 +155,8 @@ export function searchGraph(
     searchWork.expanded++;
     opened++;
     if (nearest < 0 || heuristic[u] < heuristic[nearest]) nearest = u;
-    const from = nodes[u], out = edges[u];
+    const from = nodes[u],
+      out = edges[u];
     for (let k = 0; k < out.length; k++) {
       const v = out[k];
       touch(v);

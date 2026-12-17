@@ -12,11 +12,22 @@ import { idle } from "./command";
 // D in the middle, E-G nearest red; 24 a side makes five squads.
 const map = battleModes(battlefields.find((m) => m.id === "verdun")!).find((m) => m.id === "domination")!.map;
 const battle = (options: object = {}) =>
-  new Game(new TestCollision(map), true, 9000, 7, { linkDelayTicks: 0 }, { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false, ...options });
+  new Game(
+    new TestCollision(map),
+    true,
+    9000,
+    7,
+    { linkDelayTicks: 0 },
+    { map, teamSize: 24, humanPlayerIds: [], ambientArtillery: false, ...options },
+  );
 const squadsOf = (g: Game, team: Team) => g.tactics!.squads.filter((s) => s.team === team && s.commanded);
 // Blue holds its three, red its three, the middle is nobody's.
 function front(g: Game) {
-  g.sectors.forEach((s, i) => Object.assign(s, i < 3 ? { owner: "blue", control: 1 } : i > 3 ? { owner: "red", control: -1 } : { owner: null, control: 0 }, { contested: false }));
+  g.sectors.forEach((s, i) =>
+    Object.assign(s, i < 3 ? { owner: "blue", control: 1 } : i > 3 ? { owner: "red", control: -1 } : { owner: null, control: 0 }, {
+      contested: false,
+    }),
+  );
 }
 const plan = (g: Game, team: Team = "blue") => {
   expect(commandHive(g, team, squadsOf(g, team))).toBe(true);
@@ -29,10 +40,14 @@ const plan = (g: Game, team: Team = "blue") => {
 // Blue learns of `count` red soldiers standing at a flag.
 function sighted(g: Game, flag: number, count: number, from = 0) {
   const blue = g.players.find((p) => p.team === "blue")!;
-  g.players.filter((p) => p.team === "red").slice(from, from + count).forEach((q, k) => {
-    q.x = g.sectors[flag].x + (k % 3) * 2; q.z = g.sectors[flag].z + Math.floor(k / 3) * 2;
-    reportSighting(g, blue, q);
-  });
+  g.players
+    .filter((p) => p.team === "red")
+    .slice(from, from + count)
+    .forEach((q, k) => {
+      q.x = g.sectors[flag].x + (k % 3) * 2;
+      q.z = g.sectors[flag].z + Math.floor(k / 3) * 2;
+      reportSighting(g, blue, q);
+    });
 }
 
 test("one flag is the main effort and most of the side goes there together", () => {
@@ -137,7 +152,14 @@ test("a side with nothing left to take leaves its garrison to the squads' own ru
 
 test("an attacker that must take every flag presses the far ones with what the main effort does not need", () => {
   const field = battleModes(battlefields.find((m) => m.id === "spring-offensive")!).find((m) => m.id === "default")!.map;
-  const g = new Game(new TestCollision(field), true, 9000, 7, { linkDelayTicks: 0 }, { map: field, teamSize: 64, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(
+    new TestCollision(field),
+    true,
+    9000,
+    7,
+    { linkDelayTicks: 0 },
+    { map: field, teamSize: 64, humanPlayerIds: [], ambientArtillery: false },
+  );
   const team = g.offensive!.attacker;
   expect(commandHive(g, team, squadsOf(g, team))).toBe(true);
   const board = g.picture!.sides[team]!.board!;
@@ -155,22 +177,37 @@ test("an attacker that must take every flag presses the far ones with what the m
 
 const attackOn = (id: string, size: number) => {
   const field = battleModes(battlefields.find((m) => m.id === id)!).find((m) => m.id === "default")!.map;
-  const g = new Game(new TestCollision(field), true, 9000, 7, { linkDelayTicks: 0 }, { map: field, teamSize: size, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(
+    new TestCollision(field),
+    true,
+    9000,
+    7,
+    { linkDelayTicks: 0 },
+    { map: field, teamSize: size, humanPlayerIds: [], ambientArtillery: false },
+  );
   const team: Team = g.offensive!.attacker === "blue" ? "red" : "blue";
   const held = g.offensive!.phases[g.offensive!.phase].filter((i) => g.sectors[i].owner === team);
   const look = () => {
     expect(commandHive(g, team, squadsOf(g, team))).toBe(true);
     const board = g.picture!.sides[team]!.board!;
     const missions = Object.values(board.missions) as Mission[];
-    return { board, missions, on: (flag: number, kind?: Mission["kind"]) => missions.filter((m) => m.flag === flag && (!kind || m.kind === kind)).length };
+    return {
+      board,
+      missions,
+      on: (flag: number, kind?: Mission["kind"]) => missions.filter((m) => m.flag === flag && (!kind || m.kind === kind)).length,
+    };
   };
   // The defender learns of `count` attackers standing at a flag.
   const seen = (flag: number, count: number) => {
     const own = g.players.find((p) => p.team === team)!;
-    g.players.filter((p) => p.team !== team).slice(0, count).forEach((q, k) => {
-      q.x = g.sectors[flag].x + (k % 3) * 2; q.z = g.sectors[flag].z + Math.floor(k / 3) * 2;
-      reportSighting(g, own, q);
-    });
+    g.players
+      .filter((p) => p.team !== team)
+      .slice(0, count)
+      .forEach((q, k) => {
+        q.x = g.sectors[flag].x + (k % 3) * 2;
+        q.z = g.sectors[flag].z + Math.floor(k / 3) * 2;
+        reportSighting(g, own, q);
+      });
   };
   return { g, team, held, look, seen };
 };
@@ -207,7 +244,10 @@ test("a squad sent against a flag stays on it while the order is fresh, however 
   const squads = squadsOf(g, "blue");
   squads.forEach((s, k) => {
     const to = g.sectors[first[(k + 1) % first.length].flag];
-    for (const id of s.members) { g.players[id].x = to.x; g.players[id].z = to.z; }
+    for (const id of s.members) {
+      g.players[id].x = to.x;
+      g.players[id].z = to.z;
+    }
   });
   g.tick += 300;
   const again = plan(g).missions;

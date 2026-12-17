@@ -7,9 +7,7 @@ import { teamSpawn } from "./offensive";
 import { deadGround, shellProfileFor } from "./naval-gunfire";
 import { hillHeight, beyondPlayArea, blocked, dist, groundHeight, playArea, walkSegment, walkWork, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
-import type {
-  Game,
-} from "./simulation";
+import type { Game } from "./simulation";
 import { safeBotDestination } from "./bot-aim";
 import { pathfind } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
@@ -137,10 +135,7 @@ export interface ArtilleryEvade {
   checkedAt: number;
   lastPosition: Vec;
 }
-export function createArtilleryState(
-  seed = 12345,
-  ambientEnabled = false,
-): ArtilleryState {
+export function createArtilleryState(seed = 12345, ambientEnabled = false): ArtilleryState {
   const ambient = {
     enabled: ambientEnabled,
     seed: (seed ^ 0x51a7e11) >>> 0,
@@ -170,12 +165,7 @@ function ambientRandom(state: { seed: number }): number {
 function ambientGap(state: ArtilleryState["ambient"]): number {
   return (
     ambientArtilleryRules.minInterval +
-    Math.floor(
-      ambientRandom(state) *
-        (ambientArtilleryRules.maxInterval -
-          ambientArtilleryRules.minInterval +
-          1),
-    )
+    Math.floor(ambientRandom(state) * (ambientArtilleryRules.maxInterval - ambientArtilleryRules.minInterval + 1))
   );
 }
 // Where a shell starts its final 16-tick drop onto `target`, and how fast:
@@ -235,17 +225,11 @@ export function launchShell(
 function ambientPick(g: Game, state: { seed: number }): { target: Vec; team: Team } | null {
   for (let i = 0; i < 64; i++) {
     const target = {
-      x:
-        (ambientRandom(state) - 0.5) *
-        (playArea(g.map).width - ambientArtilleryRules.edgeMargin * 2),
-      z:
-        (ambientRandom(state) - 0.5) *
-        (playArea(g.map).depth - ambientArtilleryRules.edgeMargin * 2),
+      x: (ambientRandom(state) - 0.5) * (playArea(g.map).width - ambientArtilleryRules.edgeMargin * 2),
+      z: (ambientRandom(state) - 0.5) * (playArea(g.map).depth - ambientArtilleryRules.edgeMargin * 2),
     };
     if (
-      Object.values(g.map.spawn).some(
-        (s) => dist(s, target) < ambientArtilleryRules.spawnClearance,
-      ) ||
+      Object.values(g.map.spawn).some((s) => dist(s, target) < ambientArtilleryRules.spawnClearance) ||
       (["blue", "red"] as const).some(
         (team) => spawnLineDistance(g.map, team, target, teamSpawn(g, team)) < ambientArtilleryRules.spawnLineClearance,
       )
@@ -269,60 +253,30 @@ export function nextAmbientShell(g: Game): { tick: number; target: Vec; team: Te
 }
 function advanceAmbient(g: Game) {
   const state = g.artillery.ambient;
-  if (
-    g.phase !== "playing" ||
-    !g.artillery.enabled ||
-    !state.enabled ||
-    g.tick < state.nextAt
-  )
-    return;
+  if (g.phase !== "playing" || !g.artillery.enabled || !state.enabled || g.tick < state.nextAt) return;
   state.nextAt = g.tick + ambientGap(state);
   const pick = ambientPick(g, state);
-  if (pick)
-    launchShell(g, pick.target, ++g.artillery.missionSequence, -1, pick.team, true);
+  if (pick) launchShell(g, pick.target, ++g.artillery.missionSequence, -1, pick.team, true);
 }
 export function teamHasHuman(g: Game, p: Soldier): boolean {
-  return g.players.some(
-    (q) => q.team === p.team && g.humanPlayerIds.includes(q.id),
-  );
+  return g.players.some((q) => q.team === p.team && g.humanPlayerIds.includes(q.id));
 }
-export function artilleryTargetReason(
-  g: Game,
-  p: Soldier,
-  target: Vec & { area?: boolean },
-): string | null {
-  if (!g.artillery.enabled || g.phase !== "playing")
-    return "Artillery unavailable";
-  if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id))
-    return "Artillery is reserved for your team's human player";
-  if (target.area && !g.humanPlayerIds.includes(p.id))
-    return "Tactical map calls require a human soldier";
+export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean }): string | null {
+  if (!g.artillery.enabled || g.phase !== "playing") return "Artillery unavailable";
+  if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id)) return "Artillery is reserved for your team's human player";
+  if (target.area && !g.humanPlayerIds.includes(p.id)) return "Tactical map calls require a human soldier";
   if (p.hp <= 0) return "Redeploy before calling artillery";
-  if (!target.area && (p.mantle || p.hop || p.fall))
-    return "Stand on solid ground to spot";
-  if (!Number.isFinite(target.x) || !Number.isFinite(target.z))
-    return "Choose a target";
-  if (
-    target.area &&
-    (Math.abs(target.x) > playArea(g.map).width / 2 ||
-      Math.abs(target.z) > playArea(g.map).depth / 2)
-  )
+  if (!target.area && (p.mantle || p.hop || p.fall)) return "Stand on solid ground to spot";
+  if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Choose a target";
+  if (target.area && (Math.abs(target.x) > playArea(g.map).width / 2 || Math.abs(target.z) > playArea(g.map).depth / 2))
     return "Choose a sector on the map";
   if (target.area) target = { ...artillerySector(g.map, target), area: true };
-  if (
-    !target.area &&
-    g.map.terrain &&
-    p.y - hillHeight(p.x, p.z, g.map) + eyeHeightOf(p) < g.map.terrain.bankHeight + 0.04
-  )
+  if (!target.area && g.map.terrain && p.y - hillHeight(p.x, p.z, g.map) + eyeHeightOf(p) < g.map.terrain.bankHeight + 0.04)
     return "Use a firing step to spot over the parapet";
   const range = dist(p, target);
-  if (range < artilleryRules.minRange || range > artilleryRules.maxRange)
-    return "Mark ground 15–70 m away";
+  if (range < artilleryRules.minRange || range > artilleryRules.maxRange) return "Mark ground 15–70 m away";
   const margin = target.area ? 1 : artilleryRules.scatterRadius + 1;
-  if (
-    Math.abs(target.x) > playArea(g.map).width / 2 - margin ||
-    Math.abs(target.z) > playArea(g.map).depth / 2 - margin
-  )
+  if (Math.abs(target.x) > playArea(g.map).width / 2 - margin || Math.abs(target.z) > playArea(g.map).depth / 2 - margin)
     return "Target too close to the map boundary";
   const from = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const to = {
@@ -332,17 +286,10 @@ export function artilleryTargetReason(
       (g.map.terrain?.bankHeight ?? 0) + hillHeight(target.x, target.z, g.map) + 0.1,
     ),
   };
-  if (
-    !target.area &&
-    (smokeBlocks(g, from, to) || g.collision.ray(from, to) < 0.995)
-  )
-    return "No clear view of that area";
+  if (!target.area && (smokeBlocks(g, from, to) || g.collision.ray(from, to) < 0.995)) return "No clear view of that area";
   if (deadGround(g.map, p.team, target)) return "Dead ground: the ships' guns can't reach it";
   if (g.tick < g.artillery.readyAt[p.team]) return "Artillery is reloading";
-  if (
-    g.artillery.missions.some((m) => m.team === p.team) ||
-    g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt)
-  )
+  if (g.artillery.missions.some((m) => m.team === p.team) || g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt))
     return "Fire mission already active";
   return null;
 }
@@ -361,11 +308,7 @@ export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
     ? 10
     : 6;
 }
-export function requestArtillery(
-  g: Game,
-  p: Soldier,
-  target: Vec & { area?: boolean },
-): boolean {
+export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boolean }): boolean {
   if (artilleryTargetReason(g, p, target)) return false;
   const area = !!target.area;
   if (area) target = artillerySector(g.map, target);
@@ -385,29 +328,20 @@ export function requestArtillery(
     dangerRadius: artilleryRules.dangerRadius + uncertainty + shellProfileFor(g.map, p.team).radius - artilleryExplosionProfile.radius,
     calledAt: g.tick,
     firstImpactAt: g.tick + artilleryRules.warning,
-    endsAt:
-      g.tick + artilleryRules.warning + artilleryRules.barrageDuration + 30,
+    endsAt: g.tick + artilleryRules.warning + artilleryRules.barrageDuration + 30,
     launched: 0,
     impacts: [],
-    impactOffsets: barrageOffsets(
-      g.seed ^ Math.imul(g.artillery.missionSequence, 83492791) ^ g.tick,
-    ),
+    impactOffsets: barrageOffsets(g.seed ^ Math.imul(g.artillery.missionSequence, 83492791) ^ g.tick),
   };
   for (let i = 0; i < artilleryRules.shellCount; i++) {
     const angle = g.random() * Math.PI * 2,
       radius = Math.sqrt(g.random()) * artilleryRules.scatterRadius;
     mission.impacts.push({
-      x: Math.max(
-        -playArea(g.map).width / 2 + 1,
-        Math.min(playArea(g.map).width / 2 - 1, center.x + Math.cos(angle) * radius),
-      ),
-      z: Math.max(
-        -playArea(g.map).depth / 2 + 1,
-        Math.min(playArea(g.map).depth / 2 - 1, center.z + Math.sin(angle) * radius),
-      ),
+      x: Math.max(-playArea(g.map).width / 2 + 1, Math.min(playArea(g.map).width / 2 - 1, center.x + Math.cos(angle) * radius)),
+      z: Math.max(-playArea(g.map).depth / 2 + 1, Math.min(playArea(g.map).depth / 2 - 1, center.z + Math.sin(angle) * radius)),
     });
   }
-  auditArtilleryCall(g,p.team,target);
+  auditArtilleryCall(g, p.team, target);
   g.artillery.readyAt[p.team] = g.tick + artilleryRules.cooldown;
   g.artillery.missions.push(mission);
   p.protectedUntil = 0;
@@ -428,27 +362,21 @@ export function requestArtillery(
 // the nearer map edge, so it flies in over the dead zone.
 export function boundarySalvo(g: Game, targets: Vec[], delays: number[]) {
   const mission = ++g.artillery.missionSequence;
-  targets.forEach((target, i) =>
-    (g.artillery.boundary ??= []).push({ mission, launchAt: g.tick + (delays[i] ?? 0), target }),
-  );
+  targets.forEach((target, i) => (g.artillery.boundary ??= []).push({ mission, launchAt: g.tick + (delays[i] ?? 0), target }));
 }
 export function advanceArtillery(g: Game) {
   advanceAmbient(g);
-  if (g.artillery.boundary?.length) g.artillery.boundary = g.artillery.boundary.filter((s) => {
-    if (g.tick < s.launchAt) return true;
-    launchShell(g, s.target, s.mission, -1, s.target.x < 0 ? "blue" : "red", false, true);
-    return false;
-  });
-  g.artillery.reports = (g.artillery.reports ?? []).filter(
-    (r) => g.tick - r.tick < 90,
-  );
+  if (g.artillery.boundary?.length)
+    g.artillery.boundary = g.artillery.boundary.filter((s) => {
+      if (g.tick < s.launchAt) return true;
+      launchShell(g, s.target, s.mission, -1, s.target.x < 0 ? "blue" : "red", false, true);
+      return false;
+    });
+  g.artillery.reports = (g.artillery.reports ?? []).filter((r) => g.tick - r.tick < 90);
   for (const mission of g.artillery.missions) {
     while (
       mission.launched < artilleryRules.shellCount &&
-      g.tick >=
-        mission.firstImpactAt -
-          artilleryRules.flightTicks +
-          mission.impactOffsets[mission.launched]
+      g.tick >= mission.firstImpactAt - artilleryRules.flightTicks + mission.impactOffsets[mission.launched]
     ) {
       const target = mission.impacts[mission.launched++];
       launchShell(g, target, mission.id, mission.actor, mission.team);
@@ -463,11 +391,13 @@ export function advanceArtillery(g: Game) {
     }
     const from = { x: shell.x, y: shell.y, z: shell.z };
     const held = shell.held;
-    const to = held ? from : {
-      x: shell.x + shell.vx / 30,
-      y: shell.y + shell.vy / 30 - shellGravity / (2 * 30 * 30),
-      z: shell.z + shell.vz / 30,
-    };
+    const to = held
+      ? from
+      : {
+          x: shell.x + shell.vx / 30,
+          y: shell.y + shell.vy / 30 - shellGravity / (2 * 30 * 30),
+          z: shell.z + shell.vz / 30,
+        };
     if (!held) shell.vy -= shellGravity / 30;
     let fraction = held ? 0 : g.collision.ray(from, to);
     // Ground crossing fallback handles short native-ray contact tolerances.
@@ -487,11 +417,7 @@ export function advanceArtillery(g: Game) {
     shell.x = from.x + (to.x - from.x) * fraction;
     shell.y = from.y + (to.y - from.y) * fraction;
     shell.z = from.z + (to.z - from.z) * fraction;
-    if (
-      fraction < 1 ||
-      to.y <= groundHeight(to.x, to.z, g.map) + 0.026 ||
-      g.tick - shell.bornAt >= 90
-    ) {
+    if (fraction < 1 || to.y <= groundHeight(to.x, to.z, g.map) + 0.026 || g.tick - shell.bornAt >= 90) {
       const at = { x: shell.x, y: shell.y + 0.025, z: shell.z };
       if (shell.gas === undefined && bursts >= artilleryRules.burstsPerTick) {
         // Held where it struck; it bursts there next tick.
@@ -508,10 +434,10 @@ export function advanceArtillery(g: Game) {
       const profile = shell.barrage
         ? barrageProfileFor(g.map)
         : shell.boundary
-        ? boundaryArtilleryExplosionProfile
-        : shell.ambient
-          ? ambientArtilleryExplosionProfile
-          : shellProfileFor(g.map, shell.team);
+          ? boundaryArtilleryExplosionProfile
+          : shell.ambient
+            ? ambientArtilleryExplosionProfile
+            : shellProfileFor(g.map, shell.team);
       bursts++;
       const hits = g.explode(
         at,
@@ -540,8 +466,7 @@ export function advanceArtillery(g: Game) {
   }
   g.artillery.shells = active;
   g.artillery.missions = g.artillery.missions.filter((mission) => {
-    if (g.tick < mission.endsAt || active.some((s) => s.mission === mission.id))
-      return true;
+    if (g.tick < mission.endsAt || active.some((s) => s.mission === mission.id)) return true;
     g.emit({ type: "artilleryEnd", mission: mission.id });
     return false;
   });
@@ -552,39 +477,30 @@ export function barrageProfileFor(map: MapDefinition): ExplosionProfile {
   return damage === undefined ? barrageExplosionProfile : { ...barrageExplosionProfile, damage };
 }
 export function artilleryThreat(g: Game, p: Vec): FireMission | undefined {
-  return g.artillery.missions.find(
-    (m) =>
-      dist(p, m.target) < (m.dangerRadius ?? artilleryRules.dangerRadius) + 2,
-  );
+  return g.artillery.missions.find((m) => dist(p, m.target) < (m.dangerRadius ?? artilleryRules.dangerRadius) + 2);
 }
 // React to real nearby flight/impacts, never a newly ordered mission's hidden zone.
 // The attacker's own barrage is no surprise to its soldiers: they follow it
 // on its timetable (src/zero-hour.ts) instead of running from it.
-export function perceivedArtillery(
-  g: Game,
-  p: Vec,
-  team?: Team,
-): { id: number; at: Vec; endsAt: number } | undefined {
+export function perceivedArtillery(g: Game, p: Vec, team?: Team): { id: number; at: Vec; endsAt: number } | undefined {
   const own = team !== undefined && team === g.offensive?.attacker;
   const shell = g.artillery.shells.find((s) => dist(s, p) < 22 && !(own && s.barrage));
   if (shell) return { id: shell.mission, at: shell, endsAt: g.tick + 90 };
-  const report = (g.artillery.reports ?? []).find(
-    (r) => g.tick - r.tick < 60 && dist(p, r.at) < 24 && !(own && r.barrage),
-  );
-  if (report)
-    return { id: report.mission, at: report.at, endsAt: report.tick + 90 };
+  const report = (g.artillery.reports ?? []).find((r) => g.tick - r.tick < 60 && dist(p, r.at) < 24 && !(own && r.barrage));
+  if (report) return { id: report.mission, at: report.at, endsAt: report.tick + 90 };
 }
 export function botArtilleryTarget(g: Game, p: Soldier): Vec | null {
-  if (
-    !g.artillery.enabled ||
-    g.tick < g.artillery.readyAt[p.team] ||
-    g.tick % 30 !== p.id % 30 ||
-    teamHasHuman(g, p)
-  )
-    return null;
+  if (!g.artillery.enabled || g.tick < g.artillery.readyAt[p.team] || g.tick % 30 !== p.id % 30 || teamHasHuman(g, p)) return null;
   // An enemy tank in reach is worth a fire mission on its own.
-  const armour = g.tanks?.list.find((t) => t.team !== p.team && t.state !== "wreck" &&
-    dist(p, t) >= 35 && dist(p, t) <= 70 && dist(p, t) < sightLimit(g, t) && !artilleryTargetReason(g, p, t));
+  const armour = g.tanks?.list.find(
+    (t) =>
+      t.team !== p.team &&
+      t.state !== "wreck" &&
+      dist(p, t) >= 35 &&
+      dist(p, t) <= 70 &&
+      dist(p, t) < sightLimit(g, t) &&
+      !artilleryTargetReason(g, p, t),
+  );
   if (armour) return { x: armour.x, z: armour.z };
   // A spotter 35 m off and more can't pick out men lying flat: he calls fire
   // on those he can see standing or crouched (src/bot-contact.ts puts
@@ -601,11 +517,8 @@ export function botArtilleryTarget(g: Game, p: Soldier): Vec | null {
   );
   targets.sort(
     (a, b) =>
-      g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, b) < 10)
-        .length -
-        g.players.filter(
-          (q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, a) < 10,
-        ).length || dist(p, a) - dist(p, b),
+      g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, b) < 10).length -
+        g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, a) < 10).length || dist(p, a) - dist(p, b),
   );
   // At night a spotter must be able to see what it calls fire onto: lit by a
   // flare or a fire, or close. Darkness hides the rest (src/night.ts).
@@ -639,11 +552,12 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
     if (!threat) return null;
   }
   let plan = evadePlans.get(p);
-  if (plan && (!threat || plan.mission !== threat.id)) { evadePlans.delete(p); plan = undefined; }
-  const wanted = !!threat &&
-    (!p.artilleryEvade ||
-      (p.artilleryEvade.mission !== threat.id &&
-        dist(threat.at, p.artilleryEvade.destination) < 10));
+  if (plan && (!threat || plan.mission !== threat.id)) {
+    evadePlans.delete(p);
+    plan = undefined;
+  }
+  const wanted =
+    !!threat && (!p.artilleryEvade || (p.artilleryEvade.mission !== threat.id && dist(threat.at, p.artilleryEvade.destination) < 10));
   // The tick's planning is spent: wait.
   const busy = wanted && g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick;
   if (busy) {
@@ -656,9 +570,7 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
       ? g.map.terrain.firingPositions
           .filter((s) => s.team === p.team)
           .map((s) => ({ x: s.x + (p.team === "blue" ? -2.5 : 2.5), z: s.z }))
-          .concat(
-            g.map.terrain.shelterBays?.filter((s) => s.team === p.team) ?? [],
-          )
+          .concat(g.map.terrain.shelterBays?.filter((s) => s.team === p.team) ?? [])
       : Array.from({ length: 12 }, (_, i) => ({
           x: p.x + Math.sin((i * Math.PI) / 6) * 24,
           z: p.z + Math.cos((i * Math.PI) / 6) * 24,
@@ -685,10 +597,14 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
     let destination: Vec | undefined,
       route: Vec[] = [];
     const shelters = safe.slice(0, 8);
-    let tried = plan?.tried ?? 0, stopped = false;
+    let tried = plan?.tried ?? 0,
+      stopped = false;
     for (; tried < shelters.length; tried++) {
       // Out of this tick's planning with shelters still to try: go on next tick.
-      if (g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick) { stopped = true; break; }
+      if (g.scheduler.used(g.tick, "evade") >= evadePlanRules.unitsPerTick) {
+        stopped = true;
+        break;
+      }
       const candidate = shelters[tried];
       const before = evadeWork();
       const path = pathfind(p, candidate, g.map, true, undefined, Math.max(20, dist(p, candidate)) * evadePlanRules.detour);
@@ -701,8 +617,7 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
         // maps without fire steps made Gallipoli's attack slower (85 s to
         // 111 s to the second spur over seeds 1-8, 2026-12-10), so it stays
         // until soldiers weigh shelter against the advance.
-        (!g.map.terrain ||
-          path.every((v) => (p.team === "blue" ? v.x <= -18 : v.x >= 18)))
+        (!g.map.terrain || path.every((v) => (p.team === "blue" ? v.x <= -18 : v.x >= 18)))
       ) {
         destination = candidate;
         route = path;
@@ -716,35 +631,31 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
     if (stopped && !destination) {
       // Keeps the cover it already has while it looks for better.
     } else {
-    if (!destination) {
-      destination = { x: p.x + (p.team === "blue" ? -2.5 : 2.5), z: p.z };
-      route = walkSegment(p, destination, g.map) ? [destination] : [];
-      if (!route.length) destination = { x: p.x, z: p.z };
-    }
-    p.artilleryEvade = {
-      mission: threat!.id,
-      until: threat!.endsAt,
-      destination,
-      checkedAt: g.tick,
-      lastPosition: { x: p.x, z: p.z },
-    };
-    p.path = route;
-    p.nextThink = g.tick + 30;
-    g.emit({
-      type: "artilleryEvade",
-      actor: p.id,
-      mission: threat!.id,
-      to: { ...destination },
-    });
+      if (!destination) {
+        destination = { x: p.x + (p.team === "blue" ? -2.5 : 2.5), z: p.z };
+        route = walkSegment(p, destination, g.map) ? [destination] : [];
+        if (!route.length) destination = { x: p.x, z: p.z };
+      }
+      p.artilleryEvade = {
+        mission: threat!.id,
+        until: threat!.endsAt,
+        destination,
+        checkedAt: g.tick,
+        lastPosition: { x: p.x, z: p.z },
+      };
+      p.path = route;
+      p.nextThink = g.tick + 30;
+      g.emit({
+        type: "artilleryEvade",
+        actor: p.id,
+        mission: threat!.id,
+        to: { ...destination },
+      });
     }
   }
   const evade = p.artilleryEvade!;
   if (threat) evade.until = Math.max(evade.until, threat.endsAt);
-  if (
-    dist(p, evade.destination) > 0.6 &&
-    !p.path.length &&
-    g.tick >= p.nextThink
-  ) {
+  if (dist(p, evade.destination) > 0.6 && !p.path.length && g.tick >= p.nextThink) {
     p.path = pathfind(p, evade.destination, g.map, true);
     p.nextThink = g.tick + 30;
   }
@@ -765,12 +676,7 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
   }
   // Do not round a ramp corner until the following segment is walkable from
   // the actual position; an early waypoint skip can leave a bot above its edge.
-  while (
-    p.path.length &&
-    dist(p, p.path[0]) < 0.35 &&
-    (p.path.length === 1 || walkSegment(p, p.path[1], g.map))
-  )
-    p.path.shift();
+  while (p.path.length && dist(p, p.path[0]) < 0.35 && (p.path.length === 1 || walkSegment(p, p.path[1], g.map))) p.path.shift();
   const c = idle();
   const destination = safeBotDestination(g, p);
   if (destination) {
@@ -782,21 +688,22 @@ export function evadeArtillery(g: Game, p: Soldier): Command | null {
   } else c.yaw = p.yaw;
   c.crouch = dist(p, evade.destination) < 1.2;
   // Arrived with the shells' line still open: flat on the ground.
-  c.prone = c.crouch && !!threat && !carriedFlag(g, p) && dist(p, threat.at) < 30 &&
-    g.collision.ray({ x: threat.at.x, y: groundHeight(threat.at.x, threat.at.z, g.map) + 0.2, z: threat.at.z },
-      { x: p.x, y: p.y + 0.8, z: p.z }) >= 0.99;
+  c.prone =
+    c.crouch &&
+    !!threat &&
+    !carriedFlag(g, p) &&
+    dist(p, threat.at) < 30 &&
+    g.collision.ray(
+      { x: threat.at.x, y: groundHeight(threat.at.x, threat.at.z, g.map) + 0.2, z: threat.at.z },
+      { x: p.x, y: p.y + 0.8, z: p.z },
+    ) >= 0.99;
   c.reload = p.ammo < (p.weapon === "serviceRifle" ? 5 : 30) && p.reserve > 0;
   p.mode = destination ? "Evade artillery" : "Artillery shelter";
   return c;
 }
 
 // The normal horizon aim marks ground ahead; looking down traces the surface precisely.
-export function artilleryAim(
-  g: Game,
-  p: Soldier,
-  yaw: number,
-  pitch: number,
-): Vec {
+export function artilleryAim(g: Game, p: Soldier, yaw: number, pitch: number): Vec {
   const from = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const to = {
     x: from.x + Math.sin(yaw) * Math.cos(pitch) * 70,

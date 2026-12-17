@@ -30,7 +30,11 @@ export interface RigPose {
   // The left hand goes to the weapon's fore-end.
   support?: boolean;
 }
-export interface LegPose { hip: number; knee: number; ankle: number }
+export interface LegPose {
+  hip: number;
+  knee: number;
+  ankle: number;
+}
 
 const ease = (v: number) => {
   v = Math.max(0, Math.min(1, v));
@@ -40,21 +44,41 @@ const ease = (v: number) => {
 // Lying on the back, propped up on the near elbow, one knee drawn up, the
 // pistol pointed past the feet (where the soldier faces). Crawling, the legs
 // push in turn. `fall` eases the drop in over the first half second.
-export function downedPose(p: Pick<Soldier, "downed" | "pitch" | "command" | "lastShotAt" | "id">, tick: number, crawl: number, dragged: boolean, stretcher?: number): RigPose {
+export function downedPose(
+  p: Pick<Soldier, "downed" | "pitch" | "command" | "lastShotAt" | "id">,
+  tick: number,
+  crawl: number,
+  dragged: boolean,
+  stretcher?: number,
+): RigPose {
   // On a stretcher: flat on the back on the canvas, hands on the chest.
-  if (stretcher !== undefined) return {
-    bodyY: stretcher + 0.14, bodyPitch: 88, bodyRoll: 0, hipsPitch: 0, upperPitch: -8, upperTwist: 0,
-    legs: [{ hip: 0, knee: -4, ankle: -60 }, { hip: -2, knee: -8, ankle: -60 }],
-    hands: [{ x: -0.08, y: 0.18, z: -0.22 }, { x: 0.1, y: 0.12, z: -0.22 }],
-    weapon: "ground", weaponPitch: 0,
-  };
+  if (stretcher !== undefined)
+    return {
+      bodyY: stretcher + 0.14,
+      bodyPitch: 88,
+      bodyRoll: 0,
+      hipsPitch: 0,
+      upperPitch: -8,
+      upperTwist: 0,
+      legs: [
+        { hip: 0, knee: -4, ankle: -60 },
+        { hip: -2, knee: -8, ankle: -60 },
+      ],
+      hands: [
+        { x: -0.08, y: 0.18, z: -0.22 },
+        { x: 0.1, y: 0.12, z: -0.22 },
+      ],
+      weapon: "ground",
+      weaponPitch: 0,
+    };
   const since = p.downed ? tick - p.downed.since : 30;
   const fall = ease(since / 14);
   const recline = 62 * fall;
-  const push = Math.sin(crawl), pushB = Math.sin(crawl + Math.PI);
+  const push = Math.sin(crawl),
+    pushB = Math.sin(crawl + Math.PI);
   const ready = !dragged && (p.command.aim || p.command.fire || tick - p.lastShotAt < 45);
   const side = p.id % 2 ? 1 : -1;
-  const breathe = Math.sin(tick / 30 * Math.PI * 2 * 0.55) * 1.5;
+  const breathe = Math.sin((tick / 30) * Math.PI * 2 * 0.55) * 1.5;
   return {
     bodyY: 0.94 - 0.78 * fall,
     bodyPitch: recline,
@@ -69,7 +93,10 @@ export function downedPose(p: Pick<Soldier, "downed" | "pitch" | "command" | "la
     // Dragged, the arms hang loose overhead; otherwise the left hand
     // presses the wound and the right holds the pistol.
     hands: dragged
-      ? [{ x: -0.32, y: 0.7, z: 0.18 }, { x: 0.34, y: 0.68, z: 0.2 }]
+      ? [
+          { x: -0.32, y: 0.7, z: 0.18 },
+          { x: 0.34, y: 0.68, z: 0.2 },
+        ]
       : [{ x: -0.04, y: 0.08, z: -0.2 }, ready ? null : { x: 0.2, y: 0.05, z: -0.28 }],
     weapon: dragged ? "ground" : "aim",
     weaponPitch: -(recline - 16) * (ready ? 1 : 0.6) + (ready ? (p.pitch * 180) / Math.PI : -20),
@@ -81,10 +108,22 @@ export function downedPose(p: Pick<Soldier, "downed" | "pitch" | "command" | "la
 export function bearerPose(front: boolean): RigPose {
   const z = front ? 0.22 : -0.28;
   return {
-    bodyY: 0.94, bodyPitch: front ? 4 : -4, bodyRoll: 0, hipsPitch: front ? -4 : 4, upperPitch: front ? 0 : -6, upperTwist: 0,
-    legs: [{ hip: 0, knee: 0, ankle: 0 }, { hip: 0, knee: 0, ankle: 0 }],
-    hands: [{ x: -0.3, y: -0.35, z }, { x: 0.3, y: -0.35, z }],
-    weapon: "slung", weaponPitch: 0,
+    bodyY: 0.94,
+    bodyPitch: front ? 4 : -4,
+    bodyRoll: 0,
+    hipsPitch: front ? -4 : 4,
+    upperPitch: front ? 0 : -6,
+    upperTwist: 0,
+    legs: [
+      { hip: 0, knee: 0, ankle: 0 },
+      { hip: 0, knee: 0, ankle: 0 },
+    ],
+    hands: [
+      { x: -0.3, y: -0.35, z },
+      { x: 0.3, y: -0.35, z },
+    ],
+    weapon: "slung",
+    weaponPitch: 0,
   };
 }
 // Height of the stretcher's canvas while carried, above the ground.
@@ -97,7 +136,7 @@ export function rescuerPose(p: Pick<Soldier, "tending">, tick: number): RigPose 
   if (!t) return null;
   const into = ease((tick - t.since) / 9);
   if (t.dragging) {
-    const heave = Math.sin(tick / 30 * Math.PI * 2 * 1.4);
+    const heave = Math.sin((tick / 30) * Math.PI * 2 * 1.4);
     return {
       bodyY: 0.94 - 0.1 * into,
       bodyPitch: -38 * into,
@@ -105,15 +144,21 @@ export function rescuerPose(p: Pick<Soldier, "tending">, tick: number): RigPose 
       hipsPitch: 38 * into,
       upperPitch: (-22 + 4 * heave) * into,
       upperTwist: 0,
-      legs: [{ hip: 0, knee: 0, ankle: 0 }, { hip: 0, knee: 0, ankle: 0 }],
-      hands: [{ x: -0.17, y: -0.12, z: -0.62 }, { x: 0.17, y: -0.12, z: -0.62 }],
+      legs: [
+        { hip: 0, knee: 0, ankle: 0 },
+        { hip: 0, knee: 0, ankle: 0 },
+      ],
+      hands: [
+        { x: -0.17, y: -0.12, z: -0.62 },
+        { x: 0.17, y: -0.12, z: -0.62 },
+      ],
       weapon: "slung",
       weaponPitch: 0,
     };
   }
   const work = bandageProgress(p);
   // Winding the dressing round: the hands circle each other.
-  const turn = tick / 30 * Math.PI * 2 * 1.1;
+  const turn = (tick / 30) * Math.PI * 2 * 1.1;
   const wind = { x: Math.cos(turn) * 0.07, y: Math.sin(turn) * 0.05 };
   return {
     bodyY: 0.94 - 0.42 * into,
@@ -122,8 +167,14 @@ export function rescuerPose(p: Pick<Soldier, "tending">, tick: number): RigPose 
     hipsPitch: 0,
     upperPitch: (-30 - 6 * Math.sin(work * Math.PI)) * into,
     upperTwist: 0,
-    legs: [{ hip: 92 * into, knee: -98 * into, ankle: 8 * into }, { hip: 8 * into, knee: -112 * into, ankle: 52 * into }],
-    hands: [{ x: -0.1 + wind.x, y: -0.18 + wind.y, z: -0.5 }, { x: 0.1 - wind.x, y: -0.18 - wind.y, z: -0.52 }],
+    legs: [
+      { hip: 92 * into, knee: -98 * into, ankle: 8 * into },
+      { hip: 8 * into, knee: -112 * into, ankle: 52 * into },
+    ],
+    hands: [
+      { x: -0.1 + wind.x, y: -0.18 + wind.y, z: -0.5 },
+      { x: 0.1 - wind.x, y: -0.18 - wind.y, z: -0.52 },
+    ],
     weapon: "slung",
     weaponPitch: 0,
   };

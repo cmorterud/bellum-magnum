@@ -10,7 +10,8 @@ import { artilleryExplosionProfile } from "./destruction";
 
 function inspect(map: MapDefinition, keys: string[]) {
   const byPoint = new Map<string, number[]>();
-  let duplicates = 0, smoothed = 0;
+  let duplicates = 0,
+    smoothed = 0;
   for (const key of keys) {
     const data = terrainGeometry(map, key);
     const before = structuredClone(data);
@@ -22,8 +23,7 @@ function inspect(map: MapDefinition, keys: string[]) {
       expect(n.every(Number.isFinite)).toBe(true);
       expect(Math.hypot(...n)).toBeCloseTo(1, 5);
       if (Math.abs(flat[i + 1]) < 0.01) {
-        if (Math.hypot(...flat.slice(i, i + 3)) > 0.5)
-          expect(n).toEqual(flat.slice(i, i + 3));
+        if (Math.hypot(...flat.slice(i, i + 3)) > 0.5) expect(n).toEqual(flat.slice(i, i + 3));
         continue;
       }
       if (Math.hypot(...n.map((v, j) => v - flat[i + j])) > 0.01) smoothed++;
@@ -57,17 +57,25 @@ it("retains the industrial flat-shaded material and normals", () => {
 });
 
 it("retains exact cold-cache lighting after overlapping local cuts and across neighboring patch seams", () => {
-  const g = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, {map:trenchMap});
-  const keys=["-5,-7","-4,-7","-5,-6","-4,-6"];
-  for (const key of keys) { const data=terrainGeometry(g.map,key);terrainNormals(g.map,data,calculateNormals(data.positions,data.indices)); }
-  for (const [x,z] of [[-32,-48],[-31.5,-47.5],[-33,-49]] as const) {
-    g.events=[];
-    g.explode({x,z,y:groundHeight(x,z,g.map)+.02},-1,null,{...artilleryExplosionProfile,damage:0});
-    for(const event of g.events)if(event.type==="destruction")invalidateTerrainNormals(g.map,event.change);
-    for(const key of keys) {
-      const data=terrainGeometry(g.map,key),flat=calculateNormals(data.positions,data.indices);
-      const actual=terrainNormals(g.map,data,flat);
-      expect(actual).toEqual(terrainNormals(structuredClone(g.map),data,flat));
+  const g = new Game(new TestCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
+  const keys = ["-5,-7", "-4,-7", "-5,-6", "-4,-6"];
+  for (const key of keys) {
+    const data = terrainGeometry(g.map, key);
+    terrainNormals(g.map, data, calculateNormals(data.positions, data.indices));
+  }
+  for (const [x, z] of [
+    [-32, -48],
+    [-31.5, -47.5],
+    [-33, -49],
+  ] as const) {
+    g.events = [];
+    g.explode({ x, z, y: groundHeight(x, z, g.map) + 0.02 }, -1, null, { ...artilleryExplosionProfile, damage: 0 });
+    for (const event of g.events) if (event.type === "destruction") invalidateTerrainNormals(g.map, event.change);
+    for (const key of keys) {
+      const data = terrainGeometry(g.map, key),
+        flat = calculateNormals(data.positions, data.indices);
+      const actual = terrainNormals(g.map, data, flat);
+      expect(actual).toEqual(terrainNormals(structuredClone(g.map), data, flat));
     }
   }
 });

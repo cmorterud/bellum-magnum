@@ -16,7 +16,8 @@ export type HitSide = "front" | "flank" | "rear";
 // Where a blow came from, against the way the victim faced: within 60
 // degrees of his front, past 120 degrees (his back), or in between.
 export function hitSide(victim: { x: number; z: number; yaw: number }, from: { x: number; z: number }): HitSide {
-  const dx = from.x - victim.x, dz = from.z - victim.z;
+  const dx = from.x - victim.x,
+    dz = from.z - victim.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return "front";
   const cos = (Math.sin(victim.yaw) * dx - Math.cos(victim.yaw) * dz) / d;
@@ -137,9 +138,27 @@ export interface ScorecardResult {
 }
 
 const emptySide = (): SideTally => ({
-  shots: 0, aimedShots: 0, bulletHits: 0, aimedHits: 0, kills: 0, deaths: 0, killKinds: {}, bulletKillSides: { front: 0, flank: 0, rear: 0 },
-  killRanges: [], spreadSum: 0, spreadSamples: 0, stalled: 0, stallChecks: 0,
-  engagedTicks: 0, targetLocks: 0, reacquired: 0, targetSwitches: 0, lockKills: 0, bulletDeaths: 0, diedEngagingOther: 0, diedUnengaged: 0,
+  shots: 0,
+  aimedShots: 0,
+  bulletHits: 0,
+  aimedHits: 0,
+  kills: 0,
+  deaths: 0,
+  killKinds: {},
+  bulletKillSides: { front: 0, flank: 0, rear: 0 },
+  killRanges: [],
+  spreadSum: 0,
+  spreadSamples: 0,
+  stalled: 0,
+  stallChecks: 0,
+  engagedTicks: 0,
+  targetLocks: 0,
+  reacquired: 0,
+  targetSwitches: 0,
+  lockKills: 0,
+  bulletDeaths: 0,
+  diedEngagingOther: 0,
+  diedUnengaged: 0,
 });
 const round = (n: number, places = 3) => +n.toFixed(places);
 
@@ -150,8 +169,11 @@ export function createScorecard(g: Game) {
   const lastTarget = new Map<number, number>();
   const stallFrom = new Map<number, { tick: number; x: number; z: number; clean: boolean }>();
   const startTick = g.tick;
-  let samples = 0, mixedFlags = 0, captures = 0, firstCapture: number | null = null;
-  const soldier = (id: number): Soldier | undefined => g.players[id]?.id === id ? g.players[id] : g.players.find((q) => q.id === id);
+  let samples = 0,
+    mixedFlags = 0,
+    captures = 0,
+    firstCapture: number | null = null;
+  const soldier = (id: number): Soldier | undefined => (g.players[id]?.id === id ? g.players[id] : g.players.find((q) => q.id === id));
 
   return {
     // Follow one soldier closely: a stand-in player (src/stand-in-players.ts).
@@ -168,7 +190,8 @@ export function createScorecard(g: Game) {
       for (const e of g.events) {
         if (e.type === "damage") {
           blow.set(e.actor, { kind: e.kind ?? "other", from: e.from, source: e.source });
-          const attacker = soldier(e.source), victim = soldier(e.actor);
+          const attacker = soldier(e.source),
+            victim = soldier(e.actor);
           if (e.kind === "bullet" && attacker && victim && attacker.team !== victim.team) {
             sides[attacker.team].bulletHits++;
             // His target going into the step, or coming out of it: a hit that
@@ -191,7 +214,8 @@ export function createScorecard(g: Game) {
           const victim = soldier(e.actor);
           if (!victim) continue;
           sides[victim.team].deaths++;
-          const was = prior.get(victim.id), hit = blow.get(victim.id);
+          const was = prior.get(victim.id),
+            hit = blow.get(victim.id);
           const kind = hit?.kind ?? "other";
           const side = hit?.from && was ? hitSide(was, hit.from) : undefined;
           const follow = tracked.get(victim.id);
@@ -232,7 +256,8 @@ export function createScorecard(g: Game) {
         }
       }
       for (const [id, follow] of tracked) {
-        const p = soldier(id), was = prior.get(id);
+        const p = soldier(id),
+          was = prior.get(id);
         if (!p) continue;
         if (p.hp > 0) {
           follow.lifeTicks++;
@@ -243,7 +268,8 @@ export function createScorecard(g: Game) {
       if (g.tick % scorecardRules.sampleTicks !== 0) return;
       samples++;
       for (const s of g.sectors) {
-        let blue = 0, red = 0;
+        let blue = 0,
+          red = 0;
         for (const p of g.players) {
           if (p.hp <= 0 || dist(p, s) > dominationRules.radius) continue;
           if (p.team === "blue") blue++;
@@ -254,7 +280,8 @@ export function createScorecard(g: Game) {
       for (const squad of g.tactics?.squads ?? []) {
         const alive = squad.members.map(soldier).filter((q): q is Soldier => !!q && q.hp > 0);
         if (alive.length < 2) continue;
-        const cx = alive.reduce((n, q) => n + q.x, 0) / alive.length, cz = alive.reduce((n, q) => n + q.z, 0) / alive.length;
+        const cx = alive.reduce((n, q) => n + q.x, 0) / alive.length,
+          cz = alive.reduce((n, q) => n + q.z, 0) / alive.length;
         sides[squad.team].spreadSum += alive.reduce((n, q) => n + Math.hypot(q.x - cx, q.z - cz), 0) / alive.length;
         sides[squad.team].spreadSamples++;
       }
@@ -277,10 +304,15 @@ export function createScorecard(g: Game) {
         const engaged = t.engagedTicks / 30 / 60;
         const bulletKills = t.bulletKillSides.front + t.bulletKillSides.flank + t.bulletKillSides.rear;
         return {
-          shots: t.shots, aimedShots: t.aimedShots, bulletHits: t.bulletHits, aimedHits: t.aimedHits,
+          shots: t.shots,
+          aimedShots: t.aimedShots,
+          bulletHits: t.bulletHits,
+          aimedHits: t.aimedHits,
           hitsPerShot: t.shots ? round(t.bulletHits / t.shots) : 0,
           hitsPerAimedShot: t.aimedShots ? round(t.aimedHits / t.aimedShots) : 0,
-          kills: t.kills, deaths: t.deaths, killKinds: t.killKinds,
+          kills: t.kills,
+          deaths: t.deaths,
+          killKinds: t.killKinds,
           killRangeMedian: ranges.length ? round(ranges[Math.floor(ranges.length / 2)], 1) : null,
           flankOrRearKillShare: bulletKills ? round((t.bulletKillSides.flank + t.bulletKillSides.rear) / bulletKills) : null,
           squadSpread: t.spreadSamples ? round(t.spreadSum / t.spreadSamples, 1) : null,
@@ -305,9 +337,15 @@ export function createScorecard(g: Game) {
         mixedFlagShare: samples ? round(mixedFlags / samples) : 0,
         sides: { blue: side(sides.blue), red: side(sides.red) },
         tracked: [...tracked].map(([id, f]) => ({
-          id, label: f.label, team: soldier(id)?.team ?? "blue", lives: f.lives,
+          id,
+          label: f.label,
+          team: soldier(id)?.team ?? "blue",
+          lives: f.lives,
           meanLifeSeconds: round(f.lifeTicks / 30 / Math.max(1, f.lives), 1),
-          kills: f.kills, deaths: f.deaths, deathCauses: f.deathCauses, diedSuppressed: f.diedSuppressed,
+          kills: f.kills,
+          deaths: f.deaths,
+          deathCauses: f.deathCauses,
+          diedSuppressed: f.diedSuppressed,
           objectiveSeconds: round(f.objectiveTicks / 30, 1),
         })),
       };

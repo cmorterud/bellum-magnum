@@ -27,24 +27,38 @@ test("the church bells ring for mass until the first shell, then never again", (
   // The bombardment holds off for the bells.
   const quiet = villageOffensiveMap.offensive!.zeroHour!.quietSeconds!;
   expect(quiet).toBeGreaterThanOrEqual(5);
-  const attack = new Game(new TestCollision(villageOffensiveMap), true, 5000, 12345, undefined, { map: villageOffensiveMap, humanPlayerIds: [] });
+  const attack = new Game(new TestCollision(villageOffensiveMap), true, 5000, 12345, undefined, {
+    map: villageOffensiveMap,
+    humanPlayerIds: [],
+  });
   let first = -1;
-  while (first < 0 && attack.tick < 900) { attack.step(idle()); if (attack.events.some((e) => e.type === "artilleryImpact")) first = attack.tick; }
+  while (first < 0 && attack.tick < 900) {
+    attack.step(idle());
+    if (attack.events.some((e) => e.type === "artilleryImpact")) first = attack.tick;
+  }
   expect(first).toBeGreaterThanOrEqual(quiet * 30);
   const g = new Game(new TestCollision(villageMap), false, 5000, 12345, undefined, { map: villageMap });
   Object.assign(g.players[0], { x: 20, z: 20, y: groundHeight(20, 20, villageMap), protectedUntil: 0 });
-  const cues: SoundCue[] = [], f = new BattlefieldFeedback((c) => cues.push(c));
+  const cues: SoundCue[] = [],
+    f = new BattlefieldFeedback((c) => cues.push(c));
   f.reset(g);
   const rung = () => cues.filter((c) => c.kind === "churchBell");
-  for (let i = 0; i < 6 * 30; i++) { f.step(g); g.tick++; }
+  for (let i = 0; i < 6 * 30; i++) {
+    f.step(g);
+    g.tick++;
+  }
   // Rounds: every bell of the ring, treble to tenor, from the tower.
   expect(rung().length).toBeGreaterThan(bellRules.bells * 2);
   expect(new Set(rung().map((c) => c.seed)).size).toBe(bellRules.bells);
   expect(rung().every((c) => Math.hypot(c.at.x - bells.x, c.at.z - bells.z) < 0.1)).toBe(true);
   // A shell anywhere silences them for good.
   g.events.push({ type: "artilleryImpact", tick: g.tick, id: 1, at: { x: 120, y: 2, z: -40 }, radius: 6 } as never);
-  f.step(g); g.events.length = 0;
+  f.step(g);
+  g.events.length = 0;
   const before = rung().length;
-  for (let i = 0; i < 60 * 30; i++) { f.step(g); g.tick++; }
+  for (let i = 0; i < 60 * 30; i++) {
+    f.step(g);
+    g.tick++;
+  }
   expect(rung().length).toBe(before);
 }, 60000);

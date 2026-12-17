@@ -95,11 +95,16 @@ const living = (g: Game, s: Squad) => s.members.map((id) => g.players[id]).filte
 // A walkable spot near the wanted forming-up point, a little nearer or
 // farther and a little round, or the wanted point when none is clear.
 function clearPoint(g: Game, keep: Vec, bearing: number): Vec {
-  const halfW = g.map.width / 2 - 6, halfD = g.map.depth / 2 - 6;
+  const halfW = g.map.width / 2 - 6,
+    halfD = g.map.depth / 2 - 6;
   for (const r of [0, 4, -4, 8])
     for (const turn of [0, 0.2, -0.2, 0.4, -0.4]) {
-      const d = stormRules.gatherAt + r, a = bearing + turn;
-      const at = { x: Math.max(-halfW, Math.min(halfW, keep.x + Math.sin(a) * d)), z: Math.max(-halfD, Math.min(halfD, keep.z + Math.cos(a) * d)) };
+      const d = stormRules.gatherAt + r,
+        a = bearing + turn;
+      const at = {
+        x: Math.max(-halfW, Math.min(halfW, keep.x + Math.sin(a) * d)),
+        z: Math.max(-halfD, Math.min(halfD, keep.z + Math.cos(a) * d)),
+      };
       if (!blocked(at.x, at.z, 0.7, g.map)) return at;
     }
   return { x: keep.x + Math.sin(bearing) * stormRules.gatherAt, z: keep.z + Math.cos(bearing) * stormRules.gatherAt };
@@ -117,16 +122,27 @@ export function planStorm(
   missions: Record<number, Mission>,
 ) {
   const old = board.storm;
-  if (keep < 0 || (!old && foe < stormRules.defended)) { board.storm = undefined; return; }
+  if (keep < 0 || (!old && foe < stormRules.defended)) {
+    board.storm = undefined;
+    return;
+  }
   const flag = g.sectors[keep];
   const storming = units.filter((u) => u.n > 0 && missions[u.s.id]?.flag === keep && missions[u.s.id].kind === "assault");
-  if (!storming.length) { board.storm = undefined; return; }
+  if (!storming.length) {
+    board.storm = undefined;
+    return;
+  }
   let storm = old && old.flag === keep ? old : undefined;
   // A storm gathers again only once it has plainly stalled: not while its
   // men are on the flag or the flag is still turning their way.
   const onFlag = g.players.filter((q) => q.team === team && q.hp > 0 && dist(q, flag) < stormRules.onFlag).length;
-  const regather = !!storm && storm.stage === "go" && g.tick - storm.since >= stormRules.goTicks &&
-    onFlag < stormRules.stillIn && !flag.contested && flag.owner !== null;
+  const regather =
+    !!storm &&
+    storm.stage === "go" &&
+    g.tick - storm.since >= stormRules.goTicks &&
+    onFlag < stormRules.stillIn &&
+    !flag.contested &&
+    flag.owner !== null;
   if (!storm || regather) {
     // The attack's side of the keep: where its storming strength stands now.
     const n = storming.reduce((t, u) => t + u.n, 0);
@@ -137,18 +153,29 @@ export function planStorm(
     // the better on a tie.
     const side = g.picture?.sides[team];
     const wing = (sign: number) => {
-      let best: Vec | undefined, score = Infinity;
+      let best: Vec | undefined,
+        score = Infinity;
       for (const turn of stormRules.wings) {
         const at = clearPoint(g, flag, front + sign * turn);
         if (blocked(at.x, at.z, 0.7, g.map) || stormReach(at, mid, g) === false) continue;
         const s = (side ? believedStrength(side, g.tick, at, stormRules.wingReach) : 0) - turn * 0.5;
-        if (s < score) { score = s; best = at; }
+        if (s < score) {
+          score = s;
+          best = at;
+        }
       }
       return best ?? clearPoint(g, flag, front + sign * stormRules.wings[0]);
     };
     storm = {
-      flag: keep, stage: "gather", since: g.tick, started: storm?.started ?? g.tick, attempt: (storm?.attempt ?? 0) + 1,
-      points: [wing(-1), clearPoint(g, flag, front), wing(1)], groups: {}, smoked: new Set(), called: false,
+      flag: keep,
+      stage: "gather",
+      since: g.tick,
+      started: storm?.started ?? g.tick,
+      attempt: (storm?.attempt ?? 0) + 1,
+      points: [wing(-1), clearPoint(g, flag, front), wing(1)],
+      groups: {},
+      smoked: new Set(),
+      called: false,
     };
   }
   // Each storming squad to a group: squads in order round the keep from the
@@ -157,16 +184,26 @@ export function planStorm(
   const fresh = storming.filter((u) => storm!.groups[u.s.id] === undefined);
   if (fresh.length === storming.length) {
     const front = Math.atan2(storm.points[1].x - flag.x, storm.points[1].z - flag.z);
-    const round = (u: (typeof storming)[number]) => Math.atan2(Math.sin(Math.atan2(u.at.x - flag.x, u.at.z - flag.z) - front), Math.cos(Math.atan2(u.at.x - flag.x, u.at.z - flag.z) - front));
-    [...storming].sort((a, b) => round(a) - round(b) || a.s.id - b.s.id).forEach((u, k) => { storm!.groups[u.s.id] = Math.min(2, Math.floor((k * 3) / storming.length)); });
+    const round = (u: (typeof storming)[number]) =>
+      Math.atan2(
+        Math.sin(Math.atan2(u.at.x - flag.x, u.at.z - flag.z) - front),
+        Math.cos(Math.atan2(u.at.x - flag.x, u.at.z - flag.z) - front),
+      );
+    [...storming]
+      .sort((a, b) => round(a) - round(b) || a.s.id - b.s.id)
+      .forEach((u, k) => {
+        storm!.groups[u.s.id] = Math.min(2, Math.floor((k * 3) / storming.length));
+      });
   } else
-    for (const u of fresh) storm.groups[u.s.id] = storm.points.reduce((best, pt, k) => (dist(u.at, pt) < dist(u.at, storm!.points[best]) ? k : best), 0);
+    for (const u of fresh)
+      storm.groups[u.s.id] = storm.points.reduce((best, pt, k) => (dist(u.at, pt) < dist(u.at, storm!.points[best]) ? k : best), 0);
   for (const id of Object.keys(storm.groups).map(Number)) if (!storming.some((u) => u.s.id === id)) delete storm.groups[id];
   // The storm replaces the massed assault's wait short of the flag.
   for (const u of storming) u.s.assault = null;
 
   if (storm.stage === "gather") {
-    let waiting = 0, there = 0;
+    let waiting = 0,
+      there = 0;
     for (const u of storming) {
       const point = storm.points[storm.groups[u.s.id]];
       for (const q of living(g, u.s)) {

@@ -21,7 +21,7 @@ export const mantleProgress = (m: Mantle, tick: number) => Math.max(0, Math.min(
 // Root height represents a standing base. Tucked legs lift the actual feet while crossing.
 export function mantleFootLift(m: Mantle, tick: number): number {
   const t = mantleProgress(m, tick);
-  if (m.vault) return .45 * smooth((t - .16) / .22) * (1 - smooth((t - .78) / .22));
+  if (m.vault) return 0.45 * smooth((t - 0.16) / 0.22) * (1 - smooth((t - 0.78) / 0.22));
   return m.to.y > m.from.y
     ? 0.45 * smooth((t - 0.34) / 0.28) * (1 - smooth((t - 0.82) / 0.18))
     : 0.45 * smooth(t / 0.2) * (1 - smooth((t - 0.45) / 0.37));
@@ -35,54 +35,55 @@ export function mantlePosition(m: Mantle, tick: number): V3 {
   const approach = { x: m.edge.x - dx * 0.34, z: m.edge.z - dz * 0.34 };
   const points: { t: number; p: V3 }[] = m.vault
     ? [
-      { t: 0, p: m.from },
-      { t: .18, p: { x: m.edge.x - dx * .65, z: m.edge.z - dz * .65, y: m.from.y } },
-      { t: .4, p: { x: m.edge.x - dx * .65, z: m.edge.z - dz * .65, y: Math.max(m.from.y, m.edge.y - .2) } },
-      { t: .78, p: { ...m.to, y: Math.max(m.to.y, m.edge.y - .2) } },
-      { t: 1, p: m.to },
-    ]
-    : up ? [
-      { t: 0, p: m.from },
-      { t: 0.16, p: { ...approach, y: m.from.y } },
-      {
-        t: 0.34,
-        p: {
-          ...approach,
-          y: m.from.y + Math.min(0.55, (m.to.y - m.from.y) * 0.45),
-        },
-      },
-      {
-        t: 0.62,
-        p: {
-          x: m.edge.x - dx * 0.18,
-          z: m.edge.z - dz * 0.18,
-          y: m.to.y - 0.25,
-        },
-      },
-      {
-        t: 0.82,
-        p: {
-          x: m.edge.x + dx * 0.5,
-          z: m.edge.z + dz * 0.5,
-          y: m.to.y - 0.25,
-        },
-      },
-      { t: 1, p: m.to },
-    ]
-      : [
         { t: 0, p: m.from },
-        { t: 0.2, p: { ...approach, y: m.from.y - 0.2 } },
-        {
-          t: 0.45,
-          p: {
-            x: m.edge.x + dx * 0.5,
-            z: m.edge.z + dz * 0.5,
-            y: m.from.y - 0.25,
-          },
-        },
-        { t: 0.82, p: { ...m.to, y: m.to.y + 0.06 } },
+        { t: 0.18, p: { x: m.edge.x - dx * 0.65, z: m.edge.z - dz * 0.65, y: m.from.y } },
+        { t: 0.4, p: { x: m.edge.x - dx * 0.65, z: m.edge.z - dz * 0.65, y: Math.max(m.from.y, m.edge.y - 0.2) } },
+        { t: 0.78, p: { ...m.to, y: Math.max(m.to.y, m.edge.y - 0.2) } },
         { t: 1, p: m.to },
-      ];
+      ]
+    : up
+      ? [
+          { t: 0, p: m.from },
+          { t: 0.16, p: { ...approach, y: m.from.y } },
+          {
+            t: 0.34,
+            p: {
+              ...approach,
+              y: m.from.y + Math.min(0.55, (m.to.y - m.from.y) * 0.45),
+            },
+          },
+          {
+            t: 0.62,
+            p: {
+              x: m.edge.x - dx * 0.18,
+              z: m.edge.z - dz * 0.18,
+              y: m.to.y - 0.25,
+            },
+          },
+          {
+            t: 0.82,
+            p: {
+              x: m.edge.x + dx * 0.5,
+              z: m.edge.z + dz * 0.5,
+              y: m.to.y - 0.25,
+            },
+          },
+          { t: 1, p: m.to },
+        ]
+      : [
+          { t: 0, p: m.from },
+          { t: 0.2, p: { ...approach, y: m.from.y - 0.2 } },
+          {
+            t: 0.45,
+            p: {
+              x: m.edge.x + dx * 0.5,
+              z: m.edge.z + dz * 0.5,
+              y: m.from.y - 0.25,
+            },
+          },
+          { t: 0.82, p: { ...m.to, y: m.to.y + 0.06 } },
+          { t: 1, p: m.to },
+        ];
   // One smooth curve through the keyframes (monotone cubic per axis): the body
   // keeps moving through each one instead of easing to a stop at every key, and
   // never overshoots past a key into the wall it is climbing.
@@ -92,7 +93,15 @@ export function mantlePosition(m: Mantle, tick: number): V3 {
   // Height stays strictly monotone between keys (never dips under the ground or
   // rises past the lip); ground position flows through the corners, so the body
   // is always going somewhere rather than parking at a key.
-  const axis = (k: "x" | "y" | "z") => monotoneCubic(points.map((q) => q.t), points.map((q) => q.p[k]), start[k], end[k], t, k === "y");
+  const axis = (k: "x" | "y" | "z") =>
+    monotoneCubic(
+      points.map((q) => q.t),
+      points.map((q) => q.p[k]),
+      start[k],
+      end[k],
+      t,
+      k === "y",
+    );
   return t >= 1 ? { ...m.to } : { x: axis("x"), y: axis("y"), z: axis("z") };
 }
 // How long a climb, vault or drop takes, in ticks: quick, a little longer for a
@@ -144,10 +153,31 @@ export function sightLine(collision: Pick<CollisionWorld, "ray">, eye: V3, muzzl
 }
 // Metres a second on foot, standing (the map guide quotes these).
 export const strideRules = { walk: 4.5, sprint: 7 };
-export function advanceSoldierStride(g: Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince">, p: Soldier, c: Command, meleeSpeed?: number) {
+export function advanceSoldierStride(
+  g: Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince">,
+  p: Soldier,
+  c: Command,
+  meleeSpeed?: number,
+) {
   const len = Math.max(1, Math.hypot(c.x, c.z));
-  const stride = p.downed ? downedRules.crawlSpeed : p.tending?.dragging ? downedRules.dragSpeed : p.carrying ? stretcherRules.carrySpeed :
-    g.tick < p.staggerUntil ? 1.2 : meleeSpeed ?? (changingStance(p, g.tick) ? proneRules.changeSpeed : p.prone ? proneRules.speed : p.crouched ? crouchRules.speed : c.sprint && !c.aim ? strideRules.sprint : strideRules.walk);
+  const stride = p.downed
+    ? downedRules.crawlSpeed
+    : p.tending?.dragging
+      ? downedRules.dragSpeed
+      : p.carrying
+        ? stretcherRules.carrySpeed
+        : g.tick < p.staggerUntil
+          ? 1.2
+          : (meleeSpeed ??
+            (changingStance(p, g.tick)
+              ? proneRules.changeSpeed
+              : p.prone
+                ? proneRules.speed
+                : p.crouched
+                  ? crouchRules.speed
+                  : c.sprint && !c.aim
+                    ? strideRules.sprint
+                    : strideRules.walk));
   // A light machine gun is three or four rifles' weight.
   const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
   const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
@@ -169,7 +199,7 @@ export function hopStep(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier)
   const h = p.hop!;
   const next = p.y + h.velocity / 30 - hopGravity / (2 * 30 * 30);
   h.velocity -= hopGravity / 30;
-  const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, .45);
+  const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, 0.45);
   let height = Math.max(ground, next);
   if (height > p.y) {
     const from = { x: p.x, y: p.y + 1.9, z: p.z };
@@ -194,7 +224,7 @@ export function hopStep(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier)
 /** One tick of a fall under way; true on the tick it lands. Shared as hopStep is. */
 export function fallStep(g: Pick<Game, "tick" | "map">, p: Soldier) {
   const fall = p.fall!;
-  const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, .45);
+  const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, 0.45);
   p.y += fall.velocity / 30 - hopGravity / (2 * 30 * 30);
   fall.velocity -= hopGravity / 30;
   p.mode = "Falling";
@@ -209,19 +239,21 @@ export function fallStep(g: Pick<Game, "tick" | "map">, p: Soldier) {
   return false;
 }
 export function planMantle(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier, c: Command): Mantle | null {
-  const direction = Math.hypot(c.x, c.z) > 0.1
-    ? c
-    : { x: Math.sin(c.yaw), z: -Math.cos(c.yaw) };
+  const direction = Math.hypot(c.x, c.z) > 0.1 ? c : { x: Math.sin(c.yaw), z: -Math.cos(c.yaw) };
   const route = mantleRoute(p, direction, g.map);
   if (!route) return null;
   const to = {
     ...route.landing,
     y: route.landing.y ?? groundHeight(route.landing.x, route.landing.z, g.map),
   };
-  const from = { x: p.x, y: p.y, z: p.z }, ticks = mantleTicks(from, to, route.vault);
-  const run = Math.hypot(to.x - p.x, to.z - p.z) || 1, dirX = (to.x - p.x) / run, dirZ = (to.z - p.z) / run;
+  const from = { x: p.x, y: p.y, z: p.z },
+    ticks = mantleTicks(from, to, route.vault);
+  const run = Math.hypot(to.x - p.x, to.z - p.z) || 1,
+    dirX = (to.x - p.x) / run,
+    dirZ = (to.z - p.z) / run;
   // Only the run-up's pace toward the ledge carries in (never a sideways drift).
-  const pace = Math.max(0, p.vx * dirX + p.vz * dirZ), out = mantleExitSpeed(pace);
+  const pace = Math.max(0, p.vx * dirX + p.vz * dirZ),
+    out = mantleExitSpeed(pace);
   const m: Mantle = {
     from,
     to,
@@ -238,19 +270,30 @@ export function planMantle(g: Pick<Game, "tick" | "map" | "collision">, p: Soldi
   for (let i = 1; i <= ticks; i++) {
     const next = mantlePosition(m, g.tick + i);
     const lift = mantleFootLift(m, g.tick + i);
-    const sideX = Math.cos(m.yaw) * .3, sideZ = Math.sin(m.yaw) * .3;
+    const sideX = Math.cos(m.yaw) * 0.3,
+      sideZ = Math.sin(m.yaw) * 0.3;
     // While crossing, a vaulting body is tucked low enough to dive through
     // a window opening; it stands fully at the run-up and the landing.
     const tucked = m.vault && i / ticks > vaultTuck.from && i / ticks < vaultTuck.to;
-    for (const [ox, oz] of (m.vault ? [[0, 0], [sideX, sideZ], [-sideX, -sideZ]] : [[0, 0]]))
+    for (const [ox, oz] of m.vault
+      ? [
+          [0, 0],
+          [sideX, sideZ],
+          [-sideX, -sideZ],
+        ]
+      : [[0, 0]])
       for (const height of tucked ? [0.1, 0.8, vaultTuck.height] : [0.1, 0.8, 1.8])
-        if (g.collision.ray(
-          {
-            ...previous, x: previous.x + ox, z: previous.z + oz,
-            y: previous.y + height + (height < 0.2 ? previousLift : 0),
-          },
-          { ...next, x: next.x + ox, z: next.z + oz, y: next.y + height + (height < 0.2 ? lift : 0) }
-        ) < 0.99)
+        if (
+          g.collision.ray(
+            {
+              ...previous,
+              x: previous.x + ox,
+              z: previous.z + oz,
+              y: previous.y + height + (height < 0.2 ? previousLift : 0),
+            },
+            { ...next, x: next.x + ox, z: next.z + oz, y: next.y + height + (height < 0.2 ? lift : 0) },
+          ) < 0.99
+        )
           return null;
     previous = next;
     previousLift = lift;
@@ -263,8 +306,19 @@ export function planMantle(g: Pick<Game, "tick" | "map" | "collision">, p: Soldi
  * jump at the press instead of a round trip later.
  */
 export function canJump(g: Pick<Game, "tick" | "map">, p: Soldier, c: Command) {
-  return !!c.mantle && g.tick >= p.throwUntil && !p.melee && g.tick >= p.staggerUntil && !p.crouched &&
-    !p.mantle && !p.hop && !p.fall && g.tick >= p.nextMantle && g.tick >= p.nextHop && !inWire(p.x, p.z, g.map, p.team);
+  return (
+    !!c.mantle &&
+    g.tick >= p.throwUntil &&
+    !p.melee &&
+    g.tick >= p.staggerUntil &&
+    !p.crouched &&
+    !p.mantle &&
+    !p.hop &&
+    !p.fall &&
+    g.tick >= p.nextMantle &&
+    g.tick >= p.nextHop &&
+    !inWire(p.x, p.z, g.map, p.team)
+  );
 }
 /** Starts a hop where there is headroom; false where something is overhead. */
 export function startHop(g: Pick<Game, "tick" | "collision">, p: Soldier) {

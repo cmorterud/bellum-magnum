@@ -14,7 +14,8 @@ function soldier(): Soldier {
 }
 
 it("starts the thrust on the page at the key press, once per press, and only when the server would", () => {
-  const p = soldier(), m = new MeleePrediction();
+  const p = soldier(),
+    m = new MeleePrediction();
   const a = m.input(p, { ...idle(), melee: true }, 10, 205, 200.4)!;
   expect(a).toMatchObject({ kind: "bayonet", startTick: 200.4, strikeTick: 200.4 + meleeRules.bayonet.windup, struck: false });
   expect(m.take()).toBe(a);
@@ -27,7 +28,8 @@ it("starts the thrust on the page at the key press, once per press, and only whe
 });
 
 it("draws the server's attack on the page's clock once it arrives, and drops one the server refused or never took", () => {
-  const p = soldier(), m = new MeleePrediction();
+  const p = soldier(),
+    m = new MeleePrediction();
   m.input(p, { ...idle(), melee: true }, 10, 205, 200);
   expect(m.drawn(null, 9, 203)).toMatchObject({ startTick: 200 });
   expect(m.claims("bayonet")).toBe(true);

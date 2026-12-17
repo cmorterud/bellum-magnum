@@ -15,16 +15,30 @@ import { supportsTanks, tankRules } from "./tanks";
 // worst spot costs a few seconds.
 export const tankProgressRules = { seconds: 240, window: 15, moved: 1.5, teamSize: 24, travelled: 40 };
 
-export const tankProgressCases = battlefields.filter(supportsTanks)
+export const tankProgressCases = battlefields
+  .filter(supportsTanks)
   .flatMap((field) => battleModes(field).map((mode) => ({ name: `${field.id} ${mode.id}`, field: field.id, map: mode.map })));
 
 export function tankProgressTest(c: (typeof tankProgressCases)[number], seed = 12345) {
   it(`${c.name}: bot tanks keep moving`, () => {
-    const g = new Game(new TestCollision(c.map), true, 600 * 30, seed, { difficulty: "regular" }, {
-      map: c.map, humanPlayerIds: [], tanks: true, teamSize: tankProgressRules.teamSize,
-    });
+    const g = new Game(
+      new TestCollision(c.map),
+      true,
+      600 * 30,
+      seed,
+      { difficulty: "regular" },
+      {
+        map: c.map,
+        humanPlayerIds: [],
+        tanks: true,
+        teamSize: tankProgressRules.teamSize,
+      },
+    );
     prepareNavigation(g.map);
-    const watch = new Map<number, { x: number; z: number; tick: number; trying: number; travelled: number; lastX: number; lastZ: number; lastYaw: number }>();
+    const watch = new Map<
+      number,
+      { x: number; z: number; tick: number; trying: number; travelled: number; lastX: number; lastZ: number; lastYaw: number }
+    >();
     const stuck: string[] = [];
     let ditched = 0;
     const limit = tankProgressRules.window * 30;
@@ -36,9 +50,10 @@ export function tankProgressTest(c: (typeof tankProgressCases)[number], seed = 1
         // Kept alive: this test is about driving, not surviving.
         t.hp = tankRules.hp;
         let w = watch.get(t.id);
-        if (!w) watch.set(t.id, w = { x: t.x, z: t.z, tick: g.tick, trying: 0, travelled: 0, lastX: t.x, lastZ: t.z, lastYaw: t.yaw });
+        if (!w) watch.set(t.id, (w = { x: t.x, z: t.z, tick: g.tick, trying: 0, travelled: 0, lastX: t.x, lastZ: t.z, lastYaw: t.yaw }));
         w.travelled += Math.hypot(t.x - w.lastX, t.z - w.lastZ);
-        w.lastX = t.x; w.lastZ = t.z;
+        w.lastX = t.x;
+        w.lastZ = t.z;
         const drive = t.driver === undefined ? undefined : g.players[t.driver].command.drive;
         // A Mark IV pivoting on the spot turns at 0.14 rad/s, so a half turn
         // to back out of a crater takes 20 s without going anywhere: turning
@@ -58,7 +73,9 @@ export function tankProgressTest(c: (typeof tankProgressCases)[number], seed = 1
     expect(ditched).toBe(0);
     // Each side's tank got somewhere.
     for (const team of ["blue", "red"] as const) {
-      const distance = [...watch.entries()].filter(([id]) => g.tanks.list.find(t => t.id === id)?.team === team).reduce((sum, [, w]) => sum + w.travelled, 0);
+      const distance = [...watch.entries()]
+        .filter(([id]) => g.tanks.list.find((t) => t.id === id)?.team === team)
+        .reduce((sum, [, w]) => sum + w.travelled, 0);
       expect(distance, `${team} tank distance`).toBeGreaterThan(tankProgressRules.travelled);
     }
   }, 600_000);

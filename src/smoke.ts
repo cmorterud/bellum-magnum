@@ -26,21 +26,10 @@ export function botSmokeAvailable(g: Game, p: Soldier): boolean {
 }
 
 export function smokeDensity(cloud: SmokeCloud, tick: number): number {
-  return Math.max(
-    0,
-    Math.min(
-      1,
-      (tick - cloud.bornAt) / smokeRules.grow,
-      (cloud.expiresAt - tick) / smokeRules.fade,
-    ),
-  );
+  return Math.max(0, Math.min(1, (tick - cloud.bornAt) / smokeRules.grow, (cloud.expiresAt - tick) / smokeRules.fade));
 }
 // Integrate the visible segment through each ellipsoid; the same envelope drives rendering.
-export function smokeBlocks(
-  g: Pick<Game, "smokeClouds" | "tick"> & Partial<Pick<Game, "map">>,
-  from: V3,
-  to: V3,
-): boolean {
+export function smokeBlocks(g: Pick<Game, "smokeClouds" | "tick"> & Partial<Pick<Game, "map">>, from: V3, to: V3): boolean {
   if (g.map && foliageBlocks(g.map, from, to)) return true;
   let opacity = 0;
   const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);

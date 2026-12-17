@@ -28,7 +28,8 @@ describe("ground scatter kinds", () => {
   it("builds a small, well-formed mesh for every kind", () => {
     for (const map of allMaps)
       for (const kind of scatterKindsFor(map)) {
-        const mesh = scatterMesh(kind), vertices = mesh.positions.length / 3;
+        const mesh = scatterMesh(kind),
+          vertices = mesh.positions.length / 3;
         expect(mesh.normals.length).toBe(mesh.positions.length);
         expect(mesh.colors.length).toBe(vertices * 4);
         expect(mesh.indices.length % 3).toBe(0);
@@ -43,21 +44,25 @@ describe("ground scatter kinds", () => {
 describe("ground scatter placement", () => {
   it("places the same pieces in the same chunk every time", () => {
     const map = runtimeMap(springOffensiveMap);
-    const a = new ScatterField(map).build(-5, 2), b = new ScatterField(map).build(-5, 2);
+    const a = new ScatterField(map).build(-5, 2),
+      b = new ScatterField(map).build(-5, 2);
     expect(a.counts).toEqual(b.counts);
     a.matrices.forEach((m, k) => expect([...m]).toEqual([...b.matrices[k]]));
     expect(a.counts.reduce((x, y) => x + y, 0)).toBeGreaterThan(0);
   });
   it("keeps pieces off boxes, out of the sea and on the ground", () => {
     for (const source of [villageMap, gallipoliMap]) {
-      const map = runtimeMap(source), field = new ScatterField(map);
+      const map = runtimeMap(source),
+        field = new ScatterField(map);
       let pieces = 0;
       for (let ix = -6; ix < 6; ix++)
         for (let iz = -6; iz < 6; iz++) {
           const chunk = field.build(ix, iz);
           for (const centres of chunk.centres)
             for (let i = 0; i < centres.length; i += 3) {
-              const x = centres[i], y = centres[i + 1], z = centres[i + 2];
+              const x = centres[i],
+                y = centres[i + 1],
+                z = centres[i + 2];
               pieces++;
               expect(map.boxes.some((b) => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)).toBe(false);
               if (map.coast) expect(coastDistance(x, z, map)).toBeGreaterThan(1);
@@ -70,7 +75,8 @@ describe("ground scatter placement", () => {
   it("refills a shelled chunk on the new ground, leaving only what survives a blast in the cut", () => {
     const source = springOffensiveMap;
     const g = new Game(new TestCollision(source), false, 1000, 12345, undefined, { map: source, ambientArtillery: false });
-    const field = new ScatterField(g.map), ring = new ScatterRing(field);
+    const field = new ScatterField(g.map),
+      ring = new ScatterRing(field);
     const at = { x: -40, z: 12 };
     ring.update(at.x, 1.7, at.z, Infinity);
     const key = `${Math.floor(at.x / terrainPatchSize)},${Math.floor(at.z / terrainPatchSize)}`;
@@ -84,7 +90,9 @@ describe("ground scatter placement", () => {
     field.kinds.forEach((kind, k) => {
       const centres = chunk.centres[k];
       for (let i = 0; i < centres.length; i += 3) {
-        const x = centres[i], y = centres[i + 1], z = centres[i + 2];
+        const x = centres[i],
+          y = centres[i + 1],
+          z = centres[i + 2];
         expect(Math.abs(y - groundHeight(x, z, g.map))).toBeLessThan(1e-4);
         if (!kind.blastProof) expect(terrainCut(x, z, g.map)).toBeLessThanOrEqual(scatterRules.cutDepth);
       }
@@ -108,7 +116,8 @@ describe("ground scatter placement", () => {
 
 describe("ground scatter ring", () => {
   it("draws only pieces within the radius, shrinking them toward its edge", () => {
-    const map = runtimeMap(villageMap), ring = new ScatterRing(new ScatterField(map));
+    const map = runtimeMap(villageMap),
+      ring = new ScatterRing(new ScatterField(map));
     const eye = { x: -40, y: 1.7, z: -30 };
     expect(ring.update(eye.x, eye.y, eye.z, Infinity)).toBe(true);
     expect(ring.total()).toBeGreaterThan(1000);
@@ -117,17 +126,24 @@ describe("ground scatter ring", () => {
       expect(count).toBeLessThanOrEqual(ring.capacity[k]);
       const data = ring.data[k];
       for (let i = 0; i < count; i++) {
-        const o = i * 16, x = data[o + 12], y = data[o + 13], z = data[o + 14];
+        const o = i * 16,
+          x = data[o + 12],
+          y = data[o + 13],
+          z = data[o + 14];
         const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
         expect(d).toBeLessThan(scatterRules.radius + 0.5);
         const scale = Math.hypot(data[o], data[o + 1], data[o + 2]);
-        if (d > scatterRules.radius - 1) { edge++; expect(scale).toBeLessThan(0.5); }
+        if (d > scatterRules.radius - 1) {
+          edge++;
+          expect(scale).toBeLessThan(0.5);
+        }
       }
     });
     expect(edge).toBeGreaterThan(0);
   });
   it("skips work until the eye moves a step, and fills nearest chunks first within the budget", () => {
-    const map = runtimeMap(villageMap), ring = new ScatterRing(new ScatterField(map));
+    const map = runtimeMap(villageMap),
+      ring = new ScatterRing(new ScatterField(map));
     let clock = 0;
     // Every chunk "costs" 1 ms; a 2.5 ms budget builds three.
     const now = () => (clock += 0.5);
@@ -142,8 +158,10 @@ describe("ground scatter ring", () => {
   });
   it("places half as many pieces at low density", () => {
     const map = runtimeMap(villageMap);
-    const full = new ScatterRing(new ScatterField(map)), low = new ScatterRing(new ScatterField(map, scatterRules.lowDensity));
-    full.update(-40, 1.7, -30, Infinity); low.update(-40, 1.7, -30, Infinity);
+    const full = new ScatterRing(new ScatterField(map)),
+      low = new ScatterRing(new ScatterField(map, scatterRules.lowDensity));
+    full.update(-40, 1.7, -30, Infinity);
+    low.update(-40, 1.7, -30, Infinity);
     expect(low.total()).toBeLessThan(full.total() * 0.65);
     expect(low.total()).toBeGreaterThan(full.total() * 0.35);
   });

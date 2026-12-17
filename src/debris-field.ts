@@ -56,7 +56,9 @@ export class DebrisField {
   constructor(readonly capacity = debrisRules.pieces) {}
 
   spawn(at: V3, kind: DebrisKind, count: number, seed: number, options: DebrisSpawn = {}) {
-    const scale = options.scale ?? 1, speed = options.speed ?? 1, lift = options.lift ?? 0;
+    const scale = options.scale ?? 1,
+      speed = options.speed ?? 1,
+      lift = options.lift ?? 0;
     for (let i = 0; i < count; i++) {
       if (this.pieces.length >= this.capacity) this.evict();
       const piece = debrisPiece(at, kind, seed * 31 + i) as DebrisChip;
@@ -68,10 +70,11 @@ export class DebrisField {
       const toward = options.toward;
       if (toward) {
         // Keep the spread, but throw it back out of the face that was struck.
-        const n = Math.hypot(toward.x, toward.y, toward.z) || 1, along = piece.velocity.x * toward.x / n + piece.velocity.z * toward.z / n;
+        const n = Math.hypot(toward.x, toward.y, toward.z) || 1,
+          along = (piece.velocity.x * toward.x) / n + (piece.velocity.z * toward.z) / n;
         if (along < 0) {
-          piece.velocity.x -= 2 * along * toward.x / n;
-          piece.velocity.z -= 2 * along * toward.z / n;
+          piece.velocity.x -= (2 * along * toward.x) / n;
+          piece.velocity.z -= (2 * along * toward.z) / n;
         }
       }
       piece.tint = (i % 2) as 0 | 1;
@@ -84,10 +87,14 @@ export class DebrisField {
 
   // Make room: the litter that has lain longest goes first.
   private evict() {
-    let index = 0, oldest = Infinity;
+    let index = 0,
+      oldest = Infinity;
     for (let i = 0; i < this.pieces.length; i++) {
       const p = this.pieces[i];
-      if (p.restedAt >= 0 && p.restedAt < oldest) { oldest = p.restedAt; index = i; }
+      if (p.restedAt >= 0 && p.restedAt < oldest) {
+        oldest = p.restedAt;
+        index = i;
+      }
     }
     this.pieces.splice(index, 1);
   }
@@ -103,7 +110,11 @@ export class DebrisField {
     for (const p of this.pieces) {
       if (p.resting && recheck) {
         const floor = ground(p.at.x, p.at.z, p.at.y) + debrisRadius(p);
-        if (p.at.y > floor + 0.03) { p.resting = false; p.restedAt = -1; changed = true; }
+        if (p.at.y > floor + 0.03) {
+          p.resting = false;
+          p.restedAt = -1;
+          changed = true;
+        }
       }
       if (!p.resting) {
         advanceDebris(p, dt, ground);
@@ -111,7 +122,10 @@ export class DebrisField {
         if (p.resting) p.restedAt = p.age;
       } else p.age += dt;
       const left = p.resting ? p.restedAt + p.litter - p.age : debrisRules.airborne - p.age;
-      if (left <= 0) { changed = true; continue; }
+      if (left <= 0) {
+        changed = true;
+        continue;
+      }
       if (left < debrisRules.fade) changed = true;
       kept.push(p);
     }

@@ -32,9 +32,7 @@ export function boundaryCountdown(g: Pick<Game, "tick">, p: Pick<Soldier, "bound
 export function salvoTargets(map: MapDefinition, p: Vec): Vec[] {
   const area = playArea(map),
     alongZ = Math.abs(p.x) - area.width / 2 >= Math.abs(p.z) - area.depth / 2;
-  return boundaryRules.salvo.map(({ along }) =>
-    alongZ ? { x: p.x, z: p.z + along } : { x: p.x + along, z: p.z },
-  );
+  return boundaryRules.salvo.map(({ along }) => (alongZ ? { x: p.x, z: p.z + along } : { x: p.x + along, z: p.z }));
 }
 
 export function advanceBoundary(g: Game) {
@@ -65,7 +63,11 @@ export function advanceBoundary(g: Game) {
     }
     warning.insideSince = undefined;
     if (g.tick < warning.deadline) continue;
-    boundarySalvo(g, salvoTargets(g.map, p), boundaryRules.salvo.map((s) => s.delay));
+    boundarySalvo(
+      g,
+      salvoTargets(g.map, p),
+      boundaryRules.salvo.map((s) => s.delay),
+    );
     warning.deadline = g.tick + boundaryRules.repeatTicks;
     g.emit({ type: "boundary", actor: p.id, phase: "salvo" });
   }

@@ -35,7 +35,9 @@ export class FirePrediction {
   lastShotAt = -1e6;
 
   /** Shots shown here and not yet confirmed: rounds the HUD's count is ahead by. */
-  get unconfirmed() { return this.shots.length; }
+  get unconfirmed() {
+    return this.shots.length;
+  }
 
   reset() {
     this.shots.length = 0;
@@ -54,7 +56,10 @@ export class FirePrediction {
     const pressed = command.fire && (!this.held || p.weapon === "machineGun");
     this.held = command.fire;
     recoverRecoil(this.recoil as Soldier);
-    if (p.hp <= 0) { this.reset(); return false; }
+    if (p.hp <= 0) {
+      this.reset();
+      return false;
+    }
     if (!pressed || !this.ready(p, command, sequence, serverTick)) return false;
     this.shots.push(sequence);
     this.lastSequence = sequence;
@@ -69,9 +74,27 @@ export class FirePrediction {
   }
 
   private ready(p: Soldier, command: Command, sequence: number, serverTick: number) {
-    if (p.downed || p.melee || p.mantle || p.hop || p.fall || p.tending || p.carrying || p.mountedGun !== undefined ||
-      p.tank !== undefined || p.reloadAt || p.weapon === "flamethrower" || command.equip || command.loadout ||
-      command.melee || command.mantle || command.grenade || command.smoke || periscopeRaised(p)) return false;
+    if (
+      p.downed ||
+      p.melee ||
+      p.mantle ||
+      p.hop ||
+      p.fall ||
+      p.tending ||
+      p.carrying ||
+      p.mountedGun !== undefined ||
+      p.tank !== undefined ||
+      p.reloadAt ||
+      p.weapon === "flamethrower" ||
+      command.equip ||
+      command.loadout ||
+      command.melee ||
+      command.mantle ||
+      command.grenade ||
+      command.smoke ||
+      periscopeRaised(p)
+    )
+      return false;
     if (serverTick < p.staggerUntil || serverTick < p.throwUntil || serverTick < p.nextShot) return false;
     if (changingStance(p, serverTick) || switchPose(p, serverTick).active) return false;
     if (canOverheat(p.weapon) && !barrelReady(p.barrel)) return false;
@@ -86,7 +109,10 @@ export class FirePrediction {
    */
   confirm(ack: number, fired: number, viewTick: number) {
     let matched = 0;
-    while (matched < fired && this.shots.length && this.shots[0] <= ack) { this.shots.shift(); matched++; }
+    while (matched < fired && this.shots.length && this.shots[0] <= ack) {
+      this.shots.shift();
+      matched++;
+    }
     // The server took these inputs without firing: the page was wrong.
     while (this.shots.length && this.shots[0] <= ack) this.shots.shift();
     if (fired > matched) this.lastShotAt = viewTick;
@@ -103,8 +129,16 @@ export function predictedFire(drawn: Soldier, eyeHeight: number, id: number, tic
   const from = { x: drawn.x, y: drawn.y + eyeHeight, z: drawn.z };
   const dir = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
   return {
-    type: "fire", id, tick, weapon: drawn.weapon, weaponId: drawn.weaponId, actor: drawn.id, projectile: id,
-    from, to: { x: from.x + dir.x * 400, y: from.y + dir.y * 400, z: from.z + dir.z * 400 },
-    recoil: { pitch: drawn.recoilPitch, yaw: drawn.recoilYaw }, heat: drawn.barrel?.heat,
+    type: "fire",
+    id,
+    tick,
+    weapon: drawn.weapon,
+    weaponId: drawn.weaponId,
+    actor: drawn.id,
+    projectile: id,
+    from,
+    to: { x: from.x + dir.x * 400, y: from.y + dir.y * 400, z: from.z + dir.z * 400 },
+    recoil: { pitch: drawn.recoilPitch, yaw: drawn.recoilYaw },
+    heat: drawn.barrel?.heat,
   };
 }

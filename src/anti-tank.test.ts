@@ -95,7 +95,9 @@ describe("anti-tank kit", () => {
     const t = activeTank(g, "blue")!;
     const shooter = flank(g, t);
     const feedback = new TankHitFeedback();
-    const marks = volley(g, shooter, 3).map((e) => feedback.event(g, e, shooter.id)).filter(Boolean);
+    const marks = volley(g, shooter, 3)
+      .map((e) => feedback.event(g, e, shooter.id))
+      .filter(Boolean);
     expect(marks.length).toBeGreaterThan(0);
     expect(marks.every((m) => m!.kind === "ricochet" && m!.text === "NO PENETRATION")).toBe(true);
     expect(t.hp).toBe(tankRules.hp);
@@ -183,7 +185,11 @@ describe("anti-tank kit", () => {
   });
 
   it("puts the kit with bots on tank maps without crowding out the riflemen", () => {
-    const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 7, undefined, { map: springOffensiveMap, ambientArtillery: false, tanks: true });
+    const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 7, undefined, {
+      map: springOffensiveMap,
+      ambientArtillery: false,
+      tanks: true,
+    });
     for (const team of ["blue", "red"] as const) {
       const list = g.players.filter((p) => p.team === team);
       expect(list.some((p) => p.loadout === "antiTank")).toBe(true);

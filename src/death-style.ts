@@ -104,10 +104,12 @@ const ease = (v: number) => {
 // backwards, away from a shooter in front). Without one the body slumps forward.
 export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: number }): DeathPose {
   const ticks = deathStyleTicks[style];
-  const t = clamp(age / ticks.fall), b = ease(t);
+  const t = clamp(age / ticks.fall),
+    b = ease(t);
   const lie = ease((age - ticks.fall) / ticks.lie);
   const length = Math.hypot(hit.x, hit.z);
-  const back = length > .1 ? hit.z / length : -.6, side = length > .1 ? hit.x / length : 0;
+  const back = length > 0.1 ? hit.z / length : -0.6,
+    side = length > 0.1 ? hit.x / length : 0;
   const pitchSign = back >= 0 ? 1 : -1;
   const sideSign = side >= 0 ? 1 : -1;
   const base = { fallen: t >= 1, lying: lie >= 1 };
@@ -116,80 +118,120 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
       // Straight down onto the knees and folded, then over on the face.
       return {
         ...base,
-        drop: .58 * b + .2 * lie, back: 0,
-        pitch: -12 * b - 66 * lie, roll: -side * 6 * b, yaw: 0,
-        twist: side * 8 * b, slump: -30 * b * (1 - lie),
-        hip: 80 * b * (1 - lie) + 10 * lie, knee: -135 * b * (1 - lie) - 10 * lie,
-        ankle: 55 * b * (1 - lie), arm: ease(t * 2.5),
+        drop: 0.58 * b + 0.2 * lie,
+        back: 0,
+        pitch: -12 * b - 66 * lie,
+        roll: -side * 6 * b,
+        yaw: 0,
+        twist: side * 8 * b,
+        slump: -30 * b * (1 - lie),
+        hip: 80 * b * (1 - lie) + 10 * lie,
+        knee: -135 * b * (1 - lie) - 10 * lie,
+        ankle: 55 * b * (1 - lie),
+        arm: ease(t * 2.5),
       };
     case "spin": {
       // The burst turns him toward the struck side as the knees give.
-      const turn = ease(t / .7);
+      const turn = ease(t / 0.7);
       return {
         ...base,
-        drop: .36 * b + .36 * lie, back: .12 * back * b,
+        drop: 0.36 * b + 0.36 * lie,
+        back: 0.12 * back * b,
         pitch: pitchSign * (6 + 14 * Math.abs(back)) * b + pitchSign * 56 * lie,
-        roll: -sideSign * 14 * b, yaw: sideSign * 115 * turn,
-        twist: sideSign * 30 * turn * (1 - lie), slump: -10 * b * (1 - lie),
-        hip: 45 * b * (1 - lie) + 12 * lie, knee: -80 * b * (1 - lie) - 15 * lie,
-        ankle: 35 * b * (1 - lie), arm: ease(t * 1.6),
+        roll: -sideSign * 14 * b,
+        yaw: sideSign * 115 * turn,
+        twist: sideSign * 30 * turn * (1 - lie),
+        slump: -10 * b * (1 - lie),
+        hip: 45 * b * (1 - lie) + 12 * lie,
+        knee: -80 * b * (1 - lie) - 15 * lie,
+        ankle: 35 * b * (1 - lie),
+        arm: ease(t * 1.6),
       };
     }
     case "thrown": {
       // Off the feet: a short rise and a fast backward throw away from the burst.
-      const rise = Math.sin(Math.PI * clamp(t / .8));
+      const rise = Math.sin(Math.PI * clamp(t / 0.8));
       return {
         ...base,
-        drop: -.16 * rise + .62 * b + .1 * lie, back: (.75 * b + .2 * lie) * pitchSign,
-        pitch: pitchSign * (62 * b + 26 * lie), roll: -side * 10 * b, yaw: 0,
-        twist: side * 14 * b, slump: 10 * b * (1 - lie),
-        hip: -10 * b + 20 * b * (1 - lie), knee: -25 * b * (1 - lie),
-        ankle: 10 * b, arm: ease(t * 3),
+        drop: -0.16 * rise + 0.62 * b + 0.1 * lie,
+        back: (0.75 * b + 0.2 * lie) * pitchSign,
+        pitch: pitchSign * (62 * b + 26 * lie),
+        roll: -side * 10 * b,
+        yaw: 0,
+        twist: side * 14 * b,
+        slump: 10 * b * (1 - lie),
+        hip: -10 * b + 20 * b * (1 - lie),
+        knee: -25 * b * (1 - lie),
+        ankle: 10 * b,
+        arm: ease(t * 3),
       };
     }
     case "sag": {
       // To the knees first, upright and doubled over, then forward onto the face.
-      const kneel = ease(t / .55), over = ease((t - .55) / .45);
+      const kneel = ease(t / 0.55),
+        over = ease((t - 0.55) / 0.45);
       return {
         ...base,
-        drop: .44 * kneel + .22 * over + .14 * lie, back: 0,
-        pitch: -8 * kneel - 42 * over - 34 * lie, roll: 0, yaw: 0,
-        twist: side * 6 * kneel, slump: -26 * kneel * (1 - lie),
-        hip: (12 * kneel + 50 * over) * (1 - lie) + 8 * lie, knee: (-105 * kneel - 20 * over) * (1 - lie) - 10 * lie,
-        ankle: 40 * kneel * (1 - lie), arm: ease(t * 1.2),
+        drop: 0.44 * kneel + 0.22 * over + 0.14 * lie,
+        back: 0,
+        pitch: -8 * kneel - 42 * over - 34 * lie,
+        roll: 0,
+        yaw: 0,
+        twist: side * 6 * kneel,
+        slump: -26 * kneel * (1 - lie),
+        hip: (12 * kneel + 50 * over) * (1 - lie) + 8 * lie,
+        knee: (-105 * kneel - 20 * over) * (1 - lie) - 10 * lie,
+        ankle: 40 * kneel * (1 - lie),
+        arm: ease(t * 1.2),
       };
     }
     case "doubled": {
       // Folded over the blade where he stands, then down to the knees and over.
-      const fold = ease(t / .35), kneel = ease((t - .35) / .45), over = ease((t - .8) / .2);
+      const fold = ease(t / 0.35),
+        kneel = ease((t - 0.35) / 0.45),
+        over = ease((t - 0.8) / 0.2);
       return {
         ...base,
         // Folding, he also sags back off the blade, so his helmet doesn't
         // come into the striker's face.
-        drop: .1 * fold + .4 * kneel + .14 * over + .12 * lie, back: .28 * fold,
-        pitch: -22 * fold - 10 * kneel - 30 * over - 26 * lie, roll: side * 8 * over, yaw: 0,
-        twist: side * 10 * fold, slump: -38 * fold * (1 - lie),
-        hip: (35 * fold + 30 * kneel) * (1 - lie) + 10 * lie, knee: (-20 * fold - 95 * kneel) * (1 - lie) - 10 * lie,
-        ankle: 40 * kneel * (1 - lie), arm: ease(t * 3),
+        drop: 0.1 * fold + 0.4 * kneel + 0.14 * over + 0.12 * lie,
+        back: 0.28 * fold,
+        pitch: -22 * fold - 10 * kneel - 30 * over - 26 * lie,
+        roll: side * 8 * over,
+        yaw: 0,
+        twist: side * 10 * fold,
+        slump: -38 * fold * (1 - lie),
+        hip: (35 * fold + 30 * kneel) * (1 - lie) + 10 * lie,
+        knee: (-20 * fold - 95 * kneel) * (1 - lie) - 10 * lie,
+        ankle: 40 * kneel * (1 - lie),
+        arm: ease(t * 3),
       };
     }
     case "driven": {
       // Carried back a long step by the charge, then over on his back.
       return {
         ...base,
-        drop: .3 * b + .38 * lie, back: .55 * b + .15 * lie,
-        pitch: 24 * b + 52 * lie, roll: -side * 8 * b, yaw: 0,
-        twist: side * 12 * b, slump: 14 * b * (1 - lie),
-        hip: 30 * b * (1 - lie) + 10 * lie, knee: -55 * b * (1 - lie) - 10 * lie,
-        ankle: 20 * b * (1 - lie), arm: ease(t * 2),
+        drop: 0.3 * b + 0.38 * lie,
+        back: 0.55 * b + 0.15 * lie,
+        pitch: 24 * b + 52 * lie,
+        roll: -side * 8 * b,
+        yaw: 0,
+        twist: side * 12 * b,
+        slump: 14 * b * (1 - lie),
+        hip: 30 * b * (1 - lie) + 10 * lie,
+        knee: -55 * b * (1 - lie) - 10 * lie,
+        ankle: 20 * b * (1 - lie),
+        arm: ease(t * 2),
       };
     }
     default:
       return {
         ...base,
-        drop: .42 * b + .3 * lie, back: 0,
+        drop: 0.42 * b + 0.3 * lie,
+        back: 0,
         pitch: pitchSign * (10 + 25 * Math.abs(back)) * b + pitchSign * 50 * lie,
-        roll: -side * 18 * b, yaw: 0,
+        roll: -side * 18 * b,
+        yaw: 0,
         twist: side * 22 * b,
         slump: -14 * b * (1 - lie),
         hip: 55 * b * (1 - lie) + 15 * lie,
@@ -206,15 +248,21 @@ export function deathPose(style: DeathStyle, age: number, hit: { x: number; z: n
 export function deathImpulse(style: DeathStyle, impulse: { x: number; y: number; z: number }, yaw: number) {
   const right = { x: Math.cos(yaw), z: Math.sin(yaw) };
   switch (style) {
-    case "thrown": return { x: impulse.x * 1.6, y: Math.max(impulse.y, 0) + 3, z: impulse.z * 1.6 };
+    case "thrown":
+      return { x: impulse.x * 1.6, y: Math.max(impulse.y, 0) + 3, z: impulse.z * 1.6 };
     case "spin": {
       const across = impulse.x * right.x + impulse.z * right.z >= 0 ? 1 : -1;
-      return { x: impulse.x * .8 + right.x * across * 3, y: impulse.y, z: impulse.z * .8 + right.z * across * 3 };
+      return { x: impulse.x * 0.8 + right.x * across * 3, y: impulse.y, z: impulse.z * 0.8 + right.z * across * 3 };
     }
-    case "crumple": return { x: impulse.x * .25, y: impulse.y, z: impulse.z * .25 };
-    case "sag": return { x: impulse.x * .2, y: impulse.y, z: impulse.z * .2 };
-    case "doubled": return { x: impulse.x * .3, y: impulse.y, z: impulse.z * .3 };
-    case "driven": return { x: impulse.x * 1.4, y: Math.max(impulse.y, 0) + 1, z: impulse.z * 1.4 };
-    default: return impulse;
+    case "crumple":
+      return { x: impulse.x * 0.25, y: impulse.y, z: impulse.z * 0.25 };
+    case "sag":
+      return { x: impulse.x * 0.2, y: impulse.y, z: impulse.z * 0.2 };
+    case "doubled":
+      return { x: impulse.x * 0.3, y: impulse.y, z: impulse.z * 0.3 };
+    case "driven":
+      return { x: impulse.x * 1.4, y: Math.max(impulse.y, 0) + 1, z: impulse.z * 1.4 };
+    default:
+      return impulse;
   }
 }

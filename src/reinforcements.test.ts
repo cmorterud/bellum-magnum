@@ -281,8 +281,8 @@ it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force"
     const empty = { ...g.reinforcements.remaining };
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
     if (finalAt === null && finalPhase(g)) finalAt = g.tick;
+    // Respawns on the opening tick come before the phase does, and are free.
     for (const e of g.events)
-      // Respawns on the opening tick come before the phase does, and are free.
       if (e.type === "respawn" && g.reinforcements.finalAt !== null && e.tick > g.reinforcements.finalAt) {
         const t = g.players[e.actor].team;
         // Nobody came back after their side's pool was already spent.
@@ -303,7 +303,14 @@ it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force"
   expect(Math.min(r.remaining.blue, r.remaining.red)).toBe(0);
   const decided = r.eliminated.length === 1;
   expect(g.winner).toBe(
-    decided ? (r.eliminated[0] === "blue" ? "red" : "blue")
-      : g.scores.blue === g.scores.red ? "draw" : g.scores.blue > g.scores.red ? "blue" : "red",
+    decided
+      ? r.eliminated[0] === "blue"
+        ? "red"
+        : "blue"
+      : g.scores.blue === g.scores.red
+        ? "draw"
+        : g.scores.blue > g.scores.red
+          ? "blue"
+          : "red",
   );
 }, 60000);

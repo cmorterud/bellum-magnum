@@ -9,8 +9,12 @@ import { standInKinds, standInPlayers, standInRules, type StandInKind } from "./
 // The stand-in takes the player's seat; every other soldier stands idle, so
 // only the habit is on show.
 function seat(kind: StandInKind, teamSize = 2) {
-  const g = new Game(new TestCollision(industrialMap), true, 6000, 12345, undefined,
-    { map: industrialMap, teamSize, humanPlayerIds: [0], ambientArtillery: false });
+  const g = new Game(new TestCollision(industrialMap), true, 6000, 12345, undefined, {
+    map: industrialMap,
+    teamSize,
+    humanPlayerIds: [0],
+    ambientArtillery: false,
+  });
   g.artillery.enabled = false;
   g.commandOverride = (_g, p) => ({ ...idle(), yaw: p.yaw, pitch: p.pitch });
   const drive = standInPlayers(new Map([[0, kind]]));
@@ -72,7 +76,8 @@ describe("stand-in players", () => {
     Object.assign(p, { x: -40, z: 30, yaw: Math.PI / 2 });
     Object.assign(foe, { x: -20, z: 30 });
     const hp = foe.hp;
-    let firstShot = -1, sawAt = -1;
+    let firstShot = -1,
+      sawAt = -1;
     for (let i = 0; i < 300 && foe.hp > 0; i++) {
       Object.assign(foe, { x: -20, z: 30 });
       tick();

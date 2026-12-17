@@ -22,23 +22,14 @@ export function craterDepth(map: MapDefinition, p: Vec, radius = 3) {
 export function availableCraterCover(map: MapDefinition): CraterCover[] {
   const source = [
     ...(map.terrain?.craters ?? []).map((c) => ({ ...c, created: false })),
-    ...(map.destruction?.craters ?? [])
-      .slice(-80)
-      .map((c) => ({ ...c, created: true })),
+    ...(map.destruction?.craters ?? []).slice(-80).map((c) => ({ ...c, created: true })),
   ];
   const result: CraterCover[] = [];
   for (const c of source) {
-    if (
-      Math.abs(c.x) >= 14 ||
-      Math.abs(c.z) > playArea(map).depth / 2 - 4 ||
-      blocked(c.x, c.z, 0.8, map)
-    )
-      continue;
+    if (Math.abs(c.x) >= 14 || Math.abs(c.z) > playArea(map).depth / 2 - 4 || blocked(c.x, c.z, 0.8, map)) continue;
     const depth = craterDepth(map, c, c.radius);
     if (depth < 0.35) continue;
-    const duplicate = result.findIndex(
-      (q) => Math.hypot(q.x - c.x, q.z - c.z) < 2,
-    );
+    const duplicate = result.findIndex((q) => Math.hypot(q.x - c.x, q.z - c.z) < 2);
     const cover = {
       x: c.x,
       z: c.z,
@@ -47,8 +38,7 @@ export function availableCraterCover(map: MapDefinition): CraterCover[] {
       created: c.created,
     };
     if (duplicate < 0) result.push(cover);
-    else if (depth > result[duplicate].depth || c.created)
-      result[duplicate] = cover;
+    else if (depth > result[duplicate].depth || c.created) result[duplicate] = cover;
   }
   return result;
 }

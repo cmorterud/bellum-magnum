@@ -6,7 +6,19 @@ import { cloudPatches, cloudExposure, gasAgent, gasRules, maskProgress, masked }
 import { playArea } from "./map";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
-import { BreathClock, breathing, dropletLayer, faceLayer, filmLayer, fogLayer, handsLayer, maskKindFor, maskPose, maskStyles, type MaskKind } from "./gas-mask-look";
+import {
+  BreathClock,
+  breathing,
+  dropletLayer,
+  faceLayer,
+  filmLayer,
+  fogLayer,
+  handsLayer,
+  maskKindFor,
+  maskPose,
+  maskStyles,
+  type MaskKind,
+} from "./gas-mask-look";
 import { looksFor, soldierLookFor } from "./soldier-kit";
 
 // The standing line at the top of the screen while you are in a cloud.
@@ -51,8 +63,8 @@ export class GasOverlay {
       const r = patch.radius;
       dot.style.left = `${(patch.x / width + 0.5) * 100}%`;
       dot.style.top = `${(patch.z / depth + 0.5) * 100}%`;
-      dot.style.width = `${(2 * r / width) * 100}%`;
-      dot.style.height = `${(2 * r / depth) * 100}%`;
+      dot.style.width = `${((2 * r) / width) * 100}%`;
+      dot.style.height = `${((2 * r) / depth) * 100}%`;
     });
   }
 }
@@ -66,7 +78,13 @@ export class GasOverlay {
 // the breath's mist, the condensation that gathers, a film of gas on the glass
 // and your hands while it goes on. Per frame only those layers' opacity and the
 // mask's transform change, which the compositor does without repainting.
-const reducedMotion = () => { try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const reducedMotion = () => {
+  try {
+    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+};
 export class GasScreen {
   private lens = document.createElement("div");
   private haze = document.createElement("div");
@@ -79,12 +97,14 @@ export class GasScreen {
     this.lens.className = "gas-lens";
     this.lens.setAttribute("aria-hidden", "true");
     this.lens.hidden = true;
-    this.layers = Object.fromEntries((["face", "fog", "drops", "film", "hands"] as const).map((name) => {
-      const layer = document.createElement("div");
-      layer.className = `gas-layer gas-${name}`;
-      this.lens.append(layer);
-      return [name, layer];
-    })) as unknown as GasScreen["layers"];
+    this.layers = Object.fromEntries(
+      (["face", "fog", "drops", "film", "hands"] as const).map((name) => {
+        const layer = document.createElement("div");
+        layer.className = `gas-layer gas-${name}`;
+        this.lens.append(layer);
+        return [name, layer];
+      }),
+    ) as unknown as GasScreen["layers"];
     this.layers.hands.innerHTML = handsLayer();
     this.haze.className = "gas-haze";
     this.haze.setAttribute("aria-hidden", "true");
@@ -102,7 +122,8 @@ export class GasScreen {
     this.lens.dataset.mask = kind;
   }
   update(g: Game | undefined, p: Soldier | undefined, firstPerson: boolean, visible: boolean) {
-    const now = performance.now(), dt = this.last ? (now - this.last) / 1000 : 0;
+    const now = performance.now(),
+      dt = this.last ? (now - this.last) / 1000 : 0;
     this.last = now;
     const live = !!g && !!p && p.hp > 0 && visible;
     const progress = live ? maskProgress(p!, g!.tick) : 0;
@@ -110,7 +131,9 @@ export class GasScreen {
     if (p) this.kind = maskKindFor(p.faction, p.team);
     const sealed = live && masked(p!, g!.tick);
     // Effort: running, then wounds. Breathing follows it over a few seconds.
-    const effort = live ? Math.min(1, Math.max(0, (Math.hypot(p!.vx, p!.vz) - 3) / 4) * 0.85 + (p!.command.sprint ? 0.15 : 0) + (1 - p!.hp / 100) * 0.45) : 0;
+    const effort = live
+      ? Math.min(1, Math.max(0, (Math.hypot(p!.vx, p!.vz) - 3) / 4) * 0.85 + (p!.command.sprint ? 0.15 : 0) + (1 - p!.hp / 100) * 0.45)
+      : 0;
     this.breath.advance(dt, effort);
     if (!sealed) this.breath.phase = 0;
     // Condensation gathers over a minute of wear.
@@ -127,7 +150,9 @@ export class GasScreen {
     this.haze.style.opacity = haze.toFixed(2);
     if (lens <= 0) return;
     this.draw(this.kind);
-    const s = maskStyles[this.kind], m = p!.gasMask!, pose = maskPose(lens, !!m.worn);
+    const s = maskStyles[this.kind],
+      m = p!.gasMask!,
+      pose = maskPose(lens, !!m.worn);
     this.lens.style.transform = `translateY(${pose.y.toFixed(2)}%) rotate(${pose.rotate.toFixed(2)}deg) scale(${pose.scale.toFixed(3)})`;
     // The glass mists as the seal closes and you blow out hard to clear it,
     // clears over a second and a half, then mists with each breath out.
@@ -181,10 +206,18 @@ export class GasAudio {
   gong(level = 1) {
     const out = this.output();
     if (!out || out.context.state !== "running") return;
-    const c = out.context, now = c.currentTime;
+    const c = out.context,
+      now = c.currentTime;
     for (let strike = 0; strike < 3; strike++)
-      for (const [freq, gain] of [[196, 0.05], [303, 0.035], [447, 0.025], [618, 0.014]]) {
-        const o = c.createOscillator(), g = c.createGain(), t = now + strike * 0.55;
+      for (const [freq, gain] of [
+        [196, 0.05],
+        [303, 0.035],
+        [447, 0.025],
+        [618, 0.014],
+      ]) {
+        const o = c.createOscillator(),
+          g = c.createGain(),
+          t = now + strike * 0.55;
         o.frequency.value = freq * (1 + strike * 0.004);
         g.gain.setValueAtTime(0.0001, now);
         g.gain.setValueAtTime(gain * level, t);
@@ -192,15 +225,28 @@ export class GasAudio {
         o.connect(g).connect(out);
         o.start(t);
         o.stop(t + 1.9);
-        o.onended = () => { o.disconnect(); g.disconnect(); };
+        o.onended = () => {
+          o.disconnect();
+          g.disconnect();
+        };
       }
   }
   // A burst of filtered noise: breath, cloth, rubber. `flutter` shakes it at
   // that rate, as a rubber exhale valve does; `sweep` slides the filter.
-  private noiseBurst(at: number, length: number, freq: number, q: number, level: number, opts: { flutter?: number; sweep?: number; attack?: number } = {}) {
+  private noiseBurst(
+    at: number,
+    length: number,
+    freq: number,
+    q: number,
+    level: number,
+    opts: { flutter?: number; sweep?: number; attack?: number } = {},
+  ) {
     const out = this.output();
     if (!out || !this.noise) return;
-    const c = out.context, source = c.createBufferSource(), filter = c.createBiquadFilter(), g = c.createGain();
+    const c = out.context,
+      source = c.createBufferSource(),
+      filter = c.createBiquadFilter(),
+      g = c.createGain();
     source.buffer = this.noise;
     source.loop = true;
     filter.type = "bandpass";
@@ -213,7 +259,9 @@ export class GasAudio {
     let tail: AudioNode = g;
     const nodes: AudioNode[] = [source, filter, g];
     if (opts.flutter) {
-      const shake = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+      const shake = c.createGain(),
+        lfo = c.createOscillator(),
+        depth = c.createGain();
       shake.gain.value = 0.55;
       lfo.frequency.value = opts.flutter;
       depth.gain.value = 0.45;
@@ -228,7 +276,9 @@ export class GasAudio {
     tail.connect(out);
     source.start(at, Math.random());
     source.stop(at + length + 0.05);
-    source.onended = () => { for (const n of nodes) n.disconnect(); };
+    source.onended = () => {
+      for (const n of nodes) n.disconnect();
+    };
   }
   // Putting it on: cloth and rubber at the face, the straps snapped back over
   // the head, and the hard breath out that clears the facepiece of gas, as
@@ -236,9 +286,11 @@ export class GasAudio {
   don(worn: boolean, kind: MaskKind) {
     const out = this.output();
     if (out?.context.state !== "running") return;
-    const now = out.context.currentTime, s = maskStyles[kind];
+    const now = out.context.currentTime,
+      s = maskStyles[kind];
     if (worn) {
-      for (let i = 0; i < 3; i++) this.noiseBurst(now + i * 0.13 + Math.random() * 0.04, 0.12, kind === "m2" ? 1800 : 2600, 0.7, 0.03, { attack: 0.2 });
+      for (let i = 0; i < 3; i++)
+        this.noiseBurst(now + i * 0.13 + Math.random() * 0.04, 0.12, kind === "m2" ? 1800 : 2600, 0.7, 0.03, { attack: 0.2 });
       this.noiseBurst(now + 0.82, 0.05, 1400, 2.2, 0.06, { attack: 0.1 });
       this.noiseBurst(now + 1.0, 0.55, s.exhale[0] * 1.2, s.exhale[1], s.exhale[2] * 1.9, { flutter: s.flutter, attack: 0.15 });
     } else {
@@ -251,13 +303,18 @@ export class GasAudio {
   // which also mists the glass on each breath out.
   update(masked: boolean, clock: BreathClock, kind: MaskKind) {
     const out = this.output();
-    if (!out || out.context.state !== "running" || !masked) { this.heard = undefined; return; }
+    if (!out || out.context.state !== "running" || !masked) {
+      this.heard = undefined;
+      return;
+    }
     if (!this.heard) {
       this.heard = { cycle: clock.cycle, inhale: true, exhale: clock.phase >= breathing.exhaleAt };
       return;
     }
     if (clock.cycle !== this.heard.cycle) this.heard = { cycle: clock.cycle, inhale: false, exhale: false };
-    const now = out.context.currentTime, s = maskStyles[kind], loud = 1 + 0.7 * clock.effort;
+    const now = out.context.currentTime,
+      s = maskStyles[kind],
+      loud = 1 + 0.7 * clock.effort;
     if (!this.heard.inhale) {
       this.heard.inhale = true;
       // In: up the hose from the box, through the drum's granules, or

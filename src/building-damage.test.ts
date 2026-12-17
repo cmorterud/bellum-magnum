@@ -5,18 +5,53 @@ import { timberPassage, timberPassDamage } from "./combat-rules";
 import { TestCollision } from "./collision-world";
 import type { Projectile } from "./sim-types";
 import { idle } from "./command";
-import { ambientArtilleryExplosionProfile, artilleryExplosionProfile, artillerySplash, damageVegetation, furnitureRoundDamage, splashFloor } from "./destruction";
+import {
+  ambientArtilleryExplosionProfile,
+  artilleryExplosionProfile,
+  artillerySplash,
+  damageVegetation,
+  furnitureRoundDamage,
+  splashFloor,
+} from "./destruction";
 import { buildKitHouse } from "./house-kit";
 import { narrowTownhouse } from "./house-kit-plans";
 
 // One stone wall, one timber roof panel and a sandbag, well apart.
-const map = (): MapDefinition => ({ ...industrialMap, width: 60, depth: 60, spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } }, sectors: [],
+const map = (): MapDefinition => ({
+  ...industrialMap,
+  width: 60,
+  depth: 60,
+  spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
+  sectors: [],
   boxes: [
-    { id: "wall", x: 0, z: 0, w: 2.5, d: 0.44, h: 1, kind: "masonry", maxHp: 180, baseY: 0, architecture: { building: "house", part: "wall", level: 0, bearing: true } },
-    { id: "roof", x: 10, z: 0, w: 2.5, d: 2.5, h: 0.25, kind: "wood", maxHp: 50, baseY: 0, architecture: { building: "house", part: "roof", level: 1 } },
+    {
+      id: "wall",
+      x: 0,
+      z: 0,
+      w: 2.5,
+      d: 0.44,
+      h: 1,
+      kind: "masonry",
+      maxHp: 180,
+      baseY: 0,
+      architecture: { building: "house", part: "wall", level: 0, bearing: true },
+    },
+    {
+      id: "roof",
+      x: 10,
+      z: 0,
+      w: 2.5,
+      d: 2.5,
+      h: 0.25,
+      kind: "wood",
+      maxHp: 50,
+      baseY: 0,
+      architecture: { building: "house", part: "roof", level: 1 },
+    },
     { id: "sandbag", x: -10, z: 0, w: 2, d: 0.8, h: 0.9, kind: "sandbag", baseY: 0 },
   ],
-  buildings: [{ id: "house", name: "House", x: 0, z: 0, w: 8, d: 8, stories: 1, baseY: 0, posts: [] }] });
+  buildings: [{ id: "house", name: "House", x: 0, z: 0, w: 8, d: 8, stories: 1, baseY: 0, posts: [] }],
+});
 const scene = (m = map()) => new Game(new TestCollision(m), false, 6000, 3, undefined, { map: m, ambientArtillery: false });
 const shell = { ...artilleryExplosionProfile, damage: 0, craterRadius: 0, craterDepth: 0, terrainReach: 0 };
 const hp = (g: Game, id: string) => g.map.destruction!.objects[id].hp;
@@ -57,22 +92,42 @@ it("keeps stray shells' wide reach off buildings but not off field cover", () =>
 });
 
 const townhouse = () => {
-  const m: MapDefinition = { ...industrialMap, width: 60, depth: 60, boxes: [], buildings: [], navigationPoints: [], sectors: [],
-    spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } } };
+  const m: MapDefinition = {
+    ...industrialMap,
+    width: 60,
+    depth: 60,
+    boxes: [],
+    buildings: [],
+    navigationPoints: [],
+    sectors: [],
+    spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
+  };
   buildKitHouse(m, narrowTownhouse, { id: "house", x: 0, z: 0, baseY: 0 });
   return scene(m);
 };
 const fire = (g: Game, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }) => {
-  const d = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z), speed = 600;
-  const shot: Projectile = { id: 9001, actor: 99, team: g.players[0].team === "blue" ? "red" : "blue", ...from, vx: (to.x - from.x) / d * speed,
-    vy: (to.y - from.y) / d * speed, vz: (to.z - from.z) / d * speed, remaining: d + 2, bornAt: g.tick - 1, damage: 40 };
+  const d = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z),
+    speed = 600;
+  const shot: Projectile = {
+    id: 9001,
+    actor: 99,
+    team: g.players[0].team === "blue" ? "red" : "blue",
+    ...from,
+    vx: ((to.x - from.x) / d) * speed,
+    vy: ((to.y - from.y) / d) * speed,
+    vz: ((to.z - from.z) / d) * speed,
+    remaining: d + 2,
+    bornAt: g.tick - 1,
+    damage: 40,
+  };
   g.projectiles.push(shot);
   for (let i = 0; i < 6; i++) g.step(idle());
 };
 
 it("passes rounds through one timber partition at half damage, and stone stops them", () => {
   // The timber partition between the stair (A3) and the kitchen (B3) is at x = -1.25.
-  const g = townhouse(), p = g.players[0];
+  const g = townhouse(),
+    p = g.players[0];
   expect(timberPassage(g.map, { x: -1.33, y: 1.5, z: 0 }, { x: 1, y: 0, z: 0 })).not.toBeNull();
   expect(timberPassage(g.map, { x: 0, y: 1.5, z: -1.47 }, { x: 0, y: 0, z: 1 })).toBeNull();
   // From beside the stair treads, across the partition, clear of furniture.

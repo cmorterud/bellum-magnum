@@ -13,14 +13,17 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<":
 const name = (map: Pick<MapDefinition, "id">, team: Team) => factions[factionFor(map, team)].name;
 const clock = (ticks: number) => {
   const s = Math.max(0, Math.ceil(ticks / 30));
-  return `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+  return `${Math.floor(s / 60)
+    .toString()
+    .padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 };
 const flagNames = (map: Pick<MapDefinition, "sectors">, ids: string[]) => {
   const names = ids.map((id) => map.sectors.find((s) => s.id === id)?.name ?? id);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? "";
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
 };
-const ids = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0] ?? "");
-const minutes = (seconds: number) => (seconds % 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : `${seconds / 60}`);
+const ids = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : (list[0] ?? ""));
+const minutes = (seconds: number) =>
+  seconds % 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : `${seconds / 60}`;
 
 // A small padlock for locked flags, drawn in the text colour.
 export const padlock = `<svg class="padlock" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="5" width="8" height="6.5" rx="1" fill="currentColor"/></svg>`;
@@ -31,17 +34,23 @@ export const offensiveClock = (g: Game) => clock(g.offensive!.deadline - g.tick)
 // Briefing paragraph for a map that plays attack and defend.
 export function offensiveBrief(map: MapDefinition) {
   const plan = map.offensive!;
-  const attacker = escape(name(map, plan.attacker)), defender = escape(name(map, plan.attacker === "blue" ? "red" : "blue"));
+  const attacker = escape(name(map, plan.attacker)),
+    defender = escape(name(map, plan.attacker === "blue" ? "red" : "blue"));
   const phases = plan.phases.map((p, i) => `${i + 1}: ${escape(flagNames(map, p.flags))} (${ids(p.flags)})`).join("; ");
-  const held = plan.held?.length ? ` but ${attacker}'s own ${escape(flagNames(map, plan.held))} (${ids(plan.held)}), which stay locked in ${attacker}'s hands` : "";
+  const held = plan.held?.length
+    ? ` but ${attacker}'s own ${escape(flagNames(map, plan.held))} (${ids(plan.held)}), which stay locked in ${attacker}'s hands`
+    : "";
   const zero = plan.zeroHour;
-  const opening = !zero ? "" : ` Zero hour: the battle opens with ${zero.bombardSeconds} seconds of ${attacker}'s guns on ${defender}'s first line. ${attacker} waits in the jump-off trench for the whistles and ${defender} goes to ground; when the guns lift, ${attacker} goes over the top and ${defender} races back to the parapet.${zero.creep ? ` Then the guns walk a creeping barrage ahead of the attack, lifting ${zero.creep.liftMetres} m every ${zero.creep.liftSeconds} seconds, and again onto each later line. Keep about ${zeroHourRules.followGap} m behind it: a barrage kills whoever is under it, its own side included.` : " There is no creeping barrage in 1915: whoever crosses does it in the open."} The clock starts at the whistle.`;
+  const opening = !zero
+    ? ""
+    : ` Zero hour: the battle opens with ${zero.bombardSeconds} seconds of ${attacker}'s guns on ${defender}'s first line. ${attacker} waits in the jump-off trench for the whistles and ${defender} goes to ground; when the guns lift, ${attacker} goes over the top and ${defender} races back to the parapet.${zero.creep ? ` Then the guns walk a creeping barrage ahead of the attack, lifting ${zero.creep.liftMetres} m every ${zero.creep.liftSeconds} seconds, and again onto each later line. Keep about ${zeroHourRules.followGap} m behind it: a barrage kills whoever is under it, its own side included.` : " There is no creeping barrage in 1915: whoever crosses does it in the open."} The clock starts at the whistle.`;
   return `${attacker} attacks and ${defender} defends.${opening} ${defender} starts holding every flag${held}. Take them phase by phase: ${phases}. Only the open phase's flags can be captured; later flags are locked. Once every flag of a phase is yours (or as many as it asks for) it locks in your hands and the next opens. The attack starts with ${minutes(plan.clock.start)} minutes and ${plan.pool.perSoldier} reinforcements per soldier; each phase taken adds ${minutes(plan.clock.perPhase)} minutes and ${plan.pool.perPhase} more per soldier, ${attacker} deploys closer behind the line it took, and ${defender} falls back to the next. Capture works as in domination: neutralize, then hold the ring for 15 seconds. ${defender} redeploys without limit, ${plan.defenderRespawn ?? 5} seconds after falling. ${attacker} wins by taking the last phase; ${defender} wins if the clock runs out, or if ${attacker} runs out of reinforcements with nobody left standing.`;
 }
 
 // The strip under the score: the phase, the attacker's pool and each flag.
 export function offensiveStrip(g: Game) {
-  const o = g.offensive!, r = g.reinforcements;
+  const o = g.offensive!,
+    r = g.reinforcements;
   const attacker = name(g.map, o.attacker).toUpperCase();
   const phase = Math.min(o.phase + 1, o.phases.length);
   const left = r.remaining[o.attacker];
@@ -49,7 +58,7 @@ export function offensiveStrip(g: Game) {
   const tag = `<span class="mode-tag offensive-tag">PHASE ${phase} / ${o.phases.length}<small class="${hue(g, o.attacker)}${low ? " low" : ""}">${escape(attacker)} · ${left} ${left === 1 ? "REINFORCEMENT" : "REINFORCEMENTS"}</small></span>`;
   const chip = (s: Sector, i: number) => {
     const status = flagStatus(g, i);
-    const state = hueState(g, status === "open" ? (s.contested ? "contested" : (s.owner ?? "")) : s.owner ?? "");
+    const state = hueState(g, status === "open" ? (s.contested ? "contested" : (s.owner ?? "")) : (s.owner ?? ""));
     const title = `${s.id}${s.name ? " · " + s.name : ""} · ${status === "locked" ? "Locked until an earlier phase falls" : status === "taken" ? "Taken and locked" : s.contested ? "Contested" : s.owner ? `Held by ${name(g.map, s.owner)}` : "Neutral"}`;
     return `<span class="sector flag-sector ${state} ${status}" title="${escape(title)}">${s.id}${status === "open" ? "" : padlock}<div class="bar"><i class="${enemyAhead(s.control, viewerOf(g)) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`;
   };
@@ -72,18 +81,26 @@ export function offensiveEndReason(g: Game) {
 }
 
 // The end of match line's mode and score: phases taken, not points.
-export const offensiveSummary = (o: OffensiveState) => `Attack and defend · ${Math.min(o.phase, o.phases.length)} of ${o.phases.length} phases taken`;
+export const offensiveSummary = (o: OffensiveState) =>
+  `Attack and defend · ${Math.min(o.phase, o.phases.length)} of ${o.phases.length} phases taken`;
 
 // Banners for a phase falling and for the clock, worded from the player's side.
 export class OffensiveNotices {
   private notice = { text: "", until: 0, urgent: false };
   private warned = new Set<string>();
-  reset() { this.notice = { text: "", until: 0, urgent: false }; this.warned.clear(); }
+  reset() {
+    this.notice = { text: "", until: 0, urgent: false };
+    this.warned.clear();
+  }
   event(g: Game, e: Event, now: number) {
     const o = g.offensive;
     if (e.type === "zeroHour" && e.phase === "whistle" && o) {
       const attacking = g.players[0].team === o.attacker;
-      this.notice = { text: attacking ? "ZERO HOUR · OVER THE TOP" : "THE GUNS HAVE LIFTED · MAN THE PARAPET", until: now + 3500, urgent: !attacking };
+      this.notice = {
+        text: attacking ? "ZERO HOUR · OVER THE TOP" : "THE GUNS HAVE LIFTED · MAN THE PARAPET",
+        until: now + 3500,
+        urgent: !attacking,
+      };
       return;
     }
     if (e.type !== "offensive" || !o) return;
@@ -91,9 +108,10 @@ export class OffensiveNotices {
     if (e.phase === "taken") {
       const places = flagNames(g.map, e.flags).toUpperCase();
       this.notice = {
-        text: e.next === null
-          ? `${places} TAKEN`
-          : `${places} TAKEN · PHASE ${e.next + 1} OPEN · +${clock(e.added.seconds * 30)} · ${attacking ? `+${e.added.reinforcements} REINFORCEMENTS` : "FALL BACK TO THE NEXT LINE"}`,
+        text:
+          e.next === null
+            ? `${places} TAKEN`
+            : `${places} TAKEN · PHASE ${e.next + 1} OPEN · +${clock(e.added.seconds * 30)} · ${attacking ? `+${e.added.reinforcements} REINFORCEMENTS` : "FALL BACK TO THE NEXT LINE"}`,
         until: now + 6000,
         urgent: !attacking,
       };
@@ -101,7 +119,8 @@ export class OffensiveNotices {
   }
   // Zero hour: the countdown to the whistle, then the barrage to follow.
   private zeroHour(g: Game, now: number) {
-    const o = g.offensive, z = o?.zeroHour;
+    const o = g.offensive,
+      z = o?.zeroHour;
     if (!o || !z) return false;
     const attacking = g.players[0].team === o.attacker;
     if (g.tick < z.at) {
@@ -115,14 +134,29 @@ export class OffensiveNotices {
     if (b?.barrage.kind === "bombard" && b.barrage.phase > 0) {
       const left = clock(Math.max(0, b.barrage.end - g.tick)).replace(/^00:/, "0:");
       this.notice = attacking
-        ? { text: b.firing ? `THE GUNS ARE ON THE NEXT LINE · FORM UP · GO AT THE WHISTLE IN ${left}` : "THE GUNS ARE LIFTING ONTO THE NEXT LINE · FORM UP", until: now + 200, urgent: false }
+        ? {
+            text: b.firing
+              ? `THE GUNS ARE ON THE NEXT LINE · FORM UP · GO AT THE WHISTLE IN ${left}`
+              : "THE GUNS ARE LIFTING ONTO THE NEXT LINE · FORM UP",
+            until: now + 200,
+            urgent: false,
+          }
         : { text: `BOMBARDMENT · TAKE COVER · THE GUNS LIFT IN ${left}`, until: now + 200, urgent: true };
       return true;
     }
     if (b?.barrage.kind === "creep" && g.tick >= z.at + 90) {
-      const me = g.players[0], ahead = me.hp > 0 && me.x * attackSign(o.attacker) > b.near - zeroHourRules.followGap * 0.5;
+      const me = g.players[0],
+        ahead = me.hp > 0 && me.x * attackSign(o.attacker) > b.near - zeroHourRules.followGap * 0.5;
       this.notice = attacking
-        ? { text: !b.firing ? "THE GUNS ARE LIFTING ONTO THE NEXT LINE · FORM UP" : ahead ? "TOO CLOSE · DROP BACK BEHIND THE BARRAGE" : "FOLLOW THE BARRAGE IN", until: now + 200, urgent: ahead }
+        ? {
+            text: !b.firing
+              ? "THE GUNS ARE LIFTING ONTO THE NEXT LINE · FORM UP"
+              : ahead
+                ? "TOO CLOSE · DROP BACK BEHIND THE BARRAGE"
+                : "FOLLOW THE BARRAGE IN",
+            until: now + 200,
+            urgent: ahead,
+          }
         : { text: "CREEPING BARRAGE · KEEP DOWN · THEY ARE COMING BEHIND IT", until: now + 200, urgent: true };
       return true;
     }
@@ -141,10 +175,18 @@ export class OffensiveNotices {
       this.warned.add(key);
       {
         const attacking = g.players[0].team === o.attacker;
-        this.notice = { text: `${mark === 60 ? "ONE MINUTE" : "TEN SECONDS"} LEFT · ${attacking ? "TAKE THE OPEN FLAGS" : "HOLD ON"}`, until: now + 4000, urgent: attacking };
+        this.notice = {
+          text: `${mark === 60 ? "ONE MINUTE" : "TEN SECONDS"} LEFT · ${attacking ? "TAKE THE OPEN FLAGS" : "HOLD ON"}`,
+          until: now + 4000,
+          urgent: attacking,
+        };
       }
     }
   }
-  text(now: number) { return now < this.notice.until ? this.notice.text : ""; }
-  urgent(now: number) { return now < this.notice.until && this.notice.urgent; }
+  text(now: number) {
+    return now < this.notice.until ? this.notice.text : "";
+  }
+  urgent(now: number) {
+    return now < this.notice.until && this.notice.urgent;
+  }
 }

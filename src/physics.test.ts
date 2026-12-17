@@ -25,20 +25,18 @@ it("initializes real Ammo wall raycasts and stops a sight-aligned traveling roun
     const hit = world.raycastFirst(new Vec3(0, 1.45, 2), new Vec3(0, 1.45, -2));
     expect(hit?.entity).toBe(wall);
     expect(hit?.point.z).toBeCloseTo(0.05, 3);
-    expect(
-      world.raycastFirst(new Vec3(0, 5, 2), new Vec3(0, 5, -2)),
-    ).toBeNull();
+    expect(world.raycastFirst(new Vec3(0, 5, 2), new Vec3(0, 5, -2))).toBeNull();
     const game = new Game(
       {
         move: (p) => p,
-        ray: (a, b) =>
-          world.raycastFirst(new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z))
-            ?.hitFraction ?? 1,
+        ray: (a, b) => world.raycastFirst(new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z))?.hitFraction ?? 1,
       },
       false,
     );
     Object.assign(game.players[0], {
-      x: 0, z: 5, command: { ...idle(), firstPerson: true, aim: true },
+      x: 0,
+      z: 5,
+      command: { ...idle(), firstPerson: true, aim: true },
     });
     game.fire(game.players[0]);
     expect(game.projectiles).toHaveLength(1);
@@ -65,9 +63,7 @@ it("initializes real Ammo wall raycasts and stops a sight-aligned traveling roun
     let explosions = 0;
     for (let i = 0; i < 80; i++) {
       game.step(idle());
-      explosions += game.events.filter(
-        (e) => e.type === "grenadeExplosion",
-      ).length;
+      explosions += game.events.filter((e) => e.type === "grenadeExplosion").length;
     }
     expect(explosions).toBe(1);
     expect(game.grenades).toHaveLength(0);
@@ -87,46 +83,19 @@ it("uses real Ammo earth banks for trench protection, firing steps, ramps, and m
   const physics = new TerrainPhysics(),
     root = new Entity("rounded trench earth");
   try {
-    for (const key of terrainPatchKeys(trenchMap))
-      physics.setPatch(key, terrainGeometry(trenchMap, key), root);
-    const ray = (
-      a: { x: number; y: number; z: number },
-      b: { x: number; y: number; z: number },
-    ) => physics.ray(a, b);
-    for (const height of [0.6, 1.1, 1.6, 1.98])
-      expect(
-        ray({ x: 0, y: 3.85, z: -27 }, { x: -21, y: height, z: -27 }),
-      ).toBeLessThan(1);
+    for (const key of terrainPatchKeys(trenchMap)) physics.setPatch(key, terrainGeometry(trenchMap, key), root);
+    const ray = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => physics.ray(a, b);
+    for (const height of [0.6, 1.1, 1.6, 1.98]) expect(ray({ x: 0, y: 3.85, z: -27 }, { x: -21, y: height, z: -27 })).toBeLessThan(1);
     expect(ray({ x: -27, y: 2.5, z: -49 }, { x: 0, y: 3.65, z: -49 })).toBe(1);
     // Opposing steps expose only the high head volume; torso and floor stay screened.
     expect(ray({ x: -19, y: 2.5, z: -1 }, { x: 19, y: 2.5, z: -1 })).toBe(1);
-    expect(
-      ray({ x: -19, y: 2.5, z: -1 }, { x: 19, y: 1.95, z: -1 }),
-    ).toBeLessThan(1);
-    expect(
-      ray({ x: -19, y: 2.5, z: -1 }, { x: 23, y: 1.65, z: -1 }),
-    ).toBeLessThan(1);
+    expect(ray({ x: -19, y: 2.5, z: -1 }, { x: 19, y: 1.95, z: -1 })).toBeLessThan(1);
+    expect(ray({ x: -19, y: 2.5, z: -1 }, { x: 23, y: 1.65, z: -1 })).toBeLessThan(1);
     for (const route of trenchMap.terrain!.communicationRoutes!)
-      expect(
-        ray(
-          { ...route.points[0], y: 1.65 },
-          { ...route.points.at(-1)!, y: 1.65 },
-        ),
-      ).toBeLessThan(1);
-    expect(
-      5 - 6 * ray({ x: -43, y: 5, z: -1 }, { x: -43, y: -1, z: -1 }),
-    ).toBeCloseTo(1.2, 2);
-    const game = new Game(
-      { ray, move: (p, d) => moveOnMap(p, d, trenchMap) },
-      false,
-      300,
-      12345,
-      undefined,
-      { map: trenchMap },
-    );
-    expect(
-      ray({ x: 21.1, y: 0.1, z: -1 }, { x: 21.1, y: -0.1, z: -1 }),
-    ).toBeLessThan(1);
+      expect(ray({ ...route.points[0], y: 1.65 }, { ...route.points.at(-1)!, y: 1.65 })).toBeLessThan(1);
+    expect(5 - 6 * ray({ x: -43, y: 5, z: -1 }, { x: -43, y: -1, z: -1 })).toBeCloseTo(1.2, 2);
+    const game = new Game({ ray, move: (p, d) => moveOnMap(p, d, trenchMap) }, false, 300, 12345, undefined, { map: trenchMap });
+    expect(ray({ x: 21.1, y: 0.1, z: -1 }, { x: 21.1, y: -0.1, z: -1 })).toBeLessThan(1);
     Object.assign(game.players[0], { x: -18.5, y: 0, z: -27 });
     game.step({ ...idle(), yaw: Math.PI / 2, mantle: true });
     expect(game.players[0].mantle).not.toBeNull();
@@ -150,9 +119,7 @@ it("uses real Ammo earth banks for trench protection, firing steps, ramps, and m
     for (let i = 0; i < 89; i++) {
       game.step(idle());
       const grenade = game.grenades[0];
-      expect(grenade.y, JSON.stringify(grenade)).toBeGreaterThanOrEqual(
-        groundHeight(grenade.x, grenade.z, trenchMap) + 0.11,
-      );
+      expect(grenade.y, JSON.stringify(grenade)).toBeGreaterThanOrEqual(groundHeight(grenade.x, grenade.z, trenchMap) + 0.11);
     }
     game.step(idle());
     expect(target.hp).toBeLessThan(100);
@@ -191,9 +158,7 @@ it("releases replaced terrain mesh data immediately and preserves collision acro
         expect(release).toHaveBeenCalledWith(old.shape);
         expect(release).toHaveBeenCalledWith(old.triangles);
       }
-      expect(
-        physics.ray({ x: 2, y: 2, z: 2 }, { x: 2, y: -2, z: 2 }),
-      ).toBeCloseTo((2 - y) / 4, 5);
+      expect(physics.ray({ x: 2, y: 2, z: 2 }, { x: 2, y: -2, z: 2 })).toBeCloseTo((2 - y) / 4, 5);
     }
     // Engine source caching must stay unused: changing shapes have explicit lifetimes.
     expect(physics.world._triMeshCache.size).toBe(0);
@@ -215,34 +180,48 @@ it("clears either front parapet from the firing step at a level look, while crou
   // The classic, narrower Ypres layout these coordinates were written for.
   const { classicTrenchMap: trenchMap } = await import("./classic-trench-map");
   const { groundHeight } = await import("./map");
-  const physics = new TerrainPhysics(), root = new Entity("grenade step clearance");
+  const physics = new TerrainPhysics(),
+    root = new Entity("grenade step clearance");
   try {
     for (const key of terrainPatchKeys(trenchMap)) physics.setPatch(key, terrainGeometry(trenchMap, key), root);
-    for (const side of [-1, 1]) for (const stance of ["step", "crouch", "floor"]) {
-      const g = new Game({ ray: (a, b) => physics.ray(a, b), move: p => p }, false, 600, 12345,
-        { engagementRange: 0 }, { map: trenchMap, ambientArtillery: false, assaults: false });
-      const p = g.players[0], yaw = -side * Math.PI / 2;
-      Object.assign(p, { x: side * (stance === "floor" ? 21 : 19), z: -1 });
-      p.y = groundHeight(p.x, p.z, g.map);
-      const c = { ...idle(), yaw, crouch: stance === "crouch" };
-      g.step({ ...c, grenade: true });
-      for (let i = 0; i < 6; i++) g.step({ ...c });
-      expect(g.grenades).toHaveLength(1);
-      const grenade = g.grenades[0]; let bounced = false, lipBounce = false;
-      for (let i = 0; i < 12; i++) {
-        g.step({ ...c });
-        const contact = g.events.some(e => e.type === "grenadeBounce");
-        bounced ||= contact;
-        if (i < 5) lipBounce ||= contact;
-        expect(grenade.y).toBeGreaterThanOrEqual(groundHeight(grenade.x, grenade.z, g.map) + 0.11);
+    for (const side of [-1, 1])
+      for (const stance of ["step", "crouch", "floor"]) {
+        const g = new Game(
+          { ray: (a, b) => physics.ray(a, b), move: (p) => p },
+          false,
+          600,
+          12345,
+          { engagementRange: 0 },
+          { map: trenchMap, ambientArtillery: false, assaults: false },
+        );
+        const p = g.players[0],
+          yaw = (-side * Math.PI) / 2;
+        Object.assign(p, { x: side * (stance === "floor" ? 21 : 19), z: -1 });
+        p.y = groundHeight(p.x, p.z, g.map);
+        const c = { ...idle(), yaw, crouch: stance === "crouch" };
+        g.step({ ...c, grenade: true });
+        for (let i = 0; i < 6; i++) g.step({ ...c });
+        expect(g.grenades).toHaveLength(1);
+        const grenade = g.grenades[0];
+        let bounced = false,
+          lipBounce = false;
+        for (let i = 0; i < 12; i++) {
+          g.step({ ...c });
+          const contact = g.events.some((e) => e.type === "grenadeBounce");
+          bounced ||= contact;
+          if (i < 5) lipBounce ||= contact;
+          expect(grenade.y).toBeGreaterThanOrEqual(groundHeight(grenade.x, grenade.z, g.map) + 0.11);
+        }
+        if (stance === "step") {
+          expect(lipBounce, `${side}/${stance}`).toBe(false);
+          expect(Math.abs(grenade.x)).toBeLessThan(14);
+        } else {
+          expect(bounced, `${side}/${stance}`).toBe(true);
+          expect(Math.abs(grenade.x)).toBeGreaterThan(17);
+        }
       }
-      if (stance === "step") {
-        expect(lipBounce, `${side}/${stance}`).toBe(false);
-        expect(Math.abs(grenade.x)).toBeLessThan(14);
-      } else {
-        expect(bounced, `${side}/${stance}`).toBe(true);
-        expect(Math.abs(grenade.x)).toBeGreaterThan(17);
-      }
-    }
-  } finally { physics.destroy(); root.destroy(); }
+  } finally {
+    physics.destroy();
+    root.destroy();
+  }
 });

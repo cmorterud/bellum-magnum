@@ -76,8 +76,15 @@ export const commandRules = {
 };
 
 // How many houses stand round a flag, for choosing where a defence stands.
-const housesNear = (g: Game, at: Vec) => Math.min(commandRules.houseCap, (g.map.buildings ?? []).filter((b) => b.kit &&
-  Math.hypot(Math.max(0, Math.abs(b.x - at.x) - b.w / 2), Math.max(0, Math.abs(b.z - at.z) - b.d / 2)) <= commandRules.houseReach).length);
+const housesNear = (g: Game, at: Vec) =>
+  Math.min(
+    commandRules.houseCap,
+    (g.map.buildings ?? []).filter(
+      (b) =>
+        b.kit &&
+        Math.hypot(Math.max(0, Math.abs(b.x - at.x) - b.w / 2), Math.max(0, Math.abs(b.z - at.z) - b.d / 2)) <= commandRules.houseReach,
+    ).length,
+  );
 
 export type MissionKind = "assault" | "fix" | "hold" | "reserve";
 export interface Mission {
@@ -121,11 +128,14 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   const side = g.picture?.sides[team];
   if (!side || !squads.length) return false;
   const board = (side.board ??= createBoard());
-  const flags = g.sectors.map((s, i) => ({ s, i })).filter((f) => objectiveOpen(g, f.i)).map((f) => {
-    const foe = believedStrength(side, g.tick, f.s);
-    const owned = f.s.owner === team;
-    return { ...f, foe, owned, threatened: owned && (f.s.contested || Math.abs(f.s.control) < 0.97 || foe >= 1) };
-  });
+  const flags = g.sectors
+    .map((s, i) => ({ s, i }))
+    .filter((f) => objectiveOpen(g, f.i))
+    .map((f) => {
+      const foe = believedStrength(side, g.tick, f.s);
+      const owned = f.s.owner === team;
+      return { ...f, foe, owned, threatened: owned && (f.s.contested || Math.abs(f.s.control) < 0.97 || foe >= 1) };
+    });
   if (!flags.length) return false;
   // Nothing open to take: a pure defence. The side garrisons its flags evenly
   // and keeps each squad on its own (src/squads.ts commandTeam); moving
@@ -141,8 +151,13 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     board.main = -1;
     return false;
   }
-  const units = squads.map((s) => { const alive = living(g, s); return { s, alive, n: alive.length, at: centre(g, s, alive), taken: false }; });
-  for (const u of units) { u.s.reserve = false; }
+  const units = squads.map((s) => {
+    const alive = living(g, s);
+    return { s, alive, n: alive.length, at: centre(g, s, alive), taken: false };
+  });
+  for (const u of units) {
+    u.s.reserve = false;
+  }
   // A defence reads what the attack needs. An attack must take every open
   // flag, so it is beaten by holding one: the defender masses on a keep, the
   // flag farthest from the attacker's start line, and leaves an outpost on
@@ -154,19 +169,36 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     const missions: Record<number, Mission> = {};
     const post = (u: (typeof units)[number], flag: number, kind: MissionKind = "hold") => {
       const old = board.missions[u.s.id];
-      missions[u.s.id] = { squad: u.s.id, kind, flag, since: old && old.kind === kind && old.flag === flag ? old.since : g.tick, on: old && old.flag === flag ? old.on : g.tick };
+      missions[u.s.id] = {
+        squad: u.s.id,
+        kind,
+        flag,
+        since: old && old.kind === kind && old.flag === flag ? old.since : g.tick,
+        on: old && old.flag === flag ? old.on : g.tick,
+      };
       u.taken = true;
       u.s.objective = flag;
       u.s.assault = null;
     };
     // The squad already bound for a flag stays; otherwise the nearest.
-    const nearestFree = (f: (typeof flags)[number]) => units.filter((u) => !u.taken && u.n > 0)
-      .sort((a, b) => dist(a.at, f.s) - (a.s.objective === f.i ? commandRules.keep : 0) - (dist(b.at, f.s) - (b.s.objective === f.i ? commandRules.keep : 0)) || a.s.id - b.s.id);
+    const nearestFree = (f: (typeof flags)[number]) =>
+      units
+        .filter((u) => !u.taken && u.n > 0)
+        .sort(
+          (a, b) =>
+            dist(a.at, f.s) -
+              (a.s.objective === f.i ? commandRules.keep : 0) -
+              (dist(b.at, f.s) - (b.s.objective === f.i ? commandRules.keep : 0)) || a.s.id - b.s.id,
+        );
     const fit = units.filter((u) => u.n > 0).length;
     const depth = (f: (typeof flags)[number]) => dist(f.s, from) + housesNear(g, f.s) * commandRules.houseWorth;
-    const stand = held.find((f) => f.i === board.main) ?? held.reduce((a, b) => (depth(b) > depth(a) || (depth(b) === depth(a) && b.i < a.i) ? b : a));
+    const stand =
+      held.find((f) => f.i === board.main) ?? held.reduce((a, b) => (depth(b) > depth(a) || (depth(b) === depth(a) && b.i < a.i) ? b : a));
     const spare = Math.max(0, fit - commandRules.keepSquads);
-    for (const f of held.filter((f) => f !== stand).slice(0, spare)) { const u = nearestFree(f)[0]; if (u) post(u, f.i); }
+    for (const f of held.filter((f) => f !== stand).slice(0, spare)) {
+      const u = nearestFree(f)[0];
+      if (u) post(u, f.i);
+    }
     if (stand.i !== board.main) board.mainSince = g.tick;
     board.main = stand.i;
     for (const u of units) if (!u.taken) post(u, stand.i);
@@ -177,16 +209,30 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   const missions: Record<number, Mission> = {};
   const give = (u: (typeof units)[number], kind: MissionKind, flag: number) => {
     const old = board.missions[u.s.id];
-    missions[u.s.id] = { squad: u.s.id, kind, flag, since: old && old.kind === kind && old.flag === flag ? old.since : g.tick, on: old && old.flag === flag ? old.on : g.tick };
+    missions[u.s.id] = {
+      squad: u.s.id,
+      kind,
+      flag,
+      since: old && old.kind === kind && old.flag === flag ? old.since : g.tick,
+      on: old && old.flag === flag ? old.on : g.tick,
+    };
     u.taken = true;
     u.s.objective = flag;
     u.s.reserve = kind === "reserve";
   };
   // Nearest free squads first; one already bound for this flag counts as nearer.
-  const nearest = (to: Vec, flag: number) => units.filter((u) => !u.taken && u.n > 0)
-    .sort((a, b) => dist(a.at, to) - (a.s.objective === flag ? commandRules.keep : 0) - (dist(b.at, to) - (b.s.objective === flag ? commandRules.keep : 0)) || a.s.id - b.s.id);
+  const nearest = (to: Vec, flag: number) =>
+    units
+      .filter((u) => !u.taken && u.n > 0)
+      .sort(
+        (a, b) =>
+          dist(a.at, to) -
+            (a.s.objective === flag ? commandRules.keep : 0) -
+            (dist(b.at, to) - (b.s.objective === flag ? commandRules.keep : 0)) || a.s.id - b.s.id,
+      );
   const send = (flag: (typeof flags)[number], kind: MissionKind, soldiers: number, atLeast = 1, most = Infinity) => {
-    let sent = 0, count = 0;
+    let sent = 0,
+      count = 0;
     for (const u of nearest(flag.s, flag.i)) {
       if (count >= most || (count >= atLeast && sent >= soldiers)) break;
       give(u, kind, flag.i);
@@ -197,16 +243,21 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   };
 
   // 1. Hold what is threatened, the worst threatened first.
-  for (const f of flags.filter((f) => f.threatened).sort((a, b) => b.foe - a.foe || a.i - b.i)) send(f, "hold", Math.ceil(f.foe * commandRules.holdOdds));
+  for (const f of flags.filter((f) => f.threatened).sort((a, b) => b.foe - a.foe || a.i - b.i))
+    send(f, "hold", Math.ceil(f.foe * commandRules.holdOdds));
 
   // 2. The main effort.
   const targets = flags.filter((f) => !f.owned);
   const free = () => units.filter((u) => !u.taken && u.n > 0);
   const freeStrength = free().reduce((n, u) => n + u.n, 0);
-  const middle = free().reduce((a, u) => ({ x: a.x + u.at.x * u.n / Math.max(1, freeStrength), z: a.z + u.at.z * u.n / Math.max(1, freeStrength) }), { x: 0, z: 0 });
+  const middle = free().reduce(
+    (a, u) => ({ x: a.x + (u.at.x * u.n) / Math.max(1, freeStrength), z: a.z + (u.at.z * u.n) / Math.max(1, freeStrength) }),
+    { x: 0, z: 0 },
+  );
   // Lower is better: believed defenders, plus the approach in enemies' worth;
   // a flag nobody holds is easier than one that must be knocked down first.
-  const cost = (f: (typeof flags)[number]) => f.foe * commandRules.odds + dist(middle, f.s) / commandRules.metresPerEnemy + (f.s.owner ? 2 : 0);
+  const cost = (f: (typeof flags)[number]) =>
+    f.foe * commandRules.odds + dist(middle, f.s) / commandRules.metresPerEnemy + (f.s.owner ? 2 : 0);
   let main = targets.find((f) => f.i === board.main);
   if (targets.length && freeStrength > 0) {
     const best = targets.reduce((a, b) => (cost(b) < cost(a) || (cost(b) === cost(a) && b.i < a.i) ? b : a));
@@ -220,7 +271,10 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     const committed = !!main && (g.tick - board.mainSince < commandRules.commitTicks || gaining);
     if (!main || (!committed && cost(best) + commandRules.switchMargin < cost(main))) main = best;
   } else main = undefined;
-  if (main && main.i !== board.main) { board.mainSince = g.tick; board.mainGain = undefined; }
+  if (main && main.i !== board.main) {
+    board.mainSince = g.tick;
+    board.mainGain = undefined;
+  }
   board.main = main?.i ?? -1;
   const others = targets.filter((f) => f !== main).sort((a, b) => dist(middle, a.s) - dist(middle, b.s) || a.i - b.i);
   // 4 (decided before the rest is spent). A reserve, when there are squads to spare.
@@ -235,14 +289,21 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     // The squad nearest that flag and farthest from the fight.
     // The squad that was the reserve stays the reserve; otherwise the squad
     // nearest that flag, and not one in the middle of an attack.
-    const fresh = (u: (typeof units)[number]) => { const old = board.missions[u.s.id]; return !old || (old.kind !== "assault" && old.kind !== "fix") || g.tick - old.on >= commandRules.stickTicks; };
+    const fresh = (u: (typeof units)[number]) => {
+      const old = board.missions[u.s.id];
+      return !old || (old.kind !== "assault" && old.kind !== "fix") || g.tick - old.on >= commandRules.stickTicks;
+    };
     const was = free().find((u) => board.missions[u.s.id]?.kind === "reserve");
     const pool = free().filter(fresh);
     reserve = was ?? (pool.length ? pool : free()).sort((a, b) => dist(a.at, post.s) - dist(b.at, post.s) || a.s.id - b.s.id)[0];
     give(reserve, "reserve", post.i);
   }
   if (main) {
-    const mass = Math.max(commandRules.minMass, Math.ceil(main.foe * commandRules.odds), Math.ceil((freeStrength - (reserve?.n ?? 0)) * commandRules.massShare));
+    const mass = Math.max(
+      commandRules.minMass,
+      Math.ceil(main.foe * commandRules.odds),
+      Math.ceil((freeStrength - (reserve?.n ?? 0)) * commandRules.massShare),
+    );
     // Squads lately sent against a flag that still stands stay on it: the
     // main effort's as its assault, the others' as the fixing party.
     let stuck = 0;
@@ -272,14 +333,19 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     const far = others.filter((f) => dist(f.s, main!.s) > commandRules.broadFront);
     const broad = attacking && far.length > 0;
     for (const u of free()) {
-      if (!broad) { give(u, "assault", main.i); continue; }
+      if (!broad) {
+        give(u, "assault", main.i);
+        continue;
+      }
       const to = far.reduce((a, b) => (dist(u.at, b.s) < dist(u.at, a.s) || (dist(u.at, b.s) === dist(u.at, a.s) && b.i < a.i) ? b : a));
       give(u, "fix", to.i);
     }
   } else {
     // Nothing to attack: stand on its own flags nearest the enemy.
     const posts = [...ownedFlags].sort((a, b) => b.foe - a.foe || a.i - b.i);
-    free().forEach((u, k) => { if (posts.length) give(u, "hold", posts[k % posts.length].i); });
+    free().forEach((u, k) => {
+      if (posts.length) give(u, "hold", posts[k % posts.length].i);
+    });
   }
   // The massed assault waits short of an enemy-held flag until enough have
   // gathered (src/squads.ts formUp).

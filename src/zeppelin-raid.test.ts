@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cloudBanks, cloudRules, fallRules, raidFighters, raidFlak, raidGunfire, raidRounds, raidRules, sisterFireSites, sisterPoses } from "./zeppelin-raid";
+import {
+  cloudBanks,
+  cloudRules,
+  fallRules,
+  raidFighters,
+  raidFlak,
+  raidGunfire,
+  raidRounds,
+  raidRules,
+  sisterFireSites,
+  sisterPoses,
+} from "./zeppelin-raid";
 import { hullRadius, zeppelinHull, zeppelinMap } from "./zeppelin-map";
 import { airshipModel, hullSkin, longitudinals, lowerSkin, tailSurfaces, upperSkin } from "./zeppelin-geometry";
 import { puffPixels } from "./zeppelin-raid-view";
@@ -8,7 +19,8 @@ const offAxis = (p: { x: number; y: number; z: number }) => Math.hypot(p.y - zep
 
 describe("French scouts round the Zeppelin", () => {
   it("make passes all match, never through the hull, the same for every client", () => {
-    let seen = 0, closest = Infinity;
+    let seen = 0,
+      closest = Infinity;
     for (let t = 0; t < 900; t += 0.25) {
       for (const p of raidFighters(t)) {
         seen++;
@@ -22,7 +34,8 @@ describe("French scouts round the Zeppelin", () => {
     expect(raidFighters(123.4)).toEqual(raidFighters(123.4));
   });
   it("fire tracer at the hull in bursts; no round is drawn inside the skin", () => {
-    let rounds = 0, shots = 0;
+    let rounds = 0,
+      shots = 0;
     for (let t = 0; t < 600; t += 0.1) {
       for (const r of raidRounds(t)) {
         rounds++;
@@ -38,7 +51,8 @@ describe("French scouts round the Zeppelin", () => {
 
 describe("Archie through the match", () => {
   it("starts after the opening barrage, keeps going, and bursts well clear of the hull", () => {
-    const standTo = 360, bursts = raidFlak(0, 30 * 600, standTo);
+    const standTo = 360,
+      bursts = raidFlak(0, 30 * 600, standTo);
     expect(bursts.length).toBeGreaterThan(40);
     expect(Math.min(...bursts.map((b) => b.tick))).toBeGreaterThan(standTo);
     for (const b of bursts) expect(offAxis(b)).toBeGreaterThanOrEqual(raidRules.flakClearance - 0.01);
@@ -56,7 +70,8 @@ describe("the raid's other airships", () => {
       expect(Math.hypot(p.x, p.z)).toBeGreaterThan(150);
     }
     expect(sisterFireSites(before[1])).toEqual([]);
-    const early = sisterPoses(fallRules.hit + 2)[1], sites = sisterFireSites(early);
+    const early = sisterPoses(fallRules.hit + 2)[1],
+      sites = sisterFireSites(early);
     expect(sites.length).toBeGreaterThan(0);
     // Only the stern has caught yet.
     expect(Math.max(...sites.map((s) => s.x))).toBeLessThan(early.x);
@@ -73,16 +88,18 @@ describe("the raid's other airships", () => {
 
 describe("cloud streaming past", () => {
   it("moves aft at the ship's way, wraps round, and never touches the hull", () => {
-    const a = cloudBanks(10), b = cloudBanks(11);
+    const a = cloudBanks(10),
+      b = cloudBanks(11);
     expect(a).toHaveLength(cloudRules.banks);
     let moved = 0;
     for (let i = 0; i < a.length; i++) if (Math.abs(b[i].x - a[i].x - -cloudRules.speed) < 1e-6) moved++;
     expect(moved).toBeGreaterThan(cloudRules.banks - 3);
-    for (let t = 0; t < 600; t += 7) for (const c of cloudBanks(t)) {
-      expect(Math.abs(c.x)).toBeLessThanOrEqual(cloudRules.loop / 2);
-      const level = Math.abs(c.y - zeppelinHull.axis) < c.size * 0.6 + zeppelinHull.radius;
-      if (level) expect(Math.abs(c.z) - c.size).toBeGreaterThan(cloudRules.inner - 1);
-    }
+    for (let t = 0; t < 600; t += 7)
+      for (const c of cloudBanks(t)) {
+        expect(Math.abs(c.x)).toBeLessThanOrEqual(cloudRules.loop / 2);
+        const level = Math.abs(c.y - zeppelinHull.axis) < c.size * 0.6 + zeppelinHull.radius;
+        if (level) expect(Math.abs(c.z) - c.size).toBeGreaterThan(cloudRules.inner - 1);
+      }
     const puff = puffPixels(16);
     expect(puff[(8 * 16 + 8) * 4 + 3]).toBeGreaterThan(200);
     expect(puff[3]).toBe(0);
@@ -92,7 +109,9 @@ describe("cloud streaming past", () => {
 describe("the 1917 airship's shapes", () => {
   const layout = zeppelinMap.zeppelin!;
   it("paints the skin in two parts that together are the whole skin", () => {
-    const whole = hullSkin(layout).indices.length, top = upperSkin(layout).indices.length, under = lowerSkin(layout).indices.length;
+    const whole = hullSkin(layout).indices.length,
+      top = upperSkin(layout).indices.length,
+      under = lowerSkin(layout).indices.length;
     expect(top + under).toBe(whole);
     expect(under).toBeGreaterThan(top);
   });

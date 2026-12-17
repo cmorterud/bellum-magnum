@@ -8,7 +8,8 @@ const marginMs = 5;
 export const maxPlayoutDelayMs = 250;
 // The playout clock slows down or catches up by at most these fractions to
 // follow the target, so motion never visibly jumps while the delay adapts.
-const maxSlow = .1, maxCatchUp = .25;
+const maxSlow = 0.1,
+  maxCatchUp = 0.25;
 const snapTicks = 12;
 // How far the clock may run on past the newest snapshot when the next is
 // late: 66 ms, a gap at the old 15 snapshots a second. Soldiers are carried on along their last motion
@@ -44,8 +45,8 @@ export class Playout {
     this.offsets.push(now - tick * tickMs);
     if (this.offsets.length > window) this.offsets.shift();
     const base = Math.min(...this.offsets);
-    const late = this.offsets.map(offset => offset - base).sort((a, b) => a - b);
-    this.jitterMs = late[Math.min(late.length - 1, Math.floor(late.length * .9))];
+    const late = this.offsets.map((offset) => offset - base).sort((a, b) => a - b);
+    this.jitterMs = late[Math.min(late.length - 1, Math.floor(late.length * 0.9))];
     this.delayMs = Math.min(maxPlayoutDelayMs, snapshotMs + this.jitterMs + marginMs);
   }
 
@@ -57,7 +58,7 @@ export class Playout {
       this.clock = target;
     } else {
       const elapsed = Math.max(0, now - this.at) / tickMs;
-      const slew = Math.max(-maxSlow, Math.min(maxCatchUp, (target - this.clock) * .05));
+      const slew = Math.max(-maxSlow, Math.min(maxCatchUp, (target - this.clock) * 0.05));
       this.clock += elapsed * (1 + slew);
     }
     this.at = now;

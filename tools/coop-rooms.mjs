@@ -40,13 +40,24 @@ const api = async (url, init) => {
 // API's logs.workersLogs leaves `message` empty for them). Six-hour windows,
 // up to 2,000 events each.
 async function logRows() {
-  const rows = [], end = Date.now(), step = 6 * 3600e3;
-  const list = v => Array.isArray(v) ? v.map(Number).filter(Number.isFinite) : [];
+  const rows = [],
+    end = Date.now(),
+    step = 6 * 3600e3;
+  const list = (v) => (Array.isArray(v) ? v.map(Number).filter(Number.isFinite) : []);
   for (let from = end - hours * 3600e3; from < end; from += step) {
     const result = await api(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/observability/telemetry/query`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ queryId: "coop-rooms", view: "events", limit: 2000, timeframe: { from, to: Math.min(end, from + step) },
-        parameters: { datasets: ["cloudflare-workers"], filters: [{ key: "$metadata.service", operation: "eq", type: "string", value: "sector-control-coop" }] } }),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        queryId: "coop-rooms",
+        view: "events",
+        limit: 2000,
+        timeframe: { from, to: Math.min(end, from + step) },
+        parameters: {
+          datasets: ["cloudflare-workers"],
+          filters: [{ key: "$metadata.service", operation: "eq", type: "string", value: "sector-control-coop" }],
+        },
+      }),
     });
     if (!result.ok) throw new Error(`Workers Observability ${result.status}: ${result.text.slice(0, 600)}`);
     const events = JSON.parse(result.text).result?.events?.events ?? [];
@@ -54,14 +65,27 @@ async function logRows() {
     for (const event of events) {
       const line = event.source;
       if (!line?.coopRoom) continue;
-      const c = line.coopRoom, m = line.lastMinute ?? line.roundEnded;
-      rows.push({ timestamp: new Date(event.timestamp).toISOString().replace("T", " ").slice(0, 19), room: String(event.$workers?.durableObjectId ?? "?").slice(0, 16),
-        kind: line.roundEnded ? "roundEnded" : "minute", map: c.map ?? "", squad: "", tick: c.tick, teamSize: c.teamSize, players: c.playersConnected,
-        pingMax: Math.max(0, ...list(c.pings)), tps: m?.ticksPerSecond?.mean ?? 0, tpsMin: m?.ticksPerSecond?.min ?? 0,
-        kbOut: m?.kbOutPerSecondPerPlayer ?? 0, bufferedMax: Math.max(0, ...list(m?.bufferedMaxBytes)), line: JSON.stringify(line) });
+      const c = line.coopRoom,
+        m = line.lastMinute ?? line.roundEnded;
+      rows.push({
+        timestamp: new Date(event.timestamp).toISOString().replace("T", " ").slice(0, 19),
+        room: String(event.$workers?.durableObjectId ?? "?").slice(0, 16),
+        kind: line.roundEnded ? "roundEnded" : "minute",
+        map: c.map ?? "",
+        squad: "",
+        tick: c.tick,
+        teamSize: c.teamSize,
+        players: c.playersConnected,
+        pingMax: Math.max(0, ...list(c.pings)),
+        tps: m?.ticksPerSecond?.mean ?? 0,
+        tpsMin: m?.ticksPerSecond?.min ?? 0,
+        kbOut: m?.kbOutPerSecondPerPlayer ?? 0,
+        bufferedMax: Math.max(0, ...list(m?.bufferedMaxBytes)),
+        line: JSON.stringify(line),
+      });
     }
   }
-  return rows.filter(r => !room || r.room.startsWith(room)).sort((x, y) => x.timestamp.localeCompare(y.timestamp));
+  return rows.filter((r) => !room || r.room.startsWith(room)).sort((x, y) => x.timestamp.localeCompare(y.timestamp));
 }
 
 const where = [`timestamp > NOW() - INTERVAL '${hours}' HOUR`];
@@ -86,21 +110,35 @@ for (const row of rows) {
   list.push(row);
   rooms.set(row.room, list);
 }
-const n = v => Number(v) || 0;
-const kb = bytes => `${Math.round(n(bytes) / 1024)}`;
-const lines = [`# Co-op rooms, last ${hours} h${room ? ` matching ${room}` : ""}${fromLogs ? " (Workers Logs)" : ""}`, "",
-  `${rooms.size} room(s), ${rows.length} stats line(s). Flags: **slow** = under 29 ticks/s at some second, **backed up** = a player's send buffer over 64 KB.`, ""];
+const n = (v) => Number(v) || 0;
+const kb = (bytes) => `${Math.round(n(bytes) / 1024)}`;
+const lines = [
+  `# Co-op rooms, last ${hours} h${room ? ` matching ${room}` : ""}${fromLogs ? " (Workers Logs)" : ""}`,
+  "",
+  `${rooms.size} room(s), ${rows.length} stats line(s). Flags: **slow** = under 29 ticks/s at some second, **backed up** = a player's send buffer over 64 KB.`,
+  "",
+];
 for (const [id, list] of [...rooms].sort((a, b) => String(b[1].at(-1).timestamp).localeCompare(String(a[1].at(-1).timestamp)))) {
-  const first = list[0], last = list.at(-1), name = list.find(r => r.squad)?.squad;
-  const slow = list.filter(r => r.kind === "minute" && n(r.tpsMin) < 29).length;
-  const backed = list.filter(r => n(r.bufferedMax) > 64 * 1024).length;
-  lines.push(`## ${id}${name ? ` (${name})` : ""} · ${last.map || "lobby"} ${n(last.teamSize)} a side`, "",
-    `${first.timestamp} to ${last.timestamp} UTC · ${list.length} line(s) · slow minutes ${slow} · backed-up minutes ${backed}`, "",
+  const first = list[0],
+    last = list.at(-1),
+    name = list.find((r) => r.squad)?.squad;
+  const slow = list.filter((r) => r.kind === "minute" && n(r.tpsMin) < 29).length;
+  const backed = list.filter((r) => n(r.bufferedMax) > 64 * 1024).length;
+  lines.push(
+    `## ${id}${name ? ` (${name})` : ""} · ${last.map || "lobby"} ${n(last.teamSize)} a side`,
+    "",
+    `${first.timestamp} to ${last.timestamp} UTC · ${list.length} line(s) · slow minutes ${slow} · backed-up minutes ${backed}`,
+    "",
     "| UTC | Kind | Tick | Players | Ping max ms | Ticks/s mean (min) | KB/s out per player | Send buffer max KB | |",
-    "|---|---|---|---|---|---|---|---|---|");
+    "|---|---|---|---|---|---|---|---|---|",
+  );
   for (const r of list) {
-    const flags = [n(r.tpsMin) < 29 && r.kind === "minute" ? "slow" : "", n(r.bufferedMax) > 64 * 1024 ? "backed up" : ""].filter(Boolean).join(", ");
-    lines.push(`| ${String(r.timestamp).slice(11, 19)} | ${r.kind} | ${n(r.tick)} | ${n(r.players)} | ${n(r.pingMax)} | ${n(r.tps).toFixed(1)} (${n(r.tpsMin).toFixed(1)}) | ${n(r.kbOut).toFixed(0)} | ${kb(r.bufferedMax)} | ${flags} |`);
+    const flags = [n(r.tpsMin) < 29 && r.kind === "minute" ? "slow" : "", n(r.bufferedMax) > 64 * 1024 ? "backed up" : ""]
+      .filter(Boolean)
+      .join(", ");
+    lines.push(
+      `| ${String(r.timestamp).slice(11, 19)} | ${r.kind} | ${n(r.tick)} | ${n(r.players)} | ${n(r.pingMax)} | ${n(r.tps).toFixed(1)} (${n(r.tpsMin).toFixed(1)}) | ${n(r.kbOut).toFixed(0)} | ${kb(r.bufferedMax)} | ${flags} |`,
+    );
   }
   lines.push("");
 }
@@ -109,9 +147,20 @@ console.log(report);
 if (out) {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "summary.md"), report);
-  writeFileSync(join(out, "lines.json"), JSON.stringify(rows.map(r => {
-    let parsed = r.line;
-    try { parsed = JSON.parse(r.line); } catch { /* cut at 15 KB: keep the text */ }
-    return { at: r.timestamp, room: r.room, squad: r.squad || undefined, kind: r.kind, line: parsed };
-  }), null, 1));
+  writeFileSync(
+    join(out, "lines.json"),
+    JSON.stringify(
+      rows.map((r) => {
+        let parsed = r.line;
+        try {
+          parsed = JSON.parse(r.line);
+        } catch {
+          /* cut at 15 KB: keep the text */
+        }
+        return { at: r.timestamp, room: r.room, squad: r.squad || undefined, kind: r.kind, line: parsed };
+      }),
+      null,
+      1,
+    ),
+  );
 }

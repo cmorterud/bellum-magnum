@@ -7,7 +7,17 @@ import { flagColor, flagRingColor } from "./flag";
 import { groundHeight } from "./map";
 import { firstPersonView } from "./player-view";
 import { ctfRules, type CtfFlag } from "./ctf";
-import { bodyClothYaw, bodyGrip, carriedFlagScale, carriedStaffThickness, homeFlagScale, staffRotation, viewClothYaw, viewGrip, type StaffGrip } from "./flag-carry";
+import {
+  bodyClothYaw,
+  bodyGrip,
+  carriedFlagScale,
+  carriedStaffThickness,
+  homeFlagScale,
+  staffRotation,
+  viewClothYaw,
+  viewGrip,
+  type StaffGrip,
+} from "./flag-carry";
 import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
 import { hue } from "./team-colors";
@@ -16,9 +26,15 @@ import type { Renderer } from "./rendering";
 // Staff and stand sizes, in metres, before the flag is scaled up
 // (carriedFlagScale): carried, its staff rises well over a metre above the
 // carrier's head, so a raider is picked out above a trench parapet.
-const staff = 1.75, standTop = 1.05, segments = 28;
+const staff = 1.75,
+  standTop = 1.05,
+  segments = 28;
 
-interface FlagModel { banner: pc.Entity; ring: pc.Entity[]; state: string }
+interface FlagModel {
+  banner: pc.Entity;
+  ring: pc.Entity[];
+  state: string;
+}
 const staffThickness = 0.05;
 
 export class CtfMarkers {
@@ -32,7 +48,8 @@ export class CtfMarkers {
     this.models.clear();
     const ctf = g.ctf;
     if (!ctf) return;
-    const r = this.renderer, map = g.map;
+    const r = this.renderer,
+      map = g.map;
     this.root = new pc.Entity("capture the flag");
     r.app.root.addChild(this.root);
     for (const f of ctf.flags) {
@@ -47,7 +64,8 @@ export class CtfMarkers {
       this.models.set(f.id, { banner: this.banner(hue(g, f.team), g), ring, state: "" });
     }
     for (const team of ["blue", "red"] as const) {
-      const drop = ctf.drops[team], post = new pc.Entity(`flag drop ${team}`);
+      const drop = ctf.drops[team],
+        post = new pc.Entity(`flag drop ${team}`);
       this.root.addChild(post);
       post.setPosition(drop.x, drop.y, drop.z);
       // A signboard on a tall post: plain to a carrier looking for home.
@@ -63,7 +81,9 @@ export class CtfMarkers {
   private ring(parent: pc.Entity, at: { x: number; y: number; z: number }, radius: number, color: string, g: Game) {
     const parts: pc.Entity[] = [];
     for (let i = 0; i < segments; i++) {
-      const a = (i / segments) * Math.PI * 2, x = Math.sin(a) * radius, z = Math.cos(a) * radius;
+      const a = (i / segments) * Math.PI * 2,
+        x = Math.sin(a) * radius,
+        z = Math.cos(a) * radius;
       const ground = groundHeight(at.x + x, at.z + z, g.map);
       // Where the ring meets a trench wall it stops rather than climbing it.
       if (Math.abs(ground - at.y) > 0.5) continue;
@@ -76,7 +96,8 @@ export class CtfMarkers {
 
   // The flag on its staff; the staff's foot is the entity's origin.
   private banner(team: Team, g: Game) {
-    const r = this.renderer, banner = new pc.Entity("ctf flag");
+    const r = this.renderer,
+      banner = new pc.Entity("ctf flag");
     this.root!.addChild(banner);
     r.cube("ctf flag staff", 0, staff / 2, 0, staffThickness, staff, staffThickness, "#a39a82", false, banner);
     // It ripples in the map's wind (src/wind.ts) but keeps its set: a carried
@@ -108,7 +129,10 @@ export class CtfMarkers {
   }
 
   private place(g: Game, f: CtfFlag, banner: pc.Entity, overview: boolean) {
-    if (f.state === "restocking") { banner.enabled = false; return; }
+    if (f.state === "restocking") {
+      banner.enabled = false;
+      return;
+    }
     // Big everywhere: a standard on its stand (its top about 4.5 m up), and
     // on the ground the size a carrier holds it.
     this.scale(banner, f.state === "home" ? homeFlagScale : carriedFlagScale, staffThickness * carriedStaffThickness);
@@ -130,7 +154,8 @@ export class CtfMarkers {
     // Held in both hands in front of the carrier (src/flag-carry.ts). Your
     // own is drawn from the first-person view's frame instead (placeView).
     const p = g.players[f.carrier!];
-    const frame = p.hp > 0 && !(p.id === g.localPlayerId && firstPersonView(p) && !overview) ? this.renderer.flagStaffFrame(p.id) : undefined;
+    const frame =
+      p.hp > 0 && !(p.id === g.localPlayerId && firstPersonView(p) && !overview) ? this.renderer.flagStaffFrame(p.id) : undefined;
     banner.enabled = !!frame;
     if (frame) this.hold(banner, frame, bodyGrip, bodyClothYaw);
   }

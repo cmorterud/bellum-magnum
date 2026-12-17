@@ -38,8 +38,7 @@ it("cycles a five-round service rifle between individual clicks, preserves trave
   const loading: string[] = [];
   for (let i = 0; i < 47; i++) {
     g.step({ ...idle(), fire: i % 2 === 0 });
-    for (const e of g.events)
-      if (e.type === "weaponAction") loading.push(e.action);
+    for (const e of g.events) if (e.type === "weaponAction") loading.push(e.action);
   }
   expect(loading).toEqual(["boltOpen", "clip", "boltClose"]);
   expect(p.ammo).toBe(0);
@@ -55,14 +54,7 @@ it("cycles a five-round service rifle between individual clicks, preserves trave
 
 it("retains a traveling service round's damage after the shooter changes weapon or dies", () => {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(
-    { ray: () => 1, move: (p) => p },
-    true,
-    3000,
-    12345,
-    undefined,
-    { map, teamSize: 1, assaults: false },
-  );
+  const g = new Game({ ray: () => 1, move: (p) => p }, true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false });
   g.artillery.enabled = false;
   g.botSettings.engagementRange = 0;
   const [p, target] = g.players;
@@ -95,36 +87,22 @@ it("retains a traveling service round's damage after the shooter changes weapon 
 
 it("keeps riflemen the majority and trench humans on bolt-action service rifles", () => {
   for (const size of [5, 25, 50]) {
-    const roles = Array.from({ length: size }, (_, i) =>
-      rosterWeapon(i, size, false),
-    );
-    expect(roles.filter((r) => r === "machineGun")).toHaveLength(
-      Math.floor(size / 12),
-    );
-    expect(roles.filter((r) => r === "rifle").length).toBeGreaterThan(
-      size * 0.9,
-    );
-    for (let i = 0; i < size; i++)
-      expect(rosterWeapon(i, size, true)).toBe("rifle");
+    const roles = Array.from({ length: size }, (_, i) => rosterWeapon(i, size, false));
+    expect(roles.filter((r) => r === "machineGun")).toHaveLength(Math.floor(size / 12));
+    expect(roles.filter((r) => r === "rifle").length).toBeGreaterThan(size * 0.9);
+    for (let i = 0; i < size; i++) expect(rosterWeapon(i, size, true)).toBe("rifle");
   }
-  const g = new Game(
-    new TestCollision(trenchMap),
-    true,
-    1000,
-    12345,
-    undefined,
-    { map: trenchMap },
-  );
+  const g = new Game(new TestCollision(trenchMap), true, 1000, 12345, undefined, { map: trenchMap });
   for (const team of ["blue", "red"]) {
-    const gunners = g.players.filter(
-      (p) => p.team === team && p.weapon === "machineGun",
-    );
+    const gunners = g.players.filter((p) => p.team === team && p.weapon === "machineGun");
     expect(gunners).toHaveLength(4);
     // Each gunner starts with his own gun's magazine and spares (src/weapon-stats.ts).
-    expect(gunners.every((p) => {
-      const stats = weaponStats.find((w) => w.name === p.weaponId)!;
-      return p.ammo === stats.magazine && p.reserve === stats.reserve;
-    })).toBe(true);
+    expect(
+      gunners.every((p) => {
+        const stats = weaponStats.find((w) => w.name === p.weaponId)!;
+        return p.ammo === stats.magazine && p.reserve === stats.reserve;
+      }),
+    ).toBe(true);
   }
   expect(g.players[0].weapon).toBe("serviceRifle");
 });
@@ -143,8 +121,7 @@ it("emits rapid four-to-six-round bursts separated by long pauses, with suppress
   expect(gaps.filter((n) => n === 3).length).toBeGreaterThan(12);
   expect(gaps.some((n) => n >= 45 && n <= 90)).toBe(true);
   const bursts: number[] = [1];
-  for (const gap of gaps)
-    gap === 3 ? bursts[bursts.length - 1]++ : bursts.push(1);
+  for (const gap of gaps) gap === 3 ? bursts[bursts.length - 1]++ : bursts.push(1);
   expect(bursts.slice(0, -1).every((n) => n >= 4 && n <= 6)).toBe(true);
   p.awareness.nextTrigger = 0;
   p.awareness.stringShots = 0;
@@ -187,14 +164,11 @@ it("uses the gunner's actual magazine, reload time, rate, events and respawn inv
 
 it("requires awareness and stops gunner bursts immediately when sight is lost", () => {
   let visible = true;
-  const g = new Game(
-    { ray: () => (visible ? 1 : 0), move: (p) => ({ x: p.x, z: p.z }) },
-    true,
-    5000,
-    12345,
-    undefined,
-    { map: { ...industrialMap, boxes: [] }, teamSize: 1, assaults: false },
-  );
+  const g = new Game({ ray: () => (visible ? 1 : 0), move: (p) => ({ x: p.x, z: p.z }) }, true, 5000, 12345, undefined, {
+    map: { ...industrialMap, boxes: [] },
+    teamSize: 1,
+    assaults: false,
+  });
   const [target, p] = g.players;
   Object.assign(target, {
     x: 0,
@@ -220,8 +194,7 @@ it("requires awareness and stops gunner bursts immediately when sight is lost", 
   for (let i = 0; i < 180; i++) {
     g.step(idle());
     if (p.target >= 0 && acquired < 0) acquired = g.tick;
-    if (g.events.some((e) => e.type === "fire" && e.actor === p.id))
-      shots.push(g.tick);
+    if (g.events.some((e) => e.type === "fire" && e.actor === p.id)) shots.push(g.tick);
   }
   expect(shots[0] - acquired).toBeGreaterThanOrEqual(27);
   expect(shots.some((s, i) => i > 0 && s - shots[i - 1] === 3)).toBe(true);
@@ -229,9 +202,7 @@ it("requires awareness and stops gunner bursts immediately when sight is lost", 
   visible = false;
   for (let i = 0; i < 30; i++) {
     g.step(idle());
-    expect(g.events.some((e) => e.type === "fire" && e.actor === p.id)).toBe(
-      false,
-    );
+    expect(g.events.some((e) => e.type === "fire" && e.actor === p.id)).toBe(false);
   }
 });
 
@@ -242,10 +213,7 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
     ["machineGun", 288],
     ["pistol", 288],
   ] as const) {
-    const g = new Game(
-        new TestCollision({ ...industrialMap, boxes: [] }),
-        false,
-      ),
+    const g = new Game(new TestCollision({ ...industrialMap, boxes: [] }), false),
       p = g.players[0];
     p.weapon = weapon;
     g.respawn(p);
@@ -255,9 +223,7 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
     expect(Math.hypot(shot.vx, shot.vy, shot.vz)).toBeCloseTo(speed);
     p.weapon = weapon === "machineGun" ? "serviceRifle" : "machineGun";
     for (let i = 0; i < 3; i++) g.step(idle());
-    expect(
-      Math.hypot(shot.x - start.x, shot.y - start.y, shot.z - start.z),
-    ).toBeCloseTo(Math.min(speed / 10, start.remaining));
+    expect(Math.hypot(shot.x - start.x, shot.y - start.y, shot.z - start.z)).toBeCloseTo(Math.min(speed / 10, start.remaining));
   }
 });
 
@@ -275,9 +241,7 @@ it("aligns the faster bolt and clip sound events with the shortened mechanical c
   expect(p.nextShot - shotAt).toBe(18);
   for (let i = 0; i < 17; i++) {
     g.step(idle());
-    for (const e of g.events)
-      if (e.type === "weaponAction")
-        cycle.push({ tick: e.tick - shotAt, action: e.action });
+    for (const e of g.events) if (e.type === "weaponAction") cycle.push({ tick: e.tick - shotAt, action: e.action });
   }
   expect(cycle).toEqual([
     { tick: 5, action: "boltOpen" },
@@ -290,9 +254,7 @@ it("aligns the faster bolt and clip sound events with the shortened mechanical c
     loading: { tick: number; action: string }[] = [];
   for (let i = 0; i < 48; i++) {
     g.step(idle());
-    for (const e of g.events)
-      if (e.type === "weaponAction")
-        loading.push({ tick: e.tick - reloadAt, action: e.action });
+    for (const e of g.events) if (e.type === "weaponAction") loading.push({ tick: e.tick - reloadAt, action: e.action });
   }
   expect(loading).toEqual([
     { tick: 3, action: "boltOpen" },

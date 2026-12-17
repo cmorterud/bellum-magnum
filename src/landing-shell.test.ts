@@ -9,7 +9,9 @@ describe("landing shell", () => {
   it("names every battlefield as the battlefields list does", () => {
     expect(shellBattlefieldNames).toEqual(Object.fromEntries(battlefields.map((map) => [map.id, map.name])));
     // Naming them read no more than each map's head.
-    expect(battlefields.filter((map) => map.id !== "fort-vaux" && map.id !== "zeppelin" && map.id !== "training").every(mapPending)).toBe(true);
+    expect(battlefields.filter((map) => map.id !== "fort-vaux" && map.id !== "zeppelin" && map.id !== "training").every(mapPending)).toBe(
+      true,
+    );
   });
   it("opens the battlefield main.ts will", () => {
     const at = (query: string, last: string | null = null) => shellMapId(new URLSearchParams(query), last);

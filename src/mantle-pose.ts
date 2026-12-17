@@ -38,55 +38,70 @@ const window = (t: number, a: number, b: number, c: number, d: number) => smooth
 
 // `side` (+1/-1) is which way a vaulting soldier swings his legs.
 export function mantlePose(kind: MantleKind, t: number, side = 1): MantlePose {
-  const weight = window(t, 0, .1, .9, 1);
+  const weight = window(t, 0, 0.1, 0.9, 1);
   if (kind === "vault") {
-    const plant = window(t, .12, .22, .62, .74);
-    const cross = window(t, .26, .46, .66, .84);
+    const plant = window(t, 0.12, 0.22, 0.62, 0.74);
+    const cross = window(t, 0.26, 0.46, 0.66, 0.84);
     const tuck = cross;
     return {
-      drop: .16 * cross, ahead: -.06 * cross,
-      pitch: -12 * plant - 26 * cross, roll: side * 34 * cross, yaw: side * 18 * cross,
+      drop: 0.16 * cross,
+      ahead: -0.06 * cross,
+      pitch: -12 * plant - 26 * cross,
+      roll: side * 34 * cross,
+      yaw: side * 18 * cross,
       upper: 8 * cross,
       legs: [
         { hip: 20 * plant + 85 * tuck, knee: -30 * plant - 105 * tuck, ankle: 20 * tuck },
         { hip: 20 * plant + 70 * tuck, knee: -30 * plant - 95 * tuck, ankle: 20 * tuck },
       ],
-      right: plant, left: plant, weight,
+      right: plant,
+      left: plant,
+      weight,
     };
   }
   if (kind === "down") {
     // Crouch at the lip with both hands on it, lower away, then land on bent knees.
-    const crouch = window(t, 0, .18, .3, .46);
-    const hold = window(t, .06, .16, .36, .46);
-    const land = window(t, .44, .54, .7, .95);
+    const crouch = window(t, 0, 0.18, 0.3, 0.46);
+    const hold = window(t, 0.06, 0.16, 0.36, 0.46);
+    const land = window(t, 0.44, 0.54, 0.7, 0.95);
     return {
-      drop: .22 * crouch + .3 * land, ahead: 0,
-      pitch: -24 * crouch - 18 * land, roll: 0, yaw: 0,
+      drop: 0.22 * crouch + 0.3 * land,
+      ahead: 0,
+      pitch: -24 * crouch - 18 * land,
+      roll: 0,
+      yaw: 0,
       upper: 6 * crouch,
       legs: [
         { hip: 70 * crouch + 60 * land, knee: -110 * crouch - 95 * land, ankle: 40 * crouch + 35 * land },
         { hip: 55 * crouch + 50 * land, knee: -95 * crouch - 85 * land, ankle: 40 * crouch + 35 * land },
       ],
-      right: hold, left: hold, weight,
+      right: hold,
+      left: hold,
+      weight,
     };
   }
   // Up: plant both hands, jump and pull the chest over, bring the right knee
   // up onto the top, roll forward over it and stand.
-  const plant = window(t, .12, .24, .56, .7);
-  const pull = window(t, .2, .4, .56, .76);
+  const plant = window(t, 0.12, 0.24, 0.56, 0.7);
+  const pull = window(t, 0.2, 0.4, 0.56, 0.76);
   // The legs stay tucked exactly as long as the sim lifts the feet (mantleFootLift).
-  const knee = window(t, .44, .6, .82, 1);
-  const trail = window(t, .34, .56, .82, 1);
+  const knee = window(t, 0.44, 0.6, 0.82, 1);
+  const trail = window(t, 0.34, 0.56, 0.82, 1);
   return {
-    drop: .06 * pull + .06 * knee, ahead: -.12 * pull - .06 * knee,
-    pitch: -14 * plant - 34 * pull - 12 * knee, roll: -4 * knee, yaw: 0,
+    drop: 0.06 * pull + 0.06 * knee,
+    ahead: -0.12 * pull - 0.06 * knee,
+    pitch: -14 * plant - 34 * pull - 12 * knee,
+    roll: -4 * knee,
+    yaw: 0,
     upper: 14 * pull,
     legs: [
       // The left trails, tucked to clear the edge as it comes over behind.
       { hip: 15 * plant + 80 * trail, knee: -20 * plant - 120 * trail, ankle: 25 * trail },
       { hip: 15 * plant + 105 * knee, knee: -20 * plant - 130 * knee, ankle: 30 * knee },
     ],
-    right: plant, left: plant, weight,
+    right: plant,
+    left: plant,
+    weight,
   };
 }
 

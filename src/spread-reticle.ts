@@ -14,15 +14,28 @@ export const ringMinRadius = 9;
 // Screen radius of a cone with this half-angle, for a camera whose vertical
 // field of view is fovDegrees and a view this many pixels tall.
 export function coneRadius(halfAngle: number, fovDegrees: number, viewHeight: number) {
-  return Math.tan(halfAngle) / Math.tan(fovDegrees * Math.PI / 360) * viewHeight / 2;
+  return ((Math.tan(halfAngle) / Math.tan((fovDegrees * Math.PI) / 360)) * viewHeight) / 2;
 }
 
 // The ring's radius in pixels, or 0 when it should not show. A light machine
 // gun keeps its ring with the sights up, since it still wanders until it is
 // braced (src/lmg-handling.ts); `brace` says whether it is.
-export function spreadRingRadius(p: Soldier, tick: number, fovDegrees: number, viewHeight: number, playerControlled = p.id === 0, brace?: Brace) {
+export function spreadRingRadius(
+  p: Soldier,
+  tick: number,
+  fovDegrees: number,
+  viewHeight: number,
+  playerControlled = p.id === 0,
+  brace?: Brace,
+) {
   const lmg = p.weapon === "machineGun";
-  if (!firstPersonView(p, playerControlled) || (!lmg && sighted(p, tick, playerControlled)) || maskBlocksAim(p) || maskProgress(p, tick) > 0) return 0;
+  if (
+    !firstPersonView(p, playerControlled) ||
+    (!lmg && sighted(p, tick, playerControlled)) ||
+    maskBlocksAim(p) ||
+    maskProgress(p, tick) > 0
+  )
+    return 0;
   const radius = coneRadius(hipSpread(p, tick, brace), fovDegrees, viewHeight);
   return radius >= ringMinRadius ? radius : 0;
 }

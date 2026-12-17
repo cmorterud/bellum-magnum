@@ -9,15 +9,17 @@ import { groundField, villageRoad } from "./ground-surface";
 import { treeHasCrown } from "./vegetation";
 import { inFortRect } from "./fort-vaux-map";
 import { fortAcoustics } from "./fort-acoustics";
-import { batteryPath, ballisticPath, closestApproach, mortarSound, overheadPass, shellVoices, type PathPoint, type ShellSound } from "./shell-sound";
-import { dist, hillHeight,
-  baseGroundHeight,
-  groundHeight,
-  inWire,
-  playArea,
-  supportHeight,
-  type MapDefinition,
-} from "./map";
+import {
+  batteryPath,
+  ballisticPath,
+  closestApproach,
+  mortarSound,
+  overheadPass,
+  shellVoices,
+  type PathPoint,
+  type ShellSound,
+} from "./shell-sound";
+import { dist, hillHeight, baseGroundHeight, groundHeight, inWire, playArea, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 import { artilleryRules, shellDrop } from "./artillery";
@@ -138,22 +140,16 @@ export function duckboards(map: MapDefinition): Vec[] {
     .flatMap((line) =>
       line.sections.flatMap((s) => {
         const points: Vec[] = [];
-        for (let z = s.z - s.length / 2 + 1; z < s.z + s.length / 2; z += 2)
-          points.push({ x: s.x, z });
+        for (let z = s.z - s.length / 2 + 1; z < s.z + s.length / 2; z += 2) points.push({ x: s.x, z });
         return points;
       }),
     )
     .filter((p) =>
-      boardOffsets.every(
-        ([dx, dz]) =>
-          Math.abs(baseGroundHeight(p.x + dx, p.z + dz, map) - hillHeight(p.x + dx, p.z + dz, map)) < 0.06,
-      ),
+      boardOffsets.every(([dx, dz]) => Math.abs(baseGroundHeight(p.x + dx, p.z + dz, map) - hillHeight(p.x + dx, p.z + dz, map)) < 0.06),
     );
 }
 export function intactBoard(p: Vec, map: MapDefinition) {
-  return boardOffsets.every(
-    ([dx, dz]) => Math.abs(groundHeight(p.x + dx, p.z + dz, map) - hillHeight(p.x + dx, p.z + dz, map)) < 0.06,
-  );
+  return boardOffsets.every(([dx, dz]) => Math.abs(groundHeight(p.x + dx, p.z + dz, map) - hillHeight(p.x + dx, p.z + dz, map)) < 0.06);
 }
 export function footSurface(
   p: Vec,
@@ -165,26 +161,22 @@ export function footSurface(
 ): "wood" | "mud" | "concrete" | "leaves" | "splash" | "sludge" {
   if (map.fort) {
     if ((p.y ?? 0) < map.fort.waterHeight && inFortRect(p, map.fort.water)) return "splash";
-    if (map.fort.rooms.some(room => room.id === "barracks" && inFortRect(p, room))) return "wood";
+    if (map.fort.rooms.some((room) => room.id === "barracks" && inFortRect(p, room))) return "wood";
   }
   // An airship's keel, catwalks and decks are all planked.
   if (map.sky) return "wood";
   if (!map.terrain) return "concrete";
-  if(map.buildings && p.y !== undefined) {
-    const floor=map.boxes.find(b=>b.walkable && Math.abs((b.baseY??0)+b.h-p.y!)<.12 && Math.abs(p.x-b.x)<=b.w/2 && Math.abs(p.z-b.z)<=b.d/2);
-    if(floor)return floor.kind==="wood"?"wood":"concrete";
+  if (map.buildings && p.y !== undefined) {
+    const floor = map.boxes.find(
+      (b) => b.walkable && Math.abs((b.baseY ?? 0) + b.h - p.y!) < 0.12 && Math.abs(p.x - b.x) <= b.w / 2 && Math.abs(p.z - b.z) <= b.d / 2,
+    );
+    if (floor) return floor.kind === "wood" ? "wood" : "concrete";
   }
-  if (
-    villageRoad(map, p.x, p.z) > 0.7 &&
-    groundHeight(p.x, p.z, map) > baseGroundHeight(p.x, p.z, map) - 0.15
-  )
-    return "concrete";
-  const board = boards.find(
-    (b) => Math.abs(p.x - b.x) <= 0.65 && Math.abs(p.z - b.z) <= 0.9,
-  );
+  if (villageRoad(map, p.x, p.z) > 0.7 && groundHeight(p.x, p.z, map) > baseGroundHeight(p.x, p.z, map) - 0.15) return "concrete";
+  const board = boards.find((b) => Math.abs(p.x - b.x) <= 0.65 && Math.abs(p.z - b.z) <= 0.9);
   if (board && intactBoard(board, map)) return "wood";
   const y = groundHeight(p.x, p.z, map);
-  if (map.woodland && y > 1.5 && y >= baseGroundHeight(p.x, p.z, map) - .15 && groundField(map,p.x,p.z).litter > .35) return "leaves";
+  if (map.woodland && y > 1.5 && y >= baseGroundHeight(p.x, p.z, map) - 0.15 && groundField(map, p.x, p.z).litter > 0.35) return "leaves";
   if (flood !== undefined) return waterDepth(p, map, flood) > 0.03 ? "splash" : "sludge";
   return inCraterPond(p, map) ? "splash" : "mud";
 }
@@ -267,8 +259,7 @@ export class BattlefieldFeedback {
     this.heard.clear();
     this.voiced.clear();
     this.incomingByShell = {};
-    for (const key of Object.keys(this.stats) as (keyof typeof this.stats)[])
-      this.stats[key] = 0;
+    for (const key of Object.keys(this.stats) as (keyof typeof this.stats)[]) this.stats[key] = 0;
     this.recent = [];
   }
   private cue(
@@ -280,13 +271,17 @@ export class BattlefieldFeedback {
     occlusion = true,
     seed = g.tick,
     line?: CoopVoiceLine,
-    weapon?: Partial<Pick<SoundCue, "weaponId" | "action" | "delay" | "shell" | "path" | "arrived" | "surface" | "blast" | "subsonic" | "soft" | "heavy" | "actor">>,
+    weapon?: Partial<
+      Pick<
+        SoundCue,
+        "weaponId" | "action" | "delay" | "shell" | "path" | "arrived" | "surface" | "blast" | "subsonic" | "soft" | "heavy" | "actor"
+      >
+    >,
   ) {
     const p = g.localPlayer;
     const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
     const distance = Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z);
-    const occluded =
-      !local && occlusion && distance > 3 && g.collision.ray(ear, at) < 0.98;
+    const occluded = !local && occlusion && distance > 3 && g.collision.ray(ear, at) < 0.98;
     this.stats.occluded += Number(occluded);
     this.recent.push({
       tick: g.tick,
@@ -309,13 +304,22 @@ export class BattlefieldFeedback {
     });
   }
   coopVoice(g: Game, actor: number, line: CoopVoiceLine, at: V3 = g.players[actor]) {
-    const speaker = g.players[actor], listener = g.localPlayer;
+    const speaker = g.players[actor],
+      listener = g.localPlayer;
     if (!speaker || speaker.hp <= 0 || listener.hp <= 0) return;
     const local = actor === g.localPlayerId;
     const reach = clamp((32 - dist(at, listener)) / 8);
     if (!local && reach <= 0) return;
-    this.cue(g, "voice", { x: at.x, y: at.y + eyeHeightOf(speaker) - .12, z: at.z },
-      local ? .25 : .48 * reach, local, true, actor, line);
+    this.cue(
+      g,
+      "voice",
+      { x: at.x, y: at.y + eyeHeightOf(speaker) - 0.12, z: at.z },
+      local ? 0.25 : 0.48 * reach,
+      local,
+      true,
+      actor,
+      line,
+    );
   }
   event(g: Game, e: Event) {
     const p = g.localPlayer;
@@ -324,34 +328,22 @@ export class BattlefieldFeedback {
       this.nextCrack = 0;
     }
     if (e.type === "destruction") {
-      if (e.change.collapses?.length)
-        this.cue(g, "debris", e.change.at, 0.32, false, true, e.id);
+      if (e.change.collapses?.length) this.cue(g, "debris", e.change.at, 0.32, false, true, e.id);
       // A creak of timber as unsupported pieces start to fail.
       const failing = e.change.failing?.map((id) => g.map.destruction?.objects[id]?.original).find((b) => !!b);
-      if (failing)
-        this.cue(g, "timber", { x: failing.x, y: (failing.baseY ?? 0) + 0.5, z: failing.z }, 0.25, false, true, e.id);
+      if (failing) this.cue(g, "timber", { x: failing.x, y: (failing.baseY ?? 0) + 0.5, z: failing.z }, 0.25, false, true, e.id);
       const fallen = e.change.objects
         .filter((o) => g.map.destruction?.objects[o.id]?.original.kind === "tree" && o.stage === 2)
         .map((o) => g.map.destruction!.objects[o.id].original)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z),
-        )
+        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
         .slice(0, 4);
-      for (const tree of fallen)
-        this.cue(
-          g,
-          "timber",
-          { x: tree.x, y: (tree.baseY ?? 0) + 0.5, z: tree.z },
-          0.55,
-          false,
-          true,
-          e.id,
-        );
-      for (const changed of e.change.objects.filter(o=>e.change.geometry!==false && o.stage===1 && g.map.destruction?.objects[o.id]?.original.kind==="tree").slice(0,3)) {
-        const tree=g.map.destruction!.objects[changed.id].original;
-        if(Math.hypot(tree.x-p.x,tree.z-p.z)<45)
-          this.cue(g,"branchSnap",{x:tree.x,y:(tree.baseY??0)+tree.h*.6,z:tree.z},.24,false,true,e.id);
+      for (const tree of fallen) this.cue(g, "timber", { x: tree.x, y: (tree.baseY ?? 0) + 0.5, z: tree.z }, 0.55, false, true, e.id);
+      for (const changed of e.change.objects
+        .filter((o) => e.change.geometry !== false && o.stage === 1 && g.map.destruction?.objects[o.id]?.original.kind === "tree")
+        .slice(0, 3)) {
+        const tree = g.map.destruction!.objects[changed.id].original;
+        if (Math.hypot(tree.x - p.x, tree.z - p.z) < 45)
+          this.cue(g, "branchSnap", { x: tree.x, y: (tree.baseY ?? 0) + tree.h * 0.6, z: tree.z }, 0.24, false, true, e.id);
       }
     }
     if (e.type === "overheat" && Math.hypot(p.x - e.at.x, p.z - e.at.z) < 40)
@@ -360,11 +352,29 @@ export class BattlefieldFeedback {
     // heard as a far pop and roll. Beyond 125 m only a couple a step are
     // voiced, without the cover check, so a 64-a-side battle stays cheap.
     const fireRange = e.type === "fire" ? Math.hypot(p.x - e.from.x, p.z - e.from.z) : 0;
-    if (e.type === "fire" && fireRange >= 125 && fireRange < farFireRules.range && e.actor !== g.localPlayerId && e.weapon !== "flamethrower") {
-      if (this.farTick !== g.tick) { this.farTick = g.tick; this.farFires = 0; }
+    if (
+      e.type === "fire" &&
+      fireRange >= 125 &&
+      fireRange < farFireRules.range &&
+      e.actor !== g.localPlayerId &&
+      e.weapon !== "flamethrower"
+    ) {
+      if (this.farTick !== g.tick) {
+        this.farTick = g.tick;
+        this.farFires = 0;
+      }
       if (this.farFires < farFireRules.perStep) {
         this.farFires++;
-        const kind = e.emplacement !== undefined ? "heavyGun" : e.weapon === "pistol" ? "pistol" : e.weapon === "machineGun" ? "machineGun" : e.weapon === "serviceRifle" ? "serviceRifle" : "rifle";
+        const kind =
+          e.emplacement !== undefined
+            ? "heavyGun"
+            : e.weapon === "pistol"
+              ? "pistol"
+              : e.weapon === "machineGun"
+                ? "machineGun"
+                : e.weapon === "serviceRifle"
+                  ? "serviceRifle"
+                  : "rifle";
         this.cue(g, kind, e.from, e.emplacement !== undefined ? 0.38 : 0.3, false, false, e.id, undefined, { weaponId: e.weaponId });
         this.stats.distantRifles++;
       }
@@ -372,35 +382,56 @@ export class BattlefieldFeedback {
     if (e.type === "fire" && Math.hypot(p.x - e.from.x, p.z - e.from.z) < 125) {
       this.cue(
         g,
-        e.emplacement !== undefined ? "heavyGun" : e.weapon === "pistol" ? "pistol" : e.weapon === "machineGun"
-          ? "machineGun"
-          : e.weapon === "serviceRifle"
-            ? "serviceRifle"
-            : "rifle",
+        e.emplacement !== undefined
+          ? "heavyGun"
+          : e.weapon === "pistol"
+            ? "pistol"
+            : e.weapon === "machineGun"
+              ? "machineGun"
+              : e.weapon === "serviceRifle"
+                ? "serviceRifle"
+                : "rifle",
         e.from,
-        e.actor === g.localPlayerId ? (e.emplacement !== undefined ? 0.55 : e.weapon === "serviceRifle" ? 0.5 : 0.4) : e.emplacement !== undefined ? 0.38 : 0.3,
+        e.actor === g.localPlayerId
+          ? e.emplacement !== undefined
+            ? 0.55
+            : e.weapon === "serviceRifle"
+              ? 0.5
+              : 0.4
+          : e.emplacement !== undefined
+            ? 0.38
+            : 0.3,
         e.actor === g.localPlayerId,
         true,
-        e.id,undefined,{weaponId:e.weaponId},
+        e.id,
+        undefined,
+        { weaponId: e.weaponId },
       );
       this.stats.rifles++;
       // The player's spent case lands a moment later; a machine gun's every third.
       const round = e.projectile ?? 0;
-      if (e.actor === g.localPlayerId && e.weapon !== "flamethrower" && e.weaponId !== "Webley Mk VI" && (e.weapon !== "machineGun" || round % 3 === 0))
-        this.cue(g, "brass", { x: p.x, y: p.y + 0.1, z: p.z }, e.weapon === "machineGun" ? 0.07 : 0.09, true, false, e.id + 0.5, undefined,
-          { delay: 0.32 + (round % 5) * 0.045 + (e.weapon === "pistol" ? -0.08 : 0), soft: softGround(footSurface(p, g.map, this.boards)) });
-      if (Math.hypot(p.x - e.from.x, p.z - e.from.z) > 35)
-        this.stats.distantRifles++;
+      if (
+        e.actor === g.localPlayerId &&
+        e.weapon !== "flamethrower" &&
+        e.weaponId !== "Webley Mk VI" &&
+        (e.weapon !== "machineGun" || round % 3 === 0)
+      )
+        this.cue(
+          g,
+          "brass",
+          { x: p.x, y: p.y + 0.1, z: p.z },
+          e.weapon === "machineGun" ? 0.07 : 0.09,
+          true,
+          false,
+          e.id + 0.5,
+          undefined,
+          { delay: 0.32 + (round % 5) * 0.045 + (e.weapon === "pistol" ? -0.08 : 0), soft: softGround(footSurface(p, g.map, this.boards)) },
+        );
+      if (Math.hypot(p.x - e.from.x, p.z - e.from.z) > 35) this.stats.distantRifles++;
     }
-    if (
-      e.type === "melee" &&
-      (e.phase === "start" || (e.phase === "strike" && e.target !== null))
-    ) {
+    if (e.type === "melee" && (e.phase === "start" || (e.phase === "strike" && e.target !== null))) {
       const actor = g.players.find((q) => q.id === e.actor);
-      const at =
-        e.phase === "start" && actor
-          ? { x: actor.x, y: actor.y + 1.3, z: actor.z }
-          : e.at;
+      const at = e.phase === "start" && actor ? { x: actor.x, y: actor.y + 1.3, z: actor.z } : e.at;
       if (Math.hypot(at.x - p.x, at.z - p.z) < 18)
         this.cue(
           g,
@@ -412,7 +443,7 @@ export class BattlefieldFeedback {
           e.id,
         );
     }
-    if (e.type === "flame") this.cue(g,"flame",e.from,.17,e.actor === g.localPlayerId,false,e.id,undefined,{actor:e.actor});
+    if (e.type === "flame") this.cue(g, "flame", e.from, 0.17, e.actor === g.localPlayerId, false, e.id, undefined, { actor: e.actor });
     if (e.type === "weaponAction") {
       const actor = g.players.find((q) => q.id === e.actor);
       // Clip-loaded rifles voice their own reload steps (clipReloads below).
@@ -425,29 +456,29 @@ export class BattlefieldFeedback {
       ) {
         this.cue(
           g,
-          ["holster","draw"].includes(e.action) ? "equip" : ["magazineOut","magazineIn"].includes(e.action) ? "magazine" : ["clip","cartridges"].includes(e.action) ? "clip" : "bolt",
+          ["holster", "draw"].includes(e.action)
+            ? "equip"
+            : ["magazineOut", "magazineIn"].includes(e.action)
+              ? "magazine"
+              : ["clip", "cartridges"].includes(e.action)
+                ? "clip"
+                : "bolt",
           { x: actor.x, y: actor.y + 1.3, z: actor.z },
           actor.id === g.localPlayerId ? 0.17 : 0.08,
           actor.id === g.localPlayerId,
           true,
-          e.id,undefined,{weaponId:e.weaponId??actor.weaponId,action:e.action},
+          e.id,
+          undefined,
+          { weaponId: e.weaponId ?? actor.weaponId, action: e.action },
         );
         this.nextMechanism = g.tick + 4;
       }
     }
     if (e.type === "nearMiss" && e.actor === g.localPlayerId && g.tick >= this.nextCrack) {
       const shooter = g.players.find((q) => q.id === e.source);
-      this.cue(
-        g,
-        "crack",
-        e.at,
-        0.21 + 0.12 * clamp(1 - e.distance / 1.8),
-        false,
-        false,
-        e.id,
-        undefined,
-        { subsonic: !!shooter && subsonic(shotKey(shooter.weapon, shooter.weaponId)) },
-      );
+      this.cue(g, "crack", e.at, 0.21 + 0.12 * clamp(1 - e.distance / 1.8), false, false, e.id, undefined, {
+        subsonic: !!shooter && subsonic(shotKey(shooter.weapon, shooter.weaponId)),
+      });
       this.nextCrack = g.tick + 4;
       this.stats.cracks++;
     }
@@ -456,7 +487,10 @@ export class BattlefieldFeedback {
     if (e.type === "impact") {
       const d = Math.hypot(p.x - e.at.x, p.y - e.at.y, p.z - e.at.z);
       if (d < impactRules.range && (e.target !== g.localPlayerId || e.actor === g.localPlayerId)) {
-        if (this.impactTick !== g.tick) { this.impactTick = g.tick; this.impacts = 0; }
+        if (this.impactTick !== g.tick) {
+          this.impactTick = g.tick;
+          this.impacts = 0;
+        }
         if (this.impacts < impactRules.perStep) {
           this.impacts++;
           const material = impactSurface(g.map, e.at, { soldier: e.hit && e.target !== null, tank: e.tank !== undefined });
@@ -473,7 +507,9 @@ export class BattlefieldFeedback {
       if (Math.hypot(p.x - at.x, p.z - at.z) < 260) {
         const shooter = g.players.find((q) => q.id === e.actor);
         const sound = mortarSound(shooter?.weaponId);
-        this.cue(g, "mortarLaunch", at, e.actor === g.localPlayerId ? 0.5 : 0.4, e.actor === g.localPlayerId, true, e.id, undefined, { heavy: sound === "crapouillot" || sound === "garland" });
+        this.cue(g, "mortarLaunch", at, e.actor === g.localPlayerId ? 0.5 : 0.4, e.actor === g.localPlayerId, true, e.id, undefined, {
+          heavy: sound === "crapouillot" || sound === "garland",
+        });
       }
     }
     // A shell the battery plan does not follow (a boundary salvo, or any
@@ -481,8 +517,12 @@ export class BattlefieldFeedback {
     if (e.type === "artilleryLaunch" && !this.followed(g, e.shell)) {
       const shell = g.artillery.shells.find((s) => s.id === e.shell);
       const velocity = shell ? { x: shell.vx, y: shell.vy, z: shell.vz } : { x: 0, y: 0, z: 0 };
-      this.incoming(g, e.ambient ? "heavy" : shell?.gas !== undefined ? "gas" : "field",
-        ballisticPath(e.from, velocity, shellDrop.gravity, artilleryRules.flightTicks / 30), e.id);
+      this.incoming(
+        g,
+        e.ambient ? "heavy" : shell?.gas !== undefined ? "gas" : "field",
+        ballisticPath(e.from, velocity, shellDrop.gravity, artilleryRules.flightTicks / 30),
+        e.id,
+      );
     }
     // A mortar bomb's voice over its last second and more, along its real flight.
     if (e.type === "mortar" && e.phase === "whistle") {
@@ -490,7 +530,10 @@ export class BattlefieldFeedback {
       const seconds = ((e.landsAt ?? g.tick) - g.tick) / 30;
       const path = bomb
         ? ballisticPath({ x: bomb.x, y: bomb.y, z: bomb.z }, { x: bomb.vx, y: bomb.vy, z: bomb.vz }, mortarRules.gravity, seconds)
-        : [{ t: 0, at: { ...e.at, y: e.at.y + 20 } }, { t: seconds, at: e.at }];
+        : [
+            { t: 0, at: { ...e.at, y: e.at.y + 20 } },
+            { t: seconds, at: e.at },
+          ];
       this.incoming(g, mortarSound(bomb?.weaponId), path, e.id, 0.7);
     }
     // A gas shell lands with a dull plop, not a blast.
@@ -521,28 +564,15 @@ export class BattlefieldFeedback {
         );
       const range = artillery ? (e.ambient ? 60 : 30) : 16;
       if (p.hp > 0 && distance < range) {
-        const covered =
-          g.collision.ray({ x: p.x, y: p.y + eyeHeightOf(p), z: p.z }, e.at) <
-          0.98;
+        const covered = g.collision.ray({ x: p.x, y: p.y + eyeHeightOf(p), z: p.z }, e.at) < 0.98;
         const strength = clamp((1 - distance / range) * (covered ? 0.45 : 1));
         this.shock = {
           tick: g.tick,
           strength: Math.min(1, this.state(g.tick).muffle + strength),
         };
         this.stats.blastReactions++;
-        this.stats.peakBlastStrength = Math.max(
-          this.stats.peakBlastStrength,
-          this.shock.strength,
-        );
-        this.cue(
-          g,
-          "debris",
-          { x: p.x, y: p.y + 0.3, z: p.z },
-          strength * 0.13,
-          true,
-          false,
-          e.id,
-        );
+        this.stats.peakBlastStrength = Math.max(this.stats.peakBlastStrength, this.shock.strength);
+        this.cue(g, "debris", { x: p.x, y: p.y + 0.3, z: p.z }, strength * 0.13, true, false, e.id);
       }
     }
   }
@@ -566,7 +596,15 @@ export class BattlefieldFeedback {
     // Fort Vaux: heavy shells on the roof, heard as muffled thumps (polish E6).
     if (g.map.fort && g.phase === "playing" && listener.hp > 0)
       for (const t of fortThumps(g.tick, g.tick, g.standTo))
-        this.cue(g, "distantBattle", { x: listener.x + (t.x - listener.x) * 0.2, y: 7, z: listener.z + (t.z - listener.z) * 0.2 }, 0.35 + t.strength * 0.4, false, false, g.tick);
+        this.cue(
+          g,
+          "distantBattle",
+          { x: listener.x + (t.x - listener.x) * 0.2, y: 7, z: listener.z + (t.z - listener.z) * 0.2 },
+          0.35 + t.strength * 0.4,
+          false,
+          false,
+          g.tick,
+        );
     // The Zeppelin raid's opening: Archie cracking round the airship (src/flak.ts).
     if (g.map.sky && g.phase === "playing" && g.standTo > g.tick)
       for (const b of flakBursts(g.tick, g.tick, g.standTo))
@@ -576,19 +614,33 @@ export class BattlefieldFeedback {
     if (g.map.zeppelin && g.phase === "playing") {
       for (const b of raidFlak(g.tick, g.tick, g.standTo))
         this.cue(g, "distantGun", { x: b.x, y: b.y, z: b.z }, 0.45, false, false, b.seed);
-      const t1 = g.tick / 30, t0 = (g.tick - 1) / 30;
+      const t1 = g.tick / 30,
+        t0 = (g.tick - 1) / 30;
       raidGunfire(t0, t1).forEach((at, i) => {
         if (i % 2 === 0 && Math.hypot(at.x - listener.x, at.y - listener.y, at.z - listener.z) < 150)
           this.cue(g, "machineGun", at, 0.35, false, false, g.tick * 7 + i);
       });
       if (t0 < fallRules.hit && t1 >= fallRules.hit) {
         const l44 = sisterPoses(t1).find((p) => p.name === "L 44")!;
-        this.cue(g, "distantBattle", { x: listener.x + (l44.x - listener.x) * 0.25, y: l44.y * 0.25, z: listener.z + (l44.z - listener.z) * 0.25 }, 1, false, false, 4417);
+        this.cue(
+          g,
+          "distantBattle",
+          { x: listener.x + (l44.x - listener.x) * 0.25, y: l44.y * 0.25, z: listener.z + (l44.z - listener.z) * 0.25 },
+          1,
+          false,
+          false,
+          4417,
+        );
       }
     }
     // Pushing through wire snags and rattles it.
-    if (g.phase === "playing" && listener.hp > 0 && g.tick >= this.nextSnag && Math.hypot(listener.vx, listener.vz) > 0.4 &&
-        inWire(listener.x, listener.z, g.map, listener.team)) {
+    if (
+      g.phase === "playing" &&
+      listener.hp > 0 &&
+      g.tick >= this.nextSnag &&
+      Math.hypot(listener.vx, listener.vz) > 0.4 &&
+      inWire(listener.x, listener.z, g.map, listener.team)
+    ) {
       this.nextSnag = g.tick + 10 + Math.floor(Math.abs(Math.sin(g.tick * 3.1)) * 9);
       this.cue(g, "wireSnag", { x: listener.x, y: listener.y + 0.6, z: listener.z }, 0.1, true, false, g.tick);
       this.stats.trenchSounds++;
@@ -598,18 +650,12 @@ export class BattlefieldFeedback {
       if (cistern > 0) {
         const offset = Math.sin(g.tick * 7.27);
         this.nextDrip = g.tick + 42 + Math.floor(Math.abs(offset) * 85);
-        this.cue(g, "drip", { x: offset * 5, y: g.map.fort.waterHeight, z: offset * 3 }, .043 * cistern);
+        this.cue(g, "drip", { x: offset * 5, y: g.map.fort.waterHeight, z: offset * 3 }, 0.043 * cistern);
       } else this.nextDrip = g.tick + 6;
     }
     const nearby = g.players
-      .filter(
-        (p) => p.hp > 0 && Math.hypot(p.x - listener.x, p.z - listener.z) < 18,
-      )
-      .sort(
-        (a, b) =>
-          Math.hypot(a.x - listener.x, a.z - listener.z) -
-          Math.hypot(b.x - listener.x, b.z - listener.z),
-      )
+      .filter((p) => p.hp > 0 && Math.hypot(p.x - listener.x, p.z - listener.z) < 18)
+      .sort((a, b) => Math.hypot(a.x - listener.x, a.z - listener.z) - Math.hypot(b.x - listener.x, b.z - listener.z))
       .slice(0, 8);
     const audible = new Set(nearby.map((p) => p.id));
     this.clipReloads(g, nearby);
@@ -629,8 +675,7 @@ export class BattlefieldFeedback {
             g,
             surface,
             { x: p.x, y: p.y + 0.1, z: p.z },
-            (p.crouched ? 0.045 : p.command.sprint ? 0.16 : 0.11) *
-              (p.id === g.localPlayerId ? 1 : 0.65),
+            (p.crouched ? 0.045 : p.command.sprint ? 0.16 : 0.11) * (p.id === g.localPlayerId ? 1 : 0.65),
             p.id === g.localPlayerId,
             p.id !== g.localPlayerId,
             g.tick + p.id,
@@ -642,10 +687,10 @@ export class BattlefieldFeedback {
               : surface === "splash"
                 ? "waterSteps"
                 : surface === "leaves"
-                ? "leafSteps"
-              : surface === "mud" || surface === "sludge"
-                ? "mudSteps"
-                : "concreteSteps"
+                  ? "leafSteps"
+                  : surface === "mud" || surface === "sludge"
+                    ? "mudSteps"
+                    : "concreteSteps"
           ]++;
         }
       }
@@ -659,14 +704,22 @@ export class BattlefieldFeedback {
     const listener = g.localPlayer;
     for (const p of nearby) {
       const design = p.reloadAt ? weaponDesign(p) : undefined;
-      if (!design?.clip || Math.hypot(p.x - listener.x, p.z - listener.z) > 10) { this.reloads.delete(p.id); continue; }
-      const profile = weaponProfile(p), elapsed = g.tick - (p.reloadAt - profile.reloadTicks);
-      const last = this.reloads.get(p.id), from = last?.at === p.reloadAt ? last.elapsed : elapsed - 1;
+      if (!design?.clip || Math.hypot(p.x - listener.x, p.z - listener.z) > 10) {
+        this.reloads.delete(p.id);
+        continue;
+      }
+      const profile = weaponProfile(p),
+        elapsed = g.tick - (p.reloadAt - profile.reloadTicks);
+      const last = this.reloads.get(p.id),
+        from = last?.at === p.reloadAt ? last.elapsed : elapsed - 1;
       this.reloads.set(p.id, { at: p.reloadAt, elapsed });
       for (const action of clipCues(clipPlan(design.clip, profile.magazine - p.ammo), profile.reloadTicks, from, elapsed)) {
         const local = p.id === g.localPlayerId;
         if (!local && g.tick < this.nextMechanism) continue;
-        this.cue(g, "clip", { x: p.x, y: p.y + 1.3, z: p.z }, local ? 0.17 : 0.08, local, true, g.tick + p.id, undefined, { weaponId: p.weaponId, action });
+        this.cue(g, "clip", { x: p.x, y: p.y + 1.3, z: p.z }, local ? 0.17 : 0.08, local, true, g.tick + p.id, undefined, {
+          weaponId: p.weaponId,
+          action,
+        });
         this.nextMechanism = g.tick + 4;
       }
     }
@@ -683,11 +736,15 @@ export class BattlefieldFeedback {
   // Wind keening through the boundary wire (louder near it), a machine gun
   // far up or down the line.
   private trenchAmbience(g: Game) {
-    const p = g.localPlayer, n = Math.abs(Math.sin(g.tick * 2.113 + 0.7)), bank = g.map.terrain?.bankHeight ?? 0;
+    const p = g.localPlayer,
+      n = Math.abs(Math.sin(g.tick * 2.113 + 0.7)),
+      bank = g.map.terrain?.bankHeight ?? 0;
     if (g.tick >= this.nextWireWind) {
       this.nextWireWind = g.tick + 210 + Math.floor(n * 210);
-      const area = playArea(g.map), toX = area.width / 2 - Math.abs(p.x), toZ = area.depth / 2 - Math.abs(p.z);
-      const at = toX < toZ ? { x: Math.sign(p.x || 1) * area.width / 2, z: p.z } : { x: p.x, z: Math.sign(p.z || 1) * area.depth / 2 };
+      const area = playArea(g.map),
+        toX = area.width / 2 - Math.abs(p.x),
+        toZ = area.depth / 2 - Math.abs(p.z);
+      const at = toX < toZ ? { x: (Math.sign(p.x || 1) * area.width) / 2, z: p.z } : { x: p.x, z: (Math.sign(p.z || 1) * area.depth) / 2 };
       const volume = 0.014 + 0.05 * Math.max(0, 1 - Math.max(0, Math.min(toX, toZ)) / 30);
       this.cue(g, "wireWind", { ...at, y: bank + 1 }, volume, false, false, g.tick);
       this.stats.trenchSounds++;
@@ -699,42 +756,52 @@ export class BattlefieldFeedback {
     }
   }
   private campAmbience(g: Game) {
-    const p = g.localPlayer, n = Math.abs(Math.sin(g.tick * 1.731));
+    const p = g.localPlayer,
+      n = Math.abs(Math.sin(g.tick * 1.731));
     if (g.tick >= this.nextWind) {
       this.nextWind = g.tick + 165 + Math.floor(n * 120);
-      this.cue(g, "forestWind", {x:p.x,y:p.y+2,z:p.z}, .022, true, false, g.tick);
+      this.cue(g, "forestWind", { x: p.x, y: p.y + 2, z: p.z }, 0.022, true, false, g.tick);
     }
   }
   private forestAmbience(g: Game) {
-    const p=g.localPlayer, n=Math.abs(Math.sin(g.tick*1.731+g.map.width));
-    if(g.tick>=this.nextWind) {
-      this.nextWind=g.tick+165+Math.floor(n*120);
-      let canopy=0;
-      for(const tree of g.map.vegetation??[])
-        if(tree.kind==="tree" && treeHasCrown(tree) && (g.map.destruction?.objects[tree.id!]?.stage??0)===0)
-          canopy+=Math.max(0,1-Math.hypot(tree.x-p.x,tree.z-p.z)/24);
-      const volume=(.012+Math.min(1,canopy/4)*.025)*(p.y<1.5?.45:1);
-      this.cue(g,"forestWind",{x:p.x,y:p.y+2,z:p.z},volume,true,false,g.tick);
+    const p = g.localPlayer,
+      n = Math.abs(Math.sin(g.tick * 1.731 + g.map.width));
+    if (g.tick >= this.nextWind) {
+      this.nextWind = g.tick + 165 + Math.floor(n * 120);
+      let canopy = 0;
+      for (const tree of g.map.vegetation ?? [])
+        if (tree.kind === "tree" && treeHasCrown(tree) && (g.map.destruction?.objects[tree.id!]?.stage ?? 0) === 0)
+          canopy += Math.max(0, 1 - Math.hypot(tree.x - p.x, tree.z - p.z) / 24);
+      const volume = (0.012 + Math.min(1, canopy / 4) * 0.025) * (p.y < 1.5 ? 0.45 : 1);
+      this.cue(g, "forestWind", { x: p.x, y: p.y + 2, z: p.z }, volume, true, false, g.tick);
       this.stats.forestSounds++;
     }
-    if(g.tick>=this.nextCreak) {
-      this.nextCreak=g.tick+240+Math.floor(n*330);
-      const trees=(g.map.vegetation??[]).filter(b=>b.kind==="tree" && (g.map.destruction?.objects[b.id!]?.stage??0)<2 && Math.hypot(b.x-p.x,b.z-p.z)<25);
-      const tree=trees[Math.floor(n*trees.length)];
-      if(tree){this.cue(g,"forestCreak",{x:tree.x,y:(tree.baseY??0)+3,z:tree.z},.12,false,true,g.tick);this.stats.forestSounds++;}
+    if (g.tick >= this.nextCreak) {
+      this.nextCreak = g.tick + 240 + Math.floor(n * 330);
+      const trees = (g.map.vegetation ?? []).filter(
+        (b) => b.kind === "tree" && (g.map.destruction?.objects[b.id!]?.stage ?? 0) < 2 && Math.hypot(b.x - p.x, b.z - p.z) < 25,
+      );
+      const tree = trees[Math.floor(n * trees.length)];
+      if (tree) {
+        this.cue(g, "forestCreak", { x: tree.x, y: (tree.baseY ?? 0) + 3, z: tree.z }, 0.12, false, true, g.tick);
+        this.stats.forestSounds++;
+      }
     }
     // A map with a backdrop times its distant rumble to the bursts on its horizon.
-    if(!g.map.backdrop && g.tick>=this.nextDistant) {
-      this.nextDistant=g.tick+540+Math.floor(n*480);
-      const side=n<.5?-1:1;
-      this.cue(g,"distantBattle",{x:side*(g.map.width/2+45),y:3,z:(n-.5)*g.map.depth},.4,false,false,g.tick);
+    if (!g.map.backdrop && g.tick >= this.nextDistant) {
+      this.nextDistant = g.tick + 540 + Math.floor(n * 480);
+      const side = n < 0.5 ? -1 : 1;
+      this.cue(g, "distantBattle", { x: side * (g.map.width / 2 + 45), y: 3, z: (n - 0.5) * g.map.depth }, 0.4, false, false, g.tick);
       this.stats.forestSounds++;
     }
   }
   // The peal from the church tower, rounds from the treble down to the tenor,
   // until the first shell lands (proposal item 7, 2026-12-09).
   private churchBells(g: Game, at: V3) {
-    if (g.events.some((e) => e.type === "artilleryImpact")) { this.bellsSilenced = true; return; }
+    if (g.events.some((e) => e.type === "artilleryImpact")) {
+      this.bellsSilenced = true;
+      return;
+    }
     if (g.tick < this.nextBell) return;
     const bell = this.bellStroke % bellRules.bells;
     this.bellStroke++;
@@ -742,7 +809,9 @@ export class BattlefieldFeedback {
     this.cue(g, "churchBell", at, bellRules.volume, false, false, bell);
   }
   private batteryReports(g: Game) {
-    const p = g.localPlayer, ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z }, guns = batteryGuns(g.map);
+    const p = g.localPlayer,
+      ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
+      guns = batteryGuns(g.map);
     const shots = this.battery.update(g);
     for (const shot of shots) {
       this.shellOnItsWay(g, shot);
@@ -752,7 +821,9 @@ export class BattlefieldFeedback {
       if (late < 0) continue;
       this.heard.add(shot.key);
       if (late < 3 && distance < 340)
-        this.cue(g, "fieldGun", { ...guns[shot.gun], y: shot.muzzle.y }, 0.42, false, false, shot.fireTick * 3 + shot.gun, undefined, { arrived: true });
+        this.cue(g, "fieldGun", { ...guns[shot.gun], y: shot.muzzle.y }, 0.42, false, false, shot.fireTick * 3 + shot.gun, undefined, {
+          arrived: true,
+        });
     }
     if (this.heard.size > 64) for (const key of this.heard) if (!shots.some((s) => s.key === key)) this.heard.delete(key);
     if (this.voiced.size > 64) for (const key of this.voiced) if (!shots.some((s) => s.key === key)) this.voiced.delete(key);
@@ -779,10 +850,15 @@ export class BattlefieldFeedback {
     if (g.tick < this.nextOverhead) return;
     const n = Math.abs(Math.sin(g.tick * 1.913 + g.map.width * 0.37)) % 1;
     this.nextOverhead = g.tick + 750 + Math.floor(n * 900);
-    const p = g.localPlayer, path = overheadPass({ x: p.x, y: p.y, z: p.z }, n);
+    const p = g.localPlayer,
+      path = overheadPass({ x: p.x, y: p.y, z: p.z }, n);
     this.incoming(g, "overhead", path, g.tick, 1.4);
     const far = path.at(-1)!.at;
-    this.cue(g, "artillery", { x: far.x * 1.4, y: 3, z: far.z }, 0.25, false, false, g.tick + 1, undefined, { delay: shellVoices.overhead.lead + 1.1, arrived: true, blast: "heavy" });
+    this.cue(g, "artillery", { x: far.x * 1.4, y: 3, z: far.z }, 0.25, false, false, g.tick + 1, undefined, {
+      delay: shellVoices.overhead.lead + 1.1,
+      arrived: true,
+      blast: "heavy",
+    });
   }
   // Whether the battery plan already voiced this shell: a fire mission's,
   // a gas strike's (negative mission ids) or a stray. Boundary salvos are not
@@ -794,7 +870,8 @@ export class BattlefieldFeedback {
   }
   // A shell or bomb on its way in, heard if its path comes close enough.
   private incoming(g: Game, shell: ShellSound, path: PathPoint[], seed: number, volume = 1) {
-    const p = g.localPlayer, ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
+    const p = g.localPlayer,
+      ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
     const voice = shellVoices[shell];
     if (path.length < 2 || closestApproach(path, ear) > voice.reach) return;
     // In the air there is nothing between, so no cover muffling; the voice

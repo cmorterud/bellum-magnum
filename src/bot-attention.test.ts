@@ -9,16 +9,15 @@ import { PlaytestLog } from "./playtest";
 
 // botCommand is called here without stepping the match, so the sights are
 // already up: bots hold fire until they are (src/hip-fire.ts).
-const raiseSights = (p: { aimMotion?: unknown }) => { p.aimMotion = { tick: 0, from: 1, to: 1, duration: 6 }; };
+const raiseSights = (p: { aimMotion?: unknown }) => {
+  p.aimMotion = { tick: 0, from: 1, to: 1, duration: 6 };
+};
 function scene() {
-  const g = new Game(
-    { ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) },
-    true,
-    1800,
-    12345,
-    undefined,
-    { map: { ...industrialMap, boxes: [] }, teamSize: 1, assaults: false },
-  );
+  const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 1800, 12345, undefined, {
+    map: { ...industrialMap, boxes: [] },
+    teamSize: 1,
+    assaults: false,
+  });
   const [target, p] = g.players;
   Object.assign(target, { x: 0, y: 0, z: 0, hp: 1000000, protectedUntil: 0 });
   Object.assign(p, { x: 20, y: 0, z: 0, nextThink: 1e9, protectedUntil: 0 });
@@ -30,14 +29,7 @@ function scene() {
 describe("bot attention", () => {
   it("uses map-specific aim error and delays a newly acquired target before firing", () => {
     expect(defaultBotSettings.aimError).toBe(0.05);
-    const trench = new Game(
-      { ray: () => 1, move: (p) => p },
-      false,
-      1800,
-      12345,
-      undefined,
-      { map: trenchMap },
-    );
+    const trench = new Game({ ray: () => 1, move: (p) => p }, false, 1800, 12345, undefined, { map: trenchMap });
     expect(trench.botSettings.aimError).toBe(0.04);
     const { g, p, target } = scene();
     g.botSettings.burstPeriodTicks = g.botSettings.burstFireTicks = 1;
@@ -45,8 +37,7 @@ describe("bot attention", () => {
     expect(botCommand(g, p).fire).toBe(false);
     expect(p.target).toBe(target.id);
     const acquired = p.spottedAt;
-    for (g.tick = acquired + 1; g.tick < acquired + 27; g.tick++)
-      expect(botCommand(g, p).fire).toBe(false);
+    for (g.tick = acquired + 1; g.tick < acquired + 27; g.tick++) expect(botCommand(g, p).fire).toBe(false);
     let first = 0;
     for (; g.tick <= acquired + 45; g.tick++)
       if (botCommand(g, p).fire) {
@@ -68,9 +59,7 @@ describe("bot attention", () => {
     for (let i = 0; i < 300; i++) {
       g.step(idle());
       log.recordTick(g, idle(), g.tick / 30);
-      const distracted = g.events.find(
-        (e) => e.type === "botAttention" && e.phase === "distracted",
-      );
+      const distracted = g.events.find((e) => e.type === "botAttention" && e.phase === "distracted");
       if (distracted?.type === "botAttention" && !lost) {
         lost = true;
         breakUntil = distracted.until;
@@ -79,18 +68,11 @@ describe("bot attention", () => {
         expect(p.target).toBe(-1);
         expect(p.command.fire).toBe(false);
         expect(p.command.aim).toBe(false);
-        expect(
-          g.events.some((e) => e.type === "fire" && e.actor === p.id),
-        ).toBe(false);
+        expect(g.events.some((e) => e.type === "fire" && e.actor === p.id)).toBe(false);
       }
-      if (lost && !acquiredAgain && g.tick >= breakUntil && p.target >= 0)
-        acquiredAgain = p.spottedAt;
-      if (acquiredAgain && g.tick - acquiredAgain < 27)
-        expect(p.command.fire).toBe(false);
-      if (
-        acquiredAgain &&
-        g.events.some((e) => e.type === "fire" && e.actor === p.id)
-      ) {
+      if (lost && !acquiredAgain && g.tick >= breakUntil && p.target >= 0) acquiredAgain = p.spottedAt;
+      if (acquiredAgain && g.tick - acquiredAgain < 27) expect(p.command.fire).toBe(false);
+      if (acquiredAgain && g.events.some((e) => e.type === "fire" && e.actor === p.id)) {
         firedAgain = g.tick;
         break;
       }

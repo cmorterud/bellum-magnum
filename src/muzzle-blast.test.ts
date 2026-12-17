@@ -15,7 +15,9 @@ describe("muzzle blast", () => {
     expect(mounted.dust).toBeGreaterThan(lmg.dust);
     // A revolver keeps its empties; a carbine's short barrel flashes harder.
     expect(muzzleProfile("pistol", "Webley Mk VI", false).brass).toBe(0);
-    expect(muzzleProfile("serviceRifle", "Karabiner 98AZ", false).flash).toBeGreaterThan(muzzleProfile("serviceRifle", "Gewehr 98", false).flash);
+    expect(muzzleProfile("serviceRifle", "Karabiner 98AZ", false).flash).toBeGreaterThan(
+      muzzleProfile("serviceRifle", "Gewehr 98", false).flash,
+    );
   });
 
   it("draws every flash shape with uneven tongues, so none is a regular star", () => {
@@ -42,7 +44,8 @@ describe("muzzle blast", () => {
     const fronts = shots.map((layers) => layers.find((l) => l.kind === "blast")!);
     expect(new Set(fronts.map((f) => f.frame)).size).toBeGreaterThanOrEqual(8);
     for (let i = 1; i < fronts.length; i++) {
-      const a = fronts[i - 1], b = fronts[i];
+      const a = fronts[i - 1],
+        b = fronts[i];
       expect(a.frame !== b.frame || Math.abs(a.roll - b.roll) > 0.3 || Math.abs(a.width - b.width) > 0.03).toBe(true);
     }
     // Stretched unevenly, not always round.

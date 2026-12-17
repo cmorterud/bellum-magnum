@@ -26,7 +26,9 @@ const flag = (name: string) => {
   return i >= 0 ? process.argv[i + 1] : undefined;
 };
 const valued = new Set(["size", "blue", "red", "standin", "standin-team", "out"]);
-const args = process.argv.slice(2).filter((a, i, all) => !a.startsWith("--") && !(all[i - 1]?.startsWith("--") && valued.has(all[i - 1].slice(2))));
+const args = process.argv
+  .slice(2)
+  .filter((a, i, all) => !a.startsWith("--") && !(all[i - 1]?.startsWith("--") && valued.has(all[i - 1].slice(2))));
 const [name = "spring-offensive", modeId = "default", seconds = "480", seed = "1"] = args;
 const field = battlefields.find((m) => m.id === name);
 if (!field) throw Error(`Unknown map ${name}; one of ${battlefields.map((m) => m.id).join(", ")}`);
@@ -37,7 +39,8 @@ const level = (text: string | undefined): Difficulty | undefined => {
   if (!(difficulties as string[]).includes(text)) throw Error(`Unknown difficulty ${text}`);
   return text as Difficulty;
 };
-const blue = level(flag("blue")), red = level(flag("red"));
+const blue = level(flag("blue")),
+  red = level(flag("red"));
 const standIn = flag("standin") as StandInKind | undefined;
 if (standIn && !(standInKinds as readonly string[]).includes(standIn)) throw Error(`Unknown stand-in ${standIn}`);
 const standInTeam = (flag("standin-team") ?? "blue") as Team;
@@ -50,11 +53,21 @@ const map = mode.map;
 // (main.ts plays 480 s unless ?duration= says otherwise), so a scorecard
 // result there is the one a player would see; an attack's own clock ends it.
 const matchSeconds = 480;
-const g = new Game(new TestCollision(map), true, (map.offensive ? 3600 : matchSeconds) * 30, Number(seed), { difficulty: "regular" }, {
-  map, humanPlayerIds: standIn ? [0] : [], ...(standIn ? { humanTeam: standInTeam } : {}),
-  tanks: supportsTanks(map), ...(size ? { teamSize: Number(size) } : {}),
-  ...(blue || red ? { sideDifficulty: { ...(blue ? { blue } : {}), ...(red ? { red } : {}) } } : {}),
-});
+const g = new Game(
+  new TestCollision(map),
+  true,
+  (map.offensive ? 3600 : matchSeconds) * 30,
+  Number(seed),
+  { difficulty: "regular" },
+  {
+    map,
+    humanPlayerIds: standIn ? [0] : [],
+    ...(standIn ? { humanTeam: standInTeam } : {}),
+    tanks: supportsTanks(map),
+    ...(size ? { teamSize: Number(size) } : {}),
+    ...(blue || red ? { sideDifficulty: { ...(blue ? { blue } : {}), ...(red ? { red } : {}) } } : {}),
+  },
+);
 prepareNavigation(g.map);
 const card = createScorecard(g);
 const drive = standIn ? standInPlayers(new Map([[0, standIn]])) : undefined;
@@ -71,14 +84,17 @@ while (g.phase === "playing" && g.tick < end) {
   const measured = g.tick >= start;
   if (measured) card.before();
   const first = g.players[0];
-  g.step(drive ? drive(g, first) ?? idle() : first.hp > 0 ? botCommand(g, first) : idle());
+  g.step(drive ? (drive(g, first) ?? idle()) : first.hp > 0 ? botCommand(g, first) : idle());
   if (measured) card.after();
   hash.update(JSON.stringify(g.events));
   ticks++;
 }
 const stages = battlePerformance.summary().stages as Record<string, { totalMs: number; maxMs: number }>;
 const result = {
-  map: field.id, mode: modeId, seed: Number(seed), soldiers: g.players.length,
+  map: field.id,
+  mode: modeId,
+  seed: Number(seed),
+  soldiers: g.players.length,
   levels: { blue: g.settingsOf("blue").difficulty, red: g.settingsOf("red").difficulty },
   botWork: g.scheduler.summary(),
   standIn: standIn ? { kind: standIn, team: g.players[0].team, weapon: g.players[0].weapon } : null,
@@ -90,6 +106,8 @@ const result = {
 const out = flag("out");
 if (out) writeFileSync(out, JSON.stringify(result, null, 1));
 const s = result.sides;
-console.log(out
-  ? `${field.id} ${modeId} seed ${seed} ${result.levels.blue} v ${result.levels.red}${standIn ? ` +${standIn}` : ""}: ${result.winner ?? "unfinished"} ${result.scores.blue}-${result.scores.red} in ${result.seconds}s, aimed hits/aimed shot ${s.blue.hitsPerAimedShot}/${s.red.hitsPerAimedShot}`
-  : JSON.stringify(result, null, 1));
+console.log(
+  out
+    ? `${field.id} ${modeId} seed ${seed} ${result.levels.blue} v ${result.levels.red}${standIn ? ` +${standIn}` : ""}: ${result.winner ?? "unfinished"} ${result.scores.blue}-${result.scores.red} in ${result.seconds}s, aimed hits/aimed shot ${s.blue.hitsPerAimedShot}/${s.red.hitsPerAimedShot}`
+    : JSON.stringify(result, null, 1),
+);

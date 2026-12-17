@@ -45,11 +45,12 @@ export function postFinishFor(night: boolean, enabled = true): PostFinish {
 const bloomOverride = () => {
   const v = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("bloom");
   const [intensity, threshold] = (v ?? "").split(",").map(Number);
-  return v === null || !Number.isFinite(intensity) ? undefined : { intensity: Math.max(0, intensity), threshold: Number.isFinite(threshold) ? Math.max(0, threshold) : undefined };
+  return v === null || !Number.isFinite(intensity)
+    ? undefined
+    : { intensity: Math.max(0, intensity), threshold: Number.isFinite(threshold) ? Math.max(0, threshold) : undefined };
 };
 
-export const postFinishEnabled = () =>
-  typeof location === "undefined" || new URLSearchParams(location.search).get("finish") !== "0";
+export const postFinishEnabled = () => typeof location === "undefined" || new URLSearchParams(location.search).get("finish") !== "0";
 
 // Display-space grain and dither for the compose shader's end hook. `result`
 // is linear there (gamma is applied after the hook), so the noise is added to
@@ -88,7 +89,8 @@ export function applyPostFinish(app: pc.AppBase, frame: pc.CameraFrame, finish: 
   const device = app.graphicsDevice as pc.GraphicsDevice;
   const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks;
   if (!chunks || !device.isWebGL2) return;
-  const glsl = chunks.get(device, pc.SHADERLANGUAGE_GLSL), shader = finishShader(finish);
+  const glsl = chunks.get(device, pc.SHADERLANGUAGE_GLSL),
+    shader = finishShader(finish);
   // The compose pass rebuilds its shader when these chunks change.
   glsl.set("composeDeclarationsPS", shader.declarations);
   glsl.set("composeMainEndPS", shader.end);
@@ -96,6 +98,9 @@ export function applyPostFinish(app: pc.AppBase, frame: pc.CameraFrame, finish: 
     ticking.add(app);
     const time = device.scope.resolve("uFinishTime");
     let t = 0;
-    app.on("update", (dt: number) => { t = (t + dt) % 1000; time.setValue(t); });
+    app.on("update", (dt: number) => {
+      t = (t + dt) % 1000;
+      time.setValue(t);
+    });
   }
 }

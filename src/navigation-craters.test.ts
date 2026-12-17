@@ -11,13 +11,18 @@ import { gallipoliMap } from "./gallipoli-map";
 // (and one cell around it); the rest of the 8 m patches it touched only count
 // as walked. Every check kept through a barrage must still give the answer a
 // fresh walk gives, and the graph must be the one a rebuild from nothing gives.
-for (const [name, map, ticks] of [["Spring Offensive", springOffensiveMap, 1200], ["Gallipoli", gallipoliMap, 1500]] as const)
+for (const [name, map, ticks] of [
+  ["Spring Offensive", springOffensiveMap, 1200],
+  ["Gallipoli", gallipoliMap, 1500],
+] as const)
   test(`${name}: walk checks kept through the shelling match walking them now`, () => {
     // Seed 2: at seed 4, hive soldier scoring (src/hive-soldier.ts) left
     // Gallipoli with 43 remembered nearest answers to check, short of the 50
     // this needs to mean anything (seeds 1, 2, 5, 6 give enough).
     const g = new Game(new TestCollision(map), true, 2000, 2, undefined, { map, teamSize: 12, humanPlayerIds: [] });
-    let checked = 0, nearest = 0, carried = 0;
+    let checked = 0,
+      nearest = 0,
+      carried = 0;
     for (let i = 1; i <= ticks; i++) {
       g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
       if (i % 300 === 0) {
@@ -35,7 +40,8 @@ for (const [name, map, ticks] of [["Spring Offensive", springOffensiveMap, 1200]
     expect(carried).toBeGreaterThan(2);
     expect(g.map.destruction!.craters.length).toBeGreaterThan(20);
     expect(checked).toBeGreaterThan(10_000);
-    const kept = currentNavigationGraph(g.map), fresh = currentNavigationGraph(g.map, true);
+    const kept = currentNavigationGraph(g.map),
+      fresh = currentNavigationGraph(g.map, true);
     expect(kept.nodes).toEqual(fresh.nodes);
     expect(kept.edges).toEqual(fresh.edges);
   }, 300_000);

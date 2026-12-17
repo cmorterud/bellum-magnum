@@ -39,9 +39,15 @@ export function heldTick(a: MeleeAttack, tick: number) {
 }
 
 export type BladeView = {
-  x: number; y: number; z: number;
-  pitch: number; yaw: number; roll: number;
-  eyePush: number; eyePitch: number; eyeRoll: number;
+  x: number;
+  y: number;
+  z: number;
+  pitch: number;
+  yaw: number;
+  roll: number;
+  eyePush: number;
+  eyePitch: number;
+  eyeRoll: number;
   // Metres both shoulders follow the rifle forward in a thrust.
   shoulders: number;
 };
@@ -52,9 +58,15 @@ export const bladeStill: BladeView = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll:
 export function bladeView(a: MeleeAttack | null, tick: number, present: number, thrust: number): BladeView {
   const p = bladeRules.present;
   const view: BladeView = {
-    x: p.x * present, y: p.y * present, z: p.z * present - bladeRules.drive * thrust,
-    pitch: p.pitch * present, yaw: p.yaw * present, roll: 0,
-    eyePush: bladeRules.eyePush * thrust, eyePitch: 0, eyeRoll: 0,
+    x: p.x * present,
+    y: p.y * present,
+    z: p.z * present - bladeRules.drive * thrust,
+    pitch: p.pitch * present,
+    yaw: p.yaw * present,
+    roll: 0,
+    eyePush: bladeRules.eyePush * thrust,
+    eyePitch: 0,
+    eyeRoll: 0,
     shoulders: (bladeRules.baseDrive + bladeRules.drive) * thrust * 0.9,
   };
   if (!a || a.kind === "charge" || tick < a.strikeTick) return view;

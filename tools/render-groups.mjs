@@ -30,17 +30,17 @@ export const timeoutMinutes = 20;
  */
 export function renderGroups(committed, measured = {}, count = groupCount) {
   const entries = Object.keys(committed);
-  const seconds = entry => measured[entry] ?? committed[entry];
+  const seconds = (entry) => measured[entry] ?? committed[entry];
   const jobs = Array.from({ length: Math.min(count, entries.length) }, () => ({ seconds: 0, entries: [] }));
   for (const entry of [...entries].sort((a, b) => seconds(b) - seconds(a) || (a < b ? -1 : 1))) {
-    const lightest = jobs.reduce((min, job) => job.seconds < min.seconds ? job : min);
+    const lightest = jobs.reduce((min, job) => (job.seconds < min.seconds ? job : min));
     lightest.seconds += seconds(entry);
     lightest.entries.push(entry);
   }
   return {
     include: jobs
       .sort((a, b) => b.seconds - a.seconds)
-      .map(job => ({
+      .map((job) => ({
         group: job.entries.join("-").replace(/:/g, "-"),
         maps: job.entries.join(" "),
         timeout: timeoutMinutes,
@@ -56,10 +56,12 @@ export function renderGroups(committed, measured = {}, count = groupCount) {
  */
 export function blendRenderTimes(committed, used, measuredFiles) {
   const fresh = Object.assign({}, ...measuredFiles);
-  return Object.fromEntries(Object.keys(committed).map(entry => {
-    const before = used[entry] ?? committed[entry];
-    return [entry, entry in fresh ? Math.round((before + fresh[entry]) / 2) : before];
-  }));
+  return Object.fromEntries(
+    Object.keys(committed).map((entry) => {
+      const before = used[entry] ?? committed[entry];
+      return [entry, entry in fresh ? Math.round((before + fresh[entry]) / 2) : before];
+    }),
+  );
 }
 
 export const committedTimings = () => JSON.parse(readFileSync(new URL("./render-timings.json", import.meta.url), "utf8"));
@@ -69,7 +71,7 @@ function main([measuredPath, ...rest]) {
     // --blend <used.json> <render-time.json>...: prints the blended timings.
     const [usedPath, ...files] = rest;
     const used = JSON.parse(readFileSync(usedPath, "utf8"));
-    const measured = files.map(file => JSON.parse(readFileSync(file, "utf8")));
+    const measured = files.map((file) => JSON.parse(readFileSync(file, "utf8")));
     console.log(JSON.stringify(blendRenderTimes(committedTimings(), used, measured), null, 2));
     return;
   }

@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { raiseSights } from "./test-sights";
-import {
-  Game,
-} from "./simulation";
+import { Game } from "./simulation";
 import { capture, projectileRange, projectileSpeed } from "./combat-rules";
 import { botCommand } from "./bot-brain";
 import { TestCollision } from "./collision-world";
@@ -63,8 +61,10 @@ describe("combat and lifecycle", () => {
   // wounds: false, where a round to the body must kill outright rather than
   // down him (src/downed.ts).
   function scene(stationaryTarget = false, wounds = true) {
-    const g = new Game({ ...empty, move: (p) => ({ x: p.x, z: p.z }) }, false,
-      14400, 12345, undefined, {humanPlayerIds: stationaryTarget ? [0, 1] : [0], ...(wounds ? {} : { wounds: false })});
+    const g = new Game({ ...empty, move: (p) => ({ x: p.x, z: p.z }) }, false, 14400, 12345, undefined, {
+      humanPlayerIds: stationaryTarget ? [0, 1] : [0],
+      ...(wounds ? {} : { wounds: false }),
+    });
     g.botSettings.engagementRange = 0;
     g.players[0].x = 0;
     g.players[0].z = 0;
@@ -145,17 +145,11 @@ describe("combat and lifecycle", () => {
     expect(g.events.some((e) => e.type === "damage")).toBe(false);
     expect(g.projectiles).toHaveLength(1);
     const initial = { ...g.projectiles[0] };
-    expect(Math.hypot(initial.vx, initial.vy, initial.vz)).toBeCloseTo(
-      projectileSpeed,
-    );
+    expect(Math.hypot(initial.vx, initial.vy, initial.vz)).toBeCloseTo(projectileSpeed);
     advance(g, 1);
-    expect(
-      Math.hypot(
-        g.projectiles[0].x - initial.x,
-        g.projectiles[0].y - initial.y,
-        g.projectiles[0].z - initial.z,
-      ),
-    ).toBeCloseTo(projectileSpeed / 30);
+    expect(Math.hypot(g.projectiles[0].x - initial.x, g.projectiles[0].y - initial.y, g.projectiles[0].z - initial.z)).toBeCloseTo(
+      projectileSpeed / 30,
+    );
     expect(enemy.hp).toBe(100);
     advance(g, 12);
     expect(enemy.hp).toBe(75);
@@ -170,13 +164,7 @@ describe("combat and lifecycle", () => {
     if (fire?.type === "fire") {
       expect({ x: shot.x, y: shot.y, z: shot.z }).toEqual(fire.from);
       g.step(idle());
-      expect(
-        Math.hypot(
-          shot.x - fire.from.x,
-          shot.y - fire.from.y,
-          shot.z - fire.from.z,
-        ),
-      ).toBeCloseTo(projectileSpeed / 30);
+      expect(Math.hypot(shot.x - fire.from.x, shot.y - fire.from.y, shot.z - fire.from.z)).toBeCloseTo(projectileSpeed / 30);
     }
   });
   it("does not spawn beyond a soldier intersecting the barrel", () => {
@@ -210,16 +198,11 @@ describe("combat and lifecycle", () => {
     advance(g, 1);
     expect(enemy.hp).toBe(75);
     expect(g.projectiles).toHaveLength(0);
-    expect(
-      g.events.some(
-        (e) => e.type === "impact" && e.target === enemy.id && e.hit,
-      ),
-    ).toBe(true);
+    expect(g.events.some((e) => e.type === "impact" && e.target === enemy.id && e.hit)).toBe(true);
   });
   it("hits thin walls on arrival and never spawns through nearby cover", () => {
     const { g, p, enemy } = scene();
-    g.collision.ray = (a, b) =>
-      a.z > -5.03 && b.z <= -5.03 ? (a.z + 5.03) / (a.z - b.z) : 1;
+    g.collision.ray = (a, b) => (a.z > -5.03 && b.z <= -5.03 ? (a.z + 5.03) / (a.z - b.z) : 1);
     g.fire(p);
     expect(g.events.some((e) => e.type === "impact")).toBe(false);
     let impact;
@@ -250,16 +233,14 @@ describe("combat and lifecycle", () => {
     let blocked = false;
     for (let i = 0; i < 20; i++) {
       advance(g, 1);
-      blocked ||= g.events.some(
-        (e) => e.type === "impact" && e.target === ally.id && !e.hit,
-      );
+      blocked ||= g.events.some((e) => e.type === "impact" && e.target === ally.id && !e.hit);
     }
     expect(blocked).toBe(true);
     expect(ally.hp).toBe(100);
     expect(enemy.hp).toBe(100);
   });
   it("checks spawn protection at impact and preserves rounds after the shooter dies", () => {
-    for (const protectedUntil of [2,3]) {
+    for (const protectedUntil of [2, 3]) {
       const { g, p, enemy } = scene(false, false);
       enemy.protectedUntil = protectedUntil;
       enemy.hp = 25;
@@ -412,13 +393,7 @@ describe("navigation and headless portability", () => {
         for (const node of path) {
           const n = Math.ceil(dist(previous, node) / 0.1);
           for (let i = 0; i <= n; i++)
-            expect(
-              blocked(
-                previous.x + ((node.x - previous.x) * i) / n,
-                previous.z + ((node.z - previous.z) * i) / n,
-                0.45,
-              ),
-            ).toBe(false);
+            expect(blocked(previous.x + ((node.x - previous.x) * i) / n, previous.z + ((node.z - previous.z) * i) / n, 0.45)).toBe(false);
           previous = node;
         }
       }
@@ -439,9 +414,7 @@ describe("navigation and headless portability", () => {
     expect(a.projectiles).toHaveLength(0);
     expect(a.phase).toBe("ended");
     expect(a.scores).toEqual(b.scores);
-    expect(a.players.map((p) => [p.x, p.z, p.hp, p.kills])).toEqual(
-      b.players.map((p) => [p.x, p.z, p.hp, p.kills]),
-    );
+    expect(a.players.map((p) => [p.x, p.z, p.hp, p.kills])).toEqual(b.players.map((p) => [p.x, p.z, p.hp, p.kills]));
     expect(a.players.reduce((s, p) => s + p.kills, 0)).toBeGreaterThan(0);
     expect(a.players.reduce((s, p) => s + p.captures, 0)).toBeGreaterThan(0);
     for (const p of a.players) {
