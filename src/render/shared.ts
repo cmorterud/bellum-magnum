@@ -1,0 +1,313 @@
+import type { CarStep, CarStepFrame } from "../car-boarding";
+import type { ViewWeight } from "../view-weight";
+import type { MovementWeight } from "../movement-weight";
+import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
+import type { Carry } from "../locomotion-pose";
+import type { HandPose } from "../hand-geometry";
+import { soldierLookFor } from "../soldier-kit";
+import type { DeathStyle } from "../death-style";
+import type { GaitShape, GroundGait } from "../ground-gait";
+import type { weaponDesign } from "../weapon-design";
+import type { FlagState } from "../flag";
+import { armLengths } from "../weapons";
+import type { soldierStyle } from "../soldier-presentation";
+import type { StandInGait } from "../soldier-standins";
+import * as pc from "playcanvas";
+import type { ForestShape } from "../forest-geometry";
+import { windStrength, type SwayKind, type Wind } from "../wind";
+import type { Box } from "../map";
+import type { Soldier } from "../sim-types";
+
+// How bright a fresh flare's light is; tuned on a real GPU.
+export const flareLightIntensity = 9;
+export const burstLightIntensity = 16;
+// Turned along the Nimy quay, its far end swung downstream (south).
+export const swingOpenAngle = 90;
+// Metres from the camera within which a bullet strike puffs, and leaves chips.
+// Fort Vaux lamps and daylight shafts, lifted 2026-12-06 because the fort read
+// too dark; the look's ambient and exposure went up with them (map-look.ts).
+export const fortLightLift = { intensity: 1.3, range: 1.2 };
+export const impactRules = { puffs: 90, chips: 45 };
+
+export const color = (hex: string) => new pc.Color().fromString(hex);
+// Whether a shadow cascade is redrawn on a given frame: the first always, the
+// second on odd frames, the third on every fourth, later ones every eighth.
+export const shadowCascadeDue = (cascade: number, frame: number) =>
+  cascade === 0 || (cascade === 1 ? frame % 2 === 1 : cascade === 2 ? frame % 4 === 0 : frame % 8 === 2);
+// The engine fits each cascade to the slice of the view it covers, so a
+// cascade left over from an earlier frame covers where the camera looked
+// then. Once the view has turned or moved further than this since a cascade
+// was drawn, the edge of the slice falls outside its map and walls and floors
+// there flicker between lit and shaded as the player turns (2026-12-13): such
+// a cascade is drawn again this frame, whatever its turn in the rota.
+export const shadowCascadeDrift = { degrees: 0.75, metres: 0.35 };
+export function shadowCascadeStale(
+  drawn: { x: number; y: number; z: number; fx: number; fy: number; fz: number } | undefined,
+  at: { x: number; y: number; z: number },
+  forward: { x: number; y: number; z: number },
+) {
+  if (!drawn) return true;
+  const cos = drawn.fx * forward.x + drawn.fy * forward.y + drawn.fz * forward.z;
+  return (
+    cos < Math.cos((shadowCascadeDrift.degrees * Math.PI) / 180) ||
+    Math.hypot(at.x - drawn.x, at.y - drawn.y, at.z - drawn.z) > shadowCascadeDrift.metres
+  );
+}
+// How often a soldier's limbs are posed, in frames, and whether it is in view.
+// Near soldiers are posed every frame. In view, one beyond 30 m is posed every
+// other frame and one beyond 75 m every third: at those ranges a limb moves
+// less than a pixel between frames. A soldier the camera cannot see is posed
+// one frame in four. Through a scope everything in view is posed every frame.
+// (dx, dy, dz) is the soldier relative to the eye; `look` is the view direction.
+export function soldierCadence(
+  always: boolean,
+  dx: number,
+  dy: number,
+  dz: number,
+  look: { x: number; y: number; z: number },
+  zoomed = false,
+) {
+  if (always) return { every: 1, inView: true };
+  const distance = Math.hypot(dx, dy, dz);
+  if (distance < 12) return { every: 1, inView: true };
+  // Within about 72 degrees of the view direction: wider than the screen, so
+  // nothing at its edge is ever caught mid-skip.
+  if (dx * look.x + dy * look.y + dz * look.z < distance * 0.3) return { every: 4, inView: false };
+  return { every: zoomed ? 1 : distance > 75 ? 3 : distance > 30 ? 2 : 1, inView: true };
+}
+// Objective beacons outside Domination keep their bright signal colours.
+export const beaconColors: Record<FlagState, string> = { neutral: "#d4c699", blue: "#46a9d8", red: "#de6e5f", contested: "#edc76d" };
+export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+// A soldier's weapon is hidden by scale, never by `enabled`: switching a
+// batched part off or on takes it out of or puts it into the soldiers' batch,
+// and every such change rebuilds the whole batch (100+ ms at 64 a side).
+export const rifleShown = (rig: { rifle: pc.Entity }) => rig.rifle.getLocalScale().x !== 0;
+export function showRifle(rig: { rifle: pc.Entity }, shown: boolean) {
+  if (rifleShown(rig) !== shown) rig.rifle.setLocalScale(shown ? pc.Vec3.ONE : pc.Vec3.ZERO);
+}
+// Scratch for leg IK, reused for every soldier each frame (no garbage per leg).
+export const footResults: ReturnType<typeof updateFootContact>[] = [null, null];
+export const carHandFrame = new pc.Mat4(),
+  carHandLeft = new pc.Vec3(),
+  carHandRight = new pc.Vec3(),
+  carHandAcross = new pc.Vec3(),
+  carHandGrip = new pc.Quat();
+export const noRoll = { pitch: 0, raise: 0, back: 0 };
+export const carryGrip = new pc.Vec3(),
+  carryTrigger = new pc.Vec3(),
+  carryPull = new pc.Vec3();
+export const carryTurn = new pc.Quat(),
+  carryStep = new pc.Quat(),
+  carryAxis = new pc.Quat();
+// The carry's turn in the rifle's own frame: yaw, then pitch, then roll.
+export function carryRotation(held: { pitch: number; yaw: number; roll: number }, out: pc.Quat) {
+  out.setFromAxisAngle(pc.Vec3.UP, held.yaw);
+  out.mul(carryAxis.setFromAxisAngle(pc.Vec3.RIGHT, held.pitch));
+  return out.mul(carryAxis.setFromAxisAngle(pc.Vec3.BACK, held.roll));
+}
+export const legInverse = new pc.Mat4(),
+  legTarget = new pc.Vec3(),
+  legDirection = new pc.Vec3(),
+  legBend = new pc.Vec3(),
+  legScratch = new pc.Vec3(),
+  legKnee = new pc.Vec3();
+export const legUpper = new pc.Quat(),
+  legLower = new pc.Quat(),
+  legInvert = new pc.Quat(),
+  legFoot = new pc.Quat();
+export const supportUpperLength = armLengths.upper;
+// Rooms baked again after a breach: wait this long after the last hit on
+// the building, then rebuild this many of its pieces per frame.
+export const relightRules = { settleTicks: 30, perFrame: 12 };
+// Where the free hand presses a wound, in the upper body's space (reused).
+export const woundPress = new pc.Vec3();
+export const supportForearmLength = armLengths.forearm;
+// What a soldier's built model depends on, to match warm-up soldiers to a match's.
+// ANZAC soldiers differ by hat and by shorts, which follow their face.
+export const actorBatchGroups = 1,
+  weaponBatchGroups = 4;
+export const actorKit = (p: Soldier) => `${p.faction}-${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
+export const standInKit = (p: Soldier) =>
+  `${p.team}|${p.faction}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
+export type SoldierRig = {
+  // One world-space box for all of this soldier's batched parts (boundSoldiers).
+  bounds?: pc.BoundingBox;
+  // Where the model was last placed, and animation time owed from skipped frames.
+  placed?: { x: number; y: number; z: number; yaw: number };
+  owedSeconds?: number;
+  // Place in a patrol car last drawn ("bike:seat", "" on foot), and the step
+  // into or out of it being drawn (src/car-boarding.ts).
+  carPlace?: string;
+  carStep?: CarStep;
+  carFrame?: CarStepFrame;
+  farDetail?: boolean;
+  // Drawn as a distant stand-in (src/soldier-standins.ts) with its own gait.
+  standIn?: boolean;
+  gait?: StandInGait;
+  shoulderReady?: number;
+  feetActive?: boolean;
+  weight?: MovementWeight;
+  feet?: (FootContact | undefined)[];
+  // Game yaw the lower body and boots face, standing-turn state, hip sink for
+  // the stride, and the eased lean into a sprinting turn (src/foot-placement.ts).
+  facing?: number;
+  standTurn?: StandTurn;
+  strideDip?: number;
+  heading?: number;
+  turnLean?: number;
+  still?: boolean;
+  // Rifle carried at the low ready or the port while moving (src/locomotion-pose.ts).
+  carry?: Carry;
+  // The ground under the boots (src/ground-gait.ts): last sample and where it
+  // was taken, and the eased wade/mud/slope shape the gait is using.
+  ground?: GroundGait & { x: number; z: number };
+  groundShape?: GaitShape;
+  // Dark patches for wounds (src/hit-reaction.ts), hidden until used; which
+  // marks they show, and the eased weight of the hand pressed to a wound.
+  woundPatches?: { part: pc.Entity; scale: pc.Vec3 }[];
+  // Mud climbing each leg (src/uniform-mud.ts): shin and thigh patches per
+  // leg, the level reached and the level last drawn.
+  mudPatches?: { part: pc.Entity; scale: pc.Vec3; bottom: number; height: number; thigh: boolean }[];
+  mudLevel?: number;
+  mudShown?: number;
+  woundsShown?: number;
+  woundHand?: number;
+  design?: ReturnType<typeof weaponDesign>;
+  // Shown, and pulled up over the face, while a gas mask goes on (src/gas.ts).
+  gasMask?: pc.Entity;
+  maskShown?: number;
+  body: pc.Entity;
+  hips: pc.Entity;
+  upper: pc.Entity;
+  legs: { hip: pc.Entity; knee: pc.Entity; ankle: pc.Entity }[];
+  arms: { shoulder: pc.Entity; elbow: pc.Entity }[];
+  rifle: pc.Entity;
+  supportHand: pc.Entity;
+  // Where the left hand sits on the weapon while it is borrowed (a flag staff).
+  supportRest?: { at: pc.Vec3; rotation: pc.Quat };
+  // Tick the weapon has been held still since (src/grip-shift.ts).
+  gripSince?: number;
+  bolt: pc.Entity;
+  magazine: pc.Entity;
+  reloadMagazine: pc.Entity;
+  magazineScale: pc.Vec3;
+  reloadMagazineScale: pc.Vec3;
+  style: ReturnType<typeof soldierStyle>;
+  // A grenade in the right hand while winding up a throw; scaled away otherwise.
+  heldGrenade?: pc.Entity;
+  // Degrees the torso leans with the aim, eased (the rifle takes the rest).
+  aimLean?: number;
+  // Phase of a downed soldier's crawl (src/downed-pose.ts).
+  crawl?: number;
+  // Death: false while the fall plays, true once the ragdoll may take over.
+  fallReady?: boolean;
+  // Died beyond ragdoll range: the rig itself falls and lies there.
+  downAtRange?: boolean;
+  settled?: boolean;
+  // How this soldier goes down (src/death-style.ts), picked at death.
+  deathStyle?: DeathStyle;
+  // Idle life (src/idle-life.ts): when the soldier last stopped being at ease,
+  // the trench wall beside him (rechecked now and then) and the eased lean on it.
+  idleSince?: number;
+  wall?: { right: number; forward: number } | null;
+  wallCheckedAt?: number;
+  wallLean?: number;
+  // Which of the army's faces (soldier-kit.ts) is merged into this rig's torso.
+  look?: number;
+  forward: number;
+  sideways: number;
+  deathAt: number | null;
+  remnantCreated: boolean;
+  x: number;
+  z: number;
+  phase: number;
+  motion: number;
+  sprint: number;
+  crouch: number;
+  alive: boolean;
+};
+export type FallingTree = {
+  pivot: pc.Entity;
+  root: pc.Entity;
+  source: Box;
+  height: number;
+  crown: boolean;
+  log?: Box;
+  pieces: string[];
+  hidden?: { log: pc.RenderComponent[]; stump: pc.RenderComponent[] };
+  axis: pc.Vec3;
+  age: number;
+  landed: boolean;
+};
+export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" | "bolt" | "magazine" | "reloadMagazine"> & {
+  root: pc.Entity;
+  grenade: pc.Entity;
+  explosive: pc.Entity;
+  smoke: pc.Entity;
+  pullback: number;
+  ads?: number;
+  heatGlow: pc.Entity;
+  rightHand?: pc.Entity;
+  handPose?: HandPose;
+  carriedClip?: ClipParts;
+  seatedClip?: ClipParts & { root: pc.Entity; at: pc.Vec3 };
+  weight?: ViewWeight;
+  supportRest?: { at: pc.Vec3; rotation: pc.Quat };
+  // Holding a flag staff this frame, and its sway (src/flag-carry.ts).
+  flagStaff?: boolean;
+  flagBob?: [number, number];
+  // Tick the weapon has been held still since (src/grip-shift.ts).
+  gripSince?: number;
+  // 0..1 toward the presented bayonet (src/blade-view.ts).
+  blade?: number;
+};
+// Where a clip reload holds the rifle in the first-person view, as offsets
+// from the hip position (metres) and angles (degrees) while the hands work.
+// Degrees the planted hands tip down from the line of sight.
+export const mantleHandTilt = 30;
+export const viewClipPose = { x: -0.01, y: 0.03, z: 0, pitch: 6, yaw: -3, roll: 10 };
+// A clip's pieces in the first-person view, with the scales they were built at.
+export type ClipParts = { bridge: pc.Entity; brass: pc.Entity[]; bridgeScale: pc.Vec3; brassScale: pc.Vec3[]; brassAt: pc.Vec3[] };
+export const clipParts = (root: pc.Entity): ClipParts | undefined => {
+  const bridge = root.findByName("clip bridge") as pc.Entity | null;
+  const brass = root.children.filter((c) => c.name === "brass cartridge") as pc.Entity[];
+  return bridge
+    ? {
+        bridge,
+        brass,
+        bridgeScale: bridge.getLocalScale().clone(),
+        brassScale: brass.map((b) => b.getLocalScale().clone()),
+        brassAt: brass.map((b) => b.getLocalPosition().clone()),
+      }
+    : undefined;
+};
+// A clip standing in the receiver guides: its rounds point up the barrel and
+// stack downward from the bridge (local x to the rifle's down, local y forward).
+export const seatedClipRotation = new pc.Quat().setFromMat4(new pc.Mat4().set([0, -1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 0, 0, 1]));
+
+export type EmplacementMesh = {
+  root: pc.Entity;
+  yaw: pc.Entity;
+  barrel: pc.Entity;
+  slide: pc.Entity;
+  glow?: pc.Entity;
+  name: string;
+  tilt?: pc.Entity;
+  trail?: number;
+  track?: number;
+  near?: boolean;
+};
+// The vertex stream that carries each vertex's wind sway (src/wind.ts).
+export const windSemantic = pc.SEMANTIC_ATTR12;
+// How far rising smoke leans downwind, per metre of rise, where it rises.
+export const smokeLean = (wind: Wind, seconds: number, x: number, z: number) => 0.35 + 1.3 * windStrength(wind, seconds, x, z);
+export const forestSway: Partial<Record<ForestShape, SwayKind>> = {
+  trunk: "tree",
+  snag: "tree",
+  limbs: "tree",
+  deadLimbs: "tree",
+  crown: "crown",
+  pine: "crown",
+  fern: "scrub",
+  grass: "grass",
+};

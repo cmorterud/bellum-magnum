@@ -1,0 +1,694 @@
+// Battle effects drawn each frame: grenades, smoke, artillery, projectiles and
+// tracers, impacts, muzzle flash and weapon heat, camp smoke.
+//
+// Functions here take the Renderer (src/rendering.ts) as `self` and reach
+// other work through its methods, so a test or tool that swaps one method on
+// a renderer still sees every call go through it.
+import { qualityProfiles } from "../graphics-quality";
+import { burstRadius } from "../night";
+import { deathStyle, deathStyleRules } from "../death-style";
+import { grenadeLook } from "../grenade-look";
+import { ContactBlobs, contactBlobRules } from "../contact-blobs";
+import { debrisRules } from "../debris-field";
+import {
+  blastFaces,
+  boxMaterial,
+  groundMaterial,
+  impactDebris,
+  impactStyles,
+  impactSurface,
+  nearestFace,
+  struckBox,
+} from "../impact-surface";
+import { railheadDressed } from "../railhead-yard";
+import { campSmokePuff, campSmokeRules, trainingCampDressed } from "../training-camp";
+import { weaponAim } from "../recoil";
+import { WeaponFx } from "../weapon-fx";
+import { blastKind, blastMarkRules, type BlastKind } from "../battle-fx";
+import { shellStreak } from "../shell-streak";
+import { fieldGunMuzzle, tankGunMuzzle, tracerEvery, tracerRound } from "../muzzle-blast";
+import { heatRules } from "../weapon-heat";
+import { firstPersonView, barrelEnd, viewDirection } from "../player-view";
+import { smokeRules, smokeDensity } from "../smoke";
+import { artilleryRules } from "../artillery";
+import * as pc from "playcanvas";
+import { grenadeExplosionProfile } from "../destruction";
+import { windStrength } from "../wind";
+import { groundHeight } from "../map";
+import type { Game } from "../simulation";
+import { projectileRange } from "../combat-rules";
+import type { Event } from "../sim-types";
+import type { Vec, V3 } from "../engine/vec";
+import type { Renderer } from "../rendering";
+import { impactRules, color, showRifle } from "./shared";
+
+export function drawCampSmoke(self: Renderer, g: Game, alpha: number) {
+  const c = self.campSmoke;
+  if (!c || !(trainingCampDressed(self.map) || railheadDressed(self.map))) return;
+  const smoke = self.beginBillboards(c),
+    seconds = (self.drawTick(g, alpha) + 1) / 30;
+  for (const chimney of c.chimneys)
+    for (let i = 0; i < campSmokeRules.puffs; i++) {
+      const p = campSmokePuff(chimney, i, seconds, self.wind);
+      smoke.add(p.x, p.y, p.z, p.size, p.size * 1.1, i * 41 + chimney.x, p.alpha);
+    }
+  self.endBillboards(c);
+}
+
+// Soft discs under soldiers and tanks past the shadow distance (src/contact-blobs.ts).
+export function drawContactBlobs(self: Renderer, g: Game) {
+  const casters = self.blobCasters,
+    rules = contactBlobRules;
+  casters.length = 0;
+  for (const p of g.players) {
+    if (p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) continue;
+    const ground = groundHeight(p.x, p.z, self.map);
+    if (p.y - ground > 0.6) continue;
+    casters.push(
+      p.prone
+        ? { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.prone[0], length: rules.prone[1] }
+        : { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.soldier },
+    );
+  }
+  for (const t of g.tanks?.list ?? [])
+    casters.push({ x: t.x, z: t.z, y: groundHeight(t.x, t.z, self.map), yaw: t.yaw, radius: rules.tank * 0.6, length: rules.tank });
+  self.contactBlobs ??= new ContactBlobs(self.app, self.app.root);
+  self.contactBlobs.draw(casters, self.camera.getPosition(), qualityProfiles[self.quality].shadowDistance);
+}
+
+// Hot light machine guns in other soldiers' hands shimmer and smoke too.
+export function drawWeaponHeat(self: Renderer, g: Game, dt: number) {
+  if (!self.weaponFx) return;
+  const eye = self.camera.getPosition();
+  for (const q of g.players) {
+    if (
+      q.hp <= 0 ||
+      q.mountedGun !== undefined ||
+      q.weapon === "pistol" ||
+      q.barrel.heat < 0.3 ||
+      (q.id === self.localPlayerId && firstPersonView(q, true))
+    )
+      continue;
+    const rig = self.soldiers[q.id];
+    if (!rig || rig.standIn || Math.hypot(q.x - eye.x, q.z - eye.z) > 60) continue;
+    const m = rig.rifle.getWorldTransform().transformPoint(new pc.Vec3(0, 0.025, barrelEnd(q.weapon, q.weaponId))),
+      f = rig.rifle.forward;
+    self.weaponFx.heat(
+      {
+        key: `soldier-${q.id}`,
+        at: { x: m.x, y: m.y, z: m.z },
+        dir: { x: f.x, y: f.y, z: f.z },
+        length: 0.45,
+        heat: q.barrel.heat,
+        overheated: q.barrel.overheated,
+        water: self.waterCooled(q.weaponId, false),
+        near: false,
+      },
+      dt,
+    );
+  }
+}
+
+export function drawGrenades(self: Renderer, g: Game, alpha: number) {
+  const active = new Set(g.grenades.map((p) => p.id));
+  for (const [id, entity] of self.grenades)
+    if (!active.has(id)) {
+      entity.destroy();
+      self.grenades.delete(id);
+    }
+  for (const grenade of g.grenades) {
+    let entity = self.grenades.get(grenade.id);
+    if (!entity) {
+      entity = self.joint("grenade", self.app.root);
+      // Smoke is the usual canister; a bomb takes its side's look.
+      const look = grenade.kind === "smoke" ? { shape: "egg", body: "#b8b49e", fuse: "#ebc77a" } : grenadeLook(g.map, grenade.team);
+      const shell = new pc.Entity("grenade shell");
+      shell.addComponent("render", { type: look.shape === "tin" ? "cylinder" : "sphere", material: self.material(look.body) });
+      if (look.shape === "tin") {
+        // A jam tin, its lid bound down with wire, the fuse out of the top.
+        shell.setLocalScale(0.17, 0.2, 0.17);
+        self.cube("jam tin binding", 0, 0.02, 0, 0.18, 0.025, 0.18, "#6d5f47", false, entity);
+        self.cube("jam tin fuse", 0.03, 0.14, 0, 0.025, 0.09, 0.025, look.fuse, false, entity);
+      } else if (look.shape === "ball") {
+        // A round iron bomb with a short brass fuse.
+        shell.setLocalScale(0.25, 0.25, 0.25);
+        self.cube("bomb fuse", 0, 0.14, 0, 0.05, 0.05, 0.05, look.fuse, false, entity);
+      } else {
+        shell.setLocalScale(0.24, 0.28, 0.24);
+        self.cube("grenade fuse", 0, 0.15, 0, 0.07, 0.06, 0.07, look.fuse, false, entity);
+      }
+      entity.addChild(shell);
+      self.grenades.set(grenade.id, entity);
+    }
+    const previous = self.previousGrenades.get(grenade.id) ?? grenade;
+    entity.setPosition(
+      previous.x + (grenade.x - previous.x) * alpha,
+      previous.y + (grenade.y - previous.y) * alpha,
+      previous.z + (grenade.z - previous.z) * alpha,
+    );
+    const spin = (g.tick - grenade.bornAt + alpha) * 14;
+    entity.setEulerAngles(spin, spin * 0.6, 0);
+  }
+}
+
+export function drawSmoke(self: Renderer, g: Game, alpha: number) {
+  const wind = self.wind;
+  const active = new Set(g.smokeClouds.map((s) => s.id));
+  for (const [id, volume] of self.smokeVolumes)
+    if (!active.has(id)) {
+      volume.root.destroy();
+      volume.material.destroy();
+      self.smokeVolumes.delete(id);
+    }
+  for (const cloud of g.smokeClouds) {
+    let volume = self.smokeVolumes.get(cloud.id);
+    if (!volume) {
+      const root = self.joint("concealing smoke cloud", self.app.root),
+        material = self.dustMaterial("#c4c8c6");
+      for (let i = 0; i < 15; i++) {
+        const puff = self.joint("smoke volume", root);
+        puff.addComponent("render", {
+          type: "plane",
+          material,
+          castShadows: false,
+          receiveShadows: false,
+        });
+      }
+      volume = { root, material };
+      self.smokeVolumes.set(cloud.id, volume);
+    }
+    const age = (g.tick - cloud.bornAt + alpha) / 30,
+      density = smokeDensity(cloud, self.drawTick(g, alpha) + 1);
+    const radius = smokeRules.radius * (0.3 + 0.7 * density),
+      height = smokeRules.height * (0.5 + 0.5 * density);
+    volume.root.setPosition(cloud.x, cloud.y, cloud.z);
+    volume.material.opacity = density * 1.3;
+    volume.material.update();
+    for (let i = 0; i < volume.root.children.length; i++) {
+      const puff = volume.root.children[i],
+        angle = i * 2.4 + Math.sin(age * 0.25 + i) * 0.06;
+      const ring = i < 3 ? 0 : 0.49;
+      // Higher puffs lean a little downwind, kept inside the cloud the
+      // rules use for sight, so the drift never shows false cover.
+      const rise = Math.sin(i * 1.7),
+        lean = radius * 0.06 * Math.min(1, windStrength(wind, age, cloud.x, cloud.z)) * (rise + 1) * 0.5;
+      puff.setLocalPosition(
+        Math.cos(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.x * lean,
+        rise * height * 0.16,
+        Math.sin(angle) * radius * ring * (1 - 0.12 * ring) + wind.dir.z * lean,
+      );
+      const swell = 1 + Math.sin(age * 0.8 + i) * 0.06;
+      self.faceCamera(puff as pc.Entity, Math.sin(i * 2.4 + age * 0.15) * 9);
+      // Keep the visible billows within the existing optical envelope.
+      puff.setLocalScale(radius * 1.15 * swell, 1, height * 1.5 * swell);
+    }
+  }
+}
+
+export function drawArtillery(self: Renderer, g: Game, alpha: number) {
+  const markers: {
+    id: number;
+    target: Vec;
+    radius: number;
+    color: string;
+  }[] = [];
+  if (self.artilleryPreview)
+    markers.push({
+      id: -1,
+      target: self.artilleryPreview.target,
+      radius: artilleryRules.scatterRadius,
+      color: self.artilleryPreview.valid ? "#8cdaa4" : "#db875d",
+    });
+  const active = new Set(markers.map((m) => m.id));
+  for (const [id, entity] of self.artilleryMarkers)
+    if (!active.has(id)) {
+      entity.destroy();
+      self.artilleryMarkers.delete(id);
+    }
+  for (const marker of markers) {
+    let root = self.artilleryMarkers.get(marker.id);
+    if (!root) {
+      root = self.joint("artillery ground marker", self.app.root);
+      for (let i = 0; i < 40; i++) self.cube("warning dash", 0, 0, 0, 0.2, 0.06, 1.2, marker.color, false, root);
+      self.cube("target beacon", 0, 0, 0, 0.16, 4, 0.16, marker.color, false, root);
+      self.artilleryMarkers.set(marker.id, root);
+    }
+    root.enabled = marker.id === -1 || Math.sin(g.tick * 0.12) > -0.5;
+    for (let i = 0; i < 40; i++) {
+      const angle = (i / 40) * Math.PI * 2,
+        x = marker.target.x + Math.sin(angle) * marker.radius,
+        z = marker.target.z + Math.cos(angle) * marker.radius;
+      const dash = root.children[i] as pc.Entity;
+      dash.setPosition(x, groundHeight(x, z, self.map) + 0.1, z);
+      dash.setEulerAngles(0, (angle * 180) / Math.PI, 0);
+      dash.render!.material = self.material(marker.color);
+    }
+    const beacon = root.children[40] as pc.Entity;
+    beacon.setPosition(marker.target.x, groundHeight(marker.target.x, marker.target.z, self.map) + 2, marker.target.z);
+    beacon.render!.material = self.material(marker.color);
+  }
+  const shells = new Set(g.artillery.shells.map((s) => s.id));
+  for (const [id, entity] of self.shells)
+    if (!shells.has(id)) {
+      entity.destroy();
+      self.shells.delete(id);
+    }
+  // Shells in flight, drawn as the battery draws them on the way up.
+  const eye = self.camera?.getPosition();
+  for (const shell of g.artillery.shells) {
+    if (self.batteryView?.owns(g, shell)) continue;
+    const previous = self.previousShells.get(shell.id) ?? shell;
+    const x = previous.x + (shell.x - previous.x) * alpha,
+      y = previous.y + (shell.y - previous.y) * alpha,
+      z = previous.z + (shell.z - previous.z) * alpha;
+    self.battle().core.streaks.push(shellStreak({ x, y, z }, { x: shell.vx, y: shell.vy, z: shell.vz }, eye));
+  }
+}
+
+// Every burst, from a grenade to a heavy shell, is drawn from the pooled
+// battle effects (src/battle-fx.ts): flash, fireball, earth column, ejecta,
+// ground surge, clods and hanging smoke. Nothing is created per blast.
+export function blastEffect(self: Renderer, at: V3, _radius: number, kind: BlastKind, seed: number) {
+  self.blastSequence++;
+  const eye = self.camera.getPosition();
+  // Far bursts still show, but a little smaller than their full look.
+  const d = Math.hypot(at.x - eye.x, at.z - eye.z);
+  self.battle().core.blast(at, kind, seed + self.blastSequence * 0.137, d > 220 ? 0.8 : 1);
+  if (d < blastMarkRules.view) self.blastMarks(at, kind, seed + self.blastSequence * 0.291);
+}
+
+// Polish E1 PR 2: earth splashed up the walls a blast faces, scorch on the
+// nearest, and scorch on hard ground that takes no crater. They last the
+// match in the battle effects' mark pool (256, 64 on Low).
+export function blastMarks(self: Renderer, at: V3, kind: BlastKind, seed: number) {
+  const core = self.battle().core,
+    reach = blastMarkRules.reach[kind],
+    size = blastMarkRules.size[kind];
+  const earth = core.options.earth;
+  for (const [i, face] of blastFaces(self.map, at, reach).entries()) {
+    const near = 1 - face.distance / reach;
+    core.mark(face.on, face.normal, "splash", size * (0.55 + 0.45 * near), seed + i * 1.7, earth);
+    if (near > 0.45) core.mark(face.on, face.normal, "scorch", size * 0.6 * near, seed + i * 2.3);
+  }
+  const ground = groundHeight(at.x, at.z, self.map);
+  if (blastMarkRules.hardGround.has(groundMaterial(self.map)) && Math.abs(at.y - ground) < 0.6)
+    core.mark({ x: at.x, y: ground + 0.02, z: at.z }, { x: 0, y: 1, z: 0 }, "scorch", size * 1.2, seed + 9.1);
+}
+export function drawProjectiles(self: Renderer, g: Game, alpha: number) {
+  if (!g.projectiles.length) return;
+  const core = self.battle().core,
+    eye = self.camera.getPosition();
+  for (const p of g.projectiles) {
+    const previous = self.previousProjectiles.get(p.id) ?? p;
+    const x = previous.x + (p.x - previous.x) * alpha;
+    const y = previous.y + (p.y - previous.y) * alpha;
+    const z = previous.z + (p.z - previous.z) * alpha;
+    const speed = Math.hypot(p.vx, p.vy, p.vz) || 1,
+      dx = p.vx / speed,
+      dy = p.vy / speed,
+      dz = p.vz / speed;
+    const travelled = projectileRange - p.remaining - (speed / 30) * (1 - alpha);
+    const lit = tracerRound(p);
+    // Closest approach of the last tick's path to the eye.
+    const ex = eye.x - x,
+      ey = eye.y - y,
+      ez = eye.z - z,
+      along = ex * dx + ey * dy + ez * dz;
+    const back = Math.max(-speed / 30, Math.min(0, along));
+    const miss = Math.hypot(ex - dx * back, ey - dy * back, ez - dz * back);
+    const snap = !lit && p.actor !== self.localPlayerId && miss < 2.2 && along < 0;
+    // A far ball round is drawn longer, up to one tick's flight, so its
+    // motion reads at a distance as well as its streak.
+    const far = Math.hypot(ex, ey, ez);
+    const length = Math.max(0.12, Math.min(lit ? 5 : snap ? 3.5 : Math.min(speed / 30, 1.6 + far * 0.03), travelled));
+    core.streaks.push({ x, y, z, dx, dy, dz, length, kind: lit ? "tracer" : snap ? "snap" : "ball" });
+  }
+}
+
+export function effect(self: Renderer, e: Event) {
+  if (e.type === "flame") {
+    const shooter = self.activeGame?.players[e.actor];
+    self.fx().flame(e, !!shooter && firstPersonView(shooter, e.actor === self.localPlayerId));
+    // Burnt ground or a charred wall where the jet struck, once per
+    // metre; it lasts the match (E1 PR 2) instead of fading in 12 s.
+    const key = `${Math.round(e.to.x)},${Math.round(e.to.y)},${Math.round(e.to.z)}`;
+    if (e.impact && !self.charred.has(key)) {
+      self.charred.add(key);
+      const ground = groundHeight(e.to.x, e.to.z, self.map),
+        seed = e.to.x * 3.1 + e.to.z * 7.7;
+      const box = Math.abs(e.to.y - ground) < 0.5 ? null : struckBox(self.map, e.to);
+      if (box) {
+        const face = nearestFace(box, e.to, 0.3);
+        if (face.distance < 0.4) self.battle().core.mark(face.on, face.normal, "char", 0.75 + (((seed % 1) + 1) % 1) * 0.4, seed);
+      } else if (Math.abs(e.to.y - ground) < 0.5)
+        self
+          .battle()
+          .core.mark({ x: e.to.x, y: ground + 0.02, z: e.to.z }, { x: 0, y: 1, z: 0 }, "char", 0.9 + (((seed % 1) + 1) % 1) * 0.5, seed);
+    }
+  }
+  if (e.type === "respawn") {
+    self.deathHits.delete(e.actor);
+    self.deathCauses?.delete(e.actor);
+  }
+  if (e.type === "damage" && self.activeGame) {
+    const g = self.activeGame,
+      victim = g.players[e.actor],
+      shooter = g.players[e.source];
+    const ticks = (self.deathCauses?.get(e.actor)?.ticks ?? []).filter((t) => g.tick - t <= deathStyleRules.burstTicks);
+    if (e.kind === "bullet" || e.kind === undefined) ticks.push(g.tick);
+    (self.deathCauses ??= new Map()).set(e.actor, {
+      kind: e.kind,
+      weapon: e.weapon,
+      zone: e.zone,
+      ticks,
+      recentHits: ticks.length,
+      automatic: e.kind === "bullet" && shooter?.weapon === "machineGun",
+      amount: e.amount,
+      hpBefore: (victim?.hp ?? 0) + (e.amount ?? 0),
+    });
+  }
+  if (e.type === "damage" && self.activeGame) {
+    const at = (id: number) =>
+      self.soldiers[id]?.standIn
+        ? new pc.Vec3(self.activeGame!.players[id].x, self.activeGame!.players[id].y, self.activeGame!.players[id].z)
+        : self.people[id]?.getPosition();
+    const target = at(e.actor),
+      source = at(e.source);
+    if (target && source) self.deathHits.set(e.actor, target.clone().sub(source).normalize().mulScalar(7));
+  }
+  if (e.type === "weaponDrop" && self.activeGame) {
+    // Bake the weapon from its carrier's model now, while it is still held.
+    const drop = [...self.activeGame.weaponDrops.list].reverse().find((d) => d.owner === e.actor);
+    if (drop) self.weaponTemplate(drop);
+  }
+  if (e.type === "death" && self.activeGame) {
+    const p = self.activeGame.players[e.actor],
+      rig = self.soldiers[e.actor],
+      actor = self.people[e.actor];
+    if (p && rig && actor && !rig.remnantCreated) {
+      showRifle(rig, !p.weaponDropped);
+      rig.deathStyle = deathStyle(self.deathCauses?.get(e.actor));
+      if (rig.standIn) {
+        rig.standIn = false;
+        rig.gait = undefined;
+        rig.placed = undefined;
+        actor.setPosition(p.x, p.y, p.z);
+      }
+      actor.setLocalScale(pc.Vec3.ONE);
+      self.queueCasualty(p);
+      rig.deathAt = e.tick;
+      rig.alive = false;
+      self.soldierStats.collapses++;
+    }
+  }
+  if (e.type === "grenadeExplosion" || e.type === "artilleryImpact") self.blastCasualties(e);
+  // Burst lights are built only on night maps.
+  if (self.burstLights?.length && (e.type === "grenadeExplosion" || e.type === "artilleryImpact")) {
+    // Light the flash from the slot that has been dark longest.
+    const burst = self.burstLights.reduce((a, b) => (a.bornAt <= b.bornAt ? a : b));
+    {
+      burst.bornAt = e.tick;
+      burst.radius = burstRadius(e.type === "artilleryImpact" ? e.radius : grenadeExplosionProfile.radius);
+      burst.light.setPosition(e.at.x, e.at.y + 2.5, e.at.z);
+      burst.light.light!.range = burst.radius * 1.25;
+    }
+  }
+  if (e.type === "destruction") {
+    // Holes go with the walls that held them.
+    if (self.battleFxView && e.change.kind !== "settle") {
+      self.battleFxView.core.clearHoles(e.change.at, e.change.kind === "rifle" ? 0.6 : 4);
+      for (const id of e.change.collapses ?? []) {
+        const b = self.map.destruction?.objects[id]?.original;
+        if (b) self.battleFxView.core.clearHoles({ x: b.x, y: 0, z: b.z }, Math.max(b.w, b.d) / 2 + 0.5);
+      }
+    }
+    for (const [i, id] of (e.change.collapses ?? []).slice(0, 4).entries()) {
+      const b = self.map.destruction!.objects[id].original;
+      self.spawnDebris(
+        { x: b.x, y: (b.baseY ?? 0) + b.h * 0.55, z: b.z },
+        impactDebris(boxMaterial(b, self.map)) ?? "stone",
+        8,
+        e.id + i * 41,
+      );
+    }
+    // Dust and grit warn that unsupported kit pieces are about to give way.
+    for (const [i, id] of (e.change.failing ?? []).slice(0, 4).entries()) {
+      const b = self.map.destruction!.objects[id]?.original;
+      if (b)
+        self.spawnDebris(
+          { x: b.x, y: (b.baseY ?? 0) + b.h * 0.2, z: b.z },
+          impactDebris(boxMaterial(b, self.map)) ?? "stone",
+          3,
+          e.id + i * 53,
+          true,
+        );
+    }
+    if (e.change.kind === "rifle") {
+      self.spawnDebris(e.change.at, "wood", 2, e.id, true);
+    } else if (e.change.kind === "settle") {
+      // A crater's slopes settling a tick after the blast: no new burst.
+    } else if (e.change.kind === "collapse") {
+      self.spawnDebris(
+        e.change.at,
+        impactDebris(boxMaterial({ kind: "masonry", x: 0, z: 0, w: 0, d: 0, h: 0 }, self.map)) ?? "stone",
+        10,
+        e.id,
+      );
+    } else {
+      self.spawnDebris(e.change.at, self.groundDebris(), e.change.crater ? 18 : 6, e.id);
+      const changed = e.change.objects.map((o) => self.map.destruction!.objects[o.id]);
+      for (const [i, object] of changed
+        .filter((o) => ["wood", "tree", "log", "stump"].includes(o.original.kind))
+        .slice(0, 4)
+        .entries()) {
+        const b = object.original;
+        self.spawnDebris(
+          {
+            x: b.x,
+            y: Math.max(b.baseY ?? 0, Math.min((b.baseY ?? 0) + b.h, e.change.at.y)) + 0.1,
+            z: b.z,
+          },
+          "wood",
+          3,
+          e.id + i,
+        );
+      }
+      for (const [i, object] of changed
+        .filter((o) => o.original.kind === "brush")
+        .slice(0, 4)
+        .entries()) {
+        const b = object.original;
+        self.spawnDebris({ x: b.x, y: (b.baseY ?? 0) + 0.4, z: b.z }, "leaf", 3, e.id + i);
+      }
+    }
+    return;
+  }
+  if (e.type === "artilleryImpact") {
+    // A fresh crater smoulders for a while; the oldest wisp is reused.
+    const smoulder = self.atmosphere?.smoulders.reduce((a, b) => (a.bornAt <= b.bornAt ? a : b));
+    if (smoulder) Object.assign(smoulder, { at: { ...e.at }, bornAt: e.tick });
+    self.blastEffect(e.at, e.radius, blastKind(e), e.shell * 7.31 + e.at.x);
+    return;
+  }
+  if (e.type === "grenadeExplosion") {
+    self.blastEffect(e.at, e.radius, blastKind(e), e.grenade * 3.17 + e.at.z);
+    return;
+  }
+  if (e.type === "fire") {
+    self.muzzleEffect(e);
+    return;
+  }
+  // A field gun's round: a big flash, the blast lifting dust round the gun.
+  if (e.type === "fieldGun" && e.phase === "fire" && e.to) {
+    const d = { x: e.to.x - e.at.x, y: e.to.y - e.at.y, z: e.to.z - e.at.z },
+      n = Math.hypot(d.x, d.y, d.z) || 1;
+    const dir = { x: d.x / n, y: d.y / n, z: d.z / n },
+      flat = Math.hypot(dir.x, dir.z) || 1;
+    self.fx().shot({
+      at: e.at,
+      dir,
+      right: { x: -dir.z / flat, y: 0, z: dir.x / flat },
+      weaponId: fieldGunMuzzle,
+      mounted: true,
+      heat: 0,
+      seed: e.gun * 17.3 + e.at.x,
+      near: false,
+    });
+    self.battle().core.groundBlast(e.at, dir, 1, e.gun * 17.3 + e.at.x);
+    return;
+  }
+  if (e.type === "fieldGun" && e.phase === "knockedOut") {
+    self.battle().core.smoulder(e.at, e.gun * 29.1 + e.at.z);
+    return;
+  }
+  // A tank's main gun: flash and barrel smoke from the shared pools.
+  if (e.type === "tank" && e.phase === "cannon" && e.to) {
+    const d = { x: e.to.x - e.at.x, y: e.to.y - e.at.y, z: e.to.z - e.at.z },
+      n = Math.hypot(d.x, d.y, d.z) || 1;
+    const dir = { x: d.x / n, y: d.y / n, z: d.z / n },
+      flat = Math.hypot(dir.x, dir.z) || 1;
+    self.fx().shot({
+      at: e.at,
+      dir,
+      right: { x: -dir.z / flat, y: 0, z: dir.x / flat },
+      weaponId: tankGunMuzzle,
+      mounted: true,
+      heat: 0,
+      seed: e.tank * 13.7 + e.at.x,
+      near: false,
+    });
+    self.battle().core.groundBlast(e.at, dir, 1, e.tank * 13.7 + e.at.x);
+    return;
+  }
+  // Plate pierced: a flash inside; knocked out: it blows and burns; crippled: it smokes.
+  if (e.type === "tank" && (e.phase === "pierced" || e.phase === "knockedOut" || e.phase === "immobilized")) {
+    const t = self.activeGame?.tanks.list.find((o) => o.id === e.tank),
+      hull = t ? { x: t.x, y: t.y, z: t.z } : e.at;
+    const seed = e.tank * 31.7 + (self.activeGame?.tick ?? 0);
+    if (e.phase === "pierced") self.battle().core.pierce(e.at, hull, seed);
+    else if (e.phase === "knockedOut") self.battle().core.wreck(hull, seed);
+    else self.battle().core.smoulder(hull, seed);
+    return;
+  }
+  if (e.type === "overheat") {
+    const g = self.activeGame,
+      gun = e.emplacement === undefined ? undefined : g?.emplacements.get(e.emplacement);
+    const shooter = g?.players[e.actor];
+    const dir = gun
+      ? viewDirection(gun.yaw, gun.pitch)
+      : shooter
+        ? viewDirection(weaponAim(shooter).yaw, weaponAim(shooter).pitch)
+        : { x: 0, y: 0, z: -1 };
+    self.fx().overheat({
+      at: e.at,
+      dir,
+      length: gun ? 0.75 : 0.5,
+      water: self.waterCooled(gun?.weaponId ?? shooter?.weaponId, !!gun),
+      near: e.actor === self.localPlayerId,
+    });
+    return;
+  }
+  if (e.type !== "impact") return;
+  self.impactEffect(e);
+}
+
+// A round striking something: dust in that surface's colour thrown back
+// toward the shooter, a spark off metal, and a chip or two that stays.
+// Pooled throughout (WeaponFx particles, the debris field); nothing is
+// created per round. Strikes too far off to see are skipped.
+export function impactEffect(self: Renderer, e: Extract<Event, { type: "impact" }>) {
+  const at = e.at,
+    eye = self.camera.getPosition();
+  const distance = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
+  if (distance > impactRules.puffs) return;
+  const material = impactSurface(self.map, at, { soldier: e.target !== null, tank: e.tank !== undefined });
+  const shooter = self.activeGame?.players[e.actor];
+  const toward = shooter
+    ? { x: shooter.x - at.x, y: shooter.y + 1.4 - at.y, z: shooter.z - at.z }
+    : { x: eye.x - at.x, y: eye.y - at.y, z: eye.z - at.z };
+  const tracer = shooter?.weapon === "machineGun" && e.projectile % tracerEvery === 0;
+  self.battle().core.strike(at, material, toward, e.projectile * 3.7 + e.actor, distance, { tracer, tank: e.tank !== undefined });
+  // Walls, sandbags and timber keep a chipped hole.
+  if (e.target === null && e.tank === undefined && distance < impactRules.chips) {
+    const box = struckBox(self.map, at);
+    if (box && box.kind !== "wire" && box.kind !== "brush") {
+      const base = box.baseY ?? 0,
+        faces = [
+          { d: Math.abs(at.x - (box.x + box.w / 2)), n: { x: 1, y: 0, z: 0 } },
+          { d: Math.abs(at.x - (box.x - box.w / 2)), n: { x: -1, y: 0, z: 0 } },
+          { d: Math.abs(at.z - (box.z + box.d / 2)), n: { x: 0, y: 0, z: 1 } },
+          { d: Math.abs(at.z - (box.z - box.d / 2)), n: { x: 0, y: 0, z: -1 } },
+          { d: Math.abs(at.y - (base + box.h)), n: { x: 0, y: 1, z: 0 } },
+        ];
+      const face = faces.reduce((a, b) => (b.d < a.d ? b : a));
+      // On the face itself, so the decal neither floats nor sinks.
+      const inside = (v: number, mid: number, half: number) => Math.min(mid + half - 0.04, Math.max(mid - half + 0.04, v));
+      const on = {
+        x: face.n.x ? box.x + (face.n.x * box.w) / 2 : inside(at.x, box.x, box.w / 2),
+        y: face.n.y ? base + box.h : inside(at.y, base + box.h / 2, box.h / 2),
+        z: face.n.z ? box.z + (face.n.z * box.d) / 2 : inside(at.z, box.z, box.d / 2),
+      };
+      if (face.d < 0.2) self.battle().core.hole(on, face.n, material, e.projectile * 5.3 + e.actor);
+    }
+  }
+  const chips = impactStyles[material].chips,
+    kind = impactDebris(material);
+  if (kind && chips && distance < impactRules.chips) {
+    const n = Math.hypot(toward.x, toward.y, toward.z) || 1;
+    self.debris.spawn(
+      { x: at.x + (toward.x / n) * 0.05, y: at.y + (toward.y / n) * 0.05, z: at.z + (toward.z / n) * 0.05 },
+      kind,
+      chips,
+      e.projectile * 13 + e.actor,
+      { scale: kind === "wood" ? 0.35 : 0.25, speed: 0.55, toward, litter: debrisRules.chipLitter },
+    );
+  }
+}
+
+export function fx(self: Renderer) {
+  const key = `${self.map.id}|${!!self.map.night}|${self.quality}`;
+  if (!self.weaponFx || key !== self.weaponFxKey) {
+    self.weaponFx?.destroy();
+    self.weaponFx = new WeaponFx(self.app, (x, z) => groundHeight(x, z, self.map), { night: !!self.map.night, quality: self.quality });
+    self.weaponFxKey = key;
+  }
+  return self.weaponFx;
+}
+
+export function muzzleEffect(self: Renderer, e: Extract<Event, { type: "fire" }>) {
+  const g = self.activeGame,
+    shooter = g?.players[e.actor];
+  // A tank's machine guns fire from their mounts, seen from outside.
+  const crewed = shooter?.tank !== undefined;
+  const mounted = e.emplacement !== undefined || crewed;
+  let at = e.from,
+    dir = { x: e.to.x - e.from.x, y: e.to.y - e.from.y, z: e.to.z - e.from.z };
+  const near = e.actor === self.localPlayerId && !!shooter && !crewed && (mounted || firstPersonView(shooter, true));
+  // In first person the flash belongs on the weapon the player can see.
+  if (near && !mounted && self.fpMuzzle) ({ at, dir } = self.fpMuzzle);
+  const n = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  dir = { x: dir.x / n, y: dir.y / n, z: dir.z / n };
+  const flat = Math.hypot(dir.x, dir.z) || 1;
+  self.fx().shot({
+    at,
+    dir,
+    right: { x: -dir.z / flat, y: 0, z: dir.x / flat },
+    weapon: e.weapon,
+    weaponId: e.weaponId,
+    mounted,
+    heat: e.heat ?? 0,
+    seed: e.projectile * 7.13 + e.actor * 0.37,
+    near,
+  });
+  // Low muzzles scour the ground; every shot adds a little to the haze.
+  if (!crewed) self.battle().core.muzzleDust(e.from, dir, e.projectile * 3.1 + e.actor, mounted || e.weapon === "machineGun" ? 1 : 0.5);
+}
+
+export function heatGlow(self: Renderer, parent: pc.Entity, z: number, diameter: number, length: number) {
+  if (!self.heatGlowMaterial) {
+    const m = (self.heatGlowMaterial = new pc.StandardMaterial());
+    m.diffuse = color("#000000");
+    m.emissive = color("#d23a10");
+    m.emissiveIntensity = 1.3;
+    m.useLighting = false;
+    m.blendType = pc.BLEND_ADDITIVEALPHA;
+    m.depthWrite = false;
+    m.opacity = 0;
+    m.update();
+  }
+  const glow = self.joint("barrel heat glow", parent, 0, 0, z);
+  glow.addComponent("render", { type: "cylinder", material: self.heatGlowMaterial, castShadows: false, receiveShadows: false });
+  glow.setLocalEulerAngles(90, 0, 0);
+  glow.setLocalScale(diameter, length, diameter);
+  glow.enabled = false;
+  return glow;
+}
+
+export function showHeat(self: Renderer, glow: pc.Entity | undefined, heat: number, tick: number) {
+  if (!glow) return;
+  const level = Math.max(0, (heat - heatRules.glowFrom) / (1 - heatRules.glowFrom));
+  glow.enabled = level > 0.01;
+  if (glow.enabled)
+    // Dull red first, so the metal still shows through; bright only when seized.
+    glow.render!.meshInstances[0].setParameter("material_opacity", Math.min(0.7, level ** 1.6 * 0.7 * (0.9 + 0.1 * Math.sin(tick * 0.9))));
+}

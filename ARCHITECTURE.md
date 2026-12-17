@@ -10,7 +10,7 @@ bring its own maps, weapons and art. The plan and its order:
 | Engine core: vectors, collision interface, fixed tick, navigation, sliced work | `src/engine/` | only `src/engine/` |
 | Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
 | Netcode: rooms, prediction, playout, lag compensation | `src/net/` (moving in) | engine |
-| Rendering host and systems (PlayCanvas) | `src/render/` (moving in) | engine |
+| Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
 | Game: maps, kits, weapons, HUD, landing, co-op rules | `src/` root | everything |
 
 Files still in the `src/` root are game code until they move into a layer.
@@ -47,6 +47,35 @@ per-tick decision), `src/squads.ts` (squads and the legacy commander), and the
 weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...). When glue
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
+
+## Rendering
+
+`src/rendering.ts` holds the `Renderer` class: its state (fields) and its
+methods as one-line entries into the systems in `src/render/`, which hold the
+work as plain functions taking the renderer as `self`. Systems call each other
+through the renderer's methods (`self.cube(...)`), never directly, so swapping
+a method on one renderer (tests do) still catches every call:
+
+| Module | Holds |
+| --- | --- |
+| `battlefield.ts` | terrain, trenches, backdrop, forests, wire, water, staged build and reset |
+| `destruction.ts` | terrain patches after shelling, destructible buildings, falling trees, craters |
+| `fort-zeppelin.ts` | Fort Vaux and the Zeppelin |
+| `sky-light.ts` | match light, clouds, fog, flares, atmosphere, quality settings |
+| `materials.ts` | materials, textures, shared meshes |
+| `soldier-build.ts` | soldier rigs and their weapons |
+| `soldier-pose.ts` | per-frame soldier posing, feet, grips |
+| `first-person.ts` | the first-person rig and death camera |
+| `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
+| `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
+| `effects.ts` | grenades, smoke, artillery, tracers, impacts, muzzle flash |
+| `frame.ts` | `draw()`, the per-frame loop, and shader warm-up |
+| `shared.ts` | helpers, scratch values and types the systems share |
+
+New rendering work goes into the system it belongs to (or a new one), not into
+the class. The systems still read game types directly; making rendering a
+reusable layer would need a scene interface the way `src/ai/world.ts` is one
+for the AI.
 
 ## Battlefields
 
