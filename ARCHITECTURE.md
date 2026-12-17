@@ -77,6 +77,26 @@ the class. The systems still read game types directly; making rendering a
 reusable layer would need a scene interface the way `src/ai/world.ts` is one
 for the AI.
 
+## The page
+
+`src/main.ts` is the browser page: it owns the page's state (the running
+`Game`, the `Renderer`, input flags, settings, co-op connection) as module
+variables, runs the frame loop and handles input. Larger parts live in
+`src/app/` as functions that take a host object:
+
+| Module | Holds |
+| --- | --- |
+| `review-hooks.ts` | `window.sectorRenderReview` / `sectorCoopReview`, the bridge CI's render review, README filming and co-op checks drive |
+| `hud.ts` | the in-match HUD redrawn each frame |
+| `coop-session.ts` | joining a co-op room, the squad muster, rematch, following the squad |
+| `landing.ts` | the landing page, menus, co-op hub and battlefield hero |
+
+Each declares the page state it reads and writes as an interface
+(`HudHost`, `LandingHost`, ...); `src/main.ts` builds that host from its
+variables with getters (and setters for what the module writes). That makes
+each part's dependencies explicit. The next step is moving the state itself
+out of `src/main.ts` into small state modules, after which the hosts shrink.
+
 ## Battlefields
 
 Shared code never compares a battlefield's id. It asks the map's traits

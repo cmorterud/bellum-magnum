@@ -1,0 +1,601 @@
+import type { MapDefinition } from "../map";
+import type { ControlSettings } from "../controls";
+import { fieldGunRules, fieldGunSpecs } from "../field-gun-stats";
+import { loadingFor } from "../field-guns";
+import { angleDelta } from "../awareness";
+import { emplacementRules, emplacementWeapon, kitOwns, mountedGun, nearbyGun, setsUpKit } from "../emplacements";
+import type { CoopClient } from "../coop/client";
+import { flightTicks, mortarAim, mortarSpread, mortarTargetBlocked } from "../mortar";
+import { mortarRules } from "../mortar-stats";
+import { ventSeconds, type BarrelHeat } from "../weapon-heat";
+import type { CombatFeedback } from "../combat-feedback";
+import { enemyAhead, hue, ownThenEnemy } from "../team-colors";
+import type { TrainingSession } from "../training";
+import { trainingHUD, trainingPrompt } from "../training-ui";
+import { trainingStations } from "../training-map";
+import { captureSpeed } from "../combat-rules";
+import { canDropEmptyFlame, flameRules, nearestFlame } from "../flamethrower";
+import { nearestDrop } from "../weapon-drops";
+import { nearbySidecar, rideOf, seatLabel, sidecarLabel, sidecarRules } from "../sidecar";
+import { factions, factionFor, scoped, type Loadout } from "../loadouts";
+import { kitName } from "../loadout-picker";
+import { keyLabel, type ControlAction } from "../controls";
+import type { HintSituation } from "../control-hints";
+import { sighted } from "../player-view";
+import { lmgBrace } from "../lmg-handling";
+import { spreadRingRadius } from "../spread-reticle";
+import { deploymentPoints } from "../deployment";
+import { weaponProfiles } from "../weapons";
+import type { ArtilleryMap } from "../artillery-map";
+import { type ArtilleryReadyWatch, artilleryReadiness, readyBanner, strikeBanner, type ArtilleryBanner } from "../artillery-prompt";
+import type { Minimap } from "../minimap";
+import type { BotDebugView } from "../bot-debug";
+import { frontLineAmmoShown, frontLineFlagShown } from "../hud-preset";
+import { flagContains } from "../domination";
+import type { Renderer } from "../rendering";
+import type { Game } from "../simulation";
+import type { Soldier } from "../sim-types";
+import { chargePromptReady, whistleReadyIn } from "../charge";
+import { meleeReach, meleeReady, meleeRules } from "../melee";
+import { playBreath } from "../melee-audio";
+import type { BattleAudio } from "../battle-audio";
+import { weaponAim } from "../recoil";
+import { careHud, dressingHint } from "../downed-hud";
+import { periscopeRaised } from "../periscope";
+import { mantleLanding, dist, groundHeight, beyondPlayArea } from "../map";
+import { boundaryCountdown } from "../boundary";
+import { carriedFlag } from "../ctf";
+import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from "../ctf-hud";
+import { gasMap } from "../gas";
+import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui";
+import { flagStatus } from "../offensive";
+import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
+import { type ReinforcementNotices, outOfReinforcements, reinforcementTally, spectateTarget } from "../reinforcement-hud";
+import { soldierName } from "../soldier-names";
+import { casualtyNote, deployNotice, type SoldierIdentity } from "../soldier-record";
+import { crewTank } from "../tanks";
+import { tankPanel, tankPrompt } from "../tank-hud";
+
+// What these read and write of the page's state (src/main.ts).
+export interface HudHost {
+  readonly aim: boolean;
+  readonly ammoPeekUntil: number;
+  readonly artilleryNotice: string;
+  readonly artilleryNoticeUntil: number;
+  readonly artilleryWatch: ArtilleryReadyWatch;
+  readonly audio: BattleAudio | undefined;
+  readonly battleSidebar: HTMLElement;
+  readonly botDebug: BotDebugView | undefined;
+  readonly boundaryNotice: HTMLDivElement;
+  readonly callout: string;
+  readonly calloutUntil: number;
+  readonly chargeVignette: HTMLElement;
+  readonly chosenLoadout: Loadout;
+  readonly combatFeedback: CombatFeedback;
+  coopClient: CoopClient | undefined;
+  readonly coopMode: boolean;
+  readonly ctfAnnouncer: CtfAnnouncer;
+  readonly damageUntil: number;
+  displayedFeed: string;
+  readonly displayedHud: Partial<
+    Record<"combat" | "training" | "trainingAction" | "health" | "ammo" | "capture" | "sectors" | "labels", string>
+  >;
+  displayedIdentity: string;
+  displayedScoreboard: string;
+  readonly el: (id: string) => HTMLElement;
+  readonly emptyFlameNotice: HTMLDivElement;
+  readonly flagNotice: HTMLDivElement;
+  readonly game: Game;
+  readonly gasScreen: GasScreen;
+  readonly gasWarning: HTMLDivElement;
+  readonly heatGauge: (b: BarrelHeat) => string;
+  readonly held: (
+    action:
+      | "forward"
+      | "backward"
+      | "left"
+      | "right"
+      | "sprint"
+      | "crouch"
+      | "reload"
+      | "melee"
+      | "grenade"
+      | "smoke"
+      | "mantle"
+      | "tactical"
+      | "view"
+      | "scoreboard"
+      | "primary"
+      | "sidearm"
+      | "interact"
+      | "emplace"
+      | "whistle"
+      | "mask"
+      | "salute"
+      | "rally"
+      | "prone",
+  ) => boolean;
+  readonly hitUntil: number;
+  readonly hudTargets: {
+    combat: () => HTMLDivElement;
+    training: () => HTMLElement;
+    trainingAction: () => HTMLElement;
+    health: () => HTMLElement;
+    ammo: () => HTMLElement;
+    capture: () => HTMLElement;
+    sectors: () => HTMLElement;
+    labels: () => HTMLElement;
+  };
+  readonly identityNotice: HTMLDivElement;
+  readonly identityNoticeUntil: number;
+  readonly killFeed: HTMLElement;
+  readonly killNotice: HTMLDivElement;
+  readonly lives: SoldierIdentity[];
+  readonly map: MapDefinition;
+  readonly minimap: Minimap;
+  readonly minimapGas: GasOverlay;
+  nextChargeBreath: number;
+  readonly noteOpenBattle: (now: number, force?: boolean) => void;
+  readonly offensiveNotices: OffensiveNotices;
+  readonly params: URLSearchParams;
+  paused: boolean;
+  readonly periscopeNotice: HTMLDivElement;
+  readonly periscopeNoticeUntil: number;
+  readonly preferredFirstPerson: boolean;
+  readonly reinforcementNotice: HTMLDivElement;
+  readonly reinforcementNotices: ReinforcementNotices;
+  readonly reinforcementTallyBox: HTMLElement;
+  readonly renderer: Renderer;
+  readonly root: HTMLDivElement;
+  readonly settings: ControlSettings;
+  readonly showArtilleryBanner: (banner: ArtilleryBanner | null) => void;
+  readonly spectateLabel: HTMLDivElement;
+  spectateNext: boolean;
+  readonly table: () => string;
+  readonly tacticalMap: ArtilleryMap;
+  readonly tankHit: { kind: string; text: string; until: number } | undefined;
+  readonly training: TrainingSession | undefined;
+  readonly trainingAction: HTMLElement;
+  readonly trainingOverlay: HTMLElement;
+  readonly updateControlHints: (situation?: HintSituation) => void;
+}
+
+export function hud(host: HudHost, now: number) {
+  host.noteOpenBattle(now);
+  if (host.botDebug && !host.coopClient) {
+    const me = host.game.localPlayer,
+      look = weaponAim(me).yaw;
+    host.botDebug.draw(host.game, { x: me.x + Math.sin(look) * 20, z: me.z - Math.cos(look) * 20 });
+  }
+  // Build this tick's HUD markup first and touch the DOM only where it changed:
+  // rewriting unchanged innerHTML every 50 ms reparses and relayouts it.
+  const staged: Partial<Record<keyof typeof host.hudTargets, string>> = {};
+  const p = host.game.localPlayer;
+  const playing = !host.paused && !host.held("scoreboard");
+  const aimingScope = p.hp > 0 && !host.paused && !host.tacticalMap.open && scoped(p) && sighted(p, host.game.tick, true);
+  const periscopeView = p.hp > 0 && !host.paused && !host.tacticalMap.open && periscopeRaised(p);
+  // The bayonet reach cue (src/melee.ts): an enemy V would strike right now.
+  const meleeCue =
+    playing &&
+    p.hp > 0 &&
+    !host.tacticalMap.open &&
+    !periscopeView &&
+    !aimingScope &&
+    !p.unarmed &&
+    p.tank === undefined &&
+    p.mountedGun === undefined &&
+    !(host.game.ctf && carriedFlag(host.game, p)) &&
+    meleeReady(host.game, p)
+      ? meleeReach(host.game, p)
+      : undefined;
+  const meleeTarget = meleeCue?.target ? meleeCue : undefined;
+  // A player's charge (src/melee.ts meleeRules.rush): the breath left, the
+  // closing vignette and the breathing that quickens as it runs out.
+  const charging = playing && p.hp > 0 && p.melee?.kind === "charge" && !p.melee.struck && host.game.humanPlayerIds.includes(p.id);
+  const chargeAge = charging ? (host.game.tick - p.melee!.startTick) / meleeRules.rush.maxTicks : 0;
+  const chargeBreath = Math.max(0, 1 - chargeAge);
+  host.chargeVignette.style.opacity = charging ? (0.45 + 0.5 * Math.min(1, chargeAge)).toFixed(2) : "0";
+  if (charging && host.audio && now >= host.nextChargeBreath) {
+    playBreath(host.audio, Math.min(1, chargeAge));
+    host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
+  } else if (!charging) host.nextChargeBreath = 0;
+  const mirrorText = !host.paused && now < host.periscopeNoticeUntil ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY" : "";
+  if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
+  const clearHUD = playing && !host.tacticalMap.open;
+  // Training teaches the standard HUD, so the Front line preset waits for a battle.
+  const frontLine = host.settings.hud === "frontLine" && !host.training;
+  host.root.classList.toggle("hud-frontline", frontLine);
+  host.root.classList.toggle("dead", p.hp <= 0);
+  staged.combat = playing
+    ? host.combatFeedback.html(
+        host.game,
+        host.renderer.deathView?.yaw ?? weaponAim(p).yaw,
+        p.hp <= 0 ? deploymentChoice(host, p) + nextKitLine(host, p) : "",
+        p.hp <= 0 && host.lives.length ? casualtyNote(host.lives.at(-1)!, host.game.map) : "",
+      )
+    : "";
+  const identityText =
+    playing && !host.tacticalMap.open && p.hp > 0 && host.lives.length > 0 && host.game.tick < host.identityNoticeUntil
+      ? deployNotice(host.lives.at(-1)!) + (host.game.ctf ? ctfDeployLine(host.game) : "")
+      : "";
+  if (identityText !== host.displayedIdentity) host.identityNotice.innerHTML = host.displayedIdentity = identityText;
+  // Through a scope or periscope the kill feed stays (players asked to see
+  // their kills land); the stylesheet hides the minimap there instead.
+  host.battleSidebar.hidden = !clearHUD || frontLine;
+  if (!host.battleSidebar.hidden) {
+    if (!aimingScope && !periscopeView) {
+      host.minimap.update(host.game, host.game.scoring !== "eliminations" && (!host.training || host.training.combat));
+      host.minimapGas.update(host.game, host.minimap.plane);
+    }
+    const feed = (host.game.ctf ? host.ctfAnnouncer.killFeed(host.game) : "") + host.combatFeedback.killFeed(host.game);
+    if (feed !== host.displayedFeed) {
+      host.killFeed.innerHTML = host.displayedFeed = feed;
+    }
+  }
+  const confirmation = clearHUD ? host.combatFeedback.killConfirmation(host.game) : "";
+  if (host.killNotice.textContent !== confirmation) host.killNotice.textContent = confirmation;
+  const flagLine = clearHUD && host.game.ctf ? host.ctfAnnouncer.notice(host.game) : "";
+  if (host.flagNotice.innerHTML !== flagLine) host.flagNotice.innerHTML = flagLine;
+  host.root.classList.toggle("flag-carrier", !!host.game.ctf && p.hp > 0 && !!carriedFlag(host.game, p));
+  const countdown = boundaryCountdown(host.game, p),
+    outside = !host.paused && p.hp > 0 && countdown !== null && beyondPlayArea(p.x, p.z, host.game.map) > 0,
+    boundaryText = outside ? `OUT OF BOUNDS · RETURN TO THE LINE · ${countdown ? `ARTILLERY IN ${countdown}` : "ARTILLERY INBOUND"}` : "";
+  if (host.boundaryNotice.textContent !== boundaryText) host.boundaryNotice.textContent = boundaryText;
+  const gasLine = host.paused ? { text: "", danger: false } : gasNotice(host.game, p, keyLabel(host.settings.bindings.mask));
+  if (host.gasWarning.textContent !== gasLine.text) host.gasWarning.textContent = gasLine.text;
+  host.gasWarning.classList.toggle("danger", gasLine.danger);
+  const canDropFlame = clearHUD && canDropEmptyFlame(host.game, p);
+  const emptyFlameText = canDropFlame ? `FLAME KIT EMPTY · PRESS ${keyLabel(host.settings.bindings.interact)} TO DROP` : "";
+  if (host.emptyFlameNotice.textContent !== emptyFlameText) host.emptyFlameNotice.textContent = emptyFlameText;
+  host.gasScreen.update(host.game, p, host.preferredFirstPerson && !host.renderer.deathView, !host.paused && !host.tacticalMap.open);
+  host.root.classList.toggle("out-of-bounds", outside);
+  host.offensiveNotices.tick(host.game, now);
+  const attackNotice = host.paused ? "" : host.offensiveNotices.text(now);
+  const tally = host.training ? "" : reinforcementTally(host.game),
+    notice = host.paused ? "" : attackNotice || host.reinforcementNotices.text(now);
+  if (host.reinforcementTallyBox.innerHTML !== tally) host.reinforcementTallyBox.innerHTML = tally;
+  if (host.reinforcementNotice.textContent !== notice) host.reinforcementNotice.textContent = notice;
+  host.reinforcementNotice.classList.toggle(
+    "urgent",
+    attackNotice ? host.offensiveNotices.urgent(now) : host.reinforcementNotices.urgent(now),
+  );
+  host.renderer.spectating = spectateTarget(host.game, host.renderer.spectating, host.spectateNext);
+  host.spectateNext = false;
+  const watched = host.renderer.spectating === null ? undefined : host.game.players[host.renderer.spectating];
+  const watching = watched && !host.paused ? `WATCHING ${soldierName(watched, host.game.map)} · LMB NEXT` : "";
+  if (host.spectateLabel.textContent !== watching) host.spectateLabel.textContent = watching;
+  host.el("reticle").classList.toggle("hidden", sighted(p, host.game.tick, true) && !scoped(p) && !periscopeView);
+  host.el("reticle").classList.toggle("melee-reach", !!meleeTarget);
+  const ring = host.el("spread-ring"),
+    ringRadius =
+      host.paused || host.tacticalMap.open || host.renderer.deathView
+        ? 0
+        : Math.round(
+            spreadRingRadius(
+              p,
+              host.game.tick,
+              host.renderer.camera.camera!.fov,
+              innerHeight,
+              true,
+              p.weapon === "machineGun" ? lmgBrace(p, host.game.map) : undefined,
+            ),
+          );
+  ring.classList.toggle("hidden", !ringRadius);
+  if (ringRadius && ring.style.getPropertyValue("--r") !== `${ringRadius}px`) ring.style.setProperty("--r", `${ringRadius}px`);
+  // Your side's score sits on the left in blue, the enemy's on the right in red.
+  const [ownSide, enemySide] = ownThenEnemy(host.game);
+  host.el("blue").textContent = String(host.game.scores[ownSide]);
+  host.el("red").textContent = String(host.game.scores[enemySide]);
+  const t = Math.ceil((host.game.duration - host.game.tick) / 30);
+  host.el("clock").textContent = `${Math.floor(t / 60)
+    .toString()
+    .padStart(2, "0")}:${(t % 60).toString().padStart(2, "0")}`;
+  if (host.training) host.el("clock").textContent = "TRAINING";
+  if (host.game.offensive) host.el("clock").textContent = offensiveClock(host.game);
+  staged.sectors = host.game.ctf
+    ? ctfStrip(host.game)
+    : host.game.offensive
+      ? offensiveStrip(host.game)
+      : host.game.scoring === "eliminations"
+        ? '<span class="sector">TRENCH DUEL · ELIMINATIONS</span>'
+        : (host.game.scoring === "domination"
+            ? `<span class="mode-tag">DOMINATION<small>FIRST TO ${host.game.scoreLimit}</small></span>`
+            : "") +
+          host.game.sectors
+            .map(
+              (s) =>
+                `<span class="sector flag-sector ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
+            )
+            .join("");
+  if (host.training) {
+    host.el("blue").textContent = String(host.training.completed);
+    host.el("red").textContent = String(trainingStations.length);
+    staged.sectors = host.training.trial
+      ? '<span class="mode-tag">TIMED COURSE<small>PAUSES DON\u2019T COUNT</small></span>'
+      : '<span class="mode-tag">FIELD EXERCISES<small>NO TIME LIMIT</small></span>';
+    host.trainingOverlay.hidden = !clearHUD;
+    host.trainingAction.hidden = !clearHUD || p.hp <= 0 || host.training.free || host.params.has("overview");
+    if (!host.trainingOverlay.hidden) staged.training = trainingHUD(host.training, host.game);
+    if (!host.trainingAction.hidden) staged.trainingAction = trainingPrompt(host.training, host.game, host.settings);
+  }
+  staged.health = `<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}`;
+  host.root.classList.toggle("scoped", aimingScope);
+  host.root.classList.toggle("periscope", periscopeView);
+  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (host.coopClient?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>`;
+  const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
+  const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
+  const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
+  staged.ammo += `<small>${keyLabel(host.settings.bindings.whistle)} · WHISTLE ${whistleIn ? whistleIn + "s" : "READY"}</small>`;
+  const battery = artilleryReadiness(host.game, p);
+  staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings.tactical)} · ${
+    host.game.map.artillery === false
+      ? "FLOOR PLAN"
+      : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
+  }</small>`;
+  if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training)) host.audio?.fieldTelephone("ready");
+  // Opening the map answers the prompt; it does not come back on closing.
+  if (host.tacticalMap.open) host.artilleryWatch.until = 0;
+  host.showArtilleryBanner(
+    !playing || host.tacticalMap.open || p.hp <= 0
+      ? null
+      : (strikeBanner(host.game, p) ??
+          (now < host.artilleryWatch.until ? readyBanner(keyLabel(host.settings.bindings.tactical), !!gasMap(host.game.map)) : null)),
+  );
+  if (gasMap(host.game.map)) staged.ammo += `<small>${gasStatus(host.game, p, keyLabel(host.settings.bindings.mask))}</small>`;
+  host.tacticalMap.update();
+  host.el("artillery-status").textContent =
+    now < host.artilleryNoticeUntil ? host.artilleryNotice : now < host.calloutUntil ? host.callout : "";
+  const sector =
+    host.game.scoring !== "eliminations" && !host.game.ctf
+      ? host.game.sectors.find((s) => (host.game.scoring === "domination" ? flagContains(host.game, p, s) : dist(s, p) <= 8))
+      : undefined;
+  if (sector)
+    staged.health += `<small>${host.game.scoring === "domination" ? "FLAG" : "SECTOR"} ${sector.id}${sector.name ? " · " + sector.name.toUpperCase() : ""} · ${sector.contested ? "CONTESTED" : (sector.owner?.toUpperCase() ?? "NEUTRAL")}</small>`;
+  const ledge =
+    host.map.terrain && !p.mantle && !p.hop && !p.fall && mantleLanding(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, host.game.map);
+  staged.capture =
+    p.hp <= 0
+      ? outOfReinforcements(host.game, p)
+        ? "<h2>NO REINFORCEMENTS</h2>"
+        : `<h2>SOLDIER DOWN</h2><p>Redeploying in ${Math.ceil((p.respawnAt - host.game.tick) / 30)}s</p>`
+      : p.mantle
+        ? "<small>CLIMBING TRENCH EDGE</small>"
+        : ledge && !(host.game.scoring === "domination" && sector)
+          ? `<small>${keyLabel(host.settings.bindings.mantle)} · MANTLE</small>`
+          : p.melee?.kind === "charge" && !p.melee.struck
+            ? `<small class="charge-prompt">BAYONET CHARGE · KEEP SPRINTING</small><div class="bar"><i style="width:${Math.round(chargeBreath * 100)}%"></i></div>`
+            : meleeTarget && !chargePromptReady(host.game, p)
+              ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · ${meleeTarget.kind === "bayonet" ? "BAYONET" : "RIFLE BUTT"}</small>`
+              : chargePromptReady(host.game, p)
+                ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · BAYONET CHARGE</small>`
+                : sector
+                  ? `<small>${host.game.scoring === "domination" ? "FLAG" : "SECTOR"} ${sector.id}${sector.name ? " · " + sector.name.toUpperCase() : ""} · ${offensiveFlagNote(host.game, sector) ?? (sector.contested ? "CONTESTED" : sector.owner === p.team ? "DEFENDING" : sector.owner ? "NEUTRALIZING" : "CAPTURING")}${!host.game.offensive && !sector.contested && sector.owner !== p.team && (sector.capturers ?? 0) > 1 ? ` · ${sector.capturers} SOLDIERS ×${captureSpeed(sector.capturers!)}` : ""}</small><div class="bar"><i class="${enemyAhead(sector.control, p.team) ? "redbar" : ""}" style="width:${Math.abs(sector.control) * 100}%"></i></div>`
+                  : "";
+  const flagPrompt = host.game.ctf && !p.mantle ? ctfPrompt(host.game, p) : "";
+  if (flagPrompt) staged.capture = flagPrompt + (ledge ? `<small>${keyLabel(host.settings.bindings.mantle)} · MANTLE</small>` : "");
+  const gun = mountedGun(host.game, p);
+  const nearby = p.hp > 0 && !gun && !canDropFlame && host.game.emplacements.size ? nearbyGun(host.game, p) : undefined;
+  const deployKey = keyLabel(host.settings.bindings.emplace),
+    useKey = keyLabel(host.settings.bindings.interact);
+  const placement = host.renderer.machineGunPreview;
+  if (gun?.mortar) {
+    const aim = mortarAim(host.game, gun),
+      refused = mortarTargetBlocked(host.game, aim);
+    const loading = refused
+      ? "TOO CLOSE TO A DEPLOYMENT LINE"
+      : gun.ammo === 0
+        ? "NO BOMBS · RESUPPLY ON RESPAWN"
+        : host.game.tick < gun.readyAt
+          ? `SETTING UP · ${((gun.readyAt - host.game.tick) / 30).toFixed(1)}s`
+          : host.game.tick < gun.nextShot
+            ? `LOADING · ${((gun.nextShot - host.game.tick) / 30).toFixed(1)}s`
+            : "READY · LMB DROP BOMB";
+    const traverse = 50 + ((gun.yaw - gun.baseYaw) / emplacementRules.traverse) * 50;
+    const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
+    staged.ammo =
+      `<small>${gun.weaponId} · ${Math.ceil(gun.hp)} HP</small><strong>${gun.ammo}<em> / ${mortarRules.bombs} BOMBS</em></strong>` +
+      `<small class="mortar-card">RANGE ${Math.round(gun.mortar.range)} m · FLIGHT ${(flightTicks(gun.mortar.range) / 30).toFixed(1)} s · SPREAD ±${mortarSpread(gun).toFixed(1)} m</small>` +
+      `<small${refused ? ' class="mortar-refused"' : ""}>${loading}</small><div class="gun-traverse" aria-label="Mortar traverse"><i style="left:${traverse}%"></i></div>` +
+      `<small>${key("forward")}/${key("backward")} · RANGE ${mortarRules.minRange}–${mortarRules.maxRange} m　 ${useKey} · STAND UP</small>`;
+  } else if (gun?.field) {
+    const field = gun.field,
+      spec = fieldGunSpecs[field.model];
+    const loaded = field.loaded ? field.loaded.toUpperCase() : "—";
+    const state = gun.reloadAt
+      ? `LOADING ${field.shell.toUpperCase()} · ${((gun.reloadAt - host.game.tick) / 30).toFixed(1)}s${field.assisted ? " · LOADER HELPING" : ""}`
+      : `${loaded} LOADED · LMB FIRE`;
+    const traverse = 50 + (angleDelta(gun.baseYaw, gun.yaw) / fieldGunRules.traverse) * 50;
+    const other = field.shell === "ap" ? "HE" : "AP";
+    staged.ammo =
+      `<small>${spec.name} · ${Math.ceil(gun.hp)} HP</small><strong>${loaded}<em> ${field.shell === "ap" ? "ARMOUR-PIERCING" : "HIGH EXPLOSIVE"} NEXT</em></strong>` +
+      `<small>${state}</small><div class="gun-traverse" aria-label="Gun traverse"><i style="left:${traverse}%"></i></div>` +
+      `<small>${keyLabel(host.settings.bindings.reload)} · LOAD ${other}　 ${useKey} · STAND UP</small>`;
+  } else if (gun) {
+    const loading = gun.reloadAt
+      ? `RELOADING · ${((gun.reloadAt - host.game.tick) / 30).toFixed(1)}s`
+      : gun.barrel.overheated
+        ? `BARREL OVERHEATED · COOLING ${ventSeconds(gun.barrel).toFixed(1)}s`
+        : "90° TRAVERSE · HOLD FIRE";
+    const traverse = 50 + ((gun.yaw - gun.baseYaw) / emplacementRules.traverse) * 50;
+    staged.ammo = `<small>${gun.weaponId} · ${Math.ceil(gun.hp)} HP</small><strong>${gun.ammo}<em> / ${gun.reserve}</em></strong><small>${loading}</small>${host.heatGauge(gun.barrel)}<div class="gun-traverse" aria-label="Gun traverse"><i style="left:${traverse}%"></i></div><small>${useKey} · DISMOUNT</small>`;
+  } else if (placement) {
+    staged.capture = placement.valid
+      ? `<small>LMB · SET UP ${emplacementWeapon(p, host.game.map.era).toUpperCase()}　 ${deployKey} · CANCEL</small>`
+      : `<small>${placement.reason}　 ${deployKey} · CANCEL</small>`;
+  } else if (nearby) {
+    const setup = nearby.readyAt - host.game.tick;
+    const pack = nearby.owner === p.id && kitOwns(p, nearby) ? `　 ${deployKey} · PACK UP` : "";
+    const action =
+      setup > 0
+        ? `SETTING UP · ${(setup / 30).toFixed(1)}s`
+        : nearby.operator !== undefined
+          ? "IN USE"
+          : nearby.field
+            ? `${useKey} · LAY THE GUN${nearby.team !== p.team ? " · TURN IT ON THE ENEMY" : ""}`
+            : `${useKey} · MOUNT${pack}`;
+    staged.capture = `<small>${nearby.weaponId} · ${action}</small>`;
+  } else if (p.hp > 0 && setsUpKit(p)) {
+    const mortar = p.loadout === "mortar",
+      packed = p.packedEmplacement;
+    staged.ammo += `<small>${
+      p.emplacementLost
+        ? `${mortar ? "MORTAR" : "EMPLACEMENT"} LOST · RESUPPLY ON RESPAWN`
+        : host.game.emplacements.has(p.id)
+          ? `${deployKey} · PACK UP WHEN NEAR YOUR ${mortar ? "MORTAR" : "GUN"}`
+          : `${deployKey} · ${mortar ? `SET UP MORTAR · ${packed?.ammo ?? mortarRules.bombs} BOMBS` : "PREVIEW EMPLACEMENT"}`
+    }</small>`;
+  }
+  const loading = !gun && !nearby && p.hp > 0 ? loadingFor(host.game, p) : undefined;
+  if (loading) staged.capture = `<small>${loading.weaponId} · LOADING · THE GUN FIRES FASTER WITH YOU HERE</small>`;
+  const pickup = !gun && !nearby && !placement && p.hp > 0 && p.flameKit === undefined && nearestFlame(host.game, p);
+  if (pickup)
+    staged.capture = `<small>${keyLabel(host.settings.bindings.interact)} · EXCHANGE PRIMARY FOR FLAME KIT · ${(pickup.fuel / 30).toFixed(1)}s FUEL</small>`;
+  // A weapon on the ground within reach: take it in place of the primary.
+  const ground = !gun && !nearby && !placement && !pickup && !crewTank(host.game, p) ? nearestDrop(host.game, p) : undefined;
+  if (ground) {
+    const carried = p.inventory?.primary.id ?? p.weaponId ?? "";
+    const rounds = ground.weapon.ammo + ground.weapon.reserve;
+    staged.capture = `<small><b>${keyLabel(host.settings.bindings.interact)} · TAKE ${ground.weapon.id.toUpperCase()}</b> · ${rounds ? `${ground.weapon.ammo} + ${ground.weapon.reserve} ROUNDS` : "EMPTY"} · DROPS YOUR ${carried.toUpperCase()}</small>`;
+  }
+  if (!gun && p.weapon === "machineGun" && p.hp > 0) {
+    staged.ammo = staged.ammo.replace(
+      "<small>AUTO · HOLD TO FIRE / BRACE FOR ACCURACY</small>",
+      `<small>${p.barrel.overheated ? `BARREL OVERHEATED · COOLING ${ventSeconds(p.barrel).toFixed(1)}s` : "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY"}</small>${host.heatGauge(p.barrel)}`,
+    );
+  }
+  const crewed = p.hp > 0 ? crewTank(host.game, p) : undefined;
+  if (crewed) {
+    const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
+    staged.ammo =
+      tankPanel(host.game, p, {
+        interact: useKey,
+        forward: key("forward"),
+        backward: key("backward"),
+        left: key("left"),
+        right: key("right"),
+      }) + (gasMap(host.game.map) ? `<small>${gasStatus(host.game, p, keyLabel(host.settings.bindings.mask))}</small>` : "");
+    staged.capture = "";
+  } else if (!gun && !nearby && !placement && !pickup && !ground && !canDropFlame && p.hp > 0 && host.game.tanks.list.length) {
+    const prompt = tankPrompt(host.game, p, useKey);
+    if (prompt) staged.capture = prompt;
+  }
+  // The patrol car (src/sidecar.ts): a seat in reach, or the ride.
+  const ride = p.hp > 0 ? rideOf(host.game, p) : undefined;
+  if (ride) {
+    const { bike, seat } = ride,
+      key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
+    const kmh = Math.round(Math.abs(bike.speed) * 3.6);
+    const head = `<small>PATROL CAR · ${seatLabel[seat]} · ${Math.ceil((bike.hp / sidecarRules.hp) * 100)}%</small>`;
+    if (seat === "driver")
+      staged.ammo = `${head}<strong>${kmh}<em> km/h</em></strong><small>${key("forward")} · DRIVE WHERE YOU LOOK　 ${key("backward")} · BRAKE / REVERSE　 ${useKey} · GET OFF</small>`;
+    else if (seat === "gunner")
+      staged.ammo = `${head}<strong>${bike.gun.ammo}<em> / ${bike.gun.reserve}</em></strong><small>${bike.gun.reloadAt ? "RELOADING" : "HOLD FIRE · TURNS ALL ROUND"}　 ${useKey} · GET OFF</small>`;
+    else staged.ammo += `${head}<small>${useKey} · GET OFF</small>`;
+    staged.capture = "";
+  } else if (p.hp > 0 && !gun && !nearby && !ground && host.game.sidecars.list.length) {
+    const near = nearbySidecar(host.game, p);
+    if (near) staged.capture = `<small><b>${useKey} · RIDE ${seatLabel[near.seat]}</b> · PATROL CAR ${sidecarLabel(near.bike)}</small>`;
+  }
+  // Wounded: down and bleeding, tending a comrade, or dressing your own.
+  const care = careHud(host.game, p, useKey);
+  if (care) staged.capture = care;
+  staged.health += dressingHint(p, useKey);
+  host.root.classList.toggle("downed", !!p.downed);
+  host.root.classList.toggle(
+    "ammo-hidden",
+    frontLine &&
+      !frontLineAmmoShown({
+        crewing: !!crewed || !!gun,
+        reloading: !!p.reloadAt,
+        overheated: p.weapon === "machineGun" && p.barrel.overheated,
+        now,
+        peekUntil: host.ammoPeekUntil,
+      }),
+  );
+  const artilleryReady = p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
+  host.updateControlHints(
+    crewed
+      ? { kind: "tank", artillery: artilleryReady }
+      : gun
+        ? { kind: gun.mortar ? "mortar" : gun.field ? "fieldGun" : "gun" }
+        : {
+            kind: "foot",
+            scoped: scoped(p),
+            flame: p.weapon === "flamethrower",
+            gas: gasLine.danger,
+            antiTank: p.loadout === "antiTank" && p.equippedSlot !== "sidearm",
+            emplacement: placement
+              ? "preview"
+              : !setsUpKit(p) || p.emplacementLost
+                ? undefined
+                : host.game.emplacements.has(p.id)
+                  ? "placed"
+                  : "carry",
+            mortar: p.loadout === "mortar",
+            pickup: ground ? ground.weapon.id : undefined,
+            artillery: artilleryReady,
+          },
+  );
+  if (!gun && !crewed && p.weapon === "flamethrower")
+    staged.ammo = `<small>WEX-INSPIRED FLAME KIT · ${flameRules.range}m</small><strong>${(p.ammo / 30).toFixed(1)}<em>s FUEL</em></strong><small>${p.ammo > 0 ? "HOLD FIRE" : "OUT OF FUEL"} · ${keyLabel(host.settings.bindings.sidearm)} PISTOL</small>`;
+  host.el("suppression").style.opacity = p.hp > 0 ? String(Math.max(p.suppression * 0.22, (crewed?.splash ?? 0) * 0.55)) : "0";
+  const plate = host.tankHit && host.game.tick < host.tankHit.until ? host.tankHit : undefined;
+  host.el("hit").style.opacity = now < host.hitUntil || (plate && plate.kind !== "ricochet") ? "1" : "0";
+  host.el("hit").classList.toggle("armour", !!plate && plate.kind !== "ricochet" && now >= host.hitUntil);
+  const plateLabel = host.el("tank-hit");
+  plateLabel.textContent = plate?.text ?? "";
+  plateLabel.className = plate ? plate.kind : "";
+  host.el("damage").style.opacity = now < host.damageUntil ? ".65" : "0";
+  const scoreboard = host.el("scoreboard");
+  const showScoreboard = host.held("scoreboard");
+  scoreboard.classList.toggle("hidden", !showScoreboard);
+  if (showScoreboard) {
+    const standings = host.table();
+    if (standings !== host.displayedScoreboard) {
+      const scroll = scoreboard.querySelector(".rosters")?.scrollTop ?? 0;
+      scoreboard.innerHTML = `<section class="panel"><div class="eyebrow">LIVE OPERATION</div><h2>Scoreboard</h2>${standings}</section>`;
+      scoreboard.querySelector(".rosters")!.scrollTop = scroll;
+      host.displayedScoreboard = standings;
+    }
+  }
+  host.el("labels").classList.toggle("aiming", host.aim);
+  staged.labels = host.game.ctf
+    ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
+    : host.game.scoring === "eliminations" ||
+        (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
+      ? ""
+      : host.game.sectors
+          .map((s) => {
+            const v = host.renderer.project({
+              x: s.x,
+              y: (s.y ?? groundHeight(s.x, s.z, host.game.map)) + 4,
+              z: s.z,
+            });
+            return v.z > 0 && (!frontLine || frontLineFlagShown(dist(p, s)))
+              ? `<div class="objective ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""} ${flagStatus(host.game, s)}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${flagStatus(host.game, s) === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${flagStatus(host.game, s) === "open" ? "" : padlock}${s.contested ? " · !" : ""}<small>${Math.round(dist(p, s))}m</small></div>`
+              : "";
+          })
+          .join("");
+  for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
+    const markup = staged[key]!;
+    if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;
+  }
+}
+
+// The deploy choice shown while down: the main spawn and every open forward point.
+// The death card names the kit the next life brings and where to change it.
+export function nextKitLine(host: HudHost, p: Soldier) {
+  if (host.training || outOfReinforcements(host.game, p)) return "";
+  const next = host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout);
+  return `<small class="deploy-heading next-kit">NEXT LIFE: ${kitName(next).toUpperCase()} · PRESS <kbd>ESC</kbd> TO CHANGE KIT</small>`;
+}
+
+export function deploymentChoice(host: HudHost, p: Soldier) {
+  if (!host.map.deployments || host.map.offensive) return "";
+  const points = deploymentPoints(host.game, p.team);
+  if (p.deployAt && !points.some((q) => q.sector === p.deployAt)) p.deployAt = undefined;
+  if (!points.length) return `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>`;
+  const option = (key: number, label: string, chosen: boolean) =>
+    `<span class="deploy-option${chosen ? " chosen" : ""}"><kbd>${key}</kbd>${label}</span>`;
+  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · PRESS <kbd>1</kbd>–<kbd>${points.length + 1}</kbd></small><p class="deploy-choice">${[option(1, "Rear lines", !p.deployAt), ...points.map((q, i) => option(i + 2, `${q.sector} ${q.name}`, p.deployAt === q.sector))].join("")}</p>`;
+}
