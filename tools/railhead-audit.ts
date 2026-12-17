@@ -25,7 +25,7 @@ for (const team of ["blue", "red"] as const) for (const flag of railheadMap.sect
   }
   routes.push({ team, flag: flag.id, seconds: g.tick / 30, reached: i === path.length });
 }
-const battles = [];
+const battles: { mode: string; seed: number; seconds: number; cpuSeconds: number; firstDeath: number; shots: number; deaths: number; scores: Record<string, number>; winner: string | null | undefined }[] = [];
 for (const [mode, map] of [["domination", railheadMap], ["ctf", ctfMap(railheadMap)]] as [string, MapDefinition][])
   for (const seed of [12345, 27183, 54321]) {
     const g = new Game(new TestCollision(map), true, seconds * 30, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false });

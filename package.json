@@ -35,6 +35,7 @@
     "previews": "node tools/map-previews.mjs dist public/previews",
     "dev:coop": "wrangler dev --local --config worker/wrangler.jsonc --ip 127.0.0.1 --port 8787",
     "check:coop": "tsc --noEmit -p worker/tsconfig.json",
+    "check:tools": "tsc --noEmit -p tools/tsconfig.json",
     "check:deps:baseline": "depcruise src worker --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json"
   },
   "dependencies": {

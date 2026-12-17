@@ -198,6 +198,9 @@ jobs:
       - name: Type-check the co-op Worker
         run: npm run check:coop
 
+      - name: Type-check the tools
+        run: npm run check:tools
+
       - name: Check import rules between layers
         run: npm run check:deps
 
