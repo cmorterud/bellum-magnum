@@ -8,7 +8,7 @@ bring its own maps, weapons and art. The plan and its order:
 | Layer | Folder | May import |
 | --- | --- | --- |
 | Engine core: vectors, collision interface, fixed tick, navigation, sliced work | `src/engine/` | only `src/engine/` |
-| Bot AI library | `src/ai/` (moving in) | engine |
+| Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
 | Netcode: rooms, prediction, playout, lag compensation | `src/net/` (moving in) | engine |
 | Rendering host and systems (PlayCanvas) | `src/render/` (moving in) | engine |
 | Game: maps, kits, weapons, HUD, landing, co-op rules | `src/` root | everything |
@@ -22,6 +22,7 @@ in the build job:
 
 - No runtime import cycles. Type-only imports (`import type`) are fine.
 - `src/engine/` imports nothing outside itself.
+- `src/ai/` imports only `src/ai/` and `src/engine/` (tests excepted).
 - Nothing the simulation (`src/simulation.ts`) or the Worker (`worker/`) reaches
   may load PlayCanvas: both run on the co-op server.
 - Runtime code never imports test files.
@@ -30,6 +31,22 @@ Cycles that existed when the rules arrived are listed in
 `.dependency-cruiser-known-violations.json`. When a refactor removes some, run
 `npm run check:deps:baseline` to shrink the list. Never regenerate it to let a
 new cycle in: move the shared piece into a lower module instead.
+
+## Bot AI
+
+The team AI in `src/ai/` never imports game code. It reads the match through
+`AiWorld` in [src/ai/world.ts](src/ai/world.ts): the tick, soldiers
+(`AiSoldier`), objectives, squads, spawns, buildings, difficulty dials, and
+`AiHooks`, the questions it asks the game to judge (walking routes, whether a
+soldier stands on an objective, smoke, fire missions). `Game` satisfies
+`AiWorld` as it stands; its hooks are built in `src/ai-hooks.ts`. Another game
+reuses the AI by giving its own world object that shape.
+
+Game-side glue stays in the `src/` root: `src/bot-brain.ts` (one bot's
+per-tick decision), `src/squads.ts` (squads and the legacy commander), and the
+weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...). When glue
+turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
+`AiWorld`.
 
 ## Battlefields
 

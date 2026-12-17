@@ -20,11 +20,9 @@
 // The picture is built when BotSettings.brain is "hive" and costs nothing
 // otherwise. Nothing acts on it yet: it reads the battle and changes none of
 // it, so a seeded round is the same with it on or off.
-import { dist, playArea, type MapDefinition } from "./map";
-import type { Vec } from "./engine/vec";
-import type { IntentBoard } from "./hive-command";
-import type { Game } from "./simulation";
-import type { Event, Soldier, Team } from "./sim-types";
+import type { AiEvent, AiSoldier, AiWorld, Side } from "./world";
+import { dist, type Vec } from "../engine/vec";
+import type { IntentBoard } from "./commander";
 export const pictureRules = {
   // Side of a tactical map cell, metres.
   cell: 4,
@@ -52,7 +50,7 @@ export const pictureRules = {
   // A cell is held by a side whose strength there is at least this and more
   // than the other's.
   hold: 0.5,
-  // Map cells stamped to a unit of bot work (src/bot-scheduler.ts): a stamp
+  // Map cells stamped to a unit of bot work (src/ai/scheduler.ts): a stamp
   // is a few arithmetic steps, a unit some 10 µs.
   stampsPerUnit: 1500,
 };
@@ -84,14 +82,14 @@ export interface Lane {
   foe: number;
 }
 export interface SidePicture {
-  team: Team;
+  team: Side;
   beliefs: Map<number, Belief>;
   // Strength per cell, own and believed enemy, row-major (index = row * cols + col).
   own: Float32Array;
   foe: Float32Array;
   lanes: Lane[];
   drawnAt: number;
-  // The side's plan (src/hive-command.ts), once its commander has made one.
+  // The side's plan (src/ai/commander.ts), once its commander has made one.
   board?: IntentBoard;
 }
 export interface Picture {
@@ -102,21 +100,22 @@ export interface Picture {
   // Unit vector from blue's spawn towards red's, and the one across it.
   axis: Vec;
   across: Vec;
-  sides: Partial<Record<Team, SidePicture>>;
+  sides: Partial<Record<Side, SidePicture>>;
 }
 
-const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
-const soldier = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
+const other = (team: Side): Side => (team === "blue" ? "red" : "blue");
+const soldier = (g: AiWorld, id: number | undefined) =>
+  id === undefined ? undefined : g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id);
 
-export function createPicture(g: Game): Picture | undefined {
+export function createPicture(g: AiWorld): Picture | undefined {
   const hive = ["blue", "red"] as const;
   if (!g.bots) return undefined;
-  const area = playArea(g.map),
+  const area = g.map.playArea ?? g.map,
     cell = pictureRules.cell;
   const cols = Math.ceil(area.width / cell),
     rows = Math.ceil(area.depth / cell);
   const a = battleAxis(g.map);
-  const side = (team: Team): SidePicture => ({
+  const side = (team: Side): SidePicture => ({
     team,
     beliefs: new Map(),
     own: new Float32Array(cols * rows),
@@ -137,7 +136,7 @@ export function createPicture(g: Game): Picture | undefined {
 
 // From blue's spawn towards red's. Spawns that coincide (a test map) fall
 // back to the x axis.
-export function battleAxis(map: Pick<MapDefinition, "spawn">): Vec {
+export function battleAxis(map: Pick<AiWorld["map"], "spawn">): Vec {
   const dx = map.spawn.red.x - map.spawn.blue.x,
     dz = map.spawn.red.z - map.spawn.blue.z,
     d = Math.hypot(dx, dz);
@@ -145,7 +144,14 @@ export function battleAxis(map: Pick<MapDefinition, "spawn">): Vec {
 }
 
 // --- Reports ----------------------------------------------------------------
-function believe(g: Game, team: Team, enemy: Soldier | undefined, at: { x: number; z: number; y?: number }, kind: BeliefKind, by: number) {
+function believe(
+  g: AiWorld,
+  team: Side,
+  enemy: AiSoldier | undefined,
+  at: { x: number; z: number; y?: number },
+  kind: BeliefKind,
+  by: number,
+) {
   const side = g.picture?.sides[team];
   if (!side || !enemy || enemy.team === team) return;
   const known = side.beliefs.get(enemy.id);
@@ -169,16 +175,16 @@ function believe(g: Game, team: Team, enemy: Soldier | undefined, at: { x: numbe
   });
 }
 // A soldier sees an enemy (the bot's own look, src/bot-brain.ts).
-export function reportSighting(g: Game, p: Soldier, q: Soldier) {
+export function reportSighting(g: AiWorld, p: AiSoldier, q: AiSoldier) {
   believe(g, p.team, q, q, "seen", p.id);
 }
 // A soldier hears one (src/squads.ts listen).
-export function reportHeard(g: Game, p: Soldier, q: Soldier) {
+export function reportHeard(g: AiWorld, p: AiSoldier, q: AiSoldier) {
   believe(g, p.team, q, { x: q.x, z: q.z }, "heard", p.id);
 }
 // Last tick's public events: a wound tells the victim's side where the shot
 // came from, and a kill by the side tells it that enemy is gone.
-export function observePicture(g: Game, events: readonly Event[]) {
+export function observePicture(g: AiWorld, events: readonly AiEvent[]) {
   const picture = g.picture;
   if (!picture) return;
   for (const e of events) {
@@ -203,7 +209,7 @@ export function beliefWeight(b: Belief, tick: number) {
 }
 
 // --- The map and the front --------------------------------------------------
-export function advancePicture(g: Game) {
+export function advancePicture(g: AiWorld) {
   const picture = g.picture;
   if (!picture) return;
   const half = pictureRules.refreshTicks / 2;
@@ -238,7 +244,7 @@ function stamp(picture: Picture, into: Float32Array, x: number, z: number, reach
   return n;
 }
 
-function draw(g: Game, picture: Picture, side: SidePicture) {
+function draw(g: AiWorld, picture: Picture, side: SidePicture) {
   side.own.fill(0);
   side.foe.fill(0);
   let stamps = 0;
@@ -301,15 +307,22 @@ export function cellAt(picture: Picture, x: number, z: number): number | undefin
   return c < 0 || r < 0 || c >= picture.cols || r >= picture.rows ? undefined : r * picture.cols + c;
 }
 // Own strength less the enemy's believed strength at a spot, as `team` sees it.
-export function control(g: Game, team: Team, x: number, z: number): number {
+export function control(g: AiWorld, team: Side, x: number, z: number): number {
   const picture = g.picture,
     i = picture && cellAt(picture, x, z);
   if (!picture || i === undefined) return 0;
   const side = picture.sides[team];
   return side ? side.own[i] - side.foe[i] : 0;
 }
+// Enemies the side believes are near a spot, each counted by how much its
+// report still holds.
+export function believedStrength(side: SidePicture, tick: number, at: Vec, radius: number) {
+  let n = 0;
+  for (const b of side.beliefs.values()) if (dist(b, at) < radius) n += beliefWeight(b, tick);
+  return n;
+}
 // The enemies `team` believes are near a spot, freshest first.
-export function believedNear(g: Game, team: Team, at: Vec, radius: number): Belief[] {
+export function believedNear(g: AiWorld, team: Side, at: Vec, radius: number): Belief[] {
   const side = g.picture?.sides[team];
   if (!side) return [];
   return [...side.beliefs.values()]
@@ -320,7 +333,7 @@ export function believedNear(g: Game, team: Team, at: Vec, radius: number): Beli
 // A text drawing of one side's map, north (negative z) at the top: its own
 // ground as letters, the enemy's believed ground as digits, each by strength,
 // "." where neither stands. For the picture tool and for tests.
-export function drawPicture(g: Game, team: Team): string {
+export function drawPicture(g: AiWorld, team: Side): string {
   const picture = g.picture;
   if (!picture) return "";
   const side = picture.sides[team],

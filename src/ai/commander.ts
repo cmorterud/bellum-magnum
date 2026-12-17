@@ -2,7 +2,7 @@
 //
 // The legacy commander (src/squads.ts commandTeam) sends each squad to the
 // flag that is cheapest for that squad, one squad at a time. This one plans
-// for the side as a whole, from what the side believes (src/hive-picture.ts):
+// for the side as a whole, from what the side believes (src/ai/picture.ts):
 //
 //  1. Hold what is threatened, with as much as the threat calls for.
 //  2. Pick one main effort: the flag where the side can bring the most
@@ -18,15 +18,11 @@
 // reads its mission. For now a mission reaches the soldiers through the
 // levers squads already have: the squad's flag, the reserve, and the massed
 // assault that waits short of the flag until enough have gathered.
-import { dist } from "./map";
-import type { Vec } from "./engine/vec";
-import { objectiveOpen } from "./offensive";
-import { beliefWeight, type SidePicture } from "./hive-picture";
-import type { Game } from "./simulation";
-import type { Soldier, Team } from "./sim-types";
-import type { Squad } from "./squads";
-import { flankUnderWay, leadSection } from "./hive-section";
-import { planStorm, type Storm } from "./hive-storm";
+import type { AiSoldier, AiSquad, AiWorld, Side } from "./world";
+import { dist, type Vec } from "../engine/vec";
+import { believedStrength } from "./picture";
+import { flankUnderWay, leadSection } from "./section";
+import { planStorm, type Storm } from "./storm";
 
 export const commandRules = {
   // Strength within this of a flag bears on it.
@@ -76,7 +72,7 @@ export const commandRules = {
 };
 
 // How many houses stand round a flag, for choosing where a defence stands.
-const housesNear = (g: Game, at: Vec) =>
+const housesNear = (g: AiWorld, at: Vec) =>
   Math.min(
     commandRules.houseCap,
     (g.map.buildings ?? []).filter(
@@ -103,36 +99,30 @@ export interface IntentBoard {
   mainGain?: { best: number; at: number };
   missions: Record<number, Mission>;
   plannedAt: number;
-  // The storm of the phase's last standing flag (src/hive-storm.ts).
+  // The storm of the phase's last standing flag (src/ai/storm.ts).
   storm?: Storm;
 }
 export const createBoard = (): IntentBoard => ({ main: -1, mainSince: 0, missions: {}, plannedAt: -1 });
 
-const soldier = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
-const living = (g: Game, s: Squad) => s.members.map((id) => soldier(g, id)).filter((q): q is Soldier => !!q && q.hp > 0 && !q.downed);
-function centre(g: Game, s: Squad, alive: Soldier[]): Vec {
+const soldier = (g: AiWorld, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((p) => p.id === id));
+const living = (g: AiWorld, s: AiSquad) =>
+  s.members.map((id) => soldier(g, id)).filter((q): q is AiSoldier => !!q && q.hp > 0 && !q.downed);
+function centre(g: AiWorld, s: AiSquad, alive: AiSoldier[]): Vec {
   if (!alive.length) return g.map.spawn[s.team];
   return { x: alive.reduce((n, q) => n + q.x, 0) / alive.length, z: alive.reduce((n, q) => n + q.z, 0) / alive.length };
-}
-// Enemies the side believes are near a spot, each counted by how much its
-// report still holds.
-export function believedStrength(side: SidePicture, tick: number, at: Vec, radius = commandRules.near) {
-  let n = 0;
-  for (const b of side.beliefs.values()) if (dist(b, at) < radius) n += beliefWeight(b, tick);
-  return n;
 }
 
 // Plans for one side and sets its squads' flags. Returns false when the side
 // has no picture or nothing to command, so the caller can fall back.
-export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
+export function commandHive(g: AiWorld, team: Side, squads: AiSquad[]): boolean {
   const side = g.picture?.sides[team];
   if (!side || !squads.length) return false;
   const board = (side.board ??= createBoard());
   const flags = g.sectors
     .map((s, i) => ({ s, i }))
-    .filter((f) => objectiveOpen(g, f.i))
+    .filter((f) => g.ai.objectiveOpen(f.i))
     .map((f) => {
-      const foe = believedStrength(side, g.tick, f.s);
+      const foe = believedStrength(side, g.tick, f.s, commandRules.near);
       const owned = f.s.owner === team;
       return { ...f, foe, owned, threatened: owned && (f.s.contested || Math.abs(f.s.control) < 0.97 || foe >= 1) };
     });
@@ -281,7 +271,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
   let reserve: (typeof units)[number] | undefined;
   const ownedFlags = flags.filter((f) => f.owned);
   // An attack down to the phase's last standing flag storms it with every
-  // squad it has (src/hive-storm.ts): no reserve is kept back then.
+  // squad it has (src/ai/storm.ts): no reserve is kept back then.
   const attacker = !!g.offensive && g.offensive.attacker === team;
   const keep = attacker && main && targets.length === 1 && flags.length > 1 ? main : undefined;
   if (main && !keep && units.length >= 4 && ownedFlags.length && free().length >= 3) {
@@ -356,7 +346,7 @@ export function commandHive(g: Game, team: Team, squads: Squad[]): boolean {
     else u.s.assault = null;
   }
   planStorm(g, team, board, keep?.i ?? -1, keep?.foe ?? 0, units, missions);
-  // Each squad's leader turns its mission into a drill (src/hive-section.ts).
+  // Each squad's leader turns its mission into a drill (src/ai/section.ts).
   for (const u of units) if (u.n) leadSection(g, u.s, missions[u.s.id], u.at);
   board.missions = missions;
   board.plannedAt = g.tick;

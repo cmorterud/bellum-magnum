@@ -3,8 +3,8 @@ import type { Vec, V3 } from "./engine/vec";
 import { dominationRules, flagContains } from "./domination";
 import { angleDelta, turnToward } from "./awareness";
 import { buildingUnsafe, heldInOverwatch, squadAnchor, squadContact, squadFeatures, squadOf } from "./squads";
-import { storming } from "./hive-storm";
-import { hiveSoldier, postRules } from "./hive-soldier";
+import { storming } from "./ai/storm";
+import { hiveSoldier, postRules } from "./ai/targets";
 import { villageRoad } from "./ground-surface";
 import { botSmokeAvailable, smokeRules } from "./smoke";
 import type { Game } from "./simulation";
@@ -264,7 +264,7 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
     old.progress = { x: p.x, z: p.z };
     old.progressAt = g.tick;
   }
-  // A hive soldier commits to his post (src/hive-soldier.ts postRules): the
+  // A hive soldier commits to his post (src/ai/targets.ts postRules): the
   // replan timer waits until he has stood there a while or the walk has run
   // far too long, and stopping to fire on the way is not being stuck.
   const hive = postRules.commit && hiveSoldier(g, p);
@@ -310,7 +310,7 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
       p.weapon !== "machineGun" &&
       (flag.owner !== p.team || flag.contested) &&
       // Every soldier of a storm that has gone makes for the flag itself
-      // (src/hive-storm.ts); otherwise a few take it under the rest's fire.
+      // (src/ai/storm.ts); otherwise a few take it under the rest's fire.
       (storming(g, p, squadOf(g, p)) ||
         reserved.filter((q) => q.villagePlan!.capture).length < (holdingIn ? 1 : flag.contested && !g.ctf ? 2 : 3));
     const manorPost = !!g.map.buildings && !g.map.sky && !capture && p.teamIndex % 11 === 4;

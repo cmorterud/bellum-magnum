@@ -2,7 +2,7 @@
 // does. A north-up map of the whole field in the corner shows every soldier
 // as a dot in his side's colour, a line to the man he is shooting at, a thin
 // line to the post the focused bot is making for, and a ring when his nerve
-// has gone (orange pinned, violet broken; src/hive-morale.ts). Each flag carries the
+// has gone (orange pinned, violet broken; src/ai/morale.ts). Each flag carries the
 // letters of the hive missions on it (A assault, F fix, H hold, R reserve)
 // and the storm's stage when one is under way. Under the map, the bot nearest
 // the centre of the screen: his mode, target, post, squad mission and the
@@ -44,7 +44,7 @@ export function decisionLine(g: Pick<Game, "sectors" | "players">, e: Event): { 
     case "respawn":
       return { actor: e.actor, text: "redeployed" };
     default:
-      // Morale changes (src/hive-morale.ts), where that layer runs.
+      // Morale changes (src/ai/morale.ts), where that layer runs.
       if ((e.type as string) === "morale") return { actor: any.actor as number, text: `morale ${any.state} (nerve ${any.nerve})` };
       return undefined;
   }

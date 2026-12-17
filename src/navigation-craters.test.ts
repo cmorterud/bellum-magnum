@@ -16,7 +16,7 @@ for (const [name, map, ticks] of [
   ["Gallipoli", gallipoliMap, 1500],
 ] as const)
   test(`${name}: walk checks kept through the shelling match walking them now`, () => {
-    // Seed 2: at seed 4, hive soldier scoring (src/hive-soldier.ts) left
+    // Seed 2: at seed 4, hive soldier scoring (src/ai/targets.ts) left
     // Gallipoli with 43 remembered nearest answers to check, short of the 50
     // this needs to mean anything (seeds 1, 2, 5, 6 give enough).
     const g = new Game(new WorldCollision(map), true, 2000, 2, undefined, { map, teamSize: 12, humanPlayerIds: [] });

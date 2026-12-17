@@ -1,8 +1,8 @@
-// Draws each side's shared picture (src/hive-picture.ts) part way through a
+// Draws each side's shared picture (src/ai/picture.ts) part way through a
 // seeded all-bot battle, and says how well it matches the truth.
 // Usage: bot-picture <map> [seconds] [seed] [teamSize]
 import { battlefields } from "../src/battlefields";
-import { beliefWeight, drawPicture, pictureRules } from "../src/hive-picture";
+import { beliefWeight, drawPicture, pictureRules } from "../src/ai/picture";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";

@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
-import { Game } from "./simulation";
-import { botCommand } from "./bot-brain";
-import { WorldCollision } from "./collision-world";
-import type { Event } from "./sim-types";
-import { idle } from "./command";
-import { villageMap } from "./village-map";
-import { moraleRules, moraleState, nerve, observeMorale } from "./hive-morale";
+import { Game } from "../simulation";
+import { botCommand } from "../bot-brain";
+import { WorldCollision } from "../collision-world";
+import type { Event } from "../sim-types";
+import { idle } from "../command";
+import { villageMap } from "../village-map";
+import { moraleRules, moraleState, nerve, observeMorale } from "./morale";
 
 const scene = (difficulty: "recruit" | "regular" | "veteran" = "regular") => {
   const g = new Game(

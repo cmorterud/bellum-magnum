@@ -6,7 +6,7 @@ import type { FortLayout } from "./fort-vaux-map";
 import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
 import type { MapMotorcycle } from "./sidecar";
-import type { Vec } from "./engine/vec";
+import { dist, type Vec } from "./engine/vec";
 import { dressed } from "./map-traits";
 export const terrainResolution = 0.25;
 export const terrainPatchSize = 8;
@@ -1156,7 +1156,7 @@ function walksUpBank(a: Vec, b: Vec, map: MapDefinition) {
   }
   return false;
 }
-export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
+export { dist };
 // A climb from a through a blast hole (src/wall-holes.ts) that lands at b:
 // a bot's way through a wall a shell or grenade opened. Only near a recorded
 // hole, so windows and intact walls route as before.

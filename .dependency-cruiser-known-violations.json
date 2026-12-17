@@ -1097,66 +1097,6 @@
   },
   {
     "type": "cycle",
-    "from": "src/hive-command.ts",
-    "to": "src/hive-section.ts",
-    "unresolvedTo": "./hive-section",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-runtime-cycles"
-    },
-    "cycle": [
-      {
-        "name": "src/hive-section.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/hive-command.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
-    "from": "src/hive-command.ts",
-    "to": "src/hive-storm.ts",
-    "unresolvedTo": "./hive-storm",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "no-runtime-cycles"
-    },
-    "cycle": [
-      {
-        "name": "src/hive-storm.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      },
-      {
-        "name": "src/hive-command.ts",
-        "dependencyTypes": [
-          "local",
-          "import"
-        ]
-      }
-    ]
-  },
-  {
-    "type": "cycle",
     "from": "src/night.ts",
     "to": "src/trench-dressing.ts",
     "unresolvedTo": "./trench-dressing",

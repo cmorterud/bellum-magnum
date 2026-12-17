@@ -9,7 +9,7 @@ import { respectTarget } from "./bot-engage";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { nestBotCommand } from "./bot-nest";
-import { botWorkRules, dueOn } from "./bot-scheduler";
+import { botWorkRules, dueOn } from "./ai/scheduler";
 import { sidecarBotCommand } from "./bot-sidecar";
 import { unstick } from "./bot-unstick";
 import { chargeCommand, startLoneCharge, charging, chargeRules } from "./charge";
@@ -24,11 +24,11 @@ import { botFlareTarget } from "./flares";
 import { escapeGas, botGasTarget } from "./gas";
 import { columnBotCommand } from "./grey-columns";
 import { maskedBotAim } from "./hip-fire";
-import { moraleBotCommand } from "./hive-morale";
-import { reportSighting } from "./hive-picture";
-import { flankPoint, flankUnreachable } from "./hive-section";
-import { hiveSoldier, rememberTarget, scoredTarget } from "./hive-soldier";
-import { stormFireMission, storming, stormPoint, stormSmoke } from "./hive-storm";
+import { moraleBotCommand } from "./ai/morale";
+import { reportSighting } from "./ai/picture";
+import { flankPoint, flankUnreachable } from "./ai/section";
+import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
+import { stormFireMission, storming, stormPoint, stormSmoke } from "./ai/storm";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
@@ -95,7 +95,7 @@ export function changeBotTarget(g: Game, p: Soldier, target: number) {
       until: g.tick,
     });
   // A hive soldier taking back the man he lost a moment ago carries on with
-  // his reaction and sights as they were (src/hive-soldier.ts).
+  // his reaction and sights as they were (src/ai/targets.ts).
   const resumed = hiveSoldier(g, p) ? rememberTarget(g, p, p.target, target) : undefined;
   if (target >= 0 && resumed === undefined) {
     const nextLook = p.awareness.nextLook;
@@ -248,7 +248,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   const c = idle();
   // Gas onto a tight knot of enemies, otherwise high explosive.
   c.gasStrike = botGasTarget(g, p) ?? undefined;
-  // A storm of the keep calls the guns onto it first (src/hive-storm.ts).
+  // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
   const squad = g.tactics ? squadOf(g, p) : undefined;
   if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
   c.flare = botFlareTarget(g, p) ?? undefined;
@@ -277,9 +277,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     else if (ordered !== undefined) {
       p.objective = ordered;
       // The flank party of a squad on its fix-and-flank drill walks round to
-      // the side of the flag first (src/hive-section.ts).
+      // the side of the flag first (src/ai/section.ts).
       // A squad gathering to storm the keep walks to its forming-up point
-      // and waits there for the go (src/hive-storm.ts).
+      // and waits there for the go (src/ai/storm.ts).
       const forming = g.ctf ? null : stormPoint(g, p, squad);
       const round = g.ctf || forming ? null : flankPoint(g, p, squad);
       const goal = forming && !forming.there ? forming.at : round;
@@ -347,7 +347,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     }
     // With squad tactics, the most dangerous visible enemy among the nearest
     // few comes first; otherwise the nearest.
-    // On the hive brain, a cost weighed over the nearest few (src/hive-soldier.ts).
+    // On the hive brain, a cost weighed over the nearest few (src/ai/targets.ts).
     let target: Soldier | undefined;
     if (hiveSoldier(g, p)) target = scoredTarget(g, p, ranged, existing, visible);
     else {
@@ -546,7 +546,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     // (src/bot-contact.ts); close in, the old footwork.
     // Raiders after an enemy flag or tank keep going (src/ctf.ts pressOn).
     // A storm of the keep, gathering or gone, keeps moving while it shoots
-    // (src/hive-storm.ts): stopping to trade shots is what bled attacks out.
+    // (src/ai/storm.ts): stopping to trade shots is what bled attacks out.
     const forming = stormPoint(g, p, squad);
     const pressing = storming(g, p, squad) || (!!forming && !forming.there);
     holding = !station && !raid && !pressing && holdsUnderContact(g, p, d);

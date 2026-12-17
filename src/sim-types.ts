@@ -208,11 +208,11 @@ export interface BotSettings {
   squadMemoryTicks: number;
   overwatch: boolean;
   hearingRange: number;
-  // The hive's links (src/hive-picture.ts): how long a report takes to reach
+  // The hive's links (src/ai/picture.ts): how long a report takes to reach
   // the side's shared picture, and how long the picture keeps it.
   linkDelayTicks: number;
   pictureMemoryTicks: number;
-  // How hard losses and fire hit a hive soldier's nerve (src/hive-morale.ts):
+  // How hard losses and fire hit a hive soldier's nerve (src/ai/morale.ts):
   // every drain is multiplied by it.
   nerve: number;
   // Senses and fieldcraft: how far a soldier spots an enemy, as a share of the map's
@@ -351,7 +351,7 @@ export type Event = { id: number; tick: number } & (
     }
   | { type: "smokeEnd"; cloud: number }
   | { type: "suppression"; actor: number; source: number; level: number }
-  | { type: "morale"; actor: number; state: import("./hive-morale").MoraleState; nerve: number }
+  | { type: "morale"; actor: number; state: import("./ai/morale").MoraleState; nerve: number }
   | {
       type: "combatReaction";
       actor: number;

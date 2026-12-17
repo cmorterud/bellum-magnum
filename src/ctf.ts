@@ -5,7 +5,7 @@
 //
 // Plain serializable state on Game.ctf, advanced once a tick after movement
 // and damage. Bots get their CTF orders from ctfGoal; see docs/GAME_GUIDE.md.
-import { dueOn } from "./bot-scheduler";
+import { dueOn } from "./ai/scheduler";
 import { widenBy, widenedBy } from "./ypres-layout";
 import { dist, groundHeight, mantleLanding, playArea, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";

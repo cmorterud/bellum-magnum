@@ -37,7 +37,7 @@ import {
   type FieldGunShell,
 } from "./field-gun-stats";
 import { rayShields } from "./field-guns";
-import { botWorkRules, dueOn } from "./bot-scheduler";
+import { botWorkRules, dueOn } from "./ai/scheduler";
 import { blockRouteNear, continueTankPlan, routeRules, startTankPlan, type TankPlan, type TankRoute } from "./tank-routes";
 import { mapTraits } from "./map-traits";
 

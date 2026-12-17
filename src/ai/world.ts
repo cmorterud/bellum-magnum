@@ -1,0 +1,181 @@
+// What the bot AI needs from a game, and nothing more.
+//
+// Everything under src/ai is the team AI: the shared picture of where the
+// enemy is believed to be (picture.ts), the commander that deals squads to
+// objectives (commander.ts), section drills (section.ts), storming a held
+// objective (storm.ts), morale (morale.ts), target choice (targets.ts) and the
+// per-tick work budget (scheduler.ts). None of it imports game code: it reads
+// the world through the interfaces below, so another game with two sides,
+// soldiers, objectives and walkable ground can drive the same AI by giving its
+// own game object this shape. This game's Game satisfies AiWorld as it stands;
+// the few rules the AI asks the game to judge (routes, cover, fire support,
+// smoke) are AiHooks, built in src/ai-hooks.ts.
+//
+// The import rule (.dependency-cruiser.cjs "ai-stands-alone") keeps src/ai
+// from reaching anything outside src/ai and src/engine.
+import type { Vec } from "../engine/vec";
+import type { MoraleState } from "./morale";
+import type { Picture } from "./picture";
+import type { BotWorkKind } from "./scheduler";
+
+export type Side = "blue" | "red";
+
+// The soldier as the AI sees him. The AI writes mode (a label for debug
+// views), target and the fields of the command it returns.
+export interface AiSoldier extends Vec {
+  readonly id: number;
+  readonly team: Side;
+  y: number;
+  yaw: number;
+  hp: number;
+  downed?: unknown;
+  // How hard he is under fire, 0 to 1.
+  suppression: number;
+  // The objective (index into AiWorld.sectors) his squad is bound for.
+  objective: number;
+  // The soldier he is fighting, -1 for none, and since when he has seen him.
+  target: number;
+  spottedAt: number;
+  // A short label of what he is doing, for debug views.
+  mode: string;
+  // Busy with his body: mid-vault, mid-hop, falling or reloading.
+  mantle?: unknown;
+  hop?: unknown;
+  fall?: unknown;
+  reloadAt: number;
+  nextGrenade: number;
+  command: { aim: boolean };
+}
+
+// The orders a soldier's command carries that the AI writes itself. A game's
+// command type has these fields and may add its own.
+export interface AiCommand {
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  sprint: boolean;
+  aim: boolean;
+  fire: boolean;
+  reload: boolean;
+  mantle: boolean;
+  grenade: boolean;
+  crouch?: boolean;
+  smoke?: boolean;
+}
+export const idleCommand = (): AiCommand => ({
+  x: 0,
+  z: 0,
+  yaw: 0,
+  pitch: 0,
+  sprint: false,
+  aim: false,
+  fire: false,
+  reload: false,
+  mantle: false,
+  grenade: false,
+});
+
+// A squad: the unit the commander deals out.
+export interface AiSquad {
+  readonly id: number;
+  readonly team: Side;
+  members: number[];
+  objective: number;
+  // Held back by the commander, and the tick a massed assault began (null for
+  // none).
+  reserve: boolean;
+  assault: number | null;
+}
+
+// A point the sides fight over.
+export interface AiObjective extends Vec {
+  owner: Side | null;
+  // Both sides on it; and how far it has swung, -1 (red) to 1 (blue).
+  contested: boolean;
+  control: number;
+}
+
+// A building, for where a defence stands; kit marks one worth holding.
+export interface AiBuilding {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  kit?: unknown;
+}
+
+// The difficulty dials the AI reads.
+export interface AiSettings {
+  // Scales every morale drain: 1 normal, below 1 steadier.
+  nerve: number;
+  // Ticks a side remembers a reported enemy, and the ticks a report takes to
+  // reach it.
+  pictureMemoryTicks: number;
+  linkDelayTicks: number;
+}
+
+// What the AI hears happened last tick.
+export interface AiEvent {
+  type: string;
+  actor?: number;
+  source?: number;
+  killer?: number;
+  amount?: number;
+  from?: Vec;
+}
+
+// The rules the AI asks the game to judge.
+export interface AiHooks {
+  // Ground: whether a body of this radius fits here, a straight walk is clear,
+  // the walking route between two points (empty for none), and whether any
+  // route joins a point to one of the goals (undefined when not yet known).
+  blocked(x: number, z: number, radius: number): boolean;
+  walkable(from: Vec, to: Vec): boolean;
+  route(from: Vec, to: Vec): Vec[];
+  reaches(from: Vec, goals: readonly Vec[]): boolean | undefined;
+  // Objectives: whether one can be taken now (an offensive opens them in
+  // phases) and whether a soldier stands on it.
+  objectiveOpen(index: number): boolean;
+  onObjective(p: AiSoldier, objective: AiObjective): boolean;
+  // Soldiers: whether he carries a weapon worth killing first, whether a
+  // morale break can touch him (a person playing never), whether he has smoke
+  // to throw now, and drop whatever plan he is on so he decides afresh within
+  // a few ticks (spread, so a whole squad's route searches do not land on one
+  // tick).
+  heavyWeapon(p: AiSoldier): boolean;
+  hasNerves(p: AiSoldier): boolean;
+  smokeReady(p: AiSoldier): boolean;
+  rethinkSoon(p: AiSoldier): void;
+  // Fire support: why a mission on this point cannot be called (null when it
+  // can) and how near it own men must not stand.
+  fireMissionRefused(p: AiSoldier, at: Vec): string | null;
+  readonly fireMissionDanger: number;
+}
+
+// The world the AI plays in.
+export interface AiWorld {
+  readonly tick: number;
+  // Whether this match has AI soldiers at all.
+  readonly bots: boolean;
+  readonly players: readonly AiSoldier[];
+  readonly sectors: readonly AiObjective[];
+  readonly map: {
+    readonly spawn: Readonly<Record<Side, Vec>>;
+    readonly width: number;
+    readonly depth: number;
+    readonly playArea?: { width: number; depth: number };
+    readonly buildings?: readonly AiBuilding[];
+  };
+  // An offensive: one side attacks, the other defends.
+  readonly offensive?: { readonly attacker: Side };
+  // The game's squads, by soldier id.
+  readonly tactics?: { readonly squadOf: Record<number, number> };
+  readonly artillery: { readonly readyAt: Readonly<Record<Side, number>>; readonly missions: readonly { readonly team: Side }[] };
+  // The AI's own state for this match.
+  picture?: Picture;
+  readonly scheduler: { charge(tick: number, kind: BotWorkKind, units: number): void };
+  settingsOf(team: Side): AiSettings;
+  emit(e: { type: "morale"; actor: number; state: MoraleState; nerve: number }): void;
+  readonly ai: AiHooks;
+}

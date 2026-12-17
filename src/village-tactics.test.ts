@@ -215,7 +215,7 @@ it("passes approaching teammates on opposite world sides without steering throug
   expect(cb.z).toBeLessThan(0);
 });
 it("a hive soldier keeps the post he picked until he reaches it; without that the timer picks anew", async () => {
-  const { postRules } = await import("./hive-soldier");
+  const { postRules } = await import("./ai/targets");
   const run = (commit: boolean) => {
     const g = scene();
     postRules.commit = commit;

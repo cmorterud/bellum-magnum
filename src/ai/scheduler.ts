@@ -64,7 +64,7 @@ export type BotWorkKind =
   | "villageReplan"
   // Tank route plans, in units (hull checks × unitsPerTankCheck).
   | "tankRoute"
-  // Redrawing a side's shared picture (src/hive-picture.ts).
+  // Redrawing a side's shared picture (src/ai/picture.ts).
   | "picture"
   // The part of thinking spent planning a way out of a barrage, which waits
   // when the tick is busy (src/artillery.ts).

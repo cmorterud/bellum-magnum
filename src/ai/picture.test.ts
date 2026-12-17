@@ -10,14 +10,14 @@ import {
   pictureRules,
   reportHeard,
   reportSighting,
-} from "./hive-picture";
-import { Game } from "./simulation";
-import { botCommand } from "./bot-brain";
-import { WorldCollision } from "./collision-world";
-import type { Event, Soldier } from "./sim-types";
-import { idle } from "./command";
-import { trenchMap } from "./trench-map";
-import { verdunMap } from "./verdun-map";
+} from "./picture";
+import { Game } from "../simulation";
+import { botCommand } from "../bot-brain";
+import { WorldCollision } from "../collision-world";
+import type { Event, Soldier } from "../sim-types";
+import { idle } from "../command";
+import { trenchMap } from "../trench-map";
+import { verdunMap } from "../verdun-map";
 
 const hive = (map = verdunMap, teamSize = 6) =>
   new Game(new WorldCollision(map), true, 9000, 7, undefined, { map, teamSize, humanPlayerIds: [], ambientArtillery: false });

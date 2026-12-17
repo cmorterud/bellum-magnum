@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { botWorkRules } from "./bot-scheduler";
+import { botWorkRules } from "./ai/scheduler";
 import { searchWork } from "./navigation-search";
 import { spendSearchRoom, searchRoom } from "./navigation";
 // A soldier weighing eight shelters under shellfire ran eight searches in one

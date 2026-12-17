@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
-import { BotScheduler, botWorkRules, dueOn } from "./bot-scheduler";
-import { Game } from "./simulation";
-import { botCommand } from "./bot-brain";
-import { WorldCollision } from "./collision-world";
-import { pathfind, prepareNavigation } from "./navigation";
-import { idle } from "./command";
-import { searchWork } from "./navigation-search";
-import { springOffensiveMap } from "./spring-offensive-map";
-import { trenchMap } from "./trench-map";
+import { BotScheduler, botWorkRules, dueOn } from "./scheduler";
+import { Game } from "../simulation";
+import { botCommand } from "../bot-brain";
+import { WorldCollision } from "../collision-world";
+import { pathfind, prepareNavigation } from "../navigation";
+import { idle } from "../command";
+import { searchWork } from "../navigation-search";
+import { springOffensiveMap } from "../spring-offensive-map";
+import { trenchMap } from "../trench-map";
 
 test("a periodic job falls due once a period for every id, the ids spread over the ticks", () => {
   for (const period of [1, 3, 6, 15, 30]) {
@@ -156,9 +156,9 @@ test("a bot's search takes only the room the tick has left, and never less than 
 });
 
 test("the lookup of the nearest route point can be cut short and taken up again, and ends the same", async () => {
-  const { walkWork } = await import("./map");
-  const { villageMap } = await import("./village-map");
-  const { closestNode } = await import("./navigation");
+  const { walkWork } = await import("../map");
+  const { villageMap } = await import("../village-map");
+  const { closestNode } = await import("../navigation");
   // A scatter of points to stand for route nodes, the same every run.
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

@@ -1,5 +1,5 @@
 import { battlePerformance } from "./battle-performance";
-import { botWorkRules } from "./bot-scheduler";
+import { botWorkRules } from "./ai/scheduler";
 import { runtimeMap, runtimeSource, type DestructionChange } from "./destruction";
 import type { Vec } from "./engine/vec";
 import {

@@ -104,7 +104,7 @@ describe("squads and the commander", () => {
       const squads = g.tactics!.squads.filter((s) => s.team === team);
       const perFlag = g.sectors.map((_, i) => squads.filter((s) => s.objective === i).length);
       // Seven flags end to end: the commander masses its main effort on one
-      // (src/hive-command.ts) and sends a squad to pin each of the others.
+      // (src/ai/commander.ts) and sends a squad to pin each of the others.
       expect(perFlag.filter((n) => n > 0).length >= 4, perFlag.join()).toBe(true);
       // No flag is owned yet, so nobody is held back.
       expect(squads.some((s) => s.reserve)).toBe(false);
@@ -240,7 +240,7 @@ describe("shared memory and perception", () => {
       aiming.yaw = yawTo(aiming, p);
       if (squads) expect(threatScore(g, p, aiming)).toBeLessThan(threatScore(g, p, near));
       botCommand(g, p);
-      // Soldier scoring (src/hive-soldier.ts) credits a man aiming at him, squads or not.
+      // Soldier scoring (src/ai/targets.ts) credits a man aiming at him, squads or not.
       expect(p.target).toBe(aiming.id);
     }
   });

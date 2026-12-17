@@ -13,15 +13,16 @@
 // the flag stands. An earlier version re-read it every plan: an order lasted
 // 14 s on average and one flanker in ten came within 10 m of the point
 // (2026-12-12), so nothing was ever flanked.
-import type { Vec } from "./engine/vec";
-import { believedStrength, type Mission } from "./hive-command";
-import type { Game } from "./simulation";
-import type { Soldier } from "./sim-types";
-import type { Squad } from "./squads";
+import type { AiSoldier, AiSquad, AiWorld } from "./world";
+import type { Vec } from "../engine/vec";
+import type { Mission } from "./commander";
+import { believedStrength } from "./picture";
 
 export const sectionRules = {
-  // A flag with fewer enemies believed near than this is simply walked onto.
+  // A flag with fewer enemies believed within flagReach metres than this is
+  // simply walked onto (flagReach is the commander's commandRules.near).
   flankAt: 2,
+  flagReach: 30,
   // The flank is judged, and taken, this far to the side of the flag.
   offset: 22,
   // Enemy strength is counted within this of each side's point.
@@ -47,11 +48,11 @@ export interface Drill {
   party: Set<number>;
   done: Set<number>;
 }
-const drills = new WeakMap<Squad, Drill>();
-export const squadDrill = (s: Squad) => drills.get(s);
+const drills = new WeakMap<AiSquad, Drill>();
+export const squadDrill = (s: AiSquad) => drills.get(s);
 
 // Called when the side plans: gives each attacking squad its drill.
-export function leadSection(g: Game, s: Squad, mission: Mission | undefined, centre: Vec) {
+export function leadSection(g: AiWorld, s: AiSquad, mission: Mission | undefined, centre: Vec) {
   const side = g.picture?.sides[s.team];
   const flag = mission ? g.sectors[mission.flag] : undefined;
   const attacking = !!mission && !!flag && (mission.kind === "assault" || mission.kind === "fix") && flag.owner !== s.team;
@@ -68,7 +69,7 @@ export function leadSection(g: Game, s: Squad, mission: Mission | undefined, cen
     dz = flag!.z - centre.z,
     d = Math.hypot(dx, dz);
   if (d < sectionRules.offset || d > sectionRules.from) return;
-  if (believedStrength(side, g.tick, flag!) < sectionRules.flankAt) return;
+  if (believedStrength(side, g.tick, flag!, sectionRules.flagReach) < sectionRules.flankAt) return;
   // Left and right of the squad's line of approach, kept inside the map.
   const halfW = g.map.width / 2 - sectionRules.margin,
     halfD = g.map.depth / 2 - sectionRules.margin;
@@ -92,7 +93,7 @@ export function leadSection(g: Game, s: Squad, mission: Mission | undefined, cen
 
 // Where a soldier of the flank party is to walk before it turns on the flag;
 // null for everyone else, and for a flanker that has arrived.
-export function flankPoint(g: Game, p: Soldier, s: Squad | undefined): Vec | null {
+export function flankPoint(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Vec | null {
   if (!s) return null;
   const drill = drills.get(s);
   if (!drill || drill.flag !== p.objective || !drill.party.has(p.id) || drill.done.has(p.id)) return null;
@@ -103,11 +104,11 @@ export function flankPoint(g: Game, p: Soldier, s: Squad | undefined): Vec | nul
   return drill.side;
 }
 // A flanker with no way to the point goes in with the rest.
-export function flankUnreachable(p: Soldier, s: Squad | undefined) {
+export function flankUnreachable(p: AiSoldier, s: AiSquad | undefined) {
   if (s) drills.get(s)?.done.add(p.id);
 }
 // Whether the squad has a flank party still walking round this flag.
-export function flankUnderWay(g: Game, s: Squad, flag: number): boolean {
+export function flankUnderWay(g: AiWorld, s: AiSquad, flag: number): boolean {
   const drill = drills.get(s);
   if (!drill || drill.flag !== flag) return false;
   for (const id of drill.party) if (!drill.done.has(id) && g.players[id].hp > 0) return true;

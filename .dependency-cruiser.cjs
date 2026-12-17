@@ -20,6 +20,13 @@ module.exports = {
       to: { path: "^src/", pathNot: "^src/engine/" },
     },
     {
+      name: "ai-stands-alone",
+      comment: "src/ai is the reusable bot AI: it reads a game only through src/ai/world.ts, so it may import src/ai and src/engine and nothing else.",
+      severity: "error",
+      from: { path: "^src/ai/", pathNot: "\\.test\\.ts$" },
+      to: { path: "^src/", pathNot: "^src/(ai|engine)/" },
+    },
+    {
       name: "simulation-never-renders",
       comment: "The simulation runs on the co-op server and in tests: nothing it reaches may load PlayCanvas.",
       severity: "error",

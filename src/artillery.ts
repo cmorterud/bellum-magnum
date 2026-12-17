@@ -22,7 +22,7 @@ import {
 import { artillerySector } from "./artillery-sectors";
 import { sightLimit } from "./night";
 import { cloudExposure } from "./gas";
-import { botWorkRules } from "./bot-scheduler";
+import { botWorkRules } from "./ai/scheduler";
 import { searchWork } from "./navigation-search";
 import { battlePerformance } from "./battle-performance";
 import type { OpeningShelling } from "./opening-shelling";

@@ -1,4 +1,4 @@
-import { dueOn } from "./bot-scheduler";
+import { dueOn } from "./ai/scheduler";
 import { objectiveOpen } from "./offensive";
 import { dominationRules } from "./domination";
 import { weaponProfile } from "./weapons";

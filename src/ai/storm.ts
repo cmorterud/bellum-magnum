@@ -1,7 +1,7 @@
 // The storm of the keep: the hive attack's drill for a phase's last flag.
 //
 // Every flag of an attack-and-defend phase must fall, so a hive defence
-// masses on one, the keep (src/hive-command.ts). Probes of hive v hive
+// masses on one, the keep (src/ai/commander.ts). Probes of hive v hive
 // matches (2026-12-13, Nimy and Verdun) showed the attack taking every other
 // flag and then bleeding out in front of the keep: some 48 attackers alive
 // round it, nearly all from one side, only 1 to 9 of them within 15 m at any
@@ -28,17 +28,11 @@
 // A storm that has not taken the keep after a while gathers again, from the
 // survivors and the men come up since. Nothing here names a map: the points
 // come from the keep, the attack's side of it, and the map's walkable ground.
-import { blocked, dist } from "./map";
-import type { Vec } from "./engine/vec";
-import { believedStrength, type IntentBoard, type Mission } from "./hive-command";
-import { routesJoin } from "./navigation";
-import type { Game } from "./simulation";
-import type { Soldier, Team } from "./sim-types";
-import type { Command } from "./command";
-const stormReach = (at: Vec, from: Vec, g: Game) => routesJoin(from, [at], g.map);
-import type { Squad } from "./squads";
-import { botSmokeAvailable } from "./smoke";
-import { artilleryRules, artilleryTargetReason } from "./artillery";
+import type { AiCommand, AiSoldier, AiSquad, AiWorld, Side } from "./world";
+import { dist, type Vec } from "../engine/vec";
+import type { IntentBoard, Mission } from "./commander";
+import { believedStrength } from "./picture";
+const stormReach = (at: Vec, from: Vec, g: AiWorld) => g.ai.reaches(from, [at]);
 
 export const stormRules = {
   // Forming-up points lie this far from the keep, beyond the shells' reach.
@@ -90,11 +84,11 @@ export interface Storm {
   called: boolean;
 }
 
-const living = (g: Game, s: Squad) => s.members.map((id) => g.players[id]).filter((q) => q && q.hp > 0 && !q.downed);
+const living = (g: AiWorld, s: AiSquad) => s.members.map((id) => g.players[id]).filter((q) => q && q.hp > 0 && !q.downed);
 
 // A walkable spot near the wanted forming-up point, a little nearer or
 // farther and a little round, or the wanted point when none is clear.
-function clearPoint(g: Game, keep: Vec, bearing: number): Vec {
+function clearPoint(g: AiWorld, keep: Vec, bearing: number): Vec {
   const halfW = g.map.width / 2 - 6,
     halfD = g.map.depth / 2 - 6;
   for (const r of [0, 4, -4, 8])
@@ -105,7 +99,7 @@ function clearPoint(g: Game, keep: Vec, bearing: number): Vec {
         x: Math.max(-halfW, Math.min(halfW, keep.x + Math.sin(a) * d)),
         z: Math.max(-halfD, Math.min(halfD, keep.z + Math.cos(a) * d)),
       };
-      if (!blocked(at.x, at.z, 0.7, g.map)) return at;
+      if (!g.ai.blocked(at.x, at.z, 0.7)) return at;
     }
   return { x: keep.x + Math.sin(bearing) * stormRules.gatherAt, z: keep.z + Math.cos(bearing) * stormRules.gatherAt };
 }
@@ -113,12 +107,12 @@ function clearPoint(g: Game, keep: Vec, bearing: number): Vec {
 // Called at the end of each hive plan for an attacking side. `keep` is the
 // phase's last standing flag, or -1. `foe` is the strength believed on it.
 export function planStorm(
-  g: Game,
-  team: Team,
+  g: AiWorld,
+  team: Side,
   board: IntentBoard,
   keep: number,
   foe: number,
-  units: { s: Squad; n: number; at: Vec }[],
+  units: { s: AiSquad; n: number; at: Vec }[],
   missions: Record<number, Mission>,
 ) {
   const old = board.storm;
@@ -157,7 +151,7 @@ export function planStorm(
         score = Infinity;
       for (const turn of stormRules.wings) {
         const at = clearPoint(g, flag, front + sign * turn);
-        if (blocked(at.x, at.z, 0.7, g.map) || stormReach(at, mid, g) === false) continue;
+        if (g.ai.blocked(at.x, at.z, 0.7) || stormReach(at, mid, g) === false) continue;
         const s = (side ? believedStrength(side, g.tick, at, stormRules.wingReach) : 0) - turn * 0.5;
         if (s < score) {
           score = s;
@@ -226,23 +220,22 @@ export function planStorm(
       // Everyone sets off now, a few a tick so their route searches spread.
       for (const u of storming)
         for (const q of living(g, u.s)) {
-          if (q.villagePlan) q.villagePlan.until = 0;
-          q.nextThink = Math.min(q.nextThink, g.tick + (q.id % 10));
+          g.ai.rethinkSoon(q);
         }
     }
   }
   board.storm = storm;
 }
 
-const stormOf = (g: Game, p: Soldier) => {
+const stormOf = (g: AiWorld, p: AiSoldier) => {
   const storm = g.picture?.sides[p.team]?.board?.storm;
   return storm && storm.flag === p.objective ? storm : undefined;
 };
-const groupOf = (storm: Storm, s: Squad | undefined) => (s ? storm.groups[s.id] : undefined);
+const groupOf = (storm: Storm, s: AiSquad | undefined) => (s ? storm.groups[s.id] : undefined);
 
 // Where a storming soldier is to be before the go, and whether he is there
 // (then he waits). Null once the storm goes, and for soldiers not in it.
-export function stormPoint(g: Game, p: Soldier, s: Squad | undefined): { at: Vec; there: boolean } | null {
+export function stormPoint(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): { at: Vec; there: boolean } | null {
   const storm = stormOf(g, p);
   if (!storm || storm.stage === "go") return null;
   const group = groupOf(storm, s);
@@ -252,33 +245,33 @@ export function stormPoint(g: Game, p: Soldier, s: Squad | undefined): { at: Vec
 }
 
 // A soldier of a storm that has gone: he makes for the flag itself.
-export function storming(g: Game, p: Soldier, s: Squad | undefined): boolean {
+export function storming(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): boolean {
   const storm = stormOf(g, p);
   return !!storm && storm.stage === "go" && groupOf(storm, s) !== undefined;
 }
 
 // The fire mission on the keep, for one storming soldier with the guns
 // ready, once in a storm.
-export function stormFireMission(g: Game, p: Soldier, s: Squad | undefined): Vec | null {
+export function stormFireMission(g: AiWorld, p: AiSoldier, s: AiSquad | undefined): Vec | null {
   const storm = stormOf(g, p);
   if (!storm || storm.stage !== "prepare" || storm.called || groupOf(storm, s) === undefined) return null;
   // Guns not ready, or not this soldier's turn to look (each look casts a ray).
   if (g.tick < g.artillery.readyAt[p.team] || g.tick % 10 !== p.id % 10) return null;
   const flag = g.sectors[storm.flag];
   // Never onto his own men.
-  if (g.players.some((q) => q.team === p.team && q.hp > 0 && dist(q, flag) < artilleryRules.dangerRadius)) return null;
+  if (g.players.some((q) => q.team === p.team && q.hp > 0 && dist(q, flag) < g.ai.fireMissionDanger)) return null;
   const target = { x: flag.x, z: flag.z };
-  if (artilleryTargetReason(g, p, target)) return null;
+  if (g.ai.fireMissionRefused(p, target)) return null;
   storm.called = true;
   return target;
 }
 
 // One man of each storming squad throws smoke toward the keep while the
 // storm prepares. Returns true when this soldier's command is the throw.
-export function stormSmoke(g: Game, p: Soldier, s: Squad | undefined, c: Command): boolean {
+export function stormSmoke(g: AiWorld, p: AiSoldier, s: AiSquad | undefined, c: AiCommand): boolean {
   const storm = stormOf(g, p);
   if (!storm || storm.stage !== "prepare" || !s || groupOf(storm, s) === undefined || storm.smoked.has(s.id)) return false;
-  if (!botSmokeAvailable(g, p) || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall || p.mantle) return false;
+  if (!g.ai.smokeReady(p) || g.tick < p.nextGrenade || p.reloadAt || p.hop || p.fall || p.mantle) return false;
   const flag = g.sectors[storm.flag];
   const d = dist(p, flag);
   if (d < stormRules.smokeAhead + 4 || d > stormRules.gatherAt + 14) return false;

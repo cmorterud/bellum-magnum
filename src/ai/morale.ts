@@ -12,14 +12,11 @@
 // The difficulty's nerve (BotSettings.nerve) scales every drain: recruits
 // break sooner than veterans. Players have no morale; legacy bots neither,
 // nor anyone in capture the flag.
-import { dist, walkSegment } from "./map";
-import type { Vec } from "./engine/vec";
-import type { Game } from "./simulation";
-import type { Event, Soldier } from "./sim-types";
-import { pathfind } from "./navigation";
-import { idle, type Command } from "./command";
+import type { AiCommand, AiEvent, AiSoldier, AiWorld } from "./world";
+import { dist, type Vec } from "../engine/vec";
+import { idleCommand } from "./world";
 
-const sameSquad = (g: Game, a: Soldier, b: Soldier) => {
+const sameSquad = (g: AiWorld, a: AiSoldier, b: AiSoldier) => {
   const i = g.tactics?.squadOf[a.id];
   return i !== undefined && i === g.tactics!.squadOf[b.id];
 };
@@ -56,12 +53,12 @@ export const moraleRules = {
 
 export type MoraleState = "steady" | "shaken" | "pinned" | "broken";
 type Nerve = { v: number; at: number; calmFrom: number; brokenUntil: number; route: Vec[]; to?: Vec; state: MoraleState };
-const nerves = new WeakMap<Soldier, Nerve>();
+const nerves = new WeakMap<AiSoldier, Nerve>();
 
-// Capture the flag is a game of raids, not of holding ground: no morale there.
-const feels = (g: Game, p: Soldier) => moraleRules.on && !g.ctf && p.hp > 0 && !g.humanPlayerIds.includes(p.id);
+// Some soldiers never feel it: the game says which (AiHooks.hasNerves).
+const feels = (g: AiWorld, p: AiSoldier) => moraleRules.on && p.hp > 0 && g.ai.hasNerves(p);
 
-function nerveOf(g: Game, p: Soldier): Nerve {
+function nerveOf(g: AiWorld, p: AiSoldier): Nerve {
   let n = nerves.get(p);
   if (!n) nerves.set(p, (n = { v: 1, at: g.tick, calmFrom: g.tick, brokenUntil: 0, route: [], state: "steady" }));
   return n;
@@ -69,7 +66,7 @@ function nerveOf(g: Game, p: Soldier): Nerve {
 
 // Brings a soldier's nerve up to this tick: drained by suppression, restored
 // once calm.
-function settle(g: Game, p: Soldier, n: Nerve) {
+function settle(g: AiWorld, p: AiSoldier, n: Nerve) {
   const seconds = (g.tick - n.at) / 30;
   if (seconds <= 0) return;
   n.at = g.tick;
@@ -93,7 +90,7 @@ function settle(g: Game, p: Soldier, n: Nerve) {
   n.v = Math.max(0, Math.min(1, n.v));
 }
 
-function shift(g: Game, p: Soldier, amount: number) {
+function shift(g: AiWorld, p: AiSoldier, amount: number) {
   const n = nerveOf(g, p);
   settle(g, p, n);
   n.v = Math.max(0, Math.min(1, n.v + (amount < 0 ? amount * g.settingsOf(p.team).nerve : amount)));
@@ -101,7 +98,7 @@ function shift(g: Game, p: Soldier, amount: number) {
 }
 
 // Last tick's deaths, wounds and kills, read at the start of the next.
-export function observeMorale(g: Game, events: readonly Event[]) {
+export function observeMorale(g: AiWorld, events: readonly AiEvent[]) {
   if (!moraleRules.on) return;
   for (const e of events) {
     if (e.type === "respawn") {
@@ -133,14 +130,14 @@ export function observeMorale(g: Game, events: readonly Event[]) {
 }
 
 // A soldier's nerve now, 0 to 1 (1 for anyone who has none).
-export function nerve(g: Game, p: Soldier) {
+export function nerve(g: AiWorld, p: AiSoldier) {
   if (!feels(g, p)) return 1;
   const n = nerveOf(g, p);
   settle(g, p, n);
   return n.v;
 }
 
-export function moraleState(g: Game, p: Soldier): MoraleState {
+export function moraleState(g: AiWorld, p: AiSoldier): MoraleState {
   if (!feels(g, p)) return "steady";
   const n = nerveOf(g, p);
   settle(g, p, n);
@@ -152,11 +149,11 @@ export function moraleState(g: Game, p: Soldier): MoraleState {
 
 // Wraps a bot's decision. A broken man's own run back replaces it; pinned
 // and shaken men keep their decision with their feet held back.
-export function moraleBotCommand(g: Game, p: Soldier, decide: () => Command, holdFast = false): Command {
+export function moraleBotCommand(g: AiWorld, p: AiSoldier, decide: () => AiCommand, holdFast = false): AiCommand {
   if (!feels(g, p) || p.downed) return decide();
   const n = nerveOf(g, p);
   let state = moraleState(g, p);
-  // Men storming a position (src/hive-storm.ts) are carried on by it: they
+  // Men storming a position (src/ai/storm.ts) are carried on by it: they
   // can still break, but are not pinned or slowed.
   if (holdFast && (state === "pinned" || state === "shaken")) state = "steady";
   if (state !== n.state) {
@@ -191,21 +188,21 @@ export function moraleBotCommand(g: Game, p: Soldier, decide: () => Command, hol
 
 // Back toward his own side, along a route when the graph has one; without
 // one he heads straight for the spot.
-function fallBackPoint(g: Game, p: Soldier): Vec {
+function fallBackPoint(g: AiWorld, p: AiSoldier): Vec {
   const home = g.map.spawn[p.team];
   const d = Math.max(1, dist(p, home));
   const step = Math.min(moraleRules.fallBack, d);
   return { x: p.x + ((home.x - p.x) / d) * step, z: p.z + ((home.z - p.z) / d) * step };
 }
-function fallBackRoute(g: Game, p: Soldier, to: Vec): Vec[] {
-  const route = pathfind(p, to, g.map, true);
-  return route.length ? route : walkSegment(p, to, g.map) ? [to] : [];
+function fallBackRoute(g: AiWorld, p: AiSoldier, to: Vec): Vec[] {
+  const route = g.ai.route(p, to);
+  return route.length ? route : g.ai.walkable(p, to) ? [to] : [];
 }
 
-function fleeCommand(p: Soldier, n: Nerve): Command {
+function fleeCommand(p: AiSoldier, n: Nerve): AiCommand {
   while (n.route.length && dist(p, n.route[0]) < 1) n.route.shift();
   const next = n.route[0] ?? (n.to && dist(p, n.to) > 1.5 ? n.to : undefined);
-  const c: Command = { ...idle(), yaw: p.yaw, pitch: 0, reload: true, crouch: !next };
+  const c: AiCommand = { ...idleCommand(), yaw: p.yaw, pitch: 0, reload: true, crouch: !next };
   if (next) {
     const d = Math.max(0.1, dist(p, next));
     c.x = (next.x - p.x) / d;

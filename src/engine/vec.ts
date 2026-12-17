@@ -57,3 +57,5 @@ export function monotoneCubic(ts: number[], vs: number[], startSlope: number, en
 }
 export type Vec = { x: number; z: number; y?: number };
 export type V3 = Vec & { y: number };
+// Distance across the ground, ignoring height.
+export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);

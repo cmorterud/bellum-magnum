@@ -73,9 +73,9 @@ import { advancePeriscope, breakMirror, mirrorOnPath, periscopeEye, periscopeLif
 import { equipLoadout, kitFor, lightMachineGuns, loadoutIds, switchWeapon, factionFor, rosterLoadout, type Loadout } from "./loadouts";
 import { kitIssued, scopedAtPerches } from "./issued-kits";
 import { villageSpawn, usesVillageTactics } from "./village-tactics";
-import { BotScheduler } from "./bot-scheduler";
-import { advancePicture, createPicture, observePicture, type Picture } from "./hive-picture";
-import { observeMorale } from "./hive-morale";
+import { BotScheduler } from "./ai/scheduler";
+import { advancePicture, createPicture, observePicture, type Picture } from "./ai/picture";
+import { observeMorale } from "./ai/morale";
 import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
 import { freshAwareness } from "./awareness";
 import {
@@ -173,6 +173,10 @@ import {
   timberPassDamage,
 } from "./combat-rules";
 import { mapTraits } from "./map-traits";
+import type { AiHooks } from "./ai/world";
+import { gameAiHooks } from "./ai-hooks";
+
+const aiHooks = new WeakMap<Game, AiHooks>();
 const localPlayerIds = [0] as const;
 const crushedAt = new WeakMap<Soldier, number>();
 type EventInput = Event extends infer E ? (E extends Event ? Omit<E, "id" | "tick"> : never) : never;
@@ -237,6 +241,13 @@ export class Game {
   get localPlayer() {
     return this.players[this.localPlayerId];
   }
+  // The rules the bot AI asks this game to judge (src/ai/world.ts AiHooks).
+  // A getter, so it is never copied with the game's state.
+  get ai(): AiHooks {
+    let hooks = aiHooks.get(this);
+    if (!hooks) aiHooks.set(this, (hooks = gameAiHooks(this)));
+    return hooks;
+  }
   projectiles: Projectile[] = [];
   // Co-op only: where soldiers stood each tick, and how many ticks behind the
   // server each player's screen is (src/lag-compensation.ts).
@@ -275,7 +286,7 @@ export class Game {
   // Squads, the commander, shared contacts and the danger map; absent
   // without bots or with squads turned off.
   tactics?: Tactics;
-  // Each side's shared picture of the battle (src/hive-picture.ts). Not part
+  // Each side's shared picture of the battle (src/ai/picture.ts). Not part
   // of a snapshot: it is rebuilt from what the soldiers report.
   picture?: Picture;
   // Capture the flag's flags, drop points and bot orders (src/ctf.ts).
@@ -293,7 +304,7 @@ export class Game {
   // on Cody's M3 (2026-12-05), and the tick lands on every other 60 Hz frame.
   botThinkStride = 1;
   // When each bot's recurring jobs fall due, and the bot work each tick did
-  // (src/bot-scheduler.ts).
+  // (src/ai/scheduler.ts).
   scheduler = new BotScheduler();
   constructor(
     public collision: CollisionWorld,

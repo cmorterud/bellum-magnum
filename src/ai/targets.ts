@@ -1,4 +1,4 @@
-// Soldier scoring, the hive brain's bottom layer (docs/BOT_BRAIN.md): which
+// AiSoldier scoring, the hive brain's bottom layer (docs/BOT_BRAIN.md): which
 // enemy a soldier fights.
 //
 // A hive soldier weighs every enemy within reach by a cost in metres: his
@@ -12,11 +12,8 @@
 // Taking back an enemy he lost from sight a moment ago is not a fresh
 // sighting: he knows where to look and has already reacted, so his reaction
 // and settling of the sights carry on from where they were.
-import { angleDelta } from "./awareness";
-import { flagContains } from "./domination";
-import { dist } from "./map";
-import type { Game } from "./simulation";
-import type { Soldier } from "./sim-types";
+import type { AiSoldier, AiWorld } from "./world";
+import { dist, wrapAngle } from "../engine/vec";
 
 export const targetRules = {
   // Off, a soldier takes the nearest visible man, or the most dangerous of
@@ -57,28 +54,28 @@ export const postRules = {
   firedWithin: 60,
 };
 
-export const hiveSoldier = (_g: Game, _p: Soldier) => targetRules.scoring;
+export const hiveSoldier = (_g: AiWorld, _p: AiSoldier) => targetRules.scoring;
 
 // The last enemy each soldier fought, when he first saw him and when he lost him.
-const lastFought = new WeakMap<Soldier, { id: number; spotted: number; lost: number }>();
+const lastFought = new WeakMap<AiSoldier, { id: number; spotted: number; lost: number }>();
 
 // Called whenever a hive soldier's target changes. When the new target is
 // the man he lost a moment ago, returns the tick he first spotted him, so his
 // reaction and awareness carry on; otherwise undefined.
-export function rememberTarget(g: Game, p: Soldier, from: number, to: number): number | undefined {
+export function rememberTarget(g: AiWorld, p: AiSoldier, from: number, to: number): number | undefined {
   const memory = lastFought.get(p);
   if (from >= 0) lastFought.set(p, { id: from, spotted: p.spottedAt, lost: g.tick });
   return to >= 0 && memory && memory.id === to && g.tick - memory.lost <= targetRules.reacquireTicks ? memory.spotted : undefined;
 }
-const lately = (g: Game, p: Soldier, q: Soldier) => {
+const lately = (g: AiWorld, p: AiSoldier, q: AiSoldier) => {
   const memory = lastFought.get(p);
   return !!memory && memory.id === q.id && g.tick - memory.lost <= targetRules.reacquireTicks;
 };
 
 // How many of each side's soldiers have each enemy as their target, counted
 // once a tick.
-const shootersCache = new WeakMap<Game, { tick: number; counts: Map<number, number> }>();
-function shootersOn(g: Game, id: number) {
+const shootersCache = new WeakMap<AiWorld, { tick: number; counts: Map<number, number> }>();
+function shootersOn(g: AiWorld, id: number) {
   let cache = shootersCache.get(g);
   if (!cache || cache.tick !== g.tick) {
     const counts = new Map<number, number>();
@@ -89,22 +86,22 @@ function shootersOn(g: Game, id: number) {
   return cache.counts.get(id) ?? 0;
 }
 
-const soldierById = (g: Game, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((q) => q.id === id));
+const soldierById = (g: AiWorld, id: number) => (g.players[id]?.id === id ? g.players[id] : g.players.find((q) => q.id === id));
 
 // `holding`: the soldier already has a man in sight. Then another he fought
 // a moment ago earns no credit (it would pull him back and forth between
 // two), and comrades on a man are no charge: spreading fire is for choosing a
 // fresh man, not a reason to leave one already in the sights.
-export function targetCost(g: Game, p: Soldier, q: Soldier, d = dist(p, q), holding = false) {
+export function targetCost(g: AiWorld, p: AiSoldier, q: AiSoldier, d = dist(p, q), holding = false) {
   const r = targetRules;
-  const aiming = q.command.aim && Math.abs(angleDelta(q.yaw, Math.atan2(p.x - q.x, q.z - p.z))) < 0.12;
+  const aiming = q.command.aim && Math.abs(wrapAngle(Math.atan2(p.x - q.x, q.z - p.z) - q.yaw)) < 0.12;
   const victim = q.target >= 0 ? soldierById(g, q.target) : undefined;
   const others = shootersOn(g, q.id) - (p.target === q.id ? 1 : 0);
   return (
     d -
     (aiming ? r.aimingAtMe : 0) -
-    (q.weapon === "machineGun" || q.mountedGun !== undefined ? r.gun : 0) -
-    (g.sectors.some((s) => s.owner === p.team && flagContains(g, q, s)) ? r.onOurFlag : 0) -
+    (g.ai.heavyWeapon(q) ? r.gun : 0) -
+    (g.sectors.some((s) => s.owner === p.team && g.ai.onObjective(q, s)) ? r.onOurFlag : 0) -
     (victim && victim.team === p.team && victim !== p ? r.shootingOurs : 0) -
     (q.hp < r.woundedHp ? r.wounded : 0) -
     (!holding && lately(g, p, q) ? r.lately : 0) +
@@ -114,13 +111,13 @@ export function targetCost(g: Game, p: Soldier, q: Soldier, d = dist(p, q), hold
 
 // The enemy a hive soldier fights: `ranged` holds the enemies within reach
 // with their distances, `visible` the (costly) sight test.
-export function scoredTarget(
-  g: Game,
-  p: Soldier,
-  ranged: { q: Soldier; d: number }[],
-  existing: Soldier | undefined,
-  visible: (q: Soldier) => boolean,
-): Soldier | undefined {
+export function scoredTarget<S extends AiSoldier>(
+  g: AiWorld,
+  p: AiSoldier,
+  ranged: { q: S; d: number }[],
+  existing: S | undefined,
+  visible: (q: S) => boolean,
+): S | undefined {
   const keep = existing && visible(existing) ? existing : undefined;
   const pool = ranged
     .sort((a, b) => a.d - b.d)
