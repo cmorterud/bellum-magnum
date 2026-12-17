@@ -5,6 +5,7 @@ import { woodlandDensity } from "./verdun-forest";
 import { villagePaving,villageYardSurface } from "./village-outdoors";
 import { finish, type Work } from "./sliced-work";
 import { gallipoliPaths } from "./gallipoli-dressing";
+import { dressed, mapTraits } from "./map-traits";
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (a: number, b: number, n: number) => {
@@ -51,7 +52,7 @@ function context(map: MapDefinition) {
       for (let i = 1; i < track.points.length; i++)
         paths.push({ a: track.points[i - 1], b: track.points[i] });
     // Gallipoli's trodden paths up the gullies (polish E5).
-    if (map.id === "gallipoli")
+    if (dressed(map, "gallipoli-scrub"))
       for (const track of gallipoliPaths())
         for (let i = 1; i < track.length; i++) paths.push({ a: track[i - 1], b: track[i] });
     c = { paths, farmPaths, base: { ...map, destruction: undefined } };
@@ -62,7 +63,7 @@ function context(map: MapDefinition) {
 // Paving shares the mud atlas and deformed surface, rather than leaving
 // a separate road mesh floating over an excavated crater.
 export function villageRoad(map: MapDefinition, x: number, z: number) {
-  if (map.id !== "village" && !map.streets) return 0;
+  if (!dressed(map, "village-outdoors") && !map.streets) return 0;
   if(map.streets) {
     let segments=streetSegments.get(map.streets);
     if(!segments){segments=map.streets.flatMap(s=>s.points.slice(1).map((b,i)=>({a:s.points[i],b,width:s.width})));streetSegments.set(map.streets,segments);}
@@ -184,7 +185,7 @@ export function groundField(map: MapDefinition, x: number, z: number) {
 // wherever the ground has been dug, shelled or trodden the chalk shows through
 // in white patches, brightest in spoil thrown up beside the trenches and the
 // rims of shell holes. 0 everywhere on other maps.
-export const chalkCountry = (map: Pick<MapDefinition, "id">) => map.id === "spring-offensive";
+export const chalkCountry = (map: Pick<MapDefinition, "id">) => mapTraits(map).ground === "chalk";
 export function chalkField(map: MapDefinition, x: number, z: number) {
   if (!chalkCountry(map)) return 0;
   const churn = map.noMansLand ? fieldChurn(map, x, z) : 0;
@@ -210,7 +211,7 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
   const spacing = 0.5,
     columns = Math.ceil(map.width / spacing) + 1,
     rows = Math.ceil(map.depth / spacing) + 1;
-  const chalky=chalkCountry(map),channels=chalky?8:map.id==="village"?7:5,fields = new Float32Array(columns * rows * channels);
+  const chalky=chalkCountry(map),channels=chalky?8:dressed(map, "village-outdoors")?7:5,fields = new Float32Array(columns * rows * channels);
   // groundField's first lookup on a churned map bakes the whole churn grid; do it in slices first.
   if (map.terrain && !trenchGround(map) && map.noMansLand) yield* fieldChurnWork(map);
   for (let row = 0; row < rows; row++)
@@ -317,7 +318,7 @@ export function* groundSurfacePixelsWork(map: MapDefinition, size = 1024): Work<
         for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - mix) + white[c] * 255 * mix;
       }
       // Nimy's slag heap: black colliery shale with grey flecks of burnt spoil.
-      const slag = map.id === "village" ? Math.max(0, Math.min(1, (hillHeight(x, z, map) - .15) / .8)) : 0;
+      const slag = dressed(map, "village-outdoors") ? Math.max(0, Math.min(1, (hillHeight(x, z, map) - .15) / .8)) : 0;
       if (slag > .01) {
         const grain = lookNoise(x * 5.7 + 9, z * 5.7 - 3), burnt = lookNoise(x * 11.3 - 5, z * 11.3 + 7) > .86 ? 1.9 : 1;
         const shale = [(.16 + grain * .05) * burnt, (.15 + grain * .045) * burnt, (.145 + grain * .04) * burnt];

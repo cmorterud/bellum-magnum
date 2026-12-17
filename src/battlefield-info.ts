@@ -1,6 +1,7 @@
 import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
 import { supportsTanks } from "./tanks";
+import { mapTraits } from "./map-traits";
 export const battlefieldInfo = {
   "fort-vaux": { setting: "Verdun · 1916", factions: "France · Imperial Germany", description: "Fight through flooded chambers and vaulted galleries for three flags. No artillery." },
   zeppelin: { setting: "Western Front · 1917", factions: "France · Imperial Germany", description: "Board a German airship adrift above the clouds at dusk. Fight along its keel, gallery and top walk for both engine stations, the bomb bay and the gun platforms out on the hull, while French scouts attack the raid. No artillery." },
@@ -28,7 +29,7 @@ export const battlefieldTeamSize: Record<MapDefinition["id"], number> = {
 /** "50 a side. " for a battlefield's card, or nothing where a count means nothing. */
 export function teamSizeLine(map: Pick<MapDefinition, "id">) {
   const size = battlefieldTeamSize[map.id];
-  if (map.id === "training" || !size) return "";
+  if (mapTraits(map).practice || !size) return "";
   if (map.id === "fort-vaux") return `Indoor ${size}v${size}. `;
   if (map.id === "zeppelin") return `Airship ${size}v${size}. `;
   if (map.id === "railhead") return `Close quarters ${size}v${size}. `;

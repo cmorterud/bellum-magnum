@@ -31,6 +31,7 @@ import { fieldGunApProfile, fieldGunArmour, fieldGunHeOnArmour, fieldGunHeProfil
 import { rayShields } from "./field-guns";
 import { botWorkRules, dueOn } from "./bot-scheduler";
 import { blockRouteNear, continueTankPlan, routeRules, startTankPlan, type TankPlan, type TankRoute } from "./tank-routes";
+import { mapTraits } from "./map-traits";
 
 export const tankRules = {
   length: 8,
@@ -194,7 +195,7 @@ export interface TankState {
 // Not on Verdun: no tanks fought there. It is set in June 1916, and the French
 // Saint-Chamond first fought in May 1917. The model stays for a later map.
 // Spring Offensive (March 1918) fields the Mark IV and the A7V.
-export const supportsTanks = (map: Pick<MapDefinition, "id">) => map.id === "trenches" || map.id === "spring-offensive";
+export const supportsTanks = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).tanks;
 
 const models: Record<FactionId, { model: TankModel; name: string }> = {
   british: { model: "mark-iv", name: "Mark IV" },
@@ -245,7 +246,7 @@ export const machineGunMounts: Record<TankModel, GunMount[]> = {
 
 export function createTanks(g: Game, enabled: boolean, hurt: Hurt, destroy: TankState["destroy"]): TankState {
   const state: TankState = {
-    enabled: enabled && (supportsTanks(g.map) || g.map.id === "training"),
+    enabled: enabled && (supportsTanks(g.map) || !!mapTraits(g.map).practice),
     list: [],
     shells: [],
     sequence: 0,
@@ -1399,7 +1400,7 @@ const forgetWarmRoute = (g: Game, key: string) => warmPlans.get(g.tanks)?.delete
 // routes, so the plans they make at once on tick one find their hull checks
 // cached (30-110 ms each otherwise, the round's first server stall).
 export function warmTankRoutes(g: Game) {
-  if (!g.tanks?.enabled || g.map.id === "training") return;
+  if (!g.tanks?.enabled || mapTraits(g.map).practice) return;
   for (const team of ["blue", "red"] as const) {
     if (activeTank(g, team)) continue;
     const spot = spawnSpot(g, team), goal = spot && tankObjective(g, team, spot.c);
@@ -1421,7 +1422,7 @@ export function advanceTanks(g: Game) {
   const state = g.tanks;
   if (!state?.enabled) return;
   for (const team of ["blue", "red"] as const)
-    if (g.map.id !== "training" && !activeTank(g, team)) {
+    if (!mapTraits(g.map).practice && !activeTank(g, team)) {
       if (g.tick >= state.nextSpawn[team]) {
         state.nextSpawn[team] = g.tick + 150;
         spawnTank(g, team);

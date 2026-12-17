@@ -17,7 +17,8 @@ import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
 import type { FilmShot, V3 } from "./showcase-director";
-import { introRules, landmarkMaps, standToSeconds } from "./stand-to";
+import { introRules, standToSeconds } from "./stand-to";
+import { mapTraits } from "./map-traits";
 
 export { introRules, standToSeconds, flightSeconds } from "./stand-to";
 
@@ -153,7 +154,7 @@ function untangle(stops: IntroStop[], along: (p: Vec) => number): IntroStop[] {
 
 // The landmark a battlefield's flight frames, with where to frame it from.
 export function introLandmark(map: MapDefinition): IntroStop | null {
-  if (!landmarkMaps.has(map.id)) return null;
+  const landmark = mapTraits(map).landmark;
   const tallest = (pick: (id: string) => boolean) => {
     const boxes = map.boxes.filter((b) => pick(b.id ?? ""));
     if (!boxes.length) return null;
@@ -162,12 +163,8 @@ export function introLandmark(map: MapDefinition): IntroStop | null {
   };
   const at = (point: { x: number; y: number; z: number } | null, label: string) =>
     point ? { ...point, y: point.y - 1.5, label, side: "open" as const, note: "LANDMARK" } : null;
-  if (map.id === "headland") return at(tallest((id) => id === "headland-lighthouse"), "THE LIGHTHOUSE");
-  if (map.id === "village") return at(tallest((id) => id === "village-church-tower"), "NIMY CHURCH");
-  if (map.id === "spring-offensive") return at(tallest((id) => id.startsWith("so-church-tower")), "THE CHURCH");
-  if (map.id === "industrial") return at(tallest(() => true), "THE WORKS");
-  if (map.id === "sawmill") return at(tallest((id) => id.startsWith("kit-mill-")), "THE SAWMILL");
-  if (map.id === "gallipoli" && map.navalGunfire?.guns.length) {
+  if (landmark) return at(tallest((id) => id.startsWith(landmark.boxes)), landmark.label);
+  if (map.navalGunfire?.guns.length) {
     // The fleet lies far out in the bay: the camera frames it from the shore.
     const guns = map.navalGunfire.guns, n = guns.length;
     const fleet = guns.reduce((a, g) => ({ x: a.x + g.x / n, y: a.y + g.y / n, z: a.z + g.z / n }), { x: 0, y: 0, z: 0 });
@@ -179,7 +176,7 @@ export function introLandmark(map: MapDefinition): IntroStop | null {
 
 /** The battlefield's own moment in its intro. */
 export function introSignature(map: MapDefinition): IntroSignature {
-  return map.id === "night-raid" ? { flare: true } : map.fort ? { plan: true } : map.sky ? { wide: true } : {};
+  return map.night ? { flare: true } : map.fort ? { plan: true } : map.sky ? { wide: true } : {};
 }
 
 export function planIntro(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf" | "scoring">, team: Team, options: { short?: boolean } = {}): IntroPlan {

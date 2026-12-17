@@ -8,6 +8,7 @@ import type { BlastVoice, ImpactKind, Range, ShotVoice } from "./gun-synth";
 import type { ImpactMaterial } from "./impact-surface";
 import type { Space } from "./gun-synth";
 import { groundHeight, type MapDefinition } from "./map";
+import { mapTraits } from "./map-traits";
 
 const rifle = (o: Partial<ShotVoice>): ShotVoice => ({
   weight: 1, crack: 0.8, body: 560, thump: 130, bright: 0.55, decay: 0.009, tail: 0.55, gain: 0.95, ...o,
@@ -109,7 +110,7 @@ export const rangeOf = (distance: number): Range => (distance < 28 ? "near" : di
 export function mapSpace(map: { id: string; woodland?: unknown; sky?: unknown; fort?: unknown }): Space {
   if (map.sky) return "sky";
   if (map.fort) return "yard";
-  if (map.id === "gallipoli") return "gully";
+  if (mapTraits(map).gully) return "gully";
   if (map.woodland) return "woods";
   return "open";
 }

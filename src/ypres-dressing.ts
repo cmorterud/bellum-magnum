@@ -5,6 +5,7 @@ import type { FarmPart } from "./farm-props";
 import { dist, groundHeight, playArea, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { rainPonds, type RainPond } from "./weather";
+import { dressed } from "./map-traits";
 
 // Ypres, August 1917 (polish E4): the farm pillboxes as shell-scarred
 // concrete, duckboard tracks laid over the mud of no man's land and the rear
@@ -17,7 +18,7 @@ const hash = (n: number) => {
 };
 const seedOf = (text: string) => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 100003, 7);
 
-export const ypresDressed = (map: MapDefinition) => map.id === "trenches";
+export const ypresDressed = (map: MapDefinition) => dressed(map, "ypres-field");
 
 // Weathered concrete for the pillbox pieces: darker and greener than the
 // fresh grey other maps use, after a wet month under fire.

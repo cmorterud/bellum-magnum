@@ -7,6 +7,7 @@ import type { ZeppelinLayout } from "./zeppelin-map";
 import type { MapNest, MapPickup } from "./map-armoury";
 import type { MapMotorcycle } from "./sidecar";
 import type { Vec } from "./engine/vec";
+import { dressed } from "./map-traits";
 export const terrainResolution = 0.25;
 export const terrainPatchSize = 8;
 export type Box = Vec & {
@@ -1292,4 +1293,4 @@ export function mantleLanding(
 }
 
 // Ypres's ground, by day or by night: the same trenches, wire and churned mud.
-export const trenchGround = (map: Pick<MapDefinition, "id">) => map.id === "trenches" || map.id === "night-raid";
+export const trenchGround = (map: Pick<MapDefinition, "id">) => dressed(map, "ypres-ground");

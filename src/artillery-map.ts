@@ -13,6 +13,7 @@ import type { Vec } from "./engine/vec";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import { allyMarks, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
+import { mapTraits } from "./map-traits";
 
 export class ArtilleryMap {
   open = false;
@@ -181,7 +182,7 @@ export class ArtilleryMap {
         }
         this.flagMarkers.push({ id: s.id, dot });
       }
-    if(g.map.id==="training"){
+    if(mapTraits(g.map).practice){
       const mark=this.exerciseMarker=document.createElementNS("http://www.w3.org/2000/svg","g");
       const ring=document.createElementNS(svg.namespaceURI,"circle");
       ring.setAttribute("r","7");ring.setAttribute("fill","none");ring.setAttribute("stroke","#f3d16a");ring.setAttribute("stroke-width",".8");

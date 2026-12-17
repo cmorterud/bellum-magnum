@@ -2,6 +2,7 @@ import {baseGroundHeight,groundHeight,type Box,type MapDefinition} from "./map";
 import type { Vec } from "./engine/vec";
 import type {ForestFloorProp} from "./forest-floor";
 import {lookNoise} from "./battlefield-look";
+import { dressed } from "./map-traits";
 
 export type VillageYard={id:string;name:string;x:number;z:number;w:number;d:number;surface:"paving"|"gravel"|"garden"};
 // Each building's outdoor room on its street side, filled in by
@@ -24,12 +25,12 @@ function layYards(map:MapDefinition) {
 const smooth=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 const yardWeight=(yard:VillageYard,x:number,z:number)=>1-smooth(-.5,.7,Math.max(Math.abs(x-yard.x)-yard.w/2,Math.abs(z-yard.z)-yard.d/2));
 export function villagePaving(map:MapDefinition,x:number,z:number) {
-  if(map.id!=="village")return 0;
+  if(!dressed(map, "village-outdoors"))return 0;
   let value=0;for(const yard of villageYards)if(yard.surface==="paving")value=Math.max(value,yardWeight(yard,x,z));return value;
 }
 export function villageYardSurface(map:MapDefinition,x:number,z:number) {
   let paving=0,gravel=0,garden=0,path=0;
-  if(map.id!=="village")return {paving,gravel,garden,path};
+  if(!dressed(map, "village-outdoors"))return {paving,gravel,garden,path};
   for(const yard of villageYards) {
     const weight=yardWeight(yard,x,z);
     if(yard.surface==="paving")paving=Math.max(paving,weight);
@@ -45,7 +46,7 @@ function segmentDistance(p:Vec,a:Vec,b:Vec) {
 }
 const paths=new WeakMap<NonNullable<MapDefinition["buildings"]>,{a:Vec;b:Vec}[]>();
 export function yardPaths(map:MapDefinition) {
-  if(map.id!=="village"||!map.buildings)return [];
+  if(!dressed(map, "village-outdoors")||!map.buildings)return [];
   let found=paths.get(map.buildings);if(found)return found;
   found=[];
   // Kit buildings know their real doors.
@@ -125,7 +126,7 @@ export function addVillageOutdoors(map:MapDefinition) {
   }
 }
 export function villageGardenProps(map:MapDefinition):ForestFloorProp[] {
-  if(map.id!=="village")return [];
+  if(!dressed(map, "village-outdoors"))return [];
   const props:ForestFloorProp[]=[];
   const gardens=villageYards.filter(y=>y.surface==="garden"),each=Math.floor(150/Math.max(1,gardens.length));
   for(const yard of gardens)for(let i=0,kept=0;i<70&&kept<each;i++) {

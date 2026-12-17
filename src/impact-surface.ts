@@ -5,6 +5,7 @@ import { craterPonds } from "./no-mans-land";
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import type { DebrisKind } from "./environment-effects";
+import { mapTraits } from "./map-traits";
 
 export type ImpactMaterial =
   | "earth" | "mud" | "chalk" | "sand" | "stone" | "brick" | "concrete"
@@ -14,18 +15,11 @@ export type ImpactMaterial =
 // chalk, Gallipoli's ridges sandy clay, Ypres wet Flanders clay; the forts
 // and the airship have no open ground of their own.
 export function groundMaterial(map: Pick<MapDefinition, "id">): ImpactMaterial {
-  switch (map.id) {
-    case "spring-offensive": return "chalk";
-    case "gallipoli": return "sand";
-    case "trenches": case "night-raid": return "mud";
-    case "fort-vaux": return "stone";
-    case "zeppelin": return "metal";
-    default: return "earth";
-  }
+  return mapTraits(map).ground ?? "earth";
 }
 
 // Flemish and Picardy farms were brick; Verdun's and the coast's stone.
-const brickCountry = new Set(["spring-offensive", "trenches", "night-raid", "railhead"]);
+const brickCountry = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).brick;
 export function boxMaterial(box: Box, map: Pick<MapDefinition, "id">): ImpactMaterial {
   switch (box.kind) {
     case "wood": case "tree": case "log": case "stump": return "wood";
@@ -33,11 +27,11 @@ export function boxMaterial(box: Box, map: Pick<MapDefinition, "id">): ImpactMat
     case "sandbag": return "sandbag";
     case "wire": case "gun": case "container": return "metal";
     case "concrete": case "barrier": case "building": return "concrete";
-    case "bunker": return map.id === "zeppelin" ? "metal" : map.id === "fort-vaux" ? "stone" : "concrete";
+    case "bunker": { const ground = mapTraits(map).ground; return ground === "metal" || ground === "stone" ? ground : "concrete"; }
     case "rubble":
-      if (map.id === "spring-offensive" && box.id?.startsWith("so-quarry")) return "chalk";
-      return brickCountry.has(map.id) ? "brick" : "stone";
-    case "masonry": return brickCountry.has(map.id) ? "brick" : "stone";
+      if (mapTraits(map).ground === "chalk" && box.id?.startsWith("so-quarry")) return "chalk";
+      return brickCountry(map) ? "brick" : "stone";
+    case "masonry": return brickCountry(map) ? "brick" : "stone";
   }
 }
 

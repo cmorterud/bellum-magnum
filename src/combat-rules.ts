@@ -7,6 +7,7 @@ import { periscopeRules } from "./periscope";
 import type { Sector, Soldier, Team } from "./sim-types";
 import type { Game } from "./simulation";
 import { weaponProfiles } from "./weapons";
+import { mapTraits } from "./map-traits";
 
 export const grenadeFuseTicks = 90;
 export const grenadeBlastRadius = grenadeExplosionProfile.radius;
@@ -99,7 +100,7 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   );
 }
 export function resolveTeamSize(map: MapDefinition, requested?: number) {
-  const fallback = map.defaultTeamSize ?? (map.id === "training" ? 4 : map.id === "industrial" ? 5 : 50);
+  const traits = mapTraits(map), fallback = map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
   return clamp(
     Number.isFinite(requested) ? Math.round(requested!) : fallback,
     1,

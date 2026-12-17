@@ -16,6 +16,7 @@ import { behind } from "./bot-engage";
 import { climbFor, isNest, outOfReach, perchGoal, pickupWaiting } from "./map-armoury";
 import { seatAt, seatNames, type SeatName } from "./sidecar";
 import { factionFor, factions } from "./loadouts";
+import { mapTraits } from "./map-traits";
 
 export const ctfRules = {
   // Touch distances. A pickup is a small dugout stand, so you must reach it;
@@ -120,8 +121,7 @@ const layouts: Partial<Record<MapDefinition["id"], (map: LayoutSource) => CtfLay
 export const ctfLayout = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">): CtfLayout | undefined => map.ctfLayout ?? layouts[map.id]?.(map);
 // Battlefields laid out for capture the flag alone: their own mode is it.
 // By id, so asking never lays an unbuilt battlefield out (src/lazy-map.ts).
-export const ctfOnlyMaps: ReadonlySet<string> = new Set(["sawmill"]);
-export const ctfOnly = (map: Pick<MapDefinition, "id">) => ctfOnlyMaps.has(map.id);
+export const ctfOnly = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).ctfOnly;
 export const supportsCtf = (map: Pick<MapDefinition, "id" | "ctfLayout" | "layoutWiden" | "layoutRear" | "landmarks">) => !!ctfLayout(map);
 
 // The same battlefield with the pickup points as its objectives. They are the

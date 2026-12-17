@@ -2,6 +2,7 @@ import { beginWeaponChange, switchRules } from "./weapon-handling";
 import type { Soldier } from "./sim-types";
 import { weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
+import { mapTraits } from "./map-traits";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";
 export type Loadout = "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar";
 export const loadoutIds: Loadout[] = ["rifleman", "marksman", "periscope", "support", "emplacement", "antiTank", "mortar"];
@@ -38,8 +39,7 @@ export function parseFactionOverride(value: string | null): Partial<Record<"blue
 export function factionFor(map: {id:string}, team: "blue"|"red"): FactionId {
   const override = factionOverride[team];
   if (override) return override;
-  if (map.id === "gallipoli") return team === "blue" ? "anzac" : "ottoman";
-  return map.id === "industrial" ? team === "blue" ? "trainingBlue" : "trainingRed" : team === "red" ? "german" : map.id === "verdun" || map.id === "headland" || map.id === "sawmill" || map.id === "fort-vaux" || map.id === "zeppelin" ? "french" : "british";
+  return mapTraits(map).armies[team];
 }
 // How a side's bots split across the roles. Most carry the plain service
 // rifle; the rest are spread through the roster so every squad has a mix:
@@ -84,7 +84,7 @@ export function rosterLoadout(index:number, size:number, kind:WeaponKind, tanks 
 // "1914": the service rifle, but no light machine gun (MapDefinition.era).
 export type Kit = "service" | "industrial" | "carbine" | "1914";
 export const kitFor = (map: { id: string; fort?: unknown; sky?: unknown; era?: 1914 }): Kit =>
-  map.id === "industrial" ? "industrial" : map.fort || map.sky ? "carbine" : map.era === 1914 ? "1914" : "service";
+  mapTraits(map).testRange ? "industrial" : map.fort || map.sky ? "carbine" : map.era === 1914 ? "1914" : "service";
 // In August 1914 neither army had a light machine gun: the Lewis gun and the
 // MG 08/15 came in 1915-16. Machine guns were Maxims, two to a battalion.
 export const lightMachineGuns = (map: { era?: 1914 }, faction: FactionId) => map.era !== 1914 && !!factions[faction].support;

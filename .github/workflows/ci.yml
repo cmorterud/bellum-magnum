@@ -201,6 +201,9 @@ jobs:
       - name: Check import rules between layers
         run: npm run check:deps
 
+      - name: Check shared code asks map traits, not map ids
+        run: npm run check:map-ids
+
       - name: Build production game
         env:
           # The corner version label: the PR's own head commit, not the merge commit.

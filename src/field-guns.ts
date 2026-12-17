@@ -22,6 +22,7 @@ import { factionFor } from "./loadouts";
 import { fieldGunFor, fieldGunReloadTicks, fieldGunRules, fieldGunSpecs, type FieldGunModel, type FieldGunShell } from "./field-gun-stats";
 import { hullDistance, rayTanks, supportsTanks } from "./tanks";
 import { viewDirection } from "./player-view";
+import { mapTraits } from "./map-traits";
 
 export interface FieldGunState {
   model: FieldGunModel;
@@ -195,7 +196,7 @@ function fieldOfFire(ray: Game["collision"]["ray"], x: number, y: number, z: num
 }
 
 export const fieldGunsOn = (g: Pick<Game, "map" | "tanks">) =>
-  !!g.tanks?.enabled && supportsTanks(g.map) && g.map.id !== "training";
+  !!g.tanks?.enabled && supportsTanks(g.map) && !mapTraits(g.map).practice;
 
 export function createFieldGun(g: Pick<Game, "map" | "tick">, site: FieldGunSite, index: number): FieldGun {
   const model = fieldGunFor(factionFor(g.map, site.team));

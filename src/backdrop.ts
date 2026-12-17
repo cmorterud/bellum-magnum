@@ -2,6 +2,7 @@ import { soilColor } from "./battlefield-look";
 import { exposedEarth } from "./environment-surface";
 import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
+import { dressed } from "./map-traits";
 
 // Presentation only: the land beyond a map's terrain edge, out to the horizon.
 // Nothing here collides, navigates or simulates. A ring of rolling ground meets
@@ -531,7 +532,7 @@ const gallipoliLife = {
   ],
 };
 export const backdropLife = (map: Pick<MapDefinition, "id">) =>
-  map.id === "verdun" ? verdunLife : map.id === "gallipoli" ? gallipoliLife : { balloons: backdropBalloons, smoke: backdropSmoke };
+  dressed(map, "verdun-backdrop") ? verdunLife : dressed(map, "gallipoli-scrub") ? gallipoliLife : { balloons: backdropBalloons, smoke: backdropSmoke };
 
 // Distant shell bursts and flares follow a fixed timetable from the match tick,
 // so the flash and its delayed rumble can be produced independently and agree.

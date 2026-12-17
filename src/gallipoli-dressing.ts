@@ -1,6 +1,7 @@
 import type { BackdropBox } from "./backdrop";
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
+import { dressed } from "./map-traits";
 
 // Gallipoli out of graybox (polish E5 PR 1): holly-oak scrub in a few
 // shapes, dugouts terraced into the gully sides with blanket doors, sandbag
@@ -12,7 +13,7 @@ const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 4.1414) * 43758.5453;
   return s - Math.floor(s);
 };
-export const gallipoliDressed = (map: MapDefinition) => map.id === "gallipoli";
+export const gallipoliDressed = (map: MapDefinition) => dressed(map, "gallipoli-scrub");
 // Linear multiplier for the soil on steep cut faces (src/environment-surface.ts):
 // lifts the brown earth toward the pale ochre clay of the Anzac gullies.
 export const gallipoliCutTint: [number, number, number] = [1.32, 1.22, 1.0];

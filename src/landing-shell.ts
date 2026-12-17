@@ -7,6 +7,7 @@
 // Kept tiny on purpose: boot.ts loads it, and it must not import a battlefield.
 import wordmarkURL from "../docs/brand/wordmark-light.svg?url";
 import { publicAsset } from "./public-assets";
+import { mapTraits } from "./map-traits";
 
 /** The hero's one-line pitch (main.ts landingHeroHTML shows the same). */
 export const heroPitch = "Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.";
@@ -43,8 +44,8 @@ export function shellMapId(params: URLSearchParams, lastMap: string | null): str
   // Co-op lobbies, scripted runs and reviews open on their own screens.
   for (const key of ["coop", "autoplay", "demo", "coopReview"]) if (params.has(key)) return undefined;
   const requested = params.get("map") ?? (params.has("mode") ? null : lastMap);
-  const id = requested && requested in shellBattlefieldNames ? requested : requested === "industrial" ? undefined : firstVisitMap;
-  return id === "training" ? undefined : id;
+  const id = requested && requested in shellBattlefieldNames ? requested : requested && mapTraits({ id: requested }).testRange ? undefined : firstVisitMap;
+  return id && mapTraits({ id }).practice ? undefined : id;
 }
 
 const storage = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };

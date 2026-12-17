@@ -13,6 +13,7 @@ import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
 import { supportsTanks } from "./tanks";
 import "./fronts-map.css";
+import { mapTraits } from "./map-traits";
 
 type Sheet = "west" | "east";
 type Side = "above" | "below" | "left" | "right";
@@ -157,7 +158,7 @@ export interface FrontEntry {
 
 /** The order modes, said plainly, for the dossier, worked out from the map itself. */
 export function modeNamesOf(map: MapDefinition) {
-  if (map.id === "training") return ["Ten guided exercises", "Free practice"];
+  if (mapTraits(map).practice) return ["Ten guided exercises", "Free practice"];
   return battleModes(map).map(({ id, map: m }) => id === "ctf" ? "Capture the flag" : id === "domination" ? "Domination"
     : m.offensive ? "Attack and defend" : m.scoring === "ctf" ? "Capture the flag" : m.scoring === "domination" ? "Domination" : m.scoring === "eliminations" ? "Hold the line" : "Capture");
 }

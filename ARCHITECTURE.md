@@ -31,6 +31,18 @@ Cycles that existed when the rules arrived are listed in
 `npm run check:deps:baseline` to shrink the list. Never regenerate it to let a
 new cycle in: move the shared piece into a lower module instead.
 
+## Battlefields
+
+Shared code never compares a battlefield's id. It asks the map's traits
+(`mapTraits(map)` in `src/map-traits.ts`): `practice` for the training depot,
+`testRange` for the graybox range, `tanks`, `rain`, `front`, `coverPosts`, the
+armies, the ground material, the content kits laid over it (`dressed(map,
+"ypres-field")`), and so on. A new battlefield adds one row there.
+
+Content tables may still name battlefields: briefings (`src/briefings.ts`),
+ground scatter, backdrops, sky life. `npm run check:map-ids` (in CI) fails when
+any other file compares a map id.
+
 ## The simulation
 
 `src/simulation.ts` holds the `Game` class: the fixed-tick match every host

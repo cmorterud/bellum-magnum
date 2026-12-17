@@ -2,6 +2,7 @@ import { groundHeight, dist, type MapDefinition, type TerrainElevation } from ".
 import type { Vec } from "./engine/vec";
 import type { BackdropBox } from "./backdrop";
 import type { TrackSegment } from "./ypres-dressing";
+import { dressed } from "./map-traits";
 
 // The lie of the land under the Verdun woods (proposal item 4, 2026-12-09):
 // the long ridge Fort Souville stands on in the French rear, the Fleury
@@ -85,7 +86,7 @@ export function buildVerdunHill(width: number, depth: number): TerrainElevation 
 // mud. Visual only (feet pass over them); one mesh with the duckboards.
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 export function verdunCorduroy(map: MapDefinition): TrackSegment[] {
-  if (map.id !== "verdun") return [];
+  if (!dressed(map, "verdun-relief")) return [];
   const out: TrackSegment[] = [], top = map.terrain?.bankHeight ?? 0, half = verdunRelief.corduroyWidth / 2;
   verdunRelief.corduroy.forEach((route, n) => {
     for (let i = 1; i < route.length; i++) {

@@ -5,9 +5,10 @@ import { factions, lightMachineGuns, type FactionId, type Loadout } from "./load
 import type { MapDefinition } from "./map";
 import { mortarMap } from "./mortar";
 import { supportsTanks } from "./tanks";
+import { mapTraits } from "./map-traits";
 
 /** Maps whose only scoped rifles are the pickups at the perches. */
-export const scopedAtPerches = (map: Pick<MapDefinition, "id">) => map.id === "sawmill";
+export const scopedAtPerches = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).scopedPerches;
 
 /** The kits a map's side issues, in the order the screen lists them. */
 export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">, faction: FactionId): Loadout[] {

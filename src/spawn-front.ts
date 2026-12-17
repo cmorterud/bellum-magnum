@@ -5,6 +5,7 @@ import { teamSpawn } from "./offensive";
 import type { Game } from "./simulation";
 import { pathfind, routesJoin } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
+import { mapTraits } from "./map-traits";
 // Spawning along the front. On the open battlefields a side does not appear in
 // one clump around its spawn point: it deploys in a line across the whole
 // length of its front, at the spawn's distance from the enemy, so a match
@@ -34,15 +35,14 @@ export const spawnFrontRules = {
 
 // The open, outdoor battlefields, where a side holds a front.
 export const spreadsAlongFront = (map: Pick<MapDefinition, "id" | "sky">) =>
-  !map.sky && (map.id === "trenches" || map.id === "night-raid" || map.id === "village" ||
-    map.id === "verdun" || map.id === "spring-offensive" || map.id === "gallipoli" || map.id === "headland");
+  !map.sky && !!mapTraits(map).front;
 
 // The fronts whose sides come up out of their own trenches: Ypres by day and
 // night, and Verdun. The village front's spawn line already stands just
 // behind its short trench stretches, among the houses, and the Spring
 // Offensive keeps its own deployment (forward points, phase spawns).
 export const spawnsInTrenches = (map: Pick<MapDefinition, "id" | "sky">) =>
-  spreadsAlongFront(map) && (map.id === "trenches" || map.id === "night-raid" || map.id === "verdun");
+  spreadsAlongFront(map) && !!mapTraits(map).trenchSpawns;
 
 export interface SpawnFront {
   x: number; z0: number; z1: number;

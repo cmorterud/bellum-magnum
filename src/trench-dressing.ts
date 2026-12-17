@@ -3,6 +3,7 @@ import { duckboards } from "./battlefield";
 import { factionFor, type FactionId } from "./loadouts";
 import { groundHeight as worldGround, hillHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
+import { dressed } from "./map-traits";
 
 // Presentation-only construction detail for trench lines: sandbags along the
 // parados, faction revetments, dugout entrances, signboards and the clutter of
@@ -167,7 +168,7 @@ export function signboards(map: MapDefinition): Signboard[] {
     // (rear, 0, 0), so their right hand points along (0, 0, rear).
     const arrow = (flag.z - z) * s.rear > 0 ? "→" : "←";
     const faction = factionFor(map, s.team);
-    const list = (map.id === "verdun" && faction === "german" ? verdunGerman : names[faction]) ?? names[s.team === "blue" ? "british" : "german"]!;
+    const list = (dressed(map, "verdun-trench-signs") && faction === "german" ? verdunGerman : names[faction]) ?? names[s.team === "blue" ? "british" : "german"]!;
     const label = list[used[s.team]++ % list.length];
     out.push({ x: s.floorX + s.rear * (s.half - 0.06), y: worldGround(s.floorX, z, map) + 1.65, z, facing: -s.rear as 1 | -1, text: `${label}\n${arrow} ${flag.id}` });
   });

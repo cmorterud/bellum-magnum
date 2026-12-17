@@ -2,6 +2,7 @@ import { groundHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import type { RearFigure } from "./rear-figures";
 import { phaseOf } from "./wind";
+import { dressed } from "./map-traits";
 
 // The Training Grounds as a home depot (issue 134: "lifeless, lacks vibe"):
 // an immaculate British camp around the course. A hedged boundary with elms
@@ -14,7 +15,7 @@ import { phaseOf } from "./wind";
 // Everything solid is one vertex-coloured mesh and the foliage one more, so
 // the whole camp costs a handful of draws.
 
-export const trainingCampDressed = (map: Pick<MapDefinition, "id">) => map.id === "training";
+export const trainingCampDressed = (map: Pick<MapDefinition, "id">) => dressed(map, "training-camp");
 
 type P3 = [number, number, number];
 type Linear = [number, number, number];

@@ -23,6 +23,7 @@ import type { Command } from "./command";
 import { senses } from "./bot-aim";
 import { searchWork } from "./navigation-search";
 import { battlePerformance } from "./battle-performance";
+import { mapTraits } from "./map-traits";
 
 // A new post costs up to ten route searches. When a flag falls, a whole side
 // wants a new post in the same tick, and those searches ran 100-450 ms in one
@@ -72,8 +73,7 @@ const catalogs = new WeakMap<
 const forward = (g: Game, p: Soldier) =>
   Math.sign(g.map.spawn[p.team === "blue" ? "red" : "blue"].x - g.map.spawn[p.team].x) || (p.team === "blue" ? 1 : -1);
 // Maps whose bots pick individual cover posts around a flag.
-export const usesVillageTactics = (map: { id: string }) =>
-  map.id === "village" || map.id === "verdun" || map.id === "spring-offensive" || map.id === "gallipoli" || map.id === "headland" || map.id === "sawmill" || map.id === "fort-vaux" || map.id === "zeppelin";
+export const usesVillageTactics = (map: { id: string }) => !!mapTraits(map).coverPosts;
 
 // The next waypoint of a bot's lane aboard an airship: a third of each team
 // climbs to the gallery and a few go over the top to the bomb bay; the rest

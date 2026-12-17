@@ -5,6 +5,7 @@
 import { battlefields } from "./battlefields";
 import { factions, factionFor, type FactionId } from "./loadouts";
 import { publicAsset } from "./public-assets";
+import { mapTraits } from "./map-traits";
 
 export type ArmyId = "british" | "french" | "german" | "anzac" | "ottoman";
 export const armyIds: readonly ArmyId[] = ["british", "french", "german", "anzac", "ottoman"];
@@ -22,7 +23,7 @@ export const armyPoster = (army: ArmyId) => publicAsset(`clips/army-${army}.jpg`
 
 /** The offered battlefields an army fights on. */
 export function armyFields(army: ArmyId) {
-  return battlefields.filter(map => map.id !== "training" && (factionFor(map, "blue") === army || factionFor(map, "red") === army));
+  return battlefields.filter(map => !mapTraits(map).practice && (factionFor(map, "blue") === army || factionFor(map, "red") === army));
 }
 
 /** Each kit line of an army, from the game's own tables. */

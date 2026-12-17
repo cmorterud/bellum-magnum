@@ -1,6 +1,7 @@
 import type { MapDefinition } from "./map";
 import { railheadRules, railheadWagonPlacements, wagonWidth } from "./railhead-map";
 import { Builder, linear, type CampMesh } from "./training-camp";
+import { dressed } from "./map-traits";
 
 // The look of the Railhead goods yard (src/railhead-map.ts). The wagons, the
 // ration stores, the water cranes and the yard walls are plain solid boxes in
@@ -8,7 +9,7 @@ import { Builder, linear, type CampMesh } from "./training-camp";
 // vertex-coloured mesh (a handful of draws for the whole yard). Presentation
 // only: nothing here collides, and every piece stays inside the box that
 // stands for it, so what a player sees is what stops a bullet.
-export const railheadDressed = (map: Pick<MapDefinition, "id">) => map.id === "railhead";
+export const railheadDressed = (map: Pick<MapDefinition, "id">) => dressed(map, "railhead-yard");
 // The map's solid boxes this mesh draws in place of the plain box renderer.
 export const railheadDrawsBox = (map: Pick<MapDefinition, "id">, box: { kind: string; id?: string }) =>
   railheadDressed(map) && (box.kind === "container" || box.kind === "building") && !!box.id?.startsWith("railhead-");

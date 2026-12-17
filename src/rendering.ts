@@ -225,6 +225,7 @@ import { rifleHeight, projectileRange } from "./combat-rules";
 import { mantleBodyYaw, mantleProgress, hopSpeed, hopGravity } from "./movement";
 import type { CollisionWorld, Mantle, Event, Soldier, Team } from "./sim-types";
 import { smooth, type Vec, type V3 } from "./engine/vec";
+import { dressed, mapTraits } from "./map-traits";
 const color = (hex: string) => new pc.Color().fromString(hex);
 // Whether a shadow cascade is redrawn on a given frame: the first always, the
 // second on odd frames, the third on every fourth, later ones every eighth.
@@ -745,7 +746,7 @@ export class Renderer implements CollisionWorld {
     this.app.on("prerender", () => this.applyFog());
     // After draw() has placed the camera for this frame.
     this.app.on("prerender", () => this.scheduleShadowCascades());
-    const trenches = map.id !== "industrial";
+    const trenches = !mapTraits(map).testRange;
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
     // Each map's mood (src/map-look.ts): sun, generated sky, fog and grade.
@@ -816,7 +817,7 @@ export class Renderer implements CollisionWorld {
   }
   private *buildMapSteps(): Work {
     const map = this.map;
-    const trenches = map.id !== "industrial";
+    const trenches = !mapTraits(map).testRange;
     this.mapRoot = this.joint("battlefield", this.app.root);
     this.worldParent = this.mapRoot;
     this.batchGroup = this.mapBatch;
@@ -2821,7 +2822,7 @@ export class Renderer implements CollisionWorld {
     const soil = this.surfaceMaterial("mud", "#ffffff");
     soil.diffuseVertexColor = true;
     soil.update();
-    const scenery = this.map.id === "verdun" ? verdunBackdropScenery(this.map) : backdropScenery(this.map);
+    const scenery = dressed(this.map, "verdun-backdrop") ? verdunBackdropScenery(this.map) : backdropScenery(this.map);
     const solids = backdropBoxMesh(scenery.boxes), shapes = new pc.Mesh(device);
     if (solids.indices.length) {
       shapes.setPositions(solids.positions);
@@ -3930,7 +3931,7 @@ export class Renderer implements CollisionWorld {
     finish(this.applyLookSteps());
   }
   private *applyLookSteps(): Work {
-    const look = this.look, trenches = this.map.id !== "industrial";
+    const look = this.look, trenches = !mapTraits(this.map).testRange;
     this.app.scene.ambientLight = color(look.sky.horizon);
     this.app.scene.exposure = look.exposure;
     this.app.scene.fog.type = "linear";
@@ -4050,7 +4051,7 @@ export class Renderer implements CollisionWorld {
   }
   private clouds() {
     if (!this.cloudLayer) {
-      this.cloudLayer = new CloudLayer(this.app, this.app.root, this.look, this.cloudTexture(), this.look.farClip ?? (this.map.id !== "industrial" ? 210 : 180));
+      this.cloudLayer = new CloudLayer(this.app, this.app.root, this.look, this.cloudTexture(), this.look.farClip ?? (!mapTraits(this.map).testRange ? 210 : 180));
       this.cloudLayer.entity.enabled = this.cloudCover() > 0;
     }
     return this.cloudLayer;
@@ -8286,7 +8287,7 @@ export class Renderer implements CollisionWorld {
       // between them too, instead of stepping round in 15 Hz jerks.
       if (this.tickSpan > 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(this.previous[p.id], p, blend);
       // Training reserves inactive actors for other stations.
-      if (g.map.id === "training" && p.id !== this.localPlayerId && p.hp <= 0 && p.deaths === 0) {
+      if (mapTraits(g.map).practice && p.id !== this.localPlayerId && p.hp <= 0 && p.deaths === 0) {
         this.people[p.id].setLocalScale(pc.Vec3.ZERO);
         continue;
       }

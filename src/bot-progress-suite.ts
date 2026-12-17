@@ -11,6 +11,7 @@ import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 import { supportsTanks } from "./tanks";
 import { attackLimit, attackSign } from "./zero-hour";
+import { mapTraits } from "./map-traits";
 
 // Shared by src/bot-progress-*.test.ts, which vitest runs in parallel.
 // Seeded, headless all-bot battles on every battlefield in every mode it
@@ -63,9 +64,7 @@ export const botProgressRules = {
 };
 
 // The tutorial range runs scripted lessons rather than a battle.
-const skipped = new Set(["training"]);
-
-export const botProgressCases = battlefields.filter((map) => !skipped.has(map.id))
+export const botProgressCases = battlefields.filter((map) => !mapTraits(map).practice)
   .flatMap((field) => battleModes(field).map((mode) => ({ name: `${field.id} ${mode.id}`, map: mode.map, mode: mode.id })));
 
 // Soldiers whose orders keep them at a post that may stand near their spawn:
@@ -162,7 +161,7 @@ function battle(map: (typeof botProgressCases)[number]["map"], seconds: number, 
 export function botProgressShard(shard: number, count: number) {
   describe("bots leave the spawn and make progress", () => {
     if (shard === 0) it("covers every offered battlefield and mode", () => {
-      expect(botProgressCases.length).toBeGreaterThanOrEqual(battlefields.length - skipped.size);
+      expect(botProgressCases.length).toBeGreaterThanOrEqual(battlefields.filter((map) => !mapTraits(map).practice).length);
     });
     botProgressCases.forEach((c, i) => {
       if (i % count !== shard) return;

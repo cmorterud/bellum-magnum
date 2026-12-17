@@ -21,6 +21,7 @@ import { groundHeight, playArea, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
+import { dressed } from "./map-traits";
 export const batteryRules = {
   guns: 4,
   // Metres between guns along the battery's line.
@@ -79,7 +80,7 @@ export interface BatteryGun {
 function obstacles(map: MapDefinition): { x: number; z: number; r: number }[] {
   if (!map.backdrop) return [];
   const boxes: { x: number; z: number; w: number; d: number }[] =
-    map.id === "verdun" ? [...verdunBackdropScenery(map).boxes, ...verdunDeadZoneTrees(map).map((t) => ({ ...t, d: t.w }))] : backdropScenery(map).boxes;
+    dressed(map, "verdun-backdrop") ? [...verdunBackdropScenery(map).boxes, ...verdunDeadZoneTrees(map).map((t) => ({ ...t, d: t.w }))] : backdropScenery(map).boxes;
   return boxes.map((b) => ({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 }));
 }
 

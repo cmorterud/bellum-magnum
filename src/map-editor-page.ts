@@ -25,6 +25,7 @@ import { layoutChecks, routeChecks, submittable, type RuleResult } from "./map-r
 import { publicAsset } from "./public-assets";
 import { prepareNavigationWork } from "./navigation";
 import { runSliced } from "./sliced-work";
+import { mapTraits } from "./map-traits";
 
 const root = document.getElementById("map-editor")!;
 const repository = root.dataset.repository || "https://github.com/cmorterud/sector-control";
@@ -33,7 +34,7 @@ showBuildVersion();
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const teamColour = (t?: Team) => (t === "blue" ? "#69c5ef" : t === "red" ? "#f38e7b" : "#d7d9cf");
 const modeName: Record<PatchMode, string> = { attack: "Attack and defend", domination: "Domination", ctf: "Capture the flag" };
-const editable = battlefields.filter((m) => m.id !== "training");
+const editable = battlefields.filter((m) => !mapTraits(m).practice);
 
 // The palette: id, label, what it places (none: select and move).
 const tools: { group: string; items: { id: "select" | AddTool; label: string; key?: string; modes?: PatchMode[]; colour: string }[] }[] = [

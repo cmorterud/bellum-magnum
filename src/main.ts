@@ -148,6 +148,8 @@ import { battleFxSettings } from "./battle-fx";
 import { FrameProfile } from "./frame-profile";
 import { aboutGameHTML, takeAboutGame } from "./about-game";
 import { tankBrief, tankChoice, tankNotice, tankPanel, tankPrompt, tankStorageKey } from "./tank-hud";
+import { mapTraits } from "./map-traits";
+import { mapBriefing } from "./briefings";
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
@@ -261,7 +263,7 @@ const held = (action: ControlAction) => [...keys].some(code => isKey(action, cod
 let hintSituation: HintSituation = { kind: "foot" }, shownHintsKey = "";
 function updateControlHints(situation = hintSituation) {
   hintSituation = situation;
-  const hints = shownHints(controlHints(settings, situation), trained, map.id === "training"), shown = JSON.stringify(hints);
+  const hints = shownHints(controlHints(settings, situation), trained, !!mapTraits(map).practice), shown = JSON.stringify(hints);
   if (shown === shownHintsKey) return;
   shownHintsKey = shown;
   document.querySelector<HTMLElement>(".controls")!.hidden = !hints.length;
@@ -524,7 +526,7 @@ if (editorPatches) {
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
-const training=map.id==="training"?new TrainingSession():undefined;
+const training=mapTraits(map).practice?new TrainingSession():undefined;
 // Battles that go on the record: single-player battles a person fights, not
 // training, co-op, demos or captures.
 const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !editorPatches;
@@ -872,7 +874,7 @@ function start(arrival?: TrainingArrival) {
   if (coopMode) { joinCoop(); return; }
   // The landing page's live battle gives the renderer up to the match.
   showcase?.stop(); showcase = undefined;
-  if (!training && !coopMode && !demo && map.id !== "industrial")
+  if (!training && !coopMode && !demo && !mapTraits(map).testRange)
     try { localStorage.setItem(lastMapKey, map.id); } catch { /* the next visit opens the default */ }
   // Redeploying mid-battle leaves that battle: it goes on the record first.
   if (serviceCounts) { const settled = settleOpenBattle(career, browserStorage); if (settled !== career) { career = settled; saveRecord(career, browserStorage); } }
@@ -1747,7 +1749,7 @@ function countOpenSquads(open: number) {
   if (count) count.textContent = open ? `${open} open squad${open === 1 ? "" : "s"} now` : "Raise a squad with friends";
 }
 function squadLinkHTML(landing = false) {
-  if (landing || coopMode || !coopEndpoint || map.id === "training") return "";
+  if (landing || coopMode || !coopEndpoint || mapTraits(map).practice) return "";
   return `<a class="secondary squad-link" href="${raiseSquadHref()}" title="Play this battle with up to three friends">Raise a co-op squad</a>`;
 }
 function squadNames(listing: SquadListing) {
@@ -1763,7 +1765,7 @@ function squadOpen() {
 // Everyone lands on the briefing with its clips; the Training Grounds are offered
 // from the hero, called out until this browser finishes the guided course.
 function trainingLink() {
-  if (map.id === "training" || coopMode) return "";
+  if (mapTraits(map).practice || coopMode) return "";
   return `<a class="secondary training-link${trained ? "" : " recommended"}" href="?map=training">${trained ? "Training Grounds" : "New here? Start in the Training Grounds"}</a>`;
 }
 function heroLinksHTML(landing = false) {
@@ -3564,32 +3566,12 @@ try {
     },
   });
   menu(
-    coopMode ? `${map.name} · co-op` : map.id !== "industrial" ? map.name : "Bellum Magnum",
+    coopMode ? `${map.name} · co-op` : !mapTraits(map).testRange ? map.name : "Bellum Magnum",
     (coopMode ? `Two to four players fight side by side, each from their own desktop browser; more can join while a round runs. See Controls for “Hold the line!” and “On me.” ` : "") + (training
       ? "Meet the training sergeant and follow the gold markers through ten field exercises. Walk the camp road between stations. Choose Free practice in the Training menu to explore the camp with your own kit."
       : ctfMode && !ctfOnly(map)
       ? `Capture the flag across the trench lines. Raid any of the enemy's three flags, carry it back to your support trench and defend your own. ${teamSize} soldiers per team · first to ${ctfRules.captureLimit} captures or eight minutes.${map.night ? " After dark you see about fifteen meters." : ""}`
-      : map.id === "verdun"
-      ? `Verdun, 23 June 1916. Under a phosgene barrage, Imperial Germany pushes west through the shattered woods from Fort Douaumont toward Fort Souville. ${map.offensive ? `Germany storms the French forward positions (the Thiaumont work and the Quatre Cheminées shelter), then the Fleury battle zone (the village, the Poudrière and Chapitre Wood), then the Souville rear (the Sainte-Fine crossroads and the fort's glacis). ${teamSize} soldiers per team · attack and defend in three phases · Germany attacks against the clock.` : `Seven flags through the whole wood, from the glacis of Fort Souville in the French rear, through Fleury, Chapitre Wood and the Thiaumont work, to Caillette Wood in the German rear. ${teamSize} soldiers per team · seven-flag domination · first to 300 or eight minutes.`}`
-      : map.id === "spring-offensive"
-      ? `21 March 1918. Imperial Germany comes out of the morning fog against Britain's defence in depth. ${map.offensive ? `Germany storms the forward zone's redoubts (the chalk quarry, the Hill Redoubt and the sunken lane), then the battle zone (the brickworks, the ruined village and the windmill crossroads), then the rear zone behind the switch line (the keep, brigade HQ and the railhead). ${teamSize} soldiers per team · attack and defend in three phases · Germany attacks against the clock.` : `Nine flags across the whole depth of the field: Britain's rear zone (the keep, brigade HQ and the railhead), the battle zone (the brickworks, the ruined village and the windmill crossroads) and the forward redoubts in front of the German jump-off trench (the chalk quarry, the Hill Redoubt and the sunken lane). ${teamSize} soldiers per team · nine-flag domination · first to 300 or eight minutes.`}`
-      : map.id === "gallipoli"
-      ? `Anzac, August 1915. Australian and New Zealand troops come up from the beach through the scrub gullies; the Ottoman army holds the ridge above them and the summit behind it. Take Table Top and Owen's Gully, storm the trenches at the Nek and Lone Pine, then climb to Scrubby Knoll and Chunuk Bair. Cliffs too steep to climb funnel the attack into the gullies and spurs. No gas and no tanks on this front. ${teamSize} soldiers per team · ${map.offensive ? "attack and defend in three phases · ANZAC attacks against the clock" : "six-flag domination · first to 300 or eight minutes"}.`
-      : map.id === "sawmill"
-      ? `The Vosges, 1915. French chasseurs and German mountain troops hold a blockhouse at each end of a narrow valley. Take the enemy's flag from their blockhouse and bring it home to your own; the bridge in the middle is the quick way across. ${teamSize} soldiers per team · first to ${map.ctfCaptureLimit ?? ctfRules.captureLimit} captures or eight minutes · no artillery.`
-      : map.id === "headland"
-      ? `France pushes out along the headland from the mainland road; Imperial Germany holds the lighthouse on the tip. Take the park, the fountain square and the walled green. Low garden walls and street cover break up the approaches; shellfire clears a path through them. ${teamSize} soldiers per team · three-flag domination · first to 300 or eight minutes.`
-      : map.sky
-      ? `French boarders hold the stern of a German airship adrift above the clouds; its crew holds the bow. Fight along the keel, the gallery through the gas cells and the walk along the top for both engine stations and the bomb bay. ${teamSize}v${teamSize} · three-flag domination · no artillery.`
-      : map.fort
-      ? `France and Imperial Germany fight for the flooded cistern under Fort Vaux. The service passage and Sunken Yard connect the barracks and east casemate. ${teamSize}v${teamSize} · three-flag domination · no artillery.`
-      : map.id === "village"
-      ? `Nimy, Mons, Sunday 23 August 1914. The British Expeditionary Force holds the loop of the Mons-Condé canal against the German First Army. ${map.offensive ? `Germany storms the canal crossings (the railway bridge, the swing bridge and the lock), then Nimy (the pottery works, the church and the town square), then the Mons rear (the station and the slag heap). ${teamSize} soldiers per team · attack and defend in three phases · Germany attacks against the clock.` : `Seven flags through the whole town, from the slag heap and Mons station in the British rear, through the brewery, the church and the pottery works, to the railway and swing bridges on the German bank. ${teamSize} soldiers per team · seven-flag domination · first to 300 or eight minutes.`}`
-      : map.id === "night-raid"
-        ? `Ypres after dark. You can see about fifteen meters; beyond that, only what a lamp, a flare or a shell burst shows. Capture flags A–D and hold them to score. ${teamSize} soldiers per team · domination · first to 300 or eight minutes.`
-      : map.id === "trenches"
-        ? `Frezenberg, east of Ypres, 16 August 1917. British battalions go over the top across the flooded Hanebeek toward the German pillboxes at Beck House and Borry Farm. Capture flags A–D in the front trenches and hold them to score. Use smoke and advancing squads to take enemy flags. Step down when pinned. ${teamSize} soldiers per team · domination · first to 300 or eight minutes.`
-        : "Capture. Hold. Prevail. Lead Blue Team through an eight-minute fight for three industrial sectors."),
+      : mapBriefing(map, teamSize)),
     coopMode ? "Join squad" : "Begin operation",
     start,
     coopMode ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}` : training ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>` : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)}, click a sector 15–70 m away and the shells land about 4 seconds later. Ready 10 seconds in, then once a minute, shared with your side.${gasMap(map) ? ` Press F on the map to fire ${gasAgent(map).shells.toLowerCase()} instead.` : ""}`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,

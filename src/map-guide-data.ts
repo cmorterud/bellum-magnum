@@ -10,13 +10,14 @@ import { groundHeight, playArea, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { phaseSpawn } from "./offensive";
 import { supportsTanks } from "./tanks";
+import { mapTraits } from "./map-traits";
 
 export type Team = "blue" | "red";
 export interface GuideMode { id: string; label: string; map: MapDefinition }
 
 /** A mode's name as the guide shows it: a map's own scoring says what "default" is. */
 export function modeLabel(field: MapDefinition, id: string, map: MapDefinition): string {
-  if (field.id === "training") return "Training exercises";
+  if (mapTraits(field).practice) return "Training exercises";
   if (id === "domination") return "Domination";
   if (id === "ctf") return "Capture the flag";
   if (map.offensive) return "Attack and defend";

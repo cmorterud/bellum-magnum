@@ -7,6 +7,7 @@ import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
 import type { Wound } from "./combat-history";
 import { partyOf, sendStretchers } from "./stretcher";
+import { mapTraits } from "./map-traits";
 
 // Wounded, not dead. A lethal hit that isn't too heavy (no head shot, nothing
 // far past the soldier's last hit points, no gas, fire or fall) leaves the
@@ -79,7 +80,7 @@ export function woundsInstead(
   kind: string,
   zone?: string,
 ) {
-  return g.wounds && g.map.id !== "training" && !p.downed && !p.downedThisLife && p.tank === undefined && !p.unarmed &&
+  return g.wounds && !mapTraits(g.map).practice && !p.downed && !p.downedThisLife && p.tank === undefined && !p.unarmed &&
     !rejected.has(kind) && zone !== "head" && amount <= downedRules.maxHit;
 }
 

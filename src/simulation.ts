@@ -127,6 +127,7 @@ import { TestCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
 import { botSettingsFor, botSightReach, suppressionReach } from "./bot-settings";
 import { capture, collapseDamage, collapseRepeatTicks, grenadeBlastRadius, grenadeFuseTicks, grenadeGravity, grenadeRadius, grenadeSpeed, minThrowSpeed, projectileRange, resolveTeamSize, rifleHeight, smokeSpeed, spentRound, timberPassage, timberPassDamage } from "./combat-rules";
+import { mapTraits } from "./map-traits";
 const localPlayerIds = [0] as const;
 const crushedAt = new WeakMap<Soldier, number>();
 type EventInput = Event extends infer E
@@ -295,7 +296,7 @@ export class Game {
     this.flames = createFlames(this.map);
     this.artillery = createArtilleryState(
       seed,
-      this.map.artillery !== false && (options.ambientArtillery ?? (this.map.id !== "industrial" && this.map.id !== "training")),
+      this.map.artillery !== false && (options.ambientArtillery ?? (!mapTraits(this.map).testRange && !mapTraits(this.map).practice)),
     );
     this.artillery.enabled = this.map.artillery !== false;
     // Capture the flag sends its own raiding parties (src/ctf.ts).
@@ -307,7 +308,7 @@ export class Game {
     this.scoring = this.map.scoring ?? "sectors";
     this.scoreLimit =
       this.scoring === "ctf" ? this.map.ctfCaptureLimit ?? ctfRules.captureLimit :
-      this.scoring === "domination" && this.map.id !== "training" && !this.map.offensive ? dominationScoreLimit(this.map.sectors.length) : null;
+      this.scoring === "domination" && !mapTraits(this.map).practice && !this.map.offensive ? dominationScoreLimit(this.map.sectors.length) : null;
     this.ctf = createCtf(this.map);
     layOutArmoury(this);
     this.botSettings = {
@@ -347,7 +348,7 @@ export class Game {
       }
     }
     // The attack keeps its own clock; the match lasts as long as it could.
-    this.duration = this.map.id === "training" ? Number.MAX_SAFE_INTEGER :
+    this.duration = mapTraits(this.map).practice ? Number.MAX_SAFE_INTEGER :
       this.map.offensive ? Math.min(offensiveDuration(this.map.offensive) + 1 + (this.offensive?.zeroHour?.at ?? 0), options.capDuration ? duration : Infinity) : duration;
     const first: Team = options.humanTeam ?? "blue", second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {}, places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
@@ -365,7 +366,7 @@ export class Game {
           place,
           this.teamSize,
           this.humanPlayerIds.includes(i),
-          this.map.id !== "industrial",
+          !mapTraits(this.map).testRange,
           // An army without a light machine gun gives those slots to riflemen.
           lightMachineGuns(this.map, factionFor(this.map, team)),
         ),
@@ -597,7 +598,7 @@ export class Game {
       p.y = supportHeight(p.x, p.z, this.map, (s.y ?? 0) + 0.23, 0.45);
     } else p.y = groundHeight(p.x, p.z, this.map);
     p.yaw =
-      this.map.id !== "industrial"
+      !mapTraits(this.map).testRange
         ? p.team === "blue"
           ? Math.PI / 2
           : -Math.PI / 2

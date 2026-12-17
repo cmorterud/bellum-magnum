@@ -2,6 +2,7 @@ import type { BackdropBox } from "./backdrop";
 import { coastalRules } from "./coastal-scenery";
 import { groundHeight, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
+import { dressed } from "./map-traits";
 
 // Gallipoli in the heat (polish E5 PR 2): small craft working between the
 // ships and the beach, flies over the front trenches, and heat shimmer over
@@ -11,7 +12,7 @@ const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 9.17) * 43758.5453;
   return s - Math.floor(s);
 };
-export const heatAndSeaOn = (map: Pick<MapDefinition, "id">) => map.id === "gallipoli";
+export const heatAndSeaOn = (map: Pick<MapDefinition, "id">) => dressed(map, "heat-and-sea");
 
 // ---------------------------------------------------------------------------
 // Small craft. Steam pinnaces tow strings of lighters in from the transports

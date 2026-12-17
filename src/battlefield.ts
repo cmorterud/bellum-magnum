@@ -30,6 +30,7 @@ import { clipCues, clipPlan } from "./rifle-reload";
 import type { ImpactKind } from "./gun-synth";
 import { impactKind, shotKey, subsonic, type BlastKey } from "./gun-voices";
 import { impactSurface } from "./impact-surface";
+import { mapTraits } from "./map-traits";
 
 // Sunday morning at Nimy: six bells ringing rounds, one stroke every
 // `stroke` ticks with a pause of `gap` after each round, silent for good once
@@ -561,7 +562,7 @@ export class BattlefieldFeedback {
       this.backdropRumble(g);
       this.trenchAmbience(g);
     }
-    if (g.map.id === "training" && g.phase === "playing" && listener.hp > 0) this.campAmbience(g);
+    if (mapTraits(g.map).practice && g.phase === "playing" && listener.hp > 0) this.campAmbience(g);
     // Fort Vaux: heavy shells on the roof, heard as muffled thumps (polish E6).
     if (g.map.fort && g.phase === "playing" && listener.hp > 0)
       for (const t of fortThumps(g.tick, g.tick, g.standTo))

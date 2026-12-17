@@ -17,10 +17,11 @@ import { safeBotDestination } from "./bot-aim";
 import { pathfind } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
+import { mapTraits } from "./map-traits";
 // Which gas a map's shells carry. Mustard first came in July 1917; Verdun is set
 // in June 1916, when the German "Green Cross" shells were phosgene. The rules are
 // the same either way; only the names and the cloud's colour change.
-export const gasAgent = (map: Pick<MapDefinition, "id">) => map.id === "verdun"
+export const gasAgent = (map: Pick<MapDefinition, "id">) => mapTraits(map).phosgene
   ? { shells: "PHOSGENE SHELLS", weapon: "Phosgene shell", masked: "MASK LEAKING", cloud: "#c9ccb4", burst: "#d8dac6" }
   : { shells: "GAS SHELLS", weapon: "Gas shell", masked: "STILL BURNING", cloud: "#c3bd52", burst: "#cfc95a" };
 
@@ -155,7 +156,7 @@ export const cloudRadius = (density: number) => gasStrikeRules.radius * (0.45 + 
 // Measured on the authored ground (baseGroundHeight), so a replay or a co-op
 // guest settles it the same way whatever has been blown in since.
 export const gasPoolRules = { depth: 1.8, settleSeconds: 8, search: 1.3, reach: 0.18, above: 0.7, pushOnAbove: 55 };
-export const gasPools = (map?: Pick<MapDefinition, "id">) => map?.id === "verdun";
+export const gasPools = (map?: Pick<MapDefinition, "id">) => !!map && !!mapTraits(map).gasPools;
 const poolCache = new WeakMap<GasCloud, Map<number, Vec & { floor: number }>>();
 // Where one shell's gas comes to rest: the lowest authored ground within
 // `search` patch radii of the burst, nearer ground preferred on a tie.

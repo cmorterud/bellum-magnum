@@ -4,14 +4,14 @@ import type { Vec } from "./engine/vec";
 import { fillCrater } from "./no-mans-land";
 import { trenchStretches } from "./trench-dressing";
 import { lookNoise } from "./battlefield-look";
+import { mapTraits } from "./map-traits";
 
 // Rain over Ypres, August 1917. The water that stands in the shell holes and
 // along the trench floors rises through the match, and the churned ground
 // drags at every stride except along the duckboards. The flood level is a
 // pure function of the match tick, so the simulation stays deterministic.
 
-export const rainMaps: readonly MapDefinition["id"][] = ["trenches"];
-export const supportsRain = (map: Pick<MapDefinition, "id">) => rainMaps.includes(map.id);
+export const supportsRain = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).rain;
 export const rainStorageKey = "sector-control:rain";
 
 export const weatherRules = {

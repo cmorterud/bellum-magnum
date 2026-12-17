@@ -10,12 +10,13 @@ import { viewDirection, viewMuzzle } from "./player-view";
 import { deformExplosion, type DestructionChange } from "./destruction";
 import { rayTanks } from "./tanks";
 import { carriedFlag } from "./ctf";
+import { mapTraits } from "./map-traits";
 export const flameRules = { fuel:240, range:12, maxRadius:1.3, damagePerTick:1, burnTicks:30, burnPerTick:.2, restock:3600, droppedLifetime:1800 };
 export interface FlameKit { id:number; home:Vec; at:Vec|null; fuel:number; carrier:number|null; readyAt:number; droppedAt:number|null }
 export interface FlameState { kits:FlameKit[] }
 export function createFlames(map:Game["map"]):FlameState {
  // No flame kits on Industrial, aboard a hydrogen airship, or where a map leaves them out.
- if(map.id==="industrial"||map.sky||map.flamethrower===false)return {kits:[]};
+ if(mapTraits(map).testRange||map.sky||map.flamethrower===false)return {kits:[]};
  return {kits:(["blue","red"] as const).map((team,id)=>{
   const line=map.terrain?.trenchLines?.find(l=>l.team===team&&l.role==="front");
   const flag=map.sectors.find(s=>s.home===team);
