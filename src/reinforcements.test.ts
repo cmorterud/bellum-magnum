@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, botCommand, idle, type Event, type Soldier, type Team } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import type { Event, Soldier, Team } from "./sim-types";
+import { idle } from "./command";
 import { finalPhase, finalPhaseTicks, lowThreshold, reinforcementRules } from "./reinforcements";
 import {
   ReinforcementNotices,
@@ -15,7 +19,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 
 // Small idle sides on Ypres: the rule only needs bodies, not tactics.
 function scene(teamSize = 3, duration = 14400) {
-  const g = new Game(new TestCollision(trenchMap), true, duration, 12345, undefined, {
+  const g = new Game(new WorldCollision(trenchMap), true, duration, 12345, undefined, {
     map: trenchMap,
     teamSize,
     assaults: false,
@@ -198,7 +202,7 @@ describe("final-phase reinforcements", () => {
   });
 
   it("leaves Training, a lone soldier and the time limit alone", () => {
-    const t = new Game(new TestCollision(trainingMap), true, 14400, 1, undefined, { map: trainingMap });
+    const t = new Game(new WorldCollision(trainingMap), true, 14400, 1, undefined, { map: trainingMap });
     expect(t.reinforcements.enabled).toBe(false);
     t.tick = 20000;
     t.scores.blue = 299;
@@ -210,7 +214,7 @@ describe("final-phase reinforcements", () => {
     expect(t.events.some((e) => e.type === "reinforcements")).toBe(false);
     expect(reinforcementTally(t)).toBe("");
     // ?bots=0 has nobody to be eliminated by.
-    const solo = new Game(new TestCollision(trenchMap), false, 900, 1, undefined, { map: trenchMap, ambientArtillery: false });
+    const solo = new Game(new WorldCollision(trenchMap), false, 900, 1, undefined, { map: trenchMap, ambientArtillery: false });
     expect(solo.reinforcements.enabled).toBe(false);
     run(solo, 900);
     expect(solo.phase).toBe("ended");
@@ -270,15 +274,15 @@ describe("final-phase reinforcements", () => {
 });
 
 it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force", () => {
-  const g = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(fortVauxMap), true, 14400, 12345, undefined, { map: fortVauxMap, humanPlayerIds: [] });
   const respawns = { blue: 0, red: 0 };
   let finalAt: number | null = null;
   while (g.phase === "playing") {
     const empty = { ...g.reinforcements.remaining };
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
     if (finalAt === null && finalPhase(g)) finalAt = g.tick;
+    // Respawns on the opening tick come before the phase does, and are free.
     for (const e of g.events)
-      // Respawns on the opening tick come before the phase does, and are free.
       if (e.type === "respawn" && g.reinforcements.finalAt !== null && e.tick > g.reinforcements.finalAt) {
         const t = g.players[e.actor].team;
         // Nobody came back after their side's pool was already spent.
@@ -299,7 +303,14 @@ it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force"
   expect(Math.min(r.remaining.blue, r.remaining.red)).toBe(0);
   const decided = r.eliminated.length === 1;
   expect(g.winner).toBe(
-    decided ? (r.eliminated[0] === "blue" ? "red" : "blue")
-      : g.scores.blue === g.scores.red ? "draw" : g.scores.blue > g.scores.red ? "blue" : "red",
+    decided
+      ? r.eliminated[0] === "blue"
+        ? "red"
+        : "blue"
+      : g.scores.blue === g.scores.red
+        ? "draw"
+        : g.scores.blue > g.scores.red
+          ? "blue"
+          : "red",
   );
 }, 60000);

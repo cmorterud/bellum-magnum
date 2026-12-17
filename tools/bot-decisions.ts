@@ -5,7 +5,12 @@
 //   node /tmp/bot-decisions.mjs <map> <mode> <seconds> [seed] [--bots 3,40] [--every 30] [--level regular]
 import { battlefields, battleModes } from "../src/battlefields";
 import { BotDecisionLog, botCard, flagMissions } from "../src/bot-debug";
-import { Game, TestCollision, botCommand, idle, prepareNavigation, type Difficulty } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { WorldCollision } from "../src/collision-world";
+import { prepareNavigation } from "../src/navigation";
+import type { Difficulty } from "../src/sim-types";
+import { idle } from "../src/command";
 import { supportsTanks } from "../src/tanks";
 
 const flag = (name: string) => {
@@ -18,11 +23,19 @@ const field = battlefields.find((m) => m.id === name);
 if (!field) throw Error(`Unknown map ${name}; one of ${battlefields.map((m) => m.id).join(", ")}`);
 const map = battleModes(field).find((m) => m.id === modeId)?.map;
 if (!map) throw Error(`Unknown mode ${modeId} on ${name}`);
-const g = new Game(new TestCollision(map), true, 3600 * 30, Number(seed), { difficulty: (flag("level") ?? "regular") as Difficulty }, { map, humanPlayerIds: [], tanks: supportsTanks(map) });
+const g = new Game(
+  new WorldCollision(map),
+  true,
+  3600 * 30,
+  Number(seed),
+  { difficulty: (flag("level") ?? "regular") as Difficulty },
+  { map, humanPlayerIds: [], tanks: supportsTanks(map) },
+);
 prepareNavigation(g.map);
 const bots = (flag("bots") ?? "3,40").split(",").map(Number);
 const every = Number(flag("every") ?? 30) * 30;
-const start = g.offensive?.zeroHour?.at ?? 0, end = start + Number(seconds) * 30;
+const start = g.offensive?.zeroHour?.at ?? 0,
+  end = start + Number(seconds) * 30;
 const log = new BotDecisionLog();
 while (g.phase === "playing" && g.tick < end) {
   g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());

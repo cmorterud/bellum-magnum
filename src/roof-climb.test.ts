@@ -17,7 +17,10 @@ describe("roof climbs", () => {
       expect(foot.y).toBeCloseTo(groundHeight(foot.x, foot.z, sawmill), 3);
       // Every step on the way rises no more than a riser and a bit.
       let y = foot.y;
-      for (const p of rest) { expect(p.y - y).toBeLessThan(3.8); y = p.y; }
+      for (const p of rest) {
+        expect(p.y - y).toBeLessThan(3.8);
+        y = p.y;
+      }
       expect(rest.at(-1)).toMatchObject(spot);
       // The foot is outside the blockhouse, within a few metres of it.
       expect(Math.hypot(foot.x - b.x, foot.z - b.z)).toBeLessThan(10);

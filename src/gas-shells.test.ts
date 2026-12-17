@@ -2,11 +2,14 @@ import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
 import { gasStrikeRules } from "./gas";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 it("delivers a gas strike by shells: launched, whistling in, bursting into the cloud without a blast", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
+  const g = new Game(new WorldCollision(trenchMap), true, 480 * 30, 5, undefined, { map: trenchMap, ambientArtillery: false, teamSize: 3 });
   g.commandOverride = () => idle();
   const human = g.players[0];
   Object.assign(human, { x: -20, z: 0, y: groundHeight(-20, 0, g.map), vx: 0, vz: 0, protectedUntil: 0 });
@@ -34,7 +37,8 @@ it("delivers a gas strike by shells: launched, whistling in, bursting into the c
   expect(g.artillery.missions).toHaveLength(0);
   expect(g.artillery.shells).toHaveLength(0);
   // Each shell lands near the aim point, the first about when the cloud starts.
-  for (const e of impacts) if (e.type === "gasShellImpact") expect(Math.hypot(e.at.x - cloud.x, e.at.z - cloud.z)).toBeLessThan(gasStrikeRules.shellScatter + 2);
+  for (const e of impacts)
+    if (e.type === "gasShellImpact") expect(Math.hypot(e.at.x - cloud.x, e.at.z - cloud.z)).toBeLessThan(gasStrikeRules.shellScatter + 2);
   expect(Math.abs(firstImpact - cloud.landAt)).toBeLessThanOrEqual(3);
   // Bursts older than a few seconds are already dropped from the state.
   expect(cloud.bursts!.length).toBeGreaterThan(0);

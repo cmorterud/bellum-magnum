@@ -1,12 +1,31 @@
 import { describe, expect, test } from "vitest";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 import { footSurface, duckboards } from "./battlefield";
 import { lookFor } from "./map-look";
 import {
-  floodAt, floodStrips, measureFreshPond, measurePond, onDuckboard, pondHolds, pondLevel, puddleMaskFloor, puddleMaskPixels, puddleThreshold,
-  rainDrops, rainPace, rainPonds, supportsRain, trenchFloorWeight, trenchWaterLevel, waterDepth, weatherRules, type RainDrop,
+  floodAt,
+  floodStrips,
+  measureFreshPond,
+  measurePond,
+  onDuckboard,
+  pondHolds,
+  pondLevel,
+  puddleMaskFloor,
+  puddleMaskPixels,
+  puddleThreshold,
+  rainDrops,
+  rainPace,
+  rainPonds,
+  supportsRain,
+  trenchFloorWeight,
+  trenchWaterLevel,
+  waterDepth,
+  weatherRules,
+  type RainDrop,
 } from "./weather";
 import { artilleryExplosionProfile } from "./destruction";
 import { craterPonds } from "./no-mans-land";
@@ -16,8 +35,8 @@ describe("rain on Ypres", () => {
     expect(supportsRain(trenchMap)).toBe(true);
     expect(supportsRain({ id: "night-raid" })).toBe(false);
     expect(supportsRain({ id: "verdun" })).toBe(false);
-    expect(new Game(new TestCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap, rain: true }).rain).toBe(true);
-    expect(new Game(new TestCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap }).rain).toBe(false);
+    expect(new Game(new WorldCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap, rain: true }).rain).toBe(true);
+    expect(new Game(new WorldCollision(trenchMap), false, 300, 1, undefined, { map: trenchMap }).rain).toBe(false);
   });
 
   test("the water rises through the match and then holds", () => {
@@ -70,7 +89,7 @@ describe("rain on Ypres", () => {
     const shelled = () => {
       const map = { ...trenchMap };
       void map.terrain;
-      const g = new Game(new TestCollision(map), false, 1200, 12345, undefined, { map, ambientArtillery: false });
+      const g = new Game(new WorldCollision(map), false, 1200, 12345, undefined, { map, ambientArtillery: false });
       const blast = (x: number, z: number) => g.explode({ x, y: groundHeight(x, z, g.map) + 0.15, z }, -1, null, artilleryExplosionProfile);
       return { g, blast };
     };
@@ -80,7 +99,9 @@ describe("rain on Ypres", () => {
       expect(trenchFloorWeight(0.5)).toBe(1);
       expect(trenchFloorWeight(-0.3)).toBe(0);
       const { g, blast } = shelled();
-      const strip = floodStrips(g.map).find((s) => s.x1 - s.x0 > 4)!, z = (strip.z0 + strip.z1) / 2, x = (strip.x0 + strip.x1) / 2;
+      const strip = floodStrips(g.map).find((s) => s.x1 - s.x0 > 4)!,
+        z = (strip.z0 + strip.z1) / 2,
+        x = (strip.x0 + strip.x1) / 2;
       blast(x, z);
       blast(x + 1, z + 2);
       const level = trenchWaterLevel(1);
@@ -100,7 +121,8 @@ describe("rain on Ypres", () => {
       const pond = rainPonds(g.map).reduce((a, b) => (b.reach > a.reach ? b : a));
       expect(pondHolds(pond, g.map)).toBe(true);
       // A shell on the bank: the old outline now hangs over lower ground.
-      const a = 0, r = pond.edge[0];
+      const a = 0,
+        r = pond.edge[0];
       blast(pond.x + Math.cos(a) * r, pond.z + Math.sin(a) * r);
       expect(pondHolds(pond, g.map)).toBe(false);
       const again = measurePond(pond.bowl!, g.map);
@@ -109,7 +131,13 @@ describe("rain on Ypres", () => {
 
     test("a fresh crater's pond is held by its ground", () => {
       const { g, blast } = shelled();
-      for (const [x, z] of [[0, 20], [0.8, 21.5], [-1, 19], [10, -30]]) blast(x, z);
+      for (const [x, z] of [
+        [0, 20],
+        [0.8, 21.5],
+        [-1, 19],
+        [10, -30],
+      ])
+        blast(x, z);
       let measured = 0;
       for (const c of g.map.destruction!.craters) {
         const pond = measureFreshPond(c, g.map);
@@ -131,19 +159,22 @@ describe("rain on Ypres", () => {
     expect(rainPace(hole, trenchMap, 1)).toBeLessThan(weatherRules.mudPace);
     expect(rainPace(hole, trenchMap, 1)).toBeLessThan(rainPace(hole, trenchMap, 0.2));
     // Off the boards on the flooded floor.
-    const floor = floodStrips(trenchMap)[0], beside = { x: floor.x0 + 0.5, z: (floor.z0 + floor.z1) / 2 };
+    const floor = floodStrips(trenchMap)[0],
+      beside = { x: floor.x0 + 0.5, z: (floor.z0 + floor.z1) / 2 };
     expect(onDuckboard(beside, trenchMap)).toBe(false);
     expect(rainPace(beside, trenchMap, 1)).toBeCloseTo(weatherRules.trenchWade);
   });
 
   test("a rainy match is slower going than a dry one, but the same everywhere it was", () => {
     const walk = (rain: boolean) => {
-      const g = new Game(new TestCollision(trenchMap), false, 3000, 7, undefined, { map: trenchMap, rain });
-      const p = g.players[0], start = { x: p.x, z: p.z };
+      const g = new Game(new WorldCollision(trenchMap), false, 3000, 7, undefined, { map: trenchMap, rain });
+      const p = g.players[0],
+        start = { x: p.x, z: p.z };
       for (let i = 0; i < 60; i++) g.step({ ...idle(), x: 0, z: 1 });
       return Math.hypot(p.x - start.x, p.z - start.z);
     };
-    const dry = walk(false), wet = walk(true);
+    const dry = walk(false),
+      wet = walk(true);
     expect(wet).toBeLessThan(dry);
     expect(wet).toBeGreaterThan(dry * 0.55);
   });
@@ -158,7 +189,8 @@ describe("rain on Ypres", () => {
   });
 
   test("the rain look is darker and closer than Ypres's dry dawn", () => {
-    const dry = lookFor(trenchMap), wet = lookFor(trenchMap, true);
+    const dry = lookFor(trenchMap),
+      wet = lookFor(trenchMap, true);
     expect(wet.sun.intensity).toBeLessThan(dry.sun.intensity);
     expect(wet.sun.shadowStrength).toBeLessThan(dry.sun.shadowStrength);
     expect(wet.fog.start).toBeLessThan(dry.fog.start);
@@ -166,7 +198,8 @@ describe("rain on Ypres", () => {
   });
 
   test("drops wrap round the viewer and never fill the view", () => {
-    const out: RainDrop[] = [], eye = { x: 10, y: 3, z: -4 };
+    const out: RainDrop[] = [],
+      eye = { x: 10, y: 3, z: -4 };
     const n = rainDrops(eye, 12.5, 800, out);
     expect(n).toBeGreaterThan(700);
     for (const d of out.slice(0, n)) {

@@ -3,7 +3,10 @@
 // charges start and how often they land. Bundle with esbuild for Node:
 //   esbuild tools/charge-audit.ts --bundle --platform=node --format=esm --outfile=charge-audit.mjs
 //   node charge-audit.mjs [trenches|village|headland|verdun|fort-vaux] [seconds] [seed,seed,...]
-import { Game, TestCollision, botCommand, idle } from "../src/simulation";
+import { Game } from "../src/simulation";
+import { botCommand } from "../src/bot-brain";
+import { WorldCollision } from "../src/collision-world";
+import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { villageMap } from "../src/village-map";
 import { headlandMap } from "../src/headland-map";
@@ -16,11 +19,19 @@ const map = maps[name as keyof typeof maps];
 if (!map) throw Error("Unknown map " + name);
 
 function audit(seed: number) {
-  const g = new Game(new TestCollision(map), true, Number(seconds) * 30, seed, undefined, { map, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(map), true, Number(seconds) * 30, seed, undefined, { map, humanPlayerIds: [] });
   const out = {
-    deaths: 0, melee: 0, chargeKills: 0, starts: {} as Record<string, number>,
-    charges: 0, chargesLanded: 0, chargersKilled: 0, whistles: 0, panicked: 0,
-    lone: 0, squadCharges: [] as { members: number; landed: number; lost: number; reached: number }[],
+    deaths: 0,
+    melee: 0,
+    chargeKills: 0,
+    starts: {} as Record<string, number>,
+    charges: 0,
+    chargesLanded: 0,
+    chargersKilled: 0,
+    whistles: 0,
+    panicked: 0,
+    lone: 0,
+    squadCharges: [] as { members: number; landed: number; lost: number; reached: number }[],
   };
   const lone = new Set<number>();
   // A bayonet-charge lunge "lands" if it strikes an enemy for damage before it ends.
@@ -61,7 +72,11 @@ function audit(seed: number) {
   }
   const squads = out.squadCharges;
   return {
-    map: map.id, seed, seconds: g.tick / 30, scores: g.scores, ...out,
+    map: map.id,
+    seed,
+    seconds: g.tick / 30,
+    scores: g.scores,
+    ...out,
     // A whistle charge succeeds if a blow lands or survivors reach the goal.
     squadChargeSuccess: squads.length ? +(squads.filter((c) => c.landed || c.reached).length / squads.length).toFixed(3) : 0,
     meleeShare: out.deaths ? +(out.melee / out.deaths).toFixed(3) : 0,

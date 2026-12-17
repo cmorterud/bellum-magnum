@@ -1,0 +1,1097 @@
+// Building soldiers: the soldier rig, its weapon, kit merging, reuse of
+// pooled rigs and the shadow cascades that follow them.
+//
+// Functions here take the Renderer (src/rendering.ts) as `self` and reach
+// other work through its methods, so a test or tool that swaps one method on
+// a renderer still sees every call go through it.
+import { mudLook } from "../uniform-mud";
+import { maskKindFor } from "../gas-mask-look";
+import {
+  anzacDress,
+  backKit,
+  bodyFit,
+  collarTint,
+  factionKit,
+  shadeHex,
+  uniformParts,
+  faceParts,
+  headPivot,
+  headScale,
+  putteeTint,
+  isKitFaction,
+  looksFor,
+  soldierLookFor,
+  wearsHat,
+  type KitFaction,
+} from "../soldier-kit";
+import { modelUV, modelSurfaceFor } from "../model-surfaces";
+import { bayonetMount, weaponDesign } from "../weapon-design";
+import { factions, scoped } from "../loadouts";
+import type { CharacterShape } from "../character-geometry";
+import { kitOccluders, kitShade } from "../figure-geometry";
+import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
+import { armLengths, weaponMount } from "../weapons";
+import { soldierStyle } from "../soldier-presentation";
+import { sightHeight } from "../player-view";
+import * as pc from "playcanvas";
+import type { Soldier } from "../sim-types";
+import type { V3 } from "../engine/vec";
+import type { Renderer } from "../rendering";
+import { color, shadowCascadeDue, shadowCascadeStale, rifleShown, showRifle, type SoldierRig } from "./shared";
+
+export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
+  const h = self.localHandover,
+    o = h.offset;
+  if (reset || !h.source) o.x = o.y = o.z = 0;
+  else if (source !== h.source) {
+    const gx = h.last.x - at.x,
+      gy = h.last.y - at.y,
+      gz = h.last.z - at.z;
+    if (Math.hypot(gx, gy, gz) < 1.5) {
+      o.x = gx;
+      o.y = gy;
+      o.z = gz;
+    } else o.x = o.y = o.z = 0;
+  } else {
+    const keep = Math.exp(-14 * Math.max(0, dt));
+    o.x *= keep;
+    o.y *= keep;
+    o.z *= keep;
+  }
+  h.source = source;
+  const out = { x: at.x + o.x, y: at.y + o.y, z: at.z + o.z };
+  h.last = out;
+  return out;
+}
+
+export function createSoldier(self: Renderer, p: Soldier) {
+  const root = self.joint(`soldier-${p.id}`, self.app.root);
+  root.setPosition(p.x, p.y, p.z);
+  root.setEulerAngles(0, (-p.yaw * 180) / Math.PI, 0);
+  const body = self.joint("body", root, 0, 0.94);
+  const hips = self.joint("hips", body);
+  const upper = self.joint("upper body", body, 0, 0.08);
+  const faction = factions[p.faction ?? (p.team === "blue" ? "trainingBlue" : "trainingRed")];
+  const refined = isKitFaction(p.faction),
+    look = soldierLookFor(p.id);
+  const shirt = faction.shirt,
+    trousers = faction.trousers;
+  const equipment = "#68634d",
+    skin = refined ? looksFor(p.faction)[look].skin : "#bba185",
+    leather = "#403b30";
+  const part = (
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: string,
+    parent: pc.Entity,
+    shape: CharacterShape = "soft",
+    coarse = false,
+  ) => {
+    const shaped: Record<string, CharacterShape> = {
+      torso: "coat",
+      "upper arm": "sleeve",
+      forearm: "sleeve",
+      thigh: "trouser",
+      shin: "trouser",
+      boot: "ankleBoot",
+      puttee: "puttee",
+      head: "sculptHead",
+      backpack: "pouch",
+      "ammunition pouch": "pouch",
+      helmet: p.faction === "french" ? "adrian" : p.faction === "british" ? "brodie" : "stahlhelm",
+    };
+    // The head and all it wears (helmet, hat, face, gas mask) are drawn at
+    // life size: the whole group shrinks about the middle of the head.
+    if (headParents.has(parent) && y > 0.55) {
+      x *= headScale;
+      y = headPivot + (y - headPivot) * headScale;
+      z *= headScale;
+      w *= headScale;
+      h *= headScale;
+      d *= headScale;
+    }
+    return self.organic(
+      name,
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+      c,
+      parent,
+      refined ? (shaped[name] ?? shape) : shape,
+      refined ? modelSurfaceFor(name) : undefined,
+      coarse,
+    );
+  };
+  const headParents = new Set<pc.Entity>([upper]);
+  // Life-size limbs for the national armies (src/soldier-kit.ts bodyFit);
+  // the training figures keep their chunkier pattern.
+  const fit = bodyFit(refined);
+  part("pelvis", 0, -0.015, 0, ...fit.pelvis, trousers, hips);
+  part("torso", 0, 0.25, 0, ...fit.torso, shirt, upper, "tunic");
+  if (!refined) part("vest", 0, 0.27, -0.166, 0.39, 0.34, 0.035, equipment, upper, "tunic");
+  // The national armies carry their own back kit (soldier-kit.ts backKit).
+  if (!refined) part("backpack", 0, 0.27, 0.22, 0.32, 0.36, 0.17, equipment, upper, "tunic");
+  // The throat sits in the shadow of the chin.
+  part("neck", 0, refined ? 0.535 : 0.53, refined ? 0.005 : 0, ...fit.neck, refined ? shadeHex(skin, 0.86) : skin, upper, "limb");
+  part("head", 0, 0.66, -0.005, 0.255, 0.32, 0.27, skin, upper, "head");
+  if (!refined) part("nose", 0, 0.665, -0.145, 0.043, 0.067, 0.075, skin, upper);
+  if (!refined) part("chin", 0, 0.55, -0.075, 0.14, 0.075, 0.12, skin, upper);
+  for (const side of [-1, 1]) {
+    // Life-size armies: a flatter ear set close to the head; the eyes are
+    // face kit (soldier-kit.ts faceParts).
+    if (refined) {
+      part("ear", side * 0.126, 0.668, 0.012, 0.026, 0.075, 0.052, skin, upper).setLocalEulerAngles(0, side * -14, 0);
+      continue;
+    }
+    part("ear", side * 0.131, 0.665, 0, 0.045, 0.085, 0.06, skin, upper);
+    part("eye", side * 0.052, 0.695, -0.132, 0.025, 0.012, 0.012, "#444236", upper);
+  }
+  const helmetTint = faction.helmet;
+  const brodie = p.faction === "british" && refined;
+  // Hats and the kabalak are kit parts (src/soldier-kit.ts), not a shaped helmet.
+  const hat = wearsHat(p.faction, self.map.era);
+  if (hat) {
+    /* drawn with the faction kit below */
+  } else if (brodie) part("helmet", 0, 0.79, -0.008, 0.47, 0.19, 0.5, helmetTint, upper, "helmet");
+  else
+    part(
+      "helmet",
+      0,
+      refined ? 0.845 : 0.83,
+      0,
+      refined ? 0.41 : 0.375,
+      refined ? 0.28 : 0.2,
+      refined ? 0.47 : 0.395,
+      helmetTint,
+      upper,
+      "helmet",
+    );
+  if (!refined)
+    part(
+      "helmet brim",
+      0,
+      0.752,
+      -0.012,
+      p.faction === "german" ? 0.39 : p.faction === "french" ? 0.41 : 0.465,
+      p.faction === "german" ? 0.12 : 0.035,
+      0.475,
+      helmetTint,
+      upper,
+      "disc",
+    );
+  if (!refined) part("helmet band", 0, 0.77, 0, 0.378, 0.028, 0.398, leather, upper, "disc");
+  if (p.faction === "french") part("Adrian helmet crest", 0, 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
+  if (refined) {
+    for (const side of [-1, 1]) {
+      // (No chin straps: most men wore them up over the brim, and hanging
+      // down the cheeks they read as rods at any distance.)
+      // The tunic's turned-down collar points, either side of the throat.
+      part("turned coat collar", side * 0.05, 0.478, -0.122, 0.07, 0.075, 0.026, shirt, upper, "pouch").setLocalEulerAngles(
+        -18,
+        side * -20,
+        side * 30,
+      );
+    }
+    // The collar stands round the neck, the national dye for its facing.
+    part("collar", 0, 0.49, 0.005, 0.165, 0.075, 0.155, collarTint(p.faction as KitFaction, shirt), upper, "limb");
+    // A single short hem overlaps the waist. Separate thigh-shaped panels
+    // stayed vertical during the gait and looked like extra dangling legs.
+    part(
+      "coat hem",
+      0,
+      0.015,
+      0,
+      0.51,
+      p.faction === "french" ? 0.18 : p.faction === "british" ? 0.12 : 0.14,
+      0.34,
+      shirt,
+      hips,
+      "coatHem",
+    );
+    for (let i = 0; i < 5; i++)
+      part("coat button", p.faction === "french" ? 0.045 : 0, 0.09 + i * 0.073, -0.185, 0.017, 0.017, 0.009, "#515345", upper, "disc");
+    part("belt buckle", 0, 0.025, -0.201, 0.085, 0.057, 0.022, "#767867", upper, "pouch");
+    const back = p.weapon === "flamethrower" ? [] : backKit(p.faction as KitFaction, shirt);
+    for (const kit of [
+      ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
+      ...uniformParts(p.faction as KitFaction, shirt, look),
+      ...back,
+      ...faceParts(look, p.faction),
+    ]) {
+      const e = part(
+        kit.name,
+        ...kit.at,
+        ...kit.size,
+        kit.tint,
+        kit.parent === "hips" ? hips : upper,
+        kit.shape,
+        Math.max(...kit.size) < 0.13,
+      );
+      if (kit.rotation) e.setLocalEulerAngles(...kit.rotation);
+      if (kit.small) e.tags.add("far-omit");
+    }
+  }
+  part("team recognition band", 0.278, 0.25, 0, 0.018, 0.09, 0.29, self.shownTeam(p) === "blue" ? "#5c9bb5" : "#b47c6c", upper);
+  part("web belt", 0, 0.025, 0, 0.56, 0.075, 0.38, equipment, upper, "disc");
+  for (const side of [-1, 1]) {
+    part("webbing strap", side * 0.16, 0.28, -0.169, 0.038, 0.41, 0.027, "#8b8061", upper, "limb");
+    if (!refined) part("ammunition pouch", side * 0.2, 0.07, -0.205, 0.12, 0.16, 0.1, "#817152", upper, "tunic");
+  }
+  if (!refined) {
+    part("pack flap", 0, 0.405, 0.29, 0.29, 0.1, 0.04, "#8a8166", upper);
+    const blanket = part("rolled blanket", 0, 0.52, 0.23, 0.13, 0.42, 0.13, "#79745d", upper, "limb");
+    blanket.setLocalEulerAngles(0, 0, 90);
+  }
+  // ANZAC shirt sleeves are rolled above the elbow, and some men wear shorts.
+  const anzac = p.faction === "anzac" && refined,
+    shorts = anzac && anzacDress(look).shorts;
+  const mud = mudLook(self.map),
+    mudPatches: NonNullable<SoldierRig["mudPatches"]> = [];
+  const legs = [-1, 1].map((side) => {
+    const hip = self.joint("hip", hips, side * 0.145);
+    part("thigh", 0, shorts ? -0.15 : -0.21, 0, fit.thigh[0], shorts ? 0.32 : 0.46, fit.thigh[1], trousers, hip, "limb");
+    if (shorts) part("bare knee", 0, -0.35, 0, fit.knee[0] * 0.92, 0.16, fit.knee[2] * 0.95, skin, hip, "limb");
+    const knee = self.joint("knee", hip, 0, -0.42);
+    part("knee joint", 0, 0, 0, ...fit.knee, shorts ? skin : trousers, knee, "soft", refined);
+    part("shin", 0, -0.185, 0, fit.shin[0], 0.4, fit.shin[1], shorts ? skin : trousers, knee, "limb");
+    // Puttees (refined armies) are wound from the trouser cloth's own dye.
+    part(
+      "puttee",
+      0,
+      refined ? -0.245 : -0.23,
+      0,
+      ...fit.puttee,
+      refined ? putteeTint(p.faction as KitFaction, trousers) : "#77715a",
+      knee,
+      "limb",
+    );
+    const ankle = self.joint("ankle", knee, 0, -0.4);
+    part("boot", 0, refined ? -0.02 : -0.04, refined ? -0.05 : -0.065, ...fit.boot, leather, ankle);
+    if (mud) {
+      // Shin: boot top to knee. Thigh: its lower half (kneeling, wading).
+      for (const [parent, bottom, height, w, d, thigh] of [
+        [knee, -0.4, 0.4, 0.21, 0.235, false],
+        [hip, -0.42, 0.24, 0.245, 0.27, true],
+      ] as const) {
+        const patch = self.organic("mud", 0, bottom + height / 2, 0, w, height, d, mud.color, parent, "limb");
+        patch.tags.add("far-omit", "wound-patch");
+        const scale = patch.getLocalScale().clone();
+        patch.setLocalScale(0, 0, 0);
+        mudPatches.push({ part: patch, scale, bottom, height, thigh });
+      }
+    }
+    return { hip, knee, ankle };
+  });
+  const arms = [-1, 1].map((side) => {
+    const support = side < 0;
+    const shoulder = self.joint("shoulder", upper, support ? -0.27 : 0.29, 0.41, support ? -0.12 : 0);
+    part("shoulder cap", 0, refined ? 0.01 : 0, 0, ...fit.shoulder, shirt, shoulder);
+    part("upper arm", 0, -armLengths.upper / 2, 0, fit.upperArm[0], armLengths.upper + 0.045, fit.upperArm[1], shirt, shoulder, "limb");
+    part("team armband", 0, -0.12, 0, ...fit.armband, self.shownTeam(p) === "blue" ? "#428fae" : "#b45e4c", shoulder, "disc");
+    const elbow = self.joint("elbow", shoulder, 0, -armLengths.upper);
+    if (anzac)
+      part("rolled sleeve", 0, -armLengths.upper + 0.035, 0, fit.upperArm[0] * 1.1, 0.075, fit.upperArm[1] * 1.1, shirt, shoulder, "pouch");
+    part("elbow joint", 0, 0, 0, ...fit.elbow, anzac ? skin : shirt, elbow, "soft", refined);
+    part(
+      "forearm",
+      0,
+      -armLengths.forearm / 2,
+      0,
+      fit.forearm[0] * (anzac ? 0.88 : 1),
+      armLengths.forearm + 0.04,
+      fit.forearm[1] * (anzac ? 0.88 : 1),
+      anzac ? skin : shirt,
+      elbow,
+      "limb",
+    );
+    if (p.unarmed) part("relaxed hand", 0, -armLengths.forearm - 0.035, 0, 0.095, 0.14, 0.065, skin, elbow, "limb");
+    else if (!support && !refined) part("hand", 0, -armLengths.forearm, 0, 0.115, 0.15, 0.145, skin, elbow);
+    if (!p.unarmed && !support && refined) self.gripHand("hand", elbow, "right").setLocalPosition(0, -armLengths.forearm, 0);
+    if (refined && !anzac)
+      part("sleeve cuff", 0, -armLengths.forearm + 0.03, 0, fit.forearm[0] * 1.08, 0.065, fit.forearm[1] * 1.08, shirt, elbow, "pouch");
+    return { shoulder, elbow };
+  });
+  const heldGrenade = self.joint("held grenade", arms[1].elbow, 0, -armLengths.forearm - 0.055, -0.025);
+  part("held grenade body", 0, 0, 0, 0.07, 0.11, 0.07, "#3e4236", heldGrenade, "limb");
+  heldGrenade.setLocalScale(0, 0, 0);
+  // The weapon is its own piece (buildWeapon) in the soldier-weapons batch:
+  // a weapon change swaps only it (swapWeapon), not the whole soldier.
+  const previousGroup = self.batchGroup;
+  if (self.weaponBatches?.length && previousGroup !== -1) self.batchGroup = self.weaponBatchFor(p.id);
+  const { rifle, design, supportHand, bolt, magazine, reloadMagazine } = self.buildWeapon(p, upper, arms, part, refined, skin);
+  self.batchGroup = previousGroup;
+  if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
+  if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined);
+  // The gas mask, each army's own (src/gas-mask-look.ts): a joint of its
+  // own, scaled away while it is not worn, so masking never rebuilds the
+  // soldier's batched kit.
+  const gasMask = self.joint("gas mask", upper),
+    maskKind = maskKindFor(p.faction, p.team);
+  headParents.add(gasMask);
+  if (maskKind === "sbr") {
+    // Small box respirator: khaki rubberised facepiece, glass eyepieces, the
+    // corrugated hose down to the box's haversack worn high on the chest.
+    part("mask facepiece", 0, 0.635, -0.07, 0.25, 0.275, 0.2, "#6a6648", gasMask, "head");
+    for (const side of [-1, 1])
+      part("mask eyepiece", side * 0.057, 0.69, -0.168, 0.074, 0.026, 0.074, "#a9b7ae", gasMask, "disc").setLocalEulerAngles(90, 0, 0);
+    part("mask hose", -0.035, 0.45, -0.215, 0.042, 0.25, 0.042, "#34352b", gasMask, "limb").setLocalEulerAngles(-8, 0, -16);
+    part("respirator haversack", 0, 0.3, -0.215, 0.27, 0.16, 0.09, "#7d7656", gasMask, "pouch");
+  } else if (maskKind === "gummimaske") {
+    // Gummimaske / Ledermaske: dark oiled leather, small round eyepieces,
+    // the filter drum screwed straight onto the snout.
+    part("mask facepiece", 0, 0.635, -0.075, 0.245, 0.27, 0.2, "#3d3226", gasMask, "head");
+    for (const side of [-1, 1])
+      part("mask eyepiece", side * 0.054, 0.69, -0.168, 0.064, 0.03, 0.064, "#b4b298", gasMask, "disc").setLocalEulerAngles(90, 0, 0);
+    part("mask filter drum", 0, 0.56, -0.225, 0.1, 0.085, 0.1, "#5f6350", gasMask, "limb").setLocalEulerAngles(68, 0, 0);
+  } else {
+    // French M2: a soaked gauze pad under a waterproof cover, no canister,
+    // yellowish celluloid eyepieces sewn into the cloth.
+    part("mask facepiece", 0, 0.63, -0.075, 0.26, 0.285, 0.2, "#6f7464", gasMask, "head");
+    part("mask pad", 0, 0.575, -0.165, 0.18, 0.12, 0.08, "#646a5a", gasMask, "soft");
+    for (const side of [-1, 1])
+      part("mask eyepiece", side * 0.058, 0.69, -0.168, 0.078, 0.024, 0.072, "#cdbd84", gasMask, "disc").setLocalEulerAngles(90, 0, 0);
+  }
+  gasMask.setLocalScale(0, 0, 0);
+  // Wounds darken the cloth: a patch per mark, moved onto the wound and shown
+  // only once there is one. Each stays its own bone in the actor batch.
+  // The tunic's own colour, soaked dark: no red.
+  const darkCloth =
+    "#" +
+    [1, 3, 5]
+      .map((i) =>
+        Math.round(parseInt(shirt.slice(i, i + 2), 16) * 0.5)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("");
+  const woundPatches = Array.from({ length: 3 }, () => {
+    const part = self.organic("wound patch", 0, 0.3, -0.2, 0.13, 0.14, 0.035, darkCloth, upper, "soft");
+    part.tags.add("far-omit", "wound-patch");
+    const scale = part.getLocalScale().clone();
+    part.setLocalScale(0, 0, 0);
+    return { part, scale };
+  });
+  self.people.push(root);
+  self.soldiers.push({
+    woundPatches,
+    mudPatches,
+    gasMask,
+    maskShown: 0,
+    body,
+    design,
+    hips,
+    upper,
+    legs,
+    arms,
+    rifle,
+    supportHand,
+    bolt,
+    magazine,
+    reloadMagazine,
+    magazineScale: magazine.getLocalScale().clone(),
+    reloadMagazineScale: reloadMagazine.getLocalScale().clone(),
+    style: soldierStyle(p.id),
+    look: refined ? look : undefined,
+    heldGrenade,
+    forward: 0,
+    sideways: 0,
+    deathAt: null,
+    remnantCreated: false,
+    x: p.x,
+    z: p.z,
+    phase: p.id * 1.7,
+    motion: 0,
+    sprint: 0,
+    crouch: 0,
+    alive: p.hp > 0,
+  });
+  // The human's own soldier keeps its separate parts: they are the pattern
+  // the first-person rifle is cloned from.
+  if (p.id !== self.localPlayerId) {
+    const legJoints = legs.flatMap((leg) => [leg.hip, leg.knee, leg.ankle]),
+      armJoints = arms.flatMap((arm) => [arm.shoulder, arm.elbow]);
+    self.mergeRigidParts(
+      root,
+      new Set<pc.GraphNode>([
+        body,
+        hips,
+        upper,
+        rifle,
+        supportHand,
+        bolt,
+        magazine,
+        reloadMagazine,
+        heldGrenade,
+        ...legJoints,
+        ...armJoints,
+        ...woundPatches.map((w) => w.part),
+        ...mudPatches.map((m) => m.part),
+      ]),
+    );
+  }
+}
+
+// A new weapon in the same soldier's hands: the old weapon's parts go, the
+// new ones are built in place, and only that weapon group is regenerated.
+export function swapWeapon(self: Renderer, p: Soldier) {
+  const rig = self.soldiers[p.id];
+  if (!rig) return;
+  const refined = isKitFaction(p.faction),
+    look = soldierLookFor(p.id);
+  const skin = refined ? looksFor(p.faction as KitFaction)[look].skin : "#bba185";
+  const part = (
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: string,
+    parent: pc.Entity,
+    shape: CharacterShape = "soft",
+    coarse = false,
+  ) => self.organic(name, x, y, z, w, h, d, c, parent, shape, refined ? modelSurfaceFor(name) : undefined, coarse);
+  // The new weapon starts from the shoulder, as one built with it would.
+  rig.carry = undefined;
+  const shown = rifleShown(rig),
+    rifleScale = rig.rifle.getLocalScale().clone();
+  const position = rig.rifle.getLocalPosition().clone(),
+    rotation = rig.rifle.getLocalRotation().clone();
+  const reloadScale = rig.reloadMagazine.getLocalScale().clone(),
+    magazineScale = rig.magazine.getLocalScale().clone();
+  const magazineHidden = magazineScale.x === 0;
+  rig.rifle.destroy();
+  rig.reloadMagazine.destroy();
+  const previousGroup = self.batchGroup;
+  self.batchGroup = self.weaponBatchFor(p.id);
+  let built: ReturnType<Renderer["buildWeapon"]>;
+  try {
+    built = self.buildWeapon(p, rig.upper, rig.arms, part, refined, skin);
+  } finally {
+    self.batchGroup = previousGroup;
+  }
+  Object.assign(rig, {
+    rifle: built.rifle,
+    design: built.design,
+    supportHand: built.supportHand,
+    bolt: built.bolt,
+    magazine: built.magazine,
+    reloadMagazine: built.reloadMagazine,
+    magazineScale: built.magazine.getLocalScale().clone(),
+    reloadMagazineScale: built.reloadMagazine.getLocalScale().clone(),
+  });
+  // Carry over the pose the animation last gave the old weapon.
+  built.rifle.setLocalPosition(position);
+  built.rifle.setLocalRotation(rotation);
+  if (!shown) built.rifle.setLocalScale(rifleScale);
+  if (magazineHidden) built.magazine.setLocalScale(0, 0, 0);
+  if (reloadScale.x === 0) built.reloadMagazine.setLocalScale(0, 0, 0);
+  if (self.app.graphicsDevice)
+    self.mergeRigidParts(
+      built.rifle,
+      new Set<pc.GraphNode>([built.rifle, built.supportHand, built.bolt, built.magazine, built.reloadMagazine]),
+    );
+  self.app.batcher!.generate([self.weaponBatchFor(p.id)]);
+  self.boundSoldiers();
+}
+
+// The carried weapon: its parts, bolt, magazines and the support hand that
+// grips it. Nothing else of the soldier depends on which weapon he holds.
+export function buildWeapon(
+  self: Renderer,
+  p: Soldier,
+  upper: pc.Entity,
+  arms: { shoulder: pc.Entity; elbow: pc.Entity }[],
+  part: (
+    name: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: string,
+    parent: pc.Entity,
+    shape?: CharacterShape,
+    coarse?: boolean,
+  ) => pc.Entity,
+  refined: boolean,
+  skin: string,
+) {
+  const rifle = self.joint("weapon", upper, weaponMount.x, weaponMount.y, weaponMount.z);
+  const design = weaponDesign(p);
+  const service = p.weapon === "serviceRifle",
+    gunner = p.weapon === "machineGun";
+  if (design) {
+    for (const spec of design.parts) {
+      const piece = self.riflePart(spec.name, ...spec.at, ...spec.size, spec.tint, rifle, spec.shape);
+      if (spec.rotation) piece.setLocalEulerAngles(...spec.rotation);
+    }
+  } else if (p.weapon === "flamethrower") {
+    // The Wex lance: a steel tube with the fuel valve at the back, a wooden
+    // grip under it and another forward, the igniter box under the nozzle
+    // and the armoured hose running back from the valve to the tanks.
+    const lance = (
+      name: string,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+      tint: string,
+      shape: RifleShape,
+      rotation?: [number, number, number],
+    ) => {
+      const e = self.riflePart(name, x, y, z, w, h, d, tint, rifle, shape);
+      if (rotation) e.setLocalEulerAngles(...rotation);
+      return e;
+    };
+    lance("flame lance", 0, 0.025, -0.24, 0.034, 0.62, 0.034, "steel", "barrel", [90, 0, 0]);
+    lance("flame lance sleeve", 0, 0.025, -0.04, 0.046, 0.2, 0.046, "steel", "shroud", [90, 0, 0]);
+    lance("flame nozzle", 0, 0.025, -0.565, 0.052, 0.07, 0.052, "edge", "barrel", [90, 0, 0]);
+    lance("flame nozzle collar", 0, 0.025, -0.52, 0.06, 0.02, 0.06, "steel", "shroud", [90, 0, 0]);
+    lance("flame igniter box", 0, -0.022, -0.5, 0.036, 0.04, 0.075, "dark", "slot");
+    lance("flame igniter wire", 0.014, -0.008, -0.32, 0.006, 0.34, 0.006, "brass", "pin", [90, 0, 0]);
+    lance("flame valve body", 0, 0.03, 0.09, 0.055, 0.065, 0.1, "steel", "slot");
+    lance("flame valve wheel", 0.04, 0.05, 0.09, 0.06, 0.01, 0.06, "edge", "sling", [0, 90, 0]);
+    lance("flame valve stem", 0.025, 0.05, 0.09, 0.012, 0.03, 0.012, "steel", "pin", [0, 0, 90]);
+    lance("flame grip", 0, -0.08, 0.05, 0.042, 0.18, 0.062, "walnut", "handguard", [-8, 0, 0]);
+    lance("flame trigger lever", 0, -0.03, -0.005, 0.01, 0.07, 0.016, "steel", "slot", [-30, 0, 0]);
+    lance("flame fore grip", 0, -0.035, -0.22, 0.04, 0.1, 0.05, "walnut", "handguard");
+    lance("flame hose", 0, -0.055, 0.24, 0.034, 0.3, 0.034, "dark", "shroud", [60, 0, 0]);
+    for (let i = 0; i < 5; i++)
+      lance("flame hose ring", 0, -0.012 - i * 0.022, 0.15 + i * 0.04, 0.04, 0.008, 0.04, "steel", "shroud", [60, 0, 0]);
+    for (const side of [-1, 1]) part("fuel cylinder", side * 0.12, 0.25, 0.29, 0.18, 0.52, 0.18, "#535d42", upper, "limb");
+    part("fuel hose", 0.21, 0.05, 0.14, 0.035, 0.3, 0.035, "#3b3930", upper, "limb");
+  } else if (p.weapon === "pistol") {
+    part("pistol grip", 0, -0.08, 0.07, 0.075, 0.19, 0.09, "#544333", rifle);
+    part("pistol receiver", 0, 0.025, -0.06, 0.075, 0.07, 0.26, "#434b49", rifle);
+    part("pistol barrel", 0, 0.025, -0.25, 0.04, 0.28, 0.04, "#555f5b", rifle, "limb").setLocalEulerAngles(90, 0, 0);
+    if (p.faction === "british")
+      part("revolver cylinder", 0, 0.02, 0.005, 0.09, 0.09, 0.13, "#515b55", rifle, "limb").setLocalEulerAngles(90, 0, 0);
+    part("pistol front sight", 0, 0.1, -0.35, 0.012, 0.035, 0.02, "#9da59a", rifle);
+  } else if (service) {
+    for (const spec of detailedRifleParts) {
+      const piece = self.riflePart(spec.name, ...spec.at, ...spec.size, spec.tint, rifle, spec.shape);
+      if (spec.rotation) piece.setLocalEulerAngles(...spec.rotation);
+    }
+    self.cube("ejection port", 0.01, 0.063, 0.04, 0.04, 0.005, 0.12, "#151b1c", false, rifle);
+    const trigger = self.cube("curved trigger", 0, -0.085, 0.165, 0.008, 0.043, 0.012, "#626961", false, rifle);
+    trigger.setLocalEulerAngles(-18, 0, 0);
+  } else if (gunner) {
+    const stock = part("wooden stock", 0, -0.045, 0.04, 0.105, 0.94, 0.14, "#715037", rifle, "stock");
+    stock.setLocalEulerAngles(90, 0, 0);
+    const receiver = part("receiver", 0, 0.025, 0.04, 0.075, 0.34, 0.075, "#353c3a", rifle, "disc");
+    receiver.setLocalEulerAngles(90, 0, 0);
+    const barrel = part(
+      "barrel",
+      0,
+      0.025,
+      gunner ? -0.55 : -0.53,
+      gunner ? 0.09 : 0.04,
+      gunner ? 0.44 : 0.34,
+      gunner ? 0.09 : 0.04,
+      "#303735",
+      rifle,
+      "disc",
+    );
+    barrel.setLocalEulerAngles(90, 0, 0);
+    for (const z of [-0.35, -0.13]) {
+      const band = part("barrel band", 0, -0.018, z, 0.105, 0.035, 0.13, "#414741", rifle, "disc");
+      band.setLocalEulerAngles(90, 0, 0);
+    }
+    const trigger = part("trigger guard", 0, -0.105, 0.18, 0.055, 0.09, 0.14, "#393d34", rifle, "disc");
+    trigger.setLocalEulerAngles(90, 0, 0);
+    if (gunner) for (const side of [-1, 1]) self.cube("folded bipod", side * 0.07, -0.05, -0.4, 0.025, 0.035, 0.4, "#424b48", false, rifle);
+  } else {
+    self.cube("rifle", 0, 0, 0, 0.14, 0.16, 0.76, "#232d2e", false, rifle);
+    self.cube("barrel", 0, 0.025, -0.45, 0.07, 0.08, 0.25, "#232d2e", false, rifle);
+  }
+  if (design) self.riflePart("front sight base", 0, 0.055, design.front, 0.03, 0.06, 0.045, "steel", rifle, "buttplate");
+  // A real open notch and front post share a horizontal sight line.
+  self.cube(
+    "front sight",
+    0,
+    sightHeight - 0.02,
+    design?.front ?? (service ? -0.65 : gunner ? -0.72 : p.weapon === "pistol" ? -0.35 : -0.54),
+    0.008,
+    0.04,
+    0.018,
+    "#202724",
+    false,
+    rifle,
+  );
+  // A pistol's notch is cut in a slim frame: narrower ears and bridge.
+  const notch = p.weapon === "pistol" ? 0.55 : 1;
+  for (const side of [-1, 1]) {
+    const ear = self.cube(
+      "rear sight ear",
+      side * 0.018 * notch,
+      sightHeight - 0.0125,
+      design?.rear ?? (service ? -0.13 : 0.08),
+      0.008,
+      0.025,
+      0.025,
+      "#202724",
+      false,
+      rifle,
+    );
+    if (service && ear.render) ear.removeComponent("render");
+  }
+  const bridge = self.cube(
+    "rear sight bridge",
+    0,
+    sightHeight - 0.0315,
+    design?.rear ?? (service ? -0.13 : 0.08),
+    0.044 * notch,
+    0.014,
+    0.025,
+    "#202724",
+    false,
+    rifle,
+  );
+  if (service && bridge.render) bridge.removeComponent("render");
+  if (design && service) {
+    self.riflePart("V-notch rear sight", 0, 0.1005, design.rear, 0.075, 0.035, 0.04, "steel", rifle, "notch");
+    self.riflePart("rear sight base", 0, 0.064, design.rear, 0.055, 0.045, 0.085, "steel", rifle, "buttplate");
+  }
+  if (service) {
+    // Mounted at this rifle's own muzzle, wherever that is.
+    const mount = bayonetMount(design?.muzzle ?? -0.7);
+    self.riflePart("bayonet blade", ...mount.blade.at, ...mount.blade.size, "edge", rifle, "blade").setLocalEulerAngles(90, 0, 0);
+    self.riflePart("bayonet guard", ...mount.guard.at, ...mount.guard.size, "steel", rifle, "slot");
+  }
+  if (!design && service && p.faction === "british") part("SMLE box magazine", 0, -0.11, 0.03, 0.09, 0.12, 0.16, "#414945", rifle);
+  if (!design && service && p.faction === "french") part("Berthier extended magazine", 0, -0.12, 0.04, 0.075, 0.15, 0.13, "#424a46", rifle);
+  if (scoped(p)) {
+    for (const z of [-0.14, 0.09]) {
+      self.riflePart("scope mounting foot", -0.035, 0.103, z, 0.035, 0.075, 0.04, "steel", rifle, "buttplate");
+      self.riflePart("scope mounting ring", -0.035, 0.16, z, 0.085, 0.035, 0.085, "steel", rifle, "band").setLocalEulerAngles(90, 0, 0);
+    }
+    part("four power scope tube", -0.035, 0.18, -0.03, 0.065, 0.4, 0.065, "#343e3d", rifle, "limb").setLocalEulerAngles(90, 0, 0);
+    part("scope lens", -0.035, 0.18, 0.18, 0.06, 0.02, 0.06, "#45646a", rifle, "disc").setLocalEulerAngles(90, 0, 0);
+  }
+  const bolt = self.joint("bolt", rifle, ...(design?.actionOrigin ?? ([0.05, 0.045, 0.13] as [number, number, number])));
+  if (design) {
+    for (const spec of design.actionParts) {
+      const piece = self.riflePart(spec.name, ...spec.at, ...spec.size, spec.tint, bolt, spec.shape);
+      if (spec.rotation) piece.setLocalEulerAngles(...spec.rotation);
+    }
+  } else if (service) {
+    for (const spec of detailedBoltParts) {
+      const piece = self.riflePart(spec.name, ...spec.at, ...spec.size, spec.tint, bolt, spec.shape);
+      if (spec.rotation) piece.setLocalEulerAngles(...spec.rotation);
+    }
+    self.cube("safety lever", -0.05, 0.048, 0.06, 0.045, 0.012, 0.012, "#70776d", false, bolt);
+    self.cube("bayonet lug", 0, -0.012, -0.65, 0.028, 0.08, 0.04, "#353c3a", false, rifle);
+  }
+  if (design?.family === "webley")
+    for (const name of ["front sight", "front sight base"]) {
+      const sight = rifle.findByName(name) as pc.Entity;
+      const position = sight.getLocalPosition().clone();
+      sight.reparent(bolt);
+      sight.setLocalPosition(position.x - design.actionOrigin[0], position.y - design.actionOrigin[1], position.z - design.actionOrigin[2]);
+    }
+  const magazine = design
+    ? self.riflePart("weapon magazine", ...design.magazine.at, ...design.magazine.size, design.magazine.tint, rifle, design.magazine.shape)
+    : gunner
+      ? part("weapon magazine", 0, 0.13, 0, 0.32, 0.065, 0.32, "#454d3d", rifle, "disc")
+      : self.cube(
+          "weapon magazine",
+          0,
+          service ? -0.085 : -0.16,
+          0.14,
+          service ? 0.065 : 0.1,
+          service ? 0.025 : 0.23,
+          0.16,
+          "#343d37",
+          false,
+          rifle,
+        );
+  if (design?.magazine.rotation) magazine.setLocalEulerAngles(...design.magazine.rotation);
+  if (!design && gunner && p.faction !== "british" && p.faction !== undefined) {
+    magazine.setLocalScale(p.faction === "french" ? 0.16 : 0.45, 1.7, 0.7);
+    magazine.setLocalPosition(0, -0.14, 0.05);
+    if (p.faction === "german")
+      part("MG water jacket", 0, 0.02, -0.47, 0.13, 0.48, 0.13, "#3d4a44", rifle, "limb").setLocalEulerAngles(90, 0, 0);
+  }
+  const reloadMagazine =
+    design && !["clip", "tube", "revolver"].includes(design.reload)
+      ? self.riflePart(
+          "carried magazine",
+          0,
+          -armLengths.forearm - 0.025,
+          0,
+          ...design.magazine.size,
+          design.magazine.tint,
+          arms[1].elbow,
+          design.magazine.shape,
+        )
+      : service
+        ? self.joint("stripper clip", arms[1].elbow, 0, -armLengths.forearm - 0.025, 0)
+        : part(
+            "carried magazine",
+            0,
+            -armLengths.forearm - 0.025,
+            0,
+            gunner ? 0.32 : 0.1,
+            gunner ? 0.065 : 0.23,
+            gunner ? 0.32 : 0.16,
+            "#4e5442",
+            arms[1].elbow,
+            gunner ? "disc" : "soft",
+          );
+  if (service && design?.reload !== "tube") {
+    self.cube("clip bridge", 0, 0, 0, 0.085, 0.015, 0.025, "#6f7568", false, reloadMagazine);
+    for (let i = 0; i < 5; i++) part("brass cartridge", (i - 2) * 0.016, 0.035, 0, 0.013, 0.07, 0.013, "#b29b58", reloadMagazine, "limb");
+  }
+  if (design?.reload === "tube" || design?.reload === "revolver") {
+    for (const render of reloadMagazine.findComponents("render") as pc.RenderComponent[]) render.entity.removeComponent("render");
+    for (let i = 0; i < 3; i++)
+      self.riflePart("loose cartridge", (i - 1) * 0.017, 0.015, 0, 0.013, 0.065, 0.013, "edge", reloadMagazine, "pin");
+  }
+  if (design?.family === "webley") {
+    magazine.reparent(bolt);
+    magazine.setLocalPosition(...(design.magazine.at.map((v, i) => v - design.actionOrigin[i]) as [number, number, number]));
+    for (let i = 0; i < 6; i++)
+      self.riflePart(
+        "cylinder flute",
+        Math.sin((i * Math.PI) / 3) * 0.46,
+        0,
+        Math.cos((i * Math.PI) / 3) * 0.46,
+        0.12,
+        0.8,
+        0.12,
+        "dark",
+        magazine,
+        "pin",
+      );
+  }
+  if (design?.family === "lewis")
+    for (let i = 0; i < 20; i++) {
+      const rib = self.cube(
+        "pan radial rib",
+        Math.cos((i * Math.PI) / 10) * 0.1,
+        0.175,
+        -0.055 + Math.sin((i * Math.PI) / 10) * 0.1,
+        0.12,
+        0.005,
+        0.006,
+        "#686f65",
+        false,
+        magazine,
+      );
+      rib.setLocalPosition(Math.cos((i * Math.PI) / 10) * 0.28, 0.52, Math.sin((i * Math.PI) / 10) * 0.28);
+      rib.setLocalEulerAngles(0, -i * 18, 0);
+      rib.setLocalScale(0.3, 0.06, 0.02);
+    }
+  if (design?.family === "mg08")
+    for (let i = 0; i < 8; i++)
+      self.riflePart("belt cartridge", (i - 3.5) * 0.1, 0, 0, 0.025, 0.7, 0.025, "edge", magazine, "pin").setLocalEulerAngles(90, 0, 0);
+  const carryHand = arms[1].elbow.findByName("hand") as pc.Entity;
+  if (carryHand?.tags.has("hand-side:right")) {
+    reloadMagazine.reparent(carryHand);
+    reloadMagazine.setLocalPosition(0, 0.012, -0.01);
+  }
+  const supportHand = self.joint(
+    "left hand grip",
+    rifle,
+    design?.grip[0] ?? -0.035,
+    design?.grip[1] ?? (service ? -0.06 : -0.1),
+    design?.grip[2] ?? (service ? -0.16 : -0.1),
+  );
+  if (refined) self.gripHand("left hand", supportHand, "left");
+  else part("left hand", 0, 0, 0, 0.115, 0.15, 0.15, skin, supportHand);
+  if (p.unarmed)
+    // Keep the shared rig joints, but remove equipment meshes before batching.
+    for (const equipment of [rifle, reloadMagazine])
+      for (const component of equipment.findComponents("render")) component.entity.removeComponent("render");
+  return { rifle, design, supportHand, bolt, magazine, reloadMagazine };
+}
+
+// A warm-up soldier put back as it would be built: at the player's spawn,
+// unmasked, with none of the warm-up's animation state.
+export function reuseSoldier(self: Renderer, p: Soldier, root: pc.Entity, rig: SoldierRig) {
+  root.setPosition(p.x, p.y, p.z);
+  root.setEulerAngles(0, (-p.yaw * 180) / Math.PI, 0);
+  root.setLocalScale(1, 1, 1);
+  rig.gasMask?.setLocalScale(0, 0, 0);
+  rig.heldGrenade?.setLocalScale(0, 0, 0);
+  rig.magazine.setLocalScale(rig.magazineScale);
+  showRifle(rig, true);
+  for (const patch of rig.woundPatches ?? []) {
+    patch.part.reparent(rig.upper);
+    patch.part.setLocalScale(0, 0, 0);
+  }
+  for (const patch of rig.mudPatches ?? []) patch.part.setLocalScale(0, 0, 0);
+  self.people.push(root);
+  self.soldiers.push({
+    woundPatches: rig.woundPatches,
+    mudPatches: rig.mudPatches,
+    bounds: rig.bounds,
+    gasMask: rig.gasMask,
+    maskShown: 0,
+    body: rig.body,
+    design: rig.design,
+    hips: rig.hips,
+    upper: rig.upper,
+    legs: rig.legs,
+    arms: rig.arms,
+    rifle: rig.rifle,
+    supportHand: rig.supportHand,
+    bolt: rig.bolt,
+    magazine: rig.magazine,
+    reloadMagazine: rig.reloadMagazine,
+    magazineScale: rig.magazineScale,
+    reloadMagazineScale: rig.reloadMagazineScale,
+    style: soldierStyle(p.id),
+    look: rig.look,
+    heldGrenade: rig.heldGrenade,
+    forward: 0,
+    sideways: 0,
+    deathAt: null,
+    remnantCreated: false,
+    x: p.x,
+    z: p.z,
+    phase: p.id * 1.7,
+    motion: 0,
+    sprint: 0,
+    crouch: 0,
+    alive: p.hp > 0,
+  });
+}
+
+// Parts that never move against their joint are drawn as one mesh per
+// material. A rifle is some 25 pieces and a soldier 59; each separate piece is
+// a bone the batch must carry, a transform to refresh every frame and a box
+// to bound. Identical sets of parts share one mesh. `keep` lists the entities
+// the animation moves on their own.
+// `view`: the first-person weapon, which is in no batch; merging its rigid
+// pieces per material keeps the detailed view weapon to a few draw calls.
+export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.GraphNode>, view = false) {
+  if (!self.app.graphicsDevice) return;
+  const joints: pc.Entity[] = [];
+  root.forEach((node) => {
+    joints.push(node as pc.Entity);
+  });
+  for (const joint of joints) {
+    const groups = new Map<pc.Material, pc.Entity[]>();
+    for (const child of joint.children as pc.Entity[]) {
+      const render = child.render;
+      if (
+        !render ||
+        !child.enabled ||
+        child.children.length ||
+        keep.has(child) ||
+        child.name === "Luger toggle front link" ||
+        child.name === "head" ||
+        (!view && !self.isActorBatch(render.batchGroupId)) ||
+        render.meshInstances.length !== 1 ||
+        !render.meshInstances[0].mesh
+      )
+        continue;
+      const material = render.meshInstances[0].material;
+      if (!material) continue;
+      groups.set(material, [...(groups.get(material) ?? []), child]);
+    }
+    for (const [material, parts] of groups) {
+      if (parts.length < 2) continue;
+      const signature = parts
+        .map((part) => {
+          const at = part.getLocalPosition(),
+            turn = part.getLocalRotation(),
+            size = part.getLocalScale();
+          return [
+            part.render!.meshInstances[0].mesh!.id,
+            ...[at.x, at.y, at.z, turn.x, turn.y, turn.z, turn.w, size.x, size.y, size.z].map((v) => Math.round(v * 1e4)),
+          ].join(",");
+        })
+        .join("|");
+      const mesh = self.modelMesh(`rigid:${signature}`, () => {
+        const positions: number[] = [],
+          normals: number[] = [],
+          indices: number[] = [],
+          uvs: number[] = [];
+        const v = new pc.Vec3();
+        for (const part of parts) {
+          const source = part.render!.meshInstances[0].mesh!,
+            matrix = part.getLocalTransform(),
+            normalMatrix = matrix.clone().invert().transpose();
+          const points: number[] = [],
+            ns: number[] = [],
+            is: number[] = [],
+            sourceUV: number[] = [];
+          source.getPositions(points);
+          source.getNormals(ns);
+          source.getIndices(is);
+          source.getUvs(0, sourceUV);
+          const base = positions.length / 3;
+          for (let i = 0; i < points.length; i += 3) {
+            matrix.transformPoint(v.set(points[i], points[i + 1], points[i + 2]), v);
+            positions.push(v.x, v.y, v.z);
+            normalMatrix.transformVector(v.set(ns[i], ns[i + 1], ns[i + 2]), v).normalize();
+            normals.push(v.x, v.y, v.z);
+            uvs.push(sourceUV[(i / 3) * 2] ?? 0, sourceUV[(i / 3) * 2 + 1] ?? 0);
+          }
+          for (const index of is) indices.push(index + base);
+        }
+        return { positions, normals, indices, uvs };
+      });
+      const first = parts[0].render!,
+        merged = new pc.Entity(`${parts[0].name} and ${parts.length - 1} more`);
+      joint.addChild(merged);
+      merged.addComponent("render", {
+        meshInstances: [new pc.MeshInstance(mesh, material, merged)],
+        batchGroupId: first.batchGroupId,
+        castShadows: first.castShadows,
+        receiveShadows: first.receiveShadows,
+      });
+      // The view weapon's merged pieces still answer to their names.
+      if (view) merged.tags.add(...parts.map((part) => `part:${part.name}`));
+      for (const part of parts) part.destroy();
+    }
+  }
+}
+
+export function scheduleShadowCascades(self: Renderer) {
+  const light = self.sun?.light;
+  if (!light?.castShadows || light.numCascades < 2 || !self.camera) {
+    if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null;
+    self.cascadeViews.length = 0;
+    return;
+  }
+  const overrides = (light.shadowUpdateOverrides ??= []);
+  const at = self.camera.getPosition(),
+    forward = self.camera.forward;
+  for (let cascade = 0; cascade < light.numCascades; cascade++) {
+    const due = shadowCascadeDue(cascade, self.drawCount) || shadowCascadeStale(self.cascadeViews[cascade], at, forward);
+    overrides[cascade] = due ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
+    if (due) self.cascadeViews[cascade] = { x: at.x, y: at.y, z: at.z, fx: forward.x, fy: forward.y, fz: forward.z };
+  }
+}
+
+// Soldiers are drawn as dynamic batches. Every frame the engine merges the
+// world bounds of each batched part into the batch's box, which means
+// transforming some 3,000 boxes to learn that soldiers are spread over the
+// field. Each soldier's parts share one box instead, moved with the soldier.
+export function boundSoldiers(self: Renderer) {
+  self.people.forEach((root, i) => {
+    const rig = self.soldiers[i];
+    if (!rig) return;
+    rig.bounds ??= new pc.BoundingBox(root.getPosition().clone().add(pc.Vec3.UP), new pc.Vec3(1.7, 1.5, 1.7));
+    for (const render of root.findComponents("render") as pc.RenderComponent[]) {
+      if (!self.isActorBatch(render.batchGroupId)) continue;
+      for (const instance of render.meshInstances) {
+        // The engine keeps this flag private; with it off, `aabb` is used as given.
+        (instance as unknown as { _updateAabb: boolean })._updateAabb = false;
+        instance.aabb = rig.bounds;
+      }
+    }
+  });
+}
+
+export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
+  self.kitMeshes ??= new Map();
+  const key = `${p.team}-${p.faction}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
+  const textured = isKitFaction(p.faction);
+  const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
+  for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {
+    const meshKey = `${key}-${detail}`;
+    if (self.kitMeshes.has(meshKey)) continue;
+    const positions: number[] = [],
+      normals: number[] = [],
+      indices: number[] = [],
+      colors: number[] = [],
+      uvs: number[] = [];
+    const basis = upper.getWorldTransform().clone().invert();
+    const kept = parts.filter((e) => !(detail === "far" && e.tags.has("far-omit")));
+    const occluders = textured ? kitOccluders(kept.map((e) => new pc.Mat4().mul2(basis, e.getWorldTransform()))) : undefined;
+    for (const [index, e] of kept.entries()) {
+      const matrix = new pc.Mat4().mul2(basis, e.getWorldTransform()),
+        normalMatrix = matrix.clone().invert().transpose();
+      const tag = e.tags.list().find((t) => t.startsWith(`model-${detail}:`));
+      for (const instance of e.render!.meshInstances) {
+        const mesh = tag ? self.kitMeshes.get(tag.slice(`model-${detail}:`.length)) : instance.mesh;
+        if (!mesh) continue;
+        const points: number[] = [],
+          ns: number[] = [],
+          is: number[] = [],
+          sourceUV: number[] = [],
+          baked: number[] = [];
+        mesh.getPositions(points);
+        mesh.getNormals(ns);
+        mesh.getIndices(is);
+        mesh.getUvs(0, sourceUV);
+        mesh.getColors(baked);
+        // Alpha weights the rain's sheen (wetKit): steel helmets shine most.
+        const base = positions.length / 3,
+          tint = (instance.material as pc.StandardMaterial).diffuse,
+          wet = /helmet|crest|cape|groundsheet/i.test(e.name) ? 1 : /head|face|hand|ear|nose|neck/i.test(e.name) ? 0.3 : 0.62;
+        for (let i = 0; i < points.length; i += 3) {
+          const v = matrix.transformPoint(new pc.Vec3(points[i], points[i + 1], points[i + 2]));
+          positions.push(v.x, v.y, v.z);
+          const n = normalMatrix.transformVector(new pc.Vec3(ns[i], ns[i + 1], ns[i + 2])).normalize();
+          normals.push(n.x, n.y, n.z);
+          // Baked light: the shape's own creases times where other kit
+          // crowds it (under pouches, the collar, the helmet's brim).
+          const shade = (baked[(i / 3) * 4] ?? 1) * (occluders ? kitShade(occluders, index, v.x, v.y, v.z, n.x, n.y, n.z) : 1);
+          colors.push(tint.r ** 2.2 * shade, tint.g ** 2.2 * shade, tint.b ** 2.2 * shade, wet);
+          uvs.push(sourceUV[(i / 3) * 2] ?? modelUV(0.5, 0.5, "solid")[0], sourceUV[(i / 3) * 2 + 1] ?? modelUV(0.5, 0.5, "solid")[1]);
+        }
+        indices.push(...is.map((i) => i + base));
+      }
+    }
+    self.modelMesh(meshKey, () => ({ positions, normals, indices, uvs, colors }));
+  }
+  // Merged parts stay as named markers, but disabled ones skip the
+  // per-frame transform sync; the head is still read when a soldier falls.
+  for (const part of parts) {
+    part.removeComponent("render");
+    if (part.name !== "head" && !part.children.length) part.enabled = false;
+  }
+  let material = textured ? self.modelMaterial("#ffffff", true) : self.materials.get("soldier-kit");
+  if (!material) {
+    material = new pc.StandardMaterial();
+    material.diffuse = new pc.Color(1, 1, 1);
+    material.diffuseVertexColor = true;
+    material.gloss = 0.1;
+    material.update();
+    self.materials.set("soldier-kit", material);
+  }
+  if (self.raining) material = self.wetKit(material, textured);
+  upper.addComponent("render", {
+    meshInstances: [new pc.MeshInstance(self.kitMeshes.get(`${key}-near`)!, material, upper)],
+    batchGroupId: textured ? -1 : self.actorBatchFor(p.id),
+    castShadows: true,
+    receiveShadows: true,
+  });
+  upper.tags.add(`model-near:${key}-near`, `model-far:${key}-${textured ? "far" : "near"}`);
+}
+
+// Soaked kit for rain (polish E4): wool a shade darker, and a sheen that
+// the vertex alpha (mergeSoldierKit) puts mostly on helmets and capes.
+export function wetKit(self: Renderer, dry: pc.StandardMaterial, textured: boolean) {
+  const key = textured ? "soldier-kit-textured-wet" : "soldier-kit-wet";
+  let m = self.materials.get(key);
+  if (!m) {
+    m = dry.clone() as pc.StandardMaterial;
+    m.diffuse = new pc.Color(dry.diffuse.r * 0.82, dry.diffuse.g * 0.82, dry.diffuse.b * 0.84);
+    m.glossVertexColor = true;
+    m.glossVertexColorChannel = "a";
+    m.gloss = textured ? 0.92 : 0.45;
+    m.specular = color(textured ? "#5a5f58" : "#4d524c");
+    m.update();
+    self.materials.set(key, m);
+  }
+  return m;
+}

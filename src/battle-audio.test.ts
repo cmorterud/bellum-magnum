@@ -45,7 +45,9 @@ class Node {
   }
   startedAt: number[] = [];
   buffer: unknown = null;
-  start(at = 0) { this.startedAt.push(at); }
+  start(at = 0) {
+    this.startedAt.push(at);
+  }
   stop() {}
 }
 class Context {
@@ -81,8 +83,7 @@ class Context {
     this.oscillators++;
     return this.node();
   };
-  createMediaStreamDestination = () =>
-    Object.assign(this.node(), { stream: { gameAudio: true } });
+  createMediaStreamDestination = () => Object.assign(this.node(), { stream: { gameAudio: true } });
   decodeAudioData(_data: ArrayBuffer) {
     return Promise.resolve({ duration: 0.8 });
   }
@@ -118,43 +119,51 @@ it("sends Fort Vaux footsteps and shots to the room without echoing urgent cues"
   const start = c.nodes.length;
   a.fortRoom({ passage: 1, cistern: 0, yard: 0 });
   const send = c.nodes[start];
-  const [passage, cistern] = send.targets.map(room => room.targets[0].targets[0]);
-  expect(passage.gain.value).toBe(.20);
+  const [passage, cistern] = send.targets.map((room) => room.targets[0].targets[0]);
+  expect(passage.gain.value).toBe(0.2);
   expect(cistern.gain.value).toBe(0);
   const play = (kind: SoundCue["kind"]) => {
     const first = c.nodes.length;
     a.play({ ...cue, kind });
-    return c.nodes.slice(first).some(node => node.targets.includes(send));
+    return c.nodes.slice(first).some((node) => node.targets.includes(send));
   };
   expect(play("rifle")).toBe(true);
   expect(play("concrete")).toBe(true);
   expect(play("whistle")).toBe(false);
-  a.fortRoom({ passage: .5, cistern: .5, yard: 0 });
-  expect(passage.gain.value).toBe(.1);
-  expect(cistern.gain.value).toBe(.145);
+  a.fortRoom({ passage: 0.5, cistern: 0.5, yard: 0 });
+  expect(passage.gain.value).toBe(0.1);
+  expect(cistern.gain.value).toBe(0.145);
   a.fortRoom({ passage: 0, cistern: 0, yard: 1 });
   expect(play("rifle")).toBe(false);
-  const wind = c.nodes.find(node => node.gain.value === .045)!;
+  const wind = c.nodes.find((node) => node.gain.value === 0.045)!;
   expect(wind).toBeDefined();
   a.reset();
   expect(wind.gain.value).toBe(0);
   expect(passage.gain.value).toBe(0);
   expect(cistern.gain.value).toBe(0);
 });
-it("uses unpitched forest layers, keeps background below the combat voice budget and cleans them up on pause/reset",()=>{
- const {a,c}=setup();
- for(const kind of ["leaves","forestWind","forestCreak","branchSnap","distantBattle"] as const)a.play({...cue,kind,local:kind==="forestWind"});
- expect(c.oscillators).toBe(0);
- expect(a.stats.byKind.leaves).toBe(1);expect(a.stats.byKind.forestWind).toBe(1);
- expect(c.nodes.some(n=>n.frequency.value===850)).toBe(true);
- expect(c.nodes.some(n=>n.gain.ramps.some(r=>r.time===1.2&&r.value===.3))).toBe(true);
- a.pause();expect(c.state).toBe("suspended");expect(c.nodes.filter(n=>n.onended)).toHaveLength(0);
- a.resume();a.reset();
- for(let i=0;i<28;i++)a.play(cue);
- a.play({...cue,kind:"forestWind",local:true});
- expect(a.stats.byKind.forestWind??0).toBe(0);expect(a.stats.dropped).toBe(1);
- a.play({...cue,kind:"artillery"});expect(a.stats.byKind.artillery).toBe(1);
- a.reset();expect(c.nodes.filter(n=>n.onended)).toHaveLength(0);
+it("uses unpitched forest layers, keeps background below the combat voice budget and cleans them up on pause/reset", () => {
+  const { a, c } = setup();
+  for (const kind of ["leaves", "forestWind", "forestCreak", "branchSnap", "distantBattle"] as const)
+    a.play({ ...cue, kind, local: kind === "forestWind" });
+  expect(c.oscillators).toBe(0);
+  expect(a.stats.byKind.leaves).toBe(1);
+  expect(a.stats.byKind.forestWind).toBe(1);
+  expect(c.nodes.some((n) => n.frequency.value === 850)).toBe(true);
+  expect(c.nodes.some((n) => n.gain.ramps.some((r) => r.time === 1.2 && r.value === 0.3))).toBe(true);
+  a.pause();
+  expect(c.state).toBe("suspended");
+  expect(c.nodes.filter((n) => n.onended)).toHaveLength(0);
+  a.resume();
+  a.reset();
+  for (let i = 0; i < 28; i++) a.play(cue);
+  a.play({ ...cue, kind: "forestWind", local: true });
+  expect(a.stats.byKind.forestWind ?? 0).toBe(0);
+  expect(a.stats.dropped).toBe(1);
+  a.play({ ...cue, kind: "artillery" });
+  expect(a.stats.byKind.artillery).toBe(1);
+  a.reset();
+  expect(c.nodes.filter((n) => n.onended)).toHaveLength(0);
 });
 it("gives service rifles a deeper report and uses short unpitched bolt and clip mechanisms", () => {
   const { a, c } = setup();
@@ -178,7 +187,8 @@ it("keeps the ever-present mud footstep soft and dull next to harder surfaces", 
     const top = envelope.gain.ramps.reduce((m, r) => (r.value > m.value ? r : m));
     return { top, cutoff: Math.min(...c.nodes.filter((n) => n.frequency.value > 0).map((n) => n.frequency.value)) };
   };
-  const mud = peak("mud"), concrete = peak("concrete");
+  const mud = peak("mud"),
+    concrete = peak("concrete");
   expect(mud.top.value).toBeLessThanOrEqual(concrete.top.value * 0.5);
   expect(mud.top.time).toBeGreaterThan(concrete.top.time);
   expect(mud.cutoff).toBeLessThan(500);
@@ -276,10 +286,7 @@ it("uses unpitched explosion layers and guarantees a blast voice when rifle chat
 });
 
 it("drops an unavailable co-op call without disrupting effects or replaying it after loading", async () => {
-  let release: ((v: {
-    ok: boolean;
-    arrayBuffer: () => Promise<ArrayBuffer>;
-  }) => void)[] = [];
+  let release: ((v: { ok: boolean; arrayBuffer: () => Promise<ArrayBuffer> }) => void)[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(() => new Promise((resolve) => release.push(resolve))),
@@ -291,8 +298,7 @@ it("drops an unavailable co-op call without disrupting effects or replaying it a
   a.play(cue);
   expect(a.stats.byKind.rifle).toBe(1);
   a.pause();
-  for (const done of release)
-    done({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+  for (const done of release) done({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
   await pending;
   expect(a.stats.byKind.voice ?? 0).toBe(0);
   a.resume();
@@ -305,7 +311,8 @@ it("ships the wordless co-op calls as short, non-silent mono PCM clips", () => {
       const bytes = readFileSync(new URL(`../public/audio/voices/${line}-${seat}.wav`, import.meta.url));
       expect(bytes.toString("ascii", 0, 4)).toBe("RIFF");
       expect(bytes.toString("ascii", 8, 12)).toBe("WAVE");
-      const fmt = bytes.indexOf("fmt "), data = bytes.indexOf("data");
+      const fmt = bytes.indexOf("fmt "),
+        data = bytes.indexOf("data");
       expect(bytes.readUInt16LE(fmt + 8)).toBe(1);
       expect(bytes.readUInt16LE(fmt + 10)).toBe(1);
       expect(bytes.readUInt32LE(fmt + 12)).toBe(22050);
@@ -328,7 +335,10 @@ it("loads the co-op voice takes and lets the other player answer during playback
   const { a, c } = setup();
   await Promise.all([a.prepareCoopVoices(), a.prepareCoopVoices()]);
   expect(fetch.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual([
-    "hold-line-0.wav", "hold-line-1.wav", "on-me-0.wav", "on-me-1.wav",
+    "hold-line-0.wav",
+    "hold-line-1.wav",
+    "on-me-0.wav",
+    "on-me-1.wav",
   ]);
   const spoken = { ...cue, kind: "voice" as const, line: "hold-line" as const };
   a.play({ ...spoken, seed: 0, local: true });
@@ -337,9 +347,9 @@ it("loads the co-op voice takes and lets the other player answer during playback
   expect(a.stats.byKind.voice).toBe(2);
   expect(a.stats.spatial).toBe(1);
   expect(a.stats.occluded).toBe(1);
-  expect(c.nodes.filter(node => node.onended)).toHaveLength(2);
+  expect(c.nodes.filter((node) => node.onended)).toHaveLength(2);
   a.pause();
-  expect(c.nodes.filter(node => node.onended)).toHaveLength(0);
+  expect(c.nodes.filter((node) => node.onended)).toHaveLength(0);
 });
 it("gives mounted guns a deep report with belt clatter, and never drops the player's own burst", () => {
   const { a, c } = setup();
@@ -379,24 +389,24 @@ it("plays shots from the sound bank once it is built: one buffer, its place, its
   const first = c.nodes.length;
   a.play({ ...cue, kind: "serviceRifle", weaponId: "SMLE Mk III", distance: 171.5, at: { x: 0, y: 2, z: -171.5 } });
   const made = c.nodes.slice(first);
-  const source = made.find(n => n.buffer)!;
+  const source = made.find((n) => n.buffer)!;
   expect(source).toBeDefined();
   expect(c.oscillators).toBe(0);
   // Heard half a second after it was fired, from 170 m.
   expect(source.startedAt[0]).toBeCloseTo(0.5, 2);
-  const pan = made.find(n => n.positionZ.value === -171.5)!;
+  const pan = made.find((n) => n.positionZ.value === -171.5)!;
   expect(pan).toBeDefined();
   expect(made.length).toBeLessThanOrEqual(5);
   expect(a.stats.sampled).toBe(1);
   // The player's own rifle is heard at once, in the head, with no panner.
   const own = c.nodes.length;
   a.play({ ...cue, kind: "serviceRifle", weaponId: "SMLE Mk III", local: true, distance: 0 });
-  expect(c.nodes.slice(own).find(n => n.buffer)!.startedAt[0]).toBe(0);
-  expect(c.nodes.slice(own).some(n => n.positionX.value === 10)).toBe(false);
+  expect(c.nodes.slice(own).find((n) => n.buffer)!.startedAt[0]).toBe(0);
+  expect(c.nodes.slice(own).some((n) => n.positionX.value === 10)).toBe(false);
   // A cue already timed to arrive is not delayed again.
   const timed = c.nodes.length;
   a.play({ ...cue, kind: "fieldGun", distance: 200, arrived: true });
-  expect(c.nodes.slice(timed).find(n => n.buffer)!.startedAt[0]).toBe(0);
+  expect(c.nodes.slice(timed).find((n) => n.buffer)!.startedAt[0]).toBe(0);
 }, 60000);
 
 it("keeps a distant battle within its own budget by cutting the oldest roll short, never the near fire", async () => {
@@ -418,12 +428,12 @@ it("keeps one roaring voice per flamethrower while its jet burns and lets it die
   const { a, c } = await banked();
   const first = c.nodes.length;
   for (let i = 0; i < 5; i++) a.play({ ...cue, kind: "flame", actor: 3, seed: i });
-  const loops = c.nodes.slice(first).filter(n => n.buffer && (n as unknown as { loop?: boolean }).loop);
+  const loops = c.nodes.slice(first).filter((n) => n.buffer && (n as unknown as { loop?: boolean }).loop);
   expect(loops).toHaveLength(1);
   c.currentTime = 1;
   a.listener({ x: 0, y: 0, z: 0 }, 0, 0);
   a.play({ ...cue, kind: "flame", actor: 3, seed: 9 });
-  expect(c.nodes.slice(first).filter(n => n.buffer && (n as unknown as { loop?: boolean }).loop)).toHaveLength(2);
+  expect(c.nodes.slice(first).filter((n) => n.buffer && (n as unknown as { loop?: boolean }).loop)).toHaveLength(2);
 }, 60000);
 
 it("rings the ears after a close blast, in the head rather than the muffled world", () => {

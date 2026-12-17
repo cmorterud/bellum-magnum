@@ -3,7 +3,16 @@ import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats, type Wea
 export type WeaponKind = "rifle" | "serviceRifle" | "machineGun" | "pistol" | "flamethrower";
 export const weaponProfiles = {
   pistol: { magazine: 8, reserve: 40, shotTicks: 6, reloadTicks: 36, damage: 25, projectileSpeed: 288, muzzle: 0.7, label: "PISTOL" },
-  flamethrower: { magazine: 240, reserve: 0, shotTicks: 1, reloadTicks: 30, damage: 1, projectileSpeed: 30, muzzle: 1, label: "FLAMETHROWER" },
+  flamethrower: {
+    magazine: 240,
+    reserve: 0,
+    shotTicks: 1,
+    reloadTicks: 30,
+    damage: 1,
+    projectileSpeed: 30,
+    muzzle: 1,
+    label: "FLAMETHROWER",
+  },
   rifle: {
     magazine: 30,
     reserve: 120,
@@ -36,24 +45,29 @@ export const weaponProfiles = {
   },
 };
 
-const factionProfiles = new Map(weaponStats.map(stats => {
-  const kind: WeaponKind = stats.role === "pistol" ? "pistol" :
-    stats.role === "machineGun" || stats.role === "emplaced" ? "machineGun" : "serviceRifle";
-  return [stats.name, {
-    kind,
-    stats,
-    profile: {
-      ...weaponProfiles[kind],
-      magazine: stats.magazine,
-      reserve: stats.reserve,
-      shotTicks: shotInterval(stats),
-      reloadTicks: reloadDuration(stats),
-      damage: stats.damage.chest,
-      projectileSpeed: gameMuzzleVelocity(stats),
-      label: stats.name,
-    },
-  }] as const;
-}));
+const factionProfiles = new Map(
+  weaponStats.map((stats) => {
+    const kind: WeaponKind =
+      stats.role === "pistol" ? "pistol" : stats.role === "machineGun" || stats.role === "emplaced" ? "machineGun" : "serviceRifle";
+    return [
+      stats.name,
+      {
+        kind,
+        stats,
+        profile: {
+          ...weaponProfiles[kind],
+          magazine: stats.magazine,
+          reserve: stats.reserve,
+          shotTicks: shotInterval(stats),
+          reloadTicks: reloadDuration(stats),
+          damage: stats.damage.chest,
+          projectileSpeed: gameMuzzleVelocity(stats),
+          label: stats.name,
+        },
+      },
+    ] as const;
+  }),
+);
 
 type EquippedWeapon = { weapon: WeaponKind; weaponId?: string };
 function factionProfile({ weapon, weaponId }: EquippedWeapon) {
@@ -67,31 +81,19 @@ export function equippedStats(p: EquippedWeapon): WeaponStats | undefined {
   return factionProfile(p)?.stats;
 }
 
-export function rosterWeapon(
-  index: number,
-  teamSize: number,
-  human: boolean,
-  trenches = false,
-  lightMachineGuns = true,
-): WeaponKind {
+export function rosterWeapon(index: number, teamSize: number, human: boolean, trenches = false, lightMachineGuns = true): WeaponKind {
   if (human || !lightMachineGuns) return trenches ? "serviceRifle" : "rifle";
   const count = Math.floor(teamSize / 12);
-  for (let i = 0; i < count; i++)
-    if (index === Math.floor(((i + 0.5) * teamSize) / count))
-      return "machineGun";
+  for (let i = 0; i < count; i++) if (index === Math.floor(((i + 0.5) * teamSize) / count)) return "machineGun";
   return trenches ? "serviceRifle" : "rifle";
 }
 
 export const weaponMount = { x: 0.18, y: 0.36, z: -0.5 };
 export const armLengths = { upper: 0.34, forearm: 0.36 };
-export function boltMotion(
-  p: { weapon: WeaponKind; weaponId?: string; lastShotAt: number; reloadAt: number; hp: number },
-  tick: number,
-) {
+export function boltMotion(p: { weapon: WeaponKind; weaponId?: string; lastShotAt: number; reloadAt: number; hp: number }, tick: number) {
   if (p.weapon !== "serviceRifle" || p.reloadAt || p.hp <= 0) return null;
   // Keep the original pose curve, scaled to the current mechanical cycle.
-  const age =
-    ((tick - p.lastShotAt) / weaponProfile(p).shotTicks) * 36;
+  const age = ((tick - p.lastShotAt) / weaponProfile(p).shotTicks) * 36;
   if (age < 5 || age >= 33) return null;
   const ease = (a: number, b: number) => {
     const t = Math.max(0, Math.min(1, (age - a) / (b - a)));

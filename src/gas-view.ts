@@ -46,12 +46,16 @@ export class GasView {
     this.bursts = hooks.billboards("gas shell bursts", 96, agent.burst, gasLook.burstOpacity);
     this.earth = hooks.billboards("gas shell earth", 48, gasLook.earth, gasLook.earthOpacity);
   }
-  hide() { this.hooks.enable(false); }
+  hide() {
+    this.hooks.enable(false);
+  }
   draw(g: Game, alpha: number, eye: { x: number; y: number; z: number }, quality: Quality) {
     const gas = g.gas;
     this.hooks.enable(gas.clouds.length > 0);
     if (!gas.clouds.length) return;
-    const tick = g.tick - 1 + alpha, t = tick / 30, map = this.hooks.map;
+    const tick = g.tick - 1 + alpha,
+      t = tick / 30,
+      map = this.hooks.map;
     const fade = (x: number, y: number, z: number) => {
       const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
       return d < gasLook.hideWithin ? 0 : Math.min(1, (d - gasLook.hideWithin) / gasLook.fadeOver);
@@ -61,10 +65,15 @@ export class GasView {
     for (const cloud of gas.clouds)
       for (const patch of cloudPatches(cloud, tick, area, map)) {
         // One low cloud where each shell burst.
-        const { density, radius: r } = patch, at = patch, puffs = quality === "low" ? 4 : 8;
+        const { density, radius: r } = patch,
+          at = patch,
+          puffs = quality === "low" ? 4 : 8;
         for (let i = 0; i < puffs; i++) {
-          const seed = cloud.id * 97 + patch.index * 13 + i, a = i * 2.39996 + patch.index + t * 0.05 * (i % 2 ? 1 : -1), d = r * 0.85 * Math.sqrt((i + 0.5) / puffs);
-          const x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
+          const seed = cloud.id * 97 + patch.index * 13 + i,
+            a = i * 2.39996 + patch.index + t * 0.05 * (i % 2 ? 1 : -1),
+            d = r * 0.85 * Math.sqrt((i + 0.5) / puffs);
+          const x = at.x + Math.cos(a) * d,
+            z = at.z + Math.sin(a) * d;
           const size = (3.2 + hash(seed) * 2.4) * (0.6 + 0.4 * density) * (quality === "low" ? 1.4 : 1);
           const ground = groundHeight(x, z, map);
           // Pooled phosgene lies flat at its own level: low and thick in the trench
@@ -72,23 +81,40 @@ export class GasView {
           const top = patch.floor === undefined ? Infinity : patch.floor + gasPoolRules.depth;
           const over = Math.min(1, Math.max(0, (top - ground) / 0.7));
           if (over <= 0) continue;
-          const y = patch.floor === undefined ? ground + size * 0.3 + (i % 3) * 0.25 : Math.min(ground + size * 0.3, top - size * 0.2) + (i % 3) * 0.15;
-          clouds.add(x, y, z, size * 1.3, size * (patch.floor === undefined ? 0.75 : 0.55), (hash(seed + 1) - 0.5) * 40, density * over * fade(x, y, z));
+          const y =
+            patch.floor === undefined
+              ? ground + size * 0.3 + (i % 3) * 0.25
+              : Math.min(ground + size * 0.3, top - size * 0.2) + (i % 3) * 0.15;
+          clouds.add(
+            x,
+            y,
+            z,
+            size * 1.3,
+            size * (patch.floor === undefined ? 0.75 : 0.55),
+            (hash(seed + 1) - 0.5) * 40,
+            density * over * fade(x, y, z),
+          );
         }
       }
     this.hooks.end(this.clouds);
-    const bursts = this.hooks.begin(this.bursts), earth = this.hooks.begin(this.earth);
+    const bursts = this.hooks.begin(this.bursts),
+      earth = this.hooks.begin(this.earth);
     for (const cloud of gas.clouds)
       for (const [n, b] of (cloud.bursts ?? []).entries()) {
-        const age = (tick - b.tick) / 30, life = gasStrikeRules.burstTicks / 30;
+        const age = (tick - b.tick) / 30,
+          life = gasStrikeRules.burstTicks / 30;
         if (age < 0 || age >= life) continue;
         // Eases out: fast from the hole, then hanging and spreading.
-        const out = 1 - Math.exp(-age * 2.2), seed = cloud.id * 131 + n * 17;
-        const fadeIn = Math.min(1, age * 10), fadeOut = (1 - age / life) ** 1.4;
+        const out = 1 - Math.exp(-age * 2.2),
+          seed = cloud.id * 131 + n * 17;
+        const fadeIn = Math.min(1, age * 10),
+          fadeOut = (1 - age / life) ** 1.4;
         const jets = quality === "low" ? 5 : 8;
         for (let i = 0; i < jets; i++) {
-          const a = i * 2.39996 + hash(seed + i) * 0.8, spread = (0.3 + 2.6 * out) * (0.5 + 0.5 * hash(seed + i + 40));
-          const x = b.x + Math.cos(a) * spread, z = b.z + Math.sin(a) * spread;
+          const a = i * 2.39996 + hash(seed + i) * 0.8,
+            spread = (0.3 + 2.6 * out) * (0.5 + 0.5 * hash(seed + i + 40));
+          const x = b.x + Math.cos(a) * spread,
+            z = b.z + Math.sin(a) * spread;
           const rise = (0.5 + 2.6 * out) * (0.6 + 0.6 * hash(seed + i + 80));
           const size = (1.2 + 3.4 * out) * (0.8 + 0.4 * hash(seed + i + 120));
           const y = Math.max(b.y, groundHeight(x, z, map)) + rise;
@@ -97,8 +123,11 @@ export class GasView {
         if (age < gasLook.earthSeconds) {
           const e = age / gasLook.earthSeconds;
           for (let i = 0; i < 4; i++) {
-            const a = i * 1.7 + hash(seed + i + 200) * 1.2, d = 0.3 + 1.2 * e;
-            const x = b.x + Math.cos(a) * d, z = b.z + Math.sin(a) * d, y = b.y + 0.3 + 1.4 * Math.sin(Math.min(1, e * 1.4) * Math.PI * 0.6);
+            const a = i * 1.7 + hash(seed + i + 200) * 1.2,
+              d = 0.3 + 1.2 * e;
+            const x = b.x + Math.cos(a) * d,
+              z = b.z + Math.sin(a) * d,
+              y = b.y + 0.3 + 1.4 * Math.sin(Math.min(1, e * 1.4) * Math.PI * 0.6);
             earth.add(x, y, z, 0.6 + 1.2 * e, 0.6 + 1.2 * e, (hash(seed + i + 240) - 0.5) * 80, (1 - e) * fade(x, y, z));
           }
         }

@@ -1,7 +1,11 @@
 import { expect, it } from "vitest";
 import { boundaryWireGeometry } from "./boundary-wire";
 import { beyondPlayArea, groundHeight, inBoundaryWire, playArea } from "./map";
-import { Game, TestCollision, botCommand, idle, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle } from "./command";
 import { verdunMap } from "./verdun-map";
 
 const area = playArea(verdunMap);
@@ -14,8 +18,14 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
   expect((verdunMap.depth / 2) % 8).toBe(0);
   expect(verdunMap.boundary).toEqual({ warningTicks: 150, wireDepth: 3 });
   const t = verdunMap.terrain!;
-  const inside = [...Object.values(verdunMap.spawn), ...verdunMap.sectors, ...t.shelterBays!, ...t.ramps,
-    ...t.trenchLines!.flatMap((l) => l.sections), ...t.communicationRoutes!.flatMap((r) => r.points)];
+  const inside = [
+    ...Object.values(verdunMap.spawn),
+    ...verdunMap.sectors,
+    ...t.shelterBays!,
+    ...t.ramps,
+    ...t.trenchLines!.flatMap((l) => l.sections),
+    ...t.communicationRoutes!.flatMap((r) => r.points),
+  ];
   for (const point of inside) expect(beyondPlayArea(point.x, point.z, verdunMap)).toBeLessThan(-4);
   // Every tree, log and stump stands in the field, short of the wire.
   for (const b of [...verdunMap.boxes, ...verdunMap.vegetation!]) expect(beyondPlayArea(b.x, b.z, verdunMap)).toBeLessThan(-1);
@@ -24,7 +34,13 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
   expect(inBoundaryWire(-151.5, 0, verdunMap)).toBe(false);
   expect(inBoundaryWire(-158, 0, verdunMap)).toBe(false);
   // The dead zone beyond the wire is level, open ground.
-  for (const [x, z] of [[-160, 0], [160, 20], [0, -72], [-60, 72], [90, -76]])
+  for (const [x, z] of [
+    [-160, 0],
+    [160, 20],
+    [0, -72],
+    [-60, 72],
+    [90, -76],
+  ])
     expect(groundHeight(x, z, verdunMap)).toBeCloseTo(t.bankHeight, 1);
   const wire = boundaryWireGeometry(verdunMap);
   expect(wire.pickets.bases.length).toBeGreaterThan(500);
@@ -32,7 +48,7 @@ it("rings Verdun's 304 by 128 m field with a 16 m dead zone", () => {
 });
 
 it("shells a soldier who walks out past Verdun's wire and stays there", () => {
-  const g = new Game(new TestCollision(verdunMap), false, 3000, 12345, undefined, { map: verdunMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(verdunMap), false, 3000, 12345, undefined, { map: verdunMap, ambientArtillery: false });
   const p = g.players[0];
   Object.assign(p, { x: -153.5, z: 4, y: groundHeight(-153.5, 4, verdunMap), vx: 0, vz: 0 });
   const events: GameEvent[] = [];
@@ -47,8 +63,9 @@ it("shells a soldier who walks out past Verdun's wire and stays there", () => {
 });
 
 it("keeps every Verdun bot inside the play area through a seeded battle", () => {
-  const g = new Game(new TestCollision(verdunMap), true, 1200, 6842, undefined, { map: verdunMap, humanPlayerIds: [] });
-  let warnings = 0, closest = -Infinity;
+  const g = new Game(new WorldCollision(verdunMap), true, 1200, 6842, undefined, { map: verdunMap, humanPlayerIds: [] });
+  let warnings = 0,
+    closest = -Infinity;
   while (g.phase === "playing") {
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
     warnings += g.events.filter((e) => e.type === "boundary").length;

@@ -13,6 +13,7 @@ import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
 import { supportsTanks } from "./tanks";
 import "./fronts-map.css";
+import { mapTraits } from "./map-traits";
 
 type Sheet = "west" | "east";
 type Side = "above" | "below" | "left" | "right";
@@ -56,54 +57,116 @@ export function project(sheet: FrontsSheet, lon: number, lat: number): [number, 
 /** A pin's place and medallion in the map's own units. */
 export function pinPoint(pin: FrontPin) {
   const [x, y] = pin.sheet === "west" ? project(westSheet, pin.lon, pin.lat) : project(eastSheet, pin.lon, pin.lat);
-  const ox = pin.sheet === "east" ? inset.x : 0, oy = pin.sheet === "east" ? inset.y : 0;
+  const ox = pin.sheet === "east" ? inset.x : 0,
+    oy = pin.sheet === "east" ? inset.y : 0;
   return { x: x + ox, y: y + oy, mx: x + ox + pin.dx, my: y + oy + pin.dy };
 }
 
 // The line of trenches from the sea to Switzerland, roughly as it stood
 // from 1915 to early 1918. Lon/lat.
 const frontLine: [number, number][] = [
-  [2.73, 51.15], [2.86, 51.0], [2.98, 50.88], [2.94, 50.78], [2.88, 50.69], [2.82, 50.53], [2.79, 50.4], [2.8, 50.29],
-  [2.72, 50.12], [2.68, 50.0], [2.78, 49.83], [2.83, 49.69], [3.0, 49.56], [3.2, 49.46], [3.52, 49.4], [3.82, 49.33],
-  [4.05, 49.29], [4.4, 49.2], [4.8, 49.19], [5.0, 49.22], [5.25, 49.25], [5.42, 49.22], [5.6, 49.13], [5.55, 48.93],
-  [5.75, 48.88], [6.05, 48.9], [6.4, 48.75], [6.8, 48.58], [7.05, 48.4], [7.1, 48.15], [7.15, 47.9], [7.12, 47.7], [7.15, 47.49],
+  [2.73, 51.15],
+  [2.86, 51.0],
+  [2.98, 50.88],
+  [2.94, 50.78],
+  [2.88, 50.69],
+  [2.82, 50.53],
+  [2.79, 50.4],
+  [2.8, 50.29],
+  [2.72, 50.12],
+  [2.68, 50.0],
+  [2.78, 49.83],
+  [2.83, 49.69],
+  [3.0, 49.56],
+  [3.2, 49.46],
+  [3.52, 49.4],
+  [3.82, 49.33],
+  [4.05, 49.29],
+  [4.4, 49.2],
+  [4.8, 49.19],
+  [5.0, 49.22],
+  [5.25, 49.25],
+  [5.42, 49.22],
+  [5.6, 49.13],
+  [5.55, 48.93],
+  [5.75, 48.88],
+  [6.05, 48.9],
+  [6.4, 48.75],
+  [6.8, 48.58],
+  [7.05, 48.4],
+  [7.1, 48.15],
+  [7.15, 47.9],
+  [7.12, 47.7],
+  [7.15, 47.49],
 ];
 const cities: [string, number, number, Side][] = [
-  ["London", -0.13, 51.51, "above"], ["Paris", 2.35, 48.86, "right"], ["Brussels", 4.35, 50.85, "right"], ["Antwerp", 4.4, 51.22, "right"],
-  ["Calais", 1.86, 50.95, "left"], ["Amiens", 2.3, 49.89, "left"], ["Lille", 3.06, 50.63, "right"], ["Rouen", 1.1, 49.44, "below"],
-  ["Reims", 4.03, 49.26, "below"], ["Nancy", 6.18, 48.69, "left"], ["Metz", 6.18, 49.12, "right"], ["Strasbourg", 7.75, 48.58, "left"],
+  ["London", -0.13, 51.51, "above"],
+  ["Paris", 2.35, 48.86, "right"],
+  ["Brussels", 4.35, 50.85, "right"],
+  ["Antwerp", 4.4, 51.22, "right"],
+  ["Calais", 1.86, 50.95, "left"],
+  ["Amiens", 2.3, 49.89, "left"],
+  ["Lille", 3.06, 50.63, "right"],
+  ["Rouen", 1.1, 49.44, "below"],
+  ["Reims", 4.03, 49.26, "below"],
+  ["Nancy", 6.18, 48.69, "left"],
+  ["Metz", 6.18, 49.12, "right"],
+  ["Strasbourg", 7.75, 48.58, "left"],
   ["Cologne", 6.96, 50.94, "right"],
 ];
 const countries: [string, number, number, number?][] = [
-  ["ENGLAND", -1.4, 51.95], ["FRANCE", 1.6, 47.95], ["BELGIUM", 4.75, 50.5], ["HOLLAND", 5.0, 51.8], ["GERMANY", 7.25, 50.15],
+  ["ENGLAND", -1.4, 51.95],
+  ["FRANCE", 1.6, 47.95],
+  ["BELGIUM", 4.75, 50.5],
+  ["HOLLAND", 5.0, 51.8],
+  ["GERMANY", 7.25, 50.15],
   ["SWITZERLAND", 6.75, 47.3],
 ];
-const seas: [string, number, number, number?][] = [["NORTH SEA", 3.0, 52.05], ["ENGLISH CHANNEL", -0.6, 50.3, -8]];
+const seas: [string, number, number, number?][] = [
+  ["NORTH SEA", 3.0, 52.05],
+  ["ENGLISH CHANNEL", -0.6, 50.3, -8],
+];
 
 const n = (v: number) => Math.round(v * 10) / 10;
-const escape = (text: string) => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function label(text: string, x: number, y: number, side: Side, cls: string, gap = 6) {
-  const [ax, ay, anchor] = side === "above" ? [x, y - gap, "middle"] : side === "below" ? [x, y + gap + 9, "middle"] : side === "left" ? [x - gap, y + 3.5, "end"] : [x + gap, y + 3.5, "start"];
+  const [ax, ay, anchor] =
+    side === "above"
+      ? [x, y - gap, "middle"]
+      : side === "below"
+        ? [x, y + gap + 9, "middle"]
+        : side === "left"
+          ? [x - gap, y + 3.5, "end"]
+          : [x + gap, y + 3.5, "start"];
   return `<text class="${cls}" x="${n(ax)}" y="${n(ay)}" text-anchor="${anchor}">${escape(text)}</text>`;
 }
 
 /** The engraved sheet, without pins. */
 export function frontsSheetSVG() {
-  const line = frontLine.map(([lon, lat]) => project(westSheet, lon, lat)).map(([x, y], i) => `${i ? "L" : "M"}${n(x)} ${n(y)}`).join("");
+  const line = frontLine
+    .map(([lon, lat]) => project(westSheet, lon, lat))
+    .map(([x, y], i) => `${i ? "L" : "M"}${n(x)} ${n(y)}`)
+    .join("");
   const at = (lon: number, lat: number) => project(westSheet, lon, lat);
   const town = ([name, lon, lat, side]: [string, number, number, Side]) => {
     const [x, y] = at(lon, lat);
     return `<circle class="fm-town" cx="${n(x)}" cy="${n(y)}" r="2.6"/>${label(name, x, y, side, "fm-town-name", 5)}`;
   };
-  const named = (cls: string) => ([name, lon, lat, angle = 0]: [string, number, number, number?]) => {
-    const [x, y] = at(lon, lat);
-    return `<text class="${cls}" x="${n(x)}" y="${n(y)}" text-anchor="middle"${angle ? ` transform="rotate(${angle} ${n(x)} ${n(y)})"` : ""}>${name}</text>`;
-  };
+  const named =
+    (cls: string) =>
+    ([name, lon, lat, angle = 0]: [string, number, number, number?]) => {
+      const [x, y] = at(lon, lat);
+      return `<text class="${cls}" x="${n(x)}" y="${n(y)}" text-anchor="middle"${angle ? ` transform="rotate(${angle} ${n(x)} ${n(y)})"` : ""}>${name}</text>`;
+    };
   const [ax, ay] = at(7.42, 48.38);
   const [cx, cy] = at(2.15, 51.82);
   const e = (lon: number, lat: number) => project(eastSheet, lon, lat);
-  const [hx, hy] = e(26.18, 40.045), [kx, ky] = e(26.405, 40.155), [sx, sy] = e(26.03, 40.12), [dx, dy] = e(26.46, 40.24), [gx, gy] = e(26.47, 40.36);
-  const km = 100 / 111.2 * westSheet.scale;
+  const [hx, hy] = e(26.18, 40.045),
+    [kx, ky] = e(26.405, 40.155),
+    [sx, sy] = e(26.03, 40.12),
+    [dx, dy] = e(26.46, 40.24),
+    [gx, gy] = e(26.47, 40.36);
+  const km = (100 / 111.2) * westSheet.scale;
   return `<defs>
     <pattern id="fm-sea" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 3H6" class="fm-sea-line"/></pattern>
     <clipPath id="fm-inset-clip"><rect width="${eastSheet.width}" height="${eastSheet.height}"/></clipPath>
@@ -157,9 +220,22 @@ export interface FrontEntry {
 
 /** The order modes, said plainly, for the dossier, worked out from the map itself. */
 export function modeNamesOf(map: MapDefinition) {
-  if (map.id === "training") return ["Ten guided exercises", "Free practice"];
-  return battleModes(map).map(({ id, map: m }) => id === "ctf" ? "Capture the flag" : id === "domination" ? "Domination"
-    : m.offensive ? "Attack and defend" : m.scoring === "ctf" ? "Capture the flag" : m.scoring === "domination" ? "Domination" : m.scoring === "eliminations" ? "Hold the line" : "Capture");
+  if (mapTraits(map).practice) return ["Ten guided exercises", "Free practice"];
+  return battleModes(map).map(({ id, map: m }) =>
+    id === "ctf"
+      ? "Capture the flag"
+      : id === "domination"
+        ? "Domination"
+        : m.offensive
+          ? "Attack and defend"
+          : m.scoring === "ctf"
+            ? "Capture the flag"
+            : m.scoring === "domination"
+              ? "Domination"
+              : m.scoring === "eliminations"
+                ? "Hold the line"
+                : "Capture",
+  );
 }
 // The same, written out: working them out reads the whole map, which lays a
 // battlefield out (src/lazy-map.ts) and froze the page while a pin was only
@@ -183,13 +259,23 @@ export const modeNames = (map: MapDefinition): readonly string[] => battlefieldM
 const medallion = 15;
 function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {
   const { x, y, mx, my } = pinPoint(pin);
-  const length = Math.hypot(mx - x, my - y), ux = (mx - x) / length, uy = (my - y) / length;
+  const length = Math.hypot(mx - x, my - y),
+    ux = (mx - x) / length,
+    uy = (my - y) / length;
   const name = escape(entry.map.name);
-  const [lx, ly] = pin.label === "above" ? [mx, my - medallion - 8] : pin.label === "below" ? [mx, my + medallion + 16] : pin.label === "left" ? [mx - medallion - 8, my + 4] : [mx + medallion + 8, my + 4];
+  const [lx, ly] =
+    pin.label === "above"
+      ? [mx, my - medallion - 8]
+      : pin.label === "below"
+        ? [mx, my + medallion + 16]
+        : pin.label === "left"
+          ? [mx - medallion - 8, my + 4]
+          : [mx + medallion + 8, my + 4];
   const anchor = pin.label === "left" ? "end" : pin.label === "right" ? "start" : "middle";
-  const glyph = id === "zeppelin"
-    ? `<path class="fm-pin-glyph" d="M-8 0C-8-3.4-3-4.6 1-4.6S8-2.6 9 0C8 2.6 5 4.6 1 4.6S-8 3.4-8 0ZM-8 0L-11-3.5V3.5Z"/>`
-    : `<text class="fm-pin-number" y="4.5" text-anchor="middle">${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][index] ?? index + 1}</text>`;
+  const glyph =
+    id === "zeppelin"
+      ? `<path class="fm-pin-glyph" d="M-8 0C-8-3.4-3-4.6 1-4.6S8-2.6 9 0C8 2.6 5 4.6 1 4.6S-8 3.4-8 0ZM-8 0L-11-3.5V3.5Z"/>`
+      : `<text class="fm-pin-number" y="4.5" text-anchor="middle">${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][index] ?? index + 1}</text>`;
   return `<a class="fm-pin${entry.current ? " current" : ""}" data-front="${id}" aria-label="${name}, ${escape(pin.place)}${entry.current ? ", the battlefield shown now" : ""}" style="--i:${index}">
     <path class="fm-leader" d="M${n(x)} ${n(y)}L${n(mx - ux * medallion)} ${n(my - uy * medallion)}"/>
     <circle class="fm-spot" cx="${n(x)}" cy="${n(y)}" r="3.2"/>
@@ -200,10 +286,11 @@ function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {
 
 /** Builds the map and dossier; `deploy` opens the deploy sheet for the battlefield already loaded. */
 export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
-  const shown = entries.filter(entry => frontPins[entry.map.id]);
+  const shown = entries.filter((entry) => frontPins[entry.map.id]);
   const figure = document.createElement("div");
   figure.className = "fronts";
-  const width = westSheet.width, height = westSheet.height;
+  const width = westSheet.width,
+    height = westSheet.height;
   figure.innerHTML = `<div class="fronts-sheet"><svg class="fronts-svg" viewBox="0 0 ${width} ${height}" role="group" aria-label="Map of the fronts: pick a battlefield">
       ${frontsSheetSVG()}
       <g class="fm-pins">${shown.map((entry, i) => pinSVG(entry.map.id, frontPins[entry.map.id], entry, i)).join("")}</g>
@@ -219,14 +306,17 @@ export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
         <a class="fronts-dossier-go"></a>
       </div>
     </aside>`;
-  const byId = new Map<string, FrontEntry>(shown.map(entry => [entry.map.id, entry]));
+  const byId = new Map<string, FrontEntry>(shown.map((entry) => [entry.map.id, entry]));
   const pins = new Map<string, SVGAElement>();
   for (const a of Array.from(figure.querySelectorAll<SVGAElement>(".fm-pin"))) {
     const entry = byId.get(a.dataset.front!)!;
     pins.set(entry.map.id, a);
     // SVG links: the page's own card link, or the deploy sheet for this one.
     if (entry.href) a.setAttribute("href", entry.href);
-    else { a.setAttribute("href", "#deploy-sheet"); a.setAttribute("role", "button"); }
+    else {
+      a.setAttribute("href", "#deploy-sheet");
+      a.setAttribute("role", "button");
+    }
   }
   const dossier = figure.querySelector<HTMLElement>(".fronts-dossier")!;
   const go = dossier.querySelector<HTMLAnchorElement>(".fronts-dossier-go")!;
@@ -248,30 +338,40 @@ export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
     dossier.querySelector(".fronts-dossier-name")!.textContent = map.name;
     dossier.querySelector(".fronts-dossier-setting")!.textContent = info?.factions ?? "";
     const modes = dossier.querySelector(".fronts-dossier-modes")!;
-    modes.replaceChildren(...modeNames(map).map(name => Object.assign(document.createElement("li"), { textContent: name })));
+    modes.replaceChildren(...modeNames(map).map((name) => Object.assign(document.createElement("li"), { textContent: name })));
     dossier.querySelector(".fronts-dossier-text")!.textContent = `${teamSizeLine(map)}${info?.description ?? ""}`;
     dossier.classList.toggle("current", entry.current);
-    if (entry.href) { go.href = entry.href; go.textContent = "Fight here →"; go.removeAttribute("role"); }
-    else { go.href = "#deploy-sheet"; go.textContent = "Deploy →"; go.setAttribute("role", "button"); }
+    if (entry.href) {
+      go.href = entry.href;
+      go.textContent = "Fight here →";
+      go.removeAttribute("role");
+    } else {
+      go.href = "#deploy-sheet";
+      go.textContent = "Deploy →";
+      go.setAttribute("role", "button");
+    }
   };
   const leave = (id: string, link: Element) => {
     figure.classList.add("leaving");
     pins.get(id)?.classList.add("loading");
     if (link === go || pins.get(id) === link) go.textContent = `Moving up to ${byId.get(id)!.map.name}…`;
   };
-  const current = shown.find(entry => entry.current) ?? shown[0];
+  const current = shown.find((entry) => entry.current) ?? shown[0];
   if (current) show(current.map.id);
   // The pins drop in the first time the sheet scrolls into view; a phone,
   // which scrolls the sheet sideways, starts it on the line.
   if (typeof IntersectionObserver === "function") {
     figure.classList.add("arming");
-    const watch = new IntersectionObserver((seen) => {
-      if (!seen.some(entry => entry.isIntersecting)) return;
-      watch.disconnect();
-      figure.classList.replace("arming", "seen");
-      const sheet = figure.querySelector<HTMLElement>(".fronts-sheet")!;
-      if (sheet.scrollWidth > sheet.clientWidth) sheet.scrollLeft = sheet.scrollWidth * 0.52 - sheet.clientWidth / 2;
-    }, { threshold: 0.25 });
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (!seen.some((entry) => entry.isIntersecting)) return;
+        watch.disconnect();
+        figure.classList.replace("arming", "seen");
+        const sheet = figure.querySelector<HTMLElement>(".fronts-sheet")!;
+        if (sheet.scrollWidth > sheet.clientWidth) sheet.scrollLeft = sheet.scrollWidth * 0.52 - sheet.clientWidth / 2;
+      },
+      { threshold: 0.25 },
+    );
     watch.observe(figure);
   }
 
@@ -290,9 +390,17 @@ export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
     if (!link) return;
     const id = pin ? pin.dataset.front! : showing;
     // A tap first shows the battlefield; the next tap, or the dossier, goes there.
-    if (pin && id !== showing) { e.preventDefault(); show(id); return; }
+    if (pin && id !== showing) {
+      e.preventDefault();
+      show(id);
+      return;
+    }
     const entry = byId.get(id)!;
-    if (!entry.href) { e.preventDefault(); deploy(); return; }
+    if (!entry.href) {
+      e.preventDefault();
+      deploy();
+      return;
+    }
     leave(id, link);
   });
   // Back from history: the page shows as it was left.

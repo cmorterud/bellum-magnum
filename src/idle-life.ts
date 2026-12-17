@@ -34,12 +34,18 @@ export function idleFidget(id: number, idle: number): Fidget | null {
   if (idle < idleRules.after) return null;
   // Stagger soldiers so a row never fidgets in step.
   const t = idle - idleRules.after + hash(id, 0) * idleRules.slot;
-  const slot = Math.floor(t / idleRules.slot), at = t - slot * idleRules.slot;
+  const slot = Math.floor(t / idleRules.slot),
+    at = t - slot * idleRules.slot;
   // Some slots stay still.
   if (at > idleRules.play || hash(id, slot + 1) < 0.25) return null;
   const weight = ease(at / 0.45) * (1 - ease((at - (idleRules.play - 0.5)) / 0.5));
   if (weight <= 0) return null;
-  return { kind: kinds[Math.floor(hash(id, slot + 7) * kinds.length) % kinds.length], weight, side: hash(id, slot + 13) < 0.5 ? -1 : 1, slot };
+  return {
+    kind: kinds[Math.floor(hash(id, slot + 7) * kinds.length) % kinds.length],
+    weight,
+    side: hash(id, slot + 13) < 0.5 ? -1 : 1,
+    slot,
+  };
 }
 
 // Which way a nearby trench wall lies, in the soldier's own frame (right,
@@ -48,7 +54,9 @@ export function idleFidget(id: number, idle: number): Fidget | null {
 export function wallBeside(x: number, z: number, y: number, yaw: number, ground: (x: number, z: number) => number) {
   let best: { right: number; forward: number; rise: number } | null = null;
   for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4, wx = Math.sin(a), wz = -Math.cos(a);
+    const a = (i * Math.PI) / 4,
+      wx = Math.sin(a),
+      wz = -Math.cos(a);
     const rise = ground(x + wx * idleRules.wallReach, z + wz * idleRules.wallReach) - y;
     if (rise < idleRules.wallRise || (best && rise <= best.rise)) continue;
     // To the soldier's frame: right is (cos yaw, sin yaw), forward (sin yaw, -cos yaw).

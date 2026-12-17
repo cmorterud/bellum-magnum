@@ -42,7 +42,10 @@ export class CDP {
 
   async evaluate(expression) {
     const response = await this.send("Runtime.evaluate", {
-      expression, returnByValue: true, awaitPromise: true, userGesture: true,
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+      userGesture: true,
     });
     if (response.exceptionDetails) {
       const { text, exception } = response.exceptionDetails;

@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dugoutParts, gallipoliDressingBoxes, gallipoliDugouts, gallipoliDumps, gallipoliPaths, hollyOakParts, monashCentre } from "./gallipoli-dressing";
+import {
+  dugoutParts,
+  gallipoliDressingBoxes,
+  gallipoliDugouts,
+  gallipoliDumps,
+  gallipoliPaths,
+  hollyOakParts,
+  monashCentre,
+} from "./gallipoli-dressing";
 import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap } from "./trench-map";
 import { dist, groundHeight } from "./map";
@@ -34,7 +42,11 @@ describe("Gallipoli out of graybox (polish E5 PR 1)", () => {
     expect(gallipoliDugouts(trenchMap)).toEqual([]);
   });
   it("keeps the dumps off spawns and flags", () => {
-    const spawns = [gallipoliMap.spawn.blue, gallipoliMap.spawn.red, ...gallipoliMap.offensive!.phases.flatMap((p) => Object.values(p.spawn ?? {}) as { x: number; z: number }[])];
+    const spawns = [
+      gallipoliMap.spawn.blue,
+      gallipoliMap.spawn.red,
+      ...gallipoliMap.offensive!.phases.flatMap((p) => Object.values(p.spawn ?? {}) as { x: number; z: number }[]),
+    ];
     for (const d of gallipoliDumps) {
       expect(spawns.every((s) => dist(s, d) > 10)).toBe(true);
       expect(gallipoliMap.sectors.every((s) => dist(s, d) > 10)).toBe(true);

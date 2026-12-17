@@ -2,7 +2,10 @@ import { updateCrouch } from "../crouch";
 import { supportHeight } from "../map";
 import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
-import { advanceSoldierStride, canJump, fallStep, hopStep, mantleStep, startClimb, startHop, type Command, type Game, type Soldier } from "../simulation";
+import type { Game } from "../simulation";
+import { mantleStep, startClimb, startHop, canJump, fallStep, hopStep, advanceSoldierStride } from "../movement";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
 
 /** What a walking step needs from the game; the client's copy and the room's both have it. */
 export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> & Partial<Pick<Game, "tanks">>;
@@ -12,12 +15,11 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
  * tank or on a motorcycle, down and crawling, tending a comrade or lunging, the server's pose is
  * drawn as it comes instead. Jumps, climbs and falls are walked: each is the
  * same sum on both sides (canJump, startClimb, startHop, mantleStep, hopStep,
- * fallStep in src/simulation.ts), and drawing the server's copy there held
+ * fallStep in src/movement.ts), and drawing the server's copy there held
  * the soldier back a round trip at every jump.
  */
 export const walkingFreely = (p: Soldier) =>
-  p.hp > 0 && !p.melee && p.mountedGun === undefined &&
-  p.tank === undefined && p.sidecar === undefined && !p.downed && !p.tending;
+  p.hp > 0 && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined && !p.downed && !p.tending;
 
 /**
  * One input's step, as the server's tick takes it: the stance first (crouch
@@ -33,11 +35,17 @@ export function walkStep(movement: Movement, p: Soldier, command: Command) {
   updateCrouch({ tick: movement.tick, map: movement.map, collision: movement.collision, emit() {} } as unknown as Game, p, command);
   // The server takes no jump in the canal (src/simulation.ts step).
   if (canJump(movement, p, command) && !swimming(movement.map, p) && !startClimb(movement, p, command)) startHop(movement, p);
-  if (p.mantle) { mantleStep(movement, p, command); return true; }
+  if (p.mantle) {
+    mantleStep(movement, p, command);
+    return true;
+  }
   advanceSoldierStride(movement, p, command);
   if (movement.tanks) keepClearOfTanks(movement as Game, p);
-  if (p.hop) { hopStep(movement, p); return true; }
-  const ground = supportHeight(p.x, p.z, movement.map, p.y + 0.23, .45);
+  if (p.hop) {
+    hopStep(movement, p);
+    return true;
+  }
+  const ground = supportHeight(p.x, p.z, movement.map, p.y + 0.23, 0.45);
   if (!p.fall && p.y - ground > 0.23) p.fall = { startTick: movement.tick, velocity: 0 };
   if (p.fall) fallStep(movement, p);
   else p.y = ground;

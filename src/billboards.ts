@@ -32,10 +32,21 @@ export class BillboardBuffer {
   // direction by `roll` degrees. Quads past the capacity are dropped.
   add(x: number, y: number, z: number, w: number, h: number, roll = 0, alpha = 1) {
     if (this.count >= this.capacity || alpha <= 0) return;
-    const a = (roll * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), r = this.right, u = this.up;
-    const ax = [(r[0] * c + u[0] * s) * w / 2, (r[1] * c + u[1] * s) * w / 2, (r[2] * c + u[2] * s) * w / 2];
-    const ay = [(u[0] * c - r[0] * s) * h / 2, (u[1] * c - r[1] * s) * h / 2, (u[2] * c - r[2] * s) * h / 2];
-    const p = this.positions, o = this.count * 12, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const a = (roll * Math.PI) / 180,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      r = this.right,
+      u = this.up;
+    const ax = [((r[0] * c + u[0] * s) * w) / 2, ((r[1] * c + u[1] * s) * w) / 2, ((r[2] * c + u[2] * s) * w) / 2];
+    const ay = [((u[0] * c - r[0] * s) * h) / 2, ((u[1] * c - r[1] * s) * h) / 2, ((u[2] * c - r[2] * s) * h) / 2];
+    const p = this.positions,
+      o = this.count * 12,
+      corners = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ];
     for (let k = 0; k < 4; k++) {
       const [i, j] = corners[k];
       p[o + k * 3] = x + ax[0] * i + ay[0] * j;

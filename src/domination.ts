@@ -1,6 +1,7 @@
-import { dist, groundHeight, type Vec } from "./map";
-import type { Game, Sector, Soldier } from "./simulation";
-
+import { dist, groundHeight } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Sector, Soldier } from "./sim-types";
 export const dominationRules = {
   captureTicks: 15 * 30,
   radius: 6,
@@ -25,10 +26,7 @@ export function flagContains(g: Game, p: Vec & { y: number }, s: Vec): boolean {
   const y = s.y ?? groundHeight(s.x, s.z, g.map);
   return (
     Math.abs(p.y - y) <= dominationRules.heightTolerance &&
-    g.collision.ray(
-      { x: p.x, y: p.y + 0.9, z: p.z },
-      { x: s.x, y: y + 0.9, z: s.z },
-    ) > 0.995
+    g.collision.ray({ x: p.x, y: p.y + 0.9, z: p.z }, { x: s.x, y: y + 0.9, z: s.z }) > 0.995
   );
 }
 
@@ -41,31 +39,16 @@ const floorPost = (p: Soldier, s: Sector): Vec => ({
   z: s.z + ((Math.floor(p.id / 3) % 3) - 1) * 0.8,
 });
 
-export function dominationPost(
-  g: Game,
-  p: Soldier,
-  original?: Vec,
-): Vec | undefined {
+export function dominationPost(g: Game, p: Soldier, original?: Vec): Vec | undefined {
   if (g.scoring !== "domination") return undefined;
   if (p.forwardPost) {
-    const s = g.sectors
-      .filter((s) => s.home !== p.team)
-      .sort((a, b) => dist(a, p.forwardPost!) - dist(b, p.forwardPost!))[0];
+    const s = g.sectors.filter((s) => s.home !== p.team).sort((a, b) => dist(a, p.forwardPost!) - dist(b, p.forwardPost!))[0];
     if (!s) return p.forwardPost;
     if (s.owner !== p.team || s.contested) return floorPost(p, s);
-    const posts =
-      g.map.terrain?.firingPositions?.filter(
-        (v) => v.team !== p.team && dist(v, s) <= dominationRules.radius,
-      ) ?? [];
+    const posts = g.map.terrain?.firingPositions?.filter((v) => v.team !== p.team && dist(v, s) <= dominationRules.radius) ?? [];
     return posts[p.id % Math.max(1, posts.length)] ?? floorPost(p, s);
   }
-  if (!original || p.weapon === "machineGun" || p.teamIndex % 2)
-    return undefined;
-  const threatened = g.sectors.find(
-    (s) =>
-      s.home === p.team &&
-      (s.contested || (s.owner && s.owner !== p.team)) &&
-      dist(original, s) < 8,
-  );
+  if (!original || p.weapon === "machineGun" || p.teamIndex % 2) return undefined;
+  const threatened = g.sectors.find((s) => s.home === p.team && (s.contested || (s.owner && s.owner !== p.team)) && dist(original, s) < 8);
   return threatened ? floorPost(p, threatened) : undefined;
 }

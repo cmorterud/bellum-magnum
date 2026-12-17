@@ -4,7 +4,8 @@ import { groundHeight } from "./map";
 import { bayonetLane, trainingMap } from "./training-map";
 
 it("hangs a straw sack at chest height from a frame wide enough to stab between the posts", () => {
-  const parts = strawDummyParts(), sack = parts.find((p) => p.name === "straw sack")!;
+  const parts = strawDummyParts(),
+    sack = parts.find((p) => p.name === "straw sack")!;
   expect(sack.hangs).toBe(true);
   // Chest height on a man: where the thrust's torso hit sphere sits.
   expect(sack.at[1] - sack.size[1] / 2).toBeLessThan(1.1);
@@ -28,7 +29,8 @@ it("digs the charge lane's trench with sloped sides along the lane", () => {
   const { x, z, floor, ramp, depth } = bayonetLane.trench;
   expect(groundHeight(x, z, trainingMap)).toBeLessThan(depth + 0.2);
   // Down one side and up the other, never a step a running man can't take.
-  let last = groundHeight(x, z + floor / 2 + ramp + 1, trainingMap), steepest = 0;
+  let last = groundHeight(x, z + floor / 2 + ramp + 1, trainingMap),
+    steepest = 0;
   for (let at = z + floor / 2 + ramp + 1; at >= z - floor / 2 - ramp - 1; at -= 0.1) {
     const y = groundHeight(x, at, trainingMap);
     steepest = Math.max(steepest, Math.abs(y - last));

@@ -12,7 +12,8 @@ import { Builder, type CampMesh } from "./training-camp";
 // no bot knows it is there. Everything stays outside the yard walls (|x|,
 // |z| > yard / 2 + 1) so it never meets the fight.
 type P3 = [number, number, number];
-const y0 = railheadRules.ground, half = railheadRules.yard / 2;
+const y0 = railheadRules.ground,
+  half = railheadRules.yard / 2;
 const hash = (n: number) => {
   const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
   return s - Math.floor(s);
@@ -28,26 +29,46 @@ export const railheadBackdropRules = {
 const { reach } = railheadBackdropRules;
 
 const flat = (b: Builder, x0: number, z0: number, x1: number, z1: number, y: number, hex: string) =>
-  b.patch([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y0 + y, hex);
+  b.patch(
+    [
+      [x0, z0],
+      [x1, z0],
+      [x1, z1],
+      [x0, z1],
+    ],
+    y0 + y,
+    hex,
+  );
 const disc = (b: Builder, x: number, z: number, r: number, y: number, hex: string, sides = 7) =>
-  b.patch(Array.from({ length: sides }, (_, i) => {
-    const a = (i / sides) * Math.PI * 2, k = r * (0.8 + 0.35 * hash(x * 3 + z + i));
-    return [x + Math.cos(a) * k, z + Math.sin(a) * k] as [number, number];
-  }), y0 + y, hex);
+  b.patch(
+    Array.from({ length: sides }, (_, i) => {
+      const a = (i / sides) * Math.PI * 2,
+        k = r * (0.8 + 0.35 * hash(x * 3 + z + i));
+      return [x + Math.cos(a) * k, z + Math.sin(a) * k] as [number, number];
+    }),
+    y0 + y,
+    hex,
+  );
 const outside = (x: number, z: number, margin = 0) => Math.abs(x) > half + 1 + margin || Math.abs(z) > half + 1 + margin;
 
 // The ground: cinders round the yard, then the old fields, ploughed and
 // grassed in strips and pocked with shell holes, out past the haze.
 function ground(b: Builder) {
   const o = half + 1;
-  for (const [x0, x1, z0, z1] of [[-reach, reach, -reach, -o], [-reach, reach, o, reach], [-reach, -o, -o, o], [o, reach, -o, o]] as const)
+  for (const [x0, x1, z0, z1] of [
+    [-reach, reach, -reach, -o],
+    [-reach, reach, o, reach],
+    [-reach, -o, -o, o],
+    [o, reach, -o, o],
+  ] as const)
     flat(b, x0, z0, x1, z1, 0.02, "#4d4840");
   // Field strips beyond the railway land, north and south of the yard and
   // past the warehouses; the town takes the east.
   const fields = ["#5a5640", "#4f4a39", "#625c43", "#57523a", "#4a4636"];
   for (const s of [-1, 1])
     for (let k = 0; k < 7; k++) {
-      const x0 = -reach + k * 36, x1 = x0 + 36;
+      const x0 = -reach + k * 36,
+        x1 = x0 + 36;
       if (x0 > 40) continue;
       const near = 58 + hash(k * 5 + s) * 14;
       flat(b, x0, s * near, Math.min(x1, 40), s * reach, 0.06, fields[(k + (s > 0 ? 2 : 0)) % fields.length]);
@@ -57,7 +78,8 @@ function ground(b: Builder) {
   for (const [x0, z0, x1, z1] of [[-reach, -58, -72, 58]] as const) flat(b, x0, z0, x1, z1, 0.06, "#55513d");
   // Shell holes: dark rims round darker water or mud.
   for (let i = 0; i < 70; i++) {
-    const x = (hash(i * 7.1) - 0.5) * 2 * (reach - 10), z = (hash(i * 3.7 + 2) - 0.5) * 2 * (reach - 10);
+    const x = (hash(i * 7.1) - 0.5) * 2 * (reach - 10),
+      z = (hash(i * 3.7 + 2) - 0.5) * 2 * (reach - 10);
     if (!outside(x, z, 14) || (x > 40 && Math.abs(z) < 110) || Math.abs(Math.abs(x) - 13) < 12) continue;
     const r = 1.6 + hash(i) * 2.6;
     disc(b, x, z, r * 1.35, 0.11, "#3b362c");
@@ -75,29 +97,38 @@ function railway(b: Builder) {
   for (const x of railheadBackdropRules.lines) {
     const start = Math.abs(x) > 10 ? 38 : from;
     for (const s of [-1, 1]) {
-      const a = s * start, e = s * reach;
+      const a = s * start,
+        e = s * reach;
       flat(b, x - 1.5, a, x + 1.5, e, 0.12, "#57524a");
       // Sleepers closely near the yard, more thinly where only the eye goes.
-      for (let d = start + 0.3; d < 130; d += d < 70 ? 0.8 : 1.6) b.box(x, y0 + 0.12, s * d, 2.3, 0.07, 0.22, hash(d + x) > 0.3 ? "#3a3027" : "#4a3d30");
-      for (const r of [-1, 1]) b.box(x + r * 0.72, y0 + 0.19, s * (start + reach) / 2, 0.1, 0.11, reach - start, "#4a4743");
+      for (let d = start + 0.3; d < 130; d += d < 70 ? 0.8 : 1.6)
+        b.box(x, y0 + 0.12, s * d, 2.3, 0.07, 0.22, hash(d + x) > 0.3 ? "#3a3027" : "#4a3d30");
+      for (const r of [-1, 1]) b.box(x + r * 0.72, y0 + 0.19, (s * (start + reach)) / 2, 0.1, 0.11, reach - start, "#4a4743");
     }
   }
   // Points where each loop joins the main line beyond the sheds.
-  for (const s of [-1, 1]) for (const side of [-1, 1]) {
-    const z0 = s * 30, z1 = s * 62, dx = side * 12, len = Math.hypot(dx, z1 - z0), yaw = Math.atan2(dx, z1 - z0);
-    for (const r of [-1, 1]) b.box(side * 7 + dx / 2 + r * 0.72, y0 + 0.19, (z0 + z1) / 2, 0.1, 0.11, len, "#4a4743", yaw);
-  }
+  for (const s of [-1, 1])
+    for (const side of [-1, 1]) {
+      const z0 = s * 30,
+        z1 = s * 62,
+        dx = side * 12,
+        len = Math.hypot(dx, z1 - z0),
+        yaw = Math.atan2(dx, z1 - z0);
+      for (const r of [-1, 1]) b.box(side * 7 + dx / 2 + r * 0.72, y0 + 0.19, (z0 + z1) / 2, 0.1, 0.11, len, "#4a4743", yaw);
+    }
 }
 
 // A covered van standing out on the line, as plain as the far eye needs.
 function van(b: Builder, x: number, z: number, salt: number, burnt = false) {
-  const length = 6.5, body = burnt ? "#2b2622" : hash(salt) > 0.5 ? "#5c605e" : "#6a3b2b";
-  for (const e of [-1, 1]) for (const s of [-1, 1])
-    b.frustum([x + s * 0.68, y0 + 0.66, z + e * 2], [s, 0, 0], 0.46, 0.46, 0.1, 8, "#252422");
+  const length = 6.5,
+    body = burnt ? "#2b2622" : hash(salt) > 0.5 ? "#5c605e" : "#6a3b2b";
+  for (const e of [-1, 1])
+    for (const s of [-1, 1]) b.frustum([x + s * 0.68, y0 + 0.66, z + e * 2], [s, 0, 0], 0.46, 0.46, 0.1, 8, "#252422");
   b.box(x, y0 + 0.55, z, 2.1, 0.3, length - 0.2, "#222120");
   if (burnt) {
     // Only the iron frame and charred ribs are left.
-    for (let k = -length / 2 + 0.2; k <= length / 2; k += 0.8) for (const s of [-1, 1]) b.box(x + s * 1.2, y0 + 0.85, z + k, 0.1, 2.0 - hash(salt + k) * 1.2, 0.1, "#1d1a18");
+    for (let k = -length / 2 + 0.2; k <= length / 2; k += 0.8)
+      for (const s of [-1, 1]) b.box(x + s * 1.2, y0 + 0.85, z + k, 0.1, 2.0 - hash(salt + k) * 1.2, 0.1, "#1d1a18");
     b.box(x, y0 + 0.85, z, 2.4, 0.12, length, "#2b2622");
     return;
   }
@@ -108,16 +139,20 @@ function van(b: Builder, x: number, z: number, salt: number, burnt = false) {
 
 // A 0-6-0 goods engine off the rails, leaning into the ballast.
 function engine(b: Builder, x: number, z: number, lean: number) {
-  const at = (dx: number, dy: number): [number, number] => [x + dx * Math.cos(lean) - dy * Math.sin(lean), y0 + dx * Math.sin(lean) + dy * Math.cos(lean)];
+  const at = (dx: number, dy: number): [number, number] => [
+    x + dx * Math.cos(lean) - dy * Math.sin(lean),
+    y0 + dx * Math.sin(lean) + dy * Math.cos(lean),
+  ];
   const part = (dx: number, dy: number, dz: number, w: number, h: number, d: number, hex: string) => {
     const [px, py] = at(dx, dy);
     b.box(px, py, z + dz, w, h, d, hex, 0, 0);
   };
   part(0, 0.5, 0, 2.3, 0.6, 9, "#1d1c1b");
-  for (const k of [-2.4, -0.6, 1.2]) for (const s of [-1, 1]) {
-    const [px, py] = at(s * 1.2, 0.75);
-    b.frustum([px, py, z + k], [s * Math.cos(lean), s * Math.sin(lean), 0], 0.72, 0.72, 0.12, 10, "#2a2826");
-  }
+  for (const k of [-2.4, -0.6, 1.2])
+    for (const s of [-1, 1]) {
+      const [px, py] = at(s * 1.2, 0.75);
+      b.frustum([px, py, z + k], [s * Math.cos(lean), s * Math.sin(lean), 0], 0.72, 0.72, 0.12, 10, "#2a2826");
+    }
   const [bx, by] = at(0, 2.1);
   b.frustum([bx, by, z - 4.2], [0, 0, 1], 0.85, 0.85, 6, 10, "#2b302e");
   const [cx, cy] = at(0, 2.9);
@@ -130,7 +165,8 @@ function engine(b: Builder, x: number, z: number, lean: number) {
 // Telegraph poles along the line, with cross-arms and the sag of the wires.
 function telegraph(b: Builder) {
   for (const s of [-1, 1]) {
-    const x = s * 26, poles: number[] = [];
+    const x = s * 26,
+      poles: number[] = [];
     for (let z = -reach + 10; z < reach; z += 32) poles.push(z);
     poles.forEach((z, i) => {
       if (Math.abs(z) < 36) return;
@@ -142,8 +178,16 @@ function telegraph(b: Builder) {
       const next = poles[i + 1];
       if (next === undefined || hash((i + 1) * 3 + s) > 0.8) return;
       // Each wire in two runs down to a low point midway.
-      for (const [dx, h] of [[-0.7, 7.02], [0.7, 7.02], [-0.5, 6.42], [0.5, 6.42]] as const) {
-        const mid = (z + next) / 2, dip = 0.55, run = (next - z) / 2, tilt = Math.atan2(dip, run);
+      for (const [dx, h] of [
+        [-0.7, 7.02],
+        [0.7, 7.02],
+        [-0.5, 6.42],
+        [0.5, 6.42],
+      ] as const) {
+        const mid = (z + next) / 2,
+          dip = 0.55,
+          run = (next - z) / 2,
+          tilt = Math.atan2(dip, run);
         b.box(x + dx, y0 + h - dip / 2, (z + mid) / 2, 0.025, 0.025, Math.hypot(run, dip), "#1a1a1a", 0, tilt);
         b.box(x + dx, y0 + h - dip / 2, (mid + next) / 2, 0.025, 0.025, Math.hypot(run, dip), "#1a1a1a", 0, -tilt);
       }
@@ -171,15 +215,17 @@ function house(b: Builder, x: number, z: number, w: number, d: number, h: number
     }
   }
   // Window holes as dark panes on the long faces.
-  for (const e of [-1, 1]) for (let k = -w / 2 + 1.4; k < w / 2 - 0.8; k += 2.4) {
-    if (hash(salt + k) < 0.3) continue;
-    b.box(x + k, y0 + h * 0.55, z + e * (d / 2 + 0.01), 0.9, 1.2, 0.04, "#1a1816");
-  }
+  for (const e of [-1, 1])
+    for (let k = -w / 2 + 1.4; k < w / 2 - 0.8; k += 2.4) {
+      if (hash(salt + k) < 0.3) continue;
+      b.box(x + k, y0 + h * 0.55, z + e * (d / 2 + 0.01), 0.9, 1.2, 0.04, "#1a1816");
+    }
   if (ruin > 0.65) {
     // The roof still on, half its slates gone to the rafters.
     b.prism(x - w / 4, y0 + h, z, w / 2, d + 0.3, h * 0.45, "#4a4a4c", 0, walls);
-    for (let k = 0.2; k < w / 2; k += 0.7) for (const e of [-1, 1])
-      b.box(x + k, y0 + h, z + e * d / 4, 0.12, 0.12, d / 2 * 1.15, "#2e2620", 0, e * Math.atan2(h * 0.45, d / 2));
+    for (let k = 0.2; k < w / 2; k += 0.7)
+      for (const e of [-1, 1])
+        b.box(x + k, y0 + h, z + (e * d) / 4, 0.12, 0.12, (d / 2) * 1.15, "#2e2620", 0, e * Math.atan2(h * 0.45, d / 2));
   } else if (ruin > 0.35) {
     b.prism(x, y0 + h, z, w, d + 0.3, h * 0.45, "#504c4a", 0, walls);
   } else {
@@ -196,12 +242,15 @@ function town(b: Builder) {
     for (const z of [-96, -72, -48, -24, 0, 22, 46, 70, 94]) {
       salt++;
       if (hash(salt * 1.7) < 0.22 || (Math.abs(x - 92) < 14 && z > -62 && z < -8)) continue;
-      const w = 6 + hash(salt) * 4, d = 7 + hash(salt + 1) * 3, h = 5 + hash(salt + 2) * 5;
+      const w = 6 + hash(salt) * 4,
+        d = 7 + hash(salt + 1) * 3,
+        h = 5 + hash(salt + 2) * 5;
       house(b, x + (hash(salt + 3) - 0.5) * 3, z + (hash(salt + 4) - 0.5) * 4, w, d, h, salt);
     }
   }
   // The church: nave, a choir, and the west tower with its spire gone.
-  const cx = 92, cz = -34;
+  const cx = 92,
+    cz = -34;
   b.box(cx, y0, cz, 12, 11, 26, "#8c8270");
   b.prism(cx, y0 + 11, cz + 3, 20, 12.6, 5, "#4d4d50", Math.PI / 2, "#8c8270");
   b.box(cx, y0, cz + 15, 9, 9, 6, "#8c8270");
@@ -226,12 +275,15 @@ function railwayLand(b: Builder) {
   for (let z = -34; z <= 14; z += 6) b.box(wx + 8.05, y0 + 3, z, 0.05, 2.2, 2.6, "#1d1915");
   b.prism(wx, y0 + 8, -26, 20, 17, 3.6, "#4a4b4c", Math.PI / 2, "#6e4232");
   for (let z = -15; z < 16; z += 1.5) b.box(wx, y0 + 8, z, 0.16, 0.16, 9.4, "#2e2620", Math.PI / 2, 0);
-  for (let z = -15; z < 16; z += 1.5) for (const s of [-1, 1]) {
-    const run = 8.5, rise = 3.6;
-    b.box(wx + s * 4.25, y0 + 8 + rise / 2, z, 0.14, 0.14, Math.hypot(run, rise), "#2e2620", Math.PI / 2, s * Math.atan2(rise, run));
-  }
+  for (let z = -15; z < 16; z += 1.5)
+    for (const s of [-1, 1]) {
+      const run = 8.5,
+        rise = 3.6;
+      b.box(wx + s * 4.25, y0 + 8 + rise / 2, z, 0.14, 0.14, Math.hypot(run, rise), "#2e2620", Math.PI / 2, s * Math.atan2(rise, run));
+    }
   // The engine shed: three roads, vents along its ridge.
-  const ex = -50, ez = 62;
+  const ex = -50,
+    ez = 62;
   b.box(ex, y0, ez, 22, 9, 30, "#6b3a2b");
   b.prism(ex, y0 + 9, ez, 30.4, 22.6, 4, "#3f4142", Math.PI / 2, "#6b3a2b");
   for (let k = -12; k <= 12; k += 6) b.box(ex, y0 + 13, ez + k, 2, 1.2, 2.4, "#2e3030");
@@ -252,30 +304,43 @@ function railwayLand(b: Builder) {
 // Poplars along the roads, most shot to bare trunks: a few still carry a
 // winter crown of twigs.
 function trees(b: Builder) {
-  const rows: [number, number, number, number][] = [[-reach + 12, 33, -26, 33], [-reach + 12, 45, -64, 45], [-30, 130, 40, 130], [-30, -132, 40, -132], [38, 22, 38, 120]];
+  const rows: [number, number, number, number][] = [
+    [-reach + 12, 33, -26, 33],
+    [-reach + 12, 45, -64, 45],
+    [-30, 130, 40, 130],
+    [-30, -132, 40, -132],
+    [38, 22, 38, 120],
+  ];
   let salt = 100;
   for (const [x0, z0, x1, z1] of rows) {
-    const length = Math.hypot(x1 - x0, z1 - z0), steps = Math.floor(length / 9);
+    const length = Math.hypot(x1 - x0, z1 - z0),
+      steps = Math.floor(length / 9);
     for (let i = 0; i <= steps; i++) {
       salt++;
-      const t = i / steps, x = x0 + (x1 - x0) * t + (hash(salt) - 0.5) * 2, z = z0 + (z1 - z0) * t + (hash(salt + 1) - 0.5) * 2;
+      const t = i / steps,
+        x = x0 + (x1 - x0) * t + (hash(salt) - 0.5) * 2,
+        z = z0 + (z1 - z0) * t + (hash(salt + 1) - 0.5) * 2;
       if (!outside(x, z, 6) || hash(salt * 2.3) < 0.15 || railheadBackdropRules.lines.some((l) => Math.abs(x - l) < 4)) continue;
-      const shot = hash(salt * 5.1), h = shot < 0.55 ? 3 + hash(salt + 2) * 5 : 14 + hash(salt + 3) * 6;
+      const shot = hash(salt * 5.1),
+        h = shot < 0.55 ? 3 + hash(salt + 2) * 5 : 14 + hash(salt + 3) * 6;
       b.frustum([x, y0, z], [0, 1, 0], 0.35, shot < 0.55 ? 0.22 : 0.08, h, 5, "#3a332b");
       if (shot >= 0.55) b.blob(x, y0 + h * 0.62, z, 1.8, h * 0.7, 1.8, "#37322c", salt);
       else if (shot > 0.3) b.box(x, y0 + h, z, 0.18, 2.2, 0.18, "#3a332b", hash(salt) * 6, 0.7);
     }
   }
   // Hedges by the farm track, cut down to stumps and thorn in places.
-  for (let x = -reach + 20; x < -60; x += 7) for (const s of [-1, 1]) {
-    if (hash(x * s) < 0.3) continue;
-    b.blob(x, y0 + 0.6, 39 + s * 4.5, 6, 1.6, 2, "#3f3b2e", x);
-  }
+  for (let x = -reach + 20; x < -60; x += 7)
+    for (const s of [-1, 1]) {
+      if (hash(x * s) < 0.3) continue;
+      b.blob(x, y0 + 0.6, 39 + s * 4.5, 6, 1.6, 2, "#3f3b2e", x);
+    }
 }
 
 // An observation balloon over the German lines, far to the east.
 function balloon(b: Builder) {
-  const x = 110, y = y0 + 48, z = -80;
+  const x = 110,
+    y = y0 + 48,
+    z = -80;
   b.blob(x, y, z, 4.5, 4.5, 13, "#7d7b70", 3);
   b.blob(x, y + 0.3, z + 6, 3, 1.8, 2.4, "#726f64", 5);
   b.box(x, y - 4.5, z - 1, 1, 0.9, 1, "#3a3530");

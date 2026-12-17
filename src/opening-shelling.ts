@@ -17,12 +17,14 @@
 // Like zero hour, every shell is a pure function of the plan and its index
 // (and where the soldiers stand), so presentation can read the next shells
 // before they launch and the batteries fire in time (src/artillery-battery.ts).
-import { beyondPlayArea, playArea, type Vec } from "./map";
+import { beyondPlayArea, playArea } from "./map";
+import type { Vec } from "./engine/vec";
 import { launchShell } from "./artillery";
 import { teamSpawn } from "./offensive";
 import { spawnLineDistance } from "./spawn-front";
 import { deadGround } from "./naval-gunfire";
-import type { Game, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 
 export const openingRules = {
   // The first launch, and how long before the stand to ends (or the whistle
@@ -75,9 +77,13 @@ export function createOpeningShelling(g: Pick<Game, "map" | "offensive" | "artil
   const lines: Team[] = zero ? [g.offensive!.attacker] : ["blue", "red"];
   return {
     mission: { blue: ++g.artillery.missionSequence, red: ++g.artillery.missionSequence },
-    lines, interval: zero ? openingRules.replyInterval : openingRules.interval,
-    seed: (g.seed ^ 0x0be41) >>> 0, fired: 0,
-    ...(zero && g.map.offensive?.zeroHour?.quietSeconds ? { start: Math.max(openingRules.start, Math.round(g.map.offensive.zeroHour.quietSeconds * 30)) } : {}),
+    lines,
+    interval: zero ? openingRules.replyInterval : openingRules.interval,
+    seed: (g.seed ^ 0x0be41) >>> 0,
+    fired: 0,
+    ...(zero && g.map.offensive?.zeroHour?.quietSeconds
+      ? { start: Math.max(openingRules.start, Math.round(g.map.offensive.zeroHour.quietSeconds * 30)) }
+      : {}),
   };
 }
 
@@ -95,19 +101,25 @@ export const openingLaunchTick = (s: OpeningShelling, k: number) => (s.start ?? 
  * ground the guns can't reach, or where the lines are too close to shell.
  */
 export function openingTarget(g: OpeningGame, s: OpeningShelling, k: number): { target: Vec; team: Team } | null {
-  const line = s.lines[k % s.lines.length], guns = other(line);
-  const own = teamSpawn(g, line), enemy = teamSpawn(g, guns);
-  const ax = enemy.x - own.x, az = enemy.z - own.z, apart = Math.hypot(ax, az);
+  const line = s.lines[k % s.lines.length],
+    guns = other(line);
+  const own = teamSpawn(g, line),
+    enemy = teamSpawn(g, guns);
+  const ax = enemy.x - own.x,
+    az = enemy.z - own.z,
+    apart = Math.hypot(ax, az);
   if (apart < 1) return null;
-  const dx = ax / apart, dz = az / apart;
+  const dx = ax / apart,
+    dz = az / apart;
   // From the side's front: its spawn, or the man standing furthest forward
   // of it where a side spreads along its trench.
-  const front = g.players.reduce((m, p) => p.hp > 0 && p.team === line ? Math.max(m, (p.x - own.x) * dx + (p.z - own.z) * dz) : m, 0);
+  const front = g.players.reduce((m, p) => (p.hp > 0 && p.team === line ? Math.max(m, (p.x - own.x) * dx + (p.z - own.z) * dz) : m), 0);
   const start = Math.max(openingRules.near, front + openingRules.clearance + 2);
   const far = Math.min(start + openingRules.depth, apart / 2 - openingRules.middle);
   if (far < start + 4) return null;
   const u = start + unit(s.seed, k, 1) * (far - start);
-  const area = playArea(g.map), span = Math.abs(dz) * area.width + Math.abs(dx) * area.depth;
+  const area = playArea(g.map),
+    span = Math.abs(dz) * area.width + Math.abs(dx) * area.depth;
   const across = (unit(s.seed, k, 2) - 0.5) * Math.max(0, span - 16);
   const target = { x: own.x + dx * u - dz * across, z: own.z + dz * u + dx * across };
   if (beyondPlayArea(target.x, target.z, g.map) > -4) return null;

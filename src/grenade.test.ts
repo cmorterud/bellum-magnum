@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  Game,
-  TestCollision,
-  idle,
-  grenadeFuseTicks,
-  grenadeBlastRadius,
-  type Event,
-  type Grenade,
-  type Command,
-} from "./simulation";
+import { Game } from "./simulation";
+import { grenadeBlastRadius, grenadeFuseTicks } from "./combat-rules";
+import { WorldCollision } from "./collision-world";
+import type { Grenade, Event } from "./sim-types";
+import { idle, type Command } from "./command";
 import { industrialMap, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
@@ -21,15 +16,8 @@ const map: MapDefinition = {
   spawn: { blue: { x: 0, z: 0 }, red: { x: 20, z: 0 } },
 };
 function scene(selected = map) {
-  const world = new TestCollision(selected);
-  const game = new Game(
-    { ray: (a, b) => world.ray(a, b), move: (p) => p },
-    false,
-    600,
-    12345,
-    undefined,
-    { wounds: false, map: selected },
-  );
+  const world = new WorldCollision(selected);
+  const game = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, false, 600, 12345, undefined, { wounds: false, map: selected });
   game.botSettings.engagementRange = 0;
   Object.assign(game.players[0], { x: 0, y: 0, z: 0, protectedUntil: 0 });
   return game;
@@ -78,10 +66,7 @@ function bomb(game: Game, at = { x: 0, y: 0.15, z: 0 }) {
 
 describe("grenades", () => {
   it("gives every soldier three per spawn and replenishes inventory and throw state on respawn", () => {
-    const game = new Game(new TestCollision(map), true, 600, 12345, undefined, { wounds: false,
-      map,
-      teamSize: 25,
-    });
+    const game = new Game(new WorldCollision(map), true, 600, 12345, undefined, { wounds: false, map, teamSize: 25 });
     expect(game.players).toHaveLength(50);
     expect(game.players.every((p) => p.grenades === 3)).toBe(true);
     const p = game.players[0];
@@ -120,9 +105,7 @@ describe("grenades", () => {
     expect(game.grenades).toHaveLength(0);
     const explosion = game.events.find((e) => e.type === "grenadeExplosion");
     expect(explosion?.tick).toBe(start.bornAt + grenadeFuseTicks);
-    expect(explosion?.type === "grenadeExplosion" && explosion.radius).toBe(
-      grenadeBlastRadius,
-    );
+    expect(explosion?.type === "grenadeExplosion" && explosion.radius).toBe(grenadeBlastRadius);
   });
 
   it("limits throws to inventory/cooldown and ignores throws while dead or mantling", () => {
@@ -276,13 +259,13 @@ describe("grenades", () => {
     advance(short, 4);
     expect(short.phase).toBe("ended");
     expect(short.grenades).toHaveLength(0);
-    expect(new Game(new TestCollision(), false).grenades).toHaveLength(0);
+    expect(new Game(new WorldCollision(), false).grenades).toHaveLength(0);
   });
 });
 
 it("detonates a real thrown grenade inside either enemy trench and records damage even after its thrower dies", () => {
   for (const side of [-1, 1]) {
-    const world = new TestCollision(trenchMap);
+    const world = new WorldCollision(trenchMap);
     const g = new Game(
       { ray: (a, b) => world.ray(a, b), move: (p) => ({ x: p.x, z: p.z }) },
       false,
@@ -320,18 +303,15 @@ it("detonates a real thrown grenade inside either enemy trench and records damag
     }
     const burst = events.find((e) => e.type === "grenadeExplosion");
     expect(burst?.tick).toBe(thrown.explodeAt);
-    expect(
-      burst?.type === "grenadeExplosion" &&
-        burst.hits.some((h) => h.target === q.id),
-      JSON.stringify(burst),
-    ).toBe(true);
+    expect(burst?.type === "grenadeExplosion" && burst.hits.some((h) => h.target === q.id), JSON.stringify(burst)).toBe(true);
     expect(q.hp).toBeLessThan(100);
     expect(g.grenades).toHaveLength(0);
   }
 });
 
 it("prepares a human throw before releasing, consumes once at release, and starts the fuse there", () => {
-  const g = scene(), p = g.players[0];
+  const g = scene(),
+    p = g.players[0];
   p.ammo = 15;
   g.step({ ...idle(), grenade: true, fire: true, reload: true, mantle: true });
   expect(p.throwAction).toMatchObject({ startTick: 1, releaseTick: 7, released: false });
@@ -354,17 +334,21 @@ it("prepares a human throw before releasing, consumes once at release, and start
 });
 
 it("cancels an unreleased grenade on death or match end without leaving live ordnance", () => {
-  const g = scene(), p = g.players[0];
+  const g = scene(),
+    p = g.players[0];
   g.step({ ...idle(), grenade: true });
-  p.hp = 0; p.respawnAt = 100;
+  p.hp = 0;
+  p.respawnAt = 100;
   advance(g, 10);
   expect(p.throwAction).toBeNull();
   expect(p.grenades).toBe(3);
   expect(g.grenades).toHaveLength(0);
   g.respawn(p);
   expect(p.throwAction).toBeNull();
-  const ended = scene(); ended.duration = 4;
-  ended.step({ ...idle(), grenade: true }); advance(ended, 3);
+  const ended = scene();
+  ended.duration = 4;
+  ended.step({ ...idle(), grenade: true });
+  advance(ended, 3);
   expect(ended.players[0].throwAction).toBeNull();
   expect(ended.grenades).toHaveLength(0);
 });

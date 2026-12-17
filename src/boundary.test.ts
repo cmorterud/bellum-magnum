@@ -1,18 +1,21 @@
 import { expect, it } from "vitest";
 import { boundaryCountdown, boundaryRules, salvoTargets } from "./boundary";
 import { beyondPlayArea, groundHeight, inBoundaryWire, playArea } from "./map";
-import { Game, TestCollision, botCommand, idle, type Command, type Event as GameEvent } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import type { Event as GameEvent } from "./sim-types";
+import { idle, type Command } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 const area = playArea(trenchMap);
 const solo = () => {
-  const g = new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+  const g = new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
   const p = g.players[0];
   return { g, p };
 };
-const place = (g: Game, x: number, z: number) =>
-  Object.assign(g.players[0], { x, z, y: groundHeight(x, z, trenchMap), vx: 0, vz: 0 });
+const place = (g: Game, x: number, z: number) => Object.assign(g.players[0], { x, z, y: groundHeight(x, z, trenchMap), vx: 0, vz: 0 });
 const run = (g: Game, ticks: number, command: Partial<Command> = {}) => {
   const events: GameEvent[] = [];
   for (let i = 0; i < ticks && g.phase === "playing"; i++) {
@@ -21,8 +24,7 @@ const run = (g: Game, ticks: number, command: Partial<Command> = {}) => {
   }
   return events;
 };
-const boundaryEvents = (events: GameEvent[]) =>
-  events.flatMap((e) => (e.type === "boundary" ? [e.phase] : []));
+const boundaryEvents = (events: GameEvent[]) => events.flatMap((e) => (e.type === "boundary" ? [e.phase] : []));
 
 it("rings the 160 by 160 m sector with a 16 m dead zone", () => {
   expect(area).toEqual({ width: 160, depth: 160 });
@@ -43,7 +45,12 @@ it("rings the 160 by 160 m sector with a 16 m dead zone", () => {
   expect(inBoundaryWire(-79.5, 0, trenchMap)).toBe(false);
   expect(inBoundaryWire(-86, 0, trenchMap)).toBe(false);
   // The dead zone beyond the wire is level, open ground.
-  for (const [x, z] of [[-88, 0], [88, 20], [0, -88], [-60, 88]])
+  for (const [x, z] of [
+    [-88, 0],
+    [88, 20],
+    [0, -88],
+    [-60, 88],
+  ])
     expect(groundHeight(x, z, trenchMap)).toBeCloseTo(trenchMap.terrain!.bankHeight, 1);
 });
 
@@ -51,11 +58,13 @@ it("carries every trench line past the north and south wire behind a sandbag blo
   const blocks = trenchMap.boxes.filter((b) => b.id?.startsWith("trench-block-"));
   expect(blocks).toHaveLength(8);
   for (const line of trenchMap.terrain!.trenchLines!) {
-    for (const [section, north] of [[line.sections[0], -1], [line.sections.at(-1)!, 1]] as const) {
+    for (const [section, north] of [
+      [line.sections[0], -1],
+      [line.sections.at(-1)!, 1],
+    ] as const) {
       const x = section.x - (line.role === "front" ? (line.team === "blue" ? -1 : 1) : 0);
       // Trench floor on both sides of the boundary, out to the dead zone.
-      for (const z of [north * (area.depth / 2 - 2), north * (area.depth / 2 + 6)])
-        expect(groundHeight(x, z, trenchMap)).toBeLessThan(0.3);
+      for (const z of [north * (area.depth / 2 - 2), north * (area.depth / 2 + 6)]) expect(groundHeight(x, z, trenchMap)).toBeLessThan(0.3);
       const block = blocks.find((b) => b.x === x && Math.sign(b.z) === north)!;
       expect(block.kind).toBe("sandbag");
       expect(beyondPlayArea(block.x, block.z, trenchMap)).toBeLessThan(0);
@@ -123,7 +132,10 @@ it("slows soldiers in the wire to a walk and stops them hopping or mantling", ()
 });
 
 it("aims each salvo along the edge the soldier crossed", () => {
-  for (const [x, z] of [[-82, 10], [30, 66]]) {
+  for (const [x, z] of [
+    [-82, 10],
+    [30, 66],
+  ]) {
     const targets = salvoTargets(trenchMap, { x, z });
     expect(targets.at(-1)).toEqual({ x, z });
     for (const t of targets) expect(beyondPlayArea(t.x, t.z, trenchMap)).toBeCloseTo(beyondPlayArea(x, z, trenchMap));
@@ -131,8 +143,9 @@ it("aims each salvo along the edge the soldier crossed", () => {
 });
 
 it("keeps every bot inside the play area through a seeded battle", () => {
-  const g = new Game(new TestCollision(trenchMap), true, 1200, 6842, undefined, { map: trenchMap, humanPlayerIds: [] });
-  let warnings = 0, closest = -Infinity;
+  const g = new Game(new WorldCollision(trenchMap), true, 1200, 6842, undefined, { map: trenchMap, humanPlayerIds: [] });
+  let warnings = 0,
+    closest = -Infinity;
   while (g.phase === "playing") {
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
     warnings += g.events.filter((e) => e.type === "boundary").length;

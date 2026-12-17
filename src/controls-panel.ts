@@ -2,11 +2,29 @@ import { controlLabels, freshControls, keyLabel, rebind, type ControlAction, typ
 import { mapCallKey } from "./artillery-map";
 
 const keyActions: Record<ControlAction, string> = {
-  forward: "Forward", backward: "Back", left: "Left", right: "Right",
-  sprint: "Sprint", crouch: "Crouch", reload: "Reload", melee: "Melee",
-  grenade: "Grenade", smoke: "Smoke", mantle: "Hop / mantle", tactical: "Tactical map",
-  view: "Change view", scoreboard: "Scoreboard", primary: "Primary", sidearm: "Sidearm",
-  interact: "Interact", emplace: "Set up kit", whistle: "Whistle", mask: "Gas mask", salute: "Co-op salute", rally: "On me", prone: "Prone",
+  forward: "Forward",
+  backward: "Back",
+  left: "Left",
+  right: "Right",
+  sprint: "Sprint",
+  crouch: "Crouch",
+  reload: "Reload",
+  melee: "Melee",
+  grenade: "Grenade",
+  smoke: "Smoke",
+  mantle: "Hop / mantle",
+  tactical: "Tactical map",
+  view: "Change view",
+  scoreboard: "Scoreboard",
+  primary: "Primary",
+  sidearm: "Sidearm",
+  interact: "Interact",
+  emplace: "Set up kit",
+  whistle: "Whistle",
+  mask: "Gas mask",
+  salute: "Co-op salute",
+  rally: "On me",
+  prone: "Prone",
 };
 const keyboardRows = [
   "Escape Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace",
@@ -16,16 +34,44 @@ const keyboardRows = [
   "ControlLeft AltLeft Space AltRight ControlRight ArrowLeft ArrowUp ArrowDown ArrowRight",
 ];
 const keyGlyphs: Record<string, string> = {
-  Escape: "Esc", Backquote: "`", Backspace: "⌫", CapsLock: "Caps", Backslash: "\\",
-  BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",",
-  Period: ".", Slash: "/", Minus: "−", Equal: "=", ShiftLeft: "Shift", ShiftRight: "Shift",
-  ControlLeft: "Ctrl", ControlRight: "Ctrl", AltLeft: "Alt", AltRight: "Alt",
-  ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓", ArrowRight: "→",
+  Escape: "Esc",
+  Backquote: "`",
+  Backspace: "⌫",
+  CapsLock: "Caps",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Minus: "−",
+  Equal: "=",
+  ShiftLeft: "Shift",
+  ShiftRight: "Shift",
+  ControlLeft: "Ctrl",
+  ControlRight: "Ctrl",
+  AltLeft: "Alt",
+  AltRight: "Alt",
+  ArrowLeft: "←",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowRight: "→",
 };
 const keyWidths: Record<string, number> = {
-  Tab: 1.5, Backspace: 1.5, Backslash: 2, CapsLock: 1.75, Enter: 2.75,
-  ShiftLeft: 2.25, ShiftRight: 3.25, ControlLeft: 1.5, AltLeft: 1.5,
-  Space: 5.5, AltRight: 1.5, ControlRight: 1.5,
+  Tab: 1.5,
+  Backspace: 1.5,
+  Backslash: 2,
+  CapsLock: 1.75,
+  Enter: 2.75,
+  ShiftLeft: 2.25,
+  ShiftRight: 3.25,
+  ControlLeft: 1.5,
+  AltLeft: 1.5,
+  Space: 5.5,
+  AltRight: 1.5,
+  ControlRight: 1.5,
 };
 const keyboardKey = (code: string) => keyGlyphs[code] ?? keyLabel(code);
 
@@ -35,7 +81,10 @@ export class ControlsPanel {
   private status = document.createElement("p");
   private opener?: HTMLElement;
   open = false;
-  constructor(private settings: ControlSettings, private changed: () => void) {
+  constructor(
+    private settings: ControlSettings,
+    private changed: () => void,
+  ) {
     this.panel.className = "controls-panel hidden";
     this.panel.setAttribute("role", "dialog");
     this.panel.setAttribute("aria-modal", "true");
@@ -43,29 +92,42 @@ export class ControlsPanel {
     document.getElementById("ui")!.append(this.panel);
     // A press anywhere outside the dialog dismisses it, like Done. Capture
     // phase, so the press closes the dialog without also reaching the game.
-    document.addEventListener("pointerdown", (event) => {
-      if (!this.open || this.panel.contains(event.target as Node)) return;
-      event.preventDefault(); event.stopPropagation();
-      this.close();
-    }, true);
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (!this.open || this.panel.contains(event.target as Node)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+      },
+      true,
+    );
   }
   show(opener: HTMLElement) {
-    this.open = true; this.opener = opener; this.waiting = null;
+    this.open = true;
+    this.opener = opener;
+    this.waiting = null;
     document.getElementById("menu")!.inert = true;
-    this.panel.classList.remove("hidden"); this.draw();
+    this.panel.classList.remove("hidden");
+    this.draw();
     this.panel.querySelector<HTMLButtonElement>("button")?.focus();
   }
   close() {
-    this.open = false; this.waiting = null;
+    this.open = false;
+    this.waiting = null;
     this.panel.classList.add("hidden");
-    document.getElementById("menu")!.inert = false; this.opener?.focus();
+    document.getElementById("menu")!.inert = false;
+    this.opener?.focus();
   }
   key(event: KeyboardEvent) {
     if (!this.open) return false;
     if (event.code === "Escape") {
-      event.preventDefault(); event.stopImmediatePropagation();
-      if (this.waiting) { this.waiting = null; this.status.textContent = "Binding canceled."; }
-      else this.close();
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (this.waiting) {
+        this.waiting = null;
+        this.status.textContent = "Binding canceled.";
+      } else this.close();
       return true;
     }
     if (!this.waiting) {
@@ -73,38 +135,50 @@ export class ControlsPanel {
         const items = Array.from(this.panel.querySelectorAll<HTMLElement>("button,input"));
         const index = items.indexOf(document.activeElement as HTMLElement);
         if ((!event.shiftKey && index === items.length - 1) || (event.shiftKey && index === 0)) {
-          event.preventDefault(); items[event.shiftKey ? items.length - 1 : 0]?.focus();
+          event.preventDefault();
+          items[event.shiftKey ? items.length - 1 : 0]?.focus();
         }
       }
       return true;
     }
-    event.preventDefault(); event.stopImmediatePropagation();
+    event.preventDefault();
+    event.stopImmediatePropagation();
     if (event.repeat) return true;
     const error = rebind(this.settings, this.waiting, event);
-    if (error) { this.status.textContent = error; return true; }
+    if (error) {
+      this.status.textContent = error;
+      return true;
+    }
     const action = this.waiting;
-    this.waiting = null; this.changed(); this.draw();
+    this.waiting = null;
+    this.changed();
+    this.draw();
     this.panel.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)?.focus();
     return true;
   }
   private drawKeyboard() {
-    const keyboard = document.createElement("div"); keyboard.className = "controls-keyboard";
+    const keyboard = document.createElement("div");
+    keyboard.className = "controls-keyboard";
     keyboard.setAttribute("role", "group");
     keyboard.setAttribute("aria-label", "Keyboard bindings");
-    const actions = new Map((Object.keys(keyActions) as ControlAction[]).map(action =>
-      [this.settings.bindings[action], action] as const));
+    const actions = new Map(
+      (Object.keys(keyActions) as ControlAction[]).map((action) => [this.settings.bindings[action], action] as const),
+    );
     for (const keys of keyboardRows) {
-      const row = document.createElement("div"); row.className = "keyboard-row";
+      const row = document.createElement("div");
+      row.className = "keyboard-row";
       for (const code of keys.split(" ")) {
         const action = actions.get(code) ?? (code === "ShiftRight" ? actions.get("ShiftLeft") : undefined);
         const label = action ? keyActions[action] : code === "Escape" ? "Pause" : "";
         const key = action ? document.createElement("button") : document.createElement("span");
         key.className = "keyboard-key";
         key.style.setProperty("--units", String(keyWidths[code] ?? 1));
-        const glyph = document.createElement("kbd"); glyph.textContent = keyboardKey(code);
+        const glyph = document.createElement("kbd");
+        glyph.textContent = keyboardKey(code);
         key.append(glyph);
         if (label) {
-          const caption = document.createElement("small"); caption.textContent = label;
+          const caption = document.createElement("small");
+          caption.textContent = label;
           key.append(caption);
         } else key.setAttribute("aria-hidden", "true");
         if (action && key instanceof HTMLButtonElement) {
@@ -126,7 +200,8 @@ export class ControlsPanel {
 
   private drawMechanics() {
     const key = (action: ControlAction) => `<kbd>${keyboardKey(this.settings.bindings[action])}</kbd>`;
-    const guide = document.createElement("section"); guide.className = "controls-mechanics";
+    const guide = document.createElement("section");
+    guide.className = "controls-mechanics";
     guide.innerHTML = `
       <h3>Field mechanics</h3>
       <div class="mechanic-grid">
@@ -139,7 +214,8 @@ export class ControlsPanel {
   }
 
   private drawMouse() {
-    const mouse = document.createElement("section"); mouse.className = "controls-mouse";
+    const mouse = document.createElement("section");
+    mouse.className = "controls-mouse";
     mouse.innerHTML = `
       <h3>Mouse</h3>
       <div class="mouse-diagram" aria-hidden="true"><span>L</span><span>R</span></div>
@@ -153,37 +229,76 @@ export class ControlsPanel {
 
   private draw() {
     this.panel.replaceChildren();
-    const title = document.createElement("h2"); title.textContent = "Controls";
+    const title = document.createElement("h2");
+    title.textContent = "Controls";
     this.panel.append(title);
-    const hint = document.createElement("p"); hint.className = "controls-keyboard-hint";
+    const hint = document.createElement("p");
+    hint.className = "controls-keyboard-hint";
     hint.textContent = "Select a highlighted key to rebind it.";
-    this.status = document.createElement("p"); this.status.className = "controls-binding-status";
+    this.status = document.createElement("p");
+    this.status.className = "controls-binding-status";
     this.status.setAttribute("role", "status");
-    const inputLayout = document.createElement("div"); inputLayout.className = "controls-input-layout";
+    const inputLayout = document.createElement("div");
+    inputLayout.className = "controls-input-layout";
     inputLayout.append(this.drawKeyboard(), this.drawMouse());
     this.panel.append(hint, inputLayout, this.status, this.drawMechanics());
     const sprint = document.createElement("label");
-    const toggle = document.createElement("input"); toggle.type = "checkbox"; toggle.checked = this.settings.toggleSprint;
-    toggle.onchange = () => { this.settings.toggleSprint = toggle.checked; this.changed(); };
-    sprint.append(toggle, " Toggle sprint"); this.panel.append(sprint);
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = this.settings.toggleSprint;
+    toggle.onchange = () => {
+      this.settings.toggleSprint = toggle.checked;
+      this.changed();
+    };
+    sprint.append(toggle, " Toggle sprint");
+    this.panel.append(sprint);
     const camera = document.createElement("label");
-    const first = document.createElement("input"); first.type = "checkbox"; first.checked = this.settings.firstPerson;
-    first.onchange = () => { this.settings.firstPerson = first.checked; this.changed(); };
-    camera.append(first, " Start in first person"); this.panel.append(camera);
+    const first = document.createElement("input");
+    first.type = "checkbox";
+    first.checked = this.settings.firstPerson;
+    first.onchange = () => {
+      this.settings.firstPerson = first.checked;
+      this.changed();
+    };
+    camera.append(first, " Start in first person");
+    this.panel.append(camera);
     const shake = document.createElement("label");
-    const shakeBox = document.createElement("input"); shakeBox.type = "checkbox"; shakeBox.checked = this.settings.cameraShake;
-    shakeBox.onchange = () => { this.settings.cameraShake = shakeBox.checked; this.changed(); };
-    shake.append(shakeBox, " Camera shake near explosions"); this.panel.append(shake);
-    const preset = document.createElement("label"); preset.className = "hud-preset";
-    const frontLine = document.createElement("input"); frontLine.type = "checkbox"; frontLine.checked = this.settings.hud === "frontLine";
-    frontLine.onchange = () => { this.settings.hud = frontLine.checked ? "frontLine" : "standard"; this.changed(); };
+    const shakeBox = document.createElement("input");
+    shakeBox.type = "checkbox";
+    shakeBox.checked = this.settings.cameraShake;
+    shakeBox.onchange = () => {
+      this.settings.cameraShake = shakeBox.checked;
+      this.changed();
+    };
+    shake.append(shakeBox, " Camera shake near explosions");
+    this.panel.append(shake);
+    const preset = document.createElement("label");
+    preset.className = "hud-preset";
+    const frontLine = document.createElement("input");
+    frontLine.type = "checkbox";
+    frontLine.checked = this.settings.hud === "frontLine";
+    frontLine.onchange = () => {
+      this.settings.hud = frontLine.checked ? "frontLine" : "standard";
+      this.changed();
+    };
     const note = document.createElement("small");
-    note.textContent = "No minimap, kill feed, scores, health or controls bar. Ammo shows while reloading or when you press " +
+    note.textContent =
+      "No minimap, kill feed, scores, health or controls bar. Ammo shows while reloading or when you press " +
       `${keyLabel(this.settings.bindings.reload)}; flag state shows near a flag. ${keyboardKey(this.settings.bindings.scoreboard)} opens the scoreboard.`;
-    preset.append(frontLine, " Front line HUD", note); this.panel.append(preset);
-    const reset = document.createElement("button"); reset.textContent = "Reset controls"; reset.className = "secondary";
-    reset.onclick = () => { Object.assign(this.settings, freshControls()); this.changed(); this.waiting = null; this.draw(); };
-    const close = document.createElement("button"); close.textContent = "Done"; close.onclick = () => this.close();
+    preset.append(frontLine, " Front line HUD", note);
+    this.panel.append(preset);
+    const reset = document.createElement("button");
+    reset.textContent = "Reset controls";
+    reset.className = "secondary";
+    reset.onclick = () => {
+      Object.assign(this.settings, freshControls());
+      this.changed();
+      this.waiting = null;
+      this.draw();
+    };
+    const close = document.createElement("button");
+    close.textContent = "Done";
+    close.onclick = () => this.close();
     this.panel.append(reset, close);
   }
 }

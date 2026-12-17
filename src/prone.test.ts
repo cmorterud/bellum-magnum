@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { Game, TestCollision, idle, type Command, type Projectile } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Projectile } from "./sim-types";
+import { idle, type Command } from "./command";
 import { CrouchToggle, eyeHeightOf, hitCentres, proneAmount, proneRules } from "./crouch";
 import { groundHeight, industrialMap, moveOnMap, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
@@ -11,7 +14,7 @@ import { reactionCoverCommand, braceCommand } from "./combat-reaction";
 
 const open: MapDefinition = { ...industrialMap, boxes: [] };
 function scene(map = open, humanPlayerIds = [0]) {
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, { map, assaults: false, humanPlayerIds });
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, { map, assaults: false, humanPlayerIds });
   Object.assign(g.players[0], { x: 0, z: 0, y: 0, protectedUntil: 0 });
   return g;
 }
@@ -20,11 +23,31 @@ function lieDown(g: Game, ticks = proneRules.changeTicks + 1, extra: Partial<Com
   for (let i = 0; i < ticks; i++) g.step(down(extra));
 }
 const round = (y: number): Projectile => ({
-  id: 1, actor: 1, team: "red", x: -10, y, z: 0, vx: 32, vy: 0, vz: 0, remaining: 60, bornAt: 0,
+  id: 1,
+  actor: 1,
+  team: "red",
+  x: -10,
+  y,
+  z: 0,
+  vx: 32,
+  vy: 0,
+  vz: 0,
+  remaining: 60,
+  bornAt: 0,
 });
 function enemy(g: Game) {
-  const p = { ...g.players[0], id: g.players.length, team: "red" as const, x: 20, z: 0, y: 0,
-    nextThink: 1e9, protectedUntil: 0, ammo: 0, reserve: 0 };
+  const p = {
+    ...g.players[0],
+    id: g.players.length,
+    team: "red" as const,
+    x: 20,
+    z: 0,
+    y: 0,
+    nextThink: 1e9,
+    protectedUntil: 0,
+    ammo: 0,
+    reserve: 0,
+  };
   g.players.push(p);
   g.botSettings.engagementRange = 0;
   return p;
@@ -32,7 +55,8 @@ function enemy(g: Game) {
 
 describe("prone stance", () => {
   it("goes down over half a second, then lies with a low eye and counts as crouched", () => {
-    const g = scene(), p = g.players[0];
+    const g = scene(),
+      p = g.players[0];
     g.step(down());
     expect(p.prone).toBe(true);
     expect(p.crouched).toBe(true);
@@ -46,7 +70,8 @@ describe("prone stance", () => {
     const travelled = (c: Partial<Command>) => {
       const g = scene();
       lieDown(g);
-      const p = g.players[0], from = p.x;
+      const p = g.players[0],
+        from = p.x;
       for (let i = 0; i < 90; i++) g.step(down({ x: 1, ...c }));
       return (p.x - from) / 3;
     };
@@ -54,7 +79,8 @@ describe("prone stance", () => {
     expect(travelled({ sprint: true })).toBeCloseTo(travelled({}), 4);
   });
   it("can't fire while going down, and fires once settled", () => {
-    const g = scene(), p = g.players[0];
+    const g = scene(),
+      p = g.players[0];
     g.step(down({ fire: true }));
     expect(g.events.some((e) => e.type === "fire")).toBe(false);
     lieDown(g);
@@ -65,9 +91,10 @@ describe("prone stance", () => {
   it("gets up through a crouch when released, but not while low wire is overhead", () => {
     const wire = { id: "wire", x: 0, z: -3, w: 2.4, d: 4, h: 0.3, kind: "wire" as const, baseY: 0.7 };
     const map: MapDefinition = { ...open, boxes: [wire], buildings: [] };
-    const g = scene(map), p = g.players[0];
+    const g = scene(map),
+      p = g.players[0];
     // The support walk the terrain maps use (Game's own walk on flat maps ignores stance).
-    g.collision = { move: (q, d) => moveOnMap(q, d, map), ray: (a, b) => new TestCollision(map).ray(a, b) };
+    g.collision = { move: (q, d) => moveOnMap(q, d, map), ray: (a, b) => new WorldCollision(map).ray(a, b) };
     // Standing and crouched, the wire stops the soldier; flat, he passes under.
     const reach = (c: Partial<Command>, ticks: number) => {
       Object.assign(p, { x: 0, z: 0.5, vx: 0, vz: 0 });
@@ -129,7 +156,8 @@ describe("prone stance", () => {
     expect(zone(Math.PI / 2)).toBe("legs");
   });
   it("is rewound for co-op hits and carried in snapshots and client input", () => {
-    const g = scene(), p = g.players[0];
+    const g = scene(),
+      p = g.players[0];
     lieDown(g);
     const history = new HitHistory();
     history.record(g.tick, g.players);
@@ -141,7 +169,8 @@ describe("prone stance", () => {
     expect(JSON.stringify(message)).toContain('"prone":true');
   });
   it("resets on death and respawn", () => {
-    const g = scene(), p = g.players[0];
+    const g = scene(),
+      p = g.players[0];
     lieDown(g);
     g.respawn(p);
     expect(p.prone).toBe(false);
@@ -176,16 +205,25 @@ describe("prone controls", () => {
 describe("bots going to ground", () => {
   it("drop flat under a near blast in the open, hold still, and get up afterwards", () => {
     // No man's land on the trench front: open ground with nothing between.
-    const g = scene(trenchMap, []), p = g.players[0];
+    const g = scene(trenchMap, []),
+      p = g.players[0];
     Object.assign(p, { x: 0, z: 2, y: groundHeight(0, 2, trenchMap) });
-    p.combatReaction = { kind: "blast", tick: g.tick, strength: 0.9, from: { x: 5, y: groundHeight(5, 2, trenchMap) + 0.3, z: 2 }, pauseUntil: g.tick + 3, braceUntil: g.tick + 20 };
+    p.combatReaction = {
+      kind: "blast",
+      tick: g.tick,
+      strength: 0.9,
+      from: { x: 5, y: groundHeight(5, 2, trenchMap) + 0.3, z: 2 },
+      pauseUntil: g.tick + 3,
+      braceUntil: g.tick + 20,
+    };
     g.tick += 4 + (p.id % 6);
     expect(reactionCoverCommand(g, p)).toBeNull();
     expect(p.groundUntil).toBeGreaterThan(g.tick);
     const c = braceCommand(g, p, { ...idle(), x: 1, sprint: true });
     expect(c).toMatchObject({ prone: true, crouch: true, x: 0, z: 0, sprint: false });
     // Indoors (the fort, an airship) a bot keeps to crouching.
-    const fort = scene(open, []), q = fort.players[0];
+    const fort = scene(open, []),
+      q = fort.players[0];
     q.combatReaction = { ...p.combatReaction!, tick: fort.tick };
     fort.tick += 4 + (q.id % 6);
     reactionCoverCommand(fort, q);

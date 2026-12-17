@@ -9,7 +9,10 @@ const dot = (a: number[], b: number[]) => a.reduce((n, v, i) => n + v * b[i], 0)
 const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 it("writes each quad centred, sized and flat against the view direction", () => {
-  const b = new BillboardBuffer(4), right = [0.6, 0, -0.8], up = [0, 1, 0], forward = cross(right, up);
+  const b = new BillboardBuffer(4),
+    right = [0.6, 0, -0.8],
+    up = [0, 1, 0],
+    forward = cross(right, up);
   b.begin(right, up);
   b.add(10, 2, -5, 4, 2, 0, 0.5);
   b.add(0, 0, 0, 1, 1, 30);
@@ -20,7 +23,8 @@ it("writes each quad centred, sized and flat against the view direction", () => 
   expect(Math.hypot(...sub(quad[3], quad[0]))).toBeCloseTo(2, 6);
   for (const c of quad) expect(dot(sub(c, [10, 2, -5]), forward)).toBeCloseTo(0, 6);
   // Rolling turns the quad in its own plane and keeps its size.
-  const rolled = [0, 1, 2, 3].map((k) => corner(b, 1, k)), edge = sub(rolled[1], rolled[0]);
+  const rolled = [0, 1, 2, 3].map((k) => corner(b, 1, k)),
+    edge = sub(rolled[1], rolled[0]);
   expect(Math.hypot(...edge)).toBeCloseTo(1, 6);
   expect(dot(edge, up)).toBeCloseTo(Math.sin(Math.PI / 6), 6);
   for (const c of rolled) expect(dot(c, forward)).toBeCloseTo(0, 6);
@@ -48,9 +52,11 @@ it("drops quads past its capacity or with no alpha, and collapses the unused one
 });
 
 it("hangs every cloth scrap from its strand as a two-sided quad whose faces match their normals", () => {
-  const scraps = clothScraps(trenchMap), cloth = clothGeometry(scraps);
+  const scraps = clothScraps(trenchMap),
+    cloth = clothGeometry(scraps);
   expect(cloth.indices).toHaveLength(scraps.length * 12);
-  const p = (i: number) => [0, 1, 2].map((j) => cloth.positions[i * 3 + j]), n = (i: number) => [0, 1, 2].map((j) => cloth.normals[i * 3 + j]);
+  const p = (i: number) => [0, 1, 2].map((j) => cloth.positions[i * 3 + j]),
+    n = (i: number) => [0, 1, 2].map((j) => cloth.normals[i * 3 + j]);
   for (const t of [0, 0.7, 3.1]) {
     cloth.update(t);
     for (let i = 0; i < cloth.indices.length; i += 3) {
@@ -59,7 +65,8 @@ it("hangs every cloth scrap from its strand as a two-sided quad whose faces matc
     }
     scraps.forEach((scrap, s) => {
       // The top edge stays on the strand; the bottom swings but keeps its length.
-      const top = p(s * 8), bottom = p(s * 8 + 3);
+      const top = p(s * 8),
+        bottom = p(s * 8 + 3);
       expect(top[1]).toBeCloseTo(scrap.y + 0.25, 4);
       expect(Math.hypot(...sub(bottom, top))).toBeCloseTo(0.5, 4);
       expect(bottom[1]).toBeLessThan(top[1] - 0.4);

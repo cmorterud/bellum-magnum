@@ -1,4 +1,5 @@
-import { dist, groundHeight, hillHeight, playArea, type Box, type MapDefinition, type Vec } from "./map";
+import { dist, groundHeight, hillHeight, playArea, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { verdunRelief } from "./verdun-relief";
 import { verdunLandmarkClearings } from "./verdun-landmarks";
 
@@ -26,9 +27,41 @@ const originalWoodland: Woodland = {
     { x: 18, z: 11, radiusX: 5, radiusZ: 6 },
   ],
   tracks: [
-    { width: 2.3, points: [{ x: -65, z: -25 }, { x: -45, z: -28 }, { x: -30, z: -32 }, { x: -18, z: -31 }, { x: 0, z: -25 }, { x: 20, z: -17 }, { x: 43, z: -21 }, { x: 64, z: -25 }] },
-    { width: 2.1, points: [{ x: -63, z: 24 }, { x: -43, z: 28 }, { x: -21, z: 25 }, { x: -3, z: 20 }, { x: 13, z: 23 }, { x: 25, z: 29 }, { x: 43, z: 31 }, { x: 64, z: 25 }] },
-    { width: 1.8, points: [{ x: -18, z: -31 }, { x: -11, z: -13 }, { x: -14, z: 8 }, { x: -21, z: 25 }] },
+    {
+      width: 2.3,
+      points: [
+        { x: -65, z: -25 },
+        { x: -45, z: -28 },
+        { x: -30, z: -32 },
+        { x: -18, z: -31 },
+        { x: 0, z: -25 },
+        { x: 20, z: -17 },
+        { x: 43, z: -21 },
+        { x: 64, z: -25 },
+      ],
+    },
+    {
+      width: 2.1,
+      points: [
+        { x: -63, z: 24 },
+        { x: -43, z: 28 },
+        { x: -21, z: 25 },
+        { x: -3, z: 20 },
+        { x: 13, z: 23 },
+        { x: 25, z: 29 },
+        { x: 43, z: 31 },
+        { x: 64, z: 25 },
+      ],
+    },
+    {
+      width: 1.8,
+      points: [
+        { x: -18, z: -31 },
+        { x: -11, z: -13 },
+        { x: -14, z: 8 },
+        { x: -21, z: 25 },
+      ],
+    },
   ],
 };
 
@@ -39,22 +72,50 @@ export const verdunFlankX = (x: number) => x + (x < 0 ? -24 : x > 0 ? 24 : 0);
 // in broken stands, torn by French counter-battery fire.
 const rearBelts = [
   { x: -128, z: 0, radiusX: 34, radiusZ: 76 },
-  { x: 128, z: 46, radiusX: 26, radiusZ: 16 }, { x: 130, z: -44, radiusX: 26, radiusZ: 18 }, { x: 146, z: -2, radiusX: 9, radiusZ: 16 },
+  { x: 128, z: 46, radiusX: 26, radiusZ: 16 },
+  { x: 130, z: -44, radiusX: 26, radiusZ: 18 },
+  { x: 146, z: -2, radiusX: 9, radiusZ: 16 },
 ];
 export const verdunWoodland: Woodland = {
-  belts: [...originalWoodland.belts.map(b => ({ ...b, x: verdunFlankX(b.x) })), ...rearBelts],
+  belts: [...originalWoodland.belts.map((b) => ({ ...b, x: verdunFlankX(b.x) })), ...rearBelts],
   groves: [
-    {x:-18,z:-14,radiusX:12,radiusZ:7}, {x:18,z:-15,radiusX:13,radiusZ:7},
-    {x:-18,z:14,radiusX:12,radiusZ:7}, {x:19,z:14,radiusX:13,radiusZ:7},
-    {x:-12,z:-33,radiusX:14,radiusZ:10}, {x:15,z:-34,radiusX:14,radiusZ:10},
-    {x:-13,z:34,radiusX:14,radiusZ:10}, {x:15,z:35,radiusX:14,radiusZ:10},
+    { x: -18, z: -14, radiusX: 12, radiusZ: 7 },
+    { x: 18, z: -15, radiusX: 13, radiusZ: 7 },
+    { x: -18, z: 14, radiusX: 12, radiusZ: 7 },
+    { x: 19, z: 14, radiusX: 13, radiusZ: 7 },
+    { x: -12, z: -33, radiusX: 14, radiusZ: 10 },
+    { x: 15, z: -34, radiusX: 14, radiusZ: 10 },
+    { x: -13, z: 34, radiusX: 14, radiusZ: 10 },
+    { x: 15, z: 35, radiusX: 14, radiusZ: 10 },
   ],
   tracks: [
-    ...originalWoodland.tracks.map(t => ({...t,points:t.points.map(p => ({...p,x:verdunFlankX(p.x)}))})),
-    {width:2.2,points:[{x:-31,z:-9},{x:-20,z:-9},{x:-10,z:-3},{x:0,z:0},{x:10,z:-3},{x:20,z:-10},{x:31,z:-10}]},
-    {width:2,points:[{x:-31,z:9},{x:-20,z:9},{x:-10,z:3},{x:0,z:0},{x:10,z:3},{x:20,z:9},{x:31,z:9}]},
+    ...originalWoodland.tracks.map((t) => ({ ...t, points: t.points.map((p) => ({ ...p, x: verdunFlankX(p.x) })) })),
+    {
+      width: 2.2,
+      points: [
+        { x: -31, z: -9 },
+        { x: -20, z: -9 },
+        { x: -10, z: -3 },
+        { x: 0, z: 0 },
+        { x: 10, z: -3 },
+        { x: 20, z: -10 },
+        { x: 31, z: -10 },
+      ],
+    },
+    {
+      width: 2,
+      points: [
+        { x: -31, z: 9 },
+        { x: -20, z: 9 },
+        { x: -10, z: 3 },
+        { x: 0, z: 0 },
+        { x: 10, z: 3 },
+        { x: 20, z: 9 },
+        { x: 31, z: 9 },
+      ],
+    },
     // The corduroy roads through each side's rear woods (src/verdun-relief.ts).
-    ...verdunRelief.corduroy.map(points => ({ width: verdunRelief.corduroyWidth + 0.6, points })),
+    ...verdunRelief.corduroy.map((points) => ({ width: verdunRelief.corduroyWidth + 0.6, points })),
   ],
 };
 
@@ -74,8 +135,10 @@ function trackDistance(p: Vec, woodland: Woodland): number {
   let nearest = Infinity;
   for (const track of woodland.tracks)
     for (let i = 1; i < track.points.length; i++) {
-      const a = track.points[i - 1], b = track.points[i];
-      const dx = b.x - a.x, dz = b.z - a.z;
+      const a = track.points[i - 1],
+        b = track.points[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
       nearest = Math.min(nearest, Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) - track.width / 2);
     }
@@ -108,7 +171,7 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
   // Scatter across the play area only: the dead zone beyond the wire stays clear.
   const span = playArea(map).width;
   let seed = 0x7e4d1917;
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   // Open ground for each flag site's landmark (src/verdun-landmarks.ts).
   const clearings = map.landmarks ? verdunLandmarkClearings(map, map.landmarks) : [];
   const place = (b: Box, clearance: number): boolean => {
@@ -116,63 +179,113 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
     if (clearings.some((c) => Math.abs(c.x - b.x) < (c.w + b.w) / 2 + 1.2 && Math.abs(c.z - b.z) < (c.d + b.d) / 2 + 1.2)) return false;
     // Every flag site in any mode (landmarks), not only this layout's flags.
     if ((map.landmarks ?? map.sectors).some((s) => dist(s, b) < (s.id === "C" ? 8 : 5))) return false;
-    if (map.terrain?.ramps.some((r) => Math.abs(r.x - b.x) < (r.w + b.w) / 2 + .9 && Math.abs(r.z - b.z) < (r.d + b.d) / 2 + .9)) return false;
-    if (map.terrain?.rectangles.some(r => r.h < map.terrain!.bankHeight &&
-      Math.abs(r.x-b.x) < (r.w+b.w)/2+.8 && Math.abs(r.z-b.z) < (r.d+b.d)/2+.8)) return false;
+    if (map.terrain?.ramps.some((r) => Math.abs(r.x - b.x) < (r.w + b.w) / 2 + 0.9 && Math.abs(r.z - b.z) < (r.d + b.d) / 2 + 0.9))
+      return false;
+    if (
+      map.terrain?.rectangles.some(
+        (r) => r.h < map.terrain!.bankHeight && Math.abs(r.x - b.x) < (r.w + b.w) / 2 + 0.8 && Math.abs(r.z - b.z) < (r.d + b.d) / 2 + 0.8,
+      )
+    )
+      return false;
     // The wire belt rows 6 m in front of each front line stay clear of trunks.
-    if (b.kind !== "brush" && map.terrain?.trenchLines?.some((l) => l.role === "front" && l.sections.some((s) => {
-      const wx = s.x - (l.team === "blue" ? -1 : 1) * 6;
-      return Math.abs(b.x - wx) < b.w / 2 + 1.6 && Math.abs(b.z - s.z) < s.length / 2 + b.d / 2;
-    }))) return false;
+    if (
+      b.kind !== "brush" &&
+      map.terrain?.trenchLines?.some(
+        (l) =>
+          l.role === "front" &&
+          l.sections.some((s) => {
+            const wx = s.x - (l.team === "blue" ? -1 : 1) * 6;
+            return Math.abs(b.x - wx) < b.w / 2 + 1.6 && Math.abs(b.z - s.z) < s.length / 2 + b.d / 2;
+          }),
+      )
+    )
+      return false;
     if (trackDistance(b, woodland) < clearance + Math.max(b.w, b.d) / 2) return false;
-    if ([...map.boxes, ...parts].some((q) => Math.abs(q.x - b.x) < (q.w + b.w) / 2 + clearance && Math.abs(q.z - b.z) < (q.d + b.d) / 2 + clearance)) return false;
+    if (
+      [...map.boxes, ...parts].some(
+        (q) => Math.abs(q.x - b.x) < (q.w + b.w) / 2 + clearance && Math.abs(q.z - b.z) < (q.d + b.d) / 2 + clearance,
+      )
+    )
+      return false;
     const levels: number[] = [];
     // Full footprint plus walking clearance, including the inside of long logs.
-    for (let x = b.x - b.w / 2 - .75; x <= b.x + b.w / 2 + .751; x += .4)
-      for (let z = b.z - b.d / 2 - .75; z <= b.z + b.d / 2 + .751; z += .4)
-        levels.push(groundHeight(x, z, map) - hillHeight(x, z, map));
-    if (Math.min(...levels) < 1.5 || Math.max(...levels) - Math.min(...levels) > .65) return false;
-    b.baseY = groundHeight(b.x, b.z, map) - .025;
+    for (let x = b.x - b.w / 2 - 0.75; x <= b.x + b.w / 2 + 0.751; x += 0.4)
+      for (let z = b.z - b.d / 2 - 0.75; z <= b.z + b.d / 2 + 0.751; z += 0.4) levels.push(groundHeight(x, z, map) - hillHeight(x, z, map));
+    if (Math.min(...levels) < 1.5 || Math.max(...levels) - Math.min(...levels) > 0.65) return false;
+    b.baseY = groundHeight(b.x, b.z, map) - 0.025;
     parts.push(b);
     return true;
   };
   let trees = 0;
   for (let attempt = 0; attempt < 12000 && trees < verdunForestRules.trees; attempt++) {
-    const x = (random() - .5) * (span - 12), z = (random() - .5) * 116;
+    const x = (random() - 0.5) * (span - 12),
+      z = (random() - 0.5) * 116;
     const zone = woodZone(x);
     const density = woodlandDensity(flanks, x, z) * woodClump(x, z) * (zone === "living" ? 1.25 : 1);
     if (random() > density || (Math.abs(x) < 24 && Math.abs(z) < 28)) continue;
-    if (parts.some((b) => dist(b, { x, z }) < (zone === "living" ? 2.7 : 3.2) + random() * .7)) continue;
+    if (parts.some((b) => dist(b, { x, z }) < (zone === "living" ? 2.7 : 3.2) + random() * 0.7)) continue;
     const choice = random();
     // Living: whole beech and pine. Torn and German: thinned crowns and dead
     // trunks among the green. Between the lines: the old mix, stripped below.
-    const treeStyle: Box["treeStyle"] = zone === "living" ? (choice < .38 ? "pine" : undefined)
-      : zone === "torn" ? (choice < .25 ? "pine" : choice < .5 ? "sparse" : choice < .68 ? undefined : choice < .9 ? "bare" : "snapped")
-      : zone === "german" ? (choice < .28 ? "pine" : choice < .6 ? "sparse" : choice < .86 ? "bare" : "snapped")
-      : choice < .35 ? "pine" : choice < .53 ? "sparse" : choice < .82 ? "bare" : "snapped";
-    const diameter = .5 + random() * .48;
+    const treeStyle: Box["treeStyle"] =
+      zone === "living"
+        ? choice < 0.38
+          ? "pine"
+          : undefined
+        : zone === "torn"
+          ? choice < 0.25
+            ? "pine"
+            : choice < 0.5
+              ? "sparse"
+              : choice < 0.68
+                ? undefined
+                : choice < 0.9
+                  ? "bare"
+                  : "snapped"
+          : zone === "german"
+            ? choice < 0.28
+              ? "pine"
+              : choice < 0.6
+                ? "sparse"
+                : choice < 0.86
+                  ? "bare"
+                  : "snapped"
+            : choice < 0.35
+              ? "pine"
+              : choice < 0.53
+                ? "sparse"
+                : choice < 0.82
+                  ? "bare"
+                  : "snapped";
+    const diameter = 0.5 + random() * 0.48;
     const h = treeStyle === "snapped" ? 2.8 + random() * 1.9 : 6.2 + random() * 4.2;
-    if (place({ id: `verdun-wood-tree-${trees}`, kind: "tree", x, z, w: diameter, d: diameter, h, treeStyle }, .5)) trees++;
+    if (place({ id: `verdun-wood-tree-${trees}`, kind: "tree", x, z, w: diameter, d: diameter, h, treeStyle }, 0.5)) trees++;
   }
   // Soldier-height sightlines stay open below the canopy. Low brush adds
   // ground texture, never a hedge that hides an entire flank.
-  let brush = 0, logs = 0, stumps = 0;
+  let brush = 0,
+    logs = 0,
+    stumps = 0;
   const brushCap = verdunForestRules.brush;
   for (let attempt = 0; attempt < 4000 && (brush < brushCap || logs < 22 || stumps < 12); attempt++) {
-    const x = (random() - .5) * (span - 16), z = (random() - .5) * 114;
+    const x = (random() - 0.5) * (span - 16),
+      z = (random() - 0.5) * 114;
     // Undergrowth grows thickest under the living canopy.
-    if (woodlandDensity(flanks, x, z) < (woodZone(x) === "living" ? .3 : .45)) continue;
+    if (woodlandDensity(flanks, x, z) < (woodZone(x) === "living" ? 0.3 : 0.45)) continue;
     const kind = attempt % 5 === 0 && logs < 22 ? "log" : attempt % 4 === 0 && stumps < 12 ? "stump" : "brush";
     if (kind === "brush" && brush >= brushCap) continue;
-    const alongX = random() < .5, length = 2.1 + random() * 1.7;
+    const alongX = random() < 0.5,
+      length = 2.1 + random() * 1.7;
     const b: Box = {
       id: `verdun-wood-${kind}-${kind === "log" ? logs : kind === "stump" ? stumps : brush}`,
-      kind, x, z,
-      w: kind === "log" ? alongX ? length : .48 : kind === "stump" ? .65 : .7 + random() * .5,
-      d: kind === "log" ? alongX ? .48 : length : kind === "stump" ? .65 : .7 + random() * .5,
-      h: kind === "log" ? .48 : kind === "stump" ? .45 + random() * .35 : .18 + random() * .27,
+      kind,
+      x,
+      z,
+      w: kind === "log" ? (alongX ? length : 0.48) : kind === "stump" ? 0.65 : 0.7 + random() * 0.5,
+      d: kind === "log" ? (alongX ? 0.48 : length) : kind === "stump" ? 0.65 : 0.7 + random() * 0.5,
+      h: kind === "log" ? 0.48 : kind === "stump" ? 0.45 + random() * 0.35 : 0.18 + random() * 0.27,
     };
-    if (place(b, .4)) {
+    if (place(b, 0.4)) {
       if (kind === "log") logs++;
       else if (kind === "stump") stumps++;
       else brush++;
@@ -181,28 +294,47 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
   // Saplings and young pines under the living canopy of the Souville woods.
   let saplings = 0;
   for (let attempt = 0; attempt < 3000 && saplings < verdunForestRules.saplings; attempt++) {
-    const x = (random() - .5) * (span - 12), z = (random() - .5) * 116;
+    const x = (random() - 0.5) * (span - 12),
+      z = (random() - 0.5) * 116;
     if (woodZone(x) !== "living" || random() > woodlandDensity(flanks, x, z) * woodClump(x, z)) continue;
-    const pine = random() < .4, w = .2 + random() * .12;
+    const pine = random() < 0.4,
+      w = 0.2 + random() * 0.12;
     if (parts.some((b) => dist(b, { x, z }) < 1.6)) continue;
-    if (place({ id: `verdun-wood-sapling-${saplings}`, kind: "tree", x, z, w, d: w, h: 2.6 + random() * 1.8, ...(pine ? { treeStyle: "pine" as const } : {}) }, .4)) saplings++;
+    if (
+      place(
+        {
+          id: `verdun-wood-sapling-${saplings}`,
+          kind: "tree",
+          x,
+          z,
+          w,
+          d: w,
+          h: 2.6 + random() * 1.8,
+          ...(pine ? { treeStyle: "pine" as const } : {}),
+        },
+        0.4,
+      )
+    )
+      saplings++;
   }
   seed = 0xc37a1917;
   for (const [groveIndex, grove] of (woodland.groves ?? []).entries()) {
     let count = 0;
     for (let attempt = 0; attempt < 900 && count < 17; attempt++) {
-      const angle = random() * Math.PI * 2, radius = Math.sqrt(random());
+      const angle = random() * Math.PI * 2,
+        radius = Math.sqrt(random());
       const x = grove.x + Math.cos(angle) * radius * grove.radiusX;
       const z = grove.z + Math.sin(angle) * radius * grove.radiusZ;
       // Three broad breaks cross the field. Trunks can interrupt other lines,
       // giving attackers real cover without forming a continuous tree screen.
-      if ([-20, 1, 22].some(lane => Math.abs(z - lane) < 3.2)) continue;
-      if (parts.some(b => b.kind === "tree" && dist(b, { x, z }) < 2.5)) continue;
+      if ([-20, 1, 22].some((lane) => Math.abs(z - lane) < 3.2)) continue;
+      if (parts.some((b) => b.kind === "tree" && dist(b, { x, z }) < 2.5)) continue;
       const choice = random();
-      const treeStyle: Box["treeStyle"] = choice < .45 ? "pine" : choice < .6 ? "sparse" : choice < .9 ? "bare" : "snapped";
-      const diameter = .65 + random() * .25;
+      const treeStyle: Box["treeStyle"] = choice < 0.45 ? "pine" : choice < 0.6 ? "sparse" : choice < 0.9 ? "bare" : "snapped";
+      const diameter = 0.65 + random() * 0.25;
       const h = treeStyle === "snapped" ? 3 + random() * 1.7 : 6 + random() * 2.5;
-      if (place({ id: `verdun-wood-central-${groveIndex}-${count}`, kind: "tree", x, z, w: diameter, d: diameter, h, treeStyle }, .5)) count++;
+      if (place({ id: `verdun-wood-central-${groveIndex}-${count}`, kind: "tree", x, z, w: diameter, d: diameter, h, treeStyle }, 0.5))
+        count++;
     }
   }
   // June 1916: the ground between the lines has been shelled for four months.
@@ -212,7 +344,10 @@ export function buildVerdunForest(map: MapDefinition): Box[] {
   // each side's own line. Trunks keep their place and height, so cover is
   // unchanged, but stripped crowns no longer hide soldiers from bots. The roll
   // hashes the tree's id, so the battle's random stream is untouched.
-  const front = Math.min(...(map.terrain?.trenchLines ?? []).filter((l) => l.role === "front").flatMap((l) => l.sections.map((s) => Math.abs(s.x))), Infinity);
+  const front = Math.min(
+    ...(map.terrain?.trenchLines ?? []).filter((l) => l.role === "front").flatMap((l) => l.sections.map((s) => Math.abs(s.x))),
+    Infinity,
+  );
   for (const b of parts) {
     if (b.kind !== "tree" || b.treeStyle === "bare" || b.treeStyle === "snapped" || Math.abs(b.x) > front - 4) continue;
     let h = 2166136261;

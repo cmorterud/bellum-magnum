@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { craftAt, craftBoxes, flyAt, flySwarms, harbourCraft, heatAtlasPixels, heatAndSeaOn, shimmerBands, shimmerCount } from "./heat-and-sea";
+import {
+  craftAt,
+  craftBoxes,
+  flyAt,
+  flySwarms,
+  harbourCraft,
+  heatAtlasPixels,
+  heatAndSeaOn,
+  shimmerBands,
+  shimmerCount,
+} from "./heat-and-sea";
 import { gallipoliMap } from "./gallipoli-map";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
@@ -29,7 +39,8 @@ describe("Gallipoli heat and sea (polish E5 PR 2)", () => {
   it("tows the lighters astern of their pinnace both ways", () => {
     const [pinnace, first] = harbourCraft;
     for (const t of [30, 150]) {
-      const p = craftAt(pinnace, t), l = craftAt(first, t);
+      const p = craftAt(pinnace, t),
+        l = craftAt(first, t);
       const ahead = (l.x - p.x) * Math.sin(p.yaw) + (l.z - p.z) * Math.cos(p.yaw);
       expect(ahead).toBeLessThan(-5);
     }

@@ -1,4 +1,5 @@
-import { playArea, type MapDefinition, type Vec } from "./map";
+import { playArea, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 export const sectorSize = 16;
 export function artillerySectors(map: MapDefinition) {
@@ -21,13 +22,7 @@ export function artillerySector(map: MapDefinition, target: Vec) {
   const { width, depth } = playArea(map);
   const columns = Math.ceil(width / sectorSize),
     rows = Math.ceil(depth / sectorSize);
-  const col = Math.max(
-    0,
-    Math.min(columns - 1, Math.floor((target.x / width + 0.5) * columns)),
-  );
-  const row = Math.max(
-    0,
-    Math.min(rows - 1, Math.floor((target.z / depth + 0.5) * rows)),
-  );
+  const col = Math.max(0, Math.min(columns - 1, Math.floor((target.x / width + 0.5) * columns)));
+  const row = Math.max(0, Math.min(rows - 1, Math.floor((target.z / depth + 0.5) * rows)));
   return artillerySectors(map)[row * columns + col];
 }

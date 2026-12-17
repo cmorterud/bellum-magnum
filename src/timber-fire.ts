@@ -26,7 +26,16 @@ export const fireRules = {
   spreadCatch: 0.3,
 };
 
-export type TimberFire = { id: number; x: number; y: number; z: number; object: string; bornAt: number; flamesUntil: number; outAt: number };
+export type TimberFire = {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  object: string;
+  bornAt: number;
+  flamesUntil: number;
+  outAt: number;
+};
 export type FireState = { list: TimberFire[]; sequence: number; lit: number };
 export const createFires = (): FireState => ({ list: [], sequence: 0, lit: 0 });
 
@@ -44,12 +53,19 @@ const chance = (tick: number, id: string) => {
 };
 
 const catchChance = (kind: string) =>
-  kind === "flame" ? 1 : kind === "fire" ? fireRules.spreadCatch : kind.startsWith("artillery") || kind === "grenade" || kind === "tank-shell" || kind === "mortar" ? fireRules.shellCatch : 0;
+  kind === "flame"
+    ? 1
+    : kind === "fire"
+      ? fireRules.spreadCatch
+      : kind.startsWith("artillery") || kind === "grenade" || kind === "tank-shell" || kind === "mortar"
+        ? fireRules.shellCatch
+        : 0;
 
 // Light the timber a change struck: smashed wood from a shell may catch;
 // anything a flamethrower or a fire damaged does catch (flame) or may (fire).
 export function igniteFromChange(state: FireState, map: MapDefinition, change: DestructionChange, tick: number) {
-  const p = catchChance(change.kind), objects = map.destruction?.objects;
+  const p = catchChance(change.kind),
+    objects = map.destruction?.objects;
   if (!p || !objects) return [];
   const lit: TimberFire[] = [];
   for (const o of change.objects) {
@@ -60,11 +76,17 @@ export function igniteFromChange(state: FireState, map: MapDefinition, change: D
     if (o.stage < (change.kind === "flame" ? 0 : change.kind === "fire" ? 1 : 2)) continue;
     if (state.list.some((f) => f.object === o.id)) continue;
     if (p < 1 && chance(tick, o.id) >= p) continue;
-    const b = object.original, base = b.baseY ?? 0;
+    const b = object.original,
+      base = b.baseY ?? 0;
     const fire: TimberFire = {
-      id: ++state.sequence, object: o.id, bornAt: tick,
-      x: b.x, y: base + Math.min(b.h, 1.2) * (o.stage === 2 ? 0.15 : 0.5), z: b.z,
-      flamesUntil: tick + fireRules.flameTicks, outAt: tick + fireRules.flameTicks + fireRules.smoulderTicks,
+      id: ++state.sequence,
+      object: o.id,
+      bornAt: tick,
+      x: b.x,
+      y: base + Math.min(b.h, 1.2) * (o.stage === 2 ? 0.15 : 0.5),
+      z: b.z,
+      flamesUntil: tick + fireRules.flameTicks,
+      outAt: tick + fireRules.flameTicks + fireRules.smoulderTicks,
     };
     if (state.list.length >= fireRules.max) state.list.shift();
     state.list.push(fire);
@@ -80,14 +102,19 @@ export function igniteFromChange(state: FireState, map: MapDefinition, change: D
 export function advanceFires(state: FireState, tick: number, bite: (fire: TimberFire) => void) {
   if (!state.list.length) return;
   state.list = state.list.filter((f) => tick < f.outAt);
-  for (const f of state.list)
-    if (tick < f.flamesUntil && (tick + f.id * 7) % fireRules.biteTicks === 0) bite(f);
+  for (const f of state.list) if (tick < f.flamesUntil && (tick + f.id * 7) % fireRules.biteTicks === 0) bite(f);
 }
 
 // What a site looks like now: 0..1 flame (it builds, then dies down) and 0..1 smoke.
 export function fireLook(f: TimberFire, tick: number) {
-  const age = tick - f.bornAt, flameLife = f.flamesUntil - f.bornAt;
+  const age = tick - f.bornAt,
+    flameLife = f.flamesUntil - f.bornAt;
   const flame = tick >= f.flamesUntil ? 0 : Math.min(1, age / 60) * (1 - Math.max(0, (age - flameLife * 0.6) / (flameLife * 0.4)) * 0.8);
-  const smoke = tick >= f.outAt ? 0 : tick < f.flamesUntil ? 0.6 + 0.4 * flame : Math.max(0, 1 - (tick - f.flamesUntil) / (f.outAt - f.flamesUntil)) * 0.7;
+  const smoke =
+    tick >= f.outAt
+      ? 0
+      : tick < f.flamesUntil
+        ? 0.6 + 0.4 * flame
+        : Math.max(0, 1 - (tick - f.flamesUntil) / (f.outAt - f.flamesUntil)) * 0.7;
   return { flame, smoke, embers: tick < f.outAt ? Math.max(flame, smoke * 0.5) : 0 };
 }

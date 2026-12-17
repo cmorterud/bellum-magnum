@@ -2,7 +2,11 @@ import { expect, it, vi } from "vitest";
 import { gallipoliMap as map } from "./gallipoli-map";
 import { gallipoliGround, gallipoliHeight, shoreX } from "./gallipoli-terrain";
 import { blocked, coastDistance, groundHeight, hillHeight, outOfBounds, walkSegment } from "./map";
-import { Game, TestCollision, pathfind, botCommand, resolveTeamSize } from "./simulation";
+import { Game } from "./simulation";
+import { resolveTeamSize } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import { pathfind } from "./navigation";
 import { dominationRules } from "./domination";
 import { coastalRules } from "./coastal-scenery";
 import { factionFor } from "./loadouts";
@@ -20,7 +24,7 @@ vi.setConfig({ testTimeout: 90000 });
 // minutes with and without slumping trench walls (polish D3 PR 2). Across
 // seeds 1-11 and 1915 ANZAC got there in 10 of 12 without slumps, 8 of 12 with.
 const scene = (bots = true, teamSize?: number, seed = 7) =>
-  new Game(new TestCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
+  new Game(new WorldCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize });
 // Height above the sea of the finished ground.
 const above = (x: number, z: number) => groundHeight(x, z, map) - coastalRules.seaLevel;
 
@@ -31,7 +35,16 @@ it("climbs about 45 m from the beach to Chunuk Bair, with each flag on level gro
   expect(above(map.spawn.blue.x, map.spawn.blue.z)).toBeGreaterThan(0.3);
   const heights = Object.fromEntries(map.sectors.map((s) => [s.id, above(s.x, s.z)]));
   // Pits and trench floors sit below the ground the flag stands in.
-  for (const [id, planned] of [["A", 16], ["B", 14.5], ["C", 25.2], ["D", 26], ["E", 28], ["F", 32.5], ["G", 45], ["H", 40]] as const) {
+  for (const [id, planned] of [
+    ["A", 16],
+    ["B", 14.5],
+    ["C", 25.2],
+    ["D", 26],
+    ["E", 28],
+    ["F", 32.5],
+    ["G", 45],
+    ["H", 40],
+  ] as const) {
     const s = map.sectors.find((q) => q.id === id)!;
     expect(gallipoliHeight(s.x, s.z), id).toBeCloseTo(planned, 0);
     expect(heights[id], id).toBeLessThanOrEqual(planned + 0.5);
@@ -40,11 +53,13 @@ it("climbs about 45 m from the beach to Chunuk Bair, with each flag on level gro
     // Baby 700 (F) stands in its trench on the slope instead: only the trench floor can take it.
     const y = groundHeight(s.x, s.z, map);
     if (id === "F") expect(y - hillHeight(s.x, s.z, map)).toBeLessThan(0.3);
-    else for (let a = 0; a < 16; a++) {
-      const x = s.x + Math.cos(a * Math.PI / 8) * dominationRules.radius * 0.7, z = s.z + Math.sin(a * Math.PI / 8) * dominationRules.radius * 0.7;
-      if (groundHeight(x, z, map) - hillHeight(x, z, map) < 2) continue; // in the pit or trench
-      expect(Math.abs(hillHeight(x, z, map) - hillHeight(s.x, s.z, map)), `${id} ring`).toBeLessThan(0.6);
-    }
+    else
+      for (let a = 0; a < 16; a++) {
+        const x = s.x + Math.cos((a * Math.PI) / 8) * dominationRules.radius * 0.7,
+          z = s.z + Math.sin((a * Math.PI) / 8) * dominationRules.radius * 0.7;
+        if (groundHeight(x, z, map) - hillHeight(x, z, map) < 2) continue; // in the pit or trench
+        expect(Math.abs(hillHeight(x, z, map) - hillHeight(s.x, s.z, map)), `${id} ring`).toBeLessThan(0.6);
+      }
     expect(y).toBeGreaterThan(0);
   }
   expect(Math.max(...Object.values(heights))).toBe(heights.G);
@@ -67,7 +82,11 @@ it("puts the sea on the west: closed to movement, with a beach running into it a
   // Past the edge the land runs on: below the sea on the west, up the range on the east.
   expect(backdropHeight(map, -200, 0)).toBeLessThan(coastalRules.seaLevel - 1);
   expect(backdropHeight(map, 240, 0)).toBeGreaterThan(groundHeight(119, 0, map));
-  expect(backdropHeight(map, map.width / 2, 10)).toBeCloseTo(groundHeight(map.width / 2 - 0.01, 10, map) - (groundHeight(map.width / 2 - 0.01, 10, map) - hillHeight(map.width / 2 - 0.01, 10, map) - map.terrain!.bankHeight), 0);
+  expect(backdropHeight(map, map.width / 2, 10)).toBeCloseTo(
+    groundHeight(map.width / 2 - 0.01, 10, map) -
+      (groundHeight(map.width / 2 - 0.01, 10, map) - hillHeight(map.width / 2 - 0.01, 10, map) - map.terrain!.bankHeight),
+    0,
+  );
 });
 
 it("fields ANZAC against the Ottoman army with no tanks, gas or flame kits, and keeps the trench mortar", () => {
@@ -104,8 +123,8 @@ it("reaches every flag from both spawns, and keeps every trench route and ramp w
     for (let i = 1; i < r.points.length; i++) expect(walkSegment(r.points[i - 1], r.points[i], map), JSON.stringify(r.points)).toBe(true);
   }
   for (const ramp of map.terrain!.ramps.filter((r) => r.w > 2)) {
-    const a = { x: ramp.x - ramp.direction * ramp.w / 2 + ramp.direction * 0.3, z: ramp.z };
-    const b = { x: ramp.x + ramp.direction * ramp.w / 2 - ramp.direction * 0.3, z: ramp.z };
+    const a = { x: ramp.x - (ramp.direction * ramp.w) / 2 + ramp.direction * 0.3, z: ramp.z };
+    const b = { x: ramp.x + (ramp.direction * ramp.w) / 2 - ramp.direction * 0.3, z: ramp.z };
     expect(walkSegment(a, b, map) && walkSegment(b, a, map), JSON.stringify(ramp)).toBe(true);
   }
 });
@@ -121,8 +140,10 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // and seed 8 (a spur taken back) had not; seed 5 takes them at 129 s.
   // Seed 6 since morale (2026-12-13): seeds 1-8 take the first spurs at 67,
   // 74, 133, never, 155, 72, 113 and 161 s, and seed 5 lost its spurs in CI.
-  const g = new Game(new TestCollision(map), true, 180 * 30, 6, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
-  let shots = 0, deaths = 0, captures = 0;
+  const g = new Game(new WorldCollision(map), true, 180 * 30, 6, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
+  let shots = 0,
+    deaths = 0,
+    captures = 0;
   // The second spur falls between 59 and 129 s over seeds 1-8 (83 s on
   // average before craters settled a tick after the burst, 81 s after;
   // 2026-12-10), so two minutes cut it too fine for any one seed.
@@ -171,10 +192,18 @@ it("dresses the beach and puts warships offshore", () => {
 });
 
 it("brings a Lone Pine roof down when a shell takes out its posts", () => {
-  const g = new Game(new TestCollision(map), false, 1000, 1915, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), false, 1000, 1915, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
   const roof = g.map.boxes.find((b) => b.id?.startsWith("gp-pine-roof-") && b.supports)!;
   const post = g.map.boxes.find((b) => b.id === roof.supports![0])!;
-  g.explode({ x: post.x - 0.5, y: post.baseY! + 1, z: post.z }, -1, null, { ...grenadeExplosionProfile, radius: 0, craterRadius: 0, craterDepth: 0, terrainReach: 0, structuralDamage: 1000, structuralRadius: 0.8 });
+  g.explode({ x: post.x - 0.5, y: post.baseY! + 1, z: post.z }, -1, null, {
+    ...grenadeExplosionProfile,
+    radius: 0,
+    craterRadius: 0,
+    craterDepth: 0,
+    terrainReach: 0,
+    structuralDamage: 1000,
+    structuralRadius: 0.8,
+  });
   expect(g.map.destruction!.objects[post.id!].stage).toBe(2);
   expect(g.map.destruction!.objects[roof.id!].stage).toBe(2);
   expect(g.map.boxes.some((b) => b.id === roof.id)).toBe(false);
@@ -196,10 +225,19 @@ it("marks every flag with landmarks on the open bank, clear of trenches, ramps a
   const routes = [...map.terrain!.communicationRoutes!, ...map.terrain!.branchRoutes!].flatMap((r) => r.points);
   for (const b of pieces) {
     expect(local(b.x, b.z), b.id).toBeGreaterThan(2.2);
-    expect(map.terrain!.ramps.some((r) => Math.abs(r.x - b.x) < r.w / 2 + 1 && Math.abs(r.z - b.z) < r.d / 2 + 1), b.id).toBe(false);
-    expect(routes.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 2), b.id).toBe(false);
+    expect(
+      map.terrain!.ramps.some((r) => Math.abs(r.x - b.x) < r.w / 2 + 1 && Math.abs(r.z - b.z) < r.d / 2 + 1),
+      b.id,
+    ).toBe(false);
+    expect(
+      routes.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 2),
+      b.id,
+    ).toBe(false);
     // Outside every capture ring, so no flag is fought over round a post.
-    expect(map.sectors.every((s) => Math.hypot(s.x - b.x, s.z - b.z) > 7), b.id).toBe(true);
+    expect(
+      map.sectors.every((s) => Math.hypot(s.x - b.x, s.z - b.z) > 7),
+      b.id,
+    ).toBe(true);
   }
 });
 
@@ -209,7 +247,8 @@ it("runs two roofed tunnels out from the ANZAC line at Lone Pine that break surf
   expect(tunnels.length).toBe(2);
   const ottoman = map.terrain!.trenchLines!.find((l) => l.team === "red" && l.sections.some((s) => Math.abs(s.z - 42) < 6 && s.x < 20))!;
   for (const t of tunnels) {
-    const own = roofs.filter((b) => b.id!.startsWith(`gp-tunnel-${t}-`)), z = own[0].z;
+    const own = roofs.filter((b) => b.id!.startsWith(`gp-tunnel-${t}-`)),
+      z = own[0].z;
     const ramp = map.terrain!.ramps.find((r) => Math.abs(r.z - z) < 0.1 && r.direction === 1 && r.x > Math.max(...own.map((b) => b.x)))!;
     const mouth = ramp.x + ramp.w / 2;
     const section = ottoman.sections.find((s) => Math.abs(s.z - z) <= s.length / 2)!;

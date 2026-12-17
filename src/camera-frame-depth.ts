@@ -34,8 +34,14 @@ const enginePrepass = typeof location !== "undefined" && new URLSearchParams(loc
 
 export function resolvedDepthSupported(device: pc.GraphicsDevice) {
   const proto = pc.FramePassCameraFrame?.prototype as unknown as Partial<Hooks> | undefined;
-  return !enginePrepass && device.isWebGL2 && !!proto &&
-    ["createRenderTarget", "setupScenePrepass", "setupScenePass", "setupSsaoPass", "frameUpdate", "reset"].every((k) => typeof proto[k as keyof Hooks] === "function");
+  return (
+    !enginePrepass &&
+    device.isWebGL2 &&
+    !!proto &&
+    ["createRenderTarget", "setupScenePrepass", "setupScenePass", "setupSsaoPass", "frameUpdate", "reset"].every(
+      (k) => typeof proto[k as keyof Hooks] === "function",
+    )
+  );
 }
 
 class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
@@ -43,7 +49,9 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   // Declared without an initializer: the engine's constructor already builds
   // the passes, and a field initializer would run after it and clear this.
   declare resolvedDepth: pc.Texture | null | undefined;
-  private get hooks() { return this as unknown as Hooks; }
+  private get hooks() {
+    return this as unknown as Hooks;
+  }
   private wantsResolvedDepth() {
     const o = this.hooks.options;
     return !!o && o.prepassEnabled && o.samples > 1 && !o.stencil && o.ssaoType !== pc.SSAOTYPE_LIGHTING;
@@ -53,13 +61,19 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
       return super.createRenderTarget(name, depth, stencil, samples, sceneTextures);
     const device = this.app.graphicsDevice as pc.GraphicsDevice;
     const color = super.createRenderTarget(name, false, false, samples, sceneTextures);
-    const colorBuffers = [...((color as unknown as { _colorBuffers: pc.Texture[] })._colorBuffers)];
+    const colorBuffers = [...(color as unknown as { _colorBuffers: pc.Texture[] })._colorBuffers];
     color.destroy();
     // Depth textures are not filterable in WebGL2: nearest, or it samples 0.
     this.resolvedDepth = new pc.Texture(device, {
-      name: "SceneResolvedDepth", width: 4, height: 4, format: pc.PIXELFORMAT_DEPTH, mipmaps: false,
-      minFilter: pc.FILTER_NEAREST, magFilter: pc.FILTER_NEAREST,
-      addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      name: "SceneResolvedDepth",
+      width: 4,
+      height: 4,
+      format: pc.PIXELFORMAT_DEPTH,
+      mipmaps: false,
+      minFilter: pc.FILTER_NEAREST,
+      magFilter: pc.FILTER_NEAREST,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
     });
     return new pc.RenderTarget({ name, colorBuffers, depthBuffer: this.resolvedDepth, samples });
   }
@@ -90,8 +104,10 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
     if (!this.resolvedDepth) return;
     const device = this.app.graphicsDevice as pc.GraphicsDevice;
     device.scope.resolve("uSceneDepthMap").setValue(this.resolvedDepth);
-    (this.cameraComponent.camera as unknown as { publishSceneDepthMap?(t: pc.Texture, v: number): void })
-      .publishSceneDepthMap?.(this.resolvedDepth, (device as unknown as { renderVersion: number }).renderVersion);
+    (this.cameraComponent.camera as unknown as { publishSceneDepthMap?(t: pc.Texture, v: number): void }).publishSceneDepthMap?.(
+      this.resolvedDepth,
+      (device as unknown as { renderVersion: number }).renderVersion,
+    );
   }
   reset() {
     // The scene target owns the depth texture and destroys it with itself.

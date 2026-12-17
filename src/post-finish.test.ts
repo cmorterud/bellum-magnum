@@ -3,7 +3,8 @@ import { finishShader, postFinishFor } from "./post-finish";
 
 describe("post finish", () => {
   it("keeps bloom above sunlit surfaces and adds more glow and grain at night", () => {
-    const day = postFinishFor(false), night = postFinishFor(true);
+    const day = postFinishFor(false),
+      night = postFinishFor(true);
     expect(day.bloomThreshold).toBeGreaterThanOrEqual(0.8);
     expect(night.bloomThreshold).toBeLessThan(day.bloomThreshold);
     expect(night.grain).toBeGreaterThan(day.grain);

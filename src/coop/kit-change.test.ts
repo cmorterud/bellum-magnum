@@ -1,7 +1,7 @@
 // Changing kit mid-match in co-op: the pause menu's choice rides the player's
 // inputs, the room takes it dead, downed or alive, and it comes with the next life.
 import { expect, it } from "vitest";
-import { idle } from "../simulation";
+import { idle } from "../command";
 import { CoopRoom } from "./room";
 import { readClientMessage } from "./protocol";
 
@@ -18,7 +18,8 @@ const send = (room: CoopRoom, seat: 0 | 1, loadout: string, now: number) => {
 };
 
 it("takes a kit change while alive and issues it on the next life", () => {
-  const room = testRoom(), p = room.game.players[0];
+  const room = testRoom(),
+    p = room.game.players[0];
   room.step(33);
   send(room, 0, "emplacement", 40);
   room.step(66);
@@ -31,7 +32,8 @@ it("takes a kit change while alive and issues it on the next life", () => {
 });
 
 it("takes a kit change from a dead player waiting to redeploy", () => {
-  const room = testRoom(), p = room.game.players[1];
+  const room = testRoom(),
+    p = room.game.players[1];
   room.step(33);
   Object.assign(p, { hp: 0, respawnAt: room.game.tick + 60 });
   send(room, 1, "rifleman", 40);
@@ -42,13 +44,14 @@ it("takes a kit change from a dead player waiting to redeploy", () => {
 });
 
 it("refuses kits the army doesn't issue on this battlefield", () => {
-  const room = testRoom(), p = room.game.players[0];
+  const room = testRoom(),
+    p = room.game.players[0];
   room.step(33);
   // Fort Vaux: no tanks, no trench mortar, no periscope rifle.
   let now = 33;
   for (const kit of ["antiTank", "mortar", "periscope"]) {
     send(room, 0, kit, now + 5);
-    room.step(now += 33);
+    room.step((now += 33));
     expect(p.pendingLoadout, kit).toBe("rifleman");
   }
 });

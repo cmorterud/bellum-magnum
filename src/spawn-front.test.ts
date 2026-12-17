@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, pathfind } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { pathfind } from "./navigation";
 import { blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
 import { nightRaidMap } from "./night-map";
@@ -15,7 +17,7 @@ import { frontSlot, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlong
 import { ambientArtilleryRules } from "./artillery";
 
 const game = (map: MapDefinition, humanPlayerIds: number[] = []) =>
-  new Game(new TestCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds, ambientArtillery: false });
+  new Game(new WorldCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds, ambientArtillery: false });
 
 const outdoor = [trenchMap, nightRaidMap, villageMap, verdunMap, springOffensiveMap, headlandMap];
 
@@ -24,7 +26,8 @@ it("starts every side on the outdoor maps in a line along its whole front, not o
     expect(spreadsAlongFront(map), map.id).toBe(true);
     const g = game(map);
     for (const team of ["blue", "red"] as const) {
-      const front = spawnFront(map, team, teamSpawn(g, team)), side = g.players.filter((p) => p.team === team);
+      const front = spawnFront(map, team, teamSpawn(g, team)),
+        side = g.players.filter((p) => p.team === team);
       const zs = side.map((p) => p.z).sort((a, b) => a - b);
       // From one end of the line to the other, with no long gap.
       expect(zs[0] - front.z0, `${map.id} ${team}`).toBeLessThan(6);
@@ -32,8 +35,7 @@ it("starts every side on the outdoor maps in a line along its whole front, not o
       // Undug ground between a side's separate trench stretches (the village
       // front's) leaves its own gap.
       const dug = (z: number) => !front.trenches || front.trenches.some((t) => t.spans.some(([a, b]) => z >= a - 1 && z <= b + 1));
-      for (let i = 1; i < zs.length; i++)
-        if (dug((zs[i] + zs[i - 1]) / 2)) expect(zs[i] - zs[i - 1], `${map.id} ${team}`).toBeLessThan(8);
+      for (let i = 1; i < zs.length; i++) if (dug((zs[i] + zs[i - 1]) / 2)) expect(zs[i] - zs[i - 1], `${map.id} ${team}`).toBeLessThan(8);
       for (const p of side) {
         const at = `${map.id} soldier ${p.id} at ${p.x},${p.z}`;
         // In a trench where the side has one near its spawn; otherwise on the line.
@@ -78,7 +80,8 @@ it("spawns in the side's own reserve trench where one runs near its spawn, not o
 
 it("respawns each soldier at their own place on the line, and the player in the middle", () => {
   const g = game(trenchMap, [0]);
-  const p = g.players[0], bot = g.players[20];
+  const p = g.players[0],
+    bot = g.players[20];
   expect(Math.abs(p.z - trenchMap.spawn.blue.z)).toBeLessThan(3);
   const first = { x: bot.x, z: bot.z };
   Object.assign(bot, { x: 0, z: 0, hp: 0 });
@@ -96,7 +99,13 @@ it("keeps indoor, airborne and small arenas on their own spawns", () => {
 it("spreads forward deployment across the flag's sector and never onto a flag", () => {
   // No battlefield has forward points today: try them behind the Spring
   // Offensive's quarry and sunken lane, for Germany.
-  const g = game({ ...dominationMap(springOffensiveMap), deployments: [{ sector: "G", x: 62, z: -44 }, { sector: "I", x: 62, z: 40 }] });
+  const g = game({
+    ...dominationMap(springOffensiveMap),
+    deployments: [
+      { sector: "G", x: 62, z: -44 },
+      { sector: "I", x: 62, z: 40 },
+    ],
+  });
   for (const s of g.sectors) if (s.home) s.owner = s.home;
   const centre = g.sectors.findIndex((s) => s.id === "D");
   const bots = g.players.filter((p) => p.team === "red");
@@ -114,7 +123,8 @@ it("spreads forward deployment across the flag's sector and never onto a flag", 
 
 it("keeps stray heavy shells and gas off the whole spawn line", () => {
   // Ypres spawns along its reserve trench, so the line follows that trench's bends.
-  const front = spawnFront(trenchMap, "blue"), line = front.trenches![0].line;
+  const front = spawnFront(trenchMap, "blue"),
+    line = front.trenches![0].line;
   const at = (z: number) => trenchStandX(line, Math.min(front.z1, Math.max(front.z0, z)));
   expect(spawnLineDistance(trenchMap, "blue", { x: at(front.z1 - 1), z: front.z1 - 1 })).toBe(0);
   expect(spawnLineDistance(trenchMap, "blue", { x: at(front.z0) + 10, z: front.z0 })).toBeCloseTo(10);

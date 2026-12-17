@@ -42,7 +42,7 @@ What differs from the plan:
 
 ## How bots worked before squads
 
-Each bot decides on its own, on a fixed cycle (`chooseBotCommand` in `src/simulation.ts`). In priority order, it:
+Each bot decides on its own, on a fixed cycle (`chooseBotCommand` in `src/bot-brain.ts`). In priority order, it:
 
 1. dodges incoming artillery (`evadeArtillery`);
 2. reacts to being hit by taking cover against the threat (`reactionCoverCommand`);

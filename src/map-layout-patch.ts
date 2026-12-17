@@ -16,8 +16,9 @@
 // nothing.
 import { ctfLayout } from "./ctf";
 import { fieldGunSites } from "./field-guns";
-import { TestCollision } from "./simulation";
-import { groundHeight, type Box, type MapDefinition, type Vec } from "./map";
+import { WorldCollision } from "./collision-world";
+import { groundHeight, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import fortVaux from "./layouts/fort-vaux.json";
 import zeppelin from "./layouts/zeppelin.json";
 import training from "./layouts/training.json";
@@ -33,9 +34,17 @@ import railhead from "./layouts/railhead.json";
 
 type Team = "blue" | "red";
 export type PatchMode = "attack" | "domination" | "ctf";
-export interface PointPatch { x?: number; z?: number }
-export interface FacingPatch extends PointPatch { yaw?: number }
-export interface Point { x: number; z: number }
+export interface PointPatch {
+  x?: number;
+  z?: number;
+}
+export interface FacingPatch extends PointPatch {
+  yaw?: number;
+}
+export interface Point {
+  x: number;
+  z: number;
+}
 // Edits to one of the map's lists.
 export interface ListEdits<Move, Add> {
   move?: Record<string, Move>;
@@ -104,7 +113,17 @@ export const coverKinds = {
 export const coverLimits = { side: [0.3, 12], height: [0.3, 3] } as const;
 // The map's own boxes a patch may remove: loose cover, never a building's
 // structure (kit pieces carry architecture or hold others up).
-const removableKinds: ReadonlySet<Box["kind"]> = new Set(["sandbag", "wood", "barrier", "wire", "log", "stump", "rubble", "brush", "masonry"]);
+const removableKinds: ReadonlySet<Box["kind"]> = new Set([
+  "sandbag",
+  "wood",
+  "barrier",
+  "wire",
+  "log",
+  "stump",
+  "rubble",
+  "brush",
+  "masonry",
+]);
 // A new flag's id: a capital letter, then up to two letters or digits.
 const flagId = /^[A-Z][A-Z0-9]{0,2}$/;
 
@@ -112,7 +131,9 @@ const flagId = /^[A-Z][A-Z0-9]{0,2}$/;
 // empty), so the editor's upload only ever replaces one. A new battlefield's
 // file is imported here too (map-layout-patch.test.ts checks).
 export const layoutPatches: Partial<Record<MapDefinition["id"], LayoutPatch>> = Object.fromEntries(
-  [fortVaux, zeppelin, training, trenches, nightRaid, village, verdun, springOffensive, gallipoli, headland, sawmill, railhead].map((file) => [file.map, file as LayoutPatch]),
+  [fortVaux, zeppelin, training, trenches, nightRaid, village, verdun, springOffensive, gallipoli, headland, sawmill, railhead].map(
+    (file) => [file.map, file as LayoutPatch],
+  ),
 );
 
 // The mode a laid-out map plays, as a patch names it.
@@ -128,7 +149,7 @@ export function withLayoutPatch(map: MapDefinition, patches = layoutPatches): Ma
 
 /** The anti-tank guns a tank map finds for itself (src/field-guns.ts), as the editor lists them. */
 export function fieldGunsFound(map: MapDefinition): NonNullable<MapDefinition["fieldGuns"]> {
-  const world = new TestCollision(map);
+  const world = new WorldCollision(map);
   return fieldGunSites(map, (a, b) => world.ray(a, b)).map(({ team, x, z, yaw }) => ({ team, x, z, yaw }));
 }
 class PatchError extends Error {}
@@ -149,7 +170,9 @@ function onTop(map: MapDefinition, value: unknown, what: string): boolean | unde
   return value as boolean;
 }
 function moved<T extends Vec>(map: MapDefinition, at: T, patch: PointPatch & OnTop & { yaw?: number; name?: string }, what: string): T {
-  const x = number(map, patch.x, `${what} x`), z = number(map, patch.z, `${what} z`), top = onTop(map, patch.onTop, what);
+  const x = number(map, patch.x, `${what} x`),
+    z = number(map, patch.z, `${what} z`),
+    top = onTop(map, patch.onTop, what);
   const yaw = number(map, patch.yaw, `${what} yaw`);
   if (patch.name !== undefined && (typeof patch.name !== "string" || !patch.name.trim())) fail(map, `${what} name is empty`);
   return {
@@ -163,22 +186,35 @@ function moved<T extends Vec>(map: MapDefinition, at: T, patch: PointPatch & OnT
 }
 // One list's move, remove and add edits; `key` names an item ("B", or its place "0").
 function edit<T extends Vec, M extends PointPatch, A>(
-  map: MapDefinition, list: readonly T[] | undefined, edits: ListEdits<M, A> | undefined, what: string,
-  key: (item: T, index: number) => string, make: (added: A, index: number) => T,
+  map: MapDefinition,
+  list: readonly T[] | undefined,
+  edits: ListEdits<M, A> | undefined,
+  what: string,
+  key: (item: T, index: number) => string,
+  make: (added: A, index: number) => T,
 ): T[] | undefined {
   if (!edits) return list as T[] | undefined;
-  const items = list ?? [], keys = items.map(key);
+  const items = list ?? [],
+    keys = items.map(key);
   for (const id of [...Object.keys(edits.move ?? {}), ...(edits.remove ?? [])]) if (!keys.includes(id)) fail(map, `no ${what} "${id}"`);
   for (const id of edits.remove ?? []) if (edits.move?.[id]) fail(map, `${what} "${id}" is both moved and removed`);
-  const kept = items.flatMap((item, i) => (edits.remove?.includes(keys[i]) ? [] : [edits.move?.[keys[i]] ? moved(map, item, edits.move[keys[i]], `${what} ${keys[i]}`) : item]));
+  const kept = items.flatMap((item, i) =>
+    edits.remove?.includes(keys[i]) ? [] : [edits.move?.[keys[i]] ? moved(map, item, edits.move[keys[i]], `${what} ${keys[i]}`) : item],
+  );
   return [...kept, ...(edits.add ?? []).map(make)];
 }
-function teams<T extends Vec>(map: MapDefinition, from: Record<Team, T> | undefined, patches: Partial<Record<Team, PointPatch>> | undefined, what: string): Record<Team, T> | undefined {
+function teams<T extends Vec>(
+  map: MapDefinition,
+  from: Record<Team, T> | undefined,
+  patches: Partial<Record<Team, PointPatch>> | undefined,
+  what: string,
+): Record<Team, T> | undefined {
   if (!patches) return from;
   for (const side of Object.keys(patches)) team(map, side, what);
   if (!from) {
     // A map without one takes both sides' points whole.
-    const whole = (side: Team) => ({ x: need(map, patches[side]?.x, `${what} ${side} x`), z: need(map, patches[side]?.z, `${what} ${side} z`) }) as T;
+    const whole = (side: Team) =>
+      ({ x: need(map, patches[side]?.x, `${what} ${side} x`), z: need(map, patches[side]?.z, `${what} ${side} z`) }) as T;
     return { blue: whole("blue"), red: whole("red") };
   }
   return {
@@ -197,29 +233,43 @@ const uniqueIds = (map: MapDefinition, ids: string[], what: string) => {
 
 /** One mode's patch on a laid-out map: a new map object, the original untouched. */
 export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinition {
-  const mode = patchMode(map), out: MapDefinition = { ...map };
+  const mode = patchMode(map),
+    out: MapDefinition = { ...map };
   if (mode !== "attack" && (patch.phases || patch.phaseSpawns)) fail(map, "phases belong to the attack mode");
   if (mode !== "ctf" && patch.drops) fail(map, "drops belong to capture the flag");
 
   // Flags first: phases, deployments and stands follow them.
-  const layout = mode === "ctf" ? ctfLayout(map) ?? fail(map, "no capture the flag layout") : undefined;
+  const layout = mode === "ctf" ? (ctfLayout(map) ?? fail(map, "no capture the flag layout")) : undefined;
   const stand = new Map(layout?.pickups.map((p) => [p.id, p.team]));
   const addedPhase = new Map<string, number>();
   if (patch.flags) {
-    out.sectors = edit(map, map.sectors, patch.flags, "flag", (s) => s.id, (f, i) => {
-      if (typeof f.id !== "string" || !flagId.test(f.id)) fail(map, `new flag ${i}: id "${f.id}" must be a capital letter and up to two letters or digits`);
-      const x = need(map, f.x, `flag ${f.id} x`), z = need(map, f.z, `flag ${f.id} z`);
-      if (f.name !== undefined && (typeof f.name !== "string" || !f.name.trim())) fail(map, `flag ${f.id} name is empty`);
-      if (mode === "ctf") stand.set(f.id, team(map, f.team, `flag ${f.id}`));
-      if (mode === "attack") {
-        const phase = need(map, f.phase, `flag ${f.id} phase`);
-        if (!Number.isInteger(phase) || phase < 0) fail(map, `flag ${f.id} phase must be a phase number`);
-        addedPhase.set(f.id, phase);
-      }
-      const home = mode === "domination" && f.team ? { home: team(map, f.team, `flag ${f.id}`) } : {};
-      return { id: f.id, x, z, ...(f.name ? { name: f.name } : {}), ...home };
-    })!;
-    uniqueIds(map, out.sectors.map((s) => s.id), "flag");
+    out.sectors = edit(
+      map,
+      map.sectors,
+      patch.flags,
+      "flag",
+      (s) => s.id,
+      (f, i) => {
+        if (typeof f.id !== "string" || !flagId.test(f.id))
+          fail(map, `new flag ${i}: id "${f.id}" must be a capital letter and up to two letters or digits`);
+        const x = need(map, f.x, `flag ${f.id} x`),
+          z = need(map, f.z, `flag ${f.id} z`);
+        if (f.name !== undefined && (typeof f.name !== "string" || !f.name.trim())) fail(map, `flag ${f.id} name is empty`);
+        if (mode === "ctf") stand.set(f.id, team(map, f.team, `flag ${f.id}`));
+        if (mode === "attack") {
+          const phase = need(map, f.phase, `flag ${f.id} phase`);
+          if (!Number.isInteger(phase) || phase < 0) fail(map, `flag ${f.id} phase must be a phase number`);
+          addedPhase.set(f.id, phase);
+        }
+        const home = mode === "domination" && f.team ? { home: team(map, f.team, `flag ${f.id}`) } : {};
+        return { id: f.id, x, z, ...(f.name ? { name: f.name } : {}), ...home };
+      },
+    )!;
+    uniqueIds(
+      map,
+      out.sectors.map((s) => s.id),
+      "flag",
+    );
     if (!out.sectors.length) fail(map, "the map needs a flag");
   }
   const flagIds = new Set(out.sectors.map((s) => s.id));
@@ -234,10 +284,17 @@ export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinit
   if (patch.tankDepots === null) delete out.tankDepot;
   else if (patch.tankDepots) out.tankDepot = teams(map, map.tankDepot, patch.tankDepots, "tank depot");
   if (patch.deployments) {
-    out.deployments = edit(map, map.deployments, patch.deployments, "deployment", (_, i) => String(i), (d) => {
-      if (!flagIds.has(d.sector)) fail(map, `deployment at flag "${d.sector}": no such flag`);
-      return { sector: d.sector, x: need(map, d.x, "deployment x"), z: need(map, d.z, "deployment z") };
-    });
+    out.deployments = edit(
+      map,
+      map.deployments,
+      patch.deployments,
+      "deployment",
+      (_, i) => String(i),
+      (d) => {
+        if (!flagIds.has(d.sector)) fail(map, `deployment at flag "${d.sector}": no such flag`);
+        return { sector: d.sector, x: need(map, d.x, "deployment x"), z: need(map, d.z, "deployment z") };
+      },
+    );
     if (map.deployments?.length && patch.flags?.remove?.some((id) => map.deployments!.some((d) => d.sector === id)))
       fail(map, "edit deployments or remove their flag, not both in one patch");
   }
@@ -261,7 +318,8 @@ export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinit
       phases[phase] = { ...phases[phase], flags: [...phases[phase].flags, id] };
     }
     if (patch.phases) {
-      const after = patch.phases.flat().slice().sort(), all = [...flagIds].sort();
+      const after = patch.phases.flat().slice().sort(),
+        all = [...flagIds].sort();
       if (!patch.phases.length || patch.phases.some((p) => !Array.isArray(p) || !p.length)) fail(map, "every phase needs a flag");
       if (all.join() !== after.join()) fail(map, `phases must hold each flag once (${all.join(" ")})`);
       phases = patch.phases.map((flags, i) => ({ ...(phases[i] ?? {}), flags: [...flags] }));
@@ -269,7 +327,8 @@ export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinit
     const empty = phases.findIndex((p) => !p.flags.length);
     if (empty >= 0) fail(map, `phase ${empty} has no flags left`);
     if (patch.phaseSpawns) {
-      for (const key of Object.keys(patch.phaseSpawns)) if (!(Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < phases.length)) fail(map, `no phase ${key}`);
+      for (const key of Object.keys(patch.phaseSpawns))
+        if (!(Number.isInteger(Number(key)) && Number(key) >= 0 && Number(key) < phases.length)) fail(map, `no phase ${key}`);
       phases = phases.map((phase, i) => {
         const spawns = patch.phaseSpawns![String(i)];
         if (!spawns) return phase;
@@ -285,49 +344,123 @@ export function applyModePatch(map: MapDefinition, patch: ModePatch): MapDefinit
     out.offensive = { ...plan, phases, ...(plan.held ? { held: plan.held.filter((f) => flagIds.has(f)) } : {}) };
   }
 
-  if (patch.motorcycles) out.motorcycles = edit(map, map.motorcycles, patch.motorcycles, "sidecar shed", (_, i) => String(i), (m) => ({
-    team: team(map, m.team, "sidecar shed"), x: need(map, m.x, "sidecar shed x"), z: need(map, m.z, "sidecar shed z"), yaw: number(map, m.yaw, "sidecar shed yaw") ?? 0,
-  }));
+  if (patch.motorcycles)
+    out.motorcycles = edit(
+      map,
+      map.motorcycles,
+      patch.motorcycles,
+      "sidecar shed",
+      (_, i) => String(i),
+      (m) => ({
+        team: team(map, m.team, "sidecar shed"),
+        x: need(map, m.x, "sidecar shed x"),
+        z: need(map, m.z, "sidecar shed z"),
+        yaw: number(map, m.yaw, "sidecar shed yaw") ?? 0,
+      }),
+    );
   if (patch.fieldGuns) {
     const own = map.fieldGuns ?? fieldGunsFound(map);
-    out.fieldGuns = edit(map, own, patch.fieldGuns, "anti-tank gun", (_, i) => String(i), (f) => ({
-      team: team(map, f.team, "anti-tank gun"), x: need(map, f.x, "anti-tank gun x"), z: need(map, f.z, "anti-tank gun z"), yaw: need(map, f.yaw, "anti-tank gun yaw"),
-    }));
+    out.fieldGuns = edit(
+      map,
+      own,
+      patch.fieldGuns,
+      "anti-tank gun",
+      (_, i) => String(i),
+      (f) => ({
+        team: team(map, f.team, "anti-tank gun"),
+        x: need(map, f.x, "anti-tank gun x"),
+        z: need(map, f.z, "anti-tank gun z"),
+        yaw: need(map, f.yaw, "anti-tank gun yaw"),
+      }),
+    );
   }
   if (patch.nests) {
-    out.nests = edit(map, map.nests, patch.nests, "MG nest", (n) => n.id, (n) => ({ id: n.id, x: need(map, n.x, `MG nest ${n.id} x`), z: need(map, n.z, `MG nest ${n.id} z`), yaw: need(map, n.yaw, `MG nest ${n.id} yaw`), ...(onTop(map, n.onTop, `MG nest ${n.id}`) ? { onTop: true } : {}) }));
-    uniqueIds(map, out.nests!.map((n) => n.id), "MG nest");
+    out.nests = edit(
+      map,
+      map.nests,
+      patch.nests,
+      "MG nest",
+      (n) => n.id,
+      (n) => ({
+        id: n.id,
+        x: need(map, n.x, `MG nest ${n.id} x`),
+        z: need(map, n.z, `MG nest ${n.id} z`),
+        yaw: need(map, n.yaw, `MG nest ${n.id} yaw`),
+        ...(onTop(map, n.onTop, `MG nest ${n.id}`) ? { onTop: true } : {}),
+      }),
+    );
+    uniqueIds(
+      map,
+      out.nests!.map((n) => n.id),
+      "MG nest",
+    );
   }
   if (patch.weaponPickups) {
-    out.weaponPickups = edit(map, map.weaponPickups, patch.weaponPickups, "weapon", (w) => w.id, (w) => ({
-      id: w.id, team: team(map, w.team, `weapon ${w.id}`), kind: "scoped" as const, x: need(map, w.x, `weapon ${w.id} x`), z: need(map, w.z, `weapon ${w.id} z`), yaw: need(map, w.yaw, `weapon ${w.id} yaw`),
-      ...(onTop(map, w.onTop, `weapon ${w.id}`) ? { onTop: true } : {}),
-    }));
-    uniqueIds(map, out.weaponPickups!.map((w) => w.id), "weapon");
+    out.weaponPickups = edit(
+      map,
+      map.weaponPickups,
+      patch.weaponPickups,
+      "weapon",
+      (w) => w.id,
+      (w) => ({
+        id: w.id,
+        team: team(map, w.team, `weapon ${w.id}`),
+        kind: "scoped" as const,
+        x: need(map, w.x, `weapon ${w.id} x`),
+        z: need(map, w.z, `weapon ${w.id} z`),
+        yaw: need(map, w.yaw, `weapon ${w.id} yaw`),
+        ...(onTop(map, w.onTop, `weapon ${w.id}`) ? { onTop: true } : {}),
+      }),
+    );
+    uniqueIds(
+      map,
+      out.weaponPickups!.map((w) => w.id),
+      "weapon",
+    );
   }
 
   if (patch.cover) {
     const remove = new Set(patch.cover.remove ?? []);
     for (const id of remove) {
       const box = map.boxes.find((b) => b.id === id) ?? fail(map, `no cover "${id}"`);
-      if (!removableKinds.has(box.kind) || box.architecture || map.boxes.some((b) => b.supports?.includes(id) || b.spanSupports?.includes(id)))
+      if (
+        !removableKinds.has(box.kind) ||
+        box.architecture ||
+        map.boxes.some((b) => b.supports?.includes(id) || b.spanSupports?.includes(id))
+      )
         fail(map, `"${id}" is part of a building or holds something up, not loose cover`);
     }
     const ids = new Set(map.boxes.map((b) => b.id).filter(Boolean));
-    out.boxes = [...map.boxes.filter((b) => !b.id || !remove.has(b.id)), ...(patch.cover.add ?? []).map((c) => {
-      const id = `patch-${c.id}`;
-      if (!c.id || ids.has(id)) fail(map, `cover id "${c.id}" is missing or used twice`);
-      ids.add(id);
-      const box = coverKinds[c.kind] ?? fail(map, `cover ${c.id} has unknown kind "${c.kind}"`);
-      for (const [key, [lo, hi]] of [["w", coverLimits.side], ["d", coverLimits.side], ["h", coverLimits.height]] as const) {
-        const v = number(map, c[key], `cover ${c.id} ${key}`);
-        if (v === undefined || v < lo || v > hi) fail(map, `cover ${c.id} ${key} must be ${lo}-${hi} m`);
-      }
-      const x = need(map, c.x, `cover ${c.id} x`), z = need(map, c.z, `cover ${c.id} z`);
-      // Bedded on the lowest ground under it, so no corner floats.
-      const baseY = Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([sx, sz]) => groundHeight(x + sx * c.w / 2, z + sz * c.d / 2, map)));
-      return { ...box, id, x, z, w: c.w, d: c.d, h: c.h, baseY } as Box;
-    })];
+    out.boxes = [
+      ...map.boxes.filter((b) => !b.id || !remove.has(b.id)),
+      ...(patch.cover.add ?? []).map((c) => {
+        const id = `patch-${c.id}`;
+        if (!c.id || ids.has(id)) fail(map, `cover id "${c.id}" is missing or used twice`);
+        ids.add(id);
+        const box = coverKinds[c.kind] ?? fail(map, `cover ${c.id} has unknown kind "${c.kind}"`);
+        for (const [key, [lo, hi]] of [
+          ["w", coverLimits.side],
+          ["d", coverLimits.side],
+          ["h", coverLimits.height],
+        ] as const) {
+          const v = number(map, c[key], `cover ${c.id} ${key}`);
+          if (v === undefined || v < lo || v > hi) fail(map, `cover ${c.id} ${key} must be ${lo}-${hi} m`);
+        }
+        const x = need(map, c.x, `cover ${c.id} x`),
+          z = need(map, c.z, `cover ${c.id} z`);
+        // Bedded on the lowest ground under it, so no corner floats.
+        const baseY = Math.min(
+          ...[
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+            [0, 0],
+          ].map(([sx, sz]) => groundHeight(x + (sx * c.w) / 2, z + (sz * c.d) / 2, map)),
+        );
+        return { ...box, id, x, z, w: c.w, d: c.d, h: c.h, baseY } as Box;
+      }),
+    ];
   }
   return out;
 }

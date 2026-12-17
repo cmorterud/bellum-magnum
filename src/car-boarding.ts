@@ -48,22 +48,35 @@ const turn = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.
 
 /** A step for a change of place in the car, or none when the change is not one to step. */
 export function startCarStep(
-  before: string | undefined, after: string, from: CarStepPlace | undefined, to: { x: number; z: number }, tick: number,
-  fromSeated: boolean, toSeated: boolean,
+  before: string | undefined,
+  after: string,
+  from: CarStepPlace | undefined,
+  to: { x: number; z: number },
+  tick: number,
+  fromSeated: boolean,
+  toSeated: boolean,
 ): CarStep | undefined {
   // First sight of a soldier, or no change of place.
   if (before === undefined || before === after || !from || !Number.isFinite(from.x)) return undefined;
   if (Math.hypot(to.x - from.x, to.z - from.z) > carBoardingRules.reach) return undefined;
   const kind: CarStepKind = !before ? "board" : !after ? "exit" : "swap";
   const r = carBoardingRules;
-  return { kind, from: { ...from }, fromSeated, toSeated, start: tick, seconds: kind === "board" ? r.boardSeconds : kind === "exit" ? r.exitSeconds : r.swapSeconds };
+  return {
+    kind,
+    from: { ...from },
+    fromSeated,
+    toSeated,
+    start: tick,
+    seconds: kind === "board" ? r.boardSeconds : kind === "exit" ? r.exitSeconds : r.swapSeconds,
+  };
 }
 
 /** Where to draw the soldier on his step this frame; undefined once it is over. */
 export function carStepFrame(step: CarStep, to: CarStepPlace, tick: number): CarStepFrame | undefined {
   const t = clamp01((tick - step.start) / 30 / step.seconds);
   if (t >= 1) return undefined;
-  const { from } = step, along = smooth(t);
+  const { from } = step,
+    along = smooth(t);
   // Climbing in, the body rises early (up onto the running board) and settles
   // late; climbing out it stays up and drops at the end. Either way a hump
   // carries it over the car's side.

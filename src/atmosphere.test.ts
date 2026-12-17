@@ -8,8 +8,10 @@ import { verdunMap } from "./verdun-map";
 const atmosphere = mapLooks.trenches.atmosphere!;
 
 it("lays wide mist banks low over no-man's land and small ones in the trenches", () => {
-  const banks = mistBanks(trenchMap), bank = trenchMap.terrain!.bankHeight;
-  const field = banks.filter((b) => !b.trench), trench = banks.filter((b) => b.trench);
+  const banks = mistBanks(trenchMap),
+    bank = trenchMap.terrain!.bankHeight;
+  const field = banks.filter((b) => !b.trench),
+    trench = banks.filter((b) => b.trench);
   expect(field).toHaveLength(60);
   expect(trench.length).toBeGreaterThan(8);
   for (const b of field) {
@@ -43,8 +45,10 @@ it("snags every scrap of cloth in the boundary wire", () => {
 });
 
 it("spreads Verdun's mist across its whole wooded field at the same density, and pools it in its trenches", () => {
-  const look = mapLooks.verdun.atmosphere!, banks = mistBanks(verdunMap, look.fieldWidth);
-  const field = banks.filter((b) => !b.trench), trench = banks.filter((b) => b.trench);
+  const look = mapLooks.verdun.atmosphere!,
+    banks = mistBanks(verdunMap, look.fieldWidth);
+  const field = banks.filter((b) => !b.trench),
+    trench = banks.filter((b) => b.trench);
   expect(look.fieldWidth).toBe(132);
   // About twice Ypres's no-man's land, so about twice its sixty banks.
   expect(field).toHaveLength(Math.round((60 * 132) / 64));

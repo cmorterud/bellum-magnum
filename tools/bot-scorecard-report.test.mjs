@@ -2,10 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { markdown, summarize } from "./bot-scorecard-report.mjs";
 
-const side = (over = {}) => ({ shots: 100, aimedShots: 60, bulletHits: 5, aimedHits: 3, hitsPerShot: 0.05, hitsPerAimedShot: 0.05, kills: 10, deaths: 12, killKinds: {}, killRangeMedian: 20, flankOrRearKillShare: 0.3, squadSpread: 25, stalledShare: 0.05, ...over });
+const side = (over = {}) => ({
+  shots: 100,
+  aimedShots: 60,
+  bulletHits: 5,
+  aimedHits: 3,
+  hitsPerShot: 0.05,
+  hitsPerAimedShot: 0.05,
+  kills: 10,
+  deaths: 12,
+  killKinds: {},
+  killRangeMedian: 20,
+  flankOrRearKillShare: 0.3,
+  squadSpread: 25,
+  stalledShare: 0.05,
+  ...over,
+});
 const match = (blue, red, winner, over = {}) => ({
-  map: "trenches", mode: "default", seed: 1, levels: { blue, red }, standIn: null, winner, seconds: 600, mixedFlagShare: 0.02, botsMsPerTick: 2,
-  sides: { blue: side(), red: side() }, tracked: [], ...over,
+  map: "trenches",
+  mode: "default",
+  seed: 1,
+  levels: { blue, red },
+  standIn: null,
+  winner,
+  seconds: 600,
+  mixedFlagShare: 0.02,
+  botsMsPerTick: 2,
+  sides: { blue: side(), red: side() },
+  tracked: [],
+  ...over,
 });
 
 test("a higher level's wins are pooled whichever side it took", () => {
@@ -28,7 +53,9 @@ test("a higher level's wins are pooled whichever side it took", () => {
 test("marksmanship, not all fire, is compared between the two levels of a pair", () => {
   // The veterans fire far more rounds at remembered positions, so fewer of all
   // their shots hit; of their aimed shots, more do.
-  const sharp = { sides: { blue: side({ hitsPerShot: 0.03, hitsPerAimedShot: 0.09 }), red: side({ hitsPerShot: 0.05, hitsPerAimedShot: 0.05 }) } };
+  const sharp = {
+    sides: { blue: side({ hitsPerShot: 0.03, hitsPerAimedShot: 0.09 }), red: side({ hitsPerShot: 0.05, hitsPerAimedShot: 0.05 }) },
+  };
   const s = summarize([match("veteran", "regular", "blue", sharp)]);
   assert.equal(s.ladder[0].hitsRatio, 1.8);
   assert.equal(s.ladder[0].hitsWithinMark, false);
@@ -37,7 +64,12 @@ test("marksmanship, not all fire, is compared between the two levels of a pair",
 });
 
 test("matches with both sides at one level describe that level and the map's lean", () => {
-  const s = summarize([match("regular", "regular", "blue"), match("regular", "regular", "red"), match("regular", "regular", "blue"), match("veteran", "regular", "blue")]);
+  const s = summarize([
+    match("regular", "regular", "blue"),
+    match("regular", "regular", "red"),
+    match("regular", "regular", "blue"),
+    match("veteran", "regular", "blue"),
+  ]);
   assert.equal(s.mirrors.length, 1);
   assert.deepEqual([s.mirrors[0].level, s.mirrors[0].matches, s.mirrors[0].blueWins, s.mirrors[0].redWins], ["regular", 3, 2, 1]);
   assert.equal(s.mirrors[0].hitsPerShot, 0.05);
@@ -46,10 +78,25 @@ test("matches with both sides at one level describe that level and the map's lea
 });
 
 test("stand-in runs are summed by habit and bot level", () => {
-  const run = (level, kills, deaths, lives) => match(level, level, null, {
-    standIn: { kind: "rusher", team: "blue" }, seconds: 300,
-    tracked: [{ id: 0, label: "rusher", team: "blue", lives, meanLifeSeconds: 300 / lives, kills, deaths, deathCauses: deaths ? { "bullet front": deaths } : {}, diedSuppressed: 0, objectiveSeconds: 60 }],
-  });
+  const run = (level, kills, deaths, lives) =>
+    match(level, level, null, {
+      standIn: { kind: "rusher", team: "blue" },
+      seconds: 300,
+      tracked: [
+        {
+          id: 0,
+          label: "rusher",
+          team: "blue",
+          lives,
+          meanLifeSeconds: 300 / lives,
+          kills,
+          deaths,
+          deathCauses: deaths ? { "bullet front": deaths } : {},
+          diedSuppressed: 0,
+          objectiveSeconds: 60,
+        },
+      ],
+    });
   const s = summarize([run("recruit", 12, 1, 2), run("recruit", 8, 3, 4), run("veteran", 2, 4, 5)]);
   assert.equal(s.ladder.length, 0);
   const recruit = s.standIns.find((r) => r.level === "recruit");

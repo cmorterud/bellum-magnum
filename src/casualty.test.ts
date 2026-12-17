@@ -2,17 +2,19 @@ import { it, expect, vi } from "vitest";
 import * as pc from "playcanvas";
 import { Renderer } from "./rendering";
 import { casualtyRules } from "./soldier-presentation";
-import { Game, TestCollision, type Soldier, type Event } from "./simulation";
-import { industrialMap, groundHeight } from "./map";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event, Soldier } from "./sim-types";
+import { industrialMap } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
-import { VisualWorkQueue } from "./visual-work";
+import type { VisualWorkQueue } from "./visual-work";
 import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
 
 it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavation and releases native/GPU resources", () => {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, {
     map,
   });
   const p = g.players[0];
@@ -43,13 +45,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     materials: Map<string, pc.StandardMaterial>;
     casualties: Corpse[];
     soldierStats: Record<string, number>;
-    joint(
-      name: string,
-      parent: pc.Entity,
-      x?: number,
-      y?: number,
-      z?: number,
-    ): pc.Entity;
+    joint(name: string, parent: pc.Entity, x?: number, y?: number, z?: number): pc.Entity;
     cube: Renderer["cube"];
     createSoldier(p: Soldier): void;
     retainCasualty(p: Soldier): void;
@@ -58,7 +54,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     effect(e: Event): void;
     visualWork: VisualWorkQueue;
     casualtyTemplates: Map<string, pc.Mesh>;
-    actorKits: Map<number,string>;
+    actorKits: Map<number, string>;
     pendingCasualties: Map<number, unknown>;
   };
   const r = Object.create(Renderer.prototype) as Harness;
@@ -85,14 +81,13 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     e.removeComponent = ((_type: string) => {
       delete (e as unknown as { render?: unknown }).render;
     }) as typeof e.removeComponent;
-    e.addComponent = ((
-      _type: string,
-      options: { meshInstances: pc.MeshInstance[] },
-    ) => {
+    e.addComponent = ((_type: string, options: { meshInstances: pc.MeshInstance[] }) => {
       Object.assign(e, {
         render: { entity: e, meshInstances: options.meshInstances },
       });
-      e.once("destroy", () => { for (const instance of options.meshInstances) instance.destroy(); });
+      e.once("destroy", () => {
+        for (const instance of options.meshInstances) instance.destroy();
+      });
       return e.render;
     }) as typeof e.addComponent;
     return e;
@@ -129,12 +124,8 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
     visit(r.people[0]);
     return found;
   }) as (typeof r.people)[0]["findComponents"];
-  expect(
-    (r.people[0].findByName("upper body") as pc.Entity).render!.meshInstances,
-  ).toHaveLength(1);
-  expect(
-    (r.people[0].findByName("helmet") as pc.Entity).render,
-  ).toBeUndefined();
+  expect((r.people[0].findByName("upper body") as pc.Entity).render!.meshInstances).toHaveLength(1);
+  expect((r.people[0].findByName("helmet") as pc.Entity).render).toBeUndefined();
   const patchKeys = ["-1,-1", "-1,0", "0,-1", "0,0"];
   for (const key of patchKeys) r.terrainPhysics.setPatch(key, terrainGeometry(g.map, key), root);
   const before = g.snapshot();
@@ -182,7 +173,7 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   for (let i = 0; i < 600 && !first.ragdoll.frozen; i++) r.drawCasualties(1 / 60);
   expect(first.ragdoll.frozen).toBe(true);
   const applyPose = vi.spyOn(first.bones[0], "setPosition");
-  r.drawCasualties(.1);
+  r.drawCasualties(0.1);
   expect(applyPose).not.toHaveBeenCalled();
   const settled = first.ragdoll.positions[0].clone();
   expect(first.ragdoll.positions[1].y).toBeLessThan(0.8);
@@ -197,12 +188,17 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   for (let i = 0; i < casualtyRules.max; i++) r.retainCasualty(p);
   expect(r.casualties).toHaveLength(casualtyRules.max);
   expect(release).not.toHaveBeenCalled();
-  expect(r.casualties.every(c => c.mesh === first.mesh)).toBe(true);
+  expect(r.casualties.every((c) => c.mesh === first.mesh)).toBe(true);
   expect(r.soldierStats.peakRemnants).toBe(casualtyRules.max);
   expect(r.ragdollPhysics!.ragdolls.size).toBe(casualtyRules.max);
   // The evicted first body had no stand-in kit to settle into: it left a
   // helmet where it lay instead.
-  const lasting = r as unknown as { settled: { torso: pc.Mat4; left: pc.Mat4; right: pc.Mat4 }[]; droppedKit: unknown[]; distantSoldiers?: unknown; drawSettled(): void };
+  const lasting = r as unknown as {
+    settled: { torso: pc.Mat4; left: pc.Mat4; right: pc.Mat4 }[];
+    droppedKit: unknown[];
+    distantSoldiers?: unknown;
+    drawSettled(): void;
+  };
   expect(lasting.droppedKit).toHaveLength(1);
   // With the kit's stand-in baked, bodies whose time is up settle where they lie.
   const posed = vi.fn();
@@ -226,11 +222,13 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   lasting.distantSoldiers = undefined;
   // First person scales the local world actor to zero. Death must capture its
   // full live pose once, then hide it again, without duplicating the body.
-  r.activeGame = g; r.deathHits = new Map([[0, new pc.Vec3(5, 0, 0)]]);
+  r.activeGame = g;
+  r.deathHits = new Map([[0, new pc.Vec3(5, 0, 0)]]);
   p.hp = 0;
   r.people[0].setLocalScale(pc.Vec3.ZERO);
   const death: Event = { type: "death", actor: 0, id: 10000, tick: g.tick };
-  r.effect(death); r.effect(death);
+  r.effect(death);
+  r.effect(death);
   expect(r.casualties).toHaveLength(0);
   expect(r.visualWork.size).toBe(1);
   expect(r.people[0].getLocalScale().equals(pc.Vec3.ONE)).toBe(true);
@@ -255,7 +253,8 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   r.people[0].setLocalScale(pc.Vec3.ONE);
   // Stand the rig back up from its fall, as a respawn would.
   const standing = r.soldiers[0] as { body: pc.Entity };
-  standing.body.setLocalPosition(0, .94, 0); standing.body.setLocalEulerAngles(0, 0, 0);
+  standing.body.setLocalPosition(0, 0.94, 0);
+  standing.body.setLocalEulerAngles(0, 0, 0);
   r.people[0].setPosition(4, 0, 3);
   r.retainCasualty(p);
   const moved = r.casualties[0];
@@ -266,7 +265,10 @@ it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavatio
   expect(transformed.x - vertex.x).toBeCloseTo(4, 4);
   expect(transformed.z - vertex.z).toBeCloseTo(3, 4);
   r.drawCasualties(30);
-  for (const template of r.casualtyTemplates.values()) { template.decRefCount(); template.destroy(); }
+  for (const template of r.casualtyTemplates.values()) {
+    template.decRefCount();
+    template.destroy();
+  }
   expect(release).toHaveBeenCalledOnce();
   r.ragdollPhysics!.destroy();
   r.terrainPhysics.destroy();

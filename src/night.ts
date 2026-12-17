@@ -2,21 +2,30 @@
 // within the map's sight distance; light restores the usual range. Every
 // source of light is declared here, so the simulation, the bots and the
 // renderer agree about what is lit. Deterministic and free of rendering.
-import { groundHeight, type MapDefinition, type Vec } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 import { brazierSites } from "./atmosphere";
 import { dugouts, trenchProps } from "./trench-dressing";
 import type { BackdropBox } from "./backdrop";
 import { flareLight, type FlareState } from "./flares";
 
 // A shell or grenade that has just gone off, and how far its flash carries.
-export interface Burst extends Vec { tick: number; radius: number }
+export interface Burst extends Vec {
+  tick: number;
+  radius: number;
+}
 // Enough of a match to ask about light: its map and, when it has them, its
 // flares and recent bursts.
 export type NightScene = { map: MapDefinition; tick?: number; flares?: FlareState; bursts?: Burst[] };
 
 export type LampKind = "brazier" | "lantern" | "flag";
 // `reveals` is whether a soldier in this lamp's light can be seen from afar.
-export interface Lamp extends Vec { y: number; kind: LampKind; radius: number; reveals: boolean }
+export interface Lamp extends Vec {
+  y: number;
+  kind: LampKind;
+  radius: number;
+  reveals: boolean;
+}
 export const nightRules = {
   // How far each kind of lamp throws useful light, in meters.
   radius: { brazier: 7, lantern: 3.5, flag: 3 } as Record<LampKind, number>,
@@ -41,8 +50,15 @@ export function nightLamps(map: MapDefinition): Lamp[] {
   const key = map.terrain ?? map;
   let lamps = lampCache.get(key);
   if (!lamps) {
-    const props = trenchProps(map, brazierSites(map)), lamp = (x: number, y: number, z: number, kind: LampKind): Lamp =>
-      ({ x, y, z, kind, radius: nightRules.radius[kind], reveals: nightRules.reveals[kind] });
+    const props = trenchProps(map, brazierSites(map)),
+      lamp = (x: number, y: number, z: number, kind: LampKind): Lamp => ({
+        x,
+        y,
+        z,
+        kind,
+        radius: nightRules.radius[kind],
+        reveals: nightRules.reveals[kind],
+      });
     lamps = [
       ...props.embers.map((e) => lamp(e.x, groundHeight(e.x, e.z, map) + 0.35, e.z, "brazier")),
       ...props.lanterns.map((l) => lamp(l.x, l.y, l.z, "lantern")),
@@ -62,7 +78,8 @@ export function lightAt(scene: NightScene, p: Vec): number {
   const tick = scene.tick ?? 0;
   let light = scene.flares ? flareLight({ tick, flares: scene.flares }, p) : 0;
   for (const burst of scene.bursts ?? []) {
-    const age = tick - burst.tick, d = Math.hypot(p.x - burst.x, p.z - burst.z);
+    const age = tick - burst.tick,
+      d = Math.hypot(p.x - burst.x, p.z - burst.z);
     if (age >= 0 && age < nightRules.burstTicks && d < burst.radius)
       light = Math.max(light, (1 - age / nightRules.burstTicks) * (1 - (d / burst.radius) ** 2));
   }
@@ -93,7 +110,9 @@ export function wireLanes(map: MapDefinition): (Vec & { team: "blue" | "red"; wi
   for (const team of ["blue", "red"] as const) {
     const belt = (map.wireBelts ?? []).filter((s) => s.team === team && !s.broken).sort((a, b) => a.z - b.z);
     for (let i = 1; i < belt.length; i++) {
-      const a = belt[i - 1], b = belt[i], open = b.z - b.d / 2 - (a.z + a.d / 2);
+      const a = belt[i - 1],
+        b = belt[i],
+        open = b.z - b.d / 2 - (a.z + a.d / 2);
       if (open > 1) lanes.push({ team, x: (a.x + b.x) / 2, z: (a.z + a.d / 2 + b.z - b.d / 2) / 2, width: open });
     }
   }

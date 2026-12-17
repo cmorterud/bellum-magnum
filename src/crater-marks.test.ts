@@ -1,5 +1,14 @@
 import { expect, it } from "vitest";
-import { craterMark, craterMarkPatches, craterMarkReach, CraterMarkIndex, craterMarkRules, craterSoil, freshScorch, paintCraterMarks } from "./crater-marks";
+import {
+  craterMark,
+  craterMarkPatches,
+  craterMarkReach,
+  CraterMarkIndex,
+  craterMarkRules,
+  craterSoil,
+  freshScorch,
+  paintCraterMarks,
+} from "./crater-marks";
 import { artilleryExplosionProfile, deformExplosion, runtimeMap, type Crater } from "./destruction";
 import { groundHeight } from "./map";
 // The classic 45 m layout: these test crater and route mechanics, not Ypres's field.
@@ -50,7 +59,8 @@ it("paints chalk spray above alpha 1 and soil spray up to 1, darkening only mark
 });
 
 it("indexes each crater once under every patch its spray reaches", () => {
-  const index = new CraterMarkIndex(), c = crater({ x: 7.5, z: 0.5 });
+  const index = new CraterMarkIndex(),
+    c = crater({ x: 7.5, z: 0.5 });
   const keys = index.add(c);
   expect(keys).toEqual(craterMarkPatches(c));
   expect(keys).toContain("1,0");
@@ -73,7 +83,8 @@ it("draws the nearest fresh craters and fades each over a minute", () => {
 
 it("paints a real shell crater into the Ypres ground without touching the simulation's geometry", () => {
   const map = runtimeMap(trenchMap);
-  const x = 0, z = 6;
+  const x = 0,
+    z = 6;
   const change = deformExplosion(map, { x, y: groundHeight(x, z, map) + 0.1, z }, artilleryExplosionProfile, () => 1)!;
   expect(change.crater).toBeTruthy();
   const index = new CraterMarkIndex();
@@ -89,7 +100,8 @@ it("paints a real shell crater into the Ypres ground without touching the simula
 
 it("fills a fresh Ypres crater from dry toward an old shell hole's level", () => {
   const map = runtimeMap(trenchMap);
-  const x = 0, z = 6;
+  const x = 0,
+    z = 6;
   const change = deformExplosion(map, { x, y: groundHeight(x, z, map) + 0.1, z }, artilleryExplosionProfile, () => 1)!;
   const c = change.crater!;
   const start = performance.now();
@@ -106,7 +118,8 @@ it("paints a heavily shelled patch in a few milliseconds", () => {
   const map = runtimeMap(trenchMap);
   const index = new CraterMarkIndex();
   for (let i = 0; i < 16; i++) {
-    const x = 1 + (i % 4) * 2, z = 1 + Math.floor(i / 4) * 2;
+    const x = 1 + (i % 4) * 2,
+      z = 1 + Math.floor(i / 4) * 2;
     const change = deformExplosion(map, { x, y: groundHeight(x, z, map) + 0.1, z }, artilleryExplosionProfile, () => 1);
     if (change?.crater) index.add(change.crater);
   }

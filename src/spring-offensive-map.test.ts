@@ -1,8 +1,12 @@
 import { expect, it, vi } from "vitest";
 import { springOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
-import { dominationMap, flagStatus, objectiveOpen, teamSpawn } from "./offensive";
+import { dominationMap, flagStatus, teamSpawn } from "./offensive";
 import { blocked, groundHeight, walkSegment } from "./map";
-import { Game, TestCollision, pathfind, botCommand, prepareNavigation, resolveTeamSize } from "./simulation";
+import { Game } from "./simulation";
+import { resolveTeamSize } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import { pathfind, prepareNavigation } from "./navigation";
 import { deploymentPoints } from "./deployment";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
@@ -18,7 +22,7 @@ const map = dominationMap(springOffensiveMap);
 vi.setConfig({ testTimeout: 60000 });
 
 const scene = (bots = true, teamSize?: number, humanPlayerIds: number[] = [], seed = 2103) =>
-  new Game(new TestCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds, ambientArtillery: false, teamSize });
+  new Game(new WorldCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds, ambientArtillery: false, teamSize });
 
 it("is a larger trench front than Verdun with British and German rosters and nine reachable flags", () => {
   const g = scene(true);
@@ -49,7 +53,8 @@ it("holds Britain's lines in depth and Germany's two, closed at the boundary and
   expect(lines.filter((l) => l.team === "blue")).toHaveLength(4);
   expect(lines.filter((l) => l.team === "red")).toHaveLength(2);
   for (const line of lines) {
-    const s = line.team === "blue" ? -1 : 1, offset = line.floor!.offset;
+    const s = line.team === "blue" ? -1 : 1,
+      offset = line.floor!.offset;
     // Every line has a dug floor and a crossing at the tank lane.
     const section = line.sections.find((q) => Math.abs(q.z) < 30)!;
     expect(groundHeight(section.x - s * offset + s * 0.8, section.z, map)).toBeLessThan(0.1);
@@ -76,8 +81,8 @@ it("keeps every communication trench and ramp walkable", () => {
     for (let i = 1; i < r.points.length; i++) expect(walkSegment(r.points[i - 1], r.points[i], map), JSON.stringify(r.points)).toBe(true);
   }
   for (const ramp of map.terrain!.ramps.filter((r) => r.w > 2)) {
-    const a = { x: ramp.x - ramp.direction * ramp.w / 2 + ramp.direction * 0.3, z: ramp.z };
-    const b = { x: ramp.x + ramp.direction * ramp.w / 2 - ramp.direction * 0.3, z: ramp.z };
+    const a = { x: ramp.x - (ramp.direction * ramp.w) / 2 + ramp.direction * 0.3, z: ramp.z };
+    const b = { x: ramp.x + (ramp.direction * ramp.w) / 2 - ramp.direction * 0.3, z: ramp.z };
     expect(walkSegment(a, b, map) && walkSegment(b, a, map), JSON.stringify(ramp)).toBe(true);
   }
 });
@@ -93,10 +98,15 @@ it("deploys whole rosters on clear ground, including 64 a side", () => {
   // the communication trenches run across its line: a few soldiers start on
   // their floors, which lead out to both lines.
   const routes = [...g.map.terrain!.communicationRoutes!, ...g.map.terrain!.branchRoutes!];
-  const onRoute = (x: number, z: number) => routes.some((r) => r.points.slice(1).some((b, i) => {
-    const a = r.points[i];
-    return x >= Math.min(a.x, b.x) - 1.6 && x <= Math.max(a.x, b.x) + 1.6 && z >= Math.min(a.z, b.z) - 1.6 && z <= Math.max(a.z, b.z) + 1.6;
-  }));
+  const onRoute = (x: number, z: number) =>
+    routes.some((r) =>
+      r.points.slice(1).some((b, i) => {
+        const a = r.points[i];
+        return (
+          x >= Math.min(a.x, b.x) - 1.6 && x <= Math.max(a.x, b.x) + 1.6 && z >= Math.min(a.z, b.z) - 1.6 && z <= Math.max(a.z, b.z) + 1.6
+        );
+      }),
+    );
   let inRoutes = 0;
   for (const p of g.players) {
     expect(blocked(p.x, p.z, 0.4, g.map), `soldier ${p.id} at ${p.x},${p.z}`).toBe(false);
@@ -118,7 +128,7 @@ it("lays out capture the flag on the same ground: pickups on each side's front t
   const ctf = ctfMap(springOffensiveMap);
   expect(ctfLayout(springOffensiveMap)).toBe(springOffensiveCtf);
   expect(ctf.terrain).toBe(springOffensiveMap.terrain);
-  const g = new Game(new TestCollision(ctf), false, 3600, 2103, undefined, { map: ctf, humanPlayerIds: [], ambientArtillery: false });
+  const g = new Game(new WorldCollision(ctf), false, 3600, 2103, undefined, { map: ctf, humanPlayerIds: [], ambientArtillery: false });
   const pickups = (team: "blue" | "red") => springOffensiveCtf.pickups.filter((p) => p.team === team);
   for (const p of springOffensiveCtf.pickups) {
     expect(groundHeight(p.x, p.z, ctf), p.name).toBeLessThan(0.9);
@@ -146,7 +156,9 @@ it("plays a 100-soldier battle in which both sides fight and capture", () => {
   // Bots fighting on the approach (src/bot-contact.ts) tipped 5 red and
   // left 8 short of captures; 4, 6, 7 and 9-11 hold.
   const g = scene(true, undefined, [], 4);
-  let shots = 0, deaths = 0, captures = 0;
+  let shots = 0,
+    deaths = 0,
+    captures = 0;
   for (let i = 0; i < 120 * 30; i++) {
     g.step(botCommand(g, g.players[0]));
     for (const e of g.events) {
@@ -165,7 +177,7 @@ it("plays a 100-soldier battle in which both sides fight and capture", () => {
 
 it("brings the Mark IV and the A7V up the tank lane, and they drive through the line crossings", () => {
   expect(supportsTanks(map)).toBe(true);
-  const g = new Game(new TestCollision(map), true, 30 * 600, 2103, undefined, { map, teamSize: 12, ambientArtillery: false, tanks: true });
+  const g = new Game(new WorldCollision(map), true, 30 * 600, 2103, undefined, { map, teamSize: 12, ambientArtillery: false, tanks: true });
   g.artillery.enabled = false;
   for (let i = 0; i < 2; i++) g.step(botCommand(g, g.players[0]));
   expect(g.tanks.list.map((t) => t.model).sort()).toEqual(["a7v", "mark-iv"]);
@@ -190,19 +202,40 @@ it("never routes soldiers up the railway cutting's walls, and the cutting has wa
   expect(walkSegment({ x: -124, z: b.z }, { x: -136, z: b.z - 4 }, g.map)).toBe(false);
   // From the west end (where the spawn line crosses) and the east end, a
   // soldier can still reach the field and every flag.
-  for (const from of [{ x: -132, z: b.z - 2.8 }, { x: -132, z: b.z + 0.4 }, { x: -100, z: b.z }])
+  for (const from of [
+    { x: -132, z: b.z - 2.8 },
+    { x: -132, z: b.z + 0.4 },
+    { x: -100, z: b.z },
+  ])
     for (const s of g.sectors) expect(pathfind(from, s, g.map).length, `${from.x},${from.z} to ${s.id}`).toBeGreaterThan(0);
 });
 
 it("plays attack and defend by default: Germany storms the forward zone, the battle zone, then the rear zone", () => {
   const attack = springOffensiveMap;
-  const g = new Game(new TestCollision(attack), true, 3600, 2103, undefined, { map: attack, humanPlayerIds: [], ambientArtillery: false, teamSize: 16 });
+  const g = new Game(new WorldCollision(attack), true, 3600, 2103, undefined, {
+    map: attack,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+    teamSize: 16,
+  });
   const o = g.offensive!;
   expect(o.attacker).toBe("red");
-  expect(attack.offensive!.phases.map((p) => p.flags)).toEqual([["G", "H", "I"], ["D", "E", "F"], ["A", "B", "C"]]);
+  expect(attack.offensive!.phases.map((p) => p.flags)).toEqual([
+    ["G", "H", "I"],
+    ["D", "E", "F"],
+    ["A", "B", "C"],
+  ]);
   // Britain holds all nine flags; only the forward zone's three are open.
   expect(g.sectors.map((s) => `${s.id}:${s.owner}:${flagStatus(g, s)}`)).toEqual([
-    "A:blue:locked", "B:blue:locked", "C:blue:locked", "D:blue:locked", "E:blue:locked", "F:blue:locked", "G:blue:open", "H:blue:open", "I:blue:open",
+    "A:blue:locked",
+    "B:blue:locked",
+    "C:blue:locked",
+    "D:blue:locked",
+    "E:blue:locked",
+    "F:blue:locked",
+    "G:blue:open",
+    "H:blue:open",
+    "I:blue:open",
   ]);
   // Each phase's flags run across the map, and each phase lies west of the last.
   const xs = attack.offensive!.phases.map((p) => p.flags.map((id) => attack.sectors.find((s) => s.id === id)!));
@@ -220,13 +253,19 @@ it("plays attack and defend by default: Germany storms the forward zone, the bat
   }
   // Every phase spawn joins the field: the planner reaches the phase's flags and the last phase's from it.
   prepareNavigation(attack);
-  for (const phase of attack.offensive!.phases) for (const [team, at] of Object.entries(phase.spawn!))
-    for (const id of [...phase.flags, ...attack.offensive!.phases.at(-1)!.flags]) {
-      const flag = attack.sectors.find((s) => s.id === id)!;
-      expect(pathfind(at, flag, attack, true).length, `${team} ${JSON.stringify(at)} to ${id}`).toBeGreaterThan(0);
-    }
+  for (const phase of attack.offensive!.phases)
+    for (const [team, at] of Object.entries(phase.spawn!))
+      for (const id of [...phase.flags, ...attack.offensive!.phases.at(-1)!.flags]) {
+        const flag = attack.sectors.find((s) => s.id === id)!;
+        expect(pathfind(at, flag, attack, true).length, `${team} ${JSON.stringify(at)} to ${id}`).toBeGreaterThan(0);
+      }
   // ?mode=domination plays the same nine flags, all neutral at the start.
-  const plain = new Game(new TestCollision(map), true, 3600, 2103, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize: 16 });
+  const plain = new Game(new WorldCollision(map), true, 3600, 2103, undefined, {
+    map,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+    teamSize: 16,
+  });
   expect(plain.offensive).toBeUndefined();
   expect(plain.sectors.map((s) => s.id)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H", "I"]);
   expect(plain.sectors.filter((s) => s.owner).map((s) => s.id)).toEqual([]);
@@ -247,6 +286,8 @@ it("opens the assault from new German trenches against a British outpost line fa
   expect(groundHeight(h.x, h.z, springOffensiveMap) - groundHeight(h.x - 24, h.z, springOffensiveMap)).toBeGreaterThan(2.5);
   const box = (id: string) => springOffensiveMap.boxes.find((b) => b.id === id)!;
   expect(box("so-brick-chimney").h).toBeGreaterThanOrEqual(18);
-  expect(box("so-headframe-wheel").baseY! - groundHeight(box("so-headframe-wheel").x, box("so-headframe-wheel").z, springOffensiveMap)).toBeGreaterThan(7);
+  expect(
+    box("so-headframe-wheel").baseY! - groundHeight(box("so-headframe-wheel").x, box("so-headframe-wheel").z, springOffensiveMap),
+  ).toBeGreaterThan(7);
   expect(springOffensiveMap.boxes.some((b) => b.landmark === "B" && b.id?.includes("so-hq-manor"))).toBe(true);
 });

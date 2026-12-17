@@ -1,7 +1,7 @@
 // The officer's trench whistle and the yell of men going over the top,
 // synthesized like the rest of the battle audio: no recordings or speech.
 import type { BattleAudio } from "./battle-audio";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export function output(audio: BattleAudio, at: V3 | null, ref: number) {
   const c = audio.context;
@@ -30,9 +30,13 @@ export function cleanup(sources: AudioScheduledSourceNode[], nodes: AudioNode[])
 // fast tremolo) on a shrill tone around 2.9 kHz. `at` null plays it as yours.
 export function playWhistle(audio: BattleAudio, at: V3 | null, volume = 0.16) {
   if (!audio.live) return;
-  const c = audio.context, now = c.currentTime + 0.01;
+  const c = audio.context,
+    now = c.currentTime + 0.01;
   const { node, extra } = output(audio, at, 25);
-  const tone = c.createOscillator(), rattle = c.createOscillator(), depth = c.createGain(), level = c.createGain();
+  const tone = c.createOscillator(),
+    rattle = c.createOscillator(),
+    depth = c.createGain(),
+    level = c.createGain();
   tone.type = "sine";
   tone.frequency.setValueAtTime(2750, now);
   tone.frequency.linearRampToValueAtTime(2950, now + 0.12);
@@ -43,7 +47,10 @@ export function playWhistle(audio: BattleAudio, at: V3 | null, volume = 0.16) {
   depth.gain.value = 0.3;
   const env = c.createGain();
   env.gain.setValueAtTime(0.0001, now);
-  for (const [from, to] of [[0, 0.17], [0.3, 1.15]]) {
+  for (const [from, to] of [
+    [0, 0.17],
+    [0.3, 1.15],
+  ]) {
     env.gain.exponentialRampToValueAtTime(volume, now + from + 0.025);
     env.gain.setValueAtTime(volume, now + to - 0.04);
     env.gain.exponentialRampToValueAtTime(0.0001, now + to);
@@ -65,11 +72,17 @@ export function playChargeYell(audio: BattleAudio, at: V3 | null, voices: number
   if (!audio.live || voices <= 0) return;
   const c = audio.context;
   const { node, extra } = output(audio, at, 12);
-  const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [...extra];
+  const sources: AudioScheduledSourceNode[] = [],
+    nodes: AudioNode[] = [...extra];
   for (let i = 0; i < Math.min(6, voices); i++) {
-    const start = c.currentTime + 0.25 + i * 0.09 + (i % 2) * 0.05, length = 1.3 + (i % 3) * 0.25;
-    const throat = c.createOscillator(), vibrato = c.createOscillator(), wobble = c.createGain();
-    const low = c.createBiquadFilter(), high = c.createBiquadFilter(), env = c.createGain();
+    const start = c.currentTime + 0.25 + i * 0.09 + (i % 2) * 0.05,
+      length = 1.3 + (i % 3) * 0.25;
+    const throat = c.createOscillator(),
+      vibrato = c.createOscillator(),
+      wobble = c.createGain();
+    const low = c.createBiquadFilter(),
+      high = c.createBiquadFilter(),
+      env = c.createGain();
     const pitch = 150 + ((i * 37) % 90);
     throat.type = "sawtooth";
     throat.frequency.setValueAtTime(pitch, start);
@@ -103,12 +116,16 @@ export function playChargeYell(audio: BattleAudio, at: V3 | null, voices: number
 // clacks, each a click of noise through a woody band, swelling and fading.
 export function playStandToRattle(audio: BattleAudio, at: V3 | null, volume = 0.09) {
   if (!audio.live) return;
-  const c = audio.context, now = c.currentTime + 0.01, length = 1.6, rate = 17;
+  const c = audio.context,
+    now = c.currentTime + 0.01,
+    length = 1.6,
+    rate = 17;
   const { node, extra } = output(audio, at, 20);
   const noise = c.createBuffer(1, Math.ceil(c.sampleRate * 0.02), c.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.004));
-  const band = c.createBiquadFilter(), body = c.createBiquadFilter();
+  const band = c.createBiquadFilter(),
+    body = c.createBiquadFilter();
   band.type = "bandpass";
   band.frequency.value = 1500;
   band.Q.value = 2.5;
@@ -119,8 +136,10 @@ export function playStandToRattle(audio: BattleAudio, at: V3 | null, volume = 0.
   const sources: AudioScheduledSourceNode[] = [];
   const clacks = Math.round(length * rate);
   for (let i = 0; i < clacks; i++) {
-    const t = i / clacks, when = now + i / rate + (i % 2) * 0.006;
-    const src = c.createBufferSource(), level = c.createGain();
+    const t = i / clacks,
+      when = now + i / rate + (i % 2) * 0.006;
+    const src = c.createBufferSource(),
+      level = c.createGain();
     src.buffer = noise;
     src.playbackRate.value = 0.9 + (i % 3) * 0.08;
     level.gain.value = volume * Math.sin(Math.PI * Math.min(1, t * 1.3)) ** 0.6 * (0.75 + (i % 2) * 0.25);

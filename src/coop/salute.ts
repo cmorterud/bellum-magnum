@@ -1,5 +1,6 @@
 import { periscopeLift } from "../periscope";
-import type { Command, Soldier } from "../simulation";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
 import { switchPose } from "../weapon-handling";
 import { weaponProfile } from "../weapons";
 import { coopSeats, type RallyPoint, type Seat, type Snapshot } from "./protocol";
@@ -20,7 +21,8 @@ export class CoopVoices {
 
   step(tick: number, salutes: Snapshot["salutes"], play?: (seat: Seat) => void) {
     for (const seat of coopSeats) {
-      const start = salutes[seat], age = tick - start;
+      const start = salutes[seat],
+        age = tick - start;
       if (start === undefined || start < 0 || start <= this.seen[seat] || age < voiceOnsetTicks) continue;
       this.seen[seat] = start;
       if (age <= voiceLatestTicks) play?.(seat);
@@ -34,8 +36,18 @@ export function saluteActive(start: number | undefined, tick: number) {
 
 export function saluteHandsFree(p: Soldier, tick: number) {
   const cycling = p.weapon === "serviceRifle" && tick - p.lastShotAt < weaponProfile(p).shotTicks;
-  return p.hp > 0 && !p.unarmed && !p.reloadAt && !p.mantle && !p.melee && p.throwUntil <= tick &&
-    p.mountedGun === undefined && p.tank === undefined && !cycling && !switchPose(p, tick).active;
+  return (
+    p.hp > 0 &&
+    !p.unarmed &&
+    !p.reloadAt &&
+    !p.mantle &&
+    !p.melee &&
+    p.throwUntil <= tick &&
+    p.mountedGun === undefined &&
+    p.tank === undefined &&
+    !cycling &&
+    !switchPose(p, tick).active
+  );
 }
 
 const ease = (value: number) => {
@@ -47,15 +59,31 @@ export function salutePose(start: number | undefined, tick: number) {
   if (start === undefined || !saluteActive(start, tick)) return;
   const progress = (tick - start) / saluteDurationTicks;
   return {
-    lift: ease(progress / .28) * (1 - ease((progress - .60) / .40)),
-    punch: ease((progress - .18) / .15) * (1 - ease((progress - .37) / .25)),
+    lift: ease(progress / 0.28) * (1 - ease((progress - 0.6) / 0.4)),
+    punch: ease((progress - 0.18) / 0.15) * (1 - ease((progress - 0.37) / 0.25)),
   };
 }
 
 export function beckonHandsFree(p: Soldier, tick: number, command: Command = p.command) {
-  return saluteHandsFree(p, tick) && tick - p.lastShotAt >= 5 && !p.hop && !p.fall &&
-    periscopeLift(p) === 0 && !(command.aim || command.fire || command.reload || command.equip ||
-      command.melee || command.grenade || command.smoke || command.mantle || command.interact || command.redeploy);
+  return (
+    saluteHandsFree(p, tick) &&
+    tick - p.lastShotAt >= 5 &&
+    !p.hop &&
+    !p.fall &&
+    periscopeLift(p) === 0 &&
+    !(
+      command.aim ||
+      command.fire ||
+      command.reload ||
+      command.equip ||
+      command.melee ||
+      command.grenade ||
+      command.smoke ||
+      command.mantle ||
+      command.interact ||
+      command.redeploy
+    )
+  );
 }
 
 export function coopGesture(p: Soldier, tick: number, saluteAt: number | undefined, rally: RallyPoint | null | undefined) {
@@ -66,8 +94,8 @@ export function coopGesture(p: Soldier, tick: number, saluteAt: number | undefin
   if (progress < 0 || progress >= 1) return;
   return {
     kind: "beckon",
-    lift: ease(progress / .24) * (1 - ease((progress - .69) / .31)),
-    sweep: ease((progress - .24) / .39),
+    lift: ease(progress / 0.24) * (1 - ease((progress - 0.69) / 0.31)),
+    sweep: ease((progress - 0.24) / 0.39),
   } as const;
 }
 

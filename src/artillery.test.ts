@@ -1,21 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  Game,
-  TestCollision,
-  idle,
-  botCommand,
-  firingPosition,
-  type Event,
-} from "./simulation";
-import {
-  artilleryRules,
-  artilleryTargetReason,
-  artilleryAim,
-  requestArtillery,
-  artilleryThreat,
-  botArtilleryTarget,
-  barrageOffsets,
-} from "./artillery";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
+import { artilleryRules, artilleryTargetReason, artilleryAim, requestArtillery, botArtilleryTarget, barrageOffsets } from "./artillery";
 import { artilleryExplosionProfile } from "./destruction";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
@@ -28,7 +18,7 @@ const open: MapDefinition = {
   scoring: "eliminations",
 };
 function scene(map = open) {
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, {
     map,
   });
   Object.assign(g.players[0], {
@@ -74,7 +64,18 @@ describe("artillery missions", () => {
     const g = scene(),
       p = g.players[0];
     ready(g);
-    g.gas.clouds.push({ id: 1, team: "blue", actor: 9, x: 40, z: 0, heading: 0, landAt: g.tick + 20, endsAt: g.tick + 900, launched: 0, bursts: [] } as never);
+    g.gas.clouds.push({
+      id: 1,
+      team: "blue",
+      actor: 9,
+      x: 40,
+      z: 0,
+      heading: 0,
+      landAt: g.tick + 20,
+      endsAt: g.tick + 900,
+      launched: 0,
+      bursts: [],
+    } as never);
     expect(requestArtillery(g, p, target)).toBe(false);
     g.tick += 20;
     expect(requestArtillery(g, p, target)).toBe(true);
@@ -127,9 +128,7 @@ describe("artillery missions", () => {
     const g = scene(trenchMap),
       p = ready(g);
     Object.assign(p, { x: -23, z: -1, y: 0 });
-    expect(artilleryTargetReason(g, p, { x: 19, z: -1 })).toContain(
-      "firing step",
-    );
+    expect(artilleryTargetReason(g, p, { x: 19, z: -1 })).toContain("firing step");
     Object.assign(p, { x: -19, y: 0.85 });
     expect(artilleryTargetReason(g, p, { x: 19, z: -1 })).toBeNull();
     const invalid = [
@@ -138,8 +137,7 @@ describe("artillery missions", () => {
       { x: NaN, z: 0 },
       { x: 19, z: Infinity },
     ];
-    for (const marker of invalid)
-      expect(requestArtillery(g, p, marker)).toBe(false);
+    for (const marker of invalid) expect(requestArtillery(g, p, marker)).toBe(false);
     p.hp = 0;
     expect(requestArtillery(g, p, { x: 19, z: -1 })).toBe(false);
     p.hp = 100;
@@ -156,10 +154,7 @@ describe("artillery missions", () => {
     ready(g);
     g.step({ ...idle(), artillery: target });
     const mission = structuredClone(g.artillery.missions[0]);
-    const events = advance(
-      g,
-      artilleryRules.warning - artilleryRules.flightTicks - 1,
-    );
+    const events = advance(g, artilleryRules.warning - artilleryRules.flightTicks - 1);
     expect(g.artillery.shells).toHaveLength(0);
     g.step(idle());
     expect(g.artillery.shells).toHaveLength(1);
@@ -175,17 +170,13 @@ describe("artillery missions", () => {
     expect(mission.firstImpactAt - mission.calledAt).toBe(120);
     expect(impacts).toHaveLength(8);
     expect(impacts.at(-1)!.tick - impacts[0].tick).toBe(120);
-    const radii = mission.impacts.map((p) =>
-      Math.hypot(p.x - mission.target.x, p.z - mission.target.z),
-    );
+    const radii = mission.impacts.map((p) => Math.hypot(p.x - mission.target.x, p.z - mission.target.z));
     expect(Math.max(...radii)).toBeGreaterThan(15);
     expect(radii.every((r) => r <= 21)).toBe(true);
     expect(artilleryRules.dangerRadius).toBe(30);
     expect(impacts[0].tick).toBe(mission.firstImpactAt);
     expect(impacts[0].tick - launchedAt).toBe(16);
-    impacts.forEach((e, i) =>
-      expect(e.tick).toBe(mission.firstImpactAt + mission.impactOffsets[i]),
-    );
+    impacts.forEach((e, i) => expect(e.tick).toBe(mission.firstImpactAt + mission.impactOffsets[i]));
     impacts.forEach((e, i) => {
       expect(e.at.x).toBeCloseTo(mission.impacts[i].x, 2);
       expect(e.at.z).toBeCloseTo(mission.impacts[i].z, 2);
@@ -269,12 +260,7 @@ describe("artillery damage and bots", () => {
       ...open,
       boxes: [{ x: 10, z: 0, w: 1, d: 1, h: 1, kind: "wood" }],
     });
-    cover.explode(
-      { x: 9, y: 0.05, z: 0 },
-      0,
-      "blue",
-      artilleryExplosionProfile,
-    );
+    cover.explode({ x: 9, y: 0.05, z: 0 }, 0, "blue", artilleryExplosionProfile);
     expect(cover.map.boxes).toHaveLength(0);
     g.explode({ x: 0, y: 0.05, z: 0 }, 0, "blue", artilleryExplosionProfile);
     expect(friend.hp).toBe(100);
@@ -287,14 +273,7 @@ describe("artillery damage and bots", () => {
     expect(groundHeight(3, 0, g.map)).toBeCloseTo(0, 3);
   });
   it("reserves Blue's charge for the player, lets Red coordinate, and returns bots to firing positions after retreating", () => {
-    const g = new Game(
-      new TestCollision(trenchMap),
-      true,
-      5000,
-      12345,
-      undefined,
-      { map: trenchMap, teamSize: 25 },
-    );
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
     g.tick = 900;
     const p = g.players[1],
       red = g.players[25];
@@ -334,13 +313,7 @@ describe("artillery damage and bots", () => {
     expect(c.sprint).toBe(true);
     expect(c.fire).toBe(false);
     expect(p.artilleryEvade).not.toBeNull();
-    expect(
-      groundHeight(
-        p.artilleryEvade!.destination.x,
-        p.artilleryEvade!.destination.z,
-        g.map,
-      ),
-    ).toBeLessThan(0.86);
+    expect(groundHeight(p.artilleryEvade!.destination.x, p.artilleryEvade!.destination.z, g.map)).toBeLessThan(0.86);
     const destination = p.artilleryEvade!.destination;
     const shelterUntil = g.artillery.missions[0].endsAt;
     while (g.tick < shelterUntil - 1) {
@@ -371,18 +344,11 @@ describe("artillery damage and bots", () => {
     "reserves %s artillery for its human even while dead, and rejects bot requests in the simulation",
     (team) => {
       const humanId = team === "blue" ? 0 : 2;
-      const g = new Game(
-        new TestCollision(open),
-        true,
-        5000,
-        12345,
-        undefined,
-        {
-          map: open,
-          teamSize: 2,
-          humanPlayerIds: [humanId],
-        },
-      );
+      const g = new Game(new WorldCollision(open), true, 5000, 12345, undefined, {
+        map: open,
+        teamSize: 2,
+        humanPlayerIds: [humanId],
+      });
       g.players.forEach((p) =>
         Object.assign(p, {
           x: p.team === "blue" ? -25 : 25,
@@ -404,9 +370,7 @@ describe("artillery damage and bots", () => {
       expect(botArtilleryTarget(g, human)).toBeNull();
       human.hp = 100;
       expect(requestArtillery(g, human, enemy)).toBe(true);
-      expect(
-        g.events.filter((e) => e.type === "artilleryCall").map((e) => e.actor),
-      ).toEqual([humanId]);
+      expect(g.events.filter((e) => e.type === "artilleryCall").map((e) => e.actor)).toEqual([humanId]);
       expect(g.snapshot().humanPlayerIds).toEqual([humanId]);
       g.tick = 930 + enemy.id;
       expect(botArtilleryTarget(g, enemy)).not.toBeNull();
@@ -414,7 +378,7 @@ describe("artillery damage and bots", () => {
     },
   );
   it("lets either team and slot zero call automatically when no humans are playing", () => {
-    const g = new Game(new TestCollision(open), true, 5000, 12345, undefined, {
+    const g = new Game(new WorldCollision(open), true, 5000, 12345, undefined, {
       map: open,
       teamSize: 2,
       humanPlayerIds: [],
@@ -445,8 +409,6 @@ describe("artillery damage and bots", () => {
     const flat = scene(),
       soldier = flat.players[0];
     expect(artilleryAim(flat, soldier, Math.PI / 2, 0).x).toBeCloseTo(20);
-    expect(artilleryAim(flat, soldier, Math.PI / 2, -0.05).x).toBeGreaterThan(
-      -10,
-    );
+    expect(artilleryAim(flat, soldier, Math.PI / 2, -0.05).x).toBeGreaterThan(-10);
   });
 });

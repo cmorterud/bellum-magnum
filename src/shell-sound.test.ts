@@ -5,22 +5,32 @@ import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight, type MapDefinition } from "./map";
 import { mortarStats } from "./mortar-stats";
 import { ballisticPath, closestApproach, mortarSound, overheadPass, shellVoices } from "./shell-sound";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 
 vi.setConfig({ testTimeout: 120000 });
 
 const scene = (map: MapDefinition = trenchMap, ambient = false) => {
-  const g = new Game(new TestCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: ambient, teamSize: 3, zeroHour: false });
+  const g = new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, {
+    map,
+    ambientArtillery: ambient,
+    teamSize: 3,
+    zeroHour: false,
+  });
   g.commandOverride = () => idle();
-  const cues: SoundCue[] = [], feedback = new BattlefieldFeedback((c) => cues.push(c));
+  const cues: SoundCue[] = [],
+    feedback = new BattlefieldFeedback((c) => cues.push(c));
   feedback.reset(g);
   return { g, cues, feedback };
 };
 // Step the match and its sound together, noting when each cue played and
 // where each shell burst.
 function run(g: Game, feedback: BattlefieldFeedback, cues: SoundCue[], ticks: number, first = idle()) {
-  const heard: { tick: number; cue: SoundCue }[] = [], impacts: Extract<Event, { type: "artilleryImpact" }>[] = [];
+  const heard: { tick: number; cue: SoundCue }[] = [],
+    impacts: Extract<Event, { type: "artilleryImpact" }>[] = [];
   for (let i = 0; i < ticks; i++) {
     const before = cues.length;
     g.step(i ? idle() : first);
@@ -54,7 +64,10 @@ it("hears each fire-mission shell coming once, along the path it really flies, b
   const { g, cues, feedback } = scene();
   place(g, -10, 6);
   g.tick = artilleryRules.initialDelay;
-  const { heard, impacts } = run(g, feedback, cues, artilleryRules.warning + artilleryRules.barrageDuration + 40, { ...idle(), artillery: { x: 20, z: 6, area: true } });
+  const { heard, impacts } = run(g, feedback, cues, artilleryRules.warning + artilleryRules.barrageDuration + 40, {
+    ...idle(),
+    artillery: { x: 20, z: 6, area: true },
+  });
   const incoming = heard.filter((h) => h.cue.kind === "incoming");
   expect(impacts).toHaveLength(artilleryRules.shellCount);
   // One voice per shell: the launch events of planned shells add none.
@@ -78,7 +91,8 @@ it("hears each fire-mission shell coming once, along the path it really flies, b
 });
 
 it("leaves the match untouched", () => {
-  const plain = scene(), heard = scene();
+  const plain = scene(),
+    heard = scene();
   for (const s of [plain, heard]) {
     place(s.g, -10, 6);
     s.g.tick = artilleryRules.initialDelay;
@@ -93,9 +107,13 @@ it("only hears shells whose path comes within their reach", () => {
   place(g, -70, 0);
   g.tick = artilleryRules.initialDelay;
   // Called by the listener far from the target: too far to hear them come.
-  const { heard } = run(g, feedback, cues, artilleryRules.warning + artilleryRules.barrageDuration + 40, { ...idle(), artillery: { x: -10, z: 30, area: true } });
+  const { heard } = run(g, feedback, cues, artilleryRules.warning + artilleryRules.barrageDuration + 40, {
+    ...idle(),
+    artillery: { x: -10, z: 30, area: true },
+  });
   const incoming = heard.filter((h) => h.cue.kind === "incoming");
-  for (const h of incoming) expect(closestApproach(h.cue.path!, { x: -70, y: g.players[0].y + 1.6, z: 0 })).toBeLessThanOrEqual(shellVoices.field.reach);
+  for (const h of incoming)
+    expect(closestApproach(h.cue.path!, { x: -70, y: g.players[0].y + 1.6, z: 0 })).toBeLessThanOrEqual(shellVoices.field.reach);
 });
 
 it("rips a warship's shell in at the last moment", () => {
@@ -103,7 +121,10 @@ it("rips a warship's shell in at the last moment", () => {
   const flag = gallipoliMap.sectors.find((s) => s.id === "H")!;
   place(g, flag.x - 12, flag.z);
   g.tick = artilleryRules.initialDelay;
-  const { heard, impacts } = run(g, feedback, cues, artilleryRules.warning + artilleryRules.barrageDuration + 40, { ...idle(), artillery: { x: flag.x, z: flag.z, area: true } });
+  const { heard, impacts } = run(g, feedback, cues, artilleryRules.warning + artilleryRules.barrageDuration + 40, {
+    ...idle(),
+    artillery: { x: flag.x, z: flag.z, area: true },
+  });
   const naval = heard.filter((h) => h.cue.shell === "naval");
   expect(naval.length).toBeGreaterThan(0);
   expect(heard.some((h) => h.cue.shell === "field")).toBe(false);
@@ -134,17 +155,51 @@ it("follows a mortar bomb down with its tube's voice", () => {
   const from = { x: 30, y: 2, z: 0 };
   // A bomb 1.2 s from landing just beside the listener.
   g.mortars.bombs.push({
-    id: 77, actor: 5, team: "red", owner: 5, from, aim: { x: 1, z: 0 }, target: { x: 1, y: 0, z: 0 }, weaponId: tube.name,
-    x: 9, y: 12, z: 0, vx: -6.7, vy: -2, vz: 0, bornAt: g.tick - 50, landsAt: g.tick + 36,
+    id: 77,
+    actor: 5,
+    team: "red",
+    owner: 5,
+    from,
+    aim: { x: 1, z: 0 },
+    target: { x: 1, y: 0, z: 0 },
+    weaponId: tube.name,
+    x: 9,
+    y: 12,
+    z: 0,
+    vx: -6.7,
+    vy: -2,
+    vz: 0,
+    bornAt: g.tick - 50,
+    landsAt: g.tick + 36,
   } as (typeof g.mortars.bombs)[number]);
-  feedback.event(g, { type: "mortar", phase: "whistle", actor: 5, owner: 5, bomb: 77, landsAt: g.tick + 36, at: { x: 1, y: 0, z: 0 }, id: 1, tick: g.tick } as Event);
+  feedback.event(g, {
+    type: "mortar",
+    phase: "whistle",
+    actor: 5,
+    owner: 5,
+    bomb: 77,
+    landsAt: g.tick + 36,
+    at: { x: 1, y: 0, z: 0 },
+    id: 1,
+    tick: g.tick,
+  } as Event);
   const cue = cues.find((c) => c.kind === "incoming")!;
   expect(cue.shell).toBe("granatenwerfer");
   expect(cue.path!.at(-1)!.t).toBeCloseTo(1.2, 5);
   expect(cue.path![0].at).toEqual({ x: 9, y: 12, z: 0 });
   // Far away, it is not heard at all.
   place(g, -80, 0);
-  feedback.event(g, { type: "mortar", phase: "whistle", actor: 5, owner: 5, bomb: 77, landsAt: g.tick + 36, at: { x: 1, y: 0, z: 0 }, id: 2, tick: g.tick } as Event);
+  feedback.event(g, {
+    type: "mortar",
+    phase: "whistle",
+    actor: 5,
+    owner: 5,
+    bomb: 77,
+    landsAt: g.tick + 36,
+    at: { x: 1, y: 0, z: 0 },
+    id: 2,
+    tick: g.tick,
+  } as Event);
   expect(cues.filter((c) => c.kind === "incoming")).toHaveLength(1);
 });
 

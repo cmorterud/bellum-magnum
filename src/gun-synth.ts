@@ -7,7 +7,11 @@
 // listening clips. Every sound is seeded, so a variant always sounds the same.
 
 export type Range = "near" | "mid" | "far";
-export interface Rendered { rate: number; data: Float32Array; channels?: Float32Array[] }
+export interface Rendered {
+  rate: number;
+  data: Float32Array;
+  channels?: Float32Array[];
+}
 
 const TAU = Math.PI * 2;
 
@@ -27,32 +31,75 @@ export function lowpass(x: Float32Array, hz: number, rate: number, passes = 1) {
   const a = 1 - Math.exp((-TAU * hz) / rate);
   for (let p = 0; p < passes; p++) {
     let y = 0;
-    for (let i = 0; i < x.length; i++) { y += a * (x[i] - y); x[i] = y; }
+    for (let i = 0; i < x.length; i++) {
+      y += a * (x[i] - y);
+      x[i] = y;
+    }
   }
   return x;
 }
 export function highpass(x: Float32Array, hz: number, rate: number) {
   const a = 1 - Math.exp((-TAU * hz) / rate);
   let y = 0;
-  for (let i = 0; i < x.length; i++) { y += a * (x[i] - y); x[i] -= y; }
+  for (let i = 0; i < x.length; i++) {
+    y += a * (x[i] - y);
+    x[i] -= y;
+  }
   return x;
 }
 // RBJ cookbook biquad.
 export function biquad(x: Float32Array, type: "lp" | "hp" | "bp" | "peak", hz: number, q: number, rate: number, db = 0) {
-  const w = (TAU * Math.min(hz, rate * 0.45)) / rate, cos = Math.cos(w), alpha = Math.sin(w) / (2 * q);
+  const w = (TAU * Math.min(hz, rate * 0.45)) / rate,
+    cos = Math.cos(w),
+    alpha = Math.sin(w) / (2 * q);
   let b0: number, b1: number, b2: number, a0: number, a1: number, a2: number;
-  if (type === "lp") { b0 = (1 - cos) / 2; b1 = 1 - cos; b2 = b0; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
-  else if (type === "hp") { b0 = (1 + cos) / 2; b1 = -(1 + cos); b2 = b0; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
-  else if (type === "bp") { b0 = alpha; b1 = 0; b2 = -alpha; a0 = 1 + alpha; a1 = -2 * cos; a2 = 1 - alpha; }
-  else {
+  if (type === "lp") {
+    b0 = (1 - cos) / 2;
+    b1 = 1 - cos;
+    b2 = b0;
+    a0 = 1 + alpha;
+    a1 = -2 * cos;
+    a2 = 1 - alpha;
+  } else if (type === "hp") {
+    b0 = (1 + cos) / 2;
+    b1 = -(1 + cos);
+    b2 = b0;
+    a0 = 1 + alpha;
+    a1 = -2 * cos;
+    a2 = 1 - alpha;
+  } else if (type === "bp") {
+    b0 = alpha;
+    b1 = 0;
+    b2 = -alpha;
+    a0 = 1 + alpha;
+    a1 = -2 * cos;
+    a2 = 1 - alpha;
+  } else {
     const A = Math.pow(10, db / 40);
-    b0 = 1 + alpha * A; b1 = -2 * cos; b2 = 1 - alpha * A; a0 = 1 + alpha / A; a1 = -2 * cos; a2 = 1 - alpha / A;
+    b0 = 1 + alpha * A;
+    b1 = -2 * cos;
+    b2 = 1 - alpha * A;
+    a0 = 1 + alpha / A;
+    a1 = -2 * cos;
+    a2 = 1 - alpha / A;
   }
-  b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  b0 /= a0;
+  b1 /= a0;
+  b2 /= a0;
+  a1 /= a0;
+  a2 /= a0;
+  let x1 = 0,
+    x2 = 0,
+    y1 = 0,
+    y2 = 0;
   for (let i = 0; i < x.length; i++) {
-    const x0 = x[i], y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-    x2 = x1; x1 = x0; y2 = y1; y1 = y0; x[i] = y0;
+    const x0 = x[i],
+      y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = x0;
+    y2 = y1;
+    y1 = y0;
+    x[i] = y0;
   }
   return x;
 }
@@ -110,7 +157,8 @@ function sweep(n: number, rate: number, f: (t: number) => number, env: (t: numbe
 }
 // A one-pole lowpass whose cutoff moves with time, for blasts that darken.
 function closingLowpass(x: Float32Array, rate: number, hz: (t: number) => number) {
-  let y = 0, a = 0;
+  let y = 0,
+    a = 0;
   for (let i = 0; i < x.length; i++) {
     if ((i & 31) === 0) a = 1 - Math.exp((-TAU * Math.min(hz(i / rate), rate * 0.45)) / rate);
     y += a * (x[i] - y);
@@ -121,37 +169,56 @@ function closingLowpass(x: Float32Array, rate: number, hz: (t: number) => number
 // The supersonic N-wave: a sudden rise, a straight fall through zero, a sudden
 // return. A bullet's snap and the front of every report.
 function nWave(into: Float32Array, rate: number, at: number, seconds: number, level: number) {
-  const n = Math.max(2, Math.round(seconds * rate)), o = Math.round(at * rate);
+  const n = Math.max(2, Math.round(seconds * rate)),
+    o = Math.round(at * rate);
   for (let i = 0; i < n && o + i < into.length; i++) into[o + i] += level * (1 - (2 * i) / (n - 1));
 }
 // Strike a small piece of metal or wood: a short burst of noise through its
 // resonance, and the ring of a few inharmonic partials.
-function knock(into: Float32Array, rate: number, at: number, hz: number, level: number, r: () => number, ring = 0.012, partials: number[] = [1, 2.31, 3.9]) {
-  const o = Math.round(at * rate), n = Math.round((0.004 + ring * 4) * rate);
+function knock(
+  into: Float32Array,
+  rate: number,
+  at: number,
+  hz: number,
+  level: number,
+  r: () => number,
+  ring = 0.012,
+  partials: number[] = [1, 2.31, 3.9],
+) {
+  const o = Math.round(at * rate),
+    n = Math.round((0.004 + ring * 4) * rate);
   const burst = noise(Math.round(0.003 * rate), r);
   biquad(burst, "bp", hz, 2.5, rate);
-  shape(burst, rate, t => Math.exp(-t / 0.0009));
+  shape(burst, rate, (t) => Math.exp(-t / 0.0009));
   mix(into, burst, level * 2.2, o);
   partials.forEach((p, k) => {
     const f = hz * p * (0.97 + r() * 0.06);
     if (f > rate * 0.45) return;
-    const tone = sweep(n, rate, () => f, t => Math.exp(-t / (ring / (1 + k * 0.6))) * Math.min(1, t / 0.0003), r() * TAU);
+    const tone = sweep(
+      n,
+      rate,
+      () => f,
+      (t) => Math.exp(-t / (ring / (1 + k * 0.6))) * Math.min(1, t / 0.0003),
+      r() * TAU,
+    );
     mix(into, tone, (level * 0.5) / (1 + k), o);
   });
 }
 // Metal sliding on metal: a scrape of band-passed noise.
 function scrape(into: Float32Array, rate: number, at: number, length: number, from: number, to: number, level: number, r: () => number) {
-  const n = Math.round(length * rate), s = noise(n, r);
+  const n = Math.round(length * rate),
+    s = noise(n, r);
   const band = new Float32Array(n);
   // Band-pass by stepping a biquad over short blocks as the pitch moves.
   const block = 256;
   for (let b = 0; b < n; b += block) {
-    const piece = s.slice(b, b + block), f = from * Math.pow(to / from, b / n);
+    const piece = s.slice(b, b + block),
+      f = from * Math.pow(to / from, b / n);
     biquad(piece, "bp", f, 3, rate);
     band.set(piece, b);
   }
   const grain = wobble(n, rate, 140, r);
-  shape(band, rate, t => Math.sin(Math.PI * Math.min(1, t / length)) ** 0.6);
+  shape(band, rate, (t) => Math.sin(Math.PI * Math.min(1, t / length)) ** 0.6);
   for (let i = 0; i < n; i++) band[i] *= 0.4 + grain[i];
   mix(into, band, level * 3, Math.round(at * rate));
 }
@@ -159,30 +226,32 @@ function scrape(into: Float32Array, rate: number, at: number, length: number, fr
 // ---- Gunshots ----
 
 export interface ShotVoice {
-  weight: number;  // 0.35 a small pistol .. 1 a service rifle .. 1.7 the Tankgewehr, 2.5 a field gun
-  crack: number;   // supersonic snap 0..1 (0 for a subsonic pistol round)
-  body: number;    // Hz of the blast's bark
-  thump: number;   // Hz the low punch starts from
-  bright: number;  // 0..1 high sizzle of the blast
-  decay: number;   // s, the blast's fall
-  tail: number;    // s, the boom rolling away
-  ring?: number;   // Hz of a metal ring (a water jacket's tunk, a pistol's slide)
+  weight: number; // 0.35 a small pistol .. 1 a service rifle .. 1.7 the Tankgewehr, 2.5 a field gun
+  crack: number; // supersonic snap 0..1 (0 for a subsonic pistol round)
+  body: number; // Hz of the blast's bark
+  thump: number; // Hz the low punch starts from
+  bright: number; // 0..1 high sizzle of the blast
+  decay: number; // s, the blast's fall
+  tail: number; // s, the boom rolling away
+  ring?: number; // Hz of a metal ring (a water jacket's tunk, a pistol's slide)
   mech?: [number, number, number][]; // [s, Hz, level]: the action heard close by
-  gain: number;    // loudness balance between weapons
+  gain: number; // loudness balance between weapons
 }
 
 export function shot(v: ShotVoice, range: Range, seed: number): Rendered {
   const r = rng(seed * 7919 + Math.round(v.body));
   if (range === "far") return farReport(v, r);
-  const near = range === "near", rate = near ? (v.weight > 2 ? 32000 : 44100) : v.weight > 2 ? 16000 : 24000;
+  const near = range === "near",
+    rate = near ? (v.weight > 2 ? 32000 : 44100) : v.weight > 2 ? 16000 : 24000;
   const jitter = () => 0.92 + r() * 0.16;
   const tail = v.tail * (near ? 1 : 1.7) * jitter();
   const length = (near ? 0.11 : 0.3) + tail + (near && v.mech ? 0.06 : 0);
-  const n = Math.round(length * rate), out = new Float32Array(n);
+  const n = Math.round(length * rate),
+    out = new Float32Array(n);
   const decay = v.decay * (near ? 1 : 1.9) * jitter();
   // The blast: a burst of noise falling away fast, voiced three ways.
   const blast = noise(n, r);
-  shape(blast, rate, t => Math.exp(-t / decay) * Math.min(1, t / 0.0004));
+  shape(blast, rate, (t) => Math.exp(-t / decay) * Math.min(1, t / 0.0004));
   const bark = biquad(biquad(Float32Array.from(blast), "bp", v.body * jitter(), 0.8, rate), "peak", v.body * 2.1, 1.2, rate, 4);
   const sizzle = highpass(Float32Array.from(blast), 2600, rate);
   const low = lowpass(Float32Array.from(blast), 900, rate, 2);
@@ -200,19 +269,30 @@ export function shot(v: ShotVoice, range: Range, seed: number): Rendered {
   }
   // The punch in the chest: a low sine dropping fast.
   const punchFall = 0.012 + 0.008 * v.weight;
-  const punch = sweep(n, rate, t => 48 + (v.thump - 48) * Math.exp(-t / punchFall),
-    t => Math.exp(-t / (0.02 + 0.022 * v.weight)) * Math.min(1, t / 0.0008));
+  const punch = sweep(
+    n,
+    rate,
+    (t) => 48 + (v.thump - 48) * Math.exp(-t / punchFall),
+    (t) => Math.exp(-t / (0.02 + 0.022 * v.weight)) * Math.min(1, t / 0.0008),
+  );
   mix(out, punch, (near ? 0.55 : 0.4) * Math.min(1.6, 0.5 + v.weight * 0.5));
   // The boom rolling away over the ground.
   const roll = noise(n, r);
   lowpass(roll, near ? 650 : 520, rate, 2);
   normalize(roll);
-  const rolling = wobble(n, rate, 9, r), onset = near ? 0.012 : 0.03;
-  shape(roll, rate, t => (t < onset ? (t / onset) ** 2 : Math.exp(-(t - onset) / (tail / 3.2))));
+  const rolling = wobble(n, rate, 9, r),
+    onset = near ? 0.012 : 0.03;
+  shape(roll, rate, (t) => (t < onset ? (t / onset) ** 2 : Math.exp(-(t - onset) / (tail / 3.2))));
   for (let i = 0; i < n; i++) roll[i] *= 0.45 + 0.75 * rolling[i];
   mix(out, roll, (near ? 0.16 : 0.36) * (0.6 + v.weight * 0.4));
   if (v.ring) {
-    const ring = sweep(Math.round(0.12 * rate), rate, () => v.ring!, t => Math.exp(-t / 0.035), r() * TAU);
+    const ring = sweep(
+      Math.round(0.12 * rate),
+      rate,
+      () => v.ring!,
+      (t) => Math.exp(-t / 0.035),
+      r() * TAU,
+    );
     mix(out, ring, near ? 0.16 : 0.05, Math.round(0.002 * rate));
   }
   if (!near) {
@@ -238,28 +318,40 @@ export function shot(v: ShotVoice, range: Range, seed: number): Rendered {
 // Two to four hundred metres off a report is a dull pop with a long roll and
 // its echoes coming back off the ridges and the woods.
 function farReport(v: ShotVoice, r: () => number): Rendered {
-  const rate = 16000, length = 1.3 + v.tail * 1.4, n = Math.round(length * rate), out = new Float32Array(n);
+  const rate = 16000,
+    length = 1.3 + v.tail * 1.4,
+    n = Math.round(length * rate),
+    out = new Float32Array(n);
   const pop = noise(n, r);
-  shape(pop, rate, t => Math.exp(-t / (0.012 + v.decay * 1.5)) * Math.min(1, t / 0.002));
+  shape(pop, rate, (t) => Math.exp(-t / (0.012 + v.decay * 1.5)) * Math.min(1, t / 0.002));
   lowpass(pop, 650 + 250 * v.bright, rate, 2);
   mix(out, pop, 1);
-  const punch = sweep(n, rate, t => 32 + (v.thump * 0.6 - 32) * Math.exp(-t / 0.04), t => Math.exp(-t / (0.08 + 0.04 * v.weight)) * Math.min(1, t / 0.004));
+  const punch = sweep(
+    n,
+    rate,
+    (t) => 32 + (v.thump * 0.6 - 32) * Math.exp(-t / 0.04),
+    (t) => Math.exp(-t / (0.08 + 0.04 * v.weight)) * Math.min(1, t / 0.004),
+  );
   mix(out, punch, 0.25 * v.weight);
   const roll = noise(n, r);
   lowpass(roll, 300, rate, 3);
   normalize(roll);
   const rolling = wobble(n, rate, 5, r);
   const tail = v.tail * 1.3 + 0.35;
-  shape(roll, rate, t => Math.min(1, t / 0.05) * Math.exp(-t / (tail / 2.5)));
+  shape(roll, rate, (t) => Math.min(1, t / 0.05) * Math.exp(-t / (tail / 2.5)));
   for (let i = 0; i < n; i++) roll[i] *= 0.2 + rolling[i];
   mix(out, roll, 0.55);
   const first = Float32Array.from(out);
-  [[0.22 + r() * 0.15, 0.42], [0.55 + r() * 0.3, 0.24], [1 + r() * 0.35, 0.12]].forEach(([at, level], k) => {
+  [
+    [0.22 + r() * 0.15, 0.42],
+    [0.55 + r() * 0.3, 0.24],
+    [1 + r() * 0.35, 0.12],
+  ].forEach(([at, level], k) => {
     const echo = Float32Array.from(first);
     lowpass(echo, 500 - k * 110, rate, 2);
     mix(out, echo, level, Math.round(at * rate));
   });
-  shape(out, rate, t => Math.min(1, (length - t) / 0.2));
+  shape(out, rate, (t) => Math.min(1, (length - t) / 0.2));
   drive(out, 1.3, v.gain * 0.85);
   return { rate, data: out };
 }
@@ -267,36 +359,45 @@ function farReport(v: ShotVoice, r: () => number): Rendered {
 // ---- Explosions ----
 
 export interface BlastVoice {
-  weight: number;   // grenade 0.8, field shell 1.4, heavy 2
-  crack: number;    // the sharp front 0..1
-  roar: number;     // Hz the roar starts from
-  debris: number;   // how much earth and stone patters back down
-  length: number;   // s
-  hiss?: number;    // a gas shell's release
+  weight: number; // grenade 0.8, field shell 1.4, heavy 2
+  crack: number; // the sharp front 0..1
+  roar: number; // Hz the roar starts from
+  debris: number; // how much earth and stone patters back down
+  length: number; // s
+  hiss?: number; // a gas shell's release
 }
 
 export function blast(v: BlastVoice, range: Range, seed: number): Rendered {
   const r = rng(seed * 104729 + Math.round(v.roar));
-  const near = range === "near", far = range === "far";
+  const near = range === "near",
+    far = range === "far";
   const rate = near ? 32000 : 16000;
-  const length = v.length * (far ? 1.6 : near ? 1 : 1.25), n = Math.round(length * rate), out = new Float32Array(n);
-  const w = v.weight, j = () => 0.9 + r() * 0.2;
+  const length = v.length * (far ? 1.6 : near ? 1 : 1.25),
+    n = Math.round(length * rate),
+    out = new Float32Array(n);
+  const w = v.weight,
+    j = () => 0.9 + r() * 0.2;
   // The roar: a wall of noise darkening as it goes.
   const roar = noise(n, r);
-  const fast = 0.035 * j(), slow = 0.28 * w * j();
-  shape(roar, rate, t => (0.6 * Math.exp(-t / fast) + 0.4 * Math.exp(-t / slow)) * Math.min(1, t / 0.0008));
-  closingLowpass(roar, rate, t => (far ? 120 : 260) + (far ? 500 : near ? v.roar : v.roar * 0.45) * Math.exp(-t / 0.11));
+  const fast = 0.035 * j(),
+    slow = 0.28 * w * j();
+  shape(roar, rate, (t) => (0.6 * Math.exp(-t / fast) + 0.4 * Math.exp(-t / slow)) * Math.min(1, t / 0.0008));
+  closingLowpass(roar, rate, (t) => (far ? 120 : 260) + (far ? 500 : near ? v.roar : v.roar * 0.45) * Math.exp(-t / 0.11));
   mix(out, roar, near ? 2.2 : 1.6);
   // The concussion: a deep sine thudding down.
-  const sub = sweep(n, rate, t => 22 + 50 * Math.exp(-t / 0.13),
-    t => Math.exp(-t / (0.3 * w)) * Math.min(1, t / 0.003));
+  const sub = sweep(
+    n,
+    rate,
+    (t) => 22 + 50 * Math.exp(-t / 0.13),
+    (t) => Math.exp(-t / (0.3 * w)) * Math.min(1, t / 0.003),
+  );
   mix(out, sub, (far ? 0.7 : 1.2) * Math.min(1.5, w));
   // The rumble after.
   const rumble = noise(n, r);
   lowpass(rumble, far ? 110 : 160, rate, 3);
   normalize(rumble);
   const rolling = wobble(n, rate, far ? 3.5 : 6, r);
-  shape(rumble, rate, t => Math.min(1, t / 0.04) * Math.exp(-t / (0.55 * w * (far ? 1.8 : 1))));
+  shape(rumble, rate, (t) => Math.min(1, t / 0.04) * Math.exp(-t / (0.55 * w * (far ? 1.8 : 1))));
   for (let i = 0; i < n; i++) rumble[i] *= 0.3 + rolling[i];
   mix(out, rumble, far ? 0.9 : 0.55);
   if (near) nWave(out, rate, 0, 0.0012, 2.4 * v.crack);
@@ -306,12 +407,16 @@ export function blast(v: BlastVoice, range: Range, seed: number): Rendered {
     const hiss = noise(n, r);
     highpass(hiss, 1800, rate);
     lowpass(hiss, far ? 1200 : 6000, rate);
-    shape(hiss, rate, t => Math.min(1, t / 0.06) * Math.exp(-t / 0.9));
+    shape(hiss, rate, (t) => Math.min(1, t / 0.06) * Math.exp(-t / 0.9));
     mix(out, hiss, v.hiss * (far ? 0.1 : 0.35));
   }
   if (far) {
     const first = Float32Array.from(out);
-    [[0.35 + r() * 0.2, 0.4], [0.9 + r() * 0.4, 0.22], [1.6 + r() * 0.5, 0.1]].forEach(([at, level], k) => {
+    [
+      [0.35 + r() * 0.2, 0.4],
+      [0.9 + r() * 0.4, 0.22],
+      [1.6 + r() * 0.5, 0.1],
+    ].forEach(([at, level], k) => {
       const echo = Float32Array.from(first);
       lowpass(echo, 380 - k * 90, rate, 2);
       mix(out, echo, level, Math.round(at * rate));
@@ -320,53 +425,78 @@ export function blast(v: BlastVoice, range: Range, seed: number): Rendered {
   drive(out, near ? 3 : 1.8, 0.95);
   // Earth, stones and splinters coming back down after the burst.
   if (v.debris > 0 && !far) {
-    const rain = new Float32Array(n), grains = Math.round(70 * v.debris * (near ? 1 : 0.5));
+    const rain = new Float32Array(n),
+      grains = Math.round(70 * v.debris * (near ? 1 : 0.5));
     for (let k = 0; k < grains; k++) {
-      const u = r(), at = 0.2 + (length - 0.45) * Math.pow(u, 1.7);
-      const size = 0.003 + r() * 0.014, m = Math.round(size * rate);
+      const u = r(),
+        at = 0.2 + (length - 0.45) * Math.pow(u, 1.7);
+      const size = 0.003 + r() * 0.014,
+        m = Math.round(size * rate);
       const g = noise(m, r);
       biquad(g, "bp", 600 + r() * (near ? 3800 : 1600), 1.2 + r() * 2, rate);
-      shape(g, rate, t => Math.exp(-t / (size / 3)));
+      shape(g, rate, (t) => Math.exp(-t / (size / 3)));
       mix(rain, g, (0.25 + r() * 0.75) * (1 - u * 0.7), Math.round(at * rate));
     }
     const patter = noise(n, r);
     lowpass(patter, near ? 2800 : 1200, rate);
     highpass(patter, 400, rate);
-    shape(patter, rate, t => (t < 0.25 ? 0 : Math.min(1, (t - 0.25) / 0.2) * Math.exp(-(t - 0.25) / (length / 4))));
+    shape(patter, rate, (t) => (t < 0.25 ? 0 : Math.min(1, (t - 0.25) / 0.2) * Math.exp(-(t - 0.25) / (length / 4))));
     mix(rain, patter, 0.08);
     mix(out, normalize(rain), (near ? 0.24 : 0.12) * v.debris);
   }
-  shape(out, rate, t => Math.min(1, (length - t) / 0.15));
+  shape(out, rate, (t) => Math.min(1, (length - t) / 0.15));
   return { rate, data: normalize(out, 0.95) };
 }
 
 // ---- A trench mortar leaving its tube ----
 
 export function mortarLaunch(heavy: boolean, range: Range, seed: number): Rendered {
-  const r = rng(seed * 31337 + (heavy ? 7 : 3)), rate = range === "near" ? 32000 : 16000;
-  const n = Math.round((range === "far" ? 1.6 : 0.8) * rate), out = new Float32Array(n);
+  const r = rng(seed * 31337 + (heavy ? 7 : 3)),
+    rate = range === "near" ? 32000 : 16000;
+  const n = Math.round((range === "far" ? 1.6 : 0.8) * rate),
+    out = new Float32Array(n);
   const base = heavy ? 95 : 140;
   // The hollow "thoonk": the tube's air column driven by the charge.
   const puff = noise(n, r);
-  shape(puff, rate, t => Math.exp(-t / 0.05) * Math.min(1, t / 0.002));
+  shape(puff, rate, (t) => Math.exp(-t / 0.05) * Math.min(1, t / 0.002));
   biquad(puff, "bp", base * 1.3, 4, rate);
   mix(out, puff, 3);
-  mix(out, sweep(n, rate, t => base * (0.65 + 0.35 * Math.exp(-t / 0.06)), t => Math.exp(-t / 0.13) * Math.min(1, t / 0.003)), 1);
+  mix(
+    out,
+    sweep(
+      n,
+      rate,
+      (t) => base * (0.65 + 0.35 * Math.exp(-t / 0.06)),
+      (t) => Math.exp(-t / 0.13) * Math.min(1, t / 0.003),
+    ),
+    1,
+  );
   const pop = noise(Math.round(0.02 * rate), r);
   highpass(pop, 900, rate);
-  shape(pop, rate, t => Math.exp(-t / 0.003));
+  shape(pop, rate, (t) => Math.exp(-t / 0.003));
   mix(out, pop, range === "near" ? 0.6 : 0.15);
   if (range === "near") {
     // The steel tube rings, and the bomb's fins whisper up and away.
-    mix(out, sweep(Math.round(0.4 * rate), rate, () => base * 6.3, t => Math.exp(-t / 0.09), 0), 0.05, Math.round(0.003 * rate));
+    mix(
+      out,
+      sweep(
+        Math.round(0.4 * rate),
+        rate,
+        () => base * 6.3,
+        (t) => Math.exp(-t / 0.09),
+        0,
+      ),
+      0.05,
+      Math.round(0.003 * rate),
+    );
     const away = noise(n, r);
     biquad(away, "bp", 2200, 2, rate);
-    shape(away, rate, t => (t < 0.04 ? 0 : Math.exp(-(t - 0.04) / 0.12) * Math.min(1, (t - 0.04) / 0.02)));
+    shape(away, rate, (t) => (t < 0.04 ? 0 : Math.exp(-(t - 0.04) / 0.12) * Math.min(1, (t - 0.04) / 0.02)));
     mix(out, away, 0.25);
   } else lowpass(out, range === "far" ? 450 : 1400, rate, 2);
   const roll = noise(n, r);
   lowpass(roll, 260, rate, 2);
-  shape(roll, rate, t => Math.min(1, t / 0.03) * Math.exp(-t / 0.3));
+  shape(roll, rate, (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.3));
   mix(out, normalize(roll), 0.25);
   return { rate, data: drive(out, 1.8, 0.9) };
 }
@@ -376,53 +506,83 @@ export function mortarLaunch(heavy: boolean, range: Range, seed: number): Render
 // The snap of a supersonic bullet passing within a few metres: an N-wave,
 // its slap off the ground, and the tearing hiss of the air behind it.
 export function crack(seed: number): Rendered {
-  const r = rng(seed * 4099 + 11), rate = 44100, n = Math.round(0.2 * rate), out = new Float32Array(n);
+  const r = rng(seed * 4099 + 11),
+    rate = 44100,
+    n = Math.round(0.2 * rate),
+    out = new Float32Array(n);
   nWave(out, rate, 0.001, 0.00025 + r() * 0.00025, 1);
   nWave(out, rate, 0.001 + 0.008 + r() * 0.012, 0.0004, 0.35);
   const zip = noise(n, r);
   biquad(zip, "bp", 3600 + r() * 2500, 1.4, rate);
-  shape(zip, rate, t => Math.exp(-t / 0.018) * Math.min(1, t / 0.0015));
+  shape(zip, rate, (t) => Math.exp(-t / 0.018) * Math.min(1, t / 0.0015));
   mix(out, zip, 0.9);
   const tear = noise(n, r);
   highpass(tear, 5000, rate);
-  shape(tear, rate, t => Math.exp(-t / 0.045));
+  shape(tear, rate, (t) => Math.exp(-t / 0.045));
   mix(out, tear, 0.12);
   const slap = noise(n, r);
   lowpass(slap, 1500, rate);
-  shape(slap, rate, t => (t < 0.02 ? 0 : Math.exp(-(t - 0.02) / 0.04)));
+  shape(slap, rate, (t) => (t < 0.02 ? 0 : Math.exp(-(t - 0.02) / 0.04)));
   mix(out, slap, 0.18);
   return { rate, data: drive(out, 1.6, 0.95) };
 }
 
 // A slower round's whirr going past: no snap, a falling buzz of torn air.
 export function whizz(seed: number): Rendered {
-  const r = rng(seed * 2909 + 5), rate = 44100, length = 0.32, n = Math.round(length * rate);
-  const air = noise(n, r), out = new Float32Array(n);
-  const from = 2400 + r() * 900, to = from * 0.42, block = 256;
+  const r = rng(seed * 2909 + 5),
+    rate = 44100,
+    length = 0.32,
+    n = Math.round(length * rate);
+  const air = noise(n, r),
+    out = new Float32Array(n);
+  const from = 2400 + r() * 900,
+    to = from * 0.42,
+    block = 256;
   for (let b = 0; b < n; b += block) {
-    const piece = air.slice(b, b + block), f = from * Math.pow(to / from, b / n);
+    const piece = air.slice(b, b + block),
+      f = from * Math.pow(to / from, b / n);
     biquad(piece, "bp", f, 5, rate);
     out.set(piece, b);
   }
-  shape(out, rate, t => Math.exp(-(((t - 0.11) / 0.065) ** 2)));
-  const flutter = sweep(n, rate, t => (from * 0.5) * Math.pow(0.42, t / length), t => Math.exp(-(((t - 0.11) / 0.07) ** 2)), r() * TAU);
+  shape(out, rate, (t) => Math.exp(-(((t - 0.11) / 0.065) ** 2)));
+  const flutter = sweep(
+    n,
+    rate,
+    (t) => from * 0.5 * Math.pow(0.42, t / length),
+    (t) => Math.exp(-(((t - 0.11) / 0.07) ** 2)),
+    r() * TAU,
+  );
   mix(out, flutter, 0.08);
   return { rate, data: normalize(out, 0.8) };
 }
 
 // A round howling off stone or steel.
 export function ricochet(seed: number): Rendered {
-  const r = rng(seed * 6007 + 3), rate = 44100, length = 0.45 + r() * 0.35, n = Math.round(length * rate), out = new Float32Array(n);
-  const f0 = 2600 + r() * 1800, fall = 0.45 + r() * 0.25, wob = 25 + r() * 35;
+  const r = rng(seed * 6007 + 3),
+    rate = 44100,
+    length = 0.45 + r() * 0.35,
+    n = Math.round(length * rate),
+    out = new Float32Array(n);
+  const f0 = 2600 + r() * 1800,
+    fall = 0.45 + r() * 0.25,
+    wob = 25 + r() * 35;
   const env = (t: number) => Math.min(1, t / 0.012) * Math.exp(-t / (length / 2.2));
   const f = (t: number) => f0 * (1 - fall * (t / length)) * (1 + 0.012 * Math.sin(TAU * wob * t));
   mix(out, sweep(n, rate, f, env, r() * TAU), 0.55);
-  mix(out, sweep(n, rate, t => f(t) * 1.51, env, r() * TAU), 0.12);
-  const air = noise(n, r), block = 256;
+  mix(
+    out,
+    sweep(n, rate, (t) => f(t) * 1.51, env, r() * TAU),
+    0.12,
+  );
+  const air = noise(n, r),
+    block = 256;
   for (let b = 0; b < n; b += block) {
     const piece = air.slice(b, b + block);
-    biquad(piece, "bp", f((b / rate)), 8, rate);
-    out.set(out.slice(b, b + block).map((v, i) => v + piece[i] * 1.2 * env((b + i) / rate)), b);
+    biquad(piece, "bp", f(b / rate), 8, rate);
+    out.set(
+      out.slice(b, b + block).map((v, i) => v + piece[i] * 1.2 * env((b + i) / rate)),
+      b,
+    );
   }
   knock(out, rate, 0, 3800, 0.6, r, 0.004);
   return { rate, data: normalize(out, 0.85) };
@@ -433,32 +593,60 @@ export function ricochet(seed: number): Rendered {
 export type ImpactKind = "earth" | "mud" | "sand" | "chalk" | "wood" | "stone" | "metal" | "sandbag" | "water" | "flesh" | "leaf";
 
 export function impact(kind: ImpactKind, seed: number): Rendered {
-  const r = rng(seed * 8191 + kind.length * 97), rate = 32000;
-  const n = Math.round((kind === "metal" ? 0.5 : kind === "water" ? 0.3 : 0.25) * rate), out = new Float32Array(n);
+  const r = rng(seed * 8191 + kind.length * 97),
+    rate = 32000;
+  const n = Math.round((kind === "metal" ? 0.5 : kind === "water" ? 0.3 : 0.25) * rate),
+    out = new Float32Array(n);
   const thud = (hz: number, decay: number, level: number) => {
     const x = noise(n, r);
-    shape(x, rate, t => Math.exp(-t / decay) * Math.min(1, t / 0.0006));
+    shape(x, rate, (t) => Math.exp(-t / decay) * Math.min(1, t / 0.0006));
     lowpass(x, hz, rate, 2);
     mix(out, x, level);
   };
   const grit = (hz: number, count: number, spread: number, level: number) => {
     for (let k = 0; k < count; k++) {
-      const m = Math.round((0.001 + r() * 0.004) * rate), g = noise(m, r);
+      const m = Math.round((0.001 + r() * 0.004) * rate),
+        g = noise(m, r);
       biquad(g, "bp", hz * (0.6 + r() * 0.8), 2, rate);
       mix(out, g, level * (0.3 + r() * 0.7), Math.round((0.004 + Math.pow(r(), 1.5) * spread) * rate));
     }
   };
   switch (kind) {
-    case "earth": case "chalk": case "sand":
+    case "earth":
+    case "chalk":
+    case "sand":
       nWave(out, rate, 0, 0.0004, 0.5);
       thud(kind === "sand" ? 700 : 900, 0.018, 2.5);
-      mix(out, sweep(n, rate, t => 90 + 80 * Math.exp(-t / 0.01), t => Math.exp(-t / 0.03)), 0.5);
+      mix(
+        out,
+        sweep(
+          n,
+          rate,
+          (t) => 90 + 80 * Math.exp(-t / 0.01),
+          (t) => Math.exp(-t / 0.03),
+        ),
+        0.5,
+      );
       grit(kind === "chalk" ? 3200 : 2200, kind === "sand" ? 14 : 9, 0.12, 0.35);
       break;
     case "mud":
       thud(520, 0.03, 2.4);
-      mix(out, sweep(n, rate, t => 70 + 60 * Math.exp(-t / 0.015), t => Math.exp(-t / 0.04)), 0.6);
-      { const suck = noise(n, r); biquad(suck, "bp", 380, 3, rate); shape(suck, rate, t => (t < 0.03 ? 0 : Math.exp(-(t - 0.03) / 0.03))); mix(out, suck, 1); }
+      mix(
+        out,
+        sweep(
+          n,
+          rate,
+          (t) => 70 + 60 * Math.exp(-t / 0.015),
+          (t) => Math.exp(-t / 0.04),
+        ),
+        0.6,
+      );
+      {
+        const suck = noise(n, r);
+        biquad(suck, "bp", 380, 3, rate);
+        shape(suck, rate, (t) => (t < 0.03 ? 0 : Math.exp(-(t - 0.03) / 0.03)));
+        mix(out, suck, 1);
+      }
       break;
     case "wood":
       nWave(out, rate, 0, 0.0003, 0.7);
@@ -483,14 +671,32 @@ export function impact(kind: ImpactKind, seed: number): Rendered {
       break;
     case "flesh":
       thud(320, 0.03, 2.4);
-      mix(out, sweep(n, rate, t => 85 + 40 * Math.exp(-t / 0.02), t => Math.exp(-t / 0.045)), 0.8);
+      mix(
+        out,
+        sweep(
+          n,
+          rate,
+          (t) => 85 + 40 * Math.exp(-t / 0.02),
+          (t) => Math.exp(-t / 0.045),
+        ),
+        0.8,
+      );
       break;
     case "water": {
       // A plip: the cavity's bubble rising in pitch, then the splash settling.
-      mix(out, sweep(n, rate, t => 700 + 1400 * Math.min(1, t / 0.02), t => Math.exp(-t / 0.018) * Math.min(1, t / 0.001)), 0.7);
+      mix(
+        out,
+        sweep(
+          n,
+          rate,
+          (t) => 700 + 1400 * Math.min(1, t / 0.02),
+          (t) => Math.exp(-t / 0.018) * Math.min(1, t / 0.001),
+        ),
+        0.7,
+      );
       const splash = noise(n, r);
       highpass(splash, 1200, rate);
-      shape(splash, rate, t => Math.exp(-t / 0.06) * Math.min(1, t / 0.004));
+      shape(splash, rate, (t) => Math.exp(-t / 0.06) * Math.min(1, t / 0.004));
       mix(out, splash, 0.9);
       grit(3000, 10, 0.2, 0.25);
       break;
@@ -500,7 +706,7 @@ export function impact(kind: ImpactKind, seed: number): Rendered {
       const rustle = noise(n, r);
       highpass(rustle, 2000, rate);
       const rough = wobble(n, rate, 60, r);
-      shape(rustle, rate, t => Math.exp(-t / 0.06));
+      shape(rustle, rate, (t) => Math.exp(-t / 0.06));
       for (let i = 0; i < n; i++) rustle[i] *= rough[i];
       mix(out, rustle, 0.8);
       break;
@@ -511,35 +717,101 @@ export function impact(kind: ImpactKind, seed: number): Rendered {
 
 // ---- The mechanism: bolts, clips, magazines ----
 
-type Foley = ["knock", number, number, number, number?] | ["scrape", number, number, number, number, number] | ["rustle", number, number, number];
+type Foley =
+  ["knock", number, number, number, number?] | ["scrape", number, number, number, number, number] | ["rustle", number, number, number];
 const foleyRecipes: Record<string, Foley[]> = {
   // Lift the handle (a click), draw back along the race.
-  boltOpen: [["knock", 0, 1700, 0.9, 0.01], ["scrape", 0.025, 0.09, 2200, 3400, 0.5], ["knock", 0.115, 2600, 0.6]],
+  boltOpen: [
+    ["knock", 0, 1700, 0.9, 0.01],
+    ["scrape", 0.025, 0.09, 2200, 3400, 0.5],
+    ["knock", 0.115, 2600, 0.6],
+  ],
   // Run it forward, the round chambering, turn down and lock.
-  boltClose: [["scrape", 0, 0.08, 3200, 2300, 0.5], ["knock", 0.075, 1200, 0.8, 0.014], ["knock", 0.105, 1900, 1, 0.01]],
-  clip: [["knock", 0, 2600, 0.8], ["scrape", 0.02, 0.12, 3800, 2600, 0.45], ["knock", 0.14, 1800, 0.7]],
-  seat: [["knock", 0, 2900, 1, 0.008], ["knock", 0.012, 1600, 0.5]],
-  strip: [["knock", 0, 3300, 0.6], ["knock", 0.035, 3100, 0.55], ["knock", 0.07, 3500, 0.5], ["knock", 0.1, 2900, 0.55], ["knock", 0.13, 3400, 0.5], ["scrape", 0.01, 0.16, 4200, 3000, 0.3]],
-  clipEject: [["knock", 0, 4800, 0.6, 0.02, ], ["knock", 0.06, 5600, 0.3, 0.03]],
-  enbloc: [["scrape", 0, 0.06, 2600, 1800, 0.4], ["knock", 0.06, 1100, 1, 0.016], ["knock", 0.08, 1700, 0.6]],
-  cartridge: [["scrape", 0, 0.05, 3000, 3600, 0.35], ["knock", 0.05, 2300, 0.8]],
-  cartridges: [["knock", 0, 2600, 0.6], ["knock", 0.05, 2700, 0.6], ["knock", 0.1, 2500, 0.6], ["scrape", 0, 0.14, 3200, 3900, 0.25]],
-  magazineOut: [["knock", 0, 1500, 0.8, 0.012], ["scrape", 0.012, 0.07, 1800, 1300, 0.45]],
-  magazineIn: [["scrape", 0, 0.05, 1300, 2000, 0.4], ["knock", 0.05, 2600, 1, 0.01], ["knock", 0.062, 1400, 0.6]],
-  rack: [["knock", 0, 1900, 0.7], ["scrape", 0.015, 0.06, 2600, 3500, 0.5], ["knock", 0.08, 2300, 1, 0.01], ["knock", 0.1, 1500, 0.6]],
-  cylinderOpen: [["knock", 0, 1300, 0.7, 0.014], ["scrape", 0.01, 0.1, 2400, 1800, 0.3]],
-  cylinderClose: [["knock", 0, 1900, 1, 0.012], ["knock", 0.03, 4400, 0.25, 0.03]],
-  draw: [["rustle", 0, 0.12, 0.6], ["knock", 0.11, 1600, 0.6, 0.012]],
-  holster: [["knock", 0, 900, 0.5, 0.012], ["rustle", 0.02, 0.14, 0.6]],
+  boltClose: [
+    ["scrape", 0, 0.08, 3200, 2300, 0.5],
+    ["knock", 0.075, 1200, 0.8, 0.014],
+    ["knock", 0.105, 1900, 1, 0.01],
+  ],
+  clip: [
+    ["knock", 0, 2600, 0.8],
+    ["scrape", 0.02, 0.12, 3800, 2600, 0.45],
+    ["knock", 0.14, 1800, 0.7],
+  ],
+  seat: [
+    ["knock", 0, 2900, 1, 0.008],
+    ["knock", 0.012, 1600, 0.5],
+  ],
+  strip: [
+    ["knock", 0, 3300, 0.6],
+    ["knock", 0.035, 3100, 0.55],
+    ["knock", 0.07, 3500, 0.5],
+    ["knock", 0.1, 2900, 0.55],
+    ["knock", 0.13, 3400, 0.5],
+    ["scrape", 0.01, 0.16, 4200, 3000, 0.3],
+  ],
+  clipEject: [
+    ["knock", 0, 4800, 0.6, 0.02],
+    ["knock", 0.06, 5600, 0.3, 0.03],
+  ],
+  enbloc: [
+    ["scrape", 0, 0.06, 2600, 1800, 0.4],
+    ["knock", 0.06, 1100, 1, 0.016],
+    ["knock", 0.08, 1700, 0.6],
+  ],
+  cartridge: [
+    ["scrape", 0, 0.05, 3000, 3600, 0.35],
+    ["knock", 0.05, 2300, 0.8],
+  ],
+  cartridges: [
+    ["knock", 0, 2600, 0.6],
+    ["knock", 0.05, 2700, 0.6],
+    ["knock", 0.1, 2500, 0.6],
+    ["scrape", 0, 0.14, 3200, 3900, 0.25],
+  ],
+  magazineOut: [
+    ["knock", 0, 1500, 0.8, 0.012],
+    ["scrape", 0.012, 0.07, 1800, 1300, 0.45],
+  ],
+  magazineIn: [
+    ["scrape", 0, 0.05, 1300, 2000, 0.4],
+    ["knock", 0.05, 2600, 1, 0.01],
+    ["knock", 0.062, 1400, 0.6],
+  ],
+  rack: [
+    ["knock", 0, 1900, 0.7],
+    ["scrape", 0.015, 0.06, 2600, 3500, 0.5],
+    ["knock", 0.08, 2300, 1, 0.01],
+    ["knock", 0.1, 1500, 0.6],
+  ],
+  cylinderOpen: [
+    ["knock", 0, 1300, 0.7, 0.014],
+    ["scrape", 0.01, 0.1, 2400, 1800, 0.3],
+  ],
+  cylinderClose: [
+    ["knock", 0, 1900, 1, 0.012],
+    ["knock", 0.03, 4400, 0.25, 0.03],
+  ],
+  draw: [
+    ["rustle", 0, 0.12, 0.6],
+    ["knock", 0.11, 1600, 0.6, 0.012],
+  ],
+  holster: [
+    ["knock", 0, 900, 0.5, 0.012],
+    ["rustle", 0.02, 0.14, 0.6],
+  ],
   // A machine gun's lock and feed heard over its own report.
-  feed: [["knock", 0, 2200, 0.8], ["knock", 0.02, 3100, 0.6]],
+  feed: [
+    ["knock", 0, 2200, 0.8],
+    ["knock", 0.02, 3100, 0.6],
+  ],
 };
 export const foleyActions = Object.keys(foleyRecipes);
 
 export function foley(action: string, pitch: number, seed: number): Rendered {
   const recipe = foleyRecipes[action] ?? foleyRecipes.boltClose;
-  const r = rng(seed * 1597 + action.length * 37), rate = 32000;
-  const end = Math.max(...recipe.map(s => s[1] + (s[0] === "knock" ? 0.06 : (s[2] as number) + 0.03)));
+  const r = rng(seed * 1597 + action.length * 37),
+    rate = 32000;
+  const end = Math.max(...recipe.map((s) => s[1] + (s[0] === "knock" ? 0.06 : (s[2] as number) + 0.03)));
   const out = new Float32Array(Math.round(end * rate));
   const j = () => 0.94 + r() * 0.12;
   for (const step of recipe) {
@@ -547,7 +819,9 @@ export function foley(action: string, pitch: number, seed: number): Rendered {
     else if (step[0] === "scrape") scrape(out, rate, step[1] * j(), step[2] * j(), step[3] * pitch, step[4] * pitch, step[5], r);
     else {
       // Webbing and leather: soft, broadband, rough.
-      const m = Math.round(step[2] * rate), x = noise(m, r), rough = wobble(m, rate, 40, r);
+      const m = Math.round(step[2] * rate),
+        x = noise(m, r),
+        rough = wobble(m, rate, 40, r);
       biquad(x, "bp", 1400, 0.6, rate);
       for (let i = 0; i < m; i++) x[i] *= rough[i] * Math.sin((Math.PI * i) / m);
       mix(out, x, step[3] * 1.5, Math.round(step[1] * rate));
@@ -559,9 +833,22 @@ export function foley(action: string, pitch: number, seed: number): Rendered {
 // A spent case ringing on landing, bouncing and rattling still; in mud it
 // lands with a dull tick instead.
 export function brass(soft: boolean, seed: number): Rendered {
-  const r = rng(seed * 409 + (soft ? 1 : 2)), rate = 32000, out = new Float32Array(Math.round(0.4 * rate));
+  const r = rng(seed * 409 + (soft ? 1 : 2)),
+    rate = 32000,
+    out = new Float32Array(Math.round(0.4 * rate));
   const f = 3000 + r() * 1400;
-  const hits: [number, number][] = soft ? [[0, 0.5], [0.05, 0.2]] : [[0, 1], [0.07 + r() * 0.03, 0.55], [0.13 + r() * 0.03, 0.3], [0.17 + r() * 0.03, 0.15], [0.2, 0.08]];
+  const hits: [number, number][] = soft
+    ? [
+        [0, 0.5],
+        [0.05, 0.2],
+      ]
+    : [
+        [0, 1],
+        [0.07 + r() * 0.03, 0.55],
+        [0.13 + r() * 0.03, 0.3],
+        [0.17 + r() * 0.03, 0.15],
+        [0.2, 0.08],
+      ];
   for (const [at, level] of hits) knock(out, rate, at, soft ? f * 0.4 : f, level, r, soft ? 0.004 : 0.045, [1, 2.71, 5.2]);
   return { rate, data: normalize(out, 0.9) };
 }
@@ -571,8 +858,12 @@ export function brass(soft: boolean, seed: number): Rendered {
 // The roar of the burning jet, looped seamlessly: low turbulent combustion,
 // the hiss of fuel through the nozzle and the crackle of burning drops.
 export function flameLoop(seed: number): Rendered {
-  const r = rng(seed * 773 + 1), rate = 32000, length = 1.6, fade = 0.3;
-  const n = Math.round((length + fade) * rate), x = new Float32Array(n);
+  const r = rng(seed * 773 + 1),
+    rate = 32000,
+    length = 1.6,
+    fade = 0.3;
+  const n = Math.round((length + fade) * rate),
+    x = new Float32Array(n);
   const roar = noise(n, r);
   lowpass(roar, 700, rate, 2);
   const turbulence = wobble(n, rate, 14, r);
@@ -584,7 +875,9 @@ export function flameLoop(seed: number): Rendered {
   mix(x, normalize(hiss), 0.18);
   for (let k = 0; k < 90; k++) knock(x, rate, r() * (length + fade - 0.02), 900 + r() * 2600, 0.12 + r() * 0.25, r, 0.003, [1]);
   // Crossfade the tail over the head so the loop has no seam.
-  const m = Math.round(length * rate), f = Math.round(fade * rate), out = x.slice(0, m);
+  const m = Math.round(length * rate),
+    f = Math.round(fade * rate),
+    out = x.slice(0, m);
   for (let i = 0; i < f; i++) {
     const a = i / f;
     out[i] = out[i] * Math.sqrt(a) + x[m + i] * Math.sqrt(1 - a);
@@ -593,10 +886,22 @@ export function flameLoop(seed: number): Rendered {
 }
 // The jet catching: a rush of flame blooming open.
 export function flameIgnite(seed: number): Rendered {
-  const r = rng(seed * 997 + 2), rate = 32000, n = Math.round(0.6 * rate), out = noise(n, r);
-  closingLowpass(out, rate, t => 200 + 2400 * Math.sin(Math.PI * Math.min(1, t / 0.3)));
-  shape(out, rate, t => Math.min(1, t / 0.05) * Math.exp(-t / 0.22));
-  mix(out, sweep(n, rate, t => 50 + 40 * Math.exp(-t / 0.08), t => Math.min(1, t / 0.02) * Math.exp(-t / 0.15)), 0.6);
+  const r = rng(seed * 997 + 2),
+    rate = 32000,
+    n = Math.round(0.6 * rate),
+    out = noise(n, r);
+  closingLowpass(out, rate, (t) => 200 + 2400 * Math.sin(Math.PI * Math.min(1, t / 0.3)));
+  shape(out, rate, (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.22));
+  mix(
+    out,
+    sweep(
+      n,
+      rate,
+      (t) => 50 + 40 * Math.exp(-t / 0.08),
+      (t) => Math.min(1, t / 0.02) * Math.exp(-t / 0.15),
+    ),
+    0.6,
+  );
   return { rate, data: drive(out, 1.5, 0.9) };
 }
 
@@ -610,24 +915,78 @@ export type Space = "open" | "woods" | "gully" | "trench" | "sky" | "yard";
 export function space(kind: Space, rate = 48000, seed = 1): Rendered {
   const r = rng(seed * 92821 + kind.length * 13);
   const spec = {
-    open: { length: 2.3, early: 0.012, decay: 0.55, damp: 2200, echoes: [[0.32, 0.22], [0.7, 0.14], [1.25, 0.08]] },
-    woods: { length: 2, early: 0.008, decay: 0.45, damp: 3200, echoes: [[0.09, 0.1], [0.16, 0.08], [0.24, 0.07], [0.38, 0.05]] },
-    gully: { length: 2.4, early: 0.02, decay: 0.55, damp: 2400, echoes: [[0.18, 0.32], [0.44, 0.22], [0.83, 0.13], [1.3, 0.07]] },
-    trench: { length: 0.55, early: 0.003, decay: 0.09, damp: 4200, echoes: [[0.009, 0.4], [0.017, 0.3], [0.026, 0.22], [0.041, 0.14]] },
+    open: {
+      length: 2.3,
+      early: 0.012,
+      decay: 0.55,
+      damp: 2200,
+      echoes: [
+        [0.32, 0.22],
+        [0.7, 0.14],
+        [1.25, 0.08],
+      ],
+    },
+    woods: {
+      length: 2,
+      early: 0.008,
+      decay: 0.45,
+      damp: 3200,
+      echoes: [
+        [0.09, 0.1],
+        [0.16, 0.08],
+        [0.24, 0.07],
+        [0.38, 0.05],
+      ],
+    },
+    gully: {
+      length: 2.4,
+      early: 0.02,
+      decay: 0.55,
+      damp: 2400,
+      echoes: [
+        [0.18, 0.32],
+        [0.44, 0.22],
+        [0.83, 0.13],
+        [1.3, 0.07],
+      ],
+    },
+    trench: {
+      length: 0.55,
+      early: 0.003,
+      decay: 0.09,
+      damp: 4200,
+      echoes: [
+        [0.009, 0.4],
+        [0.017, 0.3],
+        [0.026, 0.22],
+        [0.041, 0.14],
+      ],
+    },
     sky: { length: 1.2, early: 0.02, decay: 0.3, damp: 1800, echoes: [] },
-    yard: { length: 1.2, early: 0.006, decay: 0.22, damp: 3600, echoes: [[0.035, 0.3], [0.07, 0.18]] },
+    yard: {
+      length: 1.2,
+      early: 0.006,
+      decay: 0.22,
+      damp: 3600,
+      echoes: [
+        [0.035, 0.3],
+        [0.07, 0.18],
+      ],
+    },
   }[kind];
-  const n = Math.round(spec.length * rate), channels = [new Float32Array(n), new Float32Array(n)];
+  const n = Math.round(spec.length * rate),
+    channels = [new Float32Array(n), new Float32Array(n)];
   for (const [c, x] of channels.entries()) {
-    const tail = noise(n, r), o = Math.round(spec.early * rate);
-    shape(tail, rate, t => (t < spec.early ? 0 : Math.exp(-(t - spec.early) / spec.decay) * Math.min(1, (t - spec.early) / 0.02)));
-    closingLowpass(tail, rate, t => spec.damp * Math.exp(-t / 1.1) + 300);
+    const tail = noise(n, r),
+      o = Math.round(spec.early * rate);
+    shape(tail, rate, (t) => (t < spec.early ? 0 : Math.exp(-(t - spec.early) / spec.decay) * Math.min(1, (t - spec.early) / 0.02)));
+    closingLowpass(tail, rate, (t) => spec.damp * Math.exp(-t / 1.1) + 300);
     mix(x, tail, 0.5);
     for (const [at, level] of spec.echoes) {
       const spread = Math.round((at + (c ? 0.004 : -0.002) + r() * 0.006) * rate);
       const tap = noise(Math.round(0.01 * rate), r);
       lowpass(tap, spec.damp * (1 - at / 3), rate, 2);
-      shape(tap, rate, t => Math.exp(-t / 0.003));
+      shape(tap, rate, (t) => Math.exp(-t / 0.003));
       mix(x, normalize(tap), level, spread);
     }
     if (o < n) x[o] += 0.1;
@@ -643,13 +1002,24 @@ export function space(kind: Space, rate = 48000, seed = 1): Rendered {
 // ---- WAV for listening clips and tests ----
 
 export function wav(channels: Float32Array[], rate: number) {
-  const n = channels[0].length, c = channels.length, bytes = new DataView(new ArrayBuffer(44 + n * c * 2));
+  const n = channels[0].length,
+    c = channels.length,
+    bytes = new DataView(new ArrayBuffer(44 + n * c * 2));
   const text = (o: number, s: string) => [...s].forEach((ch, i) => bytes.setUint8(o + i, ch.charCodeAt(0)));
-  text(0, "RIFF"); bytes.setUint32(4, 36 + n * c * 2, true); text(8, "WAVE"); text(12, "fmt ");
-  bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, c, true);
-  bytes.setUint32(24, rate, true); bytes.setUint32(28, rate * c * 2, true); bytes.setUint16(32, c * 2, true);
-  bytes.setUint16(34, 16, true); text(36, "data"); bytes.setUint32(40, n * c * 2, true);
-  for (let i = 0; i < n; i++) for (let k = 0; k < c; k++)
-    bytes.setInt16(44 + (i * c + k) * 2, Math.max(-1, Math.min(1, channels[k][i])) * 32767, true);
+  text(0, "RIFF");
+  bytes.setUint32(4, 36 + n * c * 2, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  bytes.setUint32(16, 16, true);
+  bytes.setUint16(20, 1, true);
+  bytes.setUint16(22, c, true);
+  bytes.setUint32(24, rate, true);
+  bytes.setUint32(28, rate * c * 2, true);
+  bytes.setUint16(32, c * 2, true);
+  bytes.setUint16(34, 16, true);
+  text(36, "data");
+  bytes.setUint32(40, n * c * 2, true);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < c; k++) bytes.setInt16(44 + (i * c + k) * 2, Math.max(-1, Math.min(1, channels[k][i])) * 32767, true);
   return new Uint8Array(bytes.buffer);
 }

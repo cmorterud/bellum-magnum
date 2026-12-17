@@ -14,7 +14,9 @@ export class SceneryBatches {
     }
     return id;
   }
-  ids() { return [...this.groups.values()]; }
+  ids() {
+    return [...this.groups.values()];
+  }
   clear() {
     for (const id of this.groups.values()) this.batcher.removeGroup(id);
     this.groups.clear();

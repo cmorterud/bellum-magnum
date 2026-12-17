@@ -15,7 +15,18 @@ import type { MapDefinition } from "./map";
 import { hullGeometry, runningGear, tankPalette, trackGeometry, trackPhases, trackPitch, type TankMeshData } from "./tank-geometry";
 import { machineGunMounts, mountAt, tankRules, type Tank, type TankModel } from "./tanks";
 
-type Cube = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, c: string, solid?: boolean, parent?: pc.Entity) => pc.Entity;
+type Cube = (
+  name: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  c: string,
+  solid?: boolean,
+  parent?: pc.Entity,
+) => pc.Entity;
 type Material = (c: string) => pc.StandardMaterial;
 
 // The hull's ride: spring stiffness and damping, how much it squats per
@@ -36,11 +47,14 @@ export const tankRide = {
 
 interface Motion {
   time: number;
-  pitch: number; pitchV: number;
-  roll: number; rollV: number;
+  pitch: number;
+  pitchV: number;
+  roll: number;
+  rollV: number;
   // The simulated roll this frame, so the camera takes only the spring's swing.
   baseRoll: number;
-  heave: number; heaveV: number;
+  heave: number;
+  heaveV: number;
   speed: number;
   yaw: number;
   turned: number;
@@ -74,7 +88,10 @@ const shellPool = 4;
 // Where each model's exhaust leaves the hull (render-local).
 const exhaustAt: Record<TankModel, [number, number, number][]> = {
   "mark-iv": [[0.55, 2.66, 2.4]],
-  a7v: [[-0.9, 2.6, 3.15], [0.9, 2.6, 3.15]],
+  a7v: [
+    [-0.9, 2.6, 3.15],
+    [0.9, 2.6, 3.15],
+  ],
   "saint-chamond": [[-0.9, 2.45, 2.85]],
 };
 
@@ -95,7 +112,12 @@ export class TankView {
   private trackMeshes = new Map<string, pc.Mesh>();
   private charred?: pc.Material;
   private lastTime = -1;
-  constructor(private app: pc.Application, private cube: Cube, private material: Material, private options?: TankViewOptions) {}
+  constructor(
+    private app: pc.Application,
+    private cube: Cube,
+    private material: Material,
+    private options?: TankViewOptions,
+  ) {}
 
   // The hull's ride for the commander's camera: heave in metres, roll in
   // radians off the simulated pose, gun recoil 0..1 and engine shudder.
@@ -103,7 +125,12 @@ export class TankView {
     const m = this.meshes.get(id)?.motion;
     if (!m) return undefined;
     const t = tankRide;
-    return { heave: m.heave, roll: m.roll - m.baseRoll, recoil: m.recoil, shudder: t.idleShudder + (t.loadShudder - t.idleShudder) * m.effort };
+    return {
+      heave: m.heave,
+      roll: m.roll - m.baseRoll,
+      recoil: m.recoil,
+      shudder: t.idleShudder + (t.loadShudder - t.idleShudder) * m.effort,
+    };
   }
 
   reset() {
@@ -136,8 +163,11 @@ export class TankView {
       const s = shells[i];
       e.enabled = !!s;
       if (!s) return;
-      const speed = Math.hypot(s.vx, s.vy, s.vz), length = 6;
-      const x = s.previous.x + (s.x - s.previous.x) * alpha, y = s.previous.y + (s.y - s.previous.y) * alpha, z = s.previous.z + (s.z - s.previous.z) * alpha;
+      const speed = Math.hypot(s.vx, s.vy, s.vz),
+        length = 6;
+      const x = s.previous.x + (s.x - s.previous.x) * alpha,
+        y = s.previous.y + (s.y - s.previous.y) * alpha,
+        z = s.previous.z + (s.z - s.previous.z) * alpha;
       const back = length / 2 / speed;
       e.setPosition(x - s.vx * back, y - s.vy * back, z - s.vz * back);
       e.lookAt(x, y, z);
@@ -181,7 +211,18 @@ export class TankView {
     let mesh = this.trackMeshes.get(key);
     if (!mesh) {
       const c = tankPalette[model];
-      this.trackMeshes.set(key, mesh = this.upload(trackGeometry(model, side, (phase / trackPhases) * trackPitch, { shoe: c.shoe, wheel: c.wheel, hub: c.dark }, { mud: c.mud, mudHeight: 1.7 })));
+      this.trackMeshes.set(
+        key,
+        (mesh = this.upload(
+          trackGeometry(
+            model,
+            side,
+            (phase / trackPhases) * trackPitch,
+            { shoe: c.shoe, wheel: c.wheel, hub: c.dark },
+            { mud: c.mud, mudHeight: 1.7 },
+          ),
+        )),
+      );
     }
     return mesh;
   }
@@ -191,13 +232,37 @@ export class TankView {
     const hull = this.joint("hull", root);
     const c = tankPalette[t.model];
     let hullMesh = this.hullMeshes.get(t.model);
-    if (!hullMesh) this.hullMeshes.set(t.model, hullMesh = this.upload(hullGeometry(t.model)));
+    if (!hullMesh) this.hullMeshes.set(t.model, (hullMesh = this.upload(hullGeometry(t.model))));
     this.meshEntity("hull plates", hull, hullMesh);
     const mesh: TankMesh = {
-      root, hull, tracks: [], guns: [], mgs: [], wrecked: false, model: t.model,
+      root,
+      hull,
+      tracks: [],
+      guns: [],
+      mgs: [],
+      wrecked: false,
+      model: t.model,
       motion: {
-        time: -1, pitch: t.pitch, pitchV: 0, roll: t.roll, rollV: 0, baseRoll: t.roll, heave: 0, heaveV: 0, speed: t.speed, yaw: t.yaw, turned: 0,
-        firedAt: t.cannon.firedAt, hp: t.hp, recoil: 0, effort: 0, exhaust: 0, dust: 0, ruts: [0, 0], travel: t.travel, seed: t.id * 97.3,
+        time: -1,
+        pitch: t.pitch,
+        pitchV: 0,
+        roll: t.roll,
+        rollV: 0,
+        baseRoll: t.roll,
+        heave: 0,
+        heaveV: 0,
+        speed: t.speed,
+        yaw: t.yaw,
+        turned: 0,
+        firedAt: t.cannon.firedAt,
+        hp: t.hp,
+        recoil: 0,
+        effort: 0,
+        exhaust: 0,
+        dust: 0,
+        ruts: [0, 0],
+        travel: t.travel,
+        seed: t.id * 97.3,
       },
     };
     for (const side of [-1, 1] as const) {
@@ -239,14 +304,15 @@ export class TankView {
     const dt = this.lastTime < 0 ? 1 / 60 : Math.max(0, Math.min(0.1, now - this.lastTime));
     this.lastTime = now;
     for (const [id, mesh] of this.meshes)
-      if (!list.some(t => t.id === id)) {
+      if (!list.some((t) => t.id === id)) {
         mesh.root.destroy();
         this.meshes.delete(id);
       }
     for (const t of list) {
       let mesh = this.meshes.get(t.id);
       if (!mesh) this.meshes.set(t.id, (mesh = this.build(t)));
-      const p = t.previous, lerp = (a: number, b: number) => a + (b - a) * alpha;
+      const p = t.previous,
+        lerp = (a: number, b: number) => a + (b - a) * alpha;
       const yaw = p.yaw + angleDelta(p.yaw, t.yaw) * alpha;
       const m = mesh.motion;
       this.ride(t, m, dt, lerp(p.pitch, t.pitch), lerp(p.roll, t.roll), yaw);
@@ -260,7 +326,7 @@ export class TankView {
       const travel = t.travel - (t.speed / 30) * (1 - timeAlpha);
       for (const track of mesh.tracks) {
         const run = -(travel + m.turned * track.side * -runningGear[t.model].x);
-        const phase = Math.floor((((run % trackPitch) + trackPitch) % trackPitch) / trackPitch * trackPhases) % trackPhases;
+        const phase = Math.floor(((((run % trackPitch) + trackPitch) % trackPitch) / trackPitch) * trackPhases) % trackPhases;
         if (phase !== track.phase && !mesh.wrecked) {
           track.phase = phase;
           track.e.render!.meshInstances[0].mesh = this.trackMesh(t.model, track.side, phase);
@@ -270,19 +336,29 @@ export class TankView {
       // back when it fires and eases out again.
       for (const gun of mesh.guns) {
         const rel = angleDelta(t.yaw, t.aimYaw);
-        let local = gun.side === 0
-          ? Math.max(-0.8, Math.min(0.8, rel))
-          : Math.sign(rel) === gun.side ? Math.max(-1.2, Math.min(1.2, rel - gun.side * Math.PI / 2)) : 0;
+        let local =
+          gun.side === 0
+            ? Math.max(-0.8, Math.min(0.8, rel))
+            : Math.sign(rel) === gun.side
+              ? Math.max(-1.2, Math.min(1.2, rel - (gun.side * Math.PI) / 2))
+              : 0;
         if (t.state === "wreck") local = 0;
-        gun.pivot.setLocalEulerAngles((t.aimPitch * 180) / Math.PI, (-(local + (gun.side ? gun.side * Math.PI / 2 : 0)) * 180) / Math.PI, 0);
+        gun.pivot.setLocalEulerAngles(
+          (t.aimPitch * 180) / Math.PI,
+          (-(local + (gun.side ? (gun.side * Math.PI) / 2 : 0)) * 180) / Math.PI,
+          0,
+        );
         const firing = gun.side === 0 || Math.sign(rel) === gun.side;
         gun.tube.setLocalPosition(0, 0, -gun.length / 2 + (firing ? m.recoil * 0.45 : 0));
       }
       // The machine gun that bears follows the crosshair; the rest sit square.
       machineGunMounts[t.model].forEach((mount, i) => {
-        let yawM = mount.bearing, pitch = 0;
+        let yawM = mount.bearing,
+          pitch = 0;
         if (i === t.mg.mount && t.driver !== undefined && t.state !== "wreck") {
-          const at = mountAt(t, mount), dx = t.aim.x - at.x, dz = t.aim.z - at.z;
+          const at = mountAt(t, mount),
+            dx = t.aim.x - at.x,
+            dz = t.aim.z - at.z;
           const rel = angleDelta(t.yaw + mount.bearing, Math.atan2(dx, -dz));
           yawM = mount.bearing + Math.max(-mount.arc, Math.min(mount.arc, rel));
           pitch = Math.max(-0.4, Math.min(0.4, Math.atan2(t.aim.y - at.y, Math.hypot(dx, dz))));
@@ -305,14 +381,27 @@ export class TankView {
   // settled into its shell hole. Nothing moves or sounds; the map's barrier
   // box is its collider.
   placeDerelict(d: NonNullable<MapDefinition["derelicts"]>[number], parent: pc.Entity) {
-    const fake = { id: -1 - Math.round(d.x * 10 + d.z), name: "derelict", model: d.model, pitch: d.pitch, roll: d.roll, speed: 0, yaw: d.yaw, hp: 0, travel: 0, cannon: { firedAt: -1 } } as unknown as Tank;
+    const fake = {
+      id: -1 - Math.round(d.x * 10 + d.z),
+      name: "derelict",
+      model: d.model,
+      pitch: d.pitch,
+      roll: d.roll,
+      speed: 0,
+      yaw: d.yaw,
+      hp: 0,
+      travel: 0,
+      cannon: { firedAt: -1 },
+    } as unknown as Tank;
     const mesh = this.build(fake);
     mesh.root.reparent(parent);
     const ground = this.options?.ground?.(d.x, d.z) ?? 0;
     mesh.root.setPosition(d.x, ground - d.sink, d.z);
     mesh.root.setEulerAngles(0, (-d.yaw * 180) / Math.PI, 0);
     mesh.hull.setLocalEulerAngles((d.pitch * 180) / Math.PI, 0, (-d.roll * 180) / Math.PI);
-    mesh.guns.forEach((gun, i) => gun.pivot.setLocalEulerAngles(-4 - i * 3, (-(gun.side ? gun.side * Math.PI / 2 : 0) * 180) / Math.PI + (i ? 25 : -10), 0));
+    mesh.guns.forEach((gun, i) =>
+      gun.pivot.setLocalEulerAngles(-4 - i * 3, (-(gun.side ? (gun.side * Math.PI) / 2 : 0) * 180) / Math.PI + (i ? 25 : -10), 0),
+    );
     this.charred ??= this.charredMaterial();
     const merged = this.options?.meshMaterial();
     for (const render of mesh.root.findComponents("render") as pc.RenderComponent[])
@@ -332,7 +421,12 @@ export class TankView {
 
   // The hull's spring ride about the simulated pose.
   private ride(t: Tank, m: Motion, dt: number, pitch: number, roll: number, yaw: number) {
-    if (m.time < 0) { m.pitch = pitch; m.roll = roll; m.yaw = yaw; m.time = 0; }
+    if (m.time < 0) {
+      m.pitch = pitch;
+      m.roll = roll;
+      m.yaw = yaw;
+      m.time = 0;
+    }
     m.baseRoll = roll;
     m.time += dt;
     const r = tankRide;
@@ -363,7 +457,8 @@ export class TankView {
     }
     m.hp = t.hp;
     m.recoil = Math.max(0, m.recoil - dt * 2.2);
-    const k = r.stiffness, c = r.damping;
+    const k = r.stiffness,
+      c = r.damping;
     m.pitchV += (k * (pitch - m.pitch) - c * m.pitchV) * dt;
     m.rollV += (k * (roll - m.roll) - c * m.rollV) * dt;
     m.heaveV += (k * (0 - m.heave) - c * m.heaveV) * dt;
@@ -389,8 +484,13 @@ export class TankView {
   private exhaustAndEarth(t: Tank, mesh: TankMesh, dt: number, yaw: number) {
     const fx = this.options?.fx?.();
     if (!fx || dt <= 0) return;
-    const m = mesh.motion, xf = mesh.hull.getWorldTransform(), v = new pc.Vec3();
-    const world = (x: number, y: number, z: number) => { xf.transformPoint(new pc.Vec3(x, y, z), v); return { x: v.x, y: v.y, z: v.z }; };
+    const m = mesh.motion,
+      xf = mesh.hull.getWorldTransform(),
+      v = new pc.Vec3();
+    const world = (x: number, y: number, z: number) => {
+      xf.transformPoint(new pc.Vec3(x, y, z), v);
+      return { x: v.x, y: v.y, z: v.z };
+    };
     const fw = { x: Math.sin(yaw), z: -Math.cos(yaw) };
     const vel = { x: fw.x * t.speed, y: 0, z: fw.z * t.speed };
     const load = Math.max(m.effort, t.state === "freeing" ? 1 : 0);
@@ -407,23 +507,38 @@ export class TankView {
     // Earth thrown off the tracks and ruts pressed into the ground.
     const speed = Math.abs(t.speed) + (t.state === "freeing" ? 1 : 0);
     if (speed < 0.05) return;
-    const gear = runningGear[t.model], rear = t.speed >= 0 ? Math.max(...gear.loop.map(p => p[0])) : Math.min(...gear.loop.map(p => p[0]));
+    const gear = runningGear[t.model],
+      rear = t.speed >= 0 ? Math.max(...gear.loop.map((p) => p[0])) : Math.min(...gear.loop.map((p) => p[0]));
     const back = { x: -fw.x * Math.sign(t.speed || 1), y: 0, z: -fw.z * Math.sign(t.speed || 1) };
     const wet = !!this.options?.wet?.();
     m.dust += dt * speed * (wet ? 7 : 4);
     while (m.dust >= 1) {
       m.dust--;
-      for (const side of [-1, 1]) fx.trackDust(world(side * gear.x, 0.05, rear - Math.sign(t.speed || 1) * 0.2), back, Math.min(1, speed / tankRules.maxSpeed), m.seed + m.time * 17 + side, wet);
+      for (const side of [-1, 1])
+        fx.trackDust(
+          world(side * gear.x, 0.05, rear - Math.sign(t.speed || 1) * 0.2),
+          back,
+          Math.min(1, speed / tankRules.maxSpeed),
+          m.seed + m.time * 17 + side,
+          wet,
+        );
     }
     const ground = this.options?.ground;
     if (!ground) return;
     const travel = t.travel;
-    for (const [i, side] of ([[0, -1], [1, 1]] as const)) {
+    for (const [i, side] of [
+      [0, -1],
+      [1, 1],
+    ] as const) {
       if (Math.abs(travel - m.ruts[i]) < 0.42) continue;
       m.ruts[i] = travel;
-      const at = world(side * gear.x, 0, 0), floor = ground(at.x, at.z);
+      const at = world(side * gear.x, 0, 0),
+        floor = ground(at.x, at.z);
       if (Math.abs(floor - at.y) > 0.35) continue;
-      fx.rut({ x: at.x, y: floor, z: at.z }, fw, gear.width * 1.25, 0.62, m.seed + travel * 7 + side, wet, { pitch: t.pitch, roll: t.roll });
+      fx.rut({ x: at.x, y: floor, z: at.z }, fw, gear.width * 1.25, 0.62, m.seed + travel * 7 + side, wet, {
+        pitch: t.pitch,
+        roll: t.roll,
+      });
     }
   }
 }

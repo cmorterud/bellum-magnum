@@ -30,8 +30,13 @@ describe("gas mask look", () => {
 
   it("breathes faster with effort and mists the glass after each breath out", () => {
     const clock = new BreathClock();
-    let peak = 0, trough = 1;
-    for (let i = 0; i < 38; i++) { clock.advance(0.1, 0); peak = Math.max(peak, clock.mist()); trough = Math.min(trough, clock.mist()); }
+    let peak = 0,
+      trough = 1;
+    for (let i = 0; i < 38; i++) {
+      clock.advance(0.1, 0);
+      peak = Math.max(peak, clock.mist());
+      trough = Math.min(trough, clock.mist());
+    }
     expect(clock.cycle).toBe(1);
     expect(peak).toBeGreaterThan(0.95);
     expect(trough).toBeLessThan(0.35);
@@ -43,7 +48,9 @@ describe("gas mask look", () => {
 
   it("brings the mask up from the chin, snugs it with the straps, and takes it off downwards", () => {
     expect(maskPose(0, true)).toMatchObject({ y: 0, hands: 0 });
-    const early = maskPose(0.3, true), late = maskPose(0.9, true), done = maskPose(1, true);
+    const early = maskPose(0.3, true),
+      late = maskPose(0.9, true),
+      done = maskPose(1, true);
     expect(early.y).toBeGreaterThan(30);
     expect(early.hands).toBe(1);
     expect(late.y).toBeLessThan(2);

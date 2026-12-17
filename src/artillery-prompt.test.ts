@@ -1,19 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
 import { artilleryRules, requestArtillery } from "./artillery";
 import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, readyBanner, strikeBanner } from "./artillery-prompt";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";
 
-const open: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } }, scoring: "eliminations" };
+const open: MapDefinition = {
+  ...industrialMap,
+  boxes: [],
+  spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
+  scoring: "eliminations",
+};
 function scene(map = open, humanPlayerIds?: number[], bots = false) {
-  const g = new Game(new TestCollision(map), bots, 5000, 12345, undefined, { map, teamSize: 4, humanPlayerIds });
+  const g = new Game(new WorldCollision(map), bots, 5000, 12345, undefined, { map, teamSize: 4, humanPlayerIds });
   Object.assign(g.players[0], { x: -25, z: 0, y: groundHeight(-25, 0, g.map), protectedUntil: 0 });
   return g;
 }
 
 describe("artillery prompt", () => {
   it("is ready ten seconds in, busy while a mission fires, then reloading", () => {
-    const g = scene(), p = g.players[0];
+    const g = scene(),
+      p = g.players[0];
     expect(artilleryReadiness(g, p)).toMatchObject({ offered: true, ready: false, readyIn: 10 });
     g.tick = artilleryRules.initialDelay;
     expect(artilleryReadiness(g, p).ready).toBe(true);
@@ -26,7 +33,9 @@ describe("artillery prompt", () => {
     expect(artilleryReadiness(g, g.players[0])).toMatchObject({ offered: false, ready: false });
   });
   it("raises the ready banner once when the battery reloads, not every frame", () => {
-    const g = scene(), p = g.players[0], watch = new ArtilleryReadyWatch();
+    const g = scene(),
+      p = g.players[0],
+      watch = new ArtilleryReadyWatch();
     expect(watch.update(g, p, 0)).toBe(false);
     g.tick = artilleryRules.initialDelay;
     expect(watch.update(g, p, 10_000)).toBe(true);
@@ -34,26 +43,33 @@ describe("artillery prompt", () => {
     expect(watch.update(g, p, 10_016)).toBe(false);
   });
   it("waits for a dead player to deploy, and does not repeat on a quick respawn", () => {
-    const g = scene(), p = g.players[0], watch = new ArtilleryReadyWatch();
+    const g = scene(),
+      p = g.players[0],
+      watch = new ArtilleryReadyWatch();
     g.tick = artilleryRules.initialDelay;
     p.hp = 0;
     expect(watch.update(g, p, 1000)).toBe(false);
     p.hp = 100;
     expect(watch.update(g, p, 2000)).toBe(true);
-    p.hp = 0; watch.update(g, p, 5000);
+    p.hp = 0;
+    watch.update(g, p, 5000);
     p.hp = 100;
     expect(watch.update(g, p, 8000)).toBe(false);
-    p.hp = 0; watch.update(g, p, 40_000);
+    p.hp = 0;
+    watch.update(g, p, 40_000);
     p.hp = 100;
     expect(watch.update(g, p, 41_000)).toBe(true);
   });
   it("stays quiet when asked (training teaches it itself)", () => {
-    const g = scene(), p = g.players[0], watch = new ArtilleryReadyWatch();
+    const g = scene(),
+      p = g.players[0],
+      watch = new ArtilleryReadyWatch();
     g.tick = artilleryRules.initialDelay;
     expect(watch.update(g, p, 0, true)).toBe(false);
   });
   it("follows your own mission from the call to the shells landing", () => {
-    const g = scene(), p = g.players[0];
+    const g = scene(),
+      p = g.players[0];
     g.tick = artilleryRules.initialDelay;
     expect(strikeBanner(g, p)).toBeNull();
     requestArtillery(g, p, { x: 10, z: 0, area: true });
@@ -65,13 +81,15 @@ describe("artillery prompt", () => {
     expect(strikeBanner(g, p)!.title).toMatch(/^SHELLS LANDING ON /);
   });
   it("tells a co-op teammate when the other player calls it, but not about bots", () => {
-    const solo = scene(open, undefined, true), bot = solo.players.find(q => q.team === "blue" && q.id !== 0)!;
+    const solo = scene(open, undefined, true),
+      bot = solo.players.find((q) => q.team === "blue" && q.id !== 0)!;
     solo.tick = artilleryRules.initialDelay;
     Object.assign(bot, { x: -25, z: 2, y: groundHeight(-25, 2, solo.map), protectedUntil: 0 });
     requestArtillery(solo, bot, { x: 10, z: 0, area: true });
     expect(strikeBanner(solo, solo.players[0])).toBeNull();
-    const firstMate = solo.players.find(q => q.team === "blue" && q.id !== 0)!.id;
-    const g = scene(open, [0, firstMate], true), mate = g.players[firstMate];
+    const firstMate = solo.players.find((q) => q.team === "blue" && q.id !== 0)!.id;
+    const g = scene(open, [0, firstMate], true),
+      mate = g.players[firstMate];
     g.tick = artilleryRules.initialDelay;
     Object.assign(mate, { x: -25, z: 2, y: groundHeight(-25, 2, g.map), protectedUntil: 0 });
     expect(requestArtillery(g, mate, { x: 10, z: 0, area: true })).toBe(true);

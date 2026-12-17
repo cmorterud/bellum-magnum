@@ -14,11 +14,58 @@ import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 // Every MapDefinition field. Typed as a Record so a field added to the
 // interface but not here fails to compile: a missing key would never build.
 const fields: Record<keyof MapDefinition, 0> = {
-  id: 0, night: 0, name: 0, width: 0, depth: 0, navSpacing: 0, defaultTeamSize: 0, maxTeamSize: 0, reinforcementsPerSoldier: 0,
-  deployments: 0, tankDepot: 0, ctfLayout: 0, ctfCaptureLimit: 0, streams: 0, weaponPickups: 0, nests: 0, motorcycles: 0, fieldGuns: 0, artillery: 0, navalGunfire: 0, gas: 0, flamethrower: 0, era: 0, bells: 0, fort: 0,
-  sky: 0, zeppelin: 0, navigationPoints: 0, buildings: 0, streets: 0, coast: 0, canal: 0, playArea: 0, boundary: 0, wireBelts: 0,
-  noMansLand: 0, backdrop: 0, layoutWiden: 0, layoutRear: 0, homesHeld: 0, derelicts: 0, scoring: 0, offensive: 0, spawn: 0,
-  landmarks: 0, farmland: 0, woodland: 0, sectors: 0, boxes: 0, vegetation: 0, destruction: 0, terrain: 0,
+  id: 0,
+  night: 0,
+  name: 0,
+  width: 0,
+  depth: 0,
+  navSpacing: 0,
+  defaultTeamSize: 0,
+  maxTeamSize: 0,
+  reinforcementsPerSoldier: 0,
+  deployments: 0,
+  tankDepot: 0,
+  ctfLayout: 0,
+  ctfCaptureLimit: 0,
+  streams: 0,
+  weaponPickups: 0,
+  nests: 0,
+  motorcycles: 0,
+  fieldGuns: 0,
+  artillery: 0,
+  navalGunfire: 0,
+  gas: 0,
+  flamethrower: 0,
+  era: 0,
+  bells: 0,
+  fort: 0,
+  sky: 0,
+  zeppelin: 0,
+  navigationPoints: 0,
+  buildings: 0,
+  streets: 0,
+  coast: 0,
+  canal: 0,
+  playArea: 0,
+  boundary: 0,
+  wireBelts: 0,
+  noMansLand: 0,
+  backdrop: 0,
+  layoutWiden: 0,
+  layoutRear: 0,
+  homesHeld: 0,
+  derelicts: 0,
+  scoring: 0,
+  offensive: 0,
+  spawn: 0,
+  landmarks: 0,
+  farmland: 0,
+  woodland: 0,
+  sectors: 0,
+  boxes: 0,
+  vegetation: 0,
+  destruction: 0,
+  terrain: 0,
 };
 const keys = Object.keys(fields) as (keyof MapDefinition)[];
 
@@ -29,11 +76,15 @@ const built: string[] = [];
 let onBuild: ((id: string, ms: number) => void) | undefined;
 
 /** Called with each battlefield as it is built (`?loadTrace`, tests). */
-export function watchMapBuilds(watch: ((id: string, ms: number) => void) | undefined) { onBuild = watch; }
+export function watchMapBuilds(watch: ((id: string, ms: number) => void) | undefined) {
+  onBuild = watch;
+}
 /** Ids of the battlefields built so far, in order (a derived map lists its own id after its base's). */
 export const builtMaps = (): readonly string[] => built;
 /** Builds every battlefield made so far that is still unbuilt (tests: see src/test-setup.ts). */
-export function buildPendingMaps() { for (const map of made) if (pending.has(map)) void map.width; }
+export function buildPendingMaps() {
+  for (const map of made) if (pending.has(map)) void map.width;
+}
 /** Whether reading this map's fields would build it. */
 export const mapPending = (map: MapDefinition) => pending.has(map);
 
@@ -49,7 +100,8 @@ function fastProperties<T extends object>(o: T): T {
 
 const drivers = new WeakMap<MapDefinition, () => Work<void>>();
 const isWork = (value: unknown): value is Work<MapDefinition> =>
-  typeof (value as Work<MapDefinition> | undefined)?.next === "function" && typeof (value as Work<MapDefinition>)[Symbol.iterator] === "function";
+  typeof (value as Work<MapDefinition> | undefined)?.next === "function" &&
+  typeof (value as Work<MapDefinition>)[Symbol.iterator] === "function";
 
 /**
  * A battlefield built on first use. `build` returns the map, or a job
@@ -66,7 +118,8 @@ export function lazyMap(head: MapHead, build: () => MapDefinition | Work<MapDefi
     return isWork(made) ? yield* made : made;
   });
   const install = (full: MapDefinition) => {
-    if (full.id !== head.id || full.name !== head.name) throw new Error(`Battlefield ${head.id}'s head does not match what it builds (${full.id}, ${full.name})`);
+    if (full.id !== head.id || full.name !== head.name)
+      throw new Error(`Battlefield ${head.id}'s head does not match what it builds (${full.id}, ${full.name})`);
     for (const key of keys) if (!(key in head)) delete (map as unknown as Record<string, unknown>)[key];
     delete (map as { toJSON?: unknown }).toJSON;
     Object.assign(map, full);
@@ -85,22 +138,39 @@ export function lazyMap(head: MapHead, build: () => MapDefinition | Work<MapDefi
     if (!pending.has(map)) return;
     if (reading) throw new Error(`Battlefield ${head.id} read its own fields while it was being built`);
     reading = true;
-    try { finish(drive()); } finally { reading = false; }
+    try {
+      finish(drive());
+    } finally {
+      reading = false;
+    }
   };
   for (const key of keys) {
     if (key in head) continue;
     Object.defineProperty(map, key, {
       configurable: true,
       enumerable: true,
-      get() { materialize(); return (map as unknown as Record<string, unknown>)[key]; },
-      set(value: unknown) { materialize(); (map as unknown as Record<string, unknown>)[key] = value; },
+      get() {
+        materialize();
+        return (map as unknown as Record<string, unknown>)[key];
+      },
+      set(value: unknown) {
+        materialize();
+        (map as unknown as Record<string, unknown>)[key] = value;
+      },
     });
   }
   // JSON.stringify lists an object's keys before reading any of them, so an
   // unbuilt map would come out in this file's key order rather than the
   // built map's. The co-op room and its clients hash that text to check they
   // fight on the same battlefield (coopMapRevision): build first, then write.
-  Object.defineProperty(map, "toJSON", { configurable: true, enumerable: false, value() { materialize(); return { ...map }; } });
+  Object.defineProperty(map, "toJSON", {
+    configurable: true,
+    enumerable: false,
+    value() {
+      materialize();
+      return { ...map };
+    },
+  });
   pending.add(map);
   made.push(map);
   drivers.set(map, drive);
@@ -124,12 +194,19 @@ export async function prepareMap(map: MapDefinition, options: SliceOptions = {})
  * run (finish) carries the same run on to the end.
  */
 export function onceWork<T>(make: () => Work<T>): () => Work<T> {
-  let running: Work<T> | undefined, done = false, value: T;
+  let running: Work<T> | undefined,
+    done = false,
+    value: T;
   return function* () {
     while (!done) {
       running ??= make();
       const step = running.next();
-      if (step.done) { done = true; value = step.value; running = undefined; break; }
+      if (step.done) {
+        done = true;
+        value = step.value;
+        running = undefined;
+        break;
+      }
       yield step.value;
     }
     return value!;
@@ -138,9 +215,13 @@ export function onceWork<T>(make: () => Work<T>): () => Work<T> {
 
 /** A value computed on first call, then kept. */
 export function once<T>(make: () => T): () => T {
-  let made = false, value: T;
+  let made = false,
+    value: T;
   return () => {
-    if (!made) { value = make(); made = true; }
+    if (!made) {
+      value = make();
+      made = true;
+    }
     return value;
   };
 }

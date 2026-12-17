@@ -22,11 +22,28 @@ export function summarize(matches) {
   // Higher against lower, whichever side each took.
   const pairs = {};
   for (const m of ladder) {
-    const b = levels.indexOf(m.levels.blue), r = levels.indexOf(m.levels.red);
+    const b = levels.indexOf(m.levels.blue),
+      r = levels.indexOf(m.levels.red);
     if (b === r) continue;
-    const high = b > r ? "blue" : "red", low = high === "blue" ? "red" : "blue";
+    const high = b > r ? "blue" : "red",
+      low = high === "blue" ? "red" : "blue";
     const key = `${m.levels[high]} v ${m.levels[low]}`;
-    const p = (pairs[key] ??= { higher: m.levels[high], lower: m.levels[low], matches: 0, unfinished: 0, higherWins: 0, lowerWins: 0, draws: 0, higherAsBlue: 0, hitsHigh: [], hitsLow: [], aimHigh: [], aimLow: [], killsHigh: [], killsLow: [] });
+    const p = (pairs[key] ??= {
+      higher: m.levels[high],
+      lower: m.levels[low],
+      matches: 0,
+      unfinished: 0,
+      higherWins: 0,
+      lowerWins: 0,
+      draws: 0,
+      higherAsBlue: 0,
+      hitsHigh: [],
+      hitsLow: [],
+      aimHigh: [],
+      aimLow: [],
+      killsHigh: [],
+      killsLow: [],
+    });
     p.matches++;
     if (high === "blue") p.higherAsBlue++;
     if (!m.winner) p.unfinished++;
@@ -42,14 +59,28 @@ export function summarize(matches) {
   }
   const ladderRows = Object.entries(pairs).map(([pair, p]) => {
     const finished = p.matches - p.unfinished;
-    const hitsHigh = mean(p.hitsHigh), hitsLow = mean(p.hitsLow), aimHigh = mean(p.aimHigh), aimLow = mean(p.aimLow);
+    const hitsHigh = mean(p.hitsHigh),
+      hitsLow = mean(p.hitsLow),
+      aimHigh = mean(p.aimHigh),
+      aimLow = mean(p.aimLow);
     const winShare = finished ? p.higherWins / finished : null;
     const hitsRatio = aimLow ? aimHigh / aimLow : null;
     return {
-      pair, matches: p.matches, higherAsBlue: p.higherAsBlue, finished, higherWins: p.higherWins, lowerWins: p.lowerWins, draws: p.draws,
-      higherWinShare: fix(winShare), aimedHitsHigher: fix(aimHigh, 3), aimedHitsLower: fix(aimLow, 3), hitsRatio: fix(hitsRatio),
-      hitsPerShotHigher: fix(hitsHigh, 3), hitsPerShotLower: fix(hitsLow, 3),
-      killsHigher: fix(mean(p.killsHigh), 1), killsLower: fix(mean(p.killsLow), 1),
+      pair,
+      matches: p.matches,
+      higherAsBlue: p.higherAsBlue,
+      finished,
+      higherWins: p.higherWins,
+      lowerWins: p.lowerWins,
+      draws: p.draws,
+      higherWinShare: fix(winShare),
+      aimedHitsHigher: fix(aimHigh, 3),
+      aimedHitsLower: fix(aimLow, 3),
+      hitsRatio: fix(hitsRatio),
+      hitsPerShotHigher: fix(hitsHigh, 3),
+      hitsPerShotLower: fix(hitsLow, 3),
+      killsHigher: fix(mean(p.killsHigh), 1),
+      killsLower: fix(mean(p.killsLow), 1),
       winsInBand: winShare === null ? null : winShare >= ladderMarks.winLow && winShare <= ladderMarks.winHigh,
       hitsWithinMark: hitsRatio === null ? null : hitsRatio <= ladderMarks.hitsRatioMax,
     };
@@ -64,27 +95,34 @@ export function summarize(matches) {
     g.rows.push(m);
   }
   const both = (rows, pick) => present(rows.flatMap((m) => [pick(m.sides.blue), pick(m.sides.red)]));
-  const mirrorRows = Object.values(mirrors).map((g) => {
-    const finished = g.rows.filter((m) => m.winner);
-    return {
-      map: g.map, mode: g.mode, level: g.level, matches: g.rows.length, finished: finished.length,
-      blueWins: finished.filter((m) => m.winner === "blue").length, redWins: finished.filter((m) => m.winner === "red").length,
-      minutes: fix(mean(g.rows.map((m) => m.seconds / 60)), 1),
-      deathsPerMinute: fix(mean(g.rows.map((m) => (m.sides.blue.deaths + m.sides.red.deaths) / Math.max(1, m.seconds / 60))), 1),
-      hitsPerShot: fix(mean(both(g.rows, (s) => s.hitsPerShot)), 3),
-      hitsPerAimedShot: fix(mean(both(g.rows, (s) => s.hitsPerAimedShot)), 3),
-      aimedShare: fix(mean(both(g.rows, (s) => (s.shots ? s.aimedShots / s.shots : null)))),
-      killRangeMedian: fix(mean(both(g.rows, (s) => s.killRangeMedian)), 1),
-      flankOrRearKillShare: fix(mean(both(g.rows, (s) => s.flankOrRearKillShare))),
-      squadSpread: fix(mean(both(g.rows, (s) => s.squadSpread)), 1),
-      stalledShare: fix(mean(both(g.rows, (s) => s.stalledShare)), 3),
-      mixedFlagShare: fix(mean(g.rows.map((m) => m.mixedFlagShare)), 3),
-      botsMsPerTick: fix(mean(g.rows.map((m) => m.botsMsPerTick))),
-      workPeak: fix(mean(present(g.rows.map((m) => m.botWork?.peak))), 0),
-      stallsPer10Min: fix(mean(present(g.rows.map(stallRate))), 1),
-      busyPer10Min: fix(mean(present(g.rows.map(busyRate))), 1),
-    };
-  }).sort((a, b) => a.map.localeCompare(b.map) || a.mode.localeCompare(b.mode) || levels.indexOf(a.level) - levels.indexOf(b.level));
+  const mirrorRows = Object.values(mirrors)
+    .map((g) => {
+      const finished = g.rows.filter((m) => m.winner);
+      return {
+        map: g.map,
+        mode: g.mode,
+        level: g.level,
+        matches: g.rows.length,
+        finished: finished.length,
+        blueWins: finished.filter((m) => m.winner === "blue").length,
+        redWins: finished.filter((m) => m.winner === "red").length,
+        minutes: fix(mean(g.rows.map((m) => m.seconds / 60)), 1),
+        deathsPerMinute: fix(mean(g.rows.map((m) => (m.sides.blue.deaths + m.sides.red.deaths) / Math.max(1, m.seconds / 60))), 1),
+        hitsPerShot: fix(mean(both(g.rows, (s) => s.hitsPerShot)), 3),
+        hitsPerAimedShot: fix(mean(both(g.rows, (s) => s.hitsPerAimedShot)), 3),
+        aimedShare: fix(mean(both(g.rows, (s) => (s.shots ? s.aimedShots / s.shots : null)))),
+        killRangeMedian: fix(mean(both(g.rows, (s) => s.killRangeMedian)), 1),
+        flankOrRearKillShare: fix(mean(both(g.rows, (s) => s.flankOrRearKillShare))),
+        squadSpread: fix(mean(both(g.rows, (s) => s.squadSpread)), 1),
+        stalledShare: fix(mean(both(g.rows, (s) => s.stalledShare)), 3),
+        mixedFlagShare: fix(mean(g.rows.map((m) => m.mixedFlagShare)), 3),
+        botsMsPerTick: fix(mean(g.rows.map((m) => m.botsMsPerTick))),
+        workPeak: fix(mean(present(g.rows.map((m) => m.botWork?.peak))), 0),
+        stallsPer10Min: fix(mean(present(g.rows.map(stallRate))), 1),
+        busyPer10Min: fix(mean(present(g.rows.map(busyRate))), 1),
+      };
+    })
+    .sort((a, b) => a.map.localeCompare(b.map) || a.mode.localeCompare(b.mode) || levels.indexOf(a.level) - levels.indexOf(b.level));
 
   // Each scripted player against each level (both sides' bots at that level).
   const standIns = {};
@@ -92,7 +130,19 @@ export function summarize(matches) {
     if (!m.standIn) continue;
     const t = m.tracked[0];
     const key = `${m.standIn.kind} ${m.levels.blue}`;
-    const g = (standIns[key] ??= { kind: m.standIn.kind, level: m.levels.blue, runs: 0, lives: 0, lifeSeconds: 0, kills: 0, deaths: 0, diedSuppressed: 0, objectiveSeconds: 0, seconds: 0, causes: {} });
+    const g = (standIns[key] ??= {
+      kind: m.standIn.kind,
+      level: m.levels.blue,
+      runs: 0,
+      lives: 0,
+      lifeSeconds: 0,
+      kills: 0,
+      deaths: 0,
+      diedSuppressed: 0,
+      objectiveSeconds: 0,
+      seconds: 0,
+      causes: {},
+    });
     g.runs++;
     g.lives += t.lives;
     g.lifeSeconds += t.meanLifeSeconds * t.lives;
@@ -103,16 +153,21 @@ export function summarize(matches) {
     g.seconds += m.seconds;
     for (const [cause, n] of Object.entries(t.deathCauses)) g.causes[cause] = (g.causes[cause] ?? 0) + n;
   }
-  const standInRows = Object.values(standIns).map((g) => ({
-    kind: g.kind, level: g.level, runs: g.runs,
-    meanLifeSeconds: fix(g.lifeSeconds / Math.max(1, g.lives), 1),
-    killsPerLife: fix(g.kills / Math.max(1, g.lives)),
-    killsPerDeath: g.deaths ? fix(g.kills / g.deaths) : null,
-    kills: g.kills, deaths: g.deaths,
-    diedSuppressedShare: g.deaths ? fix(g.diedSuppressed / g.deaths) : null,
-    objectiveShare: fix(g.objectiveSeconds / Math.max(1, g.seconds)),
-    deathCauses: g.causes,
-  })).sort((a, b) => a.kind.localeCompare(b.kind) || levels.indexOf(a.level) - levels.indexOf(b.level));
+  const standInRows = Object.values(standIns)
+    .map((g) => ({
+      kind: g.kind,
+      level: g.level,
+      runs: g.runs,
+      meanLifeSeconds: fix(g.lifeSeconds / Math.max(1, g.lives), 1),
+      killsPerLife: fix(g.kills / Math.max(1, g.lives)),
+      killsPerDeath: g.deaths ? fix(g.kills / g.deaths) : null,
+      kills: g.kills,
+      deaths: g.deaths,
+      diedSuppressedShare: g.deaths ? fix(g.diedSuppressed / g.deaths) : null,
+      objectiveShare: fix(g.objectiveSeconds / Math.max(1, g.seconds)),
+      deathCauses: g.causes,
+    }))
+    .sort((a, b) => a.kind.localeCompare(b.kind) || levels.indexOf(a.level) - levels.indexOf(b.level));
 
   return { matches: matches.length, ladder: ladderRows, mirrors: mirrorRows, standIns: standInRows };
 }
@@ -123,29 +178,138 @@ const stallRate = (m) => per10Min(m.botWork?.stalls, m.botWork?.ticks);
 const busyRate = (m) => per10Min(m.botWork?.busy, m.botWork?.ticks);
 
 const cell = (v) => (v === null || v === undefined ? "n/a" : typeof v === "boolean" ? (v ? "yes" : "no") : String(v));
-const table = (head, rows) => [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n");
+const table = (head, rows) =>
+  [`| ${head.join(" | ")} |`, `| ${head.map(() => "---").join(" | ")} |`, ...rows.map((r) => `| ${r.map(cell).join(" | ")} |`)].join("\n");
 
 export function markdown(summary) {
-  const causes = (c) => Object.entries(c).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
-  return [
-    `# Bot scorecard`,
-    `${summary.matches} matches.`,
-    `## Ladder: higher level against lower`,
-    `Marks: the higher level wins ${ladderMarks.winLow * 100} to ${ladderMarks.winHigh * 100}% of finished matches, with aimed hits per aimed shot at most ${ladderMarks.hitsRatioMax} times the lower level's.`,
-    table(["Pair", "Matches", "Higher as blue", "Finished", "Higher wins", "Lower wins", "Draws", "Higher win share", "Aimed hits/aimed shot higher", "Lower", "Ratio", "All hits/shot higher", "Lower", "Wins in band", "Aim within mark"],
-      summary.ladder.map((r) => [r.pair, r.matches, r.higherAsBlue, r.finished, r.higherWins, r.lowerWins, r.draws, r.higherWinShare, r.aimedHitsHigher, r.aimedHitsLower, r.hitsRatio, r.hitsPerShotHigher, r.hitsPerShotLower, r.winsInBand, r.hitsWithinMark])),
-    `## Each level against itself`,
-    table(["Map", "Mode", "Level", "Matches", "Blue wins", "Red wins", "Minutes", "Deaths/min", "Aimed hits/aimed shot", "Aimed share of shots", "All hits/shot", "Kill range (m)", "Flank or rear kills", "Squad spread (m)", "Stalled", "Mixed on flag", "Bots ms/tick", "Bot work peak", "Stall ticks/10 min", "Busy ticks/10 min"],
-      summary.mirrors.map((r) => [r.map, r.mode, r.level, r.matches, r.blueWins, r.redWins, r.minutes, r.deathsPerMinute, r.hitsPerAimedShot, r.aimedShare, r.hitsPerShot, r.killRangeMedian, r.flankOrRearKillShare, r.squadSpread, r.stalledShare, r.mixedFlagShare, r.botsMsPerTick, r.workPeak, r.stallsPer10Min, r.busyPer10Min])),
-    `## Stand-in players`,
-    `Scripted yardsticks, not people: compare rows, don't read them as a real player's score.`,
-    table(["Stand-in", "Bots", "Runs", "Mean life (s)", "Kills per life", "Kills per death", "Died pinned", "Time on objective", "Deaths by cause"],
-      summary.standIns.map((r) => [r.kind, r.level, r.runs, r.meanLifeSeconds, r.killsPerLife, r.killsPerDeath, r.diedSuppressedShare, r.objectiveShare, causes(r.deathCauses)])),
-  ].join("\n\n") + "\n";
+  const causes = (c) =>
+    Object.entries(c)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, n]) => `${k} ${n}`)
+      .join(", ") || "none";
+  return (
+    [
+      `# Bot scorecard`,
+      `${summary.matches} matches.`,
+      `## Ladder: higher level against lower`,
+      `Marks: the higher level wins ${ladderMarks.winLow * 100} to ${ladderMarks.winHigh * 100}% of finished matches, with aimed hits per aimed shot at most ${ladderMarks.hitsRatioMax} times the lower level's.`,
+      table(
+        [
+          "Pair",
+          "Matches",
+          "Higher as blue",
+          "Finished",
+          "Higher wins",
+          "Lower wins",
+          "Draws",
+          "Higher win share",
+          "Aimed hits/aimed shot higher",
+          "Lower",
+          "Ratio",
+          "All hits/shot higher",
+          "Lower",
+          "Wins in band",
+          "Aim within mark",
+        ],
+        summary.ladder.map((r) => [
+          r.pair,
+          r.matches,
+          r.higherAsBlue,
+          r.finished,
+          r.higherWins,
+          r.lowerWins,
+          r.draws,
+          r.higherWinShare,
+          r.aimedHitsHigher,
+          r.aimedHitsLower,
+          r.hitsRatio,
+          r.hitsPerShotHigher,
+          r.hitsPerShotLower,
+          r.winsInBand,
+          r.hitsWithinMark,
+        ]),
+      ),
+      `## Each level against itself`,
+      table(
+        [
+          "Map",
+          "Mode",
+          "Level",
+          "Matches",
+          "Blue wins",
+          "Red wins",
+          "Minutes",
+          "Deaths/min",
+          "Aimed hits/aimed shot",
+          "Aimed share of shots",
+          "All hits/shot",
+          "Kill range (m)",
+          "Flank or rear kills",
+          "Squad spread (m)",
+          "Stalled",
+          "Mixed on flag",
+          "Bots ms/tick",
+          "Bot work peak",
+          "Stall ticks/10 min",
+          "Busy ticks/10 min",
+        ],
+        summary.mirrors.map((r) => [
+          r.map,
+          r.mode,
+          r.level,
+          r.matches,
+          r.blueWins,
+          r.redWins,
+          r.minutes,
+          r.deathsPerMinute,
+          r.hitsPerAimedShot,
+          r.aimedShare,
+          r.hitsPerShot,
+          r.killRangeMedian,
+          r.flankOrRearKillShare,
+          r.squadSpread,
+          r.stalledShare,
+          r.mixedFlagShare,
+          r.botsMsPerTick,
+          r.workPeak,
+          r.stallsPer10Min,
+          r.busyPer10Min,
+        ]),
+      ),
+      `## Stand-in players`,
+      `Scripted yardsticks, not people: compare rows, don't read them as a real player's score.`,
+      table(
+        [
+          "Stand-in",
+          "Bots",
+          "Runs",
+          "Mean life (s)",
+          "Kills per life",
+          "Kills per death",
+          "Died pinned",
+          "Time on objective",
+          "Deaths by cause",
+        ],
+        summary.standIns.map((r) => [
+          r.kind,
+          r.level,
+          r.runs,
+          r.meanLifeSeconds,
+          r.killsPerLife,
+          r.killsPerDeath,
+          r.diedSuppressedShare,
+          r.objectiveShare,
+          causes(r.deathCauses),
+        ]),
+      ),
+    ].join("\n\n") + "\n"
+  );
 }
 
 export function readMatches(dir) {
-  return readdirSync(dir).filter((f) => /^(ladder|standin)\..*\.json$/.test(f)).sort()
+  return readdirSync(dir)
+    .filter((f) => /^(ladder|standin)\..*\.json$/.test(f))
+    .sort()
     .map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")));
 }
 

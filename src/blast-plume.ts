@@ -9,22 +9,15 @@ export function blastPlume(age: number, index: number, power = 1, seed = 0, drif
     return v - Math.floor(v);
   };
   const angle = index * 2.39996 + sample(7) * 0.9;
-  const spread = core
-    ? index * 0.16 * power
-    : (0.25 + Math.sqrt(t) * (1.1 + sample(3) * 1.2)) * power;
-  const rise = core
-    ? Math.min(4.8 * power, t * 4.7 * power) * (1 - index * 0.39)
-    : 0.15 + t * (0.25 + sample(2) * 0.35);
-  const size =
-    (0.45 + Math.sqrt(t) * (core ? 2.8 : 1.6 + sample(4) * 1.1)) * power;
+  const spread = core ? index * 0.16 * power : (0.25 + Math.sqrt(t) * (1.1 + sample(3) * 1.2)) * power;
+  const rise = core ? Math.min(4.8 * power, t * 4.7 * power) * (1 - index * 0.39) : 0.15 + t * (0.25 + sample(2) * 0.35);
+  const size = (0.45 + Math.sqrt(t) * (core ? 2.8 : 1.6 + sample(4) * 1.1)) * power;
   return {
     x: Math.sin(angle) * spread + (index === 0 ? 0 : t * drift.x),
     y: rise,
     z: Math.cos(angle) * spread + (index === 0 ? 0 : t * drift.z),
     size,
     height: size * (core ? 1.2 : 0.55 + sample(5) * 0.35),
-    roll: core
-      ? (sample(6) - 0.5) * 12
-      : sample(6) * 360 + t * (sample(8) - 0.5) * 6,
+    roll: core ? (sample(6) - 0.5) * 12 : sample(6) * 360 + t * (sample(8) - 0.5) * 6,
   };
 }

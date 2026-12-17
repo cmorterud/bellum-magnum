@@ -6,7 +6,8 @@ import { entryReport } from "./career-ui";
 
 test("Mons ends with cease fire at dusk when the canal holds, or the withdrawal when it falls", () => {
   // Blue is British at Nimy, red German.
-  const held = battleEnding(villageMap, "blue")!, lost = battleEnding(villageMap, "red")!;
+  const held = battleEnding(villageMap, "blue")!,
+    lost = battleEnding(villageMap, "red")!;
   expect(held.honour).toBe("Mons, 23 August 1914");
   expect(held.call).toBe("ceaseFire");
   expect(held.text).toMatch(/Cease Fire/);
@@ -23,7 +24,9 @@ test("Mons ends with cease fire at dusk when the canal holds, or the withdrawal 
 });
 
 test("the service record names the battle honour", () => {
-  const entry = { record: { merit: 120, ribbons: [], unlocks: [] }, merit: 40, newRibbons: [], newUnlocks: [] } as unknown as Parameters<typeof entryReport>[0];
+  const entry = { record: { merit: 120, ribbons: [], unlocks: [] }, merit: 40, newRibbons: [], newUnlocks: [] } as unknown as Parameters<
+    typeof entryReport
+  >[0];
   expect(entryReport(entry, "british", true, "Mons, 23 August 1914")).toContain("Mons, 23 August 1914");
   expect(entryReport(entry, "british", true)).not.toContain("service-honour");
 });

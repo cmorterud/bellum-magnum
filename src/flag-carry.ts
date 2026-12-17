@@ -45,12 +45,18 @@ export const bodyGrip: StaffGrip = {
 // In first person, in the camera's frame: the staff crosses the lower right
 // of the view, left hand low near the middle and right hand above it, and
 // leans well forward so its top and the cloth fly in the upper right.
-const viewLeft: V = [0.12, -0.37, -0.5], viewAlong = unit(0.45, 0.62, -0.64), viewSpan = 0.3, viewLow = 0.25;
+const viewLeft: V = [0.12, -0.37, -0.5],
+  viewAlong = unit(0.45, 0.62, -0.64),
+  viewSpan = 0.3,
+  viewLow = 0.25;
 export const viewGrip: StaffGrip = {
   foot: [viewLeft[0] - viewAlong[0] * viewLow, viewLeft[1] - viewAlong[1] * viewLow, viewLeft[2] - viewAlong[2] * viewLow],
   along: viewAlong,
   hands: [viewLow, viewLow + viewSpan],
-  shoulders: [[-0.12, -0.5, -0.2], [0.42, -0.48, -0.2]],
+  shoulders: [
+    [-0.12, -0.5, -0.2],
+    [0.42, -0.48, -0.2],
+  ],
 };
 
 // The staff is slimmed when carried, so the scaled-up flag keeps a staff a
@@ -58,8 +64,11 @@ export const viewGrip: StaffGrip = {
 export const carriedStaffThickness = 0.6;
 
 // A point that far up the staff.
-export const gripPoint = (grip: StaffGrip, up: number): V =>
-  [grip.foot[0] + grip.along[0] * up, grip.foot[1] + grip.along[1] * up, grip.foot[2] + grip.along[2] * up];
+export const gripPoint = (grip: StaffGrip, up: number): V => [
+  grip.foot[0] + grip.along[0] * up,
+  grip.foot[1] + grip.along[1] * up,
+  grip.foot[2] + grip.along[2] * up,
+];
 
 // The cloth's set about the staff, in degrees of yaw: it streams back and out
 // to the right, so it shows its face from the side and from behind.

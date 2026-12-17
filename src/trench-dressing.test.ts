@@ -3,13 +3,22 @@ import { brazierSites } from "./atmosphere";
 import { backdropBoxMesh } from "./backdrop";
 import { groundHeight, hillHeight } from "./map";
 import {
-  dugoutBoxes, dugouts, paradosBags, revetmentPixels, scalingLadders, revetmentStyle, signboards, trenchProps, trenchStretches,
+  dugoutBoxes,
+  dugouts,
+  paradosBags,
+  revetmentPixels,
+  scalingLadders,
+  revetmentStyle,
+  signboards,
+  trenchProps,
+  trenchStretches,
 } from "./trench-dressing";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 
-const bank = trenchMap.terrain!.bankHeight, stretches = trenchStretches(trenchMap);
+const bank = trenchMap.terrain!.bankHeight,
+  stretches = trenchStretches(trenchMap);
 const stretchAt = (x: number, z: number) =>
   stretches.filter((s) => z >= s.z0 - 0.5 && z <= s.z1 + 0.5).sort((a, b) => Math.abs(a.floorX - x) - Math.abs(b.floorX - x))[0];
 
@@ -18,7 +27,8 @@ it("lines the parados with sandbags on level bank top, never on the enemy side",
   expect(bags.length).toBeGreaterThan(400);
   for (const b of bags) {
     expect(Math.abs(groundHeight(b.x, b.z, trenchMap) - bank)).toBeLessThan(0.06);
-    const s = stretchAt(b.x, b.z), behind = (b.x - s.floorX) * s.rear;
+    const s = stretchAt(b.x, b.z),
+      behind = (b.x - s.floorX) * s.rear;
     expect(behind).toBeGreaterThan(s.half + 1);
     expect(behind).toBeLessThan(s.half + 1.6);
   }
@@ -51,10 +61,12 @@ it("points every signboard's arrow toward its team's nearest flag as its reader 
   const signs = signboards(trenchMap);
   expect(signs.length).toBeGreaterThan(8);
   for (const sign of signs) {
-    const [, direction] = sign.text.split("\n"), [arrow, id] = direction.split(" ");
+    const [, direction] = sign.text.split("\n"),
+      [arrow, id] = direction.split(" ");
     const flag = trenchMap.sectors.find((f) => f.id === id)!;
     // The reader faces the board's wall, along (-facing, 0, 0); right = forward × up.
-    const forward = [-sign.facing, 0, 0], right = [-forward[2], 0, forward[0]];
+    const forward = [-sign.facing, 0, 0],
+      right = [-forward[2], 0, forward[0]];
     const towardFlag = Math.sign((flag.z - sign.z) * right[2] + (flag.x - sign.x) * right[0] * 0);
     expect(arrow).toBe(towardFlag > 0 ? "→" : "←");
     expect(groundHeight(sign.x, sign.z, trenchMap)).toBeLessThan(0.2);
@@ -67,7 +79,8 @@ it("gives each side its own revetment finishes and textures", () => {
     expect(["timber", "wicker"]).toContain(revetmentStyle(i, 30));
   }
   // Nine ribs across the panel: count upward crossings of the mean on a smoothed row.
-  const iron = revetmentPixels("corrugated"), raw = Array.from({ length: 128 }, (_, x) => iron[(10 * 128 + x) * 4]);
+  const iron = revetmentPixels("corrugated"),
+    raw = Array.from({ length: 128 }, (_, x) => iron[(10 * 128 + x) * 4]);
   const row = raw.map((_, x) => [-2, -1, 0, 1, 2].reduce((n, d) => n + raw[(x + d + 128) % 128], 0) / 5);
   const mean = row.reduce((n, v) => n + v, 0) / row.length;
   const ribs = row.filter((v, x) => x > 0 && row[x - 1] < mean && v >= mean).length;
@@ -83,7 +96,8 @@ it("keeps all trench dressing within a modest triangle budget", () => {
 });
 
 it("dresses Verdun's narrow trenches: parados bags, props, dugouts and French signboards", () => {
-  const vBank = verdunMap.terrain!.bankHeight, vStretches = trenchStretches(verdunMap);
+  const vBank = verdunMap.terrain!.bankHeight,
+    vStretches = trenchStretches(verdunMap);
   // Every Verdun trench is a 2 m cut centred on its line.
   expect(vStretches).toHaveLength(12);
   for (const s of vStretches) {
@@ -120,18 +134,27 @@ it("dresses Verdun's narrow trenches: parados bags, props, dugouts and French si
 
 it("scaling ladders lean from the floor of front-line trenches to the parapet, clear of the firing steps", () => {
   for (const map of [trenchMap, springOffensiveMap, verdunMap]) {
-    const boxes = scalingLadders(map), rails = boxes.filter((b) => b.h > 1);
+    const boxes = scalingLadders(map),
+      rails = boxes.filter((b) => b.h > 1);
     expect(rails.length).toBeGreaterThanOrEqual(8);
     const top = map.terrain!.bankHeight;
     for (const r of rails) {
       expect(groundHeight(r.x, r.z, map) - hillHeight(r.x, r.z, map)).toBeLessThan(1.15);
       // The rail's top is above the parapet, leaning onto it.
-      const tipY = r.y - hillHeight(r.x, r.z, map) + Math.cos(r.lean!) * r.h, tipX = r.x - Math.sin(r.lean!) * r.h;
+      const tipY = r.y - hillHeight(r.x, r.z, map) + Math.cos(r.lean!) * r.h,
+        tipX = r.x - Math.sin(r.lean!) * r.h;
       expect(tipY).toBeGreaterThan(top);
       expect(tipY).toBeLessThan(top + 0.7);
       expect(groundHeight(tipX, r.z, map) - hillHeight(tipX, r.z, map)).toBeGreaterThan(top - 0.4);
       for (const f of map.terrain!.firingPositions ?? []) expect(Math.hypot(f.x - r.x, f.z - r.z)).toBeGreaterThan(0.6);
     }
   }
-  if (process.env.LADDERS) console.log(scalingLadders(trenchMap).filter((b) => b.h > 1).slice(0, 6).map((b) => `${b.x.toFixed(1)},${b.z.toFixed(1)}`).join(" "));
+  if (process.env.LADDERS)
+    console.log(
+      scalingLadders(trenchMap)
+        .filter((b) => b.h > 1)
+        .slice(0, 6)
+        .map((b) => `${b.x.toFixed(1)},${b.z.toFixed(1)}`)
+        .join(" "),
+    );
 });

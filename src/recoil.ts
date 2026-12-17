@@ -1,4 +1,4 @@
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { lmgRules, type Brace } from "./lmg-rules";
 
 export const recoilRules = {
@@ -35,18 +35,9 @@ export function kickRecoil(p: Soldier, tick: number, rest?: Brace) {
     (p.prone ? 0.6 : p.crouched ? 0.85 : 1) *
     (p.weapon === "serviceRifle" ? 1.8 : 1) *
     (heavyRecoil(p) ? 2.4 : 1);
-  p.recoilPitch = Math.min(
-    recoilRules.maxPitch,
-    p.recoilPitch + recoilRules.pitchKick * brace,
-  );
+  p.recoilPitch = Math.min(recoilRules.maxPitch, p.recoilPitch + recoilRules.pitchKick * brace);
   const sideways = Math.sin(++p.recoilShots * 2.4 + p.id * 0.7);
-  p.recoilYaw = Math.max(
-    -recoilRules.maxYaw,
-    Math.min(
-      recoilRules.maxYaw,
-      p.recoilYaw + sideways * recoilRules.yawKick * brace,
-    ),
-  );
+  p.recoilYaw = Math.max(-recoilRules.maxYaw, Math.min(recoilRules.maxYaw, p.recoilYaw + sideways * recoilRules.yawKick * brace));
   p.lastShotAt = tick;
 }
 
@@ -61,7 +52,14 @@ export function recoilPulse(p: Soldier, tick: number) {
 // move the first-person weapon, `roll` (degrees) turns the view about its own
 // axis and `jolt` (metres) pushes the camera back, so neither moves the sight
 // off the line the shot takes. `shoulder` scales the third-person body kick.
-export interface RecoilFeel { push: number; rise: number; roll: number; jolt: number; shoulder: number; buzz: number }
+export interface RecoilFeel {
+  push: number;
+  rise: number;
+  roll: number;
+  jolt: number;
+  shoulder: number;
+  buzz: number;
+}
 export const recoilFeel: Record<string, RecoilFeel> = {
   serviceRifle: { push: 0.085, rise: 7.5, roll: 2.2, jolt: 0.022, shoulder: 1.7, buzz: 0 },
   rifle: { push: 0.06, rise: 4.5, roll: 1.2, jolt: 0.014, shoulder: 1.2, buzz: 0 },
@@ -78,4 +76,4 @@ export const heavyRecoil = (p: Pick<Soldier, "weapon" | "weaponId">) => p.weapon
 export const feelFor = (p: Pick<Soldier, "weapon" | "weaponId">): RecoilFeel | undefined =>
   heavyRecoil(p) ? recoilFeel.antiTankRifle : recoilFeel[p.weapon];
 // A signed shake that changes every round, for buzzing automatic weapons.
-export const recoilBuzz = (shots: number, salt = 0) => Math.sin(shots * 12.9898 + salt * 78.233) >= 0 ? 1 : -1;
+export const recoilBuzz = (shots: number, salt = 0) => (Math.sin(shots * 12.9898 + salt * 78.233) >= 0 ? 1 : -1);

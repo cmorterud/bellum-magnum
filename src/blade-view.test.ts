@@ -2,8 +2,15 @@ import { expect, it } from "vitest";
 import { bladeRules, bladeView, heldTick } from "./blade-view";
 import type { MeleeAttack } from "./melee";
 
-const thrust = (extra: Partial<MeleeAttack> = {}): MeleeAttack =>
-  ({ kind: "bayonet", startTick: 0, strikeTick: 7, endTick: 24, yaw: 0, struck: true, ...extra });
+const thrust = (extra: Partial<MeleeAttack> = {}): MeleeAttack => ({
+  kind: "bayonet",
+  startTick: 0,
+  strikeTick: 7,
+  endTick: 24,
+  yaw: 0,
+  struck: true,
+  ...extra,
+});
 
 it("holds a landed blow on contact for a beat, and plays a missed one straight on", () => {
   const landed = thrust({ landed: true });

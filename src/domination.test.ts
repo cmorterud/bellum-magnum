@@ -1,12 +1,10 @@
 import { expect, it } from "vitest";
-import {
-  Game,
-  TestCollision,
-  idle,
-  botCommand,
-  firingPosition,
-  type Event,
-} from "./simulation";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { industrialMap, groundHeight, dist } from "./map";
@@ -15,14 +13,7 @@ import { advanceAssaults } from "./assault";
 import { grenadeExplosionProfile } from "./destruction";
 
 function scene() {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    false,
-    5000,
-    12345,
-    undefined,
-    { map: trenchMap, assaults: false },
-  );
+  const g = new Game(new WorldCollision(trenchMap), false, 5000, 12345, undefined, { map: trenchMap, assaults: false });
   g.artillery.enabled = false;
   return g;
 }
@@ -63,9 +54,7 @@ it("places four neutral flags in the front trenches and captures one in fifteen 
   g.step(idle());
   expect(s.owner).toBe("blue");
   expect(p.captures).toBe(1);
-  expect(g.events.some((e) => e.type === "capture" && e.sector === s.id)).toBe(
-    true,
-  );
+  expect(g.events.some((e) => e.type === "capture" && e.sector === s.id)).toBe(true);
   expect(g.scores).toEqual({ blue: 1, red: 0 });
 });
 it("holds ownership without occupants and scores once per held uncontested flag every three seconds", () => {
@@ -112,12 +101,7 @@ it("freezes capture and flag income while contested, then neutralizes and recapt
   const neutral = advance(g, 450);
   expect(s.owner).toBeNull();
   expect(s.control).toBe(0);
-  expect(
-    neutral.some(
-      (e) =>
-        e.type === "neutralized" && e.previous === "blue" && e.team === "red",
-    ),
-  ).toBe(true);
+  expect(neutral.some((e) => e.type === "neutralized" && e.previous === "blue" && e.team === "red")).toBe(true);
   advance(g, 450);
   expect(s.owner).toBe("red");
   expect(red.captures).toBe(1);
@@ -156,7 +140,7 @@ it("requires an alive grounded soldier in the actual trench zone, respecting sol
 });
 it("does not award team points for kills and ends at the score limit or timeout", () => {
   const map = { ...industrialMap, scoring: "domination" as const, boxes: [] };
-  const g = new Game(new TestCollision(map), false, 1000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });
   const p = g.players[0];
@@ -193,19 +177,10 @@ it("does not award team points for kills and ends at the score limit or timeout"
   expect(tie.winner).toBe("draw");
   const fresh = scene();
   expect(fresh.scores).toEqual({ blue: 0, red: 0 });
-  expect(fresh.sectors.every((s) => s.owner === null && s.control === 0)).toBe(
-    true,
-  );
+  expect(fresh.sectors.every((s) => s.owner === null && s.control === 0)).toBe(true);
 });
 it("routes assault squads to an enemy flag that still needs capture", () => {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    true,
-    5000,
-    12345,
-    undefined,
-    { map: trenchMap, teamSize: 25 },
-  );
+  const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
   g.artillery.enabled = false;
   g.sectors.find((s) => s.id === "C")!.owner = "blue";
   for (const p of g.players) {
@@ -226,31 +201,14 @@ it("routes assault squads to an enemy flag that still needs capture", () => {
     x: g.sectors[3].x,
     z: g.sectors[3].z,
   });
-  expect(
-    m.members.every(
-      (id) =>
-        !g.humanPlayerIds.includes(id) && g.players[id].weapon !== "machineGun",
-    ),
-  ).toBe(true);
+  expect(m.members.every((id) => !g.humanPlayerIds.includes(id) && g.players[id].weapon !== "machineGun")).toBe(true);
 });
 it("keeps home defenders near threatened flags and sends landed attackers to capture and then defend", () => {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    true,
-    5000,
-    12345,
-    undefined,
-    { map: trenchMap },
-  );
+  const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap });
   const flag = g.sectors[0],
     posts = g.map.terrain!.firingPositions!.filter((s) => s.team === "blue");
   const guard = g.players.find(
-    (p) =>
-      p.team === "blue" &&
-      p.id !== 0 &&
-      p.weapon === "serviceRifle" &&
-      p.teamIndex % 2 === 0 &&
-      dist(posts[p.teamIndex], flag) < 8,
+    (p) => p.team === "blue" && p.id !== 0 && p.weapon === "serviceRifle" && p.teamIndex % 2 === 0 && dist(posts[p.teamIndex], flag) < 8,
   )!;
   expect(guard).toBeDefined();
   flag.owner = "red";
@@ -267,7 +225,7 @@ it("keeps home defenders near threatened flags and sends landed attackers to cap
 });
 it("a landed bot physically captures an enemy flag, then holds it from a firing step", () => {
   const g = new Game(
-    new TestCollision(trenchMap),
+    new WorldCollision(trenchMap),
     true,
     3000,
     12345,
@@ -292,9 +250,7 @@ it("a landed bot physically captures an enemy flag, then holds it from a firing 
     events.push(...g.events);
   }
   expect(s.owner).toBe("blue");
-  expect(events.some((e) => e.type === "capture" && e.sector === "D")).toBe(
-    true,
-  );
+  expect(events.some((e) => e.type === "capture" && e.sector === "D")).toBe(true);
   expect(p.y).toBeCloseTo(0.85);
   expect(flagContains(g, p, s)).toBe(true);
   expect(g.scores.blue).toBeGreaterThan(0);

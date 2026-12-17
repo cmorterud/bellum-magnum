@@ -41,24 +41,51 @@ const smooth = (a: number, b: number, t: number) => {
 // and the strength of the streak thrown that way (tables, so painting a
 // patch costs one atan2 per vertex and crater).
 const tableSize = 64;
-type Marker = { cos: number; sin: number; rx: number; rz: number; ox: number; oz: number; rim: Float32Array; streak: Float32Array; reach2: number };
+type Marker = {
+  cos: number;
+  sin: number;
+  rx: number;
+  rz: number;
+  ox: number;
+  oz: number;
+  rim: Float32Array;
+  streak: Float32Array;
+  reach2: number;
+};
 const markers = new WeakMap<Crater, Marker>();
 function marker(c: Crater): Marker {
   let m = markers.get(c);
   if (m) return m;
-  const r = Math.max(craterMarkRules.minRadius, c.radius), shape = c.shape;
-  const rim = new Float32Array(tableSize), streak = new Float32Array(tableSize);
+  const r = Math.max(craterMarkRules.minRadius, c.radius),
+    shape = c.shape;
+  const rim = new Float32Array(tableSize),
+    streak = new Float32Array(tableSize);
   const seed = (c.id * 2.399) % (Math.PI * 2);
   for (let i = 0; i < tableSize; i++) {
     const angle = (i / tableSize) * Math.PI * 2 - Math.PI;
     rim[i] = shape ? 1 + shape.roughness * (Math.sin(angle * 3 + shape.phase) + 0.6 * Math.sin(angle * 5 - shape.phase * 0.7)) : 1;
     // Rays of thrown earth reach further than the gaps between them.
-    streak[i] = Math.max(0, Math.min(1,
-      0.5 + 0.32 * Math.sin(angle * 7 + seed) + 0.22 * Math.sin(angle * 11 - seed * 1.7) + 0.12 * Math.sin(angle * 3 + seed * 0.6)));
+    streak[i] = Math.max(
+      0,
+      Math.min(
+        1,
+        0.5 + 0.32 * Math.sin(angle * 7 + seed) + 0.22 * Math.sin(angle * 11 - seed * 1.7) + 0.12 * Math.sin(angle * 3 + seed * 0.6),
+      ),
+    );
   }
   const reach = craterMarkReach(c);
   m = shape
-    ? { cos: Math.cos(shape.rotation), sin: Math.sin(shape.rotation), rx: shape.radiusX, rz: shape.radiusZ, ox: shape.offsetX, oz: shape.offsetZ, rim, streak, reach2: reach * reach }
+    ? {
+        cos: Math.cos(shape.rotation),
+        sin: Math.sin(shape.rotation),
+        rx: shape.radiusX,
+        rz: shape.radiusZ,
+        ox: shape.offsetX,
+        oz: shape.offsetZ,
+        rim,
+        streak,
+        reach2: reach * reach,
+      }
     : { cos: 1, sin: 0, rx: r, rz: r, ox: 0, oz: 0, rim, streak, reach2: reach * reach };
   markers.set(c, m);
   return m;
@@ -70,7 +97,8 @@ export function craterMarkReach(c: Crater) {
 }
 // The 8 m patches a crater's spray can touch (a superset of its cut patches).
 export function craterMarkPatches(c: Crater) {
-  const reach = craterMarkReach(c), keys: string[] = [];
+  const reach = craterMarkReach(c),
+    keys: string[] = [];
   for (let x = Math.floor((c.x - reach) / terrainPatchSize); x <= Math.floor((c.x + reach) / terrainPatchSize); x++)
     for (let z = Math.floor((c.z - reach) / terrainPatchSize); z <= Math.floor((c.z + reach) / terrainPatchSize); z++)
       keys.push(`${x},${z}`);
@@ -81,10 +109,13 @@ export function craterMarkPatches(c: Crater) {
 const none = { spray: 0, scorch: 0 };
 export function craterMark(c: Crater, x: number, z: number) {
   const m = marker(c);
-  const dx = x - c.x, dz = z - c.z;
+  const dx = x - c.x,
+    dz = z - c.z;
   if (dx * dx + dz * dz > m.reach2) return none;
-  const px = dx - m.ox, pz = dz - m.oz;
-  const u = (px * m.cos + pz * m.sin) / m.rx, v = (-px * m.sin + pz * m.cos) / m.rz;
+  const px = dx - m.ox,
+    pz = dz - m.oz;
+  const u = (px * m.cos + pz * m.sin) / m.rx,
+    v = (-px * m.sin + pz * m.cos) / m.rz;
   const i = Math.min(tableSize - 1, Math.floor(((Math.atan2(v, u) + Math.PI) / (Math.PI * 2)) * tableSize));
   const q = Math.hypot(u, v) / m.rim[i];
   const outer = 1 + craterMarkRules.sprayReach;
@@ -111,8 +142,13 @@ export class CraterMarkIndex {
     }
     return keys;
   }
-  near(patchKey: string) { return this.byPatch.get(patchKey); }
-  clear() { this.byPatch.clear(); this.seen.clear(); }
+  near(patchKey: string) {
+    return this.byPatch.get(patchKey);
+  }
+  clear() {
+    this.byPatch.clear();
+    this.seen.clear();
+  }
 }
 
 // Returns colours with the craters' marks painted in, or the input untouched
@@ -126,18 +162,21 @@ export function paintCraterMarks(
 ): ArrayLike<number> {
   if (!craters?.length) return colors;
   const out = Float32Array.from(colors);
-  const dark = craterMarkRules.sprayDark[soil], cover = craterMarkRules.sprayCover[soil];
+  const dark = craterMarkRules.sprayDark[soil],
+    cover = craterMarkRules.sprayCover[soil];
   const n = positions.length / 3;
   const near = craters.map((c) => ({ c, reach: craterMarkReach(c) }));
   // Quads repeat their corners; mark each ground point once.
   const memo = new Map<number, number>();
   for (let i = 0; i < n; i++) {
-    const x = positions[i * 3], z = positions[i * 3 + 2];
+    const x = positions[i * 3],
+      z = positions[i * 3 + 2];
     // Ground points sit on a quarter-metre grid; 1/64 m keys keep them apart.
     const key = Math.round(x * 64) * 1048576 + Math.round(z * 64);
     let packed = memo.get(key);
     if (packed === undefined) {
-      let s = 0, b = 0;
+      let s = 0,
+        b = 0;
       for (const { c, reach } of near) {
         if (Math.abs(x - c.x) > reach || Math.abs(z - c.z) > reach) continue;
         const m = craterMark(c, x, z);
@@ -148,11 +187,14 @@ export function paintCraterMarks(
       memo.set(key, packed);
     }
     if (!packed) continue;
-    const spray = Math.floor(packed / 1024) / 1000, scorch = (packed % 1024) / 1000;
+    const spray = Math.floor(packed / 1024) / 1000,
+      scorch = (packed % 1024) / 1000;
     if (spray <= 0.001 && scorch <= 0.001) continue;
     const k = i * 4;
     const shade = (1 - craterMarkRules.scorchDark * scorch) * (1 - dark * spray);
-    out[k] *= shade; out[k + 1] *= shade; out[k + 2] *= shade;
+    out[k] *= shade;
+    out[k + 1] *= shade;
+    out[k + 2] *= shade;
     if (!earthShader) continue;
     // Chalk spray reads as white only at full strength; a fringe is soil.
     const a = out[k + 3];

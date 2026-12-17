@@ -2,9 +2,25 @@ import { expect, it } from "vitest";
 import { equipLoadout, factions, kitFor, riflemanWeapon, switchWeapon } from "./loadouts";
 import { fortVauxMap } from "./fort-vaux-map";
 import { trenchMap } from "./trench-map";
-import { armoryFactions, issuedTo, damageAt, gameMuzzleVelocity, infantryMuzzleVelocity, hitZones, reloadDuration, shotInterval, shotsToKill, soldierHealth, timeToKill, weaponStats, weaponTicksPerSecond } from "./weapon-stats";
+import {
+  armoryFactions,
+  issuedTo,
+  damageAt,
+  gameMuzzleVelocity,
+  infantryMuzzleVelocity,
+  hitZones,
+  reloadDuration,
+  shotInterval,
+  shotsToKill,
+  soldierHealth,
+  timeToKill,
+  weaponStats,
+  weaponTicksPerSecond,
+} from "./weapon-stats";
 
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 import { industrialMap } from "./map";
 import { weaponProfiles } from "./weapons";
 
@@ -15,25 +31,57 @@ it("gives every Armory faction a rifle, scoped rifle, pistol, both machine-gun v
     // Gallipoli armies (1915) had no light machine gun and met no tanks.
     const carbine = f === "french" || f === "german" ? ["carbine"] : [];
     const gallipoli = f === "anzac" || f === "ottoman";
-    expect(weaponStats.filter(w => issuedTo(w, f)).map(w => w.role).sort())
-      .toEqual(f === "anzac" ? ["emplaced", "periscope", "pistol", "rifle", "scoped"] : gallipoli ? ["emplaced", "pistol", "rifle", "scoped"] : ["antiTank", ...carbine, "emplaced", "machineGun", "pistol", "rifle", "scoped"]);
+    expect(
+      weaponStats
+        .filter((w) => issuedTo(w, f))
+        .map((w) => w.role)
+        .sort(),
+    ).toEqual(
+      f === "anzac"
+        ? ["emplaced", "periscope", "pistol", "rifle", "scoped"]
+        : gallipoli
+          ? ["emplaced", "pistol", "rifle", "scoped"]
+          : ["antiTank", ...carbine, "emplaced", "machineGun", "pistol", "rifle", "scoped"],
+    );
   }
-  expect(new Set(weaponStats.map(w => w.id)).size).toBe(weaponStats.length);
+  expect(new Set(weaponStats.map((w) => w.id)).size).toBe(weaponStats.length);
   // One row per weapon name: an army that shares a weapon lists it, rather than copying it.
-  expect(new Set(weaponStats.map(w => w.name)).size).toBe(weaponStats.length);
+  expect(new Set(weaponStats.map((w) => w.name)).size).toBe(weaponStats.length);
 });
 
 it("issues ANZAC the British rifles and pistol, and the Ottomans their own Mausers", () => {
-  expect(factions.anzac).toMatchObject({ rifle: "SMLE Mk III", scoped: "Scoped SMLE", pistol: "Webley Mk VI", support: undefined, antiTank: undefined });
-  expect(factions.ottoman).toMatchObject({ rifle: "Mauser 1903", scoped: "Scoped Mauser 1903", pistol: "Mauser C96", support: undefined, antiTank: undefined });
+  expect(factions.anzac).toMatchObject({
+    rifle: "SMLE Mk III",
+    scoped: "Scoped SMLE",
+    pistol: "Webley Mk VI",
+    support: undefined,
+    antiTank: undefined,
+  });
+  expect(factions.ottoman).toMatchObject({
+    rifle: "Mauser 1903",
+    scoped: "Scoped Mauser 1903",
+    pistol: "Mauser C96",
+    support: undefined,
+    antiTank: undefined,
+  });
   // Same role, same numbers: the Mauser is worked like the other five-round rifles.
-  const mauser = weaponStats.find(w => w.id === "mauser1903")!, gewehr = weaponStats.find(w => w.id === "gewehr98")!;
-  expect([mauser.magazine, mauser.reloadSeconds, mauser.roundsPerMinute]).toEqual([gewehr.magazine, gewehr.reloadSeconds, gewehr.roundsPerMinute]);
-  expect(weaponStats.find(w => w.id === "c96")!.approximate).toBeTruthy();
+  const mauser = weaponStats.find((w) => w.id === "mauser1903")!,
+    gewehr = weaponStats.find((w) => w.id === "gewehr98")!;
+  expect([mauser.magazine, mauser.reloadSeconds, mauser.roundsPerMinute]).toEqual([
+    gewehr.magazine,
+    gewehr.reloadSeconds,
+    gewehr.roundsPerMinute,
+  ]);
+  expect(weaponStats.find((w) => w.id === "c96")!.approximate).toBeTruthy();
 });
 
 it("sends Support out with a rifle in an army without a light machine gun", () => {
-  const g = new Game(new TestCollision(industrialMap), true, 1000, 3, undefined, { wounds: false, map: industrialMap, ambientArtillery: false, teamSize: 2 });
+  const g = new Game(new WorldCollision(industrialMap), true, 1000, 3, undefined, {
+    wounds: false,
+    map: industrialMap,
+    ambientArtillery: false,
+    teamSize: 2,
+  });
   const p = g.players[1];
   p.faction = "ottoman";
   equipLoadout(p, "support");
@@ -79,28 +127,29 @@ it("follows the damage design rules", () => {
 });
 
 it("derives hits and time to kill, and game velocity, from the stats", () => {
-  const lewis = weaponStats.find(w => w.id === "lewis")!;
+  const lewis = weaponStats.find((w) => w.id === "lewis")!;
   expect(shotsToKill(lewis, "chest")).toBe(Math.ceil(soldierHealth / 38));
-  expect(timeToKill(lewis, "chest")).toBeCloseTo((3 - 1) * 60 / 450, 6);
-  const smle = weaponStats.find(w => w.id === "smle")!;
+  expect(timeToKill(lewis, "chest")).toBeCloseTo(((3 - 1) * 60) / 450, 6);
+  const smle = weaponStats.find((w) => w.id === "smle")!;
   expect(timeToKill(smle, "head")).toBe(0);
   expect(timeToKill(smle, "chest")).toBe(shotInterval(smle) / weaponTicksPerSecond);
-  expect(gameMuzzleVelocity(weaponStats.find(w => w.id === "smle")!)).toBe(288);
+  expect(gameMuzzleVelocity(weaponStats.find((w) => w.id === "smle")!)).toBe(288);
   const fastest = [...weaponStats].sort((a, b) => gameMuzzleVelocity(b) - gameMuzzleVelocity(a))[0];
   expect(fastest.faction).toBe("german");
 });
 
 it("gives every infantry-carried weapon one muzzle velocity, with slower pistols", () => {
-  const carried = weaponStats.filter(w => w.role !== "pistol" && w.role !== "emplaced");
-  expect(new Set(carried.map(w => w.role))).toEqual(new Set(["rifle", "carbine", "scoped", "periscope", "machineGun", "antiTank"]));
+  const carried = weaponStats.filter((w) => w.role !== "pistol" && w.role !== "emplaced");
+  expect(new Set(carried.map((w) => w.role))).toEqual(new Set(["rifle", "carbine", "scoped", "periscope", "machineGun", "antiTank"]));
   for (const w of carried) expect(gameMuzzleVelocity(w)).toBe(infantryMuzzleVelocity);
-  for (const w of weaponStats.filter(w => w.role === "pistol")) expect(gameMuzzleVelocity(w)).toBeLessThan(infantryMuzzleVelocity);
-  for (const kind of ["rifle", "serviceRifle", "machineGun"] as const) expect(weaponProfiles[kind].projectileSpeed).toBe(infantryMuzzleVelocity);
+  for (const w of weaponStats.filter((w) => w.role === "pistol")) expect(gameMuzzleVelocity(w)).toBeLessThan(infantryMuzzleVelocity);
+  for (const kind of ["rifle", "serviceRifle", "machineGun"] as const)
+    expect(weaponProfiles[kind].projectileSpeed).toBe(infantryMuzzleVelocity);
 });
 
 function weaponRange() {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
+  const g = new Game(new WorldCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
   g.commandOverride = () => idle();
   const [shooter, target] = g.players;
   Object.assign(shooter, { x: 0, y: 0, z: 24, protectedUntil: 0 });
@@ -108,10 +157,22 @@ function weaponRange() {
   return { g, shooter, target };
 }
 
-it.each(weaponStats.filter(w => w.role !== "emplaced"))("uses the $name Armory profile when equipping, firing and reloading", w => {
+it.each(weaponStats.filter((w) => w.role !== "emplaced"))("uses the $name Armory profile when equipping, firing and reloading", (w) => {
   const { g, shooter } = weaponRange();
   shooter.faction = w.faction;
-  equipLoadout(shooter, w.role === "scoped" ? "marksman" : w.role === "periscope" ? "periscope" : w.role === "machineGun" ? "support" : w.role === "antiTank" ? "antiTank" : "rifleman", w.role === "carbine" ? "carbine" : "service");
+  equipLoadout(
+    shooter,
+    w.role === "scoped"
+      ? "marksman"
+      : w.role === "periscope"
+        ? "periscope"
+        : w.role === "machineGun"
+          ? "support"
+          : w.role === "antiTank"
+            ? "antiTank"
+            : "rifleman",
+    w.role === "carbine" ? "carbine" : "service",
+  );
   if (w.role === "pistol") {
     expect(switchWeapon(shooter, "sidearm", g.tick)).toBe(true);
     for (let i = 0; i < 10; i++) g.step(idle());
@@ -135,16 +196,30 @@ it.each(weaponStats.filter(w => w.role !== "emplaced"))("uses the $name Armory p
 });
 
 it.each([
-  ["head", 0, 1.70], ["chest", 0, 1.30], ["stomach", 0, 1.08],
-  ["arms", 0.31, 1.24], ["legs", 0, 0.59],
+  ["head", 0, 1.7],
+  ["chest", 0, 1.3],
+  ["stomach", 0, 1.08],
+  ["arms", 0.31, 1.24],
+  ["legs", 0, 0.59],
 ] as const)("uses %s damage at the projectile impact, even after the shooter switches", (zone, x, y) => {
   const { g, shooter, target } = weaponRange();
-  const w = weaponStats.find(w => w.id === "smle")!;
+  const w = weaponStats.find((w) => w.id === "smle")!;
   Object.assign(target, { x: 0, z: 0, yaw: 0 });
   // A horizontal round through the hit volume isolates zone selection from recoil.
   g.projectiles.push({
-    actor: shooter.id, team: shooter.team, id: 1, weapon: "serviceRifle", weaponId: w.name,
-    x, y, z: 1, vx: 0, vy: 0, vz: -192, remaining: 60, bornAt: 0,
+    actor: shooter.id,
+    team: shooter.team,
+    id: 1,
+    weapon: "serviceRifle",
+    weaponId: w.name,
+    x,
+    y,
+    z: 1,
+    vx: 0,
+    vy: 0,
+    vz: -192,
+    remaining: 60,
+    bornAt: 0,
     origin: { x, y, z: 12 },
   });
   expect(switchWeapon(shooter, "sidearm", 0)).toBe(true);
@@ -152,26 +227,41 @@ it.each([
   expect(target.hp).toBe(Math.max(0, soldierHealth - w.damage[zone]));
 });
 
-it.each(weaponStats.filter(w => w.role === "rifle" || w.role === "carbine"))("takes two $name chest rounds or one head round to kill a full-health soldier", w => {
-  const hit = (g: Game, shooterId: number, team: typeof g.players[0]["team"], y: number) => {
-    g.projectiles.push({
-      actor: shooterId, team, id: g.projectiles.length + 1, weapon: "serviceRifle", weaponId: w.name,
-      x: 0, y, z: 1, vx: 0, vy: 0, vz: -192, remaining: 60, bornAt: 0, origin: { x: 0, y, z: 12 },
-    });
-    g.step(idle());
-  };
-  const chest = weaponRange();
-  Object.assign(chest.target, { x: 0, z: 0, yaw: 0 });
-  hit(chest.g, chest.shooter.id, chest.shooter.team, 1.3);
-  expect(chest.target.hp).toBeGreaterThan(0);
-  expect(chest.target.hp).toBe(soldierHealth - w.damage.chest);
-  hit(chest.g, chest.shooter.id, chest.shooter.team, 1.3);
-  expect(chest.target.hp).toBe(0);
-  const head = weaponRange();
-  Object.assign(head.target, { x: 0, z: 0, yaw: 0 });
-  hit(head.g, head.shooter.id, head.shooter.team, 1.7);
-  expect(head.target.hp).toBe(0);
-});
+it.each(weaponStats.filter((w) => w.role === "rifle" || w.role === "carbine"))(
+  "takes two $name chest rounds or one head round to kill a full-health soldier",
+  (w) => {
+    const hit = (g: Game, shooterId: number, team: (typeof g.players)[0]["team"], y: number) => {
+      g.projectiles.push({
+        actor: shooterId,
+        team,
+        id: g.projectiles.length + 1,
+        weapon: "serviceRifle",
+        weaponId: w.name,
+        x: 0,
+        y,
+        z: 1,
+        vx: 0,
+        vy: 0,
+        vz: -192,
+        remaining: 60,
+        bornAt: 0,
+        origin: { x: 0, y, z: 12 },
+      });
+      g.step(idle());
+    };
+    const chest = weaponRange();
+    Object.assign(chest.target, { x: 0, z: 0, yaw: 0 });
+    hit(chest.g, chest.shooter.id, chest.shooter.team, 1.3);
+    expect(chest.target.hp).toBeGreaterThan(0);
+    expect(chest.target.hp).toBe(soldierHealth - w.damage.chest);
+    hit(chest.g, chest.shooter.id, chest.shooter.team, 1.3);
+    expect(chest.target.hp).toBe(0);
+    const head = weaponRange();
+    Object.assign(head.target, { x: 0, z: 0, yaw: 0 });
+    hit(head.g, head.shooter.id, head.shooter.team, 1.7);
+    expect(head.target.hp).toBe(0);
+  },
+);
 
 it("applies pistol falloff on a projectile beyond the old 25 metre limit", () => {
   const { g, shooter, target } = weaponRange();
@@ -186,8 +276,8 @@ it("applies pistol falloff on a projectile beyond the old 25 metre limit", () =>
   const origin = g.projectiles[0].origin!;
   expect(g.projectiles[0].remaining).toBeGreaterThan(50);
   for (let i = 0; i < 30 && target.hp === soldierHealth; i++) g.step(idle());
-  const weapon = weaponStats.find(w => w.id === "webley")!;
-  const impact = g.events.find(e => e.type === "impact" && e.hit);
+  const weapon = weaponStats.find((w) => w.id === "webley")!;
+  const impact = g.events.find((e) => e.type === "impact" && e.hit);
   expect(impact).toBeDefined();
   if (impact?.type !== "impact") throw Error("Expected a pistol impact");
   const travel = Math.hypot(impact.at.x - origin.x, impact.at.y - origin.y, impact.at.z - origin.z);
@@ -196,17 +286,17 @@ it("applies pistol falloff on a projectile beyond the old 25 metre limit", () =>
 });
 
 it("makes each carbine its rifle worked faster, with the same hit up close and less at range", () => {
-  const carbines = weaponStats.filter(w => w.role === "carbine");
-  expect(carbines.map(w => w.faction).sort()).toEqual(["french", "german"]);
+  const carbines = weaponStats.filter((w) => w.role === "carbine");
+  expect(carbines.map((w) => w.faction).sort()).toEqual(["french", "german"]);
   for (const carbine of carbines) {
-    const rifle = weaponStats.find(w => w.faction === carbine.faction && w.role === "rifle")!;
+    const rifle = weaponStats.find((w) => w.faction === carbine.faction && w.role === "rifle")!;
     expect(carbine.round).toBe(rifle.round);
     expect(carbine.magazine).toBe(rifle.magazine);
     expect(carbine.damage).toEqual(rifle.damage);
     // Quicker between shots, so two chest hits land sooner in a corridor.
     expect(shotInterval(carbine)).toBeLessThan(shotInterval(rifle));
-    expect(timeToKill(carbine, "chest", 5)).toBeLessThan(timeToKill(rifle, "chest", 5) - .15);
-    expect(timeToKill(carbine, "chest", 5)).toBeLessThan(.9);
+    expect(timeToKill(carbine, "chest", 5)).toBeLessThan(timeToKill(rifle, "chest", 5) - 0.15);
+    expect(timeToKill(carbine, "chest", 5)).toBeLessThan(0.9);
     // The short barrel keeps the infantry velocity but, past a room's length, gives up damage.
     expect(gameMuzzleVelocity(carbine)).toBe(gameMuzzleVelocity(rifle));
     for (const zone of hitZones) {
@@ -228,15 +318,24 @@ it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => 
   // An army without a carbine keeps its rifle.
   expect(riflemanWeapon("british", "carbine")).toBe("SMLE Mk III");
   expect(riflemanWeapon("french", "service")).toBe("Berthier Mle 1916");
-  const fort = new Game(new TestCollision(fortVauxMap), true, 600, 12345, undefined, { wounds: false, map: fortVauxMap, humanPlayerIds: [] });
+  const fort = new Game(new WorldCollision(fortVauxMap), true, 600, 12345, undefined, {
+    wounds: false,
+    map: fortVauxMap,
+    humanPlayerIds: [],
+  });
   for (const p of fort.players) {
     expect(p.weapon).toBe("serviceRifle");
     expect(p.weaponId, `${p.team} ${p.loadout}`).toBe(p.team === "blue" ? "Berthier Mle 1892 M16" : "Karabiner 98AZ");
     // Marksmen and machine gunners are unchanged where the roster has them.
     expect(p.inventory!.sidearm.id).toBe(p.team === "blue" ? "Ruby" : "P08 Luger");
   }
-  const trench = new Game(new TestCollision(trenchMap), true, 600, 12345, undefined, { wounds: false, map: trenchMap, teamSize: 6, humanPlayerIds: [] });
-  expect(trench.players.some(p => /Mle 1892|98AZ/.test(p.weaponId ?? ""))).toBe(false);
+  const trench = new Game(new WorldCollision(trenchMap), true, 600, 12345, undefined, {
+    wounds: false,
+    map: trenchMap,
+    teamSize: 6,
+    humanPlayerIds: [],
+  });
+  expect(trench.players.some((p) => /Mle 1892|98AZ/.test(p.weaponId ?? ""))).toBe(false);
   // A respawn in the fort reissues the carbine.
   const p = fort.players[0];
   fort.respawn(p);

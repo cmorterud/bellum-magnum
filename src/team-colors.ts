@@ -3,7 +3,7 @@
 // ids ("blue" and "red") stay fixed; anything that paints a side's colour (CSS
 // classes, map strokes, flag dyes, armbands) asks here which hue to use.
 // Uniforms and other faction art stay historical and never come through here.
-import type { Team } from "./simulation";
+import type { Team } from "./sim-types";
 
 type Viewed = { localPlayer?: { team: Team } };
 

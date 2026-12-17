@@ -7,7 +7,7 @@
 // tests can check them without an AudioContext.
 import { tankRules, type Tank } from "./tanks";
 import { trackPitch } from "./tank-geometry";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 export interface EngineVoice {
   // Firing beat in Hz, gain 0..1, clank rate in Hz, clatter brightness.
@@ -19,11 +19,16 @@ export interface EngineVoice {
 }
 
 // What one tank sounds like from a listener, or undefined out of earshot.
-export function tankEngineVoice(t: Pick<Tank, "x" | "y" | "z" | "speed" | "effort" | "state">, ear: V3, own: boolean): EngineVoice | undefined {
+export function tankEngineVoice(
+  t: Pick<Tank, "x" | "y" | "z" | "speed" | "effort" | "state">,
+  ear: V3,
+  own: boolean,
+): EngineVoice | undefined {
   if (t.state === "wreck") return undefined;
   const distance = Math.hypot(t.x - ear.x, t.y - ear.y, t.z - ear.z);
   if (!own && distance > 160) return undefined;
-  const load = Math.max(0, Math.min(1, t.effort ?? 0)), running = t.state !== "stalled";
+  const load = Math.max(0, Math.min(1, t.effort ?? 0)),
+    running = t.state !== "stalled";
   if (!running) return undefined;
   const speed = Math.abs(t.speed) / tankRules.maxSpeed;
   // About 500 rpm at idle to 1000 flat out: three firings a turn.
@@ -38,14 +43,32 @@ export function tankEngineVoice(t: Pick<Tank, "x" | "y" | "z" | "speed" | "effor
   };
 }
 
-interface Bed { panner: PannerNode; gain: GainNode; fire: OscillatorNode; sub: OscillatorNode; beatAm: GainNode; beatLfo: OscillatorNode; clatter: BiquadFilterNode; clank: GainNode; clankLfo: OscillatorNode; whine: OscillatorNode; whineGain: GainNode; id?: number }
+interface Bed {
+  panner: PannerNode;
+  gain: GainNode;
+  fire: OscillatorNode;
+  sub: OscillatorNode;
+  beatAm: GainNode;
+  beatLfo: OscillatorNode;
+  clatter: BiquadFilterNode;
+  clank: GainNode;
+  clankLfo: OscillatorNode;
+  whine: OscillatorNode;
+  whineGain: GainNode;
+  id?: number;
+}
 
 export class TankAudio {
   private beds: Bed[] = [];
-  constructor(private context: AudioContext, private bus: AudioNode, private noise: AudioBuffer) {}
+  constructor(
+    private context: AudioContext,
+    private bus: AudioNode,
+    private noise: AudioBuffer,
+  ) {}
 
   private bed(): Bed {
-    const c = this.context, t = c.currentTime;
+    const c = this.context,
+      t = c.currentTime;
     const panner = c.createPanner();
     panner.panningModel = "HRTF";
     panner.distanceModel = "linear";
@@ -59,7 +82,8 @@ export class TankAudio {
     body.type = "lowpass";
     body.frequency.value = 340;
     body.Q.value = 1.4;
-    const fire = c.createOscillator(), sub = c.createOscillator();
+    const fire = c.createOscillator(),
+      sub = c.createOscillator();
     fire.type = "sawtooth";
     sub.type = "square";
     const subGain = c.createGain();
@@ -68,7 +92,8 @@ export class TankAudio {
     sub.connect(subGain).connect(body);
     const beatAm = c.createGain();
     beatAm.gain.value = 0.7;
-    const beatLfo = c.createOscillator(), beatDepth = c.createGain();
+    const beatLfo = c.createOscillator(),
+      beatDepth = c.createGain();
     beatLfo.type = "triangle";
     beatDepth.gain.value = 0.3;
     beatLfo.connect(beatDepth).connect(beatAm.gain);
@@ -93,13 +118,15 @@ export class TankAudio {
     clankFilter.Q.value = 2.2;
     const clank = c.createGain();
     clank.gain.value = 0;
-    const clankLfo = c.createOscillator(), clankDepth = c.createGain();
+    const clankLfo = c.createOscillator(),
+      clankDepth = c.createGain();
     clankLfo.type = "square";
     clankDepth.gain.value = 0;
     clankLfo.connect(clankDepth).connect(clank.gain);
     clankNoise.connect(clankFilter).connect(clank).connect(gain);
     // Gear whine.
-    const whine = c.createOscillator(), whineGain = c.createGain();
+    const whine = c.createOscillator(),
+      whineGain = c.createGain();
     whine.type = "sine";
     whineGain.gain.value = 0;
     whine.connect(whineGain).connect(gain);
@@ -114,13 +141,14 @@ export class TankAudio {
 
   // Each frame: the tanks within earshot, nearest first. Two beds at most.
   update(voices: { id: number; at: V3; voice: EngineVoice; own: boolean }[], running: boolean) {
-    const c = this.context, t = c.currentTime;
+    const c = this.context,
+      t = c.currentTime;
     const chosen = running ? voices.slice(0, 2) : [];
     while (this.beds.length < chosen.length) this.beds.push(this.bed());
     // Keep a tank on the bed it already has, so the sound does not jump.
-    const free = this.beds.filter(b => !chosen.some(v => v.id === b.id));
+    const free = this.beds.filter((b) => !chosen.some((v) => v.id === b.id));
     for (const v of chosen) {
-      const bed = this.beds.find(b => b.id === v.id) ?? free.shift();
+      const bed = this.beds.find((b) => b.id === v.id) ?? free.shift();
       if (!bed) continue;
       bed.id = v.id;
       const { voice } = v;
@@ -149,6 +177,9 @@ export class TankAudio {
 
   silence() {
     const t = this.context.currentTime;
-    for (const bed of this.beds) { bed.id = undefined; bed.gain.gain.setValueAtTime(0, t); }
+    for (const bed of this.beds) {
+      bed.id = undefined;
+      bed.gain.gain.setValueAtTime(0, t);
+    }
   }
 }

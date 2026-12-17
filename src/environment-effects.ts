@@ -1,4 +1,4 @@
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
 // A shell-cut tree hangs a moment first: it creaks and leans a few degrees
 // (shuddering as the last fibres tear), then goes over under its own weight
@@ -15,7 +15,8 @@ export const maxDebris = 600;
 
 // Lean, accelerate under the tree's weight, then rebound once without penetrating soil.
 export function treeFallPose(age: number) {
-  const lean = Math.max(0, Math.min(1, age / treeLeanTime)), fall = age - treeLeanTime;
+  const lean = Math.max(0, Math.min(1, age / treeLeanTime)),
+    fall = age - treeLeanTime;
   const t = Math.max(0, Math.min(1, fall / treeFallTime));
   const bounce = Math.max(0, Math.min(1, (fall - treeFallTime) / treeSettleTime));
   const leaning = treeLeanAngle * lean * lean * (3 - 2 * lean) + (fall < 0 ? Math.sin(age * 38) * 0.6 * lean : 0);
@@ -71,24 +72,24 @@ export function debrisPiece(at: V3, kind: DebrisKind, seed: number): Debris {
         : kind === "metal"
           ? { x: 0.08 + random() * 0.1, y: 0.012, z: 0.05 + random() * 0.06 }
           : kind === "stone" || kind === "concrete"
-        ? {
-            x: 0.22 + random() * 0.3,
-            y: 0.18 + random() * 0.2,
-            z: 0.2 + random() * 0.24,
-          }
-        : kind === "wood"
-          ? {
-              x: 0.06 + random() * 0.06,
-              y: 0.2 + random() * 0.4,
-              z: 0.05 + random() * 0.05,
-            }
-          : kind === "leaf"
-            ? { x: 0.12 + random() * 0.1, y: 0.025, z: 0.08 + random() * 0.08 }
-            : {
-                x: 0.1 + random() * 0.13,
-                y: 0.08 + random() * 0.12,
-                z: 0.1 + random() * 0.13,
-              },
+            ? {
+                x: 0.22 + random() * 0.3,
+                y: 0.18 + random() * 0.2,
+                z: 0.2 + random() * 0.24,
+              }
+            : kind === "wood"
+              ? {
+                  x: 0.06 + random() * 0.06,
+                  y: 0.2 + random() * 0.4,
+                  z: 0.05 + random() * 0.05,
+                }
+              : kind === "leaf"
+                ? { x: 0.12 + random() * 0.1, y: 0.025, z: 0.08 + random() * 0.08 }
+                : {
+                    x: 0.1 + random() * 0.13,
+                    y: 0.08 + random() * 0.12,
+                    z: 0.1 + random() * 0.13,
+                  },
     kind,
     age: 0,
     life: kind === "wood" ? 3.8 : kind === "leaf" ? 4.2 : 2.6,
@@ -144,8 +145,7 @@ export function advanceDebris(
     const surface = ground(piece.at.x, piece.at.z, piece.at.y) + radius;
     if (piece.at.y <= surface) {
       piece.at.y = surface;
-      piece.velocity.y =
-        Math.abs(piece.velocity.y) * (piece.kind === "wood" ? 0.28 : 0.16);
+      piece.velocity.y = Math.abs(piece.velocity.y) * (piece.kind === "wood" ? 0.28 : 0.16);
       piece.velocity.x *= 0.5;
       piece.velocity.z *= 0.5;
       piece.spin.x *= 0.4;
@@ -158,17 +158,14 @@ export function advanceDebris(
         if (piece.kind === "wood") {
           piece.rotation.x = 90;
           piece.rotation.z = 0;
-          piece.at.y =
-            ground(piece.at.x, piece.at.z, piece.at.y) +
-            Math.max(piece.size.x, piece.size.z) / 2;
+          piece.at.y = ground(piece.at.x, piece.at.z, piece.at.y) + Math.max(piece.size.x, piece.size.z) / 2;
         } else if (flatPieces.has(piece.kind)) {
           piece.rotation.x = piece.rotation.z = 0;
           piece.at.y = ground(piece.at.x, piece.at.z, piece.at.y) + piece.size.y / 2;
         }
       }
     }
-    for (const axis of ["x", "y", "z"] as const)
-      piece.rotation[axis] += piece.spin[axis] * h;
+    for (const axis of ["x", "y", "z"] as const) piece.rotation[axis] += piece.spin[axis] * h;
   }
   return Math.max(0, Math.min(1, (piece.life - piece.age) / 0.45));
 }

@@ -2,7 +2,9 @@ import { groundHeight } from "../map";
 import { afterEach, expect, it, vi } from "vitest";
 import { battlefields } from "../battlefields";
 import { gunAim, type Emplacement } from "../emplacements";
-import { Game, TestCollision, idle, type Command } from "../simulation";
+import { Game } from "../simulation";
+import { WorldCollision } from "../collision-world";
+import { idle, type Command } from "../command";
 import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";
 import { allCopies, coopSeats, coopSetup, encodeState, readClientMessage, wireEvents, type Input } from "./protocol";
@@ -16,16 +18,27 @@ class FakeSocket {
   bufferedAmount = 0;
   sent: string[] = [];
   private listeners = new Map<string, ((event: { data?: string }) => void)[]>();
-  constructor() { FakeSocket.last = this; }
+  constructor() {
+    FakeSocket.last = this;
+  }
   addEventListener(type: string, listener: (event: { data?: string }) => void) {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
   }
-  emit(type: string, data?: string) { for (const listener of this.listeners.get(type) ?? []) listener({ data }); }
-  send(text: string) { this.sent.push(text); }
-  close() { this.readyState = 3; }
+  emit(type: string, data?: string) {
+    for (const listener of this.listeners.get(type) ?? []) listener({ data });
+  }
+  send(text: string) {
+    this.sent.push(text);
+  }
+  close() {
+    this.readyState = 3;
+  }
 }
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 /**
  * A guest sprints straight on through a 50 ms each-way connection at 120
@@ -40,46 +53,83 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
   const setup = coopSetup("spring-offensive", false, false);
   const room = new CoopRoom(["rifleman", "marksman"], 480, setup, await loadCoopMap(setup.map));
   room.game.commandOverride = () => idle();
-  const server = room.game, guest = server.players[1];
-  for (const p of server.players) if (p !== guest) { p.x += 500; p.z += 500; }
+  const server = room.game,
+    guest = server.players[1];
+  for (const p of server.players)
+    if (p !== guest) {
+      p.x += 500;
+      p.z += 500;
+    }
   // On open ground with room to sprint east, clear of the village's walls.
   Object.assign(guest, { x, z });
   guest.y = groundHeight(guest.x, guest.z, server.map);
-  const map = battlefields.find(b => b.id === setup.map)!;
-  const game = new Game(new TestCollision(map), true, server.duration, 12345, undefined,
-    { map, humanPlayerIds: coopSeats, teamSize: server.teamSize });
+  const map = battlefields.find((b) => b.id === setup.map)!;
+  const game = new Game(new WorldCollision(map), true, server.duration, 12345, undefined, {
+    map,
+    humanPlayerIds: coopSeats,
+    teamSize: server.teamSize,
+  });
   game.localPlayerId = 1;
-  const client = new CoopClient(new URL("wss://example.test/coop/t"), "rifleman", {
-    waiting() {}, rematch() {}, reconnecting() {}, error(message) { throw new Error(message); },
-    state({ state, local }) { applyCoopSnapshot(game, state, local); },
-  }, map, setup);
+  const client = new CoopClient(
+    new URL("wss://example.test/coop/t"),
+    "rifleman",
+    {
+      waiting() {},
+      rematch() {},
+      reconnecting() {},
+      error(message) {
+        throw new Error(message);
+      },
+      state({ state, local }) {
+        applyCoopSnapshot(game, state, local);
+      },
+    },
+    map,
+    setup,
+  );
   const socket = FakeSocket.last!;
   socket.emit("message", JSON.stringify({ type: "waiting", seat: 1, token: "t", ack: 0 }));
-  const toServer: { at: number; input: Input }[] = [], toPage: { at: number; data: string }[] = [];
+  const toServer: { at: number; input: Input }[] = [],
+    toPage: { at: number; data: string }[] = [];
   let first = true;
   const publish = () => {
     const { snapshot, wire } = room.publishSnapshot();
-    toPage.push({ at: clock + 50, data: JSON.stringify({
-      type: "state", round: 1, state: JSON.parse(encodeState(wire)), events: wireEvents(room.takeEvents()),
-      connected: [true, true, false, false], pings: [null, null, null, null], local: room.localSnapshot(1), ack: room.ack(1),
-      ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot))), history: [] } : {}),
-    }) });
+    toPage.push({
+      at: clock + 50,
+      data: JSON.stringify({
+        type: "state",
+        round: 1,
+        state: JSON.parse(encodeState(wire)),
+        events: wireEvents(room.takeEvents()),
+        connected: [true, true, false, false],
+        pings: [null, null, null, null],
+        local: room.localSnapshot(1),
+        ack: room.ack(1),
+        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot))), history: [] } : {}),
+      }),
+    });
     first = false;
   };
   publish();
   const command: Command = { ...idle(), x: 1, sprint: true, yaw: 0, firstPerson: true };
   const drawn: { x: number; y: number; z: number }[] = [];
-  let fell = false, jumped = false, jumpFrame = -1, hopped = false;
+  let fell = false,
+    jumped = false,
+    jumpFrame = -1,
+    hopped = false;
   let truth = { x: 0, z: 0 };
-  let accumulator = 0, serverDue = 0, sentCount = 0;
-  const frameMs = 1000 / 120, start = clock;
+  let accumulator = 0,
+    serverDue = 0,
+    sentCount = 0;
+  const frameMs = 1000 / 120,
+    start = clock;
   for (let frame = 0; frame < 120 * 3.5; frame++) {
     clock += frameMs;
     while (toServer.length && toServer[0].at <= clock) room.input(1, toServer.shift()!.input, clock);
     serverDue += frameMs;
     while (serverDue >= 1000 / 30) {
       serverDue -= 1000 / 30;
-      if (shove && Math.abs(clock - start - 2000) < 1000 / 60 && server.tick % 2) guest.z += .3;
+      if (shove && Math.abs(clock - start - 2000) < 1000 / 60 && server.tick % 2) guest.z += 0.3;
       room.step(clock);
       if (room.updateDue()) publish();
     }
@@ -88,7 +138,10 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
     while (accumulator >= 1 / 30) {
       accumulator -= 1 / 30;
       const jump = jumpAt >= 0 && frame >= jumpAt && !jumped;
-      if (jump) { jumped = true; jumpFrame = frame; }
+      if (jump) {
+        jumped = true;
+        jumpFrame = frame;
+      }
       client.input({ ...command, mantle: jump });
     }
     for (; sentCount < socket.sent.length; sentCount++)
@@ -110,11 +163,11 @@ it("draws the walking player smoothly at 120 frames a second and eases out a ser
   // A sprint is 7 m/s: about 6 cm a frame at 120 Hz. Before, the soldier sat
   // still for three frames and jumped 23 cm on the fourth, and the shove
   // landed as one 30 cm jump.
-  expect(Math.max(...steps)).toBeLessThan(.1);
-  expect(steps.filter(step => step < .02).length).toBeLessThan(5);
+  expect(Math.max(...steps)).toBeLessThan(0.1);
+  expect(steps.filter((step) => step < 0.02).length).toBeLessThan(5);
   // The shove is in the drawn path by the end, not eased away forever.
   const last = drawn[drawn.length - 1];
-  expect(Math.abs(last.z - truth.z)).toBeLessThan(.02);
+  expect(Math.abs(last.z - truth.z)).toBeLessThan(0.02);
 });
 
 it("keeps predicting a player who sprints off a trench edge, without pulling them back", async () => {
@@ -124,12 +177,12 @@ it("keeps predicting a player who sprints off a trench edge, without pulling the
   // Before, the page stopped walking the soldier for the whole fall and drew
   // the server's copy, a round trip and a playout behind: undefined here, and
   // on screen a pull back of about a metre, then a lurch on landing.
-  expect(drawn.every(p => Number.isFinite(p.x))).toBe(true);
+  expect(drawn.every((p) => Number.isFinite(p.x))).toBe(true);
   const back = drawn.slice(1).map((p, i) => drawn[i].x - p.x);
-  expect(Math.max(...back)).toBeLessThan(.05);
+  expect(Math.max(...back)).toBeLessThan(0.05);
   // The fall is drawn as a fall, down to the floor the server landed on.
   const drops = drawn.slice(1).map((p, i) => drawn[i].y - p.y);
-  expect(Math.max(...drops)).toBeLessThan(.5);
+  expect(Math.max(...drops)).toBeLessThan(0.5);
   expect(drawn[drawn.length - 1].y).toBeCloseTo(floor, 1);
 });
 
@@ -137,33 +190,53 @@ it("starts a jump on the player's screen at the press, not a round trip later", 
   const { drawn, hopped, jumpFrame } = await walk({ shove: false, jumpAt: 180 });
   expect(hopped).toBe(true);
   // drawn starts at frame 61; the press is at frame 180 of a 120 Hz page.
-  const at = jumpFrame - 61, ground = drawn[at - 1].y;
+  const at = jumpFrame - 61,
+    ground = drawn[at - 1].y;
   // Off the ground within two inputs of the press (the round trip is 100 ms,
   // twelve frames; before, the soldier stood still that long, then leapt).
-  expect(Math.max(...drawn.slice(at, at + 10).map(p => p.y)) - ground).toBeGreaterThan(.1);
+  expect(Math.max(...drawn.slice(at, at + 10).map((p) => p.y)) - ground).toBeGreaterThan(0.1);
   const back = drawn.slice(1).map((p, i) => drawn[i].x - p.x);
-  expect(Math.max(...back)).toBeLessThan(.02);
+  expect(Math.max(...back)).toBeLessThan(0.02);
   const steps = drawn.slice(1).map((p, i) => Math.hypot(p.x - drawn[i].x, p.z - drawn[i].z));
-  expect(Math.max(...steps)).toBeLessThan(.1);
+  expect(Math.max(...steps)).toBeLessThan(0.1);
 });
 
 it("lays a mounted machine gun and a tank's aim with the mouse at once, within the gun's arc", async () => {
   vi.stubGlobal("WebSocket", FakeSocket);
   const setup = coopSetup("spring-offensive", false, false);
-  const map = battlefields.find(b => b.id === setup.map)!;
-  const game = new Game(new TestCollision(map), true, 14400, 12345, undefined, { map, humanPlayerIds: coopSeats });
+  const map = battlefields.find((b) => b.id === setup.map)!;
+  const game = new Game(new WorldCollision(map), true, 14400, 12345, undefined, { map, humanPlayerIds: coopSeats });
   game.localPlayerId = 1;
-  const client = new CoopClient(new URL("wss://example.test/coop/t"), "rifleman", {
-    waiting() {}, rematch() {}, reconnecting() {}, error(message) { throw new Error(message); }, state() {},
-  }, map, setup);
+  const client = new CoopClient(
+    new URL("wss://example.test/coop/t"),
+    "rifleman",
+    {
+      waiting() {},
+      rematch() {},
+      reconnecting() {},
+      error(message) {
+        throw new Error(message);
+      },
+      state() {},
+    },
+    map,
+    setup,
+  );
   const p = game.localPlayer;
   // The server's copy of the gun still points where it did a round trip ago.
-  const gun = { owner: 1, baseYaw: 1, yaw: 1, pitch: 0, at: { x: p.x, y: p.y, z: p.z }, seat: { x: p.x, y: p.y, z: p.z } } as unknown as Emplacement;
+  const gun = {
+    owner: 1,
+    baseYaw: 1,
+    yaw: 1,
+    pitch: 0,
+    at: { x: p.x, y: p.y, z: p.z },
+    seat: { x: p.x, y: p.y, z: p.z },
+  } as unknown as Emplacement;
   game.emplacements.set(1, gun);
   p.mountedGun = 1;
-  const drawn = client.predict(game, 1.3, .1, true)!;
+  const drawn = client.predict(game, 1.3, 0.1, true)!;
   expect(drawn.yaw).toBeCloseTo(1.3);
-  expect(drawn.pitch).toBeCloseTo(.1);
+  expect(drawn.pitch).toBeCloseTo(0.1);
   expect(gun.yaw).toBeCloseTo(1.3);
   // Past the traverse the gun stops at its edge.
   const far = client.predict(game, 1 + 3, 0, true)!;
@@ -171,5 +244,5 @@ it("lays a mounted machine gun and a tank's aim with the mouse at once, within t
   expect(far.yaw).toBeLessThan(4);
   p.mountedGun = undefined;
   p.tank = 0;
-  expect(client.predict(game, 2.5, .2, true)).toMatchObject({ yaw: 2.5, pitch: .2 });
+  expect(client.predict(game, 2.5, 0.2, true)).toMatchObject({ yaw: 2.5, pitch: 0.2 });
 });

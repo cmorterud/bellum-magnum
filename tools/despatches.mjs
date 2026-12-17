@@ -25,10 +25,15 @@ export function releaseChanges(body = "") {
 /** The newest `count` releases that carry a change a person made. */
 export function despatchesFrom(releases, count = 3) {
   return [...(Array.isArray(releases) ? releases : [])]
-    .filter(r => r && !r.draft && !r.prerelease && /^v\d{4}\.\d{2}\.\d{2}\.\d+$/.test(r.tag_name ?? ""))
+    .filter((r) => r && !r.draft && !r.prerelease && /^v\d{4}\.\d{2}\.\d{2}\.\d+$/.test(r.tag_name ?? ""))
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
-    .map(r => ({ tag: r.tag_name, date: String(r.published_at).slice(0, 10), url: r.html_url, changes: releaseChanges(r.body).slice(0, 4) }))
-    .filter(d => d.changes.length && /^https:\/\/github\.com\//.test(d.url ?? ""))
+    .map((r) => ({
+      tag: r.tag_name,
+      date: String(r.published_at).slice(0, 10),
+      url: r.html_url,
+      changes: releaseChanges(r.body).slice(0, 4),
+    }))
+    .filter((d) => d.changes.length && /^https:\/\/github\.com\//.test(d.url ?? ""))
     .slice(0, count);
 }
 
@@ -37,14 +42,28 @@ async function fetchReleases() {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   try {
     const response = await fetch(url, {
-      headers: { accept: "application/vnd.github+json", "user-agent": "bellum-magnum-build", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: {
+        accept: "application/vnd.github+json",
+        "user-agent": "bellum-magnum-build",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       signal: AbortSignal.timeout(6000),
     });
     if (response.ok) return await response.json();
-  } catch { /* try the gh command next */ }
+  } catch {
+    /* try the gh command next */
+  }
   try {
-    return JSON.parse(execFileSync("gh", ["api", `repos/${repository}/releases?per_page=30`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 8000 }));
-  } catch { return []; }
+    return JSON.parse(
+      execFileSync("gh", ["api", `repos/${repository}/releases?per_page=30`], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 8000,
+      }),
+    );
+  } catch {
+    return [];
+  }
 }
 
 /** DESPATCHES=off skips the lookup (the section stays hidden). */

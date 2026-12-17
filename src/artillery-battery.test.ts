@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 import { artilleryRules } from "./artillery";
 import { BatteryPlan, ballisticFlight, batteryGuns, batteryRules, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -10,13 +13,15 @@ import { villageMap } from "./village-map";
 import { headlandMap } from "./headland-map";
 
 const scene = (map = trenchMap, ambient = false) =>
-  new Game(new TestCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: ambient, teamSize: 3 });
+  new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: ambient, teamSize: 3 });
 
 // Run a match with the batteries planning alongside it, and check that every
 // shell the simulation launches was fired by a gun on the same side so that
 // it reaches the launch point at the launch tick, moving as the shell does.
 function follow(g: Game, ticks: number) {
-  const plan = new BatteryPlan(), planned = new Map<string, BatteryShot>(), launches: Extract<Event, { type: "artilleryLaunch" }>[] = [];
+  const plan = new BatteryPlan(),
+    planned = new Map<string, BatteryShot>(),
+    launches: Extract<Event, { type: "artilleryLaunch" }>[] = [];
   for (let i = 0; i < ticks; i++) {
     for (const shot of plan.update(g)) planned.set(shot.key, shot);
     g.step(idle());
@@ -25,7 +30,14 @@ function follow(g: Game, ticks: number) {
   return { planned: [...planned.values()], launches };
 }
 function matches(g: Game, shots: BatteryShot[], launch: Extract<Event, { type: "artilleryLaunch" }>, tick: number) {
-  return shots.find((s) => s.handoffTick === tick && Math.hypot(shotPosition(s, (s.handoffTick - s.fireTick) / 30).x - launch.from.x, shotPosition(s, (s.handoffTick - s.fireTick) / 30).z - launch.from.z) < 1e-6);
+  return shots.find(
+    (s) =>
+      s.handoffTick === tick &&
+      Math.hypot(
+        shotPosition(s, (s.handoffTick - s.fireTick) / 30).x - launch.from.x,
+        shotPosition(s, (s.handoffTick - s.fireTick) / 30).z - launch.from.z,
+      ) < 1e-6,
+  );
 }
 
 it("parks each side's battery behind its spawn, on the far ground, clear of its scenery", () => {
@@ -63,8 +75,10 @@ it("fires every fire-mission shell from its own side's guns, arriving exactly wh
   g.step({ ...idle(), artillery: { x: 20, z: 6, area: true } });
   const mission = g.artillery.missions[0];
   expect(mission).toBeDefined();
-  const calledAt = mission.calledAt, shells = new Map<number, { x: number; y: number; z: number; vx: number; vy: number; vz: number; bornAt: number }>();
-  const plan = new BatteryPlan(), seen = new Map<string, BatteryShot>();
+  const calledAt = mission.calledAt,
+    shells = new Map<number, { x: number; y: number; z: number; vx: number; vy: number; vz: number; bornAt: number }>();
+  const plan = new BatteryPlan(),
+    seen = new Map<string, BatteryShot>();
   for (let i = 0; i < artilleryRules.warning + artilleryRules.barrageDuration + 20; i++) {
     for (const shot of plan.update(g)) seen.set(shot.key, shot);
     g.step(idle());
@@ -75,13 +89,16 @@ it("fires every fire-mission shell from its own side's guns, arriving exactly wh
   expect(shells.size).toBe(artilleryRules.shellCount);
   const guns = batteryGuns(g.map);
   for (const shell of shells.values()) {
-    const shot = shots.find((s) => s.handoffTick === shell.bornAt && Math.abs(shotPosition(s, (s.handoffTick - s.fireTick) / 30).x - shell.x) < 1e-6)!;
+    const shot = shots.find(
+      (s) => s.handoffTick === shell.bornAt && Math.abs(shotPosition(s, (s.handoffTick - s.fireTick) / 30).x - shell.x) < 1e-6,
+    )!;
     expect(shot).toBeDefined();
     expect(guns[shot.gun].team).toBe("blue");
     // The guns answer after the call, with time to spare.
     expect(shot.fireTick).toBeGreaterThan(calledAt + 10);
     const seconds = (shot.handoffTick - shot.fireTick) / 30;
-    const at = shotPosition(shot, seconds), v = shotVelocity(shot, seconds);
+    const at = shotPosition(shot, seconds),
+      v = shotVelocity(shot, seconds);
     expect(at.x).toBeCloseTo(shell.x, 6);
     expect(at.y).toBeCloseTo(shell.y, 6);
     expect(at.z).toBeCloseTo(shell.z, 6);
@@ -90,20 +107,23 @@ it("fires every fire-mission shell from its own side's guns, arriving exactly wh
     expect(v.z).toBeCloseTo(shell.vz, 6);
     // High into the sky on the way, on a real shell's lopsided arc: it tops
     // out past the middle of its range and comes down steeper than it went up.
-    let apex = -Infinity, apexAt = 0;
+    let apex = -Infinity,
+      apexAt = 0;
     for (let t = 0; t <= seconds; t += 1 / 30) {
       const p = shotPosition(shot, t);
       if (p.y > apex) (apex = p.y), (apexAt = Math.hypot(p.x - shot.muzzle.x, p.z - shot.muzzle.z));
     }
     expect(apex - guns[shot.gun].y).toBeGreaterThan(70);
     expect(apexAt / Math.hypot(at.x - shot.muzzle.x, at.z - shot.muzzle.z)).toBeGreaterThan(0.5);
-    const climb = Math.atan2(shot.v0.y, Math.hypot(shot.v0.x, shot.v0.z)), fall = Math.atan2(-v.y, Math.hypot(v.x, v.z));
+    const climb = Math.atan2(shot.v0.y, Math.hypot(shot.v0.x, shot.v0.z)),
+      fall = Math.atan2(-v.y, Math.hypot(v.x, v.z));
     expect(climb).toBeGreaterThan((40 * Math.PI) / 180);
     expect(fall).toBeGreaterThan(climb);
     // The air slows it all the way: the speed along the range only ever falls.
     let last = Infinity;
     for (let t = 0; t <= seconds; t += 1 / 30) {
-      const w = shotVelocity(shot, t), level = Math.hypot(w.x, w.z);
+      const w = shotVelocity(shot, t),
+        level = Math.hypot(w.x, w.z);
       expect(level).toBeLessThanOrEqual(last + 1e-9);
       last = level;
     }
@@ -120,7 +140,8 @@ it("fires gas shells and the strays from the guns too", () => {
   g.tick = artilleryRules.initialDelay;
   g.step({ ...idle(), gasStrike: { x: 10, z: 0, area: true } });
   const { planned, launches } = follow(g, 2400);
-  const gas = launches.filter((e) => e.mission < 0), strays = launches.filter((e) => e.ambient);
+  const gas = launches.filter((e) => e.mission < 0),
+    strays = launches.filter((e) => e.ambient);
   expect(gas.length).toBe(artilleryRules.shellCount);
   expect(strays.length).toBeGreaterThan(2);
   const tickOf = new Map<number, number>();
@@ -142,13 +163,17 @@ it("fires gas shells and the strays from the guns too", () => {
 });
 
 it("solves a drag flight that ends where and how fast it was asked to", () => {
-  const from = { x: -120, y: 4, z: 6 }, to = { x: 20, y: 36, z: -30 }, v1 = { x: 22.5, y: -63, z: 0 };
+  const from = { x: -120, y: 4, z: 6 },
+    to = { x: 20, y: 36, z: -30 },
+    v1 = { x: 22.5, y: -63, z: 0 };
   const flight = ballisticFlight(from, to, v1, 3)!;
   expect(flight).not.toBeNull();
   expect(flight.k).toBeGreaterThan(0);
   expect(flight.g).toBeGreaterThan(9.8);
   const shot = { key: "t", team: "blue", gun: 0, fireTick: 0, handoffTick: 90, gas: false, muzzle: from, ...flight } as BatteryShot;
-  const end = shotPosition(shot, 3), v = shotVelocity(shot, 3), start = shotVelocity(shot, 0);
+  const end = shotPosition(shot, 3),
+    v = shotVelocity(shot, 3),
+    start = shotVelocity(shot, 0);
   for (const axis of ["x", "y", "z"] as const) {
     expect(end[axis]).toBeCloseTo(to[axis], 6);
     expect(v[axis]).toBeCloseTo(v1[axis], 6);
@@ -160,7 +185,8 @@ it("solves a drag flight that ends where and how fast it was asked to", () => {
 
 it("only reads the match: planning shells changes nothing in it", () => {
   const run = (watch: boolean) => {
-    const g = scene(trenchMap, true), plan = new BatteryPlan();
+    const g = scene(trenchMap, true),
+      plan = new BatteryPlan();
     g.tick = artilleryRules.initialDelay;
     for (let i = 0; i < 1200; i++) {
       if (watch) plan.update(g);

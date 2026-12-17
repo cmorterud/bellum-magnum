@@ -2,10 +2,24 @@ import { replayDestruction, type DestructionChange } from "../destruction";
 import type { Loadout } from "../loadouts";
 import { gunAim, mountedGun, type Emplacement } from "../emplacements";
 import { fieldGunSeat, layFieldGun } from "../field-guns";
-import { mantleLook, type Command, type Game, type Soldier } from "../simulation";
-import { coopMapRevision, coopProtocol, coopTickRate, reconnectMs, type CoopSetup, type RoundInput, type Presence, type RoomMessage,
-  type Seat, type Snapshot } from "./protocol";
-import { ReceivedCopies, readChange, readDrop } from "./protocol";
+import type { Game } from "../simulation";
+import { mantleLook } from "../movement";
+import type { Soldier } from "../sim-types";
+import type { Command } from "../command";
+import {
+  coopMapRevision,
+  coopProtocol,
+  coopTickRate,
+  reconnectMs,
+  type CoopSetup,
+  type RoundInput,
+  type RoomMessage,
+  type Seat,
+  type Snapshot,
+  ReceivedCopies,
+  readChange,
+  readDrop,
+} from "./protocol";
 import type { MapDefinition } from "../map";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";
@@ -21,16 +35,20 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
   // for a solo game's frames between ticks. Co-op frames draw between two
   // snapshots, two ticks apart, so they start from this page's last copy;
   // a tick's previous would move them half way and jump the rest.
-  const hulls = new Map(game.tanks.list.map(t => [t.id, t]));
-  const shells = new Map(game.tanks.shells.map(s => [s.id, s]));
-  const bikes = new Map(game.sidecars.list.map(b => [b.id, b]));
-  const drops = new Map(game.weaponDrops.list.map(d => [d.id, d]));
+  const hulls = new Map(game.tanks.list.map((t) => [t.id, t]));
+  const shells = new Map(game.tanks.shells.map((s) => [s.id, s]));
+  const bikes = new Map(game.sidecars.list.map((b) => [b.id, b]));
+  const drops = new Map(game.weaponDrops.list.map((d) => [d.id, d]));
   Object.assign(game, state);
-  game.weaponDrops = { list: weaponDrops.list.map(wire => {
-    const drop = readDrop(wire), was = drops.get(drop.id);
-    if (was && !drop.resting) drop.previous = was.points.map(q => ({ ...q })) as typeof drop.previous;
-    return drop;
-  }), sequence: weaponDrops.sequence };
+  game.weaponDrops = {
+    list: weaponDrops.list.map((wire) => {
+      const drop = readDrop(wire),
+        was = drops.get(drop.id);
+      if (was && !drop.resting) drop.previous = was.points.map((q) => ({ ...q })) as typeof drop.previous;
+      return drop;
+    }),
+    sequence: weaponDrops.sequence,
+  };
   Object.assign(game.tanks, tanks);
   for (const t of game.tanks.list) {
     const was = hulls.get(t.id);
@@ -49,7 +67,7 @@ export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSo
   Object.assign(game.artillery, artillery);
   // The opening shelling is the server's: its shells arrive like any others.
   delete game.artillery.opening;
-  game.players = players.map(pose => decodeSoldier(pose, pose.id === game.localPlayerId ? local : undefined));
+  game.players = players.map((pose) => decodeSoldier(pose, pose.id === game.localPlayerId ? local : undefined));
   game.emplacements = new Map(emplacements);
 }
 
@@ -118,7 +136,8 @@ const handshakeMs = 5_000;
 const snapshotTimeoutMs = 5_000;
 // A timer this late was held by a busy page (a long frame, a big rejoin), and
 // messages may be waiting behind it, so it looks again shortly instead.
-const busyMs = 500, recheckMs = 250;
+const busyMs = 500,
+  recheckMs = 250;
 
 export class CoopClient {
   seat?: Seat;
@@ -166,19 +185,33 @@ export class CoopClient {
 
   // map: the battlefield setup.map names, which this page has built.
   // listed: the player chose "Open squad" (src/coop/squads.ts).
-  constructor(private endpoint: URL, private kit: Loadout, private callbacks: Callbacks,
-    private map: MapDefinition, private setup: CoopSetup, private listed = false) {
-    try { this.token = sessionStorage.getItem(this.sessionKey) ?? undefined; } catch { /* In-memory reconnect remains available. */ }
+  constructor(
+    private endpoint: URL,
+    private kit: Loadout,
+    private callbacks: Callbacks,
+    private map: MapDefinition,
+    private setup: CoopSetup,
+    private listed = false,
+  ) {
+    try {
+      this.token = sessionStorage.getItem(this.sessionKey) ?? undefined;
+    } catch {
+      /* In-memory reconnect remains available. */
+    }
     this.connect();
   }
 
-  private get sessionKey() { return `sector-control.coop:${this.endpoint.href}`; }
+  private get sessionKey() {
+    return `sector-control.coop:${this.endpoint.href}`;
+  }
 
   private saveToken(token?: string) {
     try {
       if (token) sessionStorage.setItem(this.sessionKey, token);
       else sessionStorage.removeItem(this.sessionKey);
-    } catch { /* In-memory reconnect remains available. */ }
+    } catch {
+      /* In-memory reconnect remains available. */
+    }
   }
 
   private connect() {
@@ -186,9 +219,17 @@ export class CoopClient {
     this.mustering = false;
     // Built before the socket opens, so the open handler only sends: the
     // room gives a new connection a bounded time to say who it is.
-    const join = JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(this.map), kit: this.kit,
-      resume, setup: this.setup, ...(this.listed ? { listed: true } : {}), ...(resume && this.round > 0 ? { playing: true } : {}) });
-    const socket = this.socket = new WebSocket(this.endpoint);
+    const join = JSON.stringify({
+      type: "join",
+      version: coopProtocol,
+      mapRevision: coopMapRevision(this.map),
+      kit: this.kit,
+      resume,
+      setup: this.setup,
+      ...(this.listed ? { listed: true } : {}),
+      ...(resume && this.round > 0 ? { playing: true } : {}),
+    });
+    const socket = (this.socket = new WebSocket(this.endpoint));
     const remaining = this.retryUntil === undefined ? handshakeMs : this.retryUntil - Date.now();
     this.watchHandshake(socket, Math.max(0, Math.min(handshakeMs, remaining)));
     socket.addEventListener("open", () => {
@@ -199,8 +240,12 @@ export class CoopClient {
       if (socket !== this.socket || this.closed) return;
       let packet: RoomMessage;
       const parseStart = this.probe ? performance.now() : 0;
-      try { packet = JSON.parse(data); }
-      catch { this.fail("The co-op server sent an unreadable message."); return; }
+      try {
+        packet = JSON.parse(data);
+      } catch {
+        this.fail("The co-op server sent an unreadable message.");
+        return;
+      }
       const parseMs = this.probe ? performance.now() - parseStart : 0;
       if (!packet || typeof packet !== "object") return;
       if (packet.type === "error") {
@@ -242,8 +287,11 @@ export class CoopClient {
           this.callbacks.waiting(this.seat);
         }
         this.callbacks.squad?.(packet);
-      } else if (packet.type === "rematch" && this.seat !== undefined &&
-          (packet.round === this.round && this.ended || this.round === 0 && resume)) {
+      } else if (
+        packet.type === "rematch" &&
+        this.seat !== undefined &&
+        ((packet.round === this.round && this.ended) || (this.round === 0 && resume))
+      ) {
         // A page that rebuilt for the squad's next battlefield rejoins the
         // lobby without the last round's state (it was fought elsewhere).
         this.round = packet.round;
@@ -269,10 +317,17 @@ export class CoopClient {
     if (n !== undefined) {
       const gap = !copies && this.received !== undefined && n !== this.received + 1;
       this.received = n;
-      if (gap) { this.received = undefined; this.resync(); return; }
+      if (gap) {
+        this.received = undefined;
+        this.resync();
+        return;
+      }
     }
     const state = this.copies.read(wireState, copies);
-    if (!state) { this.resync(); return; }
+    if (!state) {
+      this.resync();
+      return;
+    }
     const packet: StatePacket = { ...rest, state };
     const newRound = packet.round > this.round;
     if (newRound) {
@@ -303,11 +358,21 @@ export class CoopClient {
     this.measure(packet.ack);
     if (this.probe) {
       if (this.ended && !wasEnded) this.probe.mark("ended");
-      this.probe.arrival(this.receivedAt, packet.state.tick, bytes, parseMs, this.queue.length, this.playout.delayMs,
-        this.playout.jitterMs, this.latencyMs, packet.server);
+      this.probe.arrival(
+        this.receivedAt,
+        packet.state.tick,
+        bytes,
+        parseMs,
+        this.queue.length,
+        this.playout.delayMs,
+        this.playout.jitterMs,
+        this.latencyMs,
+        packet.server,
+      );
     }
-    const events = packet.events.filter(event => event.id > this.lastEventId)
-      .map(event => event.type === "destruction" ? { ...event, change: readChange(event.change) } : event);
+    const events = packet.events
+      .filter((event) => event.id > this.lastEventId)
+      .map((event) => (event.type === "destruction" ? { ...event, change: readChange(event.change) } : event));
     for (const event of events) this.lastEventId = Math.max(this.lastEventId, event.id);
     if (events.length) this.callbacks.arrived?.(events);
     const ready = { ...packet, events, history: packet.history?.map(readChange) };
@@ -329,20 +394,23 @@ export class CoopClient {
     const sent = this.sentAt.get(ack);
     if (sent === undefined) return;
     const sample = this.receivedAt - sent;
-    this.latencyMs = this.latencyMs === undefined ? sample : this.latencyMs + (sample - this.latencyMs) * .1;
+    this.latencyMs = this.latencyMs === undefined ? sample : this.latencyMs + (sample - this.latencyMs) * 0.1;
     for (const sequence of this.sentAt.keys()) if (sequence <= ack) this.sentAt.delete(sequence);
   }
 
   private show(packet: StatePacket, newRound: boolean) {
-    this.pending = this.pending.filter(input => input.sequence > packet.ack);
+    this.pending = this.pending.filter((input) => input.sequence > packet.ack);
     // The player's own shots this page already showed at the trigger aren't shown twice.
     const own = (e: StatePacket["events"][number]) => e.type === "fire" && e.actor === this.seat && e.emplacement === undefined;
     let skip = this.fire.confirm(packet.ack, packet.events.filter(own).length, this.viewTick ?? packet.state.tick);
-    if (skip) packet = { ...packet, events: packet.events.filter(e => !(own(e) && skip-- > 0)) };
+    if (skip) packet = { ...packet, events: packet.events.filter((e) => !(own(e) && skip-- > 0)) };
     this.shownAck = packet.ack;
     this.shownFrom = newRound || this.shownTick < 0 ? packet.state.tick : this.shownTick;
     this.shownTick = packet.state.tick;
-    if (!this.probe) { this.callbacks.state(packet, newRound); return; }
+    if (!this.probe) {
+      this.callbacks.state(packet, newRound);
+      return;
+    }
     const start = performance.now();
     this.callbacks.state(packet, newRound);
     this.probe?.shown(start, packet.state.tick, performance.now() - start);
@@ -438,12 +506,14 @@ export class CoopClient {
 
   /** The squad leader's pick of where the next round fights. */
   next(setup: CoopSetup) {
-    if (!this.canMuster() && (!this.ended || !this.ready) || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    if ((!this.canMuster() && (!this.ended || !this.ready)) || this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
     this.socket.send(JSON.stringify({ type: "next", round: this.round, setup }));
     return true;
   }
 
-  private canMuster() { return this.mustering && this.round === 0 && !this.ended; }
+  private canMuster() {
+    return this.mustering && this.round === 0 && !this.ended;
+  }
 
   /** Before the first round: ready with this kit, or not (null). */
   readyUp(kit: Loadout | null) {
@@ -493,7 +563,8 @@ export class CoopClient {
     if (!local || this.shownTick < 0) return false;
     // The server takes one input a tick, so this one lands about as many
     // ticks after the shown snapshot as it is inputs after that one's last.
-    const serverTick = this.shownTick + (message.sequence - this.shownAck), viewTick = this.viewTick ?? this.shownTick;
+    const serverTick = this.shownTick + (message.sequence - this.shownAck),
+      viewTick = this.viewTick ?? this.shownTick;
     this.melee.input(local, command, message.sequence, serverTick, viewTick);
     const brace = local.weapon === "machineGun" ? lmgBrace(local, this.map) : undefined;
     return this.fire.input(local, command, message.sequence, serverTick, viewTick, brace);
@@ -527,11 +598,15 @@ export class CoopClient {
   lead = 0;
 
   /** Ticks between the two snapshots the screen is drawn between (the renderer's tickSpan). */
-  get span() { return Math.max(1, this.shownTick - this.shownFrom); }
+  get span() {
+    return Math.max(1, this.shownTick - this.shownFrom);
+  }
 
   connection(now: number): ConnectionStats {
     return {
-      latencyMs: this.latencyMs, jitterMs: this.playout.jitterMs, bufferMs: this.playout.delayMs,
+      latencyMs: this.latencyMs,
+      jitterMs: this.playout.jitterMs,
+      bufferMs: this.playout.delayMs,
       silentMs: this.ready ? now - this.receivedAt : Infinity,
     };
   }
@@ -567,7 +642,7 @@ export class CoopClient {
     if (gun?.field) {
       this.predicted = undefined;
       const last = this.lay?.owner === gun.owner ? this.lay : { yaw: gun.yaw, pitch: gun.pitch, at: now };
-      const ticks = Math.max(0, Math.min(4, (now - last.at) * coopTickRate / 1000));
+      const ticks = Math.max(0, Math.min(4, ((now - last.at) * coopTickRate) / 1000));
       const laid = layFieldGun({ baseYaw: gun.baseYaw, yaw: last.yaw, pitch: last.pitch }, yaw, pitch, ticks);
       this.lay = { owner: gun.owner, ...laid, at: now };
       Object.assign(gun, laid);
@@ -599,31 +674,60 @@ export class CoopClient {
       this.predicted = undefined;
       return { ...base, melee: this.melee.drawn(base.melee, this.shownAck, viewTick), command: { ...base.command, firstPerson } };
     }
-    if (!walkingFreely(base)) { this.predicted = undefined; return; }
-    const movement = { tick: game.tick, map: game.map, collision: game.collision, rain: game.rain, rainSince: game.rainSince, tanks: game.tanks };
+    if (!walkingFreely(base)) {
+      this.predicted = undefined;
+      return;
+    }
+    const movement = {
+      tick: game.tick,
+      map: game.map,
+      collision: game.collision,
+      rain: game.rain,
+      rainSince: game.rainSince,
+      tanks: game.tanks,
+    };
     const walked = this.walk(movement, { ...base }, this.pending.slice(0, maxReplay), this.shownAck);
     const { soldier: player, before } = walked;
-    const last = this.predicted, correction = this.correction;
-    const dt = last ? Math.max(0, Math.min(.25, (now - last.at) / 1000)) : 0;
+    const last = this.predicted,
+      correction = this.correction;
+    const dt = last ? Math.max(0, Math.min(0.25, (now - last.at) / 1000)) : 0;
     const keep = Math.exp(-correctionRate * dt);
-    correction.x *= keep; correction.y *= keep; correction.z *= keep;
+    correction.x *= keep;
+    correction.y *= keep;
+    correction.z *= keep;
     if (last && last.round === this.round && last.shownTick !== this.shownTick && last.sequence >= this.shownAck) {
       // Where the previous frame's walk would have reached with this frame's inputs.
-      const newer = this.pending.filter(input => input.sequence > last.sequence).slice(0, maxReplay);
+      const newer = this.pending.filter((input) => input.sequence > last.sequence).slice(0, maxReplay);
       const was = this.walk({ ...movement, tick: last.tick }, { ...last.soldier }, newer, last.sequence).soldier;
       const gap = { x: was.x - player.x, y: was.y - player.y, z: was.z - player.z };
       if (Math.hypot(gap.x + correction.x, gap.z + correction.z) < maxCorrection) {
-        correction.x += gap.x; correction.y += gap.y; correction.z += gap.z;
+        correction.x += gap.x;
+        correction.y += gap.y;
+        correction.z += gap.z;
       } else correction.x = correction.y = correction.z = 0;
     }
-    this.predicted = { soldier: player, sequence: walked.sequence, tick: walked.tick, shownTick: this.shownTick, round: this.round, at: now };
+    this.predicted = {
+      soldier: player,
+      sequence: walked.sequence,
+      tick: walked.tick,
+      shownTick: this.shownTick,
+      round: this.round,
+      at: now,
+    };
     // Drawn between the last two steps, as a solo game draws between ticks.
     const t = Math.max(0, Math.min(1, fraction));
     // The weapon kicks and the view climbs from the shots this page showed;
     // the server's copy of them is a round trip late.
     // Mid-climb the eye answers the mouse at once, held within the climb's look limit.
     const look = player.mantle ? mantleLook(player.mantle, yaw) : yaw;
-    const drawn: Soldier = { ...player, yaw: look, pitch, command: { ...player.command, firstPerson }, ...this.fire.recoil, lastShotAt: this.fire.lastShotAt };
+    const drawn: Soldier = {
+      ...player,
+      yaw: look,
+      pitch,
+      command: { ...player.command, firstPerson },
+      ...this.fire.recoil,
+      lastShotAt: this.fire.lastShotAt,
+    };
     drawn.x = before.x + (player.x - before.x) * t + correction.x;
     drawn.y = before.y + (player.y - before.y) * t + correction.y;
     drawn.z = before.z + (player.z - before.z) * t + correction.z;

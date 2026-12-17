@@ -1,18 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { battleModes } from "./battlefields";
 import { ctfLayout } from "./ctf";
-import type { MapDefinition } from "./map";
-import { addItem, editorDraft, editorDraftKey, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy, type EditorItem } from "./map-editor-model";
+import {
+  addItem,
+  editorDraft,
+  editorDraftKey,
+  editorItems,
+  laidOut,
+  layoutFile,
+  layoutText,
+  moveItem,
+  removeItem,
+  setItem,
+  setPhase,
+  tidy,
+  type EditorItem,
+} from "./map-editor-model";
 import { applyModePatch, withLayoutPatch, type ModePatch } from "./map-layout-patch";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap, sawmillPlaces } from "./sawmill-map";
 import { armouryHeight, outOfReach } from "./map-armoury";
-import { groundHeight } from "./map";
+import { groundHeight, type MapDefinition } from "./map";
 import { layoutChecks } from "./map-rules";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { ypresMap } from "./trench-map";
 import { fieldGunSites } from "./field-guns";
-import { TestCollision } from "./simulation";
+import { WorldCollision } from "./collision-world";
 
 const ok = (edit: ReturnType<typeof moveItem>): ModePatch => {
   if ("error" in edit) throw Error(edit.error);
@@ -35,19 +48,24 @@ describe("map editor model", () => {
     draft = ok(removeItem(ypres, draft, find(ypres, draft, "fieldGuns", own[1].key)));
     const laid = laidOut(ypres, draft);
     if ("error" in laid) throw Error(laid.error);
-    const sites = fieldGunSites(laid.map, (a, b) => new TestCollision(laid.map).ray(a, b));
+    const sites = fieldGunSites(laid.map, (a, b) => new WorldCollision(laid.map).ray(a, b));
     expect(sites).toHaveLength(own.length);
     expect(sites[0]).toMatchObject({ x: own[0].x + 3, z: own[0].z, team: own[0].team });
     // The new gun is laid toward the enemy (east of it).
     expect(sites.at(-1)).toMatchObject({ x: -60, z: 0, team: "blue" });
     expect(sites.at(-1)!.yaw).toBeCloseTo(Math.PI / 2, 1);
-    expect(editorItems(ypres, draft).filter((i) => i.list === "fieldGuns").map((i) => i.key)).toEqual([...own.filter((g) => g.key !== own[1].key).map((g) => g.key), "a0"]);
+    expect(
+      editorItems(ypres, draft)
+        .filter((i) => i.list === "fieldGuns")
+        .map((i) => i.key),
+    ).toEqual([...own.filter((g) => g.key !== own[1].key).map((g) => g.key), "a0"]);
     // A map without tanks has none to place.
     expect("error" in addItem(railhead, {}, "atgun", 0, 0)).toBe(true);
     expect(editorItems(railhead, {}).some((i) => i.list === "fieldGuns")).toBe(false);
   });
   it("puts an MG nest on top of a blockhouse, and unticking brings it down", () => {
-    const b = sawmillPlaces.blockhouse, nest = find(sawmill, {}, "nests");
+    const b = sawmillPlaces.blockhouse,
+      nest = find(sawmill, {}, "nests");
     let draft = ok(moveItem(sawmill, {}, nest, b.x + 1, b.z + 1));
     const inside = laidOut(sawmill, draft);
     if ("error" in inside) throw Error(inside.error);
@@ -85,7 +103,11 @@ describe("map editor model", () => {
     expect(items.every((i) => !i.added)).toBe(true);
     // Attack flags are the defender's.
     const defender = spring.offensive!.attacker === "blue" ? "red" : "blue";
-    expect(editorItems(spring, {}).filter((i) => i.list === "flags").every((f) => f.team === defender || spring.offensive!.held?.includes(f.key))).toBe(true);
+    expect(
+      editorItems(spring, {})
+        .filter((i) => i.list === "flags")
+        .every((f) => f.team === defender || spring.offensive!.held?.includes(f.key)),
+    ).toBe(true);
   });
   it("moves the map's own flag by a move entry, snapped to half a metre", () => {
     const flag = find(railhead, {}, "flags");
@@ -103,7 +125,9 @@ describe("map editor model", () => {
     expect(tidy(ok(removeItem(railhead, draft, find(railhead, draft, "flags", added.key))))).toEqual({});
   });
   it("deletes the map's own items by remove entries and refuses what the game would refuse", () => {
-    const nest = find(sawmill, {}, "nests"), shed = find(sawmill, {}, "motorcycles"), cover = find(sawmill, {}, "mapCover");
+    const nest = find(sawmill, {}, "nests"),
+      shed = find(sawmill, {}, "motorcycles"),
+      cover = find(sawmill, {}, "mapCover");
     let draft = ok(removeItem(sawmill, {}, nest));
     draft = ok(removeItem(sawmill, draft, shed));
     draft = ok(removeItem(sawmill, draft, cover));
@@ -137,7 +161,8 @@ describe("map editor model", () => {
     expect(addItem(sawmill, {}, "flag", 0, 0)).toHaveProperty("error");
   });
   it("moves flags between attack phases, new flags too", () => {
-    const plan = spring.offensive!, first = plan.phases[0].flags[0];
+    const plan = spring.offensive!,
+      first = plan.phases[0].flags[0];
     let draft = ok(setPhase(spring, {}, first, 1));
     let map = applyModePatch(spring, draft);
     expect(map.offensive!.phases[1].flags).toContain(first);
@@ -159,7 +184,10 @@ describe("map editor model", () => {
 describe("editor drafts for a playtest", () => {
   it("reads this browser's draft as a patch the game lays on, and nothing when there is none or it is broken", () => {
     const draft = ok(addItem(railhead, {}, "flag", 3, 3));
-    const store = new Map([[editorDraftKey("railhead"), JSON.stringify({ modes: { domination: draft } })], [editorDraftKey("sawmill"), "{oops"]]);
+    const store = new Map([
+      [editorDraftKey("railhead"), JSON.stringify({ modes: { domination: draft } })],
+      [editorDraftKey("sawmill"), "{oops"],
+    ]);
     const storage = { getItem: (k: string) => store.get(k) ?? null };
     const patches = editorDraft("railhead", storage)!;
     expect(withLayoutPatch(railhead, patches).sectors.map((s) => s.id)).toContain("D");

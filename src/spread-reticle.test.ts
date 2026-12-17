@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Game, idle } from "./simulation";
+import { Game } from "./simulation";
+import { idle } from "./command";
 import { gasRules } from "./gas";
 import { hipSpread } from "./hip-fire";
 import { coneRadius, ringMinRadius, spreadRingRadius } from "./spread-reticle";
@@ -7,7 +8,8 @@ import { coneRadius, ringMinRadius, spreadRingRadius } from "./spread-reticle";
 const game = () => {
   const g = new Game({ ray: () => 1, move: (p) => p }, false);
   const p = g.players[0];
-  p.weapon = "serviceRifle"; p.weaponId = undefined;
+  p.weapon = "serviceRifle";
+  p.weaponId = undefined;
   p.command = { ...idle(), firstPerson: true };
   return { g, p };
 };
@@ -15,7 +17,7 @@ const game = () => {
 describe("hip-fire ring", () => {
   it("maps a cone's half-angle to its radius on screen", () => {
     // Half the vertical field of view reaches the top edge of the view.
-    expect(coneRadius(35 * Math.PI / 180, 70, 1000)).toBeCloseTo(500);
+    expect(coneRadius((35 * Math.PI) / 180, 70, 1000)).toBeCloseTo(500);
     expect(coneRadius(0, 70, 1000)).toBe(0);
   });
 

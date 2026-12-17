@@ -23,13 +23,21 @@ export const everywhereMask = 1 | 2;
 // walls hugging the skin count).
 export function underZeppelinSkin(min: { x: number; y: number; z: number }, max: { x: number; y: number; z: number }) {
   if (max.y > zeppelinLevels.top - 0.02) return false;
-  const x = (min.x + max.x) / 2, y = (min.y + max.y) / 2, z = (min.z + max.z) / 2;
+  const x = (min.x + max.x) / 2,
+    y = (min.y + max.y) / 2,
+    z = (min.z + max.z) / 2;
   const r = hullRadius(x);
   return r > 0 && Math.hypot(y - zeppelinHull.axis, z) < r + 0.3;
 }
 
 // A warm electric lamp's pool: intensity and reach in metres.
-export interface HullLamp { x: number; y: number; z: number; intensity: number; range: number }
+export interface HullLamp {
+  x: number;
+  y: number;
+  z: number;
+  intensity: number;
+  range: number;
+}
 export const hullLampLight = { color: "#ffd2a0", intensity: 1.5, range: 8.5 };
 
 // Every lamp fitting the ship hangs (rendering.ts buildZeppelin) carries a
@@ -62,8 +70,15 @@ export function hullFills(): HullLamp[] {
 export const faceInset = 0.01;
 // Metres each face of a box is drawn inside its collider: +x, -x, +y, -y, +z, -z.
 export type FaceInsets = [number, number, number, number, number, number];
-interface Extent { id: string; lo: [number, number, number]; hi: [number, number, number]; walkable: boolean }
-export function coplanarInsets(boxes: readonly { id?: string; x: number; z: number; w: number; d: number; h: number; baseY?: number; walkable?: boolean }[]) {
+interface Extent {
+  id: string;
+  lo: [number, number, number];
+  hi: [number, number, number];
+  walkable: boolean;
+}
+export function coplanarInsets(
+  boxes: readonly { id?: string; x: number; z: number; w: number; d: number; h: number; baseY?: number; walkable?: boolean }[],
+) {
   const extents: Extent[] = boxes.map((b) => {
     const y0 = b.baseY ?? 0;
     return { id: b.id ?? "", lo: [b.x - b.w / 2, y0, b.z - b.d / 2], hi: [b.x + b.w / 2, y0 + b.h, b.z + b.d / 2], walkable: !!b.walkable };
@@ -71,27 +86,30 @@ export function coplanarInsets(boxes: readonly { id?: string; x: number; z: numb
   const insets = new Map<string, FaceInsets>();
   const overlap = (a: Extent, b: Extent, axis: number) => Math.min(a.hi[axis], b.hi[axis]) - Math.max(a.lo[axis], b.lo[axis]);
   const inset = (e: Extent, face: number) => insets.get(e.id)?.[face] ?? 0;
-  const plane = (e: Extent, axis: number, high: boolean) => high ? e.hi[axis] - inset(e, axis * 2) : e.lo[axis] + inset(e, axis * 2 + 1);
+  const plane = (e: Extent, axis: number, high: boolean) => (high ? e.hi[axis] - inset(e, axis * 2) : e.lo[axis] + inset(e, axis * 2 + 1));
   // Pulling one face back can land it on a third; go again until none share.
   for (let pass = 0; pass < 8; pass++) {
     let pulled = false;
-    for (let i = 0; i < extents.length; i++) for (let j = i + 1; j < extents.length; j++) {
-      const a = extents[i], b = extents[j];
-      for (let axis = 0; axis < 3; axis++) {
-        const [u, v] = [0, 1, 2].filter((k) => k !== axis);
-        if (overlap(a, b, u) <= 1e-3 || overlap(a, b, v) <= 1e-3) continue;
-        const area = (e: Extent) => (e.hi[u] - e.lo[u]) * (e.hi[v] - e.lo[v]);
-        for (const high of [true, false]) {
-          if (Math.abs(plane(a, axis, high) - plane(b, axis, high)) > 1e-4) continue;
-          // A floor wins its own top over the fill it lies on.
-          const loser = axis === 1 && high && a.walkable !== b.walkable ? (a.walkable ? b : a) : area(a) < area(b) ? a : b;
-          const face = axis * 2 + (high ? 0 : 1), row = insets.get(loser.id) ?? [0, 0, 0, 0, 0, 0];
-          row[face] += faceInset;
-          insets.set(loser.id, row);
-          pulled = true;
+    for (let i = 0; i < extents.length; i++)
+      for (let j = i + 1; j < extents.length; j++) {
+        const a = extents[i],
+          b = extents[j];
+        for (let axis = 0; axis < 3; axis++) {
+          const [u, v] = [0, 1, 2].filter((k) => k !== axis);
+          if (overlap(a, b, u) <= 1e-3 || overlap(a, b, v) <= 1e-3) continue;
+          const area = (e: Extent) => (e.hi[u] - e.lo[u]) * (e.hi[v] - e.lo[v]);
+          for (const high of [true, false]) {
+            if (Math.abs(plane(a, axis, high) - plane(b, axis, high)) > 1e-4) continue;
+            // A floor wins its own top over the fill it lies on.
+            const loser = axis === 1 && high && a.walkable !== b.walkable ? (a.walkable ? b : a) : area(a) < area(b) ? a : b;
+            const face = axis * 2 + (high ? 0 : 1),
+              row = insets.get(loser.id) ?? [0, 0, 0, 0, 0, 0];
+            row[face] += faceInset;
+            insets.set(loser.id, row);
+            pulled = true;
+          }
         }
       }
-    }
     if (!pulled) break;
   }
   return insets;

@@ -1,5 +1,6 @@
 import type { Renderer } from "../rendering";
-import type { Soldier, V3 } from "../simulation";
+import type { Soldier } from "../sim-types";
+import type { V3 } from "../engine/vec";
 import type { ConnectionStats } from "./client";
 import { saluteVisibleTicks, type RallyPoint, type Snapshot } from "./protocol";
 
@@ -10,26 +11,35 @@ export function linkQuality(latencyMs: number | undefined | null, jitterMs = 0, 
   if ((latencyMs ?? 0) > 150 || jitterMs > 35) return "fair";
   return "good";
 }
-const ms = (value: number | null | undefined) => value == null ? "–" : `${Math.round(value)} ms`;
+const ms = (value: number | null | undefined) => (value == null ? "–" : `${Math.round(value)} ms`);
 
 // Height above a tank's hull origin for a crewing teammate's marker.
 export const teammateTankRoof = 3.4;
 // Another player in the room, as this screen names them.
 export type Mate = { seat: number; name: string; ping: number | null; connected: boolean };
 /** The other seated players: "Teammate" when there is one, else "Player 3" and so on. */
-export function mates(localSeat: number, humans: readonly number[], connected: readonly boolean[], pings: readonly (number | null)[]): Mate[] {
-  const others = humans.filter(seat => seat !== localSeat);
-  return others.map(seat => ({ seat, name: others.length === 1 ? "Teammate" : `Player ${seat + 1}`,
-    ping: pings[seat] ?? null, connected: !!connected[seat] }));
+export function mates(
+  localSeat: number,
+  humans: readonly number[],
+  connected: readonly boolean[],
+  pings: readonly (number | null)[],
+): Mate[] {
+  const others = humans.filter((seat) => seat !== localSeat);
+  return others.map((seat) => ({
+    seat,
+    name: others.length === 1 ? "Teammate" : `Player ${seat + 1}`,
+    ping: pings[seat] ?? null,
+    connected: !!connected[seat],
+  }));
 }
 
 /** Every player's connection: one line in the corner, a warning when it degrades. */
 export function connectionText(stats: ConnectionStats, others: readonly Mate[]) {
   const mine = linkQuality(stats.latencyMs, stats.jitterMs, stats.silentMs);
-  const theirs = others.map(m => m.connected ? linkQuality(m.ping) : "poor");
+  const theirs = others.map((m) => (m.connected ? linkQuality(m.ping) : "poor"));
   const all = [mine, ...theirs];
   const quality: LinkQuality = all.includes("poor") ? "poor" : all.includes("fair") ? "fair" : "good";
-  const line = [`You ${ms(stats.latencyMs)}`, ...others.map(m => `${m.name} ${m.connected ? ms(m.ping) : "offline"}`)].join(" · ");
+  const line = [`You ${ms(stats.latencyMs)}`, ...others.map((m) => `${m.name} ${m.connected ? ms(m.ping) : "offline"}`)].join(" · ");
   let warning = "";
   const slow = others.find((m, i) => m.connected && theirs[i] === "poor");
   if (stats.silentMs > 500 && Number.isFinite(stats.silentMs)) warning = `No updates for ${(stats.silentMs / 1000).toFixed(1)} s`;
@@ -79,7 +89,9 @@ export class CoopHud {
 
   private markerAt(i: number): MateMarker {
     while (this.markers.length <= i) {
-      const marker = document.createElement("div"), label = document.createElement("span"), arrow = document.createElement("b");
+      const marker = document.createElement("div"),
+        label = document.createElement("span"),
+        arrow = document.createElement("b");
       // The first keeps the id the live co-op test looks for.
       if (!this.markers.length) marker.id = "coop-teammate";
       marker.className = "coop-mate";
@@ -102,7 +114,9 @@ export class CoopHud {
     if (this.ping.dataset.quality !== quality) this.ping.dataset.quality = quality;
   }
 
-  status(message: string) { this.notice(this.link, message); }
+  status(message: string) {
+    this.notice(this.link, message);
+  }
 
   private recNoteUntil = 0;
   /** A profile recording for elapsedMs (src/coop/net-profile.ts), or none. */
@@ -120,29 +134,44 @@ export class CoopHud {
     this.recNoteUntil = performance.now() + 8000;
     this.rec.hidden = false;
     this.rec.textContent = text;
-    setTimeout(() => { if (performance.now() >= this.recNoteUntil) this.rec.hidden = true; }, 8100);
+    setTimeout(() => {
+      if (performance.now() >= this.recNoteUntil) this.rec.hidden = true;
+    }, 8100);
   }
 
   salutes(tick: number, localSeat: number, salutes: Snapshot["salutes"], active: boolean, others: readonly Mate[]) {
     const mine = salutes[localSeat] ?? -1;
     // The other player who called Hold the line most recently.
-    let theirs = -1, name = "Teammate";
-    for (const m of others) if ((salutes[m.seat] ?? -1) > theirs) { theirs = salutes[m.seat]; name = m.name; }
+    let theirs = -1,
+      name = "Teammate";
+    for (const m of others)
+      if ((salutes[m.seat] ?? -1) > theirs) {
+        theirs = salutes[m.seat];
+        name = m.name;
+      }
     const latest = Math.max(mine, theirs);
     if (!active || latest < 0 || tick - latest > saluteVisibleTicks) {
       this.notice(this.salute, "");
       return;
     }
     const exchanged = Math.min(mine, theirs) >= 0 && Math.abs(mine - theirs) <= saluteVisibleTicks;
-    this.notice(this.salute, exchanged ? "Together · Hold the line!"
-      : latest === mine ? "You · Hold the line!" : `${name} · Hold the line!`);
+    this.notice(
+      this.salute,
+      exchanged ? "Together · Hold the line!" : latest === mine ? "You · Hold the line!" : `${name} · Hold the line!`,
+    );
   }
 
   // A marker over each other player; shown is false while sights or maps
   // hide them. tank: the one that player crews, if any. Its marker rides on
   // the roof and names it, since the soldier inside can't be seen.
-  draw(renderer: Renderer, player: Soldier, others: readonly { mate: Mate; soldier: Soldier; tank?: V3 & { name: string } }[],
-    tick: number, salutes: Snapshot["salutes"], shown: boolean) {
+  draw(
+    renderer: Renderer,
+    player: Soldier,
+    others: readonly { mate: Mate; soldier: Soldier; tank?: V3 & { name: string } }[],
+    tick: number,
+    salutes: Snapshot["salutes"],
+    shown: boolean,
+  ) {
     others.forEach(({ mate, soldier, tank }, i) => {
       const { marker, label, arrow } = this.markerAt(i);
       marker.hidden = !shown || !mate.connected || soldier.hp <= 0;
@@ -163,27 +192,41 @@ export class CoopHud {
     const pulse = Math.max(0, (tick - point.tick) / beckonDurationTicks);
     this.rally.toggleAttribute("data-pulsing", pulse < 1);
     if (pulse < 1) this.rally.style.setProperty("--rally-pulse", pulse.toFixed(3));
-    const at = { ...point.at, y: point.at.y + .72 };
+    const at = { ...point.at, y: point.at.y + 0.72 };
     this.positionMarker(renderer, player, at, renderer.project(at), this.rally, this.rallyLabel, this.rallyArrow, "◆ On me", true);
   }
 
-  private positionMarker(renderer: Renderer, player: Soldier, target: V3, projected: V3,
-    marker: HTMLElement, label: HTMLElement, indicator: HTMLElement, name: string, below = false) {
+  private positionMarker(
+    renderer: Renderer,
+    player: Soldier,
+    target: V3,
+    projected: V3,
+    marker: HTMLElement,
+    label: HTMLElement,
+    indicator: HTMLElement,
+    name: string,
+    below = false,
+  ) {
     const { x, y, z } = projected;
-    const insetX = Math.min(90, innerWidth * .2), insetY = Math.min(80, innerHeight * .2);
-    let left = x, top = y, arrow = "▼";
+    const insetX = Math.min(90, innerWidth * 0.2),
+      insetY = Math.min(80, innerHeight * 0.2);
+    let left = x,
+      top = y,
+      arrow = "▼";
     if (z <= 0 || x < insetX || x > innerWidth - insetX) {
       const cameraRight = renderer.camera.right;
-      const right = z > 0 ? x > innerWidth / 2 :
-        cameraRight.x * (target.x - player.x) + cameraRight.z * (target.z - player.z) >= 0;
+      const right = z > 0 ? x > innerWidth / 2 : cameraRight.x * (target.x - player.x) + cameraRight.z * (target.z - player.z) >= 0;
       left = right ? innerWidth - insetX : insetX;
-      top = innerHeight * .44;
+      top = innerHeight * 0.44;
       arrow = right ? "▶" : "◀";
     } else if (y < insetY || y > innerHeight - insetY) {
       top = y < insetY ? insetY : innerHeight - insetY;
       arrow = y < insetY ? "▲" : "▼";
     }
-    if (!Number.isFinite(left) || !Number.isFinite(top)) { marker.hidden = true; return; }
+    if (!Number.isFinite(left) || !Number.isFinite(top)) {
+      marker.hidden = true;
+      return;
+    }
     const distance = Math.round(Math.hypot(target.x - player.x, target.z - player.z));
     const text = `${name} · ${distance} m`;
     if (label.textContent !== text) label.textContent = text;

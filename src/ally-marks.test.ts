@@ -10,14 +10,17 @@ const game = (localPlayerId: number, humans: number[]) => {
 describe("ally marks", () => {
   it("shows living soldiers on your side only, never you or the enemy", () => {
     const marks = allyMarks(game(0, [0]));
-    expect(marks.map(m => m.id)).toEqual([1, 4]);
-    expect(marks.every(m => !m.human)).toBe(true);
+    expect(marks.map((m) => m.id)).toEqual([1, 4]);
+    expect(marks.every((m) => !m.human)).toBe(true);
   });
   it("marks co-op squadmates as people and draws them last, on top of the bots", () => {
     const marks = allyMarks(game(1, [0, 1, 4]));
-    expect(marks.map(m => [m.id, m.human])).toEqual([[0, true], [4, true]]);
+    expect(marks.map((m) => [m.id, m.human])).toEqual([
+      [0, true],
+      [4, true],
+    ]);
   });
   it("follows the local soldier's side when playing the other army", () => {
-    expect(allyMarks(game(3, [3])).map(m => m.id)).toEqual([5]);
+    expect(allyMarks(game(3, [3])).map((m) => m.id)).toEqual([5]);
   });
 });

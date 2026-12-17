@@ -26,29 +26,48 @@ export interface FieldGunSpec {
 
 export const fieldGunSpecs: Record<FieldGunModel, FieldGunSpec> = {
   fk96: {
-    model: "fk96", name: "7.7 cm FK 96 n.A.", short: "FK 96", calibre: "77 mm", reloadTicks: 150, shellSpeed: 400,
+    model: "fk96",
+    name: "7.7 cm FK 96 n.A.",
+    short: "FK 96",
+    calibre: "77 mm",
+    reloadTicks: 150,
+    shellSpeed: 400,
     rounds: { ap: "7.7 cm K-Granate (armour)", he: "7.7 cm Feldkanonengranate" },
   },
   qf18: {
-    model: "qf18", name: "QF 18-pounder", short: "18-pounder", calibre: "84 mm", reloadTicks: 150, shellSpeed: 420,
+    model: "qf18",
+    name: "QF 18-pounder",
+    short: "18-pounder",
+    calibre: "84 mm",
+    reloadTicks: 150,
+    shellSpeed: 420,
     rounds: { ap: "18-pdr armour-piercing shot", he: "18-pdr high explosive" },
   },
   // The 75's quick-acting Nordenfelt screw breech and recoil that left the
   // gun laid were the marvel of 1914: it loads a little faster.
   m1897: {
-    model: "m1897", name: "Canon de 75 mle 1897", short: "75", calibre: "75 mm", reloadTicks: 126, shellSpeed: 450,
+    model: "m1897",
+    name: "Canon de 75 mle 1897",
+    short: "75",
+    calibre: "75 mm",
+    reloadTicks: 126,
+    shellSpeed: 450,
     rounds: { ap: "Obus de 75 perforant", he: "Obus explosif de 75" },
   },
 };
 
 const byFaction: Record<FactionId, FieldGunModel> = {
-  british: "qf18", anzac: "qf18", trainingBlue: "qf18",
-  german: "fk96", ottoman: "fk96", trainingRed: "fk96",
+  british: "qf18",
+  anzac: "qf18",
+  trainingBlue: "qf18",
+  german: "fk96",
+  ottoman: "fk96",
+  trainingRed: "fk96",
   french: "m1897",
 };
 export const fieldGunFor = (faction: FactionId | undefined): FieldGunModel => byFaction[faction ?? "british"] ?? "qf18";
 export const fieldGunModelOf = (name: string): FieldGunModel | undefined =>
-  (Object.values(fieldGunSpecs).find(s => s.name === name))?.model;
+  Object.values(fieldGunSpecs).find((s) => s.name === name)?.model;
 
 export const fieldGunRules = {
   // Either side of where the trail was dug in. The on-carriage traverse of

@@ -4,17 +4,33 @@
 // harsh bark; the Lewis's tight clatter, the Chauchat's clunking long-recoil
 // action, the water-jacketed Maxims' steady thud; the Webley's big subsonic
 // .455 thump against the Luger's snap; the Tankgewehr's 13 mm concussion.
-import type { BlastVoice, ImpactKind, Range, ShotVoice } from "./gun-synth";
+import type { BlastVoice, ImpactKind, Range, ShotVoice, Space } from "./gun-synth";
 import type { ImpactMaterial } from "./impact-surface";
-import type { Space } from "./gun-synth";
 import { groundHeight, type MapDefinition } from "./map";
+import { mapTraits } from "./map-traits";
 
 const rifle = (o: Partial<ShotVoice>): ShotVoice => ({
-  weight: 1, crack: 0.8, body: 560, thump: 130, bright: 0.55, decay: 0.009, tail: 0.55, gain: 0.95, ...o,
+  weight: 1,
+  crack: 0.8,
+  body: 560,
+  thump: 130,
+  bright: 0.55,
+  decay: 0.009,
+  tail: 0.55,
+  gain: 0.95,
+  ...o,
 });
 const mg = (o: Partial<ShotVoice>): ShotVoice => rifle({ tail: 0.32, decay: 0.008, gain: 0.85, ...o });
 const pistol = (o: Partial<ShotVoice>): ShotVoice => ({
-  weight: 0.45, crack: 0, body: 760, thump: 160, bright: 0.45, decay: 0.006, tail: 0.3, gain: 0.8, ...o,
+  weight: 0.45,
+  crack: 0,
+  body: 760,
+  thump: 160,
+  bright: 0.45,
+  decay: 0.006,
+  tail: 0.3,
+  gain: 0.8,
+  ...o,
 });
 
 export const shotVoices = {
@@ -28,16 +44,96 @@ export const shotVoices = {
   mauser: rifle({ weight: 0.95, body: 650, thump: 140, bright: 0.7, crack: 0.95, tail: 0.5 }),
   tankgewehr: rifle({ weight: 1.75, crack: 1, body: 330, thump: 85, bright: 0.7, decay: 0.018, tail: 1.2, ring: 410, gain: 1 }),
   machineGun: mg({}),
-  lewis: mg({ body: 640, thump: 140, bright: 0.6, mech: [[0.028, 2600, 0.5], [0.04, 3400, 0.35]] }),
-  mg08: mg({ weight: 1.05, body: 500, thump: 118, bright: 0.45, mech: [[0.03, 1900, 0.55], [0.05, 2600, 0.3]] }),
-  chauchat: mg({ weight: 1.05, body: 470, thump: 112, bright: 0.45, tail: 0.38, mech: [[0.035, 900, 0.9], [0.07, 1500, 0.7]] }),
-  heavyGun: mg({ weight: 1.15, body: 470, thump: 104, decay: 0.01, tail: 0.45, ring: 760, mech: [[0.028, 1700, 0.6], [0.045, 2500, 0.45]] }),
-  vickers: mg({ weight: 1.15, body: 520, thump: 108, decay: 0.01, tail: 0.45, ring: 820, mech: [[0.027, 1800, 0.6], [0.044, 2700, 0.45]] }),
-  maxim08: mg({ weight: 1.22, body: 430, thump: 96, bright: 0.4, decay: 0.011, tail: 0.5, ring: 690, mech: [[0.03, 1500, 0.65], [0.05, 2300, 0.45]] }),
-  hotchkiss: mg({ weight: 1.1, body: 640, thump: 120, bright: 0.7, tail: 0.4, ring: 1650, mech: [[0.026, 2900, 0.6], [0.05, 3600, 0.35]] }),
+  lewis: mg({
+    body: 640,
+    thump: 140,
+    bright: 0.6,
+    mech: [
+      [0.028, 2600, 0.5],
+      [0.04, 3400, 0.35],
+    ],
+  }),
+  mg08: mg({
+    weight: 1.05,
+    body: 500,
+    thump: 118,
+    bright: 0.45,
+    mech: [
+      [0.03, 1900, 0.55],
+      [0.05, 2600, 0.3],
+    ],
+  }),
+  chauchat: mg({
+    weight: 1.05,
+    body: 470,
+    thump: 112,
+    bright: 0.45,
+    tail: 0.38,
+    mech: [
+      [0.035, 900, 0.9],
+      [0.07, 1500, 0.7],
+    ],
+  }),
+  heavyGun: mg({
+    weight: 1.15,
+    body: 470,
+    thump: 104,
+    decay: 0.01,
+    tail: 0.45,
+    ring: 760,
+    mech: [
+      [0.028, 1700, 0.6],
+      [0.045, 2500, 0.45],
+    ],
+  }),
+  vickers: mg({
+    weight: 1.15,
+    body: 520,
+    thump: 108,
+    decay: 0.01,
+    tail: 0.45,
+    ring: 820,
+    mech: [
+      [0.027, 1800, 0.6],
+      [0.044, 2700, 0.45],
+    ],
+  }),
+  maxim08: mg({
+    weight: 1.22,
+    body: 430,
+    thump: 96,
+    bright: 0.4,
+    decay: 0.011,
+    tail: 0.5,
+    ring: 690,
+    mech: [
+      [0.03, 1500, 0.65],
+      [0.05, 2300, 0.45],
+    ],
+  }),
+  hotchkiss: mg({
+    weight: 1.1,
+    body: 640,
+    thump: 120,
+    bright: 0.7,
+    tail: 0.4,
+    ring: 1650,
+    mech: [
+      [0.026, 2900, 0.6],
+      [0.05, 3600, 0.35],
+    ],
+  }),
   pistol: pistol({}),
   webley: pistol({ weight: 0.65, body: 430, thump: 110, bright: 0.3, decay: 0.009, tail: 0.38, gain: 0.85 }),
-  luger: pistol({ body: 900, thump: 170, bright: 0.65, mech: [[0.012, 3000, 0.45], [0.034, 2400, 0.35]] }),
+  luger: pistol({
+    body: 900,
+    thump: 170,
+    bright: 0.65,
+    mech: [
+      [0.012, 3000, 0.45],
+      [0.034, 2400, 0.35],
+    ],
+  }),
   c96: pistol({ weight: 0.5, crack: 0.4, body: 980, thump: 175, bright: 0.75, mech: [[0.015, 3200, 0.4]] }),
   ruby: pistol({ weight: 0.35, body: 1050, thump: 190, bright: 0.55, tail: 0.24, gain: 0.72, mech: [[0.014, 3500, 0.35]] }),
   // A field gun's report behind the lines, and a tank's 6-pounder or 57 mm.
@@ -47,15 +143,35 @@ export const shotVoices = {
 export type ShotKey = keyof typeof shotVoices;
 
 const weaponIds: Record<string, ShotKey> = {
-  "SMLE Mk III": "smle", "Scoped SMLE": "smle", "Periscope rifle": "smle", "SMLE Mk III · AP": "smle",
-  "Gewehr 98": "gewehr", "Scoped Gewehr 98": "gewehr", "Karabiner 98AZ": "gewehrCarbine",
-  "Berthier Mle 1916": "berthier", "Berthier Mle 1916 · AP": "berthier", "Berthier Mle 1892 M16": "berthierCarbine",
-  "Scoped Lebel": "lebel", "Lebel": "lebel", "Lebel Mle 1886": "lebel",
-  "Mauser 1903": "mauser", "Scoped Mauser 1903": "mauser",
+  "SMLE Mk III": "smle",
+  "Scoped SMLE": "smle",
+  "Periscope rifle": "smle",
+  "SMLE Mk III · AP": "smle",
+  "Gewehr 98": "gewehr",
+  "Scoped Gewehr 98": "gewehr",
+  "Karabiner 98AZ": "gewehrCarbine",
+  "Berthier Mle 1916": "berthier",
+  "Berthier Mle 1916 · AP": "berthier",
+  "Berthier Mle 1892 M16": "berthierCarbine",
+  "Scoped Lebel": "lebel",
+  Lebel: "lebel",
+  "Lebel Mle 1886": "lebel",
+  "Mauser 1903": "mauser",
+  "Scoped Mauser 1903": "mauser",
   "Tankgewehr M1918": "tankgewehr",
-  "Lewis Mk I": "lewis", "MG 08/15": "mg08", "Chauchat": "chauchat",
-  "Vickers": "vickers", "Maxim .303": "vickers", "MG 08": "maxim08", "Maxim M1909": "maxim08", "Hotchkiss M1914": "hotchkiss",
-  "Webley Mk VI": "webley", "P08": "luger", "P08 Luger": "luger", "Mauser C96": "c96", "Ruby": "ruby",
+  "Lewis Mk I": "lewis",
+  "MG 08/15": "mg08",
+  Chauchat: "chauchat",
+  Vickers: "vickers",
+  "Maxim .303": "vickers",
+  "MG 08": "maxim08",
+  "Maxim M1909": "maxim08",
+  "Hotchkiss M1914": "hotchkiss",
+  "Webley Mk VI": "webley",
+  P08: "luger",
+  "P08 Luger": "luger",
+  "Mauser C96": "c96",
+  Ruby: "ruby",
 };
 // The voice for a shot: its own weapon's if known, else its kind's.
 export function shotKey(kind: string, weaponId?: string): ShotKey {
@@ -83,17 +199,28 @@ export type BlastKey = keyof typeof blastVoices;
 
 export function impactKind(material: ImpactMaterial): ImpactKind {
   switch (material) {
-    case "earth": return "earth";
-    case "mud": return "mud";
-    case "sand": return "sand";
-    case "chalk": return "chalk";
-    case "wood": return "wood";
-    case "leaf": return "leaf";
-    case "sandbag": return "sandbag";
-    case "cloth": return "flesh";
-    case "metal": return "metal";
-    case "water": return "water";
-    default: return "stone";
+    case "earth":
+      return "earth";
+    case "mud":
+      return "mud";
+    case "sand":
+      return "sand";
+    case "chalk":
+      return "chalk";
+    case "wood":
+      return "wood";
+    case "leaf":
+      return "leaf";
+    case "sandbag":
+      return "sandbag";
+    case "cloth":
+      return "flesh";
+    case "metal":
+      return "metal";
+    case "water":
+      return "water";
+    default:
+      return "stone";
   }
 }
 
@@ -109,7 +236,7 @@ export const rangeOf = (distance: number): Range => (distance < 28 ? "near" : di
 export function mapSpace(map: { id: string; woodland?: unknown; sky?: unknown; fort?: unknown }): Space {
   if (map.sky) return "sky";
   if (map.fort) return "yard";
-  if (map.id === "gallipoli") return "gully";
+  if (mapTraits(map).gully) return "gully";
   if (map.woodland) return "woods";
   return "open";
 }

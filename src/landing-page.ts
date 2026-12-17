@@ -78,7 +78,8 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     fold.append(orders);
     body.append(fold);
   }
-  const settings = take(".briefing-settings"), fine = take(".panel > .fine");
+  const settings = take(".briefing-settings"),
+    fine = take(".panel > .fine");
   if (settings) {
     const fold = document.createElement("details");
     fold.className = "deploy-settings";
@@ -95,8 +96,12 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   if (clips) clips.classList.add("landing-section");
   const armies = take<HTMLElement>(".landing-armies");
   if (armies) armies.classList.add("landing-section");
-  const front = section("landing-front", "THE FRONT RIGHT NOW", "Every battle, by every player",
-    "The War Office keeps the tally of the whole war, played by everyone, everywhere, and its communiqué marks the day in the Great War.");
+  const front = section(
+    "landing-front",
+    "THE FRONT RIGHT NOW",
+    "Every battle, by every player",
+    "The War Office keeps the tally of the whole war, played by everyone, everywhere, and its communiqué marks the day in the Great War.",
+  );
   // The War Office's communiqué: the day in the Great War, and the tally of this war.
   const communique = document.createElement("article");
   communique.className = "communique";
@@ -104,8 +109,18 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   const { day, when } = warDayFor(new Date());
   communique.innerHTML = `<div class="communique-head"><div class="communique-crest">WAR OFFICE</div><div class="communique-title">COMMUNIQUÉ</div><div class="communique-date"></div></div>
     <div class="communique-body"><div class="communique-day"><div class="eyebrow"></div><h3></h3><p></p><a class="communique-go" hidden></a></div></div>`;
-  communique.querySelector(".communique-date")!.textContent = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  communique.querySelector(".communique-day .eyebrow")!.textContent = when === "today" ? "ON THIS DAY IN THE GREAT WAR" : when === "season" ? "THIS SEASON IN THE GREAT WAR" : "FROM THE CALENDAR OF THE GREAT WAR";
+  communique.querySelector(".communique-date")!.textContent = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  communique.querySelector(".communique-day .eyebrow")!.textContent =
+    when === "today"
+      ? "ON THIS DAY IN THE GREAT WAR"
+      : when === "season"
+        ? "THIS SEASON IN THE GREAT WAR"
+        : "FROM THE CALENDAR OF THE GREAT WAR";
   communique.querySelector(".communique-day h3")!.textContent = warDate(day);
   communique.querySelector(".communique-day p")!.textContent = day.text;
   const tally = take(".war-office");
@@ -114,15 +129,19 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   // Co-op: open squads and raising one, second only to what the game looks like.
   const coop = take<HTMLElement>(".coop-hub");
   if (coop) coop.classList.add("landing-section");
-  const fields = section("landing-fields", "THE FRONTS", "Choose where you fight",
-    "From the Ypres salient to the Dardanelles, each battlefield is a real place on a real date, with the armies that fought there. Pick a pin and the battle at the top of the page becomes that one.");
+  const fields = section(
+    "landing-fields",
+    "THE FRONTS",
+    "Choose where you fight",
+    "From the Ypres salient to the Dardanelles, each battlefield is a real place on a real date, with the armies that fought there. Pick a pin and the battle at the top of the page becomes that one.",
+  );
   const cards = take(".map-choice");
   take("#battlefields")?.remove();
   if (cards) {
     // The map of the fronts picks the battlefield; the cards stay, folded, as the same choice in a list.
     const entries: FrontEntry[] = [];
     for (const card of Array.from(cards.querySelectorAll<HTMLElement>("[data-battlefield]"))) {
-      const map = battlefields.find(m => m.id === card.dataset.battlefield);
+      const map = battlefields.find((m) => m.id === card.dataset.battlefield);
       if (map) entries.push({ map, href: card.getAttribute("href") ?? undefined, current: card.getAttribute("aria-current") === "page" });
     }
     if (entries.length) fields.append(mountFrontsMap(entries, () => open(null)));
@@ -133,28 +152,45 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     if (matchMedia("(max-width: 700px)").matches) list.open = true;
     fields.append(list);
     // The communiqué's day suggests its battlefield: the same link as its card.
-    const card = cards.querySelector<HTMLElement>(`[data-battlefield="${day.map}"]`), go = communique.querySelector<HTMLAnchorElement>(".communique-go")!;
-    const name = battlefields.find(m => m.id === day.map)?.name;
+    const card = cards.querySelector<HTMLElement>(`[data-battlefield="${day.map}"]`),
+      go = communique.querySelector<HTMLAnchorElement>(".communique-go")!;
+    const name = battlefields.find((m) => m.id === day.map)?.name;
     if (card && name) {
       go.hidden = false;
       const href = card.getAttribute("href");
-      if (href) { go.setAttribute("href", href); go.textContent = `Fight at ${name} →`; }
-      else { go.setAttribute("href", "#deploy-sheet"); go.textContent = `Deploy to ${name} →`; go.onclick = (e) => { e.preventDefault(); open(go); }; }
+      if (href) {
+        go.setAttribute("href", href);
+        go.textContent = `Fight at ${name} →`;
+      } else {
+        go.setAttribute("href", "#deploy-sheet");
+        go.textContent = `Deploy to ${name} →`;
+        go.onclick = (e) => {
+          e.preventDefault();
+          open(go);
+        };
+      }
     }
   }
   const record = take(".service-record");
   const service = record ? section("landing-service", "YOUR SERVICE", "Your war so far") : null;
   if (service && record) service.append(record);
   const latest = options.despatches ?? builtDespatches();
-  const despatches = latest.length ? section("landing-despatches", "DESPATCHES FROM THE FRONT", "Fresh from the front",
-    "Bellum Magnum changes most days. Each release is stamped once it has passed its live check; these are the latest.") : null;
+  const despatches = latest.length
+    ? section(
+        "landing-despatches",
+        "DESPATCHES FROM THE FRONT",
+        "Fresh from the front",
+        "Bellum Magnum changes most days. Each release is stamped once it has passed its live check; these are the latest.",
+      )
+    : null;
   if (despatches) despatches.append(despatchCards(latest));
   const aboutFold = take<HTMLDetailsElement>("details.about-game");
   const about = section("landing-about", "ABOUT THE GAME", aboutFold?.querySelector("summary h2")?.textContent?.trim() || "About");
   if (aboutFold) {
     const text = document.createElement("div");
     text.className = "landing-about-text";
-    for (const child of Array.from(aboutFold.childNodes)) if (!(child instanceof HTMLElement && child.tagName === "SUMMARY")) text.append(child);
+    for (const child of Array.from(aboutFold.childNodes))
+      if (!(child instanceof HTMLElement && child.tagName === "SUMMARY")) text.append(child);
     about.append(text);
     aboutFold.remove();
   }
@@ -186,9 +222,17 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   }
 
   // Whatever is left (the training menu) stays, after the battlefields.
-  const leftovers = Array.from(panel.children).filter(el => el !== hero && el !== clips && el !== coop && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"));
+  const leftovers = Array.from(panel.children).filter(
+    (el) =>
+      el !== hero && el !== clips && el !== coop && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"),
+  );
   let after: Element = clips ?? hero;
-  const place = (el: Element | null) => { if (el) { after.after(el); after = el; } };
+  const place = (el: Element | null) => {
+    if (el) {
+      after.after(el);
+      after = el;
+    }
+  };
   place(panel.querySelector(".phone-notice"));
   place(clips);
   place(coop);
@@ -200,14 +244,18 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   place(despatches);
   place(about);
   place(footer);
-  for (const el of leftovers) if (el.parentElement === panel && !el.textContent?.trim() && !el.querySelector("img,video,canvas")) el.remove();
+  for (const el of leftovers)
+    if (el.parentElement === panel && !el.textContent?.trim() && !el.querySelector("img,video,canvas")) el.remove();
   panel.append(sheet);
 
   // A bar along the top once the hero has scrolled away.
   const nav = document.createElement("div");
   nav.className = "landing-nav";
   nav.innerHTML = `<a class="landing-nav-mark" href="#top" aria-label="Back to the top"><img src="${options.monogram}" alt="" width="30" height="30"><span>BELLUM MAGNUM</span></a>
-    <div class="landing-nav-links">${sectionLinks.filter(([id]) => panel.querySelector(`#${id}`)).map(([id, label]) => `<a href="#${id}">${label}</a>`).join("")}</div>
+    <div class="landing-nav-links">${sectionLinks
+      .filter(([id]) => panel.querySelector(`#${id}`))
+      .map(([id, label]) => `<a href="#${id}">${label}</a>`)
+      .join("")}</div>
     <button type="button" class="landing-nav-deploy">Deploy <span aria-hidden="true">→</span></button>`;
   panel.prepend(nav);
   hero.id = "top";
@@ -219,7 +267,9 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     sheet.hidden = false;
     panel.classList.add("sheet-open");
     requestAnimationFrame(() => sheet.classList.add("open"));
-    (sheet.querySelector<HTMLElement>(".side-tile.selected input, input[name=\"loadout\"]:checked, #primary") ?? card).focus({ preventScroll: true });
+    (sheet.querySelector<HTMLElement>('.side-tile.selected input, input[name="loadout"]:checked, #primary') ?? card).focus({
+      preventScroll: true,
+    });
   };
   const close = () => {
     if (sheet.hidden) return;
@@ -238,7 +288,11 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     }
   });
   sheet.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); }
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      e.preventDefault();
+      close();
+    }
   });
   nav.querySelector<HTMLButtonElement>(".landing-nav-deploy")!.onclick = (e) => open(e.currentTarget as HTMLElement);
   revealSections(panel);
@@ -249,9 +303,16 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
 function revealSections(panel: HTMLElement) {
   if (typeof IntersectionObserver === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const fold = panel.getBoundingClientRect().bottom;
-  const watch = new IntersectionObserver((entries) => {
-    for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add("seen"); watch.unobserve(entry.target); }
-  }, { root: panel, rootMargin: "0px 0px -12% 0px" });
+  const watch = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries)
+        if (entry.isIntersecting) {
+          entry.target.classList.add("seen");
+          watch.unobserve(entry.target);
+        }
+    },
+    { root: panel, rootMargin: "0px 0px -12% 0px" },
+  );
   for (const s of Array.from(panel.querySelectorAll<HTMLElement>(":scope > .landing-section"))) {
     if (s.getBoundingClientRect().top < fold) continue;
     s.classList.add("reveal");

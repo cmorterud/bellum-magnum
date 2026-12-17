@@ -31,17 +31,25 @@ describe("Training Grounds depot dressing (issue 134)", () => {
     const footprints = [
       ...campLayout.tentRows.flatMap((z) => campLayout.tentXs.map((x) => ({ x, z, r: 2.4 }))),
       ...campLayout.nissens.map((n) => ({ ...n, r: 6.5 })),
-      { ...campLayout.square, r: 0 }, { ...campLayout.ymca, r: 7.5 }, { ...campLayout.cookhouse, r: 6 }, { ...campLayout.stores, r: 6 },
-      { ...campLayout.medical, r: 5 }, { ...campLayout.magazine, r: 3 }, ...campLayout.wagons.map((w) => ({ ...w, r: 3.5 })),
+      { ...campLayout.square, r: 0 },
+      { ...campLayout.ymca, r: 7.5 },
+      { ...campLayout.cookhouse, r: 6 },
+      { ...campLayout.stores, r: 6 },
+      { ...campLayout.medical, r: 5 },
+      { ...campLayout.magazine, r: 3 },
+      ...campLayout.wagons.map((w) => ({ ...w, r: 3.5 })),
     ];
     for (const f of footprints) {
       for (const s of trainingStations) expect(Math.hypot(f.x - s.x, f.z - s.z) - f.r).toBeGreaterThan(8);
-      for (const leg of trainingRoutes) for (let i = 1; i < leg.length; i++) expect(segmentDistance(f, leg[i - 1], leg[i]) - f.r).toBeGreaterThan(4);
+      for (const leg of trainingRoutes)
+        for (let i = 1; i < leg.length; i++) expect(segmentDistance(f, leg[i - 1], leg[i]) - f.r).toBeGreaterThan(4);
     }
     // The parade square's whole rectangle stays north of the muster road.
-    const { square } = campLayout, road = trainingMap.streets![0];
+    const { square } = campLayout,
+      road = trainingMap.streets![0];
     for (const x of [square.x - square.w / 2, square.x, square.x + square.w / 2])
-      for (let i = 1; i < road.points.length; i++) expect(segmentDistance({ x, z: square.z - square.d / 2 }, road.points[i - 1], road.points[i])).toBeGreaterThan(road.width / 2 + 1);
+      for (let i = 1; i < road.points.length; i++)
+        expect(segmentDistance({ x, z: square.z - square.d / 2 }, road.points[i - 1], road.points[i])).toBeGreaterThan(road.width / 2 + 1);
   });
   it("adds no colliders or course pieces to the map", async () => {
     const { trainingMap: fresh } = await import("./training-map");
@@ -51,7 +59,9 @@ describe("Training Grounds depot dressing (issue 134)", () => {
   });
   it("paints the flags: Union Flag crosses, plain red, red cross on white", () => {
     const at = (px: Uint8Array, i: number, j: number) => [...px.slice((j * 64 + i) * 4, (j * 64 + i) * 4 + 3)];
-    const union = campFlagPixels("union"), range = campFlagPixels("range"), cross = campFlagPixels("redcross");
+    const union = campFlagPixels("union"),
+      range = campFlagPixels("range"),
+      cross = campFlagPixels("redcross");
     expect(at(union, 32, 16)).toEqual([184, 32, 40]);
     expect(at(union, 12, 2)).toEqual([26, 38, 92]);
     expect(at(range, 5, 5)).toEqual([184, 32, 40]);

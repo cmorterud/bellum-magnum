@@ -3,7 +3,8 @@ import { CoopVoices } from "./salute";
 import type { Seat } from "./protocol";
 
 it("times each voice to the rendered gesture and emits it once", () => {
-  const voices = new CoopVoices(), heard: Seat[] = [];
+  const voices = new CoopVoices(),
+    heard: Seat[] = [];
   const play = (seat: Seat) => heard.push(seat);
   voices.step(101, [100, 102], play);
   expect(heard).toEqual([]);
@@ -15,7 +16,8 @@ it("times each voice to the rendered gesture and emits it once", () => {
 });
 
 it("discards stale or silent cues and starts clean after a rejoin or rematch", () => {
-  const voices = new CoopVoices(), heard: Seat[] = [];
+  const voices = new CoopVoices(),
+    heard: Seat[] = [];
   const play = (seat: Seat) => heard.push(seat);
   voices.reset([100, -1]);
   voices.step(104, [100, -1], play);
@@ -29,7 +31,8 @@ it("discards stale or silent cues and starts clean after a rejoin or rematch", (
 });
 
 it("still calls a salute that reaches a laggy screen while the gesture is drawn", () => {
-  const voices = new CoopVoices(), heard: Seat[] = [];
-  voices.step(118, [100], seat => heard.push(seat));
+  const voices = new CoopVoices(),
+    heard: Seat[] = [];
+  voices.step(118, [100], (seat) => heard.push(seat));
   expect(heard).toEqual([0]);
 });

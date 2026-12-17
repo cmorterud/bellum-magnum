@@ -1,0 +1,608 @@
+import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
+import { evadeArtillery, botArtilleryTarget } from "./artillery";
+import { assaultCommand } from "./assault";
+import { angleDelta, awarenessSample, canNotice, freshAwareness, observeTarget, semiAutoIntent, turnToward } from "./awareness";
+import { battlePerformance } from "./battle-performance";
+import { holdsUnderContact, holdStance } from "./bot-contact";
+import { emplacementBotCommand } from "./bot-emplacement";
+import { respectTarget } from "./bot-engage";
+import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
+import { mortarBotCommand } from "./bot-mortar";
+import { nestBotCommand } from "./bot-nest";
+import { botWorkRules, dueOn } from "./ai/scheduler";
+import { sidecarBotCommand } from "./bot-sidecar";
+import { unstick } from "./bot-unstick";
+import { chargeCommand, startLoneCharge, charging, chargeRules } from "./charge";
+import { reactionCoverCommand, braceCommand } from "./combat-reaction";
+import { type Command, idle } from "./command";
+import { eyeHeightOf } from "./crouch";
+import { ctfGoal, ctfGoalUnroutable, ctfBotCommand } from "./ctf";
+import { flagOccupant } from "./domination";
+import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from "./downed";
+import { clamp } from "./engine/vec";
+import { botFlareTarget } from "./flares";
+import { escapeGas, botGasTarget } from "./gas";
+import { columnBotCommand } from "./grey-columns";
+import { maskedBotAim } from "./hip-fire";
+import { moraleBotCommand } from "./ai/morale";
+import { reportSighting } from "./ai/picture";
+import { flankPoint, flankUnreachable } from "./ai/section";
+import { hiveSoldier, rememberTarget, scoredTarget } from "./ai/targets";
+import { stormFireMission, storming, stormPoint, stormSmoke } from "./ai/storm";
+import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
+import { botMeleeIntent } from "./melee";
+import { pathfind } from "./navigation";
+import { searchWork } from "./navigation-search";
+import { sightLimit } from "./night";
+import { objectiveOpen } from "./offensive";
+import type { Soldier } from "./sim-types";
+import type { Game } from "./simulation";
+import { firingPosition, exposedAimHeight, rifleHeight, projectileRange } from "./combat-rules";
+import { botLongAim, botReach, botEngagementCap } from "./bot-settings";
+import { smokeBlocks } from "./smoke";
+import {
+  audible,
+  checkCorners,
+  collapseEscape,
+  dangerCost,
+  formUp,
+  grenadeCommand,
+  heard,
+  listen,
+  overwatchHold,
+  reloadCallout,
+  reportContact,
+  squadContact,
+  squadFeatures,
+  squadObjective,
+  squadOf,
+  stackAtDoor,
+  suppressiveFire,
+  threatScore,
+} from "./squads";
+import { stretcherBotCommand } from "./stretcher";
+import { suppressionCommand } from "./suppression";
+import { swimming } from "./swimming";
+import { swingWinchGoal } from "./swing-bridge";
+import { usesVillageTactics, planVillageMove, villageCover, villageSteering, screenCrossing } from "./village-tactics";
+import { botHoldsFire } from "./weapon-heat";
+import { weaponProfile } from "./weapons";
+import { zeroHourBotCommand } from "./zero-hour";
+import { botAimOffset, safeBotDestination, senses } from "./bot-aim";
+
+// Per-soldier variation keeps attention breaks/reactions staggered without
+// consuming the gameplay RNG or changing projectile randomness.
+export const botAttentionSample = awarenessSample;
+export function beginBotFocus(g: Game, p: Soldier) {
+  const min = Math.max(1, g.botSettings.focusMinTicks),
+    max = Math.max(min, g.botSettings.focusMaxTicks);
+  p.focusUntil = g.botSettings.focusMaxTicks > 0 ? g.tick + min + Math.floor(botAttentionSample(p, g.tick, 17) * (max - min + 1)) : 0;
+  g.emit({
+    type: "botAttention",
+    actor: p.id,
+    target: p.target,
+    phase: "acquired",
+    until: p.focusUntil,
+  });
+}
+export function changeBotTarget(g: Game, p: Soldier, target: number) {
+  if (p.target >= 0)
+    g.emit({
+      type: "botAttention",
+      actor: p.id,
+      target: p.target,
+      phase: "lost",
+      until: g.tick,
+    });
+  // A hive soldier taking back the man he lost a moment ago carries on with
+  // his reaction and sights as they were (src/ai/targets.ts).
+  const resumed = hiveSoldier(g, p) ? rememberTarget(g, p, p.target, target) : undefined;
+  if (target >= 0 && resumed === undefined) {
+    const nextLook = p.awareness.nextLook;
+    p.awareness = freshAwareness();
+    p.awareness.nextLook = nextLook;
+  } else if (target < 0) p.awareness.visible = false;
+  p.target = target;
+  p.spottedAt = resumed ?? g.tick;
+  p.focusUntil = 0;
+  if (target >= 0) beginBotFocus(g, p);
+}
+// Team size from which bots think every other tick (Game.botThinkStride).
+export const largeBattleTeamSize = 48;
+// A bot's order carried into a tick it doesn't think on: keep moving, aiming,
+// holding the trigger and stance, but don't repeat one-shot presses.
+export function carryCommand(c: Command, keepMoving = true): Command {
+  const {
+    artillery: _a,
+    flare: _f,
+    gasStrike: _g,
+    grenade: _gr,
+    smoke: _s,
+    interact: _i,
+    deployGun: _d,
+    packGun: _p,
+    redeploy: _r,
+    gasMask: _m,
+    whistle: _w,
+    equip: _e,
+    loadout: _l,
+    throwSpeed: _t,
+    ...kept
+  } = c;
+  // Arriving at the last point of its route, stand rather than step past it.
+  return keepMoving ? { ...kept, grenade: false } : { ...kept, grenade: false, x: 0, z: 0, sprint: false };
+}
+export function botCommand(g: Game, p: Soldier): Command {
+  // Whole counts are taken apart before they are turned into units: the
+  // running totals are shared by every game in the process, and a difference
+  // of two large sums in fifths would carry their rounding into the count.
+  const nodes = searchWork.expanded,
+    samples = walkWork.samples;
+  const start = battlePerformance.begin();
+  searchWork.room = botWorkRules.ceiling - g.scheduler.usedAll(g.tick);
+  searchWork.floor = botWorkRules.decisionFloor;
+  try {
+    return pickBotCommand(g, p);
+  } finally {
+    searchWork.room = Infinity;
+    searchWork.floor = Infinity;
+    g.scheduler.charge(g.tick, "think", searchWork.expanded - nodes + (walkWork.samples - samples) / botWorkRules.samplesPerUnit);
+    battlePerformance.end("bots", start);
+  }
+}
+// Down, a bot lies still and fights with the pistol; sent to a downed
+// comrade, it goes to help; lightly wounded and out of the fight, it
+// dresses the wound.
+export function pickBotCommand(g: Game, p: Soldier): Command {
+  if (p.downed) return downedBotCommand(chooseBotCommand(g, p));
+  // At a field gun's sights the layer does nothing else (src/bot-field-gun.ts).
+  if (p.mountedGun !== undefined && g.emplacements.get(p.mountedGun)?.field)
+    return fieldGunBotCommand(g, p, { ...idle(), yaw: p.yaw, pitch: p.pitch, crouch: true });
+  // A bot wedged where its route can't leave from steps off (src/bot-unstick.ts).
+  // On a motorcycle nobody stops to drag a comrade or dress a wound (src/bot-sidecar.ts).
+  const riding = p.sidecar !== undefined;
+  return (
+    (riding
+      ? undefined
+      : (stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ??
+        rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ??
+        dressBotCommand(g, p))) ??
+    unstick(
+      g,
+      p,
+      columnBotCommand(
+        g,
+        p,
+        zeroHourBotCommand(
+          g,
+          p,
+          fieldGunBotCommand(
+            g,
+            p,
+            mortarBotCommand(
+              g,
+              p,
+              sidecarBotCommand(
+                g,
+                p,
+                nestBotCommand(
+                  g,
+                  p,
+                  emplacementBotCommand(
+                    g,
+                    p,
+                    moraleBotCommand(g, p, () => chooseBotCommand(g, p), g.tactics ? storming(g, p, squadOf(g, p)) : false),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    )
+  );
+}
+// In the canal a bot neither fights nor takes cover: it swims on along its
+// route, or for the nearest landing steps, and climbs out (src/swimming.ts).
+export function swimBotCommand(g: Game, p: Soldier): Command | undefined {
+  if (!swimming(g.map, p)) return undefined;
+  const c = { ...idle(), yaw: p.yaw, pitch: p.pitch };
+  const goal = p.path[p.path.length - 1] ?? p.villagePlan?.goal ?? g.sectors[p.objective];
+  if (!p.path.length || g.tick >= p.nextThink) {
+    p.nextThink = g.tick + 30;
+    p.path = goal ? pathfind(p, goal, g.map, true) : [];
+    if (!p.path.length) {
+      const steps = (g.map.terrain?.ramps ?? []).filter((r) => r.low <= g.map.canal!.bed + 0.01);
+      const r = steps.reduce<(typeof steps)[number] | undefined>((best, q) => (!best || dist(p, q) < dist(p, best) ? q : best), undefined);
+      if (r)
+        p.path = [
+          { x: r.x - r.direction * (r.w / 2 - 0.5), z: r.z },
+          { x: r.x + r.direction * (r.w / 2 + 1), z: r.z },
+        ];
+    }
+  }
+  while (p.path.length > 1 && dist(p, p.path[0]) < 1) p.path.shift();
+  const dest = p.path[0];
+  if (!dest) return c;
+  const d = Math.max(0.1, dist(p, dest));
+  c.x = (dest.x - p.x) / d;
+  c.z = (dest.z - p.z) / d;
+  p.mode = "Swimming";
+  return c;
+}
+export function chooseBotCommand(g: Game, p: Soldier): Command {
+  const swim = swimBotCommand(g, p);
+  if (swim) return swim;
+  const evasion = evadeArtillery(g, p);
+  if (evasion) return evasion;
+  const gasEscape = escapeGas(g, p);
+  if (gasEscape) return gasEscape;
+  const escape = collapseEscape(g, p);
+  if (escape) return escape;
+  const charge = chargeCommand(g, p);
+  if (charge) return charge;
+  const coverReaction = reactionCoverCommand(g, p);
+  if (coverReaction) return coverReaction;
+  const duck = suppressionCommand(g, p);
+  if (duck) return braceCommand(g, p, duck);
+  const c = idle();
+  // Gas onto a tight knot of enemies, otherwise high explosive.
+  c.gasStrike = botGasTarget(g, p) ?? undefined;
+  // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
+  const squad = g.tactics ? squadOf(g, p) : undefined;
+  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
+  c.flare = botFlareTarget(g, p) ?? undefined;
+  c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
+  c.yaw = p.yaw;
+  c.pitch = p.pitch;
+  if (stormSmoke(g, p, squad, c)) return c;
+  // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
+  // down (src/anti-tank.ts), outranks the firing step or the flag.
+  const ctfRaid = ctfGoal(g, p),
+    hunt = ctfRaid ? undefined : antiTankHunt(g, p);
+  // Some attackers on the Nimy bank make for the swing bridge's gear.
+  // Riflemen called up to crew a field gun walk to its seat.
+  const raid = ctfRaid ?? hunt ?? fieldGunPost(g, p) ?? swingWinchGoal(g, p);
+  const station = raid ? undefined : firingPosition(g, p);
+  if (g.tick >= p.nextThink && p.assaultId === null) {
+    p.nextThink = g.tick + 30;
+    const ordered = station || raid ? undefined : squadObjective(g, p);
+    if (raid) {
+      p.path = pathfind(p, raid, g.map, true, dangerCost(g, p.team));
+      if (!p.path.length && dist(p, raid) > 1) {
+        if (ctfRaid) ctfGoalUnroutable(g, p);
+        else if (hunt) blockAntiTankHunt(g, p);
+      }
+    } else if (station) p.path = pathfind(p, station, g.map, true);
+    else if (ordered !== undefined) {
+      p.objective = ordered;
+      // The flank party of a squad on its fix-and-flank drill walks round to
+      // the side of the flag first (src/ai/section.ts).
+      // A squad gathering to storm the keep walks to its forming-up point
+      // and waits there for the go (src/ai/storm.ts).
+      const forming = g.ctf ? null : stormPoint(g, p, squad);
+      const round = g.ctf || forming ? null : flankPoint(g, p, squad);
+      const goal = forming && !forming.there ? forming.at : round;
+      const way = goal ? pathfind(p, goal, g.map, true, dangerCost(g, p.team)) : [];
+      if (round && !way.length) flankUnreachable(p, squad);
+      if (forming?.there) p.path = [];
+      else if (way.length) p.path = way;
+      else if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
+      else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
+    } else {
+      const ranks = g.sectors.map((s, i) => ({
+        i,
+        open: objectiveOpen(g, i),
+        weight:
+          dist(p, s) +
+          (s.owner === p.team ? 32 : 0) +
+          (s.contested ? -10 : 0) +
+          g.players.filter((q) => q !== p && q.team === p.team && q.objective === i).length * 14,
+      }));
+      ranks.sort((a, b) => Number(b.open) - Number(a.open) || a.weight - b.weight);
+      const current = ranks.find((rank) => rank.i === p.objective)!;
+      if (!current.open || ranks[0].weight + 12 < current.weight) p.objective = ranks[0].i;
+      if (usesVillageTactics(g.map)) planVillageMove(g, p, (a, b) => pathfind(a, b, g.map, true, dangerCost(g, p.team)));
+      else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
+    }
+  }
+  // In attack and defend bots open fire only at the usual reach: trading
+  // shots across Ypres's wide no man's land, the attack never got over it.
+  const range = g.offensive ? Math.min(botEngagementCap, botReach(g.map, g.botSettings)) : botReach(g.map, g.botSettings);
+  if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil) {
+    const min = g.botSettings.distractionMinTicks,
+      max = Math.max(min, g.botSettings.distractionMaxTicks);
+    p.distractedUntil = g.tick + min + Math.floor(botAttentionSample(p, g.tick, 53) * (max - min + 1));
+    g.emit({
+      type: "botAttention",
+      actor: p.id,
+      target: p.target,
+      phase: "distracted",
+      until: p.distractedUntil,
+    });
+    p.distractedFrom = p.target;
+    p.target = -1;
+    p.spottedAt = g.tick;
+    p.focusUntil = 0;
+    p.awareness.confidence = 0;
+    p.awareness.visible = false;
+  }
+  if (g.tick >= p.distractedUntil && (g.botSettings.awareness ? g.tick >= p.awareness.nextLook : dueOn(g.tick, p.id, 3))) {
+    p.awareness.nextLook = g.tick + 5 + (p.id % 5);
+    const visible = (q: Soldier) =>
+      q.team !== p.team &&
+      targetable(g, q) &&
+      (canNotice(g, p, q) || (!!g.tactics && audible(g, p, q))) &&
+      // At night an unlit soldier is only seen close up (src/night.ts).
+      dist(q, p) < Math.min(range * senses(g, p).sight, sightLimit(g, q)) &&
+      !smokeBlocks(g, { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) &&
+      g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) > 0.99;
+    const existing = g.players.find((q) => q.id === p.target);
+    // Each enemy's distance once, not again at every comparison of the sort.
+    const ranged: { q: Soldier; d: number }[] = [];
+    for (const q of g.players) {
+      if (q.team === p.team || Math.abs(q.x - p.x) >= range || Math.abs(q.z - p.z) >= range || !targetable(g, q)) continue;
+      const d = dist(q, p);
+      if (d < range) ranged.push({ q, d });
+    }
+    // With squad tactics, the most dangerous visible enemy among the nearest
+    // few comes first; otherwise the nearest.
+    // On the hive brain, a cost weighed over the nearest few (src/ai/targets.ts).
+    let target: Soldier | undefined;
+    if (hiveSoldier(g, p)) target = scoredTarget(g, p, ranged, existing, visible);
+    else {
+      const near = ranged
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 6)
+        .map((r) => r.q);
+      if (g.tactics) near.sort((a, b) => threatScore(g, p, a) - threatScore(g, p, b));
+      target = existing && visible(existing) ? existing : near.find(visible);
+    }
+    if ((target?.id ?? -1) !== p.target) changeBotTarget(g, p, target?.id ?? -1);
+    if (target) {
+      observeTarget(g, p, target, target.y + exposedAimHeight(g.map, target));
+      reportContact(g, p, target);
+      reportSighting(g, p, target);
+    } else listen(g, p);
+  }
+  let target = g.players.find((q) => q.id === p.target && targetable(g, q));
+  if (target && p.focusUntil === 0 && g.botSettings.focusMaxTicks > 0) beginBotFocus(g, p);
+  if (
+    target &&
+    (smokeBlocks(
+      g,
+      { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z },
+      {
+        x: target.x,
+        y: target.y + exposedAimHeight(g.map, target),
+        z: target.z,
+      },
+    ) ||
+      ((target.crouched || (g.tick >= p.awareness.nextTrigger && g.tick >= p.nextShot)) &&
+        g.collision.ray(
+          { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z },
+          {
+            x: target.x,
+            y: target.y + exposedAimHeight(g.map, target),
+            z: target.z,
+          },
+        ) < 0.99))
+  ) {
+    changeBotTarget(g, p, -1);
+    target = undefined;
+  }
+  p.awareness.confidence = clamp(p.awareness.confidence + (target && p.awareness.visible ? 1 / 30 : -1 / 20), 0, 1);
+  if (startLoneCharge(g, p, target)) return chargeCommand(g, p) ?? c;
+  if (botMeleeIntent(g, p, target, c)) return c;
+  const objective = raid ?? station ?? p.villagePlan?.goal ?? g.sectors[p.objective];
+  while (
+    p.path.length &&
+    (!g.map.buildings || Math.abs(p.y - (p.path[0].y ?? groundHeight(p.path[0].x, p.path[0].z, g.map))) < 0.24) &&
+    dist(p, p.path[0]) < (station ? (p.path.length === 1 ? 0.15 : 0.6) : 1) &&
+    (p.path.length === 1 || walkSegment(p, p.path[1], g.map))
+  )
+    p.path.shift();
+  const dest = safeBotDestination(g, p);
+  if (
+    dest &&
+    (dist(p, objective) > (p.villagePlan ? 0.8 : station ? 0.15 : raid ? 1 : 4) ||
+      (usesVillageTactics(g.map) && !flagOccupant(g, p, g.sectors[p.objective])))
+  ) {
+    const d = dist(p, dest);
+    c.x = (dest.x - p.x) / Math.max(0.1, d);
+    c.z = (dest.z - p.z) / Math.max(0.1, d);
+    c.sprint = !target;
+    p.mode = "Navigate";
+    // The next step of the route climbs through a blast hole: face it and go.
+    if (d < 2.4 && !p.mantle && !p.crouched && g.tick >= p.nextMantle && !walkSegment(p, dest, g.map) && breachVault(p, dest, g.map)) {
+      c.mantle = true;
+      c.sprint = false;
+      c.yaw = Math.atan2(dest.x - p.x, -(dest.z - p.z));
+      p.mode = "Climbing through breach";
+    }
+    if (
+      g.tactics &&
+      !formUp(g, p, c) &&
+      !stackAtDoor(g, p, c) &&
+      !overwatchHold(g, p, c, !!target, (at) => villageCover(g, p, at, true)) &&
+      !target
+    )
+      checkCorners(g, p, c);
+  } else {
+    const flag = g.scoring === "domination" ? g.sectors.find((s) => flagOccupant(g, p, s)) : undefined;
+    p.mode = flag
+      ? flag.contested
+        ? "Contesting flag"
+        : flag.owner === p.team
+          ? "Defending flag"
+          : "Capturing flag"
+      : station
+        ? "Firing step"
+        : "Capture";
+    if (station) c.yaw = p.team === "blue" ? Math.PI / 2 : -Math.PI / 2;
+  }
+  const personal = station ? 0.75 : 1.4;
+  for (const q of g.players)
+    if (
+      (!p.villagePlan || q.team !== p.team) &&
+      q !== p &&
+      q.hp > 0 &&
+      // A box test first: the exact distance only for those close by.
+      Math.abs(p.x - q.x) < personal &&
+      Math.abs(p.z - q.z) < personal &&
+      dist(p, q) < personal
+    ) {
+      const d = Math.max(0.1, dist(p, q));
+      c.x += ((p.x - q.x) / d) * 0.7;
+      c.z += ((p.z - q.z) / d) * 0.7;
+    }
+  // A short lapse of attention mid-fight is not a cue to set off along the
+  // route again: the enemy is still there, so keep the same footing on him.
+  const lapsed =
+    !target && !station && g.tick < p.distractedUntil ? g.players.find((q) => q.id === p.distractedFrom && q.hp > 0) : undefined;
+  let holding = false;
+  if (lapsed) {
+    if (!p.villagePlan) {
+      c.x *= 0.2;
+      c.z *= 0.2;
+      c.sprint = false;
+    }
+    respectTarget(p, lapsed, c, !!p.villagePlan);
+    const range = dist(p, lapsed);
+    if (!raid && !storming(g, p, squad) && holdsUnderContact(g, p, range)) {
+      holding = true;
+      holdStance(g, p, c, range);
+    }
+  }
+  if (target) {
+    p.mode = "Engage";
+    const d = dist(p, target);
+    // A charger runs straight at you in the open: easier to lead and to hit.
+    const exposed = charging(target);
+    const error = botAimOffset(
+      p,
+      g.tick,
+      (exposed ? chargeRules.chargerAim : 1) *
+        botLongAim(d) *
+        g.settingsOf(p.team).aimError *
+        (p.weapon === "machineGun" ? 1.35 : 1) *
+        (1 + p.suppression * 1.5 + (g.botSettings.awareness ? (1 - p.awareness.confidence) * 0.8 + Math.hypot(p.vx, p.vz) * 0.08 : 0)),
+    );
+    const seen =
+      g.botSettings.awareness && p.awareness.observed
+        ? p.awareness.observed
+        : {
+            x: target.x,
+            y: target.y + exposedAimHeight(g.map, target),
+            z: target.z,
+          };
+    const velocity = g.botSettings.awareness ? p.awareness.velocity : { x: target.vx, z: target.vz };
+    // Aim from delayed observations and estimated movement, not live target velocity.
+    const rx = seen.x - p.x,
+      rz = seen.z - p.z;
+    const speed = weaponProfile(p).projectileSpeed;
+    const a = velocity.x ** 2 + velocity.z ** 2 - speed ** 2;
+    const b = 2 * (rx * velocity.x + rz * velocity.z);
+    const lead = clamp((-b - Math.sqrt(Math.max(0, b * b - 4 * a * d * d))) / (2 * a), 0, projectileRange / speed);
+    const estimate = g.botSettings.awareness
+      ? Math.min(0.7, lead) * (exposed ? chargeRules.chargerLead : 0.35 + awarenessSample(p, p.spottedAt, 337) * 0.35)
+      : lead;
+    const aimX = rx + velocity.x * estimate,
+      aimZ = rz + velocity.z * estimate;
+    const aimDistance = Math.hypot(aimX, aimZ);
+    const aimYaw = Math.atan2(aimX, -aimZ);
+    // Engagement commands use ADS, including the optional driver in slot zero.
+    const eyeHeight = p.y + eyeHeightOf(p);
+    c.yaw = aimYaw + error.yaw;
+    c.pitch = Math.atan2(seen.y - eyeHeight, aimDistance) + error.pitch;
+    if (g.botSettings.awareness) {
+      c.yaw = turnToward(p.yaw, c.yaw, 0.075);
+      c.pitch = p.pitch + clamp(c.pitch - p.pitch, -0.035, 0.035);
+    }
+    c.aim = true;
+    c.sprint = false;
+    c.fire =
+      g.tick - p.spottedAt >=
+        g.settingsOf(p.team).reactionTicks +
+          Math.floor(
+            (g.settingsOf(p.team).reactionTicks > 0 ? g.settingsOf(p.team).reactionJitterTicks + 1 : 0) *
+              botAttentionSample(p, p.spottedAt, 89),
+          ) &&
+      (g.botSettings.awareness
+        ? g.botSettings.burstFireTicks > 0
+        : g.tick % g.botSettings.burstPeriodTicks < g.botSettings.burstFireTicks) &&
+      (!g.botSettings.awareness || (p.awareness.confidence >= 0.75 && Math.abs(angleDelta(c.yaw, aimYaw)) < 0.12));
+    if (p.combatReaction && g.tick < p.combatReaction.pauseUntil) c.fire = false;
+    if (c.fire) {
+      c.fire = semiAutoIntent(g, p);
+      if (c.fire && p.weapon === "machineGun" && botHoldsFire(p.barrel)) c.fire = false;
+      if (c.fire && g.botSettings.awareness) {
+        const scatter = maskedBotAim(p) * g.settingsOf(p.team).aimError * (p.weapon === "machineGun" ? 0.9 : 0.65) * (1 + p.suppression);
+        c.yaw += (awarenessSample(p, g.tick, 401) * 2 - 1) * scatter;
+        c.pitch += (awarenessSample(p, g.tick, 409) * 2 - 1) * scatter;
+      }
+    }
+    // At range, half a squad holds and fires while the other half moves up
+    // (src/bot-contact.ts); close in, the old footwork.
+    // Raiders after an enemy flag or tank keep going (src/ctf.ts pressOn).
+    // A storm of the keep, gathering or gone, keeps moving while it shoots
+    // (src/ai/storm.ts): stopping to trade shots is what bled attacks out.
+    const forming = stormPoint(g, p, squad);
+    const pressing = storming(g, p, squad) || (!!forming && !forming.there);
+    holding = !station && !raid && !pressing && holdsUnderContact(g, p, d);
+    const advance = pressing ? 1 : p.villagePlan && dist(p, p.villagePlan.goal) > 1.4 ? 0.75 : 0.2;
+    c.x *= advance;
+    c.z *= advance;
+    // Don't creep on along the route past (or away from) the man being shot at.
+    if (!station && !pressing) respectTarget(p, target, c, !!p.villagePlan);
+    if (holding) holdStance(g, p, c, d);
+    else if (!station && !p.villagePlan && g.tick % 90 < 30) {
+      c.x += Math.cos(c.yaw) * 0.5;
+      c.z += Math.sin(c.yaw) * 0.5;
+      p.mode = "Reposition";
+    }
+  } else if (Math.hypot(c.x, c.z) > 0.1) c.yaw = Math.atan2(c.x, -c.z);
+  if (!target && g.botSettings.awareness && p.awareness.observed && g.tick - p.awareness.seenAt < 60) {
+    const seen = p.awareness.observed;
+    c.yaw = turnToward(p.yaw, Math.atan2(seen.x - p.x, p.z - seen.z) + Math.sin((g.tick + p.id) * 0.08) * 0.25, 0.04);
+    p.mode = "Searching";
+  }
+  if (!target && g.tactics && !station && g.tick >= p.distractedUntil) {
+    // A heard enemy, or one a squadmate saw, draws the eyes; gunners and
+    // some riflemen fire at a position they can no longer see.
+    const sound = heard(g, p),
+      contact = squadContact(g, p);
+    if (!suppressiveFire(g, p, c) && p.mode !== "Searching") {
+      // Moving soldiers watch their way ahead; a close sound still turns them.
+      const holding = Math.hypot(c.x, c.z) < 0.1;
+      const toward = sound && (holding || dist(p, sound) < 15) ? sound : holding ? contact : null;
+      if (toward && squadFeatures.attention && dist(p, toward) < 60) {
+        c.yaw = turnToward(p.yaw, Math.atan2(toward.x - p.x, p.z - toward.z), 0.05);
+        p.mode = sound ? "Listening" : "Watching contact";
+      }
+    }
+    if (grenadeCommand(g, p, c)) return braceCommand(g, p, c);
+  }
+  if (g.tactics) reloadCallout(g, p, c);
+  if (g.tick < p.distractedUntil) p.mode = "Scanning";
+  if (
+    g.map.terrain &&
+    !station &&
+    !p.mantle &&
+    !p.hop &&
+    !p.fall &&
+    g.tick >= p.nextMantle &&
+    Math.abs(p.x) < 34 &&
+    dueOn(g.tick, p.id, 6)
+  ) {
+    const landing = mantleLanding(p, c, g.map);
+    c.mantle ||= !!landing && dist(landing, objective) + 0.3 < dist(p, objective);
+  }
+  if (usesVillageTactics(g.map)) {
+    villageSteering(g, p, c, target ? dist(p, target) : Infinity, holding);
+    screenCrossing(g, p, c, objective);
+  }
+  // The anti-tank kit turns on an enemy tank in sight (src/anti-tank.ts).
+  antiTankBotAim(g, p, c, target);
+  return braceCommand(g, p, assaultCommand(g, p, ctfBotCommand(g, p, c)));
+}

@@ -1,21 +1,30 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, botCommand } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { factionFor } from "./loadouts";
 import type { MapDefinition } from "./map";
 
 const game = (map: MapDefinition, humanTeam?: "blue" | "red") =>
-  new Game(new TestCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds: [0], ambientArtillery: false, zeroHour: false, humanTeam });
+  new Game(new WorldCollision(map), true, 1800, 12345, undefined, {
+    map,
+    humanPlayerIds: [0],
+    ambientArtillery: false,
+    zeroHour: false,
+    humanTeam,
+  });
 
 it("puts the player and their squad on the side picked in the briefing", () => {
-  const blue = game(trenchMap), red = game(trenchMap, "red");
+  const blue = game(trenchMap),
+    red = game(trenchMap, "red");
   expect(blue.localPlayer.team).toBe("blue");
   expect(red.localPlayer.team).toBe("red");
   // Same numbers a side either way, and the player deploys at their own side's spawn.
   for (const g of [blue, red]) {
-    expect(g.players.filter(p => p.team === "blue").length).toBe(g.teamSize);
-    expect(g.players.filter(p => p.team === "red").length).toBe(g.teamSize);
+    expect(g.players.filter((p) => p.team === "blue").length).toBe(g.teamSize);
+    expect(g.players.filter((p) => p.team === "red").length).toBe(g.teamSize);
   }
   expect(Math.abs(red.localPlayer.x - trenchMap.spawn.red.x)).toBeLessThan(Math.abs(red.localPlayer.x - trenchMap.spawn.blue.x));
   expect(factionFor(trenchMap, red.localPlayer.team)).toBe("german");

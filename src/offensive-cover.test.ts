@@ -1,14 +1,17 @@
 import { expect, it, vi } from "vitest";
 import { gallipoliMap } from "./gallipoli-map";
 import { groundHeight } from "./map";
-import { Game, TestCollision, idle, type Soldier } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Soldier } from "./sim-types";
+import { idle } from "./command";
 import { reactToThreat, reactionCoverCommand } from "./combat-reaction";
 import { dominationMap, flagStatus, inLockedRing } from "./offensive";
 
 vi.setConfig({ testTimeout: 120000 });
 
 const game = (map = gallipoliMap) => {
-  const g = new Game(new TestCollision(map), true, 3600, 11, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize: 4 });
+  const g = new Game(new WorldCollision(map), true, 3600, 11, undefined, { map, humanPlayerIds: [], ambientArtillery: false, teamSize: 4 });
   g.commandOverride = () => idle();
   return g;
 };
@@ -23,7 +26,8 @@ function underFire(g: Game, p: Soldier, x: number, z: number, from: { x: number;
 
 it("keeps bots from going to ground in a locked flag's ring", () => {
   const g = game();
-  const e = g.sectors.find((s) => s.id === "G")!, red = g.players.find((p) => p.id !== 0 && p.team === "red")!;
+  const e = g.sectors.find((s) => s.id === "G")!,
+    red = g.players.find((p) => p.id !== 0 && p.team === "red")!;
   expect(flagStatus(g, g.sectors.indexOf(e))).toBe("locked");
   expect(inLockedRing(g, e)).toBe(true);
   // Shot at in G's pit during phase 1: no cover move there; the soldier carries on.
@@ -42,7 +46,8 @@ it("never picks cover inside a locked ring from just outside it", () => {
   for (const s of g.sectors) {
     if (flagStatus(g, g.sectors.indexOf(s)) === "open") continue;
     for (const angle of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const x = s.x + Math.cos(angle) * 8, z = s.z + Math.sin(angle) * 8;
+      const x = s.x + Math.cos(angle) * 8,
+        z = s.z + Math.sin(angle) * 8;
       underFire(g, red, x, z, { x: x - 30 * Math.cos(angle), z: z - 30 * Math.sin(angle) });
       tried++;
       if (red.combatCover) expect(inLockedRing(g, red.combatCover.goal)).toBe(false);

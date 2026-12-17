@@ -18,7 +18,7 @@ export function takeAboutGame(doc: Document = document) {
 }
 
 // The heading went in as text: it goes back as text.
-const escapeHTML = (text: string) => text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const escapeHTML = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function aboutGameHTML(doc: Document = document) {
   const { title, body } = takeAboutGame(doc);

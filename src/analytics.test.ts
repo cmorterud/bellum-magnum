@@ -29,7 +29,9 @@ describe("play counts", () => {
     const event = new URL(countUrl("https://x.goatcounter.com/count", "match/verdun/offensive", { event: true }));
     expect(event.searchParams.get("p")).toBe("match/verdun/offensive");
     expect(event.searchParams.get("e")).toBe("true");
-    const visit = new URL(countUrl("https://x.goatcounter.com/count", "/sector-control/", { event: false, referrer: "https://reddit.com/" }));
+    const visit = new URL(
+      countUrl("https://x.goatcounter.com/count", "/sector-control/", { event: false, referrer: "https://reddit.com/" }),
+    );
     expect(visit.searchParams.has("e")).toBe(false);
     expect(visit.searchParams.get("r")).toBe("https://reddit.com/");
   });

@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { Game, idle, botCommand, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { weaponAim, recoilRules } from "./recoil";
 import { industrialMap } from "./map";
 import { raiseSights } from "./test-sights";
@@ -47,15 +50,10 @@ describe("rifle recoil", () => {
     expect(shots).toHaveLength(9);
     expect(shots[0].recoil).toEqual({ pitch: 0, yaw: 0 });
     // Aiming braces the kick to 0.8 (src/recoil.ts).
-    expect(shots[1].recoil.pitch).toBeCloseTo(
-      0.8 * recoilRules.pitchKick * Math.exp((-recoilRules.recovery * 6) / 30),
-    );
+    expect(shots[1].recoil.pitch).toBeCloseTo(0.8 * recoilRules.pitchKick * Math.exp((-recoilRules.recovery * 6) / 30));
     expect(shots.at(-1)!.recoil.pitch).toBeGreaterThan(shots[1].recoil.pitch);
-    expect(shots.slice(1).some((e) => Math.abs(e.recoil.yaw) > 0.0001)).toBe(
-      true,
-    );
-    const slope = (e: Shot) =>
-      (e.to.y - e.from.y) / Math.hypot(e.to.x - e.from.x, e.to.z - e.from.z);
+    expect(shots.slice(1).some((e) => Math.abs(e.recoil.yaw) > 0.0001)).toBe(true);
+    const slope = (e: Shot) => (e.to.y - e.from.y) / Math.hypot(e.to.x - e.from.x, e.to.z - e.from.z);
     expect(slope(shots[1])).toBeGreaterThan(slope(shots[0]));
     expect(weaponAim(p).pitch).toBeGreaterThan(p.pitch);
     expect(p.recoilPitch).toBeLessThanOrEqual(recoilRules.maxPitch);
@@ -84,8 +82,7 @@ describe("rifle recoil", () => {
       shots = [];
     for (let i = 0; i < 150; i++) {
       g.step(idle());
-      for (const e of g.events)
-        if (e.type === "fire" && e.actor === p.id) shots.push(e);
+      for (const e of g.events) if (e.type === "fire" && e.actor === p.id) shots.push(e);
     }
     expect(shots.length).toBeGreaterThanOrEqual(4);
     expect(shots[0].recoil.pitch).toBe(0);
@@ -139,9 +136,7 @@ describe("rifle recoil", () => {
     g.collision.ray = () => 0;
     g.step(idle());
     g.step({ ...idle(), fire: true });
-    expect(g.events.some((e) => e.type === "impact" && e.target === null)).toBe(
-      true,
-    );
+    expect(g.events.some((e) => e.type === "impact" && e.target === null)).toBe(true);
     expect(p.recoilPitch).toBeGreaterThan(0);
     const at = p.lastShotAt,
       ammo = p.ammo,

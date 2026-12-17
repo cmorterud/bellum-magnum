@@ -27,20 +27,26 @@ export function terrainBlockKey(patchKey: string) {
 // rebuild of the same patches gives the same mesh.
 export function mergeTerrainPatches(parts: Map<string, TerrainPatchArrays>) {
   const keys = [...parts.keys()].sort();
-  let vertices = 0, indexCount = 0, tangents = true;
+  let vertices = 0,
+    indexCount = 0,
+    tangents = true;
   for (const key of keys) {
     const p = parts.get(key)!;
     vertices += p.positions.length / 3;
     indexCount += p.indices.length;
     tangents &&= !!p.tangents;
   }
-  const positions = new Float32Array(vertices * 3), normals = new Float32Array(vertices * 3);
-  const uvs = new Float32Array(vertices * 2), colors = new Float32Array(vertices * 4);
+  const positions = new Float32Array(vertices * 3),
+    normals = new Float32Array(vertices * 3);
+  const uvs = new Float32Array(vertices * 2),
+    colors = new Float32Array(vertices * 4);
   const tangentData = tangents ? new Float32Array(vertices * 4) : undefined;
   const indices = vertices > 0xffff ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
-  let v = 0, i = 0;
+  let v = 0,
+    i = 0;
   for (const key of keys) {
-    const p = parts.get(key)!, n = p.positions.length / 3;
+    const p = parts.get(key)!,
+      n = p.positions.length / 3;
     positions.set(p.positions, v * 3);
     normals.set(p.normals, v * 3);
     uvs.set(p.uvs, v * 2);
@@ -56,10 +62,18 @@ export function mergeTerrainPatches(parts: Map<string, TerrainPatchArrays>) {
 export class TerrainBlocks {
   private blocks = new Map<string, { entity: pc.Entity; mesh: pc.Mesh; parts: Map<string, TerrainPatchArrays> }>();
   private dirty = new Set<string>();
-  constructor(private device: pc.GraphicsDevice, private makeEntity: (name: string) => pc.Entity, private material: () => pc.Material) {}
-  get size() { return this.blocks.size; }
+  constructor(
+    private device: pc.GraphicsDevice,
+    private makeEntity: (name: string) => pc.Entity,
+    private material: () => pc.Material,
+  ) {}
+  get size() {
+    return this.blocks.size;
+  }
   // The block that draws a patch, for tests and review.
-  blockOf(patchKey: string) { return this.blocks.get(terrainBlockKey(patchKey)); }
+  blockOf(patchKey: string) {
+    return this.blocks.get(terrainBlockKey(patchKey));
+  }
   // Stores a patch's new vertex arrays; its block is re-merged at flush().
   set(patchKey: string, arrays: TerrainPatchArrays) {
     const key = terrainBlockKey(patchKey);
@@ -81,7 +95,8 @@ export class TerrainBlocks {
       this.dirty.delete(key);
       const block = this.blocks.get(key);
       if (!block) continue;
-      const merged = mergeTerrainPatches(block.parts), mesh = block.mesh;
+      const merged = mergeTerrainPatches(block.parts),
+        mesh = block.mesh;
       mesh.setPositions(merged.positions);
       mesh.setNormals(merged.normals);
       mesh.setUvs(0, merged.uvs);
@@ -112,23 +127,54 @@ export class TerrainBlocks {
 // mesh's arrays. Normals follow each box's rotation; scales are positive.
 const boxFaces: [number[], number[], number[]][] = [
   // normal, u axis, v axis
-  [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
-  [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
-  [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
+  [
+    [1, 0, 0],
+    [0, 0, -1],
+    [0, 1, 0],
+  ],
+  [
+    [-1, 0, 0],
+    [0, 0, 1],
+    [0, 1, 0],
+  ],
+  [
+    [0, 1, 0],
+    [1, 0, 0],
+    [0, 0, -1],
+  ],
+  [
+    [0, -1, 0],
+    [1, 0, 0],
+    [0, 0, 1],
+  ],
+  [
+    [0, 0, 1],
+    [1, 0, 0],
+    [0, 1, 0],
+  ],
+  [
+    [0, 0, -1],
+    [-1, 0, 0],
+    [0, 1, 0],
+  ],
 ];
 export function boxesGeometry(transforms: pc.Mat4[]) {
-  const positions: number[] = [], normals: number[] = [], indices: number[] = [];
-  const p = new pc.Vec3(), n = new pc.Vec3();
+  const positions: number[] = [],
+    normals: number[] = [],
+    indices: number[] = [];
+  const p = new pc.Vec3(),
+    n = new pc.Vec3();
   for (const m of transforms) {
     for (const [normal, u, v] of boxFaces) {
       const base = positions.length / 3;
       m.transformVector(n.set(normal[0], normal[1], normal[2]), n).normalize();
-      for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        p.set(
-          (normal[0] + u[0] * su + v[0] * sv) / 2,
-          (normal[1] + u[1] * su + v[1] * sv) / 2,
-          (normal[2] + u[2] * su + v[2] * sv) / 2,
-        );
+      for (const [su, sv] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        p.set((normal[0] + u[0] * su + v[0] * sv) / 2, (normal[1] + u[1] * su + v[1] * sv) / 2, (normal[2] + u[2] * su + v[2] * sv) / 2);
         m.transformPoint(p, p);
         positions.push(p.x, p.y, p.z);
         normals.push(n.x, n.y, n.z);

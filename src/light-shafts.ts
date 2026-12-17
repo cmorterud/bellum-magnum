@@ -1,4 +1,5 @@
 import type { MapDefinition } from "./map";
+import { mapTraits } from "./map-traits";
 
 // Light shafts through the morning mist (PlayCanvas's volumetric fog pass):
 // the low sun on Ypres, the Spring Offensive and Verdun lights the haze, and
@@ -34,10 +35,7 @@ export function lightShaftsFor(map: Pick<MapDefinition, "id" | "night">, enabled
   return misty[map.id];
 }
 
-// Verdun's dawn has them by default at High (proposal item 5, 2026-12-09);
-// `?shafts=0` turns them off there, `?shafts=1` turns them on elsewhere.
-export const lightShaftsByDefault: ReadonlySet<MapDefinition["id"]> = new Set(["verdun"]);
 export const lightShaftsEnabled = (map?: Pick<MapDefinition, "id">) => {
   const flag = typeof location !== "undefined" ? new URLSearchParams(location.search).get("shafts") : null;
-  return flag === "1" || (flag !== "0" && !!map && lightShaftsByDefault.has(map.id));
+  return flag === "1" || (flag !== "0" && !!map && !!mapTraits(map).lightShafts);
 };

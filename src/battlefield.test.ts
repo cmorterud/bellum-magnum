@@ -1,32 +1,20 @@
 import { describe, it, expect } from "vitest";
-import {
-  BattlefieldFeedback,
-  farFireRules,
-  impactRules,
-  duckboards,
-  footSurface,
-  intactBoard,
-  type SoundCue,
-} from "./battlefield";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { BattlefieldFeedback, farFireRules, impactRules, duckboards, footSurface, intactBoard, type SoundCue } from "./battlefield";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { industrialMap } from "./map";
-import { grenadeExplosionProfile } from "./destruction";
-import { artilleryExplosionProfile } from "./destruction";
+import { industrialMap, groundHeight } from "./map";
+import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { verdunMap } from "./verdun-map";
-import { groundHeight } from "./map";
 import { distantFlashes } from "./backdrop";
 import { weaponProfile } from "./weapons";
 function scene(trench = true) {
-  const g = new Game(
-    new TestCollision(trench ? trenchMap : { ...industrialMap, boxes: [] }),
-    false,
-    5000,
-    12345,
-    undefined,
-    { map: trench ? trenchMap : { ...industrialMap, boxes: [] } },
-  );
+  const g = new Game(new WorldCollision(trench ? trenchMap : { ...industrialMap, boxes: [] }), false, 5000, 12345, undefined, {
+    map: trench ? trenchMap : { ...industrialMap, boxes: [] },
+  });
   const cues: SoundCue[] = [];
   const feedback = new BattlefieldFeedback((c) => cues.push(c));
   feedback.reset(g);
@@ -35,14 +23,18 @@ function scene(trench = true) {
 const event = (e: object) => ({ tick: 0, id: 1, ...e }) as Event;
 describe("battlefield presentation", () => {
   it("mixes a co-op salute relative to the current seat and respects cover and distance", () => {
-    const g = new Game(new TestCollision(industrialMap), true, 5000, 12345, undefined,
-      { map: industrialMap, humanPlayerIds: [0, 1], teamSize: 2 });
-    const cues: SoundCue[] = [], feedback = new BattlefieldFeedback(cue => cues.push(cue));
+    const g = new Game(new WorldCollision(industrialMap), true, 5000, 12345, undefined, {
+      map: industrialMap,
+      humanPlayerIds: [0, 1],
+      teamSize: 2,
+    });
+    const cues: SoundCue[] = [],
+      feedback = new BattlefieldFeedback((cue) => cues.push(cue));
     const [host, guest] = g.players;
     g.localPlayerId = 1;
     Object.assign(host, { x: 4, y: 0, z: 7 });
     Object.assign(guest, { x: 8, y: 0, z: 7 });
-    g.collision.ray = () => .25;
+    g.collision.ray = () => 0.25;
     feedback.coopVoice(g, 0, "hold-line");
     feedback.coopVoice(g, 1, "hold-line");
     expect(cues[0]).toMatchObject({ kind: "voice", line: "hold-line", local: false, occluded: true, seed: 0, at: { x: 4, z: 7 } });
@@ -56,37 +48,53 @@ describe("battlefield presentation", () => {
     feedback.coopVoice(g, 0, "on-me", { x: 4, y: 0, z: 7 });
     expect(cues[3]).toMatchObject({ line: "on-me", occluded: true, at: { x: 4, z: 7 } });
   });
-  it("adds leaf steps only on intact forest floor, with irregular ambient cues that do not mutate the simulation",()=>{
-    const g=new Game(new TestCollision(verdunMap),false,5000,12345,undefined,{map:verdunMap});
-    const cues:SoundCue[]=[],f=new BattlefieldFeedback(c=>cues.push(c));
-    let point:{x:number;z:number}|undefined;
-    for(let x=-14;x<20&&!point;x++)for(let z=-14;z<20;z++)if(footSurface({x,z},g.map)==="leaves"){point={x,z};break;}
+  it("adds leaf steps only on intact forest floor, with irregular ambient cues that do not mutate the simulation", () => {
+    const g = new Game(new WorldCollision(verdunMap), false, 5000, 12345, undefined, { map: verdunMap });
+    const cues: SoundCue[] = [],
+      f = new BattlefieldFeedback((c) => cues.push(c));
+    let point: { x: number; z: number } | undefined;
+    for (let x = -14; x < 20 && !point; x++)
+      for (let z = -14; z < 20; z++)
+        if (footSurface({ x, z }, g.map) === "leaves") {
+          point = { x, z };
+          break;
+        }
     expect(point).toBeDefined();
-    expect(footSurface(point!,g.map)).toBe("leaves");
-    Object.assign(g.players[0],{...point,y:groundHeight(point!.x,point!.z,g.map),protectedUntil:0});
-    g.tick=450;f.reset(g);const snapshot=g.snapshot();f.step(g);
+    expect(footSurface(point!, g.map)).toBe("leaves");
+    Object.assign(g.players[0], { ...point, y: groundHeight(point!.x, point!.z, g.map), protectedUntil: 0 });
+    g.tick = 450;
+    f.reset(g);
+    const snapshot = g.snapshot();
+    f.step(g);
     expect(g.snapshot()).toEqual(snapshot);
     // Verdun's backdrop adds the battlefield ambience and times its distant
     // rumble to the bursts on its horizon, so the forest no longer adds its own.
     // The match's next stray is already on its way in at this moment, heard
     // from the battery plan (src/shell-sound.ts); the rest is the ambience.
-    const ambience=()=>cues.filter(c=>c.kind!=="incoming");
-    expect(ambience().map(c=>c.kind)).toEqual(["forestWind","forestCreak","wireWind","distantGun"]);
-    expect(cues.find(c=>c.kind==="forestWind")!.volume).toBeLessThan(.05);
-    f.step(g);expect(ambience()).toHaveLength(4);
-    g.explode({...point!,y:g.players[0].y+.03},-1,null,{...grenadeExplosionProfile,damage:0});
-    expect(footSurface(point!,g.map)).toBe("mud");
-    const plain=scene(false);plain.g.tick=500;plain.feedback.step(plain.g);
+    const ambience = () => cues.filter((c) => c.kind !== "incoming");
+    expect(ambience().map((c) => c.kind)).toEqual(["forestWind", "forestCreak", "wireWind", "distantGun"]);
+    expect(cues.find((c) => c.kind === "forestWind")!.volume).toBeLessThan(0.05);
+    f.step(g);
+    expect(ambience()).toHaveLength(4);
+    g.explode({ ...point!, y: g.players[0].y + 0.03 }, -1, null, { ...grenadeExplosionProfile, damage: 0 });
+    expect(footSurface(point!, g.map)).toBe("mud");
+    const plain = scene(false);
+    plain.g.tick = 500;
+    plain.feedback.step(plain.g);
     expect(plain.cues).toHaveLength(0);
   });
   it("plays trench ambience: louder wind near the wire, distant guns and bursts heard after their flash", () => {
     const listen = (x: number) => {
       const { g, feedback, cues, p } = scene();
       Object.assign(p, { x, z: 0, y: groundHeight(x, 0, trenchMap) });
-      for (let t = 1; t <= 2400; t++) { g.tick = t; feedback.step(g); }
+      for (let t = 1; t <= 2400; t++) {
+        g.tick = t;
+        feedback.step(g);
+      }
       return { cues, p, g };
     };
-    const nearWire = listen(-78), middle = listen(0);
+    const nearWire = listen(-78),
+      middle = listen(0);
     const kinds = new Set(nearWire.cues.map((c) => c.kind));
     for (const kind of ["wireWind", "distantGun", "distantBattle"] as const) expect(kinds.has(kind)).toBe(true);
     const wind = (cues: SoundCue[]) => cues.find((c) => c.kind === "wireWind")!.volume;
@@ -104,7 +112,10 @@ describe("battlefield presentation", () => {
     const run = (x: number, vx: number) => {
       const { g, feedback, cues, p } = scene();
       Object.assign(p, { x, z: 0, y: groundHeight(x, 0, trenchMap), vx, vz: 0 });
-      for (let t = 1; t <= 90; t++) { g.tick = t; feedback.step(g); }
+      for (let t = 1; t <= 90; t++) {
+        g.tick = t;
+        feedback.step(g);
+      }
       return cues.filter((c) => c.kind === "wireSnag");
     };
     const pushing = run(-81.5, -1.8);
@@ -117,23 +128,30 @@ describe("battlefield presentation", () => {
     const own = trenchMap.wireBelts!.find((b) => b.team === "blue")!;
     const { g, feedback, cues, p } = scene();
     Object.assign(p, { x: own.x, z: own.z, y: groundHeight(own.x, own.z, trenchMap), vx: 2, vz: 0 });
-    for (let t = 1; t <= 60; t++) { g.tick = t; feedback.step(g); }
+    for (let t = 1; t <= 60; t++) {
+      g.tick = t;
+      feedback.step(g);
+    }
     expect(cues.some((c) => c.kind === "wireSnag")).toBe(p.team !== "blue");
   });
-  it("plays crown breakage and falling timber for Verdun IDs, with bounded nearby sounds",()=>{
-    const g=new Game(new TestCollision(verdunMap),false,5000,12345,undefined,{map:verdunMap});
-    const source=g.map.vegetation!.find(b=>b.id!.startsWith("verdun-wood-central")&&b.treeStyle==="pine")!;
-    Object.assign(g.players[0],{x:source.x+4,z:source.z,y:source.baseY!,protectedUntil:0});
-    const cues:SoundCue[]=[],f=new BattlefieldFeedback(c=>cues.push(c));f.reset(g);
-    const at={x:source.x+source.w/2+.2,y:source.baseY!+.7,z:source.z};
-    g.events=[];g.explode(at,-1,null,{...grenadeExplosionProfile,damage:0,craterRadius:0,terrainReach:0});
-    for(const e of g.events)f.event(g,e);
-    expect(cues.some(c=>c.kind==="branchSnap")).toBe(true);
-    cues.length=0;g.events=[];
-    g.explode(at,-1,null,{...artilleryExplosionProfile,damage:0,craterRadius:0,terrainReach:0});
-    for(const e of g.events)f.event(g,e);
-    expect(cues.some(c=>c.kind==="timber")).toBe(true);
-    expect(cues.filter(c=>c.kind==="timber").length).toBeLessThanOrEqual(4);
+  it("plays crown breakage and falling timber for Verdun IDs, with bounded nearby sounds", () => {
+    const g = new Game(new WorldCollision(verdunMap), false, 5000, 12345, undefined, { map: verdunMap });
+    const source = g.map.vegetation!.find((b) => b.id!.startsWith("verdun-wood-central") && b.treeStyle === "pine")!;
+    Object.assign(g.players[0], { x: source.x + 4, z: source.z, y: source.baseY!, protectedUntil: 0 });
+    const cues: SoundCue[] = [],
+      f = new BattlefieldFeedback((c) => cues.push(c));
+    f.reset(g);
+    const at = { x: source.x + source.w / 2 + 0.2, y: source.baseY! + 0.7, z: source.z };
+    g.events = [];
+    g.explode(at, -1, null, { ...grenadeExplosionProfile, damage: 0, craterRadius: 0, terrainReach: 0 });
+    for (const e of g.events) f.event(g, e);
+    expect(cues.some((c) => c.kind === "branchSnap")).toBe(true);
+    cues.length = 0;
+    g.events = [];
+    g.explode(at, -1, null, { ...artilleryExplosionProfile, damage: 0, craterRadius: 0, terrainReach: 0 });
+    for (const e of g.events) f.event(g, e);
+    expect(cues.some((c) => c.kind === "timber")).toBe(true);
+    expect(cues.filter((c) => c.kind === "timber").length).toBeLessThanOrEqual(4);
   });
   it("plays close melee swings and contact sounds without speech or distant chatter", () => {
     const { g, p, feedback, cues } = scene();
@@ -199,20 +217,10 @@ describe("battlefield presentation", () => {
         from: { x: p.x, y: p.y + 1.5, z: p.z },
       }),
     );
-    for (const action of ["boltOpen", "clip", "boltClose"])
-      feedback.event(g, event({ type: "weaponAction", actor: 0, action }));
+    for (const action of ["boltOpen", "clip", "boltClose"]) feedback.event(g, event({ type: "weaponAction", actor: 0, action }));
     g.players.push({ ...structuredClone(p), id: 1, x: p.x + 20 });
-    feedback.event(
-      g,
-      event({ type: "weaponAction", actor: 1, action: "boltOpen" }),
-    );
-    expect(cues.map((c) => c.kind)).toEqual([
-      "serviceRifle",
-      "brass",
-      "bolt",
-      "clip",
-      "bolt",
-    ]);
+    feedback.event(g, event({ type: "weaponAction", actor: 1, action: "boltOpen" }));
+    expect(cues.map((c) => c.kind)).toEqual(["serviceRifle", "brass", "bolt", "clip", "bolt"]);
     expect(cues.every((c) => c.local)).toBe(true);
     expect(cues[1].delay).toBeGreaterThan(0.2);
     expect(feedback.stats.callouts).toBe(0);
@@ -233,9 +241,9 @@ describe("battlefield presentation", () => {
       feedback.step(g);
       g.tick++;
     }
-    const steps = cues.filter(c => c.kind === "clip");
-    expect(steps.map(c => c.action)).toEqual(expected);
-    expect(steps.every(c => c.local && c.weaponId === weaponId)).toBe(true);
+    const steps = cues.filter((c) => c.kind === "clip");
+    expect(steps.map((c) => c.action)).toEqual(expected);
+    expect(steps.every((c) => c.local && c.weaponId === weaponId)).toBe(true);
   });
   it("gives a mounted gun its own heavy report and hisses when a barrel seizes", () => {
     const { g, p, feedback, cues } = scene();
@@ -272,12 +280,7 @@ describe("battlefield presentation", () => {
       feedback.event(g, event(e));
       g.tick += 400;
     }
-    expect(cues.map((c) => c.kind)).toEqual([
-      "incoming",
-      "artillery",
-      "debris",
-      "rifle",
-    ]);
+    expect(cues.map((c) => c.kind)).toEqual(["incoming", "artillery", "debris", "rifle"]);
     expect(feedback.stats.callouts).toBe(0);
     expect(feedback.recent.some((c) => c.kind === "voice")).toBe(false);
     g.tick = snapshot.tick;
@@ -342,23 +345,14 @@ describe("battlefield presentation", () => {
   it("routes distant rifles and shell whistles from their real positions, respecting cover and the range cap", () => {
     const { g, p, feedback, cues } = scene();
     Object.assign(p, { x: -21, z: -1, y: 0 });
-    feedback.event(
-      g,
-      event({ type: "fire", actor: 5, from: { x: 19, y: 2.5, z: -1 } }),
-    );
+    feedback.event(g, event({ type: "fire", actor: 5, from: { x: 19, y: 2.5, z: -1 } }));
     expect(cues[0].kind).toBe("rifle");
     expect(cues[0].occluded).toBe(true);
     expect(cues[0].local).toBe(false);
     expect(feedback.stats.distantRifles).toBe(1);
-    feedback.event(
-      g,
-      event({ type: "fire", actor: 0, from: { x: p.x, y: 1.5, z: p.z } }),
-    );
+    feedback.event(g, event({ type: "fire", actor: 0, from: { x: p.x, y: 1.5, z: p.z } }));
     expect(cues[1].local).toBe(true);
-    feedback.event(
-      g,
-      event({ type: "artilleryLaunch", from: { x: 0, y: 35, z: 0 } }),
-    );
+    feedback.event(g, event({ type: "artilleryLaunch", from: { x: 0, y: 35, z: 0 } }));
     // A shell the plan does not follow is heard over its drop from the launch point.
     const whistle = cues.find((c) => c.kind === "incoming")!;
     expect(whistle).toBeDefined();
@@ -367,10 +361,7 @@ describe("battlefield presentation", () => {
     expect(whistle.at.y).toBeLessThan(35);
     // Two hundred metres off a report is still heard, as a far one, with no cover check.
     const beforeDistantShot = cues.length;
-    feedback.event(
-      g,
-      event({ type: "fire", actor: 9, from: { x: 200, y: 2, z: 0 } }),
-    );
+    feedback.event(g, event({ type: "fire", actor: 9, from: { x: 200, y: 2, z: 0 } }));
     expect(cues.length).toBe(beforeDistantShot + 1);
     expect(cues.at(-1)!.occluded).toBe(false);
     expect(cues.at(-1)!.distance).toBeGreaterThan(200);
@@ -459,8 +450,7 @@ describe("battlefield presentation", () => {
 it("limits audible footsteps to eight nearby soldiers even in a crowded formation", () => {
   const { g, p, feedback, cues } = scene(false);
   Object.assign(p, { x: 0, y: 0, z: 0 });
-  for (let id = 1; id < 30; id++)
-    g.players.push({ ...structuredClone(p), id, x: id * 0.05, z: id * 0.05 });
+  for (let id = 1; id < 30; id++) g.players.push({ ...structuredClone(p), id, x: id * 0.05, z: id * 0.05 });
   feedback.step(g);
   for (let i = 0; i < 10; i++) {
     for (const soldier of g.players) soldier.x += 0.15;
@@ -474,17 +464,20 @@ it("voices rounds striking near the listener by material, a few a step, with ric
   Object.assign(p, { x: 0, y: 0, z: 0 });
   for (let i = 0; i < 6; i++)
     feedback.event(g, event({ type: "impact", id: 10 + i, actor: 5, projectile: i, at: { x: 3, y: 0, z: -4 }, target: null, hit: false }));
-  const impacts = cues.filter(c => c.kind === "impact");
+  const impacts = cues.filter((c) => c.kind === "impact");
   expect(impacts).toHaveLength(impactRules.perStep);
   expect(impacts[0].surface).toBeDefined();
   // A round on a tank's plates rings like steel, and some go howling off.
   g.tick++;
   for (let i = 0; i < 40; i++) {
     if (i % 3 === 0) g.tick++;
-    feedback.event(g, event({ type: "impact", id: 100 + i, actor: 5, projectile: i, at: { x: 2, y: 1, z: 2 }, target: null, hit: false, tank: 1 }));
+    feedback.event(
+      g,
+      event({ type: "impact", id: 100 + i, actor: 5, projectile: i, at: { x: 2, y: 1, z: 2 }, target: null, hit: false, tank: 1 }),
+    );
   }
-  expect(cues.filter(c => c.surface === "metal").length).toBeGreaterThan(10);
-  const ricochets = cues.filter(c => c.kind === "ricochet").length;
+  expect(cues.filter((c) => c.surface === "metal").length).toBeGreaterThan(10);
+  const ricochets = cues.filter((c) => c.kind === "ricochet").length;
   expect(ricochets).toBeGreaterThan(2);
   expect(ricochets).toBeLessThan(20);
   // Out of earshot, nothing.
@@ -496,23 +489,33 @@ it("voices rounds striking near the listener by material, a few a step, with ric
 it("hears a trench mortar leave its tube, a tank gun's report and far shell bursts as their own voices", () => {
   const { g, p, feedback, cues } = scene(false);
   Object.assign(p, { x: 0, y: 0, z: 0 });
-  feedback.event(g, event({ type: "mortar", phase: "launch", actor: 3, owner: 3, at: { x: 10, y: 0, z: 0 }, from: { x: 10, y: 0.5, z: 0 } }));
+  feedback.event(
+    g,
+    event({ type: "mortar", phase: "launch", actor: 3, owner: 3, at: { x: 10, y: 0, z: 0 }, from: { x: 10, y: 0.5, z: 0 } }),
+  );
   expect(cues.at(-1)!.kind).toBe("mortarLaunch");
   feedback.event(g, event({ type: "tank", phase: "cannon", at: { x: 0, y: 2, z: 200 } }));
   expect(cues.at(-1)!.kind).toBe("tankGun");
-  feedback.event(g, event({ type: "artilleryImpact", actor: 1, mission: 1, shell: 1, at: { x: 0, y: 0, z: -300 }, radius: 8, hits: [], ambient: true }));
+  feedback.event(
+    g,
+    event({ type: "artilleryImpact", actor: 1, mission: 1, shell: 1, at: { x: 0, y: 0, z: -300 }, radius: 8, hits: [], ambient: true }),
+  );
   expect(cues.at(-1)!.kind).toBe("artillery");
   expect(cues.at(-1)!.blast).toBe("heavy");
   expect(cues.at(-1)!.occluded).toBe(false);
-  feedback.event(g, event({ type: "grenadeExplosion", actor: 1, grenade: 1, at: { x: 0, y: 0, z: -50 }, radius: 5, hits: [], mortar: true }));
+  feedback.event(
+    g,
+    event({ type: "grenadeExplosion", actor: 1, grenade: 1, at: { x: 0, y: 0, z: -50 }, radius: 5, hits: [], mortar: true }),
+  );
   expect(cues.at(-1)!.blast).toBe("mortar");
 });
 it("voices only a couple of far reports a step so a 64-a-side battle stays cheap", () => {
   const { g, p, feedback, cues } = scene(false);
   Object.assign(p, { x: 0, y: 0, z: 0 });
-  for (let i = 0; i < 10; i++) feedback.event(g, event({ type: "fire", id: i, actor: 9, weapon: "serviceRifle", from: { x: 0, y: 2, z: -250 } }));
-  expect(cues.filter(c => c.distance > 200)).toHaveLength(farFireRules.perStep);
+  for (let i = 0; i < 10; i++)
+    feedback.event(g, event({ type: "fire", id: i, actor: 9, weapon: "serviceRifle", from: { x: 0, y: 2, z: -250 } }));
+  expect(cues.filter((c) => c.distance > 200)).toHaveLength(farFireRules.perStep);
   g.tick++;
   feedback.event(g, event({ type: "fire", id: 50, actor: 9, weapon: "serviceRifle", from: { x: 0, y: 2, z: -250 } }));
-  expect(cues.filter(c => c.distance > 200)).toHaveLength(farFireRules.perStep + 1);
+  expect(cues.filter((c) => c.distance > 200)).toHaveLength(farFireRules.perStep + 1);
 });

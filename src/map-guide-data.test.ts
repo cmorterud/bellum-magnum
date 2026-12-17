@@ -31,7 +31,8 @@ describe("map guide", () => {
   });
 
   it("hands every attacked flag to the defender, with its phase", () => {
-    const plan = ypresMap.offensive!, defender = plan.attacker === "blue" ? "red" : "blue";
+    const plan = ypresMap.offensive!,
+      defender = plan.attacker === "blue" ? "red" : "blue";
     const marks = guideMarks(ypresMap);
     expect(marks.flags.length).toBe(ypresMap.sectors.length);
     for (const flag of marks.flags) {
@@ -40,13 +41,21 @@ describe("map guide", () => {
     }
     // Each phase has a spawn for both sides.
     for (const team of ["blue", "red"] as const)
-      expect(marks.spawns.filter((s) => s.team === team).flatMap((s) => s.phases).sort()).toEqual(plan.phases.map((_, i) => i + 1));
+      expect(
+        marks.spawns
+          .filter((s) => s.team === team)
+          .flatMap((s) => s.phases)
+          .sort(),
+      ).toEqual(plan.phases.map((_, i) => i + 1));
   });
 
   it("marks capture the flag pickups that are also drop points", () => {
     const marks = guideMarks(sawmillMap);
     expect(marks.flags).toEqual([]);
-    expect(marks.pickups.map((p) => [p.team, p.drop])).toEqual([["blue", true], ["red", true]]);
+    expect(marks.pickups.map((p) => [p.team, p.drop])).toEqual([
+      ["blue", true],
+      ["red", true],
+    ]);
     expect(marks.drops).toEqual([]);
     expect(marks.vehicles.map((v) => v.label)).toEqual(expect.arrayContaining(["Patrol car", "MG nest", "Scoped rifle"]));
     const ctf = guideMarks(guideModes(railheadMap).find((m) => m.id === "ctf")!.map);

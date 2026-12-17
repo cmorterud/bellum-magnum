@@ -5,12 +5,24 @@ import { finish } from "./sliced-work";
 // This file checks what stays unbuilt (src/test-setup.ts).
 (globalThis as { keepMapsLazy?: boolean }).keepMapsLazy = true;
 
-const plain = (): MapDefinition => ({ id: "verdun", name: "Test", width: 10, depth: 20, navSpacing: 4, spawn: { blue: { x: 0, z: 0 }, red: { x: 1, z: 0 } }, sectors: [], boxes: [] });
+const plain = (): MapDefinition => ({
+  id: "verdun",
+  name: "Test",
+  width: 10,
+  depth: 20,
+  navSpacing: 4,
+  spawn: { blue: { x: 0, z: 0 }, red: { x: 1, z: 0 } },
+  sectors: [],
+  boxes: [],
+});
 
 describe("lazyMap", () => {
   it("builds once, on the first field that is not in its head", () => {
     let builds = 0;
-    const map = lazyMap({ id: "verdun", name: "Test" }, () => { builds++; return plain(); });
+    const map = lazyMap({ id: "verdun", name: "Test" }, () => {
+      builds++;
+      return plain();
+    });
     expect(map.id).toBe("verdun");
     expect(map.name).toBe("Test");
     expect(builds).toBe(0);
@@ -31,7 +43,8 @@ describe("lazyMap", () => {
   });
   it("writes the same JSON built or not, in the built map's key order", () => {
     const reversed = () => Object.fromEntries(Object.entries(plain()).reverse()) as unknown as MapDefinition;
-    const unbuilt = lazyMap({ id: "verdun", name: "Test" }, reversed), built = lazyMap({ id: "verdun", name: "Test" }, reversed);
+    const unbuilt = lazyMap({ id: "verdun", name: "Test" }, reversed),
+      built = lazyMap({ id: "verdun", name: "Test" }, reversed);
     void built.width;
     expect(JSON.stringify(unbuilt)).toBe(JSON.stringify(built));
     expect(JSON.stringify(unbuilt)).toBe(JSON.stringify(Object.assign({ id: "verdun", name: "Test" }, reversed())));
@@ -50,7 +63,13 @@ describe("lazyMap", () => {
 });
 
 describe("sliced builds", () => {
-  const sliced = (log: string[]) => function* () { log.push("start"); yield "half"; log.push("end"); return plain(); };
+  const sliced = (log: string[]) =>
+    function* () {
+      log.push("start");
+      yield "half";
+      log.push("end");
+      return plain();
+    };
   it("prepareMap builds a job in slices, then reads are plain", async () => {
     const log: string[] = [];
     const map = lazyMap({ id: "verdun", name: "Test" }, sliced(log));
@@ -69,7 +88,11 @@ describe("sliced builds", () => {
   });
   it("onceWork runs its job once for every caller", () => {
     let runs = 0;
-    const shared = onceWork(function* () { runs++; yield; return 7; });
+    const shared = onceWork(function* () {
+      runs++;
+      yield;
+      return 7;
+    });
     const a = shared();
     a.next();
     expect(finish(shared())).toBe(7);
@@ -87,7 +110,11 @@ describe("the briefing", () => {
     const { armyFields, armyIds } = await import("./armies");
     for (const army of armyIds) armyFields(army).map((map) => map.name);
     const { teamSizeLine } = await import("./battlefield-info");
-    for (const map of battlefields) { battlefieldCard(map, `?map=${map.id}`); teamSizeLine(map); modeNames(map); }
+    for (const map of battlefields) {
+      battlefieldCard(map, `?map=${map.id}`);
+      teamSizeLine(map);
+      modeNames(map);
+    }
     const heavy = ["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"];
     expect(battlefields.filter((m) => heavy.includes(m.id) && !mapPending(m)).map((m) => m.id)).toEqual([]);
   });

@@ -2,8 +2,7 @@
 // previews), so any screenshot says which version it came from.
 import "./build-version.css";
 
-export const buildVersionLabel = (): string =>
-  typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ ? __BUILD_VERSION__ : "dev";
+export const buildVersionLabel = (): string => (typeof __BUILD_VERSION__ === "string" && __BUILD_VERSION__ ? __BUILD_VERSION__ : "dev");
 
 /** Adds the label to the page once; it lives outside #ui so HUD rebuilds keep it. */
 export function showBuildVersion(doc: Document = document): HTMLElement {

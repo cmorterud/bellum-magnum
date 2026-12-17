@@ -1,0 +1,153 @@
+# Architecture
+
+Bellum Magnum is being split into reusable layers with the game on top. The
+goal is that another game could reuse everything below the game layer and
+bring its own maps, weapons and art. The plan and its order:
+[refactor proposal](https://claude.ai/artifact/X1HPxZpgmpnwsNdDEoJxT2).
+
+| Layer | Folder | May import |
+| --- | --- | --- |
+| Engine core: vectors, collision interface, fixed tick, navigation, sliced work | `src/engine/` | only `src/engine/` |
+| Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
+| Netcode: rooms, prediction, playout, lag compensation | `src/net/` (moving in) | engine |
+| Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
+| Game: maps, kits, weapons, HUD, landing, co-op rules | `src/` root | everything |
+
+Files still in the `src/` root are game code until they move into a layer.
+
+## Rules CI enforces
+
+`npm run check:deps` ([.dependency-cruiser.cjs](.dependency-cruiser.cjs)) runs
+in the build job:
+
+- No runtime import cycles. Type-only imports (`import type`) are fine.
+- `src/engine/` imports nothing outside itself.
+- `src/ai/` imports only `src/ai/` and `src/engine/` (tests excepted).
+- Nothing the simulation (`src/simulation.ts`) or the Worker (`worker/`) reaches
+  may load PlayCanvas: both run on the co-op server.
+- Runtime code never imports test files.
+
+Cycles that existed when the rules arrived are listed in
+`.dependency-cruiser-known-violations.json`. When a refactor removes some, run
+`npm run check:deps:baseline` to shrink the list. Never regenerate it to let a
+new cycle in: move the shared piece into a lower module instead.
+
+## Bot AI
+
+The team AI in `src/ai/` never imports game code. It reads the match through
+`AiWorld` in [src/ai/world.ts](src/ai/world.ts): the tick, soldiers
+(`AiSoldier`), objectives, squads, spawns, buildings, difficulty dials, and
+`AiHooks`, the questions it asks the game to judge (walking routes, whether a
+soldier stands on an objective, smoke, fire missions). `Game` satisfies
+`AiWorld` as it stands; its hooks are built in `src/ai-hooks.ts`. Another game
+reuses the AI by giving its own world object that shape.
+
+Game-side glue stays in the `src/` root: `src/bot-brain.ts` (one bot's
+per-tick decision), `src/squads.ts` (squads and the legacy commander), and the
+weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...). When glue
+turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
+`AiWorld`.
+
+### The soldier record
+
+`Soldier` is one flat record (snapshots, the renderer and the bots all read it
+directly), declared as the sum of feature parts in `src/sim-types.ts`:
+`SoldierIdentity`, `SoldierBody`, `SoldierWeapons`, `SoldierMounts`,
+`SoldierMelee`, `SoldierFlame`, `SoldierUnderFire`, `SoldierLife`,
+`SoldierScore` and `SoldierBrain`. A new field goes into the part it belongs
+to; code that needs only one part can take that type (`Pick` is not needed).
+
+## Rendering
+
+`src/rendering.ts` holds the `Renderer` class: its state (fields) and its
+methods as one-line entries into the systems in `src/render/`, which hold the
+work as plain functions taking the renderer as `self`. Systems call each other
+through the renderer's methods (`self.cube(...)`), never directly, so swapping
+a method on one renderer (tests do) still catches every call:
+
+| Module | Holds |
+| --- | --- |
+| `battlefield.ts` | terrain, trenches, backdrop, forests, wire, water, staged build and reset |
+| `destruction.ts` | terrain patches after shelling, destructible buildings, falling trees, craters |
+| `fort-zeppelin.ts` | Fort Vaux and the Zeppelin |
+| `sky-light.ts` | match light, clouds, fog, flares, atmosphere, quality settings |
+| `materials.ts` | materials, textures, shared meshes |
+| `soldier-build.ts` | soldier rigs and their weapons |
+| `soldier-pose.ts` | per-frame soldier posing, feet, grips |
+| `first-person.ts` | the first-person rig and death camera |
+| `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
+| `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
+| `effects.ts` | grenades, smoke, artillery, tracers, impacts, muzzle flash |
+| `frame.ts` | `draw()`, the per-frame loop, and shader warm-up |
+| `shared.ts` | helpers, scratch values and types the systems share |
+
+New rendering work goes into the system it belongs to (or a new one), not into
+the class. The systems still read game types directly; making rendering a
+reusable layer would need a scene interface the way `src/ai/world.ts` is one
+for the AI.
+
+## The page
+
+`src/main.ts` is the browser page: it owns the page's state (the running
+`Game`, the `Renderer`, input flags, settings, co-op connection) as module
+variables, runs the frame loop and handles input. Larger parts live in
+`src/app/` as functions that take a host object:
+
+| Module | Holds |
+| --- | --- |
+| `review-hooks.ts` | `window.sectorRenderReview` / `sectorCoopReview`, the bridge CI's render review, README filming and co-op checks drive |
+| `hud.ts` | the in-match HUD redrawn each frame |
+| `coop-session.ts` | joining a co-op room, the squad muster, rematch, following the squad |
+| `landing.ts` | the landing page, menus, co-op hub and battlefield hero |
+
+Each declares the page state it reads and writes as an interface
+(`HudHost`, `LandingHost`, ...); `src/main.ts` builds that host from its
+variables with getters (and setters for what the module writes). That makes
+each part's dependencies explicit. The next step is moving the state itself
+out of `src/main.ts` into small state modules, after which the hosts shrink.
+
+## Co-op wire
+
+What of a soldier goes to co-op clients is declared once, by feature, in
+`src/coop/soldier-snapshot.ts`: shared fields (every client, with how each is
+sent and what a client fills in when it is left off), local fields (the page's
+own soldier) and the client-only defaults. To sync a new soldier field, add it
+to its feature's table there; the encoder, decoder and snapshot types follow.
+Changing what goes on the wire still needs a protocol version bump
+(`src/coop/protocol.ts`).
+
+## Battlefields
+
+Shared code never compares a battlefield's id. It asks the map's traits
+(`mapTraits(map)` in `src/map-traits.ts`): `practice` for the training depot,
+`testRange` for the graybox range, `tanks`, `rain`, `front`, `coverPosts`, the
+armies, the ground material, the content kits laid over it (`dressed(map,
+"ypres-field")`), and so on. A new battlefield adds one row there.
+
+Content tables may still name battlefields: briefings (`src/briefings.ts`),
+ground scatter, backdrops, sky life. `npm run check:map-ids` (in CI) fails when
+any other file compares a map id.
+
+## The simulation
+
+`src/simulation.ts` holds the `Game` class: the fixed-tick match every host
+runs (browser solo, co-op Worker, tests, bot tools). Around it:
+
+| Module | Holds |
+| --- | --- |
+| `src/sim-types.ts` | `Soldier`, `Event`, `Sector`, `BotSettings`, `CollisionWorld` and other shared types |
+| `src/sim/gunfire.ts` | shots, rounds in flight, hits and damage |
+| `src/sim/explosives.ts` | grenades and explosions |
+| `src/sim/destruction.ts` | walls and timbers failing, the map's destruction state |
+| `src/sim/spawning.ts` | respawn, redeploy, kit choice, the wounded leaving the field |
+| `src/command.ts` | `Command`, the per-tick input of a player or bot, and `idle()` |
+| `src/movement.ts` | stride, hops, falls and mantles |
+| `src/navigation.ts` | the route graph, its sliced rebuilds and `pathfind` |
+| `src/combat-rules.ts` | grenade, projectile and capture constants, firing positions |
+| `src/bot-settings.ts` | bot reach and difficulty settings |
+| `src/bot-brain.ts` | `botCommand`, the per-tick decision of one bot |
+| `src/bot-aim.ts` | bot aim error, senses and safe destinations |
+| `src/collision-world.ts` | `WorldCollision`, the box and terrain world every host collides with (browser, co-op server, tests, bot tools); `ListenedCollision` also passes map and destruction changes to the renderer |
+
+Import types from these modules, not from `simulation.ts`: importing
+`simulation.ts` for a type is what used to tie every feature into one cycle.

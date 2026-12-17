@@ -1,4 +1,6 @@
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { eyeHeightOf, hitCentres } from "./crouch";
 import { angleDelta, turnToward } from "./awareness";
 
@@ -98,19 +100,13 @@ export function meleeReach(g: Game, p: Soldier) {
 
 export function startMelee(g: Game, p: Soldier, c: Command) {
   if (!meleeReady(g, p)) return;
-  const kind: MeleeKind =
-    p.weapon !== "serviceRifle"
-      ? "butt"
-      : chargeStance(p, c)
-        ? "charge"
-        : "bayonet";
+  const kind: MeleeKind = p.weapon !== "serviceRifle" ? "butt" : chargeStance(p, c) ? "charge" : "bayonet";
   const rule = meleeRules[kind];
   p.melee = {
     kind,
     startTick: g.tick,
     strikeTick: g.tick + rule.windup,
-    endTick:
-      kind === "charge" ? Number.MAX_SAFE_INTEGER : g.tick + rule.duration,
+    endTick: kind === "charge" ? Number.MAX_SAFE_INTEGER : g.tick + rule.duration,
     yaw: p.yaw,
     struck: false,
   };
@@ -138,8 +134,11 @@ const lungeOpen = (g: Game, p: Soldier, q: Soldier) =>
 // The man a charge's final lunge turns onto: the nearest enemy close in
 // front of the run, in clear view, as the charger's screen drew him.
 function rushTarget(g: Game, p: Soldier, yaw: number) {
-  const rules = meleeRules.rush, from = location(p), seen = seenBy(g, p);
-  let best: Seen | undefined, nearest = Infinity;
+  const rules = meleeRules.rush,
+    from = location(p),
+    seen = seenBy(g, p);
+  let best: Seen | undefined,
+    nearest = Infinity;
   for (const q of g.players) {
     if (!lungeOpen(g, p, q)) continue;
     const at = seen(q);
@@ -163,8 +162,11 @@ function stumble(g: Game, p: Soldier) {
 // The enemy a lunge would step onto: in range, near the crosshair and in
 // clear view, the one closest to where the player looks winning.
 export function lungeTarget(g: Game, p: Soldier) {
-  const rules = meleeRules.lunge, from = location(p), seen = seenBy(g, p);
-  let best: Soldier | undefined, score = Infinity;
+  const rules = meleeRules.lunge,
+    from = location(p),
+    seen = seenBy(g, p);
+  let best: Soldier | undefined,
+    score = Infinity;
   for (const q of g.players) {
     if (!lungeOpen(g, p, q)) continue;
     const at = seen(q);
@@ -194,11 +196,7 @@ export function cancelMelee(g: Game, p: Soldier) {
     target: null,
     at: location(p),
   });
-  if (p.melee.kind === "charge")
-    p.nextMelee = Math.max(
-      g.tick + meleeRules.charge.rest,
-      p.nextMelee > g.tick ? p.nextMelee : 0,
-    );
+  if (p.melee.kind === "charge") p.nextMelee = Math.max(g.tick + meleeRules.charge.rest, p.nextMelee > g.tick ? p.nextMelee : 0);
   p.melee = null;
 }
 
@@ -213,9 +211,7 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
       ? turn.thrust
       : a.struck
         ? turn.recovery
-        : turn.chargeStart +
-          (turn.chargeFull - turn.chargeStart) *
-            Math.min(1, (g.tick - a.startTick) / turn.chargeSettle);
+        : turn.chargeStart + (turn.chargeFull - turn.chargeStart) * Math.min(1, (g.tick - a.startTick) / turn.chargeSettle);
   a.yaw = turnToward(a.yaw, c.yaw, rate);
   c.yaw = a.yaw;
   c.pitch = Math.max(-meleeRules.pitch, Math.min(meleeRules.pitch, c.pitch));
@@ -273,7 +269,8 @@ function contact(g: Game, p: Soldier, from = location(p)) {
 // Nearest body in the thrust cone wins; allies and protected lives block it too.
 function reachable(g: Game, p: Soldier, yaw: number, reach: number, from: ReturnType<typeof location>) {
   const seen = seenBy(g, p);
-  let best: Soldier | undefined, nearest = Infinity;
+  let best: Soldier | undefined,
+    nearest = Infinity;
   for (const q of g.players) {
     if (q === p || q.hp <= 0 || q.tank !== undefined) continue;
     const at = seen(q);
@@ -281,10 +278,9 @@ function reachable(g: Game, p: Soldier, yaw: number, reach: number, from: Return
     const d = Math.hypot(at.x - from.x, at.z - from.z);
     if (d > reach || Math.abs(angleDelta(yaw, Math.atan2(at.x - from.x, from.z - at.z))) > meleeRules.halfAngle) continue;
     // A man lying flat can still be reached with a downward thrust.
-    const open = hitCentres(at).some((to) =>
-      Math.abs(to.y - from.y) < (at.prone ? 1.3 : 0.6) &&
-      Math.hypot(d, to.y - from.y) <= reach &&
-      g.collision.ray(from, to) > 0.99);
+    const open = hitCentres(at).some(
+      (to) => Math.abs(to.y - from.y) < (at.prone ? 1.3 : 0.6) && Math.hypot(d, to.y - from.y) <= reach && g.collision.ray(from, to) > 0.99,
+    );
     const gap = Math.hypot(at.x - p.x, at.z - p.z);
     if (open && gap < nearest) {
       nearest = gap;
@@ -311,13 +307,7 @@ function seenBy(g: Game, p: Soldier): (q: Soldier) => Seen | undefined {
 
 export function advanceMelee(
   g: Game,
-  damage: (
-    target: Soldier,
-    amount: number,
-    source: number,
-    team: Soldier["team"],
-    kind?: MeleeAttack["kind"],
-  ) => void,
+  damage: (target: Soldier, amount: number, source: number, team: Soldier["team"], kind?: MeleeAttack["kind"]) => void,
 ) {
   const strikes: { p: Soldier; a: MeleeAttack; target?: Soldier }[] = [];
   for (const p of g.players) {
@@ -328,17 +318,12 @@ export function advanceMelee(
       continue;
     }
     if (!a.struck && g.tick >= a.strikeTick) {
-      const target =
-        contact(g, p) ??
-        (a.kind === "charge" && a.sweepFrom
-          ? contact(g, p, a.sweepFrom)
-          : undefined);
+      const target = contact(g, p) ?? (a.kind === "charge" && a.sweepFrom ? contact(g, p, a.sweepFrom) : undefined);
       if (a.kind !== "charge" || target) {
         a.struck = true;
         if (a.kind === "charge") {
           a.strikeTick = g.tick;
-          a.endTick =
-            g.tick + meleeRules.charge.duration - meleeRules.charge.windup;
+          a.endTick = g.tick + meleeRules.charge.duration - meleeRules.charge.windup;
           p.nextMelee = a.endTick + meleeRules.charge.rest;
         }
         strikes.push({ p, a, target });
@@ -349,9 +334,7 @@ export function advanceMelee(
       !a.struck &&
       a.sweepFrom &&
       g.tick > a.startTick &&
-      (p.x - a.sweepFrom.x) * Math.sin(a.yaw) -
-        (p.z - a.sweepFrom.z) * Math.cos(a.yaw) <
-        0.01
+      (p.x - a.sweepFrom.x) * Math.sin(a.yaw) - (p.z - a.sweepFrom.z) * Math.cos(a.yaw) < 0.01
     ) {
       cancelMelee(g, p);
       stumble(g, p);
@@ -371,11 +354,7 @@ export function advanceMelee(
   }
   // Resolve contacts together so simultaneous, already-landed blows can trade.
   for (const { p, a, target } of strikes) {
-    const landed =
-      !!target &&
-      target.hp > 0 &&
-      target.team !== p.team &&
-      g.tick >= target.protectedUntil;
+    const landed = !!target && target.hp > 0 && target.team !== p.team && g.tick >= target.protectedUntil;
     const zone = landed ? strikeZone(g, p, target!, a.kind) : undefined;
     const rule = meleeRules[a.kind];
     const amount = zone === "body" ? rule.damage : zone === "limb" ? rule.limbDamage : 0;
@@ -407,7 +386,8 @@ export function advanceMelee(
 // Where the blade went in: the body when the torso is in clear reach, else
 // whatever limb the strike found past the cover.
 function strikeZone(g: Game, p: Soldier, q: Soldier, kind: MeleeKind): "body" | "limb" {
-  const from = location(p), at = seenBy(g, p)(q) ?? q;
+  const from = location(p),
+    at = seenBy(g, p)(q) ?? q;
   const torso = hitCentres(at)[1] ?? hitCentres(at)[0];
   const reach = meleeRules[kind].reach;
   const d = Math.hypot(torso.x - from.x, torso.z - from.z);
@@ -435,7 +415,7 @@ function sidestep(g: Game, p: Soldier, c: Command) {
     const roll = Math.abs(Math.sin((q.id + 1) * 12.9898 + a.startTick * 78.233 + (p.id + 1) * 37.719) * 43758.5453) % 1;
     if (roll >= chance) continue;
     const across = angleDelta(a.yaw, bearingTo(q, p)) >= 0 ? 1 : -1;
-    const away = a.yaw + across * Math.PI / 2;
+    const away = a.yaw + (across * Math.PI) / 2;
     c.yaw = turnToward(p.yaw, bearingTo(p, q), 0.2);
     c.x = Math.sin(away);
     c.z = -Math.cos(away);
@@ -456,7 +436,7 @@ function brace(g: Game, p: Soldier, c: Command, near: number) {
     const a = q.melee;
     if (a?.kind !== "charge" || a.struck || q.team === p.team || q.hp <= 0) continue;
     const d = Math.hypot(q.x - p.x, q.z - p.z);
-    if (d > meleeRules.braceRange || d <= near && near <= meleeRules.bayonet.reach + 0.4) continue;
+    if (d > meleeRules.braceRange || (d <= near && near <= meleeRules.bayonet.reach + 0.4)) continue;
     if (Math.abs(angleDelta(a.yaw, bearingTo(q, p))) > 0.5) continue;
     c.yaw = turnToward(p.yaw, bearingTo(p, q), 0.2);
     c.pitch = 0;
@@ -469,42 +449,25 @@ function brace(g: Game, p: Soldier, c: Command, near: number) {
   return false;
 }
 
-export function botMeleeIntent(
-  g: Game,
-  p: Soldier,
-  target: Soldier | undefined,
-  c: Command,
-) {
+export function botMeleeIntent(g: Game, p: Soldier, target: Soldier | undefined, c: Command) {
   if (sidestep(g, p, c)) return true;
   const d = target ? Math.hypot(target.x - p.x, target.z - p.z) : Infinity;
   // A loaded rifle at point-blank is fired, as men did; the bayonet is for
   // an empty or reloading rifle.
   const loaded = p.ammo > 0 && !p.reloadAt && g.tick + 6 >= p.nextShot && p.weapon !== "flamethrower";
   if (!loaded && brace(g, p, c, d)) return true;
-  if (
-    loaded ||
-    !target ||
-    d > 2.5 ||
-    !p.awareness.visible ||
-    g.tick - p.awareness.seenAt > 10 ||
-    Math.abs(target.y - p.y) > 0.7
-  ) {
+  if (loaded || !target || d > 2.5 || !p.awareness.visible || g.tick - p.awareness.seenAt > 10 || Math.abs(target.y - p.y) > 0.7) {
     p.meleeThreat = null;
     return false;
   }
-  if (
-    !p.meleeThreat ||
-    p.meleeThreat.target !== target.id ||
-    g.tick - p.meleeThreat.lastTick > 2
-  )
+  if (!p.meleeThreat || p.meleeThreat.target !== target.id || g.tick - p.meleeThreat.lastTick > 2)
     p.meleeThreat = { target: target.id, since: g.tick, lastTick: g.tick };
   p.meleeThreat.lastTick = g.tick;
   const yaw = Math.atan2(target.x - p.x, p.z - target.z);
   c.yaw = turnToward(p.yaw, yaw, 0.075);
   c.pitch = 0;
   c.fire = c.reload = c.grenade = c.smoke = c.mantle = c.aim = c.sprint = false;
-  const reach =
-    meleeRules[p.weapon === "serviceRifle" ? "bayonet" : "butt"].reach;
+  const reach = meleeRules[p.weapon === "serviceRifle" ? "bayonet" : "butt"].reach;
   c.x = d > reach - 0.15 ? Math.sin(c.yaw) * 0.65 : 0;
   c.z = d > reach - 0.15 ? -Math.cos(c.yaw) * 0.65 : 0;
   c.melee =
@@ -531,8 +494,7 @@ export function meleePose(a: MeleeAttack, tick: number) {
     return { ready, thrust: ready * 0.2, lean: ready * 10 };
   }
   const thrust = ease((age - (hit - 4)) / 4) * (1 - ease((age - hit) / 7));
-  const ready =
-    ease(age / 3) * (1 - ease((age - hit) / Math.max(1, end - hit)));
+  const ready = ease(age / 3) * (1 - ease((age - hit) / Math.max(1, end - hit)));
   return {
     thrust,
     ready,
