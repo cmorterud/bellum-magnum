@@ -106,6 +106,16 @@ variables with getters (and setters for what the module writes). That makes
 each part's dependencies explicit. The next step is moving the state itself
 out of `src/main.ts` into small state modules, after which the hosts shrink.
 
+## Co-op wire
+
+What of a soldier goes to co-op clients is declared once, by feature, in
+`src/coop/soldier-snapshot.ts`: shared fields (every client, with how each is
+sent and what a client fills in when it is left off), local fields (the page's
+own soldier) and the client-only defaults. To sync a new soldier field, add it
+to its feature's table there; the encoder, decoder and snapshot types follow.
+Changing what goes on the wire still needs a protocol version bump
+(`src/coop/protocol.ts`).
+
 ## Battlefields
 
 Shared code never compares a battlefield's id. It asks the map's traits
