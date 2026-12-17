@@ -25,31 +25,50 @@ import type { HitZone } from "./weapon-stats";
 import type { WeaponKind } from "./weapons";
 
 export type Team = "blue" | "red";
-export interface Soldier extends Vec {
+// Who he is: side, place in the team, army and kit.
+export interface SoldierIdentity {
+  id: number;
+  team: Team;
+  teamIndex: number;
+  faction?: FactionId;
+  loadout?: Loadout;
+  pendingLoadout?: Loadout;
   // Unarmed model for the scripted Training Grounds instructor.
   unarmed?: boolean;
   // A Training Grounds straw sack on its frame (src/training.ts): drawn as a
   // dummy, never killed, never moved.
   strawDummy?: boolean;
-  melee: MeleeAttack | null;
-  nextMelee: number;
-  meleeHeld: boolean;
-  meleeThreat: { target: number; since: number; lastTick: number } | null;
-  staggerAt: number;
-  staggerUntil: number;
+  // The forward deployment point (a home flag id) this player chose, if any.
+  deployAt?: string;
+}
+// His body in the world: position, facing, stance and movement.
+export interface SoldierBody extends Vec {
+  y: number;
+  yaw: number;
+  pitch: number;
+  vx: number;
+  vz: number;
+  crouched: boolean;
+  // Flat on the belly; a prone soldier is also crouched. proneAt: the tick
+  // the last change of stance (down or up) began.
+  prone: boolean;
+  proneAt: number;
+  // Bots: gone to ground in the open under fire until this tick (src/combat-reaction.ts).
+  groundUntil?: number;
+  nextGround?: number;
+  mantle: Mantle | null;
+  hop: Hop | null;
+  fall: Fall | null;
+  nextHop: number;
+  landedAt: number;
+  nextMantle: number;
+  command: Command;
+}
+// What he carries and how he is using it.
+export interface SoldierWeapons {
   weapon: WeaponKind;
   weaponId?: string;
   weaponChange?: { tick: number; from: WeaponKind; fromId?: string; fromSlot?: WeaponSlot; startLower?: number };
-  faction?: FactionId;
-  mountedGun?: number;
-  // The tank this soldier is crewing (src/tanks.ts).
-  tank?: number;
-  // The sidecar motorcycle this soldier rides (src/sidecar.ts).
-  sidecar?: number;
-  emplacementLost?: boolean;
-  packedEmplacement?: { ammo: number; reserve: number; hp: number; range?: number };
-  loadout?: Loadout;
-  pendingLoadout?: Loadout;
   equippedSlot?: WeaponSlot;
   inventory?: Record<WeaponSlot, WeaponState>;
   // The weapon in hand fell at death (src/weapon-drops.ts): draw the body without it.
@@ -59,6 +78,48 @@ export interface Soldier extends Vec {
   commandInteractHeld?: boolean;
   aimMotion?: { tick: number; from: number; to: number; duration: number };
   aimSince?: number;
+  ammo: number;
+  reserve: number;
+  grenades: number;
+  smokes: number;
+  reloadAt: number;
+  nextShot: number;
+  triggerHeld: boolean;
+  triggerPressed: boolean;
+  aimBloom: number;
+  // The periscope rifle's frame: how high it is raised, and whether its mirror is smashed.
+  periscope?: PeriscopeState;
+  recoilPitch: number;
+  recoilYaw: number;
+  recoilShots: number;
+  lastShotAt: number;
+  // Heat of the carried primary's barrel (src/weapon-heat.ts).
+  barrel: BarrelHeat;
+  throwUntil: number;
+  throwAction: { startTick: number; releaseTick: number; smoke: boolean; released: boolean } | null;
+  nextGrenade: number;
+}
+// The guns and vehicles he crews.
+export interface SoldierMounts {
+  mountedGun?: number;
+  // The tank this soldier is crewing (src/tanks.ts).
+  tank?: number;
+  // The sidecar motorcycle this soldier rides (src/sidecar.ts).
+  sidecar?: number;
+  emplacementLost?: boolean;
+  packedEmplacement?: { ammo: number; reserve: number; hp: number; range?: number };
+}
+// Bayonet and butt-stroke fighting.
+export interface SoldierMelee {
+  melee: MeleeAttack | null;
+  nextMelee: number;
+  meleeHeld: boolean;
+  meleeThreat: { target: number; since: number; lastTick: number } | null;
+  staggerAt: number;
+  staggerUntil: number;
+}
+// The flamethrower he carries and the fire on him.
+export interface SoldierFlame {
   flameKit?: number;
   flamePrimary?: WeaponState;
   burnUntil?: number;
@@ -68,30 +129,9 @@ export interface Soldier extends Vec {
   lastFlameHitAt?: number;
   flameThreatUntil?: number;
   flameThreatFrom?: V3;
-  crouched: boolean;
-  // Flat on the belly; a prone soldier is also crouched. proneAt: the tick
-  // the last change of stance (down or up) began.
-  prone: boolean;
-  proneAt: number;
-  // Bots: gone to ground in the open under fire until this tick (src/combat-reaction.ts).
-  groundUntil?: number;
-  nextGround?: number;
-  y: number;
-  teamIndex: number;
-  mantle: Mantle | null;
-  hop: Hop | null;
-  fall: Fall | null;
-  nextHop: number;
-  landedAt: number;
-  nextMantle: number;
-  id: number;
-  team: Team;
-  hp: number;
-  ammo: number;
-  reserve: number;
-  grenades: number;
-  smokes: number;
-  botSmokeReadyAt: number;
+}
+// Being shot at: suppression, ducking and taking cover.
+export interface SoldierUnderFire {
   suppression: number;
   combatReaction?: CombatReaction | null;
   combatCover?: CombatCover | null;
@@ -106,43 +146,48 @@ export interface Soldier extends Vec {
   nextDuck: number;
   nextNearMiss: number;
   suppressionShelter: Vec | null;
-  assaultId: number | null;
-  forwardPost: Vec | null;
-  throwUntil: number;
-  throwAction: { startTick: number; releaseTick: number; smoke: boolean; released: boolean } | null;
-  nextGrenade: number;
-  yaw: number;
-  pitch: number;
-  vx: number;
-  vz: number;
-  reloadAt: number;
-  nextShot: number;
-  triggerHeld: boolean;
-  triggerPressed: boolean;
   awareness: Awareness;
-  aimBloom: number;
-  // The periscope rifle's frame: how high it is raised, and whether its mirror is smashed.
-  periscope?: PeriscopeState;
-  recoilPitch: number;
-  recoilYaw: number;
-  recoilShots: number;
-  lastShotAt: number;
-  // Heat of the carried primary's barrel (src/weapon-heat.ts).
-  barrel: BarrelHeat;
+}
+// Health, death and the wounded: downed, dressing, rescue, gas.
+export interface SoldierLife {
+  hp: number;
   respawnAt: number;
   protectedUntil: number;
   // Set while outside the play area; see boundary.ts.
   boundaryWarning?: BoundaryWarning | null;
-  kills: number;
-  assists: number;
   recentDamage?: Wound[];
   lastDeath?: DeathReport;
+  // Wounded and down, bleeding out (src/downed.ts); once a life.
+  downed?: Downed | null;
+  downedThisLife?: boolean;
+  // Dragging or bandaging a downed comrade.
+  tending?: Tending | null;
+  // Self-dressing a light wound: ticks held, and whether this life's is used.
+  dressing?: number;
+  dressed?: boolean;
+  // Bots: the casualty this one is sent to help, and where to drag them.
+  rescueOf?: number;
+  rescueDrag?: { goal?: Vec; until: number };
+  // Bearing a stretcher with a casualty on it (src/stretcher.ts).
+  carrying?: boolean;
+  gasMask?: GasMask | null;
+  gasEscape?: GasEscape | null;
+  gasClearSince?: number;
+  gasNoticed?: number;
+}
+// His tally for the match.
+export interface SoldierScore {
+  kills: number;
+  assists: number;
   deaths: number;
   captures: number;
-  command: Command;
+}
+// What a bot is thinking (the player's own soldier carries these unused).
+export interface SoldierBrain {
+  botSmokeReadyAt: number;
+  assaultId: number | null;
+  forwardPost: Vec | null;
   objective: number;
-  // The forward deployment point (a home flag id) this player chose, if any.
-  deployAt?: string;
   villagePlan?: VillagePlan | null;
   path: Vec[];
   nextThink: number;
@@ -158,24 +203,20 @@ export interface Soldier extends Vec {
   charge?: SoldierCharge | null;
   shaken?: Shaken | null;
   nextLoneCharge?: number;
-  gasMask?: GasMask | null;
-  gasEscape?: GasEscape | null;
-  gasClearSince?: number;
-  gasNoticed?: number;
-  // Wounded and down, bleeding out (src/downed.ts); once a life.
-  downed?: Downed | null;
-  downedThisLife?: boolean;
-  // Dragging or bandaging a downed comrade.
-  tending?: Tending | null;
-  // Self-dressing a light wound: ticks held, and whether this life's is used.
-  dressing?: number;
-  dressed?: boolean;
-  // Bots: the casualty this one is sent to help, and where to drag them.
-  rescueOf?: number;
-  rescueDrag?: { goal?: Vec; until: number };
-  // Bearing a stretcher with a casualty on it (src/stretcher.ts).
-  carrying?: boolean;
 }
+// A soldier, player or bot: every part above in one record, which is what the
+// simulation, snapshots and renderer pass around.
+export interface Soldier
+  extends SoldierIdentity,
+    SoldierBody,
+    SoldierWeapons,
+    SoldierMounts,
+    SoldierMelee,
+    SoldierFlame,
+    SoldierUnderFire,
+    SoldierLife,
+    SoldierScore,
+    SoldierBrain {}
 export interface Sector extends Vec {
   name?: string;
   id: string;

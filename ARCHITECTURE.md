@@ -48,6 +48,15 @@ weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...). When glue
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
 
+### The soldier record
+
+`Soldier` is one flat record (snapshots, the renderer and the bots all read it
+directly), declared as the sum of feature parts in `src/sim-types.ts`:
+`SoldierIdentity`, `SoldierBody`, `SoldierWeapons`, `SoldierMounts`,
+`SoldierMelee`, `SoldierFlame`, `SoldierUnderFire`, `SoldierLife`,
+`SoldierScore` and `SoldierBrain`. A new field goes into the part it belongs
+to; code that needs only one part can take that type (`Pick` is not needed).
+
 ## Rendering
 
 `src/rendering.ts` holds the `Renderer` class: its state (fields) and its
@@ -117,6 +126,10 @@ runs (browser solo, co-op Worker, tests, bot tools). Around it:
 | Module | Holds |
 | --- | --- |
 | `src/sim-types.ts` | `Soldier`, `Event`, `Sector`, `BotSettings`, `CollisionWorld` and other shared types |
+| `src/sim/gunfire.ts` | shots, rounds in flight, hits and damage |
+| `src/sim/explosives.ts` | grenades and explosions |
+| `src/sim/destruction.ts` | walls and timbers failing, the map's destruction state |
+| `src/sim/spawning.ts` | respawn, redeploy, kit choice, the wounded leaving the field |
 | `src/command.ts` | `Command`, the per-tick input of a player or bot, and `idle()` |
 | `src/movement.ts` | stride, hops, falls and mantles |
 | `src/navigation.ts` | the route graph, its sliced rebuilds and `pathfind` |

@@ -1,0 +1,536 @@
+// Rifle, machine gun and pistol fire: a shot leaving the muzzle, rounds in
+// flight, what they hit, and the damage a hit does.
+//
+// Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
+// method of the same name that calls each.
+import { isFieldGun, rayShields } from "../field-guns";
+import { dismount, emplacementView, type Emplacement } from "../emplacements";
+import { damageAt, type HitZone } from "../weapon-stats";
+import { rememberWound, reportDeath, type DamageDetails, type Wound } from "../combat-history";
+import { recordHit } from "../hit-reaction";
+import { putDown, woundsInstead } from "../downed";
+import { reactToThreat } from "../combat-reaction";
+import { bulletOnTank, leave as leaveTank, rayTanks } from "../tanks";
+import { bulletOnSidecar, raySidecars } from "../sidecar";
+import { dropOnDeath } from "../weapon-drops";
+import { dropFlame, fireFlame } from "../flamethrower";
+import { breakMirror, mirrorOnPath, periscopeEye, periscopeLift, periscopeRaised, periscopeRules } from "../periscope";
+import { cancelMelee } from "../melee";
+import { eyeHeightOf, cameraHeightOf, hitCentres, hitRadius, proneRules, crouchRules } from "../crouch";
+import { weaponAim, kickRecoil } from "../recoil";
+import { addShotHeat } from "../weapon-heat";
+import { hipFireOffset } from "../hip-fire";
+import { lmgBrace } from "../lmg-handling";
+import { firstPersonView, viewMuzzle } from "../player-view";
+import { suppressNearMiss, suppressionRules } from "../suppression";
+import { damageVegetation } from "../destruction";
+import { weaponProfiles, weaponProfile, equippedStats, weaponMount } from "../weapons";
+import { respawnTicks } from "../offensive";
+import type { HitPose } from "../lag-compensation";
+import { raySphere, type V3 } from "../engine/vec";
+import type { Projectile, Soldier, Team } from "../sim-types";
+import { sightLine } from "../movement";
+import { botSightReach, suppressionReach } from "../bot-settings";
+import { projectileRange, rifleHeight, spentRound, timberPassage, timberPassDamage } from "../combat-rules";
+import type { Game } from "../simulation";
+
+// Where a round struck a prone soldier, by how far along the body it landed.
+function proneZone(victim: Soldier, at: V3, side: number): HitZone {
+  const ahead = (at.x - victim.x) * Math.sin(victim.yaw) - (at.z - victim.z) * Math.cos(victim.yaw);
+  if (ahead >= 0.14) return "head";
+  if (ahead >= -0.4) return side > 0.24 ? "arms" : "chest";
+  return ahead >= -0.8 ? "stomach" : "legs";
+}
+
+export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = p.id === 0 || g.humanPlayerIds.includes(p.id)) {
+  if (!gun && p.weapon === "flamethrower") {
+    fireFlame(
+      g,
+      p,
+      (q, n, source, team) =>
+        g.damage(q, n, source, team, { kind: "flame", weapon: p.weaponId ?? "Flamethrower", from: g.attackOrigin(source) }),
+      (c) => g.applyDestruction(p.id, c),
+    );
+    return;
+  }
+  const weapon = gun ? "machineGun" : p.weapon;
+  const weaponId = gun?.weaponId ?? p.weaponId;
+  const pose = gun ? emplacementView(gun) : undefined;
+  let { yaw, pitch } = gun ?? weaponAim(p);
+  // A light machine gun on its bipod or a rest fires tight; held, it wanders.
+  const brace = !gun && p.weapon === "machineGun" ? lmgBrace(p, g.map) : undefined;
+  if (gun) {
+    const spread = p.command.aim ? 0.005 : 0.011;
+    yaw += (g.random() - 0.5) * spread;
+    pitch += (g.random() - 0.5) * spread;
+  } else {
+    // Fired from the hip, or before the sights are up, a shot wanders.
+    const hip = hipFireOffset(p, g.tick, () => g.random(), brace);
+    yaw += hip.yaw;
+    pitch += hip.pitch;
+    // Laid from a mirror image, a periscope rifle's shot wanders a little.
+    if (periscopeRaised(p)) {
+      yaw += (g.random() - 0.5) * 2 * periscopeRules.spread;
+      pitch += (g.random() - 0.5) * 2 * periscopeRules.spread;
+    }
+  }
+  const shooter = gun ?? p;
+  shooter.ammo--;
+  const profile = weaponProfile({ weapon, weaponId });
+  shooter.nextShot = g.tick + profile.shotTicks;
+  if (gun) gun.lastShotAt = g.tick;
+  // Bloom feeds bot aim drift; the shared recoil below applies to every rifle.
+  p.aimBloom = Math.min(1, p.aimBloom + 0.25);
+  p.protectedUntil = 0;
+  const dir = {
+    x: Math.sin(yaw) * Math.cos(pitch),
+    y: Math.sin(pitch),
+    z: -Math.cos(yaw) * Math.cos(pitch),
+  };
+  const pivot = pose?.pivot ?? periscopeEye(p),
+    distance = p.command.aim ? 2.5 : 4;
+  const desired = {
+    x: p.x - dir.x * distance + Math.cos(yaw) * 0.65,
+    y: p.y + cameraHeightOf(p) - dir.y * distance,
+    z: p.z - dir.z * distance + Math.sin(yaw) * 0.65,
+  };
+  const f = g.collision.ray(pivot, desired) * 0.95;
+  const firstPerson = firstPersonView(p, playerControlled);
+  const camera =
+    pose?.eye ??
+    (playerControlled && !firstPerson
+      ? {
+          x: pivot.x + (desired.x - pivot.x) * f,
+          y: pivot.y + (desired.y - pivot.y) * f,
+          z: pivot.z + (desired.z - pivot.z) * f,
+        }
+      : pivot);
+  // A player's round flies to whatever the sights rest on, however far;
+  // a bot's sights converge where they always did, so long reach leaves
+  // its accuracy as it was.
+  const sights = playerControlled ? projectileRange : botSightReach;
+  let aim = {
+    x: camera.x + dir.x * sights,
+    y: camera.y + dir.y * sights,
+    z: camera.z + dir.z * sights,
+  };
+  let first = Math.min(g.collision.ray(camera, aim), g.tanks.list.length ? rayTanks(g, camera, aim).t : 1);
+  // A co-op player's sights were on the soldiers their screen showed.
+  const rewind = gun ? 0 : (g.viewLag.get(p.id) ?? 0);
+  const past = rewind ? g.hitHistory?.at(g.tick - rewind) : undefined;
+  for (const q of g.players)
+    if (q !== p && q.hp > 0 && q.tank === undefined) {
+      const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
+      if (!s || (past && !past[q.id]?.alive)) continue;
+      for (const centre of hitCentres(s)) first = Math.min(first, raySphere(camera, aim, centre, hitRadius(s)));
+    }
+  aim = {
+    x: camera.x + (aim.x - camera.x) * first,
+    y: camera.y + (aim.y - camera.y) * first,
+    z: camera.z + (aim.z - camera.z) * first,
+  };
+  const muzzle = profile.muzzle;
+  // A raised periscope rifle's sights and muzzle are on the mirror's line.
+  let from =
+    pose?.muzzle ??
+    (periscopeRaised(p)
+      ? { x: pivot.x + dir.x * 0.6, y: pivot.y + dir.y * 0.6, z: pivot.z + dir.z * 0.6 }
+      : firstPerson
+        ? viewMuzzle(p, g.tick)
+        : {
+            x: p.x + Math.cos(yaw) * weaponMount.x + dir.x * muzzle,
+            y: p.y + rifleHeight(g.map, p) + periscopeLift(p),
+            z: p.z + Math.sin(yaw) * weaponMount.x + dir.z * muzzle,
+          });
+  // The barrel sits below the eye, so a round aimed just over a parapet
+  // the sights clear would bury itself in the lip a hand's width from the
+  // muzzle. When the eye's line clears what the barrel's meets that close,
+  // the round flies the eye's line, as a rifleman would lift his muzzle.
+  if (playerControlled && !gun) {
+    const start = sightLine(g.collision, pivot, from, aim);
+    if (start) from = start;
+  }
+  const length = Math.max(0.001, Math.hypot(aim.x - from.x, aim.y - from.y, aim.z - from.z));
+  const speed = profile.projectileSpeed;
+  const shot: Projectile = {
+    origin: { ...from },
+    weapon,
+    weaponId,
+    id: ++g.projectileSequence,
+    damage: profile.damage,
+    actor: p.id,
+    team: p.team,
+    ...from,
+    vx: ((aim.x - from.x) / length) * speed,
+    vy: ((aim.y - from.y) / length) * speed,
+    vz: ((aim.z - from.z) / length) * speed,
+    remaining: projectileRange,
+    bornAt: g.tick,
+    ...(past ? { rewind } : {}),
+  };
+  const barrel = gun?.barrel ?? p.barrel;
+  const overheated = addShotHeat(barrel, gun ? "emplaced" : p.weapon);
+  g.emit({
+    type: "fire",
+    weapon,
+    weaponId,
+    actor: p.id,
+    projectile: shot.id,
+    recoil: { pitch: p.recoilPitch, yaw: p.recoilYaw },
+    heat: barrel.heat,
+    ...(gun ? { emplacement: gun.owner } : {}),
+    from,
+    to: {
+      x: from.x + (shot.vx / speed) * projectileRange,
+      y: from.y + (shot.vy / speed) * projectileRange,
+      z: from.z + (shot.vz / speed) * projectileRange,
+    },
+  });
+  if (overheated) g.emit({ type: "overheat", actor: p.id, at: { ...from }, ...(gun ? { emplacement: gun.owner } : {}) });
+  let obstruction = g.collision.ray(pivot, from);
+  // Native mesh rays can miss a muzzle starting exactly on a bank face.
+  // A crouched barrel must also clear the authoritative height field/cover.
+  if (p.crouched) obstruction = Math.min(obstruction, g.grenadeCollision.ray(pivot, from));
+  let muzzleVictim: Soldier | undefined;
+  for (const q of g.players)
+    if (q !== p && q.hp > 0 && q.tank === undefined)
+      for (const centre of hitCentres(q)) {
+        const t = raySphere(pivot, from, centre, hitRadius(q));
+        if (t < obstruction) {
+          obstruction = t;
+          muzzleVictim = q;
+        }
+      }
+  if (obstruction < 1) {
+    // Do not spawn beyond cover or a soldier intersecting the barrel.
+    g.impact(
+      shot,
+      {
+        x: pivot.x + (from.x - pivot.x) * obstruction,
+        y: pivot.y + (from.y - pivot.y) * obstruction,
+        z: pivot.z + (from.z - pivot.z) * obstruction,
+      },
+      muzzleVictim,
+    );
+  } else g.projectiles.push(shot);
+  if (!gun) kickRecoil(p, g.tick, brace);
+}
+
+export function advanceProjectiles(g: Game) {
+  const active: Projectile[] = [];
+  const cells = new Map<string, Soldier[]>();
+  // A prone body reaches past its root's cell: widen the search while anyone lies flat.
+  let hitReach = 0.38;
+  for (const p of g.players)
+    if (p.hp > 0 && p.tank === undefined) {
+      if (p.prone) hitReach = proneRules.reach;
+      const key = `${Math.floor(p.x / 4)},${Math.floor(p.z / 4)}`;
+      const list = cells.get(key);
+      if (list) list.push(p);
+      else cells.set(key, [p]);
+    }
+  const mirrors = g.players.filter((p) => p.periscope && !p.periscope.broken && p.periscope.lift > 0.05);
+  const shields = g.tanks.enabled && g.emplacements.size > 0 && [...g.emplacements.values()].some(isFieldGun);
+  g.hitHistory?.record(g.tick, g.players);
+  for (const shot of g.projectiles) {
+    // A newly fired round starts at the muzzle at this tick's boundary.
+    if (shot.bornAt === g.tick) {
+      active.push(shot);
+      continue;
+    }
+    const speed = Math.hypot(shot.vx, shot.vy, shot.vz);
+    if (speed < 1e-6 || !Number.isFinite(speed)) continue;
+    const travel = Math.min(speed / 30, shot.remaining);
+    const from = { x: shot.x, y: shot.y, z: shot.z };
+    const to = {
+      x: from.x + (shot.vx / speed) * travel,
+      y: from.y + (shot.vy / speed) * travel,
+      z: from.z + (shot.vz / speed) * travel,
+    };
+    let nearest = g.collision.ray(from, to);
+    let victim: Soldier | undefined;
+    // Rounds stop on a tank's plates and only splash it.
+    const armour = g.tanks.list.length ? rayTanks(g, from, to) : { t: 1 };
+    if (armour.t < nearest) nearest = armour.t;
+    const frame = g.sidecars.list.length ? raySidecars(g, from, to, shot.actor) : { t: 1 };
+    // Rounds fired from a patrol car pass its own crew (the gun stands above their heads).
+    const crew = g.sidecars.list.length ? g.players[shot.actor]?.sidecar : undefined;
+    if (frame.t < nearest) nearest = frame.t;
+    // A co-op player's round meets soldiers where that player's screen
+    // showed them; the wound lands on the soldier where he is now.
+    const past = shot.rewind ? g.hitHistory?.at(g.tick - shot.rewind) : undefined;
+    let shift: V3 | undefined;
+    if (past) {
+      for (const q of g.players) {
+        const s = past[q.id];
+        if (q.id === shot.actor || q.hp <= 0 || q.tank !== undefined || !s?.alive || (crew !== undefined && q.sidecar === crew)) continue;
+        for (const centre of hitCentres(s)) {
+          const t = raySphere(from, to, centre, hitRadius(s));
+          if (t < nearest) {
+            nearest = t;
+            victim = q;
+            shift = { x: q.x - s.x, y: q.y - s.y, z: q.z - s.z };
+          }
+        }
+      }
+    } else
+      for (let cx = Math.floor((Math.min(from.x, to.x) - hitReach) / 4); cx <= Math.floor((Math.max(from.x, to.x) + hitReach) / 4); cx++)
+        for (let cz = Math.floor((Math.min(from.z, to.z) - hitReach) / 4); cz <= Math.floor((Math.max(from.z, to.z) + hitReach) / 4); cz++)
+          for (const q of cells.get(`${cx},${cz}`) ?? [])
+            if (q.id !== shot.actor && q.hp > 0 && (crew === undefined || q.sidecar !== crew))
+              for (const centre of hitCentres(q)) {
+                const t = raySphere(from, to, centre, hitRadius(q));
+                if (t < nearest) {
+                  nearest = t;
+                  victim = q;
+                }
+              }
+    // A raised periscope's mirror, if the round reaches it first.
+    const mirror = mirrors.length ? mirrorOnPath(mirrors, from, to, shot.actor, nearest) : undefined;
+    if (mirror) {
+      nearest = mirror.t;
+      victim = undefined;
+    }
+    // A field gun's shield, if the round reaches it first.
+    const plate = shields ? rayShields(g, from, to) : { t: 1 };
+    if (plate.t < nearest) {
+      nearest = plate.t;
+      victim = undefined;
+    }
+    if (!victim) shift = undefined;
+    shot.x = from.x + (to.x - from.x) * nearest;
+    shot.y = from.y + (to.y - from.y) * nearest;
+    shot.z = from.z + (to.z - from.z) * nearest;
+    const o = shot.origin,
+      nerveReach = !o || Math.hypot(from.x - o.x, from.y - o.y, from.z - o.z) < suppressionReach;
+    if (nerveReach)
+      for (
+        let cx = Math.floor((Math.min(from.x, shot.x) - suppressionRules.radius) / 4);
+        cx <= Math.floor((Math.max(from.x, shot.x) + suppressionRules.radius) / 4);
+        cx++
+      )
+        for (
+          let cz = Math.floor((Math.min(from.z, shot.z) - suppressionRules.radius) / 4);
+          cz <= Math.floor((Math.max(from.z, shot.z) + suppressionRules.radius) / 4);
+          cz++
+        )
+          for (const q of cells.get(`${cx},${cz}`) ?? []) suppressNearMiss(g, q, shot, from, shot);
+    const before = shot.remaining;
+    shot.remaining = Math.max(0, shot.remaining - travel);
+    const through =
+      nearest < 1 && !victim && !shot.penetrated && !(armour.tank && nearest === armour.t) && !(frame.bike && nearest === frame.t)
+        ? timberPassage(g.map, shot, { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z })
+        : null;
+    if (plate.t < 1 && nearest === plate.t && !mirror) {
+      g.emit({
+        type: "impact",
+        actor: shot.actor,
+        projectile: shot.id,
+        at: { x: shot.x, y: shot.y, z: shot.z },
+        target: null,
+        hit: false,
+        shield: true,
+      });
+    } else if (mirror) {
+      breakMirror(g, mirror.owner, shot.actor);
+      g.emit({
+        type: "impact",
+        actor: shot.actor,
+        projectile: shot.id,
+        at: { x: shot.x, y: shot.y, z: shot.z },
+        target: null,
+        hit: false,
+      });
+    } else if (through) {
+      // Stone stops bullets, wood doesn't: one thin partition, at half damage.
+      g.emit({
+        type: "impact",
+        actor: shot.actor,
+        projectile: shot.id,
+        at: { x: shot.x, y: shot.y, z: shot.z },
+        target: null,
+        hit: false,
+      });
+      const crossed = travel * nearest + Math.hypot(through.x - shot.x, through.y - shot.y, through.z - shot.z);
+      Object.assign(shot, through, {
+        penetrated: true,
+        damage: (shot.damage ?? 25) * timberPassDamage,
+        remaining: Math.max(0, before - crossed),
+      });
+      if (shot.remaining > 0) active.push(shot);
+    } else if (nearest < 1 && !victim && frame.bike && nearest === frame.t) {
+      bulletOnSidecar(g, frame.bike, shot);
+      g.emit({
+        type: "impact",
+        actor: shot.actor,
+        projectile: shot.id,
+        at: { x: shot.x, y: shot.y, z: shot.z },
+        target: null,
+        hit: false,
+      });
+    } else if (nearest < 1 && !victim && armour.tank && nearest === armour.t) {
+      bulletOnTank(g, armour.tank, shot);
+      g.emit({
+        type: "impact",
+        actor: shot.actor,
+        projectile: shot.id,
+        at: { x: shot.x, y: shot.y, z: shot.z },
+        target: null,
+        hit: false,
+        tank: armour.tank.id,
+      });
+    } else if (nearest < 1)
+      g.impact(
+        shot,
+        shift ? { x: shot.x + shift.x, y: shot.y + shift.y, z: shot.z + shift.z } : { x: shot.x, y: shot.y, z: shot.z },
+        victim,
+        from,
+      );
+    else if (shot.remaining > 0 && !spentRound(g.map, shot)) active.push(shot);
+  }
+  g.projectiles = active;
+}
+
+export function attackOrigin(g: Game, source: number): V3 | undefined {
+  const p = g.players.find((p) => p.id === source);
+  return p ? { x: p.x, y: p.y + eyeHeightOf(p), z: p.z } : undefined;
+}
+
+export function damage(g: Game, victim: Soldier, amount: number, source: number, team: Team | null, details?: DamageDetails) {
+  if (victim.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
+  // Down, any further wound is the last.
+  if (victim.downed) amount = victim.hp;
+  const actual = Math.min(victim.hp, amount),
+    shooter = g.players.find((p) => p.id === source);
+  const wound: Wound = {
+    ...(details ?? {
+      kind: "bullet",
+      weapon: shooter?.weaponId ?? (shooter ? weaponProfiles[shooter.weapon].label : "Unknown attack"),
+      from: g.attackOrigin(source),
+    }),
+    source,
+    tick: g.tick,
+    damage: actual,
+  };
+  const downs = amount >= victim.hp && woundsInstead(g, victim, amount, wound.kind, wound.zone);
+  victim.hp = Math.max(0, victim.hp - actual);
+  rememberWound(victim, wound);
+  if (downs) {
+    g.emit({
+      type: "damage",
+      actor: victim.id,
+      source,
+      amount: actual,
+      at: { x: victim.x, y: victim.y, z: victim.z },
+      kind: wound.kind,
+      weapon: wound.weapon,
+      from: wound.from,
+      ...(wound.zone ? { zone: wound.zone } : {}),
+    });
+    dismount(g, victim);
+    dropFlame(g, victim);
+    cancelMelee(g, victim);
+    victim.meleeThreat = null;
+    putDown(g, victim, wound, team);
+    return;
+  }
+  g.emit({
+    type: "damage",
+    actor: victim.id,
+    source,
+    amount: actual,
+    at: { x: victim.x, y: victim.y, z: victim.z },
+    kind: wound.kind,
+    weapon: wound.weapon,
+    from: wound.from,
+    ...(wound.zone ? { zone: wound.zone } : {}),
+  });
+  if (!victim.hp) {
+    const fate = victim.downed ? (g.dyingFate ?? "finished") : undefined;
+    victim.downed = null;
+    victim.tending = null;
+    dismount(g, victim);
+    // Before the flame kit drops and gives back the rifle it replaced.
+    if (wound.kind !== "redeploy") dropOnDeath(g, victim, { from: wound.from, kind: wound.kind });
+    else victim.weaponDropped = false;
+    leaveTank(g, victim);
+    dropFlame(g, victim);
+    cancelMelee(g, victim);
+    victim.meleeThreat = null;
+    victim.deaths++;
+    const report = reportDeath(g, victim, wound, team);
+    victim.lastDeath = report;
+    let killer: number | undefined;
+    if (team !== null && victim.team !== team) {
+      if (shooter) {
+        shooter.kills++;
+        killer = shooter.id;
+      }
+      if (g.scoring === "eliminations") {
+        g.scores[team]++;
+        g.emit({ type: "score" });
+      }
+    }
+    for (const credit of report.assists) {
+      g.players.find((p) => p.id === credit.actor)!.assists++;
+      g.emit({ type: "assist", actor: credit.actor, target: victim.id, damage: credit.damage });
+    }
+    victim.respawnAt = g.tick + respawnTicks(g, victim.team);
+    victim.mode = "Respawn";
+    victim.reloadAt = 0;
+    victim.throwUntil = 0;
+    victim.throwAction = null;
+    victim.mantle = null;
+    victim.crouched = false;
+    victim.prone = false;
+    victim.combatReaction = victim.combatCover = null;
+    victim.hop = null;
+    victim.fall = null;
+    g.emit({ type: "death", actor: victim.id, report, ...(killer === undefined ? {} : { killer }), ...(fate ? { fate } : {}) });
+  }
+}
+
+export function projectileDamage(g: Game, shot: Projectile, at: V3, victim: Soldier) {
+  const stats = shot.weapon ? equippedStats({ weapon: shot.weapon, weaponId: shot.weaponId }) : undefined;
+  // Classify the impact on the stance-aware soldier collision volume, in the
+  // target's frame so left and right distinguish arms from the torso.
+  const height = (at.y - victim.y) * (victim.crouched ? crouchRules.standingTop / crouchRules.crouchingTop : 1);
+  const side = Math.abs((at.x - victim.x) * Math.cos(victim.yaw) + (at.z - victim.z) * Math.sin(victim.yaw));
+  let zone: HitZone = "legs";
+  if (victim.prone) zone = proneZone(victim, at, side);
+  else if (height >= 1.55) zone = "head";
+  else if (height >= 0.91) {
+    if (side > (victim.crouched ? 0.22 : 0.26)) zone = "arms";
+    else zone = height >= 1.16 ? "chest" : "stomach";
+  }
+  const distance = shot.origin ? Math.hypot(at.x - shot.origin.x, at.y - shot.origin.y, at.z - shot.origin.z) : 0;
+  shot.zone = zone;
+  if (!stats) return shot.damage ?? 25;
+  return damageAt(stats, zone, distance) * (shot.penetrated ? timberPassDamage : 1);
+}
+
+export function impact(g: Game, shot: Projectile, at: V3, victim?: Soldier, from = at) {
+  const hit = !!victim && victim.team !== shot.team && g.tick >= victim.protectedUntil;
+  if (hit && victim) {
+    g.damage(victim, g.projectileDamage(shot, at, victim), shot.actor, shot.team, {
+      kind: "bullet",
+      weapon: shot.weaponId ?? weaponProfiles[shot.weapon ?? g.players[shot.actor]?.weapon ?? "rifle"].label,
+      from: shot.origin ?? g.attackOrigin(shot.actor) ?? from,
+      ...(shot.zone ? { zone: shot.zone } : {}),
+    });
+    reactToThreat(g, victim, from, "hit", 0.95);
+    if (victim.hp > 0) recordHit(victim, g.tick, shot.zone ?? "chest", shot.origin ?? from, at);
+  }
+  if (!victim) {
+    const change = damageVegetation(g.map, at);
+    if (change) g.applyDestruction(shot.actor, change);
+  }
+  g.emit({
+    type: "impact",
+    actor: shot.actor,
+    projectile: shot.id,
+    at,
+    target: victim?.id ?? null,
+    hit,
+  });
+}
