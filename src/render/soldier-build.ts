@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { nearCascades, soldierPartCastsShadow } from "../detail-budget";
 import { mudLook } from "../uniform-mud";
 import { maskKindFor } from "../gas-mask-look";
 import {
@@ -437,6 +438,16 @@ export function createSoldier(self: Renderer, p: Soldier) {
       ]),
     );
   }
+  settleSoldierShadows(root);
+}
+
+// Full rigs cast into the near shadow cascades only, and their small kit
+// casts none (src/detail-budget.ts). Run on the parts before they batch.
+export function settleSoldierShadows(root: pc.Entity) {
+  for (const render of root.findComponents("render") as pc.RenderComponent[]) {
+    render.shadowCascadeMask = nearCascades;
+    if (!soldierPartCastsShadow(render.entity.name)) render.castShadows = false;
+  }
 }
 
 // A new weapon in the same soldier's hands: the old weapon's parts go, the
@@ -500,6 +511,7 @@ export function swapWeapon(self: Renderer, p: Soldier) {
       built.rifle,
       new Set<pc.GraphNode>([built.rifle, built.supportHand, built.bolt, built.magazine, built.reloadMagazine]),
     );
+  settleSoldierShadows(built.rifle);
   self.app.batcher!.generate([self.weaponBatchFor(p.id)]);
   self.boundSoldiers();
 }
@@ -917,24 +929,31 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
           ].join(",");
         })
         .join("|");
-      const mesh = self.modelMesh(`rigid:${signature}`, () => {
+      // Each part's far model (organic kit, rifle parts), for the stand-in
+      // bake (src/detail-budget.ts); parts without one bring their own mesh.
+      const farOf = (part: pc.Entity) => {
+        const tag = part.tags.list().find((t) => t.startsWith("model-far:"));
+        return (tag && self.kitMeshes.get(tag.slice("model-far:".length))) || part.render!.meshInstances[0].mesh!;
+      };
+      const hasFar = !view && parts.some((part) => farOf(part) !== part.render!.meshInstances[0].mesh);
+      const combine = (source: (part: pc.Entity) => pc.Mesh) => {
         const positions: number[] = [],
           normals: number[] = [],
           indices: number[] = [],
           uvs: number[] = [];
         const v = new pc.Vec3();
         for (const part of parts) {
-          const source = part.render!.meshInstances[0].mesh!,
+          const mesh = source(part),
             matrix = part.getLocalTransform(),
             normalMatrix = matrix.clone().invert().transpose();
           const points: number[] = [],
             ns: number[] = [],
             is: number[] = [],
             sourceUV: number[] = [];
-          source.getPositions(points);
-          source.getNormals(ns);
-          source.getIndices(is);
-          source.getUvs(0, sourceUV);
+          mesh.getPositions(points);
+          mesh.getNormals(ns);
+          mesh.getIndices(is);
+          mesh.getUvs(0, sourceUV);
           const base = positions.length / 3;
           for (let i = 0; i < points.length; i += 3) {
             matrix.transformPoint(v.set(points[i], points[i + 1], points[i + 2]), v);
@@ -946,7 +965,9 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
           for (const index of is) indices.push(index + base);
         }
         return { positions, normals, indices, uvs };
-      });
+      };
+      const mesh = self.modelMesh(`rigid:${signature}`, () => combine((part) => part.render!.meshInstances[0].mesh!));
+      if (hasFar) self.modelMesh(`rigid-far:${signature}`, () => combine(farOf));
       const first = parts[0].render!,
         merged = new pc.Entity(`${parts[0].name} and ${parts.length - 1} more`);
       joint.addChild(merged);
@@ -958,6 +979,7 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
       });
       // The view weapon's merged pieces still answer to their names.
       if (view) merged.tags.add(...parts.map((part) => `part:${part.name}`));
+      if (hasFar) merged.tags.add(`model-far:rigid-far:${signature}`);
       for (const part of parts) part.destroy();
     }
   }

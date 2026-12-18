@@ -55,25 +55,43 @@ export function drawCampSmoke(self: Renderer, g: Game, alpha: number) {
   self.endBillboards(c);
 }
 
-// Soft discs under soldiers and tanks past the shadow distance (src/contact-blobs.ts).
+// Soft ground shadows under soldiers past the stand-in switch and tanks past
+// the shadow distance (src/contact-blobs.ts).
 export function drawContactBlobs(self: Renderer, g: Game) {
   const casters = self.blobCasters,
     rules = contactBlobRules;
   casters.length = 0;
+  // Full soldiers cast real shadows in the near cascades up to the stand-in
+  // switch; the blob grows in over the few metres before it.
+  const to = Math.min(self.standInDistance, qualityProfiles[self.quality].shadowDistance),
+    from = to - 5;
   for (const p of g.players) {
     if (p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined) continue;
     const ground = groundHeight(p.x, p.z, self.map);
     if (p.y - ground > 0.6) continue;
     casters.push(
       p.prone
-        ? { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.prone[0], length: rules.prone[1] }
-        : { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.soldier },
+        ? { x: p.x, z: p.z, y: ground, yaw: p.yaw, radius: rules.prone[0], length: rules.prone[1], fadeFrom: from, fadeTo: to }
+        : {
+            x: p.x,
+            z: p.z,
+            y: ground,
+            yaw: p.yaw,
+            radius: rules.soldier,
+            fadeFrom: from,
+            fadeTo: to,
+            height: p.crouched ? rules.standingHeight * 0.7 : rules.standingHeight,
+          },
     );
   }
   for (const t of g.tanks?.list ?? [])
     casters.push({ x: t.x, z: t.z, y: groundHeight(t.x, t.z, self.map), yaw: t.yaw, radius: rules.tank * 0.6, length: rules.tank });
   self.contactBlobs ??= new ContactBlobs(self.app, self.app.root);
-  self.contactBlobs.draw(casters, self.camera.getPosition(), qualityProfiles[self.quality].shadowDistance);
+  const up = self.sun.up;
+  self.blobSun.x = -up.x;
+  self.blobSun.y = -up.y;
+  self.blobSun.z = -up.z;
+  self.contactBlobs.draw(casters, self.camera.getPosition(), qualityProfiles[self.quality].shadowDistance, self.blobSun);
 }
 
 // Hot light machine guns in other soldiers' hands shimmer and smoke too.

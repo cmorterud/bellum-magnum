@@ -161,6 +161,7 @@ import { supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
 import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
 import { battleFxSettings } from "./battle-fx";
+import { recordDrawBreakdown } from "./draw-breakdown";
 import { FrameProfile } from "./frame-profile";
 import { takeAboutGame } from "./about-game";
 import { tankBrief, tankNotice, tankStorageKey } from "./tank-hud";
@@ -3718,6 +3719,7 @@ try {
           tanks: game.tanks.list.length,
           drawables: renderer!.drawables().total,
         }),
+        breakdown: () => recordDrawBreakdown(renderer!.app, renderer!.app.root),
       },
     });
   }
