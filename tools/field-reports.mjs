@@ -59,8 +59,10 @@ const median = (values) => {
   return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
 };
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "-");
+// A Markdown table cell: backslashes first, then the pipes that would split the cell.
 const cell = (s) =>
   String(s ?? "")
+    .replace(/\\/g, "\\\\")
     .replace(/\|/g, "\\|")
     .replace(/\n/g, " ")
     .slice(0, 120);
