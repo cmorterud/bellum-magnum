@@ -12,6 +12,8 @@
 //   system.json       Chrome's GPU info (chrome://gpu), WebGL renderer, OS, CPU
 //   <scenario>/frames.csv   one row per frame (see src/frame-profile.ts)
 //   <scenario>/gpu-passes.json  GPU ms per render pass, one entry per frame row
+//   <scenario>/breakdown.json   the last frame's draws and triangles, view and
+//                     shadow passes apart, by what draws them (src/draw-breakdown.ts)
 //   <scenario>/perf.json    the game's CPU stage timings (src/battle-performance.ts)
 //   <scenario>/trace.json.gz  Chrome trace of the opening seconds: open it in
 //                     DevTools > Performance > Load profile
@@ -579,6 +581,9 @@ async function run(s) {
   const left = seconds * 1000 - (Date.now() - clickAt);
   if (left > 0) await delay(left);
   const scene = await evaluate("window.sectorProfile.started()?window.sectorProfile.scene():null");
+  // One frame's draws and triangles by what draws them (src/draw-breakdown.ts).
+  const breakdown = await evaluate("window.sectorProfile.breakdown?.()").catch(() => null);
+  if (breakdown) await writeFile(join(dir, "breakdown.json"), JSON.stringify(breakdown, null, 1));
   const { columns, rows, passes, marks, shaders } = await evaluate("window.sectorProfile.stop()");
   const perf = await evaluate("window.sectorProfile.perf()");
   const playLong = await evaluate("window.__profileLong");
@@ -652,6 +657,7 @@ async function run(s) {
     cpuStages: stages,
     events: perf.counters,
     scene,
+    breakdown: breakdown ? { total: breakdown.total, top: breakdown.groups.slice(0, 15) } : null,
     trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz) } : null,
     gpuPasses,
     errors: [...new Set(errors)].slice(0, 10),
@@ -750,6 +756,17 @@ function markdown(results, before) {
       }.`,
       "",
     );
+    if (r.breakdown) {
+      const k = (n) => `${r1(n / 1000)}k`;
+      L.push(
+        `Last frame by what draws it (${r.breakdown.total.draws} draws, ${k(r.breakdown.total.triangles)} triangles; shadows ${r.breakdown.total.shadowDraws} draws, ${k(r.breakdown.total.shadowTriangles)} triangles; all groups in breakdown.json):`,
+        "",
+        "| Group | Draws | Triangles | Shadow draws | Shadow triangles |",
+        "|---|---|---|---|---|",
+        ...r.breakdown.top.map((g) => `| ${g.name} | ${g.draws} | ${k(g.triangles)} | ${g.shadowDraws} | ${k(g.shadowTriangles)} |`),
+        "",
+      );
+    }
     L.push(
       "| Window | FPS | Frame ms p50 / p95 / p99 / max | GPU ms p50 / p95 / max | Draw calls p50 / p95 | Shadow draws p50 | Scene scale % p50 / mean |",
       "|---|---|---|---|---|---|---|",

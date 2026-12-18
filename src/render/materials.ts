@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
 import { architecturePixels, architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../billboards";
 import { GasView } from "../gas-view";
@@ -291,6 +292,8 @@ export function forestPart(
   entity.render!.meshInstances = [
     new pc.MeshInstance(self.kitMeshes.get(key)!, sway ? self.windMaterial(base, sway, (bark ? "bark:" : "") + tint) : base, entity),
   ];
+  // Twigs are thinner than a far-cascade texel (src/detail-budget.ts).
+  if (nearShadowForest.has(shape)) entity.render!.shadowCascadeMask = nearCascades;
   return entity;
 }
 
@@ -487,8 +490,9 @@ export function createGasView(self: Renderer) {
 }
 
 export function applyModelDetail(self: Renderer, p: Soldier, rig: SoldierRig) {
-  const distance = self.people[p.id].getPosition().distance(self.camera.getPosition());
-  const far = p.id !== self.localPlayerId && distance > (rig.farDetail ? 32 : 42);
+  // Measured as seen: through a scope or zoomed sights a man looks closer.
+  const distance = self.people[p.id].getPosition().distance(self.camera.getPosition()) * viewDistanceScale(self.camera.camera?.fov ?? 70);
+  const far = p.id !== self.localPlayerId && distance > (rig.farDetail ? modelDetailRules.leave : modelDetailRules.enter);
   if (rig.farDetail === far) return;
   rig.farDetail = far;
   // This single torso/head/equipment mesh is deliberately outside actor
@@ -606,7 +610,9 @@ export function riflePart(
   const entity = self.cube(name, x, y, z, w, h, d, base, false, parent);
   if (!self.app.graphicsDevice || !entity.render) return entity;
   self.modelMesh(`rifle-${shape}-world`, () => rifleGeometry(shape, "world"));
-  entity.tags.add(`rifle-shape:${shape}`, `rifle-tint:${tint}`);
+  // Half the sides, for the stand-ins' bake (src/detail-budget.ts).
+  self.modelMesh(`rifle-${shape}-far`, () => rifleGeometry(shape, "far"));
+  entity.tags.add(`rifle-shape:${shape}`, `rifle-tint:${tint}`, `model-far:rifle-${shape}-far`);
   const materialKey = `rifle-material-${tint}`;
   let material = self.materials.get(materialKey);
   if (!material) material = self.weaponMaterial(tint, base);

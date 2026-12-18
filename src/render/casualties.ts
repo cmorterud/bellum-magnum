@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { standInKeeps } from "../detail-budget";
 import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
 import { battlePerformance } from "../battle-performance";
@@ -433,7 +434,7 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
   const parts: BakePart[] = [];
   for (const component of root.findComponents("render") as pc.RenderComponent[]) {
     const entity = component.entity;
-    if (!entity.enabled || !component.enabled || entity.tags.has("far-omit")) continue;
+    if (!entity.enabled || !component.enabled || entity.tags.has("far-omit") || !standInKeeps(entity.name)) continue;
     let piece: BakePart["piece"] = "torso",
       skip = false;
     for (let node: pc.GraphNode | null = entity; node && node !== root; node = node.parent) {

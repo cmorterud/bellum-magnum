@@ -1809,6 +1809,8 @@ export class Renderer {
   contactBlobs?: ContactBlobs;
   readonly blobsOn = visualSwitch("blobs");
   blobCasters: BlobCaster[] = [];
+  // The direction the sunlight travels, for the blobs' stretch (scratch).
+  blobSun = { x: 0, y: -1, z: 0 };
   // Soft discs under soldiers and tanks past the shadow distance (src/contact-blobs.ts).
   drawContactBlobs(g: Game) {
     return drawContactBlobs(this, g);
