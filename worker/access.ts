@@ -1,4 +1,4 @@
-import { isSquadRoom } from "../src/coop/squads";
+import { isBattleRoom, isSquadRoom } from "../src/coop/squads";
 import { originAllowed } from "./origins";
 
 // Who may open which co-op room. Kept free of Cloudflare imports so the unit
@@ -26,12 +26,12 @@ export const squadsOpen = (env: AccessEnv) => env.COOP_SQUADS?.trim().toLowerCas
 
 /**
  * Whether a browser at `origin` may join or look up `room`. On the live site
- * (COOP_ORIGIN set) that is the private test rooms and any open squad; a local
+ * (COOP_ORIGIN set) that is the private test rooms, any open squad and any public battle; a local
  * Worker serves any room name to the local dev and preview servers.
  */
 export function roomAllowed(env: AccessEnv, room: string, origin: string | null, hostname: string): boolean {
   if (env.COOP_ORIGIN) {
-    return originAllowed(env.COOP_ORIGIN, origin) && (liveRoom(env, room) || (squadsOpen(env) && isSquadRoom(room)));
+    return originAllowed(env.COOP_ORIGIN, origin) && (liveRoom(env, room) || (squadsOpen(env) && (isSquadRoom(room) || isBattleRoom(room))));
   }
   return (hostname === "127.0.0.1" || hostname === "localhost") && origin !== null && localOrigins.has(origin);
 }

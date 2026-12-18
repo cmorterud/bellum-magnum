@@ -1651,7 +1651,8 @@ export class Game {
       this.map.offensive ? Math.min(offensiveDuration(this.map.offensive) + 1 + (this.offensive?.zeroHour?.at ?? 0), options.capDuration ? duration : Infinity) : duration;
     const first: Team = options.humanTeam ?? "blue", second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {}, places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
-    for (const side of Object.values(fixedSides)) if (side) places[side]--;
+    // Only soldiers on this field count: a public battle fixes sides for more seats than a small map has.
+    for (const [id, side] of Object.entries(fixedSides)) if (side && Number(id) < this.teamSize * 2) places[side]--;
     const filled: Record<Team, number> = { blue: 0, red: 0 };
     for (let i = 0; i < (bots ? this.teamSize * 2 : 1); i++) {
       const fixed = fixedSides[i];

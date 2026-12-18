@@ -1,4 +1,4 @@
-import { coopSeats, squadLeader, type Presence } from "./protocol";
+import { squadSeats, squadLeader, type Presence } from "./protocol";
 
 /**
  * Who is in the squad, for the lobby, the post-match screen and the pause
@@ -10,8 +10,8 @@ import { coopSeats, squadLeader, type Presence } from "./protocol";
 // they are in the same one. Empty places show as open, so the count reads at a glance.
 export function squadRosterHTML(localSeat: number, seated: Presence, connected: Presence, ready?: Presence, code?: string) {
   const leader = squadLeader(seated);
-  const seats = coopSeats.filter(seat => seated[seat]);
-  const open = coopSeats.filter(seat => !seated[seat]).map(seat =>
+  const seats = squadSeats.filter(seat => seated[seat]);
+  const open = squadSeats.filter(seat => !seated[seat]).map(seat =>
     `<li class="empty" data-open="${seat}"><b>Open place</b><span class="state">bot until someone joins</span></li>`).join("");
   const items = seats.map(seat => {
     const tags = [seat === localSeat ? "you" : "", seat === leader ? "squad leader" : ""].filter(Boolean);
@@ -21,5 +21,5 @@ export function squadRosterHTML(localSeat: number, seated: Presence, connected: 
       (state ? `<span class="state ${state}">${state}</span>` : "") + "</li>";
   }).join("");
   const name = code ? ` <span class="squad-code">${code}</span>` : "";
-  return `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Squad${name} · <span class="squad-count">${seats.length} of ${coopSeats.length}</span> in</h3><ul>${items}${open}</ul></section>`;
+  return `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Squad${name} · <span class="squad-count">${seats.length} of ${squadSeats.length}</span> in</h3><ul>${items}${open}</ul></section>`;
 }

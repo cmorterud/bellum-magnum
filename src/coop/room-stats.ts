@@ -1,7 +1,7 @@
 // The co-op room's own numbers for a profile (src/coop/net-profile.ts):
 // collected each tick on the Worker for little more than a few additions,
 // and sent once a second only to a player who is recording.
-import { coopSeats, coopTickRate, type RoomStats, type Seat } from "./protocol";
+import { coopSeats, coopSquadSeats, coopTickRate, type RoomStats, type Seat } from "./protocol";
 
 export const roomStatsWindowMs = 1000;
 const dueMs = 1000 / coopTickRate;
@@ -20,11 +20,18 @@ export class RoomStatsWindow {
   private bytes = 0;
   private bytesMax = 0;
   private historyBytes = 0;
-  private bufferedMax: number[] = coopSeats.map(() => 0);
+  private bufferedMax: number[];
   private events = 0;
-  private counted: Counts[] = coopSeats.map(() => ({ arrived: 0, folded: 0, backlogMax: 0 }));
+  private counted: Counts[];
+  private readonly seats: readonly Seat[];
 
-  constructor(now: number) { this.from = now; }
+  // seats: how many the room has (a squad's four by default).
+  constructor(now: number, seats = coopSquadSeats) {
+    this.from = now;
+    this.seats = coopSeats.slice(0, seats);
+    this.bufferedMax = this.seats.map(() => 0);
+    this.counted = this.seats.map(() => ({ arrived: 0, folded: 0, backlogMax: 0 }));
+  }
 
   /** A timer callback ran `steps` ticks and left `behind` still owed. */
   timer(now: number, steps: number, behind: number) {
@@ -71,7 +78,7 @@ export class RoomStatsWindow {
     this.from = now;
     this.ticks = this.publishes = this.behindMax = this.burstMax = this.timerGapMaxMs = this.lateTimers = 0;
     this.bytes = this.bytesMax = this.historyBytes = this.events = 0;
-    this.bufferedMax = coopSeats.map(() => 0);
+    this.bufferedMax = this.seats.map(() => 0);
     return stats;
   }
 }
@@ -84,6 +91,8 @@ export function summarizeWindows(windows: readonly RoomStats[]) {
   const total = (f: (w: RoomStats) => number) => windows.reduce((a, w) => a + f(w), 0);
   const max = (f: (w: RoomStats) => number) => Math.max(...windows.map(f));
   const one = (n: number) => Math.round(n * 10) / 10;
+  // As many seats as the room has: a squad's four, a public battle's more.
+  const seats = coopSeats.slice(0, Math.max(coopSquadSeats, ...windows.map(w => w.inputs.length)));
   return {
     seconds: one(seconds),
     ticksPerSecond: { mean: one(tps.reduce((a, b) => a + b, 0) / tps.length), min: one(Math.min(...tps)) },
@@ -93,10 +102,10 @@ export function summarizeWindows(windows: readonly RoomStats[]) {
     snapshotBytes: { mean: Math.round(total(w => w.snapshotBytes.mean * w.publishes) / Math.max(1, total(w => w.publishes))), max: max(w => w.snapshotBytes.max) },
     // Each snapshot goes to every player.
     kbOutPerSecondPerPlayer: one(total(w => w.snapshotBytes.mean * w.publishes + w.historyBytes / 2) / 1024 / seconds),
-    inputsPerSecond: coopSeats.map(i => one(total(w => w.inputs[i] ?? 0) / seconds)),
-    folded: coopSeats.map(i => total(w => w.folded[i] ?? 0)),
-    backlogMax: coopSeats.map(i => max(w => w.backlogMax[i] ?? 0)),
-    bufferedMaxBytes: coopSeats.map(i => max(w => w.bufferedMax[i] ?? 0)),
+    inputsPerSecond: seats.map(i => one(total(w => w.inputs[i] ?? 0) / seconds)),
+    folded: seats.map(i => total(w => w.folded[i] ?? 0)),
+    backlogMax: seats.map(i => max(w => w.backlogMax[i] ?? 0)),
+    bufferedMaxBytes: seats.map(i => max(w => w.bufferedMax[i] ?? 0)),
     soldiers: max(w => w.soldiers),
   };
 }

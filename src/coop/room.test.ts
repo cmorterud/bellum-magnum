@@ -8,7 +8,7 @@ import { Game, TestCollision, idle, type Event } from "../simulation";
 import { reloadMotion, throwBody } from "../soldier-presentation";
 import { weaponAim } from "../recoil";
 import { applyCoopDestruction, applyCoopSnapshot } from "./client";
-import { coopIdleKickMs, coopIdleWarnMs, coopSeats, rallyCooldownTicks, rallyVisibleTicks, readChange, readClientMessage, saluteCooldownTicks, seatSide, coopSetup, wireChange, wireEvents } from "./protocol";
+import { coopIdleKickMs, coopIdleWarnMs, squadSeats, rallyCooldownTicks, rallyVisibleTicks, readChange, readClientMessage, saluteCooldownTicks, seatSide, coopSetup, wireChange, wireEvents } from "./protocol";
 import { CoopRoom } from "./room";
 import { beckonDurationTicks, coopGesture, saluteDurationTicks } from "./salute";
 
@@ -43,7 +43,7 @@ it("seats third and fourth players in bots' places mid-round and hands an empty 
   const room = new CoopRoom(["rifleman", "marksman"]);
   // Bots walk a marked pace, so a soldier's controller can be told apart.
   room.game.commandOverride = () => ({ ...idle(), z: 0.25 });
-  expect(coopSeats).toHaveLength(4);
+  expect(squadSeats).toHaveLength(4);
   expect(room.snapshot().humans).toEqual([0, 1]);
   room.step(33);
   const third = room.game.players[2];
@@ -98,7 +98,7 @@ it("tells an idle player from one who moves, looks, presses or calls", () => {
 it("replicates destructible cover and its collision from the round's history", () => {
   const room = testRoom();
   const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats });
+    { map: fortVauxMap, humanPlayerIds: squadSeats });
   client.localPlayerId = 1;
   const coverId = "fort-cistern-barricade";
   const box = room.game.map.boxes.find(b => b.id === coverId)!;
@@ -124,7 +124,7 @@ it("sends only the owning seat's detail and restores remote poses after skipped 
   const [host, guest, bot] = room.game.players;
   expect(host.inventory?.primary.id).not.toBe(guest.inventory?.primary.id);
   const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats });
+    { map: fortVauxMap, humanPlayerIds: squadSeats });
   client.localPlayerId = 1;
   room.game.tick = 20;
   Object.assign(host, { reloadAt: 38, recoilPitch: .01, recoilYaw: .006, kills: 2 });
@@ -157,21 +157,21 @@ it("sends only the owning seat's detail and restores remote poses after skipped 
 it("keeps sampled Fort Vaux packets under a 12.5 KB average per seat", () => {
   const room = new CoopRoom(["rifleman", "marksman"]);
   const encoder = new TextEncoder();
-  const bytes = coopSeats.map(() => 0);
+  const bytes = squadSeats.map(() => 0);
   let samples = 0;
   for (let tick = 1; tick <= 900; tick++) {
     room.step(tick * 1000 / 30);
     if (!room.updateDue()) continue;
     const state = room.snapshot(), events = room.takeEvents();
-    for (const seat of coopSeats) {
+    for (const seat of squadSeats) {
       bytes[seat] += encoder.encode(JSON.stringify({
         type: "state", round: 1, state, local: room.localSnapshot(seat),
-        events, connected: coopSeats.map(() => true), ack: room.ack(seat),
+        events, connected: squadSeats.map(() => true), ack: room.ack(seat),
       })).length;
     }
     samples++;
   }
-  for (const seat of coopSeats) expect(bytes[seat] / samples).toBeLessThan(12_500);
+  for (const seat of squadSeats) expect(bytes[seat] / samples).toBeLessThan(12_500);
 });
 
 it("clears a disconnected seat's queued inputs and preserves its acknowledgement on return", () => {
@@ -329,7 +329,7 @@ it("puts both seats on the side the room's first player picked, on the server an
   expect([host.faction, guest.faction]).toEqual(["german", "german"]);
   const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
   const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+    { map: fortVauxMap, humanPlayerIds: squadSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
   client.localPlayerId = 1;
   applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(1))));
   expect(client.localPlayer.team).toBe("red");
@@ -414,7 +414,7 @@ it("sends a crater's dug ground as compact runs that replay to the same cuts", (
   const setup = coopSetup("trenches", false, false);
   const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, trenchMap);
   const client = new Game(new TestCollision(trenchMap), true, 14400, 12345, undefined,
-    { map: trenchMap, humanPlayerIds: coopSeats });
+    { map: trenchMap, humanPlayerIds: squadSeats });
   // Shells on the open ground of the spawn line, behind the reserve trench the soldiers deploy into.
   for (const p of room.game.players.slice(2, 12)) {
     const x = trenchMap.spawn[p.team].x;
@@ -495,7 +495,7 @@ it("rides a Sawmill motorcycle in co-op: board, drive, and both screens see the 
   expect(Math.hypot(bike.x - start.x, bike.z - start.z)).toBeGreaterThan(3);
   const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
   const client = new Game(new TestCollision(map), true, 14400, 12345, undefined,
-    { map, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+    { map, humanPlayerIds: squadSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
   client.localPlayerId = 0;
   applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(0))));
   const seen = client.sidecars.list.find(b => b.id === bike.id)!;
@@ -512,8 +512,8 @@ it("splits a squad between the two sides: Players 2 and 4 fight the leader, ever
     setup: { map: "trenches", side: "blue", versus: true } }))).toMatchObject({ setup: { versus: true } });
   const room = new CoopRoom(["rifleman", "rifleman", "rifleman", "rifleman"], 480, setup);
   const g = room.game;
-  expect(coopSeats.map(s => g.players[s].team)).toEqual(["blue", "red", "blue", "red"]);
-  expect(coopSeats.map(s => seatSide(setup, s))).toEqual(["blue", "red", "blue", "red"]);
+  expect(squadSeats.map(s => g.players[s].team)).toEqual(["blue", "red", "blue", "red"]);
+  expect(squadSeats.map(s => seatSide(setup, s))).toEqual(["blue", "red", "blue", "red"]);
   for (const team of ["blue", "red"] as const) {
     const side = g.players.filter(p => p.team === team);
     expect(side).toHaveLength(g.teamSize);
@@ -523,7 +523,7 @@ it("splits a squad between the two sides: Players 2 and 4 fight the leader, ever
   const { state } = JSON.parse(JSON.stringify({ state: room.snapshot() }));
   expect(state.setup.versus).toBe(true);
   const client = new Game(new TestCollision(fortVauxMap), true, 14400, 12345, undefined,
-    { map: fortVauxMap, humanPlayerIds: coopSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
+    { map: fortVauxMap, humanPlayerIds: squadSeats, teamSize: state.teamSize, humanTeam: state.setup.side });
   client.localPlayerId = 1;
   applyCoopSnapshot(client, state, JSON.parse(JSON.stringify(room.localSnapshot(1))));
   expect(client.localPlayer.team).toBe("red");

@@ -4,7 +4,7 @@ import { fortVauxMap } from "../fort-vaux-map";
 import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
 import { Game, TestCollision, idle, type Command, type Event, type Soldier } from "../simulation";
-import { coopSeats, coopTeamSize, coopTickRate, rallyCooldownTicks, rallyVisibleTicks,
+import { coopSeats, coopTeamSize, roomSeats, coopTickRate, rallyCooldownTicks, rallyVisibleTicks,
   saluteCooldownTicks, seatSides, snapshotTicks, SentCopies, SentFields, SentTree, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
@@ -77,9 +77,11 @@ const inputState = () => ({
 
 export class CoopRoom {
   readonly game: Game;
-  private readonly inputs = coopSeats.map(inputState);
-  private readonly salutes: number[] = coopSeats.map(() => -saluteCooldownTicks);
-  private readonly rallies: (RallyPoint | null)[] = coopSeats.map(() => null);
+  // The seats this room has: a squad's four, or a public battle's (src/coop/protocol.ts roomSeats).
+  readonly seats: readonly Seat[];
+  private readonly inputs: ReturnType<typeof inputState>[];
+  private readonly salutes: number[];
+  private readonly rallies: (RallyPoint | null)[];
   private events: Event[] = [];
   // Every destruction change of the round, in order, for a player who joins
   // again (src/destruction.ts replayDestruction).
@@ -98,10 +100,14 @@ export class CoopRoom {
     setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular", mode: "map" }, map: MapDefinition = fortVauxMap, standTo = 0) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
+    this.seats = coopSeats.slice(0, roomSeats(setup, coopTeamSize(map)));
+    this.inputs = this.seats.map(inputState);
+    this.salutes = this.seats.map(() => -saluteCooldownTicks);
+    this.rallies = this.seats.map(() => null);
     this.game = new Game(new TestCollision(map), true, (seconds ?? 480) * coopTickRate, 12345,
-      { difficulty: setup.difficulty ?? "regular" }, { map, humanPlayerIds: coopSeats.filter(seat => kits[seat]), teamSize: coopTeamSize(map),
+      { difficulty: setup.difficulty ?? "regular" }, { map, humanPlayerIds: this.seats.filter(seat => kits[seat]), teamSize: coopTeamSize(map),
         tanks: setup.tanks, rain: setup.rain, humanTeam: setup.side, humanSides: seatSides(setup), standTo, capDuration: seconds !== undefined });
-    for (const seat of coopSeats) {
+    for (const seat of this.seats) {
       const kit = kits[seat];
       if (kit) this.game.selectLoadout(this.game.players[seat], kit);
     }
@@ -222,7 +228,7 @@ export class CoopRoom {
     if (this.game.phase !== "playing") return;
     this.game.walkHeld.clear();
     const commands = new Map<Seat, Command>();
-    for (const seat of coopSeats) {
+    for (const seat of this.seats) {
       if (!this.seated(seat)) continue;
       const state = this.inputs[seat];
       if (now - state.lastReceivedAt >= inputExpiresMs) {

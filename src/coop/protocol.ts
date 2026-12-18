@@ -24,9 +24,10 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
 // 30: the patrol car slides through fast turns (Sidecar.slip) and runs faster.
 // 31: the patrol car slides down hillsides too steep to cross and rides clear of rising ground.
+// 33: public battles (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
 // 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
 // nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
-export const coopProtocol = 32;
+export const coopProtocol = 33;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -34,18 +35,23 @@ export const saluteCooldownTicks = 4 * coopTickRate;
 export const saluteVisibleTicks = 3 * coopTickRate;
 export const rallyCooldownTicks = 5 * coopTickRate;
 export const rallyVisibleTicks = 8 * coopTickRate;
-// Up to four people fight in one room. A round starts once two have joined;
-// the others can join it at any time, taking over a bot of their side where
-// it stands, and a seat left empty goes back to its bot.
-export const coopSeats = [0, 1, 2, 3] as const;
-export type Seat = typeof coopSeats[number];
+// Up to four people fight in a squad's room. A round starts once two have
+// joined; the others can join it at any time, taking over a bot of their side
+// where it stands, and a seat left empty goes back to its bot. A public battle
+// (CoopSetup.public) seats up to coopBattleSeats, alternate seats on each side.
+// A seat is its soldier's id.
+export const coopSquadSeats = 4;
+export const coopBattleSeats = 32;
+export const coopSeats: readonly number[] = Array.from({ length: coopBattleSeats }, (_, seat) => seat);
+export const squadSeats = coopSeats.slice(0, coopSquadSeats);
+export type Seat = number;
 export const coopStartPlayers = 2;
 // Idle detection: a connected player whose inputs change nothing (no move,
 // look, press or kit change) is warned after a minute, and after 90 seconds
 // a bot takes their soldier and the seat is freed for someone else.
 export const coopIdleWarnMs = 60_000;
 export const coopIdleKickMs = 90_000;
-export const isSeat = (value: unknown): value is Seat => coopSeats.includes(value as Seat);
+export const isSeat = (value: unknown): value is Seat => Number.isInteger(value) && (value as number) >= 0 && (value as number) < coopBattleSeats;
 export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Every battlefield but the Training Grounds can be fought in co-op, in the
@@ -80,18 +86,34 @@ export type CoopMode = typeof coopModes[number];
 export const readCoopMode = (value: unknown): CoopMode => coopModes.includes(value as CoopMode) ? value as CoopMode : "map";
 // versus: the squad splits, friends fighting each other: Players 2 and 4
 // (seats 1 and 3) take the other side (seatSide). side stays the leader's.
-export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty; mode: CoopMode; versus?: true };
+// public: a public battle (a pb- room, src/coop/squads.ts): strangers on both
+// sides, always split (versus), no leader; the room picks the next battlefield.
+export type CoopSetup = { map: CoopMapId; tanks: boolean; rain: boolean; side: Team; difficulty: Difficulty; mode: CoopMode; versus?: true; public?: true };
 export const readDifficulty = (value: unknown): Difficulty => difficulties.includes(value as Difficulty) ? value as Difficulty : "regular";
 export function coopSetup(map: CoopMapId, tanks: boolean, rain: boolean, side: Team = "blue", difficulty: Difficulty = "regular", mode: CoopMode = "map", versus = false): CoopSetup {
   return { map, tanks: tanks && supportsTanks({ id: map }), rain: rain && supportsRain({ id: map }), side, difficulty: readDifficulty(difficulty), mode: readCoopMode(mode),
     ...(versus ? { versus: true as const } : {}) };
 }
+/** A public battle on this battlefield: both sides split between strangers, bots in every empty seat. */
+export const battleSetup = (map: CoopMapId, side: Team = "blue"): CoopSetup =>
+  ({ ...coopSetup(map, true, true, side, "regular", "map", true), public: true });
+// The battlefields a public battle moves through, one after another. The two
+// six-a-side interiors seat too few strangers to be worth the wait.
+export const battleRotation: readonly CoopMapId[] = ["spring-offensive", "trenches", "verdun", "gallipoli", "village", "night-raid", "sawmill", "headland", "railhead"];
+/** Where a public battle fights after this one. */
+export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
+  const at = battleRotation.indexOf(last.map);
+  return battleSetup(battleRotation[(at + 1) % battleRotation.length], last.side);
+}
+/** How many players a room seats: a squad's four, or a public battle's, at most every soldier on the field. */
+export const roomSeats = (setup: Pick<CoopSetup, "public">, teamSize: number) =>
+  setup.public ? Math.min(coopBattleSeats, 2 * teamSize) : coopSquadSeats;
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;
 /** Each seat's side, for Game's humanSides, in a split squad. */
-export const seatSides = (setup: Pick<CoopSetup, "side" | "versus">) =>
-  setup.versus ? Object.fromEntries(coopSeats.map(seat => [seat, seatSide(setup, seat)])) as Partial<Record<number, Team>> : undefined;
+export const seatSides = (setup: Pick<CoopSetup, "side" | "versus" | "public">) =>
+  setup.versus ? Object.fromEntries((setup.public ? coopSeats : squadSeats).map(seat => [seat, seatSide(setup, seat)])) as Partial<Record<number, Team>> : undefined;
 
 // Includes authored collision, spawns, sectors and geometry in the handshake.
 // Taken once per map object, before a game runs on it: a battle fills in
@@ -136,6 +158,12 @@ export type MusterReady = { type: "ready"; kit: Loadout | null };
 export type SquadListed = { type: "listed"; listed: boolean };
 /** The squad leader: the player in the lowest seat with someone in it. */
 export const squadLeader = (seated: Presence) => coopSeats.find(seat => seated[seat]);
+/** Presence or pings with the empty seats past the last one in use left off: a squad sends four, not thirty-two. */
+export const trimSeats = <T>(list: readonly T[]) => {
+  let end = list.length;
+  while (end > coopSquadSeats && !list[end - 1]) end--;
+  return list.slice(0, end);
+};
 // One entry per seat (coopSeats).
 export type Presence = readonly boolean[];
 export type Pings = readonly (number | null)[];
@@ -513,6 +541,8 @@ function roundNumber(value: unknown): value is number {
 function readSetup(value: unknown): CoopSetup | undefined {
   const setup = record(value) ? value : { map: defaultCoopMapId };
   if (!isCoopMap(setup.map)) return;
+  // A public battle's setup is the room's own: only its battlefield and first side vary.
+  if (setup.public === true) return battleSetup(setup.map, setup.side === "red" ? "red" : "blue");
   return coopSetup(setup.map, setup.tanks === true, setup.rain === true, setup.side === "red" ? "red" : "blue", readDifficulty(setup.difficulty), readCoopMode(setup.mode), setup.versus === true);
 }
 export function readClientMessage(data: unknown): Join | RoundInput | Rematch | NextBattle | MusterReady | SquadListed | { type: "leave" } | { type: "start" } | undefined {

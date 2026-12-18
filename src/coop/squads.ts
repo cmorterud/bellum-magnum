@@ -14,6 +14,12 @@ export const difficultyHints: Record<Difficulty, string> = { recruit: "slower, l
 const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 
 export const isSquadRoom = (room: string) => squadRoomPattern.test(room);
+// A public battle's room: strangers on both sides, matched by the Play button
+// (src/coop/protocol.ts CoopSetup.public). Same alphabet and length as a squad's.
+export const battleRoomPattern = /^pb-[a-km-np-z2-9]{12}$/;
+export const isBattleRoom = (room: string) => battleRoomPattern.test(room);
+/** A new public battle's room name. */
+export const newBattleRoom = (random?: (bytes: Uint8Array) => Uint8Array) => `pb-${newSquadRoom(random).slice(3)}`;
 
 /** A new squad's room name; `random` fills bytes (crypto.getRandomValues in browsers). */
 export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = bytes => crypto.getRandomValues(bytes)): string {

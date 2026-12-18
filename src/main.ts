@@ -12,9 +12,9 @@ import { emplacementRules, emplacementWeapon, gunAim, kitOwns, mountedGun, nearb
 import { applyCoopDestruction, applyCoopSnapshot, CoopClient } from "./coop/client";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
-import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
+import { difficultyHints, difficultyNames, isBattleRoom, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "./coop/squads";
 import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "./coop/squad-board";
-import { coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, seatSide, seatSides, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
+import { battleSetup, coopMapIds, coopMapNames, coopMapRevision, coopProtocol, coopSeats, coopSetup, seatSide, seatSides, readDifficulty, readCoopMode, squadLeader, type CoopMode, coopTeamSize, isCoopMap, roomPattern, type CoopMapId, type CoopSetup, type Pings, type Presence, type RallyPoint, type RoomMessage, type Snapshot } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
 import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
@@ -388,6 +388,8 @@ const returningSoldier = career.battles > 0 || storedLoadout !== null;
 }
 const coopRoom = params.get("coop");
 const coopMode = coopRoom !== null;
+// A public battle (pb- room): strangers split between both sides, no leader.
+const battleMode = coopRoom !== null && isBattleRoom(coopRoom);
 const coopHud = coopMode ? new CoopHud(el("hud")) : undefined;
 const loopback = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 const coopEndpoint = import.meta.env.VITE_COOP_URL || (loopback ? `http://${location.hostname}:8787` : undefined);
@@ -452,7 +454,7 @@ function saveNetProfile(reason: string) {
   const seat = coopClient?.seat ?? (started ? game.localPlayerId : 0);
   const file = netProfile.finish({
     build: buildVersionLabel(), protocol: coopProtocol, seat: seat === 1 ? 1 : 0,
-    setup: coopRoomSetup ?? coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus),
+    setup: coopRoomSetup ?? pageCoopSetup(),
     teamSize: coopRoomTeamSize, quality: drawingOff ? `${activeQuality()} (drawing off)` : activeQuality(),
   }, battlePerformance.summary());
   battlePerformance.enabled = perfAlwaysOn;
@@ -558,7 +560,7 @@ let chosenSide: "blue" | "red" = (() => {
 const playerSide = (): "blue" | "red" => sideChoosable() ? chosenSide : "blue";
 // A split squad (CoopSetup.versus): Players 2 and 4 fight the other side.
 // The invite link carries it (?versus=1) like the side.
-let pageVersus = coopMode && params.get("versus") === "1";
+let pageVersus = battleMode || (coopMode && params.get("versus") === "1");
 function saveSide(side: "blue" | "red") {
   chosenSide = side;
   try {
@@ -576,7 +578,7 @@ function sideChoiceHTML() {
     return `<label class="side-tile${team === chosenSide ? " selected" : ""}" data-side="${team}"><input type="radio" name="side" value="${team}"${team === chosenSide ? " checked" : ""}><i class="side-swatch" style="background:${army.shirt}" aria-hidden="true"></i><span class="side-name">${army.name}</span><span class="side-role">${[role, team === "blue" ? "Default" : ""].filter(Boolean).join(" · ")}</span></label>`;
   };
   const note = coopMode ? `<p class="side-note">The room's first player picks the side; the invite link brings your teammate to it.</p>` : "";
-  const split = coopMode ? `<label class="side-split"><input type="checkbox" id="coop-versus"${pageVersus ? " checked" : ""}> Split the squad: Players 2 and 4 fight on the other side, against you</label>` : "";
+  const split = coopMode && !battleMode ? `<label class="side-split"><input type="checkbox" id="coop-versus"${pageVersus ? " checked" : ""}> Split the squad: Players 2 and 4 fight on the other side, against you</label>` : "";
   return `<section class="side-choice" aria-labelledby="side-title"><h2 class="step-head" id="side-title"><span class="step" aria-hidden="true"></span> Choose your side</h2>${note}<div class="side-list" role="radiogroup" aria-label="Side">${tile("blue")}${tile("red")}</div>${split}</section>`;
 }
 let woundedThisMatch = false;
@@ -1148,6 +1150,10 @@ function fixCoopDifficulty(room: Difficulty) {
 function difficultyOptionsHTML() {
   return difficulties.map(d => `<option value="${d}">${difficultyNames[d]}${difficultyHints[d] ? ` · ${difficultyHints[d]}` : ""}</option>`).join("");
 }
+/** The setup this page joins with: its briefing's choices, or a public battle's own. */
+function pageCoopSetup(): CoopSetup {
+  return battleMode ? battleSetup(map.id as CoopMapId, playerSide()) : coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus);
+}
 function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mode: CoopMode = "map", versus = false) {
   const status = document.getElementById("coop-status");
   if (status) status.textContent = message;
@@ -1378,7 +1384,7 @@ function joinCoop() {
         "Reload the invite link to join a new round.", "Return to briefing", () => location.reload());
       el("menu").querySelector("p")!.textContent = message;
     },
-  }, map, coopSetup(map.id as CoopMapId, tanksOn, rainOn, playerSide(), difficulty, pageCoopMode, pageVersus), listed);
+  }, map, pageCoopSetup(), listed);
   coopClient = client;
 }
 function showCoopDebrief() {
@@ -1539,6 +1545,10 @@ function bindMatch() {
 }
 // Everyone's page rebuilds the battlefield the leader picked and rejoins its
 // seat there; the seat and the squad's invite link stay the same.
+// A public battle's debrief: long enough to read the scores, short of the
+// room's 45 s break (worker/coop.ts battleIntermissionMs) with time to load.
+const battleDebriefMs = 12_000;
+let battleMoveTimer: ReturnType<typeof setTimeout> | undefined;
 function followSquad(setup: CoopSetup) {
   if (movingSquad) return;
   movingSquad = true;
@@ -1560,7 +1570,24 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
   // This page's battlefield and side: the last round's, or the briefing's.
   const side = started && coopRoomSetup ? coopRoomSetup.side : playerSide();
   if (packet.setup.map !== map.id || packet.setup.side !== side || packet.setup.mode !== pageCoopMode || !!packet.setup.versus !== (started && coopRoomSetup ? !!coopRoomSetup.versus : pageVersus)) {
+    // A public battle's debrief stays up a while before every page moves on.
+    if (packet.setup.public && started) {
+      if (battleMoveTimer === undefined) {
+        const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
+        if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} in ${battleDebriefMs / 1000} seconds`;
+        battleMoveTimer = setTimeout(() => followSquad(packet.setup), battleDebriefMs);
+      }
+      return;
+    }
     followSquad(packet.setup);
+    return;
+  }
+  // A public battle moves on by itself: this page is back, so it is ready
+  // with its kit, and the round starts when the break ends.
+  if (packet.setup.public) {
+    const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
+    if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} · starting shortly`;
+    if (!packet.ready[seat]) coopClient?.rematch(packet.kit ?? chosenLoadout);
     return;
   }
   if (!document.getElementById("coop-rematch-status") && (started || !showBriefingMuster("rematch"))) return;
