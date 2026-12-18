@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
 import { emplacementView, mountedGun } from "../emplacements";
 import { SidecarView } from "../sidecar-render";
@@ -35,11 +36,11 @@ import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { flagStatus } from "../offensive";
-import { flagContains } from "../domination";
+import { dominationRules, flagContains } from "../domination";
 import * as pc from "playcanvas";
 import { GroundScatterView } from "../scatter-render";
 import { driftSpeed } from "../wind";
-import { groundHeight, supportHeight } from "../map";
+import { groundHeight, supportHeight, terrainResolution } from "../map";
 import type { Game } from "../simulation";
 import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
@@ -408,9 +409,13 @@ export function draw(
   self.drawSettled();
   self.distantSoldiers?.end();
   const objectiveRevision = g.map.destruction?.terrainRevision ?? 0;
-  const positionObjectives = self.objectiveTerrainRevision !== objectiveRevision;
+  const changedSince = self.objectiveTerrainRevision !== objectiveRevision;
+  // Only rings a terrain change reaches are laid again (src/terrain-changes.ts).
+  const terrainChanges = changedSince ? terrainChangesSince(g.map.destruction, self.objectiveTerrainRevision) : undefined;
   for (let i = 0; i < self.rings.length; i++) {
     const s = g.sectors[i],
+      positionObjectives =
+        changedSince && (!terrainChanges || nearTerrainChange(terrainChanges, s.x, s.z, dominationRules.radius, terrainResolution + 1)),
       // Coloured from the player's side: their own flags blue, the enemy's red.
       state: FlagState = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "neutral",
       // Domination flags are dyed cloth over a worn painted ring; other modes keep a bright beacon.
