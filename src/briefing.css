@@ -269,7 +269,11 @@
 .landing-shell .shell-lines i::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, #ece4d02e, transparent); animation: boot-sweep 1.4s ease-in-out infinite; will-change: transform; }
 .landing-shell .shell-lines i:nth-child(2) { width: 88%; }
 .landing-shell .shell-lines i:nth-child(3) { width: 62%; }
-@media (prefers-reduced-motion: reduce) { .landing-shell .shell-lines i::after { animation: none; } }
+/* The shell's Deploy slot says the game is loading, with a sweeping bar along its foot. */
+.landing-shell .hero-deploy.busy { position: relative; overflow: hidden; }
+.landing-shell .shell-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; background: #c8ba8a26; }
+.landing-shell .shell-bar::after { content: ""; position: absolute; inset: 0; width: 40%; background: #f3d49a; animation: boot-sweep 1.1s ease-in-out infinite; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .landing-shell .shell-lines i::after, .landing-shell .shell-bar::after { animation: none; } }
 .hero-change { display: inline-block; margin-top: 12px; color: #f3d49a; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; }
 .hero-change::after { content: " ↓"; }
 .hero-change:hover { color: #fbf3e2; }

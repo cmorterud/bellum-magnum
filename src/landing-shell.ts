@@ -79,7 +79,7 @@ export function landingShellHTML(id: string, wasHere = returning(), coop = coopO
     <div class="hero-text">
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
       <div class="hero-pitch">${heroPitch}</div>
-      <div class="hero-actions"><button type="button" class="hero-deploy busy" disabled>Preparing battlefield…</button>${coop ? heroCoopHTML() : ""}</div>
+      <div class="hero-actions"><button type="button" class="hero-deploy busy" disabled>Loading the game…<i class="shell-bar" aria-hidden="true"></i></button>${coop ? heroCoopHTML() : ""}</div>
     </div>
     <aside class="hero-now" aria-label="Your battlefield">
       <div class="eyebrow">${wasHere ? "WHERE YOU LEFT OFF" : "YOUR BATTLEFIELD"}</div>
@@ -89,10 +89,25 @@ export function landingShellHTML(id: string, wasHere = returning(), coop = coopO
   </div></section></div>`;
 }
 
-/** Paints the landing hero into `root` when this visit opens on the landing page; says whether it did. */
-export function paintLandingShell(root: HTMLElement, params: URLSearchParams): boolean {
+/** Paints the landing hero into `root` when this visit opens on the landing page; returns the battlefield it shows. */
+export function paintLandingShell(root: HTMLElement, params: URLSearchParams): string | undefined {
   const id = shellMapId(params, storage(lastMapKey));
-  if (!id) return false;
-  root.innerHTML = landingShellHTML(id);
-  return true;
+  if (id) root.innerHTML = landingShellHTML(id);
+  return id;
+}
+
+/**
+ * Settles once the hero's picture has arrived (or failed), or after `patience`
+ * ms. boot.ts waits on it before fetching the game's code: started together,
+ * the 35 KB picture queues behind megabytes of script on a slow connection and
+ * the first screen sits as a bare dark panel for many seconds.
+ */
+export function heroPictureLoaded(id: string, patience = 2500): Promise<void> {
+  return new Promise((done) => {
+    const picture = new Image();
+    picture.fetchPriority = "high";
+    picture.onload = picture.onerror = () => done();
+    picture.src = publicAsset(`previews/${id}.jpg`);
+    setTimeout(done, patience);
+  });
 }
