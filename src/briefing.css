@@ -256,6 +256,9 @@
 .hero-coop:hover { background: #c8ba8a; color: #142323; transform: translateY(-1px); }
 .hero-coop:hover small { color: #142323; }
 .hero-coop:focus-visible { outline: 2px solid #f3d49a; outline-offset: 3px; }
+/* Play online is a button: undo the page's global button look. */
+.hero-battle { width: auto; margin: 0; font-family: inherit; cursor: pointer; }
+.hero-battle:disabled { cursor: progress; opacity: .8; transform: none; }
 .hero-now { grid-column: 2; grid-row: 3; padding: 18px 20px 16px; background: #0a1212c7; border: 1px solid #ece4d026; border-top: 2px solid #c8452f; color: #d8d2c1; backdrop-filter: blur(6px); }
 .hero-now .eyebrow { font-size: 10px; letter-spacing: .3em; color: #d9a441; }
 .hero-now h2 { margin: 6px 0 10px; font-size: 26px; letter-spacing: -.3px; color: #fbf3e2; }

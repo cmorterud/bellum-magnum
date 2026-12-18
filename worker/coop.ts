@@ -17,7 +17,7 @@ export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
-import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type SquadListing } from "../src/coop/squads";
+import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
 interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
@@ -113,7 +113,7 @@ export default {
     // name is the key, as it is for joining; it shows timings and counts only.
     const statsRoom = url.pathname.match(/^\/coop\/([^/]+)\/stats$/)?.[1];
     if (statsRoom && request.method === "GET") {
-      const allowed = env.COOP_ORIGIN ? liveRoom(env, statsRoom) || (squadsOpen(env) && isSquadRoom(statsRoom))
+      const allowed = env.COOP_ORIGIN ? liveRoom(env, statsRoom) || (squadsOpen(env) && (isSquadRoom(statsRoom) || isBattleRoom(statsRoom)))
         : url.hostname === "127.0.0.1" || url.hostname === "localhost";
       if (!allowed || !roomPattern.test(statsRoom)) return new Response("Room not found", { status: 404 });
       return env.COOP_ROOMS.getByName(statsRoom).fetch(request);
@@ -291,7 +291,9 @@ export class FortVauxRoom extends DurableObject<Env> {
       return;
     }
     // Everyone in a room fights on the battlefield and side its first player chose.
+    // In a public battle the side is the seat's, so a page's own choice doesn't matter.
     const roomSetup = this.currentSetup();
+    if (roomSetup?.public && message.setup.public) message.setup.side = roomSetup.side;
     if (roomSetup && (roomSetup.map !== map.id || roomSetup.side !== message.setup.side || roomSetup.mode !== message.setup.mode)) {
       this.send(socket, { type: "error", setup: roomSetup,
         message: roomSetup.map !== map.id ? `Your teammate is fighting at ${coopMapNames[roomSetup.map]}. Opening that battlefield…`
@@ -1032,7 +1034,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       playersConnected: this.sessions ? this.connected().filter(Boolean).length : 0,
       playersSeated: this.players().length,
       pings: this.pings(),
-      profiling: coopSeats.map(seat => (this.sessions?.[seat]?.profileUntil ?? 0) > Date.now()),
+      profiling: trimSeats(coopSeats.map(seat => (this.sessions?.[seat]?.profileUntil ?? 0) > Date.now())),
     };
   }
 
@@ -1074,7 +1076,35 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   // Tells the lobby about a change at once, and repeats it once a minute.
+  /** A public battle as the Play button's matchmaker sees it, or null when nobody is in it. */
+  private battleState(now: number, closing?: WebSocket): BattleListing | null {
+    const name = this.roomName();
+    if (!name || !isBattleRoom(name)) return null;
+    const players = this.room ? this.players().length
+      : this.lobbySockets(now).filter(({ socket, state }) => "seat" in state && socket !== closing).length;
+    const setup = this.currentSetup();
+    if (!players || !setup) return null;
+    const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
+    const phase = !this.room ? "waiting" : this.room.game.phase === "ended" ? "ended" : "playing";
+    return { room: name, map: setup.map, players, seats: map ? roomSeats(setup, coopTeamSize(map)) : coopBattleSeats, phase };
+  }
+
   private reportListing(now: number, closing?: WebSocket) {
+    if (this.battleRoom()) {
+      let battle: BattleListing | null;
+      try { battle = this.battleState(now, closing); } catch { return; }
+      const key = JSON.stringify(battle);
+      if (key === this.listing && (battle === null || now - this.listingAt < squadHeartbeatMs)) return;
+      this.listing = key;
+      this.listingAt = now;
+      const name = this.roomName();
+      if (!name || !this.env.SQUAD_LOBBY) return;
+      try {
+        this.ctx.waitUntil(Promise.resolve(this.env.SQUAD_LOBBY.getByName("lobby").reportBattle(name, battle))
+          .catch(error => console.warn("Battle report dropped", error)));
+      } catch (error) { console.warn("Battle report dropped", error); }
+      return;
+    }
     let listing: SquadListing | null;
     try { listing = this.listingState(now, closing); } catch { return; }
     const key = JSON.stringify(listing);

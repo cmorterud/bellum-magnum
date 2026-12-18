@@ -12,7 +12,10 @@ import { publicAsset } from "./public-assets";
 export const heroPitch = "Go over the top with dozens of soldiers a side on the real battlefields of the First World War, from Ypres and Verdun to Gallipoli. Free in your browser, with nothing to install.";
 export { wordmarkURL };
 /** The hero's Co-op button, beside Deploy, to the landing's co-op hub (#coop). */
-export const heroCoopHTML = () => `<a class="hero-coop" href="#coop">Co-op <small id="hero-coop-count">Play with up to three friends</small></a>`;
+// With it, Play online: straight into a public battle against other players
+// (main.ts playOnline asks the matchmaker which one).
+export const heroCoopHTML = () => `<button type="button" class="hero-coop hero-battle" id="hero-battle">Play online <small>Fight other players, bots fill the ranks</small></button>` +
+  `<a class="hero-coop" href="#coop">Co-op <small id="hero-coop-count">Play with up to three friends</small></a>`;
 // Co-op shows where the build has a co-op Worker (main.ts coopEndpoint).
 const coopOffered = () => !!import.meta.env.VITE_COOP_URL ||
   (typeof location !== "undefined" && (location.hostname === "localhost" || location.hostname === "127.0.0.1"));

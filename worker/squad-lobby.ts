@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { originAllowed, requestOrigin } from "./origins";
-import { coopSeats } from "../src/coop/protocol";
-import { openSquads, readListing, squadListingMs, type SquadList, type SquadListing } from "../src/coop/squads";
+import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
+import { loadCoopBattle } from "../src/coop/maps";
+import { newBattleRoom, openSquads, pickBattle, readBattleListing, readListing, squadListingMs, type BattleListing, type BattleMatch, type SquadList, type SquadListing } from "../src/coop/squads";
 
 // The quick-join list of open squads. One SQLite-backed object holds a row per
 // listed room; rooms report on change and once a minute, and visitors read a
@@ -15,9 +16,10 @@ const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", 
 const cacheMs = 4_000;
 let cached: { at: number; body: string } | undefined;
 
-/** Handles GET /coop-squads; returns null for any other path. */
+/** Handles GET /coop-squads and GET /coop-battle; returns null for any other path. */
 export async function lobbyRequest(request: Request, env: LobbyEnv): Promise<Response | null> {
   const url = new URL(request.url);
+  if (url.pathname === "/coop-battle") return battleRequest(request, env);
   if (url.pathname !== "/coop-squads") return null;
   const origin = requestOrigin(request) ?? "";
   const allowed = env.COOP_ORIGIN ? originAllowed(env.COOP_ORIGIN, origin) : localOrigins.has(origin);
@@ -34,6 +36,33 @@ export async function lobbyRequest(request: Request, env: LobbyEnv): Promise<Res
   return new Response(cached.body, { headers });
 }
 
+// GET /coop-battle: the Play button's answer, a public battle with a free seat
+// (or a new one), as { room, map }. Never cached: each answer reserves a seat.
+async function battleRequest(request: Request, env: LobbyEnv): Promise<Response> {
+  const origin = requestOrigin(request) ?? "";
+  const allowed = env.COOP_ORIGIN ? originAllowed(env.COOP_ORIGIN, origin) : localOrigins.has(origin);
+  if (!allowed) return new Response("Origin not allowed", { status: 403 });
+  if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+  const headers = { "Access-Control-Allow-Origin": origin, Vary: "Origin", "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (env.COOP_SQUADS?.trim().toLowerCase() === "off") return new Response("Public battles are closed today", { status: 503, headers });
+  try { return new Response(JSON.stringify(await env.SQUAD_LOBBY.getByName("lobby").match()), { headers }); }
+  catch { return new Response("Matchmaking unavailable", { status: 503, headers }); }
+}
+
+// A new public battle starts on one of the big fronts, a different one each day.
+const openingBattles = battleRotation.slice(0, 4);
+/** Seats on each battlefield of the rotation, worked out once per object. */
+const battleSeats = new Map<string, number>();
+async function seatsOn(map: string) {
+  let seats = battleSeats.get(map);
+  if (seats === undefined) {
+    const setup = battleSetup(map as (typeof battleRotation)[number]);
+    seats = roomSeats(setup, coopTeamSize((await loadCoopBattle(setup.map, setup.mode)).map));
+    battleSeats.set(map, seats);
+  }
+  return seats;
+}
+
 export class SquadLobby extends DurableObject<LobbyEnv> {
   constructor(ctx: DurableObjectState, env: LobbyEnv) {
     super(ctx, env);
@@ -41,6 +70,38 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
       players INTEGER NOT NULL, phase TEXT NOT NULL, updated INTEGER NOT NULL)`);
     // Rooms list their bot difficulty since 2026-12-13; older tables gain the column.
     try { ctx.storage.sql.exec(`ALTER TABLE squads ADD COLUMN difficulty TEXT`); } catch { /* already there */ }
+    // Public battles (since 2026-12-18): a row per pb- room, as it last reported.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS battles (room TEXT PRIMARY KEY, map TEXT NOT NULL, players INTEGER NOT NULL,
+      seats INTEGER NOT NULL, phase TEXT NOT NULL, updated INTEGER NOT NULL)`);
+  }
+
+  /**
+   * A public battle for one more player. Each answer counts that player in at
+   * once, so several pressing Play together fill one battle (a new room
+   * included) before the room itself reports them.
+   */
+  async match(now = Date.now()): Promise<BattleMatch> {
+    this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
+    const rows = this.ctx.storage.sql.exec<BattleListing & { updated: number }>(`SELECT room, map, players, seats, phase, updated FROM battles`).toArray();
+    const found = pickBattle(rows, now);
+    if (found) {
+      this.ctx.storage.sql.exec(`UPDATE battles SET players = players + 1 WHERE room = ?`, found.room);
+      return { room: found.room, map: found.map };
+    }
+    const map = openingBattles[Math.floor(now / 86_400_000) % openingBattles.length];
+    const room = newBattleRoom();
+    this.ctx.storage.sql.exec(`INSERT INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, 1, ?, 'waiting', ?)`,
+      room, map, await seatsOn(map), now);
+    return { room, map };
+  }
+
+  /** A public battle's state; null takes it off (nobody left). */
+  reportBattle(room: string, listing: BattleListing | null): void {
+    if (!listing) { this.ctx.storage.sql.exec(`DELETE FROM battles WHERE room = ?`, room); return; }
+    const entry = readBattleListing(listing);
+    if (!entry || entry.room !== room) return;
+    this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, ?, ?, ?, ?)`,
+      entry.room, entry.map, entry.players, entry.seats, entry.phase, Date.now());
   }
 
   list(): SquadList {
@@ -48,7 +109,7 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     this.ctx.storage.sql.exec(`DELETE FROM squads WHERE updated < ?`, now - squadListingMs);
     const rows = this.ctx.storage.sql.exec<SquadListing & { updated: number }>(
       `SELECT room, map, side, players, phase, difficulty, updated FROM squads`).toArray();
-    return { squads: openSquads(rows, coopSeats.length, now), at: now };
+    return { squads: openSquads(rows, coopSquadSeats, now), at: now };
   }
 
   /** A room's current listing; null takes it off the list. */
