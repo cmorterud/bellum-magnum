@@ -21,7 +21,12 @@
   },
   // Every co-op room's per-minute and round-end stats, kept three months
   // (Workers Logs keeps days). tools/coop-rooms.mjs reads them back.
-  "analytics_engine_datasets": [{ "binding": "COOP_STATS", "dataset": "coop_room_stats" }],
+  // Players' script errors and per-battle smoothness (worker/field-reports.ts),
+  // kept three months. tools/field-reports.mjs reads them back.
+  "analytics_engine_datasets": [
+    { "binding": "COOP_STATS", "dataset": "coop_room_stats" },
+    { "binding": "FIELD_REPORTS", "dataset": "field_reports" }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "COOP_ROOMS", "class_name": "FortVauxRoom" },

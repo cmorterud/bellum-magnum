@@ -28,6 +28,7 @@ import { squadRosterHTML } from "./coop/squad-roster";
 import { musterHTML, type MusterMap, type MusterView } from "./coop/muster";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
+import { FieldReporter, beaconSender, fieldReportsAllowed, platformOf } from "./field-reports";
 import { CoopVoices } from "./coop/salute";
 import { countEvent, eventName } from "./analytics";
 import { TallyClient, TallyReporter, boardAllowed, reportingAllowed, type TallyCounts } from "./war-tally";
@@ -732,6 +733,46 @@ if (tallyReports)
       /* best effort */
     }
   });
+// Field reports (src/field-reports.ts): real players' script errors and how
+// smoothly each battle ran, so hitches on machines we never see still reach us.
+let gpuName: string | undefined;
+function deviceGpu(): string {
+  if (gpuName !== undefined || !renderer) return gpuName ?? "";
+  try {
+    const gl = (renderer.app.graphicsDevice as unknown as { gl?: WebGL2RenderingContext }).gl;
+    const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+    gpuName = String((debug ? gl!.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER)) ?? "").slice(0, 160);
+  } catch {
+    gpuName = "";
+  }
+  return gpuName;
+}
+const fieldReports = new FieldReporter(
+  fieldReportsAllowed({
+    endpoint: coopEndpoint,
+    hostname: location.hostname,
+    pathname: location.pathname,
+    search: location.search,
+    webdriver: navigator.webdriver === true,
+  })
+    ? beaconSender(coopEndpoint!)
+    : undefined,
+  () => ({
+    build: (buildVersionLabel() || "dev").slice(0, 64),
+    platform: platformOf(location.hostname, document.referrer),
+    map: map.id.slice(0, 64),
+    mode: (training ? `training-${training.id}` : gameMode).slice(0, 64),
+    quality: String(activeQuality()).slice(0, 64),
+    gpu: deviceGpu(),
+    coop: coopMode,
+    teamSize,
+    dpr: Math.min(16, window.devicePixelRatio || 1),
+    cores: Math.min(1024, navigator.hardwareConcurrency || 0),
+    memory: Math.min(1024, (navigator as { deviceMemory?: number }).deviceMemory || 0),
+  }),
+);
+fieldReports.install(window);
+addEventListener("pagehide", () => fieldReports.endBattle());
 const careerRank = () => (careerCounts ? rankFor(career.merit) : undefined);
 // The side the player fights for, picked on the briefing and remembered per
 // battlefield. Blue (the map's first army) is the default; training and
@@ -1105,6 +1146,7 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   pitch = game.localPlayer.pitch;
   battlePerformance.reset(operationStart);
   started = true;
+  fieldReports.beginBattle();
   hitUntil = damageUntil = 0;
   artilleryNotice = "";
   artilleryNoticeUntil = 0;
@@ -2049,6 +2091,7 @@ function handle(e: Event) {
     else if (e.action === "overtime") sound(500, 0.8, 0.05);
   }
   if (e.type === "end") {
+    fieldReports.endBattle();
     sound(440, 0.6);
     const ending = battleEnding(map, e.winner);
     if (ending) audio?.bugle(ending.call);
@@ -2624,12 +2667,15 @@ function frame(now: number) {
     runFrame(now);
   } catch (error) {
     if (frameErrors++ < 5) console.error("Frame failed", error);
+    fieldReports.error(error, "frame");
     last = Math.max(last, now);
   }
 }
 function runFrame(now: number) {
   battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
   rawFrameMs = now - last;
+  if (renderer) fieldReports.pageReady(now);
+  fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
   renderer?.resolutionFrame(
     rawFrameMs,
     (started ? !paused : !!showcase?.running) && !renderReview && !(qualityChoice === "auto" && !autoQualityStored),

@@ -16,6 +16,7 @@
     "stalls": "npx esbuild tools/stall-hunt.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/stall-hunt.mjs --log-level=warning && node playtest-artifacts/stall-hunt.mjs",
     "analytics": "node tools/match-analytics-batch.mjs",
     "analytics:report": "node tools/match-report.mjs",
+    "field-reports": "node tools/field-reports.mjs",
     "picture": "npx esbuild tools/bot-picture.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/bot-picture.mjs --log-level=warning && node playtest-artifacts/bot-picture.mjs",
     "kit-balance": "node tools/kit-balance-batch.mjs",
     "scorecard": "node tools/difficulty-ladder.mjs",
