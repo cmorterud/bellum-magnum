@@ -2,6 +2,7 @@
 // station to flag C. Times are simulation ticks, so pauses, menus and loading
 // between stations never count against the trainee.
 import { ticksPerSecond } from "./weapon-heat";
+import { saveKeys } from "./save-store";
 
 export type MedalId = "gold" | "silver" | "bronze";
 export interface Medal {
@@ -38,7 +39,7 @@ export interface TrialRecord {
   at: string;
   splits?: number[];
 }
-const storageKey = "sector-control-training-times";
+const storageKey = saveKeys.trainingTimes;
 const kept = 5;
 type Store = Pick<Storage, "getItem" | "setItem">;
 

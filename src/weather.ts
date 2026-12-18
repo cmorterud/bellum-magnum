@@ -5,6 +5,7 @@ import { fillCrater } from "./no-mans-land";
 import { trenchStretches } from "./trench-dressing";
 import { lookNoise } from "./battlefield-look";
 import { mapTraits } from "./map-traits";
+import { saveKeys } from "./save-store";
 
 // Rain over Ypres, August 1917. The water that stands in the shell holes and
 // along the trench floors rises through the match, and the churned ground
@@ -12,7 +13,7 @@ import { mapTraits } from "./map-traits";
 // pure function of the match tick, so the simulation stays deterministic.
 
 export const supportsRain = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).rain;
-export const rainStorageKey = "sector-control:rain";
+export const rainStorageKey = saveKeys.rain;
 
 export const weatherRules = {
   // The flood when the match opens (it has rained for a fortnight) and how

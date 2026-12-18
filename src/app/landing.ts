@@ -30,6 +30,7 @@ import { supportsTanks } from "../tanks";
 import { aboutGameHTML } from "../about-game";
 import { tankChoice, tankStorageKey } from "../tank-hud";
 import { mapTraits } from "../map-traits";
+import { saveKeys, saveStore } from "../save-store";
 
 // What these read and write of the page's state (src/main.ts).
 export interface LandingHost {
@@ -134,8 +135,8 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
       link: (id, side, level, mode) => squadLink(location.pathname, host.hubSquadRoom, id, side, level, mode, true),
       chose: ({ difficulty: level, open }) => {
         try {
-          localStorage.setItem(host.squadOpenKey, open ? "1" : "0");
-          localStorage.setItem("sector-control-difficulty", level);
+          saveStore.setItem(host.squadOpenKey, open ? "1" : "0");
+          saveStore.setItem(saveKeys.difficulty, level);
         } catch {
           /* this visit only */
         }
@@ -174,7 +175,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
         );
       (host.el("squad-open") as HTMLInputElement).onchange = (e) => {
         try {
-          localStorage.setItem(host.squadOpenKey, (e.target as HTMLInputElement).checked ? "1" : "0");
+          saveStore.setItem(host.squadOpenKey, (e.target as HTMLInputElement).checked ? "1" : "0");
         } catch {
           /* this visit only */
         }
@@ -235,7 +236,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
         // The anti-tank kit is only issued where tanks fight.
         select.setTanks(host.tanksOn);
         try {
-          localStorage.setItem(tankStorageKey, host.tanksOn ? "1" : "0");
+          saveStore.setItem(tankStorageKey, host.tanksOn ? "1" : "0");
         } catch {
           /* per-viewer convenience only */
         }
@@ -249,7 +250,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
       (host.el("rain") as HTMLInputElement).onchange = (e) => {
         host.rainOn = (e.target as HTMLInputElement).checked;
         try {
-          localStorage.setItem(rainStorageKey, host.rainOn ? "1" : "0");
+          saveStore.setItem(rainStorageKey, host.rainOn ? "1" : "0");
         } catch {
           /* per-viewer convenience only */
         }
@@ -268,7 +269,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
       pick.onchange = () => {
         host.difficulty = pick.value as Difficulty;
         try {
-          localStorage.setItem("sector-control-difficulty", host.difficulty);
+          saveStore.setItem(saveKeys.difficulty, host.difficulty);
         } catch {
           /* per-viewer convenience only */
         }
@@ -303,10 +304,10 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
 export function saveSide(host: LandingHost, side: "blue" | "red") {
   host.chosenSide = side;
   try {
-    const all = JSON.parse(localStorage.getItem(host.sideStorageKey) ?? "{}") as Record<string, string>;
+    const all = JSON.parse(saveStore.getItem(host.sideStorageKey) ?? "{}") as Record<string, string>;
     if (side === "blue") delete all[host.map.id];
     else all[host.map.id] = side;
-    localStorage.setItem(host.sideStorageKey, JSON.stringify(all));
+    saveStore.setItem(host.sideStorageKey, JSON.stringify(all));
   } catch {
     /* per-viewer convenience only */
   }

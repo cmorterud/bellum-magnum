@@ -10,7 +10,10 @@ import { countVisit } from "./analytics";
 import { showBuildVersion } from "./build-version";
 import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate";
 import { watchMapBuilds } from "./lazy-map";
+import { migrateSave } from "./save-store";
 
+// Before anything reads the browser's storage: bring older entries up to date.
+migrateSave();
 showBuildVersion();
 countVisit();
 

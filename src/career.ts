@@ -2,9 +2,10 @@
 // kept in this browser only. Promotions, ribbons and the insignia they
 // unlock are presentation: nothing here changes a weapon, a hit or a rule.
 import type { FactionId } from "./loadouts";
+import { saveKeys } from "./save-store";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
-export const careerStorageKey = "sector-control-career";
+export const careerStorageKey = saveKeys.career;
 
 export type BattleResult = "victory" | "defeat" | "draw";
 // "left": a battle you walked away from (closed the tab, switched battlefield)
@@ -290,7 +291,7 @@ export function enterBattle(before: ServiceRecord, b: BattleReport, now = new Da
 // The battle you are fighting is kept beside the record and rewritten every
 // few seconds. A finished battle clears it; one you leave (tab closed, another
 // battlefield picked, page reloaded) is written in as "left" on the next visit.
-export const openBattleKey = "sector-control-career-open";
+export const openBattleKey = saveKeys.careerOpen;
 export const leftBattleRules = { minSeconds: 60 };
 export interface OpenBattle {
   map: string;

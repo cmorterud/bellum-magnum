@@ -197,6 +197,7 @@ import {
   raiseSquadHref as raiseSquadHrefView,
   type LandingHost,
 } from "./app/landing";
+import { saveKeys, saveStore } from "./save-store";
 
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
@@ -312,22 +313,13 @@ let renderer: Renderer,
 const keys = new Set<string>();
 const crouchInput = new CrouchToggle();
 const sprintInput = new SprintInput();
-let settings = loadControls();
-try {
-  settings = loadControls(localStorage);
-} catch {
-  /* Storage can be blocked. */
-}
+let settings = loadControls(saveStore);
 battleFxSettings.shake = settings.cameraShake;
 function persistSettings() {
   preferredFirstPerson = settings.firstPerson;
   battleFxSettings.shake = settings.cameraShake;
   sprintInput.reset();
-  try {
-    saveControls(settings, localStorage);
-  } catch {
-    /* Keep session settings. */
-  }
+  saveControls(settings, saveStore);
   updateControlHints();
   updateBriefControls();
   tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
@@ -379,23 +371,11 @@ let pendingRedeploy = false;
 let pendingSalute = false;
 let pendingRally = false;
 // The last kit picked comes back on the next briefing: picking a map reloads the page.
-const loadoutStorageKey = "sector-control-loadout";
-const storedLoadout = (() => {
-  try {
-    return localStorage.getItem(loadoutStorageKey);
-  } catch {
-    return null;
-  }
-})();
+const loadoutStorageKey = saveKeys.loadout;
+const storedLoadout = saveStore.get(loadoutStorageKey);
 let chosenLoadout: Loadout = (loadoutIds as string[]).includes(storedLoadout ?? "") ? (storedLoadout as Loadout) : "rifleman";
 let loadoutPicker: LoadoutPicker | undefined;
-const storedDifficulty = (() => {
-  try {
-    return localStorage.getItem("sector-control-difficulty");
-  } catch {
-    return null;
-  }
-})();
+const storedDifficulty = saveStore.get(saveKeys.difficulty);
 let difficulty: Difficulty = (difficulties as string[]).includes(new URLSearchParams(location.search).get("difficulty") ?? "")
   ? (new URLSearchParams(location.search).get("difficulty") as Difficulty)
   : (difficulties as string[]).includes(storedDifficulty ?? "")
@@ -487,13 +467,8 @@ let recording: PlaytestRecorder | undefined;
 let rawFrameMs = 0;
 tacticalMap.decorate = (grid) => tacticalGas.update(game, grid);
 const params = new URLSearchParams(location.search);
-const browserStorage = (() => {
-  try {
-    return localStorage;
-  } catch {
-    return undefined;
-  }
-})();
+// The browser's storage through the save store (src/save-store.ts): never throws.
+const browserStorage = saveStore;
 let trained = trainingDone(browserStorage);
 // The service record across battles (src/career.ts), in this browser only.
 let career = loadRecord(browserStorage);
@@ -534,7 +509,7 @@ let movingSquad = false;
 // The landing's "Join a squad" board (src/coop/squad-board.ts), and the
 // briefing's remembered "Open squad" choice.
 let stopSquadBoard: (() => void) | undefined;
-const squadOpenKey = "bellum-magnum.squad-open";
+const squadOpenKey = saveKeys.squadOpen;
 let coopConnected: Presence = coopSeats.map(() => false);
 // A short co-op notice that wins the HUD status line until coopNoticeUntil (performance.now ms).
 let coopNotice = "",
@@ -603,13 +578,7 @@ let matchSerial = 0,
 const firstSoldier = () => soldierIdentity(map, playerSide(), recordSeed + matchSerial, 0, careerRank());
 // Graphics quality: ?quality= wins, then the stored choice, then Auto. Auto
 // stores the level it settles on as "auto:<level>" so later visits start there.
-const storedQuality = (() => {
-  try {
-    return localStorage.getItem(qualityStorageKey);
-  } catch {
-    return null;
-  }
-})();
+const storedQuality = saveStore.get(qualityStorageKey);
 let qualityChoice: QualityChoice = parseQuality(params.get("quality")) ?? parseQuality(storedQuality?.split(":")[0]) ?? "auto";
 let autoQuality = new AutoQuality();
 const settledQuality = storedQuality?.startsWith("auto:") ? parseQuality(storedQuality.slice(5)) : undefined;
@@ -620,13 +589,7 @@ if (qualityChoice === "auto" && settledQuality && settledQuality !== "auto") {
 let autoQualityStored = autoQuality.done;
 const activeQuality = (): Quality => (qualityChoice === "auto" ? autoQuality.quality : qualityChoice);
 const qualityLabel = (q: Quality) => q[0].toUpperCase() + q.slice(1);
-const saveQuality = (value: string) => {
-  try {
-    localStorage.setItem(qualityStorageKey, value);
-  } catch {
-    /* per-viewer convenience only */
-  }
-};
+const saveQuality = (value: string) => saveStore.set(qualityStorageKey, value);
 let reviewFrames = 0;
 // The briefing's warm-up (route graph, shaders) has finished: `npm run profile` waits for it.
 let warmedUp = false;
@@ -635,13 +598,7 @@ let reviewManual = false;
 let filmAnchor: { x: number; z: number } | null = null;
 const duration = Number(params.get("duration") ?? 480);
 // The battlefield you last deployed to opens the next visit (main.ts start()).
-const lastMap = (() => {
-  try {
-    return localStorage.getItem(lastMapKey);
-  } catch {
-    return null;
-  }
-})();
+const lastMap = saveStore.get(lastMapKey);
 const requestedMap = params.get("map") ?? (params.has("mode") ? null : lastMap);
 // Co-op fights on any battlefield but training; the room's first player picks it.
 const coopMapFor = (id: unknown) => (isCoopMap(id) ? battlefields.find((battlefield) => battlefield.id === id) : undefined);
@@ -669,19 +626,7 @@ const pageCoopMode: CoopMode = ctfMode ? "ctf" : laidOut !== chosenMap ? "domina
 // With the battlefield's committed layout patch on top (src/map-layout-patch.ts),
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
-const editorPatches =
-  !coopMode && params.has("draft")
-    ? editorDraft(
-        chosenMap.id,
-        (() => {
-          try {
-            return localStorage;
-          } catch {
-            return undefined;
-          }
-        })(),
-      )
-    : undefined;
+const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
 const map = (() => {
   if (!editorPatches) return withLayoutPatch(laidOut);
   try {
@@ -778,12 +723,12 @@ const careerRank = () => (careerCounts ? rankFor(career.merit) : undefined);
 // battlefield. Blue (the map's first army) is the default; training and
 // demos keep it. In co-op the room's first player picks it for
 // both seats, and the invite link (?side=) brings the teammate to it.
-const sideStorageKey = "sector-control-side";
+const sideStorageKey = saveKeys.side;
 const sideChoosable = () => !training && (coopMode || !demo);
 let chosenSide: "blue" | "red" = (() => {
   if (coopMode && params.has("side")) return params.get("side") === "red" ? "red" : "blue";
   try {
-    return (JSON.parse(localStorage.getItem(sideStorageKey) ?? "{}") as Record<string, string>)[map.id] === "red" ? "red" : "blue";
+    return (JSON.parse(saveStore.getItem(sideStorageKey) ?? "{}") as Record<string, string>)[map.id] === "red" ? "red" : "blue";
   } catch {
     return "blue";
   }
@@ -818,28 +763,10 @@ trainingAction.setAttribute("aria-live", "polite");
 if (training) root.append(trainingOverlay, trainingAction);
 const trainingMarker = training ? new TrainingMarker(root) : undefined;
 // Tanks on the maps that have them: ?tanks=1 or 0 wins, then the briefing's last choice.
-let tanksOn = params.has("tanks")
-  ? params.get("tanks") !== "0"
-  : params.get("tank") === "1"
-    ? true
-    : (() => {
-        try {
-          return localStorage.getItem(tankStorageKey) !== "0";
-        } catch {
-          return true;
-        }
-      })();
+let tanksOn = params.has("tanks") ? params.get("tanks") !== "0" : params.get("tank") === "1" ? true : saveStore.flag(tankStorageKey, true);
 // Rain on the maps that have weather: ?rain=1 or 0 wins, then the briefing's
 // last choice; it rains by default.
-let rainOn = params.has("rain")
-  ? params.get("rain") !== "0"
-  : (() => {
-      try {
-        return localStorage.getItem(rainStorageKey) !== "0";
-      } catch {
-        return true;
-      }
-    })();
+let rainOn = params.has("rain") ? params.get("rain") !== "0" : saveStore.flag(rainStorageKey, true);
 const requestedTeamSize = !coopMode && params.has("teamSize") ? Number(params.get("teamSize")) : undefined;
 let preferredFirstPerson = params.has("view") ? params.get("view") === "first" : settings.firstPerson;
 updateControlHints();
@@ -946,7 +873,7 @@ function updateDeploySummary() {
 function chooseKit(kit: Loadout) {
   chosenLoadout = kit;
   try {
-    localStorage.setItem(loadoutStorageKey, kit);
+    saveStore.setItem(loadoutStorageKey, kit);
   } catch {
     /* per-viewer convenience only */
   }
@@ -1037,7 +964,7 @@ function start(arrival?: TrainingArrival) {
   showcase = undefined;
   if (!training && !coopMode && !demo && !mapTraits(map).testRange)
     try {
-      localStorage.setItem(lastMapKey, map.id);
+      saveStore.setItem(lastMapKey, map.id);
     } catch {
       /* the next visit opens the default */
     }
@@ -1439,7 +1366,7 @@ function bindMuster() {
   listed.closest("label")!.hidden = !isSquadRoom(coopRoom!);
   listed.onchange = () => {
     try {
-      localStorage.setItem(squadOpenKey, listed.checked ? "1" : "0");
+      saveStore.setItem(squadOpenKey, listed.checked ? "1" : "0");
     } catch {
       /* this visit only */
     }
@@ -1500,7 +1427,7 @@ function showTrainingDebrief(session: TrainingSession) {
   const result = session.trialResult;
   session.trialResult = undefined;
   let trial = "";
-  const callsignKey = "sector-control-callsign";
+  const callsignKey = saveKeys.callsign;
   if (result !== undefined) {
     const previousSplits = bestSplits(browserStorage);
     const saved = recordTrialTime(result.ticks, browserStorage, new Date(), result.splits);
@@ -1767,7 +1694,7 @@ function squadNames(listing: SquadListing) {
 // "Open squad": the room goes on the landing's Join a squad board. Remembered per browser.
 function squadOpen() {
   try {
-    return localStorage.getItem(squadOpenKey) !== "0";
+    return saveStore.getItem(squadOpenKey) !== "0";
   } catch {
     return true;
   }
@@ -2364,7 +2291,7 @@ window.addEventListener("keydown", (e) => {
     preferredFirstPerson = !preferredFirstPerson;
     settings.firstPerson = preferredFirstPerson;
     try {
-      saveControls(settings, localStorage);
+      saveControls(settings, saveStore);
     } catch {
       /* Session preference remains. */
     }

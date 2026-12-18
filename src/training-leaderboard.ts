@@ -3,6 +3,7 @@
 // so the browser can refuse what the Worker would refuse before sending.
 import { ticksPerSecond } from "./weapon-heat";
 import { trainingStations } from "./training-map";
+import { saveKeys } from "./save-store";
 
 /** Bump when the course changes enough that old times stop being comparable. */
 export const trainingCourseRevision = "2026-12-05";
@@ -80,7 +81,7 @@ export function submissionProblem(s: unknown): string | null {
 
 /** The anonymous id that keeps one row per browser on the board. */
 export function leaderboardPlayer(storage?: Pick<Storage, "getItem" | "setItem">) {
-  const key = "sector-control-player";
+  const key = saveKeys.leaderboardPlayer;
   try {
     const saved = storage?.getItem(key);
     if (saved && playerPattern.test(saved)) return saved;
