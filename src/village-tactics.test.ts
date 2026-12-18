@@ -1,55 +1,37 @@
 import { expect, it } from "vitest";
-import {
-  Game,
-  TestCollision,
-  botCommand,
-  pathfind,
-  type Soldier,
-} from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import type { Soldier } from "./sim-types";
 import { villageMap } from "./village-map";
 import { groundHeight, dist, blocked, walkSegment } from "./map";
-import {
-  planVillageMove,
-  villageCover,
-  villageSteering,
-} from "./village-tactics";
-import { idle } from "./simulation";
+import { planVillageMove, villageCover, villageSteering } from "./village-tactics";
+import { idle } from "./command";
 import { artilleryExplosionProfile } from "./destruction";
 const scene = () =>
-  new Game(new TestCollision(villageMap), true, 1800, 12345, undefined, {
+  new Game(new WorldCollision(villageMap), true, 1800, 12345, undefined, {
     map: villageMap,
     humanPlayerIds: [],
     ambientArtillery: false,
   });
-const plan = (g: Game, p: Soldier) =>
-  planVillageMove(g, p, (a, b) => pathfind(a, b, g.map));
+const plan = (g: Game, p: Soldier) => planVillageMove(g, p, (a, b) => pathfind(a, b, g.map));
 it("spreads deployments along the whole front, each with a route to its side's entrances", () => {
   const g = scene();
   for (const team of ["blue", "red"] as const) {
     const soldiers = g.players.filter((p) => p.team === team);
     const zs = soldiers.map((p) => p.z).sort((a, b) => a - b);
     expect(zs.at(-1)! - zs[0]).toBeGreaterThan(100);
-    expect(
-      new Set(soldiers.map((p) => (p.z < -20 ? 0 : p.z < 20 ? 1 : 2))).size,
-    ).toBe(3);
+    expect(new Set(soldiers.map((p) => (p.z < -20 ? 0 : p.z < 20 ? 1 : 2))).size).toBe(3);
     for (const p of soldiers) {
       expect(blocked(p.x, p.z, 0.5, g.map)).toBe(false);
       expect(p.y).toBeCloseTo(groundHeight(p.x, p.z, g.map));
       const homes = g.map.sectors.filter((s) => s.home === p.team);
-      expect(
-        pathfind(p, homes[p.teamIndex % homes.length], g.map).length,
-      ).toBeGreaterThan(0);
+      expect(pathfind(p, homes[p.teamIndex % homes.length], g.map).length).toBeGreaterThan(0);
     }
   }
   // The player starts in the middle of the line.
-  const human = new Game(
-    new TestCollision(villageMap),
-    true,
-    1800,
-    12345,
-    undefined,
-    { map: villageMap },
-  );
+  const human = new Game(new WorldCollision(villageMap), true, 1800, 12345, undefined, { map: villageMap });
   expect(human.players[0].x).toBeCloseTo(villageMap.spawn.blue.x, 0);
   expect(Math.abs(human.players[0].z - villageMap.spawn.blue.z)).toBeLessThan(3);
 });
@@ -65,19 +47,11 @@ it("reserves distinct reachable capture and covering positions instead of sendin
   }
   const goals = soldiers.map((p) => p.villagePlan!.goal);
   expect(new Set(goals.map((p) => `${p.x},${p.z}`)).size).toBe(12);
-  expect(
-    soldiers.filter((p) => p.villagePlan!.capture).length,
-  ).toBeGreaterThanOrEqual(3);
+  expect(soldiers.filter((p) => p.villagePlan!.capture).length).toBeGreaterThanOrEqual(3);
   expect(soldiers.some((p) => p.villagePlan!.cover > 0)).toBe(true);
-  for (let i = 0; i < goals.length; i++)
-    for (let j = 0; j < i; j++)
-      expect(dist(goals[i], goals[j])).toBeGreaterThan(1.8);
+  for (let i = 0; i < goals.length; i++) for (let j = 0; j < i; j++) expect(dist(goals[i], goals[j])).toBeGreaterThan(1.8);
   for (const p of soldiers) {
-    const route = pathfind(
-      p.villagePlan!.approach ?? p,
-      p.villagePlan!.goal,
-      g.map,
-    );
+    const route = pathfind(p.villagePlan!.approach ?? p, p.villagePlan!.goal, g.map);
     expect(route.length).toBeGreaterThan(0);
     let prev = p.villagePlan!.approach ?? p;
     for (const next of route) {
@@ -97,12 +71,7 @@ it("holds a plan without churn, but chooses a different position when physically
   plan(g, p);
   expect(p.villagePlan).not.toBe(first);
   expect(dist(first.goal, p.villagePlan!.goal)).toBeGreaterThanOrEqual(3);
-  expect(
-    g.events.some(
-      (e) =>
-        e.type === "botPosition" && e.actor === p.id && e.reason === "stuck",
-    ),
-  ).toBe(true);
+  expect(g.events.some((e) => e.type === "botPosition" && e.actor === p.id && e.reason === "stuck")).toBe(true);
   g.respawn(p);
   expect(p.villagePlan).toBeNull();
 });
@@ -140,14 +109,7 @@ it("rechecks physical cover after an explosion and drops a destroyed protective 
   expect(villageCover(g, p, original)).toBeLessThan(old.cover);
   plan(g, p);
   expect(p.villagePlan).not.toBe(old);
-  expect(
-    g.events.some(
-      (e) =>
-        e.type === "botPosition" &&
-        e.actor === p.id &&
-        e.reason === "coverLost",
-    ),
-  ).toBe(true);
+  expect(g.events.some((e) => e.type === "botPosition" && e.actor === p.id && e.reason === "coverLost")).toBe(true);
 });
 it("moves toward cover under distant fire, then crouches behind real low cover when reloading", () => {
   const g = scene(),
@@ -207,18 +169,11 @@ it("reacts to suppression by replacing an exposed post with cover against a reme
   p.suppression = 0.5;
   p.awareness.observed = { x: 20, y: p.y + 1.65, z: 4 };
   p.awareness.seenAt = g.tick;
-  expect(blocked(p.villagePlan!.goal.x,p.villagePlan!.goal.z,.6,g.map)).toBe(false);
+  expect(blocked(p.villagePlan!.goal.x, p.villagePlan!.goal.z, 0.6, g.map)).toBe(false);
   expect(villageCover(g, p, p.villagePlan!.goal, true)).toBe(0);
   plan(g, p);
   expect(villageCover(g, p, p.villagePlan!.goal, true)).toBeGreaterThan(0);
-  expect(
-    g.events.some(
-      (e) =>
-        e.type === "botPosition" &&
-        e.actor === p.id &&
-        e.reason === "underFire",
-    ),
-  ).toBe(true);
+  expect(g.events.some((e) => e.type === "botPosition" && e.actor === p.id && e.reason === "underFire")).toBe(true);
 });
 it("disperses the opening 100-soldier advance instead of accumulating a dense stationary mob", () => {
   const g = scene();
@@ -227,18 +182,12 @@ it("disperses the opening 100-soldier advance instead of accumulating a dense st
   // the three communication routes, so the flanks take a few seconds longer.
   for (let i = 0; i < 450; i++) g.step(botCommand(g, g.players[0]));
   const live = g.players.filter((p) => p.hp > 0);
-  const neighbors = live.map(
-    (p) =>
-      live.filter((q) => q !== p && q.team === p.team && dist(p, q) < 2.5)
-        .length,
-  );
+  const neighbors = live.map((p) => live.filter((q) => q !== p && q.team === p.team && dist(p, q) < 2.5).length);
   expect(Math.max(...neighbors)).toBeLessThanOrEqual(8);
   expect(neighbors.filter((n) => n >= 5).length).toBeLessThanOrEqual(10);
   // Everyone is on the move, well out from the spawn.
   expect(live.filter((p) => Math.abs(p.x - g.map.spawn[p.team].x) > 20).length).toBeGreaterThan(75);
-  expect(
-    live.filter((p) => p.villagePlan && p.villagePlan.cover > 0).length,
-  ).toBeGreaterThan(25);
+  expect(live.filter((p) => p.villagePlan && p.villagePlan.cover > 0).length).toBeGreaterThan(25);
 }, 15000);
 
 it("passes approaching teammates on opposite world sides without steering through solid ground", () => {
@@ -266,7 +215,7 @@ it("passes approaching teammates on opposite world sides without steering throug
   expect(cb.z).toBeLessThan(0);
 });
 it("a hive soldier keeps the post he picked until he reaches it; without that the timer picks anew", async () => {
-  const { postRules } = await import("./hive-soldier");
+  const { postRules } = await import("./ai/targets");
   const run = (commit: boolean) => {
     const g = scene();
     postRules.commit = commit;

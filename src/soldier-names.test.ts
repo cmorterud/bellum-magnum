@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { soldierName } from "./soldier-names";
 import { industrialMap } from "./map";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 const soldier = (faction: Soldier["faction"], teamIndex: number) => ({ id: 1 + teamIndex, teamIndex, team: "blue", faction }) as Soldier;
 test("ANZAC soldiers have Australian and New Zealand names, Ottoman soldiers are named by their fathers", () => {

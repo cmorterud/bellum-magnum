@@ -6,16 +6,33 @@ it("persists bindings, sprint and camera settings and tolerates invalid or unava
   expect(settings.firstPerson).toBe(true);
   expect(rebind(settings, "sprint", key("KeyK"))).toBeNull();
   expect(settings.cameraShake).toBe(true);
-  settings.toggleSprint = true; settings.firstPerson = false; settings.cameraShake = false;
+  settings.toggleSprint = true;
+  settings.firstPerson = false;
+  settings.cameraShake = false;
   let data = "";
-  saveControls(settings, { setItem: (_, value) => { data = value; } });
+  saveControls(settings, {
+    setItem: (_, value) => {
+      data = value;
+    },
+  });
   expect(loadControls({ getItem: () => data })).toEqual(settings);
   expect(loadControls({ getItem: () => "broken" })).toEqual(freshControls());
-  expect(loadControls({ getItem: () => { throw Error(); } })).toEqual(freshControls());
-  saveControls(settings, { setItem: () => { throw Error(); } });
+  expect(
+    loadControls({
+      getItem: () => {
+        throw Error();
+      },
+    }),
+  ).toEqual(freshControls());
+  saveControls(settings, {
+    setItem: () => {
+      throw Error();
+    },
+  });
 });
 it("rejects conflicts and browser shortcut combinations without changing bindings", () => {
-  const settings = freshControls(), before = structuredClone(settings);
+  const settings = freshControls(),
+    before = structuredClone(settings);
   expect(rebind(settings, "sprint", key("KeyW"))).toContain("Already assigned");
   expect(rebind(settings, "sprint", key("Escape"))).not.toBeNull();
   expect(rebind(settings, "sprint", { ...key("KeyW"), ctrlKey: true })).not.toBeNull();
@@ -26,11 +43,17 @@ it("rejects conflicts and browser shortcut combinations without changing binding
 });
 it("debounces toggle sprint and clears the latch on lifecycle resets", () => {
   const sprint = new SprintInput();
-  sprint.press(false, false); expect(sprint.active).toBe(false);
-  sprint.press(false, true); expect(sprint.active).toBe(true);
-  sprint.press(true, true); expect(sprint.active).toBe(true);
-  sprint.reset(); expect(sprint.active).toBe(false);
-  sprint.press(false, true); sprint.press(false, true); expect(sprint.active).toBe(false);
+  sprint.press(false, false);
+  expect(sprint.active).toBe(false);
+  sprint.press(false, true);
+  expect(sprint.active).toBe(true);
+  sprint.press(true, true);
+  expect(sprint.active).toBe(true);
+  sprint.reset();
+  expect(sprint.active).toBe(false);
+  sprint.press(false, true);
+  sprint.press(false, true);
+  expect(sprint.active).toBe(false);
 });
 
 it("adds the emplacement binding without resetting an older custom layout", () => {

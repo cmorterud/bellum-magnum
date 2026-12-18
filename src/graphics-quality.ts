@@ -2,6 +2,7 @@
 // "auto" starts at High and steps down while play stays slow, then remembers
 // the level it settled on.
 export type Quality = "low" | "medium" | "high";
+import { saveKeys } from "./save-store";
 export type QualityChoice = Quality | "auto";
 export const qualities: Quality[] = ["low", "medium", "high"];
 export const qualityChoices: QualityChoice[] = ["auto", ...qualities];
@@ -20,12 +21,17 @@ export interface QualityProfile {
 export const qualityProfiles: Record<Quality, QualityProfile> = {
   low: { postProcessing: false, ssao: false, samples: 1, cascades: 1, shadowDistance: 55, shadowResolution: 1024 },
   medium: { postProcessing: true, ssao: { scale: 0.5, samples: 8 }, samples: 2, cascades: 2, shadowDistance: 90, shadowResolution: 2048 },
-  high: { postProcessing: true, ssao: { scale: 0.5, samples: 12 }, samples: 4, cascades: 3, shadowDistance: 120, shadowResolution: 2048 },
+  // High was 4x multisampling and 12 occlusion samples until 2026-12-18. On
+  // Cody's M3 (1600x813 at DPR 2, Spring Offensive) each cost about 6-7 ms of a
+  // 20 ms GPU frame (`npm run profile -- --ab "msaa=1;ssao=0"`), and the
+  // dynamic resolution sat pinned at its 50% floor. 2x and 8 samples hand
+  // that time back to resolution, which shows more than the extra smoothing.
+  high: { postProcessing: true, ssao: { scale: 0.5, samples: 8 }, samples: 2, cascades: 3, shadowDistance: 120, shadowResolution: 2048 },
 };
 
-export const qualityStorageKey = "sector-control-quality";
+export const qualityStorageKey = saveKeys.quality;
 export function parseQuality(value: string | null | undefined): QualityChoice | undefined {
-  return (qualityChoices as string[]).includes(value ?? "") ? value as QualityChoice : undefined;
+  return (qualityChoices as string[]).includes(value ?? "") ? (value as QualityChoice) : undefined;
 }
 
 // Watches real frame times during play. After a settling period it checks a
@@ -56,11 +62,15 @@ export class AutoQuality {
     if (this.elapsed < AutoQuality.settleMs) return null;
     this.frames.push(ms);
     if (this.elapsed < AutoQuality.settleMs + AutoQuality.windowMs) return null;
-    const sorted = [...this.frames].sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
+    const sorted = [...this.frames].sort((a, b) => a - b),
+      median = sorted[Math.floor(sorted.length / 2)];
     const hitches = sorted.filter((f) => f > AutoQuality.hitchMs).length / sorted.length;
     this.frames = [];
     this.elapsed = 0;
-    if (this.quality === "low") { this.done = true; return null; }
+    if (this.quality === "low") {
+      this.done = true;
+      return null;
+    }
     if (median <= AutoQuality.budgetMs && (this.quality !== "high" || hitches <= AutoQuality.hitchShare)) {
       this.done = ++this.passed >= AutoQuality.passes;
       return null;

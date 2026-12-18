@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { industrialMap } from "./map";
-import { Game, TestCollision, idle, type Command, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle, type Command } from "./command";
 import { addShotHeat, botHoldsFire, coolBarrel, heatRules, ventSeconds, type BarrelHeat } from "./weapon-heat";
 import { shotInterval, weaponStats } from "./weapon-stats";
 
@@ -24,13 +27,17 @@ describe("barrel heat rules", () => {
     expect(barrel.overheated).toBe(true);
     expect(ventSeconds(barrel)).toBeCloseTo((1 - heatRules.resumeAt) / heatRules.ventCooling);
     let ticks = 0;
-    while (barrel.overheated) { coolBarrel(barrel); ticks++; }
+    while (barrel.overheated) {
+      coolBarrel(barrel);
+      ticks++;
+    }
     expect(ticks / 30).toBeCloseTo((1 - heatRules.resumeAt) / heatRules.ventCooling, 0);
     expect(barrel.heat).toBeLessThanOrEqual(heatRules.resumeAt);
   });
 
   it("keeps up short bursts indefinitely", () => {
-    const barrel = fresh(), interval = shotInterval(weaponStats.find(w => w.id === "vickers")!);
+    const barrel = fresh(),
+      interval = shotInterval(weaponStats.find((w) => w.id === "vickers")!);
     // Two-second bursts with two seconds' rest.
     for (let tick = 0; tick < 30 * 120; tick++) {
       if (tick % 120 < 60 && tick % interval === 0) expect(addShotHeat(barrel, "emplaced")).toBe(false);
@@ -49,13 +56,16 @@ describe("barrel heat rules", () => {
 describe("an emplaced gun under sustained fire", () => {
   function mounted() {
     const map = { ...industrialMap, id: "village" as const, boxes: [] };
-    const game = new Game(new TestCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
+    const game = new Game(new WorldCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
     game.commandOverride = () => idle();
     const player = game.players[0];
     game.selectLoadout(player, "emplacement");
     Object.assign(player, { x: 0, z: 4, yaw: 0 });
     for (const q of game.players.slice(1)) Object.assign(q, { x: 30, z: 30 });
-    const step = (input: Partial<Command> = {}) => { game.step({ ...idle(), ...input }); return game.events as Event[]; };
+    const step = (input: Partial<Command> = {}) => {
+      game.step({ ...idle(), ...input });
+      return game.events as Event[];
+    };
     step({ deployGun: true });
     const gun = game.emplacements.get(player.id)!;
     while (game.tick < gun.readyAt) step();
@@ -70,15 +80,15 @@ describe("an emplaced gun under sustained fire", () => {
     let overheatAt = -1;
     while (overheatAt < 0 && game.tick - start < 30 * 20) {
       const events = step({ fire: true });
-      const fired = events.find(e => e.type === "fire");
+      const fired = events.find((e) => e.type === "fire");
       if (fired?.type === "fire") expect(fired.emplacement).toBe(gun.owner);
-      if (events.some(e => e.type === "overheat")) overheatAt = game.tick;
+      if (events.some((e) => e.type === "overheat")) overheatAt = game.tick;
     }
     const seconds = (overheatAt - start) / 30;
     expect(seconds).toBeGreaterThan(7.5);
     expect(seconds).toBeLessThan(10.5);
     let silent = 0;
-    while (!step({ fire: true }).some(e => e.type === "fire")) silent++;
+    while (!step({ fire: true }).some((e) => e.type === "fire")) silent++;
     expect(silent / 30).toBeGreaterThan(3);
     expect(silent / 30).toBeLessThan(4.5);
     expect(gun.barrel.overheated).toBe(false);

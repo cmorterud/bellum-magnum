@@ -3,10 +3,11 @@
 // (tools/old-address.mjs carryHash) hands its sector-control-* entries over in
 // the hash. This takes them once per browser: settings this origin lacks, and
 // the service record folded into whatever was earned here since the move.
+import { saveKeys, saveStore } from "./save-store";
 import { careerStorageKey, loadRecord, mergeRecords, saveRecord } from "./career";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
-export const carriedKey = "sector-control-carried";
+export const carriedKey = saveKeys.carried;
 
 /** The entries in a `#carry=` hash, or undefined for any other hash. */
 export function decodeCarry(hash: string): Record<string, string> | undefined {
@@ -20,7 +21,9 @@ export function decodeCarry(hash: string): Record<string, string> | undefined {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw)) if (k.startsWith("sector-control-") && typeof v === "string") out[k] = v;
     return out;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
 /** Takes a carried hash into storage. Returns true when the hash was a carry (taken or not). */
@@ -34,18 +37,18 @@ export function takeCarry(hash: string, storage?: Store, now = new Date()): bool
       if (storage.getItem(key) === null) storage.setItem(key, value);
     }
     if (carried[careerStorageKey]) {
-      const old = loadRecord({ getItem: (k) => k === careerStorageKey ? carried[careerStorageKey] : null, setItem: () => {} });
+      const old = loadRecord({ getItem: (k) => (k === careerStorageKey ? carried[careerStorageKey] : null), setItem: () => {} });
       const here = storage.getItem(careerStorageKey) === null ? undefined : loadRecord(storage);
       saveRecord(here ? mergeRecords(here, old) : old, storage);
     }
     storage.setItem(carriedKey, now.toISOString());
-  } catch { /* Storage can be blocked. */ }
+  } catch {
+    /* Storage can be blocked. */
+  }
   return true;
 }
 
 /** Runs before anything reads storage (first import of src/main.ts). */
 export function takeCarryFromLocation() {
-  let storage: Store | undefined;
-  try { storage = localStorage; } catch { storage = undefined; }
-  if (takeCarry(location.hash, storage)) history.replaceState(null, "", location.pathname + location.search);
+  if (takeCarry(location.hash, saveStore)) history.replaceState(null, "", location.pathname + location.search);
 }

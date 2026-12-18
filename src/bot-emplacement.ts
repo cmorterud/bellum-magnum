@@ -6,8 +6,11 @@
 import { angleDelta } from "./awareness";
 import { carriedFlag } from "./ctf";
 import { emplacementRules, mountedGun, placementFor } from "./emplacements";
-import { dist, supportHeight, type Vec } from "./map";
-import type { Command, Game, Soldier } from "./simulation";
+import { dist, supportHeight } from "./map";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { botHoldsFire } from "./weapon-heat";
 
 export const botEmplacementRules = {
@@ -36,15 +39,15 @@ type Memory = { nextTry: number; tries: number; idleSince: number; spot?: Vec; w
 const memory = new WeakMap<Game, Map<number, Memory>>();
 function remember(g: Game, p: Soldier): Memory {
   let list = memory.get(g);
-  if (!list) memory.set(g, list = new Map());
+  if (!list) memory.set(g, (list = new Map()));
   let m = list.get(p.id);
-  if (!m) list.set(p.id, m = { nextTry: 0, tries: 0, idleSince: g.tick });
+  if (!m) list.set(p.id, (m = { nextTry: 0, tries: 0, idleSince: g.tick }));
   return m;
 }
 
 // Which way the gun should face: at the bot's target, else toward the enemy's side.
 function facing(g: Game, p: Soldier) {
-  const target = g.players.find(q => q.id === p.target && q.hp > 0);
+  const target = g.players.find((q) => q.id === p.target && q.hp > 0);
   const to = target ?? g.map.spawn[p.team === "blue" ? "red" : "blue"];
   return Math.atan2(to.x - p.x, -(to.z - p.z));
 }
@@ -57,7 +60,7 @@ export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command 
   const own = g.emplacements.get(p.id);
   const mounted = mountedGun(g, p);
   const objective: Vec | undefined = g.sectors[p.objective];
-  const target = g.players.find(q => q.id === p.target && q.hp > 0);
+  const target = g.players.find((q) => q.id === p.target && q.hp > 0);
   if (target) m.idleSince = g.tick;
 
   if (mounted) {
@@ -67,7 +70,10 @@ export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command 
     // The pistol's trigger discipline does not apply: hold the gun's trigger
     // in bursts while the sights are near the target.
     const onTarget = !!target && Math.abs(angleDelta(c.yaw, Math.atan2(target.x - p.x, -(target.z - p.z)))) < 0.08;
-    c.fire = onTarget && inArc && !botHoldsFire(mounted.barrel) &&
+    c.fire =
+      onTarget &&
+      inArc &&
+      !botHoldsFire(mounted.barrel) &&
       (g.tick + p.id * 7) % botEmplacementRules.burstCycle < botEmplacementRules.burstOn;
     c.reload = mounted.ammo === 0;
     const idle = g.tick - m.idleSince > botEmplacementRules.idleTicks;
@@ -122,9 +128,12 @@ export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command 
   // Set the gun down once the bot holds its place (a firing step, a flag, or
   // a halt in a fight) with the enemy inside a bullet's reach.
   const settled = !!m.walkTo || p.mode === "Firing step" || p.mode.endsWith("flag") || (!!target && Math.hypot(p.vx, p.vz) < 1.5);
-  const enemyNear = g.players.some(q => q.team !== p.team && q.hp > 0 && dist(p, q) < botEmplacementRules.enemyWithin);
+  const enemyNear = g.players.some((q) => q.team !== p.team && q.hp > 0 && dist(p, q) < botEmplacementRules.enemyWithin);
   if (!settled || !enemyNear || p.emplacementLost || g.tick < m.nextTry || p.mantle || p.hop || p.fall) return c;
-  if (!m.spot || dist(m.spot, p) > 3) { m.spot = { x: p.x, z: p.z }; m.tries = 0; }
+  if (!m.spot || dist(m.spot, p) > 3) {
+    m.spot = { x: p.x, z: p.z };
+    m.tries = 0;
+  }
   if (m.tries >= botEmplacementRules.attempts) return c;
   m.nextTry = g.tick + botEmplacementRules.retryTicks;
   m.tries++;
@@ -155,12 +164,15 @@ export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command 
 export function gunSite(g: Game, p: Soldier, yaw: number): (Vec & { yaw: number }) | undefined {
   const turns = [0, 0.35, -0.35, 0.7, -0.7];
   for (const turn of turns) if (placementFor(g, p, yaw + turn).valid) return { x: p.x, z: p.z, yaw: yaw + turn };
-  for (const r of [1.2, 2.4]) for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
-    const y = supportHeight(x, z, g.map, p.y + 0.5);
-    if (Math.abs(y - p.y) > 0.6 || g.collision.ray({ x: p.x, y: p.y + 1, z: p.z }, { x, y: y + 1, z }) < 0.99) continue;
-    const at = { ...p, x, y, z } as Soldier;
-    for (const turn of turns) if (placementFor(g, at, yaw + turn).valid) return { x, z, yaw: yaw + turn };
-  }
+  for (const r of [1.2, 2.4])
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2,
+        x = p.x + Math.cos(a) * r,
+        z = p.z + Math.sin(a) * r;
+      const y = supportHeight(x, z, g.map, p.y + 0.5);
+      if (Math.abs(y - p.y) > 0.6 || g.collision.ray({ x: p.x, y: p.y + 1, z: p.z }, { x, y: y + 1, z }) < 0.99) continue;
+      const at = { ...p, x, y, z } as Soldier;
+      for (const turn of turns) if (placementFor(g, at, yaw + turn).valid) return { x, z, yaw: yaw + turn };
+    }
   return undefined;
 }

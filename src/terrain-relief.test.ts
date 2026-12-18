@@ -1,16 +1,11 @@
 import { expect, it } from "vitest";
 import { Entity } from "playcanvas";
-import {
-  authoredTerrainCut,
-  baseGroundHeight,
-  groundHeight,
-  groundElevation,
-  walkSegment,
-  type MapDefinition,
-} from "./map";
+import { authoredTerrainCut, baseGroundHeight, groundHeight, groundElevation, walkSegment, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { Game, idle, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";
@@ -48,23 +43,18 @@ it("never raises terrain and preserves parapets, trench floors, spawns and cover
       const before = groundHeight(x, z, unscarred),
         after = groundHeight(x, z, trenchMap);
       expect(after).toBeLessThanOrEqual(before + 0.00001);
-      if (Math.abs(x) >= 15 || before - groundElevation(x, z, unscarred) < 2.39)
-        expect(after).toBe(before);
+      if (Math.abs(x) >= 15 || before - groundElevation(x, z, unscarred) < 2.39) expect(after).toBe(before);
       if (after < before - 0.01) changed++;
     }
   expect(changed).toBeGreaterThan(500);
   for (const box of trenchMap.boxes.filter((b) => !b.landmark))
     for (const dx of [-box.w / 2, 0, box.w / 2])
       for (const dz of [-box.d / 2, 0, box.d / 2])
-        expect(groundHeight(box.x + dx, box.z + dz, trenchMap)).toBe(
-          groundHeight(box.x + dx, box.z + dz, unscarred),
-        );
-  const world = new TestCollision(trenchMap);
-  const beforeWorld = new TestCollision(unscarred);
+        expect(groundHeight(box.x + dx, box.z + dz, trenchMap)).toBe(groundHeight(box.x + dx, box.z + dz, unscarred));
+  const world = new WorldCollision(trenchMap);
+  const beforeWorld = new WorldCollision(unscarred);
   let clear = 0;
-  for (const station of trenchMap.terrain!.firingPositions!.filter(
-    (p) => p.team === "blue",
-  )) {
+  for (const station of trenchMap.terrain!.firingPositions!.filter((p) => p.team === "blue")) {
     const from = { x: station.x, y: 2.5, z: station.z },
       to = { x: -station.x, y: 2.5, z: station.z };
     const before = beforeWorld.ray(from, to),
@@ -90,14 +80,9 @@ it("matches actual Ammo ground hits to the pre-existing crater and keeps terrain
     ]) {
       const a = { x, y: 5, z },
         b = { x, y: 0, z };
-      expect(5 - physics.ray(a, b) * 5).toBeCloseTo(
-        groundHeight(x, z, trenchMap),
-        3,
-      );
+      expect(5 - physics.ray(a, b) * 5).toBeCloseTo(groundHeight(x, z, trenchMap), 3);
     }
-    expect(
-      physics.ray({ x: 8, y: 2.5, z: -25 }, { x: 15, y: 2.5, z: -25 }),
-    ).toBe(1);
+    expect(physics.ray({ x: 8, y: 2.5, z: -25 }, { x: 15, y: 2.5, z: -25 })).toBe(1);
   } finally {
     physics.destroy();
     entity.destroy();
@@ -106,7 +91,7 @@ it("matches actual Ammo ground hits to the pre-existing crater and keeps terrain
 
 it("lets grenades deepen authored craters and restores their original shape in a fresh match", () => {
   const create = () =>
-    new Game(new TestCollision(terrainOnly), false, 600, 12345, undefined, {
+    new Game(new WorldCollision(terrainOnly), false, 600, 12345, undefined, {
       map: terrainOnly,
     });
   const game = create(),
@@ -115,12 +100,7 @@ it("lets grenades deepen authored craters and restores their original shape in a
   const baseline = groundHeight(x, z, game.map);
   expect(game.map.destruction!.revision).toBe(0);
   expect(game.map.destruction!.craters).toHaveLength(0);
-  game.explode(
-    { x, y: baseline + 0.15, z },
-    0,
-    "blue",
-    grenadeExplosionProfile,
-  );
+  game.explode({ x, y: baseline + 0.15, z }, 0, "blue", grenadeExplosionProfile);
   expect(groundHeight(x, z, game.map)).toBeLessThan(baseline - 0.4);
   expect(baseGroundHeight(x, z, game.map)).toBe(baseline);
   expect(groundHeight(x, z, trenchMap)).toBe(baseline);

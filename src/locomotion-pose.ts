@@ -10,31 +10,56 @@ import { footCycle } from "./foot-placement";
 export const locomotionRules = {
   // Body rise and fall per step: a walker vaults over a straight leg (highest
   // mid-stance), a runner sinks into the stance leg and floats between steps.
-  bobWalk: 0.026, bobRun: 0.05, bobSprint: 0.062,
+  bobWalk: 0.026,
+  bobRun: 0.05,
+  bobSprint: 0.062,
   // Side to side over the standing leg, less the faster he goes.
-  swayWalk: 0.032, swayRun: 0.014,
+  swayWalk: 0.032,
+  swayRun: 0.014,
   // The free hip drops (roll) and the pelvis swings with the leg (yaw); the
   // chest turns against the pelvis so the shoulders stay square to the aim.
-  hipRoll: 5, hipYawWalk: 8, hipYawRun: 14, chestCounter: 0.85,
+  hipRoll: 5,
+  hipYawWalk: 8,
+  hipYawRun: 14,
+  chestCounter: 0.85,
   // Forward lean by gait, and how strongly a start or a stop throws the
   // body forward or back (degrees per m/s² of travel change, capped).
-  leanRun: 8, leanSprint: 21, leanCrouch: 9, accelLean: 1.1, accelCap: 15,
+  leanRun: 8,
+  leanSprint: 21,
+  leanCrouch: 9,
+  accelLean: 1.1,
+  accelCap: 15,
   // Heel strike, roll over and toe off.
-  heelStrike: 16, toeOff: 34, swingToe: 30, toeLength: 0.17, heelLength: 0.07,
+  heelStrike: 16,
+  toeOff: 34,
+  swingToe: 30,
+  toeLength: 0.17,
+  heelLength: 0.07,
   // A sprinter's heel kicks up behind him before the knee drives through.
-  heelKick: 0.24, heelBack: 0.18, kneeDrive: 0.08,
+  heelKick: 0.24,
+  heelBack: 0.18,
+  kneeDrive: 0.08,
   // Rifle carry blend speeds (1/s).
-  carryRate: 7, standLow: 0.7,
+  carryRate: 7,
+  standLow: 0.7,
 };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
-const smooth = (v: number) => { v = clamp01(v); return v * v * (3 - 2 * v); };
+const smooth = (v: number) => {
+  v = clamp01(v);
+  return v * v * (3 - 2 * v);
+};
 
 export type GaitBody = {
   // Pelvis: rise/fall and sway added to the body joint; roll and yaw on the hips.
-  bob: number; sway: number; roll: number; hipYaw: number;
+  bob: number;
+  sway: number;
+  roll: number;
+  hipYaw: number;
   // Chest: counter turn, counter roll and the small nod each footfall gives it.
-  chestYaw: number; chestRoll: number; chestPitch: number;
+  chestYaw: number;
+  chestRoll: number;
+  chestPitch: number;
   // How much of a run (0 walk .. 1 run) the gait is.
   run: number;
 };
@@ -57,7 +82,11 @@ export function gaitBody(phase: number, motion: number, sprint: number, crouch: 
   // right foot stands, i.e. half a cycle after the left's stance midpoint).
   const hipYaw = (r.hipYawWalk + (r.hipYawRun - r.hipYawWalk) * run) * Math.sin(mid) * weight;
   return {
-    bob, sway, roll, hipYaw, run,
+    bob,
+    sway,
+    roll,
+    hipYaw,
+    run,
     chestYaw: -hipYaw * r.chestCounter,
     chestRoll: -roll * 0.35,
     // Each footfall's load nods the chest down a touch, a beat after it lands.
@@ -70,7 +99,9 @@ export function gaitBody(phase: number, motion: number, sprint: number, crouch: 
 export function gaitLean(forward: number, motion: number, sprint: number, crouch: number, acceleration: number) {
   const r = locomotionRules;
   // Backing off he leans back only a little.
-  const travel = -forward * (forward < 0 ? 0.4 : 1) * motion * (r.leanRun + (r.leanSprint - r.leanRun) * sprint) - r.leanCrouch * crouch * Math.min(1, motion * 2.5);
+  const travel =
+    -forward * (forward < 0 ? 0.4 : 1) * motion * (r.leanRun + (r.leanSprint - r.leanRun) * sprint) -
+    r.leanCrouch * crouch * Math.min(1, motion * 2.5);
   const surge = -clamp(acceleration * r.accelLean, -r.accelCap, r.accelCap);
   return travel + surge;
 }
@@ -84,7 +115,9 @@ export function footRoll(phase: number, motion: number, sprint: number, crouch: 
   const g = footCycle(phase, motion, sprint, crouch, cadence, wade, mud);
   const amount = Math.min(1, (motion - 0.06) * 3) * (1 - 0.5 * crouch) * (1 - 0.6 * mud) * (1 - 0.5 * wade);
   const run = smooth((motion - 0.45) / 0.4);
-  let pitch = 0, raise = 0, back = 0;
+  let pitch = 0,
+    raise = 0,
+    back = 0;
   if (g.stance) {
     const t = g.cycle / g.duty;
     // Lands on the heel (toe up) and rolls flat over the first fifth.
@@ -92,16 +125,16 @@ export function footRoll(phase: number, motion: number, sprint: number, crouch: 
     // Heel comes up over the toe for the last part of the stance.
     const off = smooth((t - 0.62) / 0.38) * r.toeOff * (0.8 + 0.4 * run);
     pitch = strike - off;
-    raise = Math.sin(strike * Math.PI / 180) * r.heelLength + Math.sin(off * Math.PI / 180) * r.toeLength;
+    raise = Math.sin((strike * Math.PI) / 180) * r.heelLength + Math.sin((off * Math.PI) / 180) * r.toeLength;
   } else {
     const s = g.swing;
     // Toe still pointed as the foot leaves, flattening, then up for the heel strike.
     pitch = -(1 - smooth(s / 0.55)) * r.swingToe * (0.7 + 0.5 * run) + smooth((s - 0.6) / 0.4) * r.heelStrike * (1 - 0.6 * run);
     // Heel kick: early in the swing the boot rises behind the runner.
-    const kick = Math.sin(Math.PI * clamp01(s / 0.75)) * (run * 0.45 + sprint) / 1.45;
+    const kick = (Math.sin(Math.PI * clamp01(s / 0.75)) * (run * 0.45 + sprint)) / 1.45;
     // Then the knee drives through high before the boot reaches for the ground.
     const drive = Math.sin(Math.PI * clamp01((s - 0.45) / 0.45)) * sprint;
-    raise = r.heelKick * kick + r.kneeDrive * drive + Math.sin(-Math.min(0, pitch) * Math.PI / 180) * r.toeLength * 0.5;
+    raise = r.heelKick * kick + r.kneeDrive * drive + Math.sin((-Math.min(0, pitch) * Math.PI) / 180) * r.toeLength * 0.5;
     back = r.heelBack * kick * (1 - s);
   }
   return { pitch: pitch * amount, raise: raise * amount, back: back * amount };

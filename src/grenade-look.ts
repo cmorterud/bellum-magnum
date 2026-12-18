@@ -21,5 +21,4 @@ const looks: Partial<Record<FactionId, GrenadeLook>> = {
 const standard: GrenadeLook = { name: "Fragmentation grenade", shape: "egg", body: "#414d29", fuse: "#ebc77a" };
 
 export const factionGrenade = (faction: FactionId | undefined): GrenadeLook => (faction && looks[faction]) || standard;
-export const grenadeLook = (map: Pick<MapDefinition, "id">, team: "blue" | "red"): GrenadeLook =>
-  factionGrenade(factionFor(map, team));
+export const grenadeLook = (map: Pick<MapDefinition, "id">, team: "blue" | "red"): GrenadeLook => factionGrenade(factionFor(map, team));

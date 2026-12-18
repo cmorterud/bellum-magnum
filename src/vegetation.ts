@@ -1,15 +1,8 @@
-import { hillHeight,
-  groundHeight,
-  baseGroundHeight,
-  groundElevation,
-  type Box,
-  type MapDefinition,
-} from "./map";
+import { hillHeight, groundHeight, baseGroundHeight, groundElevation, type Box, type MapDefinition } from "./map";
 import type { Destructible } from "./destruction";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 
-export const treeHasCrown = (b: Box) =>
-  b.treeStyle !== "bare" && b.treeStyle !== "snapped";
+export const treeHasCrown = (b: Box) => b.treeStyle !== "bare" && b.treeStyle !== "snapped";
 // Blasts strip a crown before they can snap the trunk: below this share of
 // its hit points a standing tree keeps only a thin, torn crown.
 export const crownThinAt = 0.8;
@@ -22,18 +15,9 @@ export function crownLevel(b: Box, object?: Pick<Destructible, "hp" | "maxHp" | 
 export function vegetationFor(map: MapDefinition): Box[] {
   const items: Box[] = [];
   const clear = (x: number, z: number, r: number) => {
-    if (
-      Math.hypot(x - map.spawn.blue.x, z - map.spawn.blue.z) < 16 ||
-      Math.hypot(x - map.spawn.red.x, z - map.spawn.red.z) < 16
-    )
+    if (Math.hypot(x - map.spawn.blue.x, z - map.spawn.blue.z) < 16 || Math.hypot(x - map.spawn.red.x, z - map.spawn.red.z) < 16)
       return false;
-    if (
-      map.boxes.some(
-        (b) =>
-          Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r,
-      )
-    )
-      return false;
+    if (map.boxes.some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r)) return false;
     const center = baseGroundHeight(x, z, map);
     const offsets: number[][] = [
       [0, 0],
@@ -45,8 +29,7 @@ export function vegetationFor(map: MapDefinition): Box[] {
     // Sample inside the footprint as well as its edge: a narrow trench can
     // pass between the old five probes and leave a solid trunk across a route.
     for (let dx = -Math.floor(r); dx <= Math.floor(r); dx++)
-      for (let dz = -Math.floor(r); dz <= Math.floor(r); dz++)
-        if (Math.hypot(dx, dz) <= r) offsets.push([dx, dz]);
+      for (let dz = -Math.floor(r); dz <= Math.floor(r); dz++) if (Math.hypot(dx, dz) <= r) offsets.push([dx, dz]);
     return offsets.every(([dx, dz]) => {
       const height = baseGroundHeight(x + dx, z + dz, map);
       // Keep plants off trench faces/craters, but allow their original sites
@@ -83,8 +66,7 @@ export function vegetationFor(map: MapDefinition): Box[] {
   ];
   for (const [i, [x, z]] of trees.entries())
     if (clear(x, z, 2.6)) {
-      const treeStyle =
-        i % 5 === 4 ? "sparse" : i % 3 === 0 ? "snapped" : "bare";
+      const treeStyle = i % 5 === 4 ? "sparse" : i % 3 === 0 ? "snapped" : "bare";
       items.push({
         id: `tree-${i}`,
         kind: "tree",
@@ -100,8 +82,7 @@ export function vegetationFor(map: MapDefinition): Box[] {
   for (let x = -72; x <= 72; x += 8)
     for (let z = -57; z <= 57; z += 7) {
       const n = Math.abs(Math.sin(x * 12.93 + z * 4.17));
-      if (n < 0.83 || (Math.abs(x) < 16 && n < 0.97) || !clear(x, z, 1.3))
-        continue;
+      if (n < 0.83 || (Math.abs(x) < 16 && n < 0.97) || !clear(x, z, 1.3)) continue;
       if (items.some((b) => Math.hypot(x - b.x, z - b.z) < 2)) continue;
       const tall = Math.abs(x) > 16 && n > 0.97;
       items.push({
@@ -118,11 +99,7 @@ export function vegetationFor(map: MapDefinition): Box[] {
   return items;
 }
 
-export function fallenTreeParts(
-  map: MapDefinition,
-  object: Destructible,
-  at: V3,
-): Box[] {
+export function fallenTreeParts(map: MapDefinition, object: Destructible, at: V3): Box[] {
   const b = object.original;
   const axis = Math.abs(b.x - at.x) > Math.abs(b.z - at.z) ? "x" : "z";
   const sign = (axis === "x" ? b.x - at.x : b.z - at.z) >= 0 ? 1 : -1;
@@ -131,21 +108,8 @@ export function fallenTreeParts(
   for (let d = 0.5; d <= Math.min(5.5, b.h * 0.75); d += 0.5) {
     const x = b.x + (axis === "x" ? sign * d : 0),
       z = b.z + (axis === "z" ? sign * d : 0);
-    if (
-      Math.abs(x) > map.width / 2 - 2 ||
-      Math.abs(z) > map.depth / 2 - 2 ||
-      Math.abs(groundHeight(x, z, map) - base) > 1.5
-    )
-      break;
-    if (
-      map.boxes.some(
-        (q) =>
-          q.id !== b.id &&
-          Math.abs(x - q.x) < q.w / 2 + 0.5 &&
-          Math.abs(z - q.z) < q.d / 2 + 0.5,
-      )
-    )
-      break;
+    if (Math.abs(x) > map.width / 2 - 2 || Math.abs(z) > map.depth / 2 - 2 || Math.abs(groundHeight(x, z, map) - base) > 1.5) break;
+    if (map.boxes.some((q) => q.id !== b.id && Math.abs(x - q.x) < q.w / 2 + 0.5 && Math.abs(z - q.z) < q.d / 2 + 0.5)) break;
     length = d;
   }
   const stump: Box = {
@@ -180,11 +144,7 @@ export function timberSupport(map: MapDefinition, b: Box): number {
   return Math.max(
     ...Array.from({ length: Math.ceil(length / 0.5) + 1 }, (_, i) => {
       const offset = (i / Math.ceil(length / 0.5) - 0.5) * length;
-      return groundHeight(
-        b.x + (alongX ? offset : 0),
-        b.z + (alongX ? 0 : offset),
-        map,
-      );
+      return groundHeight(b.x + (alongX ? offset : 0), b.z + (alongX ? 0 : offset), map);
     }),
   );
 }
@@ -201,14 +161,25 @@ export function foliageEntry(map: MapDefinition, from: V3, to: V3): number {
     const sparse = b.treeStyle === "sparse" || b.treeStyle === "pine" || crown === 1;
     // The crown as drawn, a little wider than the part that hides a soldier.
     const radius = (b.kind === "tree" ? b.h * (sparse ? 0.23 : 0.3) : b.w * 0.55) * 1.25;
-    if (Math.max(from.x, to.x) < b.x - radius || Math.min(from.x, to.x) > b.x + radius ||
-      Math.max(from.z, to.z) < b.z - radius || Math.min(from.z, to.z) > b.z + radius) continue;
+    if (
+      Math.max(from.x, to.x) < b.x - radius ||
+      Math.min(from.x, to.x) > b.x + radius ||
+      Math.max(from.z, to.z) < b.z - radius ||
+      Math.min(from.z, to.z) > b.z + radius
+    )
+      continue;
     const h = b.h * (stage === 1 ? 0.6 : 1);
     const cy = (b.baseY ?? 0) + (b.kind === "tree" ? h * (sparse ? 0.7 : 0.65) : h * 0.55);
     const ry = (b.kind === "tree" ? h * (sparse ? 0.25 : 0.4) : h * 0.6) * 1.25;
-    const x = (from.x - b.x) / radius, y = (from.y - cy) / ry, z = (from.z - b.z) / radius;
-    const dx = (to.x - from.x) / radius, dy = (to.y - from.y) / ry, dz = (to.z - from.z) / radius;
-    const a = dx * dx + dy * dy + dz * dz, bb = 2 * (x * dx + y * dy + z * dz), c = x * x + y * y + z * z - 1;
+    const x = (from.x - b.x) / radius,
+      y = (from.y - cy) / ry,
+      z = (from.z - b.z) / radius;
+    const dx = (to.x - from.x) / radius,
+      dy = (to.y - from.y) / ry,
+      dz = (to.z - from.z) / radius;
+    const a = dx * dx + dy * dy + dz * dz,
+      bb = 2 * (x * dx + y * dy + z * dz),
+      c = x * x + y * y + z * z - 1;
     const disc = bb * bb - 4 * a * c;
     if (disc <= 0 || a < 1e-9) continue;
     const entry = (-bb - Math.sqrt(disc)) / (2 * a);
@@ -239,8 +210,7 @@ export function foliageBlocks(map: MapDefinition, from: V3, to: V3): boolean {
       continue;
     const base = b.baseY ?? 0;
     const h = b.h * (stage === 1 ? 0.6 : 1);
-    const cy =
-      base + (b.kind === "tree" ? h * (sparse ? 0.7 : 0.65) : h * 0.55);
+    const cy = base + (b.kind === "tree" ? h * (sparse ? 0.7 : 0.65) : h * 0.55);
     const ry = b.kind === "tree" ? h * (sparse ? 0.25 : 0.4) : h * 0.6;
     const x = (from.x - b.x) / radius,
       y = (from.y - cy) / ry,
@@ -256,11 +226,7 @@ export function foliageBlocks(map: MapDefinition, from: V3, to: V3): boolean {
     const root = Math.sqrt(disc),
       entry = Math.max(0, (-bb - root) / (2 * a)),
       exit = Math.min(1, (-bb + root) / (2 * a));
-    cover +=
-      Math.max(0, exit - entry) *
-      length *
-      (b.kind === "tree" ? 0.6 : 0.85) *
-      (stage === 1 || crown === 1 ? 0.5 : 1);
+    cover += Math.max(0, exit - entry) * length * (b.kind === "tree" ? 0.6 : 0.85) * (stage === 1 || crown === 1 ? 0.5 : 1);
     if (cover > 1.5) return true;
   }
   return false;

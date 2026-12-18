@@ -17,13 +17,15 @@ describe("Fort Vaux under siege (polish E6)", () => {
     for (const t of thumps) expect(t.strength).toBeGreaterThanOrEqual(0.35);
   });
   it("shakes hardest just after a thump and settles within a few seconds", () => {
-    const t = fortThumps(0, 600)[0], at = { x: t.x, z: t.z };
+    const t = fortThumps(0, 600)[0],
+      at = { x: t.x, z: t.z };
     expect(thumpShake(t.tick - 1, at)).toBe(0);
     expect(thumpShake(t.tick + 1, at)).toBeGreaterThan(0.3);
     expect(thumpShake(t.tick + 50, at)).toBeLessThan(0.01);
   });
   it("lets dust fall from inside the fort's ceilings", () => {
-    const fort = fortVauxMap.fort!, points = dustPoints(fort, fortVaultHeight);
+    const fort = fortVauxMap.fort!,
+      points = dustPoints(fort, fortVaultHeight);
     expect(points.length).toBeGreaterThan(40);
     for (const p of points) {
       expect([...fort.rooms, ...fort.passages].some((r) => inFortRect(p, r))).toBe(true);
@@ -31,7 +33,8 @@ describe("Fort Vaux under siege (polish E6)", () => {
     }
   });
   it("marks the walls without blocking any route, and leaves other maps alone", () => {
-    const fort = fortVauxMap.fort!, marks = siegeMarks(fortVauxMap);
+    const fort = fortVauxMap.fort!,
+      marks = siegeMarks(fortVauxMap);
     expect(marks.length).toBeGreaterThan(80);
     expect(siegeMarks(trenchMap)).toEqual([]);
     // Wall marks are plates on the faces; anything standing on the floor
@@ -42,7 +45,12 @@ describe("Fort Vaux under siege (polish E6)", () => {
       expect(fortVauxMap.sectors.every((s) => Math.hypot(s.x - b.x, s.z - b.z) > 2.5)).toBe(true);
     }
     // Every mark stands inside the fort's walls.
-    for (const b of marks) expect([...fort.rooms, ...fort.passages, fort.yard].some((r) => inFortRect({ x: b.x, z: b.z }, { x0: r.x0 - 0.05, x1: r.x1 + 0.05, z0: r.z0 - 0.05, z1: r.z1 + 0.05 }))).toBe(true);
+    for (const b of marks)
+      expect(
+        [...fort.rooms, ...fort.passages, fort.yard].some((r) =>
+          inFortRect({ x: b.x, z: b.z }, { x0: r.x0 - 0.05, x1: r.x1 + 0.05, z0: r.z0 - 0.05, z1: r.z1 + 0.05 }),
+        ),
+      ).toBe(true);
   });
 });
 

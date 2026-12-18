@@ -11,7 +11,8 @@ import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shot
 import { shellStreak } from "./shell-streak";
 import { factionFor } from "./loadouts";
 import type { MapDefinition } from "./map";
-import type { Game, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { V3 } from "./engine/vec";
 import type { WeaponFx } from "./weapon-fx";
 import { fieldGunMuzzle } from "./muzzle-blast";
 import type { BattleFx } from "./battle-fx";
@@ -28,18 +29,68 @@ const linear = (hex: string, shade = 1) => {
 };
 // An axis-aligned box, optionally pitched about X by `tilt` radians around its centre.
 function box(geo: Geometry, cx: number, cy: number, cz: number, w: number, h: number, d: number, hex: string, tilt = 0) {
-  const c = Math.cos(tilt), s = Math.sin(tilt);
+  const c = Math.cos(tilt),
+    s = Math.sin(tilt);
   const rot = (x: number, y: number, z: number) => [x, y * c - z * s, y * s + z * c];
   const faces: [number[], number[][]][] = [
-    [[1, 0, 0], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]]],
-    [[-1, 0, 0], [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]],
-    [[0, 1, 0], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]]],
-    [[0, -1, 0], [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]]],
-    [[0, 0, 1], [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]],
-    [[0, 0, -1], [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]]],
+    [
+      [1, 0, 0],
+      [
+        [1, -1, 1],
+        [1, -1, -1],
+        [1, 1, -1],
+        [1, 1, 1],
+      ],
+    ],
+    [
+      [-1, 0, 0],
+      [
+        [-1, -1, -1],
+        [-1, -1, 1],
+        [-1, 1, 1],
+        [-1, 1, -1],
+      ],
+    ],
+    [
+      [0, 1, 0],
+      [
+        [-1, 1, 1],
+        [1, 1, 1],
+        [1, 1, -1],
+        [-1, 1, -1],
+      ],
+    ],
+    [
+      [0, -1, 0],
+      [
+        [-1, -1, -1],
+        [1, -1, -1],
+        [1, -1, 1],
+        [-1, -1, 1],
+      ],
+    ],
+    [
+      [0, 0, 1],
+      [
+        [-1, -1, 1],
+        [1, -1, 1],
+        [1, 1, 1],
+        [-1, 1, 1],
+      ],
+    ],
+    [
+      [0, 0, -1],
+      [
+        [1, -1, -1],
+        [-1, -1, -1],
+        [-1, 1, -1],
+        [1, 1, -1],
+      ],
+    ],
   ];
   for (const [n, corners] of faces) {
-    const base = geo.positions.length / 3, rn = rot(n[0], n[1], n[2]);
+    const base = geo.positions.length / 3,
+      rn = rot(n[0], n[1], n[2]);
     // Lighter on top, darker underneath, so the shapes read at a distance.
     const col = linear(hex, n[1] > 0 ? 1.15 : n[1] < 0 ? 0.6 : 0.9);
     for (const k of corners) {
@@ -52,12 +103,26 @@ function box(geo: Geometry, cx: number, cy: number, cz: number, w: number, h: nu
   }
 }
 // A cylinder along `axis` ("x" across the gun or "z" along it).
-function cylinder(geo: Geometry, cx: number, cy: number, cz: number, radius: number, length: number, axis: "x" | "z", hex: string, sides = 10) {
-  const base = geo.positions.length / 3, col = linear(hex);
+function cylinder(
+  geo: Geometry,
+  cx: number,
+  cy: number,
+  cz: number,
+  radius: number,
+  length: number,
+  axis: "x" | "z",
+  hex: string,
+  sides = 10,
+) {
+  const base = geo.positions.length / 3,
+    col = linear(hex);
   const at = (a: number, along: number): [number, number, number] =>
-    axis === "x" ? [cx + along, cy + Math.cos(a) * radius, cz + Math.sin(a) * radius] : [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, cz + along];
+    axis === "x"
+      ? [cx + along, cy + Math.cos(a) * radius, cz + Math.sin(a) * radius]
+      : [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, cz + along];
   for (let i = 0; i <= sides; i++) {
-    const a = (i / sides) * Math.PI * 2, n = axis === "x" ? [0, Math.cos(a), Math.sin(a)] : [Math.cos(a), Math.sin(a), 0];
+    const a = (i / sides) * Math.PI * 2,
+      n = axis === "x" ? [0, Math.cos(a), Math.sin(a)] : [Math.cos(a), Math.sin(a), 0];
     const shade = 0.75 + 0.35 * Math.max(0, n[1]);
     for (const along of [-length / 2, length / 2]) {
       geo.positions.push(...at(a, along));
@@ -71,7 +136,8 @@ function cylinder(geo: Geometry, cx: number, cy: number, cz: number, radius: num
   }
   // End caps.
   for (const end of [0, 1]) {
-    const centre = geo.positions.length / 3, along = end ? length / 2 : -length / 2;
+    const centre = geo.positions.length / 3,
+      along = end ? length / 2 : -length / 2;
     const n = axis === "x" ? [end ? 1 : -1, 0, 0] : [0, 0, end ? 1 : -1];
     geo.positions.push(...(axis === "x" ? [cx + along, cy, cz] : [cx, cy, cz + along]));
     geo.normals.push(...n);
@@ -94,7 +160,8 @@ const paint: Record<string, { body: string; dark: string; wood: string }> = {
 // Local space: -Z toward the enemy, the trunnion at (0, trunnion, 0).
 function carriageGeometry(hex: { body: string; dark: string; wood: string }): Geometry {
   const geo: Geometry = { positions: [], normals: [], colors: [], indices: [] };
-  const wheel = 0.66, track = 0.78;
+  const wheel = 0.66,
+    track = 0.78;
   for (const side of [-1, 1]) {
     // Wooden spoked wheel: an iron tyre ring, spokes and a hub.
     cylinder(geo, side * track, wheel, 0.2, wheel, 0.09, "x", hex.dark, 14);
@@ -103,7 +170,8 @@ function carriageGeometry(hex: { body: string; dark: string; wood: string }): Ge
   }
   cylinder(geo, 0, wheel, 0.2, 0.06, track * 2, "x", hex.dark, 6);
   // The box trail running back to the spade on the ground.
-  const trail = 3.1, drop = wheel - 0.12;
+  const trail = 3.1,
+    drop = wheel - 0.12;
   box(geo, 0, wheel - drop / 2 + 0.05, 0.2 + trail / 2, 0.34, 0.22, trail + 0.1, hex.body, -Math.atan2(drop, trail));
   box(geo, 0, 0.12, 0.2 + trail, 0.55, 0.3, 0.12, hex.dark);
   // The cradle saddle and the shield, faced a little back.
@@ -116,7 +184,8 @@ function carriageGeometry(hex: { body: string; dark: string; wood: string }): Ge
   box(geo, 1.55, 0.2, 1.9, 0.7, 0.4, 0.5, hex.wood);
   // A low sandbag wall round the front of the pit.
   for (let i = 0; i < 7; i++) {
-    const a = -1.1 + (i / 6) * 2.2, r = 2.6;
+    const a = -1.1 + (i / 6) * 2.2,
+      r = 2.6;
     box(geo, Math.sin(a) * r, 0.22, -Math.cos(a) * r + 0.4, 0.8, 0.44, 0.45, "#6b6047");
   }
   return geo;
@@ -221,7 +290,8 @@ export class BatteryView {
     }
     if (this.map !== g.map) this.build(g.map);
     this.root!.enabled = true;
-    const shots = this.plan.update(g), tick = g.tick - 1 + alpha;
+    const shots = this.plan.update(g),
+      tick = g.tick - 1 + alpha;
     const layout = batteryGuns(g.map);
     // Each gun lays on its next shell, or holds on the last one it fired.
     const next: (BatteryShot | undefined)[] = [];
@@ -238,7 +308,8 @@ export class BatteryView {
     const ease = 1 - Math.exp(-dt * 6);
     this.guns.forEach((gun, i) => {
       const shot = next[i];
-      let yaw = layout[i].yaw, pitch = 0.3;
+      let yaw = layout[i].yaw,
+        pitch = 0.3;
       if (shot) {
         yaw = Math.atan2(-shot.v0.x, -shot.v0.z);
         pitch = Math.atan2(shot.v0.y, Math.hypot(shot.v0.x, shot.v0.z));
@@ -253,7 +324,14 @@ export class BatteryView {
       gun.pivot.setLocalEulerAngles((gun.pitch * 180) / Math.PI, 0, 0);
       // The barrel runs back on firing and the recuperator returns it.
       const since = tick - gun.firedAt;
-      const recoil = since < 0 ? 0 : since < 2 ? (since / 2) * 0.7 : since < batteryRules.recoilTicks ? 0.7 * (1 - (since - 2) / (batteryRules.recoilTicks - 2)) ** 2 : 0;
+      const recoil =
+        since < 0
+          ? 0
+          : since < 2
+            ? (since / 2) * 0.7
+            : since < batteryRules.recoilTicks
+              ? 0.7 * (1 - (since - 2) / (batteryRules.recoilTicks - 2)) ** 2
+              : 0;
       gun.barrel.setLocalPosition(0, 0, recoil);
     });
     let used = 0;
@@ -265,7 +343,8 @@ export class BatteryView {
       if (shot.toBurst && g.tick > shot.handoffTick && !g.artillery.shells.some((s) => isShotShell(shot, s, g.tick))) continue;
       used++;
       const seconds = (tick - shot.fireTick) / 30;
-      const p = shotPosition(shot, seconds, this.position), v = shotVelocity(shot, seconds, this.velocity);
+      const p = shotPosition(shot, seconds, this.position),
+        v = shotVelocity(shot, seconds, this.velocity);
       if (!core) continue;
       core.streaks.push(shellStreak(p, v, eye));
       // Propellant smoke dragged out of the bore, left hanging on the climb.
@@ -285,11 +364,18 @@ export class BatteryView {
     const gun = this.guns[shot.gun];
     gun.firedAt = shot.fireTick;
     this.stats.shots++;
-    const speed = Math.hypot(shot.v0.x, shot.v0.y, shot.v0.z), flat = Math.hypot(shot.v0.x, shot.v0.z) || 1;
+    const speed = Math.hypot(shot.v0.x, shot.v0.y, shot.v0.z),
+      flat = Math.hypot(shot.v0.x, shot.v0.z) || 1;
     const dir = { x: shot.v0.x / speed, y: shot.v0.y / speed, z: shot.v0.z / speed };
     this.fx().shot({
-      at: shot.muzzle, dir, right: { x: -shot.v0.z / flat, y: 0, z: shot.v0.x / flat },
-      weaponId: fieldGunMuzzle, mounted: true, heat: 0, seed: shot.fireTick * 7.31 + shot.gun, near: false,
+      at: shot.muzzle,
+      dir,
+      right: { x: -shot.v0.z / flat, y: 0, z: shot.v0.x / flat },
+      weaponId: fieldGunMuzzle,
+      mounted: true,
+      heat: 0,
+      seed: shot.fireTick * 7.31 + shot.gun,
+      near: false,
     });
     // A warship's turret gun is far heavier than a field howitzer: a bigger flash and cloud.
     this.battle?.().core.gunBlast(shot.muzzle, dir, shot.fireTick * 7.31 + shot.gun, shot.toBurst ? 1.8 : 1);

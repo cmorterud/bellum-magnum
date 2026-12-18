@@ -19,7 +19,8 @@ const months = ["January", "February", "March", "April", "May", "June", "July", 
 export function despatchDay(date: string, now = new Date()) {
   const [y, m, d] = date.split("-").map(Number);
   if (!y || !m || !d) return date;
-  const day = Date.UTC(y, m - 1, d), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = Date.UTC(y, m - 1, d),
+    today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const ago = Math.round((today - day) / 864e5);
   if (ago === 0) return "Today";
   if (ago === 1) return "Yesterday";

@@ -1,12 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { careerStorageKey, fronts, clearOpenBattle, enterBattle, openBattleKey, saveOpenBattle, settleOpenBattle, freshRecord, insigniaFor, loadRecord, nextRank, rankFor, rankTitle, saveRecord, type BattleReport } from "./career";
+import {
+  careerStorageKey,
+  fronts,
+  clearOpenBattle,
+  enterBattle,
+  openBattleKey,
+  saveOpenBattle,
+  settleOpenBattle,
+  freshRecord,
+  insigniaFor,
+  loadRecord,
+  nextRank,
+  rankFor,
+  rankTitle,
+  saveRecord,
+  type BattleReport,
+} from "./career";
 import { recordCard } from "./career-ui";
 import { insigniaParts } from "./career-insignia";
 import { battlefields } from "./battlefields";
 import { soldierIdentity } from "./soldier-record";
 
-const memory = () => { const data = new Map<string, string>(); return { data, getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } }; };
-const battle = (b: Partial<BattleReport> = {}): BattleReport => ({ map: "verdun", result: "defeat", kills: 2, assists: 1, captures: 0, deaths: 3, points: 275, topOfSide: false, wounded: false, ...b });
+const memory = () => {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      data.set(k, v);
+    },
+  };
+};
+const battle = (b: Partial<BattleReport> = {}): BattleReport => ({
+  map: "verdun",
+  result: "defeat",
+  kills: 2,
+  assists: 1,
+  captures: 0,
+  deaths: 3,
+  points: 275,
+  topOfSide: false,
+  wounded: false,
+  ...b,
+});
 
 describe("service record", () => {
   it("starts fresh, survives damaged or blocked storage and round-trips", () => {
@@ -16,9 +52,18 @@ describe("service record", () => {
     expect(loadRecord(store).merit).toBe(0);
     store.setItem(careerStorageKey, JSON.stringify({ merit: -5, kills: "x", ribbons: ["a", 3, "a"], campaign: { results: ["victory"] } }));
     const odd = loadRecord(store);
-    expect(odd.merit).toBe(0); expect(odd.kills).toBe(0); expect(odd.ribbons).toEqual(["a"]);
+    expect(odd.merit).toBe(0);
+    expect(odd.kills).toBe(0);
+    expect(odd.ribbons).toEqual(["a"]);
     expect(odd).not.toHaveProperty("campaign");
-    const blocked = { getItem: () => { throw Error("blocked"); }, setItem: () => { throw Error("blocked"); } };
+    const blocked = {
+      getItem: () => {
+        throw Error("blocked");
+      },
+      setItem: () => {
+        throw Error("blocked");
+      },
+    };
     expect(loadRecord(blocked).battles).toBe(0);
     expect(() => saveRecord(freshRecord(), blocked)).not.toThrow();
     const entry = enterBattle(loadRecord(store), battle({ result: "victory", kills: 4 }));
@@ -26,8 +71,13 @@ describe("service record", () => {
     expect(loadRecord(store)).toMatchObject({ battles: 1, victories: 1, kills: odd.kills + 4 });
   });
 
-  it("writes a battle left early in as \"left\" with its points only", () => {
-    const store = { ...memory(), removeItem(k: string) { this.data.delete(k); } };
+  it('writes a battle left early in as "left" with its points only', () => {
+    const store = {
+      ...memory(),
+      removeItem(k: string) {
+        this.data.delete(k);
+      },
+    };
     const open = { map: "verdun", kills: 3, assists: 0, captures: 1, deaths: 2, points: 600, wounded: true, seconds: 240 };
     saveOpenBattle(open, store);
     const r = settleOpenBattle(freshRecord(), store);
@@ -40,7 +90,8 @@ describe("service record", () => {
     expect(settleOpenBattle(r, store)).toBe(r);
     saveOpenBattle({ ...open, kills: 0, captures: 0, points: 0, seconds: 20 }, store);
     expect(settleOpenBattle(r, store)).toBe(r);
-    saveOpenBattle(open, store); clearOpenBattle(store);
+    saveOpenBattle(open, store);
+    clearOpenBattle(store);
     expect(settleOpenBattle(r, store)).toBe(r);
     store.setItem(openBattleKey, "{bad");
     expect(settleOpenBattle(r, store)).toBe(r);
@@ -53,7 +104,8 @@ describe("service record", () => {
     expect(rankTitle(3, "french")).toBe("Sergent");
     expect(rankTitle(2, "german")).toBe("Unteroffizier");
     expect(rankTitle(1, "ottoman")).toBe("Onbaşı");
-    let r = freshRecord(), promoted: number[] = [];
+    let r = freshRecord(),
+      promoted: number[] = [];
     for (let i = 0; i < 12; i++) {
       const e = enterBattle(r, battle({ result: "victory", points: 1000, topOfSide: true }));
       if (e.promotedTo !== undefined) promoted.push(e.promotedTo);
@@ -62,7 +114,9 @@ describe("service record", () => {
     expect(promoted).toEqual([1, 2, 3]);
     // The deploy slip wears the career rank instead of a random one, and the same man otherwise.
     const map = { id: "verdun", name: "Verdun" };
-    const drawn = soldierIdentity(map, "blue", 7, 0), sergeant = soldierIdentity(map, "blue", 7, 0, 3), recruit = soldierIdentity(map, "blue", 7, 0, 0);
+    const drawn = soldierIdentity(map, "blue", 7, 0),
+      sergeant = soldierIdentity(map, "blue", 7, 0, 3),
+      recruit = soldierIdentity(map, "blue", 7, 0, 0);
     expect(sergeant.rank).toBe("Sergent");
     expect(recruit.rank).toBe("Chasseur");
     expect(sergeant.name).toBe(drawn.name);
@@ -74,7 +128,10 @@ describe("service record", () => {
     expect(first.newRibbons).toEqual(expect.arrayContaining(["first-action", "front:verdun"]));
     expect(first.record.wounds).toBe(1);
     expect(first.newUnlocks).toEqual(["serviceChevrons", "woundStripes"]);
-    const great = enterBattle(first.record, battle({ result: "victory", kills: 12, captures: 3, deaths: 0, points: 2200, topOfSide: true }));
+    const great = enterBattle(
+      first.record,
+      battle({ result: "victory", kills: 12, captures: 3, deaths: 0, points: 2200, topOfSide: true }),
+    );
     expect(great.mentioned).toBe(true);
     expect(great.merit).toBe(2200 + 200 + 600 + 400);
     expect(great.newRibbons).toEqual(expect.arrayContaining(["mention", "marksman", "storming-party", "charmed-life"]));
@@ -94,7 +151,10 @@ describe("service record", () => {
 
   it("every front ribbon names a real battlefield and a year of the war", () => {
     const ids = battlefields.map((b) => b.id);
-    for (const f of fronts) { expect(ids).toContain(f.map); expect(f.name).toMatch(/\b191[4-8]\b/); }
+    for (const f of fronts) {
+      expect(ids).toContain(f.map);
+      expect(f.name).toMatch(/\b191[4-8]\b/);
+    }
   });
 
   it("earns a service chevron for each year of the war fought in", () => {
@@ -139,7 +199,8 @@ describe("course gold badge", () => {
     expect(first.unlocked).toBe(true);
     expect(insigniaFor(first.record).crossedRifles).toBe(1);
     expect(awardCourseGold(first.record).unlocked).toBe(false);
-    const store = new Map<string, string>(), storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const store = new Map<string, string>(),
+      storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
     saveRecord(first.record, storage);
     expect(loadRecord(storage).courseGold).toBe(true);
     expect(insigniaParts(insigniaFor(first.record)).filter((p) => p.name === "crossed rifles")).toHaveLength(2);

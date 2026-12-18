@@ -17,9 +17,11 @@ import { verdunBackdropScenery, verdunDeadZoneTrees } from "./verdun-backdrop";
 import { gasShellOffsets, gasShellTarget, gasStrikeRules } from "./gas";
 import { upcomingBarrageShells } from "./zero-hour";
 import { upcomingOpeningShells } from "./opening-shelling";
-import { groundHeight, playArea, type MapDefinition, type Vec } from "./map";
-import type { Game, Team, V3 } from "./simulation";
-
+import { groundHeight, playArea, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
+import { dressed } from "./map-traits";
 export const batteryRules = {
   guns: 4,
   // Metres between guns along the battery's line.
@@ -77,8 +79,9 @@ export interface BatteryGun {
 // The far scenery a gun must not stand in.
 function obstacles(map: MapDefinition): { x: number; z: number; r: number }[] {
   if (!map.backdrop) return [];
-  const boxes: { x: number; z: number; w: number; d: number }[] =
-    map.id === "verdun" ? [...verdunBackdropScenery(map).boxes, ...verdunDeadZoneTrees(map).map((t) => ({ ...t, d: t.w }))] : backdropScenery(map).boxes;
+  const boxes: { x: number; z: number; w: number; d: number }[] = dressed(map, "verdun-backdrop")
+    ? [...verdunBackdropScenery(map).boxes, ...verdunDeadZoneTrees(map).map((t) => ({ ...t, d: t.w }))]
+    : backdropScenery(map).boxes;
   return boxes.map((b) => ({ x: b.x, z: b.z, r: Math.hypot(b.w, b.d) / 2 }));
 }
 
@@ -92,10 +95,12 @@ export function batteryGuns(map: MapDefinition): BatteryGun[] {
   list = [];
   // Where the sea closes the map the guns fire from out of sight; on a map
   // whose sea side is a fleet (navalGunfire), the land side's guns show.
-  const hidden = !!map.coast && !map.navalGunfire, blocks = obstacles(map);
+  const hidden = !!map.coast && !map.navalGunfire,
+    blocks = obstacles(map);
   const clear = (x: number, z: number) => blocks.every((b) => Math.hypot(b.x - x, b.z - z) > b.r + batteryRules.clearance);
   for (const team of ["blue", "red"] as const) {
-    const side = team === "blue" ? -1 : 1, x = side * (map.width / 2 + (hidden ? batteryRules.hiddenRear : batteryRules.rear));
+    const side = team === "blue" ? -1 : 1,
+      x = side * (map.width / 2 + (hidden ? batteryRules.hiddenRear : batteryRules.rear));
     // A fleet's guns are its warships' turrets offshore, drawn with the backdrop.
     if (map.navalGunfire?.team === team) {
       const turrets = map.navalGunfire.guns;
@@ -108,9 +113,13 @@ export function batteryGuns(map: MapDefinition): BatteryGun[] {
     for (let i = 0; i < batteryRules.guns; i++) {
       const z0 = map.spawn[team].z + (i - (batteryRules.guns - 1) / 2) * batteryRules.spacing;
       let at = { x, z: z0 };
-      search: for (const back of [0, 4, 8]) for (const dz of [0, 2, -2, 4, -4]) {
-        if (clear(x + side * back, z0 + dz)) { at = { x: x + side * back, z: z0 + dz }; break search; }
-      }
+      search: for (const back of [0, 4, 8])
+        for (const dz of [0, 2, -2, 4, -4]) {
+          if (clear(x + side * back, z0 + dz)) {
+            at = { x: x + side * back, z: z0 + dz };
+            break search;
+          }
+        }
       const y = hidden ? groundHeight(at.x, at.z, map) + batteryRules.hiddenHeight : batteryGround(map, at.x, at.z);
       list.push({ team, index: i, ...at, y, yaw: side < 0 ? Math.PI / 2 : -Math.PI / 2, hidden });
     }
@@ -158,7 +167,10 @@ export interface BatteryShot {
   sideAccel: number;
 }
 
-export type Flight = Omit<BatteryShot, "key" | "team" | "gun" | "fireTick" | "handoffTick" | "endTick" | "toBurst" | "handoff" | "gas" | "muzzle">;
+export type Flight = Omit<
+  BatteryShot,
+  "key" | "team" | "gun" | "fireTick" | "handoffTick" | "endTick" | "toBurst" | "handoff" | "gas" | "muzzle"
+>;
 
 // A shell under gravity and drag in proportion to its speed, from `from` to
 // `to` in `seconds`, arriving moving at `v1` (the simulation's own velocity
@@ -174,25 +186,34 @@ export function ballisticFlight(from: V3, to: V3, v1: V3, seconds: number): Flig
   const level = Math.hypot(v1.x, v1.z);
   if (level < 1e-6 || seconds <= 0) return null;
   const u = { x: v1.x / level, z: v1.z / level };
-  const dx = to.x - from.x, dz = to.z - from.z, dy = to.y - from.y;
-  const run = dx * u.x + dz * u.z, across = -dx * u.z + dz * u.x;
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    dy = to.y - from.y;
+  const run = dx * u.x + dz * u.z,
+    across = -dx * u.z + dz * u.x;
   if (run <= level * seconds * 1.0001) return null;
   // Range covered for a drag k: level (e^(kT) - 1) / k, rising with k.
   const covered = (k: number) => (level * Math.expm1(k * seconds)) / k;
-  let low = 1e-6, high = 1;
+  let low = 1e-6,
+    high = 1;
   while (covered(high) < run && high < 64) high *= 2;
   for (let i = 0; i < 60; i++) {
     const mid = (low + high) / 2;
     if (covered(mid) < run) low = mid;
     else high = mid;
   }
-  const k = (low + high) / 2, E = Math.exp(-k * seconds), f = -Math.expm1(-k * seconds) / k;
+  const k = (low + high) / 2,
+    E = Math.exp(-k * seconds),
+    f = -Math.expm1(-k * seconds) / k;
   // [E, -1/k; f, -T/k] [A; g] = [v1.y; dy], A = up0 + g/k.
   const det = (f - E * seconds) / k;
-  const A = (dy - v1.y * seconds) / k / det, g = (E * dy - f * v1.y) / det;
+  const A = (dy - v1.y * seconds) / k / det,
+    g = (E * dy - f * v1.y) / det;
   if (!(g > 0)) return null;
-  const along = level / E, up = A - g / k;
-  const side = (2 * across) / seconds, sideAccel = -side / seconds;
+  const along = level / E,
+    up = A - g / k;
+  const side = (2 * across) / seconds,
+    sideAccel = -side / seconds;
   return { v0: { x: u.x * along - u.z * side, y: up, z: u.z * along + u.x * side }, u, k, g, along, alongAccel: 0, up, side, sideAccel };
 }
 
@@ -200,12 +221,19 @@ export function ballisticFlight(from: V3, to: V3, v1: V3, seconds: number): Flig
 // down at `descent` radians below level: the same drag and gravity closed
 // form, straight down the line from the gun (no side drift).
 export function flatFlight(from: V3, to: V3, seconds: number, descent: number, k: number): Flight | null {
-  const dx = to.x - from.x, dz = to.z - from.z, dy = to.y - from.y, run = Math.hypot(dx, dz);
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    dy = to.y - from.y,
+    run = Math.hypot(dx, dz);
   if (run < 1 || seconds <= 0) return null;
-  const u = { x: dx / run, z: dz / run }, E = Math.exp(-k * seconds), f = -Math.expm1(-k * seconds) / k;
-  const along = run / f, fall = -Math.tan(descent) * along * E;
+  const u = { x: dx / run, z: dz / run },
+    E = Math.exp(-k * seconds),
+    f = -Math.expm1(-k * seconds) / k;
+  const along = run / f,
+    fall = -Math.tan(descent) * along * E;
   const det = (f - E * seconds) / k;
-  const A = (dy - fall * seconds) / k / det, g = (E * dy - f * fall) / det;
+  const A = (dy - fall * seconds) / k / det,
+    g = (E * dy - f * fall) / det;
   if (!(g > 0)) return null;
   const up = A - g / k;
   return { v0: { x: u.x * along, y: up, z: u.z * along }, u, k, g, along, alongAccel: 0, up, side: 0, sideAccel: 0 };
@@ -223,10 +251,20 @@ export function flightTicks(from: Vec, to: Vec, level = 22.5) {
 // The muzzle of a gun laid toward a hand-off point: aim from the trunnion,
 // then measure the flight from the muzzle that aim puts it at. `earliest` is
 // the first tick the gun can fire.
-function plan(g: Game, key: string, gunIndex: number, team: Team, target: Vec, handoffTick: number, gas: boolean, earliest = -Infinity): BatteryShot {
+function plan(
+  g: Game,
+  key: string,
+  gunIndex: number,
+  team: Team,
+  target: Vec,
+  handoffTick: number,
+  gas: boolean,
+  earliest = -Infinity,
+): BatteryShot {
   const gun = batteryGuns(g.map)[gunIndex];
   const start = shellStart(g, target, team);
-  const to = { x: start.x, y: start.y, z: start.z }, v1 = { x: start.vx, y: start.vy, z: start.vz };
+  const to = { x: start.x, y: start.y, z: start.z },
+    v1 = { x: start.vx, y: start.vy, z: start.vz };
   if (g.map.navalGunfire?.team === team) return navalPlan(key, gunIndex, team, gun, to, v1, handoffTick, gas, earliest);
   const level = Math.hypot(v1.x, v1.z);
   let ticks = Math.min(flightTicks(gun, to, level), Math.max(8, handoffTick - earliest));
@@ -242,14 +280,38 @@ function plan(g: Game, key: string, gunIndex: number, team: Team, target: Vec, h
     z: trunnion.z + (aim.z / speed) * batteryRules.barrel,
   };
   const flight = ballisticFlight(muzzle, to, v1, ticks / 30) ?? straight(muzzle, to, v1, ticks / 30);
-  return { key, team, gun: gunIndex, fireTick: handoffTick - ticks, handoffTick, endTick: handoffTick, toBurst: false, handoff: to, gas, muzzle, ...flight };
+  return {
+    key,
+    team,
+    gun: gunIndex,
+    fireTick: handoffTick - ticks,
+    handoffTick,
+    endTick: handoffTick,
+    toBurst: false,
+    handoff: to,
+    gas,
+    muzzle,
+    ...flight,
+  };
 }
 // A warship's turret: laid low on the burst, where the simulation's drop ends
 // (its 16 ticks under the same pull), and fired to arrive at that tick.
-function navalPlan(key: string, gunIndex: number, team: Team, gun: BatteryGun, to: V3, v1: V3, handoffTick: number, gas: boolean, earliest: number): BatteryShot {
-  const drop = artilleryRules.flightTicks / 30, endTick = handoffTick + artilleryRules.flightTicks;
+function navalPlan(
+  key: string,
+  gunIndex: number,
+  team: Team,
+  gun: BatteryGun,
+  to: V3,
+  v1: V3,
+  handoffTick: number,
+  gas: boolean,
+  earliest: number,
+): BatteryShot {
+  const drop = artilleryRules.flightTicks / 30,
+    endTick = handoffTick + artilleryRules.flightTicks;
   const burst = { x: to.x + v1.x * drop, y: to.y + v1.y * drop - (shellDrop.gravity * drop * drop) / 2, z: to.z + v1.z * drop };
-  const descent = ((navalRules.descent + batteryRules.navalDescentMargin) * Math.PI) / 180, k = batteryRules.navalDrag;
+  const descent = ((navalRules.descent + batteryRules.navalDescentMargin) * Math.PI) / 180,
+    k = batteryRules.navalDrag;
   const range = Math.hypot(burst.x - gun.x, burst.z - gun.z);
   const ticks = Math.max(8, Math.min(Math.round((range / batteryRules.navalSpeed) * 30), endTick - earliest));
   const trunnion = { x: gun.x, y: gun.y + batteryRules.trunnion, z: gun.z };
@@ -265,7 +327,11 @@ function navalPlan(key: string, gunIndex: number, team: Team, gun: BatteryGun, t
 }
 // Whether `shell` is the simulation's own shell for `shot` (born at its
 // hand-off, from its hand-off point; it has flown straight since, bar gravity).
-export function isShotShell(shot: BatteryShot, shell: { x: number; z: number; vx: number; vz: number; team: Team; bornAt: number }, tick: number) {
+export function isShotShell(
+  shot: BatteryShot,
+  shell: { x: number; z: number; vx: number; vz: number; team: Team; bornAt: number },
+  tick: number,
+) {
   if (shell.bornAt !== shot.handoffTick || shell.team !== shot.team) return false;
   const t = (tick - shell.bornAt) / 30;
   return Math.hypot(shell.x - shell.vx * t - shot.handoff.x, shell.z - shell.vz * t - shot.handoff.z) < 0.5;
@@ -273,12 +339,26 @@ export function isShotShell(shot: BatteryShot, shell: { x: number; z: number; vx
 // No drag flight fits (a mark almost under the guns): a constant pull in
 // every axis, the old way, so the shell still reaches the hand-off on time.
 function straight(from: V3, to: V3, v1: V3, seconds: number): Flight {
-  const level = Math.hypot(v1.x, v1.z) || 1, u = { x: v1.x / level, z: v1.z / level };
-  const dx = to.x - from.x, dz = to.z - from.z;
-  const run = dx * u.x + dz * u.z, across = -dx * u.z + dz * u.x;
-  const along = (2 * run) / seconds - level, up = (2 * (to.y - from.y)) / seconds - v1.y, side = (2 * across) / seconds;
-  return { v0: { x: u.x * along - u.z * side, y: up, z: u.z * along + u.x * side }, u, k: 0, g: (up - v1.y) / seconds,
-    along, alongAccel: (level - along) / seconds, up, side, sideAccel: -side / seconds };
+  const level = Math.hypot(v1.x, v1.z) || 1,
+    u = { x: v1.x / level, z: v1.z / level };
+  const dx = to.x - from.x,
+    dz = to.z - from.z;
+  const run = dx * u.x + dz * u.z,
+    across = -dx * u.z + dz * u.x;
+  const along = (2 * run) / seconds - level,
+    up = (2 * (to.y - from.y)) / seconds - v1.y,
+    side = (2 * across) / seconds;
+  return {
+    v0: { x: u.x * along - u.z * side, y: up, z: u.z * along + u.x * side },
+    u,
+    k: 0,
+    g: (up - v1.y) / seconds,
+    along,
+    alongAccel: (level - along) / seconds,
+    up,
+    side,
+    sideAccel: -side / seconds,
+  };
 }
 
 // Where a shell is `seconds` after it left the muzzle.
@@ -349,13 +429,29 @@ export class BatteryPlan {
     };
     for (const m of g.artillery.missions)
       for (let i = 0; i < m.impacts.length; i++)
-        want(`m${m.id}.${i}`, m.team, gunFor(m.team, i), m.impacts[i], m.firstImpactAt - drop + m.impactOffsets[i], false, m.calledAt + reaction);
+        want(
+          `m${m.id}.${i}`,
+          m.team,
+          gunFor(m.team, i),
+          m.impacts[i],
+          m.firstImpactAt - drop + m.impactOffsets[i],
+          false,
+          m.calledAt + reaction,
+        );
     for (const cloud of g.gas.clouds) {
       if (cloud.launched === undefined) continue;
-      const offsets = gasShellOffsets(cloud), area = playArea(g.map);
+      const offsets = gasShellOffsets(cloud),
+        area = playArea(g.map);
       for (let i = 0; i < gasStrikeRules.shells; i++)
-        want(`g${cloud.id}.${i}`, cloud.team, gunFor(cloud.team, i + cloud.id), gasShellTarget(cloud, i, area), cloud.landAt - drop + offsets[i], true,
-          cloud.landAt - gasStrikeRules.flightTicks + reaction);
+        want(
+          `g${cloud.id}.${i}`,
+          cloud.team,
+          gunFor(cloud.team, i + cloud.id),
+          gasShellTarget(cloud, i, area),
+          cloud.landAt - drop + offsets[i],
+          true,
+          cloud.landAt - gasStrikeRules.flightTicks + reaction,
+        );
     }
     // Zero hour's bombardment and barrages: every shell due to launch within
     // the longest flight, so each gun fires in time for its hand-off.

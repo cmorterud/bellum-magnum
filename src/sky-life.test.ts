@@ -48,17 +48,22 @@ describe("aircraft", () => {
   });
   test("the engine is louder close by and higher-pitched coming on", () => {
     const plane = { ...sweep("trenches", 0, 600)[0] };
-    const ahead = { x: plane.x + plane.vx * 3, y: 2, z: plane.z + plane.vz * 3 }, behind = { x: plane.x - plane.vx * 3, y: 2, z: plane.z - plane.vz * 3 };
+    const ahead = { x: plane.x + plane.vx * 3, y: 2, z: plane.z + plane.vz * 3 },
+      behind = { x: plane.x - plane.vx * 3, y: 2, z: plane.z - plane.vz * 3 };
     expect(aircraftDrone([plane], ahead).pitch).toBeGreaterThan(1);
     expect(aircraftDrone([plane], behind).pitch).toBeLessThan(1);
-    expect(aircraftDrone([plane], { x: plane.x, y: 0, z: plane.z }).level).toBeGreaterThan(aircraftDrone([plane], { x: plane.x + 600, y: 0, z: plane.z }).level);
+    expect(aircraftDrone([plane], { x: plane.x, y: 0, z: plane.z }).level).toBeGreaterThan(
+      aircraftDrone([plane], { x: plane.x + 600, y: 0, z: plane.z }).level,
+    );
     expect(aircraftDrone([], ahead)).toEqual({ level: 0, pitch: 1 });
   });
 });
 
 describe("rats", () => {
   test("keep to the trench floors near the viewer, within their cap", () => {
-    const m = map("trenches"), pack = new RatPack(m, ratRules.count.high), eye = { x: -28, y: 1.6, z: -60 };
+    const m = map("trenches"),
+      pack = new RatPack(m, ratRules.count.high),
+      eye = { x: -28, y: 1.6, z: -60 };
     for (let i = 0; i < 300; i++) pack.update(1 / 30, i / 30, eye, []);
     expect(pack.rats.length).toBe(ratRules.count.high);
     for (const rat of pack.rats) {
@@ -71,9 +76,12 @@ describe("rats", () => {
     }
   });
   test("bolt away from a man who comes close", () => {
-    const pack = new RatPack(map("trenches"), 1), eye = { x: -28, y: 1.6, z: -60 };
+    const pack = new RatPack(map("trenches"), 1),
+      eye = { x: -28, y: 1.6, z: -60 };
     pack.update(1 / 30, 0, eye, []);
-    const rat = pack.rats[0], z = rat.z, man = { x: rat.x, y: 0, z: rat.z - 1 };
+    const rat = pack.rats[0],
+      z = rat.z,
+      man = { x: rat.x, y: 0, z: rat.z - 1 };
     for (let i = 0; i < 10; i++) pack.update(1 / 30, 1 + i / 30, eye, [man]);
     expect(rat.running).toBe(true);
     expect(rat.z).toBeGreaterThan(z);
@@ -89,8 +97,13 @@ describe("rats", () => {
 
 describe("drawing", () => {
   test("a heading's basis is orthonormal and points the nose along the flight", () => {
-    for (const [yaw, pitch, roll] of [[0, 0, 0], [1.2, 0.1, -0.3], [-2.5, -0.2, 0.4]]) {
-      const b = basisFor(yaw, pitch, roll), col = (i: number) => b.slice(i * 3, i * 3 + 3);
+    for (const [yaw, pitch, roll] of [
+      [0, 0, 0],
+      [1.2, 0.1, -0.3],
+      [-2.5, -0.2, 0.4],
+    ]) {
+      const b = basisFor(yaw, pitch, roll),
+        col = (i: number) => b.slice(i * 3, i * 3 + 3);
       for (let i = 0; i < 3; i++) {
         expect(Math.hypot(...col(i))).toBeCloseTo(1, 6);
         for (let j = i + 1; j < 3; j++) expect(col(i).reduce((s, v, k) => s + v * col(j)[k], 0)).toBeCloseTo(0, 6);
@@ -101,14 +114,17 @@ describe("drawing", () => {
     }
   });
   test("boxes are written whole and the cap holds", () => {
-    const cap = ratParts.length + 10, w = new BoxWriter(cap), parts = airframeParts(mapAircraft.trenches!.types[0]);
+    const cap = ratParts.length + 10,
+      w = new BoxWriter(cap),
+      parts = airframeParts(mapAircraft.trenches!.types[0]);
     w.begin();
     w.model(ratParts, { x: 0, y: 0, z: 0 }, basisFor(0, 0, 0), 1);
     expect(w.count).toBe(ratParts.length);
     w.model(parts, { x: 0, y: 100, z: 0 }, basisFor(0, 0, 0), 1);
     expect(w.count).toBe(cap);
     // A rat's box sits where its part says, in world space.
-    const first = 0, xs = [] as number[];
+    const first = 0,
+      xs = [] as number[];
     for (let v = 0; v < 24; v++) xs.push(w.positions[first + v * 3 + 2]);
     expect(Math.min(...xs)).toBeCloseTo(ratParts[0].c[2] - ratParts[0].s[2] / 2, 5);
     expect(Math.max(...xs)).toBeCloseTo(ratParts[0].c[2] + ratParts[0].s[2] / 2, 5);

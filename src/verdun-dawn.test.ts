@@ -1,7 +1,8 @@
 import { test, expect } from "vitest";
 import { verdunMap } from "./verdun-map";
 import { mapLooks, sunDirection } from "./map-look";
-import { lightShaftsByDefault, lightShaftsFor } from "./light-shafts";
+import { lightShaftsFor } from "./light-shafts";
+import { mapsWith } from "./map-traits";
 
 test("opens Verdun at dawn: a low sun over the German side that climbs as the mist lifts", () => {
   const look = mapLooks.verdun;
@@ -12,6 +13,6 @@ test("opens Verdun at dawn: a low sun over the German side that climbs as the mi
   expect(look.fogLift!.start).toBeLessThan(look.fog.start);
   expect(look.fogLift!.seconds).toBeGreaterThanOrEqual(180);
   // Light shafts through the mist are on by default at Verdun only.
-  expect([...lightShaftsByDefault]).toEqual(["verdun"]);
+  expect(mapsWith((t) => t.lightShafts)).toEqual(["verdun"]);
   expect(lightShaftsFor(verdunMap, true)).toBeDefined();
 });

@@ -3,9 +3,33 @@ import { equipLoadout, kitFor, type Loadout } from "../loadouts";
 import { fortVauxMap } from "../fort-vaux-map";
 import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
-import { Game, TestCollision, idle, type Command, type Event, type Soldier } from "../simulation";
-import { coopSeats, coopTeamSize, roomSeats, coopTickRate, rallyCooldownTicks, rallyVisibleTicks,
-  saluteCooldownTicks, seatSides, snapshotTicks, SentCopies, SentFields, SentTree, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
+import { Game } from "../simulation";
+import { WorldCollision } from "../collision-world";
+import type { Event, Soldier } from "../sim-types";
+import { idle, type Command } from "../command";
+import {
+  coopSeats,
+  coopTeamSize,
+  roomSeats,
+  coopTickRate,
+  rallyCooldownTicks,
+  rallyVisibleTicks,
+  saluteCooldownTicks,
+  seatSides,
+  snapshotTicks,
+  SentCopies,
+  SentFields,
+  SentTree,
+  wireChange,
+  wireDrop,
+  wireSnapshot,
+  type CoopSetup,
+  type Input,
+  type RallyPoint,
+  type Seat,
+  type Snapshot,
+  type WireSnapshot,
+} from "./protocol";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
@@ -37,8 +61,19 @@ const standingTicks = 15;
 // predicted.
 const owedTicks = 8;
 // One-shot presses survive a fold; held state comes from the newer input.
-const pressKeys = ["fire", "reload", "mantle", "grenade", "smoke", "melee", "interact",
-  "deployGun", "packGun", "redeploy", "whistle"] as const;
+const pressKeys = [
+  "fire",
+  "reload",
+  "mantle",
+  "grenade",
+  "smoke",
+  "melee",
+  "interact",
+  "deployGun",
+  "packGun",
+  "redeploy",
+  "whistle",
+] as const;
 export function foldInputs(older: Input, newer: Input): Input {
   const command: Command = { ...newer.command };
   for (const key of pressKeys) if (older.command[key]) command[key] = true;
@@ -56,25 +91,53 @@ export function foldInputs(older: Input, newer: Input): Input {
 // Held stances and views (crouch, prone, first person, aim) don't count: a
 // player can hold those and walk away. Movement, looking round, any press,
 // a call or a kit change does.
-const activePresses = ["sprint", "fire", "reload", "mantle", "grenade", "smoke", "melee", "interact",
-  "deployGun", "packGun", "redeploy", "whistle"] as const;
+const activePresses = [
+  "sprint",
+  "fire",
+  "reload",
+  "mantle",
+  "grenade",
+  "smoke",
+  "melee",
+  "interact",
+  "deployGun",
+  "packGun",
+  "redeploy",
+  "whistle",
+] as const;
 export function activeInput({ command: c, salute, rally, spot }: Input, view: { yaw: number; pitch: number }) {
-  return c.x !== 0 || c.z !== 0 || salute || rally || spot || activePresses.some(key => c[key]) ||
+  return (
+    c.x !== 0 ||
+    c.z !== 0 ||
+    salute ||
+    rally ||
+    spot ||
+    activePresses.some((key) => c[key]) ||
     !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.drive?.throttle || c.drive?.turn) ||
-    Math.abs(c.yaw - view.yaw) > 0.002 || Math.abs(c.pitch - view.pitch) > 0.002;
+    Math.abs(c.yaw - view.yaw) > 0.002 ||
+    Math.abs(c.pitch - view.pitch) > 0.002
+  );
 }
 const inputState = () => ({
-  pending: [] as Input[], received: 0, applied: 0, lastReceivedAt: -Infinity, last: idle(),
+  pending: [] as Input[],
+  received: 0,
+  applied: 0,
+  lastReceivedAt: -Infinity,
+  last: idle(),
   // Ticks that took no step, waiting for the inputs that should have walked them.
   owed: [] as number[],
   // Ticks the player's screen trails the server, from their latest input.
   lag: 0,
   // When the player last did anything (src/coop/protocol.ts coopIdleWarnMs).
-  activeAt: -Infinity, view: { yaw: 0, pitch: 0 },
+  activeAt: -Infinity,
+  view: { yaw: 0, pitch: 0 },
   // Since the room opened, for src/coop/room-stats.ts.
-  arrived: 0, folded: 0, backlogMax: 0,
+  arrived: 0,
+  folded: 0,
+  backlogMax: 0,
   // The fewest inputs waiting at any tick since standingSince.
-  standingMin: Infinity, standingSince: 0,
+  standingMin: Infinity,
+  standingSince: 0,
 });
 
 export class CoopRoom {
@@ -99,8 +162,13 @@ export class CoopRoom {
   // (missing or null) is a bot until someone joins it.
   // standTo: ticks the round holds at the start for the match intro (src/match-intro.ts).
   // seconds: a short test round's length; it also cuts attack and defend short.
-  constructor(kits: readonly (Loadout | null | undefined)[], seconds?: number,
-    setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular", mode: "map" }, map: MapDefinition = fortVauxMap, standTo = 0) {
+  constructor(
+    kits: readonly (Loadout | null | undefined)[],
+    seconds?: number,
+    setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular", mode: "map" },
+    map: MapDefinition = fortVauxMap,
+    standTo = 0,
+  ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
     this.seats = coopSeats.slice(0, roomSeats(setup, coopTeamSize(map)));
@@ -108,9 +176,24 @@ export class CoopRoom {
     this.salutes = this.seats.map(() => -saluteCooldownTicks);
     this.rallies = this.seats.map(() => null);
     this.spots = this.seats.map(() => null);
-    this.game = new Game(new TestCollision(map), true, (seconds ?? 480) * coopTickRate, 12345,
-      { difficulty: setup.difficulty ?? "regular" }, { map, humanPlayerIds: this.seats.filter(seat => kits[seat]), teamSize: coopTeamSize(map),
-        tanks: setup.tanks, rain: setup.rain, humanTeam: setup.side, humanSides: seatSides(setup), standTo, capDuration: seconds !== undefined });
+    this.game = new Game(
+      new WorldCollision(map),
+      true,
+      (seconds ?? 480) * coopTickRate,
+      12345,
+      { difficulty: setup.difficulty ?? "regular" },
+      {
+        map,
+        humanPlayerIds: this.seats.filter((seat) => kits[seat]),
+        teamSize: coopTeamSize(map),
+        tanks: setup.tanks,
+        rain: setup.rain,
+        humanTeam: setup.side,
+        humanSides: seatSides(setup),
+        standTo,
+        capDuration: seconds !== undefined,
+      },
+    );
     for (const seat of this.seats) {
       const kit = kits[seat];
       if (kit) this.game.selectLoadout(this.game.players[seat], kit);
@@ -136,7 +219,8 @@ export class CoopRoom {
 
   /** Seats a player in their soldier's place: a bot until now, wherever it stands. */
   join(seat: Seat, kit: Loadout) {
-    const ids = this.game.humanPlayerIds, p = this.game.players[seat];
+    const ids = this.game.humanPlayerIds,
+      p = this.game.players[seat];
     if (!ids.includes(seat)) ids.push(seat);
     // A newcomer's inputs count from one again.
     this.inputs[seat] = inputState();
@@ -151,19 +235,26 @@ export class CoopRoom {
 
   /** Hands an empty seat's soldier back to its bot. */
   leave(seat: Seat) {
-    const ids = this.game.humanPlayerIds, at = ids.indexOf(seat);
+    const ids = this.game.humanPlayerIds,
+      at = ids.indexOf(seat);
     if (at >= 0) ids.splice(at, 1);
     this.clearInput(seat);
     this.rallies[seat] = null;
   }
 
-  seated(seat: Seat) { return this.game.humanPlayerIds.includes(seat); }
+  seated(seat: Seat) {
+    return this.game.humanPlayerIds.includes(seat);
+  }
 
   /** Starts a seat's idle clock afresh: a round, a join or a return. */
-  markActive(seat: Seat, now: number) { this.inputs[seat].activeAt = now; }
+  markActive(seat: Seat, now: number) {
+    this.inputs[seat].activeAt = now;
+  }
 
   /** How long the player in a seat has done nothing, in ms. */
-  idleMs(seat: Seat, now: number) { return Math.max(0, now - this.inputs[seat].activeAt); }
+  idleMs(seat: Seat, now: number) {
+    return Math.max(0, now - this.inputs[seat].activeAt);
+  }
 
   input(seat: Seat, input: Input, now: number) {
     const state = this.inputs[seat];
@@ -179,7 +270,8 @@ export class CoopRoom {
   }
 
   private fold(state: ReturnType<typeof inputState>) {
-    const pending = state.pending, older = pending.shift()!;
+    const pending = state.pending,
+      older = pending.shift()!;
     pending[0] = foldInputs(older, pending[0]);
     state.folded++;
     return older;
@@ -193,7 +285,14 @@ export class CoopRoom {
   private walkFolded(player: Soldier, command: Command) {
     // A climb keeps the clock, not the inputs: a folded tick doesn't hurry
     // it, and a jump press carries into the newer input for the tick to start.
-    if (!walkingFreely(player) || player.mantle || command.mantle || !!command.crouch !== player.crouched || !!command.prone !== player.prone) return;
+    if (
+      !walkingFreely(player) ||
+      player.mantle ||
+      command.mantle ||
+      !!command.crouch !== player.crouched ||
+      !!command.prone !== player.prone
+    )
+      return;
     const g = this.game;
     walkStep({ tick: g.tick, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince, tanks: g.tanks }, player, command);
   }
@@ -210,13 +309,16 @@ export class CoopRoom {
 
   /** Running input counts for a seat; backlogMax restarts at each call. */
   inputCounts(seat: Seat) {
-    const state = this.inputs[seat], counts = { arrived: state.arrived, folded: state.folded, backlogMax: state.backlogMax };
+    const state = this.inputs[seat],
+      counts = { arrived: state.arrived, folded: state.folded, backlogMax: state.backlogMax };
     state.backlogMax = state.pending.length;
     return counts;
   }
 
   /** Inputs waiting for a tick; more than a couple means added delay. */
-  backlog(seat: Seat) { return this.inputs[seat].pending.length; }
+  backlog(seat: Seat) {
+    return this.inputs[seat].pending.length;
+  }
 
   clearInput(seat: Seat) {
     const state = this.inputs[seat];
@@ -239,11 +341,14 @@ export class CoopRoom {
         this.clearInput(seat);
         continue;
       }
-      const tick = this.game.tick, player = this.game.players[seat];
+      const tick = this.game.tick,
+        player = this.game.players[seat];
       while (state.owed.length && tick - state.owed[0] > owedTicks) state.owed.shift();
       // A late input catches up the step its tick didn't take.
-      if (state.owed.length && state.pending.length > 1) { this.walkFolded(player, this.fold(state).command); state.owed.shift(); }
-      else if (state.pending.length > steadyPendingInputs) this.walkFolded(player, this.fold(state).command);
+      if (state.owed.length && state.pending.length > 1) {
+        this.walkFolded(player, this.fold(state).command);
+        state.owed.shift();
+      } else if (state.pending.length > steadyPendingInputs) this.walkFolded(player, this.fold(state).command);
       else if (this.standing(state, tick)) this.walkFolded(player, this.fold(state).command);
       const entry = state.pending.shift();
       let command: Command;
@@ -253,8 +358,7 @@ export class CoopRoom {
         // Shots this tick are fired at tick + 1.
         state.lag = rewindTicks(tick + 1, entry.view);
         const lastRally = this.rallies[seat];
-        if (entry.rally && player.hp > 0 && !command.redeploy &&
-            (!lastRally || tick - lastRally.tick >= rallyCooldownTicks)) {
+        if (entry.rally && player.hp > 0 && !command.redeploy && (!lastRally || tick - lastRally.tick >= rallyCooldownTicks)) {
           const { x, y, z } = player;
           const point: RallyPoint = { tick, at: { x, y, z } };
           if (beckonHandsFree(player, tick, command)) point.beckon = true;
@@ -263,10 +367,22 @@ export class CoopRoom {
         const lastSpot = this.spots[seat];
         if (entry.spot && player.hp > 0 && (!lastSpot || tick - lastSpot.tick >= spotRules.cooldownTicks))
           this.spots[seat] = spotFrom(this.game, player, command.yaw, command.pitch) ?? lastSpot;
-        if (entry.salute && tick - this.salutes[seat] >= saluteCooldownTicks &&
-            saluteHandsFree(player, tick) &&
-            !(command.reload || command.melee || command.mantle || command.grenade || command.smoke ||
-              command.equip || command.interact || command.redeploy)) this.salutes[seat] = tick;
+        if (
+          entry.salute &&
+          tick - this.salutes[seat] >= saluteCooldownTicks &&
+          saluteHandsFree(player, tick) &&
+          !(
+            command.reload ||
+            command.melee ||
+            command.mantle ||
+            command.grenade ||
+            command.smoke ||
+            command.equip ||
+            command.interact ||
+            command.redeploy
+          )
+        )
+          this.salutes[seat] = tick;
       } else {
         state.owed.push(tick);
         this.game.walkHeld.add(seat);
@@ -284,20 +400,31 @@ export class CoopRoom {
     }
     this.game.stepPlayers(commands);
     this.events.push(...this.game.events);
-    for (const e of this.game.events) if (e.type === "destruction") {
-      recordShapes(this.game.map, e.change);
-      this.history.push(e.change);
-      this.historyWire.push(JSON.stringify(wireChange(e.change)));
-    }
+    for (const e of this.game.events)
+      if (e.type === "destruction") {
+        recordShapes(this.game.map, e.change);
+        this.history.push(e.change);
+        this.historyWire.push(JSON.stringify(wireChange(e.change)));
+      }
   }
 
   /** The whole history in its wire form, for a player who joins again. */
-  historyJson() { return "[" + this.historyWire.join(",") + "]"; }
+  historyJson() {
+    return "[" + this.historyWire.join(",") + "]";
+  }
   /** every: ticks between snapshots (the Worker doubles it while a player's link backs up). */
-  updateDue(every = snapshotTicks) { return this.game.tick % every === 0 || this.game.phase === "ended"; }
-  ack(seat: Seat) { return this.inputs[seat].applied; }
-  takeEvents() { return this.events.splice(0); }
-  localSnapshot(seat: Seat) { return localSoldierSnapshot(this.game.players[seat]); }
+  updateDue(every = snapshotTicks) {
+    return this.game.tick % every === 0 || this.game.phase === "ended";
+  }
+  ack(seat: Seat) {
+    return this.inputs[seat].applied;
+  }
+  takeEvents() {
+    return this.events.splice(0);
+  }
+  localSnapshot(seat: Seat) {
+    return localSoldierSnapshot(this.game.players[seat]);
+  }
 
   /** The next snapshot as sent: cards and still weapons only where they changed since the last. */
   publishSnapshot(): { snapshot: Snapshot; wire: WireSnapshot } {
@@ -308,16 +435,33 @@ export class CoopRoom {
   snapshot(): Snapshot {
     const g = this.game;
     const { readyAt, missions, shells, reports, boundary } = g.artillery;
-    const visible = (point: RallyPoint | null) => point && g.tick - point.tick < rallyVisibleTicks ? point : null;
+    const visible = (point: RallyPoint | null) => (point && g.tick - point.tick < rallyVisibleTicks ? point : null);
     return {
-      setup: this.setup, teamSize: g.teamSize,
-      tick: g.tick, duration: g.duration, phase: g.phase, winner: g.winner, scores: g.scores,
-      players: g.players.map(p => soldierSnapshot(p, g.tick)),
-      sectors: g.sectors, projectiles: g.projectiles, grenades: g.grenades,
-      smokeClouds: g.smokeClouds, charges: g.charges, flames: g.flames, gas: g.gas,
+      setup: this.setup,
+      teamSize: g.teamSize,
+      tick: g.tick,
+      duration: g.duration,
+      phase: g.phase,
+      winner: g.winner,
+      scores: g.scores,
+      players: g.players.map((p) => soldierSnapshot(p, g.tick)),
+      sectors: g.sectors,
+      projectiles: g.projectiles,
+      grenades: g.grenades,
+      smokeClouds: g.smokeClouds,
+      charges: g.charges,
+      flames: g.flames,
+      gas: g.gas,
       weaponDrops: { list: g.weaponDrops.list.map(wireDrop), sequence: g.weaponDrops.sequence },
-      mortars: g.mortars, reinforcements: g.reinforcements, stretchers: g.stretchers, emplacements: [...g.emplacements],
-      flares: g.flares, fires: g.fires, offensive: g.offensive, rainSince: g.rainSince, standTo: g.standTo,
+      mortars: g.mortars,
+      reinforcements: g.reinforcements,
+      stretchers: g.stretchers,
+      emplacements: [...g.emplacements],
+      flares: g.flares,
+      fires: g.fires,
+      offensive: g.offensive,
+      rainSince: g.rainSince,
+      standTo: g.standTo,
       // Capture the flag's flags; the bots' orders stay on the server.
       ctf: g.ctf && { ...g.ctf, roles: {} },
       // A tank's bot plans stay on the server, like a soldier's.
@@ -328,7 +472,7 @@ export class CoopRoom {
       humans: [...g.humanPlayerIds].sort((a, b) => a - b),
       salutes: [...this.salutes],
       rallies: this.rallies.map(visible),
-      spots: this.spots.map(mark => spotShowing(mark, g.tick) ? mark : null),
+      spots: this.spots.map((mark) => (spotShowing(mark, g.tick) ? mark : null)),
     };
   }
 }

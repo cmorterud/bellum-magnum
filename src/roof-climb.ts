@@ -11,7 +11,8 @@
 // of each edge it crosses (so it goes through a parapet's gap, not over it),
 // and the spot. No climb (a sheer wall, a roof with no stairs) gives null:
 // bots leave that spot to players.
-import { groundHeight, standable, type Box, type MapDefinition, type Vec } from "./map";
+import { groundHeight, standable, type Box, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 export const roofClimbRules = {
   // The most one step may rise or drop (Sawmill's risers are 0.22 m or less).
@@ -34,8 +35,10 @@ const inside = (b: Box, x: number, z: number) => Math.abs(x - b.x) <= b.w / 2 + 
 // Where two touching boxes meet: the middle of their shared edge, or undefined when they don't touch.
 function meeting(a: Box, b: Box): Vec | undefined {
   const t = roofClimbRules.touch;
-  const x0 = Math.max(a.x - a.w / 2, b.x - b.w / 2), x1 = Math.min(a.x + a.w / 2, b.x + b.w / 2);
-  const z0 = Math.max(a.z - a.d / 2, b.z - b.d / 2), z1 = Math.min(a.z + a.d / 2, b.z + b.d / 2);
+  const x0 = Math.max(a.x - a.w / 2, b.x - b.w / 2),
+    x1 = Math.min(a.x + a.w / 2, b.x + b.w / 2);
+  const z0 = Math.max(a.z - a.d / 2, b.z - b.d / 2),
+    z1 = Math.min(a.z + a.d / 2, b.z + b.d / 2);
   if (x1 < x0 - t || z1 < z0 - t) return undefined;
   // A corner touch is too narrow to walk through.
   if (x1 - x0 < 0.5 && z1 - z0 < 0.5) return undefined;
@@ -93,10 +96,16 @@ function search(map: MapDefinition, spot: Vec & { y: number }): RoofClimb | null
 // A point on the turf just outside b, a step below its top, on the side away
 // from the box it leads to (or any side), with nothing standing taller there.
 function startFrom(map: MapDefinition, b: Box, toward: Box | null, step: number, foot: number): (Vec & { y: number }) | null {
-  const sides: Vec[] = [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }];
-  if (toward) sides.sort((a, c) => (a.x * (toward.x - b.x) + a.z * (toward.z - b.z)) - (c.x * (toward.x - b.x) + c.z * (toward.z - b.z)));
+  const sides: Vec[] = [
+    { x: 1, z: 0 },
+    { x: -1, z: 0 },
+    { x: 0, z: 1 },
+    { x: 0, z: -1 },
+  ];
+  if (toward) sides.sort((a, c) => a.x * (toward.x - b.x) + a.z * (toward.z - b.z) - (c.x * (toward.x - b.x) + c.z * (toward.z - b.z)));
   for (const s of sides) {
-    const x = b.x + s.x * (b.w / 2 + foot), z = b.z + s.z * (b.d / 2 + foot);
+    const x = b.x + s.x * (b.w / 2 + foot),
+      z = b.z + s.z * (b.d / 2 + foot);
     const ground = groundHeight(x, z, map);
     if (top(b) - ground > step || top(b) - ground < -step) continue;
     // Something taller than a step stands on that turf: not a way on.

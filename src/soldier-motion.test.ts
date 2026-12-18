@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
 import { deathFall, deathFallRules, throwBody } from "./soldier-presentation";
-import { idle } from "./simulation";
+import { idle } from "./command";
 
 test("a human throw winds the body up with the grenade in hand, then comes through; bots start cocked", () => {
   const { p, destroy } = modelScene("german");
@@ -21,8 +21,10 @@ test("a human throw winds the body up with the grenade in hand, then comes throu
     // A bot's grenade leaves at once: the first frame is the cocked pose.
     Object.assign(p, { throwAction: null, throwUntil: 215 });
     expect(throwBody(p, 200)!.shoulder).toBeGreaterThan(200);
-    expect(throwBody(p, 214)!.weight).toBeLessThan(.1);
-  } finally { destroy(); }
+    expect(throwBody(p, 214)!.weight).toBeLessThan(0.1);
+  } finally {
+    destroy();
+  }
 });
 
 test("a death fall buckles away from the hit, and a distant body goes on to lie flat", () => {
@@ -45,17 +47,20 @@ test("the torso leans with the aim while the rifle keeps the exact aim pitch", (
   const { r, p, destroy } = modelScene("french");
   try {
     const rig = r.soldiers[0];
-    for (const pitch of [.6, -.5]) {
+    for (const pitch of [0.6, -0.5]) {
       Object.assign(p, { pitch, landedAt: -1000 });
       p.command = { ...idle(), aim: true, pitch };
       for (let tick = 100; tick < 160; tick++) r.animateSoldier(p, 0, 0, 1 / 60, tick);
-      const torso = rig.upper.forward, barrel = rig.rifle.forward;
+      const torso = rig.upper.forward,
+        barrel = rig.rifle.forward;
       const elevation = (v: pc.Vec3) => Math.asin(v.y / v.length());
       expect(Math.sign(elevation(torso))).toBe(Math.sign(pitch));
-      expect(Math.abs(elevation(torso))).toBeGreaterThan(.1);
-      expect(Math.abs(elevation(barrel) - pitch)).toBeLessThan(.1);
+      expect(Math.abs(elevation(torso))).toBeGreaterThan(0.1);
+      expect(Math.abs(elevation(barrel) - pitch)).toBeLessThan(0.1);
     }
-  } finally { destroy(); }
+  } finally {
+    destroy();
+  }
 });
 
 test("a dying soldier holds its ragdoll back until the fall has played", () => {
@@ -66,11 +71,13 @@ test("a dying soldier holds its ragdoll back until the fall has played", () => {
     rig.fallReady = false;
     r.poseDeathFall(p, rig, 6, false);
     expect(rig.fallReady).toBe(false);
-    expect(rig.body.getLocalPosition().y).toBeLessThan(.94);
+    expect(rig.body.getLocalPosition().y).toBeLessThan(0.94);
     r.poseDeathFall(p, rig, deathFallRules.fallTicks, false);
     expect(rig.fallReady).toBe(true);
     const settled = rig.body.getLocalPosition().clone();
     r.poseDeathFall(p, rig, deathFallRules.fallTicks + 30, false);
     expect(rig.body.getLocalPosition().equals(settled)).toBe(true);
-  } finally { destroy(); }
+  } finally {
+    destroy();
+  }
 });

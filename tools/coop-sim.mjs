@@ -17,22 +17,60 @@ const flag = (name, fallback) => {
 const out = resolve(flag("out", "playtest-artifacts/coop-sim"));
 const build = join(out, ".build");
 mkdirSync(build, { recursive: true });
-const bundle = (entry, file) => execFileSync("npx", ["esbuild", entry, "--bundle", "--platform=node", "--format=esm",
-  "--target=node22", `--outfile=${join(build, file)}`, "--log-level=warning"], { stdio: "inherit" });
+const bundle = (entry, file) =>
+  execFileSync(
+    "npx",
+    [
+      "esbuild",
+      entry,
+      "--bundle",
+      "--platform=node",
+      "--format=esm",
+      "--target=node22",
+      `--outfile=${join(build, file)}`,
+      "--log-level=warning",
+    ],
+    { stdio: "inherit" },
+  );
 bundle("tools/coop-sim-side.ts", "side.mjs");
 bundle("tools/coop-sim.ts", "driver.mjs");
 
-const every = ["fort-vaux", "zeppelin", "trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland", "railhead"];
+const every = [
+  "fort-vaux",
+  "zeppelin",
+  "trenches",
+  "night-raid",
+  "village",
+  "verdun",
+  "spring-offensive",
+  "gallipoli",
+  "headland",
+  "railhead",
+];
 const wanted = flag("maps", "all");
 const maps = wanted === "all" ? every : wanted.split(",");
-const pass = ["seconds", "rtt", "players", "fps", "seed", "tanks", "lead"].flatMap(name => flag(name) ? [`--${name}`, flag(name)] : []);
+const pass = ["seconds", "rtt", "players", "fps", "seed", "tanks", "lead"].flatMap((name) => (flag(name) ? [`--${name}`, flag(name)] : []));
 const results = [];
 let failed = 0;
 for (const map of maps) {
   const node = argv.includes("--cpu-prof") ? ["--cpu-prof", `--cpu-prof-dir=${out}`, `--cpu-prof-name=${map}.cpuprofile`] : [];
   try {
-    execFileSync("node", [...node, "--max-old-space-size=6144", join(build, "driver.mjs"),
-      "--side", pathToFileURL(join(build, "side.mjs")).href, "--map", map, "--out", out, ...pass], { stdio: "inherit" });
+    execFileSync(
+      "node",
+      [
+        ...node,
+        "--max-old-space-size=6144",
+        join(build, "driver.mjs"),
+        "--side",
+        pathToFileURL(join(build, "side.mjs")).href,
+        "--map",
+        map,
+        "--out",
+        out,
+        ...pass,
+      ],
+      { stdio: "inherit" },
+    );
     results.push(JSON.parse(readFileSync(join(out, `${map}.json`), "utf8")));
   } catch (error) {
     failed++;

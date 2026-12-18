@@ -45,28 +45,43 @@ export interface MaskStyle {
 
 export const maskStyles: Record<MaskKind, MaskStyle> = {
   sbr: {
-    kind: "sbr", name: "small box respirator",
+    kind: "sbr",
+    name: "small box respirator",
     lens: { rx: 31, ry: 31, cy: 44, left: 45, right: 115 },
     face: ["#3c3826", "#1c1a10", "#070604"],
-    glass: "#b9c4a0", glassTint: 0.09,
-    breathFog: 0.5, droplets: 1,
-    inhale: [560, 1.3, 0.03], exhale: [300, 0.8, 0.036], flutter: 34,
+    glass: "#b9c4a0",
+    glassTint: 0.09,
+    breathFog: 0.5,
+    droplets: 1,
+    inhale: [560, 1.3, 0.03],
+    exhale: [300, 0.8, 0.036],
+    flutter: 34,
   },
   gummimaske: {
-    kind: "gummimaske", name: "Gummimaske",
+    kind: "gummimaske",
+    name: "Gummimaske",
     lens: { rx: 27, ry: 27, cy: 43, left: 49, right: 111 },
     face: ["#33271a", "#18110a", "#050302"],
-    glass: "#d2c48e", glassTint: 0.12,
-    breathFog: 0.24, droplets: 0.7,
-    inhale: [920, 1.1, 0.03], exhale: [430, 0.9, 0.032], flutter: 0,
+    glass: "#d2c48e",
+    glassTint: 0.12,
+    breathFog: 0.24,
+    droplets: 0.7,
+    inhale: [920, 1.1, 0.03],
+    exhale: [430, 0.9, 0.032],
+    flutter: 0,
   },
   m2: {
-    kind: "m2", name: "M2",
+    kind: "m2",
+    name: "M2",
     lens: { rx: 32, ry: 29.5, cy: 45, left: 44, right: 116 },
     face: ["#3e4234", "#1d1f16", "#070806"],
-    glass: "#d9c06a", glassTint: 0.17,
-    breathFog: 0.32, droplets: 0.85,
-    inhale: [460, 0.55, 0.021], exhale: [300, 0.5, 0.025], flutter: 0,
+    glass: "#d9c06a",
+    glassTint: 0.17,
+    breathFog: 0.32,
+    droplets: 0.85,
+    inhale: [460, 0.55, 0.021],
+    exhale: [300, 0.5, 0.025],
+    flutter: 0,
   },
 };
 
@@ -95,9 +110,12 @@ const ellipse = (s: MaskStyle, cx: number, grow = 0, extra = "") =>
 function scratches(s: MaskStyle, cx: number, seed: number) {
   let out = "";
   for (let i = 0; i < 6; i++) {
-    const a = hash(seed * 31 + i) * Math.PI * 2, d = Math.sqrt(hash(seed * 17 + i * 7)) * s.lens.rx * 0.8;
-    const x = cx + Math.cos(a) * d, y = s.lens.cy + Math.sin(a) * d * (s.lens.ry / s.lens.rx);
-    const len = 2 + hash(seed + i * 13) * 6, turn = hash(seed * 3 + i) * Math.PI;
+    const a = hash(seed * 31 + i) * Math.PI * 2,
+      d = Math.sqrt(hash(seed * 17 + i * 7)) * s.lens.rx * 0.8;
+    const x = cx + Math.cos(a) * d,
+      y = s.lens.cy + Math.sin(a) * d * (s.lens.ry / s.lens.rx);
+    const len = 2 + hash(seed + i * 13) * 6,
+      turn = hash(seed * 3 + i) * Math.PI;
     out += `<path d="M${f(x)} ${f(y)} q${f(Math.cos(turn) * len * 0.5)} ${f(Math.sin(turn) * len * 0.5 + 0.6)} ${f(Math.cos(turn) * len)} ${f(Math.sin(turn) * len)}"/>`;
   }
   return `<g fill="none" stroke="#eef0de" stroke-opacity=".11" stroke-width=".22" stroke-linecap="round">${out}</g>`;
@@ -105,10 +123,12 @@ function scratches(s: MaskStyle, cx: number, seed: number) {
 
 // The facepiece, rims and glass: drawn once per army and only moved after.
 export function faceLayer(s: MaskStyle) {
-  const id = (name: string) => `gm-${s.kind}-${name}`, url = (name: string) => `url(#${id(name)})`;
+  const id = (name: string) => `gm-${s.kind}-${name}`,
+    url = (name: string) => `url(#${id(name)})`;
   const { lens } = s;
   const rim = (cx: number) => {
-    if (s.kind === "m2") return `
+    if (s.kind === "m2")
+      return `
   <g filter="${url("soft")}">
     ${ellipse(s, cx, 0.6, `fill="none" stroke="#1c1d15" stroke-width="2.4"`)}
     ${ellipse(s, cx, 1.8, `fill="none" stroke="#4a4c3c" stroke-opacity=".7" stroke-width="1.3"`)}
@@ -117,14 +137,16 @@ export function faceLayer(s: MaskStyle) {
     // Pressed metal rims: a bright upper-left edge, a dark lower-right one,
     // and the crimp that held glass and fabric together.
     const crimp = Array.from({ length: 18 }, (_, i) => {
-      const a = (i / 18) * Math.PI * 2, r = lens.rx + 2.6;
+      const a = (i / 18) * Math.PI * 2,
+        r = lens.rx + 2.6;
       return `M${f(cx + Math.cos(a) * r)} ${f(lens.cy + Math.sin(a) * r)} l${f(Math.cos(a) * 0.9)} ${f(Math.sin(a) * 0.9)}`;
     }).join("");
-    const inner = s.kind === "gummimaske"
-      // The Klarscheibe's celluloid edge and its spring ring's two ends.
-      ? `${ellipse(s, cx, -2.6, `fill="none" stroke="#d8d2a8" stroke-opacity=".22" stroke-width=".55"`)}
+    const inner =
+      s.kind === "gummimaske"
+        ? // The Klarscheibe's celluloid edge and its spring ring's two ends.
+          `${ellipse(s, cx, -2.6, `fill="none" stroke="#d8d2a8" stroke-opacity=".22" stroke-width=".55"`)}
     <circle cx="${f(cx - 4)}" cy="${f(lens.cy + lens.ry - 2.4)}" r=".7" fill="#5a5444"/><circle cx="${f(cx + 4)}" cy="${f(lens.cy + lens.ry - 2.4)}" r=".7" fill="#5a5444"/>`
-      : "";
+        : "";
     return `
   <g filter="${url("soft")}">
     ${ellipse(s, cx, -1.3, `fill="none" stroke="#080705" stroke-width="1.6"`)}
@@ -135,7 +157,8 @@ export function faceLayer(s: MaskStyle) {
   </g>`;
   };
   const glass = (cx: number, seed: number) => {
-    const k = lens.rx / 25, at = (dx: number, dy: number) => `${f(cx + dx * k)} ${f(lens.cy + dy * k)}`;
+    const k = lens.rx / 25,
+      at = (dx: number, dy: number) => `${f(cx + dx * k)} ${f(lens.cy + dy * k)}`;
     return `
   ${ellipse(s, cx, 0, `fill="${url("glass")}"`)}
   ${ellipse(s, cx, 0, `fill="${url("glass-edge")}"`)}
@@ -155,7 +178,9 @@ export function faceLayer(s: MaskStyle) {
     <ellipse cx="73.5" cy="83" rx="4.2" ry="6.5" fill="#1e1c15"/><ellipse cx="86.5" cy="83" rx="4.2" ry="6.5" fill="#1e1c15"/>
     <ellipse cx="73" cy="80.5" rx="1.6" ry="3" fill="#57523f" opacity=".5"/><ellipse cx="86" cy="80.5" rx="1.6" ry="3" fill="#57523f" opacity=".5"/>
   </g>
-  ${lenses(s).map((cx) => ellipse(s, cx, 4.6, `fill="none" stroke="#a49d78" stroke-opacity=".06" stroke-width=".35" stroke-dasharray="1.4 1"`)).join("")}
+  ${lenses(s)
+    .map((cx) => ellipse(s, cx, 4.6, `fill="none" stroke="#a49d78" stroke-opacity=".06" stroke-width=".35" stroke-dasharray="1.4 1"`))
+    .join("")}
   <path d="M80 4 Q78 22 80 34" fill="none" stroke="#5e5840" stroke-opacity=".35" stroke-width="1.6" filter="${url("blur")}"/>`;
   } else if (s.kind === "gummimaske") {
     // Leather panels sewn down the middle, and the dark mouth of the filter
@@ -180,7 +205,9 @@ export function faceLayer(s: MaskStyle) {
   </g>`;
   }
   return svg(`<defs>
-  <mask id="${id("eyes")}"><rect x="-80" y="-1" width="320" height="131" fill="#fff"/>${lenses(s).map((cx) => ellipse(s, cx, 0, `fill="#000"`)).join("")}</mask>
+  <mask id="${id("eyes")}"><rect x="-80" y="-1" width="320" height="131" fill="#fff"/>${lenses(s)
+    .map((cx) => ellipse(s, cx, 0, `fill="#000"`))
+    .join("")}</mask>
   <filter id="${id("soft")}" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".45"/></filter>
   <filter id="${id("blur")}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>
   <filter id="${id("weave")}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${s.kind === "m2" ? 1.4 : s.kind === "gummimaske" ? 0.5 : 0.9}" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 .16  0 0 0 0 .15  0 0 0 0 .1  0 0 0 ${s.kind === "gummimaske" ? 0.16 : 0.24} 0"/><feGaussianBlur stdDeviation=".25"/><feComposite in2="SourceGraphic" operator="in"/></filter>
@@ -200,7 +227,9 @@ export function faceLayer(s: MaskStyle) {
   ${detail}
   <rect x="-80" y="-1" width="320" height="131" fill="${url("vignette")}"/>
 </g>
-${lenses(s).map((cx, i) => glass(cx, i + 1) + rim(cx)).join("")}`);
+${lenses(s)
+  .map((cx, i) => glass(cx, i + 1) + rim(cx))
+  .join("")}`);
 }
 
 // Mist on the inside of the glass, thickest from the bottom where the breath
@@ -208,7 +237,9 @@ ${lenses(s).map((cx, i) => glass(cx, i + 1) + rim(cx)).join("")}`);
 export function fogLayer(s: MaskStyle) {
   const id = `gm-${s.kind}-fog`;
   return svg(`<defs><radialGradient id="${id}" cx="50%" cy="96%" r="88%"><stop offset="0" stop-color="#e9ecdf" stop-opacity=".8"/><stop offset=".55" stop-color="#e2e6d6" stop-opacity=".42"/><stop offset="1" stop-color="#dde2d0" stop-opacity="0"/></radialGradient></defs>
-${lenses(s).map((cx) => ellipse(s, cx, 0, `fill="url(#${id})"`)).join("")}`);
+${lenses(s)
+  .map((cx) => ellipse(s, cx, 0, `fill="url(#${id})"`))
+  .join("")}`);
 }
 
 // Beads of condensation round the lower rim, and one or two that have run.
@@ -218,8 +249,10 @@ export function dropletLayer(s: MaskStyle) {
     const count = Math.round(44 * s.droplets);
     for (let i = 0; i < count; i++) {
       const seed = side * 101 + i;
-      const a = Math.PI * (0.1 + 0.8 * hash(seed * 7 + 1)), edge = 0.8 + 0.19 * Math.sqrt(hash(seed * 5 + 3));
-      const x = cx + Math.cos(a) * s.lens.rx * edge, y = s.lens.cy + Math.sin(a) * s.lens.ry * edge;
+      const a = Math.PI * (0.1 + 0.8 * hash(seed * 7 + 1)),
+        edge = 0.8 + 0.19 * Math.sqrt(hash(seed * 5 + 3));
+      const x = cx + Math.cos(a) * s.lens.rx * edge,
+        y = s.lens.cy + Math.sin(a) * s.lens.ry * edge;
       const r = 0.18 + hash(seed * 11) ** 2 * 0.62;
       out += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#dfe4d6" fill-opacity=".16"/>`;
       if (r > 0.4) out += `<circle cx="${f(x - r * 0.3)}" cy="${f(y - r * 0.35)}" r="${f(r * 0.3)}" fill="#fbfcf2" fill-opacity=".3"/>`;
@@ -240,7 +273,9 @@ export function dropletLayer(s: MaskStyle) {
 export function filmLayer(s: MaskStyle) {
   const id = `gm-${s.kind}-film`;
   return svg(`<defs><radialGradient id="${id}"><stop offset=".45" style="stop-color:var(--gas-film,#c3bd52)" stop-opacity="0"/><stop offset=".85" style="stop-color:var(--gas-film,#c3bd52)" stop-opacity=".35"/><stop offset="1" style="stop-color:var(--gas-film,#c3bd52)" stop-opacity=".7"/></radialGradient></defs>
-${lenses(s).map((cx) => ellipse(s, cx, 0, `fill="url(#${id})"`)).join("")}`);
+${lenses(s)
+  .map((cx) => ellipse(s, cx, 0, `fill="url(#${id})"`))
+  .join("")}`);
 }
 
 // Your own hands at the facepiece's lower edge while it goes on or comes off,
@@ -250,10 +285,13 @@ export function handsLayer() {
   // the grip that stretches it over the chin and pulls the straps back.
   const hand = (flip: number) => {
     const x = flip > 0 ? 4 : 156;
-    const fingers = [0, 1, 2, 3].map((i) => {
-      const y = 14 + i * 7.5, len = 22 - Math.abs(i - 1.3) * 2.5;
-      return `<rect x="${f(flip > 0 ? x : x - len)}" y="${f(y)}" width="${f(len)}" height="6.4" rx="3.2" transform="rotate(${flip * (-10 + i * 7)} ${x} ${f(y + 3)})"/>`;
-    }).join("");
+    const fingers = [0, 1, 2, 3]
+      .map((i) => {
+        const y = 14 + i * 7.5,
+          len = 22 - Math.abs(i - 1.3) * 2.5;
+        return `<rect x="${f(flip > 0 ? x : x - len)}" y="${f(y)}" width="${f(len)}" height="6.4" rx="3.2" transform="rotate(${flip * (-10 + i * 7)} ${x} ${f(y + 3)})"/>`;
+      })
+      .join("");
     return `<g>${fingers}<rect x="${f(flip > 0 ? x : x - 20)}" y="48" width="20" height="7.5" rx="3.7" transform="rotate(${flip * 24} ${x} 52)"/><ellipse cx="${x}" cy="40" rx="13" ry="30"/></g>`;
   };
   return svg(`<defs><filter id="gm-hands-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.8"/></filter>
@@ -264,7 +302,10 @@ export function handsLayer() {
 </g>`);
 }
 
-const smooth = (v: number) => { const t = Math.max(0, Math.min(1, v)); return t * t * (3 - 2 * t); };
+const smooth = (v: number) => {
+  const t = Math.max(0, Math.min(1, v));
+  return t * t * (3 - 2 * t);
+};
 // How the mask goes on: up from under the chin over most of the second, then
 // the hands pull the straps back over the head and the facepiece snugs down.
 export const donning = { onFace: 0.78, rise: 115, tilt: -7, close: 0.25, snug: 1.6, offDrop: 120, offTilt: 6 };
@@ -273,11 +314,24 @@ export function maskPose(progress: number, worn: boolean) {
   if (!worn) {
     // Off: a hand at the chin pulls it down and away.
     const t = smooth(1 - progress);
-    return { y: t * donning.offDrop, rotate: t * donning.offTilt, scale: 1 + t * 0.15, hands: progress < 1 ? 1 - smooth((1 - progress - 0.6) / 0.4) : 0, spread: 0 };
+    return {
+      y: t * donning.offDrop,
+      rotate: t * donning.offTilt,
+      scale: 1 + t * 0.15,
+      hands: progress < 1 ? 1 - smooth((1 - progress - 0.6) / 0.4) : 0,
+      spread: 0,
+    };
   }
-  const body = smooth(progress / donning.onFace), strap = smooth((progress - donning.onFace) / (1 - donning.onFace));
+  const body = smooth(progress / donning.onFace),
+    strap = smooth((progress - donning.onFace) / (1 - donning.onFace));
   const snug = strap > 0 && strap < 1 ? Math.sin(strap * Math.PI) * donning.snug : 0;
-  return { y: (1 - body) * donning.rise + snug, rotate: (1 - body) * donning.tilt, scale: 1 + (1 - body) * donning.close, hands: progress < 1 ? 1 - strap : 0, spread: strap };
+  return {
+    y: (1 - body) * donning.rise + snug,
+    rotate: (1 - body) * donning.tilt,
+    scale: 1 + (1 - body) * donning.close,
+    hands: progress < 1 ? 1 - strap : 0,
+    spread: strap,
+  };
 }
 // --- Breathing ------------------------------------------------------------
 // One clock drives both the sound of each breath and the mist it leaves on
@@ -304,13 +358,21 @@ export class BreathClock {
     this.effort += (Math.max(0, Math.min(1, effort)) - this.effort) * (1 - Math.exp(-dt / breathing.settle));
     this.period = breathing.restPeriod + (breathing.hardPeriod - breathing.restPeriod) * this.effort;
     this.phase += dt / this.period;
-    while (this.phase >= 1) { this.phase -= 1; this.cycle++; }
+    while (this.phase >= 1) {
+      this.phase -= 1;
+      this.cycle++;
+    }
   }
-  reset() { this.phase = 0; this.effort = 0; this.period = breathing.restPeriod; }
+  reset() {
+    this.phase = 0;
+    this.effort = 0;
+    this.period = breathing.restPeriod;
+  }
   // How misted the glass is from breathing, 0..1: rises as you breathe out,
   // then clears slowly while you draw in the next.
   mist() {
-    const { exhaleAt, exhale } = breathing, t = this.phase;
+    const { exhaleAt, exhale } = breathing,
+      t = this.phase;
     if (t >= exhaleAt && t < exhaleAt + exhale) return Math.sin(((t - exhaleAt) / exhale) * Math.PI * 0.5);
     const since = (t >= exhaleAt + exhale ? t - exhaleAt - exhale : t + 1 - exhaleAt - exhale) * this.period;
     return Math.exp(-since / 0.9);

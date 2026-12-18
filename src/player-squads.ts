@@ -8,15 +8,16 @@
 // A dead player may deploy on a squadmate (Soldier.deployAt = "mate:<id>")
 // who is alive, on his feet and out of the fight for the moment.
 import { clearSpawnSpot } from "./spawn-front";
-import type { Game, Soldier } from "./simulation";
-import type { Vec } from "./map";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Vec } from "./engine/vec";
 
 export const squadSize = 4;
 /** A player's squad number: seats 0-7 are squad 0 on both sides, 8-15 squad 1. */
 export const playerSquad = (id: number) => Math.floor(id / (squadSize * 2));
 /** The other players in p's squad, on his side. */
 export function squadMates(g: Pick<Game, "humanPlayerIds" | "players">, p: Pick<Soldier, "id" | "team">): Soldier[] {
-  return g.humanPlayerIds.flatMap(id => {
+  return g.humanPlayerIds.flatMap((id) => {
     const q = g.players[id];
     return q && q.id !== p.id && q.team === p.team && playerSquad(q.id) === playerSquad(p.id) ? [q] : [];
   });
@@ -31,16 +32,17 @@ export const squadSpawnRules = {
   behind: 2.5,
 };
 export const mateDeploy = (id: number) => `mate:${id}`;
-export const deployMate = (deployAt: string | undefined) => deployAt?.startsWith("mate:") ? Number(deployAt.slice(5)) : undefined;
+export const deployMate = (deployAt: string | undefined) => (deployAt?.startsWith("mate:") ? Number(deployAt.slice(5)) : undefined);
 
 /** Why p can't deploy on mate now, or null when he can. */
 export function mateUnavailable(g: Game, p: Soldier, mate: Soldier | undefined): string | null {
-  if (!mate || mate.team !== p.team || !g.humanPlayerIds.includes(mate.id) || playerSquad(mate.id) !== playerSquad(p.id)) return "not in your squad";
+  if (!mate || mate.team !== p.team || !g.humanPlayerIds.includes(mate.id) || playerSquad(mate.id) !== playerSquad(p.id))
+    return "not in your squad";
   if (mate.hp <= 0 || mate.downed) return "down";
   if (g.map.sky) return "aboard";
   if (mate.lastHit && g.tick - mate.lastHit.tick < squadSpawnRules.quietTicks) return "under fire";
   const near = squadSpawnRules.enemyClear ** 2;
-  if (g.players.some(q => q.team !== mate.team && q.hp > 0 && (q.x - mate.x) ** 2 + (q.z - mate.z) ** 2 < near)) return "enemy close";
+  if (g.players.some((q) => q.team !== mate.team && q.hp > 0 && (q.x - mate.x) ** 2 + (q.z - mate.z) ** 2 < near)) return "enemy close";
   return null;
 }
 

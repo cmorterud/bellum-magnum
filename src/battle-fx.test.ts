@@ -3,10 +3,13 @@ import { BattleFxCore, battleFxLimits, blastKind, blastLooks, earthTint } from "
 import { FxQuads } from "./fx-quads";
 
 const core = (quality = "high", night = false) => new BattleFxCore(() => 0, { quality, night, earth: earthTint("earth") });
-const run = (c: BattleFxCore, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) c.advance(1 / 30, { x: 1, z: 0 }); };
-const live = <T extends { age: number; life: number }>(list: T[]) => list.filter(p => p.age < p.life);
+const run = (c: BattleFxCore, seconds: number) => {
+  for (let t = 0; t < seconds; t += 1 / 30) c.advance(1 / 30, { x: 1, z: 0 });
+};
+const live = <T extends { age: number; life: number }>(list: T[]) => list.filter((p) => p.age < p.life);
 const write = (c: BattleFxCore) => {
-  const fire = new FxQuads(battleFxLimits.fire + 600), smoke = new FxQuads(battleFxLimits.smoke + 300);
+  const fire = new FxQuads(battleFxLimits.fire + 600),
+    smoke = new FxQuads(battleFxLimits.smoke + 300);
   fire.begin([0, 2, 30], [1, 0, 0], [0, 1, 0]);
   smoke.begin([0, 2, 30], [1, 0, 0], [0, 1, 0]);
   c.write(fire, smoke, { x: 0, y: 2, z: 30 });
@@ -20,7 +23,7 @@ it("gives each burst event its look: grenades, mortar bombs, tank shells, field 
   expect(blastKind({ type: "artilleryImpact", radius: 8 })).toBe("field");
   expect(blastKind({ type: "artilleryImpact", radius: 8, ambient: true })).toBe("heavy");
   // Bigger guns throw higher and hang longer.
-  const order = (["grenade", "mortar", "field", "heavy"] as const).map(k => blastLooks[k]);
+  const order = (["grenade", "mortar", "field", "heavy"] as const).map((k) => blastLooks[k]);
   for (let i = 1; i < order.length; i++) {
     expect(order[i].column).toBeGreaterThan(order[i - 1].column);
     expect(order[i].linger).toBeGreaterThan(order[i - 1].linger);
@@ -31,14 +34,14 @@ it("throws a flash, fireball, earth column and ejecta that start fresh and are d
   const c = core();
   c.blast({ x: 0, y: 0, z: 0 }, "field", 3);
   // Every particle starts at age zero, so the brief flash is not dead on arrival.
-  expect([...c.fire, ...c.smoke].every(p => p.age === 0)).toBe(true);
+  expect([...c.fire, ...c.smoke].every((p) => p.age === 0)).toBe(true);
   c.advance(1 / 30, { x: 0, z: 0 });
   const drawn = write(c);
   expect(drawn.fire).toBeGreaterThan(10);
   expect(drawn.smoke).toBeGreaterThan(60);
   // The column climbs well above the ground within a second and a half.
   run(c, 1.5);
-  expect(Math.max(...live(c.smoke).map(p => p.y))).toBeGreaterThan(blastLooks.field.column * 0.5);
+  expect(Math.max(...live(c.smoke).map((p) => p.y))).toBeGreaterThan(blastLooks.field.column * 0.5);
   // The fire is gone long before the smoke.
   run(c, 2);
   expect(live(c.fire)).toHaveLength(0);
@@ -54,11 +57,12 @@ it("drifts hanging smoke downwind and lets it go", () => {
   expect(left.reduce((n, p) => n + p.x, 0) / left.length).toBeGreaterThan(3);
   run(c, blastLooks.heavy.linger * 1.3);
   // Only the haze it fed is left (wind 0.95 marks haze banks).
-  expect(live(c.smoke).filter(p => p.wind !== 0.95)).toHaveLength(0);
+  expect(live(c.smoke).filter((p) => p.wind !== 0.95)).toHaveLength(0);
 });
 
 it("never grows past its pools under a heavy barrage, and thins on low quality", () => {
-  const high = core(), low = core("low");
+  const high = core(),
+    low = core("low");
   for (let i = 0; i < 80; i++) {
     high.blast({ x: i, y: 0, z: 0 }, "heavy", i);
     low.blast({ x: i, y: 0, z: 0 }, "heavy", i);
@@ -67,7 +71,8 @@ it("never grows past its pools under a heavy barrage, and thins on low quality",
   }
   expect(high.fire.length).toBeLessThanOrEqual(battleFxLimits.fire);
   expect(high.smoke.length).toBeLessThanOrEqual(battleFxLimits.smoke);
-  const one = core(), oneLow = core("low");
+  const one = core(),
+    oneLow = core("low");
   one.blast({ x: 0, y: 0, z: 0 }, "field", 1);
   oneLow.blast({ x: 0, y: 0, z: 0 }, "field", 1);
   expect(oneLow.smoke.length).toBeLessThan(one.smoke.length * 0.7);
@@ -75,12 +80,21 @@ it("never grows past its pools under a heavy barrage, and thins on low quality",
 
 it("is the same for the same seed and draws nothing from Math.random", () => {
   const random = Math.random;
-  Math.random = () => { throw Error("battle effects must not use Math.random"); };
+  Math.random = () => {
+    throw Error("battle effects must not use Math.random");
+  };
   try {
-    const a = core(), b = core();
-    for (const c of [a, b]) { c.blast({ x: 1, y: 0, z: 2 }, "mortar", 42); c.strike({ x: 0, y: 1, z: 0 }, "metal", { x: 0, y: 0, z: 1 }, 7, 30, { tracer: true }); run(c, 0.5); }
-    expect(a.smoke.map(p => [p.x, p.y, p.z])).toEqual(b.smoke.map(p => [p.x, p.y, p.z]));
-  } finally { Math.random = random; }
+    const a = core(),
+      b = core();
+    for (const c of [a, b]) {
+      c.blast({ x: 1, y: 0, z: 2 }, "mortar", 42);
+      c.strike({ x: 0, y: 1, z: 0 }, "metal", { x: 0, y: 0, z: 1 }, 7, 30, { tracer: true });
+      run(c, 0.5);
+    }
+    expect(a.smoke.map((p) => [p.x, p.y, p.z])).toEqual(b.smoke.map((p) => [p.x, p.y, p.z]));
+  } finally {
+    Math.random = random;
+  }
 });
 
 it("splashes each surface its own way: water columns, earth fountains, spark showers, splinters", () => {
@@ -89,22 +103,24 @@ it("splashes each surface its own way: water columns, earth fountains, spark sho
     c.strike({ x: 0, y: 0.02, z: 0 }, material, { x: 0, y: 0, z: 1 }, 5, 30);
     return c;
   };
-  expect(kinds("water").smoke.some(p => p.vy > 7)).toBe(true);
+  expect(kinds("water").smoke.some((p) => p.vy > 7)).toBe(true);
   const earth = kinds("earth");
   // Thrown up and back toward the gun.
   expect(earth.smoke[0].vy).toBeGreaterThan(5);
   expect(earth.smoke[0].vz).toBeGreaterThan(0);
   expect(kinds("metal").fire.length).toBeGreaterThan(5);
-  expect(kinds("wood").smoke.some(p => p.stretch > 0)).toBe(true);
+  expect(kinds("wood").smoke.some((p) => p.stretch > 0)).toBe(true);
   // Farther strikes are drawn larger so a burst reads at range.
-  const near = core(), far = core();
+  const near = core(),
+    far = core();
   near.strike({ x: 0, y: 0, z: 0 }, "chalk", { x: 0, y: 0, z: 1 }, 5, 10);
   far.strike({ x: 0, y: 0, z: 0 }, "chalk", { x: 0, y: 0, z: 1 }, 5, 120);
   expect(far.smoke[1].grow).toBeGreaterThan(near.smoke[1].grow * 1.5);
 });
 
 it("sends tracers skipping off hard faces more often than ball", () => {
-  const tracer = core(), ball = core();
+  const tracer = core(),
+    ball = core();
   for (let i = 0; i < 200; i++) {
     tracer.strike({ x: 0, y: 1, z: 0 }, "stone", { x: 0, y: 0, z: 1 }, i, 20, { tracer: true });
     ball.strike({ x: 0, y: 1, z: 0 }, "stone", { x: 0, y: 0, z: 1 }, i, 20);
@@ -159,14 +175,15 @@ it("blows a fireball and a dust ring off a field gun and leaves smoke hanging ov
   c.gunBlast({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0.4, z: -0.9 }, 3);
   expect(c.fire.length).toBeGreaterThan(4);
   // The fireball goes out of the muzzle, not back over the crew.
-  expect(c.fire.every(p => p.vz < 0)).toBe(true);
+  expect(c.fire.every((p) => p.vz < 0)).toBe(true);
   run(c, 12);
   expect(live(c.smoke).length).toBeGreaterThan(2);
   expect(live(c.fire)).toHaveLength(0);
 });
 
 it("scours the ground only under a low muzzle", () => {
-  const low = core(), high = core();
+  const low = core(),
+    high = core();
   low.muzzleDust({ x: 0, y: 0.4, z: 0 }, { x: 0, y: 0, z: -1 }, 1);
   high.muzzleDust({ x: 0, y: 2.5, z: 0 }, { x: 0, y: 0, z: -1 }, 1);
   expect(low.smoke.length).toBeGreaterThan(0);
@@ -189,14 +206,18 @@ it("keeps a capped set of bullet holes on the face, fades them, and drops them w
 });
 
 it("pools haze over a heavily shelled stretch, within its cap, and not on low quality", () => {
-  const c = core(), low = core("low");
-  for (let i = 0; i < 6; i++) { c.blast({ x: 4, y: 0, z: 4 }, "field", i); low.blast({ x: 4, y: 0, z: 4 }, "field", i); }
+  const c = core(),
+    low = core("low");
+  for (let i = 0; i < 6; i++) {
+    c.blast({ x: 4, y: 0, z: 4 }, "field", i);
+    low.blast({ x: 4, y: 0, z: 4 }, "field", i);
+  }
   expect(c.haze.size).toBe(1);
   expect(low.haze.size).toBe(0);
   run(c, 30);
   expect(c.stats.hazePuffs).toBeGreaterThan(2);
-  const banks = live(c.smoke).filter(p => p.wind === 0.95);
+  const banks = live(c.smoke).filter((p) => p.wind === 0.95);
   expect(banks.length).toBeLessThanOrEqual(battleFxLimits.hazePuffs);
   // Haze lies low over the ground.
-  expect(banks.every(p => p.y < 4)).toBe(true);
+  expect(banks.every((p) => p.y < 4)).toBe(true);
 });

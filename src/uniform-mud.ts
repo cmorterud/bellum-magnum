@@ -31,7 +31,7 @@ export const mudLook = (map: Pick<MapDefinition, "id">) => mudLooks[map.id];
 export function gatherMud(level: number, dt: number, map: Pick<MapDefinition, "id">, motion: number, wade: number, rain = false) {
   const look = mudLook(map);
   if (!look) return 0;
-  const rate = (0.25 + 0.75 * Math.min(1, motion) + 1.5 * Math.min(1, wade)) * (rain ? 1.5 : 1) / look.seconds;
+  const rate = ((0.25 + 0.75 * Math.min(1, motion) + 1.5 * Math.min(1, wade)) * (rain ? 1.5 : 1)) / look.seconds;
   return Math.min(1, level + rate * Math.max(0, dt));
 }
 

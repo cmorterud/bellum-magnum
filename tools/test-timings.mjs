@@ -17,8 +17,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const tenths = seconds => Math.round(seconds * 10) / 10;
-const sortKeys = timings => Object.fromEntries(Object.entries(timings).sort(([a], [b]) => a < b ? -1 : 1));
+const tenths = (seconds) => Math.round(seconds * 10) / 10;
+const sortKeys = (timings) => Object.fromEntries(Object.entries(timings).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 /** Repository-relative, forward-slash path of a test file. */
 export const repoPath = (file, root = process.cwd()) => relative(root, file).split("\\").join("/");
@@ -41,8 +41,14 @@ export function coverage(reports, expected, root) {
       runs.set(path, (runs.get(path) ?? 0) + 1);
     }
   }
-  const missing = expected.map(file => repoPath(file, root)).filter(file => !runs.has(file)).sort();
-  const twice = [...runs].filter(([, count]) => count > 1).map(([file]) => file).sort();
+  const missing = expected
+    .map((file) => repoPath(file, root))
+    .filter((file) => !runs.has(file))
+    .sort();
+  const twice = [...runs]
+    .filter(([, count]) => count > 1)
+    .map(([file]) => file)
+    .sort();
   return { missing, twice };
 }
 
@@ -52,8 +58,9 @@ export function coverage(reports, expected, root) {
  * within 10% after four runs. Files no report ran (deleted) drop out.
  */
 export function blend(fresh, base = {}) {
-  return sortKeys(Object.fromEntries(Object.entries(fresh).map(([file, seconds]) =>
-    [file, tenths(file in base ? (base[file] + seconds) / 2 : seconds)])));
+  return sortKeys(
+    Object.fromEntries(Object.entries(fresh).map(([file, seconds]) => [file, tenths(file in base ? (base[file] + seconds) / 2 : seconds)])),
+  );
 }
 
 function main(args) {
@@ -65,10 +72,11 @@ function main(args) {
     else if (args[i] === "--files") options.files = args[++i];
     else reports.push(JSON.parse(readFileSync(args[i], "utf8")));
   }
-  if (!reports.length) throw Error("Usage: node tools/test-timings.mjs [--files list.json] [--base timings.json] [--out file] report.json...");
+  if (!reports.length)
+    throw Error("Usage: node tools/test-timings.mjs [--files list.json] [--base timings.json] [--out file] report.json...");
   if (options.files) {
     // `vitest list --filesOnly --json` output: [{ file }].
-    const expected = JSON.parse(readFileSync(options.files, "utf8")).map(entry => entry.file);
+    const expected = JSON.parse(readFileSync(options.files, "utf8")).map((entry) => entry.file);
     const { missing, twice } = coverage(reports, expected);
     for (const file of missing) console.log(`::error title=Test file in no shard::${file} ran in none of the test shards.`);
     for (const file of twice) console.log(`::error title=Test file in two shards::${file} ran in more than one test shard.`);

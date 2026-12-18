@@ -1,4 +1,5 @@
-import { groundHeight, swimmingAt, type MapDefinition, type Vec } from "./map";
+import { groundHeight, swimmingAt, type MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
 
 // Swimming the canal at Nimy (src/village-map.ts): chest deep and slow, the
 // rifle carried clear of the water and not fired. Soldiers climb out only by

@@ -1,4 +1,4 @@
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 export type RememberedPose = { x: number; y: number; z: number; yaw?: number; pitch?: number; hp?: number };
 

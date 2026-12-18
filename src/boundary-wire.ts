@@ -27,23 +27,64 @@ export function boundaryWireGeometry(
   map: MapDefinition,
   ground: (x: number, z: number) => number = (x, z) => groundHeight(x, z, map),
 ): BoundaryWireGeometry {
-  const positions: number[] = [], normals: number[] = [], indices: number[] = [], lines: number[] = [];
+  const positions: number[] = [],
+    normals: number[] = [],
+    indices: number[] = [],
+    lines: number[] = [];
   const bases: { x: number; z: number; y: number }[] = [];
-  const empty = { pickets: { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), bases }, lines: new Float32Array() };
+  const empty = {
+    pickets: { positions: new Float32Array(), normals: new Float32Array(), indices: new Uint32Array(), bases },
+    lines: new Float32Array(),
+  };
   if (!map.boundary) return empty;
-  const area = playArea(map), depth = map.boundary.wireDepth, L = boundaryWireLayout;
+  const area = playArea(map),
+    depth = map.boundary.wireDepth,
+    L = boundaryWireLayout;
   const line = (a: number[], b: number[]) => lines.push(...a, ...b);
   const picket = (x: number, z: number, h: number) => {
-    const y = ground(x, z), s = L.picketSize / 2;
+    const y = ground(x, z),
+      s = L.picketSize / 2;
     bases.push({ x, z, y });
     // Each face's u × v is its outward normal, so the quads wind counter-clockwise.
     for (const [n, u, v] of [
-      [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
-      [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
-      [[0, 1, 0], [0, 0, 1], [1, 0, 0]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      [
+        [-1, 0, 0],
+        [0, 0, 1],
+        [0, 1, 0],
+      ],
+      [
+        [0, 0, 1],
+        [1, 0, 0],
+        [0, 1, 0],
+      ],
+      [
+        [0, 0, -1],
+        [0, 1, 0],
+        [1, 0, 0],
+      ],
+      [
+        [0, 1, 0],
+        [0, 0, 1],
+        [1, 0, 0],
+      ],
+      [
+        [0, -1, 0],
+        [1, 0, 0],
+        [0, 0, 1],
+      ],
     ]) {
       const first = positions.length / 3;
-      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      for (const [a, b] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
         const p = [0, 1, 2].map((k) => n[k] * s + u[k] * a * s + v[k] * b * s);
         positions.push(x + p[0], y + h / 2 + p[1] * (h / L.picketSize), z + p[2]);
         normals.push(...n);
@@ -55,18 +96,27 @@ export function boundaryWireGeometry(
   // A sagging strand between two posts, with small barbs along it.
   const strand = (a: number[], b: number[], seed: number) => {
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05 - 0.04 * hash(seed), (a[2] + b[2]) / 2];
-    for (const [from, to] of [[a, mid], [mid, b]]) {
+    for (const [from, to] of [
+      [a, mid],
+      [mid, b],
+    ]) {
       line(from, to);
       const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
       for (let t = L.barbSpacing / 2; t < length; t += L.barbSpacing) {
-        const f = t / length, p = [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * f);
+        const f = t / length,
+          p = [0, 1, 2].map((k) => from[k] + (to[k] - from[k]) * f);
         line([p[0] - 0.03, p[1] + 0.03, p[2] + 0.03], [p[0] + 0.03, p[1] - 0.03, p[2] - 0.03]);
         line([p[0] + 0.03, p[1] + 0.03, p[2] - 0.03], [p[0] - 0.03, p[1] - 0.03, p[2] + 0.03]);
       }
     }
   };
   // Four edges, each running past the corners so the belt closes.
-  for (const [axis, side] of [["x", -1], ["x", 1], ["z", -1], ["z", 1]] as const) {
+  for (const [axis, side] of [
+    ["x", -1],
+    ["x", 1],
+    ["z", -1],
+    ["z", 1],
+  ] as const) {
     const edge = (axis === "x" ? area.width : area.depth) / 2,
       half = (axis === "x" ? area.depth : area.width) / 2 + depth - 0.2;
     const at = (along: number, out: number): [number, number] =>
@@ -74,13 +124,18 @@ export function boundaryWireGeometry(
     const seed = (axis === "x" ? 1 : 3) + side;
     const rows = L.rows.map((out, r) => {
       const posts: number[][] = [];
-      for (let along = -half + r * L.picketSpacing / 2; along <= half; along += L.picketSpacing) {
-        const [x, z] = at(along, out), y = picket(x, z, 1.18 + 0.14 * hash(along * 7.1 + seed + r));
+      for (let along = -half + (r * L.picketSpacing) / 2; along <= half; along += L.picketSpacing) {
+        const [x, z] = at(along, out),
+          y = picket(x, z, 1.18 + 0.14 * hash(along * 7.1 + seed + r));
         posts.push([x, y, z]);
       }
       L.strandHeights.forEach((h, s) => {
         for (let i = 1; i < posts.length; i++)
-          strand([posts[i - 1][0], posts[i - 1][1] + h, posts[i - 1][2]], [posts[i][0], posts[i][1] + h, posts[i][2]], i * 3 + s + seed * 101);
+          strand(
+            [posts[i - 1][0], posts[i - 1][1] + h, posts[i - 1][2]],
+            [posts[i][0], posts[i][1] + h, posts[i][2]],
+            i * 3 + s + seed * 101,
+          );
       });
       return posts;
     });
@@ -93,7 +148,8 @@ export function boundaryWireGeometry(
     const { offset, radius, height, pitch, segments } = L.coil;
     let previous: number[] | null = null;
     for (let along = -half; along <= half; along += pitch / segments) {
-      const turn = (along / pitch) * Math.PI * 2, r = radius * (0.9 + 0.1 * Math.sin(along * 0.7 + seed));
+      const turn = (along / pitch) * Math.PI * 2,
+        r = radius * (0.9 + 0.1 * Math.sin(along * 0.7 + seed));
       const [cx, cz] = at(along, offset - Math.cos(turn) * r);
       const point = [cx, ground(cx, cz) + height + Math.sin(turn) * r, cz];
       if (previous) line(previous, point);

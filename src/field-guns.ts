@@ -13,12 +13,16 @@
 // (src/tanks.ts advanceShells). Only on tank maps with tanks switched on.
 import { angleDelta, turnToward } from "./awareness";
 import type { Emplacement } from "./emplacements";
-import { bodyBlocked, groundHeight, type Vec } from "./map";
-import type { Command, Game, Soldier, Team, V3 } from "./simulation";
+import { bodyBlocked, groundHeight } from "./map";
+import type { Vec, V3 } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import { factionFor } from "./loadouts";
 import { fieldGunFor, fieldGunReloadTicks, fieldGunRules, fieldGunSpecs, type FieldGunModel, type FieldGunShell } from "./field-gun-stats";
 import { hullDistance, rayTanks, supportsTanks } from "./tanks";
 import { viewDirection } from "./player-view";
+import { mapTraits } from "./map-traits";
 
 export interface FieldGunState {
   model: FieldGunModel;
@@ -67,7 +71,8 @@ export function layFieldGun(gun: Pick<Emplacement, "baseYaw" | "yaw" | "pitch">,
   const want = fieldGunAim(gun, yaw, pitch);
   return {
     yaw: turnToward(gun.yaw, want.yaw, fieldGunRules.traverseRate * ticks),
-    pitch: gun.pitch + Math.max(-fieldGunRules.elevationRate * ticks, Math.min(fieldGunRules.elevationRate * ticks, want.pitch - gun.pitch)),
+    pitch:
+      gun.pitch + Math.max(-fieldGunRules.elevationRate * ticks, Math.min(fieldGunRules.elevationRate * ticks, want.pitch - gun.pitch)),
   };
 }
 
@@ -88,7 +93,11 @@ export function fieldGunView(gun: Pick<Emplacement, "at" | "yaw" | "pitch">) {
 
 // ---- Sites ---------------------------------------------------------------
 
-export interface FieldGunSite extends Vec { y: number; yaw: number; team: Team }
+export interface FieldGunSite extends Vec {
+  y: number;
+  yaw: number;
+  team: Team;
+}
 const siteCache = new WeakMap<object, FieldGunSite[]>();
 
 // Where each map's guns were dug in: behind each side's front line at the
@@ -98,10 +107,20 @@ const siteCache = new WeakMap<object, FieldGunSite[]>();
 const plannedSites: Record<string, { team: Team; x: number; z: number }[]> = {
   // Frezenberg: each side's guns just behind its trench system, laid over
   // it onto no man's land and the far side's front.
-  trenches: [{ team: "blue", x: -76, z: -22 }, { team: "blue", x: -76, z: 22 }, { team: "red", x: 74, z: -24 }, { team: "red", x: 74, z: 24 }],
+  trenches: [
+    { team: "blue", x: -76, z: -22 },
+    { team: "blue", x: -76, z: 22 },
+    { team: "red", x: 74, z: -24 },
+    { team: "red", x: 74, z: 24 },
+  ],
   // March 1918: the British forward zone round flags G-I, the Germans
   // behind their jumping-off wire.
-  "spring-offensive": [{ team: "blue", x: 28, z: -26 }, { team: "blue", x: 28, z: 28 }, { team: "red", x: 104, z: -34 }, { team: "red", x: 104, z: 34 }],
+  "spring-offensive": [
+    { team: "blue", x: 28, z: -26 },
+    { team: "blue", x: 28, z: 28 },
+    { team: "red", x: 104, z: -34 },
+    { team: "red", x: 104, z: 34 },
+  ],
 };
 
 // Level open ground clear of trenches, buildings, flags and the spawn, with
@@ -113,33 +132,42 @@ export function fieldGunSites(map: Game["map"], ray: Game["collision"]["ray"]): 
   if (cached) return cached;
   // Placed in the map editor: exactly where the designer put them.
   if (map.fieldGuns) {
-    const placed = map.fieldGuns.map(f => ({ x: f.x, y: groundHeight(f.x, f.z, map), z: f.z, yaw: f.yaw, team: f.team }));
+    const placed = map.fieldGuns.map((f) => ({ x: f.x, y: groundHeight(f.x, f.z, map), z: f.z, yaw: f.yaw, team: f.team }));
     siteCache.set(map, placed);
     return placed;
   }
   const sites: FieldGunSite[] = [];
   const area = map.playArea ?? { width: map.width, depth: map.depth };
-  const halfZ = area.depth / 2 - 12, halfX = area.width / 2 - 8;
-  const plan = plannedSites[map.id] ?? (["blue", "red"] as const).flatMap(team => {
-    const own = map.spawn[team], enemy = map.spawn[team === "blue" ? "red" : "blue"];
-    const x = own.x + (enemy.x - own.x) * 0.22;
-    return [{ team, x, z: -halfZ * 0.5 }, { team, x, z: halfZ * 0.5 }];
-  });
+  const halfZ = area.depth / 2 - 12,
+    halfX = area.width / 2 - 8;
+  const plan =
+    plannedSites[map.id] ??
+    (["blue", "red"] as const).flatMap((team) => {
+      const own = map.spawn[team],
+        enemy = map.spawn[team === "blue" ? "red" : "blue"];
+      const x = own.x + (enemy.x - own.x) * 0.22;
+      return [
+        { team, x, z: -halfZ * 0.5 },
+        { team, x, z: halfZ * 0.5 },
+      ];
+    });
   for (const point of plan) {
     const enemy = map.spawn[point.team === "blue" ? "red" : "blue"];
     const yaw = enemy.x > point.x ? Math.PI / 2 : -Math.PI / 2;
     let best: (FieldGunSite & { score: number }) | undefined;
-    for (let dx = -16; dx <= 16; dx += 2) for (let dz = -16; dz <= 16; dz += 2) {
-      const x = point.x + dx, z = point.z + dz;
-      if (Math.abs(x) > halfX || Math.abs(z) > halfZ) continue;
-      if (sites.some(s => Math.hypot(s.x - x, s.z - z) < 24)) continue;
-      const y = siteGround(map, x, z, yaw);
-      if (y === undefined) continue;
-      const lane = fieldOfFire(ray, x, y, z, yaw);
-      if (lane < 45) continue;
-      const score = Math.min(lane, 90) - Math.hypot(dx, dz) * 1.5;
-      if (!best || score > best.score) best = { x, y, z, yaw, team: point.team, score };
-    }
+    for (let dx = -16; dx <= 16; dx += 2)
+      for (let dz = -16; dz <= 16; dz += 2) {
+        const x = point.x + dx,
+          z = point.z + dz;
+        if (Math.abs(x) > halfX || Math.abs(z) > halfZ) continue;
+        if (sites.some((s) => Math.hypot(s.x - x, s.z - z) < 24)) continue;
+        const y = siteGround(map, x, z, yaw);
+        if (y === undefined) continue;
+        const lane = fieldOfFire(ray, x, y, z, yaw);
+        if (lane < 45) continue;
+        const score = Math.min(lane, 90) - Math.hypot(dx, dz) * 1.5;
+        if (!best || score > best.score) best = { x, y, z, yaw, team: point.team, score };
+      }
     if (best) sites.push({ x: best.x, y: best.y, z: best.z, yaw: best.yaw, team: best.team });
   }
   siteCache.set(map, sites);
@@ -151,7 +179,14 @@ function siteGround(map: Game["map"], x: number, z: number, yaw: number): number
   const y = groundHeight(x, z, map);
   // Both wheels level; the muzzle's ground, the crew's and the trail's spade
   // near enough (the carriage tilts to sit on rough ground; src/rendering.ts).
-  for (const [f, s, slack] of [[0, -0.8, 0.3], [0, 0.8, 0.3], [1.2, 0, 0.6], [-1, -0.55, 0.6], [-1, 0.6, 0.6], [-3, 0, 0.8]]) {
+  for (const [f, s, slack] of [
+    [0, -0.8, 0.3],
+    [0, 0.8, 0.3],
+    [1.2, 0, 0.6],
+    [-1, -0.55, 0.6],
+    [-1, 0.6, 0.6],
+    [-3, 0, 0.8],
+  ]) {
     const p = sideOffset({ x, z }, yaw, f, s);
     if (Math.abs(groundHeight(p.x, p.z, map) - y) > slack) return undefined;
   }
@@ -166,12 +201,13 @@ function siteGround(map: Game["map"], x: number, z: number, yaw: number): number
   if (bodyBlocked(x, z, y + 0.15, 3.4, map, 1.6)) return undefined;
   const behind = sideOffset({ x, z }, yaw, -2.2, 0);
   if (bodyBlocked(behind.x, behind.z, y + 0.15, 2.4, map, 1.6)) return undefined;
-  if (map.sectors.some(s => Math.hypot(s.x - x, s.z - z) < 14)) return undefined;
+  if (map.sectors.some((s) => Math.hypot(s.x - x, s.z - z) < 14)) return undefined;
   // Not in a bush or a tree's trunk.
-  const near = (b: { x: number; z: number; w: number; d: number }) => Math.abs(b.x - x) < b.w / 2 + 3.5 && Math.abs(b.z - z) < b.d / 2 + 3.5;
-  if (map.vegetation?.some(near) || map.boxes.some(b => (b.kind === "brush" || b.kind === "tree") && near(b))) return undefined;
+  const near = (b: { x: number; z: number; w: number; d: number }) =>
+    Math.abs(b.x - x) < b.w / 2 + 3.5 && Math.abs(b.z - z) < b.d / 2 + 3.5;
+  if (map.vegetation?.some(near) || map.boxes.some((b) => (b.kind === "brush" || b.kind === "tree") && near(b))) return undefined;
   // Not in or against a wire belt.
-  if (map.wireBelts?.some(b => Math.abs(b.x - x) < b.w / 2 + 3.5 && Math.abs(b.z - z) < b.d / 2 + 3.5)) return undefined;
+  if (map.wireBelts?.some((b) => Math.abs(b.x - x) < b.w / 2 + 3.5 && Math.abs(b.z - z) < b.d / 2 + 3.5)) return undefined;
   for (const team of ["blue", "red"] as const) {
     const s = map.spawn[team];
     if (Math.hypot(s.x - x, s.z - z) < 16) return undefined;
@@ -185,21 +221,33 @@ function fieldOfFire(ray: Game["collision"]["ray"], x: number, y: number, z: num
   const from = { x, y: y + fieldGunRules.boreHeight + 0.1, z };
   let total = 0;
   for (const turn of [-0.3, 0, 0.3]) {
-    const d = viewDirection(yaw + turn, 0), reach = 120;
+    const d = viewDirection(yaw + turn, 0),
+      reach = 120;
     total += reach * ray(from, { x: from.x + d.x * reach, y: from.y, z: from.z + d.z * reach });
   }
   return total / 3;
 }
 
-export const fieldGunsOn = (g: Pick<Game, "map" | "tanks">) =>
-  !!g.tanks?.enabled && supportsTanks(g.map) && g.map.id !== "training";
+export const fieldGunsOn = (g: Pick<Game, "map" | "tanks">) => !!g.tanks?.enabled && supportsTanks(g.map) && !mapTraits(g.map).practice;
 
 export function createFieldGun(g: Pick<Game, "map" | "tick">, site: FieldGunSite, index: number): FieldGun {
   const model = fieldGunFor(factionFor(g.map, site.team));
   const gun: FieldGun = {
-    at: { x: site.x, y: site.y, z: site.z }, seat: { x: 0, y: 0, z: 0 }, baseYaw: site.yaw, yaw: site.yaw, pitch: 0,
-    owner: fieldGunOwner(index), team: site.team, weaponId: fieldGunSpecs[model].name, hp: fieldGunRules.durability,
-    readyAt: 0, ammo: 1, reserve: 0, nextShot: 0, reloadAt: 0, lastShotAt: -1000,
+    at: { x: site.x, y: site.y, z: site.z },
+    seat: { x: 0, y: 0, z: 0 },
+    baseYaw: site.yaw,
+    yaw: site.yaw,
+    pitch: 0,
+    owner: fieldGunOwner(index),
+    team: site.team,
+    weaponId: fieldGunSpecs[model].name,
+    hp: fieldGunRules.durability,
+    readyAt: 0,
+    ammo: 1,
+    reserve: 0,
+    nextShot: 0,
+    reloadAt: 0,
+    lastShotAt: -1000,
     barrel: { heat: 0, overheated: false },
     field: { model, site: index, home: site.team, shell: "ap", loaded: "ap" },
   };
@@ -224,14 +272,22 @@ export function* fieldGuns(g: Pick<Game, "emplacements">): Generator<FieldGun> {
 
 export function loaderAt(g: Game, gun: FieldGun): Soldier | undefined {
   const spot = loaderPlace(gun);
-  return g.players.find(q => q.hp > 0 && !q.downed && q.team === gun.team && q.id !== gun.operator && q.tank === undefined &&
-    q.mountedGun === undefined && Math.abs(q.y - spot.y) < 0.6 && Math.hypot(q.x - spot.x, q.z - spot.z) < fieldGunRules.loaderReach);
+  return g.players.find(
+    (q) =>
+      q.hp > 0 &&
+      !q.downed &&
+      q.team === gun.team &&
+      q.id !== gun.operator &&
+      q.tank === undefined &&
+      q.mountedGun === undefined &&
+      Math.abs(q.y - spot.y) < 0.6 &&
+      Math.hypot(q.x - spot.x, q.z - spot.z) < fieldGunRules.loaderReach,
+  );
 }
 
 // The manned gun of a soldier's side whose loader's place he stands at.
 export function loadingFor(g: Game, p: Soldier): FieldGun | undefined {
-  for (const gun of fieldGuns(g))
-    if (gun.operator !== undefined && gun.operator !== p.id && loaderAt(g, gun) === p) return gun;
+  for (const gun of fieldGuns(g)) if (gun.operator !== undefined && gun.operator !== p.id && loaderAt(g, gun) === p) return gun;
   return undefined;
 }
 
@@ -247,7 +303,16 @@ export function operateFieldGun(g: Game, p: Soldier, gun: FieldGun, c: Command) 
   Object.assign(c, { x: 0, z: 0, sprint: false, crouch: true });
   ({ yaw: gun.yaw, pitch: gun.pitch } = layFieldGun(gun, c.yaw, c.pitch));
   gun.seat = fieldGunSeat(gun);
-  Object.assign(p, gun.seat, { yaw: gun.yaw, pitch: gun.pitch, crouched: true, prone: false, vx: 0, vz: 0, triggerPressed: false, triggerHeld: c.fire });
+  Object.assign(p, gun.seat, {
+    yaw: gun.yaw,
+    pitch: gun.pitch,
+    crouched: true,
+    prone: false,
+    vx: 0,
+    vz: 0,
+    triggerPressed: false,
+    triggerHeld: c.fire,
+  });
   // A call for the other round: the next load is that, and a round of the
   // wrong kind in the breech comes out for it.
   if (c.shell && c.shell !== gun.field.shell) {
@@ -267,13 +332,19 @@ export function fireFieldGun(g: Game, p: Soldier, gun: FieldGun) {
   const spec = fieldGunSpecs[gun.field.model];
   const view = fieldGunView(gun);
   const spread = fieldGunRules.spread;
-  const yaw = gun.yaw + (g.random() - 0.5) * spread, pitch = gun.pitch + (g.random() - 0.5) * spread;
+  const yaw = gun.yaw + (g.random() - 0.5) * spread,
+    pitch = gun.pitch + (g.random() - 0.5) * spread;
   // The sight and the bore converge where the sight line first meets
   // something, so the round lands on what the layer sees.
-  const look = viewDirection(gun.yaw, gun.pitch), reach = fieldGunRules.range;
+  const look = viewDirection(gun.yaw, gun.pitch),
+    reach = fieldGunRules.range;
   const far = { x: view.eye.x + look.x * reach, y: view.eye.y + look.y * reach, z: view.eye.z + look.z * reach };
   const t = Math.max(0.02, Math.min(g.collision.ray(view.eye, far), g.tanks.list.length ? rayTanks(g, view.eye, far).t : 1));
-  const target = { x: view.eye.x + (far.x - view.eye.x) * t, y: view.eye.y + (far.y - view.eye.y) * t, z: view.eye.z + (far.z - view.eye.z) * t };
+  const target = {
+    x: view.eye.x + (far.x - view.eye.x) * t,
+    y: view.eye.y + (far.y - view.eye.y) * t,
+    z: view.eye.z + (far.z - view.eye.z) * t,
+  };
   const from = view.muzzle;
   const len = Math.max(0.5, Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z));
   const off = viewDirection(yaw, pitch);
@@ -282,7 +353,8 @@ export function fireFieldGun(g: Game, p: Soldier, gun: FieldGun) {
     y: (target.y - from.y) / len + off.y - look.y,
     z: (target.z - from.z) / len + off.z - look.z,
   };
-  const n = Math.hypot(d.x, d.y, d.z) || 1, speed = spec.shellSpeed;
+  const n = Math.hypot(d.x, d.y, d.z) || 1,
+    speed = spec.shellSpeed;
   gun.ammo = 0;
   gun.field.loaded = undefined;
   gun.lastShotAt = g.tick;
@@ -290,11 +362,28 @@ export function fireFieldGun(g: Game, p: Soldier, gun: FieldGun) {
   p.lastShotAt = g.tick;
   p.protectedUntil = 0;
   g.tanks.shells.push({
-    id: ++g.tanks.sequence, tank: gun.owner, actor: p.id, team: p.team, ...from, previous: { ...from },
-    vx: (d.x / n) * speed, vy: (d.y / n) * speed, vz: (d.z / n) * speed, remaining: reach, shell, gun: gun.field.model,
+    id: ++g.tanks.sequence,
+    tank: gun.owner,
+    actor: p.id,
+    team: p.team,
+    ...from,
+    previous: { ...from },
+    vx: (d.x / n) * speed,
+    vy: (d.y / n) * speed,
+    vz: (d.z / n) * speed,
+    remaining: reach,
+    shell,
+    gun: gun.field.model,
   });
-  g.emit({ type: "fieldGun", phase: "fire", gun: gun.owner, actor: p.id, shell, at: { ...from },
-    to: { x: from.x + (d.x / n) * reach, y: from.y + (d.y / n) * reach, z: from.z + (d.z / n) * reach } });
+  g.emit({
+    type: "fieldGun",
+    phase: "fire",
+    gun: gun.owner,
+    actor: p.id,
+    shell,
+    at: { ...from },
+    to: { x: from.x + (d.x / n) * reach, y: from.y + (d.y / n) * reach, z: from.z + (d.z / n) * reach },
+  });
   startReload(g, gun);
 }
 
@@ -347,20 +436,29 @@ export function advanceFieldGun(g: Game, gun: FieldGun) {
 
 // First hit of segment a→b on a field gun's shield, as a fraction (1 = none).
 export function rayShields(g: Pick<Game, "emplacements">, a: V3, b: V3, ignore?: number): { t: number; gun?: FieldGun } {
-  let best = 1, hit: FieldGun | undefined;
+  let best = 1,
+    hit: FieldGun | undefined;
   const { forward, halfWidth, bottom, top } = fieldGunRules.shield;
   for (const gun of fieldGuns(g)) {
     if (gun.owner === ignore) continue;
-    const fx = Math.sin(gun.yaw), fz = -Math.cos(gun.yaw);
-    const cx = gun.at.x + fx * forward, cz = gun.at.z + fz * forward;
+    const fx = Math.sin(gun.yaw),
+      fz = -Math.cos(gun.yaw);
+    const cx = gun.at.x + fx * forward,
+      cz = gun.at.z + fz * forward;
     // Cheap reject: the segment nowhere near the plate.
-    const minX = Math.min(a.x, b.x) - 1.2, maxX = Math.max(a.x, b.x) + 1.2, minZ = Math.min(a.z, b.z) - 1.2, maxZ = Math.max(a.z, b.z) + 1.2;
+    const minX = Math.min(a.x, b.x) - 1.2,
+      maxX = Math.max(a.x, b.x) + 1.2,
+      minZ = Math.min(a.z, b.z) - 1.2,
+      maxZ = Math.max(a.z, b.z) + 1.2;
     if (cx < minX || cx > maxX || cz < minZ || cz > maxZ) continue;
-    const da = (a.x - cx) * fx + (a.z - cz) * fz, db = (b.x - cx) * fx + (b.z - cz) * fz;
+    const da = (a.x - cx) * fx + (a.z - cz) * fz,
+      db = (b.x - cx) * fx + (b.z - cz) * fz;
     if (da === db || Math.sign(da) === Math.sign(db)) continue;
     const t = da / (da - db);
     if (t >= best) continue;
-    const px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, pz = a.z + (b.z - a.z) * t;
+    const px = a.x + (b.x - a.x) * t,
+      py = a.y + (b.y - a.y) * t,
+      pz = a.z + (b.z - a.z) * t;
     const across = (px - cx) * Math.cos(gun.yaw) + (pz - cz) * Math.sin(gun.yaw);
     if (Math.abs(across) > halfWidth || py < gun.at.y + bottom || py > gun.at.y + top) continue;
     best = t;

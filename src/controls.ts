@@ -1,9 +1,24 @@
 import type { HudPreset } from "./hud-preset";
+import { saveKeys } from "./save-store";
 export const defaultBindings = {
-  forward: "KeyW", backward: "KeyS", left: "KeyA", right: "KeyD",
-  sprint: "ShiftLeft", crouch: "KeyC", reload: "KeyR", melee: "KeyV",
-  grenade: "KeyG", smoke: "KeyF", mantle: "Space", tactical: "KeyQ",
-  view: "KeyT", scoreboard: "Tab", primary: "Digit1", sidearm: "Digit2", interact: "KeyE", emplace: "KeyB",
+  forward: "KeyW",
+  backward: "KeyS",
+  left: "KeyA",
+  right: "KeyD",
+  sprint: "ShiftLeft",
+  crouch: "KeyC",
+  reload: "KeyR",
+  melee: "KeyV",
+  grenade: "KeyG",
+  smoke: "KeyF",
+  mantle: "Space",
+  tactical: "KeyQ",
+  view: "KeyT",
+  scoreboard: "Tab",
+  primary: "Digit1",
+  sidearm: "Digit2",
+  interact: "KeyE",
+  emplace: "KeyB",
   whistle: "KeyZ",
   mask: "KeyM",
   salute: "KeyH",
@@ -21,13 +36,31 @@ export interface ControlSettings {
   /** Near blasts shake the camera (position and roll only). */
   cameraShake: boolean;
 }
-const canonicalKey = (code: string) => code === "ShiftRight" ? "ShiftLeft" : code;
-export const keyLabel = (code: string) => code.replace(/^Key|^Digit/, "").replace("Left", "").replace("Right", "");
+const canonicalKey = (code: string) => (code === "ShiftRight" ? "ShiftLeft" : code);
+export const keyLabel = (code: string) =>
+  code
+    .replace(/^Key|^Digit/, "")
+    .replace("Left", "")
+    .replace("Right", "");
 export const controlLabels: Record<ControlAction, string> = {
-  forward: "Move forward", backward: "Move backward", left: "Move left", right: "Move right",
-  sprint: "Sprint", crouch: "Toggle crouch", reload: "Reload", melee: "Bayonet / rifle butt (while sprinting: bayonet charge)",
-  grenade: "Grenade", smoke: "Smoke", mantle: "Hop / mantle", tactical: "Tactical map",
-  view: "Change view", scoreboard: "Scoreboard", primary: "Primary weapon", sidearm: "Sidearm", interact: "Interact with equipment", emplace: "Set up / pack machine gun",
+  forward: "Move forward",
+  backward: "Move backward",
+  left: "Move left",
+  right: "Move right",
+  sprint: "Sprint",
+  crouch: "Toggle crouch",
+  reload: "Reload",
+  melee: "Bayonet / rifle butt (while sprinting: bayonet charge)",
+  grenade: "Grenade",
+  smoke: "Smoke",
+  mantle: "Hop / mantle",
+  tactical: "Tactical map",
+  view: "Change view",
+  scoreboard: "Scoreboard",
+  primary: "Primary weapon",
+  sidearm: "Sidearm",
+  interact: "Interact with equipment",
+  emplace: "Set up / pack machine gun",
   whistle: "Whistle: squad charge",
   mask: "Gas mask on / off",
   salute: "Co-op salute",
@@ -41,7 +74,7 @@ export function freshControls(): ControlSettings {
 export function loadControls(storage?: Pick<Storage, "getItem">): ControlSettings {
   const settings = freshControls();
   try {
-    const saved = JSON.parse(storage?.getItem("sector-control.controls.v1") ?? "null");
+    const saved = JSON.parse(storage?.getItem(saveKeys.controls) ?? "null");
     if (!saved) return settings;
     if (typeof saved.firstPerson === "boolean") settings.firstPerson = saved.firstPerson;
     if (typeof saved.toggleSprint === "boolean") settings.toggleSprint = saved.toggleSprint;
@@ -50,33 +83,52 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     const bindings = saved.bindings ? { ...saved.bindings } : undefined;
     // Actions added since a layout was saved take their default key, or the
     // first free one, so an older custom layout survives.
-    const added: [ControlAction, string[]][] = [["emplace", ["KeyB", "KeyN", "KeyJ"]], ["mask", ["KeyM", "KeyX", "KeyZ"]],
-      ["whistle", ["KeyZ", "KeyX", "KeyH"]], ["salute", ["KeyH", "KeyJ", "KeyK"]],
-      ["rally", ["KeyJ", "KeyK", "KeyL"]], ["prone", ["KeyX", "KeyK", "KeyL"]]];
-    for (const [action, preferred] of added) if (bindings && bindings[action] === undefined) {
-      const used = new Set(Object.values(bindings));
-      bindings[action] = [...preferred, ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", c => "Key" + c)]
-        .find(code => !used.has(code));
-    }
-    if (bindings && Object.keys(defaultBindings).every(action =>
-      typeof bindings[action] === "string" && validBinding(bindings[action])) &&
-      new Set(Object.keys(defaultBindings).map(action => canonicalKey(bindings[action]))).size === Object.keys(defaultBindings).length)
+    const added: [ControlAction, string[]][] = [
+      ["emplace", ["KeyB", "KeyN", "KeyJ"]],
+      ["mask", ["KeyM", "KeyX", "KeyZ"]],
+      ["whistle", ["KeyZ", "KeyX", "KeyH"]],
+      ["salute", ["KeyH", "KeyJ", "KeyK"]],
+      ["rally", ["KeyJ", "KeyK", "KeyL"]],
+      ["prone", ["KeyX", "KeyK", "KeyL"]],
+    ];
+    for (const [action, preferred] of added)
+      if (bindings && bindings[action] === undefined) {
+        const used = new Set(Object.values(bindings));
+        bindings[action] = [...preferred, ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (c) => "Key" + c)].find((code) => !used.has(code));
+      }
+    if (
+      bindings &&
+      Object.keys(defaultBindings).every((action) => typeof bindings[action] === "string" && validBinding(bindings[action])) &&
+      new Set(Object.keys(defaultBindings).map((action) => canonicalKey(bindings[action]))).size === Object.keys(defaultBindings).length
+    )
       settings.bindings = { ...settings.bindings, ...bindings };
-  } catch { /* Defaults also support browsers with unavailable storage. */ }
+  } catch {
+    /* Defaults also support browsers with unavailable storage. */
+  }
   return settings;
 }
 export function saveControls(settings: ControlSettings, storage?: Pick<Storage, "setItem">) {
-  try { storage?.setItem("sector-control.controls.v1", JSON.stringify(settings)); } catch { /* Session settings remain usable. */ }
+  try {
+    storage?.setItem(saveKeys.controls, JSON.stringify(settings));
+  } catch {
+    /* Session settings remain usable. */
+  }
 }
 function validBinding(code: string) {
-  return /^(Key[A-Z]|Digit[0-9]|ShiftLeft|ShiftRight|Space|Tab|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Enter|Backspace|BracketLeft|BracketRight|Comma|Period|Slash|Backquote|Minus|Equal)$/.test(code);
+  return /^(Key[A-Z]|Digit[0-9]|ShiftLeft|ShiftRight|Space|Tab|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Enter|Backspace|BracketLeft|BracketRight|Comma|Period|Slash|Backquote|Minus|Equal)$/.test(
+    code,
+  );
 }
-export function rebind(settings: ControlSettings, action: ControlAction,
-  event: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "altKey">): string | null {
+export function rebind(
+  settings: ControlSettings,
+  action: ControlAction,
+  event: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "altKey">,
+): string | null {
   if (event.ctrlKey || event.metaKey || event.altKey || !validBinding(event.code))
     return "Choose a single letter, number, Shift, arrow or navigation key. Escape is reserved for pause.";
-  const conflict = (Object.keys(defaultBindings) as ControlAction[]).find(other =>
-    other !== action && canonicalKey(settings.bindings[other]) === canonicalKey(event.code));
+  const conflict = (Object.keys(defaultBindings) as ControlAction[]).find(
+    (other) => other !== action && canonicalKey(settings.bindings[other]) === canonicalKey(event.code),
+  );
   if (conflict) return `Already assigned to ${controlLabels[conflict].toLowerCase()}.`;
   settings.bindings[action] = event.code;
   return null;
@@ -86,5 +138,7 @@ export class SprintInput {
   press(repeat: boolean, toggle: boolean) {
     if (toggle && !repeat) this.active = !this.active;
   }
-  reset() { this.active = false; }
+  reset() {
+    this.active = false;
+  }
 }

@@ -45,19 +45,27 @@ export const kitFallRules = {
 
 export function kitFall(map: MapDefinition, b: Box): KitFall {
   const a = b.architecture;
-  const base = b.baseY ?? 0, seed = hash(b.id ?? `${b.x},${b.z}`);
+  const base = b.baseY ?? 0,
+    seed = hash(b.id ?? `${b.x},${b.z}`);
   const alongX = b.w >= b.d;
   if (a?.part === "wall") {
     const sign = a.exterior ?? (seed & 1 ? 1 : -1);
     const dir = alongX ? { x: 0, z: sign } : { x: sign, z: 0 };
-    const hinge = { x: b.x + dir.x * b.w / 2, y: base, z: b.z + dir.z * b.d / 2 };
+    const hinge = { x: b.x + (dir.x * b.w) / 2, y: base, z: b.z + (dir.z * b.d) / 2 };
     const floor = groundHeight(hinge.x, hinge.z, map);
-    return { mode: "topple", dir, hinge, floor, reach: b.h + kitFallRules.thrown * Math.max(0, base - floor), halfSpan: (alongX ? b.w : b.d) / 2 };
+    return {
+      mode: "topple",
+      dir,
+      hinge,
+      floor,
+      reach: b.h + kitFallRules.thrown * Math.max(0, base - floor),
+      halfSpan: (alongX ? b.w : b.d) / 2,
+    };
   }
   // Drops hinge on whichever edge the id picks, tilting across the shorter span.
   const sign = seed & 2 ? 1 : -1;
   const dir = alongX ? { x: 0, z: sign } : { x: sign, z: 0 };
-  const hinge = { x: b.x - dir.x * b.w / 2, y: base, z: b.z - dir.z * b.d / 2 };
+  const hinge = { x: b.x - (dir.x * b.w) / 2, y: base, z: b.z - (dir.z * b.d) / 2 };
   const floor = groundHeight(b.x, b.z, map);
   return { mode: "drop", dir, hinge, floor, reach: 0, halfSpan: (alongX ? b.w : b.d) / 2 };
 }
@@ -65,16 +73,22 @@ export function kitFall(map: MapDefinition, b: Box): KitFall {
 // The strip of ground a toppling wall sweeps, or null when it can't hurt anyone.
 export function kitCrushZone(fall: KitFall) {
   if (fall.mode !== "topple" || fall.hinge.y + fall.reach - fall.floor < kitFallRules.crushHeight) return null;
-  const m = kitFallRules.crushMargin, across = { x: -fall.dir.z, z: fall.dir.x };
-  const ends = [0, fall.reach].flatMap((t) => [-1, 1].map((s) => ({
-    x: fall.hinge.x + fall.dir.x * t + across.x * s * fall.halfSpan,
-    z: fall.hinge.z + fall.dir.z * t + across.z * s * fall.halfSpan,
-  })));
+  const m = kitFallRules.crushMargin,
+    across = { x: -fall.dir.z, z: fall.dir.x };
+  const ends = [0, fall.reach].flatMap((t) =>
+    [-1, 1].map((s) => ({
+      x: fall.hinge.x + fall.dir.x * t + across.x * s * fall.halfSpan,
+      z: fall.hinge.z + fall.dir.z * t + across.z * s * fall.halfSpan,
+    })),
+  );
   return {
-    minX: Math.min(...ends.map((e) => e.x)) - m, maxX: Math.max(...ends.map((e) => e.x)) + m,
-    minZ: Math.min(...ends.map((e) => e.z)) - m, maxZ: Math.max(...ends.map((e) => e.z)) + m,
+    minX: Math.min(...ends.map((e) => e.x)) - m,
+    maxX: Math.max(...ends.map((e) => e.x)) + m,
+    minZ: Math.min(...ends.map((e) => e.z)) - m,
+    maxZ: Math.max(...ends.map((e) => e.z)) + m,
     // Standing on the ground the wall lands on, not on a floor above it.
-    minY: fall.floor - 0.6, maxY: fall.floor + 1.2,
+    minY: fall.floor - 0.6,
+    maxY: fall.floor + 1.2,
   };
 }
 
@@ -85,7 +99,7 @@ export const insideCrushZone = (zone: NonNullable<ReturnType<typeof kitCrushZone
 // slowed a little for a wall rotating about its foot.
 export function kitFallSeconds(fall: KitFall, h: number) {
   const drop = Math.max(0, fall.hinge.y - fall.floor) + (fall.mode === "topple" ? h * 0.7 : 0);
-  return Math.min(kitFallRules.maxFall, Math.max(kitFallRules.minFall, Math.sqrt(2 * Math.max(0.3, drop) / 9.81) * 1.25));
+  return Math.min(kitFallRules.maxFall, Math.max(kitFallRules.minFall, Math.sqrt((2 * Math.max(0.3, drop)) / 9.81) * 1.25));
 }
 
 export interface KitFallPose {
@@ -100,7 +114,8 @@ export interface KitFallPose {
 // Through the warning (progress 0..1): a lean that creeps, then hurries, with
 // a tremor that grows as it goes. Time is seconds since the warning began.
 export function kitWarningPose(fall: KitFall, progress: number, seconds: number, seed = 0): KitFallPose {
-  const t = Math.max(0, Math.min(1, progress)), ease = t * t * (3 - 2 * t) * 0.6 + t ** 4 * 0.4;
+  const t = Math.max(0, Math.min(1, progress)),
+    ease = t * t * (3 - 2 * t) * 0.6 + t ** 4 * 0.4;
   const shake = Math.sin(seconds * 37 + seed) * 0.5 + Math.sin(seconds * 23.7 + seed * 1.7) * 0.5;
   const tremor = shake * 0.45 * t;
   if (fall.mode === "topple") return { angle: kitFallRules.lean * ease + tremor, drop: 0, out: 0, landed: false };
@@ -109,9 +124,21 @@ export function kitWarningPose(fall: KitFall, progress: number, seconds: number,
 
 // Letting go: a wall goes over from its lean to flat, a floor tilts as it falls.
 export function kitFallPose(fall: KitFall, h: number, seconds: number): KitFallPose {
-  const total = kitFallSeconds(fall, h), u = Math.max(0, Math.min(1, seconds / total)), g = u * u;
+  const total = kitFallSeconds(fall, h),
+    u = Math.max(0, Math.min(1, seconds / total)),
+    g = u * u;
   const height = Math.max(0, fall.hinge.y - fall.floor);
   if (fall.mode === "topple")
-    return { angle: kitFallRules.lean + (90 - kitFallRules.lean) * g, drop: height * g, out: kitFallRules.thrown * height * u, landed: seconds >= total };
-  return { angle: kitFallRules.sag + 26 * u, drop: kitFallRules.sagDrop + Math.max(0, height - kitFallRules.sagDrop) * g, out: 0, landed: seconds >= total };
+    return {
+      angle: kitFallRules.lean + (90 - kitFallRules.lean) * g,
+      drop: height * g,
+      out: kitFallRules.thrown * height * u,
+      landed: seconds >= total,
+    };
+  return {
+    angle: kitFallRules.sag + 26 * u,
+    drop: kitFallRules.sagDrop + Math.max(0, height - kitFallRules.sagDrop) * g,
+    out: 0,
+    landed: seconds >= total,
+  };
 }

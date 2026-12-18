@@ -30,7 +30,7 @@ export default class TimedSequencer extends BaseSequencer {
     // Deterministic, so every shard computes the same split.
     const loads = Array.from({ length: count }, () => ({ seconds: 0, files: [] as TestSpecification[] }));
     for (const spec of this.longestFirst(files)) {
-      const lightest = loads.reduce((min, shard) => shard.seconds < min.seconds ? shard : min);
+      const lightest = loads.reduce((min, shard) => (shard.seconds < min.seconds ? shard : min));
       lightest.seconds += this.seconds(spec);
       lightest.files.push(spec);
     }

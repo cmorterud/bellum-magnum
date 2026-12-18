@@ -60,7 +60,10 @@ export function bindPhoneNotice(root: ParentNode): Promise<void> {
   const share = async () => {
     const url = location.href.split("#")[0];
     try {
-      if (canShare) { await navigator.share({ title: "Bellum Magnum", url }); return; }
+      if (canShare) {
+        await navigator.share({ title: "Bellum Magnum", url });
+        return;
+      }
       await navigator.clipboard.writeText(url);
       status.textContent = "Link copied. Open it on your computer.";
     } catch (error) {

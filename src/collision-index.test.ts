@@ -1,34 +1,41 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { classicTrenchMap } from "./classic-trench-map";
 import { artilleryExplosionProfile } from "./destruction";
 import { blocked, groundHeight, type MapDefinition } from "./map";
 
 function fullBlocked(map: MapDefinition, x: number, z: number, radius: number) {
-  return Math.abs(x) > map.width / 2 - 1 - radius ||
+  return (
+    Math.abs(x) > map.width / 2 - 1 - radius ||
     Math.abs(z) > map.depth / 2 - 1 - radius ||
-    map.boxes.some((b) => Math.abs(x - b.x) < b.w / 2 + radius &&
-      Math.abs(z - b.z) < b.d / 2 + radius &&
-      (!b.supports || (b.baseY ?? 0) <= groundHeight(x, z, map) + 1.8));
+    map.boxes.some(
+      (b) =>
+        Math.abs(x - b.x) < b.w / 2 + radius &&
+        Math.abs(z - b.z) < b.d / 2 + radius &&
+        (!b.supports || (b.baseY ?? 0) <= groundHeight(x, z, map) + 1.8),
+    )
+  );
 }
 
 it("matches full-scan movement clearance at cover and cell edges, including blast-created gaps and debris", () => {
   // The plan-view index serves maps without kit buildings; Ypres's village
   // (src/landmarks.ts depthLandmarks) moves the whole map onto body checks.
-  const game = new Game(new TestCollision(classicTrenchMap), false, 1000, 12345, undefined, { map: classicTrenchMap });
+  const game = new Game(new WorldCollision(classicTrenchMap), false, 1000, 12345, undefined, { map: classicTrenchMap });
   let seed = 6789;
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const check = () => {
     const points = game.map.boxes.flatMap((b) => [
       { x: b.x - b.w / 2 - 0.45, z: b.z },
       { x: b.x + b.w / 2 + 0.4499, z: b.z },
       { x: b.x, z: b.z - b.d / 2 - 0.6001 },
     ]);
-    for (let i = 0; i < 1500; i++) points.push({
-      x: i % 5 ? (random() - 0.5) * 164 : ((i % 21) - 10) * 8,
-      z: i % 7 ? (random() - 0.5) * 132 : ((i % 17) - 8) * 8,
-    });
+    for (let i = 0; i < 1500; i++)
+      points.push({
+        x: i % 5 ? (random() - 0.5) * 164 : ((i % 21) - 10) * 8,
+        z: i % 7 ? (random() - 0.5) * 132 : ((i % 17) - 8) * 8,
+      });
     for (const p of points)
       for (const radius of [0, 0.45, 0.6, 0.7, 0.75, 2])
         expect(blocked(p.x, p.z, radius, game.map)).toBe(fullBlocked(game.map, p.x, p.z, radius));
@@ -40,16 +47,27 @@ it("matches full-scan movement clearance at cover and cell edges, including blas
 
 it("refreshes movement clearance after direct world edits, array replacement, insertion and removal", () => {
   const map: MapDefinition = {
-    ...trenchMap, terrain: undefined, destruction: undefined,
+    ...trenchMap,
+    terrain: undefined,
+    destruction: undefined,
     boxes: Array.from({ length: 32 }, (_, i) => ({ x: 40 + i / 10, z: 40, w: 0.1, d: 2, h: 2, kind: "wood" })),
   };
-  const world = new TestCollision(map);
+  const world = new WorldCollision(map);
   expect(blocked(0, 0, 0.5, map)).toBe(false);
   const b = { x: 0, z: 0, w: 0.1, d: 2, h: 2, kind: "wood" as const };
   map.boxes.push(b);
   expect(blocked(0, 0, 0.5, map)).toBe(true);
   b.x = 20;
-  world.updateWorld({ geometry: true, revision: 1, kind: "artillery", at: { x: 0, y: 0, z: 0 }, crater: null, terrain: [], objects: [], patches: [] });
+  world.updateWorld({
+    geometry: true,
+    revision: 1,
+    kind: "artillery",
+    at: { x: 0, y: 0, z: 0 },
+    crater: null,
+    terrain: [],
+    objects: [],
+    patches: [],
+  });
   expect(blocked(0, 0, 0.5, map)).toBe(false);
   expect(blocked(20, 0, 0.5, map)).toBe(true);
   map.boxes.pop();
@@ -64,14 +82,14 @@ it("refreshes movement clearance after direct world edits, array replacement, in
 
 // Reference keeps the prior full-box scan, including the exact terrain/slab math.
 function fullScan(map: MapDefinition) {
-  const collision = new TestCollision(map);
+  const collision = new WorldCollision(map);
   Object.defineProperty(collision, "rayBoxes", {
     value: () => collision.map.boxes,
   });
   return collision;
 }
 it("preserves full-scan hits for short sweeps, cell boundaries and long rays before/after a damaged bank", () => {
-  const indexed = new TestCollision(trenchMap);
+  const indexed = new WorldCollision(trenchMap);
   const game = new Game(indexed, false, 1000, 12345, undefined, {
     map: trenchMap,
   });
@@ -102,7 +120,7 @@ it("preserves full-scan hits for short sweeps, cell boundaries and long rays bef
 });
 it("refreshes indexed cover after insertion/removal, in-place world updates and map replacement", () => {
   const map: MapDefinition = { ...trenchMap, terrain: undefined, boxes: [] };
-  const indexed = new TestCollision(map);
+  const indexed = new WorldCollision(map);
   const a = { x: -1, y: 1, z: 0 },
     b = { x: 1, y: 1, z: 0 };
   expect(indexed.ray(a, b)).toBe(1);
@@ -133,33 +151,18 @@ it("refreshes indexed cover after insertion/removal, in-place world updates and 
 });
 
 it("keeps routes identical to a fresh graph after terrain and fallen-tree changes", async () => {
-  const { pathfind, idle } = await import("./simulation");
+  const { pathfind } = await import("./navigation");
+  const { idle } = await import("./command");
   for (const map of [
     trenchMap,
     {
       ...trenchMap,
       terrain: undefined,
-      boxes: [
-        { id: "tree", kind: "tree" as const, x: 0, z: 0, w: 0.8, d: 0.8, h: 5 },
-      ],
+      boxes: [{ id: "tree", kind: "tree" as const, x: 0, z: 0, w: 0.8, d: 0.8, h: 5 }],
     },
   ]) {
-    const cached = new Game(
-      new TestCollision(map),
-      false,
-      1000,
-      12345,
-      undefined,
-      { map },
-    );
-    const fresh = new Game(
-      new TestCollision(map),
-      false,
-      1000,
-      12345,
-      undefined,
-      { map },
-    );
+    const cached = new Game(new WorldCollision(map), false, 1000, 12345, undefined, { map });
+    const fresh = new Game(new WorldCollision(map), false, 1000, 12345, undefined, { map });
     const routes = map.terrain
       ? map.terrain
           .communicationRoutes!.map((r) => [r.entrance, r.points.at(-1)!])
@@ -184,39 +187,17 @@ it("keeps routes identical to a fresh graph after terrain and fallen-tree change
           ],
         ];
     for (const [a, b] of routes) pathfind(a, b, cached.map);
-    const at = map.terrain
-      ? { x: -19, y: 2.45, z: -1 }
-      : { x: 0, y: 0.1, z: 1 };
-    for (const g of [cached, fresh])
-      g.explode(at, -1, null, artilleryExplosionProfile);
-    for (const [a, b] of routes)
-      expect(pathfind(a, b, cached.map)).toEqual(pathfind(a, b, fresh.map));
+    const at = map.terrain ? { x: -19, y: 2.45, z: -1 } : { x: 0, y: 0.1, z: 1 };
+    for (const g of [cached, fresh]) g.explode(at, -1, null, artilleryExplosionProfile);
+    for (const [a, b] of routes) expect(pathfind(a, b, cached.map)).toEqual(pathfind(a, b, fresh.map));
     // A subsequent distant blast must preserve reusable edges as well as the
     // changed bank/log paths; compare against a newly instantiated world again.
     cached.step(idle());
-    cached.explode(
-      { x: 25, y: 2.45, z: -25 },
-      -1,
-      null,
-      artilleryExplosionProfile,
-    );
-    const rebuilt = new Game(
-      new TestCollision(map),
-      false,
-      1000,
-      12345,
-      undefined,
-      { map },
-    );
+    cached.explode({ x: 25, y: 2.45, z: -25 }, -1, null, artilleryExplosionProfile);
+    const rebuilt = new Game(new WorldCollision(map), false, 1000, 12345, undefined, { map });
     rebuilt.explode(at, -1, null, artilleryExplosionProfile);
     rebuilt.step(idle());
-    rebuilt.explode(
-      { x: 25, y: 2.45, z: -25 },
-      -1,
-      null,
-      artilleryExplosionProfile,
-    );
-    for (const [a, b] of routes)
-      expect(pathfind(a, b, cached.map)).toEqual(pathfind(a, b, rebuilt.map));
+    rebuilt.explode({ x: 25, y: 2.45, z: -25 }, -1, null, artilleryExplosionProfile);
+    for (const [a, b] of routes) expect(pathfind(a, b, cached.map)).toEqual(pathfind(a, b, rebuilt.map));
   }
 });

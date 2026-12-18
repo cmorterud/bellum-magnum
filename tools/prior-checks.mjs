@@ -45,36 +45,54 @@ export async function findTimingsRun({ api, repositoryId, name = "test-timings" 
 }
 
 async function main() {
-  const { GITHUB_REPOSITORY: repository, GITHUB_SHA: sha, GITHUB_RUN_ID: runId, GH_TOKEN: token,
-    GITHUB_API_URL: apiURL = "https://api.github.com", GITHUB_SERVER_URL: server = "https://github.com",
-    REPOSITORY_ID, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
-  const api = async path => {
+  const {
+    GITHUB_REPOSITORY: repository,
+    GITHUB_SHA: sha,
+    GITHUB_RUN_ID: runId,
+    GH_TOKEN: token,
+    GITHUB_API_URL: apiURL = "https://api.github.com",
+    GITHUB_SERVER_URL: server = "https://github.com",
+    REPOSITORY_ID,
+    GITHUB_OUTPUT,
+    GITHUB_STEP_SUMMARY,
+  } = process.env;
+  const api = async (path) => {
     const response = await fetch(`${apiURL}/repos/${repository}/${path}`, {
       headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
     });
     if (!response.ok) throw Error(`GitHub API ${path}: HTTP ${response.status}`);
     return response.json();
   };
-  const { tree: { sha: tree } } = await api(`git/commits/${sha}`);
+  const {
+    tree: { sha: tree },
+  } = await api(`git/commits/${sha}`);
   const repositoryId = Number(REPOSITORY_ID);
   const tests = await findPassedRun({ api, repositoryId, runId, tree, kind: "tested" });
   const renders = await findPassedRun({ api, repositoryId, runId, tree, kind: "rendered" });
   // Balancing only: without it the shards use the committed timings.
-  const timings = tests ? "" : await findTimingsRun({ api, repositoryId }).catch(error => {
-    console.log(`::warning title=No measured test timings::${error.message}; the shards use tools/test-timings.json.`);
-    return "";
-  });
-  const renderTimings = renders ? "" : await findTimingsRun({ api, repositoryId, name: "render-timings" }).catch(error => {
-    console.log(`::warning title=No measured render timings::${error.message}; the renders split by tools/render-timings.json.`);
-    return "";
-  });
-  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `run=${tests}\nrender-run=${renders}\ntimings-run=${timings}\nrender-timings-run=${renderTimings}\n`);
-  const link = run => `[run ${run}](${server}/${repository}/actions/runs/${run})`;
+  const timings = tests
+    ? ""
+    : await findTimingsRun({ api, repositoryId }).catch((error) => {
+        console.log(`::warning title=No measured test timings::${error.message}; the shards use tools/test-timings.json.`);
+        return "";
+      });
+  const renderTimings = renders
+    ? ""
+    : await findTimingsRun({ api, repositoryId, name: "render-timings" }).catch((error) => {
+        console.log(`::warning title=No measured render timings::${error.message}; the renders split by tools/render-timings.json.`);
+        return "";
+      });
+  if (GITHUB_OUTPUT)
+    appendFileSync(GITHUB_OUTPUT, `run=${tests}\nrender-run=${renders}\ntimings-run=${timings}\nrender-timings-run=${renderTimings}\n`);
+  const link = (run) => `[run ${run}](${server}/${repository}/actions/runs/${run})`;
   const lines = [
     tests && `Source tree \`${tree.slice(0, 7)}\` already passed every test shard in ${link(tests)}; skipping the tests.`,
     renders && `Source tree \`${tree.slice(0, 7)}\` already passed every map render in ${link(renders)}; skipping the renders.`,
     !tests && !renders && `No earlier run passed source tree \`${tree.slice(0, 7)}\`; running every check.`,
-    !tests && (timings ? `Test shards balance by the timings ${link(timings)} measured.` : "Test shards balance by the committed tools/test-timings.json."),
+    !tests &&
+      (timings
+        ? `Test shards balance by the timings ${link(timings)} measured.`
+        : "Test shards balance by the committed tools/test-timings.json."),
   ].filter(Boolean);
   console.log(lines.join("\n"));
   if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");

@@ -16,7 +16,9 @@ export type AllyMark = { x: number; z: number; human: boolean; id: number };
 // squadmates (co-op seats in the player's squad, src/player-squads.ts) come
 // last so they draw on top; other players in a public battle mark as allies.
 export function allyMarks(g: Pick<Game, "players" | "localPlayerId" | "humanPlayerIds" | "localPlayer">): AllyMark[] {
-  const team = g.localPlayer?.team, bots: AllyMark[] = [], people: AllyMark[] = [];
+  const team = g.localPlayer?.team,
+    bots: AllyMark[] = [],
+    people: AllyMark[] = [];
   if (!team) return bots;
   for (const p of g.players) {
     if (p.id === g.localPlayerId || p.team !== team || p.hp <= 0) continue;
@@ -33,8 +35,12 @@ export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: numb
   const ctx = canvas.getContext?.("2d", { willReadFrequently: true });
   if (!ctx) return null;
   const scale = Math.min(2, globalThis.devicePixelRatio || 1);
-  const w = Math.round(width * scale), h = Math.round(height * scale);
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const w = Math.round(width * scale),
+    h = Math.round(height * scale);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, width, height);
   return ctx;

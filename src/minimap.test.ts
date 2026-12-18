@@ -13,7 +13,8 @@ describe("heading-up minimap", () => {
   it("holds distant flags on the rim along their bearing", () => {
     const far = minimapPoint({ x: 0, z: 0 }, { x: 300, z: 300 });
     expect(far.edge).toBe(true);
-    const dx = far.left - 50, dz = far.top - 50;
+    const dx = far.left - 50,
+      dz = far.top - 50;
     expect(dx).toBeCloseTo(dz);
     // Inside the frame, so it is never clipped away.
     expect(Math.hypot(dx, dz)).toBeLessThan(45);

@@ -8,7 +8,9 @@
 // time is up. Set by MapDefinition.offensive.zeroHour.columns.
 import { objectiveOpen } from "./offensive";
 import { attackSign } from "./zero-hour";
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 
 export const columnRules = {
   // Men to a column, chosen along the start line so a column forms from neighbours.
@@ -55,15 +57,24 @@ function update(g: Game, s: ColumnState) {
   if (s.tick === g.tick) return;
   s.tick = g.tick;
   s.places.clear();
-  if (g.tick >= s.until) { s.released.fill(true); return; }
+  if (g.tick >= s.until) {
+    s.released.fill(true);
+    return;
+  }
   const o = g.offensive!;
   const open = g.sectors.filter((f, i) => objectiveOpen(g, i) && f.owner !== o.attacker);
   const enemies = g.players.filter((p) => p.team !== o.attacker && p.hp > 0);
   s.columns.forEach((ids, column) => {
     if (s.released[column]) return;
-    const living = ids.filter((id) => { const p = g.players[id]; return p.hp > 0 && !p.downed && p.assaultId == null; });
+    const living = ids.filter((id) => {
+      const p = g.players[id];
+      return p.hp > 0 && !p.downed && p.assaultId == null;
+    });
     const leader = g.players[living[0]];
-    if (!leader || living.length < 3) { s.released[column] = true; return; }
+    if (!leader || living.length < 3) {
+      s.released[column] = true;
+      return;
+    }
     const near = (r: number, q: { x: number; z: number }) => Math.hypot(q.x - leader.x, q.z - leader.z) < r;
     if (open.some((f) => near(columnRules.deployRange, f)) || enemies.some((q) => near(columnRules.enemyRange, q))) {
       s.released[column] = true;
@@ -91,14 +102,26 @@ export function columnBotCommand(g: Game, p: Soldier, c: Command): Command {
   const leader = g.players[place.leader];
   const d = attackSign(g.offensive!.attacker);
   const speed = Math.hypot(leader.vx, leader.vz);
-  const hx = speed > 0.3 ? leader.vx / speed : d, hz = speed > 0.3 ? leader.vz / speed : 0;
-  const rank = Math.ceil(place.index / 2), file = place.index % 2 ? -1 : 1;
-  const tx = leader.x - hx * rank * columnRules.rankGap + -hz * file * columnRules.fileGap / 2;
-  const tz = leader.z - hz * rank * columnRules.rankGap + hx * file * columnRules.fileGap / 2;
-  const dx = tx - p.x, dz = tz - p.z, gap = Math.hypot(dx, dz);
-  if (gap > columnRules.stray) { c.sprint = gap > columnRules.stray * 1.5; return c; }
-  if (gap < 0.35) { c.x = speed > 0.3 ? hx : 0; c.z = speed > 0.3 ? hz : 0; }
-  else { c.x = dx / gap; c.z = dz / gap; }
+  const hx = speed > 0.3 ? leader.vx / speed : d,
+    hz = speed > 0.3 ? leader.vz / speed : 0;
+  const rank = Math.ceil(place.index / 2),
+    file = place.index % 2 ? -1 : 1;
+  const tx = leader.x - hx * rank * columnRules.rankGap + (-hz * file * columnRules.fileGap) / 2;
+  const tz = leader.z - hz * rank * columnRules.rankGap + (hx * file * columnRules.fileGap) / 2;
+  const dx = tx - p.x,
+    dz = tz - p.z,
+    gap = Math.hypot(dx, dz);
+  if (gap > columnRules.stray) {
+    c.sprint = gap > columnRules.stray * 1.5;
+    return c;
+  }
+  if (gap < 0.35) {
+    c.x = speed > 0.3 ? hx : 0;
+    c.z = speed > 0.3 ? hz : 0;
+  } else {
+    c.x = dx / gap;
+    c.z = dz / gap;
+  }
   c.sprint = gap > columnRules.catchUp;
   p.mode = "Marching in column";
   return c;

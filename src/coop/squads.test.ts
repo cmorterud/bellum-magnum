@@ -12,8 +12,8 @@ describe("open co-op squads", () => {
     expect(room).toMatch(/^sq-[a-km-np-z2-9]{12}$/);
     expect(isSquadRoom(room)).toBe(true);
     expect(newSquadRoom()).not.toBe(room);
-    expect(newSquadRoom(bytes => bytes.fill(0))).toBe("sq-aaaaaaaaaaaa");
-    expect(newSquadRoom(bytes => bytes.fill(255))).toBe("sq-999999999999");
+    expect(newSquadRoom((bytes) => bytes.fill(0))).toBe("sq-aaaaaaaaaaaa");
+    expect(newSquadRoom((bytes) => bytes.fill(255))).toBe("sq-999999999999");
     for (const room of ["sq-short", "sq-AAAAAAAAAAAA", "sq-oooooooooooo", "squad-room", test]) expect(isSquadRoom(room)).toBe(false);
   });
 
@@ -51,33 +51,57 @@ import { coopSetup, readClientMessage } from "./protocol";
 
 describe("the quick-join list", () => {
   const now = 1_000_000;
-  const squad = (room: string, players: number, phase: "waiting" | "playing" | "ended", age = 0) =>
-    ({ room, map: "verdun", side: "blue" as const, players, phase, updated: now - age });
+  const squad = (room: string, players: number, phase: "waiting" | "playing" | "ended", age = 0) => ({
+    room,
+    map: "verdun",
+    side: "blue" as const,
+    players,
+    phase,
+    updated: now - age,
+  });
 
   it("lists squads with a free seat, waiting ones first, then the fullest", () => {
-    const list = openSquads([
-      squad("sq-aaaaaaaaaaaa", 1, "playing"), squad("sq-bbbbbbbbbbbb", 2, "waiting"), squad("sq-cccccccccccc", 4, "playing"),
-      squad("sq-dddddddddddd", 3, "playing"), squad("sq-eeeeeeeeeeee", 1, "waiting", squadListingMs + 1),
-    ], 4, now);
-    expect(list.map(s => s.room)).toEqual(["sq-bbbbbbbbbbbb", "sq-dddddddddddd", "sq-aaaaaaaaaaaa"]);
+    const list = openSquads(
+      [
+        squad("sq-aaaaaaaaaaaa", 1, "playing"),
+        squad("sq-bbbbbbbbbbbb", 2, "waiting"),
+        squad("sq-cccccccccccc", 4, "playing"),
+        squad("sq-dddddddddddd", 3, "playing"),
+        squad("sq-eeeeeeeeeeee", 1, "waiting", squadListingMs + 1),
+      ],
+      4,
+      now,
+    );
+    expect(list.map((s) => s.room)).toEqual(["sq-bbbbbbbbbbbb", "sq-dddddddddddd", "sq-aaaaaaaaaaaa"]);
     expect(list[0]).toEqual({ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "blue", players: 2, phase: "waiting" });
   });
 
   it("reads only well-formed listings", () => {
     expect(readListing({ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" })).toBeDefined();
-    for (const bad of [null, {}, { room: "fort-test", map: "verdun", side: "red", players: 2, phase: "ended" },
+    for (const bad of [
+      null,
+      {},
+      { room: "fort-test", map: "verdun", side: "red", players: 2, phase: "ended" },
       { room: "sq-bbbbbbbbbbbb", map: "<b>", side: "red", players: 2, phase: "ended" },
       { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "green", players: 2, phase: "ended" },
       { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 0, phase: "ended" },
-      { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "lobby" }]) expect(readListing(bad)).toBeUndefined();
-    expect(readSquadList({ squads: [{ room: "x" }, { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }], at: 5 }))
-      .toEqual({ squads: [{ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }], at: 5 });
+      { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "lobby" },
+    ])
+      expect(readListing(bad)).toBeUndefined();
+    expect(
+      readSquadList({
+        squads: [{ room: "x" }, { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }],
+        at: 5,
+      }),
+    ).toEqual({ squads: [{ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }], at: 5 });
     expect(readSquadList("nonsense")).toEqual({ squads: [], at: 0 });
   });
 
   it("carries the Open squad choice in the join only when it is on", () => {
-    const join = (extra: object) => readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "r", kit: "rifleman",
-      setup: { map: "verdun" }, ...extra }));
+    const join = (extra: object) =>
+      readClientMessage(
+        JSON.stringify({ type: "join", version: 1, mapRevision: "r", kit: "rifleman", setup: { map: "verdun" }, ...extra }),
+      );
     expect(join({ listed: true })).toMatchObject({ type: "join", listed: true });
     expect(join({ listed: "yes" })).not.toHaveProperty("listed");
     expect(join({})).not.toHaveProperty("listed");
@@ -93,7 +117,10 @@ describe("Start now", () => {
 describe("co-op bot difficulty", () => {
   const join = (setup: object) => readClientMessage(JSON.stringify({ type: "join", version: 1, mapRevision: "x", kit: "rifleman", setup }));
   it("carries the first soldier's choice in the room setup, Regular when missing or unknown", () => {
-    const pick = (setup: object) => { const message = join(setup); return message && "setup" in message ? message.setup.difficulty : undefined; };
+    const pick = (setup: object) => {
+      const message = join(setup);
+      return message && "setup" in message ? message.setup.difficulty : undefined;
+    };
     expect(pick({ map: "verdun", difficulty: "veteran" })).toBe("veteran");
     expect(pick({ map: "verdun", difficulty: "recruit" })).toBe("recruit");
     expect(pick({ map: "verdun" })).toBe("regular");
@@ -102,8 +129,12 @@ describe("co-op bot difficulty", () => {
   });
 
   it("puts it on the squad link and the open squads list", () => {
-    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit")).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit");
-    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit", "ctf", true)).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit&mode=ctf&join=1");
+    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit")).toBe(
+      "/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit",
+    );
+    expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", "recruit", "ctf", true)).toBe(
+      "/?coop=sq-abcdefghijkm&map=verdun&side=red&difficulty=recruit&mode=ctf&join=1",
+    );
     expect(squadLink("/", "sq-abcdefghijkm", "verdun", "red", undefined, "map")).toBe("/?coop=sq-abcdefghijkm&map=verdun&side=red");
     const listing = { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "waiting" } as const;
     expect(readListing({ ...listing, difficulty: "veteran" })?.difficulty).toBe("veteran");
@@ -116,12 +147,20 @@ describe("co-op bot difficulty", () => {
 
 it("sends Play to the fullest public battle with a free seat, mid-round before between rounds", async () => {
   const { pickBattle, readBattleListing, newBattleRoom, isBattleRoom } = await import("./squads");
-  const room = newBattleRoom(bytes => bytes.fill(1));
+  const room = newBattleRoom((bytes) => bytes.fill(1));
   expect(isBattleRoom(room)).toBe(true);
   const now = 1_000_000;
-  const row = (name: string, players: number, phase: "waiting" | "playing" | "ended", updated = now) =>
-    ({ room: `pb-${name.repeat(12)}`, map: "trenches", players, seats: 32, phase, updated });
-  expect(pickBattle([row("a", 32, "playing"), row("b", 10, "playing"), row("c", 20, "ended"), row("d", 5, "waiting")], now)?.room).toBe(`pb-${"b".repeat(12)}`);
+  const row = (name: string, players: number, phase: "waiting" | "playing" | "ended", updated = now) => ({
+    room: `pb-${name.repeat(12)}`,
+    map: "trenches",
+    players,
+    seats: 32,
+    phase,
+    updated,
+  });
+  expect(pickBattle([row("a", 32, "playing"), row("b", 10, "playing"), row("c", 20, "ended"), row("d", 5, "waiting")], now)?.room).toBe(
+    `pb-${"b".repeat(12)}`,
+  );
   // A battle that went quiet, or a full one, is never picked; nothing open means a new battle.
   expect(pickBattle([row("a", 1, "playing", now - 200_000), row("b", 32, "playing")], now)).toBeUndefined();
   expect(readBattleListing(row("a", 3, "playing"))).toBeTruthy();

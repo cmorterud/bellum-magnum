@@ -5,17 +5,25 @@ import { factions, lightMachineGuns, type FactionId, type Loadout } from "./load
 import type { MapDefinition } from "./map";
 import { mortarMap } from "./mortar";
 import { supportsTanks } from "./tanks";
+import { mapTraits } from "./map-traits";
 
 /** Maps whose only scoped rifles are the pickups at the perches. */
-export const scopedAtPerches = (map: Pick<MapDefinition, "id">) => map.id === "sawmill";
+export const scopedAtPerches = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).scopedPerches;
 
 /** The kits a map's side issues, in the order the screen lists them. */
 export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">, faction: FactionId): Loadout[] {
   const f = factions[faction];
   // Sawmill Valley's scoped rifles lie at the ridge perches (src/map-armoury.ts).
   const marksman = !scopedAtPerches(map);
-  return ["rifleman", ...(marksman ? ["marksman" as const] : []), ...(f.periscope ? ["periscope" as const] : []), ...(lightMachineGuns(map, faction) ? ["support" as const] : []), "emplacement",
-    ...(mortarMap(map) ? ["mortar" as const] : []), ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : [])];
+  return [
+    "rifleman",
+    ...(marksman ? ["marksman" as const] : []),
+    ...(f.periscope ? ["periscope" as const] : []),
+    ...(lightMachineGuns(map, faction) ? ["support" as const] : []),
+    "emplacement",
+    ...(mortarMap(map) ? ["mortar" as const] : []),
+    ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : []),
+  ];
 }
 
 /** Whether a soldier of this faction may take the kit here. */

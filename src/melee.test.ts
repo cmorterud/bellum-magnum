@@ -1,12 +1,15 @@
 import { expect, it } from "vitest";
-import { Game, idle, TestCollision, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { industrialMap } from "./map";
 import { meleeRules, botMeleeIntent, meleePose } from "./melee";
 import { PlaytestLog } from "./playtest";
 
 function duel() {
   const map = { ...industrialMap, boxes: [] };
-  const world = new TestCollision(map);
+  const world = new WorldCollision(map);
   const g = new Game(world, true, 3000, 12345, undefined, {
     map,
     teamSize: 1,
@@ -36,8 +39,7 @@ function duel() {
   });
   return { g, p, q, world };
 }
-const swings = (e: Event[]) =>
-  e.filter((e) => e.type === "melee" && e.phase === "start");
+const swings = (e: Event[]) => e.filter((e) => e.type === "melee" && e.phase === "start");
 
 it("winds up, kills with one clean thrust to the body, blocks other actions, honors held input and recovery", () => {
   const { g, p, q } = duel();
@@ -54,9 +56,9 @@ it("winds up, kills with one clean thrust to the body, blocks other actions, hon
     events.push(...g.events);
   }
   expect(swings(events)).toHaveLength(1);
-  expect(
-    events.filter((e) => e.type === "melee" && e.phase === "strike"),
-  ).toMatchObject([{ tick: 8, damage: 100, target: q.id, killed: true, zone: "body" }]);
+  expect(events.filter((e) => e.type === "melee" && e.phase === "strike")).toMatchObject([
+    { tick: 8, damage: 100, target: q.id, killed: true, zone: "body" },
+  ]);
   expect(q.hp).toBeLessThanOrEqual(0);
   expect(p.ammo).toBe(ammo);
   expect(p.grenades).toBe(3);
@@ -82,14 +84,7 @@ it("does limb damage when only a limb is in clear reach past cover", () => {
 });
 
 it("checks range, facing, height, cover, allies and spawn protection at the strike rather than locking on at input", () => {
-  for (const obstacle of [
-    "dodge",
-    "behind",
-    "high",
-    "wall",
-    "ally",
-    "protected",
-  ] as const) {
+  for (const obstacle of ["dodge", "behind", "high", "wall", "ally", "protected"] as const) {
     const { g, p, q } = duel();
     g.step({ ...idle(), melee: true });
     if (obstacle === "dodge") q.z = -5;
@@ -107,9 +102,7 @@ it("checks range, facing, height, cover, allies and spawn protection at the stri
       events.push(...g.events);
     }
     expect(q.hp, obstacle).toBe(100);
-    expect(
-      events.find((e) => e.type === "melee" && e.phase === "strike"),
-    ).toMatchObject({ damage: 0, killed: false });
+    expect(events.find((e) => e.type === "melee" && e.phase === "strike")).toMatchObject({ damage: 0, killed: false });
   }
 });
 
@@ -135,8 +128,7 @@ it("makes a running charge lethal but limits turning and movement during the lon
   blocked.p.vz = -7;
   blocked.g.step({ ...idle(), z: -1, sprint: true, melee: true });
   blocked.q.z = -3;
-  for (let i = 0; i < 13; i++)
-    blocked.g.step({ ...idle(), z: -1, sprint: true });
+  for (let i = 0; i < 13; i++) blocked.g.step({ ...idle(), z: -1, sprint: true });
   expect(blocked.p.melee).toBeNull();
   expect(blocked.p.z).toBe(0);
   expect(blocked.q.hp).toBe(100);
@@ -152,21 +144,13 @@ it("uses a shorter weaker butt strike for machine guns and cannot charge from st
   expect(p.melee?.kind).toBe("butt");
   for (let i = 0; i < 9; i++) g.step(idle());
   expect(q.hp).toBe(55);
-  for (const state of [
-    "standing",
-    "crouch",
-    "reload",
-    "throw",
-    "stagger",
-    "hop",
-  ]) {
+  for (const state of ["standing", "crouch", "reload", "throw", "stagger", "hop"]) {
     const { g, p } = duel();
     if (state === "crouch") p.crouched = true;
     if (state === "reload") p.reloadAt = 100;
     if (state === "throw") p.throwUntil = 100;
     if (state === "stagger") p.staggerUntil = 100;
-    if (state === "hop")
-      p.hop = { startTick: 0, height: 0, velocity: 3, originY: 0 };
+    if (state === "hop") p.hop = { startTick: 0, height: 0, velocity: 3, originY: 0 };
     g.step({
       ...idle(),
       melee: true,
@@ -174,9 +158,7 @@ it("uses a shorter weaker butt strike for machine guns and cannot charge from st
       z: -1,
       crouch: state === "crouch",
     });
-    expect(p.melee?.kind, state).toBe(
-      state === "standing" || state === "crouch" ? "bayonet" : undefined,
-    );
+    expect(p.melee?.kind, state).toBe(state === "standing" || state === "crouch" ? "bayonet" : undefined);
   }
 });
 
@@ -265,20 +247,9 @@ it("lets a real bot recognize a nearby enemy, pause, wind up and strike instead 
     g.step(idle());
     events.push(...g.events);
   }
-  const acquired = events.find(
-    (e) =>
-      e.type === "botAttention" && e.actor === q.id && e.phase === "acquired",
-  )!;
-  const start = events.find(
-    (e) => e.type === "melee" && e.actor === q.id && e.phase === "start",
-  )!;
-  const strike = events.find(
-    (e) =>
-      e.type === "melee" &&
-      e.actor === q.id &&
-      e.phase === "strike" &&
-      e.damage,
-  )!;
+  const acquired = events.find((e) => e.type === "botAttention" && e.actor === q.id && e.phase === "acquired")!;
+  const start = events.find((e) => e.type === "melee" && e.actor === q.id && e.phase === "start")!;
+  const strike = events.find((e) => e.type === "melee" && e.actor === q.id && e.phase === "strike" && e.damage)!;
   expect(acquired).toBeDefined();
   expect(start).toBeDefined();
   expect(strike).toBeDefined();
@@ -325,12 +296,7 @@ it("a nearer friendly body blocks the thrust, and an interruption cancels an unf
     struck: false,
   };
   pair.g.step(idle());
-  expect(
-    pair.g.events.some(
-      (e) =>
-        e.type === "melee" && e.phase === "cancel" && e.actor === pair.q.id,
-    ),
-  ).toBe(true);
+  expect(pair.g.events.some((e) => e.type === "melee" && e.phase === "cancel" && e.actor === pair.q.id)).toBe(true);
   expect(pair.q.melee).toBeNull();
   expect(pair.q.staggerUntil).toBe(pair.g.tick + 9);
 });
@@ -352,21 +318,15 @@ it("keeps the bayonet raised through a sustained sprint and strikes only the fir
   expect(p.melee?.struck).toBe(false);
   expect(Math.hypot(p.vx, p.vz)).toBeGreaterThan(6.5);
   expect(meleePose(p.melee!, g.tick).ready).toBe(1);
-  expect(
-    JSON.parse(JSON.stringify(g.snapshot())).players[0].melee.endTick,
-  ).toBe(Number.MAX_SAFE_INTEGER);
-  expect(
-    events.filter((e) => e.type === "melee" && e.phase === "strike"),
-  ).toHaveLength(0);
+  expect(JSON.parse(JSON.stringify(g.snapshot())).players[0].melee.endTick).toBe(Number.MAX_SAFE_INTEGER);
+  expect(events.filter((e) => e.type === "melee" && e.phase === "strike")).toHaveLength(0);
   while (g.tick < 200) {
     g.step({ ...idle(), z: -1, sprint: true });
     events.push(...g.events);
   }
   expect(q.deaths).toBe(1);
   expect(second.hp).toBe(100);
-  expect(
-    events.filter((e) => e.type === "melee" && e.phase === "strike"),
-  ).toMatchObject([{ target: q.id, damage: 100 }]);
+  expect(events.filter((e) => e.type === "melee" && e.phase === "strike")).toMatchObject([{ target: q.id, damage: 100 }]);
   expect(p.melee).toBeNull();
 });
 it("lowers a sustained charge when sprint is released, and an ally or protected body absorbs one contact", () => {
@@ -391,9 +351,7 @@ it("lowers a sustained charge when sprint is released, and an ally or protected 
       contacts.push(...d.g.events);
     }
     expect(d.q.hp).toBe(100);
-    expect(
-      contacts.filter((e) => e.type === "melee" && e.phase === "strike"),
-    ).toMatchObject([{ damage: 0, target: d.q.id }]);
+    expect(contacts.filter((e) => e.type === "melee" && e.phase === "strike")).toMatchObject([{ damage: 0, target: d.q.id }]);
   }
 });
 
@@ -413,7 +371,11 @@ it("keeps a readied charge active when forward input follows a sharp mouse turn,
 it("shows the reach cue only for an enemy the strike would land on", async () => {
   const { meleeReach } = await import("./melee");
   for (const [setup, expected] of [
-    ["in reach", true], ["too far", false], ["off to the side", false], ["ally in front", false], ["protected", false],
+    ["in reach", true],
+    ["too far", false],
+    ["off to the side", false],
+    ["ally in front", false],
+    ["protected", false],
   ] as const) {
     const { g, p, q } = duel();
     const [, , ally] = g.players.length > 2 ? g.players : [];
@@ -573,7 +535,9 @@ it("lets a bot sidestep a thrust it sees coming, more often the higher its diffi
     }
     return n / 200;
   };
-  const recruit = dodged("recruit"), regular = dodged("regular"), veteran = dodged("veteran");
+  const recruit = dodged("recruit"),
+    regular = dodged("regular"),
+    veteran = dodged("veteran");
   expect(recruit).toBeGreaterThan(0.05);
   expect(regular).toBeGreaterThan(recruit);
   expect(veteran).toBeGreaterThan(regular);

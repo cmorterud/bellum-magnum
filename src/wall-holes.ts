@@ -14,7 +14,14 @@ export { holeChord, holeReach, insideHole, type WallHole } from "./wall-hole-sha
 
 type Change = DestructionChange["objects"][number];
 /** A blast's hole: where it is centred and how big, rounded so every co-op peer cuts the same one. */
-export interface WallBreak { ids: string[]; x: number; y: number; z: number; r: number; s: number }
+export interface WallBreak {
+  ids: string[];
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  s: number;
+}
 
 export const wallHoleRules = {
   // Remnant cells: collision is coarse, the drawing follows the true circle.
@@ -43,7 +50,8 @@ export function holeableWall(b: Box) {
 }
 // A wall's own frame: along its length (u, world x or z) and up (v, world y).
 function frame(b: Box) {
-  const alongX = b.w > b.d, length = alongX ? b.w : b.d;
+  const alongX = b.w > b.d,
+    length = alongX ? b.w : b.d;
   return { alongX, length, u0: alongX ? b.x : b.z, plane: alongX ? b.z : b.x, thick: alongX ? b.d : b.w, base: b.baseY ?? 0 };
 }
 type Frame = ReturnType<typeof frame>;
@@ -53,12 +61,19 @@ const rectDistance = (f: Frame, h: number, u: number, v: number) =>
   Math.hypot(Math.max(0, Math.abs(u - f.u0) - f.length / 2), Math.max(0, v - (f.base + h), f.base - v));
 
 /** The break a blast at `at` makes in the walls `ids` it broke (empty ids: none). */
-export function wallBreakAt(map: MapDefinition, ids: string[], at: { x: number; y: number; z: number }, profile: ExplosionProfile): WallBreak | null {
+export function wallBreakAt(
+  map: MapDefinition,
+  ids: string[],
+  at: { x: number; y: number; z: number },
+  profile: ExplosionProfile,
+): WallBreak | null {
   const objects = map.destruction?.objects;
   if (!objects || profile.kind === "flame") return null;
   const walls = ids.filter((id) => objects[id] && holeableWall(objects[id].original));
   if (!walls.length) return null;
-  const x = round2(at.x), y = round2(at.y), z = round2(at.z);
+  const x = round2(at.x),
+    y = round2(at.y),
+    z = round2(at.z);
   return { ids: walls, x, y, z, r: holeRadius(profile), s: (Math.abs(Math.round(x * 37 + z * 53 + y * 11)) * 2654435761) >>> 0 };
 }
 
@@ -69,9 +84,12 @@ export function wallBreakAt(map: MapDefinition, ids: string[], at: { x: number; 
  * make the same pieces. Pushes the remnants and bitten panels onto `changes`.
  */
 export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]) {
-  const state = map.destruction!, objects = state.objects;
+  const state = map.destruction!,
+    objects = state.objects;
   const alive = (id: string) => !!objects[id] && objects[id].stage !== 2;
-  const near = destructiblesNear(state, brk, brk.r + 3.2).filter((o) => o.original.architecture?.part === "wall" && !o.original.architecture.fragment);
+  const near = destructiblesNear(state, brk, brk.r + 3.2).filter(
+    (o) => o.original.architecture?.part === "wall" && !o.original.architecture.fragment,
+  );
   const bitten = new Set<string>();
   const made: string[] = [];
   const planes = new Set<string>();
@@ -83,17 +101,24 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
     (state.breaches ??= []).push(f.alongX ? { x: cu, z: f.plane, nx: 0, nz: 1 } : { x: f.plane, z: cu, nx: 1, nz: 0 });
   };
   for (const id of brk.ids) {
-    const o = objects[id], b = o?.original;
+    const o = objects[id],
+      b = o?.original;
     if (!b || o.stage !== 2 || !holeableWall(b) || objects[id + "~0"]) continue;
-    const f = frame(b), cu = f.alongX ? brk.x : brk.z, cv = brk.y;
+    const f = frame(b),
+      cu = f.alongX ? brk.x : brk.z,
+      cv = brk.y;
     breach(b, f, Math.max(f.u0 - f.length / 2, Math.min(f.u0 + f.length / 2, cu)));
     if (rectDistance(f, b.h, cu, cv) > brk.r * 0.9) continue;
     const hole: WallHole = { u: cu, v: cv, r: brk.r, s: brk.s };
-    const rule = wallHoleRules, cols = Math.max(1, Math.round(f.length / rule.cell)), rows = Math.max(1, Math.round(b.h / rule.cell));
-    const cw = f.length / cols, ch = b.h / rows, left = f.u0 - f.length / 2;
+    const rule = wallHoleRules,
+      cols = Math.max(1, Math.round(f.length / rule.cell)),
+      rows = Math.max(1, Math.round(b.h / rule.cell));
+    const cw = f.length / cols,
+      ch = b.h / rows,
+      left = f.u0 - f.length / 2;
     const kept: boolean[] = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
-      kept.push(!insideHole(hole, left + (c + 0.5) * cw, f.base + (r + 0.5) * ch));
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) kept.push(!insideHole(hole, left + (c + 0.5) * cw, f.base + (r + 0.5) * ch));
     if (kept.filter(Boolean).length < rule.keepShare * kept.length) continue;
     // What holds each edge up: the panel's own supports below, surviving
     // panels beside it in the same wall, and the panel above. Brick the
@@ -103,9 +128,16 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
     const anchorsOf = (c: number, r: number) => {
       const out: string[] = [];
       if (r === 0) out.push(...below);
-      const v0 = f.base + r * ch, v1 = v0 + ch, u0 = left + c * cw, u1 = u0 + cw;
+      const v0 = f.base + r * ch,
+        v1 = v0 + ch,
+        u0 = left + c * cw,
+        u1 = u0 + cw;
       for (const q of others) {
-        const g = frame(q.original), qb = g.base, qt = g.base + q.original.h, ql = g.u0 - g.length / 2, qr = g.u0 + g.length / 2;
+        const g = frame(q.original),
+          qb = g.base,
+          qt = g.base + q.original.h,
+          ql = g.u0 - g.length / 2,
+          qr = g.u0 + g.length / 2;
         const besideV = Math.min(v1, qt) - Math.max(v0, qb) > 0.05;
         if (c === 0 && besideV && Math.abs(qr - left) < 0.06) out.push(q.id);
         if (c === cols - 1 && besideV && Math.abs(ql - (left + f.length)) < 0.06) out.push(q.id);
@@ -114,18 +146,31 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
       return out;
     };
     // Brick joined to something that holds it stays; the rest falls with the panel.
-    const component = new Array<number>(kept.length).fill(-1), anchors: Set<string>[] = [];
+    const component = new Array<number>(kept.length).fill(-1),
+      anchors: Set<string>[] = [];
     for (let i = 0; i < kept.length; i++) {
       if (!kept[i] || component[i] >= 0) continue;
-      const k = anchors.length, set = new Set<string>(), stack = [i];
+      const k = anchors.length,
+        set = new Set<string>(),
+        stack = [i];
       component[i] = k;
       while (stack.length) {
-        const j = stack.pop()!, c = j % cols, r = Math.floor(j / cols);
+        const j = stack.pop()!,
+          c = j % cols,
+          r = Math.floor(j / cols);
         for (const a of anchorsOf(c, r)) set.add(a);
-        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nc = c + dc, nr = r + dr, n = nr * cols + nc;
+        for (const [dc, dr] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const nc = c + dc,
+            nr = r + dr,
+            n = nr * cols + nc;
           if (nc < 0 || nr < 0 || nc >= cols || nr >= rows || !kept[n] || component[n] >= 0) continue;
-          component[n] = k; stack.push(n);
+          component[n] = k;
+          stack.push(n);
         }
       }
       anchors.push(set);
@@ -135,9 +180,13 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
     let open: typeof rects = [];
     for (let r = 0; r < rows; r++) {
       const runs: typeof rects = [];
-      for (let c = 0; c < cols;) {
-        const i = r * cols + c, k = component[i];
-        if (!kept[i] || !anchors[k].size) { c++; continue; }
+      for (let c = 0; c < cols; ) {
+        const i = r * cols + c,
+          k = component[i];
+        if (!kept[i] || !anchors[k].size) {
+          c++;
+          continue;
+        }
         let e = c + 1;
         while (e < cols && kept[r * cols + e] && component[r * cols + e] === k) e++;
         runs.push({ c0: c, c1: e, r0: r, r1: r + 1, k });
@@ -146,21 +195,37 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
       const next: typeof rects = [];
       for (const run of runs) {
         const up = open.find((q) => q.c0 === run.c0 && q.c1 === run.c1 && q.k === run.k);
-        if (up) { up.r1 = r + 1; next.push(up); } else { rects.push(run); next.push(run); }
+        if (up) {
+          up.r1 = r + 1;
+          next.push(up);
+        } else {
+          rects.push(run);
+          next.push(run);
+        }
       }
       open = next;
     }
     rects.sort((p, q) => (q.c1 - q.c0) * (q.r1 - q.r0) - (p.c1 - p.c0) * (p.r1 - p.r0));
     const a = { ...b.architecture! };
-    for (const key of ["opening", "sign", "signBothSides", "facade", "feature", "corner", "bearing", "openingWidth", "holes"] as const) delete a[key];
+    for (const key of ["opening", "sign", "signBothSides", "facade", "feature", "corner", "bearing", "openingWidth", "holes"] as const)
+      delete a[key];
     rects.slice(0, rule.maxFragments).forEach((q, n) => {
-      const fragId = id + "~" + n, length = (q.c1 - q.c0) * cw, u = left + (q.c0 + q.c1) / 2 * cw;
-      const baseY = f.base + q.r0 * ch, h = (q.r1 - q.r0) * ch, set = anchors[q.k];
+      const fragId = id + "~" + n,
+        length = (q.c1 - q.c0) * cw,
+        u = left + ((q.c0 + q.c1) / 2) * cw;
+      const baseY = f.base + q.r0 * ch,
+        h = (q.r1 - q.r0) * ch,
+        set = anchors[q.k];
       const { supports: _s, spanSupports: _p, maxHp: _m, startHp: _h, ...rest } = b;
       const piece: Box = {
-        ...rest, id: fragId, baseY, h,
-        x: f.alongX ? u : b.x, z: f.alongX ? b.z : u,
-        w: f.alongX ? length : b.w, d: f.alongX ? b.d : length,
+        ...rest,
+        id: fragId,
+        baseY,
+        h,
+        x: f.alongX ? u : b.x,
+        z: f.alongX ? b.z : u,
+        w: f.alongX ? length : b.w,
+        d: f.alongX ? b.d : length,
         // Held by the pieces it touches: it falls when the last of them goes.
         supports: [...set],
         architecture: { ...a, fragment: true, holes: [{ u: round2(cu - u), v: round2(cv - baseY), r: brk.r, s: brk.s }] },
@@ -177,7 +242,9 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
     // biteDepth, since their collision stays whole.
     for (const q of others) {
       if (bitten.has(q.id) || !holeableWall(q.original)) continue;
-      const g = frame(q.original), qa = q.original.architecture!, d = rectDistance(g, q.original.h, cu, cv);
+      const g = frame(q.original),
+        qa = q.original.architecture!,
+        d = rectDistance(g, q.original.h, cu, cv);
       if (d >= brk.r * 0.92 || (qa.holes?.length ?? 0) >= rule.maxHoles) continue;
       bitten.add(q.id);
       const bite: WallHole = { u: round2(cu - g.u0), v: round2(cv - g.base), r: Math.min(brk.r, round2(d + rule.biteDepth)), s: brk.s };
@@ -193,7 +260,8 @@ export function breakWalls(map: MapDefinition, brk: WallBreak, changes: Change[]
 
 /** Remnants whose every holding piece has gone fall too. */
 export function orphanFragments(map: MapDefinition): string[] {
-  const state = map.destruction!, out: string[] = [];
+  const state = map.destruction!,
+    out: string[] = [];
   for (const id of state.fragments ?? []) {
     const o = state.objects[id];
     if (!o || o.stage === 2 || !o.original.supports) continue;

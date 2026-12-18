@@ -21,11 +21,14 @@
 //
 // Positions along the attack are measured as `u`: metres in the direction the
 // attacker moves (both attack and defend maps attack along x).
-import { beyondPlayArea, playArea, type MapDefinition, type Vec } from "./map";
+import { beyondPlayArea, playArea, type MapDefinition } from "./map";
+import type { Vec, V3 } from "./engine/vec";
 import { phaseSpawn } from "./offensive";
 import { spawnLineDistance } from "./spawn-front";
 import { launchShell } from "./artillery";
-import type { Command, Game, Sector, Soldier, Team, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { Sector, Soldier, Team } from "./sim-types";
+import type { Command } from "./command";
 import { formColumns, type ColumnState } from "./grey-columns";
 
 export const zeroHourRules = {
@@ -109,7 +112,10 @@ export const attackSign = (attacker: Team) => (attacker === "blue" ? 1 : -1);
 
 function flagSpan(map: MapDefinition, phase: number, d: number) {
   const ids = map.offensive!.phases[phase]?.flags ?? [];
-  const us = ids.map((id) => map.sectors.find((s) => s.id === id)).filter((s): s is MapDefinition["sectors"][number] => !!s).map((s) => s.x * d);
+  const us = ids
+    .map((id) => map.sectors.find((s) => s.id === id))
+    .filter((s): s is MapDefinition["sectors"][number] => !!s)
+    .map((s) => s.x * d);
   return { near: Math.min(...us), far: Math.max(...us) };
 }
 
@@ -117,8 +123,10 @@ function flagSpan(map: MapDefinition, phase: number, d: number) {
 // never with its band inside the defender's spawn clearance (and 12 m more
 // unless the map measured its own clearance to the band's far edge).
 function creepEnd(map: MapDefinition, phase: number, attacker: Team) {
-  const d = attackSign(attacker), defender: Team = attacker === "blue" ? "red" : "blue";
-  const spawn = phaseSpawn(map, phase, defender).x * d, margin = map.offensive?.zeroHour?.spawnClearance === undefined ? 12 : 0;
+  const d = attackSign(attacker),
+    defender: Team = attacker === "blue" ? "red" : "blue";
+  const spawn = phaseSpawn(map, phase, defender).x * d,
+    margin = map.offensive?.zeroHour?.spawnClearance === undefined ? 12 : 0;
   return Math.min(flagSpan(map, phase, d).far + zeroHourRules.creepBeyond, spawn - spawnClearanceOf(map) - zeroHourRules.depth - margin);
 }
 
@@ -128,8 +136,18 @@ function creepBarrage(map: MapDefinition, id: number, phase: number, attacker: T
   const liftTicks = Math.round(creep.liftSeconds * 30);
   const lifts = Math.ceil((to - from) / creep.liftMetres);
   return {
-    id, kind: "creep", phase, start, end: start + lifts * liftTicks + zeroHourRules.holdTicks,
-    from, to, liftMetres: creep.liftMetres, liftTicks, interval: shellInterval(map, zeroHourRules.creepInterval), seed, fired: 0,
+    id,
+    kind: "creep",
+    phase,
+    start,
+    end: start + lifts * liftTicks + zeroHourRules.holdTicks,
+    from,
+    to,
+    liftMetres: creep.liftMetres,
+    liftTicks,
+    interval: shellInterval(map, zeroHourRules.creepInterval),
+    seed,
+    fired: 0,
   };
 }
 
@@ -145,8 +163,18 @@ function boxBarrage(map: MapDefinition, id: number, phase: number, attacker: Tea
   if (!seconds || phase >= map.offensive!.phases.length) return undefined;
   const span = flagSpan(map, phase, attackSign(attacker));
   return {
-    id, kind: "box", phase, start, end: start + Math.round(seconds * 30), from: span.near - 6, to: span.far + 8,
-    liftMetres: 0, liftTicks: 1, interval: shellInterval(map, zeroHourRules.boxInterval), seed, fired: 0,
+    id,
+    kind: "box",
+    phase,
+    start,
+    end: start + Math.round(seconds * 30),
+    from: span.near - 6,
+    to: span.far + 8,
+    liftMetres: 0,
+    liftTicks: 1,
+    interval: shellInterval(map, zeroHourRules.boxInterval),
+    seed,
+    fired: 0,
   };
 }
 
@@ -155,15 +183,24 @@ function boxBarrage(map: MapDefinition, id: number, phase: number, attacker: Tea
 export function createZeroHour(g: Pick<Game, "map" | "artillery" | "seed">, attacker: Team): ZeroHourState | undefined {
   const plan = g.map.offensive?.zeroHour;
   if (!plan || !g.artillery.enabled) return undefined;
-  const d = attackSign(attacker), defender: Team = attacker === "blue" ? "red" : "blue";
+  const d = attackSign(attacker),
+    defender: Team = attacker === "blue" ? "red" : "blue";
   const at = Math.round(plan.bombardSeconds * 30);
   const span = flagSpan(g.map, 0, d);
   const spawn = phaseSpawn(g.map, 0, defender).x * d;
   const bombard: Barrage = {
-    id: ++g.artillery.missionSequence, kind: "bombard", phase: 0, start: Math.max(30, Math.round((plan.quietSeconds ?? 0) * 30)), end: at,
+    id: ++g.artillery.missionSequence,
+    kind: "bombard",
+    phase: 0,
+    start: Math.max(30, Math.round((plan.quietSeconds ?? 0) * 30)),
+    end: at,
     from: span.near - zeroHourRules.bombardAhead,
     to: Math.min(span.far + zeroHourRules.bombardBeyond, spawn - spawnClearanceOf(g.map)),
-    liftMetres: 0, liftTicks: 1, interval: shellInterval(g.map, zeroHourRules.bombardInterval), seed: (g.seed ^ 0x2e40b0) >>> 0, fired: 0,
+    liftMetres: 0,
+    liftTicks: 1,
+    interval: shellInterval(g.map, zeroHourRules.bombardInterval),
+    seed: (g.seed ^ 0x2e40b0) >>> 0,
+    fired: 0,
   };
   const barrages = [bombard];
   if (plan.creep) {
@@ -171,7 +208,14 @@ export function createZeroHour(g: Pick<Game, "map" | "artillery" | "seed">, atta
     const creep = creepBarrage(g.map, ++g.artillery.missionSequence, 0, attacker, at, from, (g.seed ^ 0x7c3e11) >>> 0);
     barrages.push(creep);
     // The box goes down once the creep stands on the first line.
-    const box = boxBarrage(g.map, ++g.artillery.missionSequence, 0, attacker, creep.end - zeroHourRules.holdTicks, (g.seed ^ 0x3b0c5) >>> 0);
+    const box = boxBarrage(
+      g.map,
+      ++g.artillery.missionSequence,
+      0,
+      attacker,
+      creep.end - zeroHourRules.holdTicks,
+      (g.seed ^ 0x3b0c5) >>> 0,
+    );
     if (box) barrages.push(box);
   }
   return { at, whistled: false, barrages };
@@ -180,14 +224,31 @@ export function createZeroHour(g: Pick<Game, "map" | "artillery" | "seed">, atta
 // A later phase's opening bombardment, on a map without a creeping barrage
 // (1915 at Gallipoli): the guns shell the newly opened flags for `seconds`
 // while the attack forms up behind them, then lift and the whistles blow.
-function phaseBombardment(g: Pick<Game, "map" | "artillery" | "seed">, phase: number, attacker: Team, start: number, seconds: number): Barrage {
-  const d = attackSign(attacker), defender: Team = attacker === "blue" ? "red" : "blue";
-  const span = flagSpan(g.map, phase, d), spawn = phaseSpawn(g.map, phase, defender).x * d;
+function phaseBombardment(
+  g: Pick<Game, "map" | "artillery" | "seed">,
+  phase: number,
+  attacker: Team,
+  start: number,
+  seconds: number,
+): Barrage {
+  const d = attackSign(attacker),
+    defender: Team = attacker === "blue" ? "red" : "blue";
+  const span = flagSpan(g.map, phase, d),
+    spawn = phaseSpawn(g.map, phase, defender).x * d;
   return {
-    id: ++g.artillery.missionSequence, kind: "bombard", phase, start, end: start + Math.round(seconds * 30),
+    id: ++g.artillery.missionSequence,
+    kind: "bombard",
+    phase,
+    start,
+    end: start + Math.round(seconds * 30),
     from: span.near - zeroHourRules.bombardAhead,
     to: Math.max(span.far + 4, Math.min(span.far + zeroHourRules.bombardBeyond, spawn - spawnClearanceOf(g.map))),
-    liftMetres: 0, liftTicks: 1, interval: shellInterval(g.map, zeroHourRules.bombardInterval), seed: (g.seed ^ (0x2e40b0 + phase * 104729)) >>> 0, fired: 0, whistle: true,
+    liftMetres: 0,
+    liftTicks: 1,
+    interval: shellInterval(g.map, zeroHourRules.bombardInterval),
+    seed: (g.seed ^ (0x2e40b0 + phase * 104729)) >>> 0,
+    fired: 0,
+    whistle: true,
   };
 }
 
@@ -195,7 +256,9 @@ function phaseBombardment(g: Pick<Game, "map" | "artillery" | "seed">, phase: nu
 // on a creeping map the guns lift onto the next line, starting just ahead of
 // the leading attackers, and walk in again.
 export function liftBarrage(g: Game) {
-  const o = g.offensive, z = o?.zeroHour, plan = g.map.offensive?.zeroHour;
+  const o = g.offensive,
+    z = o?.zeroHour,
+    plan = g.map.offensive?.zeroHour;
   if (!o || !z || !plan || o.phase >= o.phases.length) return;
   if (!plan.creep) {
     if (plan.phaseBombard) {
@@ -217,11 +280,19 @@ export function liftBarrage(g: Game) {
     if (box) z.barrages.push(box);
     return;
   }
-  const lead = g.players.filter((p) => p.hp > 0 && p.team === o.attacker && p.tank === undefined)
+  const lead = g.players
+    .filter((p) => p.hp > 0 && p.team === o.attacker && p.tank === undefined)
     .reduce((m, p) => Math.max(m, p.x * d), -Infinity);
   const from = Math.max(flagSpan(g.map, o.phase - 1, d).far + 12, lead + zeroHourRules.followGap + 2);
-  const barrage = creepBarrage(g.map, ++g.artillery.missionSequence, o.phase, o.attacker, g.tick + zeroHourRules.liftDelay,
-    Math.min(from, creepEnd(g.map, o.phase, o.attacker)), (g.seed ^ (0x51ed27 + o.phase * 7919)) >>> 0);
+  const barrage = creepBarrage(
+    g.map,
+    ++g.artillery.missionSequence,
+    o.phase,
+    o.attacker,
+    g.tick + zeroHourRules.liftDelay,
+    Math.min(from, creepEnd(g.map, o.phase, o.attacker)),
+    (g.seed ^ (0x51ed27 + o.phase * 7919)) >>> 0,
+  );
   z.barrages.push(barrage);
   const box = boxBarrage(g.map, ++g.artillery.missionSequence, o.phase, o.attacker, barrage.end - zeroHourRules.holdTicks, seed ^ 0x3b0c5);
   if (box) z.barrages.push(box);
@@ -252,7 +323,8 @@ function unit(seed: number, k: number, salt: number) {
 export function barrageTarget(g: Pick<Game, "map" | "offensive">, b: Barrage, k: number): Vec | null {
   const o = g.offensive;
   if (!o) return null;
-  const d = attackSign(o.attacker), area = playArea(g.map);
+  const d = attackSign(o.attacker),
+    area = playArea(g.map);
   const band = barrageBand(b, shellLaunchTick(b, k));
   const u = band.near + unit(b.seed, k, 1) * (band.far - band.near);
   let z = (unit(b.seed, k, 2) - 0.5) * (area.depth - 16);
@@ -267,7 +339,8 @@ export function barrageTarget(g: Pick<Game, "map" | "offensive">, b: Barrage, k:
     // Either side of one of the phase's flags, clear of its lane.
     const flags = (g.map.offensive!.phases[b.phase]?.flags ?? []).map((id) => g.map.sectors.find((s) => s.id === id)!).filter(Boolean);
     if (!flags.length) return null;
-    const flag = flags[k % flags.length], side = unit(b.seed, k, 3) < 0.5 ? -1 : 1;
+    const flag = flags[k % flags.length],
+      side = unit(b.seed, k, 3) < 0.5 ? -1 : 1;
     z = flag.z + side * (zeroHourRules.boxLane + unit(b.seed, k, 2) * zeroHourRules.boxReach);
     if (flags.some((f) => Math.abs(z - f.z) < zeroHourRules.boxLane)) return null;
   }
@@ -282,7 +355,8 @@ export function barrageTarget(g: Pick<Game, "map" | "offensive">, b: Barrage, k:
 // off: presentation reads this to fire the guns before each hand-off.
 export function upcomingBarrageShells(g: Pick<Game, "map" | "offensive" | "tick" | "phase">, ahead: number) {
   const out: { key: string; team: Team; target: Vec; launch: number; index: number }[] = [];
-  const o = g.offensive, z = o?.zeroHour;
+  const o = g.offensive,
+    z = o?.zeroHour;
   if (!o || !z || g.phase !== "playing") return out;
   for (const b of z.barrages) {
     const count = barrageShells(b);
@@ -297,7 +371,8 @@ export function upcomingBarrageShells(g: Pick<Game, "map" | "offensive" | "tick"
 // Runs once a tick, before the artillery: blows the whistles and hands each
 // barrage's shells to the simulation on time.
 export function advanceZeroHour(g: Game) {
-  const o = g.offensive, z = o?.zeroHour;
+  const o = g.offensive,
+    z = o?.zeroHour;
   if (!o || !z || g.phase !== "playing") return;
   if (!z.whistled && g.tick >= z.at) {
     z.whistled = true;
@@ -327,15 +402,19 @@ export function advanceZeroHour(g: Game) {
 function whistlers(g: Game, team: Team): V3[] {
   const men = g.players.filter((p) => p.hp > 0 && p.team === team && p.tank === undefined).sort((a, b) => a.z - b.z);
   const n = Math.min(8, men.length);
-  return Array.from({ length: n }, (_, i) => men[Math.round((i * (men.length - 1)) / Math.max(1, n - 1))])
-    .map((p) => ({ x: p.x, y: p.y + 1.6, z: p.z }));
+  return Array.from({ length: n }, (_, i) => men[Math.round((i * (men.length - 1)) / Math.max(1, n - 1))]).map((p) => ({
+    x: p.x,
+    y: p.y + 1.6,
+    z: p.z,
+  }));
 }
 
 // The furthest an attacking bot may go along the attack now, or null when
 // nothing holds it: its jump-off line before zero hour, then a fixed distance
 // behind any creeping barrage that is firing or about to.
 export function attackLimit(g: Pick<Game, "map" | "offensive" | "tick">): number | null {
-  const o = g.offensive, z = o?.zeroHour;
+  const o = g.offensive,
+    z = o?.zeroHour;
   if (!o || !z) return null;
   const d = attackSign(o.attacker);
   if (g.tick < z.at) return phaseSpawn(g.map, o.phase, o.attacker).x * d + zeroHourRules.jumpOff;
@@ -355,7 +434,9 @@ export function attackLimit(g: Pick<Game, "map" | "offensive" | "tick">): number
 }
 
 // The current creeping barrage's near edge, for the HUD and the minimap.
-export function activeBarrage(g: Pick<Game, "offensive" | "tick">): { barrage: Barrage; near: number; far: number; firing: boolean } | null {
+export function activeBarrage(
+  g: Pick<Game, "offensive" | "tick">,
+): { barrage: Barrage; near: number; far: number; firing: boolean } | null {
   const z = g.offensive?.zeroHour;
   if (!z) return null;
   const b = z.barrages.find((b) => b.kind !== "box" && g.tick < b.end && (b.kind === "creep" ? true : g.tick >= b.start));
@@ -370,7 +451,8 @@ export function zeroHourBotCommand(g: Game, p: Soldier, c: Command): Command {
   if (!o?.zeroHour || p.team !== o.attacker || p.tank !== undefined) return c;
   const limit = attackLimit(g);
   if (limit === null) return c;
-  const d = attackSign(o.attacker), u = p.x * d;
+  const d = attackSign(o.attacker),
+    u = p.x * d;
   const waiting = g.tick < o.zeroHour.at;
   if (waiting) c.whistle = false;
   if (u > limit + 2) {
@@ -393,7 +475,8 @@ export function zeroHourBotCommand(g: Game, p: Soldier, c: Command): Command {
 
 // Whether a point is inside any band that is firing now (for tests and review).
 export function underBarrage(g: Pick<Game, "offensive" | "tick">, at: Vec): boolean {
-  const o = g.offensive, z = o?.zeroHour;
+  const o = g.offensive,
+    z = o?.zeroHour;
   if (!o || !z) return false;
   const u = at.x * attackSign(o.attacker);
   return z.barrages.some((b) => {

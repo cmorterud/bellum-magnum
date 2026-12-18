@@ -52,3 +52,33 @@ personal data: only five numbers.
   30 s, then 1, 2, 4… up to 30 minutes before trying again. The wait is kept
   in `sessionStorage`, so reloading doesn't retry at once. Nothing throws into
   the game; tests in `src/war-office-offline.test.ts`.
+
+## Field reports (errors and hitches)
+
+Real players' browsers report what went wrong for them, so problems on
+machines we never test still reach us (`src/field-reports.ts`, Worker
+`worker/field-reports.ts`, Analytics Engine dataset `field_reports`, kept
+three months).
+
+- **Errors**: uncaught errors, unhandled promise rejections and errors caught
+  by the frame loop. Each distinct error is sent once per page, at most five
+  per page. URLs are cut to file names; the message is cut to 300 characters
+  and the stack to eight lines.
+- **Battle summaries**: one per battle of at least 20 s of play, at the final
+  whistle or when the page closes. Frames of play only (not paused, tab
+  visible): hitches over 100, 250, 500 and 1000 ms, worst frame, median/p95/p99
+  frame time, and how long the page took to draw its first frame.
+- **Context** on both: build, platform (site, crazygames, itch), map, mode,
+  quality, GPU name, co-op or solo, soldiers a side, screen scale, CPU cores
+  and memory band. The Worker adds the browser and OS family and the country.
+  No address, identifier or full User-Agent is kept.
+- Same "never" rules as play counts (no localhost, PR previews, automated
+  browsers or review URLs), except co-op pages do report. `?reports=0` turns
+  it off for a page.
+
+Read them with the **Field reports** workflow (weekly, or Run workflow with
+hours and an optional build) or locally:
+`CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... npm run field-reports -- --hours 168`.
+The report groups battles by battlefield, quality, GPU, browser, build and
+platform (hitches a minute, share of battles with a 1 s freeze, p95/p99), and
+lists errors by how many pages hit them, with stacks for the top five.

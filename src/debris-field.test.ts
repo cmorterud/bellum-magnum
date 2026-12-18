@@ -49,7 +49,10 @@ it("only rechecks resting pieces when the ground changes, and drops them into a 
   field.spawn({ x: 0, y: 1, z: 0 }, "stone", 1, 4);
   settle(field, 4);
   let calls = 0;
-  const counting = () => { calls++; return flat(); };
+  const counting = () => {
+    calls++;
+    return flat();
+  };
   const revision = field.revision;
   field.advance(1 / 30, counting, 0);
   expect(calls).toBe(0);
@@ -76,7 +79,7 @@ it("writes one transform per piece, and sorts pieces into shades for instanced d
   expect(centre.x).toBeCloseTo(2);
   expect(centre.y).toBeCloseTo(3);
   expect(centre.z).toBeCloseTo(4);
-  expect(instances.data.length).toBe(10 * debrisInstanceBytes / 4);
+  expect(instances.data.length).toBe((10 * debrisInstanceBytes) / 4);
   // Two shades a kind, alternating, so a pile is two draws at most.
   expect(new Set(field.pieces.map(debrisShade))).toEqual(new Set(["chalk:0", "chalk:1"]));
   // A piece that has faded away writes nothing.
@@ -85,7 +88,13 @@ it("writes one transform per piece, and sorts pieces into shades for instanced d
 });
 
 it("puffs a strike in the struck surface's colour, back toward the shooter, sparking off metal", () => {
-  const state = { particles: [] as { vx: number; r: number }[], flashes: [] as unknown[], nextParticle: 0, options: { quality: "high" }, stats: { shots: 0, impacts: 0, peakParticles: 0, peakFlashQuads: 0 } };
+  const state = {
+    particles: [] as { vx: number; r: number }[],
+    flashes: [] as unknown[],
+    nextParticle: 0,
+    options: { quality: "high" },
+    stats: { shots: 0, impacts: 0, peakParticles: 0, peakFlashQuads: 0 },
+  };
   const fx = Object.assign(Object.create(WeaponFx.prototype), state) as Pick<WeaponFx, "impact"> & typeof state;
   fx.impact({ x: 0, y: 1, z: 0 }, "chalk", { x: -5, y: 0, z: 0 }, 1);
   expect(fx.particles).toHaveLength(impactStyles.chalk.puffs);

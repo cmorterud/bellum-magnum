@@ -3,19 +3,22 @@ import { footSurface } from "./battlefield";
 import { grenadeExplosionProfile } from "./destruction";
 import { beyondPlayArea, groundHeight, inWire } from "./map";
 import { craterPonds, inCraterPond, noMansLandDebris, wireBeltGeometry, type WireCache } from "./no-mans-land";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
 
-const game = () => new Game(new TestCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
+const game = () => new Game(new WorldCollision(trenchMap), false, 3000, 12345, undefined, { map: trenchMap, ambientArtillery: false });
 // The old, shell-cut wire in the middle of the field no longer belongs to a front.
 const belts = trenchMap.wireBelts!.filter((b) => !b.broken);
 const gaps = { blue: [-43, 45, -1], red: [-37, 41, -1] };
 
 it("lays a belt in front of each front line, with gaps at the defenders' flags and the centre", () => {
   for (const team of ["blue", "red"] as const) {
-    const own = belts.filter((b) => b.team === team), side = team === "blue" ? -1 : 1;
+    const own = belts.filter((b) => b.team === team),
+      side = team === "blue" ? -1 : 1;
     expect(own.length).toBeGreaterThan(18);
     const line = trenchMap.terrain!.trenchLines!.find((l) => l.team === team && l.role === "front")!;
     for (const b of own) {
@@ -36,7 +39,8 @@ it("slows only the enemy, and only through intact wire", () => {
   expect(inWire(blueBelt.x, blueBelt.z, trenchMap, "red")).toBe(true);
   expect(inWire(blueBelt.x, blueBelt.z, trenchMap, "blue")).toBe(false);
   expect(inWire(blueBelt.x, -1, trenchMap, "red")).toBe(false);
-  const g = game(), p = g.players[0];
+  const g = game(),
+    p = g.players[0];
   const walk = (team: "blue" | "red") => {
     Object.assign(p, { team, x: blueBelt.x - 1.4, z: blueBelt.z, y: groundHeight(blueBelt.x - 1.4, blueBelt.z, g.map), vx: 0, vz: 0 });
     const start = p.x;
@@ -48,7 +52,9 @@ it("slows only the enemy, and only through intact wire", () => {
 });
 
 it("cuts a segment with a nearby blast but not with a distant one", () => {
-  const g = game(), target = belts.find((b) => b.team === "red")!, y = groundHeight(target.x, target.z, g.map);
+  const g = game(),
+    target = belts.find((b) => b.team === "red")!,
+    y = groundHeight(target.x, target.z, g.map);
   g.explode({ x: target.x, y: y + 0.05, z: target.z + target.d / 2 + 4 }, -1, null, grenadeExplosionProfile);
   expect(g.map.destruction!.wire?.[target.id]).toBeUndefined();
   g.explode({ x: target.x, y: y + 0.05, z: target.z }, -1, null, grenadeExplosionProfile);
@@ -56,7 +62,8 @@ it("cuts a segment with a nearby blast but not with a distant one", () => {
   expect(g.events.some((e) => e.type === "destruction" && e.change.wire?.includes(target.id))).toBe(true);
   expect(inWire(target.x, target.z, g.map, "blue")).toBe(false);
   // The cut segment now draws as broken stakes and a low tangle.
-  const intact = wireBeltGeometry(trenchMap), cut = wireBeltGeometry(g.map);
+  const intact = wireBeltGeometry(trenchMap),
+    cut = wireBeltGeometry(g.map);
   expect(cut.boxes.length).toBeLessThan(intact.boxes.length);
 });
 
@@ -66,7 +73,8 @@ function pondEdgeBuried(p: ReturnType<typeof craterPonds>[number], map: typeof t
   const n = p.edge.length;
   for (let i = 0; i < n; i++)
     for (const t of [0, 0.25, 0.5, 0.75]) {
-      const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
+      const a = (i / n) * Math.PI * 2,
+        b = ((i + 1) / n) * Math.PI * 2;
       const x = p.x + Math.cos(a) * p.edge[i] * (1 - t) + Math.cos(b) * p.edge[(i + 1) % n] * t;
       const z = p.z + Math.sin(a) * p.edge[i] * (1 - t) + Math.sin(b) * p.edge[(i + 1) % n] * t;
       if (groundHeight(x, z, map) < p.y) return false;
@@ -91,7 +99,8 @@ it("fills the old craters with standing water you splash through", () => {
 });
 
 it("scatters flat debris across no-man's land, clear of the wire and water", () => {
-  const debris = noMansLandDebris(trenchMap), ponds = craterPonds(trenchMap);
+  const debris = noMansLandDebris(trenchMap),
+    ponds = craterPonds(trenchMap);
   expect(debris.length).toBeGreaterThan(40);
   for (const d of debris) {
     expect(d.h).toBeLessThanOrEqual(0.15);
@@ -102,12 +111,15 @@ it("scatters flat debris across no-man's land, clear of the wire and water", () 
 });
 
 it("rebuilds only the cut and nearby wire segments from its cache", () => {
-  const g = game(), cache: WireCache = new Map();
-  const fresh = wireBeltGeometry(g.map), first = wireBeltGeometry(g.map, cache);
+  const g = game(),
+    cache: WireCache = new Map();
+  const fresh = wireBeltGeometry(g.map),
+    first = wireBeltGeometry(g.map, cache);
   expect(first).toEqual(fresh);
   expect(cache.size).toBe(trenchMap.wireBelts!.length);
   const before = new Map(cache);
-  const target = belts.find((b) => b.team === "red")!, y = groundHeight(target.x, target.z, g.map);
+  const target = belts.find((b) => b.team === "red")!,
+    y = groundHeight(target.x, target.z, g.map);
   g.explode({ x: target.x, y: y + 0.05, z: target.z }, -1, null, grenadeExplosionProfile);
   const near = (s: { x: number; z: number }) => Math.hypot(s.x - target.x, s.z - target.z) < 10;
   const after = wireBeltGeometry(g.map, cache, near);
@@ -121,7 +133,8 @@ it("rebuilds only the cut and nearby wire segments from its cache", () => {
 });
 
 it("wires Verdun's front lines without closing a single exit, and only slows the enemy", () => {
-  const vBelts = verdunMap.wireBelts!, t = verdunMap.terrain!;
+  const vBelts = verdunMap.wireBelts!,
+    t = verdunMap.terrain!;
   const counts = (["blue", "red"] as const).map((team) => vBelts.filter((b) => b.team === team).length);
   expect(Math.min(...counts)).toBeGreaterThanOrEqual(6);
   // Saps and scars are asymmetric, so a few more segments drop out on one side.
@@ -147,7 +160,9 @@ it("stands water in Verdun's shell scars and strews debris across its whole fiel
   expect(ponds.length).toBeGreaterThan(15);
   for (const p of ponds) {
     // The water sits on the bowl's floor, near its scar's middle.
-    const scar = verdunMap.terrain!.shellScars!.reduce((a, b) => (Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b));
+    const scar = verdunMap.terrain!.shellScars!.reduce((a, b) =>
+      Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b,
+    );
     expect(Math.hypot(scar.x - p.x, scar.z - p.z)).toBeLessThanOrEqual(Math.min(scar.radiusX, scar.radiusZ) * 0.5 + 0.01);
     expect(p.radius).toBeLessThanOrEqual(Math.min(scar.radiusX, scar.radiusZ));
     expect(groundHeight(p.x, p.z, verdunMap)).toBeLessThan(p.y);

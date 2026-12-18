@@ -18,15 +18,28 @@ import { carriedFlag } from "./ctf";
 import { crushWire, damageVegetation, type DestructionChange, type ExplosionProfile } from "./destruction";
 import type { DamageDetails } from "./combat-history";
 import { factionFor, type FactionId } from "./loadouts";
-import { beyondPlayArea, bodyBlocked, dist, groundHeight, outOfBounds, supportHeight, type MapDefinition, type Vec } from "./map";
-import { idle, projectileRange, raySphere, type Command, type Game, type Projectile, type Soldier, type Team, type V3 } from "./simulation";
+import { beyondPlayArea, bodyBlocked, dist, groundHeight, outOfBounds, supportHeight, type MapDefinition } from "./map";
+import type { Game } from "./simulation";
+import { projectileRange } from "./combat-rules";
+import type { Projectile, Soldier, Team } from "./sim-types";
+import { idle, type Command } from "./command";
+import { raySphere, type Vec, type V3 } from "./engine/vec";
 import { hitCentres, hitRadius } from "./crouch";
 import { tankHullPoints, tankImmobilizedBelow, weaponStats } from "./weapon-stats";
 import { equippedStats, weaponProfile } from "./weapons";
-import { fieldGunApProfile, fieldGunArmour, fieldGunHeOnArmour, fieldGunHeProfile, fieldGunSpecs, type FieldGunModel, type FieldGunShell } from "./field-gun-stats";
+import {
+  fieldGunApProfile,
+  fieldGunArmour,
+  fieldGunHeOnArmour,
+  fieldGunHeProfile,
+  fieldGunSpecs,
+  type FieldGunModel,
+  type FieldGunShell,
+} from "./field-gun-stats";
 import { rayShields } from "./field-guns";
-import { botWorkRules, dueOn } from "./bot-scheduler";
+import { botWorkRules, dueOn } from "./ai/scheduler";
 import { blockRouteNear, continueTankPlan, routeRules, startTankPlan, type TankPlan, type TankRoute } from "./tank-routes";
+import { mapTraits } from "./map-traits";
 
 export const tankRules = {
   length: 8,
@@ -99,7 +112,12 @@ export const tankShellProfile: ExplosionProfile = {
 export type TankModel = "mark-iv" | "a7v" | "saint-chamond";
 export type TankCondition = "mobile" | "ditched" | "stalled" | "immobilized" | "wreck" | "freeing";
 // A wedged tank grinding free: from one pose to the next over a few seconds.
-export interface TankFreeing { from: { x: number; z: number; yaw: number }; to: { x: number; z: number; yaw: number }; start: number; end: number }
+export interface TankFreeing {
+  from: { x: number; z: number; yaw: number };
+  to: { x: number; z: number; yaw: number };
+  start: number;
+  end: number;
+}
 export interface Tank extends V3 {
   id: number;
   team: Team;
@@ -138,13 +156,39 @@ export interface Tank extends V3 {
   // How hard the engine works, 0 idle to 1 flat out: presentation only
   // (engine note, exhaust).
   effort?: number;
-  bot: { objective?: Vec; nextPlan: number; target: number; nextScan: number; check: Vec & { tick: number; yaw?: number }; reverseUntil: number; turn: number; heading?: number; nextSteer: number; strikes?: number; best?: { d: number; tick: number } };
+  bot: {
+    objective?: Vec;
+    nextPlan: number;
+    target: number;
+    nextScan: number;
+    check: Vec & { tick: number; yaw?: number };
+    reverseUntil: number;
+    turn: number;
+    heading?: number;
+    nextSteer: number;
+    strikes?: number;
+    best?: { d: number; tick: number };
+  };
 }
 export type TankEvent = {
   type: "tank";
   tank: number;
   team: Team;
-  phase: "spawn" | "board" | "exit" | "cannon" | "ditched" | "unditched" | "stalled" | "restarted" | "immobilized" | "knockedOut" | "crush" | "pierced" | "freeing" | "freed";
+  phase:
+    | "spawn"
+    | "board"
+    | "exit"
+    | "cannon"
+    | "ditched"
+    | "unditched"
+    | "stalled"
+    | "restarted"
+    | "immobilized"
+    | "knockedOut"
+    | "crush"
+    | "pierced"
+    | "freeing"
+    | "freed";
   actor?: number;
   at: V3;
   to?: V3;
@@ -190,7 +234,7 @@ export interface TankState {
 // Not on Verdun: no tanks fought there. It is set in June 1916, and the French
 // Saint-Chamond first fought in May 1917. The model stays for a later map.
 // Spring Offensive (March 1918) fields the Mark IV and the A7V.
-export const supportsTanks = (map: Pick<MapDefinition, "id">) => map.id === "trenches" || map.id === "spring-offensive";
+export const supportsTanks = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).tanks;
 
 const models: Record<FactionId, { model: TankModel; name: string }> = {
   british: { model: "mark-iv", name: "Mark IV" },
@@ -204,8 +248,7 @@ const models: Record<FactionId, { model: TankModel; name: string }> = {
   trainingRed: { model: "a7v", name: "A7V" },
 };
 export const tankModelFor = (map: Pick<MapDefinition, "id">, team: Team) => models[factionFor(map, team)];
-export const tankGun = (model: TankModel) =>
-  model === "mark-iv" ? "6-pounder" : model === "a7v" ? "57 mm gun" : "75 mm gun";
+export const tankGun = (model: TankModel) => (model === "mark-iv" ? "6-pounder" : model === "a7v" ? "57 mm gun" : "75 mm gun");
 
 // The machine guns each tank carries, in its own frame: f metres forward of
 // the centre, s to the right, y above the tracks' bottom. Each swings `arc`
@@ -214,9 +257,18 @@ export const tankGun = (model: TankModel) =>
 // the gun the player sees firing is a real one, and a target no mount can
 // reach (dead astern of the Mark IV, dead ahead of nothing) needs the hull
 // turned. The renderer draws the same mounts.
-export interface GunMount { name: string; f: number; s: number; y: number; bearing: number; arc: number }
-const side = (name: string, f: number, s: number, y: number, bearing: number, arc: number): GunMount[] =>
-  [{ name: `left ${name}`, f, s: -s, y, bearing: -bearing, arc }, { name: `right ${name}`, f, s, y, bearing, arc }];
+export interface GunMount {
+  name: string;
+  f: number;
+  s: number;
+  y: number;
+  bearing: number;
+  arc: number;
+}
+const side = (name: string, f: number, s: number, y: number, bearing: number, arc: number): GunMount[] => [
+  { name: `left ${name}`, f, s: -s, y, bearing: -bearing, arc },
+  { name: `right ${name}`, f, s, y, bearing, arc },
+];
 export const machineGunMounts: Record<TankModel, GunMount[]> = {
   // A male Mark IV: a gun in the front plate, one at the back of each
   // sponson and one in the rear door.
@@ -241,7 +293,7 @@ export const machineGunMounts: Record<TankModel, GunMount[]> = {
 
 export function createTanks(g: Game, enabled: boolean, hurt: Hurt, destroy: TankState["destroy"]): TankState {
   const state: TankState = {
-    enabled: enabled && (supportsTanks(g.map) || g.map.id === "training"),
+    enabled: enabled && (supportsTanks(g.map) || !!mapTraits(g.map).practice),
     list: [],
     shells: [],
     sequence: 0,
@@ -259,41 +311,49 @@ const forwardOf = (yaw: number) => ({ x: Math.sin(yaw), z: -Math.cos(yaw) });
 const rightOf = (yaw: number) => ({ x: Math.cos(yaw), z: Math.sin(yaw) });
 // A world point in the hull's frame: f forward, s to the right.
 export function toLocal(t: { x: number; z: number; yaw: number }, p: Vec) {
-  const dx = p.x - t.x, dz = p.z - t.z;
+  const dx = p.x - t.x,
+    dz = p.z - t.z;
   return { f: dx * Math.sin(t.yaw) - dz * Math.cos(t.yaw), s: dx * Math.cos(t.yaw) + dz * Math.sin(t.yaw) };
 }
 export function toWorld(t: { x: number; z: number; yaw: number }, f: number, s: number): Vec {
-  const fw = forwardOf(t.yaw), r = rightOf(t.yaw);
+  const fw = forwardOf(t.yaw),
+    r = rightOf(t.yaw);
   return { x: t.x + fw.x * f + r.x * s, z: t.z + fw.z * f + r.z * s };
 }
-const halfL = tankRules.length / 2, halfW = tankRules.width / 2;
+const halfL = tankRules.length / 2,
+  halfW = tankRules.width / 2;
 
 export function insideTank(t: Tank, p: V3, margin = 0) {
   const l = toLocal(t, p);
-  return Math.abs(l.f) < halfL + margin && Math.abs(l.s) < halfW + margin &&
-    p.y > t.y - margin && p.y < t.y + tankRules.height + margin;
+  return Math.abs(l.f) < halfL + margin && Math.abs(l.s) < halfW + margin && p.y > t.y - margin && p.y < t.y + tankRules.height + margin;
 }
 
 // Distance from a point to the hull box (0 inside).
 export function hullDistance(t: Tank, p: V3) {
   const l = toLocal(t, p);
-  const df = Math.max(0, Math.abs(l.f) - halfL), ds = Math.max(0, Math.abs(l.s) - halfW);
+  const df = Math.max(0, Math.abs(l.f) - halfL),
+    ds = Math.max(0, Math.abs(l.s) - halfW);
   const dy = Math.max(0, t.y - p.y, p.y - (t.y + tankRules.height));
   return Math.hypot(df, ds, dy);
 }
 
 // First hit of segment a→b on the hull box, as a fraction (1 = no hit).
 export function rayHull(t: Tank, a: V3, b: V3): number {
-  const la = toLocal(t, a), lb = toLocal(t, b);
-  const o = [la.f, la.s, a.y], d = [lb.f - la.f, lb.s - la.s, b.y - a.y];
-  const lo = [-halfL, -halfW, t.y], hi = [halfL, halfW, t.y + tankRules.height];
-  let t0 = 0, t1 = 1;
+  const la = toLocal(t, a),
+    lb = toLocal(t, b);
+  const o = [la.f, la.s, a.y],
+    d = [lb.f - la.f, lb.s - la.s, b.y - a.y];
+  const lo = [-halfL, -halfW, t.y],
+    hi = [halfL, halfW, t.y + tankRules.height];
+  let t0 = 0,
+    t1 = 1;
   for (let i = 0; i < 3; i++) {
     if (Math.abs(d[i]) < 1e-9) {
       if (o[i] < lo[i] || o[i] > hi[i]) return 1;
       continue;
     }
-    let u = (lo[i] - o[i]) / d[i], v = (hi[i] - o[i]) / d[i];
+    let u = (lo[i] - o[i]) / d[i],
+      v = (hi[i] - o[i]) / d[i];
     if (u > v) [u, v] = [v, u];
     t0 = Math.max(t0, u);
     t1 = Math.min(t1, v);
@@ -303,21 +363,28 @@ export function rayHull(t: Tank, a: V3, b: V3): number {
 }
 
 export function rayTanks(g: Game, a: V3, b: V3, ignore?: Tank): { t: number; tank?: Tank } {
-  let best = 1, hit: Tank | undefined;
+  let best = 1,
+    hit: Tank | undefined;
   for (const tank of g.tanks?.list ?? []) {
     if (tank === ignore) continue;
     // Cheap reject: segment far from the hull.
-    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
+    const mx = (a.x + b.x) / 2,
+      mz = (a.z + b.z) / 2,
+      half = Math.hypot(b.x - a.x, b.z - a.z) / 2;
     if (Math.hypot(mx - tank.x, mz - tank.z) > half + 5) continue;
     const t = rayHull(tank, a, b);
-    if (t < best) { best = t; hit = tank; }
+    if (t < best) {
+      best = t;
+      hit = tank;
+    }
   }
   return { t: best, tank: hit };
 }
 
 // Scratch rows for tankPose: route planning calls it some thousands of times
 // a tick, and fresh arrays, slices and spreads there fed the collector.
-const poseLeft = new Float64Array(17), poseRight = new Float64Array(17);
+const poseLeft = new Float64Array(17),
+  poseRight = new Float64Array(17);
 const rowMax = (list: Float64Array, from: number, to: number) => {
   let m = -Infinity;
   for (let i = from; i <= to; i++) if (list[i] > m) m = list[i];
@@ -326,8 +393,12 @@ const rowMax = (list: Float64Array, from: number, to: number) => {
 // Sample the ground under both tracks. The hull rests on the highest support
 // front and back, so it bridges an ordinary trench without dropping into it.
 export function tankPose(map: MapDefinition, x: number, z: number, yaw: number) {
-  const fw = forwardOf(yaw), r = rightOf(yaw), track = halfW - 0.45, n = 17;
-  const left = poseLeft, right = poseRight;
+  const fw = forwardOf(yaw),
+    r = rightOf(yaw),
+    track = halfW - 0.45,
+    n = 17;
+  const left = poseLeft,
+    right = poseRight;
   for (let i = 0; i < n; i++) {
     const f = -halfL + (i * tankRules.length) / (n - 1);
     left[i] = groundHeight(x + fw.x * f + r.x * -track, z + fw.z * f + r.z * -track, map);
@@ -335,10 +406,12 @@ export function tankPose(map: MapDefinition, x: number, z: number, yaw: number) 
   }
   // Front and rear supports overlap about the middle, so a hull whose centre
   // of gravity is still close to a lip stays level instead of nosing in.
-  const mid = (n - 1) / 2, overlap = Math.round((tankRules.overhang / tankRules.length) * (n - 1));
+  const mid = (n - 1) / 2,
+    overlap = Math.round((tankRules.overhang / tankRules.length) * (n - 1));
   const front = Math.max(rowMax(left, mid - overlap, n - 1), rowMax(right, mid - overlap, n - 1));
   const rear = Math.max(rowMax(left, 0, mid + overlap), rowMax(right, 0, mid + overlap));
-  const l = rowMax(left, 0, n - 1), rt = rowMax(right, 0, n - 1);
+  const l = rowMax(left, 0, n - 1),
+    rt = rowMax(right, 0, n - 1);
   const y = (front + rear) / 2;
   const pitch = Math.atan2(front - rear, halfL);
   const roll = Math.atan2(l - rt, track * 2);
@@ -346,8 +419,9 @@ export function tankPose(map: MapDefinition, x: number, z: number, yaw: number) 
   // metre below the hull. Its ends are found between samples, so the width
   // does not jump as the hull creeps over a lip.
   const step = tankRules.length / (n - 1);
-  const margin = (i: number) => Math.max(left[i], right[i]) - (y + ((-halfL + i * step) / halfL) * (front - rear) / 2 - 1);
-  let gap = 0, start = -1;
+  const margin = (i: number) => Math.max(left[i], right[i]) - (y + (((-halfL + i * step) / halfL) * (front - rear)) / 2 - 1);
+  let gap = 0,
+    start = -1;
   for (let i = 0; i <= n; i++) {
     const m = i < n ? margin(i) : 1;
     if (m < 0 && start < 0) {
@@ -366,21 +440,27 @@ export function tankPose(map: MapDefinition, x: number, z: number, yaw: number) 
 // Broad phase for hull tests: boxes bucketed in 8 m cells, each widened by
 // the hull's reach, so a pose looks at a few dozen boxes, not the whole map.
 const bucketSize = 8;
-const boxBuckets = new WeakMap<MapDefinition, { boxes: MapDefinition["boxes"]; length: number; revision: number; cells: Map<number, MapDefinition["boxes"]> }>();
+const boxBuckets = new WeakMap<
+  MapDefinition,
+  { boxes: MapDefinition["boxes"]; length: number; revision: number; cells: Map<number, MapDefinition["boxes"]> }
+>();
 const noBoxes: MapDefinition["boxes"] = [];
 const bucketKey = (ix: number, iz: number) => (ix + 4096) * 8192 + iz + 4096;
 function boxesNear(map: MapDefinition, x: number, z: number) {
   const revision = map.destruction?.revision ?? 0;
   let lookup = boxBuckets.get(map);
   if (!lookup || lookup.boxes !== map.boxes || lookup.length !== map.boxes.length || lookup.revision !== revision) {
-    const cells = new Map<number, MapDefinition["boxes"]>(), reach = Math.hypot(tankRules.length / 2, tankRules.width / 2) + 0.1;
+    const cells = new Map<number, MapDefinition["boxes"]>(),
+      reach = Math.hypot(tankRules.length / 2, tankRules.width / 2) + 0.1;
     for (const b of map.boxes)
       for (let ix = Math.floor((b.x - b.w / 2 - reach) / bucketSize); ix <= Math.floor((b.x + b.w / 2 + reach) / bucketSize); ix++)
         for (let iz = Math.floor((b.z - b.d / 2 - reach) / bucketSize); iz <= Math.floor((b.z + b.d / 2 + reach) / bucketSize); iz++) {
-          const key = bucketKey(ix, iz), bucket = cells.get(key);
-          if (bucket) bucket.push(b); else cells.set(key, [b]);
+          const key = bucketKey(ix, iz),
+            bucket = cells.get(key);
+          if (bucket) bucket.push(b);
+          else cells.set(key, [b]);
         }
-    boxBuckets.set(map, lookup = { boxes: map.boxes, length: map.boxes.length, revision, cells });
+    boxBuckets.set(map, (lookup = { boxes: map.boxes, length: map.boxes.length, revision, cells }));
   }
   return lookup.cells.get(bucketKey(Math.floor(x / bucketSize), Math.floor(z / bucketSize))) ?? noBoxes;
 }
@@ -389,13 +469,21 @@ const crushable = new Set(["sandbag", "wire", "log", "stump", "rubble", "brush"]
 // How far the hull's worst corner pokes past the play area (positive: too far).
 function edgeScore(g: Game, pose: { x: number; z: number; yaw: number }) {
   let worst = -Infinity;
-  for (const [f, s] of [[halfL, halfW], [halfL, -halfW], [-halfL, halfW], [-halfL, -halfW]]) {
+  for (const [f, s] of [
+    [halfL, halfW],
+    [halfL, -halfW],
+    [-halfL, halfW],
+    [-halfL, -halfW],
+  ]) {
     const corner = toWorld(pose, f, s);
     worst = Math.max(worst, beyondPlayArea(corner.x, corner.z, g.map) + 0.5 + (outOfBounds(corner.x, corner.z, 1, g.map) ? 10 : 0));
   }
   return worst;
 }
-type Obstacle = { kind: "solid"; edge?: boolean; box?: MapDefinition["boxes"][number]; tank?: Tank } | { kind: "tree"; at: V3; box?: MapDefinition["boxes"][number] } | null;
+type Obstacle =
+  | { kind: "solid"; edge?: boolean; box?: MapDefinition["boxes"][number]; tank?: Tank }
+  | { kind: "tree"; at: V3; box?: MapDefinition["boxes"][number] }
+  | null;
 // The first obstacle the hull would overlap at this pose.
 function obstacle(g: Game, self: Tank | undefined, x: number, z: number, yaw: number, y: number, ignore?: Set<unknown>): Obstacle {
   const pose = { x, z, yaw };
@@ -403,19 +491,24 @@ function obstacle(g: Game, self: Tank | undefined, x: number, z: number, yaw: nu
   const edge = edgeScore(g, pose);
   if (edge > 0 && !(ignore?.has("edge") && edge <= edgeScore(g, self ?? pose) + 1e-6)) return { kind: "solid", edge: true };
   const reach = Math.hypot(halfL, halfW);
-  const fw = forwardOf(yaw), r = rightOf(yaw);
+  const fw = forwardOf(yaw),
+    r = rightOf(yaw);
   for (const b of boxesNear(g.map, x, z)) {
     if (ignore?.has(b)) continue;
     if (Math.abs(b.x - x) > reach + b.w / 2 || Math.abs(b.z - z) > reach + b.d / 2) continue;
-    const base = b.baseY ?? 0, top = base + b.h;
+    const base = b.baseY ?? 0,
+      top = base + b.h;
     if (top <= y + tankRules.climb || base >= y + tankRules.height) continue;
     if (crushable.has(b.kind) && top <= y + 1.6) continue;
     if (b.kind === "wood" && Math.max(b.w, b.d) <= 0.3) continue;
     // Separating axes: the box's two and the hull's two.
-    const dx = b.x - x, dz = b.z - z;
-    const hullOnX = halfL * Math.abs(fw.x) + halfW * Math.abs(r.x), hullOnZ = halfL * Math.abs(fw.z) + halfW * Math.abs(r.z);
+    const dx = b.x - x,
+      dz = b.z - z;
+    const hullOnX = halfL * Math.abs(fw.x) + halfW * Math.abs(r.x),
+      hullOnZ = halfL * Math.abs(fw.z) + halfW * Math.abs(r.z);
     if (Math.abs(dx) > b.w / 2 + hullOnX || Math.abs(dz) > b.d / 2 + hullOnZ) continue;
-    const boxOnF = (b.w / 2) * Math.abs(fw.x) + (b.d / 2) * Math.abs(fw.z), boxOnS = (b.w / 2) * Math.abs(r.x) + (b.d / 2) * Math.abs(r.z);
+    const boxOnF = (b.w / 2) * Math.abs(fw.x) + (b.d / 2) * Math.abs(fw.z),
+      boxOnS = (b.w / 2) * Math.abs(r.x) + (b.d / 2) * Math.abs(r.z);
     if (Math.abs(dx * fw.x + dz * fw.z) > halfL + boxOnF || Math.abs(dx * r.x + dz * r.z) > halfW + boxOnS) continue;
     if (b.kind === "tree") return { kind: "tree", at: { x: b.x, y: base + 1, z: b.z }, box: b };
     return { kind: "solid", box: b };
@@ -425,7 +518,8 @@ function obstacle(g: Game, self: Tank | undefined, x: number, z: number, yaw: nu
     if (Math.hypot(other.x - x, other.z - z) > tankRules.length + 0.2) continue;
     // Approximate the other hull with five points along its spine.
     for (let f = -halfL; f <= halfL; f += 2) {
-      const p = toWorld(other, f, 0), l = toLocal(pose, p);
+      const p = toWorld(other, f, 0),
+        l = toLocal(pose, p);
       if (Math.abs(l.f) < halfL + halfW && Math.abs(l.s) < halfW * 2) return { kind: "solid", tank: other };
     }
   }
@@ -442,14 +536,15 @@ function spawnTank(g: Game, team: Team) {
 // Where a team's next tank arrives, as things stand.
 function spawnSpot(g: Game, team: Team) {
   // A map's tank depot, else beside the infantry's formation and a few metres behind it.
-  const depot = g.map.tankDepot?.[team], spawn = depot ? { x: depot.x, z: depot.z - 14 } : g.map.spawn[team], ahead = team === "blue" ? 1 : -1;
+  const depot = g.map.tankDepot?.[team],
+    spawn = depot ? { x: depot.x, z: depot.z - 14 } : g.map.spawn[team],
+    ahead = team === "blue" ? 1 : -1;
   const yaw = team === "blue" ? Math.PI / 2 : -Math.PI / 2;
   // Beside the infantry's formation and a few metres behind it.
   const candidates: Vec[] = [];
   for (let dz = 0; dz <= 30; dz += 2)
     for (const side of dz ? [1, -1] : [1])
-      for (const dx of [-3, 0, -6, 3, -9])
-        candidates.push({ x: spawn.x + dx * ahead, z: spawn.z + 14 + side * dz });
+      for (const dx of [-3, 0, -6, 3, -9]) candidates.push({ x: spawn.x + dx * ahead, z: spawn.z + 14 + side * dz });
   for (const c of candidates) {
     const pose = tankPose(g.map, c.x, c.z, yaw);
     if (Math.abs(pose.pitch) > 0.15 || Math.abs(pose.roll) > 0.15 || pose.gap > 0.6) continue;
@@ -461,15 +556,39 @@ function spawnSpot(g: Game, team: Team) {
 
 export function deployTank(g: Game, team: Team, c: Vec, yaw: number, pose = tankPose(g.map, c.x, c.z, yaw)) {
   const { model, name } = tankModelFor(g.map, team);
-  const weaponId = weaponStats.find(w => w.role === "emplaced" && w.faction === factionFor(g.map, team))?.name ?? "Vickers";
+  const weaponId = weaponStats.find((w) => w.role === "emplaced" && w.faction === factionFor(g.map, team))?.name ?? "Vickers";
   const tank: Tank = {
-    id: ++g.tanks.sequence, team, model, name,
-    x: c.x, y: pose.y, z: c.z, yaw, pitch: pose.pitch, roll: pose.roll,
+    id: ++g.tanks.sequence,
+    team,
+    model,
+    name,
+    x: c.x,
+    y: pose.y,
+    z: c.z,
+    yaw,
+    pitch: pose.pitch,
+    roll: pose.roll,
     previous: { x: c.x, y: pose.y, z: c.z, yaw, pitch: pose.pitch, roll: pose.roll },
-    speed: 0, travel: 0, hp: tankRules.hp, state: "mobile", until: 0, gap: 0, splash: 0,
-    aimYaw: yaw, aimPitch: 0, aim: { ...toWorld({ x: c.x, z: c.z, yaw }, 30, 0), y: pose.y + 1.3 },
+    speed: 0,
+    travel: 0,
+    hp: tankRules.hp,
+    state: "mobile",
+    until: 0,
+    gap: 0,
+    splash: 0,
+    aimYaw: yaw,
+    aimPitch: 0,
+    aim: { ...toWorld({ x: c.x, z: c.z, yaw }, 30, 0), y: pose.y + 1.3 },
     mg: { ammo: tankRules.mgBelt, reserve: tankRules.mgReserve, nextShot: 0, reloadAt: 0, weaponId, mount: -1 },
-    cannon: { ammo: tankRules.cannonAmmo, nextShot: 0, held: false, refused: -1, firedAt: -1, muzzle: { x: c.x, y: pose.y, z: c.z }, clear: true },
+    cannon: {
+      ammo: tankRules.cannonAmmo,
+      nextShot: 0,
+      held: false,
+      refused: -1,
+      firedAt: -1,
+      muzzle: { x: c.x, y: pose.y, z: c.z },
+      clear: true,
+    },
     bot: { nextPlan: 0, target: -1, nextScan: 0, check: { x: c.x, z: c.z, tick: g.tick }, reverseUntil: 0, turn: 1, nextSteer: 0 },
   };
   g.tanks.list.push(tank);
@@ -480,10 +599,8 @@ export function deployTank(g: Game, team: Team, c: Vec, yaw: number, pose = tank
   return tank;
 }
 
-export const crewTank = (g: Game, p: Soldier) =>
-  p.tank === undefined ? undefined : g.tanks?.list.find(t => t.id === p.tank);
-export const activeTank = (g: Game, team: Team) =>
-  g.tanks?.list.find(t => t.team === team && t.state !== "wreck");
+export const crewTank = (g: Game, p: Soldier) => (p.tank === undefined ? undefined : g.tanks?.list.find((t) => t.id === p.tank));
+export const activeTank = (g: Game, team: Team) => g.tanks?.list.find((t) => t.team === team && t.state !== "wreck");
 const alive = (t: Tank) => t.state !== "wreck";
 const mobile = (t: Tank) => t.state === "mobile";
 
@@ -516,10 +633,17 @@ function board(g: Game, t: Tank, p: Soldier) {
 
 // Out by the nearest free door: either side, then behind, then in front.
 function exitPoint(g: Game, t: Tank, p: Soldier): V3 {
-  for (const [f, s] of [[0, halfW + 0.8], [0, -halfW - 0.8], [-halfL - 0.8, 0], [halfL + 0.8, 0], [-2, halfW + 0.8], [2, -halfW - 0.8]]) {
+  for (const [f, s] of [
+    [0, halfW + 0.8],
+    [0, -halfW - 0.8],
+    [-halfL - 0.8, 0],
+    [halfL + 0.8, 0],
+    [-2, halfW + 0.8],
+    [2, -halfW - 0.8],
+  ]) {
     const at = toWorld(t, f, s);
     const y = supportHeight(at.x, at.z, g.map, t.y + 1.5, 0.45);
-    if (bodyBlocked(at.x, at.z, y, 0.45, g.map) || g.tanks.list.some(o => insideTank(o, { ...at, y: y + 1 }, 0.4))) continue;
+    if (bodyBlocked(at.x, at.z, y, 0.45, g.map) || g.tanks.list.some((o) => insideTank(o, { ...at, y: y + 1 }, 0.4))) continue;
     return { ...at, y };
   }
   const at = toWorld(t, 0, halfW + 0.8);
@@ -569,9 +693,13 @@ export function takeCommand(g: Game, p: Soldier) {
 
 export function nearbyTank(g: Game, p: Soldier) {
   if (!g.tanks?.enabled || p.tank !== undefined || p.hp <= 0) return undefined;
-  return g.tanks.list.find(t => t.team === p.team && alive(t) &&
-    hullDistance(t, { x: p.x, y: p.y + 1, z: p.z }) < tankRules.boardRange &&
-    (t.driver === undefined || !g.humanPlayerIds.includes(t.driver)));
+  return g.tanks.list.find(
+    (t) =>
+      t.team === p.team &&
+      alive(t) &&
+      hullDistance(t, { x: p.x, y: p.y + 1, z: p.z }) < tankRules.boardRange &&
+      (t.driver === undefined || !g.humanPlayerIds.includes(t.driver)),
+  );
 }
 
 // A respawning bot takes an empty tank's seat.
@@ -584,13 +712,26 @@ export function crewOnRespawn(g: Game, p: Soldier) {
 function fill(g: Game, t: Tank) {
   if (t.driver !== undefined || g.tick < g.tanks.fillAt[t.team]) return;
   // A bot already close by climbs in; otherwise the next one to respawn does.
-  const near = g.players.filter(q => q.team === t.team && q.hp > 0 && q.tank === undefined && !g.humanPlayerIds.includes(q.id) &&
-    q.mountedGun === undefined && !q.charge && !q.mantle && !carriedFlag(g, q) && dist(q, t) < 25)
+  const near = g.players
+    .filter(
+      (q) =>
+        q.team === t.team &&
+        q.hp > 0 &&
+        q.tank === undefined &&
+        !g.humanPlayerIds.includes(q.id) &&
+        q.mountedGun === undefined &&
+        !q.charge &&
+        !q.mantle &&
+        !carriedFlag(g, q) &&
+        dist(q, t) < 25,
+    )
     .sort((a, b) => dist(a, t) - dist(b, t))[0];
   if (near) board(g, t, near);
   else if (g.tick === g.tanks.fillAt[t.team] && g.tick < 30) {
     // At the start of a match the side's last soldier crews it.
-    const first = [...g.players].reverse().find(q => q.team === t.team && q.hp > 0 && !g.humanPlayerIds.includes(q.id) && q.tank === undefined);
+    const first = [...g.players]
+      .reverse()
+      .find((q) => q.team === t.team && q.hp > 0 && !g.humanPlayerIds.includes(q.id) && q.tank === undefined);
     if (first) board(g, t, first);
   }
 }
@@ -603,7 +744,7 @@ export function damageTank(g: Game, t: Tank, amount: number, actor: number, team
     t.speed = 0;
     t.knockedOutAt = g.tick;
     g.tanks.nextSpawn[t.team] = g.tick + tankRules.respawnTicks;
-    const killer = g.players.find(q => q.id === actor);
+    const killer = g.players.find((q) => q.id === actor);
     if (killer && team !== null && team !== t.team) killer.kills++;
     g.emit({ type: "tank", tank: t.id, team: t.team, phase: "knockedOut", actor, at: { x: t.x, y: t.y, z: t.z } });
     const crew = t.driver === undefined ? undefined : g.players[t.driver];
@@ -612,7 +753,7 @@ export function damageTank(g: Game, t: Tank, amount: number, actor: number, team
       // Bailing out of a burning tank.
       g.tanks.hurt(crew, 35, actor, team, { kind: "burn", weapon: `${t.name} knocked out`, from: { x: t.x, y: t.y + 1, z: t.z } });
     }
-    const wrecks = g.tanks.list.filter(o => o.team === t.team && o.state === "wreck");
+    const wrecks = g.tanks.list.filter((o) => o.team === t.team && o.state === "wreck");
     if (wrecks.length > tankRules.wrecksPerTeam) g.tanks.list.splice(g.tanks.list.indexOf(wrecks[0]), 1);
   } else if (t.hp < tankRules.hp * tankRules.immobilizedBelow && t.state !== "immobilized") {
     t.state = "immobilized";
@@ -625,8 +766,17 @@ export function damageTank(g: Game, t: Tank, amount: number, actor: number, team
 // than shells landing nearby.
 export function explosionOnTanks(g: Game, at: V3, actor: number, team: Team | null, profile: ExplosionProfile) {
   if (!g.tanks?.list.length) return;
-  const weight = profile.kind.startsWith("artillery") ? 1.15 : profile.kind === "tank-shell" ? 0.9 : profile.kind === "grenade" ? 1 : profile.kind === "mortar" ? 0.8
-    : profile.kind === "field-gun-he" ? fieldGunHeOnArmour : 0;
+  const weight = profile.kind.startsWith("artillery")
+    ? 1.15
+    : profile.kind === "tank-shell"
+      ? 0.9
+      : profile.kind === "grenade"
+        ? 1
+        : profile.kind === "mortar"
+          ? 0.8
+          : profile.kind === "field-gun-he"
+            ? fieldGunHeOnArmour
+            : 0;
   if (!weight) return;
   for (const t of g.tanks.list) {
     if (!alive(t) || (team !== null && t.team === team)) continue;
@@ -649,8 +799,24 @@ export function bulletOnTank(g: Game, t: Tank, shot: Projectile) {
   const crew = t.driver === undefined ? undefined : g.players[t.driver];
   const wounds = !!crew && crew.hp > 0 && g.random() < armour.crew * (slit ? 2 : 1);
   const damage = Math.min(t.hp, armour.hull * (slit ? armour.slit : 1));
-  g.emit({ type: "tank", tank: t.id, team: t.team, phase: "pierced", actor: shot.actor, at: { x: shot.x, y: shot.y, z: shot.z }, damage, projectile: shot.id, slit, crew: wounds });
-  if (wounds) g.tanks.hurt(crew, armour.crewDamage, shot.actor, shot.team, { kind: "bullet", weapon: shot.weaponId ?? "Armour-piercing round", from: shot.origin ? { ...shot.origin } : { x: shot.x, y: shot.y, z: shot.z } });
+  g.emit({
+    type: "tank",
+    tank: t.id,
+    team: t.team,
+    phase: "pierced",
+    actor: shot.actor,
+    at: { x: shot.x, y: shot.y, z: shot.z },
+    damage,
+    projectile: shot.id,
+    slit,
+    crew: wounds,
+  });
+  if (wounds)
+    g.tanks.hurt(crew, armour.crewDamage, shot.actor, shot.team, {
+      kind: "bullet",
+      weapon: shot.weaponId ?? "Armour-piercing round",
+      from: shot.origin ? { ...shot.origin } : { x: shot.x, y: shot.y, z: shot.z },
+    });
   damageTank(g, t, damage, shot.actor, shot.team);
 }
 
@@ -663,19 +829,36 @@ function pushOut(g: Game, t: Tank, p: Soldier, moving: boolean, actor?: number):
   if (p.y + 1.6 < t.y + 0.9 || p.y > t.y + tankRules.height) return "clear";
   const margin = 0.45;
   const l = toLocal(t, p);
-  const pf = halfL + margin - Math.abs(l.f), ps = halfW + margin - Math.abs(l.s);
+  const pf = halfL + margin - Math.abs(l.f),
+    ps = halfW + margin - Math.abs(l.s);
   if (pf <= 0 || ps <= 0) return "clear";
   // The nearest way out first, then the other side, then round the ends:
   // a crowd of men round the hull is shouldered aside, not left blocking it.
-  const sideOut = Math.sign(l.s || 1) * (halfW + margin + 0.02), endOut = Math.sign(l.f || 1) * (halfL + margin + 0.02);
-  const options: [number, number][] = ps < pf
-    ? [[l.f, sideOut], [endOut, l.s], [l.f + 1.2, sideOut], [l.f - 1.2, sideOut], [l.f, -sideOut]]
-    : [[endOut, l.s], [l.f, sideOut], [endOut, l.s + 1], [endOut, l.s - 1], [l.f, -sideOut]];
+  const sideOut = Math.sign(l.s || 1) * (halfW + margin + 0.02),
+    endOut = Math.sign(l.f || 1) * (halfL + margin + 0.02);
+  const options: [number, number][] =
+    ps < pf
+      ? [
+          [l.f, sideOut],
+          [endOut, l.s],
+          [l.f + 1.2, sideOut],
+          [l.f - 1.2, sideOut],
+          [l.f, -sideOut],
+        ]
+      : [
+          [endOut, l.s],
+          [l.f, sideOut],
+          [endOut, l.s + 1],
+          [endOut, l.s - 1],
+          [l.f, -sideOut],
+        ];
   for (const [f, s] of options) {
     const out = toWorld(t, f, s);
     const y = supportHeight(out.x, out.z, g.map, p.y + 0.6, 0.45);
-    const free = !bodyBlocked(out.x, out.z, y, 0.45, g.map) && Math.abs(y - p.y) < 1.2 &&
-      !g.tanks.list.some(o => o !== t && insideTank(o, { ...out, y: y + 1 }, margin));
+    const free =
+      !bodyBlocked(out.x, out.z, y, 0.45, g.map) &&
+      Math.abs(y - p.y) < 1.2 &&
+      !g.tanks.list.some((o) => o !== t && insideTank(o, { ...out, y: y + 1 }, margin));
     if (!free) continue;
     p.x = out.x;
     p.z = out.z;
@@ -685,7 +868,11 @@ function pushOut(g: Game, t: Tank, p: Soldier, moving: boolean, actor?: number):
   // A tank never runs down its own side's soldiers: it stops for them.
   if (!moving || p.team === t.team) return "blocked";
   g.emit({ type: "tank", tank: t.id, team: t.team, phase: "crush", actor: p.id, at: { x: p.x, y: p.y, z: p.z } });
-  g.tanks.hurt(p, p.hp, actor ?? -1, actor === undefined ? null : t.team, { kind: "collapse", weapon: `Crushed by ${t.name}`, from: { x: t.x, y: t.y + 1, z: t.z } });
+  g.tanks.hurt(p, p.hp, actor ?? -1, actor === undefined ? null : t.team, {
+    kind: "collapse",
+    weapon: `Crushed by ${t.name}`,
+    from: { x: t.x, y: t.y + 1, z: t.z },
+  });
   return "clear";
 }
 
@@ -707,8 +894,12 @@ function settle(g: Game, t: Tank, x: number, z: number, yaw: number) {
   if (hit) {
     // Anything the hull already overlaps where it stands does not hold it.
     const caught = new Set<unknown>();
-    for (let here = obstacle(g, t, t.x, t.z, t.yaw, t.y, caught); here && caught.size < 8; here = obstacle(g, t, t.x, t.z, t.yaw, t.y, caught))
-      caught.add(here.kind === "solid" && here.edge ? "edge" : here.box ?? (here.kind === "solid" ? here.tank : undefined) ?? here);
+    for (
+      let here = obstacle(g, t, t.x, t.z, t.yaw, t.y, caught);
+      here && caught.size < 8;
+      here = obstacle(g, t, t.x, t.z, t.yaw, t.y, caught)
+    )
+      caught.add(here.kind === "solid" && here.edge ? "edge" : (here.box ?? (here.kind === "solid" ? here.tank : undefined) ?? here));
     if (caught.size) hit = obstacle(g, t, x, z, yaw, y, caught);
   }
   if (hit) return { ok: false as const, hit };
@@ -752,7 +943,8 @@ function moveHull(g: Game, t: Tank, throttle: number, turn: number, careful: boo
   const yaw = t.yaw + turn * (tankRules.turnRate / 30) * (Math.abs(t.speed) < 0.2 ? 0.7 : 1);
   if (!t.speed && !turn) return;
   const fw = forwardOf(yaw);
-  const x = t.x + (fw.x * t.speed) / 30, z = t.z + (fw.z * t.speed) / 30;
+  const x = t.x + (fw.x * t.speed) / 30,
+    z = t.z + (fw.z * t.speed) / 30;
   let next = settle(g, t, x, z, yaw);
   let pose = { x, z, yaw };
   if (!next.ok && turn) {
@@ -773,10 +965,19 @@ function moveHull(g: Game, t: Tank, throttle: number, turn: number, careful: boo
     return;
   }
   const before = { x: t.x, z: t.z, yaw: t.yaw, y: t.y, pitch: t.pitch, roll: t.roll, gap: t.gap };
-  Object.assign(t, { x: pose.x, z: pose.z, yaw: pose.yaw, y: next.pose.y, pitch: next.pose.pitch, roll: next.pose.roll, gap: next.pose.gap });
+  Object.assign(t, {
+    x: pose.x,
+    z: pose.z,
+    yaw: pose.yaw,
+    y: next.pose.y,
+    pitch: next.pose.pitch,
+    roll: next.pose.roll,
+    gap: next.pose.gap,
+  });
   let held = false;
   for (const p of g.players)
-    if (Math.abs(p.x - t.x) < 6 && Math.abs(p.z - t.z) < 6 && pushOut(g, t, p, Math.abs(t.speed) > 0.2, t.driver) === "blocked") held = true;
+    if (Math.abs(p.x - t.x) < 6 && Math.abs(p.z - t.z) < 6 && pushOut(g, t, p, Math.abs(t.speed) > 0.2, t.driver) === "blocked")
+      held = true;
   if (held) {
     Object.assign(t, before);
     t.speed = 0;
@@ -784,10 +985,15 @@ function moveHull(g: Game, t: Tank, throttle: number, turn: number, careful: boo
   }
   t.travel += Math.hypot(pose.x - before.x, pose.z - before.z) * Math.sign(t.speed || 1);
   // Flatten any wire under the tracks.
-  const wire = (g.map.wireBelts ?? []).filter(b => !g.map.destruction?.wire?.[b.id] &&
-    hullDistance(t, { x: b.x, y: t.y + 0.5, z: b.z }) < Math.max(b.w, b.d) / 2);
+  const wire = (g.map.wireBelts ?? []).filter(
+    (b) => !g.map.destruction?.wire?.[b.id] && hullDistance(t, { x: b.x, y: t.y + 0.5, z: b.z }) < Math.max(b.w, b.d) / 2,
+  );
   if (wire.length) {
-    const change = crushWire(g.map, wire.map(b => b.id), { x: t.x, y: t.y, z: t.z });
+    const change = crushWire(
+      g.map,
+      wire.map((b) => b.id),
+      { x: t.x, y: t.y, z: t.z },
+    );
     if (change) g.tanks.destroy(t.driver ?? -1, change);
   }
   if (t.gap >= tankRules.ditchGap) {
@@ -812,10 +1018,8 @@ function moveHull(g: Game, t: Tank, throttle: number, turn: number, careful: boo
 // Whether no short move is open: forward, back, or turning on the spot.
 export function wedged(g: Game, t: Tank) {
   const fw = forwardOf(t.yaw);
-  for (const d of [0.25, -0.25])
-    if (settle(g, t, t.x + fw.x * d, t.z + fw.z * d, t.yaw).ok) return false;
-  for (const turn of [0.04, -0.04])
-    if (settle(g, t, t.x, t.z, t.yaw + turn).ok) return false;
+  for (const d of [0.25, -0.25]) if (settle(g, t, t.x + fw.x * d, t.z + fw.z * d, t.yaw).ok) return false;
+  for (const turn of [0.04, -0.04]) if (settle(g, t, t.x, t.z, t.yaw + turn).ok) return false;
   return true;
 }
 
@@ -833,11 +1037,23 @@ export function freePose(g: Game, t: Tank, direction = 1, turning = 0): { x: num
   return posesWithin(g, t, direction, [0, 0.3, -0.3, 0.7, -0.7]);
 }
 function posesWithin(g: Game, t: Tank, direction: number, turns: number[], onward = 0) {
-  const fw = forwardOf(t.yaw), r = rightOf(t.yaw);
+  const fw = forwardOf(t.yaw),
+    r = rightOf(t.yaw);
   for (let d = 1; d <= tankRules.freeingReach; d += 1)
-    for (const [f, s] of [[direction, 0], [-direction, 0], [direction * 0.7, 0.7], [direction * 0.7, -0.7], [0, 1], [0, -1], [-direction * 0.7, 0.7], [-direction * 0.7, -0.7]])
+    for (const [f, s] of [
+      [direction, 0],
+      [-direction, 0],
+      [direction * 0.7, 0.7],
+      [direction * 0.7, -0.7],
+      [0, 1],
+      [0, -1],
+      [-direction * 0.7, 0.7],
+      [-direction * 0.7, -0.7],
+    ])
       for (const turn of turns) {
-        const x = t.x + (fw.x * f + r.x * s) * d, z = t.z + (fw.z * f + r.z * s) * d, yaw = t.yaw + turn;
+        const x = t.x + (fw.x * f + r.x * s) * d,
+          z = t.z + (fw.z * f + r.z * s) * d,
+          yaw = t.yaw + turn;
         if (tankFits(g, t, x, z, yaw, 0.5) && (!onward || tankFits(g, t, x, z, yaw + onward, 0.5))) return { x, z, yaw };
       }
   return undefined;
@@ -846,11 +1062,15 @@ function posesWithin(g: Game, t: Tank, direction: number, turns: number[], onwar
 // For a bot: the farthest pose along its planned route, within reach, where
 // the hull fits facing along the route, so working free also gets it on.
 function alongRoute(g: Game, t: Tank, points: Vec[]) {
-  let from: Vec = t, travelled = 0, best: { x: number; z: number; yaw: number } | undefined;
+  let from: Vec = t,
+    travelled = 0,
+    best: { x: number; z: number; yaw: number } | undefined;
   for (const point of points) {
-    const length = dist(from, point), yaw = Math.atan2(point.x - from.x, from.z - point.z);
+    const length = dist(from, point),
+      yaw = Math.atan2(point.x - from.x, from.z - point.z);
     for (let d = 1.5; d <= length && travelled + d <= tankRules.freeingReach; d += 1.5) {
-      const x = from.x + ((point.x - from.x) * d) / length, z = from.z + ((point.z - from.z) * d) / length;
+      const x = from.x + ((point.x - from.x) * d) / length,
+        z = from.z + ((point.z - from.z) * d) / length;
       if (tankFits(g, t, x, z, yaw, 0.5)) best = { x, z, yaw };
     }
     travelled += length;
@@ -875,20 +1095,38 @@ export function freeTank(g: Game, t: Tank, direction = 1, along?: Vec[], turning
   const distance = Math.hypot(to.x - t.x, to.z - t.z);
   t.speed = 0;
   t.state = "freeing";
-  t.freeing = { from: { x: t.x, z: t.z, yaw: t.yaw }, to, start: g.tick, end: g.tick + Math.max(30, Math.round((distance / tankRules.freeingSpeed) * 30)) };
+  t.freeing = {
+    from: { x: t.x, z: t.z, yaw: t.yaw },
+    to,
+    start: g.tick,
+    end: g.tick + Math.max(30, Math.round((distance / tankRules.freeingSpeed) * 30)),
+  };
   g.emit({ type: "tank", tank: t.id, team: t.team, phase: "freeing", at: { x: t.x, y: t.y, z: t.z }, to: { x: to.x, y: t.y, z: to.z } });
   return true;
 }
 
 function advanceFreeing(g: Game, t: Tank) {
   const f = t.freeing;
-  if (!f) { t.state = "mobile"; return; }
-  const k = Math.min(1, (g.tick - f.start) / Math.max(1, f.end - f.start)), ease = k * k * (3 - 2 * k);
-  const x = f.from.x + (f.to.x - f.from.x) * ease, z = f.from.z + (f.to.z - f.from.z) * ease;
+  if (!f) {
+    t.state = "mobile";
+    return;
+  }
+  const k = Math.min(1, (g.tick - f.start) / Math.max(1, f.end - f.start)),
+    ease = k * k * (3 - 2 * k);
+  const x = f.from.x + (f.to.x - f.from.x) * ease,
+    z = f.from.z + (f.to.z - f.from.z) * ease;
   const yaw = f.from.yaw + angleDelta(f.from.yaw, f.to.yaw) * ease;
   const pose = tankPose(g.map, x, z, yaw);
   const before = Math.hypot(x - t.x, z - t.z);
-  Object.assign(t, { x, z, yaw, y: pose.y, pitch: Math.max(-tankRules.maxSlope, Math.min(tankRules.maxSlope, pose.pitch)), roll: Math.max(-tankRules.maxSlope, Math.min(tankRules.maxSlope, pose.roll)), gap: Math.min(pose.gap, tankRules.ditchGap - 0.5) });
+  Object.assign(t, {
+    x,
+    z,
+    yaw,
+    y: pose.y,
+    pitch: Math.max(-tankRules.maxSlope, Math.min(tankRules.maxSlope, pose.pitch)),
+    roll: Math.max(-tankRules.maxSlope, Math.min(tankRules.maxSlope, pose.roll)),
+    gap: Math.min(pose.gap, tankRules.ditchGap - 0.5),
+  });
   t.travel += before;
   t.effort = 1;
   for (const p of g.players) if (Math.abs(p.x - t.x) < 6 && Math.abs(p.z - t.z) < 6) pushOut(g, t, p, false);
@@ -906,7 +1144,8 @@ function advanceFreeing(g: Game, t: Tank) {
 function unditch(g: Game, t: Tank) {
   for (const distance of [t.gap + 1, t.gap + 2, -(t.gap + 1), -(halfL + 1)]) {
     const fw = forwardOf(t.yaw);
-    const x = t.x + fw.x * distance, z = t.z + fw.z * distance;
+    const x = t.x + fw.x * distance,
+      z = t.z + fw.z * distance;
     const next = settle(g, t, x, z, t.yaw);
     if (!next.ok || next.pose.gap >= tankRules.ditchGap) continue;
     Object.assign(t, { x, z, y: next.pose.y, pitch: next.pose.pitch, roll: next.pose.roll, gap: next.pose.gap });
@@ -934,7 +1173,8 @@ const lookDir = (yaw: number, pitch: number): V3 => ({
 // The third-person view a commander sees, also used to find what the
 // crosshair rests on.
 export function tankCamera(t: Pick<Tank, "x" | "y" | "z">, yaw: number, pitch: number) {
-  const dir = lookDir(yaw, pitch), distance = 10;
+  const dir = lookDir(yaw, pitch),
+    distance = 10;
   const pivot = { x: t.x, y: t.y + 3.4, z: t.z };
   return { pivot, dir, desired: { x: pivot.x - dir.x * distance, y: pivot.y + 1 - dir.y * distance, z: pivot.z - dir.z * distance } };
 }
@@ -948,7 +1188,10 @@ export function cannonBears(t: Tank, yaw: number) {
 
 function cannonMuzzle(t: Tank, yaw: number, pitch: number): V3 {
   const rel = angleDelta(t.yaw, yaw);
-  const mount = t.model === "mark-iv" ? toWorld(t, 0.6, Math.sign(rel) * (halfW + 0.15)) : toWorld(t, halfL + 0.15, t.model === "saint-chamond" ? 0 : 0.3);
+  const mount =
+    t.model === "mark-iv"
+      ? toWorld(t, 0.6, Math.sign(rel) * (halfW + 0.15))
+      : toWorld(t, halfL + 0.15, t.model === "saint-chamond" ? 0 : 0.3);
   const d = lookDir(yaw, pitch);
   return { x: mount.x + d.x * 0.6, y: t.y + 1.25 + d.y * 0.6, z: mount.z + d.z * 0.6 };
 }
@@ -962,7 +1205,8 @@ export function mountAt(t: Tank, m: GunMount): V3 {
 // The machine gun that fires at a point: of the mounts whose arc covers it
 // with a clear line past the hull, the nearest. -1 when none can bear.
 export function bearingMount(t: Tank, target: V3) {
-  let best = -1, nearest = Infinity;
+  let best = -1,
+    nearest = Infinity;
   machineGunMounts[t.model].forEach((m, i) => {
     const at = mountAt(t, m);
     const d = Math.hypot(target.x - at.x, target.z - at.z);
@@ -990,31 +1234,49 @@ function mgMuzzle(t: Tank, m: GunMount, target: V3): V3 {
 
 // What lies first along a ray: the world, a soldier outside a tank, or a tank.
 function firstHit(g: Game, from: V3, to: V3, self?: Tank, ignoreGun?: number) {
-  let t = g.collision.ray(from, to), victim: Soldier | undefined, tank: Tank | undefined;
+  let t = g.collision.ray(from, to),
+    victim: Soldier | undefined,
+    tank: Tank | undefined;
   for (const q of g.players) {
     if (q.hp <= 0 || q.tank !== undefined) continue;
     if (Math.abs(q.x - from.x) > Math.abs(to.x - from.x) + 1 && Math.abs(q.z - from.z) > Math.abs(to.z - from.z) + 1) continue;
     for (const centre of hitCentres(q)) {
       const s = raySphere(from, to, centre, hitRadius(q));
-      if (s < t) { t = s; victim = q; }
+      if (s < t) {
+        t = s;
+        victim = q;
+      }
     }
   }
   const armour = rayTanks(g, from, to, self);
-  if (armour.t < t) { t = armour.t; tank = armour.tank; victim = undefined; }
+  if (armour.t < t) {
+    t = armour.t;
+    tank = armour.tank;
+    victim = undefined;
+  }
   // A field gun's shield (not the firing gun's own).
   const plate = g.emplacements?.size ? rayShields(g, from, to, ignoreGun) : { t: 1 };
-  if (plate.t < t) { t = plate.t; tank = undefined; victim = undefined; }
+  if (plate.t < t) {
+    t = plate.t;
+    tank = undefined;
+    victim = undefined;
+  }
   return { t, victim, tank, at: { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, z: from.z + (to.z - from.z) * t } };
 }
 
 function aimPoint(g: Game, t: Tank, p: Soldier, yaw: number, pitch: number, range: number): V3 {
   if (!g.humanPlayerIds.includes(p.id)) {
-    const d = lookDir(yaw, pitch), from = { x: t.x, y: t.y + 1.35, z: t.z };
+    const d = lookDir(yaw, pitch),
+      from = { x: t.x, y: t.y + 1.35, z: t.z };
     return { x: from.x + d.x * range, y: from.y + d.y * range, z: from.z + d.z * range };
   }
   const view = tankCamera(t, yaw, pitch);
   const f = g.collision.ray(view.pivot, view.desired) * 0.95;
-  const camera = { x: view.pivot.x + (view.desired.x - view.pivot.x) * f, y: view.pivot.y + (view.desired.y - view.pivot.y) * f, z: view.pivot.z + (view.desired.z - view.pivot.z) * f };
+  const camera = {
+    x: view.pivot.x + (view.desired.x - view.pivot.x) * f,
+    y: view.pivot.y + (view.desired.y - view.pivot.y) * f,
+    z: view.pivot.z + (view.desired.z - view.pivot.z) * f,
+  };
   const far = { x: camera.x + view.dir.x * (range + 10), y: camera.y + view.dir.y * (range + 10), z: camera.z + view.dir.z * (range + 10) };
   // Skip past the commander's own hull.
   const start = rayHull(t, far, camera);
@@ -1032,12 +1294,22 @@ function fireMachineGun(g: Game, t: Tank, p: Soldier) {
   const len = Math.max(0.001, Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z));
   let d = { x: (target.x - from.x) / len, y: (target.y - from.y) / len, z: (target.z - from.z) / len };
   d = { x: d.x + (g.random() - 0.5) * spread, y: d.y + (g.random() - 0.5) * spread, z: d.z + (g.random() - 0.5) * spread };
-  const n = Math.hypot(d.x, d.y, d.z), speed = profile.projectileSpeed;
+  const n = Math.hypot(d.x, d.y, d.z),
+    speed = profile.projectileSpeed;
   const shot: Projectile = {
-    origin: { ...from }, weapon: "machineGun", weaponId: gun.weaponId,
-    id: ++g.projectileSequence, damage: profile.damage, actor: p.id, team: p.team, ...from,
-    vx: (d.x / n) * speed, vy: (d.y / n) * speed, vz: (d.z / n) * speed,
-    remaining: projectileRange, bornAt: g.tick,
+    origin: { ...from },
+    weapon: "machineGun",
+    weaponId: gun.weaponId,
+    id: ++g.projectileSequence,
+    damage: profile.damage,
+    actor: p.id,
+    team: p.team,
+    ...from,
+    vx: (d.x / n) * speed,
+    vy: (d.y / n) * speed,
+    vz: (d.z / n) * speed,
+    remaining: projectileRange,
+    bornAt: g.tick,
   };
   gun.ammo--;
   gun.nextShot = g.tick + tankRules.mgShotTicks;
@@ -1046,9 +1318,18 @@ function fireMachineGun(g: Game, t: Tank, p: Soldier) {
   p.protectedUntil = 0;
   g.projectiles.push(shot);
   g.emit({
-    type: "fire", weapon: "machineGun", weaponId: gun.weaponId, actor: p.id, projectile: shot.id,
-    recoil: { pitch: 0, yaw: 0 }, from,
-    to: { x: from.x + (shot.vx / speed) * projectileRange, y: from.y + (shot.vy / speed) * projectileRange, z: from.z + (shot.vz / speed) * projectileRange },
+    type: "fire",
+    weapon: "machineGun",
+    weaponId: gun.weaponId,
+    actor: p.id,
+    projectile: shot.id,
+    recoil: { pitch: 0, yaw: 0 },
+    from,
+    to: {
+      x: from.x + (shot.vx / speed) * projectileRange,
+      y: from.y + (shot.vy / speed) * projectileRange,
+      z: from.z + (shot.vz / speed) * projectileRange,
+    },
   });
 }
 
@@ -1083,10 +1364,26 @@ function fireCannon(g: Game, t: Tank, p: Soldier, line?: ReturnType<typeof canno
   gun.muzzle = from;
   p.protectedUntil = 0;
   g.tanks.shells.push({
-    id: ++g.tanks.sequence, tank: t.id, actor: p.id, team: p.team, ...from, previous: { ...from },
-    vx: (d.x / n) * speed, vy: (d.y / n) * speed, vz: (d.z / n) * speed, remaining: range,
+    id: ++g.tanks.sequence,
+    tank: t.id,
+    actor: p.id,
+    team: p.team,
+    ...from,
+    previous: { ...from },
+    vx: (d.x / n) * speed,
+    vy: (d.y / n) * speed,
+    vz: (d.z / n) * speed,
+    remaining: range,
   });
-  g.emit({ type: "tank", tank: t.id, team: t.team, phase: "cannon", actor: p.id, at: from, to: { x: from.x + (d.x / n) * range, y: from.y + (d.y / n) * range, z: from.z + (d.z / n) * range } });
+  g.emit({
+    type: "tank",
+    tank: t.id,
+    team: t.team,
+    phase: "cannon",
+    actor: p.id,
+    at: from,
+    to: { x: from.x + (d.x / n) * range, y: from.y + (d.y / n) * range, z: from.z + (d.z / n) * range },
+  });
   return true;
 }
 
@@ -1096,9 +1393,10 @@ function advanceShells(g: Game) {
   for (let i = shells.length - 1; i >= 0; i--) {
     const s = shells[i];
     s.previous = { x: s.x, y: s.y, z: s.z };
-    const speed = Math.hypot(s.vx, s.vy, s.vz), step = Math.min(s.remaining, speed / 30);
+    const speed = Math.hypot(s.vx, s.vy, s.vz),
+      step = Math.min(s.remaining, speed / 30);
     const to = { x: s.x + (s.vx / speed) * step, y: s.y + (s.vy / speed) * step, z: s.z + (s.vz / speed) * step };
-    const hit = firstHit(g, s, to, s.shell ? undefined : g.tanks.list.find(t => t.id === s.tank), s.shell ? s.tank : undefined);
+    const hit = firstHit(g, s, to, s.shell ? undefined : g.tanks.list.find((t) => t.id === s.tank), s.shell ? s.tank : undefined);
     s.remaining -= step;
     if (hit.t >= 1 && s.remaining > 1e-6) {
       Object.assign(s, to);
@@ -1120,19 +1418,29 @@ function advanceShells(g: Game) {
 // plates (src/field-gun-stats.ts fieldGunArmour), or through a man it meets,
 // and only splinters anything else; high explosive bursts.
 function fieldShellStrikes(g: Game, s: TankShell, at: V3, tank?: Tank, victim?: Soldier) {
-  const spec = fieldGunSpecs[s.gun ?? "qf18"], round = spec.rounds[s.shell ?? "he"];
+  const spec = fieldGunSpecs[s.gun ?? "qf18"],
+    round = spec.rounds[s.shell ?? "he"];
   if (s.shell === "ap" && tank) {
     const crew = tank.driver === undefined ? undefined : g.players[tank.driver];
     const wounds = !!crew && crew.hp > 0 && alive(tank) && tank.team !== s.team && g.random() < fieldGunArmour.crew;
     const damage = tank.team === s.team || !alive(tank) ? 0 : Math.min(tank.hp, fieldGunArmour.hull);
     tank.splash = 1;
     g.emit({ type: "tank", tank: tank.id, team: tank.team, phase: "pierced", actor: s.actor, at, damage, projectile: s.id, crew: wounds });
-    if (wounds) g.tanks.hurt(crew, fieldGunArmour.crewDamage, s.actor, s.team, { kind: "bullet", weapon: round, from: { x: s.previous.x, y: s.previous.y, z: s.previous.z } });
+    if (wounds)
+      g.tanks.hurt(crew, fieldGunArmour.crewDamage, s.actor, s.team, {
+        kind: "bullet",
+        weapon: round,
+        from: { x: s.previous.x, y: s.previous.y, z: s.previous.z },
+      });
     damageTank(g, tank, damage, s.actor, s.team);
     return;
   }
   if (s.shell === "ap" && victim && victim.team !== s.team)
-    g.tanks.hurt(victim, fieldGunArmour.soldier, s.actor, s.team, { kind: "bullet", weapon: round, from: { x: s.previous.x, y: s.previous.y, z: s.previous.z } });
+    g.tanks.hurt(victim, fieldGunArmour.soldier, s.actor, s.team, {
+      kind: "bullet",
+      weapon: round,
+      from: { x: s.previous.x, y: s.previous.y, z: s.previous.z },
+    });
   const profile = { ...(s.shell === "ap" ? fieldGunApProfile : fieldGunHeProfile), label: round };
   const hits = g.explode(at, s.actor, s.team, profile);
   g.emit({ type: "grenadeExplosion", actor: s.actor, grenade: s.tank, at, radius: profile.radius, hits });
@@ -1167,7 +1475,8 @@ export function operateTank(g: Game, p: Soldier, t: Tank, c: Command) {
 function clearAhead(g: Game, t: Tank, heading: number) {
   const fw = forwardOf(heading);
   for (const d of [1.5, 3, 4.5, 6]) {
-    const x = t.x + fw.x * d, z = t.z + fw.z * d;
+    const x = t.x + fw.x * d,
+      z = t.z + fw.z * d;
     const next = settle(g, t, x, z, heading);
     if (!next.ok && next.hit?.kind !== "tree") return false;
     if (next.ok && next.pose.gap >= tankRules.ditchGap - 0.5) return false;
@@ -1179,12 +1488,15 @@ function clearAhead(g: Game, t: Tank, heading: number) {
 // and shoot whatever enemy it can see.
 export function tankObjective(g: Game, team: Team, from: Vec): Vec | undefined {
   const ctf = g.scoring === "ctf";
-  const sectors = g.sectors.filter(s => ctf ? s.home !== team : (s.owner !== team || s.contested) && objectiveOpen(g, s));
+  const sectors = g.sectors.filter((s) => (ctf ? s.home !== team : (s.owner !== team || s.contested) && objectiveOpen(g, s)));
   // A tank can't take a flag itself, so it goes where the fight is: an
   // enemy-held or contested flag before a quiet neutral one its infantry
   // may never come to (the Spring Offensive's rear flags behind the spawn).
-  const fought = ctf ? sectors : sectors.filter(s => (s.owner && s.owner !== team) || s.contested);
-  const pick = (fought.length ? fought : sectors.length ? sectors : g.sectors.filter(s => s.home !== team)).sort((a, b) => dist(a, from) - dist(b, from))[0] ?? g.sectors[0];
+  const fought = ctf ? sectors : sectors.filter((s) => (s.owner && s.owner !== team) || s.contested);
+  const pick =
+    (fought.length ? fought : sectors.length ? sectors : g.sectors.filter((s) => s.home !== team)).sort(
+      (a, b) => dist(a, from) - dist(b, from),
+    )[0] ?? g.sectors[0];
   return pick ? { x: pick.x, z: pick.z } : undefined;
 }
 
@@ -1213,15 +1525,21 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
       bot.target = q.id;
     }
     if (bot.target < 0) {
-      const enemy = g.tanks.list.find(o => o.team !== t.team && alive(o) && dist(o, t) < tankRules.sight &&
-        g.collision.ray(eye, { x: o.x, y: o.y + 1.5, z: o.z }) > 0.99);
+      const enemy = g.tanks.list.find(
+        (o) =>
+          o.team !== t.team && alive(o) && dist(o, t) < tankRules.sight && g.collision.ray(eye, { x: o.x, y: o.y + 1.5, z: o.z }) > 0.99,
+      );
       if (enemy) bot.target = -1000 - enemy.id;
     }
   }
-  const enemyTank = bot.target <= -1000 ? g.tanks.list.find(o => o.id === -1000 - bot.target && alive(o)) : undefined;
+  const enemyTank = bot.target <= -1000 ? g.tanks.list.find((o) => o.id === -1000 - bot.target && alive(o)) : undefined;
   const target = bot.target >= 0 ? g.players[bot.target] : undefined;
-  const aimAt = target && target.hp > 0 && target.tank === undefined ? { x: target.x, y: target.y + 1.1, z: target.z } :
-    enemyTank ? { x: enemyTank.x, y: enemyTank.y + 1.2, z: enemyTank.z } : undefined;
+  const aimAt =
+    target && target.hp > 0 && target.tank === undefined
+      ? { x: target.x, y: target.y + 1.1, z: target.z }
+      : enemyTank
+        ? { x: enemyTank.x, y: enemyTank.y + 1.2, z: enemyTank.z }
+        : undefined;
   if (aimAt) {
     const from = { x: t.x, y: t.y + 1.35, z: t.z };
     const error = g.settingsOf(t.team).aimError * (1 + 3 * t.splash);
@@ -1230,8 +1548,8 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     const range = dist(aimAt, t);
     c.fire = !!target && (g.tick + t.id * 7) % 24 < 14;
     // The main gun for tanks, knots of men and machine-gun posts.
-    const knot = target ? g.players.filter(q => q.hp > 0 && q.team === target.team && dist(q, target) < 4).length >= 2 : false;
-    const post = target ? [...g.emplacements.values()].some(e => e.team === target.team && dist(e.at, target) < 3) : false;
+    const knot = target ? g.players.filter((q) => q.hp > 0 && q.team === target.team && dist(q, target) < 4).length >= 2 : false;
+    const post = target ? [...g.emplacements.values()].some((e) => e.team === target.team && dist(e.at, target) < 3) : false;
     c.aim = range > 12 && range < 80 && (!!enemyTank || knot || post) && g.tick >= t.cannon.nextShot && cannonBears(t, c.yaw);
   }
   const goal = bot.objective;
@@ -1251,19 +1569,26 @@ export function tankBotCommand(g: Game, p: Soldier, t: Tank): Command {
     blockRouteNear(g.tanks, toWorld(t, halfL + routeRules.cell / 2, 0), g.tick);
     g.tanks.routes?.delete(t.id);
     bot.strikes = (bot.strikes ?? 0) + 1;
-    if (bot.strikes >= 2 && freeTank(g, t, 1, route?.points, turningOnSpot(g, t))) { bot.strikes = 0; return c; }
+    if (bot.strikes >= 2 && freeTank(g, t, 1, route?.points, turningOnSpot(g, t))) {
+      bot.strikes = 0;
+      return c;
+    }
   }
   // No progress: back off and swing round, close the step it stuck on and
   // plan again. If that keeps failing the crew work her free.
   if (g.tick - bot.check.tick >= 60) {
     const progress = Math.hypot(t.x - bot.check.x, t.z - bot.check.z);
-    const holding = (() => { const r = g.tanks.routes?.get(t.id); return !!r && !r.complete && !r.exhausted && !r.points.length; })();
+    const holding = (() => {
+      const r = g.tanks.routes?.get(t.id);
+      return !!r && !r.complete && !r.exhausted && !r.points.length;
+    })();
     if (d > tankRules.standoff + 2 && !holding && progress < 0.4 && g.tick >= bot.reverseUntil) {
       // Neither rolled nor turned at all (a turn on the spot the hull's
       // corner can't swing through): no use backing and filling first.
       const frozen = bot.check.yaw !== undefined && Math.abs(angleDelta(bot.check.yaw, t.yaw)) < 0.01;
       bot.strikes = (bot.strikes ?? 0) + (frozen ? 2 : 1);
-      const ahead = toWorld(t, halfL + routeRules.cell / 2, 0), along = g.tanks.routes?.get(t.id)?.points;
+      const ahead = toWorld(t, halfL + routeRules.cell / 2, 0),
+        along = g.tanks.routes?.get(t.id)?.points;
       blockRouteNear(g.tanks, ahead, g.tick);
       g.tanks.routes?.delete(t.id);
       if (bot.strikes >= 2 && freeTank(g, t, 1, along, frozen ? turningOnSpot(g, t) : 0)) {
@@ -1303,7 +1628,7 @@ type TankPlans = Map<number, TankPlan> & { routed: Set<number> };
 const plansInProgress = new WeakMap<object, TankPlans>();
 function tankPlans(owner: object) {
   let plans = plansInProgress.get(owner);
-  if (!plans) plansInProgress.set(owner, plans = Object.assign(new Map<number, TankPlan>(), { routed: new Set<number>() }));
+  if (!plans) plansInProgress.set(owner, (plans = Object.assign(new Map<number, TankPlan>(), { routed: new Set<number>() })));
   return plans;
 }
 
@@ -1333,14 +1658,17 @@ function routeHeading(g: Game, t: Tank, goal: Vec): number | undefined {
     // minutes). It gets what room the tick has left, never less than
     // floorChecksPerTick, and goes on next tick as it does anyway.
     const room = Math.floor((botWorkRules.ceiling - g.scheduler.usedAll(g.tick)) / botWorkRules.unitsPerTankCheck);
-    const budget = route || tankPlans(g.tanks).routed.has(t.id) ? Math.min(routeRules.checksPerTick, Math.max(routeRules.floorChecksPerTick, room)) : Infinity;
+    const budget =
+      route || tankPlans(g.tanks).routed.has(t.id)
+        ? Math.min(routeRules.checksPerTick, Math.max(routeRules.floorChecksPerTick, room))
+        : Infinity;
     let checks = 0;
     const done = continueTankPlan(g.tanks, plan, g.tick, (x, z, yaw) => (checks++, tankFits(g, t, x, z, yaw, 0.5)), budget);
     g.scheduler.charge(g.tick, "tankRoute", checks * botWorkRules.unitsPerTankCheck);
     if (done) {
       plans.delete(t.id);
       plans.routed.add(t.id);
-      routes.set(t.id, route = done);
+      routes.set(t.id, (route = done));
     } else plans.set(t.id, plan);
   }
   // Stuck and still planning its way out: no blind drive at the goal.
@@ -1361,7 +1689,10 @@ function routeHeading(g: Game, t: Tank, goal: Vec): number | undefined {
     bot.heading = direct;
     if (!clearAhead(g, t, direct))
       for (const offset of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05])
-        if (clearAhead(g, t, direct + offset * bot.turn)) { bot.heading = direct + offset * bot.turn; break; }
+        if (clearAhead(g, t, direct + offset * bot.turn)) {
+          bot.heading = direct + offset * bot.turn;
+          break;
+        }
   }
   return Math.abs(angleDelta(direct, bot.heading)) < 1.2 ? bot.heading : direct;
 }
@@ -1376,16 +1707,22 @@ function routeHeading(g: Game, t: Tank, goal: Vec): number | undefined {
 const warmPlans = new WeakMap<object, Map<string, TankPlan>>();
 function warmRoute(g: Game, key: string, from: Vec | undefined, goal: Vec | undefined, self: Tank | undefined) {
   let plans = warmPlans.get(g.tanks);
-  if (!plans) warmPlans.set(g.tanks, plans = new Map());
+  if (!plans) warmPlans.set(g.tanks, (plans = new Map()));
   let plan = plans.get(key);
   if (plan && goal && dist(plan.goal, goal) > 4) plan = undefined;
   if (!plan) {
     if (!from || !goal || dist(goal, from) < tankRules.standoff + 2) return;
-    plans.set(key, plan = startTankPlan(from, goal, g.tick, tankRules.standoff - 1));
+    plans.set(key, (plan = startTankPlan(from, goal, g.tick, tankRules.standoff - 1)));
   }
   if (plan.expansions < 0) return;
   let checks = 0;
-  const done = continueTankPlan(g.tanks, plan, g.tick, (x, z, yaw) => (checks++, tankFits(g, self, x, z, yaw, 0.5)), routeRules.warmChecksPerTick);
+  const done = continueTankPlan(
+    g.tanks,
+    plan,
+    g.tick,
+    (x, z, yaw) => (checks++, tankFits(g, self, x, z, yaw, 0.5)),
+    routeRules.warmChecksPerTick,
+  );
   g.scheduler.charge(g.tick, "tankRoute", checks * botWorkRules.unitsPerTankCheck);
   if (done) plan.expansions = -1;
 }
@@ -1395,19 +1732,24 @@ const forgetWarmRoute = (g: Game, key: string) => warmPlans.get(g.tanks)?.delete
 // routes, so the plans they make at once on tick one find their hull checks
 // cached (30-110 ms each otherwise, the round's first server stall).
 export function warmTankRoutes(g: Game) {
-  if (!g.tanks?.enabled || g.map.id === "training") return;
+  if (!g.tanks?.enabled || mapTraits(g.map).practice) return;
   for (const team of ["blue", "red"] as const) {
     if (activeTank(g, team)) continue;
-    const spot = spawnSpot(g, team), goal = spot && tankObjective(g, team, spot.c);
+    const spot = spawnSpot(g, team),
+      goal = spot && tankObjective(g, team, spot.c);
     if (!spot || !goal || dist(goal, spot.c) < tankRules.standoff + 2) continue;
-    continueTankPlan(g.tanks, startTankPlan(spot.c, goal, g.tick, tankRules.standoff - 1), g.tick,
-      (x, z, yaw) => tankFits(g, undefined, x, z, yaw, 0.5));
+    continueTankPlan(g.tanks, startTankPlan(spot.c, goal, g.tick, tankRules.standoff - 1), g.tick, (x, z, yaw) =>
+      tankFits(g, undefined, x, z, yaw, 0.5),
+    );
   }
 }
 
 function warmSpawnRoute(g: Game, team: Team) {
   const key = `spawn ${team}`;
-  if (g.tanks.nextSpawn[team] - g.tick > routeRules.warmTicks) { forgetWarmRoute(g, key); return; }
+  if (g.tanks.nextSpawn[team] - g.tick > routeRules.warmTicks) {
+    forgetWarmRoute(g, key);
+    return;
+  }
   const spot = warmPlans.get(g.tanks)?.has(key) ? undefined : spawnSpot(g, team);
   warmRoute(g, key, spot?.c, spot && tankObjective(g, team, spot.c), undefined);
 }
@@ -1417,7 +1759,7 @@ export function advanceTanks(g: Game) {
   const state = g.tanks;
   if (!state?.enabled) return;
   for (const team of ["blue", "red"] as const)
-    if (g.map.id !== "training" && !activeTank(g, team)) {
+    if (!mapTraits(g.map).practice && !activeTank(g, team)) {
       if (g.tick >= state.nextSpawn[team]) {
         state.nextSpawn[team] = g.tick + 150;
         spawnTank(g, team);
@@ -1447,5 +1789,14 @@ export function advanceTanks(g: Game) {
 }
 
 export const tankLabel = (t: Tank) =>
-  t.state === "wreck" ? "KNOCKED OUT" : t.state === "immobilized" ? "TRACK THROWN · GUNS ONLY" :
-  t.state === "ditched" ? "DITCHED · CREW UNDITCHING" : t.state === "freeing" ? "WEDGED · CREW WORKING HER FREE" : t.state === "stalled" ? "ENGINE STALLED" : "UNDER WAY";
+  t.state === "wreck"
+    ? "KNOCKED OUT"
+    : t.state === "immobilized"
+      ? "TRACK THROWN · GUNS ONLY"
+      : t.state === "ditched"
+        ? "DITCHED · CREW UNDITCHING"
+        : t.state === "freeing"
+          ? "WEDGED · CREW WORKING HER FREE"
+          : t.state === "stalled"
+            ? "ENGINE STALLED"
+            : "UNDER WAY";

@@ -6,8 +6,17 @@ import { battlefields } from "../src/battlefields";
 import { groundStamp, guideModes, layoutStamp } from "../src/map-guide-data";
 
 const only = process.argv.slice(2);
-const out = battlefields.filter((m) => !only.length || only.includes(m.id)).map((field) => ({
-  id: field.id, night: !!field.night,
-  modes: guideModes(field).map(({ id, map }) => ({ id, width: map.width, depth: map.depth, ground: groundStamp(map), layout: layoutStamp(map) })),
-}));
+const out = battlefields
+  .filter((m) => !only.length || only.includes(m.id))
+  .map((field) => ({
+    id: field.id,
+    night: !!field.night,
+    modes: guideModes(field).map(({ id, map }) => ({
+      id,
+      width: map.width,
+      depth: map.depth,
+      ground: groundStamp(map),
+      layout: layoutStamp(map),
+    })),
+  }));
 console.log(JSON.stringify(out));

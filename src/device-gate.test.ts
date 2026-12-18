@@ -22,8 +22,7 @@ it("stops any browser that cannot capture the mouse", () => {
 });
 
 it("is skipped with ?desktop and in automated runs", () => {
-  for (const q of ["desktop", "demo", "autoplay&playtest"])
-    expect(needsDesktopNotice(phone, new URLSearchParams(q))).toBe(false);
+  for (const q of ["desktop", "demo", "autoplay&playtest"]) expect(needsDesktopNotice(phone, new URLSearchParams(q))).toBe(false);
 });
 
 it("keeps the PC notice on the phone briefing, with share or copy and try anyway", () => {

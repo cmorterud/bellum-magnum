@@ -3,9 +3,22 @@ import { keyLabel, type ControlAction, type ControlSettings } from "./controls";
 // The controls strip along the bottom of the HUD. Controls that only work in
 // the player's current situation (their kit, a mounted gun, a tank, a gas
 // cloud) come first and are marked `context`, so they can be drawn bold.
-export interface ControlHint { text: string; context?: boolean }
+export interface ControlHint {
+  text: string;
+  context?: boolean;
+}
 export type HintSituation =
-  | { kind: "foot"; scoped?: boolean; antiTank?: boolean; flame?: boolean; emplacement?: "carry" | "placed" | "preview"; mortar?: boolean; gas?: boolean; pickup?: string; artillery?: boolean }
+  | {
+      kind: "foot";
+      scoped?: boolean;
+      antiTank?: boolean;
+      flame?: boolean;
+      emplacement?: "carry" | "placed" | "preview";
+      mortar?: boolean;
+      gas?: boolean;
+      pickup?: string;
+      artillery?: boolean;
+    }
   | { kind: "tank"; artillery?: boolean }
   | { kind: "gun" }
   | { kind: "fieldGun" }
@@ -16,19 +29,29 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   const move = `${key("forward")}${key("left")}${key("backward")}${key("right")}`;
   const special = (text: string): ControlHint => ({ text, context: true });
   const plain = (text: string): ControlHint => ({ text });
-  if (s.kind === "tank") return [
-    special(`${move} DRIVE`), special("LMB MACHINE GUNS"), special("RMB MAIN GUN"), special(`${key("interact")} CLIMB OUT`),
-    s.artillery ? special(`${key("tactical")} CALL ARTILLERY`) : plain(`${key("tactical")} TACTICAL MAP`),
-  ];
-  if (s.kind === "mortar") return [
-    special("MOUSE TRAVERSE"), special(`${key("forward")}/${key("backward")} RANGE`), special("LMB DROP BOMB"), special(`${key("interact")} STAND UP`),
-  ];
-  if (s.kind === "fieldGun") return [
-    special("MOUSE LAY GUN"), special("LMB FIRE"), special(`${key("reload")} SWITCH AP / HE`), special(`${key("interact")} STAND UP`),
-  ];
-  if (s.kind === "gun") return [
-    special("LMB FIRE"), special(`${key("reload")} RELOAD`), special(`${key("interact")} DISMOUNT`),
-  ];
+  if (s.kind === "tank")
+    return [
+      special(`${move} DRIVE`),
+      special("LMB MACHINE GUNS"),
+      special("RMB MAIN GUN"),
+      special(`${key("interact")} CLIMB OUT`),
+      s.artillery ? special(`${key("tactical")} CALL ARTILLERY`) : plain(`${key("tactical")} TACTICAL MAP`),
+    ];
+  if (s.kind === "mortar")
+    return [
+      special("MOUSE TRAVERSE"),
+      special(`${key("forward")}/${key("backward")} RANGE`),
+      special("LMB DROP BOMB"),
+      special(`${key("interact")} STAND UP`),
+    ];
+  if (s.kind === "fieldGun")
+    return [
+      special("MOUSE LAY GUN"),
+      special("LMB FIRE"),
+      special(`${key("reload")} SWITCH AP / HE`),
+      special(`${key("interact")} STAND UP`),
+    ];
+  if (s.kind === "gun") return [special("LMB FIRE"), special(`${key("reload")} RELOAD`), special(`${key("interact")} DISMOUNT`)];
   const context: ControlHint[] = [];
   if (s.pickup) context.push(special(`${key("interact")} TAKE ${s.pickup.toUpperCase()}`));
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
@@ -43,10 +66,22 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   const fire = s.flame ? special("LMB FLAME") : s.antiTank ? special("LMB FIRE AP ROUND") : plain("LMB FIRE");
   return [
     ...context,
-    plain(`${move} MOVE`), plain(`${key("sprint")} SPRINT`), aim, fire,
-    plain(`${key("reload")} RELOAD`), plain(`${key("melee")} BAYONET`), plain(`${key("sprint")} + ${key("melee")} BAYONET CHARGE`), plain(`${key("whistle")} WHISTLE SQUAD CHARGE`),
-    plain(`${key("grenade")} GRENADE`), plain(`${key("smoke")} SMOKE`),
-    plain(`${key("crouch")} CROUCH`), plain(`${key("prone")} PRONE`), plain(`${key("mantle")} HOP / MANTLE`), plain(`${key("view")} CHANGE VIEW`),
-    plain(`${key("primary")} / ${key("sidearm")} WEAPONS`), plain(`${key("interact")} INTERACT`), ...(s.artillery ? [] : [plain(`${key("tactical")} TACTICAL MAP`)]),
+    plain(`${move} MOVE`),
+    plain(`${key("sprint")} SPRINT`),
+    aim,
+    fire,
+    plain(`${key("reload")} RELOAD`),
+    plain(`${key("melee")} BAYONET`),
+    plain(`${key("sprint")} + ${key("melee")} BAYONET CHARGE`),
+    plain(`${key("whistle")} WHISTLE SQUAD CHARGE`),
+    plain(`${key("grenade")} GRENADE`),
+    plain(`${key("smoke")} SMOKE`),
+    plain(`${key("crouch")} CROUCH`),
+    plain(`${key("prone")} PRONE`),
+    plain(`${key("mantle")} HOP / MANTLE`),
+    plain(`${key("view")} CHANGE VIEW`),
+    plain(`${key("primary")} / ${key("sidearm")} WEAPONS`),
+    plain(`${key("interact")} INTERACT`),
+    ...(s.artillery ? [] : [plain(`${key("tactical")} TACTICAL MAP`)]),
   ];
 }

@@ -5,12 +5,15 @@ import "./style.css";
 import "./briefing.css";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
-import { paintLandingShell } from "./landing-shell";
+import { heroPictureLoaded, paintLandingShell } from "./landing-shell";
 import { countVisit } from "./analytics";
 import { showBuildVersion } from "./build-version";
 import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate";
 import { watchMapBuilds } from "./lazy-map";
+import { migrateSave } from "./save-store";
 
+// Before anything reads the browser's storage: bring older entries up to date.
+migrateSave();
 showBuildVersion();
 countVisit();
 
@@ -22,6 +25,7 @@ if (params.has("loadTrace")) watchMapBuilds((id, ms) => console.info(`Battlefiel
 // that opens on the landing page sees the landing hero at once
 // (src/landing-shell.ts), and main swaps the live briefing in over it. Other
 // visits (co-op lobbies, scripted runs) keep index.html's loading card, which
-// only shows if the wait passes half a second.
-paintLandingShell(document.querySelector<HTMLElement>("#ui")!, params);
-void import("./main");
+// only shows if the wait passes half a second. The hero's picture is fetched
+// before the game's code, so it is never stuck behind it on a slow connection.
+const shellMap = paintLandingShell(document.querySelector<HTMLElement>("#ui")!, params);
+void (shellMap ? heroPictureLoaded(shellMap) : Promise.resolve()).then(() => import("./main"));

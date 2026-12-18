@@ -1,12 +1,23 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
 import { groundHeight, playArea, type MapDefinition } from "./map";
 import { verdunMap } from "./verdun-map";
 import { trenchMap } from "./trench-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { gallipoliMap } from "./gallipoli-map";
-import { MatchIntro, facingYaw, fortPlanSVG, homeShot, introOrders, introRules, planIntro, standToSeconds, type IntroHome } from "./match-intro";
+import {
+  MatchIntro,
+  facingYaw,
+  fortPlanSVG,
+  homeShot,
+  introOrders,
+  introRules,
+  planIntro,
+  standToSeconds,
+  type IntroHome,
+} from "./match-intro";
 import { headlandMap } from "./headland-map";
 import { villageMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";
@@ -14,11 +25,18 @@ import { nightRaidMap } from "./night-map";
 import { sawmillMap } from "./sawmill-map";
 
 function setUp(map: MapDefinition, humanTeam: "blue" | "red" = "blue", short = false) {
-  const collision = new TestCollision(map);
-  const g = new Game(collision, true, 480 * 30, 7, undefined, { map, humanPlayerIds: [0], ambientArtillery: false, humanTeam, teamSize: 6, standTo: standToSeconds(map, short) * 30 });
+  const collision = new WorldCollision(map);
+  const g = new Game(collision, true, 480 * 30, 7, undefined, {
+    map,
+    humanPlayerIds: [0],
+    ambientArtillery: false,
+    humanTeam,
+    teamSize: 6,
+    standTo: standToSeconds(map, short) * 30,
+  });
   const area = playArea(g.map);
   const scene = {
-    ground: (x: number, z: number) => g.map.sky ? Number.NaN : groundHeight(x, z, g.map),
+    ground: (x: number, z: number) => (g.map.sky ? Number.NaN : groundHeight(x, z, g.map)),
     ray: (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => collision.ray(a, b),
     extent: { x: area.width / 2, z: area.depth / 2 },
     enclosed: !!g.map.fort,
@@ -59,21 +77,34 @@ it("names the place, the armies and the job", () => {
 // camera's speed and turn never step, only ramp (no cut, no jolt at an
 // objective, the title card or the drop).
 function smoothness(map: MapDefinition, team: string, intro: MatchIntro, home: IntroHome, length: number) {
-  const hz = 120, look = (c: { x: number; y: number; z: number; tx: number; ty: number; tz: number }) => {
-    const dx = c.tx - c.x, dy = c.ty - c.y, dz = c.tz - c.z, l = Math.hypot(dx, dy, dz);
-    return [dx / l, dy / l, dz / l];
-  };
-  let prev = intro.shot(0, home)!, velocity = [0, 0, 0], turn = 0, worstAcceleration = 0, worstTurn = 0, fastest = 0;
+  const hz = 120,
+    look = (c: { x: number; y: number; z: number; tx: number; ty: number; tz: number }) => {
+      const dx = c.tx - c.x,
+        dy = c.ty - c.y,
+        dz = c.tz - c.z,
+        l = Math.hypot(dx, dy, dz);
+      return [dx / l, dy / l, dz / l];
+    };
+  let prev = intro.shot(0, home)!,
+    velocity = [0, 0, 0],
+    turn = 0,
+    worstAcceleration = 0,
+    worstTurn = 0,
+    fastest = 0;
   for (let i = 1; i < length * hz - 1; i++) {
     const c = intro.shot(i / hz, home)!;
     const v = [(c.x - prev.x) * hz, (c.y - prev.y) * hz, (c.z - prev.z) * hz];
-    const a = look(prev), b = look(c), w = Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180 / Math.PI * hz;
+    const a = look(prev),
+      b = look(c),
+      w = ((Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 180) / Math.PI) * hz;
     if (i > 2) {
       worstAcceleration = Math.max(worstAcceleration, Math.hypot(v[0] - velocity[0], v[1] - velocity[1], v[2] - velocity[2]) * hz);
       worstTurn = Math.max(worstTurn, Math.abs(w - turn) * hz);
     }
     fastest = Math.max(fastest, Math.hypot(...v));
-    prev = c; velocity = v; turn = w;
+    prev = c;
+    velocity = v;
+    turn = w;
   }
   expect(worstAcceleration, `${map.id} ${team}: m/s²`).toBeLessThan(90);
   expect(worstTurn, `${map.id} ${team}: degrees/s²`).toBeLessThan(400);
@@ -82,7 +113,18 @@ function smoothness(map: MapDefinition, team: string, intro: MatchIntro, home: I
 }
 
 it("flies the objectives from the enemy's end to the player's, then drops into his eyes", () => {
-  for (const [map, team] of [[verdunMap, "blue"], [trenchMap, "blue"], [springOffensiveMap, "blue"], [springOffensiveMap, "red"], [gallipoliMap, "blue"], [gallipoliMap, "red"], [headlandMap, "blue"], [villageMap, "red"], [zeppelinMap, "blue"], [nightRaidMap, "blue"]] as const) {
+  for (const [map, team] of [
+    [verdunMap, "blue"],
+    [trenchMap, "blue"],
+    [springOffensiveMap, "blue"],
+    [springOffensiveMap, "red"],
+    [gallipoliMap, "blue"],
+    [gallipoliMap, "red"],
+    [headlandMap, "blue"],
+    [villageMap, "red"],
+    [zeppelinMap, "blue"],
+    [nightRaidMap, "blue"],
+  ] as const) {
     const { plan, intro, home, scene, g } = setUp(map, team);
     expect(plan.stops.length).toBeGreaterThan(1);
     const objectives = plan.stops.filter((s) => !s.note);
@@ -90,11 +132,13 @@ it("flies the objectives from the enemy's end to the player's, then drops into h
     if (g.offensive?.zeroHour) expect(objectives.length, map.id).toBe(g.sectors.length);
     else expect(objectives.length).toBeLessThanOrEqual(introRules.maxStops - 1);
     // Ordered away from the player's own spawn, the furthest first.
-    const own = g.localPlayer, away = (s: { x: number; z: number }) => Math.hypot(s.x - own.x, s.z - own.z);
+    const own = g.localPlayer,
+      away = (s: { x: number; z: number }) => Math.hypot(s.x - own.x, s.z - own.z);
     expect(away(objectives[0])).toBeGreaterThan(away(objectives.at(-1)!));
     const { last } = smoothness(map, team, intro, home, plan.length);
     for (let t = 0; t < plan.length; t += 1 / 30) {
-      const c = intro.shot(t, home)!, ground = scene.ground(c.x, c.z);
+      const c = intro.shot(t, home)!,
+        ground = scene.ground(c.x, c.z);
       if (Number.isFinite(ground)) expect(c.y, `${map.id} at ${t.toFixed(2)} s`).toBeGreaterThan(ground + 0.5);
     }
     // It ends on the player's own view, ready to hand over.
@@ -103,7 +147,10 @@ it("flies the objectives from the enemy's end to the player's, then drops into h
     expect(intro.shot(plan.length, home)).toBeNull();
     // Each objective is named as the camera passes it.
     const named = new Set<number>();
-    for (let t = 0; t < plan.dropAt; t += 0.1) { const n = intro.naming(t); if (n && n.alpha > 0.8) named.add(n.index); }
+    for (let t = 0; t < plan.dropAt; t += 0.1) {
+      const n = intro.naming(t);
+      if (n && n.alpha > 0.8) named.add(n.index);
+    }
     expect(named.size, map.id).toBeGreaterThanOrEqual(plan.stops.length - 1);
   }
 }, 15_000);
@@ -130,7 +177,8 @@ it("skips to the drop and counts down to the hand-over", () => {
 
 it("hands over facing the nearest objective the player's side doesn't hold", () => {
   const { g } = setUp(trenchMap);
-  const p = g.localPlayer, yaw = facingYaw(g, p.team, p);
+  const p = g.localPlayer,
+    yaw = facingYaw(g, p.team, p);
   const ahead = { x: p.x + Math.sin(yaw) * 10, z: p.z - Math.cos(yaw) * 10 };
   const enemy = g.map.spawn[p.team === "blue" ? "red" : "blue"];
   expect(Math.hypot(ahead.x - enemy.x, ahead.z - enemy.z)).toBeLessThan(Math.hypot(p.x - enemy.x, p.z - enemy.z));

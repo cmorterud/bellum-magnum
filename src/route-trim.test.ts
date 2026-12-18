@@ -1,7 +1,10 @@
 import { expect, test } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
 import { walkWork } from "./map";
-import { Game, TestCollision, firingPosition, pathfind, prepareNavigation, routeTrimReach } from "./simulation";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { WorldCollision } from "./collision-world";
+import { pathfind, routeTrimReach, prepareNavigation } from "./navigation";
 import { teamSpawn } from "./offensive";
 
 const mode = (map: string, id: string) => battleModes(battlefields.find((m) => m.id === map)!).find((m) => m.id === id)!.map;
@@ -12,18 +15,25 @@ test("trimming a long route's first anchors costs a bounded number of ground sam
   // samples in one decision. Now it stops `routeTrimReach` out.
   const map = mode("village", "ctf");
   prepareNavigation(map);
-  const g = new Game(new TestCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [] });
-  const blue = teamSpawn(g, "blue"), red = teamSpawn(g, "red");
+  const g = new Game(new WorldCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [] });
+  const blue = teamSpawn(g, "blue"),
+    red = teamSpawn(g, "red");
   pathfind(blue, red, map, true);
-  let worst = 0, routes = 0;
-  for (let k = -3; k <= 3; k++) for (const [a, b] of [[blue, red], [red, blue]]) {
-    const from = { x: a.x, z: a.z + k * 9 }, to = { x: b.x, z: b.z - k * 7 };
-    const before = walkWork.samples;
-    const route = pathfind(from, to, map, true);
-    if (!route.length) continue;
-    routes++;
-    worst = Math.max(worst, walkWork.samples - before);
-  }
+  let worst = 0,
+    routes = 0;
+  for (let k = -3; k <= 3; k++)
+    for (const [a, b] of [
+      [blue, red],
+      [red, blue],
+    ]) {
+      const from = { x: a.x, z: a.z + k * 9 },
+        to = { x: b.x, z: b.z - k * 7 };
+      const before = walkWork.samples;
+      const route = pathfind(from, to, map, true);
+      if (!route.length) continue;
+      routes++;
+      worst = Math.max(worst, walkWork.samples - before);
+    }
   expect(routes).toBeGreaterThan(6);
   // The straight-line test, both nearest-node lookups and the trim together
   // (41,110 for one of these routes before).
@@ -33,8 +43,9 @@ test("trimming a long route's first anchors costs a bounded number of ground sam
 
 test("an attacker left on the home side when his side deploys across still gets a launch point", () => {
   const map = mode("trenches", "default");
-  const g = new Game(new TestCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [], zeroHour: false });
-  const o = g.offensive!, sign = o.attacker === "blue" ? 1 : -1;
+  const g = new Game(new WorldCollision(map), true, 900, 1, undefined, { map, humanPlayerIds: [], zeroHour: false });
+  const o = g.offensive!,
+    sign = o.attacker === "blue" ? 1 : -1;
   // The last phase puts the attackers' spawn across no man's land.
   o.phase = o.phases.length - 1;
   expect(sign * teamSpawn(g, o.attacker).x).toBeGreaterThan(0);

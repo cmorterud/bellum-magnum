@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { Game, hopHeight, idle, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { hopHeight } from "./movement";
+import { idle } from "./command";
 import { eyeHeightOf } from "./crouch";
 import { groundHeight, mantleLanding } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
 const scene = () => {
-  const game = new Game(
-    new TestCollision(trenchMap),
-    false,
-    600,
-    12345,
-    undefined,
-    { map: trenchMap },
-  );
+  const game = new Game(new WorldCollision(trenchMap), false, 600, 12345, undefined, { map: trenchMap });
   Object.assign(game.players[0], { x: -21, y: 0, z: -27 });
   return game;
 };
@@ -40,10 +36,7 @@ describe("Space hop fallback", () => {
     expect(p.x).toBeGreaterThan(x + 2);
     expect(p.hop).toBeNull();
     expect(p.y).toBe(groundHeight(p.x, p.z, trenchMap));
-    expect(events.filter((e) => e.type === "hop").map((e) => e.phase)).toEqual([
-      "start",
-      "land",
-    ]);
+    expect(events.filter((e) => e.type === "hop").map((e) => e.phase)).toEqual(["start", "land"]);
   });
 
   it("does not restart in midair or bypass a trench bank", () => {
@@ -55,9 +48,7 @@ describe("Space hop fallback", () => {
     let starts = 1;
     for (let i = 0; i < 10; i++) {
       game.step({ ...idle(), x: 1, mantle: true });
-      starts += game.events.filter(
-        (e) => e.type === "hop" && e.phase === "start",
-      ).length;
+      starts += game.events.filter((e) => e.type === "hop" && e.phase === "start").length;
       expect(p.mantle).toBeNull();
       expect(p.x).toBeLessThanOrEqual(-17.8);
     }
@@ -89,8 +80,7 @@ describe("Space hop fallback", () => {
   it("stops upward movement at a low ceiling and lands cleanly", () => {
     const game = scene(),
       p = game.players[0];
-    game.collision.ray = (a, b) =>
-      b.y > 2.15 && b.y > a.y ? Math.max(0, (2.15 - a.y) / (b.y - a.y)) : 1;
+    game.collision.ray = (a, b) => (b.y > 2.15 && b.y > a.y ? Math.max(0, (2.15 - a.y) / (b.y - a.y)) : 1);
     game.step({ ...idle(), mantle: true });
     let peak = p.y;
     for (let i = 0; i < 25; i++) {

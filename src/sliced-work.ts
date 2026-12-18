@@ -26,7 +26,10 @@ export function yieldToBrowser(): Promise<void> {
   if (typeof MessageChannel === "undefined") return new Promise((done) => setTimeout(done));
   return new Promise((done) => {
     const channel = new MessageChannel();
-    channel.port1.onmessage = () => { channel.port1.close(); done(); };
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      done();
+    };
     channel.port2.postMessage(null);
   });
 }
@@ -46,7 +49,9 @@ export interface SliceOptions {
 }
 
 export class WorkCancelled extends Error {
-  constructor() { super("Sliced work cancelled"); }
+  constructor() {
+    super("Sliced work cancelled");
+  }
 }
 
 export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): Promise<T> {
@@ -55,16 +60,25 @@ export async function runSliced<T>(work: Work<T>, options: SliceOptions = {}): P
   for (;;) {
     const sliceStart = now();
     for (;;) {
-      if (cancelled?.()) { work.return(undefined as T); throw new WorkCancelled(); }
+      if (cancelled?.()) {
+        work.return(undefined as T);
+        throw new WorkCancelled();
+      }
       const stepStart = onSlowStep ? now() : 0;
       const step = work.next();
       if (onSlowStep) {
         const ms = now() - stepStart;
         if (ms > slowMs) onSlowStep(step.done ? "done" : typeof step.value === "string" ? step.value : label, ms);
       }
-      if (step.done) { onSlice?.(label); return step.value; }
+      if (step.done) {
+        onSlice?.(label);
+        return step.value;
+      }
       if (typeof step.value === "string") label = step.value;
-      else if (step.value instanceof Promise) { await step.value; break; }
+      else if (step.value instanceof Promise) {
+        await step.value;
+        break;
+      }
       if (now() - sliceStart >= budgetMs) break;
     }
     onSlice?.(label);

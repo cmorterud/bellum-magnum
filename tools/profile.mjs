@@ -12,6 +12,8 @@
 //   system.json       Chrome's GPU info (chrome://gpu), WebGL renderer, OS, CPU
 //   <scenario>/frames.csv   one row per frame (see src/frame-profile.ts)
 //   <scenario>/gpu-passes.json  GPU ms per render pass, one entry per frame row
+//   <scenario>/breakdown.json   the last frame's draws and triangles, view and
+//                     shadow passes apart, by what draws them (src/draw-breakdown.ts)
 //   <scenario>/perf.json    the game's CPU stage timings (src/battle-performance.ts)
 //   <scenario>/trace.json.gz  Chrome trace of the opening seconds: open it in
 //                     DevTools > Performance > Load profile
@@ -37,124 +39,346 @@
 //   --headless         no window, software GPU (SwiftShader): only for testing this tool
 //   CHROME_PATH=...    another Chrome or Chromium
 // To find the commit that slowed a scenario: npm run profile:bisect -- --good <rev>
-import {createServer} from 'node:http';
-import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp,readFile,writeFile,mkdir,rm,stat} from 'node:fs/promises';
-import {existsSync} from 'node:fs';
-import {tmpdir,hostname,cpus,totalmem,platform,release,arch} from 'node:os';
-import {resolve,join,extname,sep,basename,dirname} from 'node:path';
-import {gunzipSync} from 'node:zlib';
-import {setTimeout as delay} from 'node:timers/promises';
-import {CDP} from './cdp.mjs';
+import { createServer } from "node:http";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtemp, readFile, writeFile, mkdir, rm, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir, hostname, cpus, totalmem, platform, release, arch } from "node:os";
+import { resolve, join, extname, sep, basename, dirname } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { setTimeout as delay } from "node:timers/promises";
+import { CDP } from "./cdp.mjs";
 
-const argv=process.argv.slice(2);
-const option=(name,fallback)=>{const i=argv.indexOf(name);if(i<0)return fallback;const v=argv[i+1];if(v===undefined||v.startsWith('--'))throw Error(`${name} needs a value`);return v;};
-const flag=name=>argv.includes(name);
-if(flag('--help')||flag('-h')){console.log((await readFile(new URL(import.meta.url),'utf8')).split('\n').filter(l=>l.startsWith('//')).map(l=>l.slice(3)).join('\n'));process.exit(0);}
-const headless=flag('--headless'),uncapped=flag('--uncapped'),rush=flag('--rush');
-const extraQuery=Object.fromEntries(new URLSearchParams(option('--query','')));
-const seconds=Number(option('--seconds',60)),traceSeconds=Math.min(Number(option('--trace',15)),seconds);
-const quality=option('--quality','high');
-const [width,height]=option('--size','1600x900').split('x').map(Number);
-if(!(seconds>0)||!(traceSeconds>=0)||!['low','medium','high'].includes(quality)||!(width>0&&height>0))throw Error('Bad option: see --help');
-const baseScenarios=option('--map','spring-offensive,verdun,night-raid').split(',').map(s=>{const [map,team]=s.trim().split('@');return {map,teamSize:team?Number(team):undefined,key:team?`${map}@${team}`:map};});
+const argv = process.argv.slice(2);
+const option = (name, fallback) => {
+  const i = argv.indexOf(name);
+  if (i < 0) return fallback;
+  const v = argv[i + 1];
+  if (v === undefined || v.startsWith("--")) throw Error(`${name} needs a value`);
+  return v;
+};
+const flag = (name) => argv.includes(name);
+if (flag("--help") || flag("-h")) {
+  console.log(
+    (await readFile(new URL(import.meta.url), "utf8"))
+      .split("\n")
+      .filter((l) => l.startsWith("//"))
+      .map((l) => l.slice(3))
+      .join("\n"),
+  );
+  process.exit(0);
+}
+const headless = flag("--headless"),
+  uncapped = flag("--uncapped"),
+  rush = flag("--rush");
+const extraQuery = Object.fromEntries(new URLSearchParams(option("--query", "")));
+const seconds = Number(option("--seconds", 60)),
+  traceSeconds = Math.min(Number(option("--trace", 15)), seconds);
+const quality = option("--quality", "high");
+const [width, height] = option("--size", "1600x900").split("x").map(Number);
+if (!(seconds > 0) || !(traceSeconds >= 0) || !["low", "medium", "high"].includes(quality) || !(width > 0 && height > 0))
+  throw Error("Bad option: see --help");
+const baseScenarios = option("--map", "spring-offensive,verdun,night-raid")
+  .split(",")
+  .map((s) => {
+    const [map, team] = s.trim().split("@");
+    return { map, teamSize: team ? Number(team) : undefined, key: team ? `${map}@${team}` : map };
+  });
 // --ab "minimap=0;hud=0": each scenario plays as it ships (A) and with each
 // variant's extra page options, in mirrored order (A B1 B2 B2 B1 A) so a laptop
 // warming up over the runs weighs on both sides alike. The report adds an A/B
 // table: FPS, frame p95 and the frame-time breakdown per variant.
-const abVariants=option('--ab')?[{label:'as shipped',query:{}},...option('--ab').split(';').filter(Boolean).map(q=>({label:q,query:Object.fromEntries(new URLSearchParams(q))}))]:null;
-const scenarios=abVariants?baseScenarios.flatMap(s=>[...abVariants,...[...abVariants].reverse()].map((v,i)=>({...s,base:s.key,variant:v.label,query:v.query,key:`${s.key} [${v.label}] ${i<abVariants.length?1:2}`}))):baseScenarios;
-const sitePath='/sector-control/',root=resolve(dirname(new URL(import.meta.url).pathname),'..'),dist=join(root,'dist-profile');
-const chromePath=process.env.CHROME_PATH??(platform()==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':existsSync('/usr/bin/google-chrome')?'/usr/bin/google-chrome':'chromium');
-const stamp=new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
-const out=resolve(option('--out',join(root,'profiles',`${stamp}-${headless?'headless':platform()}`)));
-const log=(...a)=>console.log('[profile]',...a);
+const abVariants = option("--ab")
+  ? [
+      { label: "as shipped", query: {} },
+      ...option("--ab")
+        .split(";")
+        .filter(Boolean)
+        .map((q) => ({ label: q, query: Object.fromEntries(new URLSearchParams(q)) })),
+    ]
+  : null;
+const scenarios = abVariants
+  ? baseScenarios.flatMap((s) =>
+      [...abVariants, ...[...abVariants].reverse()].map((v, i) => ({
+        ...s,
+        base: s.key,
+        variant: v.label,
+        query: v.query,
+        key: `${s.key} [${v.label}] ${i < abVariants.length ? 1 : 2}`,
+      })),
+    )
+  : baseScenarios;
+const sitePath = "/sector-control/",
+  root = resolve(dirname(new URL(import.meta.url).pathname), ".."),
+  dist = join(root, "dist-profile");
+const chromePath =
+  process.env.CHROME_PATH ??
+  (platform() === "darwin"
+    ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    : existsSync("/usr/bin/google-chrome")
+      ? "/usr/bin/google-chrome"
+      : "chromium");
+const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+const out = resolve(option("--out", join(root, "profiles", `${stamp}-${headless ? "headless" : platform()}`)));
+const log = (...a) => console.log("[profile]", ...a);
 
 let before;
-if(option('--compare')){const p=resolve(option('--compare'));before=JSON.parse(await readFile(p.endsWith('.json')?p:join(p,'summary.json'),'utf8'));}
+if (option("--compare")) {
+  const p = resolve(option("--compare"));
+  before = JSON.parse(await readFile(p.endsWith(".json") ? p : join(p, "summary.json"), "utf8"));
+}
 
 // 1. Build. The profiler build of PlayCanvas fills the per-frame draw/shadow/cull counters.
-if(!flag('--no-build')){
- log('building (profiler build of PlayCanvas) into dist-profile/ …');
- execFileSync(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'build','--base',sitePath,'--outDir',dist,'--minify','false','--logLevel','warn'],{cwd:root,stdio:'inherit',env:{...process.env,SECTOR_PROFILE_BUILD:'1'}});
+if (!flag("--no-build")) {
+  log("building (profiler build of PlayCanvas) into dist-profile/ …");
+  execFileSync(
+    process.execPath,
+    [join(root, "node_modules/vite/bin/vite.js"), "build", "--base", sitePath, "--outDir", dist, "--minify", "false", "--logLevel", "warn"],
+    { cwd: root, stdio: "inherit", env: { ...process.env, SECTOR_PROFILE_BUILD: "1" } },
+  );
 }
-await stat(join(dist,'index.html')).catch(()=>{throw Error('No dist-profile/: run without --no-build');});
-await mkdir(out,{recursive:true});
+await stat(join(dist, "index.html")).catch(() => {
+  throw Error("No dist-profile/: run without --no-build");
+});
+await mkdir(out, { recursive: true });
 
 // 2. Serve the build.
-const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.svg':'image/svg+xml','.jpg':'image/jpeg','.png':'image/png','.glb':'model/gltf-binary','.wav':'audio/wav','.json':'application/json','.webmanifest':'application/manifest+json'};
-const server=createServer(async(req,res)=>{
- try{
-  const url=new URL(req.url,'http://localhost');
-  if(!url.pathname.startsWith(sitePath))throw Error();
-  const relative=decodeURIComponent(url.pathname.slice(sitePath.length)),file=resolve(dist,relative&&!relative.endsWith('/')?relative:relative+'index.html');
-  if(!file.startsWith(dist+sep))throw Error();
-  const body=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream','Cache-Control':'no-store'});res.end(body);
- }catch{res.writeHead(404);res.end();}
+const mime = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".glb": "model/gltf-binary",
+  ".wav": "audio/wav",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+};
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://localhost");
+    if (!url.pathname.startsWith(sitePath)) throw Error();
+    const relative = decodeURIComponent(url.pathname.slice(sitePath.length)),
+      file = resolve(dist, relative && !relative.endsWith("/") ? relative : relative + "index.html");
+    if (!file.startsWith(dist + sep)) throw Error();
+    const body = await readFile(file);
+    res.writeHead(200, { "Content-Type": mime[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
 });
-await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const base=`http://127.0.0.1:${server.address().port}${sitePath}`;
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const base = `http://127.0.0.1:${server.address().port}${sitePath}`;
 
 // 3. Chrome: a fresh profile, a real window on the GPU, nothing throttled.
-const profileDir=await mkdtemp(join(tmpdir(),'sector-control-profile-'));
-const graphics=headless?['--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader']:['--ignore-gpu-blocklist','--enable-gpu-rasterization',`--window-size=${width},${height}`,'--window-position=0,0'];
-const chrome=spawn(chromePath,[`--user-data-dir=${profileDir}`,'--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--no-first-run','--no-default-browser-check','--disable-extensions','--disable-default-apps','--disable-sync','--disable-component-update','--disable-features=Translate,MediaRouter,OptimizationHints','--mute-audio','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--enable-precise-memory-info',...(process.getuid?.()===0?['--no-sandbox']:[]),...(uncapped?['--disable-gpu-vsync','--disable-frame-rate-limit']:[]),...graphics,'about:blank'],{stdio:['ignore','ignore','pipe']});
-let chromeLog='';chrome.stderr.on('data',b=>{chromeLog=(chromeLog+b).slice(-20000);});
-chrome.on('error',e=>{console.error(`Could not start Chrome at ${chromePath}: ${e.message}. Set CHROME_PATH.`);process.exit(1);});
+const profileDir = await mkdtemp(join(tmpdir(), "sector-control-profile-"));
+const graphics = headless
+  ? ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+  : ["--ignore-gpu-blocklist", "--enable-gpu-rasterization", `--window-size=${width},${height}`, "--window-position=0,0"];
+const chrome = spawn(
+  chromePath,
+  [
+    `--user-data-dir=${profileDir}`,
+    "--remote-debugging-port=0",
+    "--remote-debugging-address=127.0.0.1",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-default-apps",
+    "--disable-sync",
+    "--disable-component-update",
+    "--disable-features=Translate,MediaRouter,OptimizationHints",
+    "--mute-audio",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+    "--disable-backgrounding-occluded-windows",
+    "--enable-precise-memory-info",
+    ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
+    ...(uncapped ? ["--disable-gpu-vsync", "--disable-frame-rate-limit"] : []),
+    ...graphics,
+    "about:blank",
+  ],
+  { stdio: ["ignore", "ignore", "pipe"] },
+);
+let chromeLog = "";
+chrome.stderr.on("data", (b) => {
+  chromeLog = (chromeLog + b).slice(-20000);
+});
+chrome.on("error", (e) => {
+  console.error(`Could not start Chrome at ${chromePath}: ${e.message}. Set CHROME_PATH.`);
+  process.exit(1);
+});
 let active;
-for(let i=0;i<300&&!active;i++){try{active=(await readFile(join(profileDir,'DevToolsActivePort'),'utf8')).split('\n');}catch{await delay(100);}}
-if(!active)throw Error('Chrome did not start: '+chromeLog.slice(-2000));
-const port=active[0];
-const connect=async url=>{const ws=new WebSocket(url);await new Promise((r,j)=>{ws.addEventListener('open',r,{once:true});ws.addEventListener('error',j,{once:true});});return new CDP(ws);};
-const browser=await connect(`ws://127.0.0.1:${port}${active[1]}`);
-const target=(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t=>t.type==='page');
-const page=await connect(target.webSocketDebuggerUrl);
-let errors=[];
-page.on('Runtime.exceptionThrown',p=>errors.push(p.exceptionDetails.exception?.description??p.exceptionDetails.text));
-page.on('Runtime.consoleAPICalled',p=>{if(p.type==='error')errors.push(p.args.map(a=>a.value??a.description).join(' '));});
-await page.send('Runtime.enable');await page.send('Page.enable');await page.send('Performance.enable');
-if(headless)await page.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+for (let i = 0; i < 300 && !active; i++) {
+  try {
+    active = (await readFile(join(profileDir, "DevToolsActivePort"), "utf8")).split("\n");
+  } catch {
+    await delay(100);
+  }
+}
+if (!active) throw Error("Chrome did not start: " + chromeLog.slice(-2000));
+const port = active[0];
+const connect = async (url) => {
+  const ws = new WebSocket(url);
+  await new Promise((r, j) => {
+    ws.addEventListener("open", r, { once: true });
+    ws.addEventListener("error", j, { once: true });
+  });
+  return new CDP(ws);
+};
+const browser = await connect(`ws://127.0.0.1:${port}${active[1]}`);
+const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page");
+const page = await connect(target.webSocketDebuggerUrl);
+let errors = [];
+page.on("Runtime.exceptionThrown", (p) => errors.push(p.exceptionDetails.exception?.description ?? p.exceptionDetails.text));
+page.on("Runtime.consoleAPICalled", (p) => {
+  if (p.type === "error") errors.push(p.args.map((a) => a.value ?? a.description).join(" "));
+});
+await page.send("Runtime.enable");
+await page.send("Page.enable");
+await page.send("Performance.enable");
+if (headless) await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 // Long tasks and long animation frames (with the scripts behind them) from the first byte.
-await page.send('Page.addScriptToEvaluateOnNewDocument',{source:`window.__profileLong={tasks:[],frames:[]};try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.tasks.push({start:e.startTime,ms:e.duration})}).observe({type:'longtask',buffered:true});new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.frames.push({start:e.startTime,ms:e.duration,blockingMs:e.blockingDuration,scripts:[...(e.scripts||[])].sort((a,b)=>b.duration-a.duration).slice(0,3).map(s=>({ms:Math.round(s.duration),invoker:s.invoker,source:(s.sourceFunctionName||'')+' '+(s.sourceURL||'').split('/').pop()+':'+s.sourceCharPosition}))})}).observe({type:'long-animation-frame',buffered:true});}catch(e){}`});
-const evaluate=e=>page.evaluate(e);
-async function until(expression,ms){const end=Date.now()+ms;while(Date.now()<end){try{if(await evaluate(expression))return;}catch(e){if(!/context|Cannot find/.test(String(e)))throw e;}if(chrome.exitCode!==null)throw Error('Chrome exited: '+chromeLog.slice(-2000));await delay(100);}throw Error('Timed out waiting for: '+expression);}
+await page.send("Page.addScriptToEvaluateOnNewDocument", {
+  source: `window.__profileLong={tasks:[],frames:[]};try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.tasks.push({start:e.startTime,ms:e.duration})}).observe({type:'longtask',buffered:true});new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.frames.push({start:e.startTime,ms:e.duration,blockingMs:e.blockingDuration,scripts:[...(e.scripts||[])].sort((a,b)=>b.duration-a.duration).slice(0,3).map(s=>({ms:Math.round(s.duration),invoker:s.invoker,source:(s.sourceFunctionName||'')+' '+(s.sourceURL||'').split('/').pop()+':'+s.sourceCharPosition}))})}).observe({type:'long-animation-frame',buffered:true});}catch(e){}`,
+});
+const evaluate = (e) => page.evaluate(e);
+async function until(expression, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      if (await evaluate(expression)) return;
+    } catch (e) {
+      if (!/context|Cannot find/.test(String(e))) throw e;
+    }
+    if (chrome.exitCode !== null) throw Error("Chrome exited: " + chromeLog.slice(-2000));
+    await delay(100);
+  }
+  throw Error("Timed out waiting for: " + expression);
+}
 
-const system={when:new Date().toISOString(),host:hostname(),os:`${platform()} ${release()} ${arch()}`,cpu:cpus()[0]?.model,cores:cpus().length,memoryGB:Math.round(totalmem()/2**30),chrome:(await browser.send('Browser.getVersion')).product,headless,uncapped,window:[width,height],quality};
-try{const gpu=await browser.send('SystemInfo.getInfo');system.gpu={devices:gpu.gpu.devices,driverBugWorkarounds:gpu.gpu.driverBugWorkarounds?.length,featureStatus:gpu.gpu.featureStatus,auxAttributes:gpu.gpu.auxAttributes};}catch(e){system.gpu={error:String(e)};}
+const system = {
+  when: new Date().toISOString(),
+  host: hostname(),
+  os: `${platform()} ${release()} ${arch()}`,
+  cpu: cpus()[0]?.model,
+  cores: cpus().length,
+  memoryGB: Math.round(totalmem() / 2 ** 30),
+  chrome: (await browser.send("Browser.getVersion")).product,
+  headless,
+  uncapped,
+  window: [width, height],
+  quality,
+};
+try {
+  const gpu = await browser.send("SystemInfo.getInfo");
+  system.gpu = {
+    devices: gpu.gpu.devices,
+    driverBugWorkarounds: gpu.gpu.driverBugWorkarounds?.length,
+    featureStatus: gpu.gpu.featureStatus,
+    auxAttributes: gpu.gpu.auxAttributes,
+  };
+} catch (e) {
+  system.gpu = { error: String(e) };
+}
 
 // 4. Tracing on the browser connection, streamed back gzipped.
-async function startTrace(){
- await browser.send('Tracing.start',{transferMode:'ReturnAsStream',streamFormat:'json',streamCompression:'gzip',traceConfig:{recordMode:'recordContinuously',includedCategories:['devtools.timeline','disabled-by-default-devtools.timeline','disabled-by-default-devtools.timeline.frame','disabled-by-default-devtools.timeline.stack','v8.execute','disabled-by-default-v8.cpu_profiler','blink.user_timing','loading','latencyInfo','toplevel','gpu','disabled-by-default-gpu.service','viz','benchmark','cc','__metadata'],excludedCategories:['*']}});
+async function startTrace() {
+  await browser.send("Tracing.start", {
+    transferMode: "ReturnAsStream",
+    streamFormat: "json",
+    streamCompression: "gzip",
+    traceConfig: {
+      recordMode: "recordContinuously",
+      includedCategories: [
+        "devtools.timeline",
+        "disabled-by-default-devtools.timeline",
+        "disabled-by-default-devtools.timeline.frame",
+        "disabled-by-default-devtools.timeline.stack",
+        "v8.execute",
+        "disabled-by-default-v8.cpu_profiler",
+        "blink.user_timing",
+        "loading",
+        "latencyInfo",
+        "toplevel",
+        "gpu",
+        "disabled-by-default-gpu.service",
+        "viz",
+        "benchmark",
+        "cc",
+        "__metadata",
+      ],
+      excludedCategories: ["*"],
+    },
+  });
 }
-async function endTrace(file){
- const done=new Promise(r=>browser.on('Tracing.tracingComplete',r));
- await browser.send('Tracing.end');
- const {stream}=await done,chunks=[];
- for(;;){const r=await browser.send('IO.read',{handle:stream,size:1<<20});chunks.push(Buffer.from(r.data,r.base64Encoded?'base64':'utf8'));if(r.eof)break;}
- await browser.send('IO.close',{handle:stream});
- const gz=Buffer.concat(chunks);await writeFile(file,gz);return gz;
+async function endTrace(file) {
+  const done = new Promise((r) => browser.on("Tracing.tracingComplete", r));
+  await browser.send("Tracing.end");
+  const { stream } = await done,
+    chunks = [];
+  for (;;) {
+    const r = await browser.send("IO.read", { handle: stream, size: 1 << 20 });
+    chunks.push(Buffer.from(r.data, r.base64Encoded ? "base64" : "utf8"));
+    if (r.eof) break;
+  }
+  await browser.send("IO.close", { handle: stream });
+  const gz = Buffer.concat(chunks);
+  await writeFile(file, gz);
+  return gz;
 }
 // Busy share of the threads that decide frame rate, from the trace.
-function traceBusy(gz){
- try{
-  const json=JSON.parse(gunzipSync(gz).toString('utf8')),events=Array.isArray(json)?json:json.traceEvents;
-  const names=new Map(),procs=new Map();
-  for(const e of events)if(e.ph==='M'){if(e.name==='thread_name')names.set(`${e.pid}:${e.tid}`,e.args.name);if(e.name==='process_name')procs.set(e.pid,e.args.name);}
-  const busy=new Map();let dropped=0,presented=0,first=Infinity,last=-Infinity;
-  for(const e of events){
-   if(e.ph==='X'&&e.dur&&/toplevel/.test(e.cat)){first=Math.min(first,e.ts);last=Math.max(last,e.ts+e.dur);const k=`${e.pid}:${e.tid}`;(busy.get(k)??busy.set(k,[]).get(k)).push([e.ts,e.ts+e.dur]);}
-   if(e.name==='PipelineReporter'&&e.ph==='b'){const s=(e.args?.frame_reporter??e.args?.chrome_frame_reporter)?.state;if(s==='STATE_DROPPED')dropped++;else if(s==='STATE_PRESENTED_ALL'||s==='STATE_PRESENTED_PARTIAL')presented++;}
+function traceBusy(gz) {
+  try {
+    const json = JSON.parse(gunzipSync(gz).toString("utf8")),
+      events = Array.isArray(json) ? json : json.traceEvents;
+    const names = new Map(),
+      procs = new Map();
+    for (const e of events)
+      if (e.ph === "M") {
+        if (e.name === "thread_name") names.set(`${e.pid}:${e.tid}`, e.args.name);
+        if (e.name === "process_name") procs.set(e.pid, e.args.name);
+      }
+    const busy = new Map();
+    let dropped = 0,
+      presented = 0,
+      first = Infinity,
+      last = -Infinity;
+    for (const e of events) {
+      if (e.ph === "X" && e.dur && /toplevel/.test(e.cat)) {
+        first = Math.min(first, e.ts);
+        last = Math.max(last, e.ts + e.dur);
+        const k = `${e.pid}:${e.tid}`;
+        (busy.get(k) ?? busy.set(k, []).get(k)).push([e.ts, e.ts + e.dur]);
+      }
+      if (e.name === "PipelineReporter" && e.ph === "b") {
+        const s = (e.args?.frame_reporter ?? e.args?.chrome_frame_reporter)?.state;
+        if (s === "STATE_DROPPED") dropped++;
+        else if (s === "STATE_PRESENTED_ALL" || s === "STATE_PRESENTED_PARTIAL") presented++;
+      }
+    }
+    const result = {};
+    for (const [k, spans] of busy) {
+      const label = `${procs.get(Number(k.split(":")[0])) ?? "?"} / ${names.get(k) ?? k}`;
+      if (!/CrRendererMain|CrGpuMain|VizCompositorThread|Compositor$/.test(label) || /Extension/.test(label)) continue;
+      spans.sort((a, b) => a[0] - b[0]);
+      let total = 0,
+        end = -Infinity;
+      for (const [s, e] of spans) {
+        if (e <= end) continue;
+        total += e - Math.max(s, end);
+        end = e;
+      }
+      result[label] = Math.max(result[label] ?? 0, Math.round((total / (last - first)) * 1000) / 10);
+    }
+    return { tracedSeconds: r1((last - first) / 1e6), busyPercent: result, framesPresented: presented, framesDropped: dropped };
+  } catch (e) {
+    return { error: String(e).slice(0, 200) };
   }
-  const result={};
-  for(const [k,spans] of busy){
-   const label=`${procs.get(Number(k.split(':')[0]))??'?'} / ${names.get(k)??k}`;
-   if(!/CrRendererMain|CrGpuMain|VizCompositorThread|Compositor$/.test(label)||/Extension/.test(label))continue;
-   spans.sort((a,b)=>a[0]-b[0]);let total=0,end=-Infinity;
-   for(const [s,e] of spans){if(e<=end)continue;total+=e-Math.max(s,end);end=e;}
-   result[label]=Math.max(result[label]??0,Math.round(total/(last-first)*1000)/10);
-  }
-  return {tracedSeconds:r1((last-first)/1e6),busyPercent:result,framesPresented:presented,framesDropped:dropped};
- }catch(e){return {error:String(e).slice(0,200)};}
 }
 
 // Where each frame's time goes, from the trace: the page's main thread (the
@@ -164,183 +388,509 @@ function traceBusy(gz){
 // Milliseconds per animation frame over the traced seconds. A large "waits
 // for the GPU" share means the GPU is the limit even when the WebGL timer
 // queries read low (they time each render pass, not the queue behind it).
-const pipelineRows=[
- ['page','animation frame (game JS + PlayCanvas)',/^FireAnimationFrame$/],
- ['page','garbage collection',/^(MinorGC|MajorGC|V8\.GC_MARK_COMPACTOR)$/],
- ['page','style, layout and paint',/^(UpdateLayoutTree|Layout|Paint|PrePaint|Layerize|UpdateLayer|LocalFrameView::RunPaintLifecyclePhase)$/],
- ['page','waits on the GPU process',/^CommandBufferProxyImpl::(WaitForToken|WaitForGetOffset|WaitSyncToken)/],
- ['gpu','runs the WebGL commands',/^CommandBufferService:PutChanged$/],
- ['gpu','waits for the GPU before showing a frame',/^(IOSurfaceImageBacking::WaitForCommandsToBeScheduled|CALayerTreeCoordinator::ApplyBackpressure|GLFence::ClientWait|ImageTransportSurfaceOverlayMac::Present|SkiaOutputSurfaceImplOnGpu::SwapBuffers)$/],
- ['gpu','rasterises the page (HUD, DOM)',/^RasterDecoderImpl::Do(Raster|EndRaster)CHROMIUM$/],
- ['gpu','compiles shaders',/^(ProgramManager::DoCompileShader|GLES2DecoderImpl::DoLinkProgram|GLES2DecoderPassthroughImpl::DoLinkProgram|ProgramCache::LoadProgram)/],
+const pipelineRows = [
+  ["page", "animation frame (game JS + PlayCanvas)", /^FireAnimationFrame$/],
+  ["page", "garbage collection", /^(MinorGC|MajorGC|V8\.GC_MARK_COMPACTOR)$/],
+  [
+    "page",
+    "style, layout and paint",
+    /^(UpdateLayoutTree|Layout|Paint|PrePaint|Layerize|UpdateLayer|LocalFrameView::RunPaintLifecyclePhase)$/,
+  ],
+  ["page", "waits on the GPU process", /^CommandBufferProxyImpl::(WaitForToken|WaitForGetOffset|WaitSyncToken)/],
+  ["gpu", "runs the WebGL commands", /^CommandBufferService:PutChanged$/],
+  [
+    "gpu",
+    "waits for the GPU before showing a frame",
+    /^(IOSurfaceImageBacking::WaitForCommandsToBeScheduled|CALayerTreeCoordinator::ApplyBackpressure|GLFence::ClientWait|ImageTransportSurfaceOverlayMac::Present|SkiaOutputSurfaceImplOnGpu::SwapBuffers)$/,
+  ],
+  ["gpu", "rasterises the page (HUD, DOM)", /^RasterDecoderImpl::Do(Raster|EndRaster)CHROMIUM$/],
+  [
+    "gpu",
+    "compiles shaders",
+    /^(ProgramManager::DoCompileShader|GLES2DecoderImpl::DoLinkProgram|GLES2DecoderPassthroughImpl::DoLinkProgram|ProgramCache::LoadProgram)/,
+  ],
 ];
-function framePipeline(gz){
- try{
-  const json=JSON.parse(gunzipSync(gz).toString('utf8')),events=Array.isArray(json)?json:json.traceEvents;
-  const names=new Map(),procs=new Map();
-  for(const e of events)if(e.ph==='M'){if(e.name==='thread_name')names.set(`${e.pid}:${e.tid}`,e.args.name);if(e.name==='process_name')procs.set(e.pid,e.args.name);}
-  const thread=e=>{const n=names.get(`${e.pid}:${e.tid}`),p=procs.get(e.pid)??'';return n==='CrRendererMain'&&/^Renderer/.test(p)?'page':n==='CrGpuMain'&&/GPU/.test(p)?'gpu':null;};
-  // Only the busiest renderer is the game's page (not the browser UI).
-  const fires=new Map();for(const e of events)if(e.ph==='X'&&e.name==='FireAnimationFrame'&&thread(e)==='page')fires.set(e.pid,(fires.get(e.pid)??0)+1);
-  const page=[...fires].sort((a,b)=>b[1]-a[1])[0]?.[0];
-  // Spans per row, merged so nested events of one row count once.
-  const spans=pipelineRows.map(()=>[]);let frames=0,first=Infinity,last=-Infinity;
-  for(const e of events){
-   if(e.ph!=='X'||!e.dur)continue;const t=thread(e);if(!t||(t==='page'&&e.pid!==page))continue;
-   first=Math.min(first,e.ts);last=Math.max(last,e.ts+e.dur);
-   if(t==='page'&&e.name==='ProxyMain::BeginMainFrame')frames++;
-   pipelineRows.forEach(([who,,re],i)=>{if(who===t&&re.test(e.name))spans[i].push([e.ts,e.ts+e.dur]);});
+function framePipeline(gz) {
+  try {
+    const json = JSON.parse(gunzipSync(gz).toString("utf8")),
+      events = Array.isArray(json) ? json : json.traceEvents;
+    const names = new Map(),
+      procs = new Map();
+    for (const e of events)
+      if (e.ph === "M") {
+        if (e.name === "thread_name") names.set(`${e.pid}:${e.tid}`, e.args.name);
+        if (e.name === "process_name") procs.set(e.pid, e.args.name);
+      }
+    const thread = (e) => {
+      const n = names.get(`${e.pid}:${e.tid}`),
+        p = procs.get(e.pid) ?? "";
+      return n === "CrRendererMain" && /^Renderer/.test(p) ? "page" : n === "CrGpuMain" && /GPU/.test(p) ? "gpu" : null;
+    };
+    // Only the busiest renderer is the game's page (not the browser UI).
+    const fires = new Map();
+    for (const e of events)
+      if (e.ph === "X" && e.name === "FireAnimationFrame" && thread(e) === "page") fires.set(e.pid, (fires.get(e.pid) ?? 0) + 1);
+    const page = [...fires].sort((a, b) => b[1] - a[1])[0]?.[0];
+    // Spans per row, merged so nested events of one row count once.
+    const spans = pipelineRows.map(() => []);
+    let frames = 0,
+      first = Infinity,
+      last = -Infinity;
+    for (const e of events) {
+      if (e.ph !== "X" || !e.dur) continue;
+      const t = thread(e);
+      if (!t || (t === "page" && e.pid !== page)) continue;
+      first = Math.min(first, e.ts);
+      last = Math.max(last, e.ts + e.dur);
+      if (t === "page" && e.name === "ProxyMain::BeginMainFrame") frames++;
+      pipelineRows.forEach(([who, , re], i) => {
+        if (who === t && re.test(e.name)) spans[i].push([e.ts, e.ts + e.dur]);
+      });
+    }
+    if (!frames) return null;
+    const merged = (list) => {
+      list.sort((a, b) => a[0] - b[0]);
+      let total = 0,
+        end = -Infinity;
+      for (const [s, e] of list) {
+        if (e <= end) continue;
+        total += e - Math.max(s, end);
+        end = e;
+      }
+      return total;
+    };
+    return {
+      frames,
+      msPerFrame: r1((last - first) / 1000 / frames),
+      rows: pipelineRows.map(([who, label], i) => ({
+        thread: who === "page" ? "page main thread" : "GPU process",
+        label,
+        msPerFrame: Math.round((merged(spans[i]) / 1000 / frames) * 100) / 100,
+      })),
+    };
+  } catch (e) {
+    return { error: String(e).slice(0, 200) };
   }
-  if(!frames)return null;
-  const merged=list=>{list.sort((a,b)=>a[0]-b[0]);let total=0,end=-Infinity;for(const [s,e] of list){if(e<=end)continue;total+=e-Math.max(s,end);end=e;}return total;};
-  return {frames,msPerFrame:r1((last-first)/1000/frames),rows:pipelineRows.map(([who,label],i)=>({thread:who==='page'?'page main thread':'GPU process',label,msPerFrame:Math.round(merged(spans[i])/1000/frames*100)/100}))};
- }catch(e){return {error:String(e).slice(0,200)};}
 }
 // GPU ms per render pass, from PlayCanvas's GPU profiler (timer queries).
-function passStats(list){
- const by=new Map();
- for(const p of list)if(p)for(const [k,v] of Object.entries(p))(by.get(k)??by.set(k,[]).get(k)).push(v);
- const n=list.filter(Boolean).length;if(!n)return null;
- return [...by].map(([pass,v])=>({pass,frames:v.length,...spread(v)})).sort((a,b)=>b.mean-a.mean);
+function passStats(list) {
+  const by = new Map();
+  for (const p of list) if (p) for (const [k, v] of Object.entries(p)) (by.get(k) ?? by.set(k, []).get(k)).push(v);
+  const n = list.filter(Boolean).length;
+  if (!n) return null;
+  return [...by].map(([pass, v]) => ({ pass, frames: v.length, ...spread(v) })).sort((a, b) => b.mean - a.mean);
 }
 
 // 5. Statistics.
-const pct=(sorted,p)=>sorted.length?sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*p)-1)]:null;
-const r1=v=>v==null?null:Math.round(v*10)/10;
-function spread(values){const v=values.filter(x=>Number.isFinite(x)&&x>=0).sort((a,b)=>a-b);if(!v.length)return null;return {mean:r1(v.reduce((a,b)=>a+b,0)/v.length),p50:r1(pct(v,.5)),p95:r1(pct(v,.95)),p99:r1(pct(v,.99)),max:r1(v.at(-1))};}
-function frameStats(rows,col){
- const c=Object.fromEntries(col.map((n,i)=>[n,i])),iv=rows.map(r=>r[c.intervalMs]);
- if(!rows.length)return null;
- const ms=rows.at(-1)[c.t]-rows[0][c.t]+iv[0];
- return {frames:rows.length,fps:r1(rows.length/(ms/1000)),frameMs:spread(iv),over16_7ms:r1(100*iv.filter(x=>x>1000/60).length/iv.length),over33_3ms:r1(100*iv.filter(x=>x>1000/30).length/iv.length),
-  gpuMs:spread(rows.map(r=>r[c.gpuMs]).filter(x=>x>=0)),drawCalls:spread(rows.map(r=>r[c.drawCalls])),shadowDraws:spread(rows.map(r=>r[c.shadowDraws])),skinnedDraws:spread(rows.map(r=>r[c.skinnedDraws])),
-  triangles:spread(rows.map(r=>r[c.triangles])),renderScalePct:spread(rows.map(r=>r[c.renderScalePct])),shaderSwitches:spread(rows.map(r=>r[c.shaderSwitches])),materialSwitches:spread(rows.map(r=>r[c.materialSwitches])),
-  engine:{renderMs:spread(rows.map(r=>r[c.renderMs])),updateMs:spread(rows.map(r=>r[c.updateMs])),forwardMs:spread(rows.map(r=>r[c.forwardMs])),shadowMapMs:spread(rows.map(r=>r[c.shadowMapMs])),cullMs:spread(rows.map(r=>r[c.cullMs])),sortMs:spread(rows.map(r=>r[c.sortMs])),skinMs:spread(rows.map(r=>r[c.skinMs]))}};
+const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)] : null);
+const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+function spread(values) {
+  const v = values.filter((x) => Number.isFinite(x) && x >= 0).sort((a, b) => a - b);
+  if (!v.length) return null;
+  return {
+    mean: r1(v.reduce((a, b) => a + b, 0) / v.length),
+    p50: r1(pct(v, 0.5)),
+    p95: r1(pct(v, 0.95)),
+    p99: r1(pct(v, 0.99)),
+    max: r1(v.at(-1)),
+  };
+}
+function frameStats(rows, col) {
+  const c = Object.fromEntries(col.map((n, i) => [n, i])),
+    iv = rows.map((r) => r[c.intervalMs]);
+  if (!rows.length) return null;
+  const ms = rows.at(-1)[c.t] - rows[0][c.t] + iv[0];
+  return {
+    frames: rows.length,
+    fps: r1(rows.length / (ms / 1000)),
+    frameMs: spread(iv),
+    over16_7ms: r1((100 * iv.filter((x) => x > 1000 / 60).length) / iv.length),
+    over33_3ms: r1((100 * iv.filter((x) => x > 1000 / 30).length) / iv.length),
+    gpuMs: spread(rows.map((r) => r[c.gpuMs]).filter((x) => x >= 0)),
+    drawCalls: spread(rows.map((r) => r[c.drawCalls])),
+    shadowDraws: spread(rows.map((r) => r[c.shadowDraws])),
+    skinnedDraws: spread(rows.map((r) => r[c.skinnedDraws])),
+    triangles: spread(rows.map((r) => r[c.triangles])),
+    renderScalePct: spread(rows.map((r) => r[c.renderScalePct])),
+    shaderSwitches: spread(rows.map((r) => r[c.shaderSwitches])),
+    materialSwitches: spread(rows.map((r) => r[c.materialSwitches])),
+    engine: {
+      renderMs: spread(rows.map((r) => r[c.renderMs])),
+      updateMs: spread(rows.map((r) => r[c.updateMs])),
+      forwardMs: spread(rows.map((r) => r[c.forwardMs])),
+      shadowMapMs: spread(rows.map((r) => r[c.shadowMapMs])),
+      cullMs: spread(rows.map((r) => r[c.cullMs])),
+      sortMs: spread(rows.map((r) => r[c.sortMs])),
+      skinMs: spread(rows.map((r) => r[c.skinMs])),
+    },
+  };
 }
 
-async function run(s){
- log(`${s.key}: loading`);
- errors=[];
- const dir=join(out,s.key.replace('@','-').replace(/[^\w.-]+/g,'-').replace(/-+$/,''));await mkdir(dir,{recursive:true});
- const q=new URLSearchParams({map:s.map,autoplay:'',perf:'',profile:'',view:'first',quality,record:'1',duration:String(Math.max(600,seconds+60)),...(s.teamSize?{teamSize:String(s.teamSize)}:{}),...extraQuery,...(s.query??{})});
- const navStart=Date.now();
- await page.send('Page.navigate',{url:base+'?'+q});
- await until(`document.querySelector('#primary')?.disabled===false`,300000);
- const readyMs=Date.now()-navStart;
- // A player reads the briefing while it warms up; wait for that unless --rush.
- let warmUpMs=null;
- if(!rush){try{await until('window.sectorProfile?.warmedUp()',headless?600000:60000);warmUpMs=Date.now()-navStart;}catch{log(`${s.key}: warm-up did not finish; clicking Begin anyway`);}}
- const loadLong=await evaluate('window.__profileLong');
- await writeFile(join(dir,'load.json'),JSON.stringify({readyMs,...loadLong},null,1));
- const info=await evaluate('window.sectorProfile.info()');
- log(`${s.key}: ready in ${(readyMs/1000).toFixed(1)} s on ${info.renderer}; playing ${seconds} s`);
- await evaluate(`window.__profileLong={tasks:[],frames:[]};window.sectorProfile.start()`);
- if(traceSeconds>0)await startTrace();
- const clickAt=Date.now();
- await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
- let traceGz;
- if(traceSeconds>0){await delay(traceSeconds*1000);await evaluate(`window.sectorProfile.mark('trace end')`);traceGz=await endTrace(join(dir,'trace.json.gz'));}
- const left=seconds*1000-(Date.now()-clickAt);if(left>0)await delay(left);
- const scene=await evaluate('window.sectorProfile.started()?window.sectorProfile.scene():null');
- const {columns,rows,passes,marks,shaders}=await evaluate('window.sectorProfile.stop()');
- const perf=await evaluate('window.sectorProfile.perf()');
- const playLong=await evaluate('window.__profileLong');
- const metrics=Object.fromEntries((await page.send('Performance.getMetrics')).metrics.map(m=>[m.name,m.value]));
- const shot=await page.send('Page.captureScreenshot',{format:'jpeg',quality:70});
- await writeFile(join(dir,'end.jpg'),Buffer.from(shot.data,'base64'));
- await writeFile(join(dir,'perf.json'),JSON.stringify(perf,null,1));
- await writeFile(join(dir,'frames.csv'),[columns.join(','),...rows.map(r=>r.map(v=>Number.isInteger(v)?v:v.toFixed(3)).join(','))].join('\n'));
- const c=Object.fromEntries(columns.map((n,i)=>[n,i])),t0=marks.find(m=>m.label==='begin')?.t??rows[0]?.[c.t];
- // The first frames after Begin build the match; drop frames until the first tick.
- const playIndex=rows.map((r,i)=>i).filter(i=>rows[i][c.tick]>0),play=playIndex.map(i=>rows[i]),cut=t0+traceSeconds*1000;
- const gpuPasses=passes?passStats(playIndex.map(i=>passes[i])):null;
- if(passes)await writeFile(join(dir,'gpu-passes.json'),JSON.stringify(playIndex.map(i=>passes[i])));
- const stalls=play.map(r=>({atSecond:r1((r[c.t]-t0)/1000),tick:r[c.tick],frameMs:r1(r[c.intervalMs])})).sort((a,b)=>b.frameMs-a.frameMs).slice(0,8);
- const linked=play.length?play.at(-1)[c.shadersLinked]-play[0][c.shadersLinked]:0;
- const stages=Object.fromEntries(Object.entries(perf.stages??{}).map(([k,v])=>[k,{mean:r1(v.averageMs),p95:r1(v.p95Ms),max:r1(v.maxMs)}]));
- const result={key:s.key,base:s.base,variant:s.variant,map:s.map,teamSize:scene?Math.round(scene.soldiers/2):s.teamSize,webgl:info,
-  load:{beginReadyMs:readyMs,warmUpDoneMs:warmUpMs,longTasks:loadLong.tasks.length,longTaskMs:Math.round(loadLong.tasks.reduce((a,t)=>a+t.ms,0)),longestTaskMs:Math.round(Math.max(0,...loadLong.tasks.map(t=>t.ms))),clickToFirstTickMs:r1(perf.startToFirstTickMs)},
-  all:frameStats(play,columns),opening:traceSeconds>0?frameStats(play.filter(r=>r[c.t]<cut),columns):null,steady:frameStats(play.filter(r=>r[c.t]>=(traceSeconds>0?cut:t0+10000)),columns),
-  worstFrames:stalls,shaderPrograms:{createdDuringPlay:(shaders??[]).map(x=>({atSecond:r1((x.t-t0)/1000),name:x.name})),linkedDuringPlay:linked,compileMs:r1(play.length?play.at(-1)[c.shaderCompileMs]-play[0][c.shaderCompileMs]:0)},
-  memory:{vramMB:r1(play.at(-1)?.[c.vramMB]),jsHeapMB:{start:r1(play[0]?.[c.heapMB]),end:r1(play.at(-1)?.[c.heapMB])},domNodes:metrics.Nodes},
-  playLongTasks:{count:playLong.tasks.length,totalMs:Math.round(playLong.tasks.reduce((a,t)=>a+t.ms,0)),worstLoAF:playLong.frames.sort((a,b)=>b.ms-a.ms).slice(0,3)},
-  cpuStages:stages,events:perf.counters,scene,trace:traceGz?{seconds:traceSeconds,...traceBusy(traceGz),pipeline:framePipeline(traceGz)}:null,gpuPasses,errors:[...new Set(errors)].slice(0,10)};
- result.profilerCounters=play.some(r=>r[c.cameras]>0);
- result.limiter=limiter(result);
- log(`${s.key}: ${result.all?.fps} fps, p95 ${result.all?.frameMs?.p95} ms, GPU p50 ${result.all?.gpuMs?.p50??'n/a'} ms, ${result.all?.drawCalls?.mean} draws`);
- return result;
+async function run(s) {
+  log(`${s.key}: loading`);
+  errors = [];
+  const dir = join(
+    out,
+    s.key
+      .replace("@", "-")
+      .replace(/[^\w.-]+/g, "-")
+      .replace(/-+$/, ""),
+  );
+  await mkdir(dir, { recursive: true });
+  const q = new URLSearchParams({
+    map: s.map,
+    autoplay: "",
+    perf: "",
+    profile: "",
+    view: "first",
+    quality,
+    record: "1",
+    duration: String(Math.max(600, seconds + 60)),
+    ...(s.teamSize ? { teamSize: String(s.teamSize) } : {}),
+    ...extraQuery,
+    ...(s.query ?? {}),
+  });
+  const navStart = Date.now();
+  await page.send("Page.navigate", { url: base + "?" + q });
+  await until(`document.querySelector('#primary')?.disabled===false`, 300000);
+  const readyMs = Date.now() - navStart;
+  // A player reads the briefing while it warms up; wait for that unless --rush.
+  let warmUpMs = null;
+  if (!rush) {
+    try {
+      await until("window.sectorProfile?.warmedUp()", headless ? 600000 : 60000);
+      warmUpMs = Date.now() - navStart;
+    } catch {
+      log(`${s.key}: warm-up did not finish; clicking Begin anyway`);
+    }
+  }
+  const loadLong = await evaluate("window.__profileLong");
+  await writeFile(join(dir, "load.json"), JSON.stringify({ readyMs, ...loadLong }, null, 1));
+  const info = await evaluate("window.sectorProfile.info()");
+  log(`${s.key}: ready in ${(readyMs / 1000).toFixed(1)} s on ${info.renderer}; playing ${seconds} s`);
+  await evaluate(`window.__profileLong={tasks:[],frames:[]};window.sectorProfile.start()`);
+  if (traceSeconds > 0) await startTrace();
+  const clickAt = Date.now();
+  await evaluate(`window.sectorProfile.mark('begin');document.querySelector('#primary').click()`);
+  let traceGz;
+  if (traceSeconds > 0) {
+    await delay(traceSeconds * 1000);
+    await evaluate(`window.sectorProfile.mark('trace end')`);
+    traceGz = await endTrace(join(dir, "trace.json.gz"));
+  }
+  const left = seconds * 1000 - (Date.now() - clickAt);
+  if (left > 0) await delay(left);
+  const scene = await evaluate("window.sectorProfile.started()?window.sectorProfile.scene():null");
+  // One frame's draws and triangles by what draws them (src/draw-breakdown.ts).
+  const breakdown = await evaluate("window.sectorProfile.breakdown?.()").catch(() => null);
+  if (breakdown) await writeFile(join(dir, "breakdown.json"), JSON.stringify(breakdown, null, 1));
+  const { columns, rows, passes, marks, shaders } = await evaluate("window.sectorProfile.stop()");
+  const perf = await evaluate("window.sectorProfile.perf()");
+  const playLong = await evaluate("window.__profileLong");
+  const metrics = Object.fromEntries((await page.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+  const shot = await page.send("Page.captureScreenshot", { format: "jpeg", quality: 70 });
+  await writeFile(join(dir, "end.jpg"), Buffer.from(shot.data, "base64"));
+  await writeFile(join(dir, "perf.json"), JSON.stringify(perf, null, 1));
+  await writeFile(
+    join(dir, "frames.csv"),
+    [columns.join(","), ...rows.map((r) => r.map((v) => (Number.isInteger(v) ? v : v.toFixed(3))).join(","))].join("\n"),
+  );
+  const c = Object.fromEntries(columns.map((n, i) => [n, i])),
+    t0 = marks.find((m) => m.label === "begin")?.t ?? rows[0]?.[c.t];
+  // The first frames after Begin build the match; drop frames until the first tick.
+  const playIndex = rows.map((r, i) => i).filter((i) => rows[i][c.tick] > 0),
+    play = playIndex.map((i) => rows[i]),
+    cut = t0 + traceSeconds * 1000;
+  const gpuPasses = passes ? passStats(playIndex.map((i) => passes[i])) : null;
+  if (passes) await writeFile(join(dir, "gpu-passes.json"), JSON.stringify(playIndex.map((i) => passes[i])));
+  const stalls = play
+    .map((r) => ({ atSecond: r1((r[c.t] - t0) / 1000), tick: r[c.tick], frameMs: r1(r[c.intervalMs]) }))
+    .sort((a, b) => b.frameMs - a.frameMs)
+    .slice(0, 8);
+  const linked = play.length ? play.at(-1)[c.shadersLinked] - play[0][c.shadersLinked] : 0;
+  const stages = Object.fromEntries(
+    Object.entries(perf.stages ?? {}).map(([k, v]) => [k, { mean: r1(v.averageMs), p95: r1(v.p95Ms), max: r1(v.maxMs) }]),
+  );
+  const result = {
+    key: s.key,
+    base: s.base,
+    variant: s.variant,
+    map: s.map,
+    teamSize: scene ? Math.round(scene.soldiers / 2) : s.teamSize,
+    webgl: info,
+    load: {
+      beginReadyMs: readyMs,
+      warmUpDoneMs: warmUpMs,
+      longTasks: loadLong.tasks.length,
+      longTaskMs: Math.round(loadLong.tasks.reduce((a, t) => a + t.ms, 0)),
+      longestTaskMs: Math.round(Math.max(0, ...loadLong.tasks.map((t) => t.ms))),
+      clickToFirstTickMs: r1(perf.startToFirstTickMs),
+    },
+    all: frameStats(play, columns),
+    opening:
+      traceSeconds > 0
+        ? frameStats(
+            play.filter((r) => r[c.t] < cut),
+            columns,
+          )
+        : null,
+    steady: frameStats(
+      play.filter((r) => r[c.t] >= (traceSeconds > 0 ? cut : t0 + 10000)),
+      columns,
+    ),
+    worstFrames: stalls,
+    shaderPrograms: {
+      createdDuringPlay: (shaders ?? []).map((x) => ({ atSecond: r1((x.t - t0) / 1000), name: x.name })),
+      linkedDuringPlay: linked,
+      compileMs: r1(play.length ? play.at(-1)[c.shaderCompileMs] - play[0][c.shaderCompileMs] : 0),
+    },
+    memory: {
+      vramMB: r1(play.at(-1)?.[c.vramMB]),
+      jsHeapMB: { start: r1(play[0]?.[c.heapMB]), end: r1(play.at(-1)?.[c.heapMB]) },
+      domNodes: metrics.Nodes,
+    },
+    playLongTasks: {
+      count: playLong.tasks.length,
+      totalMs: Math.round(playLong.tasks.reduce((a, t) => a + t.ms, 0)),
+      worstLoAF: playLong.frames.sort((a, b) => b.ms - a.ms).slice(0, 3),
+    },
+    cpuStages: stages,
+    events: perf.counters,
+    scene,
+    breakdown: breakdown ? { total: breakdown.total, top: breakdown.groups.slice(0, 15) } : null,
+    trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz) } : null,
+    gpuPasses,
+    errors: [...new Set(errors)].slice(0, 10),
+  };
+  result.profilerCounters = play.some((r) => r[c.cameras] > 0);
+  result.limiter = limiter(result);
+  log(
+    `${s.key}: ${result.all?.fps} fps, p95 ${result.all?.frameMs?.p95} ms, GPU p50 ${result.all?.gpuMs?.p50 ?? "n/a"} ms, ${result.all?.drawCalls?.mean} draws`,
+  );
+  return result;
 }
-function limiter(r){
- const a=r.steady??r.all;if(!a)return 'no frames recorded';
- const frame=a.frameMs.p50,gpu=a.gpuMs?.p50,cpu=(r.cpuStages.simulation?.mean??0)+(r.cpuStages.presentation?.mean??0)+(r.cpuStages.renderSubmit?.mean??0);
- if(gpu!=null&&gpu>0.8*frame)return `GPU-bound: the GPU takes ${gpu} ms of a ${frame} ms frame`;
- const wait=r.trace?.pipeline?.rows?.find(x=>/waits for the GPU/.test(x.label))?.msPerFrame;
- if(wait!=null&&wait>0.3*frame)return `GPU-bound: Chrome waits ${wait} ms of each ${frame} ms frame for the GPU to finish (GPU timer reads ${gpu??'n/a'} ms; it misses queued work)`;
- if(cpu>0.8*frame)return `CPU-bound: game code and draw submission take ${r1(cpu)} ms of a ${frame} ms frame`;
- if(frame<=1000/55)return `keeping up with the display (${frame} ms median frame; GPU ${gpu??'n/a'} ms, CPU ${r1(cpu)} ms)`;
- return `mixed: ${frame} ms median frame, GPU ${gpu??'n/a'} ms, main-thread CPU ${r1(cpu)} ms`;
+function limiter(r) {
+  const a = r.steady ?? r.all;
+  if (!a) return "no frames recorded";
+  const frame = a.frameMs.p50,
+    gpu = a.gpuMs?.p50,
+    cpu = (r.cpuStages.simulation?.mean ?? 0) + (r.cpuStages.presentation?.mean ?? 0) + (r.cpuStages.renderSubmit?.mean ?? 0);
+  if (gpu != null && gpu > 0.8 * frame) return `GPU-bound: the GPU takes ${gpu} ms of a ${frame} ms frame`;
+  const wait = r.trace?.pipeline?.rows?.find((x) => /waits for the GPU/.test(x.label))?.msPerFrame;
+  if (wait != null && wait > 0.3 * frame)
+    return `GPU-bound: Chrome waits ${wait} ms of each ${frame} ms frame for the GPU to finish (GPU timer reads ${gpu ?? "n/a"} ms; it misses queued work)`;
+  if (cpu > 0.8 * frame) return `CPU-bound: game code and draw submission take ${r1(cpu)} ms of a ${frame} ms frame`;
+  if (frame <= 1000 / 55) return `keeping up with the display (${frame} ms median frame; GPU ${gpu ?? "n/a"} ms, CPU ${r1(cpu)} ms)`;
+  return `mixed: ${frame} ms median frame, GPU ${gpu ?? "n/a"} ms, main-thread CPU ${r1(cpu)} ms`;
 }
 
 // 6. Report.
-const fmt=v=>v==null?'–':String(v);
-const d=x=>x?`${fmt(x.p50)} / ${fmt(x.p95)} / ${fmt(x.p99)} / ${fmt(x.max)}`:'–';
-function markdown(results,before){
- const L=[`# Bellum Magnum performance profile`,``,`${system.when.slice(0,16).replace('T',' ')} UTC · ${system.chrome} · ${system.os} · ${system.cpu} (${system.cores} cores, ${system.memoryGB} GB)${commit?` · commit ${commit.slice(0,7)}`:''}`,
-  `GPU: ${results[0]?.webgl.renderer??'?'} · timer queries: ${results[0]?.webgl.gpuTimerQueries?'yes':'no (GPU ms unavailable; see trace)'} · canvas ${results[0]?.webgl.canvas?.join('×')} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped?' · vsync off':''}${headless?' · HEADLESS SOFTWARE GPU: numbers are not real':''}`,``,
-  `| Scenario | FPS | Frame ms p50 / p95 / p99 / max | >16.7 ms | >33 ms | GPU ms p50 / p95 | Draw calls avg (max) | Triangles avg | Load to Begin | Limiter |`,`|---|---|---|---|---|---|---|---|---|---|`];
- for(const r of results){const a=r.all??{};L.push(`| ${r.key} | ${fmt(a.fps)} | ${d(a.frameMs)} | ${fmt(a.over16_7ms)}% | ${fmt(a.over33_3ms)}% | ${a.gpuMs?`${a.gpuMs.p50} / ${a.gpuMs.p95}`:'–'} | ${fmt(a.drawCalls?.mean)} (${fmt(a.drawCalls?.max)}) | ${a.triangles?Math.round(a.triangles.mean/1000)+'k':'–'} | ${(r.load.beginReadyMs/1000).toFixed(1)} s | ${r.limiter} |`);}
- if(before){
-  L.push('',`## Compared with ${before.system?.when?.slice(0,16)??'earlier run'} (${before.system?.chrome??''})`,'','| Scenario | FPS | Frame p95 ms | GPU p50 ms | Draw calls | Load to Begin s |','|---|---|---|---|---|---|');
-  for(const r of results){const b=before.results?.find(x=>x.key===r.key);if(!b)continue;const ch=(x,y,k=1)=>x==null||y==null?'–':`${r1(y*k)} → ${r1(x*k)} (${x-y>=0?'+':''}${r1((x-y)*k)})`;
-   L.push(`| ${r.key} | ${ch(r.all?.fps,b.all?.fps)} | ${ch(r.all?.frameMs?.p95,b.all?.frameMs?.p95)} | ${ch(r.all?.gpuMs?.p50,b.all?.gpuMs?.p50)} | ${ch(r.all?.drawCalls?.mean,b.all?.drawCalls?.mean)} | ${ch(r.load.beginReadyMs,b.load.beginReadyMs,1/1000)} |`);}
- }
- if(abVariants){
-  const mean=v=>{const x=v.filter(n=>Number.isFinite(n));return x.length?r1(x.reduce((a,b)=>a+b,0)/x.length):null;};
-  const row=(r,re)=>r.trace?.pipeline?.rows?.find(x=>re.test(x.label))?.msPerFrame;
-  L.push('','## A/B (mirrored runs, mean of both)','','| Scenario | Variant | FPS | Frame p95 ms | GPU timer p50 ms | Game frame JS ms | Chrome waits for GPU ms | Runs (FPS) |','|---|---|---|---|---|---|---|---|');
-  for(const base of [...new Set(results.map(r=>r.base))])for(const v of abVariants){const rs=results.filter(r=>r.base===base&&r.variant===v.label);if(!rs.length)continue;
-   L.push(`| ${base} | ${v.label} | ${fmt(mean(rs.map(r=>r.all?.fps)))} | ${fmt(mean(rs.map(r=>r.all?.frameMs?.p95)))} | ${fmt(mean(rs.map(r=>r.all?.gpuMs?.p50)))} | ${fmt(mean(rs.map(r=>row(r,/animation frame/))))} | ${fmt(mean(rs.map(r=>row(r,/waits for the GPU/))))} | ${rs.map(r=>r.all?.fps).join(', ')} |`);}
- }
- for(const r of results){
-  L.push('',`## ${r.key}`,'',`${r.scene?`${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances. `:''}Events: ${Object.entries(r.events??{}).filter(([k])=>!/navigation/.test(k)).map(([k,v])=>`${k} ${v}`).join(', ')||'none'}.`,'');
-  L.push('| Window | FPS | Frame ms p50 / p95 / p99 / max | GPU ms p50 / p95 / max | Draw calls p50 / p95 | Shadow draws p50 | Scene scale % p50 / mean |','|---|---|---|---|---|---|---|');
-  for(const [name,w] of [[`whole ${seconds} s`,r.all],[`opening ${traceSeconds} s (traced)`,r.opening],['after the opening',r.steady]])if(w)L.push(`| ${name} | ${w.fps} | ${d(w.frameMs)} | ${w.gpuMs?`${w.gpuMs.p50} / ${w.gpuMs.p95} / ${w.gpuMs.max}`:'–'} | ${w.drawCalls?.p50} / ${w.drawCalls?.p95} | ${fmt(w.shadowDraws?.p50)} | ${w.renderScalePct?`${w.renderScalePct.p50} / ${w.renderScalePct.mean}`:'–'} |`);
-  L.push('','CPU per frame, ms (mean / p95 / max):','');
-  for(const [k,v] of Object.entries(r.cpuStages))L.push(`- game ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
-  if(r.profilerCounters&&r.all)for(const [k,v] of Object.entries(r.all.engine))if(v)L.push(`- engine ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
-  L.push('',`Worst frames: ${r.worstFrames.map(f=>`${f.frameMs} ms at ${f.atSecond} s`).join(', ')}.`,
-   `Load: Begin ready after ${(r.load.beginReadyMs/1000).toFixed(1)} s${r.load.warmUpDoneMs?`, warm-up done at ${(r.load.warmUpDoneMs/1000).toFixed(1)} s`:rush?' (--rush: Begin clicked before the warm-up)':''} with ${r.load.longTasks} long tasks (${r.load.longTaskMs} ms total, longest ${r.load.longestTaskMs} ms); Begin to first tick ${fmt(r.load.clickToFirstTickMs)} ms.`,
-   `Shaders linked during play: ${r.shaderPrograms.linkedDuringPlay} (${r.shaderPrograms.compileMs} ms)${r.shaderPrograms.createdDuringPlay.length?`; first needed in battle: ${r.shaderPrograms.createdDuringPlay.slice(0,12).map(x=>`${x.name} at ${x.atSecond} s`).join(', ')}`:''}. GPU memory ${fmt(r.memory.vramMB)} MB; JS heap ${fmt(r.memory.jsHeapMB.start)} → ${fmt(r.memory.jsHeapMB.end)} MB.`,
-   `Long tasks during play: ${r.playLongTasks.count} (${r.playLongTasks.totalMs} ms).${r.playLongTasks.worstLoAF[0]?` Worst long frame ${Math.round(r.playLongTasks.worstLoAF[0].ms)} ms: ${r.playLongTasks.worstLoAF[0].scripts.map(s=>`${s.ms} ms ${s.invoker} ${s.source}`).join('; ')||'no script attribution'}.`:''}`);
-  if(r.trace?.busyPercent)L.push(`Trace (${r.trace.tracedSeconds} s): ${Object.entries(r.trace.busyPercent).map(([k,v])=>`${k} busy ${v}%`).join(', ')}; frames presented ${r.trace.framesPresented}, dropped ${r.trace.framesDropped}.`);
-  const pipe=r.trace?.pipeline;
-  if(pipe?.rows){L.push('',`Where frame time goes (traced ${traceSeconds} s, ${pipe.frames} frames, ${pipe.msPerFrame} ms per frame; threads run side by side, so rows add up per thread, not across):`,'','| Thread | Work | ms per frame |','|---|---|---|');for(const x of pipe.rows)L.push(`| ${x.thread} | ${x.label} | ${x.msPerFrame} |`);}
-  if(r.gpuPasses?.length){L.push('','GPU time per render pass, ms (timer queries; mean / p50 / p95):','');for(const p of r.gpuPasses.slice(0,14))L.push(`- ${p.pass}: ${p.mean} / ${p.p50} / ${p.p95}`);}
-  if(r.errors.length)L.push('',`Page errors: ${r.errors.map(e=>'`'+String(e).split('\n')[0].slice(0,160)+'`').join(', ')}`);
- }
- L.push('','Notes: frame ms is the time between animation frames, so it includes vsync waits; GPU ms is the sum of WebGL timer queries around each render pass: it misses work queued behind them, so trust the trace’s "waits for the GPU" row when they disagree. Game CPU stages are nested (presentation includes renderSubmit). Frames before the first tick (match setup) are left out. Each scenario folder has frames.csv, perf.json, load.json, end.jpg and, when traced, trace.json.gz for DevTools > Performance.');
- return L.join('\n')+'\n';
+const fmt = (v) => (v == null ? "–" : String(v));
+const d = (x) => (x ? `${fmt(x.p50)} / ${fmt(x.p95)} / ${fmt(x.p99)} / ${fmt(x.max)}` : "–");
+function markdown(results, before) {
+  const L = [
+    `# Bellum Magnum performance profile`,
+    ``,
+    `${system.when.slice(0, 16).replace("T", " ")} UTC · ${system.chrome} · ${system.os} · ${system.cpu} (${system.cores} cores, ${system.memoryGB} GB)${commit ? ` · commit ${commit.slice(0, 7)}` : ""}`,
+    `GPU: ${results[0]?.webgl.renderer ?? "?"} · timer queries: ${results[0]?.webgl.gpuTimerQueries ? "yes" : "no (GPU ms unavailable; see trace)"} · canvas ${results[0]?.webgl.canvas?.join("×")} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped ? " · vsync off" : ""}${headless ? " · HEADLESS SOFTWARE GPU: numbers are not real" : ""}`,
+    ``,
+    `| Scenario | FPS | Frame ms p50 / p95 / p99 / max | >16.7 ms | >33 ms | GPU ms p50 / p95 | Draw calls avg (max) | Triangles avg | Load to Begin | Limiter |`,
+    `|---|---|---|---|---|---|---|---|---|---|`,
+  ];
+  for (const r of results) {
+    const a = r.all ?? {};
+    L.push(
+      `| ${r.key} | ${fmt(a.fps)} | ${d(a.frameMs)} | ${fmt(a.over16_7ms)}% | ${fmt(a.over33_3ms)}% | ${a.gpuMs ? `${a.gpuMs.p50} / ${a.gpuMs.p95}` : "–"} | ${fmt(a.drawCalls?.mean)} (${fmt(a.drawCalls?.max)}) | ${a.triangles ? Math.round(a.triangles.mean / 1000) + "k" : "–"} | ${(r.load.beginReadyMs / 1000).toFixed(1)} s | ${r.limiter} |`,
+    );
+  }
+  if (before) {
+    L.push(
+      "",
+      `## Compared with ${before.system?.when?.slice(0, 16) ?? "earlier run"} (${before.system?.chrome ?? ""})`,
+      "",
+      "| Scenario | FPS | Frame p95 ms | GPU p50 ms | Draw calls | Load to Begin s |",
+      "|---|---|---|---|---|---|",
+    );
+    for (const r of results) {
+      const b = before.results?.find((x) => x.key === r.key);
+      if (!b) continue;
+      const ch = (x, y, k = 1) =>
+        x == null || y == null ? "–" : `${r1(y * k)} → ${r1(x * k)} (${x - y >= 0 ? "+" : ""}${r1((x - y) * k)})`;
+      L.push(
+        `| ${r.key} | ${ch(r.all?.fps, b.all?.fps)} | ${ch(r.all?.frameMs?.p95, b.all?.frameMs?.p95)} | ${ch(r.all?.gpuMs?.p50, b.all?.gpuMs?.p50)} | ${ch(r.all?.drawCalls?.mean, b.all?.drawCalls?.mean)} | ${ch(r.load.beginReadyMs, b.load.beginReadyMs, 1 / 1000)} |`,
+      );
+    }
+  }
+  if (abVariants) {
+    const mean = (v) => {
+      const x = v.filter((n) => Number.isFinite(n));
+      return x.length ? r1(x.reduce((a, b) => a + b, 0) / x.length) : null;
+    };
+    const row = (r, re) => r.trace?.pipeline?.rows?.find((x) => re.test(x.label))?.msPerFrame;
+    L.push(
+      "",
+      "## A/B (mirrored runs, mean of both)",
+      "",
+      "| Scenario | Variant | FPS | Frame p95 ms | GPU timer p50 ms | Game frame JS ms | Chrome waits for GPU ms | Runs (FPS) |",
+      "|---|---|---|---|---|---|---|---|",
+    );
+    for (const base of [...new Set(results.map((r) => r.base))])
+      for (const v of abVariants) {
+        const rs = results.filter((r) => r.base === base && r.variant === v.label);
+        if (!rs.length) continue;
+        L.push(
+          `| ${base} | ${v.label} | ${fmt(mean(rs.map((r) => r.all?.fps)))} | ${fmt(mean(rs.map((r) => r.all?.frameMs?.p95)))} | ${fmt(mean(rs.map((r) => r.all?.gpuMs?.p50)))} | ${fmt(mean(rs.map((r) => row(r, /animation frame/))))} | ${fmt(mean(rs.map((r) => row(r, /waits for the GPU/))))} | ${rs.map((r) => r.all?.fps).join(", ")} |`,
+        );
+      }
+  }
+  for (const r of results) {
+    L.push(
+      "",
+      `## ${r.key}`,
+      "",
+      `${r.scene ? `${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances. ` : ""}Events: ${
+        Object.entries(r.events ?? {})
+          .filter(([k]) => !/navigation/.test(k))
+          .map(([k, v]) => `${k} ${v}`)
+          .join(", ") || "none"
+      }.`,
+      "",
+    );
+    if (r.breakdown) {
+      const k = (n) => `${r1(n / 1000)}k`;
+      L.push(
+        `Last frame by what draws it (${r.breakdown.total.draws} draws, ${k(r.breakdown.total.triangles)} triangles; shadows ${r.breakdown.total.shadowDraws} draws, ${k(r.breakdown.total.shadowTriangles)} triangles; all groups in breakdown.json):`,
+        "",
+        "| Group | Draws | Triangles | Shadow draws | Shadow triangles |",
+        "|---|---|---|---|---|",
+        ...r.breakdown.top.map((g) => `| ${g.name} | ${g.draws} | ${k(g.triangles)} | ${g.shadowDraws} | ${k(g.shadowTriangles)} |`),
+        "",
+      );
+    }
+    L.push(
+      "| Window | FPS | Frame ms p50 / p95 / p99 / max | GPU ms p50 / p95 / max | Draw calls p50 / p95 | Shadow draws p50 | Scene scale % p50 / mean |",
+      "|---|---|---|---|---|---|---|",
+    );
+    for (const [name, w] of [
+      [`whole ${seconds} s`, r.all],
+      [`opening ${traceSeconds} s (traced)`, r.opening],
+      ["after the opening", r.steady],
+    ])
+      if (w)
+        L.push(
+          `| ${name} | ${w.fps} | ${d(w.frameMs)} | ${w.gpuMs ? `${w.gpuMs.p50} / ${w.gpuMs.p95} / ${w.gpuMs.max}` : "–"} | ${w.drawCalls?.p50} / ${w.drawCalls?.p95} | ${fmt(w.shadowDraws?.p50)} | ${w.renderScalePct ? `${w.renderScalePct.p50} / ${w.renderScalePct.mean}` : "–"} |`,
+        );
+    L.push("", "CPU per frame, ms (mean / p95 / max):", "");
+    for (const [k, v] of Object.entries(r.cpuStages)) L.push(`- game ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
+    if (r.profilerCounters && r.all)
+      for (const [k, v] of Object.entries(r.all.engine)) if (v) L.push(`- engine ${k}: ${v.mean} / ${v.p95} / ${v.max}`);
+    L.push(
+      "",
+      `Worst frames: ${r.worstFrames.map((f) => `${f.frameMs} ms at ${f.atSecond} s`).join(", ")}.`,
+      `Load: Begin ready after ${(r.load.beginReadyMs / 1000).toFixed(1)} s${r.load.warmUpDoneMs ? `, warm-up done at ${(r.load.warmUpDoneMs / 1000).toFixed(1)} s` : rush ? " (--rush: Begin clicked before the warm-up)" : ""} with ${r.load.longTasks} long tasks (${r.load.longTaskMs} ms total, longest ${r.load.longestTaskMs} ms); Begin to first tick ${fmt(r.load.clickToFirstTickMs)} ms.`,
+      `Shaders linked during play: ${r.shaderPrograms.linkedDuringPlay} (${r.shaderPrograms.compileMs} ms)${
+        r.shaderPrograms.createdDuringPlay.length
+          ? `; first needed in battle: ${r.shaderPrograms.createdDuringPlay
+              .slice(0, 12)
+              .map((x) => `${x.name} at ${x.atSecond} s`)
+              .join(", ")}`
+          : ""
+      }. GPU memory ${fmt(r.memory.vramMB)} MB; JS heap ${fmt(r.memory.jsHeapMB.start)} → ${fmt(r.memory.jsHeapMB.end)} MB.`,
+      `Long tasks during play: ${r.playLongTasks.count} (${r.playLongTasks.totalMs} ms).${r.playLongTasks.worstLoAF[0] ? ` Worst long frame ${Math.round(r.playLongTasks.worstLoAF[0].ms)} ms: ${r.playLongTasks.worstLoAF[0].scripts.map((s) => `${s.ms} ms ${s.invoker} ${s.source}`).join("; ") || "no script attribution"}.` : ""}`,
+    );
+    if (r.trace?.busyPercent)
+      L.push(
+        `Trace (${r.trace.tracedSeconds} s): ${Object.entries(r.trace.busyPercent)
+          .map(([k, v]) => `${k} busy ${v}%`)
+          .join(", ")}; frames presented ${r.trace.framesPresented}, dropped ${r.trace.framesDropped}.`,
+      );
+    const pipe = r.trace?.pipeline;
+    if (pipe?.rows) {
+      L.push(
+        "",
+        `Where frame time goes (traced ${traceSeconds} s, ${pipe.frames} frames, ${pipe.msPerFrame} ms per frame; threads run side by side, so rows add up per thread, not across):`,
+        "",
+        "| Thread | Work | ms per frame |",
+        "|---|---|---|",
+      );
+      for (const x of pipe.rows) L.push(`| ${x.thread} | ${x.label} | ${x.msPerFrame} |`);
+    }
+    if (r.gpuPasses?.length) {
+      L.push("", "GPU time per render pass, ms (timer queries; mean / p50 / p95):", "");
+      for (const p of r.gpuPasses.slice(0, 14)) L.push(`- ${p.pass}: ${p.mean} / ${p.p50} / ${p.p95}`);
+    }
+    if (r.errors.length) L.push("", `Page errors: ${r.errors.map((e) => "`" + String(e).split("\n")[0].slice(0, 160) + "`").join(", ")}`);
+  }
+  L.push(
+    "",
+    'Notes: frame ms is the time between animation frames, so it includes vsync waits; GPU ms is the sum of WebGL timer queries around each render pass: it misses work queued behind them, so trust the trace’s "waits for the GPU" row when they disagree. Game CPU stages are nested (presentation includes renderSubmit). Frames before the first tick (match setup) are left out. Each scenario folder has frames.csv, perf.json, load.json, end.jpg and, when traced, trace.json.gz for DevTools > Performance.',
+  );
+  return L.join("\n") + "\n";
 }
 
-const results=[];
-try{
- for(const s of scenarios){
-  try{results.push(await run(s));}
-  catch(e){log(`${s.key} failed: ${e.message}`);results.push({key:s.key,failed:String(e.message),errors:errors.slice(0,10)});}
- }
-}finally{
- browser.close();page.close();chrome.kill();server.close();
- await delay(500);await rm(profileDir,{recursive:true,force:true}).catch(()=>{});
+const results = [];
+try {
+  for (const s of scenarios) {
+    try {
+      results.push(await run(s));
+    } catch (e) {
+      log(`${s.key} failed: ${e.message}`);
+      results.push({ key: s.key, failed: String(e.message), errors: errors.slice(0, 10) });
+    }
+  }
+} finally {
+  browser.close();
+  page.close();
+  chrome.kill();
+  server.close();
+  await delay(500);
+  await rm(profileDir, { recursive: true, force: true }).catch(() => {});
 }
-const ok=results.filter(r=>!r.failed);
-let commit;try{commit=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();}catch{}
-await writeFile(join(out,'system.json'),JSON.stringify(system,null,1));
-await writeFile(join(out,'summary.json'),JSON.stringify({system,commit,options:{seconds,traceSeconds,quality,uncapped,headless,rush,query:extraQuery,ab:option('--ab')??null,window:[width,height]},results},null,1));
-await writeFile(join(out,'summary.md'),markdown(ok,before)+results.filter(r=>r.failed).map(r=>`\n## ${r.key}: FAILED\n\n${r.failed}\n`).join(''));
-let zip=`${out}.zip`;
-try{execFileSync('zip',['-qr',zip,basename(out)],{cwd:dirname(out)});}
-catch{zip=`${out}.tar.gz`;execFileSync('tar',['-czf',zip,basename(out)],{cwd:dirname(out)});}
-console.log('\n'+(await readFile(join(out,'summary.md'),'utf8')).split('\n## ')[0]);
-log(`report: ${join(out,'summary.md')}`);
+const ok = results.filter((r) => !r.failed);
+let commit;
+try {
+  commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+} catch {}
+await writeFile(join(out, "system.json"), JSON.stringify(system, null, 1));
+await writeFile(
+  join(out, "summary.json"),
+  JSON.stringify(
+    {
+      system,
+      commit,
+      options: {
+        seconds,
+        traceSeconds,
+        quality,
+        uncapped,
+        headless,
+        rush,
+        query: extraQuery,
+        ab: option("--ab") ?? null,
+        window: [width, height],
+      },
+      results,
+    },
+    null,
+    1,
+  ),
+);
+await writeFile(
+  join(out, "summary.md"),
+  markdown(ok, before) +
+    results
+      .filter((r) => r.failed)
+      .map((r) => `\n## ${r.key}: FAILED\n\n${r.failed}\n`)
+      .join(""),
+);
+let zip = `${out}.zip`;
+try {
+  execFileSync("zip", ["-qr", zip, basename(out)], { cwd: dirname(out) });
+} catch {
+  zip = `${out}.tar.gz`;
+  execFileSync("tar", ["-czf", zip, basename(out)], { cwd: dirname(out) });
+}
+console.log("\n" + (await readFile(join(out, "summary.md"), "utf8")).split("\n## ")[0]);
+log(`report: ${join(out, "summary.md")}`);
 log(`send this file: ${zip}`);
-if(results.some(r=>r.failed))process.exitCode=1;
+if (results.some((r) => r.failed)) process.exitCode = 1;

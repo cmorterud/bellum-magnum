@@ -24,7 +24,7 @@ test("each death style goes down, is ready for the ragdoll on time, and a distan
     expect(deathPose(style, fall - 1, hit).fallen).toBe(false);
     const down = deathPose(style, fall, hit);
     expect(down.fallen).toBe(true);
-    expect(down.drop).toBeGreaterThan(.3);
+    expect(down.drop).toBeGreaterThan(0.3);
     const flat = deathPose(style, fall + lie, hit);
     expect(flat.lying).toBe(true);
     expect(Math.abs(flat.pitch)).toBeGreaterThan(70);
@@ -40,9 +40,9 @@ test("styles read differently: a burst turns the body, a shell throws it back, a
   expect(deathPose("fall", 16, right).yaw).toBe(0);
   // Thrown: off the ground early, then well back along the blast.
   expect(deathPose("thrown", 2, { x: 0, z: 7 }).drop).toBeLessThan(0);
-  expect(deathPose("thrown", deathStyleTicks.thrown.fall, { x: 0, z: 7 }).back).toBeGreaterThan(.5);
+  expect(deathPose("thrown", deathStyleTicks.thrown.fall, { x: 0, z: 7 }).back).toBeGreaterThan(0.5);
   // Sag: kneeling with the body still upright halfway through.
-  const kneeling = deathPose("sag", deathStyleTicks.sag.fall * .55, right);
+  const kneeling = deathPose("sag", deathStyleTicks.sag.fall * 0.55, right);
   expect(kneeling.knee).toBeLessThan(-90);
   expect(Math.abs(kneeling.pitch)).toBeLessThan(15);
   // Crumple: drops in place, deeper than the default fall, and never moves back.
@@ -66,10 +66,10 @@ test("dies to the bayonet doubled over the blade, to a charge driven back, and t
   expect(deathStyle({ kind: "melee", weapon: "Rifle butt" })).toBe("spin");
   const folded = deathPose("doubled", 8, { x: 0, z: 1 });
   expect(folded.pitch).toBeLessThan(-15);
-  expect(folded.drop).toBeLessThan(.2); // still on his feet, folded
+  expect(folded.drop).toBeLessThan(0.2); // still on his feet, folded
   const down = deathPose("doubled", deathStyleTicks.doubled.fall, { x: 0, z: 1 });
-  expect(down.drop).toBeGreaterThan(.5);
+  expect(down.drop).toBeGreaterThan(0.5);
   const driven = deathPose("driven", deathStyleTicks.driven.fall, { x: 0, z: 1 });
-  expect(driven.back).toBeGreaterThan(.5);
+  expect(driven.back).toBeGreaterThan(0.5);
   expect(driven.pitch).toBeGreaterThan(20);
 });

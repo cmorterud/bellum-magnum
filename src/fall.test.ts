@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { groundHeight, industrialMap } from "./map";
@@ -7,14 +10,7 @@ import { artilleryTargetReason } from "./artillery";
 import { grenadeExplosionProfile } from "./destruction";
 import { PlaytestLog } from "./playtest";
 function scene(x = -17, z = -27) {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    false,
-    1800,
-    12345,
-    undefined,
-    { map: trenchMap },
-  );
+  const g = new Game(new WorldCollision(trenchMap), false, 1800, 12345, undefined, { map: trenchMap });
   Object.assign(g.players[0], {
     x,
     z,
@@ -54,9 +50,7 @@ describe("walking off terrain edges", () => {
       expect(p.hp).toBe(100);
       expect(log.summary().falls).toBe(1);
       expect(log.summary().fallLandings).toBe(1);
-      expect(
-        log.events.some((e) => e.type === "mantle" || e.type === "hop"),
-      ).toBe(false);
+      expect(log.events.some((e) => e.type === "mantle" || e.type === "hop")).toBe(false);
       const xAfter = p.x;
       g.step({ ...idle(), x: dx });
       expect(dx * (p.x - xAfter)).toBeGreaterThan(0);
@@ -70,9 +64,7 @@ describe("walking off terrain edges", () => {
       g.step({ ...idle(), z: i < 90 ? 1 : 0, crouch: true });
       events.push(...g.events);
     }
-    expect(events.some((e) => e.type === "fall" && e.phase === "start")).toBe(
-      true,
-    );
+    expect(events.some((e) => e.type === "fall" && e.phase === "start")).toBe(true);
     expect(p.fall).toBeNull();
     expect(p.y).toBe(0);
     expect(p.crouched).toBe(true);
@@ -119,10 +111,7 @@ describe("walking off terrain edges", () => {
       expect(p.fall).toBeNull();
       expect(p.y).toBeCloseTo(groundHeight(p.x, p.z, g.map));
     }
-    const crater = new Game(
-      new TestCollision({ ...industrialMap, boxes: [] }),
-      false,
-    );
+    const crater = new Game(new WorldCollision({ ...industrialMap, boxes: [] }), false);
     const q = crater.players[0];
     Object.assign(q, { x: 0, z: 0, y: 0, protectedUntil: 0 });
     crater.explode({ x: 0, y: 0.1, z: 0 }, 0, "blue", {
@@ -144,9 +133,7 @@ describe("walking off terrain edges", () => {
     expect(p.fall).not.toBeNull();
     const snapshot = g.snapshot(),
       velocity = snapshot.players[0].fall!.velocity;
-    expect(artilleryTargetReason(g, p, { x: 19, z: -27 })).toContain(
-      "solid ground",
-    );
+    expect(artilleryTargetReason(g, p, { x: 19, z: -27 })).toContain("solid ground");
     g.step({ ...idle(), mantle: true });
     expect(p.hop).toBeNull();
     expect(p.mantle).toBeNull();

@@ -3,7 +3,8 @@ import { hipSpread } from "./hip-fire";
 import { lmgBrace, lmgRules, lmgStride } from "./lmg-handling";
 import { industrialMap, type MapDefinition } from "./map";
 import { raiseSights } from "./test-sights";
-import { Game, TestCollision } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
 import { duel } from "../tools/lmg-duel";
 import { weaponStats } from "./weapon-stats";
 
@@ -25,18 +26,26 @@ it("braces a light machine gun lying down, or on cover at chest height standing 
 });
 
 it("keeps an aimed light machine gun wandering until it is braced, while an aimed rifle stays true", () => {
-  const g = new Game(new TestCollision(industrialMap), true, 1000, 3, undefined, { map: industrialMap });
+  const g = new Game(new WorldCollision(industrialMap), true, 1000, 3, undefined, { map: industrialMap });
   const [rifleman, gunnerSoldier] = [g.players[1], g.players[2]];
-  gunnerSoldier.weapon = "machineGun"; gunnerSoldier.weaponId = "MG 08/15";
-  for (const p of [rifleman, gunnerSoldier]) { raiseSights(p); p.vx = p.vz = 0; p.crouched = false; p.prone = false; }
+  gunnerSoldier.weapon = "machineGun";
+  gunnerSoldier.weaponId = "MG 08/15";
+  for (const p of [rifleman, gunnerSoldier]) {
+    raiseSights(p);
+    p.vx = p.vz = 0;
+    p.crouched = false;
+    p.prone = false;
+  }
   expect(hipSpread(rifleman, g.tick)).toBe(0);
   expect(hipSpread(gunnerSoldier, g.tick)).toBeCloseTo(lmgRules.unbracedAimed);
   gunnerSoldier.crouched = true;
   expect(hipSpread(gunnerSoldier, g.tick)).toBeCloseTo(lmgRules.crouchedAimed);
   expect(hipSpread(gunnerSoldier, g.tick, "rested")).toBeCloseTo(lmgRules.bracedAimed);
-  gunnerSoldier.crouched = false; gunnerSoldier.prone = true;
+  gunnerSoldier.crouched = false;
+  gunnerSoldier.prone = true;
   expect(hipSpread(gunnerSoldier, g.tick)).toBeCloseTo(lmgRules.bracedAimed);
-  gunnerSoldier.prone = false; gunnerSoldier.vx = 2.8;
+  gunnerSoldier.prone = false;
+  gunnerSoldier.vx = 2.8;
   expect(hipSpread(gunnerSoldier, g.tick)).toBeCloseTo(lmgRules.moving);
 });
 

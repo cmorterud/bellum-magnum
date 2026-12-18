@@ -3,9 +3,15 @@ import { battlefields, battleModes } from "./battlefields";
 import { fieldGunPost } from "./bot-field-gun";
 import { flagPosition } from "./ctf";
 import { dist } from "./map";
-import { Game, TestCollision, botCommand, firingPosition, idle, prepareNavigation } from "./simulation";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import { prepareNavigation } from "./navigation";
+import { idle } from "./command";
 import { supportsTanks } from "./tanks";
 import { attackLimit, attackSign } from "./zero-hour";
+import { mapTraits } from "./map-traits";
 
 // Shared by src/bot-progress-*.test.ts, which vitest runs in parallel.
 // Seeded, headless all-bot battles on every battlefield in every mode it
@@ -58,9 +64,8 @@ export const botProgressRules = {
 };
 
 // The tutorial range runs scripted lessons rather than a battle.
-const skipped = new Set(["training"]);
-
-export const botProgressCases = battlefields.filter((map) => !skipped.has(map.id))
+export const botProgressCases = battlefields
+  .filter((map) => !mapTraits(map).practice)
   .flatMap((field) => battleModes(field).map((mode) => ({ name: `${field.id} ${mode.id}`, map: mode.map, mode: mode.id })));
 
 // Soldiers whose orders keep them at a post that may stand near their spawn:
@@ -85,7 +90,8 @@ function atPost(g: Game, p: Game["players"][number]) {
   // A defender fighting for a flag the attacker has not taken, held or knocked
   // neutral (Nimy's lock garrison stands beside the lock it defends): moving
   // between cover there is its post.
-  if (g.offensive && g.offensive.attacker !== p.team && g.sectors.some((s) => s.owner !== g.offensive!.attacker && dist(p, s) < 25)) return true;
+  if (g.offensive && g.offensive.attacker !== p.team && g.sectors.some((s) => s.owner !== g.offensive!.attacker && dist(p, s) < 25))
+    return true;
   // Spawned at the front (Ypres's later phases put the attackers into the
   // trench they have just taken): with a live enemy this close a soldier is
   // in the fight, and holding, shooting or sheltering where it stands is not
@@ -104,16 +110,31 @@ function atPost(g: Game, p: Game["players"][number]) {
   return !!at && dist(p, at) < 15;
 }
 
-interface Life { at: { x: number; z: number }; tick: number; left: boolean }
+interface Life {
+  at: { x: number; z: number };
+  tick: number;
+  left: boolean;
+}
 
 function battle(map: (typeof botProgressCases)[number]["map"], seconds: number, seed = botProgressRules.seeds[0]) {
-  const g = new Game(new TestCollision(map), true, 480 * 30, seed, { difficulty: "regular" }, {
-    map, humanPlayerIds: [], tanks: supportsTanks(map), rain: true,
-  });
+  const g = new Game(
+    new WorldCollision(map),
+    true,
+    480 * 30,
+    seed,
+    { difficulty: "regular" },
+    {
+      map,
+      humanPlayerIds: [],
+      tanks: supportsTanks(map),
+      rain: true,
+    },
+  );
   prepareNavigation(g.map);
   const lives = new Map<number, Life>();
   const stranded: string[] = [];
-  let captures = 0, takes = 0;
+  let captures = 0,
+    takes = 0;
   const limit = botProgressRules.within * 30;
   // Attack and defend opens with zero hour (src/zero-hour.ts): the attackers
   // wait for the whistle, so the battle is timed from it.
@@ -130,9 +151,12 @@ function battle(map: (typeof botProgressCases)[number]["map"], seconds: number, 
     for (const b of g.offensive?.zeroHour?.barrages ?? []) barrages.add(b.id);
     if (g.tick < start) continue;
     for (const p of g.players) {
-      if (p.hp <= 0) { lives.delete(p.id); continue; }
+      if (p.hp <= 0) {
+        lives.delete(p.id);
+        continue;
+      }
       let life = lives.get(p.id);
-      if (!life) lives.set(p.id, life = { at: { x: p.x, z: p.z }, tick: g.tick, left: false });
+      if (!life) lives.set(p.id, (life = { at: { x: p.x, z: p.z }, tick: g.tick, left: false }));
       if (life.left) continue;
       // Time spent wounded, or bandaging (src/downed.ts), stops the clock.
       // So does time under zero hour's opening bombardment, sheltering as a
@@ -143,10 +167,22 @@ function battle(map: (typeof botProgressCases)[number]["map"], seconds: number, 
       // next line (src/zero-hour.ts attackLimit) is waiting on the guns.
       const line = g.offensive?.attacker === p.team ? attackLimit(g) : null;
       const held = line !== null && p.x * attackSign(p.team) >= line - 4;
-      if (held || p.downed || p.tending || p.dressing || p.mountedGun !== undefined || (p.artilleryEvade && barrages.has(p.artilleryEvade.mission))) { life.tick++; continue; }
+      if (
+        held ||
+        p.downed ||
+        p.tending ||
+        p.dressing ||
+        p.mountedGun !== undefined ||
+        (p.artilleryEvade && barrages.has(p.artilleryEvade.mission))
+      ) {
+        life.tick++;
+        continue;
+      }
       if (dist(p, life.at) >= botProgressRules.leave) life.left = true;
       else if (g.tick - life.tick === limit && !atPost(g, p))
-        stranded.push(`${p.team} ${p.id} (${p.weapon}, ${p.mode}) spawned at ${life.at.x.toFixed(1)},${life.at.z.toFixed(1)}, now ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
+        stranded.push(
+          `${p.team} ${p.id} (${p.weapon}, ${p.mode}) spawned at ${life.at.x.toFixed(1)},${life.at.z.toFixed(1)}, now ${p.x.toFixed(1)},${p.z.toFixed(1)}`,
+        );
     }
   }
   return { g, stranded, captures, takes };
@@ -156,21 +192,31 @@ function battle(map: (typeof botProgressCases)[number]["map"], seconds: number, 
 // about 90 s in all, so three files share them.
 export function botProgressShard(shard: number, count: number) {
   describe("bots leave the spawn and make progress", () => {
-    if (shard === 0) it("covers every offered battlefield and mode", () => {
-      expect(botProgressCases.length).toBeGreaterThanOrEqual(battlefields.length - skipped.size);
-    });
+    if (shard === 0)
+      it("covers every offered battlefield and mode", () => {
+        expect(botProgressCases.length).toBeGreaterThanOrEqual(battlefields.filter((map) => !mapTraits(map).practice).length);
+      });
     botProgressCases.forEach((c, i) => {
       if (i % count !== shard) return;
       it(c.name, { timeout: 300_000 }, () => {
         const ctf = c.mode === "ctf" || c.map.scoring === "ctf";
         const seconds = !ctf
-          ? (c.map.offensive && c.map.layoutWiden ? botProgressRules.ypresAttackSeconds
-            : c.map.homesHeld ? botProgressRules.ypresDominationSeconds
-            : c.map.offensive?.zeroHour?.creep ? botProgressRules.creepSeconds : botProgressRules.seconds)
-          : c.map.layoutWiden ? botProgressRules.ypresCtfSeconds : botProgressRules.ctfSeconds;
+          ? c.map.offensive && c.map.layoutWiden
+            ? botProgressRules.ypresAttackSeconds
+            : c.map.homesHeld
+              ? botProgressRules.ypresDominationSeconds
+              : c.map.offensive?.zeroHour?.creep
+                ? botProgressRules.creepSeconds
+                : botProgressRules.seconds
+          : c.map.layoutWiden
+            ? botProgressRules.ypresCtfSeconds
+            : botProgressRules.ctfSeconds;
         let { stranded, captures, takes } = battle(c.map, seconds);
         if (stranded.length) console.log(stranded.join("\n"));
-        expect(stranded, `${c.name}: soldiers still within ${botProgressRules.leave} m of their spawn after ${botProgressRules.within} s`).toEqual([]);
+        expect(
+          stranded,
+          `${c.name}: soldiers still within ${botProgressRules.leave} m of their spawn after ${botProgressRules.within} s`,
+        ).toEqual([]);
         // No flag in the window: the second seed says whether the mode has
         // stalled or the first battle was the odd one out.
         if (!(ctf ? takes : captures)) ({ captures, takes } = battle(c.map, seconds, botProgressRules.seeds[1]));

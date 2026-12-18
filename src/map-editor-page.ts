@@ -15,42 +15,72 @@ import { dominationRules } from "./domination";
 import { mapWork, prepareMap } from "./lazy-map";
 import { playArea, type MapDefinition } from "./map";
 import {
-  addItem, editorDraftKey, editorItems, laidOut, layoutFile, layoutText, moveItem, removeItem, setItem, setPhase, tidy,
-  type AddTool, type Edit, type EditorItem, type Team,
+  addItem,
+  editorDraftKey,
+  editorItems,
+  laidOut,
+  layoutFile,
+  layoutText,
+  moveItem,
+  removeItem,
+  setItem,
+  setPhase,
+  tidy,
+  type AddTool,
+  type Edit,
+  type EditorItem,
+  type Team,
 } from "./map-editor-model";
 import { groundStamp, overheadFrame } from "./map-guide-data";
 import { layoutPatches, patchMode, type ModePatch, type PatchMode } from "./map-layout-patch";
 import { drawPlan } from "./map-plan";
 import { layoutChecks, routeChecks, submittable, type RuleResult } from "./map-rules";
 import { publicAsset } from "./public-assets";
-import { prepareNavigationWork } from "./simulation";
+import { prepareNavigationWork } from "./navigation";
 import { runSliced } from "./sliced-work";
+import { mapTraits } from "./map-traits";
+import { saveStore } from "./save-store";
 
 const root = document.getElementById("map-editor")!;
 const repository = root.dataset.repository || "https://github.com/cmorterud/sector-control";
 const local = import.meta.env.DEV;
 showBuildVersion();
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const teamColour = (t?: Team) => (t === "blue" ? "#69c5ef" : t === "red" ? "#f38e7b" : "#d7d9cf");
 const modeName: Record<PatchMode, string> = { attack: "Attack and defend", domination: "Domination", ctf: "Capture the flag" };
-const editable = battlefields.filter((m) => m.id !== "training");
+const editable = battlefields.filter((m) => !mapTraits(m).practice);
 
 // The palette: id, label, what it places (none: select and move).
 const tools: { group: string; items: { id: "select" | AddTool; label: string; key?: string; modes?: PatchMode[]; colour: string }[] }[] = [
   { group: "Edit", items: [{ id: "select", label: "Select and move", key: "V", colour: "#edf0e7" }] },
-  { group: "Objectives", items: [
-    { id: "flag", label: "Flag", key: "F", modes: ["attack", "domination"], colour: "#efd07b" },
-    { id: "stand", label: "Flag stand", key: "F", modes: ["ctf"], colour: "#efd07b" },
-  ] },
-  { group: "Vehicles and guns", items: [
-    { id: "sidecar", label: "Patrol car", colour: "#d7d9cf" }, { id: "depot", label: "Tank depots", colour: "#d7d9cf" },
-    { id: "atgun", label: "Anti-tank gun", colour: "#d7d9cf" },
-    { id: "nest", label: "MG nest", colour: "#d7d9cf" }, { id: "rifle", label: "Scoped rifle", colour: "#d7d9cf" },
-  ] },
-  { group: "Cover", items: [
-    { id: "sandbag", label: "Sandbags", key: "B", colour: "#c4b07c" }, { id: "crate", label: "Crates", colour: "#8b6a43" },
-    { id: "barrier", label: "Barrier", colour: "#6c6a62" }, { id: "wall", label: "Wall", colour: "#9b9284" }, { id: "timber", label: "Timber", colour: "#7a5a37" },
-  ] },
+  {
+    group: "Objectives",
+    items: [
+      { id: "flag", label: "Flag", key: "F", modes: ["attack", "domination"], colour: "#efd07b" },
+      { id: "stand", label: "Flag stand", key: "F", modes: ["ctf"], colour: "#efd07b" },
+    ],
+  },
+  {
+    group: "Vehicles and guns",
+    items: [
+      { id: "sidecar", label: "Patrol car", colour: "#d7d9cf" },
+      { id: "depot", label: "Tank depots", colour: "#d7d9cf" },
+      { id: "atgun", label: "Anti-tank gun", colour: "#d7d9cf" },
+      { id: "nest", label: "MG nest", colour: "#d7d9cf" },
+      { id: "rifle", label: "Scoped rifle", colour: "#d7d9cf" },
+    ],
+  },
+  {
+    group: "Cover",
+    items: [
+      { id: "sandbag", label: "Sandbags", key: "B", colour: "#c4b07c" },
+      { id: "crate", label: "Crates", colour: "#8b6a43" },
+      { id: "barrier", label: "Barrier", colour: "#6c6a62" },
+      { id: "wall", label: "Wall", colour: "#9b9284" },
+      { id: "timber", label: "Timber", colour: "#7a5a37" },
+    ],
+  },
 ];
 
 root.innerHTML = `
@@ -102,11 +132,16 @@ const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(
 // --- State ---------------------------------------------------------------
 let field: MapDefinition = editable.find((m) => m.id === location.hash.slice(1)) ?? editable.find((m) => m.id === "sawmill") ?? editable[0];
 let bases: { mode: PatchMode; map: MapDefinition }[] = [];
-let base: MapDefinition | undefined, mode: PatchMode = "domination";
+let base: MapDefinition | undefined,
+  mode: PatchMode = "domination";
 let drafts: Partial<Record<PatchMode, ModePatch>> = {};
-let laid: MapDefinition | undefined, items: EditorItem[] = [], checks: RuleResult[] = [], routes: RuleResult[] | undefined;
+let laid: MapDefinition | undefined,
+  items: EditorItem[] = [],
+  checks: RuleResult[] = [],
+  routes: RuleResult[] | undefined;
 let selected: { list: string; key: string } | undefined;
-let tool: "select" | AddTool = "select", side: Team = "blue";
+let tool: "select" | AddTool = "select",
+  side: Team = "blue";
 let undo: Partial<Record<PatchMode, ModePatch>>[] = [];
 let token = 0;
 const committed = (id: string, m: PatchMode): ModePatch => structuredClone(layoutPatches[id as MapDefinition["id"]]?.modes[m] ?? {});
@@ -122,7 +157,11 @@ async function choose(next: MapDefinition, wanted?: PatchMode) {
   if (mine !== token) return;
   bases = battleModes(next, {}).map((m) => ({ mode: patchMode(m.map), map: m.map }));
   let saved: Partial<Record<PatchMode, ModePatch>> | undefined;
-  try { saved = JSON.parse(localStorage.getItem(editorDraftKey(next.id)) ?? "null")?.modes; } catch { saved = undefined; }
+  try {
+    saved = JSON.parse(saveStore.getItem(editorDraftKey(next.id)) ?? "null")?.modes;
+  } catch {
+    saved = undefined;
+  }
   drafts = Object.fromEntries(bases.map((b) => [b.mode, saved?.[b.mode] ?? committed(next.id, b.mode)]));
   undo = [];
   $<HTMLSelectElement>("#me-mode").innerHTML = bases.map((b) => `<option value="${b.mode}">${modeName[b.mode]}</option>`).join("");
@@ -146,19 +185,29 @@ async function chooseMode(next: PatchMode) {
 // The picture of the code's own ground, else a plan drawn from the map data.
 const plans = new Map<string, HTMLCanvasElement>();
 async function drawGround(map: MapDefinition) {
-  const f = overheadFrame(map), stamp = groundStamp(map);
+  const f = overheadFrame(map),
+    stamp = groundStamp(map);
   const frame = $<HTMLElement>("#me-frame");
   frame.style.aspectRatio = `${f.width} / ${f.height}`;
   frame.dataset.ratio = String(f.width / f.height);
-  const img = $<HTMLImageElement>("#me-shot"), canvas = $<HTMLCanvasElement>("#me-plan");
+  const img = $<HTMLImageElement>("#me-shot"),
+    canvas = $<HTMLCanvasElement>("#me-plan");
   const picture = await findPicture(stamp);
-  if (picture) { img.src = picture; img.hidden = false; canvas.hidden = true; }
-  else {
+  if (picture) {
+    img.src = picture;
+    img.hidden = false;
+    canvas.hidden = true;
+  } else {
     let plan = plans.get(stamp);
-    if (!plan) { plan = await drawPlan(map); plans.set(stamp, plan); }
-    canvas.width = plan.width; canvas.height = plan.height;
+    if (!plan) {
+      plan = await drawPlan(map);
+      plans.set(stamp, plan);
+    }
+    canvas.width = plan.width;
+    canvas.height = plan.height;
     canvas.getContext("2d")!.drawImage(plan, 0, 0);
-    img.hidden = true; canvas.hidden = false;
+    img.hidden = true;
+    canvas.hidden = false;
   }
   $("#me-wait").hidden = true;
   const area = playArea(map);
@@ -166,9 +215,16 @@ async function drawGround(map: MapDefinition) {
 }
 let manifests: Promise<{ file: string; ground: string }[]> | undefined;
 async function findPicture(stamp: string) {
-  manifests ??= Promise.all(battlefields.map(async (m) => {
-    try { const r = await fetch(publicAsset(`map-guide/overheads/${m.id}.json`)); return r.ok ? ((await r.json()).images as { file: string; ground: string }[]) : []; } catch { return []; }
-  })).then((all) => all.flat());
+  manifests ??= Promise.all(
+    battlefields.map(async (m) => {
+      try {
+        const r = await fetch(publicAsset(`map-guide/overheads/${m.id}.json`));
+        return r.ok ? ((await r.json()).images as { file: string; ground: string }[]) : [];
+      } catch {
+        return [];
+      }
+    }),
+  ).then((all) => all.flat());
   const hit = (await manifests).find((i) => i.ground === stamp);
   return hit && publicAsset(`map-guide/overheads/${hit.file}`);
 }
@@ -182,7 +238,12 @@ let baseRoutes: RuleResult[] | undefined;
 function routeGraph(map: MapDefinition, key: string) {
   let ready = routeGraphs.get(key);
   if (!ready) {
-    ready = runSliced((function* () { yield* mapWork(map); yield* prepareNavigationWork(map); })()).then(() => map);
+    ready = runSliced(
+      (function* () {
+        yield* mapWork(map);
+        yield* prepareNavigationWork(map);
+      })(),
+    ).then(() => map);
     routeGraphs.set(key, ready);
     // Keep the code's own graph and the last few drafts'.
     if (routeGraphs.size > 6) routeGraphs.delete([...routeGraphs.keys()].find((k) => !k.endsWith(":{}"))!);
@@ -192,8 +253,13 @@ function routeGraph(map: MapDefinition, key: string) {
 const graphBuilt = new Set<string>();
 async function buildRoutes(forBase: MapDefinition, mine: number) {
   if (!laid) return;
-  const cover = JSON.stringify(draft().cover ?? {}), key = `${forBase.id}:${mode}:${cover}`, baseKey = `${forBase.id}:${mode}:{}`;
-  if (!graphBuilt.has(key)) { routes = undefined; renderChecks(); }
+  const cover = JSON.stringify(draft().cover ?? {}),
+    key = `${forBase.id}:${mode}:${cover}`,
+    baseKey = `${forBase.id}:${mode}:{}`;
+  if (!graphBuilt.has(key)) {
+    routes = undefined;
+    renderChecks();
+  }
   const own = await routeGraph(forBase, baseKey);
   graphBuilt.add(baseKey);
   if (mine !== token) return;
@@ -202,35 +268,60 @@ async function buildRoutes(forBase: MapDefinition, mine: number) {
   graphBuilt.add(key);
   if (mine !== token || !laid) return;
   // Edits made meanwhile with other cover: build again.
-  if (JSON.stringify(draft().cover ?? {}) !== cover) { await buildRoutes(forBase, mine); return; }
+  if (JSON.stringify(draft().cover ?? {}) !== cover) {
+    await buildRoutes(forBase, mine);
+    return;
+  }
   const known = new Set(baseRoutes?.filter((r) => r.level === "error").map((r) => r.text));
-  routes = routeChecks(forBase, draft(), laid, graph)?.map((r) => (r.level === "error" && known.has(r.text) ? { ...r, level: "warn" as const, text: `${r.text} (the game's own layout has this too)` } : r));
+  routes = routeChecks(forBase, draft(), laid, graph)?.map((r) =>
+    r.level === "error" && known.has(r.text) ? { ...r, level: "warn" as const, text: `${r.text} (the game's own layout has this too)` } : r,
+  );
   renderChecks();
 }
 
 // --- Edits -----------------------------------------------------------------
 function apply(edit: Edit, select?: (items: EditorItem[]) => EditorItem | undefined) {
-  if ("error" in edit) { toast(edit.error); return false; }
+  if ("error" in edit) {
+    toast(edit.error);
+    return false;
+  }
   undo.push(structuredClone(drafts));
   if (undo.length > 100) undo.shift();
   drafts[mode] = edit.draft;
   save();
   refresh();
-  if (select) { const it = select(items); selected = it && { list: it.list, key: it.key }; renderProps(); renderOverlay(); }
+  if (select) {
+    const it = select(items);
+    selected = it && { list: it.list, key: it.key };
+    renderProps();
+    renderOverlay();
+  }
   void buildRoutes(base!, token);
   return true;
 }
 function save() {
-  try { localStorage.setItem(editorDraftKey(field.id), JSON.stringify({ modes: drafts })); } catch { /* private browsing: the draft lives until the tab closes */ }
+  try {
+    saveStore.setItem(editorDraftKey(field.id), JSON.stringify({ modes: drafts }));
+  } catch {
+    /* private browsing: the draft lives until the tab closes */
+  }
 }
 function refresh() {
   const result = laidOut(base!, draft());
-  if ("error" in result) { toast(`This draft no longer fits the map: ${result.error}. Undo or reset it.`); return; }
+  if ("error" in result) {
+    toast(`This draft no longer fits the map: ${result.error}. Undo or reset it.`);
+    return;
+  }
   laid = result.map;
   items = editorItems(base!, draft(), laid);
   if (selected && !items.some((i) => i.list === selected!.list && i.key === selected!.key)) selected = undefined;
   checks = layoutChecks(base!, draft(), laid);
-  renderOverlay(); renderProps(); renderChecks(); renderPhases(); renderStatus(); renderTools();
+  renderOverlay();
+  renderProps();
+  renderChecks();
+  renderPhases();
+  renderStatus();
+  renderTools();
 }
 const current = () => selected && items.find((i) => i.list === selected!.list && i.key === selected!.key);
 
@@ -245,57 +336,100 @@ function renderTools() {
     b.hidden = !!modes && !modes.includes(mode);
     b.setAttribute("aria-pressed", String(b.dataset.tool === tool));
   });
-  $("#me-toolname").innerHTML = `Tool: <b>${esc(tools.flatMap((g) => g.items).find((t) => t.id === tool && (!t.modes || t.modes.includes(mode)))?.label ?? "Select and move")}</b>`;
+  $("#me-toolname").innerHTML =
+    `Tool: <b>${esc(tools.flatMap((g) => g.items).find((t) => t.id === tool && (!t.modes || t.modes.includes(mode)))?.label ?? "Select and move")}</b>`;
   $<SVGSVGElement>("#me-ov").classList.toggle("placing", tool !== "select");
 }
 
 // --- Drawing ---------------------------------------------------------------
 function renderOverlay() {
   if (!base || !laid) return;
-  const f = overheadFrame(base), svg = $<SVGSVGElement>("#me-ov"), area = playArea(base);
+  const f = overheadFrame(base),
+    svg = $<SVGSVGElement>("#me-ov"),
+    area = playArea(base);
   svg.setAttribute("viewBox", `${f.x0} ${f.z0} ${f.width} ${f.height}`);
-  const u = Math.max(f.width, f.height) / 110 / zoom, fs = Math.max(1.4, u * 1.4), out: string[] = [];
-  const text = (x: number, z: number, t: unknown, colour = "#fff", size = fs) => `<text x="${x}" y="${z}" fill="${colour}" font-size="${size}" stroke-width="${size * 0.22}" text-anchor="middle">${esc(t)}</text>`;
+  const u = Math.max(f.width, f.height) / 110 / zoom,
+    fs = Math.max(1.4, u * 1.4),
+    out: string[] = [];
+  const text = (x: number, z: number, t: unknown, colour = "#fff", size = fs) =>
+    `<text x="${x}" y="${z}" fill="${colour}" font-size="${size}" stroke-width="${size * 0.22}" text-anchor="middle">${esc(t)}</text>`;
   if ($<HTMLInputElement>("#me-l-grid").checked) {
     const step = f.width <= 60 ? 5 : f.width <= 150 ? 10 : 25;
-    for (let x = Math.ceil(f.x0 / step) * step; x <= -f.x0; x += step) out.push(`<line class="grid" x1="${x}" x2="${x}" y1="${f.z0}" y2="${-f.z0}" stroke-opacity="${x ? 0.18 : 0.45}" stroke-width="${u * 0.1}"/>`);
-    for (let z = Math.ceil(f.z0 / step) * step; z <= -f.z0; z += step) out.push(`<line class="grid" y1="${z}" y2="${z}" x1="${f.x0}" x2="${-f.x0}" stroke-opacity="${z ? 0.18 : 0.45}" stroke-width="${u * 0.1}"/>`);
+    for (let x = Math.ceil(f.x0 / step) * step; x <= -f.x0; x += step)
+      out.push(
+        `<line class="grid" x1="${x}" x2="${x}" y1="${f.z0}" y2="${-f.z0}" stroke-opacity="${x ? 0.18 : 0.45}" stroke-width="${u * 0.1}"/>`,
+      );
+    for (let z = Math.ceil(f.z0 / step) * step; z <= -f.z0; z += step)
+      out.push(
+        `<line class="grid" y1="${z}" y2="${z}" x1="${f.x0}" x2="${-f.x0}" stroke-opacity="${z ? 0.18 : 0.45}" stroke-width="${u * 0.1}"/>`,
+      );
   }
-  out.push(`<rect class="area" x="${-area.width / 2}" y="${-area.depth / 2}" width="${area.width}" height="${area.depth}" stroke-width="${u * 0.25}" stroke-dasharray="${u} ${u * 0.7}"/>`);
+  out.push(
+    `<rect class="area" x="${-area.width / 2}" y="${-area.depth / 2}" width="${area.width}" height="${area.depth}" stroke-width="${u * 0.25}" stroke-dasharray="${u} ${u * 0.7}"/>`,
+  );
   const removed = new Set(draft().cover?.remove ?? []);
   for (const id of removed) {
     const b = base.boxes.find((x) => x.id === id);
-    if (b) out.push(`<g class="gone"><rect x="${b.x - b.w / 2}" y="${b.z - b.d / 2}" width="${b.w}" height="${b.d}" stroke-width="${u * 0.2}"/><path d="M${b.x - b.w / 2} ${b.z - b.d / 2}L${b.x + b.w / 2} ${b.z + b.d / 2}M${b.x + b.w / 2} ${b.z - b.d / 2}L${b.x - b.w / 2} ${b.z + b.d / 2}" stroke-width="${u * 0.2}"/></g>`);
+    if (b)
+      out.push(
+        `<g class="gone"><rect x="${b.x - b.w / 2}" y="${b.z - b.d / 2}" width="${b.w}" height="${b.d}" stroke-width="${u * 0.2}"/><path d="M${b.x - b.w / 2} ${b.z - b.d / 2}L${b.x + b.w / 2} ${b.z + b.d / 2}M${b.x + b.w / 2} ${b.z - b.d / 2}L${b.x - b.w / 2} ${b.z + b.d / 2}" stroke-width="${u * 0.2}"/></g>`,
+      );
   }
-  const sel = current(), showCover = $<HTMLInputElement>("#me-l-cover").checked, showObj = $<HTMLInputElement>("#me-l-obj").checked;
-  const flagged = new Set(checks.concat(routes ?? []).filter((c) => c.item && c.level !== "ok").map((c) => `${c.item!.list}:${c.item!.key}`));
+  const sel = current(),
+    showCover = $<HTMLInputElement>("#me-l-cover").checked,
+    showObj = $<HTMLInputElement>("#me-l-obj").checked;
+  const flagged = new Set(
+    checks
+      .concat(routes ?? [])
+      .filter((c) => c.item && c.level !== "ok")
+      .map((c) => `${c.item!.list}:${c.item!.key}`),
+  );
   for (const it of items) {
-    const id = `${it.list}:${it.key}`, on = sel === it, warn = flagged.has(id) ? " warn" : "";
+    const id = `${it.list}:${it.key}`,
+      on = sel === it,
+      warn = flagged.has(id) ? " warn" : "";
     const attrs = `data-list="${it.list}" data-key="${esc(it.key)}" class="mk${on ? " on" : ""}${warn}${it.added ? " added" : ""}"`;
     if (it.list === "mapCover") {
       if (!showCover && !on) continue;
-      out.push(`<rect ${attrs} x="${it.x - it.w! / 2}" y="${it.z - it.d! / 2}" width="${it.w}" height="${it.d}" fill="#000" fill-opacity=".01" stroke="#c4b07c" stroke-opacity="${on ? 1 : 0.45}" stroke-width="${u * (on ? 0.35 : 0.12)}"/>`);
+      out.push(
+        `<rect ${attrs} x="${it.x - it.w! / 2}" y="${it.z - it.d! / 2}" width="${it.w}" height="${it.d}" fill="#000" fill-opacity=".01" stroke="#c4b07c" stroke-opacity="${on ? 1 : 0.45}" stroke-width="${u * (on ? 0.35 : 0.12)}"/>`,
+      );
       continue;
     }
     if (it.list === "cover") {
-      out.push(`<rect ${attrs} x="${it.x - it.w! / 2}" y="${it.z - it.d! / 2}" width="${it.w}" height="${it.d}" fill="${tools[3].items.find((t) => t.id === it.kind)?.colour ?? "#c4b07c"}" stroke="#fff" stroke-width="${u * (on ? 0.4 : 0.15)}"/>`);
+      out.push(
+        `<rect ${attrs} x="${it.x - it.w! / 2}" y="${it.z - it.d! / 2}" width="${it.w}" height="${it.d}" fill="${tools[3].items.find((t) => t.id === it.kind)?.colour ?? "#c4b07c"}" stroke="#fff" stroke-width="${u * (on ? 0.4 : 0.15)}"/>`,
+      );
       continue;
     }
     if (!showObj && !on) continue;
-    const c = teamColour(it.team), r = u * (on ? 1.6 : 1.2), ring = on ? `<circle cx="${it.x}" cy="${it.z}" r="${r * 1.7}" class="halo" stroke-width="${u * 0.3}"/>` : "";
-    let shape: string, label = it.label;
+    const c = teamColour(it.team),
+      r = u * (on ? 1.6 : 1.2),
+      ring = on ? `<circle cx="${it.x}" cy="${it.z}" r="${r * 1.7}" class="halo" stroke-width="${u * 0.3}"/>` : "";
+    let shape: string,
+      label = it.label;
     switch (it.list) {
       case "flags": {
         const rr = Math.max(dominationRules.radius, u * 1.4);
-        shape = `<circle cx="${it.x}" cy="${it.z}" r="${rr}" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-width="${u * (on ? 0.5 : 0.3)}"/>` + text(it.x, it.z + fs * 0.36, it.key, "#fff", fs * 1.1);
+        shape =
+          `<circle cx="${it.x}" cy="${it.z}" r="${rr}" fill="${c}" fill-opacity=".3" stroke="${c}" stroke-width="${u * (on ? 0.5 : 0.3)}"/>` +
+          text(it.x, it.z + fs * 0.36, it.key, "#fff", fs * 1.1);
         label = `${it.name ?? ""}${it.phase !== undefined ? ` · phase ${it.phase + 1}` : ""}`;
         out.push(`<g ${attrs}>${ring}${shape}${text(it.x, it.z + rr + fs * 1.05, label, "#fff", fs * 0.85)}</g>`);
         continue;
       }
-      case "spawns": case "phaseSpawns": shape = `<rect x="${it.x - r}" y="${it.z - r}" width="${2 * r}" height="${2 * r}" fill="${c}" stroke="#fff" stroke-width="${u * 0.2}" transform="rotate(45 ${it.x} ${it.z})"/>`; break;
-      case "drops": shape = `<rect x="${it.x - r * 1.4}" y="${it.z - r * 1.4}" width="${r * 2.8}" height="${r * 2.8}" fill="none" stroke="${c}" stroke-width="${u * 0.4}"/>`; break;
+      case "spawns":
+      case "phaseSpawns":
+        shape = `<rect x="${it.x - r}" y="${it.z - r}" width="${2 * r}" height="${2 * r}" fill="${c}" stroke="#fff" stroke-width="${u * 0.2}" transform="rotate(45 ${it.x} ${it.z})"/>`;
+        break;
+      case "drops":
+        shape = `<rect x="${it.x - r * 1.4}" y="${it.z - r * 1.4}" width="${r * 2.8}" height="${r * 2.8}" fill="none" stroke="${c}" stroke-width="${u * 0.4}"/>`;
+        break;
       default: {
-        const facing = it.yaw !== undefined ? `<line x1="${it.x}" y1="${it.z}" x2="${it.x + Math.sin(it.yaw) * r * 2.4}" y2="${it.z - Math.cos(it.yaw) * r * 2.4}" stroke="#fff" stroke-width="${u * 0.25}"/>` : "";
+        const facing =
+          it.yaw !== undefined
+            ? `<line x1="${it.x}" y1="${it.z}" x2="${it.x + Math.sin(it.yaw) * r * 2.4}" y2="${it.z - Math.cos(it.yaw) * r * 2.4}" stroke="#fff" stroke-width="${u * 0.25}"/>`
+            : "";
         shape = `${facing}<circle cx="${it.x}" cy="${it.z}" r="${r * 0.8}" fill="${c}" stroke="#fff" stroke-width="${u * 0.18}"/>`;
       }
     }
@@ -305,35 +439,63 @@ function renderOverlay() {
 }
 
 function renderProps() {
-  const it = current(), box = $("#me-props");
+  const it = current(),
+    box = $("#me-props");
   if (!it) {
     box.innerHTML = `<h2>${esc(field.name)}</h2><p class="me-small">${esc(battlefieldInfo[field.id].setting)} · ${esc(modeName[mode])}</p><p class="me-small">Pick a tool on the left and click the map to place it, or click a marker to select it. Drag to move.</p>`;
     return;
   }
-  const num = (k: string, label: string, v: number | undefined, step = 0.5) => `<label class="me-field"><span>${label}</span><input type="number" step="${step}" data-prop="${k}" value="${v ?? ""}"></label>`;
+  const num = (k: string, label: string, v: number | undefined, step = 0.5) =>
+    `<label class="me-field"><span>${label}</span><input type="number" step="${step}" data-prop="${k}" value="${v ?? ""}"></label>`;
   const fields: string[] = [num("x", "X (m)", it.x), num("z", "Z (m)", it.z)];
-  if (it.list === "flags" || it.list === "drops") fields.push(`<label class="me-field"><span>Name</span><input type="text" data-prop="name" value="${esc(it.name ?? "")}"></label>`);
+  if (it.list === "flags" || it.list === "drops")
+    fields.push(`<label class="me-field"><span>Name</span><input type="text" data-prop="name" value="${esc(it.name ?? "")}"></label>`);
   if (it.yaw !== undefined) fields.push(num("yaw", "Facing (°)", Math.round((it.yaw * 180) / Math.PI), 15));
-  if (it.added && it.team && it.list !== "tankDepots") fields.push(`<label class="me-field"><span>Side</span><select data-prop="team"><option value="blue"${it.team === "blue" ? " selected" : ""}>Blue</option><option value="red"${it.team === "red" ? " selected" : ""}>Red</option></select></label>`);
+  if (it.added && it.team && it.list !== "tankDepots")
+    fields.push(
+      `<label class="me-field"><span>Side</span><select data-prop="team"><option value="blue"${it.team === "blue" ? " selected" : ""}>Blue</option><option value="red"${it.team === "red" ? " selected" : ""}>Red</option></select></label>`,
+    );
   if (it.list === "flags" && laid?.offensive) {
     const n = laid.offensive.phases.length;
-    fields.push(`<label class="me-field"><span>Phase</span><select data-prop="phase">${Array.from({ length: n + 1 }, (_, i) => `<option value="${i}"${it.phase === i ? " selected" : ""}>${i < n ? `Phase ${i + 1}` : "New last phase"}</option>`).join("")}</select></label>`);
+    fields.push(
+      `<label class="me-field"><span>Phase</span><select data-prop="phase">${Array.from({ length: n + 1 }, (_, i) => `<option value="${i}"${it.phase === i ? " selected" : ""}>${i < n ? `Phase ${i + 1}` : "New last phase"}</option>`).join("")}</select></label>`,
+    );
   }
-  if (it.list === "nests" || it.list === "weaponPickups") fields.push(`<label class="me-toggle"><input type="checkbox" data-prop="onTop"${it.onTop ? " checked" : ""}><span>On top: stands on the roof here, not the ground</span></label>`);
-  if (it.list === "cover") for (const [k, label] of [["w", "Width (m)"], ["d", "Depth (m)"], ["h", "Height (m)"]] as const) fields.push(num(k, label, it[k], 0.1));
+  if (it.list === "nests" || it.list === "weaponPickups")
+    fields.push(
+      `<label class="me-toggle"><input type="checkbox" data-prop="onTop"${it.onTop ? " checked" : ""}><span>On top: stands on the roof here, not the ground</span></label>`,
+    );
+  if (it.list === "cover")
+    for (const [k, label] of [
+      ["w", "Width (m)"],
+      ["d", "Depth (m)"],
+      ["h", "Height (m)"],
+    ] as const)
+      fields.push(num(k, label, it[k], 0.1));
   const twin = it.added && ["flags", "motorcycles", "fieldGuns", "nests", "weaponPickups", "cover"].includes(it.list);
   box.innerHTML = `<p class="me-kicker">Selected${it.added ? " · added in this patch" : it.list === "mapCover" ? " · the map's own" : ""}</p><h2>${esc(it.label)}</h2>
     ${it.list === "mapCover" ? `<p class="me-small">The map's own cover can be deleted, not moved. Place new cover where you want it.</p>` : fields.join("")}
     <div class="me-actions">${twin ? `<button type="button" id="me-twin">Add its twin on the other half</button>` : ""}${it.removable ? `<button type="button" id="me-delete" class="me-danger">Delete</button>` : ""}</div>`;
-  box.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-prop]").forEach((input) => input.addEventListener("change", () => {
-    const k = input.dataset.prop!, raw = input.value;
-    const item = current()!;
-    if (k === "onTop") { apply(setItem(base!, draft(), item, { onTop: (input as HTMLInputElement).checked }), (all) => all.find((i) => i.list === item.list && i.key === item.key)); return; }
-    if (k === "phase") { apply(setPhase(base!, draft(), item.key, Number(raw)), (all) => all.find((i) => i.list === item.list && i.key === item.key)); return; }
-    const value = k === "name" || k === "team" ? raw : k === "yaw" ? (Number(raw) * Math.PI) / 180 : Number(raw);
-    if (typeof value === "number" && !Number.isFinite(value)) return;
-    apply(setItem(base!, draft(), item, { [k]: value }), (all) => all.find((i) => i.list === item.list && i.key === item.key));
-  }));
+  box.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-prop]").forEach((input) =>
+    input.addEventListener("change", () => {
+      const k = input.dataset.prop!,
+        raw = input.value;
+      const item = current()!;
+      if (k === "onTop") {
+        apply(setItem(base!, draft(), item, { onTop: (input as HTMLInputElement).checked }), (all) =>
+          all.find((i) => i.list === item.list && i.key === item.key),
+        );
+        return;
+      }
+      if (k === "phase") {
+        apply(setPhase(base!, draft(), item.key, Number(raw)), (all) => all.find((i) => i.list === item.list && i.key === item.key));
+        return;
+      }
+      const value = k === "name" || k === "team" ? raw : k === "yaw" ? (Number(raw) * Math.PI) / 180 : Number(raw);
+      if (typeof value === "number" && !Number.isFinite(value)) return;
+      apply(setItem(base!, draft(), item, { [k]: value }), (all) => all.find((i) => i.list === item.list && i.key === item.key));
+    }),
+  );
   box.querySelector("#me-delete")?.addEventListener("click", deleteSelected);
   box.querySelector("#me-twin")?.addEventListener("click", () => addTwin(it));
 }
@@ -342,19 +504,35 @@ function deleteSelected() {
   if (it?.removable) apply(removeItem(base!, draft(), it));
 }
 function addTwin(it: EditorItem) {
-  const toolFor: Partial<Record<string, AddTool>> = { flags: mode === "ctf" ? "stand" : "flag", motorcycles: "sidecar", fieldGuns: "atgun", nests: "nest", weaponPickups: "rifle" };
+  const toolFor: Partial<Record<string, AddTool>> = {
+    flags: mode === "ctf" ? "stand" : "flag",
+    motorcycles: "sidecar",
+    fieldGuns: "atgun",
+    nests: "nest",
+    weaponPickups: "rifle",
+  };
   const t = it.list === "cover" ? (it.kind as AddTool) : toolFor[it.list];
   if (!t) return;
   const other: Team = it.team === "red" ? "blue" : "red";
   const before = new Set(items.map((i) => `${i.list}:${i.key}`));
   const edit = addItem(base!, draft(), t, -it.x, -it.z, other);
-  if ("error" in edit) { toast(edit.error); return; }
+  if ("error" in edit) {
+    toast(edit.error);
+    return;
+  }
   // The twin faces the other way and keeps the original's size.
   let next = edit;
   const added = editorItems(base!, edit.draft).find((i) => !before.has(`${i.list}:${i.key}`));
   if (added) {
-    const props = { ...(it.yaw !== undefined ? { yaw: it.yaw + Math.PI } : {}), ...(it.list === "cover" ? { w: it.w, d: it.d, h: it.h } : {}), ...(it.list === "flags" && it.phase !== undefined ? {} : {}) };
-    if (Object.keys(props).length) { const sized = setItem(base!, edit.draft, added, props); if (!("error" in sized)) next = sized; }
+    const props = {
+      ...(it.yaw !== undefined ? { yaw: it.yaw + Math.PI } : {}),
+      ...(it.list === "cover" ? { w: it.w, d: it.d, h: it.h } : {}),
+      ...(it.list === "flags" && it.phase !== undefined ? {} : {}),
+    };
+    if (Object.keys(props).length) {
+      const sized = setItem(base!, edit.draft, added, props);
+      if (!("error" in sized)) next = sized;
+    }
   }
   apply(next, (all) => all.find((i) => added && i.list === added.list && i.key === added.key));
 }
@@ -363,61 +541,102 @@ function renderChecks() {
   const all = [...checks, ...(routes ?? [{ level: "ok" as const, text: "Checking that bots can walk from every spawn to every flag…" }])];
   const order = { error: 0, warn: 1, ok: 2 };
   all.sort((a, b) => order[a.level] - order[b.level]);
-  $("#me-checks").innerHTML = all.map((c, i) => `<li class="${c.level}"><span aria-hidden="true">${c.level === "ok" ? "✓" : c.level === "warn" ? "!" : "✗"}</span>${c.item ? `<button type="button" data-check="${i}">${esc(c.text)}</button>` : esc(c.text)}</li>`).join("");
-  $("#me-checks").querySelectorAll<HTMLButtonElement>("[data-check]").forEach((b) => b.addEventListener("click", () => {
-    const c = all[Number(b.dataset.check)];
-    if (c.item) { selected = { list: c.item.list, key: c.item.key }; renderOverlay(); renderProps(); }
-  }));
+  $("#me-checks").innerHTML = all
+    .map(
+      (c, i) =>
+        `<li class="${c.level}"><span aria-hidden="true">${c.level === "ok" ? "✓" : c.level === "warn" ? "!" : "✗"}</span>${c.item ? `<button type="button" data-check="${i}">${esc(c.text)}</button>` : esc(c.text)}</li>`,
+    )
+    .join("");
+  $("#me-checks")
+    .querySelectorAll<HTMLButtonElement>("[data-check]")
+    .forEach((b) =>
+      b.addEventListener("click", () => {
+        const c = all[Number(b.dataset.check)];
+        if (c.item) {
+          selected = { list: c.item.list, key: c.item.key };
+          renderOverlay();
+          renderProps();
+        }
+      }),
+    );
   const blocked = !submittable(all);
   const submit = $<HTMLButtonElement>("#me-submit");
   submit.disabled = blocked;
   submit.title = blocked ? "Fix the red checks first" : "";
 }
 function renderPhases() {
-  const plan = laid?.offensive, box = $("#me-phases");
-  if (!plan) { box.innerHTML = ""; return; }
+  const plan = laid?.offensive,
+    box = $("#me-phases");
+  if (!plan) {
+    box.innerHTML = "";
+    return;
+  }
   box.innerHTML = `<h2>Attack phases</h2><p class="me-small">${plan.attacker === "blue" ? "Blue" : "Red"} attacks. A phase falls when every one of its flags is taken. Select a flag to move it to another phase.</p><ol class="me-phase-list">${plan.phases.map((p) => `<li>${p.flags.map((f) => `<button type="button" data-flag="${esc(f)}">${esc(f)}</button>`).join("")}</li>`).join("")}</ol>`;
-  box.querySelectorAll<HTMLButtonElement>("[data-flag]").forEach((b) => b.addEventListener("click", () => { selected = { list: "flags", key: b.dataset.flag! }; renderOverlay(); renderProps(); }));
+  box.querySelectorAll<HTMLButtonElement>("[data-flag]").forEach((b) =>
+    b.addEventListener("click", () => {
+      selected = { list: "flags", key: b.dataset.flag! };
+      renderOverlay();
+      renderProps();
+    }),
+  );
 }
 
 let toastTimer = 0;
 function toast(text: string) {
   const t = $("#me-toast");
-  t.textContent = text; t.hidden = false;
+  t.textContent = text;
+  t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => (t.hidden = true), 5000);
 }
 
 // --- Zoom, pan and pointer -------------------------------------------------
-let zoom = 1, panX = 0, panY = 0;
+let zoom = 1,
+  panX = 0,
+  panY = 0;
 function placeFrame() {
-  const stage = $<HTMLElement>("#me-stage"), frame = $<HTMLElement>("#me-frame"), ratio = Number(frame.dataset.ratio || 1.6);
+  const stage = $<HTMLElement>("#me-stage"),
+    frame = $<HTMLElement>("#me-frame"),
+    ratio = Number(frame.dataset.ratio || 1.6);
   const fitW = Math.min(stage.clientWidth - 24, (stage.clientHeight - 24) * ratio);
   frame.style.width = `${fitW * zoom}px`;
   frame.style.height = `${(fitW * zoom) / ratio}px`;
   frame.style.transform = `translate(${panX}px, ${panY}px)`;
   $("#me-zlevel").textContent = `${Math.round(zoom * 100)}%`;
 }
-function fit() { zoom = 1; panX = 0; panY = 0; placeFrame(); }
+function fit() {
+  zoom = 1;
+  panX = 0;
+  panY = 0;
+  placeFrame();
+}
 function zoomBy(k: number, at?: { x: number; y: number }) {
   const next = Math.max(1, Math.min(8, zoom * k));
   if (at) {
     const stage = $<HTMLElement>("#me-stage").getBoundingClientRect();
-    const cx = at.x - stage.left - stage.width / 2, cy = at.y - stage.top - stage.height / 2;
-    panX = cx - ((cx - panX) * next) / zoom; panY = cy - ((cy - panY) * next) / zoom;
+    const cx = at.x - stage.left - stage.width / 2,
+      cy = at.y - stage.top - stage.height / 2;
+    panX = cx - ((cx - panX) * next) / zoom;
+    panY = cy - ((cy - panY) * next) / zoom;
   }
-  if (next === 1) { panX = 0; panY = 0; }
+  if (next === 1) {
+    panX = 0;
+    panY = 0;
+  }
   zoom = next;
   placeFrame();
   renderOverlay();
 }
 function mapPoint(e: { clientX: number; clientY: number }) {
-  const svg = $<SVGSVGElement>("#me-ov"), m = svg.getScreenCTM();
+  const svg = $<SVGSVGElement>("#me-ov"),
+    m = svg.getScreenCTM();
   if (!m) return { x: 0, z: 0 };
   const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
   return { x: p.x, z: p.y };
 }
-let drag: { item?: EditorItem; startX: number; startY: number; from?: { x: number; z: number }; pan?: { x: number; y: number }; moved: boolean } | undefined;
+let drag:
+  | { item?: EditorItem; startX: number; startY: number; from?: { x: number; z: number }; pan?: { x: number; y: number }; moved: boolean }
+  | undefined;
 const svg = $<SVGSVGElement>("#me-ov");
 svg.addEventListener("pointerdown", (e) => {
   if (!base || e.button !== 0) return;
@@ -436,10 +655,13 @@ svg.addEventListener("pointerdown", (e) => {
   if (target) {
     const it = items.find((i) => i.list === target.dataset.list && i.key === target.dataset.key);
     selected = it && { list: it.list, key: it.key };
-    renderOverlay(); renderProps();
+    renderOverlay();
+    renderProps();
     drag = { item: it, startX: e.clientX, startY: e.clientY, from: it && { x: it.x, z: it.z }, moved: false };
   } else {
-    selected = undefined; renderOverlay(); renderProps();
+    selected = undefined;
+    renderOverlay();
+    renderProps();
     drag = { startX: e.clientX, startY: e.clientY, pan: { x: panX, y: panY }, moved: false };
   }
 });
@@ -449,7 +671,12 @@ svg.addEventListener("pointermove", (e) => {
   if (!drag) return;
   if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 3) drag.moved = true;
   if (!drag.moved) return;
-  if (drag.pan) { panX = drag.pan.x + e.clientX - drag.startX; panY = drag.pan.y + e.clientY - drag.startY; placeFrame(); return; }
+  if (drag.pan) {
+    panX = drag.pan.x + e.clientX - drag.startX;
+    panY = drag.pan.y + e.clientY - drag.startY;
+    placeFrame();
+    return;
+  }
   if (drag.item && drag.item.list !== "mapCover") {
     // Preview: move the marker's drawing; the edit lands on release.
     const node = svg.querySelector<SVGGElement>(`[data-list="${drag.item.list}"][data-key="${CSS.escape(drag.item.key)}"]`);
@@ -460,11 +687,17 @@ svg.addEventListener("pointerup", (e) => {
   const d = drag;
   drag = undefined;
   if (!d?.moved || !d.item || d.item.list === "mapCover") return;
-  const p = mapPoint(e), item = d.item;
-  if (!apply(moveItem(base!, draft(), item, p.x, p.z), (all) => all.find((i) => i.list === item.list && i.key === item.key))) renderOverlay();
+  const p = mapPoint(e),
+    item = d.item;
+  if (!apply(moveItem(base!, draft(), item, p.x, p.z), (all) => all.find((i) => i.list === item.list && i.key === item.key)))
+    renderOverlay();
 });
-svg.addEventListener("pointercancel", () => { drag = undefined; });
-svg.addEventListener("lostpointercapture", () => { drag = undefined; });
+svg.addEventListener("pointercancel", () => {
+  drag = undefined;
+});
+svg.addEventListener("lostpointercapture", () => {
+  drag = undefined;
+});
 // Dragging the bare stage round a zoomed-out map pans too, and a browser
 // never gets to treat the map picture as an image to drag away.
 const stage = $("#me-stage");
@@ -475,44 +708,89 @@ stage.addEventListener("pointerdown", (e) => {
   svg.setPointerCapture(e.pointerId);
   drag = { startX: e.clientX, startY: e.clientY, pan: { x: panX, y: panY }, moved: false };
 });
-svg.addEventListener("wheel", (e) => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, { x: e.clientX, y: e.clientY }); }, { passive: false });
+svg.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2, { x: e.clientX, y: e.clientY });
+  },
+  { passive: false },
+);
 new ResizeObserver(() => placeFrame()).observe($("#me-stage"));
 
 // --- Controls --------------------------------------------------------------
-$("#me-map").addEventListener("change", (e) => { location.hash = (e.target as HTMLSelectElement).value; });
-window.addEventListener("hashchange", () => { const next = editable.find((m) => m.id === location.hash.slice(1)); if (next && next !== field) void choose(next); });
+$("#me-map").addEventListener("change", (e) => {
+  location.hash = (e.target as HTMLSelectElement).value;
+});
+window.addEventListener("hashchange", () => {
+  const next = editable.find((m) => m.id === location.hash.slice(1));
+  if (next && next !== field) void choose(next);
+});
 $("#me-mode").addEventListener("change", (e) => void chooseMode((e.target as HTMLSelectElement).value as PatchMode));
 root.querySelector(".me-palette")!.addEventListener("click", (e) => {
   const t = (e.target as Element).closest<HTMLButtonElement>("[data-tool]");
-  if (t) { tool = t.dataset.tool as typeof tool; renderTools(); return; }
+  if (t) {
+    tool = t.dataset.tool as typeof tool;
+    renderTools();
+    return;
+  }
   const s = (e.target as Element).closest<HTMLButtonElement>("[data-side]");
-  if (s) { side = s.dataset.side as Team; root.querySelectorAll<HTMLButtonElement>("[data-side]").forEach((b) => b.setAttribute("aria-pressed", String(b === s))); }
+  if (s) {
+    side = s.dataset.side as Team;
+    root.querySelectorAll<HTMLButtonElement>("[data-side]").forEach((b) => b.setAttribute("aria-pressed", String(b === s)));
+  }
 });
 for (const id of ["#me-l-obj", "#me-l-cover", "#me-l-grid"]) $(id).addEventListener("change", renderOverlay);
 $("#me-zin").addEventListener("click", () => zoomBy(1.4));
 $("#me-zout").addEventListener("click", () => zoomBy(1 / 1.4));
-$("#me-zfit").addEventListener("click", () => { fit(); renderOverlay(); });
+$("#me-zfit").addEventListener("click", () => {
+  fit();
+  renderOverlay();
+});
 $("#me-undo").addEventListener("click", undoLast);
 function undoLast() {
   const last = undo.pop();
   if (!last) return;
-  drafts = last; save(); refresh(); void buildRoutes(base!, token);
+  drafts = last;
+  save();
+  refresh();
+  void buildRoutes(base!, token);
 }
 $("#me-reset").addEventListener("click", () => {
   if (!confirm(`Throw away your edits to ${field.name} and go back to the layout the game has now?`)) return;
   undo.push(structuredClone(drafts));
   drafts = Object.fromEntries(bases.map((b) => [b.mode, committed(field.id, b.mode)]));
-  save(); refresh(); void buildRoutes(base!, token);
+  save();
+  refresh();
+  void buildRoutes(base!, token);
 });
 document.addEventListener("keydown", (e) => {
   if ((e.target as Element).closest("input, select, textarea")) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undoLast(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    undoLast();
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelected(); }
-  else if (e.key === "Escape") { tool = "select"; selected = undefined; renderTools(); renderOverlay(); renderProps(); }
-  else if (e.key.toLowerCase() === "v") { tool = "select"; renderTools(); }
-  else if (e.key.toLowerCase() === "f") { tool = mode === "ctf" ? "stand" : "flag"; renderTools(); }
-  else if (e.key.toLowerCase() === "b") { tool = "sandbag"; renderTools(); }
+  if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    deleteSelected();
+  } else if (e.key === "Escape") {
+    tool = "select";
+    selected = undefined;
+    renderTools();
+    renderOverlay();
+    renderProps();
+  } else if (e.key.toLowerCase() === "v") {
+    tool = "select";
+    renderTools();
+  } else if (e.key.toLowerCase() === "f") {
+    tool = mode === "ctf" ? "stand" : "flag";
+    renderTools();
+  } else if (e.key.toLowerCase() === "b") {
+    tool = "sandbag";
+    renderTools();
+  }
 });
 
 const fileText = () => layoutText(layoutFile(field.id, drafts));
@@ -535,8 +813,16 @@ $("#me-playtest").addEventListener("click", () => {
 });
 $("#me-submit").addEventListener("click", async () => {
   if (local) {
-    const r = await fetch("/__map-layout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ map: field.id, text: fileText() }) }).catch(() => undefined);
-    toast(r?.ok ? `Saved src/layouts/${field.id}.json. Commit and push it to open a pull request.` : "Couldn't save: is this the editor from npm run editor?");
+    const r = await fetch("/__map-layout", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ map: field.id, text: fileText() }),
+    }).catch(() => undefined);
+    toast(
+      r?.ok
+        ? `Saved src/layouts/${field.id}.json. Commit and push it to open a pull request.`
+        : "Couldn't save: is this the editor from npm run editor?",
+    );
     return;
   }
   download();

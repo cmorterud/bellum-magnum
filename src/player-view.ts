@@ -3,16 +3,24 @@ import { weaponDesign } from "./weapon-design";
 import { scoped } from "./loadouts";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
-import type { Soldier, V3 } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import type { WeaponKind } from "./weapons";
 
-export const scopeFov = 2 * Math.atan(Math.tan(70 * Math.PI / 360) / 4) * 180 / Math.PI;
+export const scopeFov = (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / 4) * 180) / Math.PI;
 export const sightHeight = 0.1125;
 export const firstPersonView = (p: Soldier, playerControlled = p.id === 0) =>
   playerControlled && p.hp > 0 && !!(p.command.firstPerson || p.command.aim);
 export const sighted = (p: Soldier, tick: number, playerControlled = p.id === 0) =>
-  firstPersonView(p, playerControlled) && p.command.aim && !switchPose(p,tick).active && !p.reloadAt &&
-  !p.mantle && !p.melee && p.throwUntil <= tick && aimBlend(p,tick)>=.99999 && (!scoped(p) || tick - (p.aimSince ?? tick) >= 15);
+  firstPersonView(p, playerControlled) &&
+  p.command.aim &&
+  !switchPose(p, tick).active &&
+  !p.reloadAt &&
+  !p.mantle &&
+  !p.melee &&
+  p.throwUntil <= tick &&
+  aimBlend(p, tick) >= 0.99999 &&
+  (!scoped(p) || tick - (p.aimSince ?? tick) >= 15);
 
 export function viewDirection(yaw: number, pitch: number): V3 {
   return {
@@ -23,18 +31,19 @@ export function viewDirection(yaw: number, pitch: number): V3 {
 }
 
 export function viewWeaponPosition(ads: boolean, weapon?: WeaponKind): V3 {
-  return ads
-    ? { x: 0, y: -sightHeight, z: weapon === "serviceRifle" ? -0.4 : -0.32 }
-    : { x: 0.18, y: -0.25, z: -0.45 };
+  return ads ? { x: 0, y: -sightHeight, z: weapon === "serviceRifle" ? -0.4 : -0.32 } : { x: 0.18, y: -0.25, z: -0.45 };
 }
 
-export function raisedWeaponPosition(p:Soldier,tick:number):V3 {
-  const hip=viewWeaponPosition(false,p.weapon),aim=viewWeaponPosition(true,p.weapon),blend=aimBlend(p,tick);
-  return {x:hip.x+(aim.x-hip.x)*blend,y:hip.y+(aim.y-hip.y)*blend,z:hip.z+(aim.z-hip.z)*blend};
+export function raisedWeaponPosition(p: Soldier, tick: number): V3 {
+  const hip = viewWeaponPosition(false, p.weapon),
+    aim = viewWeaponPosition(true, p.weapon),
+    blend = aimBlend(p, tick);
+  return { x: hip.x + (aim.x - hip.x) * blend, y: hip.y + (aim.y - hip.y) * blend, z: hip.z + (aim.z - hip.z) * blend };
 }
 
 export const barrelEnd = (weapon: WeaponKind, weaponId?: string) =>
-  weaponDesign({weapon,weaponId})?.muzzle ?? (weapon === "serviceRifle" ? -0.7 : weapon === "machineGun" ? -0.77 : weapon === "pistol" ? -0.38 : -0.575);
+  weaponDesign({ weapon, weaponId })?.muzzle ??
+  (weapon === "serviceRifle" ? -0.7 : weapon === "machineGun" ? -0.77 : weapon === "pistol" ? -0.38 : -0.575);
 
 // Camera-local offsets use the same basis as PlayCanvas's lookAt camera.
 export function viewToWorld(p: Soldier, local: V3): V3 {
@@ -53,11 +62,11 @@ export function viewToWorld(p: Soldier, local: V3): V3 {
 }
 
 export function viewMuzzle(p: Soldier, tick: number): V3 {
-  const position = raisedWeaponPosition(p,tick);
+  const position = raisedWeaponPosition(p, tick);
   return viewToWorld(p, {
     x: position.x,
     y: position.y + 0.025,
-    z: position.z + barrelEnd(p.weapon,p.weaponId),
+    z: position.z + barrelEnd(p.weapon, p.weaponId),
   });
 }
 
@@ -67,8 +76,7 @@ export function viewMuzzle(p: Soldier, tick: number): V3 {
 // a rifleman aiming over a parapet lifts his muzzle over the lip the sights
 // already clear (as the round does, see sightLine in simulation.ts), so only
 // cover the eye's own line meets short of the muzzle pulls the rifle back.
-export function weaponPullback(eye: V3, muzzle: V3, forward: V3,
-  ray: (from: V3, to: V3) => number, lift = 0) {
+export function weaponPullback(eye: V3, muzzle: V3, forward: V3, ray: (from: V3, to: V3) => number, lift = 0) {
   const depth = (muzzle.x - eye.x) * forward.x + (muzzle.y - eye.y) * forward.y + (muzzle.z - eye.z) * forward.z;
   const k = Math.max(0, Math.min(1, lift));
   const tip = {
@@ -77,13 +85,20 @@ export function weaponPullback(eye: V3, muzzle: V3, forward: V3,
     z: muzzle.z + (eye.z + forward.z * depth - muzzle.z) * k,
   };
   let fraction = 1;
-  for (const offset of [{ x: 0, y: 0, z: 0 },
-    { x: 0.045, y: 0, z: 0 }, { x: -0.045, y: 0, z: 0 },
-    { x: 0, y: 0.045, z: 0 }, { x: 0, y: -0.045 * (1 - k), z: 0 }]) {
-    fraction = Math.min(fraction, ray(
-      { x: eye.x + offset.x, y: eye.y + offset.y, z: eye.z + offset.z },
-      { x: tip.x + offset.x, y: tip.y + offset.y, z: tip.z + offset.z },
-    ));
+  for (const offset of [
+    { x: 0, y: 0, z: 0 },
+    { x: 0.045, y: 0, z: 0 },
+    { x: -0.045, y: 0, z: 0 },
+    { x: 0, y: 0.045, z: 0 },
+    { x: 0, y: -0.045 * (1 - k), z: 0 },
+  ]) {
+    fraction = Math.min(
+      fraction,
+      ray(
+        { x: eye.x + offset.x, y: eye.y + offset.y, z: eye.z + offset.z },
+        { x: tip.x + offset.x, y: tip.y + offset.y, z: tip.z + offset.z },
+      ),
+    );
   }
   if (fraction >= 1) return 0;
   return Math.max(0, depth * (1 - Math.max(0, fraction)) + 0.06);

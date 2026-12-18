@@ -31,7 +31,8 @@ export type StandInGait = { phase: number; x: number; z: number; crouch: number;
 // harder the faster it moves, and settle when it stops.
 export function advanceGait(gait: StandInGait, x: number, z: number, crouched: boolean, dt: number) {
   const moved = Math.hypot(x - gait.x, z - gait.z);
-  gait.x = x; gait.z = z;
+  gait.x = x;
+  gait.z = z;
   // A respawn or a teleport is not a stride.
   const step = moved > 2 ? 0 : moved;
   const speed = dt > 0 ? step / dt : 0;
@@ -54,7 +55,14 @@ type BakedPiece = {
 };
 type Kit = { pieces: BakedPiece[]; hipHeight: number };
 // A render part of the soldier to bake: its mesh, world transform and colour.
-export type BakePart = { mesh: pc.Mesh; world: pc.Mat4; tint: pc.Color; atlased: boolean; tile: (u: number, v: number) => [number, number]; piece: StandInPiece };
+export type BakePart = {
+  mesh: pc.Mesh;
+  world: pc.Mat4;
+  tint: pc.Color;
+  atlased: boolean;
+  tile: (u: number, v: number) => [number, number];
+  piece: StandInPiece;
+};
 
 export class SoldierStandIns {
   readonly root = new pc.Entity("soldier stand-ins");
@@ -66,13 +74,23 @@ export class SoldierStandIns {
   private position = new pc.Vec3();
   private scale = new pc.Vec3();
   private turn = new pc.Mat4();
-  constructor(private app: pc.AppBase, parent: pc.Entity, private material: pc.Material, capacity: number) {
+  constructor(
+    private app: pc.AppBase,
+    parent: pc.Entity,
+    private material: pc.Material,
+    capacity: number,
+  ) {
     this.capacity = Math.max(1, capacity);
     parent.addChild(this.root);
   }
-  has(key: string) { return this.kits.has(key); }
+  has(key: string) {
+    return this.kits.has(key);
+  }
   // Some baked kit whose key starts with `prefix` (a team), if any.
-  anyKey(prefix: string) { for (const key of this.kits.keys()) if (key.startsWith(prefix)) return key; return undefined; }
+  anyKey(prefix: string) {
+    for (const key of this.kits.keys()) if (key.startsWith(prefix)) return key;
+    return undefined;
+  }
   // Bake one kit from a posed soldier. `joints` are the world transforms of the
   // root, the body and each hip joint at that moment.
   bake(key: string, joints: { root: pc.Mat4; body: pc.Mat4; left: pc.Mat4; right: pc.Mat4 }, parts: BakePart[], hipHeight: number) {
@@ -82,19 +100,39 @@ export class SoldierStandIns {
     for (const piece of pieces) {
       const joint = piece === "torso" ? joints.body : joints[piece];
       const inverse = joint.clone().invert();
-      const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
+      const positions: number[] = [],
+        normals: number[] = [],
+        uvs: number[] = [],
+        colors: number[] = [],
+        indices: number[] = [];
       const v = new pc.Vec3();
       for (const part of parts) {
         if (part.piece !== piece) continue;
-        const matrix = new pc.Mat4().mul2(inverse, part.world), normalMatrix = matrix.clone().invert().transpose();
-        const points: number[] = [], ns: number[] = [], is: number[] = [], sourceUV: number[] = [], sourceColors: number[] = [];
-        part.mesh.getPositions(points); part.mesh.getNormals(ns); part.mesh.getIndices(is); part.mesh.getUvs(0, sourceUV); part.mesh.getColors(sourceColors);
-        const base = positions.length / 3, r = part.tint.r ** 2.2, g = part.tint.g ** 2.2, b = part.tint.b ** 2.2;
+        const matrix = new pc.Mat4().mul2(inverse, part.world),
+          normalMatrix = matrix.clone().invert().transpose();
+        const points: number[] = [],
+          ns: number[] = [],
+          is: number[] = [],
+          sourceUV: number[] = [],
+          sourceColors: number[] = [];
+        part.mesh.getPositions(points);
+        part.mesh.getNormals(ns);
+        part.mesh.getIndices(is);
+        part.mesh.getUvs(0, sourceUV);
+        part.mesh.getColors(sourceColors);
+        const base = positions.length / 3,
+          r = part.tint.r ** 2.2,
+          g = part.tint.g ** 2.2,
+          b = part.tint.b ** 2.2;
         for (let i = 0; i < points.length; i += 3) {
-          matrix.transformPoint(v.set(points[i], points[i + 1], points[i + 2]), v); positions.push(v.x, v.y, v.z);
-          normalMatrix.transformVector(v.set(ns[i] ?? 0, ns[i + 1] ?? 1, ns[i + 2] ?? 0), v).normalize(); normals.push(v.x, v.y, v.z);
-          const u = sourceUV[(i / 3) * 2] ?? 0.5, w = sourceUV[(i / 3) * 2 + 1] ?? 0.5;
-          if (part.atlased) uvs.push(u, w); else uvs.push(...part.tile(u, w));
+          matrix.transformPoint(v.set(points[i], points[i + 1], points[i + 2]), v);
+          positions.push(v.x, v.y, v.z);
+          normalMatrix.transformVector(v.set(ns[i] ?? 0, ns[i + 1] ?? 1, ns[i + 2] ?? 0), v).normalize();
+          normals.push(v.x, v.y, v.z);
+          const u = sourceUV[(i / 3) * 2] ?? 0.5,
+            w = sourceUV[(i / 3) * 2 + 1] ?? 0.5;
+          if (part.atlased) uvs.push(u, w);
+          else uvs.push(...part.tile(u, w));
           const ci = (i / 3) * 4;
           colors.push(r * (sourceColors[ci] ?? 1), g * (sourceColors[ci + 1] ?? 1), b * (sourceColors[ci + 2] ?? 1), 1);
         }
@@ -102,29 +140,49 @@ export class SoldierStandIns {
       }
       if (!indices.length) continue;
       const mesh = new pc.Mesh(device);
-      mesh.setPositions(positions); mesh.setNormals(normals); mesh.setUvs(0, uvs); mesh.setColors(colors);
-      mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(positions, normals, uvs, indices).map((t) => Number.isFinite(t) ? t : 0), 4);
-      mesh.setIndices(indices); mesh.update(pc.PRIMITIVE_TRIANGLES);
+      mesh.setPositions(positions);
+      mesh.setNormals(normals);
+      mesh.setUvs(0, uvs);
+      mesh.setColors(colors);
+      mesh.setVertexStream(
+        pc.SEMANTIC_TANGENT,
+        pc.calculateTangents(positions, normals, uvs, indices).map((t) => (Number.isFinite(t) ? t : 0)),
+        4,
+      );
+      mesh.setIndices(indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
       const entity = new pc.Entity(`stand-in ${key} ${piece}`);
       this.root.addChild(entity);
       const instance = new pc.MeshInstance(mesh, this.material, entity);
       instance.castShadow = false;
       instance.receiveShadow = true;
-      const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), this.capacity, { usage: pc.BUFFER_DYNAMIC });
+      const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), this.capacity, {
+        usage: pc.BUFFER_DYNAMIC,
+      });
       instance.setInstancing(buffer);
       instance.instancingCount = 0;
       entity.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
-      kit.pieces.push({ name: piece, rest: new pc.Mat4().mul2(toRoot, joint), instance, buffer, data: new Float32Array(this.capacity * 16), count: 0 });
+      kit.pieces.push({
+        name: piece,
+        rest: new pc.Mat4().mul2(toRoot, joint),
+        instance,
+        buffer,
+        data: new Float32Array(this.capacity * 16),
+        count: 0,
+      });
     }
     this.kits.set(key, kit);
   }
-  begin() { for (const kit of this.kits.values()) for (const piece of kit.pieces) piece.count = 0; }
+  begin() {
+    for (const kit of this.kits.values()) for (const piece of kit.pieces) piece.count = 0;
+  }
   // Queue one stand-in this frame: root position and yaw (degrees), hip swing
   // (radians) and crouch (0 standing to 1 crouched, the hips dropping `drop`).
   add(key: string, x: number, y: number, z: number, yaw: number, swing: number, crouch: number, drop: number) {
     const kit = this.kits.get(key);
     if (!kit) return false;
-    const lowered = drop * crouch, shorter = 1 - lowered / Math.max(0.3, kit.hipHeight);
+    const lowered = drop * crouch,
+      shorter = 1 - lowered / Math.max(0.3, kit.hipHeight);
     this.quat.setFromEulerAngles(0, yaw, 0);
     const root = this.scratch.setTRS(this.position.set(x, y - lowered, z), this.quat, pc.Vec3.ONE);
     for (const piece of kit.pieces) {
@@ -158,13 +216,22 @@ export class SoldierStandIns {
         if (piece.count) piece.buffer.setData(piece.data);
         piece.instance.instancingCount = piece.count;
         const enabled = piece.count > 0;
-        if (piece.instance.node && (piece.instance.node as pc.Entity).enabled !== enabled) (piece.instance.node as pc.Entity).enabled = enabled;
+        if (piece.instance.node && (piece.instance.node as pc.Entity).enabled !== enabled)
+          (piece.instance.node as pc.Entity).enabled = enabled;
       }
   }
   // Soldiers counted as stand-ins in the last frame.
-  drawn() { let n = 0; for (const kit of this.kits.values()) n += kit.pieces[0]?.count ?? 0; return n; }
+  drawn() {
+    let n = 0;
+    for (const kit of this.kits.values()) n += kit.pieces[0]?.count ?? 0;
+    return n;
+  }
   destroy() {
-    for (const kit of this.kits.values()) for (const piece of kit.pieces) { piece.buffer.destroy(); piece.instance.mesh?.destroy(); }
+    for (const kit of this.kits.values())
+      for (const piece of kit.pieces) {
+        piece.buffer.destroy();
+        piece.instance.mesh?.destroy();
+      }
     this.kits.clear();
     this.root.destroy();
   }

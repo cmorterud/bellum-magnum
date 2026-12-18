@@ -1,6 +1,8 @@
-import { groundHeight, playArea, type MapDefinition, type OffensivePlan, type Vec } from "./map";
+import { groundHeight, playArea, type MapDefinition, type OffensivePlan } from "./map";
+import type { Vec } from "./engine/vec";
 import { flagContains } from "./domination";
-import type { Game, Sector, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Sector, Team } from "./sim-types";
 import { liftBarrage, type ZeroHourState } from "./zero-hour";
 
 // Attack and defend: an optional mode for a map that sets MapDefinition.offensive.
@@ -34,7 +36,14 @@ export interface OffensiveState {
 }
 
 export type OffensiveEvent =
-  | { type: "offensive"; phase: "taken"; taken: number; next: number | null; flags: string[]; added: { seconds: number; reinforcements: number } }
+  | {
+      type: "offensive";
+      phase: "taken";
+      taken: number;
+      next: number | null;
+      flags: string[];
+      added: { seconds: number; reinforcements: number };
+    }
   | { type: "offensive"; phase: "time" };
 
 const other = (t: Team): Team => (t === "blue" ? "red" : "blue");
@@ -47,8 +56,7 @@ export function dominationMap(map: MapDefinition): MapDefinition {
   return rest;
 }
 
-export const offensiveTicks = (plan: OffensivePlan, taken: number) =>
-  (plan.clock.start + plan.clock.perPhase * taken) * 30;
+export const offensiveTicks = (plan: OffensivePlan, taken: number) => (plan.clock.start + plan.clock.perPhase * taken) * 30;
 
 // The longest the attack can run: every phase taken on its last second.
 export const offensiveDuration = (plan: OffensivePlan) => offensiveTicks(plan, plan.phases.length - 1);
@@ -101,14 +109,16 @@ export const flagPhase = (o: OffensiveState, i: number) => o.phases.findIndex((p
 export function flagStatus(g: Pick<Game, "offensive" | "sectors">, s: Sector | number): "open" | "taken" | "locked" {
   const o = g.offensive;
   if (!o) return "open";
-  const i = indexOf(g, s), phase = flagPhase(o, i);
+  const i = indexOf(g, s),
+    phase = flagPhase(o, i);
   if (phase < 0 && o.held.includes(i)) return "taken";
   return phase === o.phase ? "open" : phase >= 0 && phase < o.phase ? "taken" : "locked";
 }
 
 // Where a side deploys now.
 export function teamSpawn(g: Pick<Game, "map" | "offensive">, team: Team): Vec {
-  const plan = g.map.offensive, o = g.offensive;
+  const plan = g.map.offensive,
+    o = g.offensive;
   if (!plan || !o) return g.map.spawn[team];
   return phaseSpawn(g.map, o.phase, team);
 }
@@ -138,7 +148,8 @@ function attackerSetback(map: MapDefinition, plan: OffensivePlan, phase: number,
   const defender = plan.attacker === "red" ? "blue" : "red";
   const dir = Math.sign(map.spawn[plan.attacker].x - map.spawn[defender].x);
   const flags = plan.phases[Math.min(phase, plan.phases.length - 1)].flags
-    .map((id) => map.sectors.find((s) => s.id === id)).filter((s) => !!s);
+    .map((id) => map.sectors.find((s) => s.id === id))
+    .filter((s) => !!s);
   if (!dir || !flags.length) return at;
   const nearest = dir > 0 ? Math.max(...flags.map((s) => s.x)) : Math.min(...flags.map((s) => s.x));
   const want = nearest + dir * attackerSpawnRules.minFlagDistance;
@@ -164,7 +175,8 @@ function tally(g: Game) {
 // Runs once a tick after flag capture. Locks a phase once the attacker holds
 // all of it and opens the next; returns the winner when the attack is decided.
 export function advanceOffensive(g: Game): Team | undefined {
-  const o = g.offensive, plan = g.map.offensive;
+  const o = g.offensive,
+    plan = g.map.offensive;
   if (!o || !plan || g.phase !== "playing") return undefined;
   const open = o.phases[o.phase] ?? [];
   const won = (i: number) => g.sectors[i].owner === o.attacker;
@@ -179,10 +191,12 @@ export function advanceOffensive(g: Game): Team | undefined {
     o.since = g.tick;
     const last = o.phase >= o.phases.length;
     const men = g.players.filter((p) => p.team === o.attacker).length;
-    const added = last ? { seconds: 0, reinforcements: 0 } : {
-      seconds: plan.clock.perPhase,
-      reinforcements: Math.round(men * plan.pool.perPhase),
-    };
+    const added = last
+      ? { seconds: 0, reinforcements: 0 }
+      : {
+          seconds: plan.clock.perPhase,
+          reinforcements: Math.round(men * plan.pool.perPhase),
+        };
     if (!last) {
       // The guns lift onto the next line and walk a barrage in ahead of the attack.
       liftBarrage(g);
@@ -193,8 +207,12 @@ export function advanceOffensive(g: Game): Team | undefined {
       g.reinforcements.low[o.attacker] = false;
     }
     g.emit({
-      type: "offensive", phase: "taken", taken: o.phase, next: last ? null : o.phase,
-      flags: open.map((i) => g.sectors[i].id), added,
+      type: "offensive",
+      phase: "taken",
+      taken: o.phase,
+      next: last ? null : o.phase,
+      flags: open.map((i) => g.sectors[i].id),
+      added,
     });
     tally(g);
     if (last) {

@@ -1,7 +1,7 @@
 import { deathPose, deathStyleTicks, type DeathStyle } from "./death-style";
 import { weaponDesign } from "./weapon-design";
 import { weaponProfile } from "./weapons";
-import type { Soldier } from "./simulation";
+import type { Soldier } from "./sim-types";
 import { clipPlan, clipState } from "./rifle-reload";
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => {
@@ -11,8 +11,7 @@ const ease = (v: number) => {
 // Presentation only: the active, unspent charge raises the rifle. Sway follows
 // actual travel phase, so pausing or pushing into cover cannot create fake steps.
 export function chargePresentation(p: Soldier, tick: number, phase: number, motion: number) {
-  const charge = p.hp > 0 && p.melee?.kind === "charge" && !p.melee.struck
-    ? p.melee : null;
+  const charge = p.hp > 0 && p.melee?.kind === "charge" && !p.melee.struck ? p.melee : null;
   const ready = charge ? ease((tick - charge.startTick) / 6) : 0;
   const moving = ready * clamp(motion);
   return {
@@ -39,17 +38,13 @@ export function soldierStyle(id: number) {
     side: sample(4) > 0.5 ? 1 : -1,
   };
 }
-export function reloadMotion(
-  p: Pick<Soldier, "reloadAt" | "weapon" | "weaponId"> & { ammo?: number },
-  tick: number,
-) {
+export function reloadMotion(p: Pick<Soldier, "reloadAt" | "weapon" | "weaponId"> & { ammo?: number }, tick: number) {
   if (!p.reloadAt || tick >= p.reloadAt) return null;
   const profile = weaponProfile(p);
-  const progress = clamp(
-    1 - (p.reloadAt - tick) / profile.reloadTicks,
-  );
+  const progress = clamp(1 - (p.reloadAt - tick) / profile.reloadTicks);
   const lower = ease(progress / 0.16) * (1 - ease((progress - 0.78) / 0.22));
-  const design = weaponDesign(p), style = design?.reload;
+  const design = weaponDesign(p),
+    style = design?.reload;
   // Bolt-action rifles follow their own clip plan (two SMLE chargers, a
   // stripper clip, a Berthier packet, one Tankgewehr round).
   const plan = design?.clip ? clipPlan(design.clip, profile.magazine - (p.ammo ?? 0)) : undefined;
@@ -59,11 +54,13 @@ export function reloadMotion(
     lower,
     plan,
     clip,
-    carrying: clip ? clip.carrying && clip.rounds > 0 :
-      style === "tube" || style === "revolver" ? progress>=.23 && progress<.76 && ((progress-.23)*8%1)>.25 :
-      p.weapon === "serviceRifle"
-        ? progress >= 0.28 && progress < 0.68
-        : progress >= 0.25 && progress < 0.64,
+    carrying: clip
+      ? clip.carrying && clip.rounds > 0
+      : style === "tube" || style === "revolver"
+        ? progress >= 0.23 && progress < 0.76 && ((progress - 0.23) * 8) % 1 > 0.25
+        : p.weapon === "serviceRifle"
+          ? progress >= 0.28 && progress < 0.68
+          : progress >= 0.25 && progress < 0.64,
     removed: style !== "revolver" && p.weapon !== "serviceRifle" && progress >= 0.2 && progress < 0.69,
   };
 }
@@ -76,15 +73,19 @@ export function throwPresentation(p: Soldier, tick: number) {
     const t = clamp((tick - action.startTick) / (action.releaseTick - action.startTick));
     const reach = ease((t - 0.3) / 0.7);
     return {
-      held: true, weight: ease(t / 0.25), lower: ease(t / 0.3),
+      held: true,
+      weight: ease(t / 0.25),
+      lower: ease(t / 0.3),
       hand: { x: 0.3 - reach * 0.14, y: -0.14 + reach * 0.22, z: -0.18 - reach * 0.14 },
     };
   }
   const t = clamp(1 - (p.throwUntil - tick) / 15);
   const recovery = ease((t - 0.35) / 0.65);
   return {
-    held: false, weight: 1 - recovery, lower: 1 - recovery,
-    hand: { x: 0.16, y: -0.14 + (action ? Math.sin((1 - t) * Math.PI / 2) * 0.26 : -ease(t) * 0.28), z: -0.5 + ease(t) * 0.2 },
+    held: false,
+    weight: 1 - recovery,
+    lower: 1 - recovery,
+    hand: { x: 0.16, y: -0.14 + (action ? Math.sin(((1 - t) * Math.PI) / 2) * 0.26 : -ease(t) * 0.28), z: -0.5 + ease(t) * 0.2 },
   };
 }
 
@@ -99,15 +100,20 @@ export function throwBody(p: Soldier, tick: number) {
   if (action && !action.released) {
     const w = ease((tick - action.startTick) / Math.max(1, action.releaseTick - action.startTick));
     return {
-      held: true, weight: ease(w * 3),
-      twist: cocked.twist * w, lean: cocked.lean * w,
-      shoulder: 65 + (cocked.shoulder - 65) * w, elbow: cocked.elbow * w,
+      held: true,
+      weight: ease(w * 3),
+      twist: cocked.twist * w,
+      lean: cocked.lean * w,
+      shoulder: 65 + (cocked.shoulder - 65) * w,
+      elbow: cocked.elbow * w,
     };
   }
   const t = clamp(1 - (p.throwUntil - tick) / 15);
-  const arc = ease(t / 0.35), settle = ease((t - 0.35) / 0.65);
+  const arc = ease(t / 0.35),
+    settle = ease((t - 0.35) / 0.65);
   return {
-    held: false, weight: 1 - settle,
+    held: false,
+    weight: 1 - settle,
     twist: cocked.twist + (25 - cocked.twist) * arc - 25 * settle,
     lean: cocked.lean + (-12 - cocked.lean) * arc + 12 * settle,
     shoulder: cocked.shoulder + (25 - cocked.shoulder) * arc + 40 * settle,

@@ -58,8 +58,23 @@ export const shoreX = (z: number) => -96 + 1.1 * Math.sin(z * 0.07 + 0.6) + 2.6 
 // a long rise through the gullies to the ridge, the summit crest at x 76 and
 // the reverse slope down to Battleship Hill.
 const profile: [number, number][] = [
-  [-77, 2], [-72, 4.6], [-64, 9.4], [-54, 12.8], [-44, 15.2], [-30, 17.4], [-16, 20.4], [-4, 23.6],
-  [10, 26.6], [24, 29.6], [40, 34.6], [54, 39.4], [66, 42.4], [76, 43.6], [88, 41.2], [100, 38.6], [120, 35],
+  [-77, 2],
+  [-72, 4.6],
+  [-64, 9.4],
+  [-54, 12.8],
+  [-44, 15.2],
+  [-30, 17.4],
+  [-16, 20.4],
+  [-4, 23.6],
+  [10, 26.6],
+  [24, 29.6],
+  [40, 34.6],
+  [54, 39.4],
+  [66, 42.4],
+  [76, 43.6],
+  [88, 41.2],
+  [100, 38.6],
+  [120, 35],
 ];
 // Monotone cubic through the profile, so the climb never overshoots its points.
 const tangents = profile.map((_, i) => {
@@ -77,8 +92,12 @@ export function climb(x: number) {
   if (x >= profile[last][0]) return profile[last][1] + tangents[last] * (x - profile[last][0]);
   let i = 0;
   while (x > profile[i + 1][0]) i++;
-  const [x0, y0] = profile[i], [x1, y1] = profile[i + 1], h = x1 - x0, t = (x - x0) / h;
-  const t2 = t * t, t3 = t2 * t;
+  const [x0, y0] = profile[i],
+    [x1, y1] = profile[i + 1],
+    h = x1 - x0,
+    t = (x - x0) / h;
+  const t2 = t * t,
+    t3 = t2 * t;
   return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * tangents[i] + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * tangents[i + 1];
 }
 
@@ -92,15 +111,19 @@ const spur = (across: number, rise: number, top: number, steep: number) => rise 
 
 // Height above the sea at (x, z).
 export function gallipoliHeight(x: number, z: number): number {
-  const shore = shoreX(z), inland = x - shore, beach = gallipoliGround.beachWidth;
+  const shore = shoreX(z),
+    inland = x - shore,
+    beach = gallipoliGround.beachWidth;
   // Sea bed, then the beach: 0 at the waterline to 2 m at its back.
   if (inland < 0) return Math.max(-4, inland * 0.3);
   // The coast's line bends the first slope with it; the climb is straight by the ridge.
-  const bend = (shore + 96) * (1 - smooth(-70, -30, x)), along = x - bend;
+  const bend = (shore + 96) * (1 - smooth(-70, -30, x)),
+    along = x - bend;
   const backOfBeach = -96 + beach;
   const sand = 2 * Math.min(1, inland / beach) ** 1.25;
   if (along < backOfBeach) return sand;
-  const base = climb(along), p = gallipoliGround.places;
+  const base = climb(along),
+    p = gallipoliGround.places;
   let h = base;
   // The gully country between the beach and the ridge, where spurs and gullies are deepest.
   const gullies = band(along, -70, -26, 8);
@@ -110,8 +133,10 @@ export function gallipoliHeight(x: number, z: number): number {
   // Table Top spur: a crest from North Beach to the flat top (16 m), which has a
   // near-sheer north face over Chailak Dere, then a neck east toward the Nek.
   {
-    const dx = along - p.tableTop.x, dz = z - p.tableTop.z;
-    const crest = dx < -7 ? p.tableTop.height + (dx + 7) * 0.5 : dx < 8 ? p.tableTop.height : p.tableTop.height - Math.min(1.6, (dx - 8) * 0.25);
+    const dx = along - p.tableTop.x,
+      dz = z - p.tableTop.z;
+    const crest =
+      dx < -7 ? p.tableTop.height + (dx + 7) * 0.5 : dx < 8 ? p.tableTop.height : p.tableTop.height - Math.min(1.6, (dx - 8) * 0.25);
     const fall = Math.max(0, dz < 0 ? -dz - 6 : dz - 7) * (dz < 0 ? 2.4 : 0.85);
     const reach = band(along, -77, -18, 6);
     h = Math.max(h, base + (crest - fall - base) * reach);
@@ -130,7 +155,8 @@ export function gallipoliHeight(x: number, z: number): number {
   // Owen's Gully: up from Anzac Cove to its head at B, where the Ottoman
   // sniper posts look down it from the spurs either side.
   {
-    const head = p.owensGully.x, z0 = p.owensGully.z + (head - along) * 0.06;
+    const head = p.owensGully.x,
+      z0 = p.owensGully.z + (head - along) * 0.06;
     const depth = 5.5 * smooth(head + 3, head - 14, along) * smooth(-78, -68, along);
     h += south * gully(z - z0, depth, 3.5, 7);
     h += south * band(along, -72, head + 8, 6) * (Math.max(0, spur(z - 28, 3, 3, 0.55)) + Math.max(0, spur(z - 55, 3.2, 3, 0.5)));
@@ -143,16 +169,19 @@ export function gallipoliHeight(x: number, z: number): number {
   // --- Plugge's Plateau, between the lanes ---------------------------------
   {
     const crest = (12.5 + 7.5 * smooth(-77, -48, along)) * smooth(-82, -76, along) * (1 - smooth(-34, -23, x));
-    const top = 6.5 + 2.5 * Math.sin(along * 0.11 + 1), fall = Math.max(0, Math.abs(z + 1) - top);
+    const top = 6.5 + 2.5 * Math.sin(along * 0.11 + 1),
+      fall = Math.max(0, Math.abs(z + 1) - top);
     // Sheer to the north (the Sphinx), steep to the south.
     h = Math.max(h, crest - fall * (z < -1 ? 2.3 : 1.3));
   }
 
   // --- Monash Valley: north to south behind Plugge's --------------------
   {
-    const centre = -21 + 2.5 * Math.sin(z * 0.06), floor = 15.6 + 0.02 * z;
+    const centre = -21 + 2.5 * Math.sin(z * 0.06),
+      floor = 15.6 + 0.02 * z;
     const reach = 1 - smooth(28, 40, Math.abs(z));
-    const across = Math.abs(x - centre), walls = floor + Math.max(0, across - 3.5) * 0.76;
+    const across = Math.abs(x - centre),
+      walls = floor + Math.max(0, across - 3.5) * 0.76;
     if (walls < h) h += (walls - h) * reach;
   }
 
@@ -162,7 +191,8 @@ export function gallipoliHeight(x: number, z: number): number {
   // which eases out toward Lone Pine. Both gully heads open west and close
   // under Baby 700 to the east.
   {
-    const span = smooth(-34, -8, x) * (1 - smooth(22, 40, x)), off = z - p.nek.z;
+    const span = smooth(-34, -8, x) * (1 - smooth(22, 40, x)),
+      off = z - p.nek.z;
     const drop = off < 0 ? 8 * smooth(15, 21, -off) : 7 * smooth(15, 21, off) * (1 - smooth(-14, 18, z));
     h -= span * drop;
   }

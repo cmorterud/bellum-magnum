@@ -4,7 +4,9 @@
 // wherever he moves; otherwise the spot is the place the sights rest on, a
 // "here" for the squad. The room judges it from the player's own eye, so a
 // mark only ever shows what he could see. Wordless: a tick, never a voice.
-import type { CollisionWorld, Game, Soldier, V3 } from "./simulation";
+import type { Game } from "./simulation";
+import type { CollisionWorld, Soldier } from "./sim-types";
+import type { V3 } from "./engine/vec";
 import { eyeHeightOf } from "./crouch";
 
 export type SpotMark = { tick: number; at: V3; enemy?: number };
@@ -23,7 +25,12 @@ export const spotRules = {
 };
 
 /** What p marks looking along (yaw, pitch), or null when the sights rest on nothing in reach. */
-export function spotFrom(g: Pick<Game, "players" | "tick"> & { collision: Pick<CollisionWorld, "ray"> }, p: Soldier, yaw: number, pitch: number): SpotMark | null {
+export function spotFrom(
+  g: Pick<Game, "players" | "tick"> & { collision: Pick<CollisionWorld, "ray"> },
+  p: Soldier,
+  yaw: number,
+  pitch: number,
+): SpotMark | null {
   const eye = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const dir = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
   let best: { q: Soldier; angle: number } | undefined;

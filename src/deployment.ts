@@ -1,7 +1,8 @@
-import { dist, type Vec } from "./map";
+import { dist } from "./map";
+import type { Vec } from "./engine/vec";
 import { clearSpawnSpot, frontSlot, spawnFrontRules } from "./spawn-front";
-import type { Game, Soldier, Team } from "./simulation";
-
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
 // Forward deployment (MapDefinition.deployments). While a side holds one of its
 // own home flags, its soldiers may deploy at that flag's deployment point: set
 // back behind the flag, outside its capture ring, so a soldier never appears on
@@ -29,8 +30,10 @@ export function deploymentSlot(g: Game, p: Soldier, point: Vec): Vec {
   const half = deploymentRules.width / 2;
   const slot = frontSlot({ x: point.x, z0: point.z - half, z1: point.z + half }, p.teamIndex, g.teamSize);
   const back = Math.sign(point.x - g.map.spawn[p.team === "blue" ? "red" : "blue"].x) || (p.team === "blue" ? -1 : 1);
-  return clearSpawnSpot(g, p, { x: point.x + back * slot.row * spawnFrontRules.rowGap, z: slot.z }, back) ??
-    clearSpawnSpot(g, p, point, back) ?? { x: point.x, z: point.z };
+  return (
+    clearSpawnSpot(g, p, { x: point.x + back * slot.row * spawnFrontRules.rowGap, z: slot.z }, back) ??
+    clearSpawnSpot(g, p, point, back) ?? { x: point.x, z: point.z }
+  );
 }
 
 // Where a respawning soldier deploys, or null for the main spawn. A player

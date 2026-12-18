@@ -1,25 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { raiseSights } from "./test-sights";
-import {
-  Game,
-  TestCollision,
-  idle,
-  botCommand,
-  firingPosition,
-  type Event,
-  type Projectile,
-} from "./simulation";
-import {
-  smokeBlocks,
-  smokeDensity,
-  smokeRules,
-  type SmokeCloud,
-} from "./smoke";
-import {
-  suppressionCommand,
-  suppressNearMiss,
-  suppressionRules,
-} from "./suppression";
+import { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import type { Projectile, Event } from "./sim-types";
+import { idle } from "./command";
+import { smokeBlocks, smokeDensity, smokeRules, type SmokeCloud } from "./smoke";
+import { suppressionCommand, suppressNearMiss, suppressionRules } from "./suppression";
 import { advanceAssaults, assaultCommand } from "./assault";
 import { requestArtillery } from "./artillery";
 import { industrialMap, groundHeight, dist, type MapDefinition } from "./map";
@@ -32,7 +20,7 @@ const open: MapDefinition = {
   spawn: { blue: { x: 0, z: 0 }, red: { x: 20, z: 0 } },
 };
 function scene(map = open) {
-  const g = new Game(new TestCollision(map), false, 5000, 12345, undefined, {
+  const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, {
     map,
     assaults: false,
   });
@@ -132,9 +120,7 @@ describe("concealing smoke", () => {
       b = { x: 10, y: 1.5, z: 0 };
     expect(smokeBlocks(g, a, b)).toBe(true);
     expect(smokeBlocks(g, b, a)).toBe(true);
-    expect(
-      smokeBlocks(g, { x: -0.3, y: 1.5, z: 0 }, { x: 0.3, y: 1.5, z: 0 }),
-    ).toBe(false);
+    expect(smokeBlocks(g, { x: -0.3, y: 1.5, z: 0 }, { x: 0.3, y: 1.5, z: 0 })).toBe(false);
     expect(smokeBlocks(g, { ...a, y: 7 }, { ...b, y: 7 })).toBe(false);
     s.bornAt = g.tick;
     expect(smokeDensity(s, g.tick)).toBe(0);
@@ -219,8 +205,7 @@ describe("near-miss suppression", () => {
     expect(first).toBeGreaterThan(0);
     suppressNearMiss(g, p, s, from, to);
     expect(p.suppression).toBe(first);
-    for (let i = 0; i < 4; i++)
-      suppressNearMiss(g, p, { ...shot(), id: i + 2 }, from, to);
+    for (let i = 0; i < 4; i++) suppressNearMiss(g, p, { ...shot(), id: i + 2 }, from, to);
     expect(p.suppression).toBeGreaterThan(suppressionRules.threshold);
     expect(g.events.some((e) => e.type === "suppression")).toBe(true);
     g.botSettings.engagementRange = 0;
@@ -251,20 +236,12 @@ describe("near-miss suppression", () => {
     const p = enemy(g);
     p.x = 6;
     g.botSettings.engagementRange = 0;
-    for (let i = 0; i < 20; i++)
-      g.step({ ...idle(), yaw: Math.PI / 2, fire: i < 9 });
+    for (let i = 0; i < 20; i++) g.step({ ...idle(), yaw: Math.PI / 2, fire: i < 9 });
     expect(p.hp).toBe(100);
     expect(p.suppression).toBe(0);
   });
   it("moves a pinned bot off the firing step and releases it to resume its post", () => {
-    const g = new Game(
-      new TestCollision(trenchMap),
-      true,
-      5000,
-      12345,
-      undefined,
-      { map: trenchMap, teamSize: 25, assaults: false },
-    );
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, assaults: false });
     const p = g.players[1];
     Object.assign(p, {
       ...firingPosition(g, p),
@@ -293,14 +270,7 @@ describe("near-miss suppression", () => {
       p = g.players[0];
     const s = { ...shot(), actor: 1, team: "red" as const };
     g.tick = 100;
-    for (let i = 0; i < 4; i++)
-      suppressNearMiss(
-        g,
-        p,
-        { ...s, id: i },
-        { x: -2, y: 1.5, z: 0.7 },
-        { x: 2, y: 1.5, z: 0.7 },
-      );
+    for (let i = 0; i < 4; i++) suppressNearMiss(g, p, { ...s, id: i }, { x: -2, y: 1.5, z: 0.7 }, { x: 2, y: 1.5, z: 0.7 });
     expect(g.events.filter((e) => e.type === "nearMiss")).toHaveLength(1);
     g.step({ ...idle(), yaw: 0.6, pitch: 0.2, x: 0.5 });
     expect(p.yaw).toBe(0.6);
@@ -315,18 +285,10 @@ describe("near-miss suppression", () => {
 
 describe("covered squad advances", () => {
   function formedSquad() {
-    const g = new Game(
-      new TestCollision(trenchMap),
-      true,
-      5000,
-      12345,
-      undefined,
-      { map: trenchMap, teamSize: 25 },
-    );
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25 });
     g.artillery.enabled = false;
     g.botSettings.engagementRange = 0;
-    for (const p of g.players)
-      Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
+    for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
     g.tick = 540;
     advanceAssaults(g);
     return { g, m: g.assaults.missions[0] };
@@ -340,12 +302,8 @@ describe("covered squad advances", () => {
       crossed = false;
     for (let i = 0; i < 450 && !crossed; i++) {
       g.step(idle());
-      thrown ||= g.events.some(
-        (e) => e.type === "smokeThrow" && e.actor === replacement.id,
-      );
-      crossed = m.members.some(
-        (id) => g.players[id].hp > 0 && Math.abs(g.players[id].x) < 15,
-      );
+      thrown ||= g.events.some((e) => e.type === "smokeThrow" && e.actor === replacement.id);
+      crossed = m.members.some((id) => g.players[id].hp > 0 && Math.abs(g.players[id].x) < 15);
     }
     expect(thrown).toBe(true);
     expect(crossed).toBe(true);
@@ -410,21 +368,11 @@ describe("covered squad advances", () => {
     const wave = g.assaults.missions.find((q) => q.team === "blue")!;
     expect(wave.members.length).toBeGreaterThanOrEqual(3);
     expect(wave.members.length).toBeLessThanOrEqual(4);
-    expect(
-      g.players.filter((p) => p.assaultId === null).length,
-    ).toBeGreaterThan(40);
+    expect(g.players.filter((p) => p.assaultId === null).length).toBeGreaterThan(40);
   });
   it("forms a small group of bots without assigning a human or sending the entire team", () => {
-    const g = new Game(
-      new TestCollision(trenchMap),
-      true,
-      5000,
-      12345,
-      undefined,
-      { map: trenchMap, teamSize: 25, humanPlayerIds: [1] },
-    );
-    for (const p of g.players)
-      Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [1] });
+    for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
     g.tick = 540;
     advanceAssaults(g);
     const m = g.assaults.missions[0];
@@ -433,9 +381,7 @@ describe("covered squad advances", () => {
     expect(m.members.length).toBeLessThanOrEqual(4);
     expect(m.members).not.toContain(1);
     expect(m.team).toBe("blue");
-    expect(
-      g.players.filter((p) => p.assaultId === null).length,
-    ).toBeGreaterThan(40);
+    expect(g.players.filter((p) => p.assaultId === null).length).toBeGreaterThan(40);
     const human = g.players[1];
     expect(human.assaultId).toBeNull();
     const mover = g.players[m.members[1]];
@@ -458,61 +404,37 @@ describe("covered squad advances", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBeLessThanOrEqual(8);
     expect(ids).not.toContain(0);
-    expect(
-      g.players.filter((p) => p.team === "blue" && p.assaultId === null),
-    ).toHaveLength(25 - ids.length);
+    expect(g.players.filter((p) => p.team === "blue" && p.assaultId === null)).toHaveLength(25 - ids.length);
     g.tick = g.assaults.readyAt.blue;
     advanceAssaults(g);
-    expect(g.assaults.missions.filter((q) => q.team === "blue")).toHaveLength(
-      2,
-    );
+    expect(g.assaults.missions.filter((q) => q.team === "blue")).toHaveLength(2);
     // Once a wave completes, its living forward defenders still count toward the cap.
     for (const id of m.members) {
       m.progress[id] = 3;
       g.players[id].forwardPost = { ...m.route[2] };
     }
     advanceAssaults(g);
-    expect(g.assaults.missions.filter((q) => q.team === "blue")).toHaveLength(
-      1,
-    );
-    expect(
-      g.players.filter(
-        (p) => p.team === "blue" && (p.assaultId !== null || p.forwardPost),
-      ).length,
-    ).toBeLessThanOrEqual(8);
+    expect(g.assaults.missions.filter((q) => q.team === "blue")).toHaveLength(1);
+    expect(g.players.filter((p) => p.team === "blue" && (p.assaultId !== null || p.forwardPost)).length).toBeLessThanOrEqual(8);
   });
   it("counts unassigned survivors still in the field toward the attacker cap", () => {
     const { g, m } = formedSquad();
-    const others = g.players
-      .filter(
-        (p) => p.team === "blue" && !m.members.includes(p.id) && p.id !== 0,
-      )
-      .slice(0, 4);
+    const others = g.players.filter((p) => p.team === "blue" && !m.members.includes(p.id) && p.id !== 0).slice(0, 4);
     for (const p of others) Object.assign(p, { x: 0, y: 2.4 });
     g.tick = g.assaults.readyAt.blue;
     advanceAssaults(g);
-    expect(g.assaults.missions.filter((q) => q.team === "blue")).toHaveLength(
-      1,
-    );
+    expect(g.assaults.missions.filter((q) => q.team === "blue")).toHaveLength(1);
   });
   it("uses authored launch/target geometry and prefers an available smoke screen", () => {
     const { g, m } = formedSquad();
-    const fronts = g.map.terrain!.trenchLines!.filter(
-      (l) => l.role === "front",
+    const fronts = g.map.terrain!.trenchLines!.filter((l) => l.role === "front");
+    expect(fronts.find((l) => l.team === "blue")!.sections.some((s) => s.x + 2 === m.launch.x && (s.stepZ ?? s.z) === m.launch.z)).toBe(
+      true,
     );
-    expect(
-      fronts
-        .find((l) => l.team === "blue")!
-        .sections.some(
-          (s) => s.x + 2 === m.launch.x && (s.stepZ ?? s.z) === m.launch.z,
-        ),
-    ).toBe(true);
     const flag = g.sectors.find((s) => s.id === m.objective)!;
     expect(flag.home).toBe("red");
     expect(m.route[2]).toEqual({ x: flag.x, z: flag.z });
-    const other = fronts
-      .find((l) => l.team === "blue")!
-      .sections.find((s) => (s.stepZ ?? s.z) === -43)!;
+    const other = fronts.find((l) => l.team === "blue")!.sections.find((s) => (s.stepZ ?? s.z) === -43)!;
     g.smokeClouds.push({ ...cloud(g), x: -4, z: -53 });
     g.assaults.readyAt.blue = g.tick;
     advanceAssaults(g);
@@ -531,48 +453,24 @@ describe("covered squad advances", () => {
     expect(p.forwardPost).toBeNull();
   });
   it("lets a screened squad reach the opposing trench when defenders are not firing", () => {
-    const g = new Game(
-      new TestCollision(trenchMap),
-      true,
-      5000,
-      12345,
-      undefined,
-      { map: trenchMap, teamSize: 25, humanPlayerIds: [] },
-    );
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     g.artillery.enabled = false;
     g.botSettings.engagementRange = 0;
-    for (const p of g.players)
-      Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
+    for (const p of g.players) Object.assign(p, { ...firingPosition(g, p), y: 0.85, protectedUntil: 0 });
     g.tick = 540;
     let arrived = false;
     for (let i = 0; i < 1800 && !arrived; i++) {
       g.step(botCommand(g, g.players[0]));
-      arrived = g.events.some(
-        (e) => e.type === "assaultProgress" && e.stage === "trench",
-      );
+      arrived = g.events.some((e) => e.type === "assaultProgress" && e.stage === "trench");
     }
     expect(arrived).toBe(true);
-    expect(
-      g.players.some(
-        (p) =>
-          p.forwardPost &&
-          (p.team === "blue" ? p.x > 18 : p.x < -18) &&
-          p.y < 1.5,
-      ),
-    ).toBe(true);
+    expect(g.players.some((p) => p.forwardPost && (p.team === "blue" ? p.x > 18 : p.x < -18) && p.y < 1.5)).toBe(true);
   });
   it("runs a real 25v25 advance through smoke into crater cover with sustained covering fire", () => {
     // Seed 778: since each side spreads along its whole front to spawn, Blue's
     // second assault on seed 12345 starts just after its first one ends; 777
     // stopped fitting once sides deployed into their reserve trenches.
-    const g = new Game(
-      new TestCollision(trenchMap),
-      true,
-      90 * 30,
-      778,
-      undefined,
-      { map: trenchMap, teamSize: 25, humanPlayerIds: [] },
-    );
+    const g = new Game(new WorldCollision(trenchMap), true, 90 * 30, 778, undefined, { map: trenchMap, teamSize: 25, humanPlayerIds: [] });
     const log = new PlaytestLog();
     for (let i = 0; i < 90 * 30; i++) {
       const c = botCommand(g, g.players[0]);
@@ -581,26 +479,12 @@ describe("covered squad advances", () => {
     }
     const summary = log.summary();
     for (const team of ["blue", "red"] as const) {
-      expect(
-        log.events.filter((e) => e.type === "assaultStart" && e.team === team)
-          .length,
-      ).toBeGreaterThanOrEqual(2);
-      expect(
-        log.samples.some(
-          (s) =>
-            s.state.assaults.missions.filter((m) => m.team === team).length ===
-            2,
-        ),
-      ).toBe(true);
+      expect(log.events.filter((e) => e.type === "assaultStart" && e.team === team).length).toBeGreaterThanOrEqual(2);
+      expect(log.samples.some((s) => s.state.assaults.missions.filter((m) => m.team === team).length === 2)).toBe(true);
       for (const sample of log.samples)
         expect(
           sample.state.players.filter(
-            (p) =>
-              p.team === team &&
-              p.hp > 0 &&
-              (p.assaultId !== null ||
-                p.forwardPost ||
-                (team === "blue" ? p.x > -14 : p.x < 14)),
+            (p) => p.team === team && p.hp > 0 && (p.assaultId !== null || p.forwardPost || (team === "blue" ? p.x > -14 : p.x < 14)),
           ).length,
         ).toBeLessThanOrEqual(8);
     }
@@ -609,13 +493,9 @@ describe("covered squad advances", () => {
     // Quick bracing can now prevent the old high-suppression retreat threshold.
     // Verify actual crouching, rather than requiring that particular strategy.
     expect(summary.combatReactions).toBeGreaterThan(0);
-    expect(log.events.some(e => e.type === "stance" && e.crouched)).toBe(true);
+    expect(log.events.some((e) => e.type === "stance" && e.crouched)).toBe(true);
     expect(summary.craterArrivals).toBeGreaterThan(0);
-    expect(
-      log.events.some(
-        (e) => e.type === "assaultProgress" && e.stage === "forwardCrater",
-      ),
-    ).toBe(true);
+    expect(log.events.some((e) => e.type === "assaultProgress" && e.stage === "forwardCrater")).toBe(true);
     // Keep covering fire active throughout the battle. Close-range melee is
     // verified by staged bot encounters in melee.test.ts; faster rifle rounds
     // need not leave a survivor in reach during this particular seeded assault.
@@ -628,19 +508,11 @@ describe("covered squad advances", () => {
     // with each side spread along its whole front, first contact comes a
     // little later than from one assembly point, so fewer shots then.
     for (let start = 0; start < 2700; start += 450)
-      expect(
-        log.events.filter(
-          (e) => e.type === "fire" && e.tick > start && e.tick <= start + 450,
-        ).length,
-      ).toBeGreaterThan(start === 0 ? 12 : 50);
-    expect(
-      log.events.some((e) => e.type === "mantle" && e.phase === "start"),
-    ).toBe(true);
-    expect(
-      log.samples.some((s) =>
-        s.state.players.some((p) => p.hp > 0 && Math.abs(p.x) < 15),
-      ),
-    ).toBe(true);
+      expect(log.events.filter((e) => e.type === "fire" && e.tick > start && e.tick <= start + 450).length).toBeGreaterThan(
+        start === 0 ? 12 : 50,
+      );
+    expect(log.events.some((e) => e.type === "mantle" && e.phase === "start")).toBe(true);
+    expect(log.samples.some((s) => s.state.players.some((p) => p.hp > 0 && Math.abs(p.x) < 15))).toBe(true);
     expect(g.assaults.missions).toHaveLength(0);
     expect(g.smokeClouds).toHaveLength(0);
   }, 30000);

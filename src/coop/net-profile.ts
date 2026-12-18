@@ -19,8 +19,17 @@ export const maxNetProfileMs = 15 * 60 * 1000;
 /** What CoopClient reports while a profile is recording. */
 export interface NetProbe {
   /** A state packet arrived: its size, server tick and how long JSON.parse took. */
-  arrival(at: number, tick: number, bytes: number, parseMs: number, queued: number, delayMs: number,
-    jitterMs: number, latencyMs: number | undefined, server?: RoomStats): void;
+  arrival(
+    at: number,
+    tick: number,
+    bytes: number,
+    parseMs: number,
+    queued: number,
+    delayMs: number,
+    jitterMs: number,
+    latencyMs: number | undefined,
+    server?: RoomStats,
+  ): void;
   /** A snapshot reached the screen; applyMs is the game's handling of it. */
   shown(at: number, tick: number, applyMs: number): void;
   /** An input left (bytes > 0) or was held back because the socket was backed up. */
@@ -34,11 +43,19 @@ export const shownColumns = ["t", "tick", "applyMs", "waitedMs"] as const;
 export const inputColumns = ["second", "sent", "bytes", "heldBack", "bufferedMax"] as const;
 
 export type NetProfileContext = {
-  build: string; protocol: number; seat: Seat; setup: CoopSetup; teamSize: number; quality: string;
+  build: string;
+  protocol: number;
+  seat: Seat;
+  setup: CoopSetup;
+  teamSize: number;
+  quality: string;
 };
 export type NetProfileFile = ReturnType<NetProfileRecorder["finish"]>;
 
-const round = (value: number, places = 2) => { const k = 10 ** places; return Math.round(value * k) / k; };
+const round = (value: number, places = 2) => {
+  const k = 10 ** places;
+  return Math.round(value * k) / k;
+};
 
 export class NetProfileRecorder implements NetProbe {
   private arrivals: number[][] = [];
@@ -52,11 +69,17 @@ export class NetProfileRecorder implements NetProbe {
   private startedWall = "";
   recording = false;
 
-  constructor(private frames: Pick<FrameProfile, "start" | "stop" | "mark" | "info"> | undefined,
-    private clock: () => number = () => performance.now()) {}
+  constructor(
+    private frames: Pick<FrameProfile, "start" | "stop" | "mark" | "info"> | undefined,
+    private clock: () => number = () => performance.now(),
+  ) {}
 
   start() {
-    this.arrivals = []; this.shownRows = []; this.inputs = []; this.server = []; this.marks = [];
+    this.arrivals = [];
+    this.shownRows = [];
+    this.inputs = [];
+    this.server = [];
+    this.marks = [];
     this.arrivedAt.clear();
     this.lastArrival = undefined;
     this.startedAt = this.clock();
@@ -65,15 +88,35 @@ export class NetProfileRecorder implements NetProbe {
     this.recording = true;
   }
 
-  get elapsedMs() { return this.recording ? this.clock() - this.startedAt : 0; }
+  get elapsedMs() {
+    return this.recording ? this.clock() - this.startedAt : 0;
+  }
 
-  arrival(at: number, tick: number, bytes: number, parseMs: number, queued: number, delayMs: number,
-    jitterMs: number, latencyMs: number | undefined, server?: RoomStats) {
+  arrival(
+    at: number,
+    tick: number,
+    bytes: number,
+    parseMs: number,
+    queued: number,
+    delayMs: number,
+    jitterMs: number,
+    latencyMs: number | undefined,
+    server?: RoomStats,
+  ) {
     if (!this.recording) return;
     const gap = this.lastArrival === undefined ? 0 : at - this.lastArrival;
     this.lastArrival = at;
-    this.arrivals.push([round(at - this.startedAt, 1), tick, bytes, round(parseMs), round(gap, 1), queued,
-      round(delayMs, 1), round(jitterMs, 1), latencyMs === undefined ? -1 : round(latencyMs, 1)]);
+    this.arrivals.push([
+      round(at - this.startedAt, 1),
+      tick,
+      bytes,
+      round(parseMs),
+      round(gap, 1),
+      queued,
+      round(delayMs, 1),
+      round(jitterMs, 1),
+      latencyMs === undefined ? -1 : round(latencyMs, 1),
+    ]);
     this.arrivedAt.set(tick, at);
     if (this.arrivedAt.size > 64) this.arrivedAt.delete(this.arrivedAt.keys().next().value!);
     if (server) this.server.push({ t: round(at - this.startedAt, 1), ...server });
@@ -89,8 +132,11 @@ export class NetProfileRecorder implements NetProbe {
     if (!this.recording) return;
     const second = Math.floor((at - this.startedAt) / 1000);
     let row = this.inputs.at(-1);
-    if (!row || row[0] !== second) this.inputs.push(row = [second, 0, 0, 0, 0]);
-    if (bytes > 0) { row[1]++; row[2] += bytes; } else row[3]++;
+    if (!row || row[0] !== second) this.inputs.push((row = [second, 0, 0, 0, 0]));
+    if (bytes > 0) {
+      row[1]++;
+      row[2] += bytes;
+    } else row[3]++;
     row[4] = Math.max(row[4], buffered);
   }
 
@@ -103,24 +149,45 @@ export class NetProfileRecorder implements NetProbe {
   finish(context: NetProfileContext, perf: unknown) {
     this.recording = false;
     const frames = this.frames?.stop();
-    const nav = navigator as Navigator & { deviceMemory?: number;
-      connection?: { effectiveType?: string; rtt?: number; downlink?: number; type?: string } };
+    const nav = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: { effectiveType?: string; rtt?: number; downlink?: number; type?: string };
+    };
     let webgl: unknown;
-    try { webgl = this.frames?.info(); } catch { webgl = undefined; }
+    try {
+      webgl = this.frames?.info();
+    } catch {
+      webgl = undefined;
+    }
     return {
-      format: netProfileFormat, version: netProfileVersion,
-      role: context.seat === 0 ? "host" as const : "guest" as const,
+      format: netProfileFormat,
+      version: netProfileVersion,
+      role: context.seat === 0 ? ("host" as const) : ("guest" as const),
       ...context,
       startedAt: this.startedWall,
       seconds: round((this.clock() - this.startedAt) / 1000, 1),
       machine: {
-        userAgent: nav.userAgent, cores: nav.hardwareConcurrency, memoryGB: nav.deviceMemory,
-        connection: nav.connection ? { type: nav.connection.type, effectiveType: nav.connection.effectiveType,
-          rttMs: nav.connection.rtt, downlinkMbps: nav.connection.downlink } : undefined,
-        screen: typeof screen === "undefined" ? undefined : [screen.width, screen.height], webgl,
+        userAgent: nav.userAgent,
+        cores: nav.hardwareConcurrency,
+        memoryGB: nav.deviceMemory,
+        connection: nav.connection
+          ? {
+              type: nav.connection.type,
+              effectiveType: nav.connection.effectiveType,
+              rttMs: nav.connection.rtt,
+              downlinkMbps: nav.connection.downlink,
+            }
+          : undefined,
+        screen: typeof screen === "undefined" ? undefined : [screen.width, screen.height],
+        webgl,
       },
-      frames: frames ? { columns: frames.columns, rows: frames.rows.map(row => row.map((v, i) =>
-        i === 0 ? round(v - this.startedAt, 1) : round(v))), shaders: frames.shaders.length } : undefined,
+      frames: frames
+        ? {
+            columns: frames.columns,
+            rows: frames.rows.map((row) => row.map((v, i) => (i === 0 ? round(v - this.startedAt, 1) : round(v)))),
+            shaders: frames.shaders.length,
+          }
+        : undefined,
       perf,
       arrivals: { columns: arrivalColumns, rows: this.arrivals },
       shown: { columns: shownColumns, rows: this.shownRows },
@@ -144,7 +211,9 @@ export async function downloadNetProfile(file: NetProfileFile) {
     try {
       blob = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
       name += ".gz";
-    } catch { /* The plain JSON downloads instead. */ }
+    } catch {
+      /* The plain JSON downloads instead. */
+    }
   }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);

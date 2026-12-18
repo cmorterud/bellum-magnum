@@ -12,10 +12,14 @@ export function wheelPixels(deltaY: number, deltaMode: number, pageHeight: numbe
 
 /** Scrolls the overlay's `.panel` when the wheel turns outside it. Over the panel, the browser scrolls it itself. */
 export function forwardMenuWheel(overlay: HTMLElement) {
-  overlay.addEventListener("wheel", (event) => {
-    const panel = overlay.querySelector<HTMLElement>(":scope > .panel");
-    if (!panel || panel.contains(event.target as Node)) return;
-    event.preventDefault();
-    panel.scrollBy({ top: wheelPixels(event.deltaY, event.deltaMode, panel.clientHeight) });
-  }, { passive: false });
+  overlay.addEventListener(
+    "wheel",
+    (event) => {
+      const panel = overlay.querySelector<HTMLElement>(":scope > .panel");
+      if (!panel || panel.contains(event.target as Node)) return;
+      event.preventDefault();
+      panel.scrollBy({ top: wheelPixels(event.deltaY, event.deltaMode, panel.clientHeight) });
+    },
+    { passive: false },
+  );
 }

@@ -1,0 +1,39 @@
+// This game's answers to the questions the bot AI asks (src/ai/world.ts
+// AiHooks): its walking routes, flags, weapons, smoke and artillery. The AI
+// only ever hands back soldiers it was given from Game.players, so each hook
+// reads them as this game's Soldier.
+import type { AiHooks, AiObjective, AiSoldier } from "./ai/world";
+import { artilleryRules, artilleryTargetReason } from "./artillery";
+import { flagContains } from "./domination";
+import type { Vec } from "./engine/vec";
+import { blocked, walkSegment } from "./map";
+import { pathfind, routesJoin } from "./navigation";
+import { objectiveOpen } from "./offensive";
+import type { Soldier } from "./sim-types";
+import type { Game } from "./simulation";
+import { botSmokeAvailable } from "./smoke";
+
+const soldier = (p: AiSoldier) => p as Soldier;
+
+export function gameAiHooks(g: Game): AiHooks {
+  return {
+    blocked: (x, z, radius) => blocked(x, z, radius, g.map),
+    walkable: (from, to) => walkSegment(from, to, g.map),
+    route: (from, to) => pathfind(from, to, g.map, true),
+    reaches: (from, goals) => routesJoin(from, goals, g.map),
+    objectiveOpen: (index) => objectiveOpen(g, index),
+    onObjective: (p, objective: AiObjective) => flagContains(g, soldier(p), objective),
+    heavyWeapon: (p) => soldier(p).weapon === "machineGun" || soldier(p).mountedGun !== undefined,
+    // Capture the flag is a game of raids, not of holding ground: no morale
+    // there, and none for a person playing.
+    hasNerves: (p) => !g.ctf && !g.humanPlayerIds.includes(p.id),
+    smokeReady: (p) => botSmokeAvailable(g, soldier(p)),
+    rethinkSoon: (p) => {
+      const q = soldier(p);
+      if (q.villagePlan) q.villagePlan.until = 0;
+      q.nextThink = Math.min(q.nextThink, g.tick + (q.id % 10));
+    },
+    fireMissionRefused: (p, at: Vec) => artilleryTargetReason(g, soldier(p), at),
+    fireMissionDanger: artilleryRules.dangerRadius,
+  };
+}

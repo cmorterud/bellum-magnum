@@ -1,0 +1,721 @@
+// The per-frame draw: the Renderer's draw() and shader warm-up.
+//
+// Functions here take the Renderer (src/rendering.ts) as `self` and reach
+// other work through its methods, so a test or tool that swaps one method on
+// a renderer still sees every call go through it.
+import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
+import { blendLook } from "../soldier-look";
+import { emplacementView, mountedGun } from "../emplacements";
+import { SidecarView } from "../sidecar-render";
+import { crewTank, tankCamera } from "../tanks";
+import { mantleGlance } from "../view-weight";
+import { coopGesture } from "../coop/salute";
+import type { Snapshot } from "../coop/protocol";
+import { fireLook } from "../timber-fire";
+import { inFortRect } from "../fort-vaux-map";
+import { maskProgress } from "../gas";
+import { battlePerformance } from "../battle-performance";
+import { deathStyle } from "../death-style";
+import { visualWeapon, aimBlend } from "../weapon-handling";
+import { flagColor, flagRingColor, lockedRingColor, type FlagState } from "../flag";
+import { hue } from "../team-colors";
+import { scoped } from "../loadouts";
+import { periscopeLift, periscopeRaised, periscopeRules } from "../periscope";
+import type { Work } from "../sliced-work";
+import { casualtyRules } from "../soldier-presentation";
+import { groundMaterial } from "../impact-surface";
+import { flakBursts } from "../flak";
+import { fortSiegeOn, thumpShake } from "../fort-siege";
+import { HeatSeaView } from "../heat-sea-view";
+import { heatAndSeaOn } from "../heat-and-sea";
+import { standInDue, advanceGait } from "../soldier-standins";
+import { floodAt, rainIntensity } from "../weather";
+import { downedDrop, crouchRules, proneAmount, proneRules } from "../crouch";
+import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
+import { battleFxSettings } from "../battle-fx";
+import { BatteryView } from "../battery-render";
+import { firstPersonView, sighted, scopeFov } from "../player-view";
+import { flagStatus } from "../offensive";
+import { dominationRules, flagContains } from "../domination";
+import * as pc from "playcanvas";
+import { GroundScatterView } from "../scatter-render";
+import { driftSpeed } from "../wind";
+import { groundHeight, supportHeight, terrainResolution } from "../map";
+import type { Game } from "../simulation";
+import { mantleBodyYaw } from "../movement";
+import type { Soldier } from "../sim-types";
+import { mapTraits } from "../map-traits";
+import type { Renderer } from "../rendering";
+import { soldierCadence, beaconColors, showRifle, actorKit, standInKit } from "./shared";
+
+// warmShaders as a job: the stand-in soldiers are built a few at a time.
+// Stop it (generator return) before deploying a real match.
+export function* warmShadersWork(self: Renderer, g: Game): Work {
+  const main = self.camera.camera!;
+  const position = self.camera.getPosition().clone(),
+    rotation = self.camera.getRotation().clone();
+  const projection = main.projection,
+    orthoHeight = main.orthoHeight,
+    nearClip = main.nearClip,
+    fov = main.fov;
+  // The stand-in deployment is not a match: its shaders may still compile patiently.
+  const patient = self.patientShaders;
+  yield* self.resetSteps(g);
+  self.patientShaders = patient;
+  // Weapon and battle effects: build their sprite sheets now rather than on
+  // the first shot, and let their materials compile in the draw below.
+  self.fx();
+  yield "weapon effects";
+  self.battle();
+  yield "battle effects";
+  // Broken kit buildings show surfaces (brick, plaster, floorboards…) the
+  // intact village may not: bake them now, not on the first shell to land.
+  yield* self.prepareBreakageSurfaces();
+  self.skyLife();
+  self.scatterBudget = 60;
+  try {
+    self.draw(g, 1, 0, false);
+  } finally {
+    self.scatterBudget = 1.5;
+  }
+  const device = self.app.graphicsDevice;
+  const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
+  const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
+  const warm = new pc.Entity("shader warm-up");
+  warm.addComponent("camera", {
+    clearColor: main.clearColor,
+    fov: main.fov,
+    nearClip: main.nearClip,
+    farClip: main.farClip,
+    layers: main.layers,
+    toneMapping: main.toneMapping,
+    gammaCorrection: main.gammaCorrection,
+    frustumCulling: false,
+    renderTarget: target,
+    priority: main.priority - 1,
+  });
+  warm.setPosition(self.camera.getPosition());
+  warm.setRotation(self.camera.getRotation());
+  self.app.root.addChild(warm);
+  self.camera.setPosition(position);
+  self.camera.setRotation(rotation);
+  Object.assign(main, { projection, orthoHeight, nearClip, fov });
+  // Only the stand-ins: Begin may already have deployed the real match.
+  const people = [...self.people],
+    others = [...self.rings, ...(self.firstPersonRig ? [self.firstPersonRig.root] : [])];
+  self.app.once("frameend", () => {
+    warm.destroy();
+    target.destroy();
+    color.destroy();
+    if (self.activeGame !== g) return;
+    for (const entity of others) entity.enabled = false;
+    // Soldiers are hidden rather than disabled: disabling would mark the
+    // actor batch dirty, and Begin would pay to rebuild it.
+    const hidden: pc.MeshInstance[] = [];
+    for (const root of people)
+      for (const render of root.findComponents("render") as pc.RenderComponent[]) hidden.push(...render.meshInstances);
+    for (const batch of (self.app.batcher as unknown as { _batchList: { batchGroupId: number; meshInstance: pc.MeshInstance | null }[] })
+      ._batchList)
+      if (self.isActorBatch(batch.batchGroupId) && batch.meshInstance) hidden.push(batch.meshInstance);
+    for (const instance of hidden) instance.visible = false;
+    self.standIns = { game: g, map: self.map.id, kits: g.players.map(standInKit), hidden };
+  });
+}
+
+export function draw(
+  self: Renderer,
+  g: Game,
+  alpha: number,
+  dt: number,
+  overview = false,
+  predicted?: Soldier,
+  salutes?: Snapshot["salutes"],
+  rallies?: Snapshot["rallies"],
+) {
+  // Spread terrain rebuilds and presentation work over frames instead of
+  // doing every shell's work in the frame it lands.
+  // One heavy job a frame. The frame a shell lands already carries the
+  // crater's simulation, so it does neither; after that, terrain rebuilds and
+  // visual work (mesh uploads, casualty setup) take turns.
+  self.setWindUniforms((self.drawTick(g, alpha) + 1) / 30);
+  self.simSeconds = (self.drawTick(g, alpha) + 1) / 30;
+  self.drawClouds();
+  self.drawFreshCraters();
+  const impact = self.worldChanged;
+  self.worldChanged = false;
+  const terrainStart = battlePerformance.begin();
+  const rebuilt = impact || (self.visualTurn && self.visualWork.size) ? 0 : self.flushTerrainWork();
+  battlePerformance.end("terrainWork", terrainStart);
+  const visualStart = battlePerformance.begin();
+  battlePerformance.count("visualJobs", impact || rebuilt ? 0 : self.visualWork.flush());
+  battlePerformance.end("visualWork", visualStart);
+  const blockStart = battlePerformance.begin();
+  if (self.terrainBlocks?.flush()) battlePerformance.end("terrainBlocks", blockStart);
+  self.visualTurn = rebuilt > 0;
+  self.flushWorldBatches();
+  self.frameDt = dt;
+  self.drawEmplacements(g, alpha);
+  const batteryStart = battlePerformance.begin();
+  (self.batteryView ??= new BatteryView(
+    self.app,
+    () => self.fx(),
+    () => self.battle(),
+  )).draw(g, self.timeAlpha(alpha), dt, self.camera?.getPosition());
+  battlePerformance.end("batteries", batteryStart);
+  if (g.tanks?.list.length || self.tankView) self.tanks().draw(g, alpha, self.timeAlpha(alpha));
+  if (g.sidecars?.list.length || self.sidecarView)
+    (self.sidecarView ??= new SidecarView(
+      self.app,
+      (...a) => self.cube(...a),
+      (c) => self.material(c),
+      {
+        meshMaterial: () => self.modelMaterial("#ffffff", true),
+        fx: () => self.battle().core,
+        ground: (x, z) => groundHeight(x, z, self.map),
+        wet: () => groundMaterial(self.map) === "mud",
+      },
+    )).draw(g, alpha, overview || !g.localPlayer ? undefined : { id: g.localPlayerId, ...weaponAim(predicted ?? g.localPlayer) });
+  self.drawDroppedWeapons(g, alpha);
+  for (const kit of g.flames?.kits ?? []) {
+    let marker = self.flamePickups.get(kit.id);
+    if (!marker) {
+      marker = self.joint("flame supply kit", self.app.root);
+      self.cube("supply crate", 0, 0.25, 0, 0.7, 0.5, 0.6, "#535d42", false, marker);
+      self.cube("fuel label", 0, 0.52, 0, 0.4, 0.02, 0.3, "#c4a86a", false, marker);
+      self.flamePickups.set(kit.id, marker);
+    }
+    marker.enabled = !!kit.at;
+    if (kit.at) marker.setPosition(kit.at.x, groundHeight(kit.at.x, kit.at.z, g.map), kit.at.z);
+  }
+  self.drawCount++;
+  const eye = self.camera.getPosition(),
+    look = self.camera.forward,
+    zoomed = self.camera.camera!.fov < 45;
+  const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, salutes?.[p.id], rallies?.[p.id]);
+  self.distantSoldiers?.begin();
+  // Flag carriers (src/flag-carry.ts): always drawn in full, holding the staff.
+  const carriers = self.flagCarriers;
+  carriers.clear();
+  for (const f of g.ctf?.flags ?? []) if (f.state === "carried" && f.carrier !== null) carriers.add(f.carrier);
+  self.gaitFlood = g.rain ? floodAt(self.drawTick(g, alpha) + 1 - g.rainSince) : undefined;
+  for (const soldier of g.players) {
+    let p = soldier.id === g.localPlayerId ? (predicted ?? soldier) : soldier;
+    // A predicted soldier is drawn where it will be, climbing too.
+    const blend = p === predicted ? 1 : alpha;
+    // Co-op snapshots come 15 times a second: other soldiers turn and look
+    // between them too, instead of stepping round in 15 Hz jerks.
+    if (self.tickSpan > 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
+    // Training reserves inactive actors for other stations.
+    if (mapTraits(g.map).practice && p.id !== self.localPlayerId && p.hp <= 0 && p.deaths === 0) {
+      self.people[p.id].setLocalScale(pc.Vec3.ZERO);
+      continue;
+    }
+    // A straw sack on its frame stands where the bayonet lane's stand-in is.
+    if (p.strawDummy) {
+      self.people[p.id].setLocalScale(pc.Vec3.ZERO);
+      self.drawStrawDummy(p, self.drawTick(g, alpha));
+      continue;
+    }
+    self.strawDummies.get(p.id)?.root.setLocalScale(pc.Vec3.ZERO);
+    const visible = visualWeapon(p, self.drawTick(g, alpha));
+    const kit = actorKit(visible);
+    const previousKit = self.actorKits.get(p.id);
+    if (
+      previousKit !== undefined &&
+      previousKit !== kit &&
+      p.hp > 0 &&
+      p.id !== self.localPlayerId &&
+      previousKit.endsWith("-unarmed") === !!visible.unarmed &&
+      self.weaponBatches?.length
+    ) {
+      self.swapWeapon(visible);
+    } else if (previousKit !== undefined && previousKit !== kit && p.hp > 0) {
+      const old = self.people[p.id];
+      self.batchGroup = self.actorBatchFor(p.id);
+      self.createSoldier(visible);
+      self.people[p.id] = self.people.pop()!;
+      self.soldiers[p.id] = self.soldiers.pop()!;
+      old.destroy();
+      self.batchGroup = -1;
+      self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
+      self.boundSoldiers();
+      if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
+    }
+    // Dead actors keep the kit actually rendered at death while setup waits.
+    if (p.hp > 0) self.actorKits.set(p.id, kit);
+    // A tank's crew are out of sight inside it.
+    if (p.tank !== undefined && p.hp > 0) {
+      self.people[p.id].setLocalScale(pc.Vec3.ZERO);
+      continue;
+    }
+    // The predicted soldier runs a round trip ahead of the last snapshot, more
+    // than 2 m at a sprint on a slow link; measured from the last snapshot
+    // that read as a teleport every frame and threw away the hand-over
+    // easing, so the landing after a drop snapped instead of gliding. It
+    // is measured from where the soldier was last drawn instead.
+    const handover = self.localHandover,
+      fromDrawn = p === predicted && !!handover.source,
+      e = self.people[p.id],
+      previous = self.previous[p.id] ?? p,
+      teleported = fromDrawn
+        ? Math.hypot(handover.last.x - p.x, handover.last.z - p.z) > 2
+        : Math.hypot(previous.x - p.x, previous.z - p.z) > 2;
+    let x = teleported ? p.x : previous.x + (p.x - previous.x) * blend,
+      y = teleported ? p.y : previous.y + (p.y - previous.y) * blend,
+      z = teleported ? p.z : previous.z + (p.z - previous.z) * blend;
+    // Co-op, next snapshot late: other soldiers carry on along their last
+    // move for up to one snapshot gap instead of standing still
+    // (CoopClient.lead); the late snapshot picks them up from there.
+    if (self.soldierLead > 0 && p.id !== g.localPlayerId && p.hp > 0 && !teleported) {
+      x += (p.x - previous.x) * self.soldierLead;
+      z += (p.z - previous.z) * self.soldierLead;
+      if (!p.fall && !p.hop) y += (p.y - previous.y) * self.soldierLead;
+    }
+    if (p.id === g.localPlayerId)
+      ({ x, y, z } = self.easeLocalHandover(predicted ? "predicted" : "server", { x, y, z }, teleported || p.hp <= 0, dt));
+    const rig = self.soldiers[p.id],
+      tick = self.drawTick(g, alpha);
+    let gameYaw = p.mantle ? mantleBodyYaw(p.mantle, p.yaw, tick) : p.yaw;
+    // Into or out of a patrol car: a short step instead of a jump cut.
+    const carFrame = self.carStep(g, p, rig, { x, y, z, yaw: gameYaw }, tick);
+    if (carFrame) ({ x, y, z, yaw: gameYaw } = carFrame);
+    const yaw = (-gameYaw * 180) / Math.PI;
+    const gesture = gestureFor(p, tick);
+    rig.bounds?.center.set(x, y + 1, z);
+    // Far enough away, a living soldier is drawn as a stand-in and its
+    // jointed model is hidden and left alone (src/soldier-standins.ts).
+    const standKey = `${p.team}|${kit}`;
+    if (
+      !gesture &&
+      self.distantSoldiers &&
+      p.id !== self.localPlayerId &&
+      p.hp > 0 &&
+      rig.alive &&
+      !p.unarmed &&
+      p.mountedGun === undefined &&
+      p.sidecar === undefined &&
+      !p.downed &&
+      !p.tending &&
+      !p.carrying &&
+      !p.prone &&
+      !carriers.has(p.id) &&
+      standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance)
+    ) {
+      if (!self.distantSoldiers.has(standKey)) self.bakeStandIn(p, standKey);
+      if (!rig.standIn) {
+        rig.standIn = true;
+        rig.gait = { phase: rig.phase, x, z, crouch: rig.crouch, amplitude: Math.min(1, rig.motion) };
+        // The hidden model is also put far below the field: collapsed in
+        // place, its thousands of triangles would all land on one spot of
+        // the screen, while out of view the GPU drops them before drawing.
+        e.setLocalScale(0, 0, 0);
+        e.setPosition(x, -10000, z);
+      }
+      const swing = advanceGait(rig.gait!, x, z, p.crouched, dt);
+      self.distantSoldiers.add(standKey, x, y, z, yaw, swing, rig.gait!.crouch, crouchRules.drop);
+      continue;
+    }
+    let woke = false;
+    if (rig.standIn) {
+      rig.standIn = false;
+      rig.gait = undefined;
+      rig.placed = undefined;
+      rig.owedSeconds = 0;
+      if (p.hp > 0) e.setLocalScale(1, 1, 1);
+      woke = true;
+    }
+    // Posing a soldier re-derives every one of its parts' transforms, which is
+    // the largest per-frame cost of a big battle. Soldiers the camera cannot
+    // see are posed one frame in four, and distant ones every other frame;
+    // the time skipped is owed to the next pose, so nothing runs slow.
+    const { every, inView } = soldierCadence(
+      p.id === self.localPlayerId || p.hp <= 0 || !rig.alive,
+      x - eye.x,
+      y + 1 - eye.y,
+      z - eye.z,
+      look,
+      zoomed,
+    );
+    rig.owedSeconds = (rig.owedSeconds ?? 0) + dt;
+    const pose = gesture || woke || every === 1 || (self.drawCount + p.id) % every === 0;
+    // A soldier in view moves every frame, so a runner never judders. One
+    // standing still keeps its transforms: moving the root would mark every
+    // part for recalculation.
+    if (pose || inView) {
+      const placed = (rig.placed ??= { x: NaN, y: NaN, z: NaN, yaw: NaN });
+      if (placed.x !== x || placed.y !== y || placed.z !== z) {
+        e.setPosition(x, y, z);
+        placed.x = x;
+        placed.y = y;
+        placed.z = z;
+      }
+      if (placed.yaw !== yaw) {
+        e.setEulerAngles(0, yaw, 0);
+        placed.yaw = yaw;
+      }
+    }
+    if (!pose) continue;
+    if (rig.supportRest) {
+      rig.supportHand.setLocalPosition(rig.supportRest.at);
+      rig.supportHand.setLocalRotation(rig.supportRest.rotation);
+      rig.supportRest = undefined;
+    }
+    const owed = rig.owedSeconds;
+    rig.owedSeconds = 0;
+    if (p.hp > 0) {
+      if (e.getLocalScale().x !== 1) e.setLocalScale(1, 1, 1);
+      rig.deathAt = null;
+      rig.remnantCreated = false;
+      rig.fallReady = undefined;
+      rig.downAtRange = false;
+      rig.settled = false;
+      rig.deathStyle = undefined;
+      self.visualWork.delete(`casualty:${p.id}`);
+      self.pendingCasualties.delete(p.id);
+      self.animateSoldier(visible, x, z, owed, tick, gesture);
+      const grounded =
+        visible.downed || visible.tending || visible.carrying || proneAmount(visible, tick) > 0
+          ? self.poseCasualtyCare(g, visible, rig, tick, owed)
+          : false;
+      showRifle(rig, p.mountedGun === undefined && !grounded);
+      if (carriers.has(p.id) && !visible.downed) self.poseFlagCarry(rig);
+      else if (p.sidecar !== undefined) self.poseCarHands(g, p, rig);
+      if (rig.carFrame) self.poseCarStep(rig, rig.carFrame);
+      self.applyModelDetail(p, rig);
+      self.poseGasMask(rig, maskProgress(p, tick));
+    } else {
+      if (rig.deathAt === null) {
+        rig.deathAt = tick;
+        rig.deathStyle ??= deathStyle(self.deathCauses?.get(p.id));
+        self.soldierStats.collapses++;
+      }
+      rig.alive = false;
+      // The weapon in hand fell on its own (src/weapon-drops.ts).
+      showRifle(rig, !p.weaponDropped);
+      if (!rig.remnantCreated) {
+        e.setLocalScale(pc.Vec3.ONE);
+        self.queueCasualty(p);
+      }
+      const pending = self.pendingCasualties.has(p.id);
+      // A distant body lies where it fell for as long as a ragdoll would last.
+      const down = !!rig.downAtRange && tick - rig.deathAt < casualtyRules.lifetime * 30;
+      e.setLocalScale(pending || down ? pc.Vec3.ONE : pc.Vec3.ZERO);
+      if (pending || down) self.poseDeathFall(p, rig, tick - rig.deathAt, down);
+    }
+  }
+  self.drawRearFigures(g, eye);
+  self.drawStretchers(g);
+  self.drawCasualties(dt);
+  self.drawSettled();
+  self.distantSoldiers?.end();
+  const objectiveRevision = g.map.destruction?.terrainRevision ?? 0;
+  const changedSince = self.objectiveTerrainRevision !== objectiveRevision;
+  // Only rings a terrain change reaches are laid again (src/terrain-changes.ts).
+  const terrainChanges = changedSince ? terrainChangesSince(g.map.destruction, self.objectiveTerrainRevision) : undefined;
+  for (let i = 0; i < self.rings.length; i++) {
+    const s = g.sectors[i],
+      positionObjectives =
+        changedSince && (!terrainChanges || nearTerrainChange(terrainChanges, s.x, s.z, dominationRules.radius, terrainResolution + 1)),
+      // Coloured from the player's side: their own flags blue, the enemy's red.
+      state: FlagState = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "neutral",
+      // Domination flags are dyed cloth over a worn painted ring; other modes keep a bright beacon.
+      flags = g.scoring === "domination",
+      c = flags ? flagColor(state, self.map) : beaconColors[state],
+      // Attack and defend: a ring that cannot change hands now fades to grey.
+      ringColor = flagStatus(g, i) !== "open" ? lockedRingColor : flags ? flagRingColor(state, self.map) : c;
+    const root = self.rings[i];
+    if (g.scoring === "domination" && positionObjectives) {
+      const water = self.map.fort && inFortRect(s, self.map.fort.water) ? self.map.fort.waterHeight : 0;
+      root.setPosition(s.x, (s.y ?? groundHeight(s.x, s.z, self.map)) + water + 0.04, s.z);
+    }
+    for (const child of root.children) {
+      const e = child as pc.Entity;
+      // A render component built from its own mesh instances ignores `material`,
+      // so the cloth's instance is dyed directly.
+      if (e.name === "flag cloth") e.render!.meshInstances[0].material = self.flagMaterial(c);
+      else if (e.name === "boundary ring") e.render!.meshInstances[0].material = self.material(ringColor);
+      else if (e.name !== "flagpole" && e.name !== "boundary") e.render!.material = self.material(c);
+      if (g.scoring === "domination" && positionObjectives && e.name === "boundary") {
+        const local = e.getLocalPosition();
+        const point = {
+          x: s.x + local.x,
+          z: s.z + local.z,
+          // A deck flag's ring lies on the deck around it, and gaps over open drops.
+          y:
+            s.y !== undefined
+              ? supportHeight(s.x + local.x, s.z + local.z, g.map, s.y + 0.23, 0.45)
+              : groundHeight(s.x + local.x, s.z + local.z, g.map),
+        };
+        const surface = self.map.fort
+          ? Math.max(
+              supportHeight(point.x, point.z, self.map, 0.23),
+              inFortRect(point, self.map.fort.water) ? self.map.fort.waterHeight : 0,
+            )
+          : point.y;
+        e.setLocalPosition(local.x, surface - root.getPosition().y + 0.04, local.z);
+        // Strips over open drops are left out of the ring's mesh.
+        if (flagContains(g, point, s)) e.tags.remove("gap");
+        else e.tags.add("gap");
+      }
+    }
+    if (g.scoring === "domination" && positionObjectives) self.drawRing(root);
+  }
+  self.objectiveTerrainRevision = objectiveRevision;
+  self.ctfMarkers.draw(g, overview);
+  const p = predicted ?? g.localPlayer,
+    watched =
+      p.hp <= 0 && !overview && self.spectating !== null && g.players[self.spectating]?.hp > 0 ? g.players[self.spectating] : undefined,
+    gun = mountedGun(g, p),
+    crewed = p.hp > 0 && !overview ? crewTank(g, p) : undefined,
+    firstPerson = (firstPersonView(p, true) || !!gun) && !overview && !watched && !crewed,
+    deathView = p.hp <= 0 && !overview && !watched ? self.deathView : null,
+    baseView = deathView ?? gun ?? weaponAim(watched ?? p),
+    view = {
+      yaw: baseView.yaw + (overview || firstPerson || deathView ? 0 : self.cameraReaction.yaw),
+      pitch: baseView.pitch + (overview || firstPerson || deathView ? 0 : self.cameraReaction.pitch),
+    },
+    d = p.hp <= 0 ? 3.5 : p.command.aim ? 2.5 : 4,
+    dir = {
+      x: Math.sin(view.yaw) * Math.cos(view.pitch),
+      y: Math.sin(view.pitch),
+      z: -Math.cos(view.yaw) * Math.cos(view.pitch),
+    };
+  const visual = self.people[watched?.id ?? g.localPlayerId].getPosition();
+  // Down and bleeding (src/downed.ts), the eye is near the ground.
+  const lying = (watched ?? p).downed;
+  const flat = proneAmount(watched ?? p, self.drawTick(g, alpha) + 1);
+  const cameraDrop = lying
+    ? downedDrop
+    : flat > 0
+      ? crouchRules.drop + (proneRules.drop - crouchRules.drop) * flat
+      : crouchRules.drop *
+        (firstPerson
+          ? (self.soldiers[g.localPlayerId].carFrame?.seated ?? Number(p.crouched))
+          : self.soldiers[watched?.id ?? g.localPlayerId].crouch);
+  // A tank commander looks on from behind and above the hull.
+  // The eye rides with the hull: it trails a moment behind as the tank
+  // moves, bobs with its springs and shudders with the engine.
+  const ride = crewed ? self.tankView?.rideOf(crewed.id) : undefined;
+  const tankEye = crewed ? tankCamera(self.tankFollow(crewed, alpha, ride?.heave ?? 0), view.yaw, view.pitch) : undefined;
+  if (!crewed) self.tankLag = undefined;
+  // A raised periscope rifle lifts the eye to its top mirror.
+  const raised = firstPerson && !gun ? periscopeLift(p) : 0;
+  const pivot = tankEye?.pivot ?? (gun ? emplacementView(gun).eye : { x: visual.x, y: visual.y + 1.65 - cameraDrop + raised, z: visual.z }),
+    desired = tankEye?.desired ?? {
+      x: visual.x - dir.x * d + Math.cos(view.yaw) * 0.65,
+      y: visual.y + 2.5 - cameraDrop - dir.y * d,
+      z: visual.z - dir.z * d + Math.sin(view.yaw) * 0.65,
+    },
+    f = firstPerson ? 0 : self.ray(pivot, desired) * 0.95;
+  const pos = new pc.Vec3(pivot.x + (desired.x - pivot.x) * f, pivot.y + (desired.y - pivot.y) * f, pivot.z + (desired.z - pivot.z) * f);
+  self.camera.setPosition(pos);
+  self.camera.lookAt(pos.x + dir.x * 20, pos.y + dir.y * 20, pos.z + dir.z * 20);
+  // Lying wounded, the view lists to one side.
+  if (lying && firstPerson && !watched) self.camera.rotateLocal(0, 0, -7 * Math.min(1, (g.tick - lying.since) / 14));
+  // The player's own death, from the eye (src/death-sequence.ts).
+  const dying = !overview && !watched && !self.reviewCamera && !self.filmCamera ? self.deathCamera(g, p, visual, alpha) : false;
+  if (!dying) {
+    self.deathFrame = null;
+    if (self.localCorpse && self.casualties.includes(self.localCorpse)) self.localCorpse.entity.enabled = true;
+  }
+  if (p.hp > 0 && !overview) self.livingEye = { x: pivot.x, y: pivot.y, z: pivot.z, yaw: view.yaw, pitch: view.pitch, ground: visual.y };
+  // Render review only: a fixed camera anywhere, for overviews of the map.
+  if (self.reviewCamera) {
+    const { eye, target } = self.reviewCamera;
+    self.camera.setPosition(eye.x, eye.y, eye.z);
+    self.camera.lookAt(target.x, target.y, target.z);
+  }
+  // Climbing out, the eye glances down at the ledge the hands go to, then
+  // comes back up as the body goes over (no aim is possible mid-climb).
+  if (firstPerson && p.mantle && p.hp > 0 && !self.reviewCamera)
+    self.camera.rotateLocal(-mantleGlance(p.mantle, self.drawTick(g, alpha)), 0, 0);
+  // Recoil is authoritative in weaponAim. Cosmetic blast angles cannot move
+  // the first-person sight away from the direction used by the simulation.
+  if (!overview && !firstPerson && !deathView && !dying) self.camera.rotateLocal(0, 0, self.cameraReaction.roll);
+  // Inside a tank: the hull's roll comes through, the main gun kicks the
+  // view, and the engine shakes it a little, harder under load.
+  if (ride && !self.reviewCamera) {
+    const time = (self.drawTick(g, alpha) + 1) / 30,
+      shake = battleFxSettings.shake ? 1 : 0.3;
+    self.camera.rotateLocal(-ride.recoil * 1.6 * shake, 0, ride.roll * 25 + Math.sin(time * 41) * ride.shudder * 6 * shake);
+    self.camera.translateLocal(
+      Math.sin(time * 53) * ride.shudder * 0.4 * shake,
+      Math.sin(time * 67 + 1) * ride.shudder * 0.6 * shake,
+      ride.recoil * 0.35 * shake,
+    );
+  }
+  // A shot jolts the eye back and rolls the view about its own axis; the
+  // centre of the sight stays on the line the round takes.
+  if (firstPerson && p.hp > 0) {
+    const feel = gun ? recoilFeel.emplaced : (feelFor(p) ?? recoilFeel.rifle);
+    const last = gun ? gun.lastShotAt : p.lastShotAt,
+      age = (self.drawTick(g, alpha) - last) / 30;
+    const kick = age >= 0 ? Math.exp(-20 * age) : 0;
+    if (kick > 0.002) {
+      const buzz = feel.buzz ? recoilBuzz(gun ? gun.lastShotAt : p.recoilShots, p.id) : 1;
+      self.camera.translateLocal(0, kick * feel.jolt * 0.15 * buzz, kick * feel.jolt);
+      self.camera.rotateLocal(0, 0, kick * feel.roll * buzz);
+    }
+  }
+  // A near blast shakes the eye: a jolt of position and roll only, so the
+  // centre of a first-person sight stays on the simulation's aim line.
+  const tremor =
+    overview || self.reviewCamera || !battleFxSettings.shake
+      ? 0
+      : Math.max(
+          self.battleFxView?.core.tremor(pos) ?? 0,
+          self.map.fort ? thumpShake(self.drawTick(g, alpha) + 1, pos, g.standTo) * 0.3 : 0,
+        );
+  if (tremor > 0.01) {
+    const t = (self.drawTick(g, alpha) + 1) / 30,
+      n = (k: number) => Math.sin(t * 61 + k) * 0.6 + Math.sin(t * 37.3 + k * 2.1) * 0.4;
+    self.camera.translateLocal(n(1) * tremor * 0.09, n(2) * tremor * 0.12, n(3) * tremor * 0.05);
+    self.camera.rotateLocal(0, 0, n(4) * tremor * 1.6);
+  }
+  self.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;
+  self.camera.camera!.fov +=
+    ((crewed
+      ? 65 + (ride?.recoil ?? 0) * 6
+      : p.hp <= 0
+        ? 70 - 15 * (deathView?.zoom ?? 0)
+        : 70 +
+          ((!gun && scoped(p) ? scopeFov : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
+            (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)))) -
+      self.camera.camera!.fov) *
+    (1 - Math.exp(-16 * dt));
+  self.camera.camera!.nearClip = firstPerson || (dying && (self.deathFrame?.lift ?? 1) < 0.5) ? 0.04 : 0.08;
+  if (self.fortRoof) self.fortRoof.enabled = !overview;
+  self.applyMatchLight(g, alpha);
+  if (overview) {
+    // Opt-in observer view for reviewing whole-map layouts and bot routes.
+    self.camera.camera!.projection = pc.PROJECTION_ORTHOGRAPHIC;
+    self.camera.camera!.orthoHeight = self.map.depth / 2 + 5;
+    self.camera.setPosition(0, 100, 0);
+    self.camera.setEulerAngles(-90, 0, 0);
+    self.app.scene.fog.type = "none";
+    self.overviewLook();
+  }
+  self.drawFirstPerson(visualWeapon(p, self.drawTick(g, alpha)), self.drawTick(g, alpha), dt, gestureFor(p, self.drawTick(g, alpha)));
+  if (self.firstPersonRig && ((scoped(p) && sighted(p, g.tick, true)) || periscopeRaised(p))) self.firstPersonRig.root.enabled = false;
+  if (self.firstPersonRig && (overview || gun || crewed)) self.firstPersonRig.root.enabled = false;
+  if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
+  self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);
+  const film = overview ? null : self.filmCamera;
+  if (film) {
+    self.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;
+    self.camera.setPosition(film.x, film.y, film.z);
+    self.camera.lookAt(film.tx, film.ty, film.tz);
+    self.camera.camera!.fov = film.fov;
+    self.camera.camera!.nearClip = 0.08;
+    if (self.firstPersonRig) self.firstPersonRig.root.enabled = false;
+  }
+  if (firstPerson) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
+  self.drawProjectiles(g, alpha);
+  self.drawGrenades(g, alpha);
+  self.drawArtillery(g, alpha);
+  self.drawSmoke(g, alpha);
+  self.drawEnvironmentEffects(dt);
+  if (self.relightDue.size || self.relightQueue.length) self.relightRooms(g.tick);
+  if (self.map.destruction?.failing || self.kitCollapseView) {
+    const collapseStart = battlePerformance.begin();
+    self.kitCollapse.update(dt, g.tick, self.timeAlpha(alpha));
+    battlePerformance.end("kitCollapse", collapseStart);
+  }
+  self.drawBackdrop(g, alpha);
+  self.drawCampSmoke(g, alpha);
+  self.drawSkyLife(g, alpha, dt, overview);
+  self.drawAtmosphere(g, alpha);
+  if (self.raining && self.rainView && !overview) {
+    const rainStart = battlePerformance.begin(),
+      seconds = (self.drawTick(g, alpha) + 1) / 30;
+    self.rainView.draw(
+      self.camera.getPosition(),
+      self.camera.right,
+      self.camera.up,
+      seconds,
+      floodAt(self.drawTick(g, alpha) + 1 - g.rainSince),
+      rainIntensity(seconds),
+      dt,
+    );
+    battlePerformance.end("rain", rainStart);
+  }
+  if (fortSiegeOn(self.map) && !overview && self.app.graphicsDevice) {
+    const siegeStart = battlePerformance.begin();
+    self.drawFortSiege(self.drawTick(g, alpha) + 1, g.standTo);
+    battlePerformance.end("siege", siegeStart);
+  }
+  if (heatAndSeaOn(self.map) && !overview && self.app.graphicsDevice) {
+    const heatStart = battlePerformance.begin();
+    (self.heatView ??= new HeatSeaView(self.app, self.mapRoot, self.map, self.quality)).draw(
+      self.camera.getPosition(),
+      self.camera.right,
+      self.camera.up,
+      self.camera.forward,
+      (self.drawTick(g, alpha) + 1) / 30,
+      self.look.sky.glow,
+    );
+    battlePerformance.end("heat", heatStart);
+  }
+  self.drawGroundScatter(overview);
+  if (g.gas.clouds.length || self.gasView)
+    (self.gasView ??= self.createGasView()).draw(g, self.timeAlpha(alpha), self.camera.getPosition(), self.quality);
+  if (self.map.night) self.drawNight(g, alpha);
+  self.drawWeaponHeat(g, dt);
+  for (const fx of self.effects) {
+    fx.life -= dt;
+    const size = fx.life * 0.7;
+    fx.e.setLocalScale(size, size, size);
+  }
+  self.effects = self.effects.filter((fx) => {
+    if (fx.life > 0) return true;
+    fx.e.destroy();
+    return false;
+  });
+  const effectStart = battlePerformance.begin();
+  self.weaponFx?.draw(dt, self.camera.getPosition(), self.camera.right, self.camera.up);
+  if (g.fires.list.length) {
+    const wind = self.wind,
+      pace = 0.4 + 2.2 * driftSpeed(wind.strength),
+      sites = self.fireSites;
+    sites.length = 0;
+    for (const f of g.fires.list) sites.push({ id: f.id, x: f.x, y: f.y, z: f.z, ...fireLook(f, g.tick) });
+    self.battle().core.timber(sites, dt, { x: wind.dir.x * pace, z: wind.dir.z * pace });
+  }
+  // The Zeppelin raid's opening: Archie bursting round the airship while
+  // the match stands to (src/flak.ts).
+  if (self.map.sky && g.standTo > 0) {
+    const tick = self.drawTick(g, alpha) + 1;
+    if (tick < self.flakSeen) self.flakSeen = -1;
+    for (const b of flakBursts(self.flakSeen + 1e-6, tick, g.standTo)) self.battle().core.flak(b, b.seed);
+    self.flakSeen = tick;
+  }
+  if (self.map.zeppelin && !overview) self.drawZeppelinRaid(g, alpha, dt);
+  if (self.battleFxView) {
+    const wind = self.wind,
+      pace = 0.4 + 2.2 * driftSpeed(wind.strength);
+    self.battleFxView.draw(dt, self.camera.getPosition(), self.camera.right, self.camera.up, {
+      x: wind.dir.x * pace,
+      z: wind.dir.z * pace,
+    });
+  }
+  battlePerformance.end("weaponEffects", effectStart);
+  if (!self.map.sky && self.blobsOn) self.drawContactBlobs(g);
+}
+
+export function drawGroundScatter(self: Renderer, overview: boolean) {
+  if (!self.app.graphicsDevice || !self.groundScatterOn) return;
+  const start = battlePerformance.begin();
+  let view = self.groundScatter;
+  if (!view || view.map !== self.map || view.quality !== self.quality) {
+    view?.destroy();
+    view = self.groundScatter = new GroundScatterView(self.app, self.app.root, self.map, self.quality, self.scatterMaterial());
+  }
+  const eye = self.camera.getPosition();
+  // A filmed camera high over the field (the match intro's flight) sees
+  // none of it: building chunks under a fast camera only costs frames.
+  const aloft = !!self.filmCamera && !self.map.sky && eye.y - groundHeight(eye.x, eye.z, self.map) > 7;
+  view.root.enabled = !overview && !aloft;
+  if (!overview && !aloft) view.update(eye.x, eye.y, eye.z, self.scatterBudget);
+  battlePerformance.end("groundScatter", start);
+  battlePerformance.gauge("groundScatter", view.drawn());
+}

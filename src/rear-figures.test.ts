@@ -15,10 +15,12 @@ test("trench maps get rear sentries on their own firing steps and a ration party
       expect(sentries.length).toBeGreaterThan(0);
       for (const s of sentries) {
         // On a firing step, or on a trench floor below the bank.
-        if (map.terrain!.firingPositions?.length) expect(map.terrain!.firingPositions.some((p) => p.team === team && p.x === s.at.x && p.z === s.at.z)).toBe(true);
+        if (map.terrain!.firingPositions?.length)
+          expect(map.terrain!.firingPositions.some((p) => p.team === team && p.x === s.at.x && p.z === s.at.z)).toBe(true);
         else expect(groundHeight(s.at.x, s.at.z, map) - hillHeight(s.at.x, s.at.z, map)).toBeLessThan(map.terrain!.bankHeight - 1);
         // Rear-most: nearer its own spawn than the enemy's.
-        const own = map.spawn[team], enemy = map.spawn[team === "blue" ? "red" : "blue"];
+        const own = map.spawn[team],
+          enemy = map.spawn[team === "blue" ? "red" : "blue"];
         expect(Math.hypot(s.at.x - own.x, s.at.z - own.z)).toBeLessThan(Math.hypot(s.at.x - enemy.x, s.at.z - enemy.z));
       }
     }
@@ -34,7 +36,8 @@ test("trench maps get rear sentries on their own firing steps and a ration party
 test("the ration party walks in file, turns at the ends, and faces the way it walks", () => {
   const leader = { team: "blue" as const, kind: "carrier" as const, at: { x: 0, z: 0 }, to: { x: 10, z: 0 }, yaw: 0, offset: 0 };
   const second = { ...leader, offset: rearRules.gap };
-  const out = rearPose(leader, 2), behind = rearPose(second, 2);
+  const out = rearPose(leader, 2),
+    behind = rearPose(second, 2);
   expect(out.x).toBeCloseTo(2 * rearRules.pace);
   expect(out.x - behind.x).toBeCloseTo(rearRules.gap);
   // Walking +x faces yaw pi/2 (forward is (sin, -cos)); coming back faces -pi/2.

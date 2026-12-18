@@ -2,11 +2,27 @@ import { expect, it, vi } from "vitest";
 
 // The co-op Worker's room object, outside Cloudflare: a stand-in Durable
 // Object base and sockets whose send buffer the test sets.
-vi.mock("cloudflare:workers", () => ({ DurableObject: class { constructor(public ctx: unknown, public env: unknown) {} } }));
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    constructor(
+      public ctx: unknown,
+      public env: unknown,
+    ) {}
+  },
+}));
 
 type FakeSocket = { readyState: number; bufferedAmount: number; sent: string[]; send(text: string): void; close(): void; closed?: boolean };
-const socket = (): FakeSocket => ({ readyState: WebSocket.OPEN, bufferedAmount: 0, sent: [],
-  send(text) { this.sent.push(text); }, close() { this.closed = true; } });
+const socket = (): FakeSocket => ({
+  readyState: WebSocket.OPEN,
+  bufferedAmount: 0,
+  sent: [],
+  send(text) {
+    this.sent.push(text);
+  },
+  close() {
+    this.closed = true;
+  },
+});
 
 it("skips a backed-up player's stale snapshots, then resumes with every copy and the events missed", async () => {
   const { FortVauxRoom } = await import("./coop");
@@ -16,12 +32,20 @@ it("skips a backed-up player's stale snapshots, then resumes with every copy and
   const { InputRate } = await import("../src/coop/input-rate");
   const setup = coopSetup("fort-vaux", true, false);
   const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map));
-  const host = socket(), guest = socket();
+  const host = socket(),
+    guest = socket();
   const ctx = { id: { toString: () => "test" }, getWebSockets: () => [], storage: {} };
   const object = new FortVauxRoom(ctx as never, {} as never) as unknown as Record<string, unknown> & { publish(room: unknown): void };
   const claim = (seat: number) => ({ seat, kit: "rifleman", lobbyUntil: 0, token: `t${seat}`, setup });
-  Object.assign(object, { room, round: 1, sessions: [host, guest].map((s, seat) => ({ claim: claim(seat), rate: new InputRate(0), socket: s })) });
-  const tick = () => { room.step(0); object.publish(room); };
+  Object.assign(object, {
+    room,
+    round: 1,
+    sessions: [host, guest].map((s, seat) => ({ claim: claim(seat), rate: new InputRate(0), socket: s })),
+  });
+  const tick = () => {
+    room.step(0);
+    object.publish(room);
+  };
 
   const guestCopies = new ReceivedCopies();
   const read = (text: string) => {
@@ -33,7 +57,8 @@ it("skips a backed-up player's stale snapshots, then resumes with every copy and
 
   // The guest's link backs up: no snapshots queue behind it, but events made meanwhile are kept.
   guest.bufferedAmount = 200 * 1024;
-  const before = guest.sent.length, events: number[] = [];
+  const before = guest.sent.length,
+    events: number[] = [];
   for (let i = 0; i < 90; i++) {
     tick();
     events.push(...JSON.parse(host.sent.at(-1)!).events.map((e: { id: number }) => e.id));

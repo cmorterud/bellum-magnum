@@ -34,7 +34,11 @@ const jobs = Number(flag("jobs", Math.max(1, cpus().length - 1)));
 mkdirSync(out, { recursive: true });
 
 const bundle = join(out, ".bot-scorecard.mjs");
-execFileSync("npx", ["esbuild", "tools/bot-scorecard.ts", "--bundle", "--platform=node", "--format=esm", `--outfile=${bundle}`, "--log-level=warning"], { stdio: "inherit" });
+execFileSync(
+  "npx",
+  ["esbuild", "tools/bot-scorecard.ts", "--bundle", "--platform=node", "--format=esm", `--outfile=${bundle}`, "--log-level=warning"],
+  { stdio: "inherit" },
+);
 // Which modes each map offers comes from the game itself.
 const modesBundle = join(out, ".modes.mjs");
 execFileSync("npx", ["esbuild", "--bundle", "--platform=node", "--format=esm", `--outfile=${modesBundle}`, "--log-level=warning"], {
@@ -47,8 +51,7 @@ const offered = JSON.parse(execFileSync("node", [modesBundle], { encoding: "utf8
 const levels = ["recruit", "regular", "veteran"];
 const pairings = levels.map((l) => [l, l]);
 for (let i = 0; i < levels.length; i++)
-  for (let j = 0; j < i; j++)
-    if (has("all-pairs") || i - j === 1) pairings.push([levels[i], levels[j]], [levels[j], levels[i]]);
+  for (let j = 0; j < i; j++) if (has("all-pairs") || i - j === 1) pairings.push([levels[i], levels[j]], [levels[j], levels[i]]);
 const standIns = ["rusher", "camper", "flanker", "marksman"];
 
 const queue = [];
@@ -71,11 +74,23 @@ if (!has("no-standins"))
     for (const [map, mode] of fields)
       for (const kind of standIns)
         for (const level of levels)
-          add(`standin.${map}.${mode}.${kind}.${level}.${seed}.json`, [map, mode, standInSeconds, String(seed), "--blue", level, "--red", level, "--standin", kind]);
+          add(`standin.${map}.${mode}.${kind}.${level}.${seed}.json`, [
+            map,
+            mode,
+            standInSeconds,
+            String(seed),
+            "--blue",
+            level,
+            "--red",
+            level,
+            "--standin",
+            kind,
+          ]);
 
 console.log(`${queue.length} matches, ${jobs} at a time -> ${out}`);
 const started = Date.now();
-let done = 0, failed = 0;
+let done = 0,
+  failed = 0;
 const worker = async () => {
   for (let job; (job = queue.shift()); ) {
     await new Promise((resolve) => {

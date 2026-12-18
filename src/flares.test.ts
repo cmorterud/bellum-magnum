@@ -5,10 +5,14 @@ import { sightLimit } from "./night";
 import { nightRaidMap } from "./night-map";
 import { trenchMap } from "./trench-map";
 import { groundHeight } from "./map";
-import { Game, TestCollision, botCommand, idle, rifleHeight } from "./simulation";
+import { Game } from "./simulation";
+import { rifleHeight } from "./combat-rules";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 
-const match = (map = nightRaidMap, humanPlayerIds: number[] = []) => new Game(new TestCollision(map), true, 7200, 12345, undefined,
-  { map, teamSize: 6, humanPlayerIds, ambientArtillery: false });
+const match = (map = nightRaidMap, humanPlayerIds: number[] = []) =>
+  new Game(new WorldCollision(map), true, 7200, 12345, undefined, { map, teamSize: 6, humanPlayerIds, ambientArtillery: false });
 // Steps the match, returning the flare events raised along the way.
 const run = (g: Game, ticks: number) => {
   const phases: string[] = [];
@@ -20,7 +24,8 @@ const run = (g: Game, ticks: number) => {
 };
 // Everyone but the two under test waits, dead, in a corner.
 function pair(g: Game) {
-  const p = g.players[0], enemy = g.players[g.teamSize];
+  const p = g.players[0],
+    enemy = g.players[g.teamSize];
   for (const q of g.players) if (q !== p && q !== enemy) Object.assign(q, { x: q.team === "blue" ? -70 : 70, z: 55, hp: 0 });
   return { p, enemy };
 }
@@ -38,7 +43,8 @@ it("has flares only at night", () => {
 });
 
 it("keeps the flare and artillery cooldowns apart", () => {
-  const g = match(nightRaidMap, [0]), p = g.players[0];
+  const g = match(nightRaidMap, [0]),
+    p = g.players[0];
   g.tick = Math.max(flareRules.initialDelay, artilleryRules.initialDelay) + 1;
   const guns = g.artillery.readyAt.blue;
   expect(requestFlare(g, p, { x: 0, z: 10, area: true })).toBe(true);
@@ -60,7 +66,8 @@ it("keeps the flare and artillery cooldowns apart", () => {
 });
 
 it("bursts overhead after its flight, sinks and drifts, then burns out", () => {
-  const g = match(nightRaidMap, [0]), p = g.players[0];
+  const g = match(nightRaidMap, [0]),
+    p = g.players[0];
   run(g, flareRules.initialDelay + 1);
   expect(requestFlare(g, p, { x: 3, z: 9 })).toBe(true);
   const flare = g.flares.flares[0];
@@ -77,7 +84,7 @@ it("bursts overhead after its flight, sinks and drifts, then burns out", () => {
   expect(flareLight(g, { x: 3, z: 9 })).toBeGreaterThan(0.85);
   const late = flarePosition(flare, flare.endsAt - 1)!;
   expect(late.y).toBeCloseTo(flareRules.endHeight, 0);
-  expect(Math.hypot(late.x - 3, late.z - 9)).toBeCloseTo(flareRules.drift * flareRules.burnTicks / 30, 0);
+  expect(Math.hypot(late.x - 3, late.z - 9)).toBeCloseTo((flareRules.drift * flareRules.burnTicks) / 30, 0);
   // It gutters over its last seconds and is gone at the end.
   expect(flareBrightness(flare, flare.endsAt - 30)).toBeLessThan(0.4);
   run(g, flareRules.burnTicks);
@@ -108,18 +115,30 @@ it("lights a circle of ground and lifts the sight limit inside it", () => {
 });
 
 it("shows an enemy under a flare to a bot forty meters away, and hides them again when it burns out", () => {
-  const g = match(), { p, enemy } = pair(g);
+  const g = match(),
+    { p, enemy } = pair(g);
   const look = () => {
     stand(g, enemy, 6, 12);
     stand(g, p, -34, 12, Math.PI / 2);
     p.awareness.nextLook = g.tick;
-    expect(g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: enemy.x, y: enemy.y + 1.25, z: enemy.z })).toBeGreaterThan(0.99);
+    expect(
+      g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: enemy.x, y: enemy.y + 1.25, z: enemy.z }),
+    ).toBeGreaterThan(0.99);
     botCommand(g, p);
     return p.target === enemy.id;
   };
   g.tick = flareRules.initialDelay + 1;
   expect(look()).toBe(false);
-  g.flares.flares.push({ id: 1, team: "blue", actor: p.id, x: 6, z: 12, heading: 0, burstAt: g.tick - 30, endsAt: g.tick - 30 + flareRules.burnTicks });
+  g.flares.flares.push({
+    id: 1,
+    team: "blue",
+    actor: p.id,
+    x: 6,
+    z: 12,
+    heading: 0,
+    burstAt: g.tick - 30,
+    endsAt: g.tick - 30 + flareRules.burnTicks,
+  });
   expect(look()).toBe(true);
   g.tick += flareRules.burnTicks;
   g.flares.flares = [];
@@ -128,13 +147,15 @@ it("shows an enemy under a flare to a bot forty meters away, and hides them agai
 
 it("lets a bot spotter call artillery at night only onto ground it can see", () => {
   const spot = (map: typeof nightRaidMap, lit: boolean) => {
-    const g = match(map), { p, enemy } = pair(g);
+    const g = match(map),
+      { p, enemy } = pair(g);
     g.tick = artilleryRules.initialDelay + 30;
     // A spotter on open ground with a clear view of an enemy 45 m off.
     stand(g, enemy, 12, 12);
     stand(g, p, -33, 12, Math.PI / 2);
     enemy.protectedUntil = 0;
-    if (lit) g.flares.flares.push({ id: 1, team: "blue", actor: p.id, x: 12, z: 12, heading: 0, burstAt: g.tick - 30, endsAt: g.tick + 600 });
+    if (lit)
+      g.flares.flares.push({ id: 1, team: "blue", actor: p.id, x: 12, z: 12, heading: 0, burstAt: g.tick - 30, endsAt: g.tick + 600 });
     for (let i = 0; i < 30 && g.tick % 30 !== p.id % 30; i++) g.tick++;
     return botArtilleryTarget(g, p);
   };
@@ -145,7 +166,8 @@ it("lets a bot spotter call artillery at night only onto ground it can see", () 
 });
 
 it("has bots send a flare over enemies they hear firing in the dark", () => {
-  const g = match(), { p, enemy } = pair(g);
+  const g = match(),
+    { p, enemy } = pair(g);
   g.tick = flareRules.initialDelay + 30;
   stand(g, enemy, 10, 20);
   stand(g, p, -30, 20, Math.PI / 2);
@@ -163,7 +185,8 @@ it("has bots send a flare over enemies they hear firing in the dark", () => {
   stand(g, enemy, -20, 20);
   enemy.lastShotAt = g.tick - 10;
   expect(botFlareTarget(g, p)).toBeNull();
-  const day = match(trenchMap), dayPair = pair(day);
+  const day = match(trenchMap),
+    dayPair = pair(day);
   day.tick = g.tick;
   stand(day, dayPair.enemy, 10, 20);
   stand(day, dayPair.p, -30, 20, Math.PI / 2);

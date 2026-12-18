@@ -4,13 +4,20 @@ import { sidecarRules } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
 
 const parts: [string, TankMeshData][] = [
-  ["blue body", carBodyGeometry("blue")], ["red body", carBodyGeometry("red")],
-  ["left wheel", carWheelGeometry(-1)], ["right wheel", carWheelGeometry(1)],
-  ["steering wheel", carSteeringWheelGeometry()], ["gun", carGunGeometry()],
+  ["blue body", carBodyGeometry("blue")],
+  ["red body", carBodyGeometry("red")],
+  ["left wheel", carWheelGeometry(-1)],
+  ["right wheel", carWheelGeometry(1)],
+  ["steering wheel", carSteeringWheelGeometry()],
+  ["gun", carGunGeometry()],
 ];
 const bounds = (data: TankMeshData) => {
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < data.positions.length; i++) { lo[i % 3] = Math.min(lo[i % 3], data.positions[i]); hi[i % 3] = Math.max(hi[i % 3], data.positions[i]); }
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < data.positions.length; i++) {
+    lo[i % 3] = Math.min(lo[i % 3], data.positions[i]);
+    hi[i % 3] = Math.max(hi[i % 3], data.positions[i]);
+  }
   return { lo, hi };
 };
 
@@ -25,18 +32,26 @@ describe("patrol car model", () => {
       expect(data.uvs.length).toBe(vertices * 2);
       expect(Math.max(...data.indices)).toBeLessThan(vertices);
       for (let i = 0; i < data.normals.length; i += 3)
-        expect(Math.abs(Math.hypot(data.normals[i], data.normals[i + 1], data.normals[i + 2]) - 1), `${name} normal ${i / 3}`).toBeLessThan(1e-4);
-      expect(data.colors.every((c) => c >= 0 && c <= 1), name).toBe(true);
+        expect(Math.abs(Math.hypot(data.normals[i], data.normals[i + 1], data.normals[i + 2]) - 1), `${name} normal ${i / 3}`).toBeLessThan(
+          1e-4,
+        );
+      expect(
+        data.colors.every((c) => c >= 0 && c <= 1),
+        name,
+      ).toBe(true);
     }
   });
 
   it("winds each triangle to face the way its normals point", () => {
     for (const [name, data] of parts) {
-      const p = data.positions, n = data.normals;
-      let against = 0, total = 0;
+      const p = data.positions,
+        n = data.normals;
+      let against = 0,
+        total = 0;
       for (let t = 0; t < data.indices.length; t += 3) {
         const [a, b, c] = [data.indices[t], data.indices[t + 1], data.indices[t + 2]];
-        const u = [0, 1, 2].map((k) => p[b * 3 + k] - p[a * 3 + k]), v = [0, 1, 2].map((k) => p[c * 3 + k] - p[a * 3 + k]);
+        const u = [0, 1, 2].map((k) => p[b * 3 + k] - p[a * 3 + k]),
+          v = [0, 1, 2].map((k) => p[c * 3 + k] - p[a * 3 + k]);
         const f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
         if (Math.hypot(...f) < 1e-9) continue;
         const nn = [0, 1, 2].map((k) => n[a * 3 + k] + n[b * 3 + k] + n[c * 3 + k]);
@@ -48,7 +63,9 @@ describe("patrol car model", () => {
   });
 
   it("stands on its wheels inside the simulated outline", () => {
-    const r = sidecarRules, body = bounds(carBodyGeometry("blue")), wheel = bounds(carWheelGeometry(1));
+    const r = sidecarRules,
+      body = bounds(carBodyGeometry("blue")),
+      wheel = bounds(carWheelGeometry(1));
     // The tread blocks stand a few millimetres proud of the tyre.
     expect(Math.abs(wheel.lo[1] + carWheelRadius)).toBeLessThan(0.01);
     expect(Math.abs(wheel.hi[1] - carWheelRadius)).toBeLessThan(0.01);

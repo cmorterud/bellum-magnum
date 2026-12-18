@@ -25,10 +25,12 @@ type Move = { x: number; z: number };
  * the part toward it is kept and the sideways part is cut down.
  */
 export function respectTarget(p: At, target: At, c: Move, cover = false) {
-  const dx = target.x - p.x, dz = target.z - p.z;
+  const dx = target.x - p.x,
+    dz = target.z - p.z;
   const d = Math.hypot(dx, dz);
   if (d < 0.01) return;
-  const tx = dx / d, tz = dz / d;
+  const tx = dx / d,
+    tz = dz / d;
   const along = Math.max(0, c.x * tx + c.z * tz);
   const side = (c.x * tz - c.z * tx) * (cover ? engageRules.coverSideways : engageRules.sideways);
   c.x = tx * along + tz * side;
@@ -37,7 +39,8 @@ export function respectTarget(p: At, target: At, c: Move, cover = false) {
 
 /** True when `target` lies behind a bot heading along `heading`. */
 export function behind(p: At, target: At, heading: Move) {
-  const h = Math.hypot(heading.x, heading.z), d = Math.hypot(target.x - p.x, target.z - p.z);
+  const h = Math.hypot(heading.x, heading.z),
+    d = Math.hypot(target.x - p.x, target.z - p.z);
   if (h < 0.01 || d < 0.01) return false;
   return ((target.x - p.x) * heading.x + (target.z - p.z) * heading.z) / (h * d) < engageRules.behindCos;
 }

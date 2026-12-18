@@ -3,7 +3,17 @@ import { artilleryExplosionProfile, deformExplosion, footingVerdict, runtimeMap 
 import { groundHeight, type Box, type MapDefinition } from "./map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { PropFollow } from "./prop-follow";
-import { footSamples, groupProps, placeSettled, propFooting, settleProp, settleRules, type Footing, type Ground, type Settle } from "./prop-settle";
+import {
+  footSamples,
+  groupProps,
+  placeSettled,
+  propFooting,
+  settleProp,
+  settleRules,
+  type Footing,
+  type Ground,
+  type Settle,
+} from "./prop-settle";
 import { paradosBags, scalingLadders, trenchProps } from "./trench-dressing";
 
 const crate = { x: 0, y: 0, z: 0, w: 0.6, h: 0.4, d: 0.6, color: "#6a5b3a" };
@@ -19,7 +29,10 @@ it("lowers a prop onto ground that fell evenly and tilts it with a slope", () =>
   const f = propFooting({ boxes: [crate] }, flat);
   const sunk = settleProp(f, () => -0.4);
   expect(sunk.kind).toBe("moved");
-  if (sunk.kind === "moved") { expect(sunk.dy).toBeCloseTo(-0.4); expect(sunk.gx).toBeCloseTo(0); }
+  if (sunk.kind === "moved") {
+    expect(sunk.dy).toBeCloseTo(-0.4);
+    expect(sunk.gx).toBeCloseTo(0);
+  }
   // Ground falling away 0.3 m per metre toward +x: the crate leans that way.
   const slope = settleProp(f, (x) => -0.3 * (x + 0.3));
   expect(slope.kind).toBe("moved");
@@ -69,7 +82,9 @@ it("groups consecutive boxes sharing a prop number", () => {
 function shelled(map: MapDefinition, count: number) {
   const ladders = scalingLadders(map).filter((b) => b.h > 1);
   for (let i = 0; i < count; i++) {
-    const l = ladders[(i * 7) % ladders.length], x = l.x + ((i % 3) - 1) * 1.6, z = l.z + ((i % 5) - 2) * 1.2;
+    const l = ladders[(i * 7) % ladders.length],
+      x = l.x + ((i % 3) - 1) * 1.6,
+      z = l.z + ((i % 5) - 2) * 1.2;
     deformExplosion(map, { x, y: groundHeight(x, z, map) + 0.1, z }, artilleryExplosionProfile, () => 1);
   }
 }
@@ -103,7 +118,12 @@ it("re-settles only the chunks a crater touched", () => {
   const follow = new PropFollow(groupProps(scalingLadders(map)), ground, 8);
   expect(follow.chunks.length).toBeGreaterThan(2);
   const ladder = scalingLadders(map).find((b) => b.h > 1)!;
-  const change = deformExplosion(map, { x: ladder.x + 0.5, y: groundHeight(ladder.x, ladder.z, map) + 0.1, z: ladder.z }, artilleryExplosionProfile, () => 1)!;
+  const change = deformExplosion(
+    map,
+    { x: ladder.x + 0.5, y: groundHeight(ladder.x, ladder.z, map) + 0.1, z: ladder.z },
+    artilleryExplosionProfile,
+    () => 1,
+  )!;
   follow.invalidate(change.patches);
   const touched = follow.settle(ground);
   expect(touched).toHaveLength(1);
@@ -117,10 +137,14 @@ it("settles sandbag cover onto a crater beside it, and drops it when the hole ta
   const map = runtimeMap(springOffensiveMap);
   // Open level ground: no trench or bank within 6 m.
   let spot = { x: 0, z: 0 };
-  search: for (let x = -60; x < 60; x += 4) for (let z = -60; z < 60; z += 4) {
-    const y = groundHeight(x, z, map);
-    if ([-6, -3, 0, 3, 6].every((dx) => [-6, -3, 0, 3, 6].every((dz) => Math.abs(groundHeight(x + dx, z + dz, map) - y) < 0.05))) { spot = { x, z }; break search; }
-  }
+  search: for (let x = -60; x < 60; x += 4)
+    for (let z = -60; z < 60; z += 4) {
+      const y = groundHeight(x, z, map);
+      if ([-6, -3, 0, 3, 6].every((dx) => [-6, -3, 0, 3, 6].every((dz) => Math.abs(groundHeight(x + dx, z + dz, map) - y) < 0.05))) {
+        spot = { x, z };
+        break search;
+      }
+    }
   const y = groundHeight(spot.x, spot.z, map);
   const bag: Box = { id: "test-bag", kind: "sandbag", ...spot, w: 2, d: 0.7, h: 0.85, baseY: y };
   expect(footingVerdict(map, bag, 0.3)).toBe("stands");

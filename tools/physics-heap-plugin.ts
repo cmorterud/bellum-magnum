@@ -10,7 +10,8 @@ export function physicsHeapPlugin() {
     transform(code: string, id: string) {
       if (!/sync-ammo[\\/]dist[\\/]ammo\.module\.js/.test(id)) return null;
       const opening = "const t={};";
-      if (!code.startsWith(opening)) throw new Error("sync-ammo changed shape: set its INITIAL_MEMORY another way (tools/physics-heap-plugin.ts)");
+      if (!code.startsWith(opening))
+        throw new Error("sync-ammo changed shape: set its INITIAL_MEMORY another way (tools/physics-heap-plugin.ts)");
       return { code: `const t={INITIAL_MEMORY:${physicsHeapBytes}};` + code.slice(opening.length), map: null };
     },
   };

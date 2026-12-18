@@ -1,10 +1,12 @@
+import { recordTerrainChange } from "./terrain-changes";
 import { nearestBoxPoint } from "./box-geometry";
 import { settleBuildings } from "./building-destruction";
 import { collapsedStructureParts, isStructure } from "./landmarks";
 import { fallenTreeParts, timberSupport } from "./vegetation";
 import { craterShape, craterSampler, type CraterShape } from "./crater-shape";
 import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall-holes";
-import { hillHeight,
+import {
+  hillHeight,
   updateTerrainCutGrid,
   canalDepthInto,
   baseGroundHeight,
@@ -14,8 +16,8 @@ import { hillHeight,
   terrainPatchSize,
   type Box,
   type MapDefinition,
-  type Vec,
 } from "./map";
+import type { Vec } from "./engine/vec";
 
 export type Point = Vec & { y: number };
 export interface ExplosionProfile {
@@ -100,7 +102,7 @@ export const furnitureRoundDamage = 10;
 const kitFurniture = (b: Box) => b.kind === "wood" && !!b.architecture?.feature && b.maxHp !== undefined;
 export const splashFloor = 0.25;
 export const artillerySplash = (distance: number) =>
-  distance <= artilleryContact ? 1 : distance >= 3 ? 0.2 : 1 - 0.8 * (distance - artilleryContact) / 2;
+  distance <= artilleryContact ? 1 : distance >= 3 ? 0.2 : 1 - (0.8 * (distance - artilleryContact)) / 2;
 export interface Destructible {
   id: string;
   original: Box;
@@ -155,7 +157,8 @@ const destructibleCellSize = 8;
 const destructibleCells = new WeakMap<Destructible[], { index: Map<Destructible, number>; cells: Map<number, Destructible[]> }>();
 const destructibleCellKey = (x: number, z: number) => (x + 32768) * 65536 + (z + 32768);
 export function destructiblesNear(state: DestructionState, at: { x: number; z: number }, reach: number): Destructible[] {
-  const { all } = destructibles(state), size = destructibleCellSize;
+  const { all } = destructibles(state),
+    size = destructibleCellSize;
   let grid = destructibleCells.get(all);
   if (!grid) {
     grid = { index: new Map(), cells: new Map() };
@@ -171,16 +174,21 @@ export function destructiblesNear(state: DestructionState, at: { x: number; z: n
 function gridAdd(grid: { index: Map<Destructible, number>; cells: Map<number, Destructible[]> }, object: Destructible, i: number) {
   const size = destructibleCellSize;
   grid.index.set(object, i);
-  const box = object.original, pitch = box.architecture?.roofPitch ?? 0;
-  const halfX = (box.w / 2) * Math.abs(Math.cos(pitch)) + (box.h / 2) * Math.abs(Math.sin(pitch)) + 0.01, halfZ = box.d / 2 + 0.01;
+  const box = object.original,
+    pitch = box.architecture?.roofPitch ?? 0;
+  const halfX = (box.w / 2) * Math.abs(Math.cos(pitch)) + (box.h / 2) * Math.abs(Math.sin(pitch)) + 0.01,
+    halfZ = box.d / 2 + 0.01;
   for (let x = Math.floor((box.x - halfX) / size); x <= Math.floor((box.x + halfX) / size); x++)
     for (let z = Math.floor((box.z - halfZ) / size); z <= Math.floor((box.z + halfZ) / size); z++) {
-      const key = destructibleCellKey(x, z), list = grid.cells.get(key);
-      if (list) list.push(object); else grid.cells.set(key, [object]);
+      const key = destructibleCellKey(x, z),
+        list = grid.cells.get(key);
+      if (list) list.push(object);
+      else grid.cells.set(key, [object]);
     }
 }
 export function addDestructible(state: DestructionState, object: Destructible) {
-  const lists = destructibleLists.get(state.objects), known = object.id in state.objects;
+  const lists = destructibleLists.get(state.objects),
+    known = object.id in state.objects;
   state.objects[object.id] = object;
   // A new piece (a wall's remnant, a collapse's part) joins the cached lists
   // and grid where they stand, rather than every blast after rebuilding them.
@@ -223,10 +231,12 @@ export function recordShapes(map: MapDefinition, change: DestructionChange) {
   const objects = map.destruction?.objects;
   if (!objects) return;
   const shapes = change.objects.flatMap(({ id }) => {
-    const o = objects[id], b = o?.original;
+    const o = objects[id],
+      b = o?.original;
     // Footed cover settles onto craters too (footingVerdict).
     return b && (settlingKinds.includes(b.kind) || footed(o))
-      ? [{ id, kind: b.kind, walkable: b.walkable, maxHp: o.maxHp, x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, baseY: b.baseY }] : [];
+      ? [{ id, kind: b.kind, walkable: b.walkable, maxHp: o.maxHp, x: b.x, z: b.z, w: b.w, d: b.d, h: b.h, baseY: b.baseY }]
+      : [];
   });
   if (shapes.length) change.shapes = shapes;
 }
@@ -243,7 +253,7 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
     // A kit house's rubble record is the match's own: on the authored map it
     // carried over to the next match (rubble a tier higher at the rematch) and
     // to every battlefield sharing the house (Ypres and Ypres at night).
-    buildings: source.buildings?.map((b) => b.kit ? { ...b, kit: { ...b.kit, fallen: {} } } : b),
+    buildings: source.buildings?.map((b) => (b.kit ? { ...b, kit: { ...b.kit, fallen: {} } } : b)),
     boxes: source.boxes.map((box, i) => ({
       ...box,
       id: box.id ?? `cover-${i}`,
@@ -256,12 +266,15 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
       craters: [],
       patches: {},
       // Old wire is cut through from the start.
-      ...(source.wireBelts?.some((b) => b.broken) ? { wire: Object.fromEntries(source.wireBelts.filter((b) => b.broken).map((b) => [b.id, true])) } : {}),
+      ...(source.wireBelts?.some((b) => b.broken)
+        ? { wire: Object.fromEntries(source.wireBelts.filter((b) => b.broken).map((b) => [b.id, true])) }
+        : {}),
     },
   };
   const add = (original: Box, lining = false) => {
     const id = original.id!;
-    const maxHp = original.maxHp ??
+    const maxHp =
+      original.maxHp ??
       (
         {
           sandbag: 160,
@@ -274,7 +287,8 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
           gun: 210,
           rubble: 110,
         } as Partial<Record<Box["kind"], number>>
-      )[original.kind] ?? 40;
+      )[original.kind] ??
+      40;
     const hp = Math.min(maxHp, original.startHp ?? maxHp);
     addDestructible(map.destruction!, {
       id,
@@ -286,35 +300,16 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
     });
   };
   for (const box of map.boxes)
-    if (
-      [
-        "sandbag",
-        "wood",
-        "tree",
-        "brush",
-        "log",
-        "stump",
-        "masonry",
-        "concrete",
-        "gun",
-        "rubble",
-      ].includes(box.kind)
-    )
-      add(box);
+    if (["sandbag", "wood", "tree", "brush", "log", "stump", "masonry", "concrete", "gun", "rubble"].includes(box.kind)) add(box);
   for (const b of map.vegetation ?? []) {
     add(b);
-    if (b.kind === "tree" && !map.boxes.some((q) => q.id === b.id))
-      map.boxes.push({ ...b });
+    if (b.kind === "tree" && !map.boxes.some((q) => q.id === b.id)) map.boxes.push({ ...b });
   }
   for (const [i, wall] of (source.terrain?.lining ?? []).entries()) {
     const segments = Math.ceil(wall.d);
     for (let j = 0; j < segments; j++) {
       const z = wall.z - wall.d / 2 + ((j + 0.5) * wall.d) / segments;
-      const floorDirection =
-        baseGroundHeight(wall.x - 0.2, z, source) <
-        baseGroundHeight(wall.x + 0.2, z, source)
-          ? -1
-          : 1;
+      const floorDirection = baseGroundHeight(wall.x - 0.2, z, source) < baseGroundHeight(wall.x + 0.2, z, source) ? -1 : 1;
       add(
         {
           id: `lining-${i}-${j}`,
@@ -333,10 +328,10 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
   return map;
 }
 // Integer grid coordinates as one number (|x|, |z| < 32768 samples).
-const cellOffset = 32768, cellStride = 65536;
+const cellOffset = 32768,
+  cellStride = 65536;
 const cellKey = (x: number, z: number) => (x + cellOffset) * cellStride + z + cellOffset;
-const patchKey = (x: number, z: number) =>
-  `${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`;
+const patchKey = (x: number, z: number) => `${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`;
 export function deformExplosion(
   map: MapDefinition,
   at: Point,
@@ -349,9 +344,11 @@ export function deformExplosion(
   const objects: DestructionChange["objects"] = [];
   // Fixed anchors are unchanged until cover application; avoid scanning every
   // small wall/floor panel for each quarter-meter excavation sample.
-  const terrainAnchors=map.boxes.filter(b=>["building","bunker","container","barrier"].includes(b.kind));
-  const maximumStructuralReach = Math.max(profile.structuralRadius,
-    profile.kind === "artillery-ambient" ? artilleryExplosionProfile.structuralRadius : 0);
+  const terrainAnchors = map.boxes.filter((b) => ["building", "bunker", "container", "barrier"].includes(b.kind));
+  const maximumStructuralReach = Math.max(
+    profile.structuralRadius,
+    profile.kind === "artillery-ambient" ? artilleryExplosionProfile.structuralRadius : 0,
+  );
   // Evaluate all cover against the world as it stood before this explosion.
   for (const object of destructiblesNear(state, at, maximumStructuralReach)) {
     if (object.stage === 2) continue;
@@ -365,17 +362,13 @@ export function deformExplosion(
       outX = Math.max(0, Math.abs(at.x - box.x) - halfX),
       outZ = Math.max(0, Math.abs(at.z - box.z) - box.d / 2 - 1e-6);
     if (outX * outX + outZ * outZ >= maximumStructuralReach * maximumStructuralReach) continue;
-    const nearest = nearestBoxPoint(at, { ...box, h: box.h * (object.stage===1 && !box.architecture ? .6 : 1) });
-    const distance = Math.hypot(
-      nearest.x - at.x,
-      nearest.y - at.y,
-      nearest.z - at.z,
-    );
+    const nearest = nearestBoxPoint(at, { ...box, h: box.h * (object.stage === 1 && !box.architecture ? 0.6 : 1) });
+    const distance = Math.hypot(nearest.x - at.x, nearest.y - at.y, nearest.z - at.z);
     const architectural = !!box.architecture || isStructure(box);
     // Stray shells keep their doubled craters, but buildings feel only an
     // ordinary shell's reach, so whole facades no longer wear down evenly.
-    const structuralReach = profile.kind === "artillery-ambient" && box.architecture
-      ? artilleryExplosionProfile.structuralRadius : profile.structuralRadius;
+    const structuralReach =
+      profile.kind === "artillery-ambient" && box.architecture ? artilleryExplosionProfile.structuralRadius : profile.structuralRadius;
     if (distance >= structuralReach) continue;
     // Stop just short of its near surface, so the object doesn't shield itself.
     const f = Math.max(0, 1 - 0.04 / Math.max(distance, 0.04));
@@ -390,8 +383,7 @@ export function deformExplosion(
       0,
       object.hp -
         Math.ceil(
-          profile.structuralDamage * (1 - distance / structuralReach) *
-          (artillery && architectural ? artillerySplash(distance) : 1),
+          profile.structuralDamage * (1 - distance / structuralReach) * (artillery && architectural ? artillerySplash(distance) : 1),
         ),
     );
     // Splash softens building masonry but cannot finish it: a direct hit or
@@ -413,7 +405,8 @@ export function deformExplosion(
     let base = bases.get(key);
     if (base === undefined) {
       // baseGroundHeight, with the authored part remembered per vertex.
-      base = map.sky ? baseGroundHeight(x * terrainResolution, z * terrainResolution, map)
+      base = map.sky
+        ? baseGroundHeight(x * terrainResolution, z * terrainResolution, map)
         : vertexBaseHeight(x, z, map) + hillHeight(x * terrainResolution, z * terrainResolution, map);
       bases.set(key, base);
     }
@@ -449,16 +442,10 @@ export function deformExplosion(
   const lower = (x: number, z: number, depth: number) => {
     const wx = x * terrainResolution,
       wz = z * terrainResolution;
-    if (Math.abs(wx) >= map.width / 2 - 1 || Math.abs(wz) >= map.depth / 2 - 1)
-      return;
+    if (Math.abs(wx) >= map.width / 2 - 1 || Math.abs(wz) >= map.depth / 2 - 1) return;
     const base = baseAt(x, z);
     if (
-      terrainAnchors.some(
-        (box) =>
-          Math.abs(wx - box.x) <= box.w / 2 &&
-          Math.abs(wz - box.z) <= box.d / 2 &&
-          (box.baseY ?? 0) <= base + 0.1,
-      )
+      terrainAnchors.some((box) => Math.abs(wx - box.x) <= box.w / 2 && Math.abs(wz - box.z) <= box.d / 2 && (box.baseY ?? 0) <= base + 0.1)
     )
       return;
     // Never below 0.9 m under the hillside's own level.
@@ -469,62 +456,32 @@ export function deformExplosion(
     queue.push({ x, z });
   };
   const shape = profile.craterVariation
-    ? craterShape(
-        at,
-        state.craters.length + 1,
-        profile.craterRadius,
-        profile.craterDepth,
-        profile.craterVariation,
-      )
+    ? craterShape(at, state.craters.length + 1, profile.craterRadius, profile.craterDepth, profile.craterVariation)
     : undefined;
   const r = shape?.reach ?? profile.craterRadius;
-  const radial = shape
-    ? craterSampler(shape)
-    : (dx: number, dz: number) => Math.hypot(dx, dz) / r;
+  const radial = shape ? craterSampler(shape) : (dx: number, dz: number) => Math.hypot(dx, dz) / r;
   if (r > 0 && profile.craterDepth > 0)
-    for (
-      let x = Math.ceil((at.x - r) / terrainResolution);
-      x <= Math.floor((at.x + r) / terrainResolution);
-      x++
-    )
-      for (
-        let z = Math.ceil((at.z - r) / terrainResolution);
-        z <= Math.floor((at.z + r) / terrainResolution);
-        z++
-      ) {
+    for (let x = Math.ceil((at.x - r) / terrainResolution); x <= Math.floor((at.x + r) / terrainResolution); x++)
+      for (let z = Math.ceil((at.z - r) / terrainResolution); z <= Math.floor((at.z + r) / terrainResolution); z++) {
         const wx = x * terrainResolution,
           wz = z * terrainResolution;
         const q = radial(wx - at.x, wz - at.z);
         if (q >= 1) continue;
         const surface = groundHeight(wx, wz, map);
         const standoff = Math.abs(at.y - surface);
-        if (
-          standoff >= profile.terrainReach ||
-          ray(at, { x: wx, y: surface + 0.025, z: wz }) < 0.995
-        )
-          continue;
-        const depth =
-          (shape?.depth ?? profile.craterDepth) *
-          (1 - standoff / profile.terrainReach) *
-          (1 - q ** 2) ** (shape ? 1.7 : 2);
+        if (standoff >= profile.terrainReach || ray(at, { x: wx, y: surface + 0.025, z: wz }) < 0.995) continue;
+        const depth = (shape?.depth ?? profile.craterDepth) * (1 - standoff / profile.terrainReach) * (1 - q ** 2) ** (shape ? 1.7 : 2);
         lower(x, z, read(x, z) + depth);
       }
-  let wallSamples = 0, wallX = 0, wallZ = 0;
+  let wallSamples = 0,
+    wallX = 0,
+    wallZ = 0;
   if (r > 0 && profile.bankDepth && map.terrain) {
     // A ray's first contact lies between the blast and its sample, inside
     // this square: only boxes over it can be the roof or screen it struck.
-    const over = map.boxes.filter((b) =>
-      Math.abs(at.x - b.x) <= b.w / 2 + 0.04 + r && Math.abs(at.z - b.z) <= b.d / 2 + 0.04 + r);
-    for (
-      let x = Math.ceil((at.x - r) / terrainResolution);
-      x <= Math.floor((at.x + r) / terrainResolution);
-      x++
-    )
-      for (
-        let z = Math.ceil((at.z - r) / terrainResolution);
-        z <= Math.floor((at.z + r) / terrainResolution);
-        z++
-      ) {
+    const over = map.boxes.filter((b) => Math.abs(at.x - b.x) <= b.w / 2 + 0.04 + r && Math.abs(at.z - b.z) <= b.d / 2 + 0.04 + r);
+    for (let x = Math.ceil((at.x - r) / terrainResolution); x <= Math.floor((at.x + r) / terrainResolution); x++)
+      for (let z = Math.ceil((at.z - r) / terrainResolution); z <= Math.floor((at.z + r) / terrainResolution); z++) {
         const wx = x * terrainResolution,
           wz = z * terrainResolution;
         const distance = Math.hypot(wx - at.x, wz - at.z);
@@ -555,15 +512,21 @@ export function deformExplosion(
         const amount = profile.bankDepth * Math.sqrt(Math.max(0, 1 - q ** 2));
         const previous = read(x, z);
         lower(x, z, previous + amount);
-        if (read(x, z) > previous + 0.0001) { wallSamples++; wallX += wx; wallZ += wz; }
+        if (read(x, z) > previous + 0.0001) {
+          wallSamples++;
+          wallX += wx;
+          wallZ += wz;
+        }
       }
   }
   // Blasts cut wire belt segments within reach (about 1.8 m for a shell, 1.4 m
   // for a grenade: shellfire was poor at clearing wire); flame does not.
-  const cutReach = profile.kind === "flame" ? 0 : Math.min(2.5, profile.radius * 0.2), wire: string[] = [];
+  const cutReach = profile.kind === "flame" ? 0 : Math.min(2.5, profile.radius * 0.2),
+    wire: string[] = [];
   for (const b of map.wireBelts ?? []) {
     if (state.wire?.[b.id]) continue;
-    const dx = Math.max(0, Math.abs(at.x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(at.z - b.z) - b.d / 2);
+    const dx = Math.max(0, Math.abs(at.x - b.x) - b.w / 2),
+      dz = Math.max(0, Math.abs(at.z - b.z) - b.d / 2);
     if (Math.hypot(dx, dz) < cutReach) wire.push(b.id);
   }
   for (const id of wire) (state.wire ??= {})[id] = true;
@@ -589,173 +552,173 @@ export function deformExplosion(
           nz = z + dz;
         const neighborBase = localAt(nx, nz);
         if (Math.abs(neighborBase - base) > 0.3) {
-          const high =
-            base > neighborBase
-              ? { x, z, base }
-              : { x: nx, z: nz, base: neighborBase };
+          const high = base > neighborBase ? { x, z, base } : { x: nx, z: nz, base: neighborBase };
           const low = Math.min(base, neighborBase);
-          const touched =
-            directCuts.has(cellKey(x, z)) || directCuts.has(cellKey(nx, nz));
+          const touched = directCuts.has(cellKey(x, z)) || directCuts.has(cellKey(nx, nz));
           // Only an actual blast contact may crumble an authored ledge. Let a
           // struck firing step blend into its floor, but keep remote bank faces.
           const stepLip = !!shape && high.base <= 1.1 && low >= -0.1;
           // Preserve intact trench faces; smooth across a bank only after it is cut down.
-          if (
-            !touched ||
-            (!stepLip &&
-              (read(high.x, high.z) <= 0 ||
-                high.base - read(high.x, high.z) > low + 0.23))
-          )
-            continue;
-          const lowHeight = Math.max(
-            -0.9,
-            base > neighborBase
-              ? neighborBase - read(nx, nz)
-              : base - read(x, z),
-          );
+          if (!touched || (!stepLip && (read(high.x, high.z) <= 0 || high.base - read(high.x, high.z) > low + 0.23))) continue;
+          const lowHeight = Math.max(-0.9, base > neighborBase ? neighborBase - read(nx, nz) : base - read(x, z));
           // A column may collapse after its low neighbor was already processed.
           // Revisit the high side too, so the newly opened lip joins the floor.
-          lower(
-            high.x,
-            high.z,
-            high.base - (lowHeight + terrainResolution * 0.45),
-          );
+          lower(high.x, high.z, high.base - (lowHeight + terrainResolution * 0.45));
         }
         const maxHeight = height + terrainResolution * 0.45;
-        if (neighborBase - read(nx, nz) > maxHeight + 0.0001)
-          lower(nx, nz, neighborBase - maxHeight);
+        if (neighborBase - read(nx, nz) > maxHeight + 0.0001) lower(nx, nz, neighborBase - maxHeight);
       }
     }
   };
   const settle = () => {
-  relax();
-  if (shape && (edits.size || carveCells.size)) {
-    // Blast-damaged, narrow earth traverses should slump, rather than leave a
-    // tall sheet between two excavated sides. Freeze the eligible footprint:
-    // collapse must never march along an untouched trench wall.
-    const eligible = new Map<number, { x: number; z: number }>();
-    for (const { x, z } of queue)
-      for (const [dx, dz] of [
-        [0, 0],
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ]) {
-        const nx = x + dx,
-          nz = z + dz;
-        eligible.set(cellKey(nx, nz), { x: nx, z: nz });
-      }
-    const surface = (x: number, z: number) =>
-      Math.max(-0.9, localAt(x, z) - read(x, z));
-    // Five samples span 1.25 m on each side: a damaged strip narrower than
-    // 2.5 m cannot keep a near-vertical crest > 0.75 m above both shoulders.
-    for (let pass = 0; pass < 3; pass++) {
-      let changed = false;
-      for (const { x, z } of eligible.values()) {
-        const base = localAt(x, z);
-        if (base < 1.1) continue;
+    relax();
+    if (shape && (edits.size || carveCells.size)) {
+      // Blast-damaged, narrow earth traverses should slump, rather than leave a
+      // tall sheet between two excavated sides. Freeze the eligible footprint:
+      // collapse must never march along an untouched trench wall.
+      const eligible = new Map<number, { x: number; z: number }>();
+      for (const { x, z } of queue)
         for (const [dx, dz] of [
-          [5, 0],
-          [0, 5],
+          [0, 0],
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
         ]) {
-          const shoulder = Math.max(
-            surface(x - dx, z - dz),
-            surface(x + dx, z + dz),
+          const nx = x + dx,
+            nz = z + dz;
+          eligible.set(cellKey(nx, nz), { x: nx, z: nz });
+        }
+      const surface = (x: number, z: number) => Math.max(-0.9, localAt(x, z) - read(x, z));
+      // Five samples span 1.25 m on each side: a damaged strip narrower than
+      // 2.5 m cannot keep a near-vertical crest > 0.75 m above both shoulders.
+      for (let pass = 0; pass < 3; pass++) {
+        let changed = false;
+        for (const { x, z } of eligible.values()) {
+          const base = localAt(x, z);
+          if (base < 1.1) continue;
+          for (const [dx, dz] of [
+            [5, 0],
+            [0, 5],
+          ]) {
+            const shoulder = Math.max(surface(x - dx, z - dz), surface(x + dx, z + dz));
+            if (surface(x, z) - shoulder <= 0.75) continue;
+            // An untouched authored traverse is stable. Require erosion of this
+            // sample or newly lost support on at least one sampled shoulder.
+            if (
+              read(x, z) < 0.15 &&
+              !edits.has(cellKey(x - dx, z - dz)) &&
+              !carveCells.has(cellKey(x - dx, z - dz)) &&
+              !edits.has(cellKey(x + dx, z + dz)) &&
+              !carveCells.has(cellKey(x + dx, z + dz))
+            )
+              continue;
+            const before = read(x, z);
+            lower(x, z, base - (shoulder + terrainResolution * 0.45));
+            if (read(x, z) > before + 0.0001) {
+              directCuts.add(cellKey(x, z));
+              changed = true;
+            }
+          }
+        }
+        if (!changed) break;
+        relax();
+      }
+    }
+    if (profile.slump && map.terrain && wallSamples >= slumpRules.minSamples) {
+      // From the middle of the bite, toward the blast: the foot of the wall.
+      const cx = wallX / wallSamples,
+        cz = wallZ / wallSamples;
+      const away = Math.hypot(at.x - cx, at.z - cz) || 1;
+      const fx = cx + ((at.x - cx) / away) * slumpRules.out,
+        fz = cz + ((at.z - cz) / away) * slumpRules.out;
+      const top = map.terrain.bankHeight - slumpRules.clearance,
+        rad = slumpRules.radius;
+      const cells: { x: number; z: number; q: number }[] = [];
+      // The trench floor: the lowest authored ground under the mound.
+      let floor = Infinity;
+      for (let x = Math.ceil((fx - rad) / terrainResolution); x <= Math.floor((fx + rad) / terrainResolution); x++)
+        for (let z = Math.ceil((fz - rad) / terrainResolution); z <= Math.floor((fz + rad) / terrainResolution); z++) {
+          const wx = x * terrainResolution,
+            wz = z * terrainResolution;
+          if (Math.abs(wx) >= map.width / 2 - 1 || Math.abs(wz) >= map.depth / 2 - 1) continue;
+          const q = Math.hypot(wx - fx, wz - fz) / rad;
+          if (q >= 1) continue;
+          cells.push({ x, z, q });
+          floor = Math.min(floor, localAt(x, z));
+        }
+      const mound = new Map<number, { x: number; z: number; h: number }>();
+      for (const { x, z, q } of cells) {
+        // Only the trench floor fills; firing steps and bank tops stay put.
+        if (localAt(x, z) > floor + 0.3) continue;
+        const surface = localAt(x, z) - read(x, z);
+        const target = Math.min(top, floor + slumpRules.height * (1 - q * q) ** 1.5);
+        if (target > surface + 0.01) mound.set(cellKey(x, z), { x, z, h: target });
+      }
+      // Keep every edge of the mound walkable: no cell may stand more than
+      // `step` above a neighbour. Loose earth runs down into a fresh crater or
+      // cut beside it (filling it as a ramp, out to twice the mound's radius);
+      // past that the mound is lowered instead.
+      const height = (x: number, z: number) => mound.get(cellKey(x, z))?.h ?? localAt(x, z) - read(x, z);
+      const spill = (rad * 2) ** 2;
+      for (let pass = 0, changed = true; changed && pass < 16; pass++) {
+        changed = false;
+        for (const cell of [...mound.values()])
+          for (const [dx, dz] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ]) {
+            const nx = cell.x + dx,
+              nz = cell.z + dz,
+              below = height(nx, nz);
+            if (cell.h <= below + slumpRules.step + 1e-6) continue;
+            const wx = nx * terrainResolution,
+              wz = nz * terrainResolution;
+            if ((wx - fx) ** 2 + (wz - fz) ** 2 < spill) {
+              const fill = mound.get(cellKey(nx, nz));
+              if (fill) fill.h = cell.h - slumpRules.step;
+              else mound.set(cellKey(nx, nz), { x: nx, z: nz, h: cell.h - slumpRules.step });
+            } else cell.h = below + slumpRules.step;
+            changed = true;
+          }
+      }
+      // Whatever spilling could not settle, lower.
+      for (let pass = 0, changed = true; changed && pass < 16; pass++) {
+        changed = false;
+        for (const cell of mound.values()) {
+          const low = Math.min(
+            height(cell.x + 1, cell.z),
+            height(cell.x - 1, cell.z),
+            height(cell.x, cell.z + 1),
+            height(cell.x, cell.z - 1),
           );
-          if (surface(x, z) - shoulder <= 0.75) continue;
-          // An untouched authored traverse is stable. Require erosion of this
-          // sample or newly lost support on at least one sampled shoulder.
-          if (
-            read(x, z) < 0.15 &&
-            !edits.has(cellKey(x - dx, z - dz)) && !carveCells.has(cellKey(x - dx, z - dz)) &&
-            !edits.has(cellKey(x + dx, z + dz)) && !carveCells.has(cellKey(x + dx, z + dz))
-          )
-            continue;
-          const before = read(x, z);
-          lower(x, z, base - (shoulder + terrainResolution * 0.45));
-          if (read(x, z) > before + 0.0001) {
-            directCuts.add(cellKey(x, z));
+          if (cell.h > low + slumpRules.step + 1e-6) {
+            cell.h = low + slumpRules.step;
             changed = true;
           }
         }
       }
-      if (!changed) break;
-      relax();
+      for (const { x, z, h } of mound.values()) if (h > localAt(x, z) - read(x, z) + 0.01) edits.set(cellKey(x, z), localAt(x, z) - h);
     }
-  }
-  if (profile.slump && map.terrain && wallSamples >= slumpRules.minSamples) {
-    // From the middle of the bite, toward the blast: the foot of the wall.
-    const cx = wallX / wallSamples, cz = wallZ / wallSamples;
-    const away = Math.hypot(at.x - cx, at.z - cz) || 1;
-    const fx = cx + ((at.x - cx) / away) * slumpRules.out, fz = cz + ((at.z - cz) / away) * slumpRules.out;
-    const top = map.terrain.bankHeight - slumpRules.clearance, rad = slumpRules.radius;
-    const cells: { x: number; z: number; q: number }[] = [];
-    // The trench floor: the lowest authored ground under the mound.
-    let floor = Infinity;
-    for (let x = Math.ceil((fx - rad) / terrainResolution); x <= Math.floor((fx + rad) / terrainResolution); x++)
-      for (let z = Math.ceil((fz - rad) / terrainResolution); z <= Math.floor((fz + rad) / terrainResolution); z++) {
-        const wx = x * terrainResolution, wz = z * terrainResolution;
-        if (Math.abs(wx) >= map.width / 2 - 1 || Math.abs(wz) >= map.depth / 2 - 1) continue;
-        const q = Math.hypot(wx - fx, wz - fz) / rad;
-        if (q >= 1) continue;
-        cells.push({ x, z, q });
-        floor = Math.min(floor, localAt(x, z));
-      }
-    const mound = new Map<number, { x: number; z: number; h: number }>();
-    for (const { x, z, q } of cells) {
-      // Only the trench floor fills; firing steps and bank tops stay put.
-      if (localAt(x, z) > floor + 0.3) continue;
-      const surface = localAt(x, z) - read(x, z);
-      const target = Math.min(top, floor + slumpRules.height * (1 - q * q) ** 1.5);
-      if (target > surface + 0.01) mound.set(cellKey(x, z), { x, z, h: target });
-    }
-    // Keep every edge of the mound walkable: no cell may stand more than
-    // `step` above a neighbour. Loose earth runs down into a fresh crater or
-    // cut beside it (filling it as a ramp, out to twice the mound's radius);
-    // past that the mound is lowered instead.
-    const height = (x: number, z: number) => mound.get(cellKey(x, z))?.h ?? localAt(x, z) - read(x, z);
-    const spill = (rad * 2) ** 2;
-    for (let pass = 0, changed = true; changed && pass < 16; pass++) {
-      changed = false;
-      for (const cell of [...mound.values()])
-        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = cell.x + dx, nz = cell.z + dz, below = height(nx, nz);
-          if (cell.h <= below + slumpRules.step + 1e-6) continue;
-          const wx = nx * terrainResolution, wz = nz * terrainResolution;
-          if ((wx - fx) ** 2 + (wz - fz) ** 2 < spill) {
-            const fill = mound.get(cellKey(nx, nz));
-            if (fill) fill.h = cell.h - slumpRules.step;
-            else mound.set(cellKey(nx, nz), { x: nx, z: nz, h: cell.h - slumpRules.step });
-          } else cell.h = below + slumpRules.step;
-          changed = true;
-        }
-    }
-    // Whatever spilling could not settle, lower.
-    for (let pass = 0, changed = true; changed && pass < 16; pass++) {
-      changed = false;
-      for (const cell of mound.values()) {
-        const low = Math.min(height(cell.x + 1, cell.z), height(cell.x - 1, cell.z), height(cell.x, cell.z + 1), height(cell.x, cell.z - 1));
-        if (cell.h > low + slumpRules.step + 1e-6) { cell.h = low + slumpRules.step; changed = true; }
-      }
-    }
-    for (const { x, z, h } of mound.values())
-      if (h > localAt(x, z) - read(x, z) + 0.01) edits.set(cellKey(x, z), localAt(x, z) - h);
-  }
   };
   const commit = (objects: DestructionChange["objects"], wire: string[], first: boolean): DestructionChange | null => {
     // A shell into the canal throws up water, not a crater: its bed and quay
     // edges stay as they are, so a swimmer can always reach the steps.
-    if (map.canal) for (const cell of [...edits.keys()])
-      if (canalDepthInto((Math.floor(cell / cellStride) - cellOffset) * terrainResolution, (cell % cellStride - cellOffset) * terrainResolution, map) > -1.5) edits.delete(cell);
+    if (map.canal)
+      for (const cell of [...edits.keys()])
+        if (
+          canalDepthInto(
+            (Math.floor(cell / cellStride) - cellOffset) * terrainResolution,
+            ((cell % cellStride) - cellOffset) * terrainResolution,
+            map,
+          ) > -1.5
+        )
+          edits.delete(cell);
     if (!edits.size && !objects.length && !wire.length) return null;
     const patches = new Set<string>();
-    const bounds: [number, number, number, number] = [
-      Infinity,
-      -Infinity,
-      Infinity,
-      -Infinity,
-    ];
+    const bounds: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
     let reach = r;
     const terrain = new Map<string, number>();
     for (const [cell, depth] of edits) {
@@ -764,46 +727,44 @@ export function deformExplosion(
         key = `${x},${z}`;
       terrain.set(key, depth);
       state.cuts[key] = depth;
-      if (shape)
-        reach = Math.max(
-          reach,
-          Math.hypot(x * terrainResolution - at.x, z * terrainResolution - at.z),
-        );
+      if (shape) reach = Math.max(reach, Math.hypot(x * terrainResolution - at.x, z * terrainResolution - at.z));
       bounds[0] = Math.min(bounds[0], x * terrainResolution);
       bounds[1] = Math.max(bounds[1], x * terrainResolution);
       bounds[2] = Math.min(bounds[2], z * terrainResolution);
       bounds[3] = Math.max(bounds[3], z * terrainResolution);
       for (const dx of [-terrainResolution, terrainResolution])
         for (const dz of [-terrainResolution, terrainResolution])
-          patches.add(
-            patchKey(x * terrainResolution + dx, z * terrainResolution + dz),
-          );
+          patches.add(patchKey(x * terrainResolution + dx, z * terrainResolution + dz));
     }
     if (edits.size) {
       const previous = state.terrainRevision ?? state.revision;
       state.terrainRevision = previous + 1;
+      recordTerrainChange(state, previous, bounds);
       updateTerrainCutGrid(map, previous, terrain);
     }
     const failingBefore = new Set(Object.keys(state.failing ?? {}));
     // Walls this blast itself broke (not what fell after): a round hole through them.
-    const breaks = first ? wallBreakAt(map, objects.filter((o) => o.stage === 2 && state.objects[o.id]?.stage !== 2).map((o) => o.id), at, profile) : null;
-    const collapses = applyCoverChanges(
-      map,
-      objects,
-      at,
-      edits.size ? bounds : undefined,
-    );
+    const breaks = first
+      ? wallBreakAt(
+          map,
+          objects.filter((o) => o.stage === 2 && state.objects[o.id]?.stage !== 2).map((o) => o.id),
+          at,
+          profile,
+        )
+      : null;
+    const collapses = applyCoverChanges(map, objects, at, edits.size ? bounds : undefined);
     if (breaks) breakWalls(map, breaks, objects);
     const failing = Object.keys(state.failing ?? {}).filter((id) => !failingBefore.has(id));
-    const crater = first && edits.size
-      ? {
-          id: state.craters.length + 1,
-          ...at,
-          radius: reach,
-          depth: shape?.depth ?? profile.craterDepth,
-          ...(shape ? { shape } : {}),
-        }
-      : null;
+    const crater =
+      first && edits.size
+        ? {
+            id: state.craters.length + 1,
+            ...at,
+            radius: reach,
+            depth: shape?.depth ?? profile.craterDepth,
+            ...(shape ? { shape } : {}),
+          }
+        : null;
     if (crater) state.craters.push(crater);
     for (const key of patches) state.patches[key] = true;
     state.revision++;
@@ -853,8 +814,12 @@ function footed(o: Destructible) {
 // Points under a box's footprint: its centre, then both long edges every 1.5 m
 // or less (corners included), inset a little from the faces.
 function footprintSamples(b: Box) {
-  const hx = (b.w / 2) * 0.85, hz = (b.d / 2) * 0.85, alongX = b.w >= b.d, length = alongX ? hx : hz;
-  const steps = Math.max(1, Math.ceil((2 * length) / 1.5)), out = [{ x: b.x, z: b.z }];
+  const hx = (b.w / 2) * 0.85,
+    hz = (b.d / 2) * 0.85,
+    alongX = b.w >= b.d,
+    length = alongX ? hx : hz;
+  const steps = Math.max(1, Math.ceil((2 * length) / 1.5)),
+    out = [{ x: b.x, z: b.z }];
   for (let i = 0; i <= steps; i++) {
     const t = -length + (2 * length * i) / steps;
     for (const side of [-1, 1]) out.push(alongX ? { x: b.x + t, z: b.z + side * hz } : { x: b.x + side * hx, z: b.z + t });
@@ -863,7 +828,8 @@ function footprintSamples(b: Box) {
 }
 /** Whether a footed box still stands where it is, settles to a lower base, or goes. */
 export function footingVerdict(map: MapDefinition, b: Box, gapLimit: number): "stands" | "gone" | number {
-  const base = b.baseY ?? 0, samples = footprintSamples(b);
+  const base = b.baseY ?? 0,
+    samples = footprintSamples(b);
   // Raised on something else when the map was made (a firing step, another box): not ours to settle.
   if (base > Math.max(...samples.map((p) => baseGroundHeight(p.x, p.z, map))) + 0.2) return "stands";
   const ground = samples.map((p) => groundHeight(p.x, p.z, map));
@@ -880,9 +846,9 @@ export function footingVerdict(map: MapDefinition, b: Box, gapLimit: number): "s
 export function setCoverDamage(map: MapDefinition, object: Destructible, change: DestructionChange["objects"][number]) {
   object.hp = change.hp;
   object.stage = change.stage as 0 | 1 | 2;
-  const box = map.boxes.find(b => b.id === object.id);
+  const box = map.boxes.find((b) => b.id === object.id);
   if (box && object.stage === 1 && !box.architecture) box.h = object.original.h * 0.6;
-  if (object.stage === 2) map.boxes = map.boxes.filter(b => b.id !== object.id);
+  if (object.stage === 2) map.boxes = map.boxes.filter((b) => b.id !== object.id);
 }
 
 function applyCoverChanges(
@@ -897,7 +863,7 @@ function applyCoverChanges(
     const object = state.objects[change.id];
     const was = object.stage;
     setCoverDamage(map, object, change);
-    if (object.original.architecture && was !== 2 && object.stage===2) collapses.push(object.id);
+    if (object.original.architecture && was !== 2 && object.stage === 2) collapses.push(object.id);
     if (!object.original.architecture && isStructure(object.original) && was !== 2 && object.stage === 2) {
       collapses.push(object.id);
       for (const part of collapsedStructureParts(map, object)) {
@@ -939,9 +905,7 @@ function applyCoverChanges(
         return (
           support &&
           support.stage !== 2 &&
-          (support.original.baseY ?? 0) +
-            support.original.h * (support.stage === 1 ? 0.6 : 1) >=
-            (roof.original.baseY ?? 0) - 0.1
+          (support.original.baseY ?? 0) + support.original.h * (support.stage === 1 ? 0.6 : 1) >= (roof.original.baseY ?? 0) - 0.1
         );
       }).length;
       if (remaining < 2) {
@@ -952,9 +916,18 @@ function applyCoverChanges(
     }
   };
   collapseUnsupportedRoofs();
-  if(map.buildings) settleBuildings(map,changes,apply);
-  const dropFragments = () => { for (const id of orphanFragments(map)) { const change = { id, hp: 0, stage: 2 }; changes.push(change); apply(change); } };
-  if (!bounds) { dropFragments(); return collapses; }
+  if (map.buildings) settleBuildings(map, changes, apply);
+  const dropFragments = () => {
+    for (const id of orphanFragments(map)) {
+      const change = { id, hp: 0, stage: 2 };
+      changes.push(change);
+      apply(change);
+    }
+  };
+  if (!bounds) {
+    dropFragments();
+    return collapses;
+  }
   for (const object of destructibles(state).all) {
     if (object.stage === 2) continue;
     const b = object.original;
@@ -965,15 +938,20 @@ function applyCoverChanges(
       b.z - b.d / 2 - 0.5 > bounds[3]
     )
       continue;
-    if(b.architecture && !b.supports && groundHeight(b.x,b.z,map)<(b.baseY??0)-.45) {
-      const change={id:object.id,hp:0,stage:2};changes.push(change);apply(change);continue;
+    if (b.architecture && !b.supports && groundHeight(b.x, b.z, map) < (b.baseY ?? 0) - 0.45) {
+      const change = { id: object.id, hp: 0, stage: 2 };
+      changes.push(change);
+      apply(change);
+      continue;
     }
     // A blast can excavate beneath cover that was shielded from its pressure.
     // Store the ground footing separately from raised fence rails so unsupported
     // farm props disappear with their colliders rather than hanging over holes.
-    if (b.farmProp && groundHeight(b.x,b.z,map) < (b.footingY ?? b.baseY ?? 0) - .3) {
-      const change = {id:object.id,hp:0,stage:2 as const};
-      changes.push(change);apply(change);continue;
+    if (b.farmProp && groundHeight(b.x, b.z, map) < (b.footingY ?? b.baseY ?? 0) - 0.3) {
+      const change = { id: object.id, hp: 0, stage: 2 as const };
+      changes.push(change);
+      apply(change);
+      continue;
     }
     // Cover standing on the ground (sandbags, timber, a gun, a pillbox's
     // walls) settles onto what a crater left under it, or goes when the hole
@@ -1016,18 +994,13 @@ function applyCoverChanges(
           b.baseY = Math.min(...levels) - 0.03;
           const box = map.boxes.find((q) => q.id === b.id);
           if (box) box.baseY = b.baseY;
-          if (!changes.some((q) => q.id === b.id))
-            changes.push({ id: object.id, hp: object.hp, stage: object.stage });
+          if (!changes.some((q) => q.id === b.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
         }
       }
       continue;
     }
     if (object.lining) {
-      const backingDirection =
-        baseGroundHeight(b.x - 0.25, b.z, map) >
-        baseGroundHeight(b.x + 0.25, b.z, map)
-          ? -1
-          : 1;
+      const backingDirection = baseGroundHeight(b.x - 0.25, b.z, map) > baseGroundHeight(b.x + 0.25, b.z, map) ? -1 : 1;
       const x = b.x + backingDirection * 0.25;
       // Lining decorates the retaining earth; it is not a freestanding wall.
       // Remove a metre-wide panel once excavation removes its backing, even
@@ -1047,28 +1020,20 @@ function applyCoverChanges(
       }
     }
     if (!["tree", "brush", "log", "stump"].includes(b.kind)) continue;
-    const ground =
-      b.kind === "log" ? timberSupport(map, b) : groundHeight(b.x, b.z, map);
-    if (
-      (b.kind === "tree" && ground < (b.baseY ?? 0) - 0.45) ||
-      (b.kind === "brush" && ground < (b.baseY ?? 0) - 0.12)
-    ) {
+    const ground = b.kind === "log" ? timberSupport(map, b) : groundHeight(b.x, b.z, map);
+    if ((b.kind === "tree" && ground < (b.baseY ?? 0) - 0.45) || (b.kind === "brush" && ground < (b.baseY ?? 0) - 0.12)) {
       const change = { id: object.id, hp: 0, stage: 2 };
       changes.push(change);
       apply(change);
-    } else if (
-      ["log", "stump"].includes(b.kind) &&
-      Math.abs((b.baseY ?? 0) - ground) > 0.02
-    ) {
+    } else if (["log", "stump"].includes(b.kind) && Math.abs((b.baseY ?? 0) - ground) > 0.02) {
       b.baseY = ground;
       const box = map.boxes.find((q) => q.id === object.id);
       if (box) box.baseY = ground;
-      if (!changes.some((c) => c.id === object.id))
-        changes.push({ id: object.id, hp: object.hp, stage: object.stage });
+      if (!changes.some((c) => c.id === object.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
     }
   }
   collapseUnsupportedRoofs();
-  if(map.buildings) settleBuildings(map,changes,apply);
+  if (map.buildings) settleBuildings(map, changes, apply);
   dropFragments();
   return collapses;
 }
@@ -1087,14 +1052,20 @@ export function crushWire(map: MapDefinition, ids: string[], at: Point): Destruc
   if (!state || !ids.length) return null;
   for (const id of ids) (state.wire ??= {})[id] = true;
   state.revision++;
-  return { revision: state.revision, kind: "tank", geometry: false, at: { ...at }, crater: null, terrain: [], objects: [], patches: [], wire: [...ids] };
+  return {
+    revision: state.revision,
+    kind: "tank",
+    geometry: false,
+    at: { ...at },
+    crater: null,
+    terrain: [],
+    objects: [],
+    patches: [],
+    wire: [...ids],
+  };
 }
 
-export function damageVegetation(
-  map: MapDefinition,
-  at: Point,
-  damage = 4,
-): DestructionChange | null {
+export function damageVegetation(map: MapDefinition, at: Point, damage = 4): DestructionChange | null {
   const state = map.destruction;
   if (!state) return null;
   const box = map.boxes.find(
@@ -1144,9 +1115,7 @@ export function advanceStructuralFailures(map: MapDefinition, tick: number): Des
   due.sort((a, b) => height(a) - height(b) || (a < b ? -1 : 1));
   const batch = due.slice(0, failuresPerTick);
   for (const id of batch) delete failing[id];
-  const objects = batch
-    .filter((id) => state.objects[id] && state.objects[id].stage !== 2)
-    .map((id) => ({ id, hp: 0, stage: 2 }));
+  const objects = batch.filter((id) => state.objects[id] && state.objects[id].stage !== 2).map((id) => ({ id, hp: 0, stage: 2 }));
   if (!objects.length) return null;
   const fallen = objects.map((o) => state.objects[o.id].original);
   const at = {
@@ -1198,6 +1167,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
     }
     const previous = state.terrainRevision ?? state.revision;
     state.terrainRevision = previous + 1;
+    recordTerrainChange(state, previous, bounds);
     updateTerrainCutGrid(map, previous, edits);
     replayCover(map, change, bounds);
   } else if (change.objects.length) replayCover(map, change);
@@ -1214,7 +1184,12 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
 function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [number, number, number, number]) {
   const objects = map.destruction!.objects;
   const known = change.objects.filter((o) => objects[o.id]);
-  applyCoverChanges(map, known.map((o) => ({ ...o })), change.at, bounds);
+  applyCoverChanges(
+    map,
+    known.map((o) => ({ ...o })),
+    change.at,
+    bounds,
+  );
   if (change.breaks) breakWalls(map, change.breaks, []);
   for (const o of change.objects) {
     const object = objects[o.id];

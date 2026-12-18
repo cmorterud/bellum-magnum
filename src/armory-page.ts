@@ -4,8 +4,20 @@ import "./armory.css";
 import { showBuildVersion } from "./build-version";
 import { factions, type FactionId } from "./loadouts";
 import {
-  armoryFactions, issuedTo, gameRateOfFire, gameMuzzleVelocity, reloadDuration, weaponTicksPerSecond, hitZones, roleLabels, shotsToKill, tankHits, timeToKill,
-  weaponStats, type HitZone, type WeaponStats,
+  armoryFactions,
+  issuedTo,
+  gameRateOfFire,
+  gameMuzzleVelocity,
+  reloadDuration,
+  weaponTicksPerSecond,
+  hitZones,
+  roleLabels,
+  shotsToKill,
+  tankHits,
+  timeToKill,
+  weaponStats,
+  type HitZone,
+  type WeaponStats,
 } from "./weapon-stats";
 import { lmgRules } from "./lmg-rules";
 import { mortarExplosionProfile, mortarRules, mortarStats, type MortarStats } from "./mortar-stats";
@@ -13,15 +25,15 @@ import { mortarExplosionProfile, mortarRules, mortarStats, type MortarStats } fr
 type Tab = FactionId | "compare";
 const root = document.getElementById("armory")!;
 showBuildVersion();
-const escape = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const seconds = (s: number) => s === 0 ? "instant" : `${s.toFixed(2).replace(/\.?0+$/, "")} s`;
+const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const seconds = (s: number) => (s === 0 ? "instant" : `${s.toFixed(2).replace(/\.?0+$/, "")} s`);
 
 // Zone shading: the stronger the hit, the warmer; a one-shot kill is gold.
 function zoneColor(damage: number) {
   if (damage >= 100) return { fill: "#efd07b", text: "#1c302e" };
   const t = Math.max(0, Math.min(1, damage / 100));
   const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
-  return { fill: `rgb(${mix(0x34, 0xf3)},${mix(0x49, 0x8e)},${mix(0x47, 0x7b)})`, text: t > .55 ? "#1c302e" : "#edf0e7" };
+  return { fill: `rgb(${mix(0x34, 0xf3)},${mix(0x49, 0x8e)},${mix(0x47, 0x7b)})`, text: t > 0.55 ? "#1c302e" : "#edf0e7" };
 }
 
 function silhouette(w: WeaponStats) {
@@ -41,10 +53,12 @@ function silhouette(w: WeaponStats) {
 }
 
 function card(w: WeaponStats) {
-  const rows = hitZones.map(z => {
-    const shots = shotsToKill(w, z.id);
-    return `<tr><th scope="row">${z.label}</th><td>${w.damage[z.id]}</td><td>${shots === 1 ? `<span class="kill">1 · kill</span>` : shots}</td><td>${seconds(timeToKill(w, z.id))}</td></tr>`;
-  }).join("");
+  const rows = hitZones
+    .map((z) => {
+      const shots = shotsToKill(w, z.id);
+      return `<tr><th scope="row">${z.label}</th><td>${w.damage[z.id]}</td><td>${shots === 1 ? `<span class="kill">1 · kill</span>` : shots}</td><td>${seconds(timeToKill(w, z.id))}</td></tr>`;
+    })
+    .join("");
   const [low, high] = w.historical.rate ?? [];
   const reference = w.historical.rate ? "historical" : "reference";
   return `<article class="card">
@@ -69,7 +83,7 @@ function card(w: WeaponStats) {
 
 // Support's trench mortar: one card per army, from the same rules the game runs.
 function mortarCard(m: MortarStats) {
-  const [short, long] = mortarRules.flightTicks.map(t => t / weaponTicksPerSecond);
+  const [short, long] = mortarRules.flightTicks.map((t) => t / weaponTicksPerSecond);
   return `<article class="card mortar">
     <header><div class="eyebrow">TRENCH MORTAR</div><h2>${escape(m.name)}</h2><div class="round">${escape(m.bomb)}</div></header>
     <dl class="stats">
@@ -88,7 +102,8 @@ function mortarCard(m: MortarStats) {
 
 // What an anti-tank weapon's rounds do to a tank's plates.
 function armourStats(w: WeaponStats) {
-  const side = tankHits(w), slit = tankHits(w, true);
+  const side = tankHits(w),
+    slit = tankHits(w, true);
   if (!w.armour || !side || !slit) return "";
   return `<dl class="stats armour">
       <div><dt>Hull damage per hit</dt><dd>${w.armour.hull}<small> of 600 · ×${w.armour.slit} through the vision slits</small></dd></div>
@@ -100,40 +115,73 @@ function armourStats(w: WeaponStats) {
 
 type Column = { label: string; value: (w: WeaponStats) => number | string; show?: (w: WeaponStats) => string };
 const columns: Column[] = [
-  { label: "Weapon", value: w => w.name },
-  { label: "Faction", value: w => [w.faction, ...(w.alsoIssuedTo ?? [])].map(f => factions[f].name).join(", ") },
-  { label: "Role", value: w => roleLabels[w.role] },
-  ...hitZones.map(z => ({ label: z.label, value: (w: WeaponStats) => w.damage[z.id] })),
-  { label: "Chest time to kill", value: w => timeToKill(w, "chest"), show: w => seconds(timeToKill(w, "chest")) },
-  { label: "Rate (rounds/min)", value: gameRateOfFire, show: w => gameRateOfFire(w).toFixed(2).replace(/\.?0+$/, "") },
-  { label: "Rounds per reload", value: w => w.magazine },
-  { label: "Reload", value: w => reloadDuration(w) / weaponTicksPerSecond, show: w => seconds(reloadDuration(w) / weaponTicksPerSecond) },
-  { label: "Velocity in game (m/s)", value: w => gameMuzzleVelocity(w) },
-  { label: "Hits to knock out a tank", value: w => tankHits(w)?.knockOut ?? Infinity, show: w => String(tankHits(w)?.knockOut ?? "—") },
-  { label: "Reference velocity (m/s)", value: w => w.historical.muzzleVelocity },
+  { label: "Weapon", value: (w) => w.name },
+  { label: "Faction", value: (w) => [w.faction, ...(w.alsoIssuedTo ?? [])].map((f) => factions[f].name).join(", ") },
+  { label: "Role", value: (w) => roleLabels[w.role] },
+  ...hitZones.map((z) => ({ label: z.label, value: (w: WeaponStats) => w.damage[z.id] })),
+  { label: "Chest time to kill", value: (w) => timeToKill(w, "chest"), show: (w) => seconds(timeToKill(w, "chest")) },
+  {
+    label: "Rate (rounds/min)",
+    value: gameRateOfFire,
+    show: (w) =>
+      gameRateOfFire(w)
+        .toFixed(2)
+        .replace(/\.?0+$/, ""),
+  },
+  { label: "Rounds per reload", value: (w) => w.magazine },
+  {
+    label: "Reload",
+    value: (w) => reloadDuration(w) / weaponTicksPerSecond,
+    show: (w) => seconds(reloadDuration(w) / weaponTicksPerSecond),
+  },
+  { label: "Velocity in game (m/s)", value: (w) => gameMuzzleVelocity(w) },
+  { label: "Hits to knock out a tank", value: (w) => tankHits(w)?.knockOut ?? Infinity, show: (w) => String(tankHits(w)?.knockOut ?? "—") },
+  { label: "Reference velocity (m/s)", value: (w) => w.historical.muzzleVelocity },
 ];
 let sort = { column: 0, ascending: true };
 function compare() {
   const list = [...weaponStats].sort((a, b) => {
-    const x = columns[sort.column].value(a), y = columns[sort.column].value(b);
+    const x = columns[sort.column].value(a),
+      y = columns[sort.column].value(b);
     const order = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
     return sort.ascending ? order : -order;
   });
-  const head = columns.map((c, i) => `<th scope="col" aria-sort="${i === sort.column ? (sort.ascending ? "ascending" : "descending") : "none"}"><button data-sort="${i}">${c.label}${i === sort.column ? (sort.ascending ? " ▲" : " ▼") : ""}</button></th>`).join("");
-  const body = list.map(w => `<tr>${columns.map((c, i) => {
-    const v = c.show ? c.show(w) : c.value(w);
-    const zone = hitZones[i - 3];
-    const kill = zone && w.damage[zone.id] >= 100 ? ` class="kill-cell"` : "";
-    return i === 0 ? `<th scope="row">${escape(String(v))}</th>` : `<td${kill}>${escape(String(v))}</td>`;
-  }).join("")}</tr>`).join("");
+  const head = columns
+    .map(
+      (c, i) =>
+        `<th scope="col" aria-sort="${i === sort.column ? (sort.ascending ? "ascending" : "descending") : "none"}"><button data-sort="${i}">${c.label}${i === sort.column ? (sort.ascending ? " ▲" : " ▼") : ""}</button></th>`,
+    )
+    .join("");
+  const body = list
+    .map(
+      (w) =>
+        `<tr>${columns
+          .map((c, i) => {
+            const v = c.show ? c.show(w) : c.value(w);
+            const zone = hitZones[i - 3];
+            const kill = zone && w.damage[zone.id] >= 100 ? ` class="kill-cell"` : "";
+            return i === 0 ? `<th scope="row">${escape(String(v))}</th>` : `<td${kill}>${escape(String(v))}</td>`;
+          })
+          .join("")}</tr>`,
+    )
+    .join("");
   return `<p class="lede">Every weapon in one table. Select a heading to sort; gold damage kills in one hit.</p>
     <div class="table-wrap"><table class="compare"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 function render(tab: Tab) {
-  const tabs: [Tab, string][] = [...armoryFactions.map(f => [f, factions[f].name] as [Tab, string]), ["compare", "Compare"]];
-  const content = tab === "compare" ? compare()
-    : `<div class="cards">${weaponStats.filter(w => issuedTo(w, tab)).map(w => ({ ...w, faction: tab })).map(card).join("")}${mortarStats.filter(m => m.faction === tab).map(mortarCard).join("")}</div>`;
+  const tabs: [Tab, string][] = [...armoryFactions.map((f) => [f, factions[f].name] as [Tab, string]), ["compare", "Compare"]];
+  const content =
+    tab === "compare"
+      ? compare()
+      : `<div class="cards">${weaponStats
+          .filter((w) => issuedTo(w, tab))
+          .map((w) => ({ ...w, faction: tab }))
+          .map(card)
+          .join("")}${mortarStats
+          .filter((m) => m.faction === tab)
+          .map(mortarCard)
+          .join("")}</div>`;
   root.innerHTML = `<header class="masthead">
       <a class="back" href="../">← Back to the game</a>
       <div class="eyebrow">BELLUM MAGNUM</div><h1>Armory</h1>
@@ -142,16 +190,22 @@ function render(tab: Tab) {
     <nav class="tabs" role="tablist">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" data-tab="${id}">${escape(label)}</button>`).join("")}</nav>
     <section>${content}</section>
     <footer><p>Damage and time to kill assume full health, close range and a clear shot. Pistol damage drops over distance. Time starts with the first hit. Ordinary rounds only blur a tank crew's view; tank hits assume the side plates unless the vision slits are named.</p></footer>`;
-  root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach(b => b.onclick = () => {
-    const next = b.dataset.tab as Tab;
-    history.replaceState(null, "", "#" + next);
-    render(next);
-  });
-  root.querySelectorAll<HTMLButtonElement>("[data-sort]").forEach(b => b.onclick = () => {
-    const column = Number(b.dataset.sort);
-    sort = { column, ascending: column === sort.column ? !sort.ascending : column < 3 };
-    render("compare");
-  });
+  root.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const next = b.dataset.tab as Tab;
+        history.replaceState(null, "", "#" + next);
+        render(next);
+      }),
+  );
+  root.querySelectorAll<HTMLButtonElement>("[data-sort]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        const column = Number(b.dataset.sort);
+        sort = { column, ascending: column === sort.column ? !sort.ascending : column < 3 };
+        render("compare");
+      }),
+  );
 }
 const fromHash = location.hash.slice(1) as Tab;
 render(fromHash === "compare" || armoryFactions.includes(fromHash as FactionId) ? fromHash : armoryFactions[0]);

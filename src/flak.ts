@@ -34,7 +34,8 @@ export function flakBursts(from: number, to: number, standTo: number): FlakBurst
     if (tick >= from) {
       // Round the hull at a random bearing, a little more often below it,
       // where the gunners' fuses ran short.
-      const a = hash(i * 2.3) * Math.PI * 2, out_ = radius + flakRules.clearance + hash(i * 3.9) * (flakRules.reach - flakRules.clearance - radius);
+      const a = hash(i * 2.3) * Math.PI * 2,
+        out_ = radius + flakRules.clearance + hash(i * 3.9) * (flakRules.reach - flakRules.clearance - radius);
       const below = hash(i * 5.3) < 0.55 ? -1 : 1;
       out.push({
         tick,

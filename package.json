@@ -16,6 +16,7 @@
     "stalls": "npx esbuild tools/stall-hunt.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/stall-hunt.mjs --log-level=warning && node playtest-artifacts/stall-hunt.mjs",
     "analytics": "node tools/match-analytics-batch.mjs",
     "analytics:report": "node tools/match-report.mjs",
+    "field-reports": "node tools/field-reports.mjs",
     "picture": "npx esbuild tools/bot-picture.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/bot-picture.mjs --log-level=warning && node playtest-artifacts/bot-picture.mjs",
     "kit-balance": "node tools/kit-balance-batch.mjs",
     "scorecard": "node tools/difficulty-ladder.mjs",
@@ -23,6 +24,8 @@
     "test": "vitest run",
     "test:timings": "vitest run --reporter=json --outputFile=playtest-artifacts/test-timings.json && node tools/test-timings.mjs playtest-artifacts/test-timings.json",
     "check": "tsc --noEmit && vitest run",
+    "check:deps": "depcruise src worker --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err-long",
+    "check:map-ids": "node tools/check-map-ids.mjs",
     "test:pages": "node --test tools/old-address.test.mjs tools/seo-plugin.test.mjs tools/pages-preview.test.mjs tools/visual-comparison.test.mjs tools/coverage-badge.test.mjs tools/build-env.test.mjs tools/net-profile-summary.test.mjs tools/prior-checks.test.mjs tools/test-timings.test.mjs tools/despatches.test.mjs tools/coop-sim-report.test.mjs tools/bot-scorecard-report.test.mjs",
     "coverage": "vitest run --coverage",
     "test:coop-browser": "node tools/coop-browser.mjs",
@@ -32,7 +35,11 @@
     "brand": "node tools/brand-images.mjs && node tools/brand-images.mjs --github",
     "previews": "node tools/map-previews.mjs dist public/previews",
     "dev:coop": "wrangler dev --local --config worker/wrangler.jsonc --ip 127.0.0.1 --port 8787",
-    "check:coop": "tsc --noEmit -p worker/tsconfig.json"
+    "check:coop": "tsc --noEmit -p worker/tsconfig.json",
+    "check:tools": "tsc --noEmit -p tools/tsconfig.json",
+    "check:deps:baseline": "depcruise src worker --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json",
+    "lint": "biome check .",
+    "format": "biome check --write ."
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.3.1",
@@ -40,11 +47,13 @@
     "sync-ammo": "^0.1.2"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@cloudflare/workers-types": "^5.20261129.1",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.0.5",
+    "dependency-cruiser": "^18.9.1",
     "typescript": "^5.9.0",
-    "vite": "^7.0.0",
+    "vite": "^7.3.8",
     "vitest": "^5.0.5",
     "wrangler": "^4.171.0"
   },

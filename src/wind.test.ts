@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { centredSway, clothSway, driftSpeed, flagDroop, mapWind, rootedSway, swayKinds, windStrength, windStrengthGLSL, windTransformVS } from "./wind";
+import {
+  centredSway,
+  clothSway,
+  driftSpeed,
+  flagDroop,
+  mapWind,
+  rootedSway,
+  swayKinds,
+  windStrength,
+  windStrengthGLSL,
+  windTransformVS,
+} from "./wind";
 import { battlefields } from "./battlefields";
 import { fortVauxMap } from "./fort-vaux-map";
 
@@ -26,24 +37,31 @@ describe("map wind", () => {
   });
   it("swells and gusts within bounds, and gust fronts travel downwind", () => {
     const wind = mapWind({ id: "verdun" });
-    let lo = Infinity, hi = -Infinity;
+    let lo = Infinity,
+      hi = -Infinity;
     for (let t = 0; t < 300; t += 0.25) {
       const s = windStrength(wind, t, 0, 0);
-      lo = Math.min(lo, s); hi = Math.max(hi, s);
+      lo = Math.min(lo, s);
+      hi = Math.max(hi, s);
     }
     expect(lo).toBeGreaterThanOrEqual(wind.strength * 0.55);
     expect(hi).toBeLessThanOrEqual(wind.strength + wind.gust + 1e-9);
     expect(hi - lo).toBeGreaterThan(wind.gust * 0.5);
     // Where along the wind the front peaks at two moments: later is further downwind.
     const peak = (t: number) => {
-      let best = -Infinity, at = 0;
+      let best = -Infinity,
+        at = 0;
       for (let d = -60; d <= 60; d += 0.5) {
         const s = windStrength(wind, t, wind.dir.x * d, wind.dir.z * d);
-        if (s > best) { best = s; at = d; }
+        if (s > best) {
+          best = s;
+          at = d;
+        }
       }
       return at;
     };
-    const a = peak(40), b = peak(41);
+    const a = peak(40),
+      b = peak(41);
     expect(b - a).toBeGreaterThan(3);
     expect(b - a).toBeLessThan(12);
   });
@@ -61,25 +79,38 @@ describe("sway streams", () => {
   it("hold roots still and move tops for rooted plants", () => {
     const s = rootedSway([0, 0, 0, 0.1, 0.5, 0.1, 0, 1, 0], 1);
     expect(s.length).toBe(12);
-    expect(s[0]).toBe(0); expect(s[1]).toBe(0);
-    expect(s[4]).toBeCloseTo(0.25); expect(s[8]).toBe(1); expect(s[9]).toBe(1);
+    expect(s[0]).toBe(0);
+    expect(s[1]).toBe(0);
+    expect(s[4]).toBeCloseTo(0.25);
+    expect(s[8]).toBe(1);
+    expect(s[9]).toBe(1);
     expect(rootedSway([0, 1, 0], 0)[1]).toBe(0);
   });
   it("move a crown nearly whole and a grass blade from its foot", () => {
-    const crown = centredSway([0, -0.5, 0, 0, 0.5, 0], 0.7, 1), blade = centredSway([0, -0.5, 0, 0, 0.5, 0], 0, 1);
-    expect(crown[0]).toBeCloseTo(0.7); expect(crown[4]).toBeCloseTo(1);
-    expect(blade[0]).toBe(0); expect(blade[4]).toBe(1);
+    const crown = centredSway([0, -0.5, 0, 0, 0.5, 0], 0.7, 1),
+      blade = centredSway([0, -0.5, 0, 0, 0.5, 0], 0, 1);
+    expect(crown[0]).toBeCloseTo(0.7);
+    expect(crown[4]).toBeCloseTo(1);
+    expect(blade[0]).toBe(0);
+    expect(blade[4]).toBe(1);
   });
   it("hold the hoist and ripple the fly end of a cloth", () => {
     const s = clothSway([0, 0, 0, 1.3, -0.5, 0], 1.3);
-    expect(s[0]).toBe(0); expect(s[4]).toBeCloseTo(1);
+    expect(s[0]).toBe(0);
+    expect(s[4]).toBeCloseTo(1);
     expect(s[6]).toBeGreaterThan(s[2]);
   });
 });
 
 describe("shader", () => {
   it("bends both passes through the engine's transform entry points", () => {
-    for (const name of ["vec4 getPosition()", "vec3 getWorldPosition()", "vec4 evalWorldPosition(", "attribute vec4 wind_sway", "uniform vec3 wind_amp"])
+    for (const name of [
+      "vec4 getPosition()",
+      "vec3 getWorldPosition()",
+      "vec4 evalWorldPosition(",
+      "attribute vec4 wind_sway",
+      "uniform vec3 wind_amp",
+    ])
       expect(windTransformVS).toContain(name);
     expect(windTransformVS).toContain(windStrengthGLSL);
   });

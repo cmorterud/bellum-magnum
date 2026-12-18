@@ -4,7 +4,8 @@
 import { rankTitle } from "./career";
 import { factionFor, type FactionId } from "./loadouts";
 import { anzac, british, french, german, ottoman } from "./soldier-names";
-import type { Game, Team } from "./simulation";
+import type { Game } from "./simulation";
+import type { Team } from "./sim-types";
 import { shownTeam } from "./team-colors";
 
 // private: what the unit called its private soldier (rank titles differ by arm).
@@ -36,7 +37,8 @@ const settings: Record<string, Setting> = {
   trenches: { place: "Frezenberg", date: "16 August 1917", sides: ypres1917 },
   "night-raid": { place: "Ypres salient", date: "August 1917", sides: ypres1917 },
   verdun: {
-    place: "Fleury", date: "23 June 1916",
+    place: "Fleury",
+    date: "23 June 1916",
     sides: {
       french: {
         division: "121e bataillon de chasseurs à pied",
@@ -52,7 +54,8 @@ const settings: Record<string, Setting> = {
     },
   },
   "fort-vaux": {
-    place: "Fort Vaux", date: "June 1916",
+    place: "Fort Vaux",
+    date: "June 1916",
     sides: {
       french: {
         division: "Garrison of Commandant Raynal",
@@ -73,7 +76,8 @@ const settings: Record<string, Setting> = {
     },
   },
   gallipoli: {
-    place: "Anzac", date: "August 1915",
+    place: "Anzac",
+    date: "August 1915",
     sides: {
       anzac: {
         division: "Australian and New Zealand Army Corps",
@@ -99,7 +103,8 @@ const settings: Record<string, Setting> = {
     },
   },
   "spring-offensive": {
-    place: "St Quentin front", date: "21 March 1918",
+    place: "St Quentin front",
+    date: "21 March 1918",
     sides: {
       british: {
         division: "30th Division",
@@ -121,7 +126,8 @@ const settings: Record<string, Setting> = {
     },
   },
   village: {
-    place: "Nimy, Mons", date: "23 August 1914",
+    place: "Nimy, Mons",
+    date: "23 August 1914",
     sides: {
       british: {
         division: "3rd Division, BEF",
@@ -142,7 +148,8 @@ const settings: Record<string, Setting> = {
   // The upper Fecht valley, Vosges, 1915: chasseurs alpins against the German
   // mountain troops. Representative units of that front, not one engagement.
   sawmill: {
-    place: "The Vosges", date: "1915",
+    place: "The Vosges",
+    date: "1915",
     sides: {
       french: {
         division: "47e division d'infanterie",
@@ -161,7 +168,8 @@ const settings: Record<string, Setting> = {
     },
   },
   headland: {
-    place: "Flanders coast", date: "1915",
+    place: "Flanders coast",
+    date: "1915",
     sides: {
       french: {
         division: "Brigade de fusiliers marins",
@@ -180,7 +188,8 @@ const settings: Record<string, Setting> = {
     },
   },
   zeppelin: {
-    place: "Above the clouds", date: "October 1917",
+    place: "Above the clouds",
+    date: "October 1917",
     sides: {
       french: {
         division: "Brigade de fusiliers marins",
@@ -196,17 +205,23 @@ const settings: Record<string, Setting> = {
     place: "Training ground",
     sides: {
       trainingBlue: { division: "Training Reserve", units: [{ name: "Training Reserve", formation: "Cannock Chase Camp" }] },
-      trainingRed: { division: "Rekrutendepot", units: [{ name: "Rekrutendepot", formation: "Truppenübungsplatz Döberitz", private: "Rekrut" }] },
+      trainingRed: {
+        division: "Rekrutendepot",
+        units: [{ name: "Rekrutendepot", formation: "Truppenübungsplatz Döberitz", private: "Rekrut" }],
+      },
     },
   },
 };
 // A side whose army the map does not field (the ?factions= override) takes its
 // army's usual unit list.
 const fallback: Record<FactionId, () => Side> = {
-  british: () => ypres1917.british!, german: () => ypres1917.german!,
-  french: () => settings["fort-vaux"].sides.french!, anzac: () => settings.gallipoli.sides.anzac!,
+  british: () => ypres1917.british!,
+  german: () => ypres1917.german!,
+  french: () => settings["fort-vaux"].sides.french!,
+  anzac: () => settings.gallipoli.sides.anzac!,
   ottoman: () => settings.gallipoli.sides.ottoman!,
-  trainingBlue: () => settings.industrial.sides.trainingBlue!, trainingRed: () => settings.industrial.sides.trainingRed!,
+  trainingBlue: () => settings.industrial.sides.trainingBlue!,
+  trainingRed: () => settings.industrial.sides.trainingRed!,
 };
 type Ranks = { private: string; others: string[] };
 const ranks: Record<FactionId, Ranks> = {
@@ -220,15 +235,23 @@ const ranks: Record<FactionId, Ranks> = {
 };
 // Companies as each army wrote them.
 const company = (faction: FactionId, n: number) =>
-  faction === "british" || faction === "anzac" || faction === "trainingBlue" ? `${"ABCD"[n % 4]} Coy`
-  : faction === "french" ? `${n % 4 + 1}e Cie`
-  : faction === "ottoman" ? `${n % 3 + 1}. Tabur`
-  : `${n % 12 + 1}. Kompanie`;
+  faction === "british" || faction === "anzac" || faction === "trainingBlue"
+    ? `${"ABCD"[n % 4]} Coy`
+    : faction === "french"
+      ? `${(n % 4) + 1}e Cie`
+      : faction === "ottoman"
+        ? `${(n % 3) + 1}. Tabur`
+        : `${(n % 12) + 1}. Kompanie`;
 
 export type SoldierIdentity = {
-  life: number; faction: FactionId;
-  rank: string; name: string; number?: string;
-  unit: string; company?: string; formation: string;
+  life: number;
+  faction: FactionId;
+  rank: string;
+  name: string;
+  number?: string;
+  unit: string;
+  company?: string;
+  formation: string;
   // How this life ended, once it has.
   fate?: { kind: "killed" | "redeployed"; place: string };
 };
@@ -256,20 +279,35 @@ export function sideFor(map: { id: string; name: string }, team: Team): Side & {
 // The same seed and life always give the same soldier. careerRank (0 Private
 // to 3 Sergeant, src/career.ts) sets the player's rank from their service
 // record instead of the draw.
-export function soldierIdentity(map: { id: string; name: string }, team: Team, seed: number, life: number, careerRank?: number): SoldierIdentity {
+export function soldierIdentity(
+  map: { id: string; name: string },
+  team: Team,
+  seed: number,
+  life: number,
+  careerRank?: number,
+): SoldierIdentity {
   const r = random(seed * 1013 + life * 7919 + 17);
-  const side = sideFor(map, team), faction = side.faction;
+  const side = sideFor(map, team),
+    faction = side.faction;
   const unit = pick(r, side.units);
-  const rankRoll = r(), titles = ranks[faction];
-  let rank = rankRoll < 0.72 ? unit.private ?? titles.private : titles.others[Math.min(titles.others.length - 1, Math.floor((rankRoll - 0.72) / 0.28 * titles.others.length))];
-  if (careerRank !== undefined) rank = careerRank > 0 ? rankTitle(careerRank, faction) : unit.private ?? titles.private;
+  const rankRoll = r(),
+    titles = ranks[faction];
+  let rank =
+    rankRoll < 0.72
+      ? (unit.private ?? titles.private)
+      : titles.others[Math.min(titles.others.length - 1, Math.floor(((rankRoll - 0.72) / 0.28) * titles.others.length))];
+  if (careerRank !== undefined) rank = careerRank > 0 ? rankTitle(careerRank, faction) : (unit.private ?? titles.private);
   let name: string;
   if (faction === "ottoman") {
     const own = pick(r, ottoman.names);
-    const father = pick(r, ottoman.fathers.filter((f) => f !== own));
+    const father = pick(
+      r,
+      ottoman.fathers.filter((f) => f !== own),
+    );
     name = `${father} oğlu ${own}`;
   } else {
-    const pool = faction === "french" ? french : faction === "german" || faction === "trainingRed" ? german : faction === "anzac" ? anzac : british;
+    const pool =
+      faction === "french" ? french : faction === "german" || faction === "trainingRed" ? german : faction === "anzac" ? anzac : british;
     name = `${pick(r, pool.initials.split(""))}. ${pick(r, pool.surnames)}`;
   }
   // British and Dominion soldiers were known by a regimental number.
@@ -285,10 +323,14 @@ export const soldierUnit = (s: SoldierIdentity) => `${s.company ? s.company + ",
 
 // Where a soldier fell, for the note: the nearest named flag.
 export function placeOfDeath(g: Game, at: { x: number; z: number }) {
-  let best: { id: string; name?: string } | undefined, d = Infinity;
+  let best: { id: string; name?: string } | undefined,
+    d = Infinity;
   for (const s of g.sectors) {
     const k = Math.hypot(s.x - at.x, s.z - at.z);
-    if (k < d) { d = k; best = s; }
+    if (k < d) {
+      d = k;
+      best = s;
+    }
   }
   if (!best) return setting(g.map).place;
   return best.name ? best.name : `flag ${best.id}`;
@@ -301,14 +343,15 @@ export function deployNotice(s: SoldierIdentity) {
 
 // The head of the death card: what the battalion clerk would have written.
 export function casualtyNote(s: SoldierIdentity, map: { id: string; name: string }) {
-  const where = setting(map), killed = s.fate?.kind !== "redeployed";
+  const where = setting(map),
+    killed = s.fate?.kind !== "redeployed";
   return `<div class="casualty-note"><small>CASUALTY NOTE · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))}</span><em>${killed ? `Killed in action${s.fate ? " near " + escape(s.fate.place) : ""}.` : "Struck off strength: returned to the line."}</em></div>`;
 }
 
 // The briefing's head: an operation order addressed to the first life.
 export function operationOrderHead(s: SoldierIdentity, map: { id: string; name: string }, seed: number) {
   const where = setting(map);
-  return `<div class="op-order"><small>SECRET · OPERATION ORDER No. ${seed % 47 + 3}</small><p><b>To</b> ${escape(soldierTitle(s))}, ${escape(soldierUnit(s))} · ${escape(s.formation)}</p><p><b>Ref.</b> ${escape(where.place)}${where.date ? ", " + escape(where.date) : ""}</p></div>`;
+  return `<div class="op-order"><small>SECRET · OPERATION ORDER No. ${(seed % 47) + 3}</small><p><b>To</b> ${escape(soldierTitle(s))}, ${escape(soldierUnit(s))} · ${escape(s.formation)}</p><p><b>Ref.</b> ${escape(where.place)}${where.date ? ", " + escape(where.date) : ""}</p></div>`;
 }
 export const orderHeadings = { intention: "1 · INTENTION", method: "2 · METHOD", administration: "3 · ADMINISTRATION", tanks: "4 · TANKS" };
 
@@ -316,10 +359,16 @@ export const orderHeadings = { intention: "1 · INTENTION", method: "2 · METHOD
 export function casualtyReturn(g: Game, lives: SoldierIdentity[]) {
   const where = setting(g.map);
   const row = (team: Team) => {
-    const side = sideFor(g.map, team), men = g.players.filter((p) => p.team === team);
+    const side = sideFor(g.map, team),
+      men = g.players.filter((p) => p.team === team);
     const fallen = men.reduce((n, p) => n + p.deaths, 0);
     return `<tr class="${shownTeam(team, g.players[0]?.team ?? "blue")}"><th scope="row">${escape(side.division)}</th><td>${men.length}</td><td>${fallen}</td></tr>`;
   };
-  const record = lives.map((s) => `<li><b>${escape(soldierTitle(s))}</b>, ${escape(soldierUnit(s))}: ${s.fate ? s.fate.kind === "killed" ? "killed in action near " + escape(s.fate.place) : "struck off strength" : "survived the action"}</li>`).join("");
+  const record = lives
+    .map(
+      (s) =>
+        `<li><b>${escape(soldierTitle(s))}</b>, ${escape(soldierUnit(s))}: ${s.fate ? (s.fate.kind === "killed" ? "killed in action near " + escape(s.fate.place) : "struck off strength") : "survived the action"}</li>`,
+    )
+    .join("");
   return `<section class="casualty-return" aria-label="Casualty return"><small>CASUALTY RETURN · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><table><thead><tr><th></th><th scope="col">Strength</th><th scope="col">Casualties</th></tr></thead><tbody>${row(g.players[0]?.team ?? "blue")}${row(g.players[0]?.team === "red" ? "blue" : "red")}</tbody></table>${lives.length ? `<small>YOUR SERVICE IN THIS ACTION</small><ol>${record}</ol>` : ""}</section>`;
 }

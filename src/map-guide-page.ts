@@ -15,39 +15,82 @@ import { prepareMap } from "./lazy-map";
 import { playArea, type MapDefinition } from "./map";
 import { drawPlan } from "./map-plan";
 import {
-  ctfTarget, dominationTarget, groundStamp, guideFeatures, guideMarks, guideModes, layoutStamp, overheadFrame,
-  type GuideMode, type Team,
+  ctfTarget,
+  dominationTarget,
+  groundStamp,
+  guideFeatures,
+  guideMarks,
+  guideModes,
+  layoutStamp,
+  overheadFrame,
+  type GuideMode,
+  type Team,
 } from "./map-guide-data";
 import { publicAsset } from "./public-assets";
 import { artilleryRules } from "./artillery";
-import { botEngagementCap, projectileRange, strideRules } from "./simulation";
+import { projectileRange } from "./combat-rules";
+import { botEngagementCap } from "./bot-settings";
+import { strideRules } from "./movement";
 import { redeployTicks } from "./offensive";
 
 type Overheads = { map: string; commit: string; rendered: string; images: { file: string; ground: string; modes: string[] }[] };
-type Heat = { map: string; commit: string; modes: Record<string, { layout: string; cell: number; x0: number; z0: number; cols: number; rows: number; deaths: number[]; matches: number; perMinute: number }> };
+type Heat = {
+  map: string;
+  commit: string;
+  modes: Record<
+    string,
+    {
+      layout: string;
+      cell: number;
+      x0: number;
+      z0: number;
+      cols: number;
+      rows: number;
+      deaths: number[];
+      matches: number;
+      perMinute: number;
+    }
+  >;
+};
 
 const root = document.getElementById("map-guide")!;
 showBuildVersion();
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: unknown) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const info = (m: MapDefinition) => battlefieldInfo[m.id];
-const army = (m: MapDefinition, team: Team) => { const f = info(m).factions.split(" · "); return team === "blue" ? f[0] : f[1] ?? "Red"; };
+const army = (m: MapDefinition, team: Team) => {
+  const f = info(m).factions.split(" · ");
+  return team === "blue" ? f[0] : (f[1] ?? "Red");
+};
 const teamColour = (t: Team | null | undefined) => (t === "blue" ? "var(--blue)" : t === "red" ? "var(--red)" : "var(--grey)");
 const minutes = (s: number) => `${Math.round((s / 60) * 10) / 10} min`;
 
 // Pictures and heatmaps: one small manifest per map, fetched once.
-const overheads = new Map<string, Overheads>(), heats = new Map<string, Heat>();
-const manifests = Promise.all(battlefields.map(async (m) => {
-  const get = async <T>(path: string) => { try { const r = await fetch(publicAsset(path)); return r.ok ? ((await r.json()) as T) : undefined; } catch { return undefined; } };
-  const [o, h] = await Promise.all([get<Overheads>(`map-guide/overheads/${m.id}.json`), get<Heat>(`map-guide/heat/${m.id}.json`)]);
-  if (o) overheads.set(m.id, o);
-  if (h) heats.set(m.id, h);
-}));
+const overheads = new Map<string, Overheads>(),
+  heats = new Map<string, Heat>();
+const manifests = Promise.all(
+  battlefields.map(async (m) => {
+    const get = async <T>(path: string) => {
+      try {
+        const r = await fetch(publicAsset(path));
+        return r.ok ? ((await r.json()) as T) : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const [o, h] = await Promise.all([get<Overheads>(`map-guide/overheads/${m.id}.json`), get<Heat>(`map-guide/heat/${m.id}.json`)]);
+    if (o) overheads.set(m.id, o);
+    if (h) heats.set(m.id, h);
+  }),
+);
 // Any map's picture of the same ground serves (Ypres at night shows Ypres by day).
 function pictureFor(ground: string) {
-  for (const o of overheads.values()) for (const i of o.images) if (i.ground === ground) return { src: publicAsset(`map-guide/overheads/${i.file}`), commit: o.commit, rendered: o.rendered };
+  for (const o of overheads.values())
+    for (const i of o.images)
+      if (i.ground === ground) return { src: publicAsset(`map-guide/overheads/${i.file}`), commit: o.commit, rendered: o.rendered };
   return undefined;
 }
-const anyPicture = (id: string) => overheads.get(id)?.images.length ? overheads.get(id)! : undefined;
+const anyPicture = (id: string) => (overheads.get(id)?.images.length ? overheads.get(id)! : undefined);
 
 root.innerHTML = `
 <header class="mg-head">
@@ -188,39 +231,56 @@ export const quarryMap = lazyMap({ id: "quarry", name: "Chalk Quarry" }, build);
 
 const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
 let field = battlefields.find((m) => m.id === location.hash.slice(1)) ?? battlefields.find((m) => m.id === "railhead") ?? battlefields[0];
-let modes: GuideMode[] = [], mode: GuideMode | undefined, token = 0;
+let modes: GuideMode[] = [],
+  mode: GuideMode | undefined,
+  token = 0;
 const plans = new Map<string, HTMLCanvasElement>();
 
 async function choose(next: MapDefinition, modeId?: string) {
   field = next;
   const mine = ++token;
-  root.querySelectorAll<HTMLButtonElement>("#mg-tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === next.id)));
+  root
+    .querySelectorAll<HTMLButtonElement>("#mg-tabs button")
+    .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === next.id)));
   $("#mg-wait").hidden = false;
   await prepareMap(next);
   await manifests;
   if (mine !== token) return;
   modes = guideModes(next);
   mode = modes.find((m) => m.id === modeId) ?? modes[0];
-  $("#mg-modes").innerHTML = modes.map((m) => `<button type="button" data-mode="${m.id}" aria-pressed="${m === mode}">${esc(m.label)}</button>`).join("");
+  $("#mg-modes").innerHTML = modes
+    .map((m) => `<button type="button" data-mode="${m.id}" aria-pressed="${m === mode}">${esc(m.label)}</button>`)
+    .join("");
   await show();
 }
 
 async function show() {
   if (!mode) return;
-  const mine = token, map = mode.map, frame = overheadFrame(map);
-  const picture = pictureFor(groundStamp(map)), wantPlan = $<HTMLInputElement>("#mg-planview").checked || !picture;
+  const mine = token,
+    map = mode.map,
+    frame = overheadFrame(map);
+  const picture = pictureFor(groundStamp(map)),
+    wantPlan = $<HTMLInputElement>("#mg-planview").checked || !picture;
   $<HTMLElement>("#mg-frame").style.width = `min(100%, ${((74 * frame.width) / frame.height).toFixed(1)}vh)`;
   $<HTMLElement>("#mg-frame").style.aspectRatio = `${frame.width} / ${frame.height}`;
-  const img = $<HTMLImageElement>("#mg-shot"), canvas = $<HTMLCanvasElement>("#mg-plan");
-  if (!wantPlan && picture) { img.src = picture.src; img.alt = `${field.name} from straight above`; }
+  const img = $<HTMLImageElement>("#mg-shot"),
+    canvas = $<HTMLCanvasElement>("#mg-plan");
+  if (!wantPlan && picture) {
+    img.src = picture.src;
+    img.alt = `${field.name} from straight above`;
+  }
   img.hidden = wantPlan;
   canvas.hidden = !wantPlan;
   if (wantPlan) {
     const key = groundStamp(map);
     let plan = plans.get(key);
-    if (!plan) { plan = await drawPlan(map); plans.set(key, plan); }
+    if (!plan) {
+      plan = await drawPlan(map);
+      plans.set(key, plan);
+    }
     if (mine !== token) return;
-    canvas.width = plan.width; canvas.height = plan.height;
+    canvas.width = plan.width;
+    canvas.height = plan.height;
     canvas.getContext("2d")!.drawImage(plan, 0, 0);
   }
   $("#mg-wait").hidden = true;
@@ -230,9 +290,17 @@ async function show() {
   $<HTMLInputElement>("#mg-heat").disabled = !heat;
   $("#mg-note").textContent = [
     picture && !wantPlan ? `Picture rendered from the game at ${picture.commit || "a recent build"} on ${picture.rendered}.` : "",
-    !picture ? (stale ? "The map has changed since its picture was rendered, so this is a plan drawn from today's map data. The picture is re-rendered with each release." : "No rendered picture of this layout yet, so this is a plan drawn from the map data.") : "",
-    heat ? `Bot heat: deaths over ${heat.matches} seeded all-bot match${heat.matches > 1 ? "es" : ""}, about ${heat.perMinute} a minute.` : "No bot heatmap for this layout yet.",
-  ].filter(Boolean).join(" ");
+    !picture
+      ? stale
+        ? "The map has changed since its picture was rendered, so this is a plan drawn from today's map data. The picture is re-rendered with each release."
+        : "No rendered picture of this layout yet, so this is a plan drawn from the map data."
+      : "",
+    heat
+      ? `Bot heat: deaths over ${heat.matches} seeded all-bot match${heat.matches > 1 ? "es" : ""}, about ${heat.perMinute} a minute.`
+      : "No bot heatmap for this layout yet.",
+  ]
+    .filter(Boolean)
+    .join(" ");
   details();
   overlay();
 }
@@ -243,15 +311,29 @@ function heatFor(map: MapDefinition) {
 }
 
 function details() {
-  const m = mode!.map, o = m.offensive, area = playArea(m), marks = guideMarks(m);
-  const flagName = (id: string) => { const s = m.sectors.find((f) => f.id === id); return s ? `${s.id} ${s.name ?? ""}` : id; };
+  const m = mode!.map,
+    o = m.offensive,
+    area = playArea(m),
+    marks = guideMarks(m);
+  const flagName = (id: string) => {
+    const s = m.sectors.find((f) => f.id === id);
+    return s ? `${s.id} ${s.name ?? ""}` : id;
+  };
   let modeHtml: string;
   if (o) {
-    const zero = o.zeroHour ? ` Zero hour: a ${o.zeroHour.bombardSeconds} s bombardment${o.zeroHour.creep ? ", then a creeping barrage" : ""}.` : "";
+    const zero = o.zeroHour
+      ? ` Zero hour: a ${o.zeroHour.bombardSeconds} s bombardment${o.zeroHour.creep ? ", then a creeping barrage" : ""}.`
+      : "";
     modeHtml = `<h3>Attack and defend</h3><p class="mg-small">${esc(army(field, o.attacker))} (${o.attacker}) attacks with ${o.pool.perSoldier} lives a man, plus ${o.pool.perPhase} a man for each phase taken; ${minutes(o.clock.start)} on the clock, ${minutes(o.clock.perPhase)} more per phase.${zero}</p>
       <ul class="mg-list">${o.phases.map((p, i) => `<li><b>Phase ${i + 1}</b><span>${p.flags.map(flagName).map(esc).join(", ")}</span></li>`).join("")}</ul>`;
   } else if (m.scoring === "ctf") {
-    const side = (t: Team) => `Pickups: ${esc(marks.pickups.filter((p) => p.team === t).map((p) => p.label).join(", "))}${marks.pickups.some((p) => p.team === t && p.drop) ? " (flag and drop point)" : `. Drop: ${esc(marks.drops.find((d) => d.team === t)?.label)}`}`;
+    const side = (t: Team) =>
+      `Pickups: ${esc(
+        marks.pickups
+          .filter((p) => p.team === t)
+          .map((p) => p.label)
+          .join(", "),
+      )}${marks.pickups.some((p) => p.team === t && p.drop) ? " (flag and drop point)" : `. Drop: ${esc(marks.drops.find((d) => d.team === t)?.label)}`}`;
     modeHtml = `<h3>Capture the flag</h3><p class="mg-small">Carry an enemy flag from its pickup to your own drop point. ${ctfTarget(m)} captures win.</p>
       <ul class="mg-list"><li><b style="color:var(--blue)">Blue</b><span>${side("blue")}</span></li><li><b style="color:var(--red)">Red</b><span>${side("red")}</span></li></ul>`;
   } else {
@@ -259,50 +341,101 @@ function details() {
       <ul class="mg-list">${marks.flags.map((f) => `<li><b style="color:${teamColour(f.side)}">${esc(f.id)}</b><span>${esc(f.name)}${f.side ? ` <small>(${f.side} home)</small>` : ""}</span></li>`).join("")}</ul>`;
   }
   const count = m.scoring === "ctf" ? marks.pickups.length : marks.flags.length;
-  $("#mg-info").innerHTML = `<h2>${esc(field.name)}</h2><p class="mg-sub">${esc(info(field).setting)}<br>${esc(info(field).factions)}</p><p>${esc(info(field).description)}</p>
+  $("#mg-info").innerHTML =
+    `<h2>${esc(field.name)}</h2><p class="mg-sub">${esc(info(field).setting)}<br>${esc(info(field).factions)}</p><p>${esc(info(field).description)}</p>
     <div class="mg-facts"><div><b>${area.width} × ${area.depth} m</b><span>play area (terrain ${m.width} × ${m.depth})</span></div><div><b>${battlefieldTeamSize[field.id]} a side</b><span>by default, up to ${m.maxTeamSize ?? 50}</span></div>
     <div><b>${modes.length}</b><span>${modes.map((x) => esc(x.label)).join(", ")}</span></div><div><b>${count}</b><span>${m.scoring === "ctf" ? "flag points" : "flags"} in this mode</span></div></div>
-    <div class="mg-tags">${guideFeatures(m).map(([t, on]) => `<span class="${on ? "on" : ""}">${on ? esc(t) : "No " + esc(t.toLowerCase())}</span>`).join("")}</div>${modeHtml}`;
+    <div class="mg-tags">${guideFeatures(m)
+      .map(([t, on]) => `<span class="${on ? "on" : ""}">${on ? esc(t) : "No " + esc(t.toLowerCase())}</span>`)
+      .join("")}</div>${modeHtml}`;
 }
 
 function overlay() {
-  const m = mode!.map, f = overheadFrame(m), svg = $<SVGSVGElement>("#mg-ov"), marks = guideMarks(m), area = playArea(m);
+  const m = mode!.map,
+    f = overheadFrame(m),
+    svg = $<SVGSVGElement>("#mg-ov"),
+    marks = guideMarks(m),
+    area = playArea(m);
   svg.setAttribute("viewBox", `${f.x0} ${f.z0} ${f.width} ${f.height}`);
-  const u = Math.max(f.width, f.height) / 110, fs = Math.max(1.9, u * 1.55), out: string[] = [];
+  const u = Math.max(f.width, f.height) / 110,
+    fs = Math.max(1.9, u * 1.55),
+    out: string[] = [];
   const text = (x: number, z: number, t: unknown, colour = "#fff", size = fs, anchor = "middle") =>
     `<text x="${x}" y="${z}" fill="${colour}" font-size="${size}" stroke-width="${size * 0.22}" text-anchor="${anchor}">${esc(t)}</text>`;
   const heat = $<HTMLInputElement>("#mg-heat").checked ? heatFor(m) : undefined;
-  if (heat) out.push(`<image href="${heatImage(heat)}" x="${heat.x0}" y="${heat.z0}" width="${heat.cols * heat.cell}" height="${heat.rows * heat.cell}" preserveAspectRatio="none" opacity=".9"/>`);
+  if (heat)
+    out.push(
+      `<image href="${heatImage(heat)}" x="${heat.x0}" y="${heat.z0}" width="${heat.cols * heat.cell}" height="${heat.rows * heat.cell}" preserveAspectRatio="none" opacity=".9"/>`,
+    );
   if ($<HTMLInputElement>("#mg-grid").checked) {
     const step = f.width <= 60 ? 5 : f.width <= 150 ? 10 : 25;
     for (let x = Math.ceil(f.x0 / step) * step; x <= -f.x0; x += step)
-      out.push(`<line x1="${x}" x2="${x}" y1="${f.z0}" y2="${-f.z0}" stroke="#fff" stroke-opacity="${x ? 0.22 : 0.5}" stroke-width="${u * 0.12}"/>`, text(x, f.z0 + fs * 1.1, x, "#fff", fs * 0.8));
+      out.push(
+        `<line x1="${x}" x2="${x}" y1="${f.z0}" y2="${-f.z0}" stroke="#fff" stroke-opacity="${x ? 0.22 : 0.5}" stroke-width="${u * 0.12}"/>`,
+        text(x, f.z0 + fs * 1.1, x, "#fff", fs * 0.8),
+      );
     for (let z = Math.ceil(f.z0 / step) * step; z <= -f.z0; z += step)
-      out.push(`<line y1="${z}" y2="${z}" x1="${f.x0}" x2="${-f.x0}" stroke="#fff" stroke-opacity="${z ? 0.22 : 0.5}" stroke-width="${u * 0.12}"/>`, text(f.x0 + fs * 0.4, z - fs * 0.25, z, "#fff", fs * 0.8, "start"));
+      out.push(
+        `<line y1="${z}" y2="${z}" x1="${f.x0}" x2="${-f.x0}" stroke="#fff" stroke-opacity="${z ? 0.22 : 0.5}" stroke-width="${u * 0.12}"/>`,
+        text(f.x0 + fs * 0.4, z - fs * 0.25, z, "#fff", fs * 0.8, "start"),
+      );
   }
   if ($<HTMLInputElement>("#mg-obj").checked) {
-    out.push(`<rect x="${-area.width / 2}" y="${-area.depth / 2}" width="${area.width}" height="${area.depth}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="${u * 0.18}" stroke-dasharray="${u} ${u * 0.7}"/>`);
+    out.push(
+      `<rect x="${-area.width / 2}" y="${-area.depth / 2}" width="${area.width}" height="${area.depth}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="${u * 0.18}" stroke-dasharray="${u} ${u * 0.7}"/>`,
+    );
     for (const s of marks.spawns) {
-      const r = u * 1.3, phases = s.phases.length ? `spawn P${s.phases.length > 1 ? `${s.phases[0]}–${s.phases[s.phases.length - 1]}` : s.phases[0]}` : "spawn";
-      out.push(`<rect x="${s.x - r}" y="${s.z - r}" width="${2 * r}" height="${2 * r}" fill="${teamColour(s.team)}" stroke="#fff" stroke-width="${u * 0.2}" transform="rotate(45 ${s.x} ${s.z})"/>`,
-        text(s.x, s.team === "red" ? s.z - r - fs * 0.45 : s.z + r + fs * 1.1, phases, teamColour(s.team), fs * 0.85));
+      const r = u * 1.3,
+        phases = s.phases.length
+          ? `spawn P${s.phases.length > 1 ? `${s.phases[0]}–${s.phases[s.phases.length - 1]}` : s.phases[0]}`
+          : "spawn";
+      out.push(
+        `<rect x="${s.x - r}" y="${s.z - r}" width="${2 * r}" height="${2 * r}" fill="${teamColour(s.team)}" stroke="#fff" stroke-width="${u * 0.2}" transform="rotate(45 ${s.x} ${s.z})"/>`,
+        text(s.x, s.team === "red" ? s.z - r - fs * 0.45 : s.z + r + fs * 1.1, phases, teamColour(s.team), fs * 0.85),
+      );
     }
-    for (const d of marks.deployments) out.push(`<circle cx="${d.x}" cy="${d.z}" r="${u * 0.8}" fill="none" stroke="#fff" stroke-width="${u * 0.2}"/>`, text(d.x, d.z - u * 1.2, d.label, "#fff", fs * 0.75));
-    for (const v of marks.vehicles) out.push(`<circle cx="${v.x}" cy="${v.z}" r="${u * 0.85}" fill="${teamColour(v.team)}" stroke="#fff" stroke-width="${u * 0.15}"/>`, text(v.x, v.z + u + fs, v.label, v.team ? teamColour(v.team) : "#fff", fs * 0.8));
+    for (const d of marks.deployments)
+      out.push(
+        `<circle cx="${d.x}" cy="${d.z}" r="${u * 0.8}" fill="none" stroke="#fff" stroke-width="${u * 0.2}"/>`,
+        text(d.x, d.z - u * 1.2, d.label, "#fff", fs * 0.75),
+      );
+    for (const v of marks.vehicles)
+      out.push(
+        `<circle cx="${v.x}" cy="${v.z}" r="${u * 0.85}" fill="${teamColour(v.team)}" stroke="#fff" stroke-width="${u * 0.15}"/>`,
+        text(v.x, v.z + u + fs, v.label, v.team ? teamColour(v.team) : "#fff", fs * 0.8),
+      );
     for (const p of marks.pickups) {
-      const c = teamColour(p.team), s = u * 2.2;
-      out.push(`<line x1="${p.x}" y1="${p.z + s * 0.6}" x2="${p.x}" y2="${p.z - s}" stroke="#fff" stroke-width="${u * 0.22}"/><path d="M${p.x} ${p.z - s} l${s * 0.9} ${s * 0.32} l${-s * 0.9} ${s * 0.32}z" fill="${c}" stroke="#fff" stroke-width="${u * 0.1}"/>`,
-        text(p.x, p.z + s * 0.6 + fs, p.label + (p.drop ? " (flag and drop)" : ""), c, fs * 0.85));
+      const c = teamColour(p.team),
+        s = u * 2.2;
+      out.push(
+        `<line x1="${p.x}" y1="${p.z + s * 0.6}" x2="${p.x}" y2="${p.z - s}" stroke="#fff" stroke-width="${u * 0.22}"/><path d="M${p.x} ${p.z - s} l${s * 0.9} ${s * 0.32} l${-s * 0.9} ${s * 0.32}z" fill="${c}" stroke="#fff" stroke-width="${u * 0.1}"/>`,
+        text(p.x, p.z + s * 0.6 + fs, p.label + (p.drop ? " (flag and drop)" : ""), c, fs * 0.85),
+      );
     }
-    for (const d of marks.drops) { const r = u * 2; out.push(`<rect x="${d.x - r}" y="${d.z - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="${teamColour(d.team)}" stroke-width="${u * 0.35}"/>`, text(d.x, d.z - r - fs * 0.4, `drop: ${d.label}`, teamColour(d.team), fs * 0.85)); }
+    for (const d of marks.drops) {
+      const r = u * 2;
+      out.push(
+        `<rect x="${d.x - r}" y="${d.z - r}" width="${2 * r}" height="${2 * r}" fill="none" stroke="${teamColour(d.team)}" stroke-width="${u * 0.35}"/>`,
+        text(d.x, d.z - r - fs * 0.4, `drop: ${d.label}`, teamColour(d.team), fs * 0.85),
+      );
+    }
     for (const fl of marks.flags) {
-      const c = teamColour(fl.side), r = Math.max(dominationRules.radius, u * 1.4);
-      out.push(`<circle cx="${fl.x}" cy="${fl.z}" r="${r}" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="${u * 0.3}"/>`, text(fl.x, fl.z + fs * 0.36, fl.id, "#fff", fs * 1.05),
-        text(fl.x, fl.z + r + fs * 1.05, fl.name + (fl.phase ? ` · phase ${fl.phase}` : ""), "#fff", fs * 0.85));
+      const c = teamColour(fl.side),
+        r = Math.max(dominationRules.radius, u * 1.4);
+      out.push(
+        `<circle cx="${fl.x}" cy="${fl.z}" r="${r}" fill="${c}" fill-opacity=".28" stroke="${c}" stroke-width="${u * 0.3}"/>`,
+        text(fl.x, fl.z + fs * 0.36, fl.id, "#fff", fs * 1.05),
+        text(fl.x, fl.z + r + fs * 1.05, fl.name + (fl.phase ? ` · phase ${fl.phase}` : ""), "#fff", fs * 0.85),
+      );
     }
   }
-  const bar = f.width <= 60 ? 10 : f.width <= 150 ? 20 : 50, bx = -f.x0 - bar - u * 2, by = -f.z0 - u * 2;
-  out.push(`<line x1="${bx}" x2="${bx + bar}" y1="${by}" y2="${by}" stroke="#fff" stroke-width="${u * 0.4}"/>`, text(bx + bar / 2, by - u * 0.7, `${bar} m`, "#fff", fs * 0.9));
+  const bar = f.width <= 60 ? 10 : f.width <= 150 ? 20 : 50,
+    bx = -f.x0 - bar - u * 2,
+    by = -f.z0 - u * 2;
+  out.push(
+    `<line x1="${bx}" x2="${bx + bar}" y1="${by}" y2="${by}" stroke="#fff" stroke-width="${u * 0.4}"/>`,
+    text(bx + bar / 2, by - u * 0.7, `${bar} m`, "#fff", fs * 0.9),
+  );
   svg.innerHTML = out.join("");
 }
 
@@ -311,24 +444,37 @@ const heatImages = new WeakMap<object, string>();
 function heatImage(h: NonNullable<ReturnType<typeof heatFor>>) {
   const cached = heatImages.get(h);
   if (cached) return cached;
-  const k = 6, small = document.createElement("canvas"), big = document.createElement("canvas");
-  small.width = h.cols; small.height = h.rows;
-  const top = Math.max(1, ...h.deaths), sg = small.getContext("2d")!, img = sg.createImageData(h.cols, h.rows);
-  h.deaths.forEach((n, i) => { img.data[i * 4 + 3] = Math.round((n / top) * 255); });
+  const k = 6,
+    small = document.createElement("canvas"),
+    big = document.createElement("canvas");
+  small.width = h.cols;
+  small.height = h.rows;
+  const top = Math.max(1, ...h.deaths),
+    sg = small.getContext("2d")!,
+    img = sg.createImageData(h.cols, h.rows);
+  h.deaths.forEach((n, i) => {
+    img.data[i * 4 + 3] = Math.round((n / top) * 255);
+  });
   sg.putImageData(img, 0, 0);
-  big.width = h.cols * k; big.height = h.rows * k;
+  big.width = h.cols * k;
+  big.height = h.rows * k;
   const bg = big.getContext("2d")!;
-  bg.filter = `blur(${k * 0.8}px)`; bg.imageSmoothingEnabled = true;
+  bg.filter = `blur(${k * 0.8}px)`;
+  bg.imageSmoothingEnabled = true;
   bg.drawImage(small, 0, 0, big.width, big.height);
-  const px = bg.getImageData(0, 0, big.width, big.height), d = px.data;
+  const px = bg.getImageData(0, 0, big.width, big.height),
+    d = px.data;
   let peak = 1;
   for (let i = 3; i < d.length; i += 4) peak = Math.max(peak, d[i]);
   for (let i = 0; i < d.length; i += 4) {
     const v = Math.min(1, (d[i + 3] / peak) * 1.15);
-    d[i] = 255; d[i + 1] = Math.round(230 * (1 - v) + 30 * v); d[i + 2] = Math.round(60 * (1 - v));
+    d[i] = 255;
+    d[i + 1] = Math.round(230 * (1 - v) + 30 * v);
+    d[i + 2] = Math.round(60 * (1 - v));
     d[i + 3] = Math.round(Math.min(1, v * 1.6) ** 0.8 * 210);
   }
-  bg.filter = "none"; bg.putImageData(px, 0, 0);
+  bg.filter = "none";
+  bg.putImageData(px, 0, 0);
   const url = big.toDataURL();
   heatImages.set(h, url);
   return url;
@@ -349,11 +495,19 @@ for (const id of ["#mg-obj", "#mg-heat", "#mg-grid"]) $(id).addEventListener("ch
 $("#mg-planview").addEventListener("change", () => void show());
 window.addEventListener("hashchange", () => {
   const next = battlefields.find((m) => m.id === location.hash.slice(1));
-  if (next && next !== field) { void choose(next); $("#maps").scrollIntoView(); }
+  if (next && next !== field) {
+    void choose(next);
+    $("#maps").scrollIntoView();
+  }
 });
 $("#mg-copy").addEventListener("click", async (e) => {
   const button = e.currentTarget as HTMLButtonElement;
-  try { await navigator.clipboard.writeText($("#mg-snippet").textContent ?? ""); button.textContent = "Copied"; } catch { button.textContent = "Select and copy"; }
+  try {
+    await navigator.clipboard.writeText($("#mg-snippet").textContent ?? "");
+    button.textContent = "Copied";
+  } catch {
+    button.textContent = "Select and copy";
+  }
 });
 
 void choose(field).then(async () => {
@@ -361,10 +515,14 @@ void choose(field).then(async () => {
   const areas: [Element, number][] = [];
   for (const m of battlefields) {
     await prepareMap(m);
-    const row = root.querySelector(`#mg-compare tr[data-id="${m.id}"]`)!, area = playArea(m), all = guideModes(m);
+    const row = root.querySelector(`#mg-compare tr[data-id="${m.id}"]`)!,
+      area = playArea(m),
+      all = guideModes(m);
     row.querySelector("[data-cell=area]")!.innerHTML = `${area.width} × ${area.depth} m<div class="mg-bar"></div>`;
     row.querySelector("[data-cell=modes]")!.textContent = all.map((x) => x.label).join(", ");
-    row.querySelector("[data-cell=flags]")!.textContent = [...new Set(all.map((x) => (x.map.scoring === "ctf" ? guideMarks(x.map).pickups.length : x.map.sectors.length)))].join(" / ");
+    row.querySelector("[data-cell=flags]")!.textContent = [
+      ...new Set(all.map((x) => (x.map.scoring === "ctf" ? guideMarks(x.map).pickups.length : x.map.sectors.length))),
+    ].join(" / ");
     areas.push([row, area.width * area.depth]);
   }
   const biggest = Math.max(1, ...areas.map(([, a]) => a));

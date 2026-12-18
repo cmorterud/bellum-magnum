@@ -2,9 +2,13 @@
 // a trench, in a corner a route doesn't fit) steps off in the first
 // direction the ground lets it, then plans again from there. Only a stuck
 // bot pays for the probes.
-import { dist, moveOnMap, walkSegment, type Vec } from "./map";
+import { dist, moveOnMap, walkSegment } from "./map";
+import type { Vec } from "./engine/vec";
 import { usesVillageTactics } from "./village-tactics";
-import { firingPosition, type Command, type Game, type Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import { firingPosition } from "./combat-rules";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 
 export const unstickRules = {
   // Moving less than this...
@@ -32,11 +36,35 @@ function wantedGoal(g: Game, p: Soldier): Vec | undefined {
 }
 
 // Orders that keep a bot where it is on purpose.
-const keptStill = new Set(["Waiting for zero hour", "Following the barrage", "Falling back behind the barrage", "Forming up",
-  "Stacking", "Overwatch", "Holding the line", "Firing prone", "Scanning", "Gone to ground", "Braced behind cover",
-  "Artillery shelter", "Evade artillery", "Escape gas", "Manning gun", "Laying mortar", "Siting gun", "Setting up gun", "Tank"]);
+const keptStill = new Set([
+  "Waiting for zero hour",
+  "Following the barrage",
+  "Falling back behind the barrage",
+  "Forming up",
+  "Stacking",
+  "Overwatch",
+  "Holding the line",
+  "Firing prone",
+  "Scanning",
+  "Gone to ground",
+  "Braced behind cover",
+  "Artillery shelter",
+  "Evade artillery",
+  "Escape gas",
+  "Manning gun",
+  "Laying mortar",
+  "Siting gun",
+  "Setting up gun",
+  "Tank",
+]);
 
-interface Watch { x: number; z: number; tick: number; seen: number; step?: { x: number; z: number; until: number } }
+interface Watch {
+  x: number;
+  z: number;
+  tick: number;
+  seen: number;
+  step?: { x: number; z: number; until: number };
+}
 const watches = new WeakMap<Soldier, Watch>();
 
 export function unstick(g: Game, p: Soldier, c: Command): Command {
@@ -47,14 +75,24 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   // Standing on a waypoint whose next leg it can't walk from there (two men
   // of a village garrison met in a doorway on one, 2026-12-13): its steps
   // come to nothing, so it presses on nowhere and counts as walking.
-  const parked = p.path.length > 1 && dist(p, p.path[0]) < 0.35 && p.target < 0 && !keptStill.has(p.mode) &&
-    Math.hypot(c.x, c.z) < 0.5 && !walkSegment(p, p.path[1], g.map);
+  const parked =
+    p.path.length > 1 &&
+    dist(p, p.path[0]) < 0.35 &&
+    p.target < 0 &&
+    !keptStill.has(p.mode) &&
+    Math.hypot(c.x, c.z) < 0.5 &&
+    !walkSegment(p, p.path[1], g.map);
   const moving = Math.hypot(c.x, c.z) >= 0.5 || routeless || parked;
   let w = watches.get(p);
   if (!w) watches.set(p, (w = { x: p.x, z: p.z, tick: g.tick, seen: g.tick }));
   // A gap in this bot's orders (dead, down, or not its turn to think for a
   // while) starts the watch again.
-  if (g.tick - w.seen > 3) { w.x = p.x; w.z = p.z; w.tick = g.tick; w.step = undefined; }
+  if (g.tick - w.seen > 3) {
+    w.x = p.x;
+    w.z = p.z;
+    w.tick = g.tick;
+    w.step = undefined;
+  }
   w.seen = g.tick;
   if (w.step && g.tick < w.step.until) {
     // Carry on with the step even while the route is being planned again.
@@ -70,17 +108,38 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   // planned route (src/assault.ts), and can press into a trench wall it
   // cannot climb: watch it as if it followed one.
   const steered = p.path.length > 0 || routeless || p.mode === "Advancing with squad";
-  if (!moving || !steered || p.artilleryEvade || p.gasEscape || p.combatCover || p.charge ||
-    p.mantle || p.hop || p.fall || p.downed || p.tending || p.carrying || p.rescueOf !== undefined ||
-    p.mountedGun !== undefined || p.tank !== undefined || p.sidecar !== undefined || dist(p, w) >= unstickRules.still) {
-    w.x = p.x; w.z = p.z; w.tick = g.tick;
+  if (
+    !moving ||
+    !steered ||
+    p.artilleryEvade ||
+    p.gasEscape ||
+    p.combatCover ||
+    p.charge ||
+    p.mantle ||
+    p.hop ||
+    p.fall ||
+    p.downed ||
+    p.tending ||
+    p.carrying ||
+    p.rescueOf !== undefined ||
+    p.mountedGun !== undefined ||
+    p.tank !== undefined ||
+    p.sidecar !== undefined ||
+    dist(p, w) >= unstickRules.still
+  ) {
+    w.x = p.x;
+    w.z = p.z;
+    w.tick = g.tick;
     return c;
   }
   if (g.tick - w.tick < unstickRules.ticks) return c;
   const toward = goal ?? { x: p.x + c.x, z: p.z + c.z };
   const heading = Math.atan2(toward.x - p.x, toward.z - p.z);
-  for (const turn of routeless ? [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142] : [0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]) {
-    const x = Math.sin(heading + turn), z = Math.cos(heading + turn);
+  for (const turn of routeless
+    ? [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]
+    : [0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]) {
+    const x = Math.sin(heading + turn),
+      z = Math.cos(heading + turn);
     const to = moveOnMap(p, { x: x * 0.3, z: z * 0.3 }, g.map);
     if (dist(to, p) < 0.2) continue;
     w.step = { x, z, until: g.tick + unstickRules.stepTicks };
@@ -91,6 +150,8 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     p.nextThink = Math.min(p.nextThink, g.tick + unstickRules.stepTicks);
     break;
   }
-  w.x = p.x; w.z = p.z; w.tick = g.tick;
+  w.x = p.x;
+  w.z = p.z;
+  w.tick = g.tick;
   return c;
 }

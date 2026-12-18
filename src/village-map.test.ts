@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { canalCentreX, landingSteps, villageCanal, villageMap, villageOffensiveMap } from "./village-map";
 import { blocked, canalDepthInto, groundHeight, offLand, swimmingAt, swingClosed, walkSegment } from "./map";
-import { Game, TestCollision, pathfind, botCommand, idle } from "./simulation";
+import { Game } from "./simulation";
+import { botCommand } from "./bot-brain";
+import { WorldCollision } from "./collision-world";
+import { pathfind } from "./navigation";
+import { idle } from "./command";
 import { artilleryExplosionProfile, runtimeMap } from "./destruction";
 import { advanceSwingBridges, swingRules } from "./swing-bridge";
 import { swimRules, swimming } from "./swimming";
@@ -9,14 +13,18 @@ import { villageRoad } from "./ground-surface";
 import { footSurface } from "./battlefield";
 
 const scene = (bots = false) =>
-  new Game(new TestCollision(villageMap), bots, 3600, 12345, undefined, {
+  new Game(new WorldCollision(villageMap), bots, 3600, 12345, undefined, {
     map: villageMap,
     humanPlayerIds: [],
     ambientArtillery: false,
   });
 it("opens as the Mons attack, with every mode fought over the whole depth", () => {
   expect(villageOffensiveMap.offensive?.attacker).toBe("red");
-  expect(villageOffensiveMap.offensive!.phases.map((p) => p.flags)).toEqual([["A", "B", "C"], ["D", "E", "F"], ["G", "H"]]);
+  expect(villageOffensiveMap.offensive!.phases.map((p) => p.flags)).toEqual([
+    ["A", "B", "C"],
+    ["D", "E", "F"],
+    ["G", "H"],
+  ]);
   // Domination: seven flags from the slag heap to the swing bridge.
   expect(villageMap.sectors).toHaveLength(7);
   const xs = villageMap.sectors.map((s) => s.x);
@@ -36,8 +44,7 @@ it("offers 50v50 domination with WW1 weapons and clear spawning/flag footing", (
   expect(g.players.filter((p) => p.weapon === "machineGun")).toHaveLength(0);
   expect(g.players.filter((p) => p.loadout === "emplacement").length).toBeGreaterThan(0);
   for (const p of g.players) expect(blocked(p.x, p.z, 0.6, g.map)).toBe(false);
-  for (const flag of [...g.sectors, ...villageOffensiveMap.sectors])
-    expect(blocked(flag.x, flag.z, 0.5, g.map), flag.name).toBe(false);
+  for (const flag of [...g.sectors, ...villageOffensiveMap.sectors]) expect(blocked(flag.x, flag.z, 0.5, g.map), flag.name).toBe(false);
 });
 it("keeps the canal to its crossings and landing steps, swum in between", () => {
   const attack = runtimeMap(villageOffensiveMap);
@@ -65,12 +72,22 @@ it("keeps the canal to its crossings and landing steps, swum in between", () => 
   expect(offLand(canalCentreX(0), 30, 1, villageMap)).toBe(true);
 });
 it("swings the bridge shut once Germany works the winch, and routes over it", () => {
-  const g = new Game(new TestCollision(villageOffensiveMap), true, 3600, 12345, undefined, { map: villageOffensiveMap, humanPlayerIds: [], ambientArtillery: false });
-  const c = g.map.canal!.crossings.find((q) => q.swing)!, winch = c.swing!.winch;
+  const g = new Game(new WorldCollision(villageOffensiveMap), true, 3600, 12345, undefined, {
+    map: villageOffensiveMap,
+    humanPlayerIds: [],
+    ambientArtillery: false,
+  });
+  const c = g.map.canal!.crossings.find((q) => q.swing)!,
+    winch = c.swing!.winch;
   expect(swingClosed(c, g.map)).toBe(false);
   const bank = g.map.terrain!.bankHeight;
-  const german = g.players.find((p) => p.team === "red")!, briton = g.players.find((p) => p.team === "blue")!;
-  for (const p of g.players) if (p !== german && p !== briton) { p.x = p.team === "red" ? 150 : -150; p.z = p.id - 50; }
+  const german = g.players.find((p) => p.team === "red")!,
+    briton = g.players.find((p) => p.team === "blue")!;
+  for (const p of g.players)
+    if (p !== german && p !== briton) {
+      p.x = p.team === "red" ? 150 : -150;
+      p.z = p.id - 50;
+    }
   Object.assign(german, { x: winch.x + 1, z: winch.z, y: bank });
   Object.assign(briton, { x: winch.x - 1, z: winch.z, y: bank });
   for (let i = 0; i < swingRules.seconds * 30 + 5; i++) advanceSwingBridges(g);
@@ -84,8 +101,14 @@ it("swings the bridge shut once Germany works the winch, and routes over it", ()
   expect(walkSegment({ x: c.x + c.w / 2 + 1, z: c.z }, { x: c.x - c.w / 2 - 1, z: c.z }, g.map)).toBe(true);
 });
 it("slows swimmers and keeps their rifles out of the water", () => {
-  const g = new Game(new TestCollision(villageMap), false, 3600, 12345, undefined, { map: villageMap, humanPlayerIds: [0], ambientArtillery: false });
-  const p = g.players[0], z = -42, x = canalCentreX(z);
+  const g = new Game(new WorldCollision(villageMap), false, 3600, 12345, undefined, {
+    map: villageMap,
+    humanPlayerIds: [0],
+    ambientArtillery: false,
+  });
+  const p = g.players[0],
+    z = -42,
+    x = canalCentreX(z);
   Object.assign(p, { x, z, y: groundHeight(x, z, g.map), vx: 0, vz: 0, hp: 100 });
   expect(swimming(g.map, p)).toBe(true);
   let fired = false;
@@ -100,7 +123,11 @@ it("slows swimmers and keeps their rifles out of the water", () => {
 });
 it("connects both spawns to every flag in every mode", () => {
   const g = scene();
-  const spawns = [villageMap.spawn.blue, villageMap.spawn.red, ...villageOffensiveMap.offensive!.phases.flatMap((p) => Object.values(p.spawn ?? {}))];
+  const spawns = [
+    villageMap.spawn.blue,
+    villageMap.spawn.red,
+    ...villageOffensiveMap.offensive!.phases.flatMap((p) => Object.values(p.spawn ?? {})),
+  ];
   for (const from of spawns)
     for (const flag of [...villageMap.sectors, ...villageOffensiveMap.sectors]) {
       let p = from;
@@ -123,14 +150,12 @@ it("turns ruined walls into low rubble cover and persists excavation without edi
   expect(wall).toBeDefined();
   const point = { x: wall.x, y: (wall.baseY ?? 0) + 0.7, z: wall.z - 0.5 };
   const before = groundHeight(point.x, point.z, g.map);
-  for (let i = 0; i < 2; i++)
-    g.explode(point, -1, null, { ...artilleryExplosionProfile, damage: 0 });
+  for (let i = 0; i < 2; i++) g.explode(point, -1, null, { ...artilleryExplosionProfile, damage: 0 });
   expect(g.map.destruction!.objects[wall.id!].stage).toBe(2);
   // The fallen wall leaves a rubble pile (which the second blast may scatter).
   expect(
     Object.values(g.map.destruction!.objects).some(
-      (o) =>
-        o.original.kind === "rubble" && Math.hypot(o.original.x - point.x, o.original.z - point.z) < 6,
+      (o) => o.original.kind === "rubble" && Math.hypot(o.original.x - point.x, o.original.z - point.z) < 6,
     ),
   ).toBe(true);
   expect(groundHeight(point.x, point.z, g.map)).toBeLessThan(before);
@@ -169,10 +194,16 @@ it("lets both teams advance and contest the village in a live 100-soldier battle
 
 describe("bot smoke screens", () => {
   function crossing() {
-    const g = scene(true), p = g.players[8];
+    const g = scene(true),
+      p = g.players[8];
     Object.assign(p, {
-      x: -11, z: 18, y: groundHeight(-11, 18, g.map), objective: 3,
-      path: [{ x: -6, z: 18 }], nextThink: Infinity, protectedUntil: 0,
+      x: -11,
+      z: 18,
+      y: groundHeight(-11, 18, g.map),
+      objective: 3,
+      path: [{ x: -6, z: 18 }],
+      nextThink: Infinity,
+      protectedUntil: 0,
     });
     p.awareness.nextLook = Infinity;
     g.tick = 320;
@@ -201,8 +232,16 @@ describe("bot smoke screens", () => {
     expect(botCommand(g, p).smoke).toBe(true);
     const at = { x: 3, y: p.y + 2, z: 20 };
     g.grenades.push({
-      ...at, id: 1, actor: 9, team: p.team, kind: "smoke",
-      vx: 0, vy: 0, vz: 0, bornAt: g.tick, explodeAt: g.tick + 75,
+      ...at,
+      id: 1,
+      actor: 9,
+      team: p.team,
+      kind: "smoke",
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      bornAt: g.tick,
+      explodeAt: g.tick + 75,
     });
     expect(botCommand(g, p).smoke).not.toBe(true);
     g.grenades = [];

@@ -8,7 +8,11 @@ import { architecturalTextures, architecturePixels, type ArchitecturalTexture } 
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
-export interface SurfaceSet { diffuse: Uint8Array; normal: Uint8Array; gloss: Uint8Array }
+export interface SurfaceSet {
+  diffuse: Uint8Array;
+  normal: Uint8Array;
+  gloss: Uint8Array;
+}
 
 const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (architecturalTextures as string[]).includes(kind);
 /** Pixels on a side: shared 1.6 m architectural tiles are small. */
@@ -17,8 +21,13 @@ export function bakeSurface(kind: BakedSurface): SurfaceSet {
   return architectural(kind) ? architecturePixels(kind, surfaceSize(kind)) : surfacePixels(kind, surfaceSize(kind));
 }
 /** Every surface a battlefield's buildings, cover and trees can use; the fort's only on Fort Vaux. */
-export const battlefieldSurfaces = (fort: boolean): BakedSurface[] =>
-  ["wood", "plaster", "floorboards", "bark", ...architecturalTextures.filter((kind) => fort || !kind.startsWith("fort-"))];
+export const battlefieldSurfaces = (fort: boolean): BakedSurface[] => [
+  "wood",
+  "plaster",
+  "floorboards",
+  "bark",
+  ...architecturalTextures.filter((kind) => fort || !kind.startsWith("fort-")),
+];
 
 export class SurfaceBaker {
   private worker?: Worker;
@@ -74,5 +83,9 @@ export class SurfaceBaker {
     this.worker = undefined;
     this.wake();
   }
-  dispose() { this.worker?.terminate(); this.worker = undefined; this.wake(); }
+  dispose() {
+    this.worker?.terminate();
+    this.worker = undefined;
+    this.wake();
+  }
 }

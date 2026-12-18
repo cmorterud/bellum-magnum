@@ -27,8 +27,11 @@ export const sunProgress = (look: Pick<MapLook, "sunPath">, seconds: number) =>
 // with shower strength `shower` (src/weather.ts rainIntensity). Between
 // squalls the light goes a third of the way back toward the dry look.
 export function matchLight(dry: MapLook, seconds: number, wet?: MapLook, shower = 1): MatchLight {
-  const base = wet ?? dry, k = sunProgress(base, seconds), path = base.sunPath;
-  const from = hexColor(base.sun.color), to = path ? hexColor(path.color) : from;
+  const base = wet ?? dry,
+    k = sunProgress(base, seconds),
+    path = base.sunPath;
+  const from = hexColor(base.sun.color),
+    to = path ? hexColor(path.color) : from;
   const light: MatchLight = {
     elevation: path ? lerp(base.sun.elevation, path.elevation, k) : base.sun.elevation,
     azimuth: path ? lerp(base.sun.azimuth, path.azimuth, k) : base.sun.azimuth,
@@ -40,7 +43,8 @@ export function matchLight(dry: MapLook, seconds: number, wet?: MapLook, shower 
   };
   if (wet) {
     // A lull: part way back to the dry day's light and distance.
-    const lull = Math.max(0, Math.min(1, 1 - shower)) * 0.4, dryColor = hexColor(dry.sun.color);
+    const lull = Math.max(0, Math.min(1, 1 - shower)) * 0.4,
+      dryColor = hexColor(dry.sun.color);
     light.intensity = lerp(light.intensity, dry.sun.intensity, lull);
     light.shadowStrength = lerp(light.shadowStrength, dry.sun.shadowStrength, lull * 0.8);
     light.color = light.color.map((c, i) => lerp(c, dryColor[i], lull)) as [number, number, number];

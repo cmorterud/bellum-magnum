@@ -1,26 +1,15 @@
 import { expect, it } from "vitest";
 import { artillerySector, artillerySectors } from "./artillery-sectors";
-import {
-  artilleryRules,
-  artilleryTargetReason,
-  artilleryUncertainty,
-  requestArtillery,
-  artilleryThreat,
-} from "./artillery";
-import { Game, TestCollision, idle } from "./simulation";
+import { artilleryRules, artilleryTargetReason, artilleryUncertainty, requestArtillery, artilleryThreat } from "./artillery";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { dist } from "./map";
 
 function scene() {
-  const g = new Game(
-    new TestCollision(trenchMap),
-    false,
-    5000,
-    12345,
-    undefined,
-    { map: trenchMap, teamSize: 1 },
-  );
+  const g = new Game(new WorldCollision(trenchMap), false, 5000, 12345, undefined, { map: trenchMap, teamSize: 1 });
   g.tick = artilleryRules.initialDelay;
   Object.assign(g.players[0], { x: -23, z: -1, y: 0, crouched: true });
   return g;
@@ -74,11 +63,7 @@ it("retains ownership/range/death/finite bounds rules and allows map-edge sector
   p.z = 40;
   p.y = 2.4;
   expect(requestArtillery(g, p, { x: 72, z: 56, area: true })).toBe(true);
-  expect(
-    g.artillery.missions[0].impacts.every(
-      (v) => Math.abs(v.x) <= 79 && Math.abs(v.z) <= 79,
-    ),
-  ).toBe(true);
+  expect(g.artillery.missions[0].impacts.every((v) => Math.abs(v.x) <= 79 && Math.abs(v.z) <= 79)).toBe(true);
 });
 it("gives clear-view requests less drift and preserves exact bot spotting constraints", () => {
   const g = scene(),

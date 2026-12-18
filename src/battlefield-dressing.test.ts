@@ -3,7 +3,7 @@ import { battlefieldProps } from "./battlefield-dressing";
 import { treeHasCrown, foliageBlocks, foliageEntry, vegetationFor } from "./vegetation";
 import { blocked, groundHeight, industrialMap, type Box } from "./map";
 import { runtimeMap } from "./destruction";
-import { TestCollision } from "./simulation";
+import { WorldCollision } from "./collision-world";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 
@@ -34,12 +34,8 @@ it("does not let leafless trees conceal silhouettes behind invisible foliage, wh
       treeStyle,
     };
     const map = runtimeMap({ ...industrialMap, boxes: [], vegetation: [tree] });
-    expect(
-      foliageBlocks(map, { x: -3, y: 4.2, z: 0.3 }, { x: 3, y: 4.2, z: 0.3 }),
-    ).toBe(treeStyle === "sparse");
-    expect(
-      new TestCollision(map).ray({ x: -2, y: 1, z: 0 }, { x: 2, y: 1, z: 0 }),
-    ).toBeLessThan(1);
+    expect(foliageBlocks(map, { x: -3, y: 4.2, z: 0.3 }, { x: 3, y: 4.2, z: 0.3 })).toBe(treeStyle === "sparse");
+    expect(new WorldCollision(map).ray({ x: -2, y: 1, z: 0 }, { x: 2, y: 1, z: 0 })).toBeLessThan(1);
   }
 });
 

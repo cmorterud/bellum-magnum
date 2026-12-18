@@ -22,7 +22,8 @@ test("a crown thins before the trunk breaks, and is gone once it does", () => {
 
 test("a torn crown hides less than a full one", () => {
   // A sight line through the full crown's middle, 6.5 m up.
-  const a = { x: -4, y: 6.5, z: 0 }, b = { x: 4, y: 6.5, z: 0 };
+  const a = { x: -4, y: 6.5, z: 0 },
+    b = { x: 4, y: 6.5, z: 0 };
   expect(foliageBlocks(woods(180), a, b)).toBe(true);
   expect(foliageBlocks(woods(120), a, b)).toBe(false);
   expect(foliageBlocks(woods(60, 1), a, b)).toBe(false);

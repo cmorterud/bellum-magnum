@@ -11,7 +11,13 @@ export class GroundScatterView {
   readonly root = new pc.Entity("ground scatter");
   readonly ring: ScatterRing;
   private pieces: { instance: pc.MeshInstance; buffer: pc.VertexBuffer; entity: pc.Entity }[] = [];
-  constructor(app: pc.AppBase, parent: pc.Entity, readonly map: MapDefinition, readonly quality: Quality, material: pc.Material) {
+  constructor(
+    app: pc.AppBase,
+    parent: pc.Entity,
+    readonly map: MapDefinition,
+    readonly quality: Quality,
+    material: pc.Material,
+  ) {
     const field = new ScatterField(map, quality === "low" ? scatterRules.lowDensity : 1);
     this.ring = new ScatterRing(field);
     parent.addChild(this.root);
@@ -31,7 +37,12 @@ export class GroundScatterView {
       instance.receiveShadow = true;
       // The ring surrounds the eye; the mesh's own bounds say nothing about it.
       instance.cull = false;
-      const buffer = new pc.VertexBuffer(device, pc.VertexFormat.getDefaultInstancingFormat(device), this.ring.capacity[this.pieces.length], { usage: pc.BUFFER_DYNAMIC });
+      const buffer = new pc.VertexBuffer(
+        device,
+        pc.VertexFormat.getDefaultInstancingFormat(device),
+        this.ring.capacity[this.pieces.length],
+        { usage: pc.BUFFER_DYNAMIC },
+      );
       instance.setInstancing(buffer);
       instance.instancingCount = 0;
       entity.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: true });
@@ -51,10 +62,17 @@ export class GroundScatterView {
     return true;
   }
   // Chunks share the terrain patch grid, so a crater's patch keys name them.
-  invalidate(keys: Iterable<string>) { this.ring.invalidate(keys); }
-  drawn() { return this.ring.total(); }
+  invalidate(keys: Iterable<string>) {
+    this.ring.invalidate(keys);
+  }
+  drawn() {
+    return this.ring.total();
+  }
   destroy() {
-    for (const piece of this.pieces) { piece.buffer.destroy(); piece.instance.mesh?.destroy(); }
+    for (const piece of this.pieces) {
+      piece.buffer.destroy();
+      piece.instance.mesh?.destroy();
+    }
     this.pieces = [];
     this.root.destroy();
   }

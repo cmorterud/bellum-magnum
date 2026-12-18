@@ -1,17 +1,21 @@
 import { expect, it } from "vitest";
 import { MeleePrediction, meleePredictionRules } from "./melee-prediction";
 import { meleeRules, type MeleeAttack } from "../melee";
-import { Game, idle, TestCollision, type Soldier } from "../simulation";
+import { Game } from "../simulation";
+import { WorldCollision } from "../collision-world";
+import type { Soldier } from "../sim-types";
+import { idle } from "../command";
 import { industrialMap } from "../map";
 
 function soldier(): Soldier {
   const map = { ...industrialMap, boxes: [] };
-  const g = new Game(new TestCollision(map), true, 3000, 1, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
+  const g = new Game(new WorldCollision(map), true, 3000, 1, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
   return Object.assign(g.players[0], { weapon: "serviceRifle", protectedUntil: 0 });
 }
 
 it("starts the thrust on the page at the key press, once per press, and only when the server would", () => {
-  const p = soldier(), m = new MeleePrediction();
+  const p = soldier(),
+    m = new MeleePrediction();
   const a = m.input(p, { ...idle(), melee: true }, 10, 205, 200.4)!;
   expect(a).toMatchObject({ kind: "bayonet", startTick: 200.4, strikeTick: 200.4 + meleeRules.bayonet.windup, struck: false });
   expect(m.take()).toBe(a);
@@ -24,7 +28,8 @@ it("starts the thrust on the page at the key press, once per press, and only whe
 });
 
 it("draws the server's attack on the page's clock once it arrives, and drops one the server refused or never took", () => {
-  const p = soldier(), m = new MeleePrediction();
+  const p = soldier(),
+    m = new MeleePrediction();
   m.input(p, { ...idle(), melee: true }, 10, 205, 200);
   expect(m.drawn(null, 9, 203)).toMatchObject({ startTick: 200 });
   expect(m.claims("bayonet")).toBe(true);

@@ -4,7 +4,7 @@ import { publicAsset } from "./public-assets";
 import type { CoopVoiceLine, SoundCue } from "./battlefield";
 import { treeLandTime } from "./environment-effects";
 import { forestVoice } from "./forest-sound";
-import type { V3 } from "./simulation";
+import type { V3 } from "./engine/vec";
 import { shellVoices } from "./shell-sound";
 import type { FortAcoustics } from "./fort-acoustics";
 import { TankAudio } from "./tank-audio";
@@ -16,9 +16,15 @@ import type { Space } from "./gun-synth";
 // heard at full level and how fast it falls away, how many far-off and
 // middle-distance voices may sound at once, and the echo's share.
 export const sampledRules = {
-  shotRef: 12, shotRolloff: 0.7, blastRef: 22, blastRolloff: 0.6,
-  maxFar: 8, maxMid: 16, maxFlames: 3,
-  wet: 0.36, wetReach: 60,
+  shotRef: 12,
+  shotRolloff: 0.7,
+  blastRef: 22,
+  blastRolloff: 0.6,
+  maxFar: 8,
+  maxMid: 16,
+  maxFlames: 3,
+  wet: 0.36,
+  wetReach: 60,
 };
 
 // Local synthesized effects and two bundled wordless co-op calls; no microphone or speech service.
@@ -29,7 +35,16 @@ export class BattleAudio {
   private worldGain: GainNode;
   private duck: GainNode;
   private bank?: SoundBank;
-  private spaces?: { send: GainNode; outdoor: ConvolverNode; outdoorOut: GainNode; trench: ConvolverNode; trenchOut: GainNode; kind: Space; loaded: Space | ""; trenchLoaded: boolean };
+  private spaces?: {
+    send: GainNode;
+    outdoor: ConvolverNode;
+    outdoorOut: GainNode;
+    trench: ConvolverNode;
+    trenchOut: GainNode;
+    kind: Space;
+    loaded: Space | "";
+    trenchLoaded: boolean;
+  };
   private ringing?: { gain: GainNode; oscillators: OscillatorNode[] };
   private flames = new Map<number, { source: AudioBufferSourceNode; gain: GainNode; pan: PannerNode; last: number }>();
   private tiers: Record<"far" | "mid", (() => void)[]> = { far: [], mid: [] };
@@ -72,7 +87,10 @@ export class BattleAudio {
     this.world.connect(this.worldGain).connect(this.duck).connect(this.master).connect(limiter);
     limiter.connect(c.destination);
     // An offline render (the listening-clip harness) has no stream to capture.
-    this.capture = typeof (c as Partial<AudioContext>).createMediaStreamDestination === "function" ? c.createMediaStreamDestination() : ((c as BaseAudioContext).createGain() as unknown as MediaStreamAudioDestinationNode);
+    this.capture =
+      typeof (c as Partial<AudioContext>).createMediaStreamDestination === "function"
+        ? c.createMediaStreamDestination()
+        : ((c as BaseAudioContext).createGain() as unknown as MediaStreamAudioDestinationNode);
     limiter.connect(this.capture);
     this.noise = c.createBuffer(1, c.sampleRate * 8, c.sampleRate);
     const data = this.noise.getChannelData(0);
@@ -101,10 +119,13 @@ export class BattleAudio {
       return;
     }
     if (!this.rainBed) {
-      const gain = c.createGain(), hiss = c.createGain();
+      const gain = c.createGain(),
+        hiss = c.createGain();
       gain.gain.value = 0;
       const voice = (rate: number, type: BiquadFilterType, frequency: number, q: number, level: number, out: AudioNode) => {
-        const source = c.createBufferSource(), filter = c.createBiquadFilter(), g = c.createGain();
+        const source = c.createBufferSource(),
+          filter = c.createBiquadFilter(),
+          g = c.createGain();
         source.buffer = this.noise;
         source.loop = true;
         source.playbackRate.value = rate;
@@ -135,16 +156,20 @@ export class BattleAudio {
   // Doppler ratio. Outside the voice budget, like the rain.
   private engineBed?: { oscillators: OscillatorNode[]; gain: GainNode; wash: GainNode };
   aircraft(level: number, pitch = 1) {
-    const c = this.context, t = c.currentTime;
+    const c = this.context,
+      t = c.currentTime;
     if (level < 0.004 && !this.engineBed) return;
     if (!this.engineBed) {
-      const gain = c.createGain(), wash = c.createGain(), filter = c.createBiquadFilter();
+      const gain = c.createGain(),
+        wash = c.createGain(),
+        filter = c.createBiquadFilter();
       gain.gain.value = 0;
       filter.type = "lowpass";
       filter.frequency.value = 520;
       filter.Q.value = 0.9;
       const oscillators = [74, 37, 111.5].map((frequency, i) => {
-        const o = c.createOscillator(), g = c.createGain();
+        const o = c.createOscillator(),
+          g = c.createGain();
         o.type = i === 1 ? "square" : "sawtooth";
         o.frequency.value = frequency;
         g.gain.value = [0.5, 0.25, 0.18][i];
@@ -152,7 +177,8 @@ export class BattleAudio {
         o.start();
         return o;
       });
-      const noise = c.createBufferSource(), band = c.createBiquadFilter();
+      const noise = c.createBufferSource(),
+        band = c.createBiquadFilter();
       noise.buffer = this.noise;
       noise.loop = true;
       band.type = "bandpass";
@@ -188,22 +214,28 @@ export class BattleAudio {
     this.setupSpaces(space);
     return this.bank.ready();
   }
-  get bankStats() { return this.bank?.stats; }
+  get bankStats() {
+    return this.bank?.stats;
+  }
   // How shut in the listener is (0 open ground .. 1 deep in a trench or a
   // crater): the trench's slap-back fades in and the open echo thins a little.
   surroundings(enclosed: number) {
     const s = this.spaces;
     if (!s) return;
     this.loadSpaces();
-    const t = this.context.currentTime, e = Math.max(0, Math.min(1, enclosed));
+    const t = this.context.currentTime,
+      e = Math.max(0, Math.min(1, enclosed));
     s.trenchOut.gain.setTargetAtTime(e * 0.9, t, 0.25);
     s.outdoorOut.gain.setTargetAtTime(1 - e * 0.35, t, 0.25);
   }
   private setupSpaces(kind: Space) {
     const c = this.context;
     if (!this.spaces) {
-      const send = c.createGain(), outdoor = c.createConvolver(), trench = c.createConvolver();
-      const outdoorOut = c.createGain(), trenchOut = c.createGain();
+      const send = c.createGain(),
+        outdoor = c.createConvolver(),
+        trench = c.createConvolver();
+      const outdoorOut = c.createGain(),
+        trenchOut = c.createGain();
       outdoor.normalize = trench.normalize = false;
       trenchOut.gain.value = 0;
       send.connect(outdoor).connect(outdoorOut).connect(this.world);
@@ -215,42 +247,51 @@ export class BattleAudio {
   }
   // Hand the convolvers their impulse responses once the bank has them.
   private loadSpaces() {
-    const s = this.spaces, bank = this.bank;
+    const s = this.spaces,
+      bank = this.bank;
     if (!s || !bank) return;
     if (s.loaded !== s.kind) {
       const ir = bank.take(`space:${s.kind}`, 0);
-      if (ir) { s.outdoor.buffer = ir; s.loaded = s.kind; }
+      if (ir) {
+        s.outdoor.buffer = ir;
+        s.loaded = s.kind;
+      }
     }
     if (!s.trenchLoaded) {
       const ir = bank.take("space:trench", 0);
-      if (ir) { s.trench.buffer = ir; s.trenchLoaded = true; }
+      if (ir) {
+        s.trench.buffer = ir;
+        s.trenchLoaded = true;
+      }
     }
   }
   // For effects synthesized elsewhere (src/charge-audio.ts): the spatial mix
   // bus, and whether the battle is running.
-  get bus(): AudioNode { return this.world; }
-  get live() { return this.running; }
+  get bus(): AudioNode {
+    return this.world;
+  }
+  get live() {
+    return this.running;
+  }
   prepareCoopVoices() {
     this.coopSpeechLoading ??= Promise.all([this.loadVoice("hold-line"), this.loadVoice("on-me")]).then(() => {});
     return this.coopSpeechLoading;
   }
   private async loadVoice(line: CoopVoiceLine) {
-    await Promise.all([0, 1].map(async variant => {
-      const key = `${line}-${variant}`;
-      try {
-        const response = await fetch(publicAsset(`audio/voices/${key}.wav`));
-        if (response.ok) this.speechBuffers.set(key, await this.context.decodeAudioData(await response.arrayBuffer()));
-      } catch {
-        /* Missing speech must not interrupt the game or replay late. */
-      }
-    }));
+    await Promise.all(
+      [0, 1].map(async (variant) => {
+        const key = `${line}-${variant}`;
+        try {
+          const response = await fetch(publicAsset(`audio/voices/${key}.wav`));
+          if (response.ok) this.speechBuffers.set(key, await this.context.decodeAudioData(await response.arrayBuffer()));
+        } catch {
+          /* Missing speech must not interrupt the game or replay late. */
+        }
+      }),
+    );
   }
   volume(value: number) {
-    this.master.gain.setTargetAtTime(
-      Math.max(0, Math.min(1, value)),
-      this.context.currentTime,
-      0.02,
-    );
+    this.master.gain.setTargetAtTime(Math.max(0, Math.min(1, value)), this.context.currentTime, 0.02);
   }
   resume() {
     this.running = true;
@@ -305,11 +346,7 @@ export class BattleAudio {
   }
   muffle(amount: number) {
     const t = this.context.currentTime;
-    this.world.frequency.setTargetAtTime(
-      18000 * Math.pow(0.065, amount),
-      t,
-      0.035,
-    );
+    this.world.frequency.setTargetAtTime(18000 * Math.pow(0.065, amount), t, 0.035);
     this.worldGain.gain.setTargetAtTime(1 - amount * 0.28, t, 0.035);
     this.ring(amount);
   }
@@ -323,7 +360,8 @@ export class BattleAudio {
       gain.gain.value = 0;
       gain.connect(this.master);
       const oscillators = [3920, 3933, 7850].map((f, i) => {
-        const o = c.createOscillator(), g = c.createGain();
+        const o = c.createOscillator(),
+          g = c.createGain();
         o.type = "sine";
         o.frequency.value = f;
         g.gain.value = i === 2 ? 0.15 : 0.5;
@@ -345,9 +383,9 @@ export class BattleAudio {
         const noise = this.noise.getChannelData(0);
         for (let channel = 0; channel < 2; channel++) {
           const data = impulse.getChannelData(channel);
-          const lead = Math.round(c.sampleRate * (firstTap + channel * .004));
-          const scale = 1 / Math.sqrt(c.sampleRate * .025);
-          data[lead] = .24;
+          const lead = Math.round(c.sampleRate * (firstTap + channel * 0.004));
+          const scale = 1 / Math.sqrt(c.sampleRate * 0.025);
+          data[lead] = 0.24;
           for (let i = lead + 1; i < length; i++) {
             const decay = (1 - (i - lead) / (length - lead)) ** 4;
             data[i] = noise[(i + channel * c.sampleRate) % noise.length] * decay * scale;
@@ -356,35 +394,39 @@ export class BattleAudio {
         const room = c.createConvolver();
         room.normalize = false;
         room.buffer = impulse;
-        const damp = c.createBiquadFilter(), gain = c.createGain();
+        const damp = c.createBiquadFilter(),
+          gain = c.createGain();
         damp.type = "lowpass";
         damp.frequency.value = cutoff;
         gain.gain.value = 0;
         send.connect(room).connect(damp).connect(gain).connect(this.world);
         return gain;
       };
-      const passage = reflection(.27, .026, 2600), cistern = reflection(.88, .047, 4200);
-      const wind = c.createGain(), windBand = c.createBiquadFilter(), air = c.createBufferSource();
+      const passage = reflection(0.27, 0.026, 2600),
+        cistern = reflection(0.88, 0.047, 4200);
+      const wind = c.createGain(),
+        windBand = c.createBiquadFilter(),
+        air = c.createBufferSource();
       wind.gain.value = 0;
       windBand.type = "bandpass";
       windBand.frequency.value = 440;
-      windBand.Q.value = .7;
+      windBand.Q.value = 0.7;
       air.buffer = this.noise;
       air.loop = true;
-      air.playbackRate.value = .62;
+      air.playbackRate.value = 0.62;
       air.connect(windBand).connect(wind).connect(this.world);
       air.start();
       this.fort = { send, passage, cistern, wind, mix: { passage: 0, cistern: 0, yard: 0 } };
     }
     const fort = this.fort;
-    const levels = { passage: [fort.passage, .20], cistern: [fort.cistern, .29], yard: [fort.wind, .045] } as const;
+    const levels = { passage: [fort.passage, 0.2], cistern: [fort.cistern, 0.29], yard: [fort.wind, 0.045] } as const;
     for (const zone of ["passage", "cistern", "yard"] as const) {
       const level = mix[zone];
       const previous = fort.mix[zone];
-      if (level === previous || (level > 0 && level < 1 && Math.abs(level - previous) < .01)) continue;
+      if (level === previous || (level > 0 && level < 1 && Math.abs(level - previous) < 0.01)) continue;
       fort.mix[zone] = level;
       const [gain, volume] = levels[zone];
-      gain.gain.setTargetAtTime(level * volume, c.currentTime, .12);
+      gain.gain.setTargetAtTime(level * volume, c.currentTime, 0.12);
     }
   }
   play(cue: SoundCue) {
@@ -401,12 +443,10 @@ export class BattleAudio {
     const voiceVariant = Math.abs(cue.seed) % 2;
     // Each seat's voice can overlap the others when a teammate answers immediately.
     const channel = `coop-${Math.abs(cue.seed) % 4}`;
-    const background = ["forestWind","forestCreak","distantBattle","wireWind","distantGun"].includes(cue.kind);
+    const background = ["forestWind", "forestCreak", "distantBattle", "wireWind", "distantGun"].includes(cue.kind);
     const forest = forestVoice(cue.kind);
     if (speech && this.speech.has(channel)) return;
-    const spoken = speech
-      ? this.speechBuffers.get(`${cue.line}-${voiceVariant}`)
-      : undefined;
+    const spoken = speech ? this.speechBuffers.get(`${cue.line}-${voiceVariant}`) : undefined;
     if (speech && !spoken) {
       this.stats.voiceMissing++;
       return;
@@ -414,10 +454,7 @@ export class BattleAudio {
     // Seats 3 and 4 reuse the two recorded voices, pitched down and up.
     const seat = Math.abs(cue.seed) % 4;
     const speechRate = 0.97 + (Math.abs(cue.seed) % 5) * 0.012 + (speech && seat >= 2 ? (seat === 2 ? -0.09 : 0.09) : 0);
-    const important =
-      speech ||
-      (cue.local && !background) ||
-      ["crack", "artillery", "grenade", "whistle", "timber"].includes(cue.kind);
+    const important = speech || (cue.local && !background) || ["crack", "artillery", "grenade", "whistle", "timber"].includes(cue.kind);
     const priority = ["artillery", "grenade"].includes(cue.kind)
       ? 3
       : speech || (cue.local && !background) || cue.kind === "crack"
@@ -428,9 +465,7 @@ export class BattleAudio {
     // The player's own gunfire must never drop out of a long burst.
     const ownShot = !!cue.local && ["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun"].includes(cue.kind);
     if (this.voices.size >= (important ? 40 : 28)) {
-      const victim = [...this.voices.entries()]
-        .sort((a, b) => a[1] - b[1])
-        .find(([, rank]) => rank < priority);
+      const victim = [...this.voices.entries()].sort((a, b) => a[1] - b[1]).find(([, rank]) => rank < priority);
       if (victim && (priority === 3 || speech || ownShot)) {
         victim[0]();
         this.stats.stolen++;
@@ -450,122 +485,136 @@ export class BattleAudio {
     const sludge = cue.kind === "sludge";
     const foot = wet || sludge || ["mud", "wood", "concrete", "leaves"].includes(cue.kind);
     const heavy = cue.kind === "heavyGun";
-    const rifle =
-      cue.kind === "rifle" ||
-      cue.kind === "serviceRifle" ||
-      cue.kind === "machineGun" || cue.kind === "pistol" || heavy;
-    const brass = cue.kind === "brass", steam = cue.kind === "steam";
+    const rifle = cue.kind === "rifle" || cue.kind === "serviceRifle" || cue.kind === "machineGun" || cue.kind === "pistol" || heavy;
+    const brass = cue.kind === "brass",
+      steam = cue.kind === "steam";
     const melee = cue.kind === "meleeSwing" || cue.kind === "meleeHit";
-    const mechanism = ["bolt","clip","equip","magazine"].includes(cue.kind);
-    const mechanical=mechanism?mechanicalVoice(cue.kind,cue.action,cue.weaponId):undefined;
-    const shotPitch=shotVoice(cue.weaponId);
+    const mechanism = ["bolt", "clip", "equip", "magazine"].includes(cue.kind);
+    const mechanical = mechanism ? mechanicalVoice(cue.kind, cue.action, cue.weaponId) : undefined;
+    const shotPitch = shotVoice(cue.weaponId);
     const whistle = cue.kind === "whistle";
     const crack = cue.kind === "crack";
     const distant = Math.min(1, cue.distance / 100);
-    const length = forest?.length ?? (mechanical ? mechanical.length : brass ? .26 : steam ? 1.4 : heavy ? .2 + distant * .4 : cue.kind === "flame" ? .14 : melee
-      ? cue.kind === "meleeSwing"
-        ? 0.17
-        : 0.11
-      : speech
-        ? spoken!.duration / speechRate
-        : explosion
-          ? cue.kind === "artillery"
-            ? 2.4
-            : 1.6
-          : mechanism
-            ? cue.kind === "clip"
-              ? 0.16
-              : 0.09
-            : whistle
-              ? 0.75
-              : rifle
-                ? cue.kind === "machineGun"
-                  ? 0.11 + distant * 0.25
-                  : 0.16 + distant * 0.42
-                : crack
-                  ? 0.065
-                  : foot
-                    ? wet ? 0.23 : sludge ? 0.3 : 0.16
-                    : cue.kind === "timber"
-                      ? treeLandTime + 0.55
-                      : 0.65);
-    const delay = (cue.delay ?? 0) + (
-      cue.local || crack || foot || whistle || cue.arrived
-        ? 0
-        : Math.min(0.35, cue.distance / 343));
+    const length =
+      forest?.length ??
+      (mechanical
+        ? mechanical.length
+        : brass
+          ? 0.26
+          : steam
+            ? 1.4
+            : heavy
+              ? 0.2 + distant * 0.4
+              : cue.kind === "flame"
+                ? 0.14
+                : melee
+                  ? cue.kind === "meleeSwing"
+                    ? 0.17
+                    : 0.11
+                  : speech
+                    ? spoken!.duration / speechRate
+                    : explosion
+                      ? cue.kind === "artillery"
+                        ? 2.4
+                        : 1.6
+                      : mechanism
+                        ? cue.kind === "clip"
+                          ? 0.16
+                          : 0.09
+                        : whistle
+                          ? 0.75
+                          : rifle
+                            ? cue.kind === "machineGun"
+                              ? 0.11 + distant * 0.25
+                              : 0.16 + distant * 0.42
+                            : crack
+                              ? 0.065
+                              : foot
+                                ? wet
+                                  ? 0.23
+                                  : sludge
+                                    ? 0.3
+                                    : 0.16
+                                : cue.kind === "timber"
+                                  ? treeLandTime + 0.55
+                                  : 0.65);
+    const delay = (cue.delay ?? 0) + (cue.local || crack || foot || whistle || cue.arrived ? 0 : Math.min(0.35, cue.distance / 343));
     const start = c.currentTime + delay;
     const end = start + length;
     const filter = c.createBiquadFilter();
-    filter.type = forest ? forest.band ? "bandpass" : "lowpass" : crack || whistle || mechanism || brass || steam ? "bandpass" : "lowpass";
+    filter.type = forest
+      ? forest.band
+        ? "bandpass"
+        : "lowpass"
+      : crack || whistle || mechanism || brass || steam
+        ? "bandpass"
+        : "lowpass";
     filter.Q.value = brass ? 9 : steam ? 0.6 : whistle ? 7 : cue.kind === "wireWind" ? 9 : cue.kind === "wireSnag" ? 6 : crack ? 0.8 : 0.5;
-    filter.frequency.value = forest?.frequency ?? (mechanical ? mechanical.frequency : brass ? 4600 + (Math.abs(cue.seed * 37) % 7) * 160 : steam ? 5200 : heavy ? 9000 * shotPitch * (1 - distant * 0.85) : cue.kind === "flame" ? 1500 : melee
-      ? cue.kind === "meleeSwing"
-        ? 2400
-        : 650
-      : mechanism
-        ? cue.kind === "clip"
-          ? 2800
-          : 1800
-        : cue.kind === "serviceRifle"
-          ? 13000 * (1 - distant * 0.85)
-          : whistle
-            ? 1700
-            : crack
-              ? 2800
-              : explosion
-                ? cue.kind === "artillery"
-                  ? 12000
-                  : 8500
-                : cue.kind === "mud"
-                  ? 420
-                  : sludge
-                    ? 360
-                  : cue.kind === "wood"
-                    ? 1900
-                    : wet ? 3700 : foot
-                      ? 2400
-                      : cue.kind === "timber"
+    filter.frequency.value =
+      forest?.frequency ??
+      (mechanical
+        ? mechanical.frequency
+        : brass
+          ? 4600 + (Math.abs(cue.seed * 37) % 7) * 160
+          : steam
+            ? 5200
+            : heavy
+              ? 9000 * shotPitch * (1 - distant * 0.85)
+              : cue.kind === "flame"
+                ? 1500
+                : melee
+                  ? cue.kind === "meleeSwing"
+                    ? 2400
+                    : 650
+                  : mechanism
+                    ? cue.kind === "clip"
+                      ? 2800
+                      : 1800
+                    : cue.kind === "serviceRifle"
+                      ? 13000 * (1 - distant * 0.85)
+                      : whistle
                         ? 1700
-                        : speech
-                          ? 4600 * (1 - distant * 0.5)
-                          : 8500 * (1 - distant * 0.85));
-    if (cue.occluded)
-      filter.frequency.value = Math.min(
-        filter.frequency.value,
-        explosion ? 2200 : 1100,
-      );
-    if (explosion)
-      filter.frequency.exponentialRampToValueAtTime(380, start + 0.22);
+                        : crack
+                          ? 2800
+                          : explosion
+                            ? cue.kind === "artillery"
+                              ? 12000
+                              : 8500
+                            : cue.kind === "mud"
+                              ? 420
+                              : sludge
+                                ? 360
+                                : cue.kind === "wood"
+                                  ? 1900
+                                  : wet
+                                    ? 3700
+                                    : foot
+                                      ? 2400
+                                      : cue.kind === "timber"
+                                        ? 1700
+                                        : speech
+                                          ? 4600 * (1 - distant * 0.5)
+                                          : 8500 * (1 - distant * 0.85));
+    if (cue.occluded) filter.frequency.value = Math.min(filter.frequency.value, explosion ? 2200 : 1100);
+    if (explosion) filter.frequency.exponentialRampToValueAtTime(380, start + 0.22);
     if (whistle) filter.frequency.exponentialRampToValueAtTime(420, end);
     const envelope = c.createGain();
     envelope.gain.setValueAtTime(0.0001, start);
     // Mud is the default ground on trench maps, so it is heard on nearly every
     // stride: keep it a soft, dull squelch that sits under the battle.
     const mud = cue.kind === "mud";
-    const volume = cue.volume * (mechanical?.volume??1) * (cue.occluded ? 0.48 : 1) * (mud ? 0.5 : sludge ? 0.62 : 1);
+    const volume = cue.volume * (mechanical?.volume ?? 1) * (cue.occluded ? 0.48 : 1) * (mud ? 0.5 : sludge ? 0.62 : 1);
     envelope.gain.exponentialRampToValueAtTime(
       Math.max(0.0002, volume),
       start + (forest?.attack ?? (whistle ? 0.1 : steam ? 0.04 : explosion ? 0.001 : mud ? 0.014 : sludge ? 0.022 : 0.004)),
     );
     if (explosion) {
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.35),
-        start + 0.075,
-      );
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.1),
-        start + 0.45,
-      );
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.35), start + 0.075);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.1), start + 0.45);
     }
     if (rifle && !heavy) {
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.025),
-        start + 0.055,
-      );
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * (0.08 + distant * 0.18)),
-        start + 0.09,
-      );
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.025), start + 0.055);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * (0.08 + distant * 0.18)), start + 0.09);
     }
     if (heavy) {
       // A fuller report that holds, then the slap-back off the trench walls.
@@ -575,73 +624,86 @@ export class BattleAudio {
       envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.06), start + 0.16);
     }
     if (cue.kind === "timber") {
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.12),
-        start + 0.12,
-      );
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.12), start + 0.12);
       // The trunk creaks and groans in pulses as it hangs and leans.
-      for (const [offset, level] of [[0.22, 0.32], [0.3, 0.08], [0.45, 0.4], [0.55, 0.1], [0.66, 0.28], [0.8, 0.1]])
+      for (const [offset, level] of [
+        [0.22, 0.32],
+        [0.3, 0.08],
+        [0.45, 0.4],
+        [0.55, 0.1],
+        [0.66, 0.28],
+        [0.8, 0.1],
+      ])
         envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * level), start + offset);
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.1),
-        start + treeLandTime - 0.03,
-      );
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.85),
-        start + treeLandTime + 0.005,
-      );
-      envelope.gain.exponentialRampToValueAtTime(
-        Math.max(0.0001, volume * 0.15),
-        start + treeLandTime + 0.14,
-      );
-      filter.frequency.setTargetAtTime(
-        cue.occluded ? 300 : 550,
-        start + treeLandTime - 0.02,
-        0.015,
-      );
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.1), start + treeLandTime - 0.03);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.85), start + treeLandTime + 0.005);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.15), start + treeLandTime + 0.14);
+      filter.frequency.setTargetAtTime(cue.occluded ? 300 : 550, start + treeLandTime - 0.02, 0.015);
     }
-    if (mud)
-      envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * .3), start + .06);
+    if (mud) envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.3), start + 0.06);
     if (sludge) {
-      for (const [offset, level] of [[.075, .22], [.17, .5], [.23, .1]])
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * level), start + offset);
+      for (const [offset, level] of [
+        [0.075, 0.22],
+        [0.17, 0.5],
+        [0.23, 0.1],
+      ])
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * level), start + offset);
       filter.frequency.exponentialRampToValueAtTime(cue.occluded ? 140 : 190, end);
     }
     // A case rings on landing, bounces once and rattles to rest.
     if (brass)
-      for (const [offset, level] of [[.03, .08], [.07, .7], [.1, .06], [.15, .35], [.2, .03]])
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * level), start + offset);
+      for (const [offset, level] of [
+        [0.03, 0.08],
+        [0.07, 0.7],
+        [0.1, 0.06],
+        [0.15, 0.35],
+        [0.2, 0.03],
+      ])
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * level), start + offset);
     if (steam) {
-      envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * .8), start + .25);
-      envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * .35), start + .9);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.8), start + 0.25);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.35), start + 0.9);
     }
     if (cue.kind === "leaves") {
-      for(const [offset,level] of [[.045,.28],[.08,.7],[.15,.18]])
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*level),start+offset);
+      for (const [offset, level] of [
+        [0.045, 0.28],
+        [0.08, 0.7],
+        [0.15, 0.18],
+      ])
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * level), start + offset);
     }
     if (wet) {
-      for (const [offset, level] of [[.028,.3],[.057,.6],[.13,.1]])
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * level), start + offset);
+      for (const [offset, level] of [
+        [0.028, 0.3],
+        [0.057, 0.6],
+        [0.13, 0.1],
+      ])
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * level), start + offset);
       filter.frequency.exponentialRampToValueAtTime(cue.occluded ? 400 : 750, end);
     }
-    if(cue.kind === "forestWind") envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.55),start+3.8);
-    if(cue.kind === "forestCreak") {
-      envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.22),start+.45);
-      envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.65),start+.9);
-      filter.frequency.exponentialRampToValueAtTime(cue.occluded?160:240,end);
+    if (cue.kind === "forestWind") envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.55), start + 3.8);
+    if (cue.kind === "forestCreak") {
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.22), start + 0.45);
+      envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.65), start + 0.9);
+      filter.frequency.exponentialRampToValueAtTime(cue.occluded ? 160 : 240, end);
     }
-    if(cue.kind === "wireWind") envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.4),start+3.2);
-    if(cue.kind === "distantGun")
-      for(let k=0;k<8;k++) {
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),start+.01+k*.12);
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*.06),start+.07+k*.12);
+    if (cue.kind === "wireWind") envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.4), start + 3.2);
+    if (cue.kind === "distantGun")
+      for (let k = 0; k < 8; k++) {
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume), start + 0.01 + k * 0.12);
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * 0.06), start + 0.07 + k * 0.12);
       }
-    if(cue.kind === "distantBattle") {
-      for(const [offset,level] of [[.12,.12],[.24,.6],[.4,.08],[.64,.3],[1,.035]])
-        envelope.gain.exponentialRampToValueAtTime(Math.max(.0001,volume*level),start+offset);
+    if (cue.kind === "distantBattle") {
+      for (const [offset, level] of [
+        [0.12, 0.12],
+        [0.24, 0.6],
+        [0.4, 0.08],
+        [0.64, 0.3],
+        [1, 0.035],
+      ])
+        envelope.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * level), start + offset);
     }
-    if (speech)
-      envelope.gain.setValueAtTime(Math.max(0.0001, volume), end - 0.045);
+    if (speech) envelope.gain.setValueAtTime(Math.max(0.0001, volume), end - 0.045);
     envelope.gain.exponentialRampToValueAtTime(0.0001, end);
     filter.connect(envelope);
     const nodes: AudioNode[] = [filter, envelope];
@@ -650,15 +712,7 @@ export class BattleAudio {
       const pan = c.createPanner();
       pan.panningModel = "equalpower";
       pan.distanceModel = "inverse";
-      pan.refDistance = explosion
-        ? 12
-        : whistle
-          ? 30
-          : crack
-            ? 2
-            : speech
-              ? 7
-              : 5;
+      pan.refDistance = explosion ? 12 : whistle ? 30 : crack ? 2 : speech ? 7 : 5;
       pan.rolloffFactor = 1;
       pan.maxDistance = 160;
       pan.positionX.value = cue.at.x;
@@ -670,8 +724,7 @@ export class BattleAudio {
     } else envelope.connect(this.world);
     // Keep the positional dry cue. Critical warnings and speech stay clear
     // while footsteps, reports, and their impacts pick up room reflections.
-    if (this.fort && (this.fort.mix.passage || this.fort.mix.cistern) &&
-        (rifle || explosion || foot || mechanism || cue.kind === "debris"))
+    if (this.fort && (this.fort.mix.passage || this.fort.mix.cistern) && (rifle || explosion || foot || mechanism || cue.kind === "debris"))
       (cue.local ? envelope : output).connect(this.fort.send);
     if (speech) {
       const source = c.createBufferSource();
@@ -699,7 +752,10 @@ export class BattleAudio {
     }
     const noise = c.createBufferSource();
     noise.buffer = this.noise;
-    noise.playbackRate.value = forest?.rate ?? mechanical?.rate ?? ((cue.kind === "serviceRifle" ? .78 : .92)+Math.abs(Math.sin(cue.seed*2.4))*.16)*shotPitch;
+    noise.playbackRate.value =
+      forest?.rate ??
+      mechanical?.rate ??
+      ((cue.kind === "serviceRifle" ? 0.78 : 0.92) + Math.abs(Math.sin(cue.seed * 2.4)) * 0.16) * shotPitch;
     noise.loop = true;
     noise.connect(filter);
     noise.start(start, Math.abs(Math.sin(cue.seed)) * 0.15);
@@ -735,24 +791,18 @@ export class BattleAudio {
           : heavy
             ? 72 * shotPitch
             : cue.kind === "machineGun"
-            ? 115
-            : explosion
-              ? 95
-              : rifle
-                ? cue.kind === "serviceRifle"
-                  ? 95
-                  : 155
-                : 260,
+              ? 115
+              : explosion
+                ? 95
+                : rifle
+                  ? cue.kind === "serviceRifle"
+                    ? 95
+                    : 155
+                  : 260,
         start,
       );
-      body.frequency.exponentialRampToValueAtTime(
-        whistle ? 380 : explosion || heavy ? 32 : 70,
-        end,
-      );
-      gain.gain.setValueAtTime(
-        Math.max(0.0001, volume * (whistle ? 0.12 : explosion ? 0.6 : heavy ? 0.62 : 0.3)),
-        start,
-      );
+      body.frequency.exponentialRampToValueAtTime(whistle ? 380 : explosion || heavy ? 32 : 70, end);
+      gain.gain.setValueAtTime(Math.max(0.0001, volume * (whistle ? 0.12 : explosion ? 0.6 : heavy ? 0.62 : 0.3)), start);
       gain.gain.exponentialRampToValueAtTime(0.0001, end);
       body.connect(gain).connect(filter);
       body.start(start);
@@ -762,7 +812,9 @@ export class BattleAudio {
     }
     if (heavy && cue.local) {
       // The operator also hears the lock work and the belt jerk through.
-      const clatter = c.createBufferSource(), band = c.createBiquadFilter(), gain = c.createGain();
+      const clatter = c.createBufferSource(),
+        band = c.createBiquadFilter(),
+        gain = c.createGain();
       clatter.buffer = this.noise;
       clatter.loop = true;
       clatter.playbackRate.value = 1.3 * shotPitch;
@@ -797,26 +849,52 @@ export class BattleAudio {
     this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
   }
   // Which bank sound a cue plays, or undefined to leave it to the old synthesis.
-  private bankSound(cue: SoundCue): { key: string; want?: string; tier: "near" | "mid" | "far"; blast: boolean; ref: number; rolloff: number; wet: number; priority: number } | undefined {
-    const bank = this.bank!, k = cue.kind;
+  private bankSound(cue: SoundCue):
+    | {
+        key: string;
+        want?: string;
+        tier: "near" | "mid" | "far";
+        blast: boolean;
+        ref: number;
+        rolloff: number;
+        wet: number;
+        priority: number;
+      }
+    | undefined {
+    const bank = this.bank!,
+      k = cue.kind;
     const range = cue.local ? "near" : rangeOf(cue.distance);
     const r = sampledRules;
-    const pick = (keys: string[]) => keys.find(key => bank.has(key));
+    const pick = (keys: string[]) => keys.find((key) => bank.has(key));
     if (k === "rifle" || k === "serviceRifle" || k === "machineGun" || k === "pistol" || k === "heavyGun") {
-      const own = shotKey(k, cue.weaponId), general = shotKey(k);
-      const key = range === "far" ? pick([`shot:${farKey(own)}:far`, `shot:${farKey(general)}:far`])
-        : pick([`shot:${own}:${range}`, `shot:${general}:${range}`]);
+      const own = shotKey(k, cue.weaponId),
+        general = shotKey(k);
+      const key =
+        range === "far"
+          ? pick([`shot:${farKey(own)}:far`, `shot:${farKey(general)}:far`])
+          : pick([`shot:${own}:${range}`, `shot:${general}:${range}`]);
       if (!key) return undefined;
-      return { key, want: range === "far" ? `far:${farKey(own)}` : `shot:${own}`, tier: range, blast: false, ref: r.shotRef, rolloff: r.shotRolloff, wet: 1, priority: cue.local ? 2 : range === "near" ? 1 : 0 };
+      return {
+        key,
+        want: range === "far" ? `far:${farKey(own)}` : `shot:${own}`,
+        tier: range,
+        blast: false,
+        ref: r.shotRef,
+        rolloff: r.shotRolloff,
+        wet: 1,
+        priority: cue.local ? 2 : range === "near" ? 1 : 0,
+      };
     }
     if (k === "fieldGun" || k === "tankGun") {
       const key = pick([`shot:${k}:${range}`]);
       return key ? { key, tier: range, blast: true, ref: r.blastRef, rolloff: r.blastRolloff, wet: 1.2, priority: 2 } : undefined;
     }
     if (k === "artillery" || k === "grenade" || k === "gasShell") {
-      const kind: BlastKey = k === "gasShell" ? "gas" : cue.blast ?? (k === "artillery" ? "field" : "grenade");
+      const kind: BlastKey = k === "gasShell" ? "gas" : (cue.blast ?? (k === "artillery" ? "field" : "grenade"));
       const key = pick([`blast:${kind}:${range}`, `blast:${k === "artillery" ? "field" : "grenade"}:${range}`]);
-      return key ? { key, tier: range === "far" ? "far" : "near", blast: true, ref: r.blastRef, rolloff: r.blastRolloff, wet: 1.3, priority: 3 } : undefined;
+      return key
+        ? { key, tier: range === "far" ? "far" : "near", blast: true, ref: r.blastRef, rolloff: r.blastRolloff, wet: 1.3, priority: 3 }
+        : undefined;
     }
     if (k === "mortarLaunch") {
       const key = pick([`launch:${cue.heavy ? 1 : 0}:${range}`]);
@@ -886,7 +964,8 @@ export class BattleAudio {
     const c = this.context;
     const instant = cue.local || cue.arrived || cue.kind === "crack" || cue.kind === "brass";
     const start = c.currentTime + (cue.delay ?? 0) + (instant ? 0 : cue.distance / 343);
-    const source = c.createBufferSource(), gain = c.createGain();
+    const source = c.createBufferSource(),
+      gain = c.createGain();
     source.buffer = buffer;
     // No two reports alike: each take is played a shade higher or lower.
     source.playbackRate.value = 0.955 + (Math.abs(Math.sin(cue.seed * 12.9898)) % 1) * 0.09;
@@ -922,7 +1001,8 @@ export class BattleAudio {
     // what makes a far report sound far.
     if (this.spaces && sound.wet > 0) {
       const send = c.createGain();
-      send.gain.value = sampledRules.wet * sound.wet * Math.sqrt(sampledRules.wetReach / (sampledRules.wetReach + cue.distance)) * (cue.occluded ? 0.8 : 1);
+      send.gain.value =
+        sampledRules.wet * sound.wet * Math.sqrt(sampledRules.wetReach / (sampledRules.wetReach + cue.distance)) * (cue.occluded ? 0.8 : 1);
       gain.connect(send).connect(this.spaces.send);
       nodes.push(send);
     }
@@ -932,10 +1012,18 @@ export class BattleAudio {
       if (cleaned) return;
       cleaned = true;
       source.onended = null;
-      try { source.stop(); } catch { /* not started */ }
+      try {
+        source.stop();
+      } catch {
+        /* not started */
+      }
       for (const node of nodes) node.disconnect();
       this.voices.delete(stop);
-      if (tier) { const list = this.tiers[tier], i = list.indexOf(fade); if (i >= 0) list.splice(i, 1); }
+      if (tier) {
+        const list = this.tiers[tier],
+          i = list.indexOf(fade);
+        if (i >= 0) list.splice(i, 1);
+      }
     };
     // Cut short without a click: a fast fade, then stop.
     const fade = () => {
@@ -944,8 +1032,16 @@ export class BattleAudio {
       if (now < start) return stop();
       gain.gain.setTargetAtTime(0, now, 0.015);
       source.onended = stop;
-      try { source.stop(now + 0.08); } catch { stop(); }
-      if (tier) { const list = this.tiers[tier], i = list.indexOf(fade); if (i >= 0) list.splice(i, 1); }
+      try {
+        source.stop(now + 0.08);
+      } catch {
+        stop();
+      }
+      if (tier) {
+        const list = this.tiers[tier],
+          i = list.indexOf(fade);
+        if (i >= 0) list.splice(i, 1);
+      }
     };
     if (tier) this.tiers[tier].push(fade);
     source.onended = stop;
@@ -964,13 +1060,18 @@ export class BattleAudio {
   // A flamethrower's roar, one looping voice per burning jet, kept going while
   // its flame events keep coming and let die away a moment after they stop.
   private flame(cue: SoundCue): boolean {
-    const bank = this.bank!, loop = bank.take("flame:loop", 0);
+    const bank = this.bank!,
+      loop = bank.take("flame:loop", 0);
     if (!loop) return false;
-    const c = this.context, t = c.currentTime, id = cue.actor ?? -1;
+    const c = this.context,
+      t = c.currentTime,
+      id = cue.actor ?? -1;
     let flame = this.flames.get(id);
     if (!flame) {
       if (this.flames.size >= sampledRules.maxFlames) return true;
-      const source = c.createBufferSource(), gain = c.createGain(), pan = c.createPanner();
+      const source = c.createBufferSource(),
+        gain = c.createGain(),
+        pan = c.createPanner();
       source.buffer = loop;
       source.loop = true;
       source.playbackRate.value = 0.94 + (Math.abs(id) % 5) * 0.03;
@@ -1008,11 +1109,22 @@ export class BattleAudio {
     if (!flame) return;
     this.flames.delete(id);
     flame.gain.gain.setTargetAtTime(0, t, 0.08);
-    try { flame.source.stop(t + 0.5); } catch { /* already stopped */ }
-    flame.source.onended = () => { flame.source.disconnect(); flame.gain.disconnect(); flame.pan.disconnect(); };
+    try {
+      flame.source.stop(t + 0.5);
+    } catch {
+      /* already stopped */
+    }
+    flame.source.onended = () => {
+      flame.source.disconnect();
+      flame.gain.disconnect();
+      flame.pan.disconnect();
+    };
   }
   private sampledOneShot(buffer: AudioBuffer, cue: SoundCue, level: number) {
-    const c = this.context, source = c.createBufferSource(), gain = c.createGain(), pan = c.createPanner();
+    const c = this.context,
+      source = c.createBufferSource(),
+      gain = c.createGain(),
+      pan = c.createPanner();
     source.buffer = buffer;
     gain.gain.value = cue.volume * level;
     pan.panningModel = "equalpower";
@@ -1022,7 +1134,11 @@ export class BattleAudio {
     pan.positionY.value = at.y;
     pan.positionZ.value = at.z;
     source.connect(gain).connect(pan).connect(this.world);
-    source.onended = () => { source.disconnect(); gain.disconnect(); pan.disconnect(); };
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      pan.disconnect();
+    };
     source.start();
   }
   // A shell or bomb on its way in (src/shell-sound.ts): a sweeping band of
@@ -1030,7 +1146,12 @@ export class BattleAudio {
   // heavy's low roar, swelling as it comes and moving along its real path.
   private incoming(cue: SoundCue) {
     const voice = shellVoices[cue.shell ?? "field"];
-    const path = cue.path?.length ? cue.path : [{ t: 0, at: cue.at }, { t: voice.lead, at: cue.at }];
+    const path = cue.path?.length
+      ? cue.path
+      : [
+          { t: 0, at: cue.at },
+          { t: voice.lead, at: cue.at },
+        ];
     if (this.voices.size >= 40) {
       const victim = [...this.voices.entries()].sort((a, b) => a[1] - b[1]).find(([, rank]) => rank < 3);
       if (!victim) {
@@ -1043,13 +1164,17 @@ export class BattleAudio {
     this.stats.played++;
     this.stats.byKind[cue.kind] = (this.stats.byKind[cue.kind] ?? 0) + 1;
     this.stats.spatial++;
-    const c = this.context, start = c.currentTime + (cue.delay ?? 0);
-    const length = Math.max(0.12, path.at(-1)!.t), end = start + length + 0.035;
-    const sources: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [];
+    const c = this.context,
+      start = c.currentTime + (cue.delay ?? 0);
+    const length = Math.max(0.12, path.at(-1)!.t),
+      end = start + length + 0.035;
+    const sources: AudioScheduledSourceNode[] = [],
+      nodes: AudioNode[] = [];
     // The swell, as a run of ramps: built to the burst, or up and away.
     // (Ramps rather than a value curve: a curve whose start Chrome has
     // clamped to a later current time refuses any event inside it.)
-    const envelope = c.createGain(), steps = 16;
+    const envelope = c.createGain(),
+      steps = 16;
     envelope.gain.setValueAtTime(0.0001, start);
     for (let i = 1; i <= steps; i++) {
       const f = i / steps;
@@ -1060,7 +1185,9 @@ export class BattleAudio {
     nodes.push(envelope);
     let into: AudioNode = envelope;
     if (voice.flutter) {
-      const throb = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+      const throb = c.createGain(),
+        lfo = c.createOscillator(),
+        depth = c.createGain();
       throb.gain.value = 1 - voice.flutter.depth / 2;
       lfo.frequency.value = voice.flutter.rate * (0.94 + (Math.abs(cue.seed) % 7) * 0.02);
       depth.gain.value = voice.flutter.depth / 2;
@@ -1090,7 +1217,9 @@ export class BattleAudio {
     into.connect(pan).connect(this.world);
     nodes.push(pan);
     const noise = (rate: number, type: BiquadFilterType, from: number, to: number, q: number, level: number) => {
-      const source = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain();
+      const source = c.createBufferSource(),
+        filter = c.createBiquadFilter(),
+        gain = c.createGain();
       source.buffer = this.noise;
       source.loop = true;
       source.playbackRate.value = rate;
@@ -1109,8 +1238,14 @@ export class BattleAudio {
     noise(1, "bandpass", rush.from, rush.to, rush.q, rush.level);
     if (voice.rumble) noise(0.6, "lowpass", 220, 110, 0.6, voice.rumble);
     if (tone)
-      for (const [ratio, level] of tone.interval ? [[1, 1], [tone.interval, 0.6]] : [[1, 1]]) {
-        const o = c.createOscillator(), gain = c.createGain();
+      for (const [ratio, level] of tone.interval
+        ? [
+            [1, 1],
+            [tone.interval, 0.6],
+          ]
+        : [[1, 1]]) {
+        const o = c.createOscillator(),
+          gain = c.createGain();
         o.type = tone.type;
         o.frequency.setValueAtTime(tone.from * ratio, start);
         o.frequency.exponentialRampToValueAtTime(tone.to * ratio, start + length);
@@ -1141,17 +1276,24 @@ export class BattleAudio {
   // each tongued, with a little lip vibrato, heard from some way off.
   bugle(call: BugleCall, volume = 0.05) {
     if (!this.running || this.voices.size >= 36) return;
-    const c = this.context, now = c.currentTime + 0.05;
-    const out = c.createGain(), tone = c.createBiquadFilter();
+    const c = this.context,
+      now = c.currentTime + 0.05;
+    const out = c.createGain(),
+      tone = c.createBiquadFilter();
     out.gain.value = volume;
     tone.type = "lowpass";
     tone.frequency.value = 2200;
     tone.Q.value = 1.4;
     tone.connect(out).connect(this.world);
-    const parts: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [out, tone];
+    const parts: AudioScheduledSourceNode[] = [],
+      nodes: AudioNode[] = [out, tone];
     for (const [harmonic, at, length] of bugleNotes[call]) {
-      const start = now + at, end = start + length;
-      const o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), wobble = c.createGain();
+      const start = now + at,
+        end = start + length;
+      const o = c.createOscillator(),
+        g = c.createGain(),
+        lfo = c.createOscillator(),
+        wobble = c.createGain();
       o.type = "sawtooth";
       o.frequency.value = bugleFundamental * harmonic;
       lfo.frequency.value = 5.2;
@@ -1162,14 +1304,26 @@ export class BattleAudio {
       g.gain.setValueAtTime(0.8, end - 0.06);
       g.gain.exponentialRampToValueAtTime(0.0001, end + 0.08);
       o.connect(g).connect(tone);
-      for (const s of [o, lfo]) { s.start(start); s.stop(end + 0.1); parts.push(s); }
+      for (const s of [o, lfo]) {
+        s.start(start);
+        s.stop(end + 0.1);
+        parts.push(s);
+      }
       nodes.push(g, wobble);
     }
     let cleaned = false;
     const stop = () => {
       if (cleaned) return;
       cleaned = true;
-      for (const p of parts) { p.onended = null; try { p.stop(); } catch { /* already stopped */ } p.disconnect(); }
+      for (const p of parts) {
+        p.onended = null;
+        try {
+          p.stop();
+        } catch {
+          /* already stopped */
+        }
+        p.disconnect();
+      }
       for (const n of nodes) n.disconnect();
       this.voices.delete(stop);
     };
@@ -1183,7 +1337,8 @@ export class BattleAudio {
   // six bells of the ring are a descending major scale from the treble.
   churchBell(cue: SoundCue) {
     if (!this.running || this.voices.size >= 36) return;
-    const c = this.context, start = c.currentTime + 0.01;
+    const c = this.context,
+      start = c.currentTime + 0.01;
     const scale = [1, 0.891, 0.794, 0.749, 0.667, 0.595];
     const note = 620 * scale[Math.abs(cue.seed) % scale.length];
     const pan = c.createPanner();
@@ -1198,10 +1353,20 @@ export class BattleAudio {
     const out = c.createGain();
     out.gain.value = cue.volume * (cue.occluded ? 0.7 : 1);
     out.connect(pan).connect(this.world);
-    const parts: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [out, pan];
-    const partials: [number, number, number][] = [[0.5, 0.35, 4.5], [1, 0.5, 3], [1.19, 0.32, 2.4], [1.5, 0.14, 1.8], [2, 0.4, 2], [2.52, 0.12, 1.2], [3.01, 0.08, 0.9]];
+    const parts: AudioScheduledSourceNode[] = [],
+      nodes: AudioNode[] = [out, pan];
+    const partials: [number, number, number][] = [
+      [0.5, 0.35, 4.5],
+      [1, 0.5, 3],
+      [1.19, 0.32, 2.4],
+      [1.5, 0.14, 1.8],
+      [2, 0.4, 2],
+      [2.52, 0.12, 1.2],
+      [3.01, 0.08, 0.9],
+    ];
     for (const [ratio, level, decay] of partials) {
-      const o = c.createOscillator(), g = c.createGain();
+      const o = c.createOscillator(),
+        g = c.createGain();
       o.type = "sine";
       o.frequency.value = note * ratio;
       g.gain.setValueAtTime(0.0001, start);
@@ -1217,7 +1382,15 @@ export class BattleAudio {
     const stop = () => {
       if (cleaned) return;
       cleaned = true;
-      for (const p of parts) { p.onended = null; try { p.stop(); } catch { /* already stopped */ } p.disconnect(); }
+      for (const p of parts) {
+        p.onended = null;
+        try {
+          p.stop();
+        } catch {
+          /* already stopped */
+        }
+        p.disconnect();
+      }
       for (const n of nodes) n.disconnect();
       this.voices.delete(stop);
     };
@@ -1230,17 +1403,27 @@ export class BattleAudio {
   // fire mission is taken.
   fieldTelephone(kind: "ready" | "confirm", volume = 0.05) {
     if (!this.running || this.voices.size >= 38) return;
-    const c = this.context, now = c.currentTime;
-    const rings = kind === "ready" ? [[0, 0.32], [0.48, 0.32]] : [[0, 0.16]];
+    const c = this.context,
+      now = c.currentTime;
+    const rings =
+      kind === "ready"
+        ? [
+            [0, 0.32],
+            [0.48, 0.32],
+          ]
+        : [[0, 0.16]];
     const out = c.createGain();
     out.gain.value = volume;
     out.connect(this.master);
     const parts: AudioScheduledSourceNode[] = [];
     const nodes: AudioNode[] = [out];
     for (const [at, length] of rings) {
-      const start = now + at, end = start + length;
+      const start = now + at,
+        end = start + length;
       // Two clapper bells a little apart in pitch, struck about twenty times a second.
-      const clapper = c.createOscillator(), depth = c.createGain(), bell = c.createGain();
+      const clapper = c.createOscillator(),
+        depth = c.createGain(),
+        bell = c.createGain();
       clapper.type = "square";
       clapper.frequency.value = 21;
       depth.gain.value = 0.5;
@@ -1249,7 +1432,8 @@ export class BattleAudio {
       bell.gain.linearRampToValueAtTime(0, end + 0.12);
       clapper.connect(depth).connect(bell.gain);
       for (const freq of [1180, 1745, 2630]) {
-        const o = c.createOscillator(), g = c.createGain();
+        const o = c.createOscillator(),
+          g = c.createGain();
         o.type = "sine";
         o.frequency.value = freq;
         g.gain.value = freq > 2000 ? 0.18 : 0.42;
@@ -1267,7 +1451,10 @@ export class BattleAudio {
     }
     if (kind === "confirm") {
       // The handset going back on its hook.
-      const click = c.createBufferSource(), band = c.createBiquadFilter(), g = c.createGain(), at = now + 0.32;
+      const click = c.createBufferSource(),
+        band = c.createBiquadFilter(),
+        g = c.createGain(),
+        at = now + 0.32;
       click.buffer = this.noise;
       band.type = "bandpass";
       band.frequency.value = 2400;
@@ -1283,7 +1470,15 @@ export class BattleAudio {
     const stop = () => {
       if (cleaned) return;
       cleaned = true;
-      for (const p of parts) { p.onended = null; try { p.stop(); } catch { /* already stopped */ } p.disconnect(); }
+      for (const p of parts) {
+        p.onended = null;
+        try {
+          p.stop();
+        } catch {
+          /* already stopped */
+        }
+        p.disconnect();
+      }
       for (const n of nodes) n.disconnect();
       this.voices.delete(stop);
     };
@@ -1295,21 +1490,40 @@ export class BattleAudio {
   // the world's muffling never dulls it. A heartbeat: a low "lub" and a
   // softer "dub" a fifth of a second later, each a falling sine thump.
   heartbeat(volume = 0.32) {
-    this.innerThumps([[0, 62, 38, 0.11, 1], [0.19, 54, 34, 0.09, 0.62]], volume, 0);
+    this.innerThumps(
+      [
+        [0, 62, 38, 0.11, 1],
+        [0.19, 54, 34, 0.09, 0.62],
+      ],
+      volume,
+      0,
+    );
   }
   // The body hitting the ground: a dull thump with a scuff of earth.
   bodyFall(volume = 0.4) {
-    this.innerThumps([[0, 88, 42, 0.16, 1], [0.07, 70, 40, 0.12, 0.45]], volume, 0.5);
+    this.innerThumps(
+      [
+        [0, 88, 42, 0.16, 1],
+        [0.07, 70, 40, 0.12, 0.45],
+      ],
+      volume,
+      0.5,
+    );
   }
   private innerThumps(beats: [number, number, number, number, number][], volume: number, scuff: number) {
     if (!this.running || this.voices.size >= 40) return;
-    const c = this.context, now = c.currentTime;
+    const c = this.context,
+      now = c.currentTime;
     const out = c.createGain();
     out.gain.value = volume;
     out.connect(this.master);
-    const parts: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [out], ends: number[] = [];
+    const parts: AudioScheduledSourceNode[] = [],
+      nodes: AudioNode[] = [out],
+      ends: number[] = [];
     for (const [at, from, to, length, level] of beats) {
-      const o = c.createOscillator(), g = c.createGain(), start = now + at;
+      const o = c.createOscillator(),
+        g = c.createGain(),
+        start = now + at;
       o.type = "sine";
       o.frequency.setValueAtTime(from, start);
       o.frequency.exponentialRampToValueAtTime(to, start + length);
@@ -1324,7 +1538,9 @@ export class BattleAudio {
       ends.push(at + length);
     }
     if (scuff > 0) {
-      const dirt = c.createBufferSource(), band = c.createBiquadFilter(), g = c.createGain();
+      const dirt = c.createBufferSource(),
+        band = c.createBiquadFilter(),
+        g = c.createGain();
       dirt.buffer = this.noise;
       band.type = "lowpass";
       band.frequency.value = 900;
@@ -1340,7 +1556,15 @@ export class BattleAudio {
     const stop = () => {
       if (cleaned) return;
       cleaned = true;
-      for (const p of parts) { p.onended = null; try { p.stop(); } catch { /* already stopped */ } p.disconnect(); }
+      for (const p of parts) {
+        p.onended = null;
+        try {
+          p.stop();
+        } catch {
+          /* already stopped */
+        }
+        p.disconnect();
+      }
       for (const n of nodes) n.disconnect();
       this.voices.delete(stop);
     };

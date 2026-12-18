@@ -16,7 +16,9 @@ export function puffPixels(size: number) {
   const data = new Uint8Array(size * size * 4);
   for (let j = 0; j < size; j++)
     for (let i = 0; i < size; i++) {
-      const u = (i + 0.5) / size * 2 - 1, v = (j + 0.5) / size * 2 - 1, d = Math.hypot(u, v);
+      const u = ((i + 0.5) / size) * 2 - 1,
+        v = ((j + 0.5) / size) * 2 - 1,
+        d = Math.hypot(u, v);
       const ragged = 0.08 * Math.sin(Math.atan2(v, u) * 5 + d * 3) + 0.05 * Math.sin(Math.atan2(v, u) * 11);
       const a = Math.max(0, Math.min(1, (1 - d + ragged) / 0.55));
       const o = (j * size + i) * 4;
@@ -77,8 +79,15 @@ export class ZeppelinRaidView {
     this.top = new pc.Color().fromString(look.cloudSea?.top ?? look.sky.cloud);
     this.shade = new pc.Color().fromString(look.cloudSea?.shade ?? look.sky.horizon);
     this.texture = new pc.Texture(device, {
-      name: "cloud puff", width: 64, height: 64, format: pc.PIXELFORMAT_RGBA8, mipmaps: true,
-      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR, magFilter: pc.FILTER_LINEAR, addressU: pc.ADDRESS_CLAMP_TO_EDGE, addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      name: "cloud puff",
+      width: 64,
+      height: 64,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
     });
     (this.texture.lock() as Uint8Array).set(puffPixels(64));
     this.texture.unlock();
@@ -106,12 +115,15 @@ export class ZeppelinRaidView {
     qm.setColors32(this.quads.colors);
     qm.setIndices(this.quads.indices);
     qm.update(pc.PRIMITIVE_TRIANGLES);
-    const clouds = new pc.Entity("cloud banks"), instance = new pc.MeshInstance(qm, m, clouds);
+    const clouds = new pc.Entity("cloud banks"),
+      instance = new pc.MeshInstance(qm, m, clouds);
     instance.cull = false;
     clouds.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: false });
     this.root.addChild(clouds);
   }
-  get sisterPoses(): readonly SisterPose[] { return this.poses; }
+  get sisterPoses(): readonly SisterPose[] {
+    return this.poses;
+  }
   draw(seconds: number, eye: pc.Vec3, right: pc.Vec3, up: pc.Vec3) {
     // Sister ships.
     const poses = sisterPoses(seconds, this.poses);
@@ -129,7 +141,11 @@ export class ZeppelinRaidView {
         const flicker = 0.75 + 0.25 * Math.sin(seconds * 23) * Math.sin(seconds * 7.3);
         const glow = Math.min(1, p.fire * 1.4) * (1 - p.burnt * 0.5) * flicker;
         this.burnMaterial.emissive.set(0.4 * glow, 0.1 * glow, 0.015 * glow);
-        this.burnMaterial.diffuse.set(Math.max(0.12, 1 - p.fire * 0.5 - p.burnt * 0.4), Math.max(0.1, 1 - p.fire * 0.55 - p.burnt * 0.4), Math.max(0.1, 1 - p.fire * 0.6 - p.burnt * 0.4));
+        this.burnMaterial.diffuse.set(
+          Math.max(0.12, 1 - p.fire * 0.5 - p.burnt * 0.4),
+          Math.max(0.1, 1 - p.fire * 0.55 - p.burnt * 0.4),
+          Math.max(0.1, 1 - p.fire * 0.6 - p.burnt * 0.4),
+        );
         this.burnMaterial.update();
       }
     });
@@ -141,11 +157,29 @@ export class ZeppelinRaidView {
     for (const b of cloudBanks(seconds, this.banks)) {
       for (let k = 0; k < cloudPuffs; k++) {
         const r = (salt: number) => hash(b.seed + k * 13, salt);
-        const dx = (r(1) - 0.5) * b.size * 1.5, dz = (r(2) - 0.5) * b.size * 0.9, high = r(3);
-        const dy = (high - 0.35) * b.size * 0.3, size = b.size * (0.7 + r(4) * 0.6);
-        const lit = 0.35 + 0.65 * high, c = (a: number, s: number) => s + (a - s) * lit;
-        if (q.sprite(b.x + dx, b.y + dy, b.z + dz, size, size * 0.72, (r(5) - 0.5) * 0.6, 0,
-          c(this.top.r, this.shade.r), c(this.top.g, this.shade.g), c(this.top.b, this.shade.b), 0.3 + 0.2 * r(6))) puffs++;
+        const dx = (r(1) - 0.5) * b.size * 1.5,
+          dz = (r(2) - 0.5) * b.size * 0.9,
+          high = r(3);
+        const dy = (high - 0.35) * b.size * 0.3,
+          size = b.size * (0.7 + r(4) * 0.6);
+        const lit = 0.35 + 0.65 * high,
+          c = (a: number, s: number) => s + (a - s) * lit;
+        if (
+          q.sprite(
+            b.x + dx,
+            b.y + dy,
+            b.z + dz,
+            size,
+            size * 0.72,
+            (r(5) - 0.5) * 0.6,
+            0,
+            c(this.top.r, this.shade.r),
+            c(this.top.g, this.shade.g),
+            c(this.top.b, this.shade.b),
+            0.3 + 0.2 * r(6),
+          )
+        )
+          puffs++;
       }
     }
     this.stats.puffs = puffs;

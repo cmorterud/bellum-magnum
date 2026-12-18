@@ -7,7 +7,8 @@ import { rainIntensity, showerRules } from "./weather";
 describe("the sun over a match", () => {
   test("climbs on Spring Offensive and Verdun, from the map's own sun to its path's end", () => {
     for (const id of ["spring-offensive", "verdun"] as const) {
-      const look = mapLooks[id], path = look.sunPath!;
+      const look = mapLooks[id],
+        path = look.sunPath!;
       expect(matchLight(look, 0).elevation).toBeCloseTo(look.sun.elevation, 6);
       expect(matchLight(look, path.seconds).elevation).toBeCloseTo(path.elevation, 6);
       expect(matchLight(look, path.seconds * 3).elevation).toBeCloseTo(path.elevation, 6);
@@ -37,10 +38,17 @@ describe("Ypres showers", () => {
     const levels = sweep(0, 1800);
     expect(Math.min(...levels)).toBeLessThan(showerRules.drizzle + 0.03);
     expect(Math.max(...levels)).toBeGreaterThan(0.95);
-    for (const l of levels) { expect(l).toBeGreaterThan(0); expect(l).toBeLessThanOrEqual(1); }
+    for (const l of levels) {
+      expect(l).toBeGreaterThan(0);
+      expect(l).toBeLessThanOrEqual(1);
+    }
     // Several distinct showers in half an hour, each with a lull.
-    let showers = 0, wet = false;
-    for (const l of levels) { if (!wet && l > 0.7) showers++; wet = l > 0.7 ? true : l < 0.3 ? false : wet; }
+    let showers = 0,
+      wet = false;
+    for (const l of levels) {
+      if (!wet && l > 0.7) showers++;
+      wet = l > 0.7 ? true : l < 0.3 ? false : wet;
+    }
     expect(showers).toBeGreaterThanOrEqual(7);
     expect(showers).toBeLessThanOrEqual(12);
   });
@@ -48,8 +56,10 @@ describe("Ypres showers", () => {
     for (let t = 0; t < 1200; t += 0.5) expect(Math.abs(rainIntensity(t + 0.5) - rainIntensity(t))).toBeLessThan(0.05);
   });
   test("a lull opens the distance and lifts the light toward the dry day", () => {
-    const dry = lookFor({ id: "trenches" }), wet = lookFor({ id: "trenches" }, true);
-    const pour = matchLight(dry, 100, wet, 1), lull = matchLight(dry, 100, wet, showerRules.drizzle);
+    const dry = lookFor({ id: "trenches" }),
+      wet = lookFor({ id: "trenches" }, true);
+    const pour = matchLight(dry, 100, wet, 1),
+      lull = matchLight(dry, 100, wet, showerRules.drizzle);
     expect(lull.fogEnd).toBeGreaterThan(pour.fogEnd);
     expect(lull.intensity).toBeGreaterThan(pour.intensity);
     expect(lull.fogEnd).toBeLessThan(dry.fog.end);
@@ -60,7 +70,9 @@ describe("Ypres showers", () => {
 describe("mud on uniforms", () => {
   test("climbs from the boots: shin first, then thigh, faster on the move and wading", () => {
     const map = { id: "trenches" as const };
-    let still = 0, walking = 0, wading = 0;
+    let still = 0,
+      walking = 0,
+      wading = 0;
     for (let i = 0; i < 60 * 30; i++) {
       still = gatherMud(still, 1 / 30, map, 0, 0);
       walking = gatherMud(walking, 1 / 30, map, 1, 0);

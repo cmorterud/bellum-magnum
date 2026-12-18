@@ -1,11 +1,19 @@
 import { expect, it } from "vitest";
-import { Game, TestCollision, idle, type Event } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import type { Event } from "./sim-types";
+import { idle } from "./command";
 import { springOffensiveMap } from "./spring-offensive-map";
 
 it("emplacement bots set their guns down, sit behind them and fire", () => {
-  const g = new Game(new TestCollision(springOffensiveMap), true, 30 * 600, 11, undefined, { map: springOffensiveMap, teamSize: 24, ambientArtillery: false, humanPlayerIds: [] });
+  const g = new Game(new WorldCollision(springOffensiveMap), true, 30 * 600, 11, undefined, {
+    map: springOffensiveMap,
+    teamSize: 24,
+    ambientArtillery: false,
+    humanPlayerIds: [],
+  });
   g.artillery.enabled = false;
-  const gunners = g.players.filter(p => p.loadout === "emplacement");
+  const gunners = g.players.filter((p) => p.loadout === "emplacement");
   expect(gunners.length).toBe(2);
   const seen = new Set<string>();
   let gunShots = 0;

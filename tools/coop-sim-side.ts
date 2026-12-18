@@ -6,11 +6,23 @@
 // object, a page would find each crater already dug by the server and skip it.)
 export { battlePerformance } from "../src/battle-performance";
 export { battlefields } from "../src/battlefields";
-export { Game, TestCollision, botCommand, idle } from "../src/simulation";
+export { Game } from "../src/simulation";
+export { WorldCollision } from "../src/collision-world";
+export { botCommand } from "../src/bot-brain";
+export { idle } from "../src/command";
 export { standToSeconds } from "../src/stand-to";
 export { CoopClient, applyCoopDestruction, applyCoopSnapshot } from "../src/coop/client";
 export { loadCoopMap } from "../src/coop/maps";
 export {
-  allCopies, coopMapIds, coopProtocol, coopSeats, coopSetup, coopTickRate, encodeState, readClientMessage, snapshotTicks, wireEvents,
+  allCopies,
+  coopMapIds,
+  coopProtocol,
+  coopSeats,
+  coopSetup,
+  coopTickRate,
+  encodeState,
+  readClientMessage,
+  snapshotTicks,
+  wireEvents,
 } from "../src/coop/protocol";
 export { CoopRoom } from "../src/coop/room";

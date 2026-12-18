@@ -1,33 +1,64 @@
 import { describe, expect, it } from "vitest";
-import { Game, TestCollision, idle } from "./simulation";
+import { Game } from "./simulation";
+import { WorldCollision } from "./collision-world";
+import { idle } from "./command";
 // The classic, narrower Ypres layout, where the lines fire on each other from the start.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import {
-  RateLimit, TallyClient, TallyReporter, TallyTicker, batchCaps, batchProblem, emptyCounts, ratesFrom,
-  boardAllowed, compactFigure, isTallyKey, reportingAllowed, tallyBadge, tallyEvent, tallyVersion, type TallyBatch,
+  RateLimit,
+  TallyClient,
+  TallyReporter,
+  TallyTicker,
+  batchCaps,
+  batchProblem,
+  emptyCounts,
+  ratesFrom,
+  boardAllowed,
+  compactFigure,
+  isTallyKey,
+  reportingAllowed,
+  tallyBadge,
+  tallyEvent,
+  tallyVersion,
+  type TallyBatch,
 } from "./war-tally";
 import { warOfficeHTML } from "./war-office-board";
 
-const batch = (counts: Partial<TallyBatch["counts"]>, seconds = 60): TallyBatch =>
-  ({ v: tallyVersion, seconds, counts: { ...emptyCounts(), ...counts } });
+const batch = (counts: Partial<TallyBatch["counts"]>, seconds = 60): TallyBatch => ({
+  v: tallyVersion,
+  seconds,
+  counts: { ...emptyCounts(), ...counts },
+});
 
 describe("War Office tally", () => {
   it("counts shots, shells, the fallen, the wounded and ground from events", () => {
     const c = emptyCounts();
     for (const e of [
-      { type: "fire" }, { type: "fire" }, { type: "artilleryImpact" }, { type: "artilleryImpact", ambient: true },
-      { type: "gasShellImpact" }, { type: "mortar", phase: "launch" }, { type: "mortar", phase: "impact" },
-      { type: "death" }, { type: "revived" }, { type: "stretcher", phase: "lifted" }, { type: "stretcher", phase: "evacuated" },
-      { type: "capture" }, { type: "flag", action: "take" }, { type: "flag", action: "capture" }, { type: "damage" },
-    ]) tallyEvent(c, e);
+      { type: "fire" },
+      { type: "fire" },
+      { type: "artilleryImpact" },
+      { type: "artilleryImpact", ambient: true },
+      { type: "gasShellImpact" },
+      { type: "mortar", phase: "launch" },
+      { type: "mortar", phase: "impact" },
+      { type: "death" },
+      { type: "revived" },
+      { type: "stretcher", phase: "lifted" },
+      { type: "stretcher", phase: "evacuated" },
+      { type: "capture" },
+      { type: "flag", action: "take" },
+      { type: "flag", action: "capture" },
+      { type: "damage" },
+    ])
+      tallyEvent(c, e);
     expect(c).toEqual({ rounds: 2, shells: 3, fallen: 1, wounded: 2, ground: 2 });
   });
 
   it("counts a real battle's bots, and stays inside one batch's caps for a minute of it", () => {
-    const g = new Game(new TestCollision(trenchMap), true, 30 * 600, 7, undefined, { map: trenchMap, teamSize: 12, zeroHour: false });
+    const g = new Game(new WorldCollision(trenchMap), true, 30 * 600, 7, undefined, { map: trenchMap, teamSize: 12, zeroHour: false });
     const sent: TallyBatch[] = [];
     let clock = 0;
-    const reporter = new TallyReporter(b => sent.push(b), clock);
+    const reporter = new TallyReporter((b) => sent.push(b), clock);
     for (let tick = 0; tick < 30 * 60; tick++) {
       g.step(idle());
       reporter.observe(g.events);
@@ -55,7 +86,7 @@ describe("War Office tally", () => {
 
   it("sends once a minute, clamped to the caps, and nothing when nothing happened", () => {
     const sent: TallyBatch[] = [];
-    const r = new TallyReporter(b => sent.push(b), 0);
+    const r = new TallyReporter((b) => sent.push(b), 0);
     r.tick(59_000);
     r.observe(Array.from({ length: batchCaps.rounds + 50 }, () => ({ type: "fire" })));
     r.tick(59_999);
@@ -78,12 +109,15 @@ describe("War Office tally", () => {
 
   it("works out a rate from whole recent minutes only", () => {
     const now = 100 * 60_000 + 5_000;
-    const rate = ratesFrom([
-      { minute: 80, counts: { ...emptyCounts(), rounds: 99_999 } },
-      { minute: 98, counts: { ...emptyCounts(), rounds: 3_000 } },
-      { minute: 99, counts: { ...emptyCounts(), rounds: 3_000 } },
-      { minute: 100, counts: { ...emptyCounts(), rounds: 50_000 } },
-    ], now);
+    const rate = ratesFrom(
+      [
+        { minute: 80, counts: { ...emptyCounts(), rounds: 99_999 } },
+        { minute: 98, counts: { ...emptyCounts(), rounds: 3_000 } },
+        { minute: 99, counts: { ...emptyCounts(), rounds: 3_000 } },
+        { minute: 100, counts: { ...emptyCounts(), rounds: 50_000 } },
+      ],
+      now,
+    );
     expect(rate.rounds).toBeCloseTo(6_000 / 600);
   });
 
@@ -99,7 +133,13 @@ describe("War Office tally", () => {
   });
 
   it("reports only from the live site's real battles", () => {
-    const live = { endpoint: "https://coop.example", hostname: "codymorterud.com", pathname: "/sector-control/", search: "?map=verdun", webdriver: false };
+    const live = {
+      endpoint: "https://coop.example",
+      hostname: "codymorterud.com",
+      pathname: "/sector-control/",
+      search: "?map=verdun",
+      webdriver: false,
+    };
     expect(reportingAllowed(live)).toBe(true);
     expect(reportingAllowed({ ...live, endpoint: undefined })).toBe(false);
     expect(reportingAllowed({ ...live, webdriver: true })).toBe(false);
@@ -155,8 +195,13 @@ describe("War Office README badge", () => {
     expect(compactFigure(Number.NaN)).toBe("0");
   });
   it("builds shields endpoint JSON, and says unavailable without totals", () => {
-    expect(tallyBadge({ ...emptyCounts(), shells: 1_234_567 })).toEqual(
-      { schemaVersion: 1, label: "Shells landed", message: "1.2M", color: "8a6d3b", cacheSeconds: 300 });
+    expect(tallyBadge({ ...emptyCounts(), shells: 1_234_567 })).toEqual({
+      schemaVersion: 1,
+      label: "Shells landed",
+      message: "1.2M",
+      color: "8a6d3b",
+      cacheSeconds: 300,
+    });
     expect(tallyBadge({ ...emptyCounts(), rounds: 42 }, "rounds").message).toBe("42");
     const down = tallyBadge(undefined);
     expect(down).toMatchObject({ label: "Shells landed", message: "unavailable", isError: true });

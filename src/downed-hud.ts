@@ -2,7 +2,8 @@ import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./down
 import { soldierName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
-import type { Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
 
 const bar = (share: number) =>
   `<div class="bar care-bar"><i style="width:${Math.round(Math.max(0, Math.min(1, share)) * 100)}%"></i></div>`;
@@ -17,19 +18,26 @@ export function careHud(g: Game, p: Soldier, use: string): string {
     const helper = p.downed.rescuer !== undefined ? g.players[p.downed.rescuer] : undefined;
     const tending = helper?.tending?.target === p.id ? helper : undefined;
     const help = tending
-      ? tending.tending!.dragging ? `${soldierName(tending, g.map).toUpperCase()} IS DRAGGING YOU INTO COVER`
+      ? tending.tending!.dragging
+        ? `${soldierName(tending, g.map).toUpperCase()} IS DRAGGING YOU INTO COVER`
         : `${soldierName(tending, g.map).toUpperCase()} IS BANDAGING YOU${bar(bandageProgress(tending))}`
-      : helper ? `${soldierName(helper, g.map).toUpperCase()} IS COMING FOR YOU` : "CRAWL TO COVER · PISTOL ONLY";
+      : helper
+        ? `${soldierName(helper, g.map).toUpperCase()} IS COMING FOR YOU`
+        : "CRAWL TO COVER · PISTOL ONLY";
     const giving = p.downed.giveUp / downedRules.giveUpTicks;
     const party = partyOf(g, p);
     if (party) {
       const lifted = party.liftedAt !== undefined;
-      return `<h2 class="downed-title">WOUNDED</h2><p>${lifted ? "On a stretcher to the aid post · bleeding stopped" : `Bleeding out in ${seconds}s`}</p>` +
+      return (
+        `<h2 class="downed-title">WOUNDED</h2><p>${lifted ? "On a stretcher to the aid post · bleeding stopped" : `Bleeding out in ${seconds}s`}</p>` +
         `<small>${lifted ? `${Math.round(dist(p, party.aidPost))} m TO GO · BACK IN THE FIGHT WHEN YOU ARRIVE` : `STRETCHER BEARERS COMING · ${Math.round(dist(p, g.players[party.front]))} m`}</small>` +
-        `<small>HOLD ${use} · GIVE UP AND REDEPLOY</small>${giving > 0 ? bar(giving) : ""}`;
+        `<small>HOLD ${use} · GIVE UP AND REDEPLOY</small>${giving > 0 ? bar(giving) : ""}`
+      );
     }
-    return `<h2 class="downed-title">WOUNDED</h2><p>Bleeding out in ${seconds}s${tending ? " · bleeding stopped while tended" : ""}</p>` +
-      `<small>${help}</small><small>HOLD ${use} · GIVE UP AND REDEPLOY</small>${giving > 0 ? bar(giving) : ""}`;
+    return (
+      `<h2 class="downed-title">WOUNDED</h2><p>Bleeding out in ${seconds}s${tending ? " · bleeding stopped while tended" : ""}</p>` +
+      `<small>${help}</small><small>HOLD ${use} · GIVE UP AND REDEPLOY</small>${giving > 0 ? bar(giving) : ""}`
+    );
   }
   if (p.tending) {
     const q = g.players[p.tending.target];
@@ -39,7 +47,8 @@ export function careHud(g: Game, p: Soldier, use: string): string {
       : `<small>BANDAGING ${name} · KEEP HOLDING ${use}</small>${bar(bandageProgress(p))}`;
   }
   const casualty = casualtyInReach(g, p);
-  if (casualty) return `<small class="care-prompt">HOLD ${use} · BANDAGE ${soldierName(casualty, g.map).toUpperCase()} · MOVE WHILE HOLDING TO DRAG</small>`;
+  if (casualty)
+    return `<small class="care-prompt">HOLD ${use} · BANDAGE ${soldierName(casualty, g.map).toUpperCase()} · MOVE WHILE HOLDING TO DRAG</small>`;
   if (p.dressing) return `<small>DRESSING YOUR WOUND</small>${bar(p.dressing / downedRules.dressTicks)}`;
   return "";
 }

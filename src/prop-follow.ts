@@ -1,5 +1,14 @@
 import { backdropBoxMesh } from "./backdrop";
-import { footingPatches, placeSettled, propFooting, settleProp, type Footing, type Ground, type PropItem, type Settle } from "./prop-settle";
+import {
+  footingPatches,
+  placeSettled,
+  propFooting,
+  settleProp,
+  type Footing,
+  type Ground,
+  type PropItem,
+  type Settle,
+} from "./prop-settle";
 
 // Loose props drawn as merged meshes in square chunks, so a crater re-settles
 // and re-uploads only the chunk it touched (a few hundred boxes), not every
@@ -28,9 +37,11 @@ export class PropFollow {
     const groups = new Map<string, PropItem[]>();
     for (const item of items) {
       if (!item.boxes.length) continue;
-      const b = item.boxes[0], key = `${Math.floor(b.x / chunkSize)},${Math.floor(b.z / chunkSize)}`;
+      const b = item.boxes[0],
+        key = `${Math.floor(b.x / chunkSize)},${Math.floor(b.z / chunkSize)}`;
       const list = groups.get(key);
-      if (list) list.push(item); else groups.set(key, [item]);
+      if (list) list.push(item);
+      else groups.set(key, [item]);
     }
     for (const [key, list] of [...groups].sort(([a], [b]) => (a < b ? -1 : 1))) {
       const mesh = backdropBoxMesh(list.flatMap((item) => item.boxes));
@@ -43,13 +54,19 @@ export class PropFollow {
       }
       const chunk = this.chunks.length;
       this.chunks.push({
-        key, base: { positions: mesh.positions.slice(), normals: mesh.normals.slice() },
-        positions: mesh.positions, normals: mesh.normals, colors: mesh.colors, indices: mesh.indices, props,
+        key,
+        base: { positions: mesh.positions.slice(), normals: mesh.normals.slice() },
+        positions: mesh.positions,
+        normals: mesh.normals,
+        colors: mesh.colors,
+        indices: mesh.indices,
+        props,
       });
       props.forEach((p, prop) => {
         for (const patch of footingPatches(p.footing, patchSize)) {
           const list = this.byPatch.get(patch);
-          if (list) list.push({ chunk, prop }); else this.byPatch.set(patch, [{ chunk, prop }]);
+          if (list) list.push({ chunk, prop });
+          else this.byPatch.set(patch, [{ chunk, prop }]);
         }
       });
     }
@@ -58,7 +75,9 @@ export class PropFollow {
   invalidate(patches: Iterable<string>) {
     for (const key of patches) if (this.byPatch.has(key)) this.dirty.add(key);
   }
-  get pending() { return this.dirty.size > 0; }
+  get pending() {
+    return this.dirty.size > 0;
+  }
   // Settles every prop on a changed patch; returns the chunks whose vertices moved.
   settle(ground: Ground) {
     const touched = new Set<number>();
@@ -68,7 +87,8 @@ export class PropFollow {
         const id = `${chunk}:${prop}`;
         if (seen.has(id)) continue;
         seen.add(id);
-        const c = this.chunks[chunk], p = c.props[prop];
+        const c = this.chunks[chunk],
+          p = c.props[prop];
         // Gone stays gone: the ground coming back (a slumped bank) doesn't return it.
         if (p.state === "gone") continue;
         const s = settleProp(p.footing, ground);
@@ -82,6 +102,11 @@ export class PropFollow {
   }
   stats() {
     const props = this.chunks.flatMap((c) => c.props);
-    return { chunks: this.chunks.length, props: props.length, moved: props.filter((p) => p.state === "moved").length, gone: props.filter((p) => p.state === "gone").length };
+    return {
+      chunks: this.chunks.length,
+      props: props.length,
+      moved: props.filter((p) => p.state === "moved").length,
+      gone: props.filter((p) => p.state === "gone").length,
+    };
   }
 }

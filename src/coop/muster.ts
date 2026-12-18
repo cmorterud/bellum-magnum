@@ -25,7 +25,7 @@ export type MusterView = {
 /** The squad leader: the first seat whose player is here, not one held for a reloading page. */
 export const musterLeader = (v: Pick<MusterView, "seated" | "away">) => firstSeat(v.seated.map((on, seat) => on && !v.away[seat]));
 const difficultyNames: Record<string, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** The frame; its parts fill in as the squad's news arrives. */
 export function musterHTML(statusId: string) {
@@ -48,59 +48,113 @@ export function musterCodeHTML(code?: string) {
 
 /** Every seat: the players in it, or an open place a bot fills. */
 export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) => string)) {
-  const armyName = (seat: number) => typeof army === "string" ? army : army(seat);
+  const armyName = (seat: number) => (typeof army === "string" ? army : army(seat));
   const leader = musterLeader(v);
   const count = v.seated.filter(Boolean).length;
-  const rows = squadSeats.map(seat => {
-    if (!v.seated[seat]) return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
-    const tags = [seat === v.localSeat ? "you" : "", seat === leader ? "squad leader" : ""].filter(Boolean).map(t => `<span class="tag">${t}</span>`).join("");
-    const state = v.away[seat] ? ["away", "reconnecting"] : v.ready[seat] ? ["ready", "ready"] : ["choosing", v.phase === "muster" ? "not ready" : "choosing"];
-    return `<tr class="${seat === v.localSeat ? "you" : ""}" data-seat="${seat}"><td class="mark" aria-hidden="true">${seat === leader ? "★" : ""}</td>` +
-      `<th scope="row"><b>Player ${seat + 1}</b>${tags}</th><td>${esc(armyName(seat))}</td><td>${esc(v.kits[seat] ?? "")}</td>` +
-      `<td><span class="pill ${state[0]}">${state[1]}</span></td></tr>`;
-  }).join("");
-  return `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${squadSeats.length}</span> in</h3>` +
+  const rows = squadSeats
+    .map((seat) => {
+      if (!v.seated[seat])
+        return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
+      const tags = [seat === v.localSeat ? "you" : "", seat === leader ? "squad leader" : ""]
+        .filter(Boolean)
+        .map((t) => `<span class="tag">${t}</span>`)
+        .join("");
+      const state = v.away[seat]
+        ? ["away", "reconnecting"]
+        : v.ready[seat]
+          ? ["ready", "ready"]
+          : ["choosing", v.phase === "muster" ? "not ready" : "choosing"];
+      return (
+        `<tr class="${seat === v.localSeat ? "you" : ""}" data-seat="${seat}"><td class="mark" aria-hidden="true">${seat === leader ? "★" : ""}</td>` +
+        `<th scope="row"><b>Player ${seat + 1}</b>${tags}</th><td>${esc(armyName(seat))}</td><td>${esc(v.kits[seat] ?? "")}</td>` +
+        `<td><span class="pill ${state[0]}">${state[1]}</span></td></tr>`
+      );
+    })
+    .join("");
+  return (
+    `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${squadSeats.length}</span> in</h3>` +
     `<table class="muster-table"><thead><tr><th></th><th scope="col">Player</th><th scope="col">Army</th><th scope="col">Kit</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<p class="muster-note">Open places fight as bots of your army. Friends can drop in during the battle too.</p></section>`;
+    `<p class="muster-note">Open places fight as bots of your army. Friends can drop in during the battle too.</p></section>`
+  );
 }
 
 /** The match: the leader's choices, or what the leader chose. */
 export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean) {
-  const map = maps.find(m => m.id === v.setup.map) ?? maps[0];
-  const mode = map.modes.find(m => m.id === v.setup.mode) ?? map.modes[0];
+  const map = maps.find((m) => m.id === v.setup.map) ?? maps[0];
+  const mode = map.modes.find((m) => m.id === v.setup.mode) ?? map.modes[0];
   const leader = Number(musterLeader(v) ?? v.localSeat) || 0;
   const options = <T extends { id: string; label: string }>(list: T[], chosen: string) =>
-    list.map(o => `<option value="${esc(o.id)}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
+    list.map((o) => `<option value="${esc(o.id)}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
   const field = (label: string, value: string, control: string) =>
     `<div class="muster-field"><dt>${label}</dt><dd>${leads ? control : esc(value)}</dd></div>`;
-  const sides = [{ id: "blue", label: map.sides.blue }, { id: "red", label: map.sides.red }];
+  const sides = [
+    { id: "blue", label: map.sides.blue },
+    { id: "red", label: map.sides.red },
+  ];
   const levels = Object.entries(difficultyNames).map(([id, label]) => ({ id, label }));
-  const yesNo = (on: boolean, offered: boolean) => offered ? (on ? "On" : "Off") : "Not here";
-  return `<div class="muster-preview" style="--preview:url('${esc(encodeURI(map.preview))}')" role="img" aria-label="${esc(map.name)}"></div>` +
+  const yesNo = (on: boolean, offered: boolean) => (offered ? (on ? "On" : "Off") : "Not here");
+  return (
+    `<div class="muster-preview" style="--preview:url('${esc(encodeURI(map.preview))}')" role="img" aria-label="${esc(map.name)}"></div>` +
     `<h3>The match</h3><dl class="muster-fields">` +
-    field("Battlefield", map.name, `<select id="coop-next-map">${options(maps.map(m => ({ id: m.id, label: m.name })), map.id)}</select>`) +
-    field("Mode", mode.label, `<select id="coop-next-mode"${map.modes.length < 2 ? " disabled" : ""}>${options(map.modes, mode.id)}</select>`) +
-    field(v.setup.versus ? "Player 1's army" : "Your army", v.setup.side === "red" ? map.sides.red : map.sides.blue, `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`) +
-    field("Squad", v.setup.versus ? "Split: Players 2 and 4 on the other side" : "Together",
-      `<select id="coop-next-split">${options([{ id: "together", label: "Together" }, { id: "split", label: "Split: Players 2 and 4 on the other side" }], v.setup.versus ? "split" : "together")}</select>`) +
-    field("Bot difficulty", (levels.find(l => l.id === v.setup.difficulty) ?? levels[1]).label, `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`) +
+    field(
+      "Battlefield",
+      map.name,
+      `<select id="coop-next-map">${options(
+        maps.map((m) => ({ id: m.id, label: m.name })),
+        map.id,
+      )}</select>`,
+    ) +
+    field(
+      "Mode",
+      mode.label,
+      `<select id="coop-next-mode"${map.modes.length < 2 ? " disabled" : ""}>${options(map.modes, mode.id)}</select>`,
+    ) +
+    field(
+      v.setup.versus ? "Player 1's army" : "Your army",
+      v.setup.side === "red" ? map.sides.red : map.sides.blue,
+      `<select id="coop-next-side">${options(sides, v.setup.side)}</select>`,
+    ) +
+    field(
+      "Squad",
+      v.setup.versus ? "Split: Players 2 and 4 on the other side" : "Together",
+      `<select id="coop-next-split">${options(
+        [
+          { id: "together", label: "Together" },
+          { id: "split", label: "Split: Players 2 and 4 on the other side" },
+        ],
+        v.setup.versus ? "split" : "together",
+      )}</select>`,
+    ) +
+    field(
+      "Bot difficulty",
+      (levels.find((l) => l.id === v.setup.difficulty) ?? levels[1]).label,
+      `<select id="coop-next-difficulty">${options(levels, v.setup.difficulty)}</select>`,
+    ) +
     `<div class="muster-field"><dt>Size</dt><dd>${map.size} v ${map.size}</dd></div>` +
     `<div class="muster-field"><dt>Tanks</dt><dd>${yesNo(v.setup.tanks, map.tanks)}</dd></div>` +
     `<div class="muster-field"><dt>Rain</dt><dd>${yesNo(v.setup.rain, map.rain)}</dd></div></dl>` +
     (leads ? `<button type="button" class="secondary" id="coop-next-go" hidden>Move the squad</button>` : "") +
-    `<small id="coop-next-note">${leads ? "You lead the squad: change the match, then move everyone there." : `Player ${leader + 1} leads the squad and sets the match.`}</small>`;
+    `<small id="coop-next-note">${leads ? "You lead the squad: change the match, then move everyone there." : `Player ${leader + 1} leads the squad and sets the match.`}</small>`
+  );
 }
 
 /** What the squad is waiting for, in one line. */
 export function musterStatus(v: MusterView) {
-  const others = squadSeats.filter(s => v.seated[s] && s !== v.localSeat);
-  const away = others.filter(s => v.away[s]);
-  const unready = squadSeats.filter(s => v.seated[s] && !v.away[s] && !v.ready[s]);
+  const others = squadSeats.filter((s) => v.seated[s] && s !== v.localSeat);
+  const away = others.filter((s) => v.away[s]);
+  const unready = squadSeats.filter((s) => v.seated[s] && !v.away[s] && !v.ready[s]);
   if (!v.ready[v.localSeat]) {
-    if (!others.length) return v.phase === "muster" ? "Waiting for squadmates. Send the invite link, or press Ready to start alone; others can drop in later." : "Press Ready for the next round.";
-    return unready.length === 1 ? "Everyone else is ready. Press Ready to start." : "Press Ready when your kit is chosen. The battle starts when everyone is ready.";
+    if (!others.length)
+      return v.phase === "muster"
+        ? "Waiting for squadmates. Send the invite link, or press Ready to start alone; others can drop in later."
+        : "Press Ready for the next round.";
+    return unready.length === 1
+      ? "Everyone else is ready. Press Ready to start."
+      : "Press Ready when your kit is chosen. The battle starts when everyone is ready.";
   }
-  if (unready.length) return `You’re ready · Waiting for ${unready.map(s => `Player ${s + 1}`).join(", ")}`;
+  if (unready.length) return `You’re ready · Waiting for ${unready.map((s) => `Player ${s + 1}`).join(", ")}`;
   // A seat held for a reloading page doesn't hold the start: they drop in.
-  return away.length ? `Everyone here is ready. Starting; ${away.map(s => `Player ${s + 1}`).join(", ")} can drop in…` : "Everyone is ready. Starting…";
+  return away.length
+    ? `Everyone here is ready. Starting; ${away.map((s) => `Player ${s + 1}`).join(", ")} can drop in…`
+    : "Everyone is ready. Starting…";
 }

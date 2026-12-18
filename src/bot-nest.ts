@@ -10,7 +10,9 @@ import { mountedGun } from "./emplacements";
 import { factionFor, factions } from "./loadouts";
 import { climbFor, isNest, perchGoal } from "./map-armoury";
 import { dist } from "./map";
-import type { Command, Game, Soldier } from "./simulation";
+import type { Game } from "./simulation";
+import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
 import { botHoldsFire } from "./weapon-heat";
 
 export const botNestRules = {
@@ -41,8 +43,12 @@ export const botClimbRules = {
 // route brought him to, waypoint by waypoint. True while it steers him.
 function climbTo(g: Game, p: Soldier, c: Command, at: { x: number; y: number; z: number }): boolean {
   const climb = climbFor(g.map, at);
-  if (!climb) { climbing.delete(p); return false; }
-  const points = climb.points, last = points.length - 1;
+  if (!climb) {
+    climbing.delete(p);
+    return false;
+  }
+  const points = climb.points,
+    last = points.length - 1;
   let i = climbing.get(p);
   if (i === undefined) {
     // Already up (or not yet at the foot): nothing to climb.
@@ -50,12 +56,19 @@ function climbTo(g: Game, p: Soldier, c: Command, at: { x: number; y: number; z:
     i = 1;
   }
   while (i < last && Math.hypot(points[i].x - p.x, points[i].z - p.z) < botClimbRules.reached) i++;
-  const next = points[i], from = points[i - 1];
+  const next = points[i],
+    from = points[i - 1];
   const d = Math.hypot(next.x - p.x, next.z - p.z);
   // On the roof, near the spot: the gun's or rifle's own last steps take over.
-  if (i === last && d < 1.5) { climbing.delete(p); return false; }
+  if (i === last && d < 1.5) {
+    climbing.delete(p);
+    return false;
+  }
   // Off the steps (shoved, fell): back to the route.
-  if (p.y < from.y - 1 || d > Math.hypot(next.x - from.x, next.z - from.z) + botClimbRules.lost) { climbing.delete(p); return false; }
+  if (p.y < from.y - 1 || d > Math.hypot(next.x - from.x, next.z - from.z) + botClimbRules.lost) {
+    climbing.delete(p);
+    return false;
+  }
   climbing.set(p, i);
   Object.assign(c, { x: (next.x - p.x) / Math.max(d, 0.01), z: (next.z - p.z) / Math.max(d, 0.01), sprint: false, crouch: false });
   c.yaw = Math.atan2(next.x - p.x, -(next.z - p.z));

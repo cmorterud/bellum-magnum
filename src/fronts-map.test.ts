@@ -3,13 +3,23 @@ import { battlefields } from "./battlefields";
 import { eastLand, eastSheet, westLand, westSheet } from "./fronts-geography";
 import { battlefieldModeNames, frontPins, frontsSheetSVG, inset, modeNames, modeNamesOf, pinPoint, project } from "./fronts-map";
 
-const rings = (path: string) => path.split("M").filter(Boolean).map(ring => ring.replace("Z", "").split("L").map(point => point.split(" ").map(Number) as [number, number]));
+const rings = (path: string) =>
+  path
+    .split("M")
+    .filter(Boolean)
+    .map((ring) =>
+      ring
+        .replace("Z", "")
+        .split("L")
+        .map((point) => point.split(" ").map(Number) as [number, number]),
+    );
 const onLand = (path: string, x: number, y: number) => {
   let inside = false;
   for (const ring of rings(path))
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+      const [xi, yi] = ring[i],
+        [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
     }
   return inside;
 };
@@ -27,19 +37,28 @@ describe("map of the fronts", () => {
       if (id === "zeppelin") continue;
       const [x, y] = project(pin.sheet === "west" ? westSheet : eastSheet, pin.lon, pin.lat);
       // A coastal place may sit a hair off the simplified coast.
-      const near = [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].some(([dx, dy]) => onLand(pin.sheet === "west" ? westLand : eastLand, x + dx, y + dy));
+      const near = [
+        [0, 0],
+        [4, 0],
+        [-4, 0],
+        [0, 4],
+        [0, -4],
+      ].some(([dx, dy]) => onLand(pin.sheet === "west" ? westLand : eastLand, x + dx, y + dy));
       expect(near, id).toBe(true);
     }
   });
 
   it("keeps medallions apart, on the sheet, and clear of the inset and legend", () => {
-    const points = Object.entries(frontPins).filter(([id]) => battlefields.some(map => map.id === id)).map(([id, pin]) => ({ id, pin, ...pinPoint(pin) }));
+    const points = Object.entries(frontPins)
+      .filter(([id]) => battlefields.some((map) => map.id === id))
+      .map(([id, pin]) => ({ id, pin, ...pinPoint(pin) }));
     for (const a of points) {
       expect(a.mx, a.id).toBeGreaterThan(20);
       expect(a.mx, a.id).toBeLessThan(westSheet.width - 20);
       expect(a.my, a.id).toBeGreaterThan(20);
       expect(a.my, a.id).toBeLessThan(westSheet.height - 20);
-      const inInset = a.mx > inset.x - 18 && a.mx < inset.x + eastSheet.width + 18 && a.my > inset.y - 40 && a.my < inset.y + eastSheet.height + 18;
+      const inInset =
+        a.mx > inset.x - 18 && a.mx < inset.x + eastSheet.width + 18 && a.my > inset.y - 40 && a.my < inset.y + eastSheet.height + 18;
       expect(inInset, a.id).toBe(a.pin.sheet === "east");
       expect(a.mx > 790 && a.my < 148, `${a.id} under the legend`).toBe(false);
       for (const b of points) if (a !== b) expect(Math.hypot(a.mx - b.mx, a.my - b.my), `${a.id} / ${b.id}`).toBeGreaterThan(40);
@@ -54,9 +73,9 @@ describe("map of the fronts", () => {
   });
 
   it("names the modes each battlefield is played in", () => {
-    const spring = battlefields.find(map => map.id === "spring-offensive")!;
+    const spring = battlefields.find((map) => map.id === "spring-offensive")!;
     expect(modeNames(spring)).toEqual(expect.arrayContaining(["Attack and defend", "Domination"]));
-    expect(modeNames(battlefields.find(map => map.id === "training")!)).toContain("Ten guided exercises");
+    expect(modeNames(battlefields.find((map) => map.id === "training")!)).toContain("Ten guided exercises");
   });
 });
 

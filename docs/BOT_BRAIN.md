@@ -6,10 +6,10 @@ The bots are a chain of command over a shared picture, built one layer at a time
 
 | Layer | File | State |
 | --- | --- | --- |
-| Scheduler and work count | `src/bot-scheduler.ts` | On for every bot. One place for the id stagger of periodic jobs, the every-other-tick thinking of big battles, and a count of each tick's bot work in units that are the same on every machine. |
-| Shared picture | `src/hive-picture.ts` | Built for both sides of every bot battle. |
-| Commander and intent board | `src/hive-command.ts` | Plans for each side wherever squads are commanded: fields with three squads or more a side, more than one flag, and no trench fire steps. Not in capture the flag. |
-| Morale | `src/hive-morale.ts` | On for bots outside capture the flag. Each soldier's nerve (1 steady to 0) drains when comrades fall within 15 m, when he is hit and while he is suppressed, and comes back once calm, faster beside his squad. Shaken (below 0.55): no sprinting, walking pace. Pinned (shaken and suppressed): stays down and shoots back. Broken (below 0.2): runs about 22 m back toward his own side for 12 s without firing, then rallies. Event `morale` marks each change. |
+| Scheduler and work count | `src/ai/scheduler.ts` | On for every bot. One place for the id stagger of periodic jobs, the every-other-tick thinking of big battles, and a count of each tick's bot work in units that are the same on every machine. |
+| Shared picture | `src/ai/picture.ts` | Built for both sides of every bot battle. |
+| Commander and intent board | `src/ai/commander.ts` | Plans for each side wherever squads are commanded: fields with three squads or more a side, more than one flag, and no trench fire steps. Not in capture the flag. |
+| Morale | `src/ai/morale.ts` | On for bots outside capture the flag. Each soldier's nerve (1 steady to 0) drains when comrades fall within 15 m, when he is hit and while he is suppressed, and comes back once calm, faster beside his squad. Shaken (below 0.55): no sprinting, walking pace. Pinned (shaken and suppressed): stays down and shoots back. Broken (below 0.2): runs about 22 m back toward his own side for 12 s without firing, then rallies. Event `morale` marks each change. |
 | Section leaders, soldier scoring | | Partly built (fix and flank, target choice, committing to a firing post). Otherwise a soldier decides by the cascade in `src/simulation.ts`. |
 
 ## Which maps play it

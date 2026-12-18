@@ -16,15 +16,35 @@ import type { Game } from "./simulation";
 import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
 
-type Cube = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, c: string, solid?: boolean, parent?: pc.Entity) => pc.Entity;
+type Cube = (
+  name: string,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  d: number,
+  c: string,
+  solid?: boolean,
+  parent?: pc.Entity,
+) => pc.Entity;
 type Material = (c: string) => pc.StandardMaterial;
 
 const wheelRadius = carWheelRadius;
-const gunTurn = new pc.Quat(), gunLay = new pc.Quat(), steerTilt = new pc.Quat(), steerSpin = new pc.Quat();
-const postFoot = new pc.Vec3(), postFootWorld = new pc.Vec3(), postTop = new pc.Vec3(), postSpan = new pc.Vec3(), postMid = new pc.Vec3(), postTurn = new pc.Quat();
+const gunTurn = new pc.Quat(),
+  gunLay = new pc.Quat(),
+  steerTilt = new pc.Quat(),
+  steerSpin = new pc.Quat();
+const postFoot = new pc.Vec3(),
+  postFootWorld = new pc.Vec3(),
+  postTop = new pc.Vec3(),
+  postSpan = new pc.Vec3(),
+  postMid = new pc.Vec3(),
+  postTurn = new pc.Quat();
 const postYoke = new pc.Vec3(0, -0.12, 0);
 // The steering wheel's hub, and the tilt of its axle back toward the driver.
-const steeringHub = new pc.Vec3(-0.36, 1.18, -0.28), steeringRake = 31;
+const steeringHub = new pc.Vec3(-0.36, 1.18, -0.28),
+  steeringRake = 31;
 // The steering wheel turns this many times the front wheels' lock.
 const steeringRatio = 1.6;
 // The tail pipe's end, and the rear wheels' contact points (frame space).
@@ -66,7 +86,12 @@ export class SidecarView {
   private baked = new Map<string, pc.Mesh>();
   private charred?: pc.Material;
   private lastTime = -1;
-  constructor(private app: pc.Application, private cube: Cube, private material: Material, private options?: SidecarViewOptions) {}
+  constructor(
+    private app: pc.Application,
+    private cube: Cube,
+    private material: Material,
+    private options?: SidecarViewOptions,
+  ) {}
 
   reset() {
     for (const m of this.meshes.values()) m.root.destroy();
@@ -74,7 +99,17 @@ export class SidecarView {
     this.lastTime = -1;
   }
 
-  private cylinder(name: string, parent: pc.Entity, x: number, y: number, z: number, radius: number, length: number, c: string, axis: "x" | "y" | "z") {
+  private cylinder(
+    name: string,
+    parent: pc.Entity,
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    length: number,
+    c: string,
+    axis: "x" | "y" | "z",
+  ) {
     const e = new pc.Entity(name);
     e.addComponent("render", { type: "cylinder", material: this.material(c), castShadows: true, receiveShadows: true });
     e.setLocalPosition(x, y, z);
@@ -113,7 +148,14 @@ export class SidecarView {
   // A wooden-spoked artillery wheel, hub at (x, wheelRadius, z) in its parent;
   // side -1 on the car's left, its hub cap facing out.
   private wheel(parent: pc.Entity, x: number, z: number, side: -1 | 1) {
-    return this.meshEntity("wheel", parent, this.bake(`wheel:${side}`, () => carWheelGeometry(side)), x, wheelRadius, z);
+    return this.meshEntity(
+      "wheel",
+      parent,
+      this.bake(`wheel:${side}`, () => carWheelGeometry(side)),
+      x,
+      wheelRadius,
+      z,
+    );
   }
 
   private build(b: Sidecar): CarMesh {
@@ -121,8 +163,14 @@ export class SidecarView {
     this.app.root.addChild(root);
     const frame = new pc.Entity("frame");
     root.addChild(frame);
-    const r = sidecarRules, axle = r.wheelbase / 2, track = r.track;
-    this.meshEntity("body", frame, this.bake(`body:${b.team}`, () => carBodyGeometry(b.team)));
+    const r = sidecarRules,
+      axle = r.wheelbase / 2,
+      track = r.track;
+    this.meshEntity(
+      "body",
+      frame,
+      this.bake(`body:${b.team}`, () => carBodyGeometry(b.team)),
+    );
     // Rear wheels on the frame; front wheels on knuckles that steer.
     const wheels = [this.wheel(frame, -track, axle, -1), this.wheel(frame, track, axle, 1)];
     const steerers: pc.Entity[] = [];
@@ -133,7 +181,14 @@ export class SidecarView {
       wheels.push(this.wheel(knuckle, 0, 0, side));
       steerers.push(knuckle);
     }
-    const steering = this.meshEntity("steering wheel", frame, this.bake("steering", carSteeringWheelGeometry), steeringHub.x, steeringHub.y, steeringHub.z);
+    const steering = this.meshEntity(
+      "steering wheel",
+      frame,
+      this.bake("steering", carSteeringWheelGeometry),
+      steeringHub.x,
+      steeringHub.y,
+      steeringHub.z,
+    );
     steering.setLocalEulerAngles(steeringRake, 0, 0);
     const post = this.cylinder("pedestal", root, 0, 0, 0, 0.05, 1, "#3b3c39", "y");
     // The gun turns on the pedestal head. The head is placed in the world each
@@ -143,7 +198,22 @@ export class SidecarView {
     root.addChild(head);
     this.cylinder("gun yoke", head, 0, -0.07, 0, 0.06, 0.1, "#3b3c39", "y");
     const gun = this.meshEntity("pedestal gun", head, this.bake("gun", carGunGeometry));
-    return { root, frame, steerers, wheels, steering, head, post, gun, wrecked: false, lean: 0, exhaust: 0, dust: 0, print: b.travel, effort: b.effort };
+    return {
+      root,
+      frame,
+      steerers,
+      wheels,
+      steering,
+      head,
+      post,
+      gun,
+      wrecked: false,
+      lean: 0,
+      exhaust: 0,
+      dust: 0,
+      print: b.travel,
+      effort: b.effort,
+    };
   }
 
   /**
@@ -172,14 +242,19 @@ export class SidecarView {
    */
   draw(g: Game, alpha: number, look?: { id: number; yaw: number; pitch: number }) {
     const list = g.sidecars?.list ?? [];
-    const time = (g.tick + alpha) / 30, dt = this.lastTime < 0 ? 0 : Math.max(0, Math.min(0.1, time - this.lastTime));
+    const time = (g.tick + alpha) / 30,
+      dt = this.lastTime < 0 ? 0 : Math.max(0, Math.min(0.1, time - this.lastTime));
     this.lastTime = time;
     for (const [id, m] of this.meshes)
-      if (!list.some((b) => b.id === id)) { m.root.destroy(); this.meshes.delete(id); }
+      if (!list.some((b) => b.id === id)) {
+        m.root.destroy();
+        this.meshes.delete(id);
+      }
     for (const b of list) {
       let m = this.meshes.get(b.id);
       if (!m) this.meshes.set(b.id, (m = this.build(b)));
-      const p = b.previous, lerp = (a: number, c: number) => a + (c - a) * alpha;
+      const p = b.previous,
+        lerp = (a: number, c: number) => a + (c - a) * alpha;
       const yaw = p.yaw + angleDelta(p.yaw, b.yaw) * alpha;
       const wreck = b.state === "wreck";
       // A touch of body roll out of turns; an engine shake while it runs.
@@ -190,15 +265,24 @@ export class SidecarView {
       const shake = wreck || aboard ? 0 : Math.sin((g.tick + alpha) * 2.7 + b.id) * (0.004 + 0.006 * b.effort);
       m.root.setPosition(lerp(p.x, b.x), lerp(p.y, b.y) + shake - (wreck ? 0.15 : 0), lerp(p.z, b.z));
       m.root.setEulerAngles(0, (-yaw * 180) / Math.PI, 0);
-      m.frame.setLocalEulerAngles((lerp(p.pitch, b.pitch) * 180) / Math.PI, 0, ((-lerp(p.roll, b.roll) + m.lean + (wreck ? 0.08 : 0)) * 180) / Math.PI);
+      m.frame.setLocalEulerAngles(
+        (lerp(p.pitch, b.pitch) * 180) / Math.PI,
+        0,
+        ((-lerp(p.roll, b.roll) + m.lean + (wreck ? 0.08 : 0)) * 180) / Math.PI,
+      );
       for (const k of m.steerers) k.setLocalEulerAngles(0, (-b.steer * 180) / Math.PI, 0);
-      m.steering.setLocalRotation(steerTilt.setFromEulerAngles(steeringRake, 0, 0).mul(steerSpin.setFromEulerAngles(0, (-b.steer * steeringRatio * 180) / Math.PI, 0)));
+      m.steering.setLocalRotation(
+        steerTilt
+          .setFromEulerAngles(steeringRake, 0, 0)
+          .mul(steerSpin.setFromEulerAngles(0, (-b.steer * steeringRatio * 180) / Math.PI, 0)),
+      );
       const spin = ((b.travel - (b.speed / 30) * (1 - alpha)) / wheelRadius) * (180 / Math.PI);
       for (const w of m.wheels) w.setLocalEulerAngles(-spin, 0, 0);
       // The gun is laid in the world (yaw, then pitch) whatever the body's
       // pitch and roll over the ground; the local gunner's gun follows his view.
       const mine = look !== undefined && b.seats.gunner === look.id;
-      const was = gunAt({ ...b, ...p }), now = gunAt(b);
+      const was = gunAt({ ...b, ...p }),
+        now = gunAt(b);
       m.head.setPosition(lerp(was.x, now.x), lerp(was.y, now.y) - (wreck ? 0.15 : 0), lerp(was.z, now.z));
       // The post runs from its foot on the bed (riding the body) up into the
       // head (where the gun is laid), so the gun always sits on its stand.
@@ -211,7 +295,9 @@ export class SidecarView {
       m.post.setLocalScale(0.1, length, 0.1);
       const aimYaw = mine ? look.yaw : b.aimYaw;
       const aimPitch = mine ? Math.max(-sidecarRules.gunDepress, Math.min(sidecarRules.gunElevate, look.pitch)) : b.aimPitch;
-      m.gun.setRotation(gunTurn.setFromEulerAngles(0, (-aimYaw * 180) / Math.PI, 0).mul(gunLay.setFromEulerAngles((aimPitch * 180) / Math.PI, 0, 0)));
+      m.gun.setRotation(
+        gunTurn.setFromEulerAngles(0, (-aimYaw * 180) / Math.PI, 0).mul(gunLay.setFromEulerAngles((aimPitch * 180) / Math.PI, 0, 0)),
+      );
       if (wreck && !m.wrecked) {
         m.wrecked = true;
         this.charred ??= this.charredMaterial();
@@ -237,8 +323,12 @@ export class SidecarView {
   private exhaustAndEarth(b: Sidecar, m: CarMesh, dt: number, yaw: number) {
     const fx = this.options?.fx?.();
     if (!fx) return;
-    const xf = m.frame.getWorldTransform(), v = new pc.Vec3();
-    const world = (x: number, y: number, z: number) => { xf.transformPoint(v.set(x, y, z), v); return { x: v.x, y: v.y, z: v.z }; };
+    const xf = m.frame.getWorldTransform(),
+      v = new pc.Vec3();
+    const world = (x: number, y: number, z: number) => {
+      xf.transformPoint(v.set(x, y, z), v);
+      return { x: v.x, y: v.y, z: v.z };
+    };
     const fw = { x: Math.sin(yaw), z: -Math.cos(yaw) };
     const vel = { x: fw.x * b.speed, y: 0, z: fw.z * b.speed };
     const seed = b.id * 53.1 + b.travel * 3.7;
@@ -247,25 +337,46 @@ export class SidecarView {
     const cough = b.effort - m.effort > 0.4;
     m.effort += (b.effort - m.effort) * Math.min(1, dt * 3);
     m.exhaust += dt * (4 + b.effort * 10);
-    if (cough) { fx.exhaust(world(...tailPipe), vel, 0.8, seed + 7, true); m.effort = b.effort; }
-    if (m.exhaust >= 1) { m.exhaust = 0; fx.exhaust(world(...tailPipe), vel, b.effort * 0.7, seed); }
-    const speed = Math.abs(b.speed), airborne = b.y > (this.options?.ground?.(b.x, b.z) ?? b.y) + 0.25;
-    if (speed < 0.5 || airborne) { m.print = b.travel; return; }
-    const r = sidecarRules, axle = r.wheelbase / 2, wet = !!this.options?.wet?.();
+    if (cough) {
+      fx.exhaust(world(...tailPipe), vel, 0.8, seed + 7, true);
+      m.effort = b.effort;
+    }
+    if (m.exhaust >= 1) {
+      m.exhaust = 0;
+      fx.exhaust(world(...tailPipe), vel, b.effort * 0.7, seed);
+    }
+    const speed = Math.abs(b.speed),
+      airborne = b.y > (this.options?.ground?.(b.x, b.z) ?? b.y) + 0.25;
+    if (speed < 0.5 || airborne) {
+      m.print = b.travel;
+      return;
+    }
+    const r = sidecarRules,
+      axle = r.wheelbase / 2,
+      wet = !!this.options?.wet?.();
     const back = { x: -fw.x * Math.sign(b.speed), y: 0, z: -fw.z * Math.sign(b.speed) };
     // Dust from about walking pace, building with speed.
     const slide = Math.abs(b.slip ?? 0);
     m.dust += dt * (Math.max(0, speed - 2) * (wet ? 1.2 : 0.8) + slide * 3);
     while (m.dust >= 1) {
       m.dust--;
-      for (const side of [-1, 1]) fx.trackDust(world(side * r.track, 0.02, axle + wheelRadius * Math.sign(b.speed)), back, Math.min(1, speed / r.road + slide * 0.15), seed + side * 11, wet);
+      for (const side of [-1, 1])
+        fx.trackDust(
+          world(side * r.track, 0.02, axle + wheelRadius * Math.sign(b.speed)),
+          back,
+          Math.min(1, speed / r.road + slide * 0.15),
+          seed + side * 11,
+          wet,
+        );
     }
     const ground = this.options?.ground;
     if (!ground || Math.abs(b.travel - m.print) < 0.8) return;
     m.print = b.travel;
     for (const side of [-1, 1]) {
-      const at = world(side * r.track, 0, axle), floor = ground(at.x, at.z);
-      if (Math.abs(floor - at.y) < 0.3) fx.rut({ x: at.x, y: floor, z: at.z }, fw, 0.1, 1.05, seed + side, wet, { pitch: b.pitch, roll: b.roll });
+      const at = world(side * r.track, 0, axle),
+        floor = ground(at.x, at.z);
+      if (Math.abs(floor - at.y) < 0.3)
+        fx.rut({ x: at.x, y: floor, z: at.z }, fw, 0.1, 1.05, seed + side, wet, { pitch: b.pitch, roll: b.roll });
     }
   }
 }

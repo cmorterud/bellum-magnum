@@ -31,7 +31,9 @@ export const squadsOpen = (env: AccessEnv) => env.COOP_SQUADS?.trim().toLowerCas
  */
 export function roomAllowed(env: AccessEnv, room: string, origin: string | null, hostname: string): boolean {
   if (env.COOP_ORIGIN) {
-    return originAllowed(env.COOP_ORIGIN, origin) && (liveRoom(env, room) || (squadsOpen(env) && (isSquadRoom(room) || isBattleRoom(room))));
+    return (
+      originAllowed(env.COOP_ORIGIN, origin) && (liveRoom(env, room) || (squadsOpen(env) && (isSquadRoom(room) || isBattleRoom(room))))
+    );
   }
   return (hostname === "127.0.0.1" || hostname === "localhost") && origin !== null && localOrigins.has(origin);
 }

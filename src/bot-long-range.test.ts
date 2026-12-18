@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { botLongAim, botLongRange, botReach, botSettingsFor } from "./simulation";
+import { botSettingsFor, botLongAim, botLongRange, botReach } from "./bot-settings";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
@@ -15,4 +15,7 @@ it("loosens bot aim only past 60 m: double the error at 110 m", () => {
   expect(botLongAim(85)).toBeCloseTo(1.5);
   expect(botLongAim(110)).toBeCloseTo(2);
 });
-it("reaches 110 m only on Ypres", () => { expect(botReach(trenchMap, botSettingsFor(trenchMap))).toBe(110); expect(botReach(verdunMap, botSettingsFor(verdunMap))).toBeLessThan(60); });
+it("reaches 110 m only on Ypres", () => {
+  expect(botReach(trenchMap, botSettingsFor(trenchMap))).toBe(110);
+  expect(botReach(verdunMap, botSettingsFor(verdunMap))).toBeLessThan(60);
+});

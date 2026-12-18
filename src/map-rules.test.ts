@@ -5,16 +5,20 @@ import { applyModePatch, type ModePatch } from "./map-layout-patch";
 import { layoutChecks, routeChecks, submittable } from "./map-rules";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";
-import { prepareNavigation } from "./simulation";
+import { prepareNavigation } from "./navigation";
 
-const ok = (edit: { draft: ModePatch } | { error: string }) => { if ("error" in edit) throw Error(edit.error); return edit.draft; };
+const ok = (edit: { draft: ModePatch } | { error: string }) => {
+  if ("error" in edit) throw Error(edit.error);
+  return edit.draft;
+};
 
 describe("map rule checks", () => {
   it("pass every battlefield's own layout without a red check", () => {
-    for (const field of battlefields) for (const { id, map } of battleModes(field, {})) {
-      const red = layoutChecks(map, {}, map).filter((r) => r.level === "error");
-      expect(red, `${field.id} ${id}`).toEqual([]);
-    }
+    for (const field of battlefields)
+      for (const { id, map } of battleModes(field, {})) {
+        const red = layoutChecks(map, {}, map).filter((r) => r.level === "error");
+        expect(red, `${field.id} ${id}`).toEqual([]);
+      }
   });
   it("block a flag moved out of the play area or into a wall", () => {
     const base = battleModes(railheadMap, {})[0].map;
@@ -23,7 +27,9 @@ describe("map rule checks", () => {
     expect(submittable(layoutChecks(base, out, applyModePatch(base, out)))).toBe(false);
     const wall = base.boxes.find((b) => b.kind === "container" && b.w > 2 && b.d > 2)!;
     const inside = ok(moveItem(base, {}, flag, wall.x, wall.z));
-    expect(layoutChecks(base, inside, applyModePatch(base, inside)).some((r) => r.level === "error" && /inside a wall/.test(r.text))).toBe(true);
+    expect(layoutChecks(base, inside, applyModePatch(base, inside)).some((r) => r.level === "error" && /inside a wall/.test(r.text))).toBe(
+      true,
+    );
   });
   it("warn when a mirrored map loses its twin, and when new cover blocks a sidecar", () => {
     const base = battleModes(sawmillMap, {})[0].map;
@@ -45,10 +51,17 @@ describe("map rule checks", () => {
     prepareNavigation(base);
     expect(routeChecks(base, {}, base)!.map((r) => r.text)).toEqual(["Bots can walk from every spawn to every flag"]);
     // A flag inside a ring of walls, wide enough that the nearest walkable spot is inside too.
-    const ring: ModePatch = { flags: { add: [{ id: "Z", x: 10, z: -10 }] }, cover: { add: [
-      { id: "n", kind: "wall", x: 10, z: -16, w: 12, d: 0.5, h: 3 }, { id: "s", kind: "wall", x: 10, z: -4, w: 12, d: 0.5, h: 3 },
-      { id: "w", kind: "wall", x: 4, z: -10, w: 0.5, d: 12, h: 3 }, { id: "e", kind: "wall", x: 16, z: -10, w: 0.5, d: 12, h: 3 },
-    ] } };
+    const ring: ModePatch = {
+      flags: { add: [{ id: "Z", x: 10, z: -10 }] },
+      cover: {
+        add: [
+          { id: "n", kind: "wall", x: 10, z: -16, w: 12, d: 0.5, h: 3 },
+          { id: "s", kind: "wall", x: 10, z: -4, w: 12, d: 0.5, h: 3 },
+          { id: "w", kind: "wall", x: 4, z: -10, w: 0.5, d: 12, h: 3 },
+          { id: "e", kind: "wall", x: 16, z: -10, w: 0.5, d: 12, h: 3 },
+        ],
+      },
+    };
     const map = applyModePatch(base, ring);
     prepareNavigation(map);
     const results = routeChecks(base, ring, map)!;

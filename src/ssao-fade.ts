@@ -18,7 +18,10 @@ const target = "ao = pow(ao, uPower);";
 // engine's source no longer has the line it hooks onto.
 export function fadedSsaoSource(source: string, fade = ssaoFade) {
   if (!source.includes(target) || !source.includes("highp vec3 origin")) return undefined;
-  return source.replace(target, `${target}\n\t\tao = mix(ao, 1.0, smoothstep(${fade.start.toFixed(1)}, ${fade.end.toFixed(1)}, abs(origin.z)));`);
+  return source.replace(
+    target,
+    `${target}\n\t\tao = mix(ao, 1.0, smoothstep(${fade.start.toFixed(1)}, ${fade.end.toFixed(1)}, abs(origin.z)));`,
+  );
 }
 
 type ShaderChunkMap = Map<string, string>;
@@ -31,9 +34,12 @@ type Utils = {
 // Swaps the occlusion pass's shader for the faded one (WebGL2 only). Returns
 // whether it did; anything unexpected leaves the engine's shader in place.
 export function fadeSsaoPass(pass: { shader: pc.Shader } | null | undefined, device: pc.GraphicsDevice, camera: pc.CameraComponent) {
-  const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks, utils = (pc as unknown as { ShaderUtils?: Utils }).ShaderUtils;
+  const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks,
+    utils = (pc as unknown as { ShaderUtils?: Utils }).ShaderUtils;
   if (!pass || !chunks || !utils || !device.isWebGL2) return false;
-  const glsl = chunks.get(device, pc.SHADERLANGUAGE_GLSL), source = glsl.get("ssaoPS"), faded = source && fadedSsaoSource(source);
+  const glsl = chunks.get(device, pc.SHADERLANGUAGE_GLSL),
+    source = glsl.get("ssaoPS"),
+    faded = source && fadedSsaoSource(source);
   if (!faded) return false;
   glsl.set("ssaoFadedPS", faded);
   const defines = new Map<string, string>();

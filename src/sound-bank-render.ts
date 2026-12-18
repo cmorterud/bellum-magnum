@@ -1,10 +1,32 @@
 // What the sound bank holds, as groups of jobs: each job renders one take of
 // one sound (src/gun-synth.ts). The worker runs a whole group at once; with no
 // worker, the page runs one job per idle slice so no frame waits on it.
-import { blast, brass, crack, flameIgnite, flameLoop, foley, foleyActions, impact, mortarLaunch, ricochet, shot, space, whizz, type ImpactKind, type Range, type Rendered, type Space } from "./gun-synth";
+import {
+  blast,
+  brass,
+  crack,
+  flameIgnite,
+  flameLoop,
+  foley,
+  foleyActions,
+  impact,
+  mortarLaunch,
+  ricochet,
+  shot,
+  space,
+  whizz,
+  type ImpactKind,
+  type Range,
+  type Rendered,
+  type Space,
+} from "./gun-synth";
 import { blastVoices, shotVoices, takes, type BlastKey, type ShotKey } from "./gun-voices";
 
-export interface BankJob { key: string; take: number; render: () => Rendered }
+export interface BankJob {
+  key: string;
+  take: number;
+  render: () => Rendered;
+}
 
 const impactKinds: ImpactKind[] = ["earth", "mud", "sand", "chalk", "wood", "stone", "metal", "sandbag", "water", "flesh", "leaf"];
 const ranges: Range[] = ["near", "mid", "far"];
@@ -18,30 +40,40 @@ export function groupJobs(group: string): BankJob[] {
       const voice = shotVoices[arg as ShotKey];
       if (!voice) return [];
       // The big guns are heard seldom enough that two takes do.
-      return (["near", "mid"] as const).flatMap(range => repeat(`shot:${arg}:${range}`, voice.weight > 2 ? 2 : takes[range], take => shot(voice, range, take + 1)));
+      return (["near", "mid"] as const).flatMap((range) =>
+        repeat(`shot:${arg}:${range}`, voice.weight > 2 ? 2 : takes[range], (take) => shot(voice, range, take + 1)),
+      );
     }
     case "far": {
       const voice = shotVoices[arg as ShotKey];
-      return voice ? repeat(`shot:${arg}:far`, takes.far, take => shot(voice, "far", take + 11)) : [];
+      return voice ? repeat(`shot:${arg}:far`, takes.far, (take) => shot(voice, "far", take + 11)) : [];
     }
     case "blast": {
       const voice = blastVoices[arg as BlastKey];
-      return voice ? ranges.flatMap(range => repeat(`blast:${arg}:${range}`, range === "far" ? 1 : 2, take => blast(voice, range, take + 1))) : [];
+      return voice
+        ? ranges.flatMap((range) => repeat(`blast:${arg}:${range}`, range === "far" ? 1 : 2, (take) => blast(voice, range, take + 1)))
+        : [];
     }
     case "launch":
-      return ranges.flatMap(range => repeat(`launch:${arg}:${range}`, range === "far" ? 1 : 2, take => mortarLaunch(arg === "1", range, take + 1)));
+      return ranges.flatMap((range) =>
+        repeat(`launch:${arg}:${range}`, range === "far" ? 1 : 2, (take) => mortarLaunch(arg === "1", range, take + 1)),
+      );
     case "snap":
-      return [...repeat("crack", 6, take => crack(take + 1)), ...repeat("whizz", 4, take => whizz(take + 1)), ...repeat("ricochet", 5, take => ricochet(take + 1))];
+      return [
+        ...repeat("crack", 6, (take) => crack(take + 1)),
+        ...repeat("whizz", 4, (take) => whizz(take + 1)),
+        ...repeat("ricochet", 5, (take) => ricochet(take + 1)),
+      ];
     case "impact":
-      return impactKinds.flatMap(k => repeat(`impact:${k}`, 3, take => impact(k, take + 1)));
+      return impactKinds.flatMap((k) => repeat(`impact:${k}`, 3, (take) => impact(k, take + 1)));
     case "foley": {
       const pitch = Number(arg) || 1;
-      return foleyActions.flatMap(action => repeat(`foley:${arg}:${action}`, 2, take => foley(action, pitch, take + 1)));
+      return foleyActions.flatMap((action) => repeat(`foley:${arg}:${action}`, 2, (take) => foley(action, pitch, take + 1)));
     }
     case "brass":
-      return [...repeat("brass:hard", 3, take => brass(false, take + 1)), ...repeat("brass:soft", 2, take => brass(true, take + 1))];
+      return [...repeat("brass:hard", 3, (take) => brass(false, take + 1)), ...repeat("brass:soft", 2, (take) => brass(true, take + 1))];
     case "flame":
-      return [...repeat("flame:loop", 1, take => flameLoop(take + 1)), ...repeat("flame:ignite", 2, take => flameIgnite(take + 1))];
+      return [...repeat("flame:loop", 1, (take) => flameLoop(take + 1)), ...repeat("flame:ignite", 2, (take) => flameIgnite(take + 1))];
     case "space":
       return repeat(`space:${arg}`, 1, () => space(arg as Space, Number(extra) || 48000));
     default:
@@ -51,7 +83,27 @@ export function groupJobs(group: string): BankJob[] {
 
 // Built first, before any weapon of the battle in particular.
 export const coreGroups = [
-  "shot:rifle", "shot:machineGun", "shot:pistol", "snap", "blast:grenade", "blast:field", "impact",
-  "far:rifle", "far:machineGun", "far:pistol", "blast:mortar", "blast:heavy", "blast:gas", "brass", "foley:1",
-  "shot:heavyGun", "launch:0", "launch:1", "flame", "shot:fieldGun", "far:fieldGun", "shot:tankGun", "far:tankGun",
+  "shot:rifle",
+  "shot:machineGun",
+  "shot:pistol",
+  "snap",
+  "blast:grenade",
+  "blast:field",
+  "impact",
+  "far:rifle",
+  "far:machineGun",
+  "far:pistol",
+  "blast:mortar",
+  "blast:heavy",
+  "blast:gas",
+  "brass",
+  "foley:1",
+  "shot:heavyGun",
+  "launch:0",
+  "launch:1",
+  "flame",
+  "shot:fieldGun",
+  "far:fieldGun",
+  "shot:tankGun",
+  "far:tankGun",
 ];

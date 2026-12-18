@@ -18,7 +18,7 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
   // The ringing and muffling after a blast `range` m from a shell of reach `reach`.
   const shock = (t: number, distance: number, reach: number) => {
     const strength = Math.max(0, 1 - distance / reach);
-    for (let k = 0; k <= 105; k++) run(t + 0.02 + k / 30, a => a.muffle(strength * Math.exp(-(k / 30) * 1.6)));
+    for (let k = 0; k <= 105; k++) run(t + 0.02 + k / 30, (a) => a.muffle(strength * Math.exp(-(k / 30) * 1.6)));
   };
   const own = (t: number, weaponId: string, kind: SoundCue["kind"] = "serviceRifle", bolt = true) => {
     cue(t, { kind, at: ear, volume: kind === "heavyGun" ? 0.55 : kind === "serviceRifle" ? 0.5 : 0.4, local: true, weaponId });
@@ -32,14 +32,24 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
   const burst = (t: number, weaponId: string, rounds: number, every: number, kind: SoundCue["kind"], where?: { x: number; z: number }) => {
     for (let i = 0; i < rounds; i++) {
       const local = !where;
-      cue(t + i * every, { kind, at: local ? ear : at(where!.x, where!.z), volume: local ? (kind === "heavyGun" ? 0.55 : 0.4) : kind === "heavyGun" ? 0.38 : 0.3, local, weaponId, seed: i * 13 + t * 7 });
+      cue(t + i * every, {
+        kind,
+        at: local ? ear : at(where!.x, where!.z),
+        volume: local ? (kind === "heavyGun" ? 0.55 : 0.4) : kind === "heavyGun" ? 0.38 : 0.3,
+        local,
+        weaponId,
+        seed: i * 13 + t * 7,
+      });
       if (local && i % 3 === 0) cue(t + i * every + 0.35, { kind: "brass", at: ear, volume: 0.07, local: true, seed: i });
     }
   };
   switch (name) {
     case "rifles": {
       const rifles = ["SMLE Mk III", "Gewehr 98", "Berthier Mle 1916", "Scoped Lebel", "Mauser 1903", "Karabiner 98AZ"];
-      rifles.forEach((id, i) => { own(0.3 + i * 2.4, id); own(1.4 + i * 2.4, id, "serviceRifle", false); });
+      rifles.forEach((id, i) => {
+        own(0.3 + i * 2.4, id);
+        own(1.4 + i * 2.4, id, "serviceRifle", false);
+      });
       return { seconds: 15.5, space: "open", weapons: rifles, steps };
     }
     case "machine-guns": {
@@ -49,7 +59,12 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       burst(7.0, "Vickers", 14, 0.133, "heavyGun");
       burst(9.4, "MG 08", 14, 0.133, "heavyGun");
       burst(11.8, "Hotchkiss M1914", 12, 0.133, "heavyGun");
-      return { seconds: 15.5, space: "open", weapons: ["Lewis Mk I", "MG 08/15", "Chauchat", "Vickers", "MG 08", "Hotchkiss M1914"], steps };
+      return {
+        seconds: 15.5,
+        space: "open",
+        weapons: ["Lewis Mk I", "MG 08/15", "Chauchat", "Vickers", "MG 08", "Hotchkiss M1914"],
+        steps,
+      };
     }
     case "pistols-tankgewehr": {
       ["Webley Mk VI", "P08 Luger", "Mauser C96", "Ruby"].forEach((id, i) => {
@@ -66,7 +81,14 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       // machine gun 300 m off.
       [8, 40, 90, 160, 260, 400].forEach((d, i) => {
         const side = i % 2 ? -1 : 1;
-        for (let k = 0; k < 2; k++) cue(0.3 + i * 2.2 + k * 0.7, { kind: "serviceRifle", at: at(side * d * 0.6, -d * 0.8), volume: 0.3, weaponId: "Gewehr 98", seed: i * 5 + k });
+        for (let k = 0; k < 2; k++)
+          cue(0.3 + i * 2.2 + k * 0.7, {
+            kind: "serviceRifle",
+            at: at(side * d * 0.6, -d * 0.8),
+            volume: 0.3,
+            weaponId: "Gewehr 98",
+            seed: i * 5 + k,
+          });
       });
       burst(13.6, "MG 08/15", 16, 0.12, "machineGun", { x: -120, z: -275 });
       return { seconds: 17.5, space: "open", weapons: ["Gewehr 98", "MG 08/15"], steps };
@@ -84,7 +106,8 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
           if (i % 2 === 0) cue(t, { kind: "crack", at: at(0.6 - i * 0.2, -0.5, 1.8), volume: 0.24 + (i % 3) * 0.04, seed: k * 9 + i });
           const surface = surfaces[(k * 9 + i) % surfaces.length];
           cue(t + 0.01, { kind: "impact", at: at(((i * 7) % 5) - 2, -1.5 - (i % 3), 0.5), volume: 0.2, surface, seed: k * 9 + i });
-          if ((surface === "stone" || surface === "metal") && i % 2) cue(t + 0.012, { kind: "ricochet", at: at(1, -2, 0.6), volume: 0.18, seed: i });
+          if ((surface === "stone" || surface === "metal") && i % 2)
+            cue(t + 0.012, { kind: "ricochet", at: at(1, -2, 0.6), volume: 0.18, seed: i });
         }
       }
       // A pistol round whirring past, and the reply from your own rifle.
@@ -93,12 +116,14 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       return { seconds: 11.5, space: "open", enclosed: 0.8, weapons: ["MG 08/15", "SMLE Mk III"], steps };
     }
     case "artillery": {
-      cue(0.3, { kind: "grenade", at: at(9, -10, 0.2), volume: 0.65, blast: "grenade" }); shock(0.3, 13, 16);
+      cue(0.3, { kind: "grenade", at: at(9, -10, 0.2), volume: 0.65, blast: "grenade" });
+      shock(0.3, 13, 16);
       cue(2.4, { kind: "mortarLaunch", at: at(-4, 3, 0.4), volume: 0.4 });
       cue(4.6, { kind: "grenade", at: at(20, -55, 0.2), volume: 0.65, blast: "mortar" });
       cue(6.4, { kind: "fieldGun", at: at(-80, 190, 2), volume: 0.42, arrived: true });
       cue(6.9, { kind: "fieldGun", at: at(-60, 195, 2), volume: 0.42, arrived: true, seed: 2 });
-      cue(9.0, { kind: "artillery", at: at(-12, -18, 0.2), volume: 0.85, blast: "field" }); shock(9.0, 22, 30);
+      cue(9.0, { kind: "artillery", at: at(-12, -18, 0.2), volume: 0.85, blast: "field" });
+      shock(9.0, 22, 30);
       cue(12.5, { kind: "tankGun", at: at(35, -50, 2), volume: 0.5 });
       cue(14.5, { kind: "artillery", at: at(70, -95, 0.2), volume: 1, blast: "heavy" });
       cue(17.5, { kind: "artillery", at: at(-200, -300, 0.2), volume: 0.85, blast: "field" });
@@ -108,10 +133,16 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
     case "spaces": {
       // A comrade's rifle 10 m off, heard out in the open, from the bottom of
       // a trench, in Verdun's woods and in a Gallipoli gully.
-      const spaces = [["open", 0], ["open", 1], ["woods", 0], ["gully", 0]] as const;
+      const spaces = [
+        ["open", 0],
+        ["open", 1],
+        ["woods", 0],
+        ["gully", 0],
+      ] as const;
       spaces.forEach(([space, enclosed], i) => {
-        run(0.05 + i * 3, a => a.surroundings?.(enclosed));
-        for (let k = 0; k < 2; k++) cue(0.3 + i * 3 + k * 1.1, { kind: "serviceRifle", at: at(-6, -8), volume: 0.3, weaponId: "SMLE Mk III", seed: i * 3 + k });
+        run(0.05 + i * 3, (a) => a.surroundings?.(enclosed));
+        for (let k = 0; k < 2; k++)
+          cue(0.3 + i * 3 + k * 1.1, { kind: "serviceRifle", at: at(-6, -8), volume: 0.3, weaponId: "SMLE Mk III", seed: i * 3 + k });
       });
       return { seconds: 12.5, space: "open", weapons: ["SMLE Mk III"], steps };
     }
@@ -124,29 +155,69 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       // Twenty seconds of a big battle: rifles at every range, guns
       // hammering, mortars and shells, rounds snapping past.
       let s = 7;
-      const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
       const ids = ["Gewehr 98", "SMLE Mk III", "Gewehr 98", "Karabiner 98AZ", "SMLE Mk III"];
       for (let i = 0; i < 260; i++) {
-        const d = 15 + Math.pow(r(), 0.7) * 390, a = (r() - 0.5) * Math.PI * 1.6;
-        cue(r() * 19.5, { kind: "serviceRifle", at: at(Math.sin(a) * d, -Math.cos(a) * d), volume: 0.3, weaponId: ids[i % ids.length], seed: i });
+        const d = 15 + Math.pow(r(), 0.7) * 390,
+          a = (r() - 0.5) * Math.PI * 1.6;
+        cue(r() * 19.5, {
+          kind: "serviceRifle",
+          at: at(Math.sin(a) * d, -Math.cos(a) * d),
+          volume: 0.3,
+          weaponId: ids[i % ids.length],
+          seed: i,
+        });
       }
       burst(1, "MG 08/15", 20, 0.12, "machineGun", { x: 90, z: -160 });
       burst(4.5, "Vickers", 28, 0.133, "heavyGun", { x: -40, z: 25 });
       burst(9, "MG 08", 25, 0.133, "heavyGun", { x: -150, z: -230 });
       burst(13, "Lewis Mk I", 16, 0.109, "machineGun", { x: 14, z: -6 });
-      own(3, "SMLE Mk III"); own(4.1, "SMLE Mk III"); own(11, "SMLE Mk III"); own(17.5, "SMLE Mk III");
+      own(3, "SMLE Mk III");
+      own(4.1, "SMLE Mk III");
+      own(11, "SMLE Mk III");
+      own(17.5, "SMLE Mk III");
       for (let i = 0; i < 14; i++) cue(2 + r() * 17, { kind: "crack", at: at(r() * 2 - 1, -0.5, 1.8), volume: 0.22 + r() * 0.1, seed: i });
-      for (let i = 0; i < 30; i++) cue(1 + r() * 18, { kind: "impact", at: at(r() * 20 - 10, -3 - r() * 15, 0.3), volume: 0.2, surface: (["earth", "mud", "sandbag", "wood"] as const)[i % 4], seed: i });
-      [[2.2, 120, -180], [6.5, -60, -90], [10.2, 30, -45], [15.5, 200, -320], [18, -25, -60]].forEach(([t, x, z], i) =>
-        cue(t, { kind: "artillery", at: at(x, z, 0.2), volume: 0.85, blast: i % 2 ? "field" : "heavy", seed: i }));
-      [[5, 18, -40], [12, -30, -70]].forEach(([t, x, z]) => cue(t, { kind: "grenade", at: at(x, z, 0.2), volume: 0.65, blast: "mortar" }));
+      for (let i = 0; i < 30; i++)
+        cue(1 + r() * 18, {
+          kind: "impact",
+          at: at(r() * 20 - 10, -3 - r() * 15, 0.3),
+          volume: 0.2,
+          surface: (["earth", "mud", "sandbag", "wood"] as const)[i % 4],
+          seed: i,
+        });
+      [
+        [2.2, 120, -180],
+        [6.5, -60, -90],
+        [10.2, 30, -45],
+        [15.5, 200, -320],
+        [18, -25, -60],
+      ].forEach(([t, x, z], i) =>
+        cue(t, { kind: "artillery", at: at(x, z, 0.2), volume: 0.85, blast: i % 2 ? "field" : "heavy", seed: i }),
+      );
+      [
+        [5, 18, -40],
+        [12, -30, -70],
+      ].forEach(([t, x, z]) => cue(t, { kind: "grenade", at: at(x, z, 0.2), volume: 0.65, blast: "mortar" }));
       shock(10.2, 54, 60);
       return { seconds: 22, space: "open", weapons: [...new Set(ids), "MG 08/15", "Vickers", "MG 08", "Lewis Mk I"], steps };
     }
   }
 }
 
-const oldKinds = new Set(["rifle", "serviceRifle", "machineGun", "pistol", "heavyGun", "brass", "bolt", "clip", "crack", "artillery", "grenade", "flame"]);
+const oldKinds = new Set([
+  "rifle",
+  "serviceRifle",
+  "machineGun",
+  "pistol",
+  "heavyGun",
+  "brass",
+  "bolt",
+  "clip",
+  "crack",
+  "artillery",
+  "grenade",
+  "flame",
+]);
 // What the old mixer heard of a cue, if anything.
 function before(c: Cue, distance: number): Cue | undefined {
   const kind = c.kind === "fieldGun" || c.kind === "tankGun" ? "artillery" : c.kind === "gasShell" ? "grenade" : c.kind;
@@ -162,7 +233,9 @@ async function render(name: string, old: boolean) {
   // Older mixers capture to a stream, which an offline render cannot have.
   Object.assign(context, { createMediaStreamDestination: () => Object.assign(context.createGain(), { stream: null }) });
   const Real = window.AudioContext;
-  (window as unknown as { AudioContext: unknown }).AudioContext = function () { return context; };
+  (window as unknown as { AudioContext: unknown }).AudioContext = function () {
+    return context;
+  };
   const audio = new BattleAudio();
   window.AudioContext = Real;
   (audio as unknown as { running: boolean }).running = true;
@@ -182,8 +255,12 @@ async function render(name: string, old: boolean) {
   for (const [t, group] of times)
     context.suspend(t).then(() => {
       for (const step of group) {
-        if (step.run) { if (!old || !step.run.toString().includes("surroundings")) step.run(audio); continue; }
-        const c = step.cue!, distance = Math.hypot(c.at.x - ear.x, c.at.y - ear.y, c.at.z - ear.z);
+        if (step.run) {
+          if (!old || !step.run.toString().includes("surroundings")) step.run(audio);
+          continue;
+        }
+        const c = step.cue!,
+          distance = Math.hypot(c.at.x - ear.x, c.at.y - ear.y, c.at.z - ear.z);
         const played = old ? before(c, distance) : c;
         if (played) audio.play({ ...played, distance, seed: c.seed ?? seed++ } as SoundCue);
       }
@@ -191,6 +268,10 @@ async function render(name: string, old: boolean) {
     });
   const buffer = await context.startRendering();
   const channels = [buffer.getChannelData(0), buffer.getChannelData(1)];
-  return { rate, channels: channels.map(c => Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767))), stats: audio.stats };
+  return {
+    rate,
+    channels: channels.map((c) => Array.from(c, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767))),
+    stats: audio.stats,
+  };
 }
 (window as unknown as { renderScene: typeof render }).renderScene = render;
