@@ -203,7 +203,16 @@ import { saveKeys, saveStore } from "./save-store";
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
+// The landing hero boot.ts painted (src/landing-shell.ts) stays on screen while
+// the battlefield is laid out below; the briefing replaces it once that is done.
+// Without it the page showed only the empty HUD for seconds (Safari, 3-4 s).
+const landingShell = root.querySelector<HTMLElement>("#menu.landing-shell");
 root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
+if (landingShell) {
+  document.getElementById("menu")!.replaceWith(landingShell);
+  const busy = landingShell.querySelector(".hero-deploy.busy");
+  if (busy?.firstChild) busy.firstChild.textContent = "Preparing battlefield…";
+}
 const el = (id: string) => document.getElementById(id)!;
 const tankHits = new TankHitFeedback();
 let tankHit: { kind: string; text: string; until: number } | undefined;
