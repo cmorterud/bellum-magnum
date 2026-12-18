@@ -50,7 +50,8 @@ export function squadDeployment(g: Game, p: Soldier): Vec | null {
   if (id === undefined) return null;
   const mate = g.players[id];
   if (mateUnavailable(g, p, mate)) return null;
+  // He faces (sin yaw, -cos yaw), as a soldier's view does.
   const back = -Math.sign(Math.sin(mate.yaw)) || (p.team === "blue" ? -1 : 1);
-  const at = { x: mate.x - Math.sin(mate.yaw) * squadSpawnRules.behind, z: mate.z - Math.cos(mate.yaw) * squadSpawnRules.behind };
+  const at = { x: mate.x - Math.sin(mate.yaw) * squadSpawnRules.behind, z: mate.z + Math.cos(mate.yaw) * squadSpawnRules.behind };
   return clearSpawnSpot(g, p, at, back, 4);
 }

@@ -19,6 +19,7 @@ import { squadRosterHTML } from "./coop/squad-roster";
 import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
 import { mateDeploy, playerSquad, squadSpawnRules } from "./player-squads";
+import { spotShowing, type SpotMark } from "./spotting";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
 import { CoopVoices } from "./coop/salute";
@@ -300,6 +301,9 @@ let pendingInteract = false;
 let pendingRedeploy = false;
 let pendingSalute = false;
 let pendingRally = false;
+let pendingSpot = false;
+// Each seat's spot as the last snapshot had it (src/spotting.ts).
+let coopSpots: readonly (SpotMark | null)[] = [];
 // The last kit picked comes back on the next briefing: picking a map reloads the page.
 const loadoutStorageKey = "sector-control-loadout";
 const storedLoadout = (() => { try { return localStorage.getItem(loadoutStorageKey); } catch { return null; } })();
@@ -1235,6 +1239,7 @@ function joinCoop() {
       coopPings = pings ?? coopSeats.map(() => null);
       coopHumans = snapshot.humans ?? coopSeats;
       coopRallies = snapshot.rallies;
+      coopSpots = snapshot.spots ?? [];
       coopRallyTicks = coopSeats.map(seat => coopRallies[seat]?.tick ?? -1);
       if (newRound || !coopConnected[client.seat!]) {
         coopSaluteVoices.reset(snapshot.salutes);
@@ -2708,6 +2713,7 @@ window.addEventListener("keydown", (e) => {
   if (isKey("whistle", e.code) && !e.repeat) whistle = true;
   if (coopMode && isKey("salute", e.code) && !e.repeat) pendingSalute = true;
   if (coopMode && isKey("rally", e.code) && !e.repeat) pendingRally = true;
+  if (coopMode && isKey("spot", e.code) && !e.repeat) pendingSpot = true;
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
@@ -2806,14 +2812,14 @@ function stepSimulation() {
   input.redeploy = pendingRedeploy; pendingRedeploy = false;
   if (game.localPlayer.hp <= 0) input.deploy = deployChoice;
   if (coopMode) {
-    const fired = coopClient?.input(input, { salute: pendingSalute, rally: pendingRally }, game.localPlayer);
+    const fired = coopClient?.input(input, { salute: pendingSalute, rally: pendingRally, spot: pendingSpot }, game.localPlayer);
     // V pressed: the thrust is heard now, not a round trip later.
     const lunged = coopClient?.melee.take();
     if (lunged && audio) {
       if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045);
       else playThrust(audio, null, lunged.kind === "butt");
     }
-    pendingSalute = pendingRally = false;
+    pendingSalute = pendingRally = pendingSpot = false;
     // The shot is seen and heard at the trigger; the server's round follows.
     if (fired && coopClient) {
       const drawn = { ...(coopClient.drawn ?? game.localPlayer), yaw, pitch, ...coopClient.fire.recoil };
@@ -3033,7 +3039,9 @@ function runFrame(now: number) {
     if (coopHud) {
       const player = game.localPlayer;
       // In a split squad the friends on the other side are enemies: no markers.
-      const others = mates(player.id, coopHumans, coopConnected, coopPings).filter(m => game.players[m.seat]?.team === player.team);
+      // Teammates on your side; in a public battle, your squad (src/player-squads.ts).
+      const others = mates(player.id, coopHumans, coopConnected, coopPings).filter(m => game.players[m.seat]?.team === player.team &&
+        (!battleMode || playerSquad(m.seat) === playerSquad(player.id)));
       const playing = !paused && !held("scoreboard") && !tacticalMap.open && player.hp > 0;
       const hearSignal = !paused && game.phase === "playing" && coopConnected[player.id];
       coopRallyVoices.step(drawTick, coopRallyTicks,
@@ -3049,6 +3057,15 @@ function runFrame(now: number) {
       // The newest regroup call among the other players.
       const rally = others.map(m => coopRallies[m.seat]).reduce<RallyPoint | null>((a, r) => r && (!a || r.tick > a.tick) ? r : a, null);
       coopHud.drawRally(renderer, player, showMarkers && hearSignal ? rally : null, drawTick);
+      // Spots by you and your squad: an enemy where he is now, else the place.
+      const spots = [player.id, ...others.map(m => m.seat)].flatMap(seat => {
+        const mark = coopSpots[seat];
+        if (!spotShowing(mark, drawTick)) return [];
+        const enemy = mark.enemy !== undefined ? game.players[mark.enemy] : undefined;
+        if (mark.enemy !== undefined && (!enemy || enemy.hp <= 0)) return [];
+        return [{ at: enemy ?? mark.at, enemy: !!enemy }];
+      });
+      coopHud.drawSpots(renderer, player, showMarkers ? spots : []);
       coopHud.salutes(game.tick, player.id, coopSalutes, playing && coopConnected[player.id], others);
       coopHud.connection(coopClient && game.phase === "playing" ? coopClient.connection(now) : undefined, others);
       if (netProfile?.recording) {

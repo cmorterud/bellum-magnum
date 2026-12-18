@@ -54,6 +54,8 @@ export class CoopHud {
   private pingLine = document.createElement("span");
   private pingWarning = document.createElement("b");
   private rec = document.createElement("div");
+  // Squadmates' spots (src/spotting.ts), made as needed.
+  private spotMarkers: MateMarker[] = [];
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -155,6 +157,25 @@ export class CoopHud {
       } else this.positionMarker(renderer, player, soldier, renderer.projectSoldier(soldier), marker, label, arrow, mate.name);
     });
     for (let i = others.length; i < this.markers.length; i++) this.markers[i].marker.hidden = true;
+  }
+
+  /** Squadmates' spots: an enemy where he is now, or a place. */
+  drawSpots(renderer: Renderer, player: Soldier, spots: readonly { at: V3; enemy: boolean }[]) {
+    spots.forEach((spot, i) => {
+      let m = this.spotMarkers[i];
+      if (!m) {
+        m = { marker: document.createElement("div"), label: document.createElement("span"), arrow: document.createElement("b") };
+        m.marker.className = "coop-spot";
+        m.marker.append(m.arrow, m.label);
+        this.root.append(m.marker);
+        this.spotMarkers[i] = m;
+      }
+      m.marker.hidden = false;
+      m.marker.toggleAttribute("data-enemy", spot.enemy);
+      const at = { ...spot.at, y: spot.at.y + (spot.enemy ? 2.1 : .72) };
+      this.positionMarker(renderer, player, at, renderer.project(at), m.marker, m.label, m.arrow, spot.enemy ? "◆ Enemy" : "◆ Here", !spot.enemy);
+    });
+    for (let i = spots.length; i < this.spotMarkers.length; i++) this.spotMarkers[i].marker.hidden = true;
   }
 
   drawRally(renderer: Renderer, player: Soldier, point: RallyPoint | null, tick: number) {

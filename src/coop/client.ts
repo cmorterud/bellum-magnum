@@ -470,7 +470,7 @@ export class CoopClient {
    * with it, returns true when the input fires a shot the page should show
    * now (src/coop/fire-prediction.ts).
    */
-  input(command: Command, signals?: { salute: boolean; rally: boolean }, local?: Soldier) {
+  input(command: Command, signals?: { salute: boolean; rally: boolean; spot?: boolean }, local?: Soldier) {
     if (!this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed || this.ended) return false;
     if (this.socket.bufferedAmount > 8192) {
       this.probe?.input(performance.now(), 0, this.socket.bufferedAmount);
@@ -481,6 +481,7 @@ export class CoopClient {
     if (this.latencyMs !== undefined && this.sequence % pingEvery === 0) message.ping = Math.min(9999, Math.round(this.latencyMs));
     if (signals?.salute) message.salute = true;
     if (signals?.rally) message.rally = true;
+    if (signals?.spot) message.spot = true;
     if (this.viewTick !== undefined && this.viewTick >= 0) message.view = Math.round(this.viewTick * 10) / 10;
     if (this.probe && this.sequence % pingEvery === 0) message.profile = true;
     const text = JSON.stringify(message);

@@ -9,6 +9,7 @@ import { coopSeats, coopTeamSize, roomSeats, coopTickRate, rallyCooldownTicks, r
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
+import { spotFrom, spotRules, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 
 const inputExpiresMs = 500;
@@ -49,6 +50,7 @@ export function foldInputs(older: Input, newer: Input): Input {
   const input: Input = { ...newer, command };
   if (older.salute) input.salute = true;
   if (older.rally) input.rally = true;
+  if (older.spot) input.spot = true;
   return input;
 }
 // Held stances and views (crouch, prone, first person, aim) don't count: a
@@ -56,8 +58,8 @@ export function foldInputs(older: Input, newer: Input): Input {
 // a call or a kit change does.
 const activePresses = ["sprint", "fire", "reload", "mantle", "grenade", "smoke", "melee", "interact",
   "deployGun", "packGun", "redeploy", "whistle"] as const;
-export function activeInput({ command: c, salute, rally }: Input, view: { yaw: number; pitch: number }) {
-  return c.x !== 0 || c.z !== 0 || salute || rally || activePresses.some(key => c[key]) ||
+export function activeInput({ command: c, salute, rally, spot }: Input, view: { yaw: number; pitch: number }) {
+  return c.x !== 0 || c.z !== 0 || salute || rally || spot || activePresses.some(key => c[key]) ||
     !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.drive?.throttle || c.drive?.turn) ||
     Math.abs(c.yaw - view.yaw) > 0.002 || Math.abs(c.pitch - view.pitch) > 0.002;
 }
@@ -82,6 +84,7 @@ export class CoopRoom {
   private readonly inputs: ReturnType<typeof inputState>[];
   private readonly salutes: number[];
   private readonly rallies: (RallyPoint | null)[];
+  private readonly spots: (SpotMark | null)[];
   private events: Event[] = [];
   // Every destruction change of the round, in order, for a player who joins
   // again (src/destruction.ts replayDestruction).
@@ -104,6 +107,7 @@ export class CoopRoom {
     this.inputs = this.seats.map(inputState);
     this.salutes = this.seats.map(() => -saluteCooldownTicks);
     this.rallies = this.seats.map(() => null);
+    this.spots = this.seats.map(() => null);
     this.game = new Game(new TestCollision(map), true, (seconds ?? 480) * coopTickRate, 12345,
       { difficulty: setup.difficulty ?? "regular" }, { map, humanPlayerIds: this.seats.filter(seat => kits[seat]), teamSize: coopTeamSize(map),
         tanks: setup.tanks, rain: setup.rain, humanTeam: setup.side, humanSides: seatSides(setup), standTo, capDuration: seconds !== undefined });
@@ -256,6 +260,9 @@ export class CoopRoom {
           if (beckonHandsFree(player, tick, command)) point.beckon = true;
           this.rallies[seat] = point;
         }
+        const lastSpot = this.spots[seat];
+        if (entry.spot && player.hp > 0 && (!lastSpot || tick - lastSpot.tick >= spotRules.cooldownTicks))
+          this.spots[seat] = spotFrom(this.game, player, command.yaw, command.pitch) ?? lastSpot;
         if (entry.salute && tick - this.salutes[seat] >= saluteCooldownTicks &&
             saluteHandsFree(player, tick) &&
             !(command.reload || command.melee || command.mantle || command.grenade || command.smoke ||
@@ -321,6 +328,7 @@ export class CoopRoom {
       humans: [...g.humanPlayerIds].sort((a, b) => a - b),
       salutes: [...this.salutes],
       rallies: this.rallies.map(visible),
+      spots: this.spots.map(mark => spotShowing(mark, g.tick) ? mark : null),
     };
   }
 }

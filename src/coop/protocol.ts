@@ -7,6 +7,7 @@ import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
+import type { SpotMark } from "../spotting";
 
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
 // 21: the squad leader picks the next battlefield after a round ("next"), the
@@ -142,7 +143,8 @@ export type Join = { type: "join"; version: number; mapRevision: string; kit: Lo
 // this input was taken; the room judges their shots there (src/lag-compensation.ts).
 // profile: the sender is recording a profile (src/coop/net-profile.ts), so the
 // room adds its own numbers to that player's snapshots once a second.
-export type Input = { type: "input"; sequence: number; command: Command; salute?: true; rally?: true; ping?: number; view?: number;
+// spot: the Spot key, pressed this tick (src/spotting.ts).
+export type Input = { type: "input"; sequence: number; command: Command; salute?: true; rally?: true; spot?: true; ping?: number; view?: number;
   profile?: true };
 export type RallyPoint = { tick: number; at: V3; beckon?: true };
 export type RoundInput = Input & { round: number };
@@ -190,6 +192,8 @@ export type Snapshot = Pick<Game,
   // Per seat.
   salutes: readonly number[];
   rallies: readonly (RallyPoint | null)[];
+  // Each seat's spot while it shows (src/spotting.ts); every screen shows only its squad's.
+  spots?: readonly (SpotMark | null)[];
 };
 export type WireDrop = Omit<DroppedWeapon, "previous" | "velocity" | "quiet" | "local"> & { previous?: DroppedWeapon["previous"] };
 export function wireDrop({ previous, velocity: _velocity, quiet: _quiet, local: _local, ...drop }: DroppedWeapon): WireDrop {
@@ -617,6 +621,7 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
   const input: RoundInput = { type: "input", round: value.round, sequence: value.sequence, command };
   if (value.salute === true) input.salute = true;
   if (value.rally === true) input.rally = true;
+  if (value.spot === true) input.spot = true;
   // A malformed report is ignored rather than ejecting the player.
   if (Number.isSafeInteger(value.ping) && numberWithin(value.ping, 0, maxReportedPing)) input.ping = value.ping as number;
   if (numberWithin(value.view, 0, 1e9)) input.view = value.view;
