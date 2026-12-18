@@ -144,3 +144,25 @@ describe("co-op bot difficulty", () => {
     expect(openSquads([{ ...listing, difficulty: null as never, updated: now }], 4, now)[0]).not.toHaveProperty("difficulty");
   });
 });
+
+it("sends Play to the fullest public battle with a free seat, mid-round before between rounds", async () => {
+  const { pickBattle, readBattleListing, newBattleRoom, isBattleRoom } = await import("./squads");
+  const room = newBattleRoom((bytes) => bytes.fill(1));
+  expect(isBattleRoom(room)).toBe(true);
+  const now = 1_000_000;
+  const row = (name: string, players: number, phase: "waiting" | "playing" | "ended", updated = now) => ({
+    room: `pb-${name.repeat(12)}`,
+    map: "trenches",
+    players,
+    seats: 32,
+    phase,
+    updated,
+  });
+  expect(pickBattle([row("a", 32, "playing"), row("b", 10, "playing"), row("c", 20, "ended"), row("d", 5, "waiting")], now)?.room).toBe(
+    `pb-${"b".repeat(12)}`,
+  );
+  // A battle that went quiet, or a full one, is never picked; nothing open means a new battle.
+  expect(pickBattle([row("a", 1, "playing", now - 200_000), row("b", 32, "playing")], now)).toBeUndefined();
+  expect(readBattleListing(row("a", 3, "playing"))).toBeTruthy();
+  expect(readBattleListing({ ...row("a", 3, "playing"), room: "sq-aaaaaaaaaaaa" })).toBeUndefined();
+});

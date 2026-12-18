@@ -1,5 +1,5 @@
 import type { CoopHubMap } from "./squad-board";
-import { coopSeats, squadLeader as firstSeat, type CoopSetup, type Presence } from "./protocol";
+import { squadSeats, squadLeader as firstSeat, type CoopSetup, type Presence } from "./protocol";
 
 // The squad's muster: one screen, before the first round and between rounds,
 // that says at a glance who is in (each seat, its army, kit and whether they
@@ -51,7 +51,7 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
   const armyName = (seat: number) => (typeof army === "string" ? army : army(seat));
   const leader = musterLeader(v);
   const count = v.seated.filter(Boolean).length;
-  const rows = coopSeats
+  const rows = squadSeats
     .map((seat) => {
       if (!v.seated[seat])
         return `<tr class="open" data-open="${seat}"><td class="mark"></td><th scope="row">Open place</th><td>${esc(armyName(seat))}</td><td>Bot</td><td><span class="pill open">bot until someone joins</span></td></tr>`;
@@ -72,7 +72,7 @@ export function musterSeatsHTML(v: MusterView, army: string | ((seat: number) =>
     })
     .join("");
   return (
-    `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${coopSeats.length}</span> in</h3>` +
+    `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Soldiers · <span class="squad-count">${count} of ${squadSeats.length}</span> in</h3>` +
     `<table class="muster-table"><thead><tr><th></th><th scope="col">Player</th><th scope="col">Army</th><th scope="col">Kit</th><th scope="col">Status</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<p class="muster-note">Open places fight as bots of your army. Friends can drop in during the battle too.</p></section>`
   );
@@ -140,9 +140,9 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
 
 /** What the squad is waiting for, in one line. */
 export function musterStatus(v: MusterView) {
-  const others = coopSeats.filter((s) => v.seated[s] && s !== v.localSeat);
+  const others = squadSeats.filter((s) => v.seated[s] && s !== v.localSeat);
   const away = others.filter((s) => v.away[s]);
-  const unready = coopSeats.filter((s) => v.seated[s] && !v.away[s] && !v.ready[s]);
+  const unready = squadSeats.filter((s) => v.seated[s] && !v.away[s] && !v.ready[s]);
   if (!v.ready[v.localSeat]) {
     if (!others.length)
       return v.phase === "muster"

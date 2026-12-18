@@ -30,6 +30,7 @@ import {
   type MusterView,
 } from "../coop/muster";
 import type { NetProfileRecorder } from "../coop/net-profile";
+import type { SpotMark } from "../spotting";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
 import { battlePerformance } from "../battle-performance";
@@ -64,6 +65,7 @@ export interface CoopSessionHost {
   coopNoticeUntil: number;
   coopPings: Pings;
   coopRallies: readonly (RallyPoint | null)[];
+  coopSpots: readonly (SpotMark | null)[];
   coopRallyTicks: readonly number[];
   readonly coopRallyVoices: CoopVoices;
   readonly coopRoom: string | null;
@@ -94,6 +96,7 @@ export interface CoopSessionHost {
     versus?: boolean,
   ) => void;
   readonly pageCoopMode: "ctf" | "map" | "domination";
+  readonly pageCoopSetup: () => CoopSetup;
   readonly pageVersus: boolean;
   readonly params: URLSearchParams;
   paused: boolean;
@@ -158,6 +161,7 @@ export function joinCoop(host: CoopSessionHost) {
         host.coopPings = pings ?? coopSeats.map(() => null);
         host.coopHumans = snapshot.humans ?? coopSeats;
         host.coopRallies = snapshot.rallies;
+        host.coopSpots = snapshot.spots ?? [];
         host.coopRallyTicks = coopSeats.map((seat) => host.coopRallies[seat]?.tick ?? -1);
         if (newRound || !host.coopConnected[client.seat!]) {
           host.coopSaluteVoices.reset(snapshot.salutes);
@@ -355,12 +359,16 @@ export function joinCoop(host: CoopSessionHost) {
       },
     },
     host.map,
-    coopSetup(host.map.id as CoopMapId, host.tanksOn, host.rainOn, host.playerSide(), host.difficulty, host.pageCoopMode, host.pageVersus),
+    host.pageCoopSetup(),
     listed,
   );
   host.coopClient = client;
 }
 
+// A public battle's debrief: long enough to read the scores, short of the
+// room's 45 s break (worker/coop.ts battleIntermissionMs) with time to load.
+const battleDebriefMs = 12_000;
+let battleMoveTimer: ReturnType<typeof setTimeout> | undefined;
 export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
   if (host.movingSquad) return;
   // This page's battlefield and side: the last round's, or the briefing's.
@@ -371,7 +379,24 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
     packet.setup.mode !== host.pageCoopMode ||
     !!packet.setup.versus !== (host.started && host.coopRoomSetup ? !!host.coopRoomSetup.versus : host.pageVersus)
   ) {
+    // A public battle's debrief stays up a while before every page moves on.
+    if (packet.setup.public && host.started) {
+      if (battleMoveTimer === undefined) {
+        const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
+        if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} in ${battleDebriefMs / 1000} seconds`;
+        battleMoveTimer = setTimeout(() => followSquad(host, packet.setup), battleDebriefMs);
+      }
+      return;
+    }
     followSquad(host, packet.setup);
+    return;
+  }
+  // A public battle moves on by itself: this page is back, so it is ready
+  // with its kit, and the round starts when the break ends.
+  if (packet.setup.public) {
+    const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
+    if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} · starting shortly`;
+    if (!packet.ready[seat]) host.coopClient?.rematch(packet.kit ?? host.chosenLoadout);
     return;
   }
   if (!document.getElementById("coop-rematch-status") && (host.started || !showBriefingMuster(host, "rematch"))) return;

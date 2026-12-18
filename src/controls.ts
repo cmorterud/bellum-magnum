@@ -23,6 +23,7 @@ export const defaultBindings = {
   mask: "KeyM",
   salute: "KeyH",
   rally: "KeyJ",
+  spot: "KeyY",
   prone: "KeyX",
 };
 export type ControlAction = keyof typeof defaultBindings;
@@ -64,6 +65,7 @@ export const controlLabels: Record<ControlAction, string> = {
   mask: "Gas mask on / off",
   salute: "Co-op salute",
   rally: "Co-op regroup (On me)",
+  spot: "Spot an enemy or mark a place for your squad",
   prone: "Go prone / get up",
 };
 export function freshControls(): ControlSettings {

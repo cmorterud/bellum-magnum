@@ -25,6 +25,7 @@ import { sighted } from "../player-view";
 import { lmgBrace } from "../lmg-handling";
 import { spreadRingRadius } from "../spread-reticle";
 import { deploymentPoints } from "../deployment";
+import { mateDeploy, playerSquad, squadSpawnRules } from "../player-squads";
 import { weaponProfiles } from "../weapons";
 import type { ArtilleryMap } from "../artillery-map";
 import { type ArtilleryReadyWatch, artilleryReadiness, readyBanner, strikeBanner, type ArtilleryBanner } from "../artillery-prompt";
@@ -131,6 +132,7 @@ export interface HudHost {
   readonly killFeed: HTMLElement;
   readonly killNotice: HTMLDivElement;
   readonly lives: SoldierIdentity[];
+  readonly coopHumans: readonly number[];
   readonly map: MapDefinition;
   readonly minimap: Minimap;
   readonly minimapGas: GasOverlay;
@@ -590,12 +592,44 @@ export function nextKitLine(host: HudHost, p: Soldier) {
   return `<small class="deploy-heading next-kit">NEXT LIFE: ${kitName(next).toUpperCase()} · PRESS <kbd>ESC</kbd> TO CHANGE KIT</small>`;
 }
 
+// Where a dead player may come back: the rear lines, each home flag their side
+// holds (maps with forward deployment) and each squadmate (src/player-squads.ts).
+// deployPick.choice is sent with every command while dead; the room decides.
+export const deployPick = { choice: "" };
+type DeployOption = { id: string; label: string; open: boolean };
+export function deployOptions(host: HudHost, p: Soldier): DeployOption[] {
+  const { game, map } = host;
+  const points = map.deployments && !map.offensive ? deploymentPoints(game, p.team) : [];
+  const humans = host.coopMode ? host.coopHumans : game.humanPlayerIds;
+  const mates = humans.flatMap((id) => {
+    const q = game.players[id];
+    if (!q || q.id === p.id || q.team !== p.team || playerSquad(q.id) !== playerSquad(p.id)) return [];
+    const why =
+      q.hp <= 0 || q.downed
+        ? "down"
+        : map.sky
+          ? "aboard"
+          : game.players.some((e) => e.team !== q.team && e.hp > 0 && Math.hypot(e.x - q.x, e.z - q.z) < squadSpawnRules.enemyClear)
+            ? "in a fight"
+            : "";
+    return [{ id: mateDeploy(q.id), label: `Player ${q.id + 1}${why ? ` (${why})` : ""}`, open: !why }];
+  });
+  return [
+    { id: "", label: "Rear lines", open: true },
+    ...points.map((q) => ({ id: q.sector, label: `${q.sector} ${q.name}`, open: true })),
+    ...mates,
+  ].slice(0, 9);
+}
+
 export function deploymentChoice(host: HudHost, p: Soldier) {
-  if (!host.map.deployments || host.map.offensive) return "";
-  const points = deploymentPoints(host.game, p.team);
-  if (p.deployAt && !points.some((q) => q.sector === p.deployAt)) p.deployAt = undefined;
-  if (!points.length) return `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>`;
-  const option = (key: number, label: string, chosen: boolean) =>
-    `<span class="deploy-option${chosen ? " chosen" : ""}"><kbd>${key}</kbd>${label}</span>`;
-  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · PRESS <kbd>1</kbd>–<kbd>${points.length + 1}</kbd></small><p class="deploy-choice">${[option(1, "Rear lines", !p.deployAt), ...points.map((q, i) => option(i + 2, `${q.sector} ${q.name}`, p.deployAt === q.sector))].join("")}</p>`;
+  const options = deployOptions(host, p);
+  if (!options.some((o) => o.id === deployPick.choice)) deployPick.choice = "";
+  p.deployAt = deployPick.choice || undefined;
+  if (options.length === 1)
+    return host.map.deployments && !host.map.offensive
+      ? `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>`
+      : "";
+  const option = (key: number, o: DeployOption) =>
+    `<span class="deploy-option${o.id === deployPick.choice ? " chosen" : ""}${o.open ? "" : " closed"}"><kbd>${key}</kbd>${o.label}</span>`;
+  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · PRESS <kbd>1</kbd>–<kbd>${options.length}</kbd></small><p class="deploy-choice">${options.map((o, i) => option(i + 1, o)).join("")}</p>`;
 }

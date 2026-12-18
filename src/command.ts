@@ -34,6 +34,9 @@ export interface Command {
   throwSpeed?: number;
   // Blow the whistle for a squad bayonet charge (src/charge.ts).
   whistle?: boolean;
+  // Where to deploy after death: a home flag's point (its sector id), a
+  // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
+  deploy?: string;
   // Raw drive keys for a tank commander: forward/back and steer (src/tanks.ts).
   // On a mortar, forward/back wind the range card.
   // A vehicle's throttle and wheel keys; toward, when set, is the camera's

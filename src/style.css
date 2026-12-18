@@ -99,7 +99,13 @@
 .coop-next #coop-next-go {margin-top:10px;}
 .coop-next small {display:block;margin-top:6px;font-size:12px;color:#aabbb5;}
 #coop-salute {bottom:clamp(106px,18vh,170px);}
-.coop-mate[hidden],#coop-rally[hidden],.coop-notice[hidden] {display:none;}
+.coop-mate[hidden],#coop-rally[hidden],.coop-notice[hidden],.coop-spot[hidden] {display:none;}
+/* Squadmates' spots: a place in the regroup green, an enemy in the enemy red. */
+.coop-spot {position:absolute;top:0;left:0;z-index:4;pointer-events:none;color:#b4e5c1;text-align:center;font-size:12px;font-weight:750;white-space:nowrap;}
+.coop-spot span {padding:4px 8px;border:1px solid #81bd96;background:#172e23f2;color:#d0f4db;}
+.coop-spot b {display:block;line-height:1.2;text-shadow:0 1px 4px #000;}
+.coop-spot[data-enemy] {color:#f0a08a;}
+.coop-spot[data-enemy] span {border-color:#e0705a;background:#3a1712f2;color:#ffd9cf;}
 .training-menu {margin:16px 0;padding:14px;border:1px solid #727b65;text-align:left;}
 .training-menu legend {padding:0 6px;color:#d1c69a;}
 .training-menu label {display:flex;align-items:center;gap:10px;justify-content:space-between;margin:8px 0;font-size:13px;}
@@ -610,6 +616,7 @@ a.armory-link:hover { background: #3f5856; }
 .deploy-option { display:flex;align-items:center;font-size:12px;padding:4px 9px 4px 5px;border:1px solid #c2c6b855;color:#d3d6ca; }
 .deploy-option.chosen { border-color:#e39a80;color:#fff3e4;background:#e39a8033; }
 .deploy-option.chosen kbd { background:#f3b39b; }
+.deploy-option.closed { opacity:.55; }
 .death-card small { display:block;font-size:9px;letter-spacing:.12em;color:#c2c6b8; }
 .death-damage { font-size:12px;color:#c9cdbf; }
 .death-countdown { margin:13px 0 8px;color:#e2c78a;font-size:13px; }

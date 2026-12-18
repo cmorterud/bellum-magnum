@@ -1,5 +1,5 @@
 import { difficultyHints, difficultyNames, readSquadList, squadPhaseLabel, type SquadListing } from "./squads";
-import { coopSeats } from "./protocol";
+import { squadSeats } from "./protocol";
 import type { Difficulty } from "../sim-types";
 
 // The landing page's co-op hub (#coop): the open squads anyone can join, read
@@ -137,7 +137,7 @@ export function runSquadBoard(root: ParentNode, endpoint: string, names: SquadNa
       const ms = pings.get(squad.room);
       return [
         `<li class="squad-row"><span class="squad-map">${escape(named.map)}</span><span class="squad-side">${escape(named.side)}</span>` +
-          `<span class="squad-players">${squad.players} of ${coopSeats.length} soldiers</span><span class="squad-phase">${squadPhaseLabel(squad.phase)}</span>` +
+          `<span class="squad-players">${squad.players} of ${squadSeats.length} soldiers</span><span class="squad-phase">${squadPhaseLabel(squad.phase)}</span>` +
           `<span class="squad-difficulty">${difficultyNames[squad.difficulty ?? "regular"]} bots</span>` +
           `<span class="squad-ping">${typeof ms === "number" ? `${ms} ms` : ""}</span>` +
           `<a class="secondary squad-join" href="${escape(named.href)}">Join</a></li>`,

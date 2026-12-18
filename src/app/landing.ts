@@ -41,6 +41,7 @@ export interface LandingHost {
   autoQuality: AutoQuality;
   autoQualityStored: boolean;
   readonly battlefieldReady: Promise<void>;
+  readonly battleMode: boolean;
   readonly bots: boolean;
   cameraReactions: boolean;
   readonly chooseKit: (kit: Loadout) => void;
@@ -78,6 +79,7 @@ export interface LandingHost {
   pageVersus: boolean;
   readonly params: URLSearchParams;
   readonly playerSide: () => "blue" | "red";
+  readonly playOnline: (button: HTMLButtonElement) => Promise<void>;
   qualityChoice: QualityChoice;
   readonly qualityLabel: (q: Quality) => string;
   rainOn: boolean;
@@ -124,7 +126,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
       ? `<button id="primary">${button} <span>→</span></button>`
       : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
   host.el("menu").innerHTML =
-    `<section class="panel briefing${landing ? " landing-page" : ""}" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')">${landing ? landingHeroHTML(host, subtitle, facts) : `<div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>`}${landing ? landingClipsHTML(host) + armiesHTML(armyFor(host.map, host.playerSide())) : ""}${host.training ? "" : warOfficeHTML(host.tallyAdded)}${landing && host.coopEndpoint ? coopHubHTML(coopHubOptions(host)) : ""}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div>${landing ? aboutGameHTML() : ""}<div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
+    `<section class="panel briefing${landing ? " landing-page" : ""}" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')">${landing ? landingHeroHTML(host, subtitle, facts) : `<div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>`}${landing ? landingClipsHTML(host) + armiesHTML(armyFor(host.map, host.playerSide())) : ""}${host.training ? "" : warOfficeHTML(host.tallyAdded)}${landing && host.coopEndpoint ? coopHubHTML(coopHubOptions(host)) : ""}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div>${landing ? aboutGameHTML() : ""}<div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
   host.el("menu").classList.toggle("landing", landing);
   if (landing) {
     startFeatureRows(host.el("menu"), host.battlefieldReady);
@@ -326,9 +328,10 @@ export function sideChoiceHTML(host: LandingHost) {
   const note = host.coopMode
     ? `<p class="side-note">The room's first player picks the side; the invite link brings your teammate to it.</p>`
     : "";
-  const split = host.coopMode
-    ? `<label class="side-split"><input type="checkbox" id="coop-versus"${host.pageVersus ? " checked" : ""}> Split the squad: Players 2 and 4 fight on the other side, against you</label>`
-    : "";
+  const split =
+    host.coopMode && !host.battleMode
+      ? `<label class="side-split"><input type="checkbox" id="coop-versus"${host.pageVersus ? " checked" : ""}> Split the squad: Players 2 and 4 fight on the other side, against you</label>`
+      : "";
   return `<section class="side-choice" aria-labelledby="side-title"><h2 class="step-head" id="side-title"><span class="step" aria-hidden="true"></span> Choose your side</h2>${note}<div class="side-list" role="radiogroup" aria-label="Side">${tile("blue")}${tile("red")}</div>${split}</section>`;
 }
 
@@ -480,6 +483,8 @@ export function wireLandingHero(host: LandingHost) {
     deploy = document.getElementById("hero-deploy") as HTMLButtonElement | null,
     primary = document.getElementById("primary") as HTMLButtonElement | null;
   if (!panel || !hero || !deploy || !primary) return;
+  const battle = document.getElementById("hero-battle") as HTMLButtonElement | null;
+  if (battle) battle.onclick = () => void host.playOnline(battle);
   const page = arrangeLandingPage(panel, {
     returning: host.returningSoldier,
     battlefieldName: host.map.name,

@@ -330,7 +330,8 @@ export class Game {
       second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {},
       places = { [first]: this.teamSize, [second]: this.teamSize } as Record<Team, number>;
-    for (const side of Object.values(fixedSides)) if (side) places[side]--;
+    // Only soldiers on this field count: a public battle fixes sides for more seats than a small map has.
+    for (const [id, side] of Object.entries(fixedSides)) if (side && Number(id) < this.teamSize * 2) places[side]--;
     const filled: Record<Team, number> = { blue: 0, red: 0 };
     for (let i = 0; i < (bots ? this.teamSize * 2 : 1); i++) {
       const fixed = fixedSides[i];
@@ -589,7 +590,10 @@ export class Game {
       return;
     }
     for (const id of playerIds) {
-      if (commandFor(id)?.redeploy) this.redeploy(id);
+      const c = commandFor(id);
+      if (c?.redeploy) this.redeploy(id);
+      // Where to come back next: a forward point, a squadmate or the rear (src/player-squads.ts).
+      if (c?.deploy !== undefined && this.players[id]) this.players[id].deployAt = c.deploy || undefined;
     }
     const failure = advanceStructuralFailures(this.map, this.tick);
     if (failure) this.structuralFailure(failure);

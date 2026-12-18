@@ -1,3 +1,4 @@
+import { playerSquad } from "./player-squads";
 import type { Game } from "./simulation";
 
 // Friendly soldiers drawn on the corner minimap and the artillery map: your
@@ -12,7 +13,8 @@ export const teammateColour = "#6fe06a";
 export type AllyMark = { x: number; z: number; human: boolean; id: number };
 
 // Living soldiers on the local player's side, the local player left out;
-// people (co-op seats) come last so they draw on top of the bots.
+// squadmates (co-op seats in the player's squad, src/player-squads.ts) come
+// last so they draw on top; other players in a public battle mark as allies.
 export function allyMarks(g: Pick<Game, "players" | "localPlayerId" | "humanPlayerIds" | "localPlayer">): AllyMark[] {
   const team = g.localPlayer?.team,
     bots: AllyMark[] = [],
@@ -20,7 +22,7 @@ export function allyMarks(g: Pick<Game, "players" | "localPlayerId" | "humanPlay
   if (!team) return bots;
   for (const p of g.players) {
     if (p.id === g.localPlayerId || p.team !== team || p.hp <= 0) continue;
-    const mark = { x: p.x, z: p.z, human: g.humanPlayerIds.includes(p.id), id: p.id };
+    const mark = { x: p.x, z: p.z, human: g.humanPlayerIds.includes(p.id) && playerSquad(p.id) === playerSquad(g.localPlayerId), id: p.id };
     (mark.human ? people : bots).push(mark);
   }
   return bots.concat(people);

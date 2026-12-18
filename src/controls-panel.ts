@@ -24,6 +24,7 @@ const keyActions: Record<ControlAction, string> = {
   mask: "Gas mask",
   salute: "Co-op salute",
   rally: "On me",
+  spot: "Spot",
   prone: "Prone",
 };
 const keyboardRows = [

@@ -4,6 +4,7 @@
 // Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
 // method of the same name that calls each.
 import { forwardDeployment } from "../deployment";
+import { squadDeployment } from "../player-squads";
 import { frontSpawn } from "../spawn-front";
 import { dismount } from "../emplacements";
 import { soldierHealth } from "../weapon-stats";
@@ -84,7 +85,7 @@ export function respawn(g: Game, p: Soldier) {
     p.x = deployment.x;
     p.z = deployment.z;
   }
-  const forward = forwardDeployment(g, p);
+  const forward = (g.humanPlayerIds.includes(p.id) ? squadDeployment(g, p) : null) ?? forwardDeployment(g, p);
   if (forward) {
     p.x = forward.x;
     p.z = forward.z;

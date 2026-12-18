@@ -11,6 +11,7 @@ import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
+import type { SpotMark } from "../spotting";
 
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
 // 21: the squad leader picks the next battlefield after a round ("next"), the
@@ -28,7 +29,10 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
 // 30: the patrol car slides through fast turns (Sidecar.slip) and runs faster.
 // 31: the patrol car slides down hillsides too steep to cross and rides clear of rising ground.
-export const coopProtocol = 31;
+// 33: public battles (and Command.deploy: where a dead player comes back, a squadmate included) (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
+// 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
+// nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
+export const coopProtocol = 33;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -36,18 +40,24 @@ export const saluteCooldownTicks = 4 * coopTickRate;
 export const saluteVisibleTicks = 3 * coopTickRate;
 export const rallyCooldownTicks = 5 * coopTickRate;
 export const rallyVisibleTicks = 8 * coopTickRate;
-// Up to four people fight in one room. A round starts once two have joined;
-// the others can join it at any time, taking over a bot of their side where
-// it stands, and a seat left empty goes back to its bot.
-export const coopSeats = [0, 1, 2, 3] as const;
-export type Seat = (typeof coopSeats)[number];
+// Up to four people fight in a squad's room. A round starts once two have
+// joined; the others can join it at any time, taking over a bot of their side
+// where it stands, and a seat left empty goes back to its bot. A public battle
+// (CoopSetup.public) seats up to coopBattleSeats, alternate seats on each side.
+// A seat is its soldier's id.
+export const coopSquadSeats = 4;
+export const coopBattleSeats = 32;
+export const coopSeats: readonly number[] = Array.from({ length: coopBattleSeats }, (_, seat) => seat);
+export const squadSeats = coopSeats.slice(0, coopSquadSeats);
+export type Seat = number;
 export const coopStartPlayers = 2;
 // Idle detection: a connected player whose inputs change nothing (no move,
 // look, press or kit change) is warned after a minute, and after 90 seconds
 // a bot takes their soldier and the seat is freed for someone else.
 export const coopIdleWarnMs = 60_000;
 export const coopIdleKickMs = 90_000;
-export const isSeat = (value: unknown): value is Seat => coopSeats.includes(value as Seat);
+export const isSeat = (value: unknown): value is Seat =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < coopBattleSeats;
 export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
 // Every battlefield but the Training Grounds can be fought in co-op, in the
@@ -90,6 +100,8 @@ export type CoopMode = (typeof coopModes)[number];
 export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
 // versus: the squad splits, friends fighting each other: Players 2 and 4
 // (seats 1 and 3) take the other side (seatSide). side stays the leader's.
+// public: a public battle (a pb- room, src/coop/squads.ts): strangers on both
+// sides, always split (versus), no leader; the room picks the next battlefield.
 export type CoopSetup = {
   map: CoopMapId;
   tanks: boolean;
@@ -98,6 +110,7 @@ export type CoopSetup = {
   difficulty: Difficulty;
   mode: CoopMode;
   versus?: true;
+  public?: true;
 };
 export const readDifficulty = (value: unknown): Difficulty =>
   difficulties.includes(value as Difficulty) ? (value as Difficulty) : "regular";
@@ -120,12 +133,42 @@ export function coopSetup(
     ...(versus ? { versus: true as const } : {}),
   };
 }
+/** A public battle on this battlefield: both sides split between strangers, bots in every empty seat. */
+export const battleSetup = (map: CoopMapId, side: Team = "blue"): CoopSetup => ({
+  ...coopSetup(map, true, true, side, "regular", "map", true),
+  public: true,
+});
+// The battlefields a public battle moves through, one after another. The two
+// six-a-side interiors seat too few strangers to be worth the wait.
+export const battleRotation: readonly CoopMapId[] = [
+  "spring-offensive",
+  "trenches",
+  "verdun",
+  "gallipoli",
+  "village",
+  "night-raid",
+  "sawmill",
+  "headland",
+  "railhead",
+];
+/** Where a public battle fights after this one. */
+export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
+  const at = battleRotation.indexOf(last.map);
+  return battleSetup(battleRotation[(at + 1) % battleRotation.length], last.side);
+}
+/** How many players a room seats: a squad's four, or a public battle's, at most every soldier on the field. */
+export const roomSeats = (setup: Pick<CoopSetup, "public">, teamSize: number) =>
+  setup.public ? Math.min(coopBattleSeats, 2 * teamSize) : coopSquadSeats;
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;
 /** Each seat's side, for Game's humanSides, in a split squad. */
-export const seatSides = (setup: Pick<CoopSetup, "side" | "versus">) =>
-  setup.versus ? (Object.fromEntries(coopSeats.map((seat) => [seat, seatSide(setup, seat)])) as Partial<Record<number, Team>>) : undefined;
+export const seatSides = (setup: Pick<CoopSetup, "side" | "versus" | "public">) =>
+  setup.versus
+    ? (Object.fromEntries((setup.public ? coopSeats : squadSeats).map((seat) => [seat, seatSide(setup, seat)])) as Partial<
+        Record<number, Team>
+      >)
+    : undefined;
 
 // Includes authored collision, spawns, sectors and geometry in the handshake.
 // Taken once per map object, before a game runs on it: a battle fills in
@@ -162,12 +205,14 @@ export type Join = {
 // this input was taken; the room judges their shots there (src/lag-compensation.ts).
 // profile: the sender is recording a profile (src/coop/net-profile.ts), so the
 // room adds its own numbers to that player's snapshots once a second.
+// spot: the Spot key, pressed this tick (src/spotting.ts).
 export type Input = {
   type: "input";
   sequence: number;
   command: Command;
   salute?: true;
   rally?: true;
+  spot?: true;
   ping?: number;
   view?: number;
   profile?: true;
@@ -186,6 +231,12 @@ export type MusterReady = { type: "ready"; kit: Loadout | null };
 export type SquadListed = { type: "listed"; listed: boolean };
 /** The squad leader: the player in the lowest seat with someone in it. */
 export const squadLeader = (seated: Presence) => coopSeats.find((seat) => seated[seat]);
+/** Presence or pings with the empty seats past the last one in use left off: a squad sends four, not thirty-two. */
+export const trimSeats = <T>(list: readonly T[]) => {
+  let end = list.length;
+  while (end > coopSquadSeats && !list[end - 1]) end--;
+  return list.slice(0, end);
+};
 // One entry per seat (coopSeats).
 export type Presence = readonly boolean[];
 export type Pings = readonly (number | null)[];
@@ -232,6 +283,8 @@ export type Snapshot = Pick<
   // Per seat.
   salutes: readonly number[];
   rallies: readonly (RallyPoint | null)[];
+  // Each seat's spot while it shows (src/spotting.ts); every screen shows only its squad's.
+  spots?: readonly (SpotMark | null)[];
 };
 export type WireDrop = Omit<DroppedWeapon, "previous" | "velocity" | "quiet" | "local"> & { previous?: DroppedWeapon["previous"] };
 export function wireDrop({ previous, velocity: _velocity, quiet: _quiet, local: _local, ...drop }: DroppedWeapon): WireDrop {
@@ -310,6 +363,8 @@ export type WireSoldierChange = { id: number } & { [key: string]: unknown };
 export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> &
   Pick<Snapshot, "tick"> & {
     gone?: string[];
+    // Keys whose object or list changed only in part: what changed inside (Patch).
+    patch?: Record<string, Patch>;
     players: WireSoldierChange[];
     // Cards that changed since the last snapshot, by soldier id.
     cards?: [number, SoldierCard][];
@@ -372,6 +427,89 @@ export class SentFields {
     for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id);
   }
 }
+// A change to an object or list a client already holds. "$": -1 for an
+// object, or the list's new length; "-": an object's keys now gone; every
+// other key holds a new value or, where it is a Patch itself, a change inside.
+// Snapshot values never use "$" as a key, so a plain object is always whole.
+export type Patch = { $: number; "-"?: string[]; [key: string]: unknown };
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object";
+export const isPatch = (value: unknown): value is Patch => isObject(value) && !Array.isArray(value) && "$" in value;
+/** What turns last into next, both as parsed from the wire; undefined when they match. */
+export function patchOf(last: unknown, next: unknown): unknown {
+  if (last === next) return undefined;
+  if (!isObject(last) || !isObject(next) || Array.isArray(last) !== Array.isArray(next)) return next;
+  let changed = false;
+  if (Array.isArray(next)) {
+    const before = last as unknown as unknown[],
+      patch: Patch = { $: next.length };
+    for (let i = 0; i < next.length; i++) {
+      const inner = i < before.length ? patchOf(before[i], next[i]) : next[i];
+      if (inner !== undefined) {
+        patch[i] = inner;
+        changed = true;
+      }
+    }
+    return changed || before.length !== next.length ? patch : undefined;
+  }
+  const patch: Patch = { $: -1 },
+    gone: string[] = [];
+  for (const key in next) {
+    const inner = key in last ? patchOf(last[key], next[key]) : next[key];
+    if (inner !== undefined) {
+      patch[key] = inner;
+      changed = true;
+    }
+  }
+  for (const key in last) if (!(key in next)) gone.push(key);
+  if (gone.length) patch["-"] = gone;
+  return changed || gone.length ? patch : undefined;
+}
+/** base with patch applied, sharing what it left alone; undefined when base is missing. */
+export function applyPatch(base: unknown, patch: unknown): unknown {
+  if (!isPatch(patch)) return patch;
+  if (!isObject(base) || Array.isArray(base) !== patch.$ >= 0) return undefined;
+  const out: Record<string, unknown> = Array.isArray(base) ? (base.slice(0, patch.$) as unknown as Record<string, unknown>) : { ...base };
+  for (const key in patch) {
+    if (key === "$" || key === "-") continue;
+    const value = applyPatch(out[key], patch[key]);
+    if (value === undefined) return undefined;
+    out[key] = value;
+  }
+  for (const key of patch["-"] ?? []) delete out[key];
+  if (Array.isArray(out) && out.length !== patch.$) return undefined;
+  return out;
+}
+/**
+ * Everything in a snapshot but its soldiers and fallen weapons, as last sent.
+ * A key that changed goes whole, or as a Patch when that is shorter: a tank
+ * moving changes a few of its numbers, and its guns, crew and orders stay put.
+ */
+export class SentTree {
+  private readonly sent = new Map<string, { json: string; value: unknown }>();
+  change(rest: Record<string, unknown>): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
+    const changed: Record<string, unknown> = {},
+      patch: Record<string, Patch> = {},
+      gone: string[] = [];
+    for (const key in rest) {
+      const value = rest[key];
+      if (value === undefined) continue;
+      const json = JSON.stringify(value, compactNumber),
+        last = this.sent.get(key);
+      if (last?.json === json) continue;
+      const parsed = isObject(value) ? (JSON.parse(json) as unknown) : value;
+      this.sent.set(key, { json, value: parsed });
+      const inner = last && isObject(parsed) ? patchOf(last.value, parsed) : undefined;
+      if (isPatch(inner) && JSON.stringify(inner).length < json.length) patch[key] = inner;
+      else changed[key] = value;
+    }
+    for (const key of this.sent.keys())
+      if (rest[key] === undefined) {
+        gone.push(key);
+        this.sent.delete(key);
+      }
+    return { changed, patch, gone };
+  }
+}
 function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   const hot: Record<string, unknown> = { ...pose },
     card: Record<string, unknown> = {};
@@ -384,15 +522,14 @@ function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
 /** A snapshot as sent. sent: what this room sent before; without it, everything goes. */
 export function wireSnapshot(
   snapshot: Snapshot,
-  sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentFields },
+  sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentTree },
 ): WireSnapshot {
   const { players: poses, weaponDrops, ...whole } = snapshot;
   let rest: Record<string, unknown> = whole,
-    gone: string[] = [];
+    gone: string[] = [],
+    patch: Record<string, Patch> = {};
   if (sent?.rest) {
-    const { id: _, "-": removed, ...change } = sent.rest.change({ id: 0, ...whole } as unknown as WireSoldier);
-    rest = change;
-    gone = (removed as string[] | undefined) ?? [];
+    ({ changed: rest, patch, gone } = sent.rest.change(whole));
     rest.tick = whole.tick;
   }
   const cards: [number, SoldierCard][] = [];
@@ -417,6 +554,7 @@ export function wireSnapshot(
   return {
     ...(rest as Pick<Snapshot, "tick">),
     ...(gone.length ? { gone } : {}),
+    ...(Object.keys(patch).length ? { patch } : {}),
     players,
     ...(cards.length ? { cards } : {}),
     weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) },
@@ -456,6 +594,7 @@ export class ReceivedCopies {
       players: hot,
       cards,
       gone,
+      patch,
       weaponDrops: { list: moving, sequence, resting, settled },
       ...changed
     } = wire;
@@ -464,6 +603,12 @@ export class ReceivedCopies {
     // (as it could each freshly parsed snapshot), never the copy itself.
     const rest = { ...this.rest, ...changed } as Record<string, unknown>;
     for (const key of gone ?? []) delete rest[key];
+    for (const key in patch) {
+      // A change to something never received: rejoin for every copy.
+      const value = applyPatch(rest[key], patch[key]);
+      if (value === undefined) return;
+      rest[key] = value;
+    }
     if (rest.phase === undefined) return;
     this.rest = rest;
     for (const [id, card] of cards ?? []) this.cards.set(id, card);
@@ -624,6 +769,8 @@ function roundNumber(value: unknown): value is number {
 function readSetup(value: unknown): CoopSetup | undefined {
   const setup = record(value) ? value : { map: defaultCoopMapId };
   if (!isCoopMap(setup.map)) return;
+  // A public battle's setup is the room's own: only its battlefield and first side vary.
+  if (setup.public === true) return battleSetup(setup.map, setup.side === "red" ? "red" : "blue");
   return coopSetup(
     setup.map,
     setup.tanks === true,
@@ -713,6 +860,10 @@ export function readClientMessage(
     command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
   }
   if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
+  if (source.deploy !== undefined) {
+    if (typeof source.deploy !== "string" || !/^(mate:\d{1,2}|[A-Za-z0-9]{1,3})?$/.test(source.deploy)) return;
+    command.deploy = source.deploy;
+  }
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;
     command.gasMask = source.gasMask;
@@ -730,6 +881,7 @@ export function readClientMessage(
   const input: RoundInput = { type: "input", round: value.round, sequence: value.sequence, command };
   if (value.salute === true) input.salute = true;
   if (value.rally === true) input.rally = true;
+  if (value.spot === true) input.spot = true;
   // A malformed report is ignored rather than ejecting the player.
   if (Number.isSafeInteger(value.ping) && numberWithin(value.ping, 0, maxReportedPing)) input.ping = value.ping as number;
   if (numberWithin(value.view, 0, 1e9)) input.view = value.view;

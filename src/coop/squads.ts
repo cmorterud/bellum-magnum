@@ -19,6 +19,12 @@ export const difficultyHints: Record<Difficulty, string> = {
 const alphabet = "abcdefghijkmnpqrstuvwxyz23456789";
 
 export const isSquadRoom = (room: string) => squadRoomPattern.test(room);
+// A public battle's room: strangers on both sides, matched by the Play button
+// (src/coop/protocol.ts CoopSetup.public). Same alphabet and length as a squad's.
+export const battleRoomPattern = /^pb-[a-km-np-z2-9]{12}$/;
+export const isBattleRoom = (room: string) => battleRoomPattern.test(room);
+/** A new public battle's room name. */
+export const newBattleRoom = (random?: (bytes: Uint8Array) => Uint8Array) => `pb-${newSquadRoom(random).slice(3)}`;
 
 /** A new squad's room name; `random` fills bytes (crypto.getRandomValues in browsers). */
 export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = (bytes) => crypto.getRandomValues(bytes)): string {
@@ -115,3 +121,38 @@ export function readSquadList(value: unknown): SquadList {
 
 export const squadPhaseLabel = (phase: SquadPhase) =>
   phase === "waiting" ? "Waiting to start" : phase === "playing" ? "Fighting · drop in" : "Between rounds";
+
+// Public battles: every pb- room reports itself to the same lobby object, and
+// the Play button asks it for a battle with a free seat (worker/squad-lobby.ts).
+// seats: every player the battlefield seats (src/coop/protocol.ts roomSeats).
+export type BattleListing = { room: string; map: string; players: number; seats: number; phase: SquadPhase };
+export type BattleMatch = { room: string; map: string };
+
+/** A checked battle listing, or undefined. */
+export function readBattleListing(value: unknown): BattleListing | undefined {
+  if (!value || typeof value !== "object") return;
+  const v = value as Record<string, unknown>;
+  const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 64;
+  if (
+    typeof v.room !== "string" ||
+    !isBattleRoom(v.room) ||
+    typeof v.map !== "string" ||
+    !/^[a-z-]{1,32}$/.test(v.map) ||
+    !count(v.players) ||
+    !count(v.seats) ||
+    !phases.includes(v.phase as SquadPhase)
+  )
+    return;
+  return { room: v.room, map: v.map, players: v.players as number, seats: v.seats as number, phase: v.phase as SquadPhase };
+}
+
+/**
+ * The battle a player pressing Play should join: one with a free seat that
+ * reported lately, mid-round before one between rounds, the fullest first, so
+ * strangers gather in few battles instead of many empty ones.
+ */
+export function pickBattle(rows: readonly (BattleListing & { updated: number })[], now: number): BattleListing | undefined {
+  return rows
+    .filter((b) => now - b.updated < squadListingMs && b.players < b.seats)
+    .sort((a, b) => Number(a.phase === "ended") - Number(b.phase === "ended") || b.players - a.players || b.updated - a.updated)[0];
+}
