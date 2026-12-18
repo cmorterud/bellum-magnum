@@ -106,7 +106,9 @@ export interface LandingHost {
 }
 
 export function menu(host: LandingHost, title: string, subtitle: string, button: string, action: () => void, extra = "") {
-  host.el("menu").classList.remove("hidden");
+  // The first briefing takes over from the landing shell (src/landing-shell.ts).
+  host.el("menu").classList.remove("hidden", "landing-shell");
+  host.el("menu").removeAttribute("aria-busy");
   // The briefing reads top to bottom as the steps to deploy: battlefield, kit,
   // match settings, then the orders; the deploy bar stays on screen.
   const info = (battlefieldInfo as Record<string, { setting: string; factions: string } | undefined>)[host.map.id];
