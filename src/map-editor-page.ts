@@ -39,6 +39,7 @@ import { publicAsset } from "./public-assets";
 import { prepareNavigationWork } from "./navigation";
 import { runSliced } from "./sliced-work";
 import { mapTraits } from "./map-traits";
+import { saveStore } from "./save-store";
 
 const root = document.getElementById("map-editor")!;
 const repository = root.dataset.repository || "https://github.com/cmorterud/sector-control";
@@ -157,7 +158,7 @@ async function choose(next: MapDefinition, wanted?: PatchMode) {
   bases = battleModes(next, {}).map((m) => ({ mode: patchMode(m.map), map: m.map }));
   let saved: Partial<Record<PatchMode, ModePatch>> | undefined;
   try {
-    saved = JSON.parse(localStorage.getItem(editorDraftKey(next.id)) ?? "null")?.modes;
+    saved = JSON.parse(saveStore.getItem(editorDraftKey(next.id)) ?? "null")?.modes;
   } catch {
     saved = undefined;
   }
@@ -300,7 +301,7 @@ function apply(edit: Edit, select?: (items: EditorItem[]) => EditorItem | undefi
 }
 function save() {
   try {
-    localStorage.setItem(editorDraftKey(field.id), JSON.stringify({ modes: drafts }));
+    saveStore.setItem(editorDraftKey(field.id), JSON.stringify({ modes: drafts }));
   } catch {
     /* private browsing: the draft lives until the tab closes */
   }

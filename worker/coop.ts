@@ -37,6 +37,7 @@ import {
 import type { Loadout } from "../src/loadouts";
 import { leaderboardRequest, type BoardEnv } from "./leaderboard";
 import { warOfficeRequest, type WarOfficeEnv } from "./war-office";
+import { fieldReportRequest, type FieldReportsEnv } from "./field-reports";
 import { RateLimit, countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "../src/war-tally";
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
@@ -44,7 +45,7 @@ export { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { isSquadRoom, squadHeartbeatMs, type SquadListing } from "../src/coop/squads";
 
-interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv {
+interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
   // Local test rooms only: how long a dropped seat is held (default 30 s).
@@ -145,6 +146,8 @@ export default {
     if (board) return board;
     const tally = await warOfficeRequest(request, env);
     if (tally) return tally;
+    const report = await fieldReportRequest(request, env);
+    if (report) return report;
     const squads = await lobbyRequest(request, env);
     if (squads) return squads;
     const url = new URL(request.url);

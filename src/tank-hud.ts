@@ -16,8 +16,9 @@ import {
   tankRules,
   type Tank,
 } from "./tanks";
+import { saveKeys } from "./save-store";
 
-export const tankStorageKey = "sector-control-tanks";
+export const tankStorageKey = saveKeys.tanks;
 
 // The commander's panel in place of the weapon panel: the hull, then the
 // machine guns and the main gun side by side, each with its ammunition, a

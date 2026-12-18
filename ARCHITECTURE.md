@@ -151,3 +151,21 @@ runs (browser solo, co-op Worker, tests, bot tools). Around it:
 
 Import types from these modules, not from `simulation.ts`: importing
 `simulation.ts` for a type is what used to tie every feature into one cycle.
+
+## Saved data
+
+Everything kept in the player's browser goes through `src/save-store.ts`:
+`saveKeys` lists every localStorage key (settings, progress, bookkeeping) and
+`saveStore` reads and writes them without ever throwing (blocked or full
+storage just drops the write). The layout has a version: `migrateSave` runs
+in `src/boot.ts` before anything reads, so a change to how something is
+stored is a migration step plus a `saveVersion` bump, and older browsers come
+up to date on their next visit. `save-store.test.ts` fails if code touches
+localStorage directly or stores a key by string literal.
+
+## Field reports and the download budget
+
+Players' errors and per-battle hitches reach Analytics Engine through the
+Worker (`src/field-reports.ts`, `worker/field-reports.ts`; see
+docs/ANALYTICS.md). Every build checks the game's gzipped download against
+budgets (`tools/bundle-budget-plugin.ts`; see docs/CI_PIPELINE.md).

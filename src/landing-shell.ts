@@ -8,6 +8,7 @@
 import wordmarkURL from "../docs/brand/wordmark-light.svg?url";
 import { publicAsset } from "./public-assets";
 import { mapTraits } from "./map-traits";
+import { saveKeys, saveStore } from "./save-store";
 
 /** The hero's one-line pitch (main.ts landingHeroHTML shows the same). */
 export const heroPitch =
@@ -38,7 +39,7 @@ export const shellBattlefieldNames: Record<string, string> = {
   railhead: "Railhead",
 };
 // The battlefield you last deployed to opens the next visit (main.ts).
-export const lastMapKey = "bellum-last-map";
+export const lastMapKey = saveKeys.lastMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07).
 export const firstVisitMap = "spring-offensive";
 
@@ -58,15 +59,15 @@ export function shellMapId(params: URLSearchParams, lastMap: string | null): str
 
 const storage = (key: string) => {
   try {
-    return localStorage.getItem(key);
+    return saveStore.getItem(key);
   } catch {
     return null;
   }
 };
 const returning = () => {
-  if (storage("sector-control-loadout") !== null) return true;
+  if (storage(saveKeys.loadout) !== null) return true;
   try {
-    return Number(JSON.parse(storage("sector-control-career") ?? "{}").battles) > 0;
+    return Number(JSON.parse(storage(saveKeys.career) ?? "{}").battles) > 0;
   } catch {
     return false;
   }

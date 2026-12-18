@@ -5,6 +5,7 @@ import { buildVersion } from "./tools/build-version";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
+import { bundleBudgetPlugin, vendorChunk } from "./tools/bundle-budget-plugin";
 
 // Three pages: the game, the Armory weapon reference and the co-op engineering note. The map guide and the
 // map editor are built in their own pass (mapGuideBuild below).
@@ -85,7 +86,17 @@ export default defineConfig(async () => {
   const define = { __BUILD_VERSION__: JSON.stringify(buildVersion()), __DESPATCHES__: JSON.stringify(await readDespatches()) };
   return {
     ...(profileBuild ? { resolve: { conditions: ["profiler", ...defaultClientConditions] } } : {}),
-    plugins: [seoPlugin(), physicsHeapPlugin(), mapGuideBuild(define), mapLayoutSave()],
+    plugins: [
+      seoPlugin(),
+      physicsHeapPlugin(),
+      mapGuideBuild(define),
+      mapLayoutSave(),
+      bundleBudgetPlugin({
+        entry: resolve(__dirname, "index.html"),
+        reportFile: resolve(__dirname, "playtest-artifacts/bundle-size.json"),
+        enforce: process.env.BUNDLE_BUDGET !== "off" && !profileBuild,
+      }),
+    ],
     define,
     build: {
       rollupOptions: {
@@ -94,6 +105,10 @@ export default defineConfig(async () => {
           armory: resolve(__dirname, "armory/index.html"),
           engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
         },
+        // PlayCanvas and the physics engine in chunks of their own, named by
+        // their content: a deploy that changes only the game's code leaves
+        // them cached in returning players' browsers (tools/bundle-budget-plugin.ts).
+        output: { manualChunks: vendorChunk },
       },
     },
   };

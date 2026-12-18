@@ -1,6 +1,7 @@
 // The landing page's soundscape: a front heard from a field miles behind the
 // lines. Guns boom far off and their echo rolls along the valley for
 // seconds; now and then a machine gun chatters faintly from another sector;
+import { saveKeys, saveStore } from "./save-store";
 // wind moves low through the grass, with an officer's whistle far away once
 // in a while. All synthesized in the browser;
 // no voices of any kind.
@@ -215,12 +216,12 @@ export function fieldEcho(rate: number, rng: Rng, seconds = 4.5): Float32Array[]
   });
 }
 
-const storageKey = "bellum-landing-sound";
+const storageKey = saveKeys.landingSound;
 
 /** The soldier's own choice, if they made one. */
 export function soundChoice(): "on" | "off" | undefined {
   try {
-    const v = localStorage.getItem(storageKey);
+    const v = saveStore.getItem(storageKey);
     return v === "on" || v === "off" ? v : undefined;
   } catch {
     return undefined;
@@ -228,7 +229,7 @@ export function soundChoice(): "on" | "off" | undefined {
 }
 function remember(v: "on" | "off") {
   try {
-    localStorage.setItem(storageKey, v);
+    saveStore.setItem(storageKey, v);
   } catch {
     /* private mode */
   }

@@ -1,4 +1,5 @@
 import type { HudPreset } from "./hud-preset";
+import { saveKeys } from "./save-store";
 export const defaultBindings = {
   forward: "KeyW",
   backward: "KeyS",
@@ -71,7 +72,7 @@ export function freshControls(): ControlSettings {
 export function loadControls(storage?: Pick<Storage, "getItem">): ControlSettings {
   const settings = freshControls();
   try {
-    const saved = JSON.parse(storage?.getItem("sector-control.controls.v1") ?? "null");
+    const saved = JSON.parse(storage?.getItem(saveKeys.controls) ?? "null");
     if (!saved) return settings;
     if (typeof saved.firstPerson === "boolean") settings.firstPerson = saved.firstPerson;
     if (typeof saved.toggleSprint === "boolean") settings.toggleSprint = saved.toggleSprint;
@@ -106,7 +107,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
 }
 export function saveControls(settings: ControlSettings, storage?: Pick<Storage, "setItem">) {
   try {
-    storage?.setItem("sector-control.controls.v1", JSON.stringify(settings));
+    storage?.setItem(saveKeys.controls, JSON.stringify(settings));
   } catch {
     /* Session settings remain usable. */
   }

@@ -2,6 +2,7 @@
 // "auto" starts at High and steps down while play stays slow, then remembers
 // the level it settled on.
 export type Quality = "low" | "medium" | "high";
+import { saveKeys } from "./save-store";
 export type QualityChoice = Quality | "auto";
 export const qualities: Quality[] = ["low", "medium", "high"];
 export const qualityChoices: QualityChoice[] = ["auto", ...qualities];
@@ -23,7 +24,7 @@ export const qualityProfiles: Record<Quality, QualityProfile> = {
   high: { postProcessing: true, ssao: { scale: 0.5, samples: 12 }, samples: 4, cascades: 3, shadowDistance: 120, shadowResolution: 2048 },
 };
 
-export const qualityStorageKey = "sector-control-quality";
+export const qualityStorageKey = saveKeys.quality;
 export function parseQuality(value: string | null | undefined): QualityChoice | undefined {
   return (qualityChoices as string[]).includes(value ?? "") ? (value as QualityChoice) : undefined;
 }

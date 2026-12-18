@@ -1,0 +1,58 @@
+name: Field reports
+
+# Reads players' field reports back from Workers Analytics Engine: script
+# errors and per-battle smoothness that real players' browsers send
+# (src/field-reports.ts -> worker/field-reports.ts), kept three months.
+# tools/field-reports.mjs puts the report on the run page; the artifact holds
+# every row as JSON. Runs weekly and on demand.
+#
+# Token: secret COOP_STATS_TOKEN (Account > Account Analytics > Read) if set,
+# else the deploy token CLOUDFLARE_API_TOKEN, which may lack that permission.
+# Only reads.
+
+run-name: Field reports · last ${{ inputs.hours || 168 }} h ${{ inputs.build }}
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: Hours back (at most 2208, three months)
+        type: number
+        default: 168
+      build:
+        description: Optional build (the short commit the game shows in its corner)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+      - name: Query Analytics Engine
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.COOP_STATS_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          HOURS: ${{ inputs.hours || 168 }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -o pipefail
+          args=(--hours "$HOURS" --out field-reports)
+          if [ -n "$BUILD" ]; then args+=(--build "$BUILD"); fi
+          node tools/field-reports.mjs "${args[@]}" | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: field-reports
+          path: field-reports/
+          if-no-files-found: ignore

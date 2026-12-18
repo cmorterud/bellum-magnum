@@ -42,3 +42,15 @@ Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.m
 - Deployment jobs run only for `main` in this repository and never for `pull_request`. Don't add `pull_request_target` triggers.
 - Re-running only a failed `publish`, `live-check`, `live-coop` or `release` job retries it with the same build.
 - Don't edit `pages-content` by hand. Each publication rewrites it.
+
+## Game download budget
+
+Every `vite build` (local and CI) prints the gzipped size of what a visit
+downloads and fails past the budgets in `tools/bundle-budget-plugin.ts`:
+the landing boot code, the whole game, and the game's own code (everything
+but PlayCanvas and the physics engine). The build job's run page shows the
+sizes and the biggest chunks. PlayCanvas and the physics engine are chunks
+of their own, named by content, so after a deploy returning players fetch
+only the game's own code again (assets are cached a year, `worker/_headers`).
+To raise a budget, change it in the same PR and say why; `BUNDLE_BUDGET=off`
+skips the check for a one-off build.
