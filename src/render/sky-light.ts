@@ -22,7 +22,7 @@ import { battlePerformance } from "../battle-performance";
 import { applyToneState } from "../tone-curve";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
-import { ssaoScaleFor } from "../visual-switches";
+import { numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
 import { earthDetailRange } from "../environment-surface";
 import { finish, type Work } from "../sliced-work";
 import { rainIntensity } from "../weather";
@@ -399,7 +399,7 @@ export function* applyLookSteps(self: Renderer): Work {
   light.intensity = look.sun.intensity;
   light.shadowIntensity = look.sun.shadowStrength;
   // A night sky casts no shadows, which also spares the shadow pass.
-  light.castShadows = look.sun.shadowStrength > 0;
+  light.castShadows = look.sun.shadowStrength > 0 && onUnlessOff("shadows");
   self.sun.setEulerAngles(90 - look.sun.elevation, look.sun.azimuth, 0);
   const skybox = self.app.scene.skybox,
     atlas = self.app.scene.envAtlas;
@@ -583,7 +583,8 @@ export function setQuality(self: Renderer, quality: Quality) {
   const profile = qualityProfiles[quality],
     light = self.sun.light!,
     look = self.look;
-  light.numCascades = profile.cascades;
+  light.numCascades = numberSwitch("cascades", profile.cascades, 1, 3);
+  if (!onUnlessOff("shadows")) light.castShadows = false;
   light.cascadeDistribution = 0.6;
   light.shadowDistance = profile.shadowDistance;
   light.shadowResolution = profile.shadowResolution;
@@ -602,7 +603,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   }
   const frame = (self.frame ??= new ResolvedDepthCameraFrame(self.app, self.camera.camera!));
   frame.rendering.toneMapping = pc.TONEMAP_NEUTRAL;
-  frame.rendering.samples = profile.samples;
+  frame.rendering.samples = numberSwitch("msaa", profile.samples, 1, 4);
   frame.grading.enabled = true;
   frame.grading.brightness = 1 + look.grade.brightness;
   frame.grading.contrast = look.grade.contrast;
@@ -612,8 +613,9 @@ export function setQuality(self: Renderer, quality: Quality) {
   frame.vignette.inner = 0.55;
   frame.vignette.outer = 1.35;
   frame.vignette.curvature = 0.6;
-  frame.ssao.type = profile.ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE;
-  if (profile.ssao) {
+  const ssao = profile.ssao && onUnlessOff("ssao");
+  frame.ssao.type = ssao ? pc.SSAOTYPE_COMBINE : pc.SSAOTYPE_NONE;
+  if (profile.ssao && ssao) {
     frame.ssao.intensity = 0.45;
     frame.ssao.radius = 1.4;
     frame.ssao.power = 4;

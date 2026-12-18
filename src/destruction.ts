@@ -1,3 +1,4 @@
+import { recordTerrainChange } from "./terrain-changes";
 import { nearestBoxPoint } from "./box-geometry";
 import { settleBuildings } from "./building-destruction";
 import { collapsedStructureParts, isStructure } from "./landmarks";
@@ -738,6 +739,7 @@ export function deformExplosion(
     if (edits.size) {
       const previous = state.terrainRevision ?? state.revision;
       state.terrainRevision = previous + 1;
+      recordTerrainChange(state, previous, bounds);
       updateTerrainCutGrid(map, previous, terrain);
     }
     const failingBefore = new Set(Object.keys(state.failing ?? {}));
@@ -1165,6 +1167,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
     }
     const previous = state.terrainRevision ?? state.revision;
     state.terrainRevision = previous + 1;
+    recordTerrainChange(state, previous, bounds);
     updateTerrainCutGrid(map, previous, edits);
     replayCover(map, change, bounds);
   } else if (change.objects.length) replayCover(map, change);

@@ -1,4 +1,5 @@
-import { coastDistance, groundHeight, hillHeight, playArea, type MapDefinition } from "./map";
+import { coastDistance, groundHeight, hillHeight, playArea, terrainResolution, type MapDefinition } from "./map";
+import { type TerrainArea, terrainChangesSince } from "./terrain-changes";
 import type { FortRect } from "./fort-vaux-map";
 import { hullRadius } from "./zeppelin-map";
 import type { Team } from "./sim-types";
@@ -9,7 +10,16 @@ export function tacticalRelief(map: MapDefinition, size = 256) {
   const area = playArea(map);
   const width = size,
     height = Math.round((size * area.depth) / area.width);
-  const pixels = new Uint8ClampedArray(width * height * 4);
+  const raster = { width, height, pixels: new Uint8ClampedArray(width * height * 4) };
+  paintRelief(map, raster, 0, width - 1, 0, height - 1);
+  return raster;
+}
+type Relief = ReturnType<typeof tacticalRelief>;
+
+// Paints the texels from column x0 to x1 and row z0 to z1, inclusive.
+function paintRelief(map: MapDefinition, raster: Relief, x0: number, x1: number, z0: number, z1: number) {
+  const area = playArea(map),
+    { width, height, pixels } = raster;
   // Texels are written one channel at a time: a temporary array per texel
   // (tens of thousands per redraw) fed garbage-collection pauses mid-battle.
   const put = (i: number, r: number, g: number, b: number) => {
@@ -18,8 +28,8 @@ export function tacticalRelief(map: MapDefinition, size = 256) {
     pixels[i + 2] = b;
     pixels[i + 3] = 255;
   };
-  for (let z = 0; z < height; z++)
-    for (let x = 0; x < width; x++) {
+  for (let z = z0; z <= z1; z++)
+    for (let x = x0; x <= x1; x++) {
       const wx = (x / width - 0.5) * area.width,
         wz = (z / height - 0.5) * area.depth;
       const ground = groundHeight(wx, wz, map),
@@ -36,11 +46,30 @@ export function tacticalRelief(map: MapDefinition, size = 256) {
       const shade = Math.max(-40, Math.min(35, h * 8 + slope * 22)) + (hill ? Math.max(-24, Math.min(24, hill * 0.9 - 18)) : 0);
       put(i, 108 + shade, 105 + shade, 78 + shade);
     }
-  return { width, height, pixels };
 }
+
+// Repaints only the texels whose ground (or the slope sample half a metre
+// across) a terrain change can reach: one crater redrew the whole raster.
+export function patchRelief(map: MapDefinition, raster: Relief, changes: readonly TerrainArea[]) {
+  const area = playArea(map),
+    { width, height } = raster,
+    // A cut cell moves the ground one cell around it; the slope reads 0.5 m off.
+    pad = terrainResolution + 0.5;
+  for (const [ax0, ax1, az0, az1] of changes) {
+    const col = (wx: number) => Math.round((wx / area.width + 0.5) * width),
+      row = (wz: number) => Math.round((wz / area.depth + 0.5) * height);
+    const x0 = Math.max(0, col(ax0 - pad) - 1),
+      x1 = Math.min(width - 1, col(ax1 + pad) + 1),
+      z0 = Math.max(0, row(az0 - pad) - 1),
+      z1 = Math.min(height - 1, row(az1 + pad) + 1);
+    if (x0 <= x1 && z0 <= z1) paintRelief(map, raster, x0, x1, z0, z1);
+  }
+}
+
 // Fallen trees and broken cover change the destruction revision but not the
-// ground, so keep the sampled relief until the terrain itself is cut again.
-const reliefCache = new WeakMap<object, Map<number, { terrainRevision: number; raster: ReturnType<typeof tacticalRelief> }>>();
+// ground, so keep the sampled relief until the terrain itself is cut again,
+// and then repaint only where it was cut (src/terrain-changes.ts).
+const reliefCache = new WeakMap<object, Map<number, { terrainRevision: number; raster: Relief }>>();
 function cachedRelief(map: MapDefinition, size: number) {
   const state = map.destruction;
   if (!state) return tacticalRelief(map, size);
@@ -48,6 +77,13 @@ function cachedRelief(map: MapDefinition, size: number) {
   let bySize = reliefCache.get(state);
   if (!bySize) reliefCache.set(state, (bySize = new Map()));
   let entry = bySize.get(size);
+  if (entry && entry.terrainRevision !== terrainRevision) {
+    const changes = terrainChangesSince(state, entry.terrainRevision);
+    if (changes) {
+      patchRelief(map, entry.raster, changes);
+      entry.terrainRevision = terrainRevision;
+    }
+  }
   if (entry?.terrainRevision !== terrainRevision) bySize.set(size, (entry = { terrainRevision, raster: tacticalRelief(map, size) }));
   return entry.raster;
 }
