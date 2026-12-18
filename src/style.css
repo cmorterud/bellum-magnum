@@ -610,6 +610,7 @@ a.armory-link:hover { background: #3f5856; }
 .deploy-option { display:flex;align-items:center;font-size:12px;padding:4px 9px 4px 5px;border:1px solid #c2c6b855;color:#d3d6ca; }
 .deploy-option.chosen { border-color:#e39a80;color:#fff3e4;background:#e39a8033; }
 .deploy-option.chosen kbd { background:#f3b39b; }
+.deploy-option.closed { opacity:.55; }
 .death-card small { display:block;font-size:9px;letter-spacing:.12em;color:#c2c6b8; }
 .death-damage { font-size:12px;color:#c9cdbf; }
 .death-countdown { margin:13px 0 8px;color:#e2c78a;font-size:13px; }

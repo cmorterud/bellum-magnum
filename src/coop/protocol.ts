@@ -24,7 +24,7 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
 // 30: the patrol car slides through fast turns (Sidecar.slip) and runs faster.
 // 31: the patrol car slides down hillsides too steep to cross and rides clear of rising ground.
-// 33: public battles (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
+// 33: public battles (and Command.deploy: where a dead player comes back, a squadmate included) (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
 // 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
 // nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
 export const coopProtocol = 33;
@@ -596,6 +596,10 @@ export function readClientMessage(data: unknown): Join | RoundInput | Rematch | 
     command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
   }
   if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
+  if (source.deploy !== undefined) {
+    if (typeof source.deploy !== "string" || !/^(mate:\d{1,2}|[A-Za-z0-9]{1,3})?$/.test(source.deploy)) return;
+    command.deploy = source.deploy;
+  }
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;
     command.gasMask = source.gasMask;

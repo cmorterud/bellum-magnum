@@ -18,6 +18,7 @@ import { battleSetup, coopMapIds, coopMapNames, coopMapRevision, coopProtocol, c
 import { squadRosterHTML } from "./coop/squad-roster";
 import { musterCodeHTML, musterHTML, musterLeader, musterMatchHTML, musterSeatsHTML, musterStatus, type MusterMap, type MusterView } from "./coop/muster";
 import { squadCode } from "./coop/squads";
+import { mateDeploy, playerSquad, squadSpawnRules } from "./player-squads";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
 import { CoopVoices } from "./coop/salute";
@@ -2602,13 +2603,29 @@ function nextKitLine(p: Soldier) {
   const next = coopMode ? chosenLoadout : p.pendingLoadout ?? chosenLoadout;
   return `<small class="deploy-heading next-kit">NEXT LIFE: ${kitName(next).toUpperCase()} · PRESS <kbd>ESC</kbd> TO CHANGE KIT</small>`;
 }
+// Where a dead player may come back: the rear lines, each home flag his side
+// holds (maps with forward deployment) and each squadmate (src/player-squads.ts).
+// deployChoice is sent with every command while dead; the room decides.
+let deployChoice = "";
+type DeployOption = { id: string; label: string; open: boolean };
+function deployOptions(p: Soldier): DeployOption[] {
+  const points = map.deployments && !map.offensive ? deploymentPoints(game, p.team) : [];
+  const humans = coopMode ? coopHumans : game.humanPlayerIds;
+  const mates = humans.flatMap(id => {
+    const q = game.players[id];
+    if (!q || q.id === p.id || q.team !== p.team || playerSquad(q.id) !== playerSquad(p.id)) return [];
+    const why = q.hp <= 0 || q.downed ? "down" : map.sky ? "aboard" : game.players.some(e => e.team !== q.team && e.hp > 0 && Math.hypot(e.x - q.x, e.z - q.z) < squadSpawnRules.enemyClear) ? "in a fight" : "";
+    return [{ id: mateDeploy(q.id), label: `Player ${q.id + 1}${why ? ` (${why})` : ""}`, open: !why }];
+  });
+  return [{ id: "", label: "Rear lines", open: true }, ...points.map(q => ({ id: q.sector, label: `${q.sector} ${q.name}`, open: true })), ...mates].slice(0, 9);
+}
 function deploymentChoice(p: Soldier) {
-  if (!map.deployments || map.offensive) return "";
-  const points = deploymentPoints(game, p.team);
-  if (p.deployAt && !points.some((q) => q.sector === p.deployAt)) p.deployAt = undefined;
-  if (!points.length) return `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>`;
-  const option = (key: number, label: string, chosen: boolean) => `<span class="deploy-option${chosen ? " chosen" : ""}"><kbd>${key}</kbd>${label}</span>`;
-  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · PRESS <kbd>1</kbd>–<kbd>${points.length + 1}</kbd></small><p class="deploy-choice">${[option(1, "Rear lines", !p.deployAt), ...points.map((q, i) => option(i + 2, `${q.sector} ${q.name}`, p.deployAt === q.sector))].join("")}</p>`;
+  const options = deployOptions(p);
+  if (!options.some(o => o.id === deployChoice)) deployChoice = "";
+  p.deployAt = deployChoice || undefined;
+  if (options.length === 1) return map.deployments && !map.offensive ? `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>` : "";
+  const option = (key: number, o: DeployOption) => `<span class="deploy-option${o.id === deployChoice ? " chosen" : ""}${o.open ? "" : " closed"}"><kbd>${key}</kbd>${o.label}</span>`;
+  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · PRESS <kbd>1</kbd>–<kbd>${options.length}</kbd></small><p class="deploy-choice">${options.map((o, i) => option(i + 1, o)).join("")}</p>`;
 }
 window.addEventListener("keydown", (e) => {
   if (controlsPanel.key(e)) return;
@@ -2648,12 +2665,12 @@ window.addEventListener("keydown", (e) => {
     if(index!==null){training.select(index);start();return;}
   }
   // While down on a map with forward deployment, number keys pick where to deploy.
-  if (game.localPlayer.hp <= 0 && map.deployments && /^Digit[1-5]$/.test(e.code)) {
-    if (!e.repeat) {
-      const p = game.localPlayer, n = Number(e.code.slice(5)) - 1;
-      p.deployAt = n === 0 ? undefined : deploymentPoints(game, p.team)[n - 1]?.sector ?? p.deployAt;
+  if (game.localPlayer.hp <= 0 && /^Digit[1-9]$/.test(e.code)) {
+    const options = deployOptions(game.localPlayer), n = Number(e.code.slice(5)) - 1;
+    if (options.length > 1) {
+      if (!e.repeat && options[n]) deployChoice = options[n].id;
+      return;
     }
-    return;
   }
   if (mouseCaptureNeeded && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
   keys.add(e.code);
@@ -2787,6 +2804,7 @@ function stepSimulation() {
     Object.assign(input, { ...idle(), yaw, pitch, firstPerson: preferredFirstPerson && (!intro || t > intro.plan.length - introRules.drop * 0.35) });
   }
   input.redeploy = pendingRedeploy; pendingRedeploy = false;
+  if (game.localPlayer.hp <= 0) input.deploy = deployChoice;
   if (coopMode) {
     const fired = coopClient?.input(input, { salute: pendingSalute, rally: pendingRally }, game.localPlayer);
     // V pressed: the thrust is heard now, not a round trip later.

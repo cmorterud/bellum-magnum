@@ -1,6 +1,7 @@
 import { advanceSwingBridges, swingWinchGoal } from "./swing-bridge";
 import { swimRules, swimming } from "./swimming";
 import { forwardDeployment } from "./deployment";
+import { squadDeployment } from "./player-squads";
 import { frontSpawn } from "./spawn-front";
 import { fireFieldGun, isFieldGun, placeFieldGuns, rayShields } from "./field-guns";
 import { advanceEmplacements, checkEmplacementSupport, damageEmplacements, dismount, emplacementCommand, emplacementView, mountedGun, operateGun, type Emplacement } from "./emplacements";
@@ -215,6 +216,9 @@ export interface Command {
   throwSpeed?: number;
   // Blow the whistle for a squad bayonet charge (src/charge.ts).
   whistle?: boolean;
+  // Where to deploy after death: a home flag's point (its sector id), a
+  // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
+  deploy?: string;
   // Raw drive keys for a tank commander: forward/back and steer (src/tanks.ts).
   // On a mortar, forward/back wind the range card.
   // A vehicle's throttle and wheel keys; toward, when set, is the camera's
@@ -1878,7 +1882,7 @@ export class Game {
       p.x = deployment.x;
       p.z = deployment.z;
     }
-    const forward = forwardDeployment(this, p);
+    const forward = (this.humanPlayerIds.includes(p.id) ? squadDeployment(this, p) : null) ?? forwardDeployment(this, p);
     if (forward) {
       p.x = forward.x;
       p.z = forward.z;
@@ -2052,7 +2056,10 @@ export class Game {
       return;
     }
     for (const id of playerIds) {
-      if (commandFor(id)?.redeploy) this.redeploy(id);
+      const c = commandFor(id);
+      if (c?.redeploy) this.redeploy(id);
+      // Where to come back next: a forward point, a squadmate or the rear (src/player-squads.ts).
+      if (c?.deploy !== undefined && this.players[id]) this.players[id].deployAt = c.deploy || undefined;
     }
     const failure = advanceStructuralFailures(this.map, this.tick);
     if (failure) this.structuralFailure(failure);
