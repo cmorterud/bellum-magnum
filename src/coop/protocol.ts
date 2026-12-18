@@ -24,7 +24,9 @@ import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 // you look), Sidecar.air/climb (airborne over crests), the 360° pedestal gun.
 // 30: the patrol car slides through fast turns (Sidecar.slip) and runs faster.
 // 31: the patrol car slides down hillsides too steep to cross and rides clear of rising ground.
-export const coopProtocol = 31;
+// 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
+// nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
+export const coopProtocol = 32;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -204,6 +206,8 @@ export type WireSoldierChange = { id: number } & { [key: string]: unknown };
 // emplacements, fires, scores... mostly stand still); gone: keys now absent.
 export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> & Pick<Snapshot, "tick"> & {
   gone?: string[];
+  // Keys whose object or list changed only in part: what changed inside (Patch).
+  patch?: Record<string, Patch>;
   players: WireSoldierChange[];
   // Cards that changed since the last snapshot, by soldier id.
   cards?: [number, SoldierCard][];
@@ -250,6 +254,74 @@ export class SentFields {
   }
   keepOnly(ids: Set<number>) { for (const id of this.sent.keys()) if (!ids.has(id)) this.sent.delete(id); }
 }
+// A change to an object or list a client already holds. "$": -1 for an
+// object, or the list's new length; "-": an object's keys now gone; every
+// other key holds a new value or, where it is a Patch itself, a change inside.
+// Snapshot values never use "$" as a key, so a plain object is always whole.
+export type Patch = { $: number; "-"?: string[]; [key: string]: unknown };
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object";
+export const isPatch = (value: unknown): value is Patch => isObject(value) && !Array.isArray(value) && "$" in value;
+/** What turns last into next, both as parsed from the wire; undefined when they match. */
+export function patchOf(last: unknown, next: unknown): unknown {
+  if (last === next) return undefined;
+  if (!isObject(last) || !isObject(next) || Array.isArray(last) !== Array.isArray(next)) return next;
+  let changed = false;
+  if (Array.isArray(next)) {
+    const before = last as unknown as unknown[], patch: Patch = { $: next.length };
+    for (let i = 0; i < next.length; i++) {
+      const inner = i < before.length ? patchOf(before[i], next[i]) : next[i];
+      if (inner !== undefined) { patch[i] = inner; changed = true; }
+    }
+    return changed || before.length !== next.length ? patch : undefined;
+  }
+  const patch: Patch = { $: -1 }, gone: string[] = [];
+  for (const key in next) {
+    const inner = key in last ? patchOf(last[key], next[key]) : next[key];
+    if (inner !== undefined) { patch[key] = inner; changed = true; }
+  }
+  for (const key in last) if (!(key in next)) gone.push(key);
+  if (gone.length) patch["-"] = gone;
+  return changed || gone.length ? patch : undefined;
+}
+/** base with patch applied, sharing what it left alone; undefined when base is missing. */
+export function applyPatch(base: unknown, patch: unknown): unknown {
+  if (!isPatch(patch)) return patch;
+  if (!isObject(base) || Array.isArray(base) !== patch.$ >= 0) return undefined;
+  const out: Record<string, unknown> = Array.isArray(base) ? base.slice(0, patch.$) as unknown as Record<string, unknown> : { ...base };
+  for (const key in patch) {
+    if (key === "$" || key === "-") continue;
+    const value = applyPatch(out[key], patch[key]);
+    if (value === undefined) return undefined;
+    out[key] = value;
+  }
+  for (const key of patch["-"] ?? []) delete out[key];
+  if (Array.isArray(out) && out.length !== patch.$) return undefined;
+  return out;
+}
+/**
+ * Everything in a snapshot but its soldiers and fallen weapons, as last sent.
+ * A key that changed goes whole, or as a Patch when that is shorter: a tank
+ * moving changes a few of its numbers, and its guns, crew and orders stay put.
+ */
+export class SentTree {
+  private readonly sent = new Map<string, { json: string; value: unknown }>();
+  change(rest: Record<string, unknown>): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
+    const changed: Record<string, unknown> = {}, patch: Record<string, Patch> = {}, gone: string[] = [];
+    for (const key in rest) {
+      const value = rest[key];
+      if (value === undefined) continue;
+      const json = JSON.stringify(value, compactNumber), last = this.sent.get(key);
+      if (last?.json === json) continue;
+      const parsed = isObject(value) ? JSON.parse(json) as unknown : value;
+      this.sent.set(key, { json, value: parsed });
+      const inner = last && isObject(parsed) ? patchOf(last.value, parsed) : undefined;
+      if (isPatch(inner) && JSON.stringify(inner).length < json.length) patch[key] = inner;
+      else changed[key] = value;
+    }
+    for (const key of this.sent.keys()) if (rest[key] === undefined) { gone.push(key); this.sent.delete(key); }
+    return { changed, patch, gone };
+  }
+}
 function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   const hot: Record<string, unknown> = { ...pose }, card: Record<string, unknown> = {};
   for (const key of cardKeys) {
@@ -259,13 +331,11 @@ function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   return [hot as WireSoldier, card as SoldierCard];
 }
 /** A snapshot as sent. sent: what this room sent before; without it, everything goes. */
-export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentFields }): WireSnapshot {
+export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentTree }): WireSnapshot {
   const { players: poses, weaponDrops, ...whole } = snapshot;
-  let rest: Record<string, unknown> = whole, gone: string[] = [];
+  let rest: Record<string, unknown> = whole, gone: string[] = [], patch: Record<string, Patch> = {};
   if (sent?.rest) {
-    const { id: _, "-": removed, ...change } = sent.rest.change({ id: 0, ...whole } as unknown as WireSoldier);
-    rest = change;
-    gone = (removed as string[] | undefined) ?? [];
+    ({ changed: rest, patch, gone } = sent.rest.change(whole));
     rest.tick = whole.tick;
   }
   const cards: [number, SoldierCard][] = [];
@@ -282,7 +352,7 @@ export function wireSnapshot(snapshot: Snapshot, sent?: { cards: SentCopies; dro
     if (!sent || sent.drops.changed(drop.id, drop)) settled.push(drop);
   }
   sent?.drops.keepOnly(new Set(resting));
-  return { ...rest as Pick<Snapshot, "tick">, ...(gone.length ? { gone } : {}), players, ...(cards.length ? { cards } : {}),
+  return { ...rest as Pick<Snapshot, "tick">, ...(gone.length ? { gone } : {}), ...(Object.keys(patch).length ? { patch } : {}), players, ...(cards.length ? { cards } : {}),
     weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) } };
 }
 /** Every card and still weapon in a full snapshot, for a player who joins again. */
@@ -310,12 +380,18 @@ export class ReceivedCopies {
       for (const pose of copies.hot ?? []) this.hot.set(pose.id, { ...pose });
       this.rest = { ...copies.rest };
     }
-    const { players: hot, cards, gone, weaponDrops: { list: moving, sequence, resting, settled }, ...changed } = wire;
+    const { players: hot, cards, gone, patch, weaponDrops: { list: moving, sequence, resting, settled }, ...changed } = wire;
     // A first snapshot carries every key; after it, the last copy of each fills in.
     // Kept copies are cloned out: a screen may change what it is handed
     // (as it could each freshly parsed snapshot), never the copy itself.
     const rest = { ...this.rest, ...changed } as Record<string, unknown>;
     for (const key of gone ?? []) delete rest[key];
+    for (const key in patch) {
+      // A change to something never received: rejoin for every copy.
+      const value = applyPatch(rest[key], patch[key]);
+      if (value === undefined) return;
+      rest[key] = value;
+    }
     if (rest.phase === undefined) return;
     this.rest = rest;
     for (const [id, card] of cards ?? []) this.cards.set(id, card);

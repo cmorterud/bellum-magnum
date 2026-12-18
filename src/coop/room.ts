@@ -5,11 +5,11 @@ import type { MapDefinition } from "../map";
 import { HitHistory, rewindTicks } from "../lag-compensation";
 import { Game, TestCollision, idle, type Command, type Event, type Soldier } from "../simulation";
 import { coopSeats, coopTeamSize, coopTickRate, rallyCooldownTicks, rallyVisibleTicks,
-  saluteCooldownTicks, seatSides, snapshotTicks, SentCopies, SentFields, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
+  saluteCooldownTicks, seatSides, snapshotTicks, SentCopies, SentFields, SentTree, wireChange, wireDrop, wireSnapshot, type CoopSetup, type Input, type RallyPoint, type Seat, type Snapshot, type WireSnapshot } from "./protocol";
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
-import { warmTankRoutes } from "../tanks";
+import { warmTankRoutes, type Tank } from "../tanks";
 
 const inputExpiresMs = 500;
 export const coopNavigationChecks = 64;
@@ -86,7 +86,7 @@ export class CoopRoom {
   readonly history: DestructionChange[] = [];
   // The same changes as sent, each serialized once (see historyJson).
   private readonly historyWire: string[] = [];
-  private readonly sent = { cards: new SentCopies(), drops: new SentCopies(), hot: new SentFields(), rest: new SentFields() };
+  private readonly sent = { cards: new SentCopies(), drops: new SentCopies(), hot: new SentFields(), rest: new SentTree() };
   readonly setup: CoopSetup;
 
   // map: the battlefield setup.map names (src/coop/maps.ts loads it).
@@ -307,7 +307,8 @@ export class CoopRoom {
       flares: g.flares, fires: g.fires, offensive: g.offensive, rainSince: g.rainSince, standTo: g.standTo,
       // Capture the flag's flags; the bots' orders stay on the server.
       ctf: g.ctf && { ...g.ctf, roles: {} },
-      tanks: { list: g.tanks.list, shells: g.tanks.shells },
+      // A tank's bot plans stay on the server, like a soldier's.
+      tanks: { list: g.tanks.list.map(({ bot: _bot, ...tank }) => tank as Tank), shells: g.tanks.shells },
       sidecars: { list: g.sidecars.list },
       artillery: { readyAt, missions, shells, reports, boundary },
       world: g.map.destruction!.revision,

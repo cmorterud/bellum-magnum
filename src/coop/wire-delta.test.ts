@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { CoopRoom } from "./room";
 import { loadCoopMap } from "./maps";
-import { allCopies, coopSetup, encodeState, ReceivedCopies, SentCopies, SentFields, wireSnapshot, type Snapshot } from "./protocol";
+import { allCopies, applyPatch, coopSetup, patchOf, encodeState, ReceivedCopies, SentCopies, SentFields, SentTree, wireSnapshot, type Snapshot } from "./protocol";
 
 const roundTrip = (value: unknown) => JSON.parse(encodeState(value as Snapshot));
 // What a screen gets back must be the snapshot itself, numbers as the wire rounds them.
@@ -10,7 +10,7 @@ const same = (got: Snapshot | undefined, want: Snapshot) => expect(roundTrip(got
 it("sends each soldier's and section's changes only, and screens rebuild the whole snapshot", async () => {
   const setup = coopSetup("spring-offensive", true, false);
   const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map));
-  const sent = { cards: new SentCopies(), drops: new SentCopies(), hot: new SentFields(), rest: new SentFields() };
+  const sent = { cards: new SentCopies(), drops: new SentCopies(), hot: new SentFields(), rest: new SentTree() };
   const early = new ReceivedCopies(), late = new ReceivedCopies();
   let deltaBytes = 0, fullBytes = 0;
   for (let i = 0; i < 900; i++) {
@@ -29,8 +29,29 @@ it("sends each soldier's and section's changes only, and screens rebuild the who
     if (i === 600) same(late.read(wire, roundTrip(allCopies(snapshot))), snapshot);
     if (i > 600) same(late.read(wire), snapshot);
   }
-  expect(deltaBytes / fullBytes).toBeLessThan(.6);
+  expect(deltaBytes / fullBytes).toBeLessThan(.45);
 }, 120_000);
+
+it("sends a changed object or list as the change inside it, and screens rebuild it exactly", () => {
+  const cases: [unknown, unknown][] = [
+    [{ list: [{ id: 1, x: 1, gun: { ammo: 5, aim: [0, 1, 2] } }, { id: 2, x: 3 }] }, { list: [{ id: 1, x: 1.5, gun: { ammo: 5, aim: [0, 1, 3] } }, { id: 2, x: 3 }] }],
+    [[1, 2, 3, 4], [1, 2]],
+    [[1, 2], [1, 2, { a: null }]],
+    [{ a: 1, b: null, c: { d: 1 } }, { a: 1, b: { e: 2 } }],
+    [{ a: [1] }, { a: { 0: 1 } }],
+    [{ a: null }, { a: 0 }],
+  ];
+  for (const [last, next] of cases) {
+    const patch = patchOf(last, next);
+    expect(applyPatch(structuredClone(last), JSON.parse(JSON.stringify(patch)))).toEqual(next);
+  }
+  expect(patchOf({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] })).toBeUndefined();
+  // Only what moved goes: the tank's x, not its guns.
+  expect(patchOf(cases[0][0], cases[0][1])).toEqual({ $: -1, list: { $: 2, 0: { $: -1, x: 1.5, gun: { $: -1, aim: { $: 3, 2: 3 } } } } });
+  // A change to something the screen never had: it rejoins for every copy.
+  expect(applyPatch(undefined, { $: -1, x: 1 })).toBeUndefined();
+  expect(applyPatch([1], { $: -1, x: 1 })).toBeUndefined();
+});
 
 it("tells a field set to null from a field that is gone", () => {
   const fields = new SentFields();
