@@ -194,7 +194,11 @@ export function coopMapRevision(map: MapDefinition) {
   let revision = revisions.get(map);
   if (revision) return revision;
   let hash = 2166136261;
-  const authoredMap = JSON.stringify(map);
+  // Numbers to a ten-thousandth: maps are built with Math.sin, Math.pow and
+  // the like, whose last bits differ between engines, so Safari's exact
+  // numbers never matched the Worker's and every Safari player was told
+  // they had "a different game version" (2026-12-19).
+  const authoredMap = JSON.stringify(map, (_key, value) => (typeof value === "number" ? Math.round(value * 1e4) / 1e4 : value));
   for (let i = 0; i < authoredMap.length; i++) hash = Math.imul(hash ^ authoredMap.charCodeAt(i), 16777619);
   revisions.set(map, (revision = (hash >>> 0).toString(16)));
   return revision;

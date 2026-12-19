@@ -54,7 +54,11 @@ export class WorkerBattle {
     // The batch's ticks share one navigation rebuild budget, as on the page.
     g.navigationDeadline = start + this.battle.navigationMs;
     for (const input of inputs) {
-      if (g.phase !== "playing") break;
+      // Every input gets its tick's events, empty after the end, so the page's count of ticks in flight comes back to 0.
+      if (g.phase !== "playing") {
+        events.push([]);
+        continue;
+      }
       const { command: own, bot } = input,
         command =
           bot && g.localPlayer.hp > 0 ? { ...botCommand(g, g.localPlayer), firstPerson: own.firstPerson, redeploy: own.redeploy } : own;

@@ -762,6 +762,8 @@ const simWorkers =
 let simWorker: import("./sim-worker/client").SimWorkerClient | undefined;
 // The worker's battle is built and this page's copy holds its state.
 let simWorkerReady = false;
+// Set once a worker has failed this page: every battle after runs on the page.
+let simWorkerBroken = false;
 // Ticks sent ahead of the last the page has drawn: past this the battle waits for the worker.
 const simWorkerAhead = 4;
 // Battles that go on the record: single-player battles a person fights, not
@@ -1234,7 +1236,7 @@ function startSimWorker() {
   simWorker?.dispose();
   simWorker = undefined;
   simWorkerReady = false;
-  if (!simWorkers || !isCoopMap(map.id)) return;
+  if (!simWorkers || simWorkerBroken || !isCoopMap(map.id)) return;
   let client: import("./sim-worker/client").SimWorkerClient;
   try {
     client = new simWorkers.SimWorkerClient();
@@ -1276,8 +1278,26 @@ function startSimWorker() {
       simWorkerReady = true;
     });
 }
+// A worker that failed or went quiet would hold the battle frozen for good
+// (Safari, 2026-12-19: the countdown stuck at 3). The battle starts again,
+// run on this page, and a field report says why.
+function checkSimWorker(now: number) {
+  const trouble = simWorker?.trouble(now);
+  if (!trouble || !simWorker) return;
+  console.error(`Simulation worker gave out (${trouble}); the battle starts again on the page`);
+  fieldReports.error(Error(`Simulation worker: ${trouble}`.slice(0, 300)), "sim-worker");
+  simWorkerBroken = true;
+  simWorker.dispose();
+  simWorker = undefined;
+  simWorkerReady = false;
+  // After this frame, which still holds the old battle's soldiers.
+  queueMicrotask(() => {
+    if (started && game.phase === "playing") start();
+  });
+}
 // The worker's batches since the last frame, applied to this page's copy as a tick of its own is.
 function applySimWorker() {
+  checkSimWorker(performance.now());
   if (!simWorker || !simWorkerReady || !simWorkers) return;
   for (const result of simWorker.take()) {
     renderer.remember(game);
@@ -1460,6 +1480,22 @@ function skipIntro() {
   return true;
 }
 // Local development only: the match clock, for scripted captures of the intro.
+// The pre-deploy playable check (tools/playable-check.mjs) reads the match's
+// clock in the production build it drives; only a driven browser gets it.
+if (import.meta.env.DEV || navigator.webdriver)
+  Object.assign(window, {
+    __matchState: () => ({
+      started,
+      tick: started ? game.tick : -1,
+      standTo: started ? game.standTo : 0,
+      phase: started ? game.phase : "",
+      worker: !!simWorker && simWorkerReady,
+      workerGaveOut: simWorkerBroken,
+      inFlight: simWorker?.inFlight ?? 0,
+      paused,
+      frames: reviewFrames,
+    }),
+  });
 if (import.meta.env.DEV)
   Object.assign(window, {
     __matchTick: () => (started ? game.tick : -1),
