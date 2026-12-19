@@ -486,45 +486,59 @@ export class CoopRoom {
 
   snapshot(): Snapshot {
     const g = this.game;
-    const { readyAt, missions, shells, reports, boundary } = g.artillery;
     const visible = (point: RallyPoint | null) => (point && g.tick - point.tick < rallyVisibleTicks ? point : null);
-    return {
+    return battleSnapshot(g, {
       setup: this.setup,
-      teamSize: g.teamSize,
-      tick: g.tick,
-      duration: g.duration,
-      phase: g.phase,
-      winner: g.winner,
-      scores: g.scores,
-      players: g.players.map((p) => soldierSnapshot(p, g.tick)),
-      sectors: g.sectors,
-      projectiles: g.projectiles,
-      grenades: g.grenades,
-      smokeClouds: g.smokeClouds,
-      charges: g.charges,
-      flames: g.flames,
-      gas: g.gas,
-      weaponDrops: { list: g.weaponDrops.list.map(wireDrop), sequence: g.weaponDrops.sequence },
-      mortars: g.mortars,
-      reinforcements: g.reinforcements,
-      stretchers: g.stretchers,
-      emplacements: [...g.emplacements],
-      flares: g.flares,
-      fires: g.fires,
-      offensive: g.offensive,
-      rainSince: g.rainSince,
-      standTo: g.standTo,
-      // Capture the flag's flags; the bots' orders stay on the server.
-      ctf: g.ctf && { ...g.ctf, roles: {} },
-      // A tank's bot plans stay on the server, like a soldier's.
-      tanks: { list: g.tanks.list.map(({ bot: _bot, ...tank }) => tank as Tank), shells: g.tanks.shells },
-      sidecars: { list: g.sidecars.list },
-      artillery: { readyAt, missions, shells, reports, boundary },
-      world: g.map.destruction!.revision,
-      humans: [...g.humanPlayerIds].sort((a, b) => a - b),
       salutes: [...this.salutes],
       rallies: this.rallies.map(visible),
       spots: this.spots.map((mark) => (spotShowing(mark, g.tick) ? mark : null)),
-    };
+    });
   }
+}
+
+/**
+ * A battle's state as a page draws it: everything but the bots' plans and the
+ * squad's own marks, which the caller adds. The co-op room sends it to its
+ * players; a solo battle run in a worker (src/sim-worker/) posts it to its page.
+ */
+export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes" | "rallies" | "spots">): Snapshot {
+  const { readyAt, missions, shells, reports, boundary } = g.artillery;
+  return {
+    setup: squad.setup,
+    teamSize: g.teamSize,
+    tick: g.tick,
+    duration: g.duration,
+    phase: g.phase,
+    winner: g.winner,
+    scores: g.scores,
+    players: g.players.map((p) => soldierSnapshot(p, g.tick)),
+    sectors: g.sectors,
+    projectiles: g.projectiles,
+    grenades: g.grenades,
+    smokeClouds: g.smokeClouds,
+    charges: g.charges,
+    flames: g.flames,
+    gas: g.gas,
+    weaponDrops: { list: g.weaponDrops.list.map(wireDrop), sequence: g.weaponDrops.sequence },
+    mortars: g.mortars,
+    reinforcements: g.reinforcements,
+    stretchers: g.stretchers,
+    emplacements: [...g.emplacements],
+    flares: g.flares,
+    fires: g.fires,
+    offensive: g.offensive,
+    rainSince: g.rainSince,
+    standTo: g.standTo,
+    // Capture the flag's flags; the bots' orders stay on the server.
+    ctf: g.ctf && { ...g.ctf, roles: {} },
+    // A tank's bot plans stay on the server, like a soldier's.
+    tanks: { list: g.tanks.list.map(({ bot: _bot, ...tank }) => tank as Tank), shells: g.tanks.shells },
+    sidecars: { list: g.sidecars.list },
+    artillery: { readyAt, missions, shells, reports, boundary },
+    world: g.map.destruction!.revision,
+    humans: [...g.humanPlayerIds].sort((a, b) => a - b),
+    salutes: squad.salutes,
+    rallies: squad.rallies,
+    spots: squad.spots,
+  };
 }
