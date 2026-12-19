@@ -42,6 +42,7 @@ import { masked } from "../gas";
 import { artilleryTargetReason, requestArtillery } from "../artillery";
 import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
+import { flagStatus } from "../offensive";
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
 export interface ReviewHost {
@@ -585,6 +586,13 @@ export function installReviewHooks(host: ReviewHost) {
           host.showTrainingDebrief(host.training);
         },
         advance: host.advanceReview,
+        // Attack and defend: each flag's place and status, and the player's side.
+        objectives: () => ({
+          team: host.game.localPlayer.team,
+          attacker: host.game.offensive?.attacker,
+          player: { x: host.game.localPlayer.x, z: host.game.localPlayer.z },
+          flags: host.game.sectors.map((s, i) => ({ id: s.id, x: s.x, z: s.z, owner: s.owner, status: flagStatus(host.game, i) })),
+        }),
         // Rain: show the water as it stands this many seconds into the downpour.
         flood: (seconds: number) => {
           if (!host.game.rain) throw Error("No rain on this operation");
