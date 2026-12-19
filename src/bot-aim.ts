@@ -26,6 +26,9 @@ export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
 }
 export const navigationSteps = new WeakMap<Soldier, { revision: number; point: Vec }>();
 export const closeWaypoint = 1;
+// On solid ground only: on an airship's narrow galleries and stairs the
+// strict check is what keeps a soldier on the deck.
+export const closeStep = (g: Game, p: Vec, dest: Vec) => !g.map.sky && dist(p, dest) <= closeWaypoint;
 export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
   let dest: Vec | undefined = p.path[0];
   const revision = g.map.destruction?.revision ?? 0;
@@ -36,7 +39,7 @@ export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
     // wide body) fails from where he stands: off the middle of a 1.25 m
     // doorway it never passes, and every replan gave him the same waypoint
     // back (Spring Offensive's presbytery, 2026-12-19). His walk fits.
-    if (dist(p, dest) > closeWaypoint && !navigationStep(p, dest, g.map)) {
+    if (!closeStep(g, p, dest) && !navigationStep(p, dest, g.map)) {
       p.path = [];
       dest = undefined;
       p.nextThink = Math.min(p.nextThink, g.tick + 1 + (p.id % 5));
