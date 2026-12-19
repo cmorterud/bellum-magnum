@@ -9,11 +9,13 @@ import { architecturePixels, architecturalTextures, type ArchitecturalTexture } 
 import type { BillboardBuffer } from "../billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
-import { modelSurfaceAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
+import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
+import { modelWear, modelWearDiffusePS } from "../model-wear";
 import { flagCloth } from "../flag";
+import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../sliced-work";
-import { battlefieldSurfaces, surfaceSize, type BakedSurface } from "../surface-bake";
+import { battlefieldSurfaces, surfaceSize, type BakedSurface, type SurfaceSet } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
@@ -73,6 +75,19 @@ export function* prepareSurface(self: Renderer, kind: SurfaceKind | Architectura
     self.texture("earth-normal", 512, 512, () => earth.normal);
     yield "ground texture";
   }
+  if (ground && !self.textures.has("cut-earth-diffuse")) {
+    // The worker bakes it from the start of the build (src/surface-bake.ts);
+    // without one it is baked here in slices.
+    const baker = self.surfaceBaker;
+    baker?.want(["cut-earth"]);
+    const waiting = baker?.ready(["cut-earth"]);
+    if (waiting) yield waiting;
+    const cut = baker?.take("cut-earth") ?? (yield* cutEarthPixelsWork());
+    self.texture("cut-earth-diffuse", cutEarthSize, cutEarthSize, () => cut.diffuse);
+    yield "ground texture";
+    self.texture("cut-earth-normal", cutEarthSize, cutEarthSize, () => cut.normal);
+    yield "ground texture";
+  }
   if (ground && chalkCountry(self.map) && !self.textures.has("chalk-diffuse")) {
     const chalk = yield* earthPixelsWork(512, true);
     self.texture("chalk-diffuse", 512, 512, () => chalk.diffuse);
@@ -105,7 +120,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready(kinds);
+  const waiting = baker.ready([...kinds, "model-atlas"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -116,6 +131,8 @@ export function* collectBakedSurfaces(self: Renderer): Work {
       yield "surfaces";
     }
   }
+  const atlas = baker.take("model-atlas");
+  if (atlas) installModelAtlas(self, atlas);
 }
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
@@ -149,6 +166,10 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
       earthDiffuse.srgb = true;
       m.setParameter("earthDiffuse", earthDiffuse);
       m.setParameter("earthNormal", self.textures.get("earth-normal")!);
+      const cutDiffuse = self.textures.get("cut-earth-diffuse")!;
+      cutDiffuse.srgb = true;
+      m.setParameter("cutDiffuse", cutDiffuse);
+      m.setParameter("cutNormal", self.textures.get("cut-earth-normal")!);
       // Chalk downland: cut faces below the topsoil are white chalk.
       const chalky = chalkCountry(self.map);
       const chalkDiffuse = chalky ? self.textures.get("chalk-diffuse")! : earthDiffuse;
@@ -419,27 +440,33 @@ export function modelMesh(
   return self.kitMeshes.get(key)!;
 }
 
-export function modelMaterial(self: Renderer, tint: string, merged = false) {
+// The soldiers' material atlas (src/model-surfaces.ts) as three textures:
+// from the worker when it baked one, else the page's shared copy.
+export function installModelAtlas(self: Renderer, maps?: SurfaceSet) {
   self.textures ??= new Map();
-  if (!self.textures.has("model-atlas-diffuse")) {
-    const maps = modelSurfaceAtlas();
-    for (const channel of ["diffuse", "normal", "gloss"] as const) {
-      const texture = new pc.Texture(self.app.graphicsDevice, {
-        name: `soldier ${channel}`,
-        width: modelAtlasSize.width,
-        height: modelAtlasSize.height,
-        format: pc.PIXELFORMAT_RGBA8,
-        mipmaps: true,
-        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-        magFilter: pc.FILTER_LINEAR,
-        addressU: pc.ADDRESS_CLAMP_TO_EDGE,
-        addressV: pc.ADDRESS_CLAMP_TO_EDGE,
-      });
-      (texture.lock() as Uint8Array).set(maps[channel]);
-      texture.unlock();
-      self.textures.set(`model-atlas-${channel}`, texture);
-    }
+  if (self.textures.has("model-atlas-diffuse")) return;
+  const data = maps ?? sharedModelAtlas();
+  for (const channel of ["diffuse", "normal", "gloss"] as const) {
+    const texture = new pc.Texture(self.app.graphicsDevice, {
+      name: `soldier ${channel}`,
+      width: modelAtlasSize.width,
+      height: modelAtlasSize.height,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      anisotropy: 4,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+    });
+    (texture.lock() as Uint8Array).set(data[channel]);
+    texture.unlock();
+    self.textures.set(`model-atlas-${channel}`, texture);
   }
+}
+
+export function modelMaterial(self: Renderer, tint: string, merged = false) {
+  installModelAtlas(self);
   const key = merged ? "soldier-kit-textured" : `model-material-${tint}`;
   if (!self.materials.has(key)) {
     const material = new pc.StandardMaterial();
@@ -452,6 +479,13 @@ export function modelMaterial(self: Renderer, tint: string, merged = false) {
     material.glossMapChannel = "r";
     material.gloss = 0.7;
     material.specular = color("#45473e");
+    // Soil on hems, cuffs and boots (the atlas alpha) and dust on every
+    // upward face, in this map's own earth (src/model-wear.ts).
+    const wear = modelWear(self.map);
+    material.setParameter("wearSoil", wear.soil);
+    material.setParameter("wearDust", wear.dust);
+    material.setParameter("wearAmount", [wear.soilAmount, wear.dustAmount]);
+    material.getShaderChunks().set("diffusePS", modelWearDiffusePS);
     material.update();
     self.materials.set(key, material);
   }

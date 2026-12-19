@@ -3,6 +3,7 @@ import { originAllowed, requestOrigin } from "./origins";
 import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
 import { loadCoopBattle } from "../src/coop/maps";
 import {
+  isBattleRoom,
   newBattleRoom,
   openSquads,
   pickBattle,
@@ -70,7 +71,9 @@ async function battleRequest(request: Request, env: LobbyEnv): Promise<Response>
   };
   if (env.COOP_SQUADS?.trim().toLowerCase() === "off") return new Response("Public battles are closed today", { status: 503, headers });
   try {
-    return new Response(JSON.stringify(await env.SQUAD_LOBBY.getByName("lobby").match()), { headers });
+    // Battles whose players voted this one out (src/coop/squads.ts removedFromRooms).
+    const avoid = (new URL(request.url).searchParams.get("avoid") ?? "").split(",").filter(isBattleRoom).slice(0, 3);
+    return new Response(JSON.stringify(await env.SQUAD_LOBBY.getByName("lobby").match(Date.now(), avoid)), { headers });
   } catch {
     return new Response("Matchmaking unavailable", { status: 503, headers });
   }
@@ -111,12 +114,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
    * once, so several pressing Play together fill one battle (a new room
    * included) before the room itself reports them.
    */
-  async match(now = Date.now()): Promise<BattleMatch> {
+  async match(now = Date.now(), avoid: readonly string[] = []): Promise<BattleMatch> {
     this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
     const rows = this.ctx.storage.sql
       .exec<BattleListing & { updated: number }>(`SELECT room, map, players, seats, phase, updated FROM battles`)
       .toArray();
-    const found = pickBattle(rows, now);
+    const found = pickBattle(rows, now, avoid);
     if (found) {
       this.ctx.storage.sql.exec(`UPDATE battles SET players = players + 1 WHERE room = ?`, found.room);
       return { room: found.room, map: found.map };

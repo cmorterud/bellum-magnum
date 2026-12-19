@@ -2,6 +2,7 @@ import { finish, type Work } from "./sliced-work";
 import { lookNoise } from "./battlefield-look";
 import { craterMarkRules } from "./crater-marks";
 import { cloudShadowGLSL } from "./cloud-shadow";
+import { cutEarthTile } from "./cut-earth";
 
 const fract = (n: number) => n - Math.floor(n);
 const hash = (x: number, y: number, p: number) => fract(Math.sin((((x % p) + p) % p) * 127.1 + (((y % p) + p) % p) * 311.7) * 43758.5453);
@@ -42,7 +43,7 @@ export function* earthPixelsWork(size = 512, chalk = false): Work<{ diffuse: Uin
       const coarse = lookNoise(u * 8, v * 8, 8);
       const pebble = Math.max(0, (lookNoise(u * 64 + 11, v * 64, 64) - 0.72) / 0.28);
       const clod = Math.max(0, 1 - first / 0.68);
-      const tone = Math.min(0.98, 0.49 + coarse * 0.25 + clod * clod * 0.14 + grain * 0.14 - fissure * 0.1 + pebble * 0.15);
+      const tone = Math.min(0.98, 0.45 + coarse * 0.3 + clod * clod * 0.16 + grain * 0.16 - fissure * 0.12 + pebble * 0.2);
       const i = (y * size + x) * 4;
       if (chalk) {
         // Bedding planes run level through the tile; flints lie along them.
@@ -88,18 +89,37 @@ vec3 earthWeights() {
   vec3 w = pow(abs(dVertexNormalW), vec3(4.0));
   return w / max(dot(w, vec3(1.0)), 0.0001);
 }
-vec3 earthTriplanar(sampler2D map, float far) {
+// Side projections (walls, crater sides) read \`side\`: the cut-earth tile
+// (src/cut-earth.ts) for soil, the chalk itself for chalk.
+uniform sampler2D cutDiffuse;
+vec3 earthTriplanarSides(sampler2D map, sampler2D side, float sideScale, float far) {
   vec3 p = vPositionW * 0.625;
   vec3 top = texture2DBias(map, p.xz, -0.5 * (1.0 - far)).rgb;
   if (far >= 1.0) return top;
   vec3 w = earthWeights();
+  vec3 q = vPositionW * sideScale;
+  // The side tile's strata and stones are for faces close by: past ~7 m they
+  // hand back to the clod tile so a long hillside shows no repeat.
+  float handBack = smoothstep(7.0, 18.0, gl_FragCoord.z / gl_FragCoord.w);
+  vec3 sx = vec3(0.0), sz = vec3(0.0);
+  if (handBack < 1.0) {
+    sx = texture2DBias(side, q.zy, -0.5).rgb;
+    sz = texture2DBias(side, q.xy, -0.5).rgb;
+  }
+  if (handBack > 0.0) {
+    sx = mix(sx, texture2DBias(map, p.zy, -0.5).rgb, handBack);
+    sz = mix(sz, texture2DBias(map, p.xy, -0.5).rgb, handBack);
+  }
   // Both the atlas and earth albedo use sRGB textures. Samples are already
   // linear here; blend them once without a second gamma conversion.
-  vec3 near = texture2DBias(map, p.zy, -0.5).rgb * w.x + top * w.y + texture2DBias(map, p.xy, -0.5).rgb * w.z;
+  vec3 near = sx * w.x + top * w.y + sz * w.z;
   return mix(near, top, far);
 }
+vec3 earthTriplanar(sampler2D map, float far) {
+  return earthTriplanarSides(map, map, 0.625, far);
+}
 vec3 earthAlbedo(float far) {
-  return earthTriplanar(earthDiffuse, far);
+  return earthTriplanarSides(earthDiffuse, cutDiffuse, ${(1 / cutEarthTile).toFixed(4)}, far);
 }
 `;
 // Below chalkLine (world height) a cut face is chalk rather than soil: a
@@ -124,7 +144,8 @@ void getAlbedo() {
   chalky = max(chalky, spray);
   if (chalky > 0.0) soil = mix(soil, earthTriplanar(chalkDiffuse, far), chalky);
   soil *= mix(vec3(1.0), cutTint, smoothstep(0.3, 0.75, 1.0 - abs(dVertexNormalW.y)) * (0.75 + clumps * 0.25));
-  vec3 detail = mix(vec3(1.0), soil / vec3(0.50, 0.42, 0.30), 0.38);
+  float depth = gl_FragCoord.z / gl_FragCoord.w;
+  vec3 detail = mix(vec3(1.0), soil / vec3(0.50, 0.42, 0.30), 0.5);
   float cover = clamp(vVertexColor.a, 0.0, 1.0);
   // Thrown earth lies in clods at its fringe rather than as a smooth wash.
   cover = cover >= 0.999 ? 1.0 : smoothstep(clumps * 0.5, clumps * 0.5 + 0.5, cover);
@@ -139,6 +160,14 @@ void getAlbedo() {
     burn = max(burn, c.w * (1.0 - smoothstep(0.3, 1.25, d)));
   }
   dAlbedo = material_diffuse * vVertexColor.rgb * mix(painted * detail, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
+  // Close to the eye a second, finer read of the earth (2.3x, offset) breaks
+  // the soft texels of both layers into grit, so the floor holds up at 1 m.
+  float close = 1.0 - smoothstep(3.0, 11.0, depth);
+  if (close > 0.0) {
+    // Level ground only: cut faces have the cut-earth tile's own grain.
+    float grit = texture2DBias(earthDiffuse, vPositionW.xz * 1.44 + 0.37, 0.0).g / 0.42;
+    dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y);
+  }
 }
 `;
 export const earthGlossPS = `
@@ -153,6 +182,7 @@ void getGlossiness() {
 // crater/trench faces. Geometric normals and the authored broad normal remain.
 export const earthNormalPS = `
 uniform sampler2D earthNormal;
+uniform sampler2D cutNormal;
 uniform vec2 earthNormalFar;
 float earthGlossiness;
 uniform float material_bumpiness;
@@ -171,8 +201,10 @@ void getNormal() {
   }
   vec3 w = pow(abs(dVertexNormalW), vec3(4.0));
   w /= max(dot(w, vec3(1.0)), 0.0001);
-  vec4 ax = texture2DBias(earthNormal, p.zy, -0.5);
-  vec4 az = texture2DBias(earthNormal, p.xy, -0.5);
+  vec3 q = vPositionW * ${(1 / cutEarthTile).toFixed(4)};
+  float handBack = smoothstep(7.0, 18.0, gl_FragCoord.z / gl_FragCoord.w);
+  vec4 ax = handBack < 0.5 ? texture2DBias(cutNormal, q.zy, -0.5) : texture2DBias(earthNormal, p.zy, -0.5);
+  vec4 az = handBack < 0.5 ? texture2DBias(cutNormal, q.xy, -0.5) : texture2DBias(earthNormal, p.xy, -0.5);
   earthGlossiness = mix(ax.a*w.x + ay.a*w.y + az.a*w.z, ay.a, far);
   vec2 a = ax.rg * 2.0 - 1.0;
   vec2 b = ay.rg * 2.0 - 1.0;

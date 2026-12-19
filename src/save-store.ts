@@ -41,6 +41,8 @@ export const saveKeys = {
   // Bookkeeping.
   leaderboardPlayer: "sector-control-player",
   carried: "sector-control-carried",
+  // Public battles whose players voted this player out, with when each ban ends.
+  removedFrom: "bellum-magnum.removed-from",
   saveVersion: saveVersionKey,
 } as const;
 export type SaveKeyName = keyof typeof saveKeys;

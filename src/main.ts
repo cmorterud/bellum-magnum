@@ -3,9 +3,10 @@ import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
 import { mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
 import type { CoopClient } from "./coop/client";
+import { isReportReason, reportListHTML, type VoteView } from "./coop/fair-play";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
-import { isBattleRoom, isSquadRoom, newSquadRoom, type SquadListing, squadCode, squadLink } from "./coop/squads";
+import { isBattleRoom, isSquadRoom, newSquadRoom, removedFromRooms, type SquadListing, squadCode, squadLink } from "./coop/squads";
 import { playerSquad } from "./player-squads";
 import { spotShowing, type SpotMark } from "./spotting";
 import { MarkHud } from "./app/mark-hud";
@@ -556,6 +557,9 @@ let coopConnected: Presence = coopSeats.map(() => false);
 // A short co-op notice that wins the HUD status line until coopNoticeUntil (performance.now ms).
 let coopNotice = "",
   coopNoticeUntil = 0;
+// A public battle's running vote on removing a player, and the players this page reported this visit.
+let coopVote: VoteView | undefined;
+const coopReported = new Set<number>();
 let coopPings: Pings = coopSeats.map(() => null);
 // The seats with a player in them; the rest of the soldiers are bots.
 let coopHumans: readonly number[] = [];
@@ -966,6 +970,28 @@ function addCoopKitChoice() {
   const picker = addLoadoutChoice(chosenLoadout, "Changes apply on your next spawn");
   picker.setTanks(game.tanks.enabled);
   picker.onchange = () => chooseKit(picker.value);
+}
+// Public battles: the pause menu lists the other players to report (src/coop/fair-play.ts).
+function reportList(seat: number) {
+  const mine = game.players[seat]?.team;
+  return reportListHTML(
+    coopHumans
+      .filter((id) => id !== seat && game.players[id])
+      .map((id) => ({ seat: id, name: `Player ${id + 1}`, side: game.players[id].team === mine ? "ally" : "enemy" })),
+    coopReported,
+  );
+}
+function bindReportList() {
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".report-button")))
+    button.onclick = () => {
+      const seat = Number(button.dataset.seat),
+        reason = button.dataset.reason;
+      if (!isReportReason(reason) || !coopClient?.report(seat, reason)) return;
+      coopReported.add(seat);
+      const row = button.closest("li");
+      for (const b of Array.from(row?.querySelectorAll(".report-button") ?? [])) b.remove();
+      row?.insertAdjacentHTML("beforeend", '<span class="report-done">Reported · thank you</span>');
+    };
 }
 function menu(title: string, subtitle: string, button: string, action: () => void, extra = "") {
   return menuView(landingHost, title, subtitle, button, action, extra);
@@ -1620,9 +1646,12 @@ function pause() {
         coopSeats.map((id) => id === seat || coopConnected[id]),
         undefined,
         squadCode(coopRoom!),
-      ) + '<button class="secondary" id="leave-room">Leave squad</button>',
+      ) +
+        (battleMode ? reportList(seat) : "") +
+        '<button class="secondary" id="leave-room">Leave squad</button>',
     );
     addCoopKitChoice();
+    bindReportList();
     el("leave-room").onclick = () => {
       coopClient?.leave();
       location.reload();
@@ -1762,7 +1791,10 @@ async function playOnline(button: HTMLButtonElement) {
   button.disabled = true;
   button.innerHTML = "Finding a battle…";
   try {
-    const response = await fetch(new URL("/coop-battle", coopEndpoint), { cache: "no-store" });
+    const url = new URL("/coop-battle", coopEndpoint),
+      avoid = removedFromRooms();
+    if (avoid.length) url.searchParams.set("avoid", avoid.join(","));
+    const response = await fetch(url, { cache: "no-store" });
     const match = response.ok ? ((await response.json()) as { room?: unknown; map?: unknown }) : null;
     if (!match || typeof match.room !== "string" || !isBattleRoom(match.room) || !coopMapFor(match.map as string)) throw Error("no match");
     location.assign(squadLink(location.pathname, match.room, match.map as string, "blue", undefined, undefined, true));
@@ -2309,6 +2341,12 @@ window.addEventListener("keydown", (e) => {
     skipIntro()
   ) {
     e.preventDefault();
+    return;
+  }
+  // A public battle's vote: F1 yes, F2 no, once.
+  if ((e.code === "F1" || e.code === "F2") && coopClient && coopVote?.mine === null) {
+    e.preventDefault();
+    if (!e.repeat && coopClient.vote(e.code === "F1")) coopVote = { ...coopVote, mine: e.code === "F1" };
     return;
   }
   if (e.code === "F9" && coopClient && !e.repeat) {
@@ -3235,6 +3273,12 @@ const coopSessionHost: CoopSessionHost = {
   },
   get coopNotice() {
     return coopNotice;
+  },
+  get coopVote() {
+    return coopVote;
+  },
+  set coopVote(v) {
+    coopVote = v;
   },
   set coopNotice(v) {
     coopNotice = v;

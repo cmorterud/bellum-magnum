@@ -13,6 +13,7 @@ import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 import type { SpotMark } from "../spotting";
+import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
 // 21: the squad leader picks the next battlefield after a round ("next"), the
@@ -36,7 +37,7 @@ import type { SpotMark } from "../spotting";
 // 34: soldiers by relevance (src/coop/soldier-relay.ts): far soldiers go less
 // often, each player's own; a soldier left out of a snapshot is held.
 // 35: classes (src/soldier-classes.ts): a sniper's hit marks the man (Soldier.marked), and grenades per class.
-export const coopProtocol = 35;
+export const coopProtocol = 36;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -233,6 +234,11 @@ export type NextBattle = { type: "next"; round: number; setup: CoopSetup };
 export type MusterReady = { type: "ready"; kit: Loadout | null };
 // The squad leader lists the squad on the open squads board, or takes it off.
 export type SquadListed = { type: "listed"; listed: boolean };
+// Public battles only (src/coop/fair-play.ts): report another player, which
+// calls a vote on removing them (or counts as a yes in the one running), and
+// answer the running vote.
+export type ReportPlayer = { type: "report"; seat: Seat; reason: ReportReason };
+export type CastVote = { type: "vote"; yes: boolean };
 /** The squad leader: the player in the lowest seat with someone in it. */
 export const squadLeader = (seated: Presence) => coopSeats.find((seat) => seated[seat]);
 /** Presence or pings with the empty seats past the last one in use left off: a squad sends four, not thirty-two. */
@@ -714,6 +720,8 @@ export type RoomMessage =
       history?: DestructionChange[];
       // Once a second, to a player recording a profile: how the room kept up.
       server?: RoomStats;
+      // A public battle's vote on removing a player, while one runs (src/coop/fair-play.ts).
+      vote?: VoteView;
     }
   // seated: the seats with a player in the room, connected or not.
   // setup: where the next round fights, as the squad leader last chose it.
@@ -733,7 +741,9 @@ export type RoomMessage =
   // away: a seat held for a player whose page is reloading.
   | { type: "squad"; seated: Presence; ready: Presence; kits: (Loadout | null)[]; setup: CoopSetup; listed: boolean; away?: Presence }
   // setup: the room fights there, on that side; the client opens that briefing instead.
-  | { type: "error"; message: string; setup?: CoopSetup };
+  // removed: a vote of the battle's players removed this player; the Play
+  // button keeps them out of this room for a while.
+  | { type: "error"; message: string; setup?: CoopSetup; removed?: true };
 
 // Positions, angles and timers to the millimetre or thousandth: about a fifth
 // smaller on the wire, and far below anything a screen shows. Destruction
@@ -836,7 +846,18 @@ function readSetup(value: unknown): CoopSetup | undefined {
 }
 export function readClientMessage(
   data: unknown,
-): Join | RoundInput | Rematch | NextBattle | MusterReady | SquadListed | { type: "leave" } | { type: "start" } | undefined {
+):
+  | Join
+  | RoundInput
+  | Rematch
+  | NextBattle
+  | MusterReady
+  | SquadListed
+  | ReportPlayer
+  | CastVote
+  | { type: "leave" }
+  | { type: "start" }
+  | undefined {
   if (typeof data !== "string" || data.length > 2048) return;
   let value: unknown;
   try {
@@ -857,6 +878,9 @@ export function readClientMessage(
   if (value.type === "ready" && (value.kit === null || (typeof value.kit === "string" && loadoutIds.includes(value.kit as Loadout))))
     return { type: "ready", kit: value.kit as Loadout | null };
   if (value.type === "listed" && typeof value.listed === "boolean") return { type: "listed", listed: value.listed };
+  if (value.type === "report" && isSeat(value.seat) && isReportReason(value.reason))
+    return { type: "report", seat: value.seat, reason: value.reason };
+  if (value.type === "vote" && typeof value.yes === "boolean") return { type: "vote", yes: value.yes };
   if (value.type === "next" && (value.round === 0 || roundNumber(value.round)) && record(value.setup)) {
     const setup = readSetup(value.setup);
     return setup && { type: "next", round: value.round, setup };

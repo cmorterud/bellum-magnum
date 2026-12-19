@@ -64,6 +64,18 @@ async function logRows() {
     if (events.length >= 2000) console.error(`warning: ${new Date(from).toISOString()} window hit 2,000 events; some lines missing`);
     for (const event of events) {
       const line = event.source;
+      if (line?.fairPlay) {
+        rows.push({
+          timestamp: new Date(event.timestamp).toISOString().replace("T", " ").slice(0, 19),
+          room: String(event.$workers?.durableObjectId ?? "?").slice(0, 16),
+          kind: "fairPlay",
+          map: line.map ?? "",
+          squad: "",
+          tick: line.tick,
+          line: JSON.stringify(line),
+        });
+        continue;
+      }
       if (!line?.coopRoom) continue;
       const c = line.coopRoom,
         m = line.lastMinute ?? line.roundEnded;
@@ -104,8 +116,11 @@ async function engineRows() {
 }
 const rows = fromLogs ? await logRows() : await engineRows();
 
+// Fair play lines (worker/coop.ts logFairPlay: reports, votes, flags) get their own table.
+const fairPlay = rows.filter((r) => r.kind === "fairPlay");
 const rooms = new Map();
 for (const row of rows) {
+  if (row.kind === "fairPlay") continue;
   const list = rooms.get(row.room) ?? [];
   list.push(row);
   rooms.set(row.room, list);
@@ -139,6 +154,35 @@ for (const [id, list] of [...rooms].sort((a, b) => String(b[1].at(-1).timestamp)
     lines.push(
       `| ${String(r.timestamp).slice(11, 19)} | ${r.kind} | ${n(r.tick)} | ${n(r.players)} | ${n(r.pingMax)} | ${n(r.tps).toFixed(1)} (${n(r.tpsMin).toFixed(1)}) | ${n(r.kbOut).toFixed(0)} | ${kb(r.bufferedMax)} | ${flags} |`,
     );
+  }
+  lines.push("");
+}
+if (fairPlay.length) {
+  lines.push(
+    `## Fair play (${fairPlay.length})`,
+    "",
+    "Reports, votes and flags from public battles (src/coop/fair-play.ts). Seats only; no names or addresses are kept.",
+    "",
+    "| UTC | Room | Map | What | Detail |",
+    "|---|---|---|---|---|",
+  );
+  for (const r of fairPlay) {
+    let l = {};
+    try {
+      l = JSON.parse(r.line);
+    } catch {
+      /* cut at 15 KB */
+    }
+    const what =
+      l.fairPlay === "report"
+        ? `report on seat ${l.target}: ${l.reason} (${l.result})`
+        : l.fairPlay === "vote"
+          ? `vote on seat ${l.target}: ${l.reason}, ${l.passed ? "passed" : "failed"} ${l.yes}/${l.needed}${l.server ? " (called by the room)" : ""}`
+          : `flag seat ${l.seat}: ${l.flag}`;
+    const record = l.record
+      ? `shots ${l.record.shots} hits ${l.record.hits} heads ${l.record.heads} kills ${l.record.kills} team kills ${l.record.teamKills}`
+      : "";
+    lines.push(`| ${String(r.timestamp).slice(11, 19)} | ${r.room} | ${r.map || ""} | ${what} | ${record} |`);
   }
   lines.push("");
 }

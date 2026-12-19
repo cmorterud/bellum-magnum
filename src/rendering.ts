@@ -70,6 +70,7 @@ import type { WeaponFx } from "./weapon-fx";
 import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
+import { installLazyBatchBounds } from "./batch-bounds";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -314,6 +315,7 @@ import {
   type FallingTree,
   type FirstPersonRig,
   type EmplacementMesh,
+  type CascadeSphere,
 } from "./render/shared";
 
 // Whether a shadow cascade is redrawn on a given frame: the first always, the
@@ -647,6 +649,7 @@ export class Renderer {
       { length: weaponBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
+    installLazyBatchBounds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
@@ -705,7 +708,11 @@ export class Renderer {
   patientShaders = true;
   patientInBattle = true;
   *setUpSteps(quality: Quality): Work {
-    this.surfaceBaker?.want(battlefieldSurfaces(!!this.map.fort));
+    this.surfaceBaker?.want([
+      ...(this.map.terrain ? (["cut-earth"] as const) : []),
+      ...battlefieldSurfaces(!!this.map.fort),
+      "model-atlas",
+    ]);
     yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
@@ -1396,10 +1403,11 @@ export class Renderer {
   // Each shadow cascade is a full extra pass over the scene. The nearest is
   // redrawn every frame; the second every other frame and the third one frame
   // in four, on different frames, so no frame draws all three, while the view
-  // holds still. A cascade the view has drifted away from since it was drawn
-  // is drawn now (shadowCascadeStale): on High the second cascade starts only
-  // 17 m out, where a stale map flickered on walls as the player turned.
-  cascadeViews: ({ x: number; y: number; z: number; fx: number; fy: number; fz: number } | undefined)[] = [];
+  // holds still. Far cascades are drawn a little wider than their slice and a
+  // cascade whose sphere no longer holds the view's slice is drawn now
+  // (shadowCascadeCovers): on High the second cascade starts only 17 m out,
+  // where a stale map flickered on walls as the player turned.
+  cascadeViews: (CascadeSphere | undefined)[] = [];
   scheduleShadowCascades() {
     return scheduleShadowCascades(this);
   }
@@ -2012,8 +2020,9 @@ export {
   fortLightLift,
   impactRules,
   shadowCascadeDue,
-  shadowCascadeDrift,
-  shadowCascadeStale,
+  shadowCascadeReuse,
+  shadowCascadeCovers,
+  cornerSphere,
   soldierCadence,
   relightRules,
   standInKit,

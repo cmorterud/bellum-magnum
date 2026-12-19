@@ -171,6 +171,11 @@ jobs:
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
           node tools/profile.mjs "${args[@]}"
+          # The whole report in the job log too: the log stays readable through
+          # the API where an artifact download may not be.
+          echo "::group::summary.md"
+          cat "$RUNNER_TEMP/gpu-profile/summary.md"
+          echo "::endgroup::"
           {
             echo "## GPU profile (NVIDIA T4, Linux)"
             echo

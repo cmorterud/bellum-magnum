@@ -1,6 +1,6 @@
 import { exposedEarth } from "./environment-surface";
 import { soilColor } from "./battlefield-look";
-import { groundHeight, coastDistance, terrainCut, authoredTerrainCut, type MapDefinition } from "./map";
+import { groundHeight, coastDistance, terrainCut, authoredTerrainCut, runtimeCutRelief, type MapDefinition } from "./map";
 import { type DestructionChange, terrainPatchSize, terrainResolution } from "./destruction";
 
 export interface TerrainGeometry {
@@ -39,27 +39,31 @@ export function skyShade(height: (x: number, z: number) => number, x0: number, x
   // Float64, so a sample reads back exactly as first computed whatever the
   // order vertices ask for it (cached cells must match a cold build).
   const grid = new Float64Array(columns * rows).fill(NaN);
-  const at = (c: number, r: number) => {
-    const i = r * columns + c;
-    let h = grid[i];
-    if (h !== h) h = grid[i] = height(ox + c * spacing, oz + r * spacing);
-    return h;
-  };
   const offsets = radii.flatMap((radius) =>
     Array.from({ length: directions }, (_, i) => {
       const a = (i / directions) * Math.PI * 2;
       return { dx: Math.cos(a) * radius, dz: Math.sin(a) * radius, radius, dir: i };
     }),
   );
+  // Flat arrays and the sample cache read inline: this runs for every vertex.
+  const count = offsets.length,
+    offsetX = Float64Array.from(offsets, (o) => o.dx),
+    offsetZ = Float64Array.from(offsets, (o) => o.dz),
+    offsetRadius = Float64Array.from(offsets, (o) => o.radius),
+    offsetDir = Int32Array.from(offsets, (o) => o.dir);
   const steepest = new Float32Array(directions);
   return (x: number, y: number, z: number) => {
     steepest.fill(0);
-    for (const o of offsets) {
-      const c = Math.round((x + o.dx - ox) / spacing),
-        r = Math.round((z + o.dz - oz) / spacing);
+    for (let k = 0; k < count; k++) {
+      const c = Math.round((x + offsetX[k] - ox) / spacing),
+        r = Math.round((z + offsetZ[k] - oz) / spacing);
       if (c < 0 || r < 0 || c >= columns || r >= rows) continue;
-      const rise = (at(c, r) - y) / o.radius;
-      if (rise > steepest[o.dir]) steepest[o.dir] = rise;
+      const i = r * columns + c;
+      let h = grid[i];
+      if (h !== h) h = grid[i] = height(ox + c * spacing, oz + r * spacing);
+      const rise = (h - y) / offsetRadius[k],
+        dir = offsetDir[k];
+      if (rise > steepest[dir]) steepest[dir] = rise;
     }
     let hidden = 0;
     for (let i = 0; i < directions; i++) hidden += steepest[i] / Math.sqrt(1 + steepest[i] * steepest[i]);
@@ -138,9 +142,20 @@ function buildTerrainGeometry(map: MapDefinition, key: string, cells?: Map<strin
     } else {
       // Probe only this patch instead of scanning every cut accumulated during
       // the entire match. Sparse samples are keyed in integer grid coordinates.
+      // Shell cuts are read from the runtime grid's record of which samples
+      // exist (the same keys): a string per vertex was 40% of a patch rebuild.
+      const shelled = field === map.destruction ? runtimeCutRelief(map)?.grid : undefined;
+      const present = shelled?.present;
       for (let gx = Math.ceil(x0 / terrainResolution); gx <= Math.floor(x1 / terrainResolution); gx++)
-        for (let gz = Math.ceil(z0 / terrainResolution); gz <= Math.floor(z1 / terrainResolution); gz++)
-          if (Object.hasOwn(field.cuts, `${gx},${gz}`)) refine(gx * terrainResolution, gz * terrainResolution);
+        for (let gz = Math.ceil(z0 / terrainResolution); gz <= Math.floor(z1 / terrainResolution); gz++) {
+          const col = gx - (shelled?.originX ?? 0),
+            row = gz - (shelled?.originZ ?? 0);
+          const has =
+            present && col >= 0 && row >= 0 && col < shelled!.columns && row < shelled!.rows
+              ? present[row * shelled!.columns + col] === 1
+              : Object.hasOwn(field.cuts, `${gx},${gz}`);
+          if (has) refine(gx * terrainResolution, gz * terrainResolution);
+        }
     }
   }
   for (let cellX = x0; cellX < x1; cellX += 2)

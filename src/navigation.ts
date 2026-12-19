@@ -82,10 +82,46 @@ export function invalidateNavigationSegments(
   bounds?: NavigationBounds,
   recount?: NavigationBounds,
 ) {
+  forgetNodeSamples(map, change, recount ?? bounds);
   const memo = navigationSegments.get(map);
   if (!memo) return;
   memo.edges.invalidate(recount && bounds, recount);
   memo.revision = map.destruction?.revision ?? 0;
+}
+// What each node candidate's support and clearance tests found, kept between
+// rebuilds. Every shell used to test every candidate on the map again (some
+// 70% of a rebuild's own work on Spring Offensive), though a change reaches
+// only the ground and cover around it. A sample is dropped when a change's
+// region, grown by `nodeSampleReach`, covers it; a gap in the revisions (a
+// change that did not come through here) drops them all.
+export const nodeSampleReach = 3;
+type NodeSample = { x: number; z: number; y: number | undefined; open: boolean; probe: number | undefined };
+const nodeSamples = new WeakMap<MapDefinition, { revision: number; samples: Map<string, NodeSample> }>();
+function forgetNodeSamples(map: MapDefinition, change: DestructionChange, bounds: NavigationBounds | undefined) {
+  const memo = nodeSamples.get(map);
+  if (!memo) return;
+  if (memo.revision !== change.revision - 1 || !bounds) {
+    nodeSamples.delete(map);
+    return;
+  }
+  memo.revision = change.revision;
+  const r = nodeSampleReach;
+  for (const [key, s] of memo.samples)
+    if (s.x >= bounds.minX - r && s.x <= bounds.maxX + r && s.z >= bounds.minZ - r && s.z <= bounds.maxZ + r) memo.samples.delete(key);
+}
+// A change that leaves walking as it was (cosmetic tree damage) keeps them.
+export function carryNodeSamples(map: MapDefinition, revision: number) {
+  const memo = nodeSamples.get(map);
+  if (memo && memo.revision === revision - 1) memo.revision = revision;
+}
+function nodeSampleMemo(map: MapDefinition) {
+  const revision = map.destruction?.revision ?? 0;
+  let memo = nodeSamples.get(map);
+  if (!memo || memo.revision !== revision) {
+    memo = { revision, samples: new Map() };
+    nodeSamples.set(map, memo);
+  }
+  return memo.samples;
 }
 export const navigationWork = new WeakMap<
   MapDefinition,
@@ -175,19 +211,29 @@ export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { no
   const add = (x: number, z: number, y?: number) => {
     candidates.push([x, z, y]);
   };
-  const evaluate = (x: number, z: number, y?: number) => {
+  const samples = nodeSampleMemo(map);
+  // The tests for one candidate, as they come out on the map as it is now.
+  const sample = (x: number, z: number, probe?: number): NodeSample => {
+    const key = `${x},${z},${probe}`;
+    let found = samples.get(key);
+    if (found) return found;
+    let y = probe;
     // Match soldiers' support footprint on narrow treads. A point sample can
     // leave an otherwise valid stair anchor embedded in the next riser.
     if (map.buildings) y = supportHeight(x, z, map, (y ?? groundHeight(x, z, map)) + 0.23, 0.45);
+    const open = map.buildings
+      ? !(bodyBlocked(x, z, y!, 0.6, map) || Math.abs(supportHeight(x, z, map, y! + 0.02, 0.45) - y!) > 0.1)
+      : !blocked(x, z, 0.7, map);
+    found = { x, z, y, open, probe };
+    samples.set(key, found);
+    return found;
+  };
+  const evaluate = (x: number, z: number, probe?: number) => {
+    const { y, open } = sample(x, z, probe);
     // In the sky, a point with no deck under it is open air, not a route.
     if (map.sky && y! < map.sky.fallLimit) return;
     const key = `${x},${z}${y === undefined ? "" : "," + y}`;
-    if (
-      !unique.has(key) &&
-      !(map.buildings
-        ? bodyBlocked(x, z, y!, 0.6, map) || Math.abs(supportHeight(x, z, map, y! + 0.02, 0.45) - y!) > 0.1
-        : blocked(x, z, 0.7, map))
-    ) {
+    if (!unique.has(key) && open) {
       unique.add(key);
       nodes.push(y === undefined ? { x, z } : { x, z, y });
       nodeKeys.push(key);
