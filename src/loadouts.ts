@@ -113,7 +113,8 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
     ["antiTank", tanks ? count(rosterShares.antiTank, 8) : 0, 0.45],
     ["mortar", mortars ? count(rosterShares.mortar, 16) : 0, 0.85],
     ["medic", count(rosterShares.medic, 10), 0.55],
-    ["sapper", count(rosterShares.sapper, 10), 0.3],
+    // Where tanks fight the anti-tank kit is the sapper (src/soldier-classes.ts).
+    ["sapper", tanks ? 0 : count(rosterShares.sapper, 10), 0.3],
   ];
   for (const [role, n, phase] of spread)
     for (let i = 0; i < n; i++) {
