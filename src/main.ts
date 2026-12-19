@@ -3196,7 +3196,11 @@ function runFrame(now: number) {
     renderer.artilleryPreview = null;
     renderer.machineGunPreview = placingGun && !paused && !tacticalMap.open ? placementFor(game, game.localPlayer, yaw) : undefined;
     // Ticks still owed are drawn at the latest state rather than extrapolated.
-    const alpha = coopClient?.alpha(now) ?? Math.min(1, accumulator * 30);
+    // A worker's ticks come back a little after the frame that sent them, so
+    // the screen keeps its own clock across those instead of the accumulator's.
+    const alpha =
+      coopClient?.alpha(now) ??
+      (simWorker && simWorkerReady ? simWorker.playout.alpha(game.tick, paused ? 0 : dt) : Math.min(1, accumulator * 30));
     // Co-op draws between snapshots two ticks apart; every clock runs across that gap.
     renderer.tickSpan = coopClient?.span ?? 1;
     renderer.soldierLead = coopClient?.lead ?? 0;
