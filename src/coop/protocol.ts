@@ -34,7 +34,8 @@ import type { SpotMark } from "../spotting";
 // nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
 // 34: soldiers by relevance (src/coop/soldier-relay.ts): far soldiers go less
 // often, each player's own; a soldier left out of a snapshot is held.
-export const coopProtocol = 34;
+// 35: classes (src/soldier-classes.ts): a sniper's hit marks the man (Soldier.marked), and grenades per class.
+export const coopProtocol = 35;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

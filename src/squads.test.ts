@@ -15,6 +15,7 @@ import { industrialMap, dist, groundHeight, type Box, type MapDefinition } from 
 import type { Vec } from "./engine/vec";
 import { canNotice } from "./awareness";
 import { planVillageMove } from "./village-tactics";
+import { grenadesFor } from "./soldier-classes";
 import {
   advanceTactics,
   audible,
@@ -327,7 +328,7 @@ describe("buildings", () => {
     }
     expect(landed).toBeDefined();
     expect(kitBuildingAt(g, landed!)?.id).toBe(school.id);
-    expect(thrower.grenades).toBe(2);
+    expect(thrower.grenades).toBe(grenadesFor(thrower.loadout) - 1);
   });
 
   it("does not throw with a friend near the target, or twice in quick succession", () => {

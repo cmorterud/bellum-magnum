@@ -1,6 +1,7 @@
 import { freshAwareness } from "../awareness";
 import type { Soldier } from "../sim-types";
 import { idle, type Command } from "../command";
+import { markRules } from "../soldier-classes";
 
 // What of a soldier goes over the co-op wire, declared once per field.
 //
@@ -108,6 +109,8 @@ const wounds = {
   woundMarks: { send: (p) => (p.woundMarks?.length ? p.woundMarks : undefined), missing: () => [] },
   downed: orNull("downed"),
   tending: orNull("tending"),
+  // A sniper's mark (src/soldier-classes.ts), only while it shows.
+  marked: { send: (p, tick) => (p.marked && tick - p.marked.tick < markRules.ticks ? p.marked : undefined), missing: () => null },
 } satisfies SharedFields;
 const stance = {
   // Flat on the belly, and when that began, while the change is still easing in.

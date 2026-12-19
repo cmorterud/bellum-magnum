@@ -5,6 +5,7 @@ import type { updateFootContact, FootContact, StandTurn } from "../foot-placemen
 import type { Carry } from "../locomotion-pose";
 import type { HandPose } from "../hand-geometry";
 import { soldierLookFor } from "../soldier-kit";
+import { classOf } from "../soldier-classes";
 import type { DeathStyle } from "../death-style";
 import type { GaitShape, GroundGait } from "../ground-gait";
 import type { weaponDesign } from "../weapon-design";
@@ -126,9 +127,12 @@ export const supportForearmLength = armLengths.forearm;
 // ANZAC soldiers differ by hat and by shorts, which follow their face.
 export const actorBatchGroups = 1,
   weaponBatchGroups = 4;
-export const actorKit = (p: Soldier) => `${p.faction}-${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
+// Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
+export const actorKit = (p: Soldier) => `${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
+/** The part of an actorKit that a weapon swap leaves as it is. */
+export const actorBody = (kit: string) => kit.split("-", 2).join("-");
 export const standInKit = (p: Soldier) =>
-  `${p.team}|${p.faction}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
+  `${p.team}|${p.faction}|${classOf(p)}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
 export type SoldierRig = {
   // One world-space box for all of this soldier's batched parts (boundSoldiers).
   bounds?: pc.BoundingBox;

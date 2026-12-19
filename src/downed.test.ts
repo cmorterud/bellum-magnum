@@ -7,6 +7,7 @@ import { industrialMap, groundHeight } from "./map";
 import { downedRules, targetable } from "./downed";
 import { flagOccupant } from "./domination";
 import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
+import { grenadesFor } from "./soldier-classes";
 
 const open = { ...industrialMap, boxes: [] };
 function game(bots = false, teamSize = 4) {
@@ -90,7 +91,7 @@ test("a downed player crawls slowly, fires only the pistol, can't capture, and c
   for (let i = 0; i < 60; i++) g.step({ ...idle(), x: 1, sprint: true, grenade: true, melee: true, mantle: true });
   expect(p.x).toBeGreaterThan(downedRules.crawlSpeed * 2 * 0.7);
   expect(p.x).toBeLessThan(downedRules.crawlSpeed * 2 + 0.05);
-  expect(p.grenades).toBe(3);
+  expect(p.grenades).toBe(grenadesFor(p.loadout));
   expect(p.melee).toBeNull();
   expect(flagOccupant(g, p, { ...g.sectors[0], x: p.x, z: p.z })).toBe(false);
   for (let i = 0; i < downedRules.giveUpTicks - 1; i++) g.step({ ...idle(), interact: true });

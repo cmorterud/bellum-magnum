@@ -6,6 +6,7 @@ import { idle } from "./command";
 import { industrialMap } from "./map";
 import { meleeRules, botMeleeIntent, meleePose } from "./melee";
 import { PlaytestLog } from "./playtest";
+import { grenadesFor } from "./soldier-classes";
 
 function duel() {
   const map = { ...industrialMap, boxes: [] };
@@ -61,7 +62,7 @@ it("winds up, kills with one clean thrust to the body, blocks other actions, hon
   ]);
   expect(q.hp).toBeLessThanOrEqual(0);
   expect(p.ammo).toBe(ammo);
-  expect(p.grenades).toBe(3);
+  expect(p.grenades).toBe(grenadesFor(p.loadout));
   expect(p.kills).toBe(1);
   expect(q.deaths).toBe(1);
   expect(g.scores.blue).toBe(0); // Domination/sector kills do not grant points.

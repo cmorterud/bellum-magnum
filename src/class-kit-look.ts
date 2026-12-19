@@ -1,0 +1,115 @@
+// What each class wears on top of its army's kit (src/soldier-kit.ts), so a
+// sniper, a gunner or a sapper reads as one across a field before his gun
+// does. Parts are in the same upper-body/hip space as the army kit and merge
+// into the same meshes: triangles, never draw calls.
+import type { KitFaction, KitPart } from "./soldier-kit";
+import type { SoldierClass } from "./soldier-classes";
+
+type P3 = [number, number, number];
+// A strap, roll or helve from one point to another.
+function roll(name: string, from: P3, to: P3, thick: number, tint: string, parent?: "hips"): KitPart {
+  const dx = to[0] - from[0],
+    dy = to[1] - from[1],
+    dz = to[2] - from[2],
+    length = Math.hypot(dx, dy, dz);
+  return {
+    name,
+    at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+    size: [thick, length + thick * 0.6, thick],
+    tint,
+    shape: "limb",
+    rotation: [(Math.atan2(dz, Math.hypot(dx, dy)) * 180) / Math.PI, 0, (Math.atan2(-dx, dy) * 180) / Math.PI],
+    ...(parent ? { parent } : {}),
+  };
+}
+
+const hessian = ["#a8946a", "#8f8258", "#b3a072", "#7d7650"];
+const canvas = "#7f7756",
+  leather = "#4a3b2c",
+  steel = "#565c55";
+
+export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolean): KitPart[] {
+  if (cls === "sniper") {
+    const parts: KitPart[] = [];
+    // A pale sandbag-cloth cover over the steel helmet, which kills its shine
+    // and its outline, and sacking at the nape. A hat (Gallipoli, 1914) gets
+    // the sacking without the cover.
+    if (!hat) {
+      const brodie = faction === "british" || faction === "anzac";
+      parts.push({
+        name: "sniper sacking hood",
+        at: brodie ? [0, 0.797, -0.008] : [0, 0.851, 0],
+        size: brodie ? [0.495, 0.205, 0.525] : [0.432, 0.295, 0.492],
+        tint: hessian[0],
+        shape: faction === "french" ? "adrian" : brodie ? "brodie" : "stahlhelm",
+      });
+    }
+    // The veil: sacking hung down the back of the neck (soft, not a slab).
+    parts.push({ name: "sniper veil", at: [0, 0.6, 0.14], size: [0.34, 0.22, 0.1], tint: hessian[1], shape: "soft" });
+    // The telescope case on the belt.
+    parts.push(roll("observer telescope case", [0.2, 0.06, -0.15], [0.24, 0.3, -0.15], 0.06, leather));
+    return parts;
+  }
+  if (cls === "rifleman")
+    // The bomber's canvas bag of Mills bombs, stick grenades or petards on the
+    // left hip, its strap from the right shoulder.
+    return [
+      { name: "grenade bag", at: [-0.23, -0.07, -0.05], size: [0.21, 0.23, 0.14], tint: "#9a8f66", shape: "pouch", parent: "hips" },
+      {
+        name: "grenade bag flap",
+        at: [-0.23, 0.0, -0.123],
+        size: [0.215, 0.08, 0.014],
+        tint: "#857b56",
+        shape: "pouch",
+        parent: "hips",
+        small: true,
+      },
+      roll("grenade bag strap", [0.17, 0.52, -0.13], [-0.22, 0.02, -0.2], 0.05, "#9a8f66"),
+    ];
+  if (cls === "gunner")
+    // A steel box of belted or panned rounds on the right hip and the leather
+    // case of spare parts and the barrel tool on the left.
+    return [
+      { name: "ammunition canister", at: [0.25, -0.12, 0.0], size: [0.12, 0.2, 0.27], tint: "#4b5444", shape: "pouch", parent: "hips" },
+      {
+        name: "ammunition canister lid",
+        at: [0.25, -0.01, 0.0],
+        size: [0.125, 0.025, 0.275],
+        tint: "#3f473a",
+        shape: "pouch",
+        parent: "hips",
+        small: true,
+      },
+      roll("ammunition canister strap", [-0.16, 0.5, -0.13], [0.23, 0.02, -0.17], 0.042, "#6d6247"),
+      // A belt of brass rounds over the other shoulder: the gunner's mark at any range.
+      roll("ammunition belt cartridge", [0.17, 0.52, -0.175], [-0.22, 0.03, -0.205], 0.06, "#b08d48"),
+      roll("ammunition belt cartridge", [0.15, 0.52, 0.17], [-0.22, 0.03, 0.2], 0.06, "#b08d48"),
+      { name: "spare parts case", at: [-0.215, -0.06, -0.05], size: [0.08, 0.15, 0.12], tint: leather, shape: "pouch", parent: "hips" },
+    ];
+  // Sapper: the entrenching tool on the hip, wire cutters in their frog, and
+  // empty sandbags rolled on the back.
+  return [
+    // The spade worn high on the back, blade up, over the pack: a sapper's outline.
+    {
+      name: "entrenching spade blade",
+      at: [0.06, 0.62, 0.3],
+      size: [0.2, 0.24, 0.03],
+      tint: steel,
+      shape: "pouch",
+      rotation: [-8, 0, -12],
+    },
+    roll("entrenching tool helve", [0.0, 0.08, 0.29], [0.05, 0.5, 0.31], 0.045, "#6b4a2a"),
+    roll("pick head", [-0.17, 0.1, 0.3], [0.13, 0.04, 0.3], 0.04, steel),
+    { name: "wire cutter frog", at: [0.205, -0.07, -0.1], size: [0.06, 0.2, 0.05], tint: leather, shape: "pouch", parent: "hips" },
+    {
+      name: "wire cutter handles",
+      at: [0.205, 0.06, -0.1],
+      size: [0.05, 0.1, 0.03],
+      tint: "#3b3f3a",
+      shape: "limb",
+      parent: "hips",
+      small: true,
+    },
+    roll("sandbag roll", [-0.2, -0.04, 0.2], [0.2, -0.04, 0.2], 0.1, "#a8946a"),
+  ];
+}

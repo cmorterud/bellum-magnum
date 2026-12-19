@@ -12,6 +12,7 @@ import { weaponProfile, equippedStats, type WeaponKind } from "./weapons";
 import { roleLabels, soldierHealth, tankHits, weaponStats, weaponTicksPerSecond, type WeaponStats } from "./weapon-stats";
 import { mortarFor, mortarRules, mortarExplosionProfile } from "./mortar-stats";
 import { issuedKits } from "./issued-kits";
+import { classOfLoadout, classRules, grenadesFor, type SoldierClass } from "./soldier-classes";
 export { issuedKits };
 import { gasMap } from "./gas";
 import { factionGrenade, type GrenadeLook } from "./grenade-look";
@@ -44,7 +45,10 @@ export interface Item {
 }
 export interface KitDetail {
   id: Loadout;
-  group: "Infantry" | "Marksman" | "Support";
+  /** The class the kit belongs to (src/soldier-classes.ts). */
+  group: string;
+  /** What only this class does, shown under the description. */
+  signature: string[];
   name: string;
   tagline: string;
   description: string;
@@ -150,51 +154,55 @@ export function weaponBars(w: CarriedWeapon): Stat[] {
   ];
 }
 
-const descriptions: Record<Loadout, { group: KitDetail["group"]; name: string; tagline: string; description: string }> = {
+// What each class alone brings, beside its gun (src/soldier-classes.ts).
+const signatures: Record<SoldierClass, string[]> = {
+  rifleman: ["Bomber: four hand grenades, the most of any class", "Bayonet charge from a sprint"],
+  sniper: [
+    "Every man you hit and leave alive is marked for your whole side for six seconds, and your side's bots know where he is",
+    "A pale sacking cover hides the helmet's shine and outline",
+    "One grenade: you are meant to be far from the bombing",
+  ],
+  gunner: ["Two grenades", "Ammunition box and spare parts case at the belt"],
+  sapper: ["Two grenades", "Entrenching tool, wire cutters and sandbags"],
+};
+const descriptions: Record<Loadout, { name: string; tagline: string; description: string }> = {
   rifleman: {
-    group: "Infantry",
     name: "Rifleman",
-    tagline: "The backbone of the line",
+    tagline: "Takes and clears trenches",
     description:
       "Goes forward with the squad and takes the flags. The service rifle kills with a head shot and drops a man with two body hits; the bayonet and grenades clear a trench bay.",
   },
   marksman: {
-    group: "Marksman",
-    name: "Marksman",
-    tagline: "Picks off gunners from cover",
+    name: "Sniper",
+    tagline: "Kills and marks from far off",
     description:
-      "Hangs back on a firing step or in a ruin and works through a 4× scope. Any chest or head hit kills, but the bolt is slow and the scope narrows your view.",
+      "Hangs back on a firing step or in a ruin and works through a 4× scope. Any chest or head hit kills, and a man you only wound is marked for your side. The bolt is slow and the scope narrows your view.",
   },
   periscope: {
-    group: "Marksman",
     name: "Periscope sniper",
     tagline: "Fires over the parapet unseen",
     description:
       "A rifle in a frame with a mirror periscope: it fires over the parapet while your head stays below it. The aim is slow and loose, and the top mirror can be shot away.",
   },
   support: {
-    group: "Support",
     name: "Machine gunner",
     tagline: "Pins the enemy down",
     description:
       "Carries a light machine gun to cover an advance or hold a flag. Long bursts heat the barrel until it jams, so fire in bursts and let it cool.",
   },
   emplacement: {
-    group: "Support",
     name: "Emplacement gunner",
     tagline: "Holds a sector with a mounted gun",
     description:
       "Carries a heavy machine gun packed on the back, sets it on the parapet or a wall and sweeps a lane with long bursts. Only the pistol is in hand while the gun is packed.",
   },
   mortar: {
-    group: "Support",
     name: "Trench mortar",
     tagline: "Drops bombs into the next trench",
     description:
       "Carries a one-man trench mortar. Set it down, wind the range card in or out and lob bombs into the next trench line, out of sight. It hurts both sides; mind your own men.",
   },
   antiTank: {
-    group: "Support",
     name: "Anti-tank",
     tagline: "Stops tanks",
     description:
@@ -220,7 +228,8 @@ export function kitDetail(
     sidearm = carried(inventory.sidearm.kind, inventory.sidearm.id);
   const setUp = loadout === "emplacement" || loadout === "mortar";
   const grenade: GrenadeLook = factionGrenade(faction);
-  const grenades = loadout === "mortar" ? 1 : 3;
+  const grenades = grenadesFor(loadout),
+    cls = classOfLoadout[loadout];
   const bayonet = primary.kind === "serviceRifle" && !setUp;
   const equipment: Item[] = [
     { name: sidearm.id, icon: "pistol", detail: `${sidearm.role} · ${sidearm.magazine} rounds · ${sidearm.damage} damage` },
@@ -228,7 +237,12 @@ export function kitDetail(
       name: grenade.name,
       icon: "grenade",
       count: grenades,
-      detail: grenades === 1 ? "One bomb; the mortar does the rest" : "Thrown over cover to clear a bay",
+      detail:
+        loadout === "mortar"
+          ? "One bomb; the mortar does the rest"
+          : grenades === 1
+            ? "One bomb, for a man who gets too close"
+            : "Thrown over cover to clear a bay",
     },
     { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Screens a crossing for a few seconds" },
     ...(gasMap(map)
@@ -286,6 +300,8 @@ export function kitDetail(
   return {
     id: loadout,
     ...about,
+    group: classRules[cls].name,
+    signature: signatures[cls],
     description:
       loadout === "rifleman" && primary.stats?.role === "carbine"
         ? "Goes forward with the squad and takes the flags. Indoors the army issues a short carbine: quick to work in corridors, weaker across open ground. Bayonet and grenades clear a room."
@@ -374,7 +390,7 @@ export function detailMarkup(kit: KitDetail, faction: FactionId) {
   const inHand = kit.carried ? kit.sidearm : kit.primary;
   return `<div class="kit-col"><div class="kit-title"><div class="eyebrow">${kit.group.toUpperCase()} · ${escape(factions[faction].name.toUpperCase())}</div><h3>${kit.name}</h3><p class="kit-tagline">${kit.tagline}</p></div>
     ${hero}
-    <p class="kit-description">${kit.description}</p></div><div class="kit-col">
+    <p class="kit-description">${kit.description}</p>${kit.signature.length ? `<ul class="kit-signature">${kit.signature.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>` : ""}</div><div class="kit-col">
     ${kit.carried ? `<section class="kit-gun"><h4><span>Carried</span>${escape(kit.carried.name)}</h4><p>${escape(kit.carried.detail)}</p>${bars(kit.carried.stats)}</section>` : ""}
     <section class="kit-gun"><h4><span>${kit.carried ? "In hand" : inHand.role}</span>${escape(inHand.id)}${inHand.stats ? `<small>${escape(inHand.stats.round)}</small>` : ""}</h4>${inHand.stats ? `<p>${escape(inHand.stats.summary)}</p>` : ""}${bars(kit.stats)}</section>
     <section class="kit-equipment"><h4><span>Equipment</span></h4><ul>${kit.equipment
@@ -481,7 +497,7 @@ export class LoadoutPicker {
   private tile(id: Loadout, index: number) {
     const d = this.detail(id);
     const weapon = d.carried?.name ?? d.primary.id;
-    return `<label class="kit-tile" data-kit="${id}"><input type="radio" name="loadout" value="${id}"><span class="kit-index">${index + 1}</span><span class="kit-thumb" data-thumb="${id}">${d.carried ? itemIcon(d.carried.kind) : ""}</span><span class="kit-name">${d.name}</span><span class="kit-weapon">${escape(weapon)}</span><span class="kit-lock"></span></label>`;
+    return `<label class="kit-tile" data-kit="${id}" data-class="${classOfLoadout[id]}"><input type="radio" name="loadout" value="${id}"><span class="kit-index">${index + 1}</span><span class="kit-thumb" data-thumb="${id}">${d.carried ? itemIcon(d.carried.kind) : ""}</span><span class="kit-name">${d.name}</span><span class="kit-weapon">${escape(weapon)}</span><span class="kit-lock"></span></label>`;
   }
   // Weapon thumbnails draw one per idle moment, so the briefing never stalls.
   private fillThumbnails() {

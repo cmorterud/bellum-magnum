@@ -28,6 +28,8 @@ import {
 import { modelUV, modelSurfaceFor } from "../model-surfaces";
 import { bayonetMount, weaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
+import { classOf } from "../soldier-classes";
+import { classKitLook } from "../class-kit-look";
 import type { CharacterShape } from "../character-geometry";
 import { kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
@@ -225,6 +227,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
       ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
+      ...classKitLook(classOf(p), p.faction as KitFaction, hat),
       ...faceParts(look, p.faction),
     ]) {
       const e = part(

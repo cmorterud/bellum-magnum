@@ -14,6 +14,7 @@ import { industrialMap, groundHeight, dist, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { PlaytestLog } from "./playtest";
+import { grenadesFor } from "./soldier-classes";
 const open: MapDefinition = {
   ...industrialMap,
   boxes: [],
@@ -92,7 +93,7 @@ describe("concealing smoke", () => {
     for (let i = 0; i < 6; i++) g.step({ ...idle(), yaw: c.yaw });
     log.recordTick(g, c, 0);
     expect(p.smokes).toBe(0);
-    expect(p.grenades).toBe(3);
+    expect(p.grenades).toBe(grenadesFor(p.loadout));
     expect(p.ammo).toBe(30);
     expect(g.grenades[0].kind).toBe("smoke");
     for (let i = 0; i < 100; i++) {

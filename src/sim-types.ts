@@ -12,6 +12,7 @@ import type { Vec, V3 } from "./engine/vec";
 import type { GasMask, GasEscape, GasEvent } from "./gas";
 import type { HitRecord, WoundMark } from "./hit-reaction";
 import type { WeaponSlot, FactionId, Loadout, WeaponState } from "./loadouts";
+import type { Mark } from "./soldier-classes";
 import type { MapDefinition } from "./map";
 import type { MeleeAttack } from "./melee";
 import type { PeriscopeState } from "./periscope";
@@ -140,6 +141,8 @@ export interface SoldierUnderFire {
   // Nothing in the simulation reads these.
   lastHit?: HitRecord | null;
   woundMarks?: WoundMark[];
+  // Hit by an enemy sniper: marked for that side for a while (src/soldier-classes.ts).
+  marked?: Mark | null;
   nextCombatReaction?: number;
   nextCombatCover?: number;
   duckUntil: number;
