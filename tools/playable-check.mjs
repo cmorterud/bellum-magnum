@@ -60,6 +60,17 @@ async function play(engineName, mapId) {
   const browser = await engine.launch({
     ...(chromePath ? { executablePath: chromePath } : {}),
     args: engineName === "chromium" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
+    // Headless Firefox on a GPU-less runner refuses WebGL 2 unless told the software one is fine.
+    ...(engineName === "firefox"
+      ? {
+          firefoxUserPrefs: {
+            "webgl.force-enabled": true,
+            "webgl.disabled": false,
+            "webgl.enable-webgl2": true,
+            "media.autoplay.default": 0,
+          },
+        }
+      : {}),
   });
   const label = `${engineName} · ${mapId}`;
   const errors = [];
