@@ -1219,8 +1219,23 @@ a.armory-link:hover { background: #3f5856; }
 .loadout-choice {text-align:left; padding:12px; margin:14px 0; background:#ffffff08; font-size:13px;}
 .loadout-choice label, .loadout-choice small {display:block; margin:6px 0;}
 .loadout-choice select {background:#263a38; color:#e3e6d9; padding:8px; width:100%; border:1px solid #8e9b86;}
-#ui.scoped::after {content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle closest-side,transparent 78%,#131b18 79%); z-index:2;}
-#ui.scoped #reticle {z-index:3; font-size:24px; opacity:.8;}
+/* The telescope's sight picture (src/app/scope-sight.ts): tube ring, eye-relief
+   shadow, lens edge, each army's reticle and the breath arc, drawn every frame.
+   It closes in as the rifle comes up, so it shows before #ui.scoped is set. */
+#scope-sight {position:absolute; inset:0; pointer-events:none; z-index:2; overflow:hidden;}
+#scope-sight[hidden] {display:none;}
+#scope-sight .scope-tube {position:absolute; inset:0;}
+#scope-sight :is(.scope-reticle, .scope-breath) {position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); overflow:visible;}
+#scope-sight .scope-reticle {clip-path:circle(49.6% at 50% 50%);}
+#scope-sight .scope-breath {transition:opacity .25s;}
+#scope-sight .scope-breath path {fill:none; stroke-width:1.6; stroke-linecap:round;}
+#scope-sight .scope-breath .track {stroke:#e9e2cf1f;}
+#scope-sight .scope-breath .lungs {stroke:#e9e2cf66; transition:stroke .2s;}
+#scope-sight .scope-breath .lungs.held {stroke:#f4ead0d0;}
+#scope-sight .scope-breath .lungs.strained {stroke:#e0715ad0;}
+#scope-sight .scope-note {position:absolute; left:50%; transform:translateX(-50%); color:#d9d2bfb0; font-size:11px; font-weight:700; letter-spacing:.16em; white-space:nowrap;}
+#ui.scoped #reticle {display:none;}
+#ui:is(.scoped, .periscope) #hit {z-index:3;}
 /* The periscope rifle's top mirror: a small upright glass in a wooden box,
    the rest of the view the inside of the frame. */
 #ui.periscope::after {content:""; position:absolute; left:50%; top:46%; width:min(58vw,92vh); height:min(36vw,56vh); transform:translate(-50%,-50%); border-radius:2px; pointer-events:none; z-index:2;
@@ -1233,10 +1248,10 @@ a.armory-link:hover { background: #3f5856; }
    full-screen effects of being hit, suppressed or masked, and the kill
    confirmation and kill feed stay (so a scoped kill still pops up). The build
    label sits outside #ui on purpose, so scoped screenshots still name their build. */
-#ui.scoped #hud > :not(#reticle, #damage, #suppression, .gas-lens, .gas-haze, .kill-notice, .battle-sidebar),
+#ui.scoped #hud > :not(#reticle, #scope-sight, #hit, #damage, #suppression, .gas-lens, .gas-haze, .kill-notice, .battle-sidebar),
 #ui.scoped :is(#training-lesson, #training-action, #training-marker, #minimap),
 /* The periscope's mirror the same way, keeping its own notice. */
-#ui.periscope #hud > :not(#reticle, #damage, #suppression, .gas-lens, .gas-haze, .periscope-notice, .kill-notice, .battle-sidebar),
+#ui.periscope #hud > :not(#reticle, #hit, #damage, #suppression, .gas-lens, .gas-haze, .periscope-notice, .kill-notice, .battle-sidebar),
 #ui.periscope :is(#training-lesson, #training-action, #training-marker, #minimap) {display:none !important;}
 /* Above the scope's black ring and the periscope's wooden frame, with a
    firmer backing so the text reads against either. */
