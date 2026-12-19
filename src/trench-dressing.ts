@@ -106,51 +106,7 @@ export function revetmentStyle(wallIndex: number, x: number, blue: FactionId = "
     : (["timber", "corrugated", "sandbag"] as const)[wallIndex % 3];
 }
 
-// 128 x 64 RGBA textures, laid across a 1 m by 0.45 m panel face.
-export function revetmentPixels(style: Exclude<RevetmentStyle, "timber">) {
-  const width = 128,
-    height = 64,
-    data = new Uint8Array(width * height * 4);
-  for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++) {
-      const u = x / width,
-        v = y / height,
-        grain = hash(x * 3.1 + y * 17.3) * 0.12;
-      let c: number[];
-      if (style === "concrete") {
-        // Poured slab: the formwork boards leave faint horizontal seams, tie
-        // holes in rows, and rain streaks run down from the top.
-        const seam = (v * 4) % 1 < 0.04,
-          tie = Math.hypot(((u * 4) % 1) - 0.5, ((v * 2) % 1) - 0.5) < 0.035;
-        const streak = hash(Math.floor(x / 3) * 5.3) * (1 - v) * 0.5,
-          tone = 128 - streak * 30 + hash(Math.floor(x / 9) * 7.1 + Math.floor(y / 7) * 2.9) * 14;
-        c = tie ? [62, 60, 56] : seam ? [104, 101, 94] : [tone, tone - 3, tone - 9];
-      } else if (style === "corrugated") {
-        const rib = 0.5 + 0.5 * Math.cos(u * Math.PI * 2 * 9),
-          rust = hash(Math.floor(x / 6) * 9.7 + Math.floor(y / 5) * 3.3);
-        c = [92 + rib * 46 + rust * 30, 88 + rib * 38 + rust * 8, 80 + rib * 32 - rust * 12];
-      } else if (style === "wicker") {
-        const row = Math.floor(v * 7),
-          stake = Math.abs(((u * 4) % 1) - 0.5) < 0.05;
-        const over = ((row + Math.floor(u * 8)) % 2) * 0.5 + 0.5 * Math.sin(((v * 7) % 1) * Math.PI);
-        c = stake ? [70, 52, 34] : [96 + over * 38, 72 + over * 28, 44 + over * 16];
-      } else {
-        const row = Math.floor(v * 2),
-          shift = row % 2 ? 0.25 : 0,
-          bu = ((u + shift) * 2) % 1,
-          bv = (v * 2) % 1;
-        const bulge = Math.sin(bu * Math.PI) * Math.sin(bv * Math.PI),
-          seam = bu < 0.04 || bv < 0.06;
-        c = seam ? [70, 61, 44] : [120 + bulge * 34, 106 + bulge * 28, 78 + bulge * 18];
-      }
-      const i = (y * width + x) * 4;
-      data[i] = Math.max(0, Math.min(255, c[0] * (1 - grain)));
-      data[i + 1] = Math.max(0, Math.min(255, c[1] * (1 - grain)));
-      data[i + 2] = Math.max(0, Math.min(255, c[2] * (1 - grain)));
-      data[i + 3] = 255;
-    }
-  return data;
-}
+// Their colour, relief and shine maps: src/revetment-surfaces.ts.
 
 export type Dugout = { x: number; z: number; rear: 1 | -1; floor: number };
 // Framed entrances in the rear wall of every other long rear-line section.

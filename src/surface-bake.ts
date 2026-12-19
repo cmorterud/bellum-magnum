@@ -4,14 +4,18 @@
 // worker bakes them in parallel instead, and the build picks them up.
 // Without a worker (tests, tools, old browsers) the renderer bakes on the page
 // as before: either way the pixels are the same.
-import { architecturalTextures, architecturePixels, type ArchitecturalTexture } from "./architecture-surfaces";
+import { architecturalTextures, architecturePixels, architectureSize, type ArchitecturalTexture } from "./architecture-surfaces";
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
+import { drawWeaponSurface, type WeaponSurface } from "./weapon-surfaces";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A surface, or the soldiers' 2048x1024 material atlas (src/model-surfaces.ts, most of a second to bake). */
-export type BakeKind = BakedSurface | "model-atlas" | "cut-earth";
+/** A weapon surface at a size (src/weapon-surfaces.ts): gloss rides in the normal map's alpha. */
+export type WeaponBake = `weapon-${WeaponSurface}-${number}`;
+export type BakeKind = BakedSurface | "model-atlas" | "cut-earth" | WeaponBake;
+export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
   diffuse: Uint8Array;
   normal: Uint8Array;
@@ -20,9 +24,15 @@ export interface SurfaceSet {
 
 const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (architecturalTextures as string[]).includes(kind);
 /** Pixels on a side: shared 1.6 m architectural tiles are small. */
-export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? 256 : 512);
+export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? architectureSize : 512);
+const isWeaponBake = (kind: BakeKind): kind is WeaponBake => kind.startsWith("weapon-");
 export function bakeSurface(kind: BakeKind): SurfaceSet {
   if (kind === "model-atlas") return modelSurfaceAtlas();
+  if (isWeaponBake(kind)) {
+    const [, surface, size] = kind.split("-");
+    const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
+    return { diffuse, normal, gloss: new Uint8Array(0) };
+  }
   if (kind === "cut-earth") {
     const { diffuse, normal } = cutEarthPixels();
     return { diffuse, normal, gloss: new Uint8Array(0) };
