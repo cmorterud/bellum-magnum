@@ -14,6 +14,7 @@ import type { Vec } from "../engine/vec";
 import {
   carryClosestMemo,
   invalidateNavigationSegments,
+  carryNodeSamples,
   navigation,
   navigationChangeBounds,
   navigationSegments,
@@ -76,6 +77,7 @@ export function applyDestruction(g: Game, actor: number, change: DestructionChan
     carryClosestMemo(g.map, cached, change.revision, { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
     if (cached?.revision === change.revision - 1) cached.revision = change.revision;
     if (pending) pending.revision = change.revision;
+    carryNodeSamples(g.map, change.revision);
     g.collision.updateWorld?.(change);
     g.emit({ type: "destruction", actor, change });
     return;
