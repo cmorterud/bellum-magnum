@@ -156,7 +156,18 @@ class Samples {
 
 const importSide = (name: string) => import(`${sideUrl}?${name}`) as Promise<Side>;
 const server = await importSide("server");
-const { CoopRoom, coopSetup, coopSeats, coopTickRate, encodeState, wireEvents, allCopies, readClientMessage, battlePerformance } = server;
+const {
+  CoopRoom,
+  coopSetup,
+  coopSeats,
+  coopTickRate,
+  encodeState,
+  wireEvents,
+  withSoldiers,
+  allCopies,
+  readClientMessage,
+  battlePerformance,
+} = server;
 if (!server.coopMapIds.includes(mapId as never)) throw Error(`Unknown co-op map ${mapId}; one of ${server.coopMapIds.join(", ")}`);
 const setup = coopSetup(mapId as Parameters<typeof coopSetup>[0], tanks, false);
 const serverMap = await server.loadCoopMap(setup.map);
@@ -181,6 +192,8 @@ type Page = {
   up: Link;
   down: Link;
   first: boolean;
+  // The soldiers this page holds, as the Worker keeps them per socket (src/coop/soldier-relay.ts).
+  relay: { sent: Map<number, number> };
   ping?: number;
   receiveMs: Samples;
   applyMs: Samples;
@@ -398,6 +411,7 @@ for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
     up: new Link(rtt / 2),
     down: new Link(rtt / 2),
     first: true,
+    relay: { sent: new Map() },
     receiveMs: new Samples(),
     applyMs: new Samples(),
     frameMs: new Samples(),
@@ -522,27 +536,26 @@ function publish(sentAt: number) {
   const evs = room.takeEvents();
   const pings = coopSeats.map((seat) => pages[seat]?.ping ?? null);
   const connected = coopSeats.map((seat) => seat < players);
-  const body =
-    '{"type":"state","round":1,"state":' +
-    encodeState(wire) +
-    ',"events":' +
-    JSON.stringify(wireEvents(evs)) +
-    ',"connected":' +
-    JSON.stringify(connected) +
-    ',"pings":' +
-    JSON.stringify(pings);
+  // Each page gets its own soldiers, near ones every snapshot (as the Worker sends them).
+  const state = encodeState(wire);
+  const rest =
+    ',"events":' + JSON.stringify(wireEvents(evs)) + ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
+  let bodyLength = 0;
   const messages = pages.map((page) => {
     let history = "";
     if (page.first) {
       history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(snapshot));
       page.first = false;
       historyBytes += history.length;
+      room.holdsAll(page.relay);
     }
+    const body = '{"type":"state","round":1,"state":' + withSoldiers(state, room.soldiersFor(page.seat, page.relay)) + rest;
+    bodyLength = Math.max(bodyLength, body.length);
     return body + history + ',"local":' + JSON.stringify(room.localSnapshot(page.seat)) + ',"ack":' + room.ack(page.seat) + "}";
   });
   const ms = hr() - t0;
   publishMs.add(ms);
-  bodyBytes.add(body.length);
+  bodyBytes.add(bodyLength);
   events.add(evs.length);
   for (const m of messages) seatBytes.add(m.length);
   // permessage-deflate on the real socket; one message a second is enough
@@ -710,7 +723,7 @@ const stages = Object.entries(perf.stages as Record<string, { totalMs: number; c
   }));
 const ticks = stepMs.values.length,
   simulatedSeconds = ticks / coopTickRate;
-const counts = coopSeats.map((seat) => room.inputCounts(seat));
+const counts = room.seats.map((seat) => room.inputCounts(seat));
 const result = {
   version: 1,
   map: mapId,
