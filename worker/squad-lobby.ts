@@ -5,6 +5,7 @@ import { loadCoopBattle } from "../src/coop/maps";
 import {
   isBattleRoom,
   newBattleRoom,
+  openBattles,
   openSquads,
   pickBattle,
   readBattleListing,
@@ -43,7 +44,8 @@ export async function lobbyRequest(request: Request, env: LobbyEnv): Promise<Res
     "Content-Type": "application/json",
     "Cache-Control": "no-store",
   };
-  if (env.COOP_SQUADS?.trim().toLowerCase() === "off") return new Response(JSON.stringify({ squads: [], at: Date.now() }), { headers });
+  if (env.COOP_SQUADS?.trim().toLowerCase() === "off")
+    return new Response(JSON.stringify({ squads: [], battles: [], at: Date.now() }), { headers });
   const now = Date.now();
   if (!cached || now - cached.at > cacheMs) {
     try {
@@ -107,6 +109,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     // Public battles (since 2026-12-18): a row per pb- room, as it last reported.
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS battles (room TEXT PRIMARY KEY, map TEXT NOT NULL, players INTEGER NOT NULL,
       seats INTEGER NOT NULL, phase TEXT NOT NULL, updated INTEGER NOT NULL)`);
+    // Battles list when their clock runs out since 2026-12-19 (the landing's battle list).
+    try {
+      ctx.storage.sql.exec(`ALTER TABLE battles ADD COLUMN ends INTEGER`);
+    } catch {
+      /* already there */
+    }
   }
 
   /**
@@ -145,12 +153,13 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     const entry = readBattleListing(listing);
     if (!entry || entry.room !== room) return;
     this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO battles (room, map, players, seats, phase, updated) VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO battles (room, map, players, seats, phase, ends, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       entry.room,
       entry.map,
       entry.players,
       entry.seats,
       entry.phase,
+      entry.ends ?? null,
       Date.now(),
     );
   }
@@ -161,7 +170,12 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     const rows = this.ctx.storage.sql
       .exec<SquadListing & { updated: number }>(`SELECT room, map, side, players, phase, difficulty, updated FROM squads`)
       .toArray();
-    return { squads: openSquads(rows, coopSquadSeats, now), at: now };
+    this.ctx.storage.sql.exec(`DELETE FROM battles WHERE updated < ?`, now - squadListingMs);
+    const battles = this.ctx.storage.sql
+      .exec<BattleListing & { ends: number | null; updated: number }>(`SELECT room, map, players, seats, phase, ends, updated FROM battles`)
+      .toArray()
+      .map(({ ends, ...row }) => (ends ? { ...row, ends } : row));
+    return { squads: openSquads(rows, coopSquadSeats, now), battles: openBattles(battles, now), at: now };
   }
 
   /** A room's current listing; null takes it off the list. */

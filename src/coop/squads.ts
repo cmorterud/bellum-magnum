@@ -64,7 +64,8 @@ export function squadLink(
 export type SquadPhase = "waiting" | "playing" | "ended";
 // difficulty: the room's bot difficulty; missing from rooms that predate it.
 export type SquadListing = { room: string; map: string; side: "blue" | "red"; players: number; phase: SquadPhase; difficulty?: Difficulty };
-export type SquadList = { squads: SquadListing[]; at: number };
+// battles: the public battles going on (since 2026-12-19), for the landing's battle list.
+export type SquadList = { squads: SquadListing[]; battles?: BattleListing[]; at: number };
 // A squad that hasn't reported for this long has closed or gone quiet.
 export const squadListingMs = 150_000;
 // A listed room reports any change at once, and at least this often.
@@ -117,7 +118,8 @@ export function readListing(value: unknown): SquadListing | undefined {
 export function readSquadList(value: unknown): SquadList {
   const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const squads = Array.isArray(v.squads) ? v.squads.flatMap((s) => readListing(s) ?? []).slice(0, squadListSize) : [];
-  return { squads, at: typeof v.at === "number" ? v.at : 0 };
+  const battles = Array.isArray(v.battles) ? v.battles.flatMap((b) => readBattleListing(b) ?? []).slice(0, squadListSize) : [];
+  return { squads, battles, at: typeof v.at === "number" ? v.at : 0 };
 }
 
 export const squadPhaseLabel = (phase: SquadPhase) =>
@@ -126,7 +128,10 @@ export const squadPhaseLabel = (phase: SquadPhase) =>
 // Public battles: every pb- room reports itself to the same lobby object, and
 // the Play button asks it for a battle with a free seat (worker/squad-lobby.ts).
 // seats: every player the battlefield seats (src/coop/protocol.ts roomSeats).
-export type BattleListing = { room: string; map: string; players: number; seats: number; phase: SquadPhase };
+// ends: when the round's clock runs out (the clock players see on their HUD),
+// or, between rounds, when the next battle starts; epoch ms, missing while
+// the room waits for its first player or from rooms that predate it.
+export type BattleListing = { room: string; map: string; players: number; seats: number; phase: SquadPhase; ends?: number };
 export type BattleMatch = { room: string; map: string };
 
 /** A checked battle listing, or undefined. */
@@ -144,7 +149,45 @@ export function readBattleListing(value: unknown): BattleListing | undefined {
     !phases.includes(v.phase as SquadPhase)
   )
     return;
-  return { room: v.room, map: v.map, players: v.players as number, seats: v.seats as number, phase: v.phase as SquadPhase };
+  const ends = typeof v.ends === "number" && Number.isFinite(v.ends) && v.ends > 0 ? Math.round(v.ends) : undefined;
+  return {
+    room: v.room,
+    map: v.map,
+    players: v.players as number,
+    seats: v.seats as number,
+    phase: v.phase as SquadPhase,
+    ...(ends ? { ends } : {}),
+  };
+}
+
+/**
+ * The battle list on the landing: every public battle that reported lately
+ * with someone in it, in the order Play online would fill them (free seats,
+ * mid-round, fullest), the full ones last.
+ */
+export function openBattles(rows: readonly (BattleListing & { updated: number })[], now: number): BattleListing[] {
+  return rows
+    .filter((b) => now - b.updated < squadListingMs && b.players > 0)
+    .sort(
+      (a, b) =>
+        Number(a.players >= a.seats) - Number(b.players >= b.seats) ||
+        Number(a.phase === "ended") - Number(b.phase === "ended") ||
+        b.players - a.players ||
+        b.updated - a.updated,
+    )
+    .slice(0, squadListSize)
+    .flatMap((b) => readBattleListing(b) ?? []);
+}
+
+/** What a battle's row says about its clock: "12 min left", "Next battle in 40 s". */
+export function battleTimeLabel(battle: BattleListing, now: number): string {
+  if (battle.phase === "waiting") return "Starting";
+  const left = battle.ends === undefined ? undefined : Math.max(0, battle.ends - now);
+  if (battle.phase === "ended")
+    return left === undefined || left < 5_000 ? "Next battle soon" : `Next battle in ${Math.ceil(left / 1000)} s`;
+  if (left === undefined) return "Fighting";
+  if (left < 60_000) return "Under a minute left";
+  return `${Math.ceil(left / 60_000)} min left`;
 }
 
 /**
