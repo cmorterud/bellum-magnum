@@ -14,16 +14,7 @@ import { craterPonds, noMansLandDebris, wireBeltGeometry } from "../no-mans-land
 import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { groupProps, propFooting } from "../prop-settle";
-import {
-  dugoutBoxes,
-  dugouts,
-  paradosBags,
-  revetmentPixels,
-  scalingLadders,
-  signboards,
-  trenchProps,
-  type RevetmentStyle,
-} from "../trench-dressing";
+import { dugoutBoxes, dugouts, paradosBags, scalingLadders, signboards, trenchProps, type RevetmentStyle } from "../trench-dressing";
 import { backdropBoxMesh, backdropGround, backdropLife, backdropScenery } from "../backdrop";
 import { verdunBackdropScenery, verdunDeadZoneTrees } from "../verdun-backdrop";
 import { villageGardenProps } from "../village-outdoors";
@@ -44,6 +35,7 @@ import { SoldierStandIns } from "../soldier-standins";
 import { duckboards, intactBoard } from "../battlefield";
 import { dominationRules } from "../domination";
 import * as pc from "playcanvas";
+import { revetmentMaps, revetmentSize } from "../revetment-surfaces";
 import { TerrainPhysics } from "../physics";
 import { terrainPatchKeys } from "../terrain-geometry";
 import { scarRubble } from "../terrain-relief";
@@ -674,9 +666,17 @@ export function revetmentMaterial(self: Renderer, style: Exclude<RevetmentStyle,
   let m = self.materials.get(key);
   if (!m) {
     m = new pc.StandardMaterial();
-    m.diffuseMap = self.texture(key, 128, 64, () => revetmentPixels(style));
+    // Colour, relief and shine (src/revetment-surfaces.ts), baked together once.
+    let maps: ReturnType<typeof revetmentMaps> | undefined;
+    const bake = () => (maps ??= revetmentMaps(style));
+    const { width, height } = revetmentSize;
+    m.diffuseMap = self.texture(`${key} diffuse`, width, height, () => bake().diffuse);
     m.diffuseMap.srgb = true;
-    m.gloss = style === "corrugated" ? 0.32 : 0.1;
+    m.normalMap = self.texture(`${key} normal`, width, height, () => bake().normal);
+    m.bumpiness = 0.8;
+    m.glossMap = self.texture(`${key} gloss`, width, height, () => bake().gloss);
+    m.glossMapChannel = "r";
+    m.gloss = style === "corrugated" ? 0.55 : 0.35;
     m.update();
     self.materials.set(key, m);
   }

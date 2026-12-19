@@ -1,13 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { architecturePixels } from "./architecture-surfaces";
 import { surfacePixels } from "./battlefield-look";
-import { bakeSurface, battlefieldSurfaces, SurfaceBaker, surfaceSize } from "./surface-bake";
+import { bakeSurface, battlefieldSurfaces, SurfaceBaker, surfaceSize, weaponBake } from "./surface-bake";
+import { weaponSurfaceMaps, weaponSurfaceSizes } from "./weapon-surfaces";
 
 describe("surface bake", () => {
   it("bakes the pixels the renderer would", () => {
     expect(bakeSurface("plaster").diffuse).toEqual(surfacePixels("plaster", 512).diffuse);
-    expect(surfaceSize("brick")).toBe(256);
-    expect(bakeSurface("brick").normal).toEqual(architecturePixels("brick", 256).normal);
+    expect(surfaceSize("brick")).toBe(512);
+    expect(Buffer.from(bakeSurface("brick").normal).equals(Buffer.from(architecturePixels("brick", 512).normal))).toBe(true);
+  });
+  it("bakes weapon surfaces with gloss in the normal map's alpha", () => {
+    const set = bakeSurface(weaponBake("brass", 64));
+    const page = weaponSurfaceMaps("brass", 64);
+    expect(Buffer.from(set.diffuse).equals(Buffer.from(page.diffuse))).toBe(true);
+    expect(Buffer.from(set.normal).equals(Buffer.from(page.normal))).toBe(true);
+    expect(set.normal.length).toBe(64 * 64 * 4);
+    expect(new Set(set.normal.filter((_, i) => i % 4 === 3)).size).toBeGreaterThan(8);
+    expect(weaponSurfaceSizes("high").walnut).toBe(1024);
+    expect(weaponSurfaceSizes("low").walnut).toBeLessThan(1024);
   });
   it("leaves the fort's stone to Fort Vaux", () => {
     expect(battlefieldSurfaces(false)).not.toContain("fort-stone");
