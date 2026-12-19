@@ -4,8 +4,18 @@ import { weaponProfile, type WeaponKind } from "./weapons";
 import { issuedTo, weaponStats, type WeaponRole } from "./weapon-stats";
 import { mapTraits } from "./map-traits";
 export type FactionId = "british" | "german" | "french" | "anzac" | "ottoman" | "trainingBlue" | "trainingRed";
-export type Loadout = "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar" | "medic";
-export const loadoutIds: Loadout[] = ["rifleman", "marksman", "periscope", "support", "emplacement", "antiTank", "mortar", "medic"];
+export type Loadout = "rifleman" | "marksman" | "periscope" | "support" | "emplacement" | "antiTank" | "mortar" | "medic" | "sapper";
+export const loadoutIds: Loadout[] = [
+  "rifleman",
+  "marksman",
+  "periscope",
+  "support",
+  "emplacement",
+  "antiTank",
+  "mortar",
+  "medic",
+  "sapper",
+];
 export type WeaponSlot = "primary" | "sidearm";
 export interface WeaponState {
   kind: WeaponKind;
@@ -85,8 +95,9 @@ export function factionFor(map: { id: string }, team: "blue" | "red"): FactionId
 // light machine gunners (the roster's machine-gun slots, src/weapons.ts
 // rosterWeapon), gunners who set up an emplaced gun, marksmen with scoped
 // rifles, where tanks fight, the anti-tank kit, and on maps with artillery,
-// a trench mortar or two (src/bot-mortar.ts), and stretcher bearers (src/medic.ts).
-export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04 };
+// a trench mortar or two (src/bot-mortar.ts), stretcher bearers (src/medic.ts) and
+// sappers with wire cutters and charges (src/sapper.ts).
+export const rosterShares = { emplacement: 0.06, marksman: 0.06, antiTank: 0.06, mortar: 0.04, medic: 0.04, sapper: 0.04 };
 const rosterCache = new Map<string, Loadout[]>();
 export function rosterRoles(size: number, tanks = false, mortars = false): Loadout[] {
   const key = `${size}:${tanks}:${mortars}`;
@@ -102,6 +113,7 @@ export function rosterRoles(size: number, tanks = false, mortars = false): Loado
     ["antiTank", tanks ? count(rosterShares.antiTank, 8) : 0, 0.45],
     ["mortar", mortars ? count(rosterShares.mortar, 16) : 0, 0.85],
     ["medic", count(rosterShares.medic, 10), 0.55],
+    ["sapper", count(rosterShares.sapper, 10), 0.3],
   ];
   for (const [role, n, phase] of spread)
     for (let i = 0; i < n; i++) {

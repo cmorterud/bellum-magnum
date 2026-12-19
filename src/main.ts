@@ -1,3 +1,4 @@
+import { soldierName } from "./soldier-names";
 import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
@@ -302,6 +303,9 @@ const periscopeNotice = document.createElement("div");
 periscopeNotice.className = "periscope-notice";
 periscopeNotice.setAttribute("role", "status");
 let periscopeNoticeUntil = 0;
+// A gunner's box filled your pouches (src/ammo-box.ts).
+let resupplyNoticeUntil = 0,
+  resupplyNoticeText = "";
 // Each life's name and unit, shown for five seconds of match time as it deploys.
 const identityNotice = document.createElement("div");
 identityNotice.className = "identity-notice";
@@ -2080,6 +2084,10 @@ function handle(e: Event) {
   if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
   reinforcementNotices.event(game, e, performance.now(), teamName);
   offensiveNotices.event(game, e, performance.now());
+  if (e.type === "resupplied" && e.actor === game.localPlayerId) {
+    resupplyNoticeUntil = performance.now() + 2500;
+    resupplyNoticeText = `${e.grenade ? (e.rounds ? "ROUNDS AND A GRENADE" : "A GRENADE") : "ROUNDS"} FROM ${soldierName(game.players[e.by], map).toUpperCase()}'S AMMUNITION BOX`;
+  }
   if (e.type === "periscope" && e.owner === 0) {
     periscopeNoticeUntil = performance.now() + 3500;
     sound(2400, 0.18, 0.05);
@@ -3410,6 +3418,12 @@ const hudHost: HudHost = {
   },
   get periscopeNotice() {
     return periscopeNotice;
+  },
+  get resupplyNoticeUntil() {
+    return resupplyNoticeUntil;
+  },
+  get resupplyNoticeText() {
+    return resupplyNoticeText;
   },
   get periscopeNoticeUntil() {
     return periscopeNoticeUntil;

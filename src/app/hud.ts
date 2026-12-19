@@ -144,6 +144,8 @@ export interface HudHost {
   paused: boolean;
   readonly periscopeNotice: HTMLDivElement;
   readonly periscopeNoticeUntil: number;
+  readonly resupplyNoticeUntil: number;
+  readonly resupplyNoticeText: string;
   readonly preferredFirstPerson: boolean;
   readonly reinforcementNotice: HTMLDivElement;
   readonly reinforcementNotices: ReinforcementNotices;
@@ -202,7 +204,13 @@ export function hud(host: HudHost, now: number) {
     playBreath(host.audio, Math.min(1, chargeAge));
     host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
   } else if (!charging) host.nextChargeBreath = 0;
-  const mirrorText = !host.paused && now < host.periscopeNoticeUntil ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY" : "";
+  const mirrorText = host.paused
+    ? ""
+    : now < host.periscopeNoticeUntil
+      ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY"
+      : now < host.resupplyNoticeUntil
+        ? host.resupplyNoticeText
+        : "";
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;
   // Training teaches the standard HUD, so the Front line preset waits for a battle.
