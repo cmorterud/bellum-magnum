@@ -24,6 +24,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { launchChrome } from "./chrome-launch.mjs";
 import { CDP } from "./cdp.mjs";
 import { setPieces } from "./readme-set-pieces.mjs";
+import { hasHardwareGpu } from "./gpu-runner/guard.mjs";
 
 const argv = process.argv.slice(2),
   flags = new Set(argv.filter((a) => a.startsWith("--") && !["--dist", "--out", "--clips"].includes(a)));
@@ -89,7 +90,12 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}${sitePath}`;
-const graphics = gpu ? ["--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
+const graphics = !gpu
+  ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+  : process.platform === "linux"
+    ? // No display on a cloud GPU (the Linux GPU runner): headless Chrome draws through ANGLE's Vulkan backend.
+      ["--use-angle=vulkan", "--enable-features=Vulkan", "--ignore-gpu-blocklist"]
+    : ["--enable-gpu", "--ignore-gpu-blocklist"];
 const {
   chrome,
   port,
@@ -114,6 +120,23 @@ const {
   ],
   { prefix: "sector-control-media-" },
 );
+if (gpu) {
+  // A GPU whose driver failed would quietly film on SwiftShader for hours; stop so CI can fall back.
+  const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const socket = new WebSocket(version.webSocketDebuggerUrl);
+  await new Promise((r, j) => {
+    socket.addEventListener("open", r, { once: true });
+    socket.addEventListener("error", j, { once: true });
+  });
+  const info = await new CDP(socket).send("SystemInfo.getInfo").catch((e) => ({ error: String(e) }));
+  socket.close();
+  if (!hasHardwareGpu(info.gpu?.devices)) {
+    console.error(`--gpu: no hardware GPU in Chrome (${JSON.stringify(info.gpu?.devices ?? info)}).`);
+    chrome.kill();
+    process.exit(1);
+  }
+  console.log(JSON.stringify({ gpu: info.gpu.auxAttributes?.glRenderer ?? info.gpu.devices[0] }));
+}
 const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page");
 const ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((r, j) => {
