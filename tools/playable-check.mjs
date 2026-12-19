@@ -105,11 +105,27 @@ async function play(engineName, mapId) {
     url.search = new URLSearchParams({ map: mapId, quality: "low" }).toString();
     await page.goto(url.href, { timeout: loadLimitMs });
     await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
-    // Clicked in the page, not at a point: on a slow Windows runner the hero
-    // was still laying out, and a click at Deploy's old place hit the
-    // Training Grounds link beside it.
+    // Deploy and Begin are clicked in the page, not at a point: on a slow
+    // Windows runner the page was still laying out, and a click at the
+    // button's old place hit the Training Grounds link beside it.
     await page.evaluate(() => document.getElementById("hero-deploy")?.click());
-    await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
+    // Clicks Begin operation if it is shown and enabled; says whether it did.
+    const clickBegin = () =>
+      page
+        .evaluate(() => {
+          const begin = [...document.querySelectorAll("button")].find(
+            (b) => b.offsetParent && /Begin operation/i.test(b.textContent ?? ""),
+          );
+          if (!begin || begin.disabled) return false;
+          begin.click();
+          return true;
+        })
+        .catch(() => false);
+    const beginBy = Date.now() + loadLimitMs;
+    while (!(await clickBegin())) {
+      if (Date.now() > beginBy) throw Error(`Begin operation never became clickable in ${loadLimitMs / 1000} s`);
+      await delay(500);
+    }
     // Wait for the battle, then skip the intro as most players do.
     // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
     const state = () =>
@@ -144,11 +160,7 @@ async function play(engineName, mapId) {
       }
       // Begin still on screen half a minute after the click: a player clicks again. Noted, not failed.
       if (!last?.started && polls % 30 === 0) {
-        const begin = page.getByRole("button", { name: /Begin operation/i });
-        if (await begin.isEnabled({ timeout: 1000 }).catch(() => false)) {
-          warnings.push(`Begin operation needed another click after ${polls} s`);
-          await begin.click({ timeout: 5000 }).catch(() => {});
-        }
+        if (await clickBegin()) warnings.push(`Begin operation needed another click after ${polls} s`);
       }
       // A page that lost focus pauses, as for a player who clicks away; a
       // click on the battlefield resumes it, as it does for them.
