@@ -157,7 +157,8 @@ it("uploads and shares the actual earth material maps and all three engine shade
   for (const t of r.textures.values()) t.destroy();
   m.destroy();
   r.app.graphicsDevice.destroy();
-});
+  // Bakes the earth and the 1024 px cut-earth tile on the page: over 5 s on a CI runner.
+}, 30_000);
 
 it("hands far ground to one top-down read by a uniform range, sooner on Low", () => {
   for (const q of ["low", "medium", "high"] as const) {
