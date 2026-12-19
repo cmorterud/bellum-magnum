@@ -20,7 +20,7 @@ export const unstickRules = {
   // An assault wave sliding back and forth along a trench wall moves, but
   // gets nowhere: less than `wander` metres from where it was this long ago
   // counts as stuck too.
-  wander: 1.2,
+  wander: 2.5,
   wanderTicks: 90,
   // A station further off than this is somewhere to go, not where the bot stands.
   stationFar: 8,
