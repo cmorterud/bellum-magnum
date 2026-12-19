@@ -713,6 +713,7 @@ export class Renderer {
     this.surfaceBaker?.want([
       ...(this.map.terrain ? (["cut-earth"] as const) : []),
       "vehicle-plate",
+      "prop-detail",
       ...battlefieldSurfaces(!!this.map.fort),
       "model-atlas",
     ]);
@@ -1263,6 +1264,7 @@ export class Renderer {
   }
   windState = new Float32Array(4);
   wireView = new Float32Array([0, 0, 0, 1e4]);
+  propEye = new Float32Array([0, -1e4, 0]);
   windGust = new Float32Array(4);
   // A copy of a material whose vertices bend with the wind. The mesh must carry
   // the sway stream (src/wind.ts); the cost is a few vertex instructions.
