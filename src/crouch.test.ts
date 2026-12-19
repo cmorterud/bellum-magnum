@@ -14,6 +14,7 @@ import { industrialMap, type MapDefinition } from "./map";
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { requestArtillery } from "./artillery";
 import { PlaytestLog } from "./playtest";
+import { grenadesFor } from "./soldier-classes";
 const open: MapDefinition = { ...industrialMap, boxes: [] };
 function scene(map = open, collision: CollisionWorld = new WorldCollision(map)) {
   const g = new Game(collision, false, 5000, 12345, undefined, {
@@ -265,7 +266,7 @@ describe("crouching combat profile", () => {
     const e = g.events.find((e) => e.type === "smokeThrow");
     expect(e?.type === "smokeThrow" && e.from.y).toBeCloseTo(1.18);
     expect(p.smokes).toBe(0);
-    expect(p.grenades).toBe(3);
+    expect(p.grenades).toBe(grenadesFor(p.loadout));
     expect(p.crouched).toBe(true);
     for (let i = 0; i < 120; i++) g.step({ ...idle(), crouch: true });
     expect(g.smokeClouds).toHaveLength(1);

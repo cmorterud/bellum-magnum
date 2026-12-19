@@ -4,6 +4,7 @@ import type { V3 } from "./engine/vec";
 import { senses } from "./bot-aim";
 import { gasRules, masked } from "./gas";
 import { botSightsReady } from "./hip-fire";
+import { markedFor } from "./soldier-classes";
 
 export interface Awareness {
   confidence: number;
@@ -44,6 +45,8 @@ export function canNotice(g: Game, p: Soldier, q: Soldier) {
   const sense = senses(g, p);
   return (
     distance < 7 ||
+    // A sniper on his side marked this man (src/soldier-classes.ts).
+    markedFor(q, p.team, g.tick) ||
     angle < (masked(p, g.tick) ? Math.min(gasRules.maskedView, sense.view) : sense.view) ||
     (g.tick - q.lastShotAt < 20 && distance < sense.shotNotice)
   );

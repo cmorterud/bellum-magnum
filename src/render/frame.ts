@@ -47,7 +47,7 @@ import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
-import { soldierCadence, beaconColors, showRifle, actorKit, standInKit } from "./shared";
+import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
 
 // warmShaders as a job: the stand-in soldiers are built a few at a time.
 // Stop it (generator return) before deploying a real match.
@@ -227,6 +227,7 @@ export function draw(
       p.hp > 0 &&
       p.id !== self.localPlayerId &&
       previousKit.endsWith("-unarmed") === !!visible.unarmed &&
+      actorBody(previousKit) === actorBody(kit) &&
       self.weaponBatches?.length
     ) {
       self.swapWeapon(visible);

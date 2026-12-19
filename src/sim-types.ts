@@ -12,6 +12,7 @@ import type { Vec, V3 } from "./engine/vec";
 import type { GasMask, GasEscape, GasEvent } from "./gas";
 import type { HitRecord, WoundMark } from "./hit-reaction";
 import type { WeaponSlot, FactionId, Loadout, WeaponState } from "./loadouts";
+import type { Mark } from "./soldier-classes";
 import type { MapDefinition } from "./map";
 import type { MeleeAttack } from "./melee";
 import type { PeriscopeState } from "./periscope";
@@ -82,6 +83,8 @@ export interface SoldierWeapons {
   reserve: number;
   grenades: number;
   smokes: number;
+  // The rifleman's rifle grenades left this life (src/rifle-grenade.ts).
+  rifleGrenades?: number;
   reloadAt: number;
   nextShot: number;
   triggerHeld: boolean;
@@ -140,6 +143,8 @@ export interface SoldierUnderFire {
   // Nothing in the simulation reads these.
   lastHit?: HitRecord | null;
   woundMarks?: WoundMark[];
+  // Hit by an enemy sniper: marked for that side for a while (src/soldier-classes.ts).
+  marked?: Mark | null;
   nextCombatReaction?: number;
   nextCombatCover?: number;
   duckUntil: number;
@@ -165,6 +170,8 @@ export interface SoldierLife {
   // Self-dressing a light wound: ticks held, and whether this life's is used.
   dressing?: number;
   dressed?: boolean;
+  // A stretcher bearer dressing a comrade on his feet (src/medic.ts): whom.
+  dressingOf?: number;
   // Bots: the casualty this one is sent to help, and where to drag them.
   rescueOf?: number;
   rescueDrag?: { goal?: Vec; until: number };
@@ -444,6 +451,8 @@ export type Event = { id: number; tick: number } & (
       from: V3;
       velocity: V3;
       explodeAt: number;
+      // Fired from a rifle's cup discharger (src/rifle-grenade.ts), not thrown.
+      launched?: boolean;
     }
   | { type: "grenadeBounce"; actor: number; grenade: number; at: V3 }
   | {
@@ -604,7 +613,8 @@ export interface Projectile extends V3 {
   rewind?: number;
 }
 export interface Grenade extends V3 {
-  kind?: "smoke";
+  // A smoke canister, or a rifle grenade that bursts where it lands (src/rifle-grenade.ts).
+  kind?: "smoke" | "rifle";
   id: number;
   actor: number;
   team: Team;

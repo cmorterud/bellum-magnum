@@ -8,6 +8,8 @@ import type { Command } from "./command";
 import type { Wound } from "./combat-history";
 import { partyOf, sendStretchers } from "./stretcher";
 import { mapTraits } from "./map-traits";
+import { isMedic, medicRules, updateMedicDressing } from "./medic";
+import { soldierHealth } from "./weapon-stats";
 
 // Wounded, not dead. A lethal hit that isn't too heavy (no head shot, nothing
 // far past the soldier's last hit points, no gas, fire or fall) leaves the
@@ -69,7 +71,7 @@ export type DownedEvent =
   | { type: "downed"; actor: number; source: number; at: V3 }
   | { type: "revived"; actor: number; rescuer: number }
   | { type: "tend"; actor: number; target: number; phase: "start" | "stop" }
-  | { type: "dressed"; actor: number };
+  | { type: "dressed"; actor: number; by?: number };
 
 const rejected = new Set(["gas", "burn", "flame", "fall", "redeploy", "melee"]);
 // Whether a hit that would kill leaves the soldier down instead.
@@ -91,6 +93,9 @@ export function woundsInstead(g: Pick<Game, "map" | "wounds">, p: Soldier, amoun
 export const targetable = (g: Pick<Game, "tick">, q: Soldier) =>
   q.hp > 0 && (!q.downed || g.tick - q.lastShotAt < downedRules.shotExposureTicks);
 export const standing = (q: Soldier) => q.hp > 0 && !q.downed;
+// A stretcher bearer bandages faster and comes from further off (src/medic.ts).
+export const bandageTicksOf = (p: { loadout?: string }) => (isMedic(p) ? medicRules.bandageTicks : downedRules.bandageTicks);
+const rescueRangeOf = (p: Soldier) => (isMedic(p) ? medicRules.rescueRange : downedRules.rescueRange);
 
 export function putDown(g: Game, p: Soldier, wound: Wound, team: Team | null) {
   p.hp = downedRules.hp;
@@ -123,7 +128,7 @@ function stopTending(g: Game, p: Soldier) {
 
 function revive(g: Game, q: Soldier, by: Soldier) {
   q.downed = null;
-  q.hp = Math.max(q.hp, downedRules.reviveHp);
+  q.hp = Math.max(q.hp, isMedic(by) ? medicRules.reviveHp : downedRules.reviveHp);
   q.mode = "Navigate";
   q.nextThink = g.tick;
   by.tending = null;
@@ -192,17 +197,21 @@ export function updateTending(g: Game, p: Soldier, c: Command): boolean {
   t.dragging = Math.hypot(c.x, c.z) > 0.1;
   c.fire = c.aim = c.sprint = c.grenade = c.smoke = c.melee = c.mantle = false;
   c.equip = undefined;
-  if (!t.dragging && ++t.progress >= downedRules.bandageTicks) revive(g, target, p);
+  if (!t.dragging && ++t.progress >= bandageTicksOf(p)) revive(g, target, p);
   return true;
 }
 
-// Hold Interact with a light wound to dress it yourself, once a life.
+// Hold Interact with a light wound to dress it yourself, once a life. A
+// stretcher bearer dresses a hurt comrade beside him first, and himself as
+// often as he likes, back to full (src/medic.ts).
 export function updateDressing(g: Game, p: Soldier, c: Command) {
+  if (updateMedicDressing(g, p, c)) return;
+  const medic = isMedic(p);
   if (
     !c.interact ||
     p.downed ||
-    p.dressed ||
-    p.hp >= downedRules.dressHp ||
+    (p.dressed && !medic) ||
+    p.hp >= (medic ? soldierHealth : downedRules.dressHp) ||
     p.hp <= 0 ||
     p.tank !== undefined ||
     p.mountedGun !== undefined ||
@@ -214,8 +223,8 @@ export function updateDressing(g: Game, p: Soldier, c: Command) {
   }
   p.dressing = (p.dressing ?? 0) + 1;
   c.fire = c.aim = c.sprint = c.grenade = c.smoke = false;
-  if (p.dressing >= downedRules.dressTicks) {
-    p.hp = downedRules.dressHp;
+  if (p.dressing >= (medic ? medicRules.dressTicks : downedRules.dressTicks)) {
+    p.hp = medic ? soldierHealth : downedRules.dressHp;
     p.dressed = true;
     p.dressing = 0;
     p.woundMarks = p.woundMarks?.slice(0, 1);
@@ -271,14 +280,14 @@ function assignRescuers(g: Game) {
   for (const p of g.players) {
     if (p.rescueOf === undefined) continue;
     const q = g.players[p.rescueOf];
-    if (!standing(p) || !q?.downed || q.hp <= 0 || dist(p, q) > downedRules.rescueRange * 1.5) releaseRescue(p, q);
+    if (!standing(p) || !q?.downed || q.hp <= 0 || dist(p, q) > rescueRangeOf(p) * 1.5) releaseRescue(p, q);
   }
   for (const q of g.players) {
     if (!q.downed || q.hp <= 0 || partyOf(g, q)) continue;
     const helper = q.downed.rescuer !== undefined ? g.players[q.downed.rescuer] : undefined;
     if (helper && standing(helper) && (helper.rescueOf === q.id || helper.tending?.target === q.id)) continue;
     let best: Soldier | undefined,
-      bestDistance = downedRules.rescueRange;
+      bestScore = Infinity;
     for (const p of g.players) {
       if (
         p.team !== q.team ||
@@ -298,11 +307,13 @@ function assignRescuers(g: Game) {
       const role = g.ctf?.roles[p.id]?.kind;
       if (role && role !== "guard") continue;
       const d = dist(p, q);
-      if (d >= bestDistance || Math.abs(p.y - q.y) > 3 || gaveUpOn.get(p) === q.id) continue;
+      // A stretcher bearer comes from further off, and before anyone else.
+      const score = isMedic(p) ? d * medicRules.rescuePreference : d;
+      if (d >= rescueRangeOf(p) || score >= bestScore || Math.abs(p.y - q.y) > 3 || gaveUpOn.get(p) === q.id) continue;
       // Someone in a fight stays in it unless the casualty is right there.
       if (p.target >= 0 && d > 6) continue;
       best = p;
-      bestDistance = d;
+      bestScore = score;
     }
     if (best) {
       best.rescueOf = q.id;
@@ -443,7 +454,7 @@ export function dressBotCommand(g: Game, p: Soldier): Command | null {
 }
 
 // Presentation: how far along a bandage is (0..1), for the rescuer and the HUD.
-export const bandageProgress = (p: Pick<Soldier, "tending">) =>
-  p.tending && !p.tending.dragging ? Math.min(1, p.tending.progress / downedRules.bandageTicks) : 0;
+export const bandageProgress = (p: Pick<Soldier, "tending" | "loadout">) =>
+  p.tending && !p.tending.dragging ? Math.min(1, p.tending.progress / bandageTicksOf(p)) : 0;
 export const bleedLeft = (g: Pick<Game, "tick">, p: Pick<Soldier, "downed">) =>
   p.downed ? Math.max(0, p.downed.bleedUntil - g.tick) / 30 : 0;

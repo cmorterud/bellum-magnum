@@ -19,6 +19,7 @@ import { eyeHeightOf } from "./crouch";
 import { ctfGoal, ctfGoalUnroutable, ctfBotCommand } from "./ctf";
 import { flagOccupant } from "./domination";
 import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from "./downed";
+import { medicBotCommand } from "./medic";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
 import { escapeGas, botGasTarget } from "./gas";
@@ -166,7 +167,8 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
       ? undefined
       : (stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ??
-        dressBotCommand(g, p))) ??
+        dressBotCommand(g, p) ??
+        medicBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
     unstick(
       g,
       p,

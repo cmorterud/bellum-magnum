@@ -8,6 +8,7 @@ import { CoopHud, mates } from "./coop/hud";
 import { isBattleRoom, isSquadRoom, newSquadRoom, type SquadListing, squadCode, squadLink } from "./coop/squads";
 import { playerSquad } from "./player-squads";
 import { spotShowing, type SpotMark } from "./spotting";
+import { MarkHud } from "./app/mark-hud";
 import type { CoopHubMap } from "./coop/squad-board";
 import {
   battleSetup,
@@ -523,6 +524,7 @@ const coopMode = coopRoom !== null;
 // A public battle (pb- room): strangers split between both sides, no leader.
 const battleMode = coopRoom !== null && isBattleRoom(coopRoom);
 const coopHud = coopMode ? new CoopHud(el("hud")) : undefined;
+const markHud = new MarkHud(el("hud"));
 const loopback = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 const coopEndpoint = import.meta.env.VITE_COOP_URL || (loopback ? `http://${location.hostname}:8787` : undefined);
 // The shared Training Grounds board lives on the co-op Worker.
@@ -2847,6 +2849,19 @@ function runFrame(now: number) {
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.
     if (!battleSidebar.hidden && game.localPlayer.hp > 0) minimap.turn(autoplay && !reviewManual ? game.localPlayer.yaw : yaw);
+    // Enemies a sniper on your side has hit (src/soldier-classes.ts).
+    markHud.draw(
+      renderer,
+      game.localPlayer,
+      game.players,
+      drawTick,
+      !paused &&
+        !held("scoreboard") &&
+        !tacticalMap.open &&
+        game.localPlayer.hp > 0 &&
+        !(scoped(game.localPlayer) && sighted(game.localPlayer, game.tick, true)) &&
+        !periscopeRaised(game.localPlayer),
+    );
     if (coopHud) {
       const player = game.localPlayer;
       // In a split squad the friends on the other side are enemies: no markers.

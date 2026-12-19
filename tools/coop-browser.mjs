@@ -345,7 +345,7 @@ try {
     "the host to see the guest ready with their kit",
     async () =>
       (await pill(first, 1)) === "ready" &&
-      (await first.evaluate(`document.querySelector('#coop-roster tr[data-seat="1"]')?.textContent`))?.includes("Marksman"),
+      (await first.evaluate(`document.querySelector('#coop-roster tr[data-seat="1"]')?.textContent`))?.includes("Sniper"),
   );
   await joinRound(first);
   const starting = await waitFor("two players and teammate markers", async () => {

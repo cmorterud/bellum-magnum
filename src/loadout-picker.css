@@ -87,3 +87,12 @@
   .kit-stats > div { grid-template-columns: 78px minmax(0, 1fr); gap: 8px; }
   .kit-equipment ul { grid-template-columns: 1fr; }
 }
+
+/* Each class has its own colour down the tile's edge (src/soldier-classes.ts). */
+.kit-tile[data-class="rifleman"] { border-left-color: #8a9a6a; }
+.kit-tile[data-class="sniper"] { border-left-color: #b09a5e; }
+.kit-tile[data-class="gunner"] { border-left-color: #8a7a9a; }
+.kit-tile[data-class="sapper"] { border-left-color: #b07a5a; }
+.kit-signature { margin: 10px 0 0; padding: 0 0 0 16px; font-size: 13px; line-height: 1.45; color: #d8d5bf; }
+.kit-signature li { margin: 2px 0; }
+.kit-tile.selected[data-class] { border-left-color: #f3d49a; }

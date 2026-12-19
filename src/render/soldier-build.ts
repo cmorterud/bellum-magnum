@@ -28,6 +28,8 @@ import {
 import { modelUV, modelSurfaceFor } from "../model-surfaces";
 import { bayonetMount, weaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
+import { classOf } from "../soldier-classes";
+import { classKitLook } from "../class-kit-look";
 import type { CharacterShape } from "../character-geometry";
 import { kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
@@ -225,6 +227,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
       ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
+      ...classKitLook(classOf(p), p.faction as KitFaction, hat),
       ...faceParts(look, p.faction),
     ]) {
       const e = part(
@@ -1024,7 +1027,7 @@ export function boundSoldiers(self: Renderer) {
 
 export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
   self.kitMeshes ??= new Map();
-  const key = `${p.team}-${p.faction}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
+  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {

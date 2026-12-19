@@ -17,6 +17,11 @@ export const unstickRules = {
   ticks: 45,
   // How long the side step lasts.
   stepTicks: 15,
+  // An assault wave sliding back and forth along a trench wall moves, but
+  // gets nowhere: less than `wander` metres from where it was this long ago
+  // counts as stuck too.
+  wander: 1.2,
+  wanderTicks: 90,
   // A station further off than this is somewhere to go, not where the bot stands.
   stationFar: 8,
 };
@@ -64,8 +69,25 @@ interface Watch {
   tick: number;
   seen: number;
   step?: { x: number; z: number; until: number };
+  // Where an assault wave stood when it last got somewhere (unstickRules.wander).
+  anchor?: { x: number; z: number; tick: number };
 }
 const watches = new WeakMap<Soldier, Watch>();
+
+// An assault wave that keeps moving without getting anywhere: sliding to and
+// fro along a trench wall it means to cross (src/assault.ts).
+function sliding(g: Game, p: Soldier, w: Watch) {
+  if (p.mode !== "Advancing with squad") {
+    w.anchor = undefined;
+    return false;
+  }
+  if (!w.anchor || dist(p, w.anchor) > unstickRules.wander) w.anchor = { x: p.x, z: p.z, tick: g.tick };
+  if (g.tick - w.anchor.tick < unstickRules.wanderTicks) return false;
+  w.anchor = undefined;
+  // The usual wait has passed: step off now.
+  w.tick = g.tick - unstickRules.ticks;
+  return true;
+}
 
 export function unstick(g: Game, p: Soldier, c: Command): Command {
   // Ordered to walk, or left with no route at all to a post still well off
@@ -92,6 +114,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     w.z = p.z;
     w.tick = g.tick;
     w.step = undefined;
+    w.anchor = undefined;
   }
   w.seen = g.tick;
   if (w.step && g.tick < w.step.until) {
@@ -125,7 +148,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     p.mountedGun !== undefined ||
     p.tank !== undefined ||
     p.sidecar !== undefined ||
-    dist(p, w) >= unstickRules.still
+    (dist(p, w) >= unstickRules.still && !sliding(g, p, w))
   ) {
     w.x = p.x;
     w.z = p.z;

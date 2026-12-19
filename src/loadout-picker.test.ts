@@ -11,11 +11,11 @@ import { factionFor, type Loadout } from "./loadouts";
 const map = (id: string) => battlefields.find((m) => m.id === id)!;
 
 test("each army is offered only the kits it issues on that front", () => {
-  expect(issuedKits(map("trenches"), "british")).toEqual(["rifleman", "marksman", "support", "emplacement", "mortar", "antiTank"]);
+  expect(issuedKits(map("trenches"), "british")).toEqual(["rifleman", "marksman", "support", "emplacement", "mortar", "medic", "antiTank"]);
   // Gallipoli, 1915: a periscope rifle, no light machine gun, no tanks.
-  expect(issuedKits(map("gallipoli"), "anzac")).toEqual(["rifleman", "marksman", "periscope", "emplacement", "mortar"]);
+  expect(issuedKits(map("gallipoli"), "anzac")).toEqual(["rifleman", "marksman", "periscope", "emplacement", "mortar", "medic"]);
   // Fort Vaux has no artillery, so no mortar; no tanks either.
-  expect(issuedKits(map("fort-vaux"), "french")).toEqual(["rifleman", "marksman", "support", "emplacement"]);
+  expect(issuedKits(map("fort-vaux"), "french")).toEqual(["rifleman", "marksman", "support", "emplacement", "medic"]);
 });
 
 test("the screen shows what the soldier actually spawns with", () => {

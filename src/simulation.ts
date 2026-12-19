@@ -87,6 +87,8 @@ import type { AiHooks } from "./ai/world";
 import { gameAiHooks } from "./ai-hooks";
 import { selectLoadout, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
 import { fire, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
+import { markSniperHit } from "./sniper-marks";
+import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
 
@@ -780,7 +782,20 @@ export class Game {
         }
       }
       if (
+        c.grenade &&
+        rifleGrenadeReady(p, c) &&
+        !p.mantle &&
+        !p.melee &&
+        !p.throwAction &&
+        this.tick >= p.staggerUntil &&
+        !p.reloadAt &&
+        this.tick >= p.nextGrenade &&
+        this.tick >= p.nextShot
+      )
+        launchRifleGrenade(this, p);
+      else if (
         (c.grenade || c.smoke) &&
+        !(c.grenade && rifleGrenadeReady(p, c)) &&
         !p.mantle &&
         !p.melee &&
         this.tick >= p.staggerUntil &&
@@ -1046,7 +1061,9 @@ export class Game {
     return attackOrigin(this, source);
   }
   damage(victim: Soldier, amount: number, source: number, team: Team | null, details?: DamageDetails) {
-    return damage(this, victim, amount, source, team, details);
+    const result = damage(this, victim, amount, source, team, details);
+    markSniperHit(this, victim, source, details);
+    return result;
   }
   projectileDamage(shot: Projectile, at: V3, victim: Soldier) {
     return projectileDamage(this, shot, at, victim);

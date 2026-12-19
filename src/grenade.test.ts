@@ -8,6 +8,9 @@ import { industrialMap, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { PlaytestLog, eventTimeline } from "./playtest";
+import { grenadesFor } from "./soldier-classes";
+// A rifleman's grenades: the scenes below put riflemen in the field.
+const full = grenadesFor("rifleman");
 
 const map: MapDefinition = {
   ...industrialMap,
@@ -65,16 +68,16 @@ function bomb(game: Game, at = { x: 0, y: 0.15, z: 0 }) {
 }
 
 describe("grenades", () => {
-  it("gives every soldier three per spawn and replenishes inventory and throw state on respawn", () => {
+  it("gives every soldier his class's grenades per spawn and replenishes inventory and throw state on respawn", () => {
     const game = new Game(new WorldCollision(map), true, 600, 12345, undefined, { wounds: false, map, teamSize: 25 });
     expect(game.players).toHaveLength(50);
-    expect(game.players.every((p) => p.grenades === 3)).toBe(true);
+    expect(game.players.every((p) => p.grenades === grenadesFor(p.loadout))).toBe(true);
     const p = game.players[0];
     p.grenades = 0;
     p.throwUntil = 400;
     p.nextGrenade = 400;
     game.respawn(p);
-    expect(p.grenades).toBe(3);
+    expect(p.grenades).toBe(grenadesFor(p.loadout));
     expect(p.throwUntil).toBe(0);
     expect(p.nextGrenade).toBe(game.tick);
   });
@@ -84,7 +87,7 @@ describe("grenades", () => {
     throwAndRelease(game, { ...idle(), grenade: true, yaw: Math.PI / 2, fire: true });
     const grenade = game.grenades[0];
     const start = { ...grenade };
-    expect(game.players[0].grenades).toBe(2);
+    expect(game.players[0].grenades).toBe(full - 1);
     expect(game.players[0].ammo).toBe(30);
     expect(grenade.vx).toBeGreaterThan(10);
     expect(grenade.vy).toBeGreaterThan(1);
@@ -112,13 +115,13 @@ describe("grenades", () => {
     const game = scene();
     throwAndRelease(game, { ...idle(), grenade: true });
     throwAndRelease(game, { ...idle(), grenade: true });
-    expect(game.players[0].grenades).toBe(2);
-    for (let i = 0; i < 3; i++) {
+    expect(game.players[0].grenades).toBe(full - 1);
+    for (let i = 0; i < full - 1; i++) {
       advance(game, 24);
       throwAndRelease(game, { ...idle(), grenade: true });
     }
     expect(game.players[0].grenades).toBe(0);
-    expect(game.grenadeSequence).toBe(3);
+    expect(game.grenadeSequence).toBe(full);
     const p = game.players[0];
     p.grenades = 3;
     p.hp = 0;
@@ -316,7 +319,7 @@ it("prepares a human throw before releasing, consumes once at release, and start
   g.step({ ...idle(), grenade: true, fire: true, reload: true, mantle: true });
   expect(p.throwAction).toMatchObject({ startTick: 1, releaseTick: 7, released: false });
   expect(g.grenades).toHaveLength(0);
-  expect(p.grenades).toBe(3);
+  expect(p.grenades).toBe(full);
   expect(p.ammo).toBe(15);
   expect(p.reloadAt).toBe(0);
   expect(p.hop).toBeNull();
@@ -324,11 +327,11 @@ it("prepares a human throw before releasing, consumes once at release, and start
   expect(g.grenades).toHaveLength(0);
   g.step({ ...idle(), yaw: Math.PI / 2 });
   expect(p.throwAction?.released).toBe(true);
-  expect(p.grenades).toBe(2);
+  expect(p.grenades).toBe(full - 1);
   expect(g.grenades[0]).toMatchObject({ bornAt: 7, explodeAt: 97 });
   expect(g.grenades[0].vx).toBeGreaterThan(19);
   advance(g, 14);
-  expect(p.grenades).toBe(2);
+  expect(p.grenades).toBe(full - 1);
   g.step(idle());
   expect(p.throwAction).toBeNull();
 });
@@ -341,7 +344,7 @@ it("cancels an unreleased grenade on death or match end without leaving live ord
   p.respawnAt = 100;
   advance(g, 10);
   expect(p.throwAction).toBeNull();
-  expect(p.grenades).toBe(3);
+  expect(p.grenades).toBe(full);
   expect(g.grenades).toHaveLength(0);
   g.respawn(p);
   expect(p.throwAction).toBeNull();
