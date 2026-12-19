@@ -1,4 +1,5 @@
 import type { Difficulty } from "../sim-types";
+import { saveKeys, saveStore } from "../save-store";
 // Open co-op squads: anyone on the live site can raise a squad, which is a
 // room with a fresh random name, and bring friends in with its invite link.
 // The name is the only key, so it is long enough that nobody guesses one
@@ -149,10 +150,33 @@ export function readBattleListing(value: unknown): BattleListing | undefined {
 /**
  * The battle a player pressing Play should join: one with a free seat that
  * reported lately, mid-round before one between rounds, the fullest first, so
- * strangers gather in few battles instead of many empty ones.
+ * strangers gather in few battles instead of many empty ones. avoid: battles
+ * whose players voted this one out (src/coop/fair-play.ts).
  */
-export function pickBattle(rows: readonly (BattleListing & { updated: number })[], now: number): BattleListing | undefined {
+export function pickBattle(
+  rows: readonly (BattleListing & { updated: number })[],
+  now: number,
+  avoid: readonly string[] = [],
+): BattleListing | undefined {
   return rows
-    .filter((b) => now - b.updated < squadListingMs && b.players < b.seats)
+    .filter((b) => now - b.updated < squadListingMs && b.players < b.seats && !avoid.includes(b.room))
     .sort((a, b) => Number(a.phase === "ended") - Number(b.phase === "ended") || b.players - a.players || b.updated - a.updated)[0];
+}
+
+// A player voted out of a public battle (src/coop/fair-play.ts): the Play
+// button asks the matchmaker for another battle until the room's ban ends.
+const removedForMs = 30 * 60_000;
+/** Public battles this browser was voted out of lately (at most a few). */
+export function removedFromRooms(now = Date.now(), store = saveStore): string[] {
+  const list = store.json<[string, number][]>(saveKeys.removedFrom) ?? [];
+  return Array.isArray(list)
+    ? list.filter((entry) => Array.isArray(entry) && isBattleRoom(entry[0]) && Number(entry[1]) > now).map(([room]) => room)
+    : [];
+}
+export function rememberRemovedFrom(room: string, now = Date.now(), store = saveStore) {
+  if (!isBattleRoom(room)) return;
+  const kept = (store.json<[string, number][]>(saveKeys.removedFrom) ?? []).filter(
+    (entry) => Array.isArray(entry) && entry[0] !== room && Number(entry[1]) > now,
+  );
+  store.setJson(saveKeys.removedFrom, [...kept, [room, now + removedForMs]].slice(-3));
 }

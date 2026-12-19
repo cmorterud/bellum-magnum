@@ -83,7 +83,17 @@ export class TerrainBlocks {
       block = { entity, mesh: new pc.Mesh(this.device), parts: new Map() };
       this.blocks.set(key, block);
     }
-    block.parts.set(patchKey, arrays);
+    // Kept as typed arrays: a block re-merges all its patches whenever one
+    // changes, and copying typed arrays is a block move where plain arrays
+    // convert number by number (the same Float32 values either way).
+    block.parts.set(patchKey, {
+      positions: Float32Array.from(arrays.positions),
+      normals: Float32Array.from(arrays.normals),
+      uvs: Float32Array.from(arrays.uvs),
+      tangents: arrays.tangents && Float32Array.from(arrays.tangents),
+      colors: Float32Array.from(arrays.colors),
+      indices: arrays.positions.length / 3 > 0xffff ? Uint32Array.from(arrays.indices) : Uint16Array.from(arrays.indices),
+    });
     this.dirty.add(key);
   }
   // Re-merges blocks with a changed patch, up to `limit`. Returns how many it rebuilt.

@@ -31,6 +31,8 @@ import {
 } from "../coop/muster";
 import type { NetProfileRecorder } from "../coop/net-profile";
 import type { SpotMark } from "../spotting";
+import { voteLine, type VoteView } from "../coop/fair-play";
+import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
 import { battlePerformance } from "../battle-performance";
@@ -63,6 +65,8 @@ export interface CoopSessionHost {
   readonly coopMapFor: (id: unknown) => MapDefinition | undefined;
   coopNotice: string;
   coopNoticeUntil: number;
+  // A public battle's running vote on removing a player (src/coop/fair-play.ts).
+  coopVote: VoteView | undefined;
   coopPings: Pings;
   coopRallies: readonly (RallyPoint | null)[];
   coopSpots: readonly (SpotMark | null)[];
@@ -154,7 +158,9 @@ export function joinCoop(host: CoopSessionHost) {
         status.textContent = `Player ${seat + 1} · Waiting for squadmates. Send the invite link, or press Ready to start alone.`;
         showBriefingMuster(host, "muster");
       },
-      state: ({ state: snapshot, local, events, connected, pings, history, idle }, newRound) => {
+      state: ({ state: snapshot, local, events, connected, pings, history, idle, vote }, newRound) => {
+        host.coopVote = snapshot.phase === "playing" ? vote : undefined;
+        host.coopHud?.vote(host.coopVote && voteLine(host.coopVote, `Player ${host.coopVote.target + 1}`));
         host.coopRoomSetup = snapshot.setup;
         host.coopRoomTeamSize = snapshot.teamSize;
         if (host.netProfileAuto && newRound && snapshot.phase === "playing" && !host.netProfile?.recording) host.startNetProfile();
@@ -234,6 +240,15 @@ export function joinCoop(host: CoopSessionHost) {
       notice: (message) => {
         const line = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
         if (line) line.textContent = message;
+        else if (host.started) {
+          // Mid-battle (a vote begun or decided, a report answered): the HUD's status line for a while.
+          host.coopNotice = message;
+          host.coopNoticeUntil = performance.now() + 8_000;
+          host.coopHud?.status(message);
+        }
+      },
+      removed: () => {
+        if (host.coopRoom) rememberRemovedFrom(host.coopRoom);
       },
       squad: (packet) => {
         if (host.started || host.movingSquad) return;
