@@ -2,6 +2,7 @@
 // kept in this browser only. Promotions, ribbons and the insignia they
 // unlock are presentation: nothing here changes a weapon, a hit or a rule.
 import type { FactionId } from "./loadouts";
+import { isNameSeed, newNameSeed } from "./name-seed";
 import { saveKeys } from "./save-store";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -23,6 +24,9 @@ export interface ServiceRecord {
   // address. An optional sign-in later links it to an account and folds the
   // record in (mergeRecords); nobody has to sign in to play.
   id: string;
+  // The player's name, as a number each army writes in its own way
+  // (src/soldier-name.ts). Chosen from generated names, never typed.
+  name: number;
   enlisted: string;
   merit: number;
   battles: number;
@@ -59,6 +63,7 @@ const soldierIdPattern = /^[\w-]{8,64}$/;
 export const freshRecord = (now = new Date()): ServiceRecord => ({
   v: 1,
   id: newSoldierId(),
+  name: newNameSeed(),
   enlisted: now.toISOString(),
   merit: 0,
   battles: 0,
@@ -93,6 +98,7 @@ export function loadRecord(storage?: Store): ServiceRecord {
   return {
     v: 1,
     id: typeof raw.id === "string" && soldierIdPattern.test(raw.id) ? raw.id : fresh.id,
+    name: isNameSeed(raw.name) ? raw.name : fresh.name,
     enlisted: typeof raw.enlisted === "string" ? raw.enlisted : fresh.enlisted,
     merit: count(raw.merit),
     battles: count(raw.battles),
@@ -112,6 +118,14 @@ export function loadRecord(storage?: Store): ServiceRecord {
       ? raw.log.filter((l): l is LogEntry => typeof l?.map === "string" && typeof l?.at === "string").slice(0, logKept)
       : [],
   };
+}
+/** Whether this browser's stored record already holds a name (older records don't). */
+export function nameIsStored(storage?: Pick<Storage, "getItem">): boolean {
+  try {
+    return isNameSeed(JSON.parse(storage?.getItem(careerStorageKey) ?? "null")?.name);
+  } catch {
+    return false;
+  }
 }
 export function saveRecord(record: ServiceRecord, storage?: Store) {
   try {
@@ -444,6 +458,7 @@ export function mergeRecords(a: ServiceRecord, b: ServiceRecord): ServiceRecord 
     v: 1,
     // The longer-serving soldier's id carries on.
     id: first.id,
+    name: first.name,
     enlisted: first.enlisted,
     merit: a.merit + b.merit,
     battles: a.battles + b.battles,

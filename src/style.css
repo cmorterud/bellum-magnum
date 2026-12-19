@@ -1710,6 +1710,20 @@ b.behind, span.behind { color: #e0907e; }
 .kit-locker ul {display:flex; flex-wrap:wrap; gap:4px 6px; margin:4px 0 0; padding:0; list-style:none; font-size:11px;}
 .kit-locker li.locked {padding:2px 7px; border:1px dashed #c8ba8a55; color:#8f988f;}
 .kit-locker li.locked small {display:inline; font-size:10px; letter-spacing:0; font-weight:400; color:#8f988f; margin:0;}
+.service-record .record-head small .record-name {font-weight:700; color:#efe3c8; letter-spacing:1px;}
+.soldier-name-line {margin:0 0 14px; font-size:14px; color:#efe3c8;}
+.soldier-name-line b {letter-spacing:.02em; margin-right:8px;}
+.soldier-name .name-picker {margin:-6px 0 16px;}
+.name-change, .name-more, .name-choice {font:inherit; font-size:12px; text-transform:none; letter-spacing:0; min-height:0; width:auto; text-align:center; cursor:pointer;}
+.name-change, .name-more {padding:0; border:0; background:none; color:#d9b864; text-decoration:underline; text-underline-offset:2px;}
+.name-change:hover, .name-more:hover, .name-change:focus-visible, .name-more:focus-visible {color:#efe3c8; background:none;}
+.name-picker {margin-top:8px; padding:10px 14px; border-left:2px solid #c8ba8a; background:#c8ba8a12;}
+.name-picker small {display:block; font-size:10px; letter-spacing:2px; color:#c8ba8a; font-weight:700; margin-bottom:2px;}
+.name-picker p {margin:0 0 8px; font-size:12px; color:#cfc6b0;}
+.name-picker ul {list-style:none; margin:0 0 8px; padding:0; display:flex; flex-wrap:wrap; gap:6px;}
+.name-choice {padding:3px 9px; border:1px solid #c8ba8a55; background:transparent; color:#d8d0b8;}
+.name-choice.chosen {background:#c8ba8a2a; color:#efe3c8; border-color:#d9b864aa;}
+.name-choice:hover, .name-choice:focus-visible {border-color:#d9b864; background:#c8ba8a1a; color:#efe3c8;}
 .kit-toggle {font:inherit; font-size:11px; text-transform:none; letter-spacing:0; min-height:0; padding:2px 7px; border:1px solid #c8ba8a55; background:transparent; color:#aab2a8; cursor:pointer;}
 .kit-toggle.worn {background:#c8ba8a2a; color:#efe3c8; border-color:#d9b864aa;}
 .kit-toggle:hover, .kit-toggle:focus-visible {border-color:#d9b864;}

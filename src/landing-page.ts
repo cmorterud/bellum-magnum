@@ -63,7 +63,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   sheet.querySelector("#deploy-sheet-title")!.textContent = options.battlefieldName;
   const body = sheet.querySelector<HTMLElement>(".deploy-sheet-body")!;
   const card = sheet.querySelector<HTMLElement>(".deploy-sheet-card")!;
-  for (const selector of [".side-choice", ".mode-choice", "#kit-slot", ".match-setup"]) {
+  for (const selector of [".soldier-name", ".side-choice", ".mode-choice", "#kit-slot", ".match-setup"]) {
     const el = take(selector);
     if (!el) continue;
     if (selector === ".mode-choice") body.insertAdjacentHTML("beforeend", `<div class="deploy-sheet-label">BATTLE</div>`);

@@ -55,12 +55,15 @@ import {
   settleOpenBattle,
   insigniaFor,
   loadRecord,
+  nameIsStored,
   noInsignia,
   rankFor,
   saveRecord,
   type BattleResult,
 } from "./career";
 import { courseGoldHTML, entryReport, recordCard, ribbonViews } from "./career-ui";
+import { nameControlHTML, namePickerHTML } from "./name-picker";
+import { boardName, isNameSeed, playerNameLine } from "./soldier-name";
 import { viewInsignia } from "./career-insignia";
 import { personalKit } from "./personal-kit";
 import { toggleKit, wornKit } from "./kit-unlocks";
@@ -71,7 +74,7 @@ import { trainingStations } from "./training-map";
 import { markTrainingDone, shownHints, trainingDone } from "./onboarding";
 import { bestSplits, medalFor, recordTrialTime } from "./training-trial";
 import { onlineBoardHTML, trialResultHTML } from "./training-debrief";
-import { LeaderboardClient, cleanName, leaderboardPlayer, trainingCourseRevision, type BoardReply } from "./training-leaderboard";
+import { LeaderboardClient, leaderboardPlayer, trainingCourseRevision, type BoardReply } from "./training-leaderboard";
 import { resolveTeamSize } from "./combat-rules";
 import { prepareNavigationWork, prepareNavigation } from "./navigation";
 import { runSliced, WorkCancelled } from "./sliced-work";
@@ -544,6 +547,9 @@ const browserStorage = saveStore;
 let trained = trainingDone(browserStorage);
 // The service record across battles (src/career.ts), in this browser only.
 let career = loadRecord(browserStorage);
+// A new soldier (or one enlisted before names) gets his drawn name kept now,
+// so the next page load shows the same man.
+if (!nameIsStored(browserStorage)) saveRecord(career, browserStorage);
 // Someone who has fought here before (or chosen a kit): the landing page offers to carry on.
 const returningSoldier = career.battles > 0 || storedLoadout !== null;
 {
@@ -653,7 +659,11 @@ const renderReview = autoplay && params.has("playtest") && params.has("renderRev
 const recordSeed = renderReview || params.has("record") ? Number(params.get("record")) || 1 : Math.floor(Math.random() * 1e6);
 let matchSerial = 0,
   lives: SoldierIdentity[] = [];
-const firstSoldier = () => soldierIdentity(map, playerSide(), recordSeed + matchSerial, 0, careerRank());
+// The player's own name (src/soldier-name.ts), kept in the service record.
+// Render reviews draw a fresh man per life as before unless ?name=<seed>.
+const reviewName = params.has("name") ? Number(params.get("name")) : undefined;
+const ownName = () => (isNameSeed(reviewName) ? reviewName : renderReview || params.has("record") ? undefined : career.name);
+const firstSoldier = () => soldierIdentity(map, playerSide(), recordSeed + matchSerial, 0, careerRank(), ownName());
 // Graphics quality: ?quality= wins, then the stored choice, then Auto. Auto
 // stores the level it settles on as "auto:<level>" so later visits start there.
 const storedQuality = saveStore.get(qualityStorageKey);
@@ -868,6 +878,53 @@ document.addEventListener("click", (e) => {
   button.classList.toggle("worn", on);
   button.setAttribute("aria-pressed", String(on));
 });
+// The player's name chosen on the briefing (src/name-picker.ts): five
+// generated names at a time, never typed.
+document.addEventListener("click", (e) => {
+  const target = e.target as Element | null,
+    picker = document.getElementById("name-picker");
+  if (!picker) return;
+  const faction = factionFor(map, playerSide());
+  const change = target?.closest?.<HTMLButtonElement>("button[data-name-change]");
+  if (change) {
+    const opening = picker.hidden;
+    picker.hidden = !opening;
+    change.setAttribute("aria-expanded", String(opening));
+    if (opening) picker.innerHTML = namePickerHTML(career.name, faction);
+    return;
+  }
+  if (target?.closest?.("button[data-name-more]")) {
+    picker.innerHTML = namePickerHTML(career.name, faction);
+    picker.querySelector<HTMLButtonElement>("button[data-name-more]")?.focus();
+    return;
+  }
+  const choice = target?.closest?.<HTMLButtonElement>("button[data-name-seed]");
+  if (!choice) return;
+  const seed = Number(choice.dataset.nameSeed);
+  if (!isNameSeed(seed)) return;
+  career = { ...career, name: seed };
+  saveRecord(career, browserStorage);
+  picker.querySelectorAll<HTMLButtonElement>("button[data-name-seed]").forEach((b) => {
+    const on = b === choice;
+    b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  refreshSoldierName();
+});
+// The name as the chosen side's army writes it, wherever the briefing shows it.
+function refreshSoldierName() {
+  const order = document.querySelector(".op-order");
+  if (order) order.outerHTML = operationOrderHead(firstSoldier(), map, recordSeed);
+  const title = document.querySelector("[data-soldier-name]");
+  if (title) title.textContent = soldierTitle(firstSoldier());
+  const recordName = document.querySelector("[data-record-name]");
+  if (recordName) recordName.textContent = playerNameLine(ownName() ?? recordSeed, factionFor(map, "blue"));
+  const picker = document.getElementById("name-picker");
+  if (picker && !picker.hidden)
+    picker.querySelectorAll<HTMLButtonElement>("button[data-name-seed]").forEach((b) => {
+      b.textContent = playerNameLine(Number(b.dataset.nameSeed), factionFor(map, playerSide()));
+    });
+}
 // Training wears only the badge it awards, so a gold run shows on the next.
 Object.assign(
   viewInsignia,
@@ -1235,7 +1292,7 @@ function countStart() {
   } else countEvent(eventName("match", map.id, gameMode));
 }
 function presentMatch(operationStart: number | undefined, walkingKeys: readonly string[]) {
-  lives = training ? [] : [soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial++, 0, careerRank())];
+  lives = training ? [] : [soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial++, 0, careerRank(), ownName())];
   beginIntro();
   woundedThisMatch = false;
   teamworkThisMatch = { revives: 0, dressings: 0 };
@@ -1643,17 +1700,10 @@ function showTrainingDebrief(session: TrainingSession) {
   const result = session.trialResult;
   session.trialResult = undefined;
   let trial = "";
-  const callsignKey = saveKeys.callsign;
   if (result !== undefined) {
     const previousSplits = bestSplits(browserStorage);
     const saved = recordTrialTime(result.ticks, browserStorage, new Date(), result.splits);
-    let name = "";
-    try {
-      name = browserStorage?.getItem(callsignKey) ?? "";
-    } catch {
-      /* Storage can be blocked. */
-    }
-    trial = trialResultHTML(result, saved, previousSplits, leaderboard.available, name);
+    trial = trialResultHTML(result, saved, previousSplits, leaderboard.available, boardName(career.name));
     // A short bugle-like rise for a medal, a low note without one.
     const medal = medalFor(result.ticks);
     if (medal?.id === "gold") {
@@ -1689,11 +1739,10 @@ function showTrainingDebrief(session: TrainingSession) {
   if (result !== undefined && leaderboard.available) {
     const board = el("leaderboard-board"),
       form = el("leaderboard-form") as HTMLFormElement;
-    const input = el("leaderboard-name") as HTMLInputElement,
-      post = el("leaderboard-post") as HTMLButtonElement;
+    const post = el("leaderboard-post") as HTMLButtonElement;
     const player = leaderboardPlayer(browserStorage);
     const show = (reply: BoardReply) => {
-      board.innerHTML = onlineBoardHTML(reply, cleanName(input.value));
+      board.innerHTML = onlineBoardHTML(reply, boardName(career.name));
     };
     const fail = (e: unknown) => {
       board.innerHTML = `<small class="leaderboard-error">${String(e instanceof Error ? e.message : e).replace(/[<>&]/g, "")}</small>`;
@@ -1701,26 +1750,21 @@ function showTrainingDebrief(session: TrainingSession) {
     leaderboard.top(player).then(show, () => fail("The leaderboard can't be reached right now."));
     form.onsubmit = (event) => {
       event.preventDefault();
-      const name = cleanName(input.value);
-      input.value = name;
-      try {
-        browserStorage?.setItem(callsignKey, name);
-      } catch {
-        /* Storage can be blocked. */
-      }
       post.disabled = true;
       post.textContent = "Posting…";
-      leaderboard.submit({ revision: trainingCourseRevision, player, name, ticks: result.ticks, splits: result.splits }).then(
-        (reply) => {
-          show(reply);
-          post.textContent = "Posted";
-        },
-        (e) => {
-          fail(e);
-          post.disabled = false;
-          post.textContent = "Post this time";
-        },
-      );
+      leaderboard
+        .submit({ revision: trainingCourseRevision, player, nameSeed: career.name, ticks: result.ticks, splits: result.splits })
+        .then(
+          (reply) => {
+            show(reply);
+            post.textContent = "Posted";
+          },
+          (e) => {
+            fail(e);
+            post.disabled = false;
+            post.textContent = "Post this time";
+          },
+        );
     };
   }
   el("training-debrief-replay").onclick = () => {
@@ -2094,7 +2138,7 @@ function handle(e: Event) {
     lives.at(-1)!.fate = { kind: e.report?.kind === "redeploy" ? "redeployed" : "killed", place: placeOfDeath(game, p) };
   }
   if (e.type === "respawn" && e.actor === game.localPlayerId && lives.length) {
-    lives.push(soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial - 1, lives.length, careerRank()));
+    lives.push(soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial - 1, lives.length, careerRank(), ownName()));
     identityNoticeUntil = game.tick + 150;
   }
   if ((e.type === "death" || e.type === "respawn") && e.actor === game.localPlayerId) {
@@ -3798,6 +3842,7 @@ const landingHost: LandingHost = {
   },
   set chosenSide(v) {
     chosenSide = v;
+    refreshSoldierName();
   },
   get controlsPanel() {
     return controlsPanel;
@@ -4159,7 +4204,7 @@ try {
         ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}`
         : training
           ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>`
-          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about 4 seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} again opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
+          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about 4 seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} again opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
 
   // The briefing is painted before the battlefield is built: building the
