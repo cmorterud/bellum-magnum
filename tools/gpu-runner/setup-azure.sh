@@ -56,12 +56,19 @@ fi
 az account set --subscription "$SUBSCRIPTION"
 SUB_NAME=$(az account show --query name -o tsv)
 if [ -z "$EMAIL" ]; then
-  EMAIL=$(az ad signed-in-user show --query "mail || userPrincipalName" -o tsv 2>/dev/null || true)
+  EMAIL=$(az ad signed-in-user show --query "mail || otherMails[0] || userPrincipalName" -o tsv 2>/dev/null || true)
   [ -n "$EMAIL" ] || EMAIL=$(az account show --query user.name -o tsv)
-  # Personal Microsoft accounts sign in as live.com#you@example.com.
-  EMAIL="${EMAIL##*#}"
+  case "$EMAIL" in
+    # A personal account as a guest: you_gmail.com#EXT#@tenant.onmicrosoft.com -> you@gmail.com
+    *"#EXT#"*) EMAIL="${EMAIL%%#EXT#*}"; EMAIL="${EMAIL%_*}@${EMAIL##*_}" ;;
+    # Signed in as live.com#you@example.com
+    *#*) EMAIL="${EMAIL##*#}" ;;
+  esac
 fi
-case "$EMAIL" in *@*) ;; *) echo "No email address found for budget alerts; pass --email you@example.com"; exit 1 ;; esac
+if ! [[ "$EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || [[ "$EMAIL" == *.onmicrosoft.com ]]; then
+  read -r -p "Email for budget alerts: " EMAIL
+fi
+case "$EMAIL" in ?*@?*.?*) ;; *) echo "No email address for budget alerts; pass --email you@example.com"; exit 1 ;; esac
 
 echo "Subscription: $SUB_NAME ($SUBSCRIPTION)"
 echo "Region:       $LOCATION"
@@ -79,12 +86,18 @@ for p in Microsoft.Compute Microsoft.Network Microsoft.CostManagement Microsoft.
 done
 
 say "Checking the T4 quota in $LOCATION"
-limit=$(az vm list-usage --location "$LOCATION" --query "[].[name.value, limit]" -o tsv |
-  awk 'tolower($1) == "standardncasv3_t4family" { print $2 }')
-if [ "${limit:-0}" -lt 4 ]; then
-  echo "This subscription has ${limit:-0} NCasT4_v3 vCPUs in $LOCATION; the runner needs 4."
+# The family's id differs between API versions (standardNCASv3_T4Family and
+# similar), so match on either the id or the portal name.
+limit=$(az vm list-usage --location "$LOCATION" --query "[].[name.value, limit, name.localizedValue]" -o tsv |
+  awk -F'\t' 'tolower($1 " " $3) ~ /ncas.*t4/ { print $2; exit }')
+if [ -z "$limit" ]; then
+  echo "Could not read the NCasT4_v3 quota here; continuing (check Quotas shows 4 for 'Standard NCASv3_T4 Family vCPUs')."
+elif [ "$limit" -lt 4 ]; then
+  echo "This subscription has $limit NCasT4_v3 vCPUs in $LOCATION; the runner needs 4."
   echo "Request 'Standard NCASv3_T4 Family vCPUs' = 4 under Quotas for this subscription, then run this again."
   exit 1
+else
+  echo "Quota: $limit NCasT4_v3 vCPUs (one runner needs 4)."
 fi
 
 say "Resource group $RG"
@@ -135,7 +148,9 @@ az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-typ
 
 say "Budget: \$$BUDGET a month, emails at 50/80/100%"
 START=$(date -u +%Y-%m-01)
-az rest --method put \
+# Some offers (credit subscriptions with a spending limit) refuse budgets; the
+# spending limit and the launcher's GPU_MONTHLY_CAP still hold, so carry on.
+if ! az rest --method put \
   --url "https://management.azure.com/subscriptions/$SUBSCRIPTION/providers/Microsoft.Consumption/budgets/gpu-ci?api-version=2023-05-01" \
   --body "{
     \"properties\": {
@@ -147,7 +162,9 @@ az rest --method put \
         \"all\":   { \"enabled\": true, \"operator\": \"GreaterThanOrEqualTo\", \"threshold\": 100, \"contactEmails\": [\"$EMAIL\"] }
       }
     }
-  }" -o none
+  }" -o none; then
+  echo "This subscription did not accept a budget; skipping the budget emails."
+fi
 
 cat <<DONE
 
