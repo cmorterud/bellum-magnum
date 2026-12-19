@@ -68,6 +68,7 @@
   max-width:85vw;text-align:center;font-size:13px;font-weight:700;pointer-events:none;
 }
 #coop-connection {top:108px;}
+#coop-vote {top:142px;background:#2e2414f2;border-color:#d6b874;color:#ffeec4;}
 .coop-invite {margin:0 0 12px;}
 .coop-invite input {box-sizing:border-box;width:min(100%,400px);margin:6px auto;background:#182120;border:1px solid #73867c;color:#e0e8e1;padding:6px 8px;font:inherit;}
 .coop-invite [role="status"] {display:block;font-size:13px;}
@@ -1683,3 +1684,13 @@ b.behind, span.behind { color: #e0907e; }
 .muster-match #coop-next-go {width:100%;}
 .muster small {letter-spacing:0;line-height:1.5;}
 .muster-listed[hidden] {display:none;}
+/* Public battles: report a player from the pause menu (src/coop/fair-play.ts reportListHTML). */
+.report-players {margin:10px 0;text-align:left;}
+.report-players summary {cursor:pointer;font-weight:700;}
+.report-players p {font-size:12px;opacity:.8;margin:6px 0;}
+.report-players ul {list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;}
+.report-players li {display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #ffffff1a;}
+.report-players .report-name {flex:1 1 140px;}
+.report-players .report-name small {opacity:.7;}
+.report-players button.report-button {width:auto;margin:0;padding:3px 8px;font-size:12px;}
+.report-players .report-done {font-size:12px;opacity:.75;}

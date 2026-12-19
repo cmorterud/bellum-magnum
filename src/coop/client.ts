@@ -1,3 +1,4 @@
+import type { ReportReason } from "./fair-play";
 import { replayDestruction, type DestructionChange } from "../destruction";
 import type { Loadout } from "../loadouts";
 import { gunAim, mountedGun, type Emplacement } from "../emplacements";
@@ -115,6 +116,8 @@ type Callbacks = {
   // fresh one starts now if the player was fighting, else they wait again.
   restarted?(wasPlaying: boolean): void;
   notice?(message: string): void;
+  // A vote of a public battle's players removed this player (the error follows).
+  removed?(): void;
   // setup: the room fights on another battlefield or side; open that briefing to join.
   error(message: string, setup?: CoopSetup): void;
 };
@@ -249,6 +252,7 @@ export class CoopClient {
       const parseMs = this.probe ? performance.now() - parseStart : 0;
       if (!packet || typeof packet !== "object") return;
       if (packet.type === "error") {
+        if (packet.removed) this.callbacks.removed?.();
         this.fail(packet.message, packet.setup);
       } else if (packet.type === "waiting") {
         // A new token for a resume: the room restarted and forgot this seat,
@@ -526,6 +530,20 @@ export class CoopClient {
   list(listed: boolean) {
     if (this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
     this.socket.send(JSON.stringify({ type: "listed", listed }));
+    return true;
+  }
+
+  /** Reports another player in a public battle, which calls a vote on removing them (src/coop/fair-play.ts). */
+  report(seat: Seat, reason: ReportReason) {
+    if (this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "report", seat, reason }));
+    return true;
+  }
+
+  /** Answers the battle's running vote. */
+  vote(yes: boolean) {
+    if (this.socket?.readyState !== WebSocket.OPEN || this.closed) return false;
+    this.socket.send(JSON.stringify({ type: "vote", yes }));
     return true;
   }
 
