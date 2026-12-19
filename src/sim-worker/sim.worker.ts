@@ -2,7 +2,8 @@
 // (?simworker). The page sends each frame's inputs; this steps the battle
 // and posts back the events and the state to draw (src/sim-worker/battle.ts).
 import { loadCoopBattle } from "../coop/maps";
-import { coopMapRevision } from "../coop/protocol";
+import { coopMapRevision, isCoopMap } from "../coop/protocol";
+import { loadoutIds, type Loadout } from "../loadouts";
 import { WorkerBattle } from "./battle";
 import type { PageMessage, WorkerMessage } from "./protocol";
 
@@ -11,8 +12,26 @@ let battle: WorkerBattle | undefined;
 // Messages that arrive while the battlefield loads wait for it.
 let loading: Promise<void> | undefined;
 
+// Only this game's page talks to the worker, but what names a map, a kit or
+// a weapon slot is still checked before it picks code or a property to use.
+const isKit = (kit: unknown): kit is Loadout => loadoutIds.includes(kit as Loadout);
+function checked(message: PageMessage): PageMessage | undefined {
+  if (message.type === "start") return isCoopMap(message.battle.map) && isKit(message.battle.loadout) ? message : undefined;
+  if (message.type === "loadout") return isKit(message.kit) ? message : undefined;
+  if (message.type === "step")
+    for (const { command } of message.inputs) {
+      if (command.equip !== undefined && command.equip !== "primary" && command.equip !== "sidearm") delete command.equip;
+      if (command.loadout !== undefined && !isKit(command.loadout)) delete command.loadout;
+    }
+  return message;
+}
+
 scope.onmessage = (e) => {
-  const message = e.data;
+  const message = checked(e.data);
+  if (!message) {
+    if (e.data.type === "start") scope.postMessage({ type: "ready", ok: false, reason: "not a battle this worker runs" });
+    return;
+  }
   if (message.type === "start") {
     battle = undefined;
     loading = (async () => {
