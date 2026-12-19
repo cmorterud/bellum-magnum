@@ -88,6 +88,8 @@ export interface SoldierWeapons {
   rifleGrenades?: number;
   // A gunner's ammunition box (src/ammo-box.ts): when it may next hand this man a grenade.
   grenadeResupplyAt?: number;
+  // A sniper's loophole plate is down this life (src/loophole-plate.ts).
+  plateLaid?: boolean;
   // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
   wireCut?: { id: string; ticks: number };
   reloadAt: number;

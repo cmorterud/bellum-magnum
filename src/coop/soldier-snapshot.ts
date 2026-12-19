@@ -138,6 +138,8 @@ const local = [
   "rifleGrenades",
   // Holding Interact at wire or beside a hurt man, for the progress bar (src/downed-hud.ts).
   "wireCut",
+  // Whether this life's loophole plate is down (src/loophole-plate.ts).
+  "plateLaid",
   "dressing",
   "dressingOf",
   "smokes",
