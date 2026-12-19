@@ -10,7 +10,7 @@ apt-get update
 apt-get -y upgrade
 apt-get install -y --no-install-recommends \
   ubuntu-drivers-common vulkan-tools libvulkan1 mesa-utils \
-  git jq zip unzip curl ca-certificates gnupg xz-utils \
+  git jq zip unzip curl ca-certificates gnupg xz-utils libatomic1 \
   fonts-liberation fonts-noto-core fonts-noto-color-emoji
 
 # NVIDIA's recommended driver for the T4, with its OpenGL/Vulkan libraries.
