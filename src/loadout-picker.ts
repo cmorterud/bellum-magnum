@@ -41,7 +41,19 @@ export interface Stat {
 export interface Item {
   name: string;
   detail: string;
-  icon: "pistol" | "grenade" | "smoke" | "mask" | "blade" | "emplacement" | "mortar" | "telephone" | "dressing" | "ammo" | "cutters";
+  icon:
+    | "pistol"
+    | "grenade"
+    | "smoke"
+    | "mask"
+    | "blade"
+    | "emplacement"
+    | "mortar"
+    | "telephone"
+    | "dressing"
+    | "ammo"
+    | "cutters"
+    | "plate";
   count?: number;
 }
 export interface KitDetail {
@@ -164,6 +176,7 @@ const signatures: Record<SoldierClass, string[]> = {
   ],
   sniper: [
     "Every man you hit and leave alive is marked for your whole side for six seconds, and your side's bots know where he is",
+    "Loophole plate: the set-up key props a steel plate in front of you; lie behind it and fire through the slit",
     "A pale sacking cover hides the helmet's shine and outline",
     "One grenade: you are meant to be far from the bombing",
   ],
@@ -289,6 +302,15 @@ export function kitDetail(
     ...(cls === "gunner"
       ? [{ name: "Ammunition box", icon: "ammo" as const, detail: "Comrades within 8 m draw rounds every 3 s and a grenade every 30 s" }]
       : []),
+    ...(cls === "sniper"
+      ? [
+          {
+            name: "Loophole plate",
+            icon: "plate" as const,
+            detail: "Set-up key: a steel plate with a firing slit, once a life; shells and bombs knock it over",
+          },
+        ]
+      : []),
     ...(cls === "sapper"
       ? [{ name: "Wire cutters", icon: "cutters" as const, detail: "Hold Interact at a wire belt: a lane through it in 2 s" }]
       : []),
@@ -394,6 +416,10 @@ export function itemIcon(icon: Item["icon"] | "emplacement" | "mortar" | "rifle"
     case "ammo":
       return svg(
         `<rect x="8" y="18" width="32" height="20" rx="2" fill="#5d6247"/><rect x="8" y="14" width="32" height="6" rx="1" fill="#474b36"/><rect x="20" y="10" width="8" height="5" rx="1" fill="#2e3226"/><path d="M12 24h24" stroke="#0004" stroke-width="2"/><path d="M14 30h3M20 30h3M26 30h3M32 30h3" stroke="#c9a24a" stroke-width="3"/>`,
+      );
+    case "plate":
+      return svg(
+        `<rect x="8" y="12" width="32" height="28" rx="2" fill="#3b403c"/><rect x="13" y="24" width="22" height="4" rx="1" fill="#111"/><circle cx="12" cy="16" r="1.4" fill="#6b706a"/><circle cx="36" cy="16" r="1.4" fill="#6b706a"/><path d="M14 40l-4 6M34 40l4 6" stroke="#4a3f35" stroke-width="3"/>`,
       );
     case "cutters":
       return svg(
