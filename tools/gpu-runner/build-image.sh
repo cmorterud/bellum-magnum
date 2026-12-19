@@ -28,6 +28,7 @@ run "$here/image-setup.sh"
 az vm restart -g "$RG" -n "$NAME" -o none
 run "$here/image-verify.sh"
 run "$here/image-generalize.sh"
+sleep 90 # the detached deprovision finishes
 az vm deallocate -g "$RG" -n "$NAME" -o none
 az vm generalize -g "$RG" -n "$NAME" -o none
 az sig image-version create -g "$RG" --gallery-name "$GALLERY" --gallery-image-definition "$IMAGE" \
