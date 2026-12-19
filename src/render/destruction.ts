@@ -808,7 +808,7 @@ export function buildDestructible(self: Renderer, object: Destructible) {
   if (isPlate(b)) {
     // A sniper's loophole plate (src/loophole-plate.ts): blackened steel,
     // rust-scarred once knocked about.
-    self.cube("loophole plate", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#4a3f35" : "#3b403c", true, root);
+    self.cube("loophole plate", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#5a4c3f" : "#4f5550", true, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;
