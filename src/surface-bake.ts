@@ -8,13 +8,14 @@ import { architecturalTextures, architecturePixels, architectureSize, type Archi
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
+import { vehiclePlatePixels } from "./vehicle-surfaces";
 import { drawWeaponSurface, type WeaponSurface } from "./weapon-surfaces";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A surface, or the soldiers' 2048x1024 material atlas (src/model-surfaces.ts, most of a second to bake). */
 /** A weapon surface at a size (src/weapon-surfaces.ts): gloss rides in the normal map's alpha. */
 export type WeaponBake = `weapon-${WeaponSurface}-${number}`;
-export type BakeKind = BakedSurface | "model-atlas" | "cut-earth" | WeaponBake;
+export type BakeKind = BakedSurface | "model-atlas" | "cut-earth" | "vehicle-plate" | WeaponBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
   diffuse: Uint8Array;
@@ -32,6 +33,10 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
     const [, surface, size] = kind.split("-");
     const { diffuse, normal } = drawWeaponSurface(surface as WeaponSurface, Number(size));
     return { diffuse, normal, gloss: new Uint8Array(0) };
+  }
+  if (kind === "vehicle-plate") {
+    const { detail, normal } = vehiclePlatePixels();
+    return { diffuse: detail, normal, gloss: new Uint8Array(0) };
   }
   if (kind === "cut-earth") {
     const { diffuse, normal } = cutEarthPixels();

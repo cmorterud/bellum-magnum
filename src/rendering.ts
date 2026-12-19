@@ -204,6 +204,7 @@ import {
   prepareBreakageSurfaces,
   collectBakedSurfaces,
   collectBakedWeapons,
+  vehicleMaterial,
   surfaceMaterial,
   dustMaterial,
   faceCamera,
@@ -711,6 +712,7 @@ export class Renderer {
   *setUpSteps(quality: Quality): Work {
     this.surfaceBaker?.want([
       ...(this.map.terrain ? (["cut-earth"] as const) : []),
+      "vehicle-plate",
       ...battlefieldSurfaces(!!this.map.fort),
       "model-atlas",
     ]);
@@ -749,7 +751,7 @@ export class Renderer {
       (...a) => this.cube(...a),
       (c) => this.material(c),
       {
-        meshMaterial: () => this.modelMaterial("#ffffff", true),
+        meshMaterial: () => vehicleMaterial(this),
         fx: () => this.battle().core,
         ground: (x, z) => groundHeight(x, z, this.map),
         wet: () => groundMaterial(this.map) === "mud",
@@ -1287,8 +1289,12 @@ export class Renderer {
     const { dir } = this.wind;
     return (Math.atan2(-dir.z, dir.x) * 180) / Math.PI;
   }
-  modelMesh(key: string, build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] }) {
-    return modelMesh(this, key, build);
+  modelMesh(
+    key: string,
+    build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
+    vehicle = false,
+  ) {
+    return modelMesh(this, key, build, vehicle);
   }
   modelMaterial(tint: string, merged = false) {
     return modelMaterial(this, tint, merged);

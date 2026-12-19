@@ -11,6 +11,7 @@ import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
 import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
 import { modelWear, modelWearDiffusePS } from "../model-wear";
+import { vehiclePlatePixels, vehiclePlateSize, vehicleUv1, vehicleWearChunk } from "../vehicle-surfaces";
 import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
@@ -127,7 +128,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas"]);
+  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -140,6 +141,8 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   }
   const atlas = baker.take("model-atlas");
   if (atlas) installModelAtlas(self, atlas);
+  const plate = baker.take("vehicle-plate");
+  if (plate) installVehiclePlate(self, plate);
 }
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
@@ -425,6 +428,7 @@ export function modelMesh(
   self: Renderer,
   key: string,
   build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
+  vehicle = false,
 ) {
   self.kitMeshes ??= new Map();
   if (!self.kitMeshes.has(key)) {
@@ -435,6 +439,7 @@ export function modelMesh(
     mesh.setUvs(0, data.uvs);
     mesh.setIndices(data.indices);
     if (data.colors) mesh.setColors(data.colors);
+    if (vehicle) mesh.setUvs(1, vehicleUv1(data.positions, data.normals));
     mesh.setVertexStream(
       pc.SEMANTIC_TANGENT,
       pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices).map((v) => (Number.isFinite(v) ? v : 0)),
@@ -497,6 +502,70 @@ export function modelMaterial(self: Renderer, tint: string, merged = false) {
     self.materials.set(key, material);
   }
   return self.materials.get(key)!;
+}
+
+// The vehicle plate's two textures (src/vehicle-surfaces.ts): from the
+// worker when it baked them, else drawn here.
+export function installVehiclePlate(self: Renderer, maps?: SurfaceSet) {
+  self.textures ??= new Map();
+  if (self.textures.has("vehicle-plate-detail")) return;
+  const data = maps ? { detail: maps.diffuse, normal: maps.normal } : vehiclePlatePixels();
+  for (const channel of ["detail", "normal"] as const) {
+    const texture = new pc.Texture(self.app.graphicsDevice, {
+      name: `vehicle plate ${channel}`,
+      width: vehiclePlateSize,
+      height: vehiclePlateSize,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      anisotropy: 4,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    (texture.lock() as Uint8Array).set(data[channel]);
+    texture.unlock();
+    self.textures.set(`vehicle-plate-${channel}`, texture);
+  }
+}
+
+// Lays the vehicle plate (chips, rust runs, grease) over a material through
+// the mesh's second UVs (vehicleUv1). `wear` is [chips, rust].
+function layVehiclePlate(self: Renderer, material: pc.StandardMaterial, wear: [number, number]) {
+  installVehiclePlate(self);
+  material.diffuseDetailMap = self.textures.get("vehicle-plate-detail")!;
+  material.diffuseDetailMapUv = 1;
+  if (material.normalMap) {
+    material.normalDetailMap = self.textures.get("vehicle-plate-normal")!;
+    material.normalDetailMapUv = 1;
+    material.normalDetailMapBumpiness = 1;
+  }
+  material.setParameter("vehicleWear", wear);
+  material.getShaderChunks().set("diffusePS", vehicleWearChunk(modelWearDiffusePS));
+}
+
+// Tanks, cars and sidecars: the soldiers' merged atlas material with the
+// vehicle plate laid over it.
+export function vehicleMaterial(self: Renderer) {
+  let material = self.materials.get("vehicle-plate") as pc.StandardMaterial | undefined;
+  if (!material) {
+    material = (modelMaterial(self, "#ffffff", true) as pc.StandardMaterial).clone();
+    // The atlas relief is cut for soldier-sized parts and stretches across
+    // whole plates; the vehicle plate's own relief carries the surface.
+    material.bumpiness = 0.15;
+    layVehiclePlate(self, material, [0.9, 0.75]);
+    material.update();
+    self.materials.set("vehicle-plate", material);
+  }
+  return material;
+}
+
+// Painted field-gun steel: flat colour, so the plate alone with no soil or dust.
+export function paintVehiclePlate(self: Renderer, material: pc.StandardMaterial) {
+  material.setParameter("wearSoil", [0, 0, 0]);
+  material.setParameter("wearDust", [0, 0, 0]);
+  material.setParameter("wearAmount", [0, 0]);
+  layVehiclePlate(self, material, [0.8, 0.6]);
 }
 
 export function gripHand(self: Renderer, name: string, parent: pc.Entity, side: "left" | "right") {
