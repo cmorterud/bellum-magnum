@@ -121,7 +121,7 @@ const webbing = { british: "#8d8466", german: "#4b4136", french: "#5a4a37", anza
 const brass = "#7d7556";
 // A point on the front of the torso at height-independent width x, standing
 // `lift` off the cloth, with the yaw that turns a part's face along the curve.
-function front(x: number, lift: number, rx = 0.29, rz = 0.175) {
+export function front(x: number, lift: number, rx = 0.29, rz = 0.175) {
   const u = Math.min(0.97, Math.abs(x) / rx),
     surface = rz * Math.sqrt(1 - u * u);
   const yaw = (-Math.atan2(x / (rx * rx), surface / (rz * rz)) * 180) / Math.PI;

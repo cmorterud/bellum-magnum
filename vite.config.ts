@@ -98,6 +98,8 @@ export default defineConfig(async () => {
       }),
     ],
     define,
+    // The solo simulation's worker (src/sim-worker/) loads battlefields on demand, in chunks.
+    worker: { format: "es" as const },
     build: {
       rollupOptions: {
         input: {
