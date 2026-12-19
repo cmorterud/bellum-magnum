@@ -6,8 +6,8 @@ import { bakeSurface, battlefieldSurfaces, SurfaceBaker, surfaceSize } from "./s
 describe("surface bake", () => {
   it("bakes the pixels the renderer would", () => {
     expect(bakeSurface("plaster").diffuse).toEqual(surfacePixels("plaster", 512).diffuse);
-    expect(surfaceSize("brick")).toBe(256);
-    expect(bakeSurface("brick").normal).toEqual(architecturePixels("brick", 256).normal);
+    expect(surfaceSize("brick")).toBe(512);
+    expect(Buffer.from(bakeSurface("brick").normal).equals(Buffer.from(architecturePixels("brick", 512).normal))).toBe(true);
   });
   it("leaves the fort's stone to Fort Vaux", () => {
     expect(battlefieldSurfaces(false)).not.toContain("fort-stone");

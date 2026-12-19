@@ -36,8 +36,21 @@ export function surfacePixels(kind: SurfaceKind, size = 256) {
           ? Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 2 * 17 + large * 2 + Math.sin(v * Math.PI * 6) * 0.3)) / 0.13)
           : 0;
       const bark = 0.49 + large * 0.22 + grain * 0.13 - fissure * 0.32;
+      // Rough lime render: swirled trowel work, hairline crazing, a fine
+      // crack or two, pits and grime, all small enough not to show a repeat.
+      const swirl = lookNoise(u * 18 + 4, v * 18, 18),
+        craze = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 40 + swirl * 9 + Math.sin(v * Math.PI * 26) * 1.3)) / 0.05),
+        crack = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 10 + large * 7 + Math.sin(v * Math.PI * 6) * 1.6)) / 0.02),
+        pits = Math.max(0, lookNoise(u * 128, v * 128, 128) - 0.8) * 2;
       const plaster =
-        0.83 + grain * 0.11 - large * 0.13 - Math.max(0, Math.sin(u * 31 + large * 4) * Math.sin(v * 23 + large * 7) - 0.94) * 3;
+        0.8 +
+        grain * 0.12 -
+        large * 0.14 +
+        (swirl - 0.5) * 0.08 -
+        craze * 0.05 -
+        crack * 0.14 -
+        pits * 0.2 -
+        Math.max(0, Math.sin(u * 31 + large * 4) * Math.sin(v * 23 + large * 7) - 0.94) * 3;
       const tone = Math.max(0, Math.min(0.98, kind === "plaster" ? plaster : kind === "bark" ? bark : isWood ? wood : mud)),
         i = (y * size + x) * 4;
       diffuse.set(
@@ -46,7 +59,7 @@ export function surfacePixels(kind: SurfaceKind, size = 256) {
       );
       heights[y * size + x] =
         kind === "plaster"
-          ? grain * 0.04 + large * 0.03
+          ? grain * 0.05 + large * 0.03 + swirl * 0.05 - crack * 0.08 - craze * 0.02 - pits * 0.08
           : kind === "bark"
             ? grain * 0.1 + large * 0.12 - fissure * 0.5
             : isWood

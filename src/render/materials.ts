@@ -5,7 +5,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
-import { architecturePixels, architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
+import { architecturePixels, architecturalTextures, architectureSize, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
@@ -57,7 +57,7 @@ export function texture(self: Renderer, name: string, width: number, height: num
 export function* prepareSurface(self: Renderer, kind: SurfaceKind | ArchitecturalTexture): Work {
   const ground = kind === "mud";
   const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-  const size = ground ? 1024 : architectural ? 256 : 512;
+  const size = ground ? 1024 : architectural ? architectureSize : 512;
   if (!self.textures.has(`${kind}-diffuse`)) {
     const data = ground
       ? yield* groundSurfacePixelsWork(self.map, size)
@@ -140,8 +140,8 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
   if (!self.materials.has(key)) {
     const ground = kind === "mud";
     const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-    // Shared 1.6 m architectural tiles need no per-house large textures.
-    const size = ground ? 1024 : architectural ? 256 : 512;
+    // Shared 1.6 m architectural tiles (512 px) need no per-house large textures.
+    const size = ground ? 1024 : architectural ? architectureSize : 512;
     if (!self.textures.has(`${kind}-diffuse`)) finish(self.prepareSurface(kind));
     const m = new pc.StandardMaterial();
     m.diffuse = color(tint);
