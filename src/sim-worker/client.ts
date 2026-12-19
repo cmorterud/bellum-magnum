@@ -8,6 +8,7 @@ import type { LocalSoldierSnapshot } from "../coop/soldier-snapshot";
 import { applyCoopDestruction, applyCoopSnapshot } from "../coop/client";
 import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
+import { SimPlayout } from "./playout";
 
 /** How long the worker may stay silent before the page gives up on it. */
 export const workerQuietMs = { start: 30_000, ticks: 15_000 };
@@ -22,6 +23,8 @@ export class SimWorkerClient {
   failed?: string;
   /** When the worker last answered, or ticks last went out to an idle worker (performance.now()). */
   private heardAt = 0;
+  /** The screen's place between the ticks that have come back (src/sim-worker/playout.ts). */
+  readonly playout = new SimPlayout();
   constructor() {
     this.worker = new Worker(new URL("./sim.worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
@@ -48,6 +51,7 @@ export class SimWorkerClient {
     this.inFlight = 0;
     this.failed = undefined;
     this.heardAt = performance.now();
+    this.playout.reset();
     this.post({ type: "start", battle });
     return new Promise((resolve) => (this.ready = resolve));
   }

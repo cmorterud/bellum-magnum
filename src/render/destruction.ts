@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
 import { architectureGeometry, architectureKey } from "../architecture-geometry";
@@ -800,6 +801,14 @@ export function buildDestructible(self: Renderer, object: Destructible) {
         batchGroupId: self.batchGroup,
       });
     }
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (isPlate(b)) {
+    // A sniper's loophole plate (src/loophole-plate.ts): blackened steel,
+    // rust-scarred once knocked about.
+    self.cube("loophole plate", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#5a4c3f" : "#4f5550", true, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;

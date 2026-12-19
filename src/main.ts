@@ -1,4 +1,5 @@
 import { soldierName } from "./soldier-names";
+import { isSniper, platePlacement } from "./loophole-plate";
 import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
@@ -2654,6 +2655,9 @@ window.addEventListener("keydown", (e) => {
     if (game.emplacements.has(player.id)) kitCommand = "pack";
     else placingGun = !placingGun;
   }
+  // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
+  if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
+    kitCommand = "deploy";
   if (isKey("view", e.code) && !e.repeat) {
     preferredFirstPerson = !preferredFirstPerson;
     settings.firstPerson = preferredFirstPerson;
@@ -3228,7 +3232,11 @@ function runFrame(now: number) {
     renderer.artilleryPreview = null;
     renderer.machineGunPreview = placingGun && !paused && !tacticalMap.open ? placementFor(game, game.localPlayer, yaw) : undefined;
     // Ticks still owed are drawn at the latest state rather than extrapolated.
-    const alpha = coopClient?.alpha(now) ?? Math.min(1, accumulator * 30);
+    // A worker's ticks come back a little after the frame that sent them, so
+    // the screen keeps its own clock across those instead of the accumulator's.
+    const alpha =
+      coopClient?.alpha(now) ??
+      (simWorker && simWorkerReady ? simWorker.playout.alpha(game.tick, paused ? 0 : dt) : Math.min(1, accumulator * 30));
     // Co-op draws between snapshots two ticks apart; every clock runs across that gap.
     renderer.tickSpan = coopClient?.span ?? 1;
     renderer.soldierLead = coopClient?.lead ?? 0;
