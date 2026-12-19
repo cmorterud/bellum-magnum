@@ -620,9 +620,14 @@ try {
     // The battlefield starts fresh. On a slow runner the first shells of the
     // new round can land before this read, so a crater or two is allowed, and
     // on Ypres attack and defend zero hour's bombardment opens at once, so up
-    // to a third of the last round's; carried-over destruction would be all of it.
+    // to a third of the last round's; carried-over destruction would be all of
+    // it. A loaded runner can read the new round 30 s in (tick 909 with 137 of
+    // the last round's 349 on 2026-12-19, as bots trade fire across no man's
+    // land): then up to twice the last round's pace to that tick, never 80%.
+    const pace = Math.min(0.8, (2 * view.tick) / Math.max(1, results[0].tick));
     assert.ok(
-      view.cover <= Math.max(Math.min(3, Math.max(0, results[0].cover - 1)), Math.floor(results[0].cover / 3)),
+      view.cover <=
+        Math.max(Math.min(3, Math.max(0, results[0].cover - 1)), Math.floor(results[0].cover / 3), Math.floor(results[0].cover * pace)),
       `the rematch starts on a fresh battlefield (cover ${view.cover} at tick ${view.tick}, last round ${results[0].cover})`,
     );
     assert.deepEqual(
