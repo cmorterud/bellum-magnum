@@ -20,6 +20,7 @@ import { ctfGoal, ctfGoalUnroutable, ctfBotCommand } from "./ctf";
 import { flagOccupant } from "./domination";
 import { downedBotCommand, rescueBotCommand, dressBotCommand, targetable } from "./downed";
 import { medicBotCommand } from "./medic";
+import { sapperBotCommand } from "./sapper";
 import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
 import { escapeGas, botGasTarget } from "./gas";
@@ -168,7 +169,8 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
       : (stretcherBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         rescueBotCommand(g, p, () => chooseBotCommand(g, p)) ??
         dressBotCommand(g, p) ??
-        medicBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
+        medicBotCommand(g, p, () => chooseBotCommand(g, p)) ??
+        sapperBotCommand(g, p, () => chooseBotCommand(g, p)))) ??
     unstick(
       g,
       p,

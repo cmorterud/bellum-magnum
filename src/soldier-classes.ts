@@ -16,6 +16,7 @@ export const classOfLoadout: Record<Loadout, SoldierClass> = {
   mortar: "gunner",
   antiTank: "sapper",
   medic: "medic",
+  sapper: "sapper",
 };
 export const classOf = (p: { loadout?: Loadout }): SoldierClass => classOfLoadout[p.loadout ?? "rifleman"] ?? "rifleman";
 
@@ -34,7 +35,7 @@ export const classRules: Record<SoldierClass, ClassRules> = {
   gunner: { name: "Gunner", role: "Pins the enemy and holds ground", grenades: 2 },
   // The stretcher bearer (src/medic.ts): his work is the wounded.
   medic: { name: "Stretcher bearer", role: "Gets the wounded back into the fight", grenades: 1 },
-  sapper: { name: "Sapper", role: "Breaks tanks and obstacles", grenades: 2 },
+  sapper: { name: "Sapper", role: "Opens the way through wire and walls", grenades: 2 },
 };
 
 /** Hand grenades a soldier starts a life with (the mortar man carries one: the tube does the rest). */

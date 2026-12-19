@@ -38,6 +38,8 @@ export interface ExplosionProfile {
   friendlyFire?: boolean;
   // What the casualty report names the blast, when not the profile's default.
   label?: string;
+  // How far from the burst wire belts are cut, when not the default share of the radius (a sapper's charge).
+  wireReach?: number;
 }
 export const grenadeExplosionProfile: ExplosionProfile = {
   kind: "grenade",
@@ -521,7 +523,7 @@ export function deformExplosion(
   }
   // Blasts cut wire belt segments within reach (about 1.8 m for a shell, 1.4 m
   // for a grenade: shellfire was poor at clearing wire); flame does not.
-  const cutReach = profile.kind === "flame" ? 0 : Math.min(2.5, profile.radius * 0.2),
+  const cutReach = profile.kind === "flame" ? 0 : (profile.wireReach ?? Math.min(2.5, profile.radius * 0.2)),
     wire: string[] = [];
   for (const b of map.wireBelts ?? []) {
     if (state.wire?.[b.id]) continue;
@@ -1046,15 +1048,16 @@ export function closeSwing(map: MapDefinition, id: string, at: Point): Destructi
   state.revision++;
   return { revision: state.revision, kind: "swing", at: { ...at }, crater: null, terrain: [], objects: [], patches: [], swings: [id] };
 }
-// A tank rolling over wire belt segments flattens them. Changes no collision.
-export function crushWire(map: MapDefinition, ids: string[], at: Point): DestructionChange | null {
+// A tank rolling over wire belt segments flattens them, or a sapper cuts one
+// through ("cut"). Changes no collision.
+export function crushWire(map: MapDefinition, ids: string[], at: Point, kind: "tank" | "cut" = "tank"): DestructionChange | null {
   const state = map.destruction;
   if (!state || !ids.length) return null;
   for (const id of ids) (state.wire ??= {})[id] = true;
   state.revision++;
   return {
     revision: state.revision,
-    kind: "tank",
+    kind,
     geometry: false,
     at: { ...at },
     crater: null,
