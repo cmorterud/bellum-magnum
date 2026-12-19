@@ -1,7 +1,15 @@
 import type { MapDefinition } from "../map";
 import type { CoopClient } from "../coop/client";
-import { difficultyHints, difficultyNames, isSquadRoom, newSquadRoom, squadLink, type SquadListing } from "../coop/squads";
-import { bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "../coop/squad-board";
+import {
+  difficultyHints,
+  difficultyNames,
+  isSquadRoom,
+  newSquadRoom,
+  squadLink,
+  type BattleListing,
+  type SquadListing,
+} from "../coop/squads";
+import { battleHubHTML, bindCoopHub, coopHubHTML, runSquadBoard, type CoopHubMap } from "../coop/squad-board";
 import { readDifficulty, readCoopMode, roomPattern } from "../coop/protocol";
 import type { TallyClient, TallyCounts } from "../war-tally";
 import { runWarOffice, warOfficeHTML } from "../war-office-board";
@@ -126,7 +134,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
       ? `<button id="primary">${button} <span>→</span></button>`
       : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
   host.el("menu").innerHTML =
-    `<section class="panel briefing${landing ? " landing-page" : ""}" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')">${landing ? landingHeroHTML(host, subtitle, facts) : `<div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>`}${landing ? landingClipsHTML(host) + armiesHTML(armyFor(host.map, host.playerSide())) : ""}${host.training ? "" : warOfficeHTML(host.tallyAdded)}${landing && host.coopEndpoint ? coopHubHTML(coopHubOptions(host)) : ""}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div>${landing ? aboutGameHTML() : ""}<div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
+    `<section class="panel briefing${landing ? " landing-page" : ""}" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')">${landing ? landingHeroHTML(host, subtitle, facts) : `<div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>`}${landing ? landingClipsHTML(host) + armiesHTML(armyFor(host.map, host.playerSide())) : ""}${host.training ? "" : warOfficeHTML(host.tallyAdded)}${landing && host.coopEndpoint ? battleHubHTML(host.warOfficeBoard) + coopHubHTML(coopHubOptions(host)) : ""}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div>${landing ? aboutGameHTML() : ""}<div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
   host.el("menu").classList.toggle("landing", landing);
   if (landing) {
     startFeatureRows(host.el("menu"), host.battlefieldReady);
@@ -152,7 +160,10 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
         host.coopEndpoint,
         (...a: Parameters<typeof squadNames> extends [unknown, ...infer R] ? R : never) => squadNames(host, ...a),
         (...a: Parameters<typeof countOpenSquads> extends [unknown, ...infer R] ? R : never) => countOpenSquads(host, ...a),
+        (battle) => battleNames(host, battle),
       );
+    const quick = host.el("menu").querySelector<HTMLButtonElement>("#battle-quick");
+    if (quick) quick.onclick = () => void host.playOnline(quick);
   }
   // The orders follow the choices.
   const orders = host.el("menu").querySelector(".panel > .brief");
@@ -436,6 +447,14 @@ export function coopHubOptions(host: LandingHost) {
 export function countOpenSquads(host: LandingHost, open: number) {
   const count = document.getElementById("hero-coop-count");
   if (count) count.textContent = open ? `${open} open squad${open === 1 ? "" : "s"} now` : "Raise a squad with friends";
+}
+
+// A public battle on the landing's battle list: the room seats newcomers on
+// the side with fewer players, so the link's side is only a starting guess.
+export function battleNames(host: LandingHost, battle: BattleListing) {
+  const battlefield = host.coopMapFor(battle.map);
+  if (!battlefield) return undefined;
+  return { map: battlefield.name, href: squadLink(location.pathname, battle.room, battle.map, "blue", undefined, undefined, true) };
 }
 
 export function squadNames(host: LandingHost, listing: SquadListing) {
