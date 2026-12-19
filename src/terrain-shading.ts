@@ -61,8 +61,7 @@ export function invalidateTerrainNormals(map: MapDefinition, change: Pick<Destru
           continue;
         }
         let kept = 0;
-        for (const entry of list)
-          if (!(entry.x >= minX && entry.x <= maxX && entry.z >= minZ && entry.z <= maxZ)) list[kept++] = entry;
+        for (const entry of list) if (!(entry.x >= minX && entry.x <= maxX && entry.z >= minZ && entry.z <= maxZ)) list[kept++] = entry;
         list.length = kept;
         if (!kept) {
           cache.entries.delete(hash);
