@@ -1,0 +1,233 @@
+# GPU profile on a throwaway Azure T4 VM (tools/gpu-runner/README.md).
+#
+# Nothing here runs until setup is done (the gpu environment holds every value
+# tools/gpu-runner/README.md lists, and an image exists); then it runs by itself.
+# The repository variable GPU_RUNNER=off switches it off. It runs:
+#   - nightly on main, kept as the baseline later runs compare against
+#   - a manual run on any branch
+#   - pull requests from this repository with the `gpu-profile` label
+# Fork pull requests never start a VM (tools/gpu-runner/guard.mjs).
+#
+# guard (hosted, no secrets) -> launch (hosted, Azure + GitHub App) ->
+# profile (the VM, no secrets) -> teardown (hosted, always). A T4 on Linux is
+# not Cody's M3: these numbers track changes between commits on one machine,
+# and `npm run profile` on the Mac stays the final word.
+name: GPU profile
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('GPU profile · PR #{0}', github.event.pull_request.number) ||
+      github.event_name == 'schedule' && 'Nightly GPU profile' || format('GPU profile · {0}', github.ref_name) }}
+
+on:
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch:
+    inputs:
+      maps:
+        description: Scenarios, e.g. spring-offensive@64,verdun (empty for the usual three)
+        default: ""
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+# One T4 fits the quota, so every GPU workflow takes turns. Only the newest
+# waiting run is kept, so a burst of pushes costs one VM, not one each. Runs
+# that will never start a VM (unlabelled PRs, runner off) stay out of the queue.
+concurrency:
+  group: >-
+    ${{ vars.GPU_RUNNER != 'off' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'gpu-profile'))
+        && 'gpu-runner' || format('gpu-profile-skip-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    # Unlabelled and fork PRs stop here without touching the gpu environment.
+    if: >-
+      ${{ vars.GPU_RUNNER != 'off' && (github.event_name != 'pull_request' ||
+          (contains(github.event.pull_request.labels.*.name, 'gpu-profile') && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    # Reads whether setup is done; no deployment record for a check.
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      allowed: ${{ steps.guard.outputs.allowed }}
+      baseline-run: ${{ steps.baseline.outputs.run }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: May this run start a GPU VM?
+        id: guard
+        env:
+          GPU_RUNNER: ${{ vars.GPU_RUNNER }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          GPU_APP_CLIENT_ID: ${{ vars.GPU_APP_CLIENT_ID }}
+          # Only whether it is set: the key itself stays out of this job.
+          GPU_APP_KEY: ${{ secrets.GPU_APP_KEY != '' && 'set' || '' }}
+        run: node tools/gpu-runner/guard.mjs gpu-profile
+      - name: Find the newest main profile to compare against
+        id: baseline
+        if: steps.guard.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=gpu-profile-main&per_page=1" \
+            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' || true)
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  launch:
+    needs: guard
+    if: ${{ needs.guard.outputs.allowed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+      runner-id: ${{ steps.launch.outputs.runner_id }}
+      ready: ${{ steps.launch.outputs.ready }}
+    steps:
+      # Set first, so teardown knows what to delete even if launch fails half way.
+      - name: Name this run's VM
+        id: name
+        run: echo "name=gpu-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GitHub App token for runner registration
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GPU_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GPU_APP_KEY }}
+          permission-administration: write
+      - name: Start the GPU VM
+        id: launch
+        env:
+          NAME: ${{ steps.name.outputs.name }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
+          GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '40' }}
+        run: bash tools/gpu-runner/launch.sh
+
+  profile:
+    needs: [guard, launch]
+    # No image yet: launch says so and stops without a VM.
+    if: ${{ needs.launch.outputs.ready == 'true' }}
+    runs-on: ${{ needs.launch.outputs.name }}
+    timeout-minutes: 45
+    # The VM gets no secrets, no Azure sign-in and a read-only token.
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Graphics card
+        run: nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
+      - name: Install locked tools
+        run: npm ci
+      - name: Download the newest main profile
+        id: baseline
+        if: needs.guard.outputs.baseline-run != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: gpu-profile-main
+          path: baseline
+          run-id: ${{ needs.guard.outputs.baseline-run }}
+          github-token: ${{ github.token }}
+      - name: Profile on the T4
+        env:
+          MAPS: ${{ inputs.maps }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          args=(--headless-gpu --out "$RUNNER_TEMP/gpu-profile")
+          if [ -n "$MAPS" ]; then args+=(--map "$MAPS"); fi
+          summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
+          if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
+          node tools/profile.mjs "${args[@]}"
+          {
+            echo "## GPU profile (NVIDIA T4, Linux)"
+            echo
+            echo "Tracks changes between commits on one machine. Cody's M3 profile is the final word on real performance."
+            echo
+            cat "$RUNNER_TEMP/gpu-profile/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the profile
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gpu-profile
+          path: ${{ runner.temp }}/gpu-profile/
+          retention-days: 14
+          if-no-files-found: ignore
+      # Nightly main runs become the baseline PRs compare against.
+      - name: Save as the main baseline
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.maps == '')
+        uses: actions/upload-artifact@v7
+        with:
+          name: gpu-profile-main
+          path: ${{ runner.temp }}/gpu-profile/summary.json
+          retention-days: 30
+
+  teardown:
+    needs: [launch, profile]
+    if: ${{ always() && needs.launch.outputs.name != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GitHub App token for runner removal
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GPU_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GPU_APP_KEY }}
+          permission-administration: write
+      - name: Delete the GPU VM
+        env:
+          NAME: ${{ needs.launch.outputs.name }}
+          RUNNER_ID: ${{ needs.launch.outputs.runner-id }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash tools/gpu-runner/teardown.sh

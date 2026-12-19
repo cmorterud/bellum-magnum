@@ -1,0 +1,51 @@
+# Builds a new GPU runner image (NVIDIA driver, Vulkan, Chrome, Node 26, the
+# Actions runner) into the Azure gallery. Run by hand once after setup, then
+# monthly or when Chrome or the driver needs a bump (tools/gpu-runner/README.md).
+name: GPU runner image
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: gpu-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Build and capture the image
+        env:
+          NAME: gpu-image-${{ github.run_id }}
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
+          VERSION: 1.0.${{ github.run_number }}
+        run: bash tools/gpu-runner/build-image.sh
+      - name: Delete the build VM
+        if: always()
+        env:
+          NAME: gpu-image-${{ github.run_id }}
+        run: |
+          . tools/gpu-runner/common.sh
+          delete_vm "$NAME"

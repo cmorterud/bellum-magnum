@@ -1,0 +1,58 @@
+# Backstop for the GPU runner: every 30 minutes, deletes any runner VM older
+# than 90 minutes (a teardown that never ran) and leftover runner registrations.
+# Runs whether or not GPU_RUNNER is off, so a switch-off still cleans up; it
+# does nothing until the Azure sign-in is set up.
+name: GPU runner sweep
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    if: ${{ github.ref == 'refs/heads/main' && github.repository == 'cmorterud/sector-control' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Is the Azure sign-in set up?
+        id: setup
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+        run: |
+          if [ -n "$AZURE_CLIENT_ID" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "GPU runner not set up yet; nothing to sweep."; fi
+      - name: Check out source
+        if: steps.setup.outputs.ready == 'true'
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        if: steps.setup.outputs.ready == 'true'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GitHub App token for runner removal
+        id: app
+        if: ${{ steps.setup.outputs.ready == 'true' && vars.GPU_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GPU_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GPU_APP_KEY }}
+          permission-administration: write
+      - name: Delete leftover runner VMs
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash tools/gpu-runner/reap.sh
