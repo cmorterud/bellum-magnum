@@ -439,7 +439,10 @@ export class CoopRoom {
   /** The soldiers of the last published snapshot due to a seat's page, as the inside of a JSON list. */
   soldiersFor(seat: Seat, view: RelayView): string {
     const p = this.game.players[seat];
-    return this.relay.json(view, p && !view.everyTick ? { x: p.x, z: p.z, yaw: p.yaw, aim: !!p.command.aim } : undefined);
+    const json = this.relay.json(view, p && !view.everyTick ? { x: p.x, z: p.z, yaw: p.yaw, aim: !!p.command.aim } : undefined);
+    // The copies this page now draws from, to judge its rounds against (src/lag-compensation.ts).
+    this.game.hitHistory?.pageHeld(seat, this.relay.tick, this.relay.heldTicks(view));
+    return json;
   }
   /** A view now holding every soldier of the last published snapshot (the page was sent all its copies). */
   holdsAll(view: RelayView) {

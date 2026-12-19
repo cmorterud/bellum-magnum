@@ -116,8 +116,9 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
   };
   let first = Math.min(g.collision.ray(camera, aim), g.tanks.list.length ? rayTanks(g, camera, aim).t : 1);
   // A co-op player's sights were on the soldiers their screen showed.
-  const rewind = gun ? 0 : (g.viewLag.get(p.id) ?? 0);
-  const past = rewind ? g.hitHistory?.at(g.tick - rewind) : undefined;
+  // Manning a machine gun too: the page lays it on the mouse at once.
+  const rewind = g.viewLag.get(p.id) ?? 0;
+  const past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
   for (const q of g.players)
     if (q !== p && q.hp > 0 && q.tank === undefined) {
       const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
@@ -258,7 +259,7 @@ export function advanceProjectiles(g: Game) {
     if (frame.t < nearest) nearest = frame.t;
     // A co-op player's round meets soldiers where that player's screen
     // showed them; the wound lands on the soldier where he is now.
-    const past = shot.rewind ? g.hitHistory?.at(g.tick - shot.rewind) : undefined;
+    const past = shot.rewind ? g.hitHistory?.seenBy(shot.actor, g.tick - shot.rewind) : undefined;
     let shift: V3 | undefined;
     if (past) {
       for (const q of g.players) {

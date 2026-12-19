@@ -552,7 +552,9 @@ export class CoopClient {
     if (signals?.salute) message.salute = true;
     if (signals?.rally) message.rally = true;
     if (signals?.spot) message.spot = true;
-    if (this.viewTick !== undefined && this.viewTick >= 0) message.view = Math.round(this.viewTick * 10) / 10;
+    // A late snapshot: the screen carries soldiers on past the newest (lead),
+    // so the sights were on where they'd be that much later.
+    if (this.viewTick !== undefined && this.viewTick >= 0) message.view = Math.round((this.viewTick + this.lead * this.span) * 10) / 10;
     if (this.probe && this.sequence % pingEvery === 0) message.profile = true;
     const text = JSON.stringify(message);
     this.socket.send(text);
