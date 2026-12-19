@@ -549,6 +549,14 @@ export function effect(self: Renderer, e: Event) {
     }
     return;
   }
+  if (e.type === "shrapnelBurst") {
+    self.battle().core.shrapnel(e.at, e.dir, e.shell * 5.13 + e.at.x);
+    return;
+  }
+  if (e.type === "smokeShellImpact") {
+    self.battle().core.groundBlast(e.at, { x: 0, y: 1, z: 0 }, 0.35, e.shell * 3.7 + e.at.z);
+    return;
+  }
   if (e.type === "artilleryImpact") {
     // A fresh crater smoulders for a while; the oldest wisp is reused.
     const smoulder = self.atmosphere?.smoulders.reduce((a, b) => (a.bornAt <= b.bornAt ? a : b));

@@ -387,10 +387,17 @@ On foot, press **Q** to raise your field glasses (six-power, with a mil scale an
 - **Left-click: ranging round.** One shell lands about **3 seconds** later where the battery lays, up to **12 m** off the mark. It is a real high-explosive shell. It costs nothing from the charge, but the charge must be ready, and a battery gives **three** before it fires for effect.
 - **Watch the burst.** The slip reads where it fell from your mark ("10 m over, 4 m left"). Put the cross back on the target and send another: each round on the same mark (within 30 m) takes **60%** of the error out.
 - **Right-click: fire for effect.** The eight-shell salvo comes down on the corrected lay and spends the charge as any call does. Fired without ranging, it can land up to 12 m off.
-- **F** steps through high explosive, gas and (at night) flares; ranging rounds are always high explosive. **Q** again swaps the glasses for the tactical map; a weapon key lowers them.
+- **F** steps through high explosive, shrapnel, smoke, gas and (at night) flares; ranging rounds are always high explosive. **Q** again swaps the glasses for the tactical map; a weapon key lowers them.
 - A battery left ranging for **45 seconds** with no fire for effect stands down, and its charge comes back half a minute later.
 
 Bot spotters still call by the old book: no ranging round, laid true on the men they saw. The rules live in `rangingRules` in `src/artillery.ts`; the glasses in `src/field-glasses.ts` and `src/app/field-glasses-view.ts`. Co-op protocol 37 carries the ranging flag and each side's spotting.
+
+### Shrapnel and smoke shells
+
+**F** on the tactical map or in the field glasses steps through the battery's shells: high explosive, **shrapnel**, **smoke**, then gas and (at night) flares. All share the same once-a-minute charge and the same eight-shell salvo. Ranging rounds are always high explosive (`src/shell-kinds.ts`).
+
+- **Shrapnel** bursts in the air, about **9 m** over the ground (each shell's fuse varies by a metre and a half), and drives a cone of balls forward and down along the shell's flight, killing out to about 26 m. It digs no crater and breaks nothing. A man standing in the open under it is cut down; anything solid between the burst and him (a parapet, a roof, the wall of a deep trench) stops the balls, and a man lying flat shows them less than half as much. The burst is a hard crack and a grey-white puff that hangs in the air. Bot spotters fire shrapnel when the men they see have open sky over them, and high explosive otherwise.
+- **Smoke shells** land and burst into eight low clouds that screen the sector for **45 seconds**, against 20 seconds for a smoke grenade. They harm no one.
 
 ### Shell shock
 

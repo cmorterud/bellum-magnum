@@ -5,12 +5,11 @@
 // src/app/field-glasses-view.ts and main.ts wires the keys.
 import { artilleryRules } from "./artillery";
 import { eyeHeightOf } from "./crouch";
-import { gasMap } from "./gas";
 import { groundHeight, type MapDefinition } from "./map";
 import { viewDirection } from "./player-view";
 import type { V3, Vec } from "./engine/vec";
 import type { Soldier } from "./sim-types";
-import type { MapCall } from "./artillery-map";
+import { mapCalls, type MapCall } from "./artillery-map";
 
 export const glassesRules = {
   // Six-power glasses, as the British No. 3 and the German Dienstglas 08.
@@ -25,7 +24,7 @@ export const glassesFov = (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / glasse
 
 // What the glasses can call on this front, in the order F steps through them.
 export function glassesCalls(map: MapDefinition): MapCall[] {
-  return ["shell", ...(map.night ? ["flare" as const] : []), ...(gasMap(map) ? ["gas" as const] : [])];
+  return mapCalls(map);
 }
 
 type Ray = (from: V3, to: V3) => number;

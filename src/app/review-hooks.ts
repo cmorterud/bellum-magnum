@@ -411,7 +411,7 @@ export function installReviewHooks(host: ReviewHost) {
         // along heading/tilt with the glasses up and, optionally, send a
         // ranging round or fire for effect onto the ground under the cross,
         // then let `ticks` pass.
-        glasses: (x: number, z: number, heading: number, tilt: number, call?: "ranging" | "effect", ticks = 0) => {
+        glasses: (x: number, z: number, heading: number, tilt: number, call?: "ranging" | "effect" | "shrapnel" | "smoke", ticks = 0) => {
           host.reviewManual = true;
           host.keys.clear();
           host.triggerDown = host.fire = host.aim = false;
@@ -436,7 +436,13 @@ export function installReviewHooks(host: ReviewHost) {
           host.advanceReview(12);
           const mark = glassesMark(host.game.map, (a, b) => host.game.collision.ray(a, b), p, heading, tilt);
           const called =
-            !!mark && !!call && requestArtillery(host.game, p, { x: mark.x, z: mark.z, ...(call === "ranging" ? { ranging: true } : {}) });
+            !!mark &&
+            !!call &&
+            requestArtillery(host.game, p, {
+              x: mark.x,
+              z: mark.z,
+              ...(call === "ranging" ? { ranging: true } : call === "shrapnel" || call === "smoke" ? { shell: call } : {}),
+            });
           if (ticks) host.advanceReview(ticks);
           return { mark, called, spotting: host.game.artillery.spotting?.[p.team] ?? null };
         },

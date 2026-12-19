@@ -123,6 +123,7 @@ import "./match-intro.css";
 import { ArtilleryMap, mapCallKey, type MapCall } from "./artillery-map";
 import { FieldGlassesView } from "./app/field-glasses-view";
 import { ShellShockView, type ShockFrame } from "./app/shell-shock-view";
+import { shellKindLabel, type ShellKind } from "./shell-kinds";
 import { fallOfShot, glassesCalls, glassesFov, glassesMark, glassesRules } from "./field-glasses";
 import { artilleryTargetReason, layUncertainty, rangedOn, rangingLeft } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
@@ -487,7 +488,7 @@ const tacticalMap = new ArtilleryMap(
   (target, kind) => {
     if (kind === "flare") pendingFlare = target;
     else if (kind === "gas") pendingGas = target;
-    else pendingArtillery = target;
+    else pendingArtillery = kind === "shell" ? target : { ...target, shell: kind };
   },
   () => {
     const at = training?.artilleryTarget();
@@ -2798,6 +2799,8 @@ function glassesReason(ranging: boolean): string | null {
   if (ranging) return artilleryTargetReason(game, p, { ...at, ranging: true });
   return glassesKind === "gas" ? gasStrikeReason(game, p, at) : artilleryTargetReason(game, p, at);
 }
+// The shell a fire for effect sends, when it isn't high explosive.
+const glassesShell = (): ShellKind | undefined => (glassesKind === "shrapnel" || glassesKind === "smoke" ? glassesKind : undefined);
 // LMB: a ranging round (a flare at night when flares are picked); RMB: fire for effect.
 function glassesCall(ranging: boolean) {
   const mark = glassesTarget();
@@ -2809,7 +2812,7 @@ function glassesCall(ranging: boolean) {
   if (glassesKind === "flare") pendingFlare = at;
   else if (ranging) pendingArtillery = { ...at, ranging: true };
   else if (glassesKind === "gas") pendingGas = at;
-  else pendingArtillery = at;
+  else pendingArtillery = glassesShell() ? { ...at, shell: glassesShell() } : at;
 }
 function drawGlasses(dt: number) {
   if (glasses && !canRaiseGlasses()) lowerGlasses();
@@ -2825,7 +2828,7 @@ function drawGlasses(dt: number) {
     team = p.team,
     spotting = game.artillery.spotting?.[team];
   const flare = glassesKind === "flare";
-  const kind = flare ? "FLARE" : glassesKind === "gas" ? gasAgent(game.map).shells.replace(" SHELLS", "") : "HE";
+  const kind = flare ? "FLARE" : glassesKind === "gas" ? gasAgent(game.map).shells.replace(" SHELLS", "") : shellKindLabel(glassesShell());
   const refusal = (ranging: boolean) => glassesReason(ranging)?.toUpperCase();
   const firstRefusal = refusal(!flare),
     secondRefusal = flare ? undefined : refusal(false);
@@ -2846,7 +2849,10 @@ function drawGlasses(dt: number) {
       secondary:
         flare || (secondRefusal && secondRefusal === firstRefusal)
           ? undefined
-          : { label: secondRefusal ?? `FIRE FOR EFFECT${lay !== undefined ? ` ±${lay} m` : ""}`, ready: !secondRefusal },
+          : {
+              label: secondRefusal ?? `FIRE ${kind === "HE" ? "FOR EFFECT" : kind}${lay !== undefined ? ` ±${lay} m` : ""}`,
+              ready: !secondRefusal,
+            },
       note:
         readyIn > 0 && !flare
           ? `BATTERY READY IN ${readyIn}s`
@@ -4012,7 +4018,7 @@ try {
         ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}`
         : training
           ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>`
-          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about 4 seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} again opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side.${gasMap(map) ? ` Press F to fire ${gasAgent(map).shells.toLowerCase()} instead.` : ""}`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
+          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.tactical)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about 4 seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} again opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
 
   // The briefing is painted before the battlefield is built: building the
