@@ -170,6 +170,8 @@ export interface TerrainRelief {
     columns: number;
     rows: number;
     values: Float32Array;
+    /** 1 where `cuts` holds a sample at all (even a zero one); runtime grids only. */
+    present?: Uint8Array;
   };
   cuts: Record<string, number>;
   patches: Record<string, true>;
@@ -636,38 +638,52 @@ export function updateTerrainCutGrid(map: MapDefinition, previous: number, edits
     const comma = key.indexOf(","),
       col = Number(key.slice(0, comma)) - grid.originX,
       row = Number(key.slice(comma + 1)) - grid.originZ;
-    if (col >= 0 && row >= 0 && col < grid.columns && row < grid.rows) grid.values[row * grid.columns + col] = depth;
+    if (col >= 0 && row >= 0 && col < grid.columns && row < grid.rows) {
+      grid.values[row * grid.columns + col] = depth;
+      if (grid.present) grid.present[row * grid.columns + col] = 1;
+    }
   }
   cached.revision = state.terrainRevision ?? state.revision;
 }
 export function terrainCut(x: number, z: number, map: MapDefinition): number {
+  const relief = runtimeCutRelief(map);
+  return relief ? sampleTerrainCuts(x, z, relief, map) : 0;
+}
+// The shell cuts as a numeric grid for the current terrain revision (undefined
+// before the first cut), with which samples exist: terrain meshes ask that of
+// every vertex of a rebuilt patch.
+export function runtimeCutRelief(map: MapDefinition): TerrainRelief | undefined {
   const state = map.destruction;
   const revision = state?.terrainRevision ?? state?.revision ?? 0;
-  if (!state || !revision) return 0;
+  if (!state || !revision) return undefined;
   let cached = runtimeCutGrids.get(state);
   if (!cached || cached.revision !== revision) {
     const originX = Math.floor(-map.width / 2 / terrainResolution) - 1;
     const originZ = Math.floor(-map.depth / 2 / terrainResolution) - 1;
     const columns = Math.ceil(map.width / terrainResolution) + 3;
     const rows = Math.ceil(map.depth / terrainResolution) + 3;
-    const values = new Float32Array(columns * rows);
+    const values = new Float32Array(columns * rows),
+      present = new Uint8Array(columns * rows);
     for (const [key, depth] of Object.entries(state.cuts)) {
       const [ix, iz] = key.split(",").map(Number);
       const col = ix - originX,
         row = iz - originZ;
-      if (col >= 0 && col < columns && row >= 0 && row < rows) values[row * columns + col] = depth;
+      if (col >= 0 && col < columns && row >= 0 && row < rows) {
+        values[row * columns + col] = depth;
+        present[row * columns + col] = 1;
+      }
     }
     cached = {
       revision,
       relief: {
         cuts: state.cuts,
         patches: state.patches,
-        grid: { originX, originZ, columns, rows, values },
+        grid: { originX, originZ, columns, rows, values, present },
       },
     };
     runtimeCutGrids.set(state, cached);
   }
-  return sampleTerrainCuts(x, z, cached.relief, map);
+  return cached.relief;
 }
 function sampleTerrainCuts(x: number, z: number, state?: TerrainRelief, runtimeMap?: MapDefinition): number {
   if (!state) return 0;

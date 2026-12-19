@@ -139,6 +139,10 @@ const local = [
   "smokes",
   "nextShot",
   "aimBloom",
+  // Shell shock, for the page's ringing ears and wandering aim.
+  "shock",
+  "concussedAt",
+  "concussion",
   "aimMotion",
   "aimSince",
   "suppression",

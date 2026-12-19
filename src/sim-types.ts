@@ -1,3 +1,4 @@
+import type { ShellKind } from "./shell-kinds";
 import type { ArtilleryEvade } from "./artillery";
 import type { Awareness } from "./awareness";
 import type { BoundaryWarning } from "./boundary";
@@ -90,6 +91,11 @@ export interface SoldierWeapons {
   triggerHeld: boolean;
   triggerPressed: boolean;
   aimBloom: number;
+  // Shell shock (src/shell-shock.ts): how shaken by shelling, 0..1, and the
+  // last blast that concussed him (its tick and strength).
+  shock?: number;
+  concussedAt?: number;
+  concussion?: number;
   // The periscope rifle's frame: how high it is raised, and whether its mirror is smashed.
   periscope?: PeriscopeState;
   recoilPitch: number;
@@ -361,6 +367,10 @@ export type Event = { id: number; tick: number } & (
       endsAt: number;
       radius: number;
       uncertainty?: number;
+      // A single ranging round (src/artillery.ts rangingRules).
+      ranging?: boolean;
+      // Shrapnel or smoke; high explosive when absent (src/shell-kinds.ts).
+      shell?: ShellKind;
     }
   | {
       type: "artilleryLaunch";
@@ -380,6 +390,18 @@ export type Event = { id: number; tick: number } & (
       radius: number;
       hits: { target: number; damage: number }[];
     }
+  | {
+      // A shrapnel shell's airburst (src/shell-kinds.ts).
+      type: "shrapnelBurst";
+      actor: number;
+      mission: number;
+      shell: number;
+      at: V3;
+      // The balls' cone axis (shrapnelAxis).
+      dir: V3;
+      hits: { target: number; damage: number }[];
+    }
+  | { type: "smokeShellImpact"; actor: number; mission: number; shell: number; at: V3 }
   | {
       type: "smokeBloom";
       actor: number;

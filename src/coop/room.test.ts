@@ -345,7 +345,7 @@ it("rejects malformed moves and keeps actor IDs and bot actions out of the wire 
 it("passes the tactical map's calls, the gas mask, tank driving and a kit change, and rejects bad ones", () => {
   const command = {
     ...idle(),
-    artillery: { x: 12.5, z: -4, area: true },
+    artillery: { x: 12.5, z: -4, area: true, shell: "shrapnel" },
     flare: { x: 1, z: 2 },
     gasStrike: { x: -3, z: 9 },
     gasMask: true,
@@ -356,6 +356,7 @@ it("passes the tactical map's calls, the gas mask, tank driving and a kit change
   expect(readClientMessage(JSON.stringify(valid))).toEqual({ type: "input", round: 1, sequence: 2, command: { ...idle(), ...command } });
   for (const bad of [
     { artillery: { x: "1", z: 0 } },
+    { artillery: { x: 1, z: 0, shell: "mustard" } },
     { flare: { x: 1e6, z: 0 } },
     { gasMask: 1 },
     { drive: { throttle: 3, turn: 0 } },

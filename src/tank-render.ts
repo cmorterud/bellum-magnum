@@ -7,6 +7,7 @@
 // rocks back when the gun fires, jolts when hit and shudders with the engine.
 // Exhaust, thrown earth and track marks come from the shared battle effects.
 // Local -Z is forward.
+import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { BattleFxCore } from "./battle-fx";
@@ -194,6 +195,7 @@ export class TankView {
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);
     mesh.setUvs(0, data.uvs);
+    mesh.setUvs(1, vehicleUv1(data.positions, data.normals));
     mesh.setColors(data.colors);
     mesh.setIndices(data.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);

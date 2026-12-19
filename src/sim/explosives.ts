@@ -7,6 +7,7 @@ import { damageEmplacements } from "../emplacements";
 import { recordHit } from "../hit-reaction";
 import { battlePerformance } from "../battle-performance";
 import { reactToThreat } from "../combat-reaction";
+import { concuss, concussionStrength, shellShockRules } from "../shell-shock";
 import { explosionOnTanks, rayTanks } from "../tanks";
 import { explosionOnSidecars } from "../sidecar";
 import { grenadeLook } from "../grenade-look";
@@ -255,9 +256,10 @@ export function explode(g: Game, at: V3, actor: number, team: Team | null, profi
     if (p.hp > 0 && g.tick >= p.protectedUntil) {
       const reach = profile.radius * 1.8;
       const distance = Math.hypot(p.x - at.x, p.y + 1 - at.y, p.z - at.z);
-      if (distance < reach) {
+      if (distance < Math.max(reach, profile.radius * shellShockRules.reach)) {
         const sheltered = g.collision.ray(at, { x: p.x, y: p.y + 1, z: p.z }) < 0.98;
-        reactToThreat(g, p, at, "blast", (1 - distance / reach) * (sheltered ? 0.3 : 1));
+        if (distance < reach) reactToThreat(g, p, at, "blast", (1 - distance / reach) * (sheltered ? 0.3 : 1));
+        concuss(g, p, concussionStrength(profile, distance, sheltered), sheltered);
       }
     }
     if (p.hp <= 0 || p.tank !== undefined || (p.team === team && p.id !== actor && !profile.friendlyFire) || g.tick < p.protectedUntil)

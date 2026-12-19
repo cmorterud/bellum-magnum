@@ -166,6 +166,7 @@ export function respawn(g: Game, p: Soldier) {
   p.triggerHeld = p.triggerPressed = false;
   p.awareness = freshAwareness();
   p.aimBloom = 0;
+  p.shock = 0;
   p.recoilPitch = p.recoilYaw = p.recoilShots = 0;
   p.lastShotAt = -1000;
   p.barrel = { heat: 0, overheated: false };

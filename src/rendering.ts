@@ -44,11 +44,11 @@ import type { CloudLayer } from "./cloud-layer";
 import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-fog";
 import { visualSwitch } from "./visual-switches";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
-import { SurfaceBaker, battlefieldSurfaces } from "./surface-bake";
+import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
 import type { RifleShape } from "./rifle-geometry";
-import type { WeaponSurface } from "./weapon-surfaces";
+import { weaponSurfaceSizes, weaponSurfaces, type WeaponSurface } from "./weapon-surfaces";
 import { armLengths } from "./weapons";
 import type { reloadMotion } from "./soldier-presentation";
 import type { SurfaceKind } from "./battlefield-look";
@@ -70,6 +70,7 @@ import type { WeaponFx } from "./weapon-fx";
 import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
+import { installLazyBatchBounds } from "./batch-bounds";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -202,6 +203,8 @@ import {
   prepareSurface,
   prepareBreakageSurfaces,
   collectBakedSurfaces,
+  collectBakedWeapons,
+  vehicleMaterial,
   surfaceMaterial,
   dustMaterial,
   faceCamera,
@@ -314,6 +317,7 @@ import {
   type FallingTree,
   type FirstPersonRig,
   type EmplacementMesh,
+  type CascadeSphere,
 } from "./render/shared";
 
 // Whether a shadow cascade is redrawn on a given frame: the first always, the
@@ -556,6 +560,10 @@ export class Renderer {
   grenades = new Map<number, pc.Entity>();
   previousGrenades = new Map<number, V3>();
   artilleryPreview: { target: Vec; valid: boolean } | null = null;
+  // Field glasses at the eye, 0 lowered to 1 raised (src/field-glasses.ts).
+  glasses = 0;
+  // Knocked off his feet by a blast, 0..1 (src/app/shell-shock-view.ts).
+  knock = 0;
   artilleryMarkers = new Map<number, pc.Entity>();
   shells = new Map<number, pc.Entity>();
   smokeVolumes = new Map<number, { root: pc.Entity; material: pc.StandardMaterial }>();
@@ -647,6 +655,7 @@ export class Renderer {
       { length: weaponBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
+    installLazyBatchBounds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
@@ -705,12 +714,24 @@ export class Renderer {
   patientShaders = true;
   patientInBattle = true;
   *setUpSteps(quality: Quality): Work {
-    this.surfaceBaker?.want(battlefieldSurfaces(!!this.map.fort));
+    this.surfaceBaker?.want([
+      ...(this.map.terrain ? (["cut-earth"] as const) : []),
+      "vehicle-plate",
+      "prop-detail",
+      ...battlefieldSurfaces(!!this.map.fort),
+      "model-atlas",
+    ]);
+    // Weapons last: the build only waits for them at its very end.
+    if (this.surfaceBaker) {
+      const sizes = (this.weaponBakeSizes = weaponSurfaceSizes(quality));
+      this.surfaceBaker.want(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
+    }
     yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
+    yield* collectBakedWeapons(this);
     this.surfaceBaker?.dispose();
     this.surfaceBaker = undefined;
     this.app.start();
@@ -735,7 +756,7 @@ export class Renderer {
       (...a) => this.cube(...a),
       (c) => this.material(c),
       {
-        meshMaterial: () => this.modelMaterial("#ffffff", true),
+        meshMaterial: () => vehicleMaterial(this),
         fx: () => this.battle().core,
         ground: (x, z) => groundHeight(x, z, this.map),
         wet: () => groundMaterial(this.map) === "mud",
@@ -1247,6 +1268,7 @@ export class Renderer {
   }
   windState = new Float32Array(4);
   wireView = new Float32Array([0, 0, 0, 1e4]);
+  propEye = new Float32Array([0, -1e4, 0]);
   windGust = new Float32Array(4);
   // A copy of a material whose vertices bend with the wind. The mesh must carry
   // the sway stream (src/wind.ts); the cost is a few vertex instructions.
@@ -1273,8 +1295,12 @@ export class Renderer {
     const { dir } = this.wind;
     return (Math.atan2(-dir.z, dir.x) * 180) / Math.PI;
   }
-  modelMesh(key: string, build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] }) {
-    return modelMesh(this, key, build);
+  modelMesh(
+    key: string,
+    build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
+    vehicle = false,
+  ) {
+    return modelMesh(this, key, build, vehicle);
   }
   modelMaterial(tint: string, merged = false) {
     return modelMaterial(this, tint, merged);
@@ -1320,7 +1346,9 @@ export class Renderer {
   get weaponTints() {
     return (this.weaponTintMap ??= new Map());
   }
-  weaponMapCache?: Map<WeaponSurface, Record<"diffuse" | "normal" | "gloss", pc.Texture>>;
+  weaponMapCache?: Map<WeaponSurface, Record<"diffuse" | "normal", pc.Texture>>;
+  /** Weapon surface sizes the worker is baking for this build's quality. */
+  weaponBakeSizes?: Record<WeaponSurface, number>;
   get weaponMaps() {
     return (this.weaponMapCache ??= new Map());
   }
@@ -1396,10 +1424,11 @@ export class Renderer {
   // Each shadow cascade is a full extra pass over the scene. The nearest is
   // redrawn every frame; the second every other frame and the third one frame
   // in four, on different frames, so no frame draws all three, while the view
-  // holds still. A cascade the view has drifted away from since it was drawn
-  // is drawn now (shadowCascadeStale): on High the second cascade starts only
-  // 17 m out, where a stale map flickered on walls as the player turned.
-  cascadeViews: ({ x: number; y: number; z: number; fx: number; fy: number; fz: number } | undefined)[] = [];
+  // holds still. Far cascades are drawn a little wider than their slice and a
+  // cascade whose sphere no longer holds the view's slice is drawn now
+  // (shadowCascadeCovers): on High the second cascade starts only 17 m out,
+  // where a stale map flickered on walls as the player turned.
+  cascadeViews: (CascadeSphere | undefined)[] = [];
   scheduleShadowCascades() {
     return scheduleShadowCascades(this);
   }
@@ -2012,8 +2041,9 @@ export {
   fortLightLift,
   impactRules,
   shadowCascadeDue,
-  shadowCascadeDrift,
-  shadowCascadeStale,
+  shadowCascadeReuse,
+  shadowCascadeCovers,
+  cornerSphere,
   soldierCadence,
   relightRules,
   standInKit,

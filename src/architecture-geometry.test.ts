@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import * as pc from "playcanvas";
 import { architectureGeometry, architectureKey, architecturePieces, floorboardLift } from "./architecture-geometry";
-import { architecturalTextures, architecturePixels } from "./architecture-surfaces";
+import { architecturalTextures, architecturePixels, architectureSize } from "./architecture-surfaces";
 import { villageMap } from "./village-map";
 import { Renderer } from "./rendering";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";
@@ -224,7 +224,7 @@ it("uploads detailed meshes with shared materials, then removes every visible pi
     ) as any;
     r.buildDestructible({ ...part, stage: 1 });
   }
-  expect(r.textures.get("stone-diffuse").width).toBe(256);
+  expect(r.textures.get("stone-diffuse").width).toBe(architectureSize);
   expect(r.textures.get("slate-diffuse")?.srgb ?? r.textures.get("tiles-diffuse").srgb).toBe(true);
   object.stage = 1;
   r.buildDestructible(object);

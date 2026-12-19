@@ -54,7 +54,7 @@ export const controlLabels: Record<ControlAction, string> = {
   grenade: "Grenade",
   smoke: "Smoke",
   mantle: "Hop / mantle",
-  tactical: "Tactical map",
+  tactical: "Field glasses (again: tactical map)",
   view: "Change view",
   scoreboard: "Scoreboard",
   primary: "Primary weapon",

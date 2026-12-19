@@ -55,21 +55,36 @@ export class TerrainPhysics {
     }
     const triangles = new Ammo.btTriangleMesh();
     const point = new Ammo.btVector3();
-    const vertices = new Map<string, number>();
-    const indices: number[] = [];
+    const positions = data.positions,
+      count3 = positions.length;
+    // Quads repeat their corners: each distinct point goes to the engine once.
+    // Points are found by exact x, y and z through a numeric hash of x and z
+    // (no string per vertex: those keys were most of a patch's collision cost).
+    const indices = new Int32Array(count3 / 3);
+    const firstAt = new Map<number, number>(),
+      nextAt = new Int32Array(count3 / 3).fill(-1);
     try {
-      for (let i = 0; i < data.positions.length; i += 3) {
-        const x = data.positions[i],
-          y = data.positions[i + 1],
-          z = data.positions[i + 2];
-        const key = `${x}:${y}:${z}`;
-        let index = vertices.get(key);
-        if (index === undefined) {
-          point.setValue(x, y, z);
-          index = triangles.findOrAddVertex(point, false) as number;
-          vertices.set(key, index);
+      for (let v = 0, i = 0; i < count3; v++, i += 3) {
+        const x = positions[i],
+          y = positions[i + 1],
+          z = positions[i + 2];
+        const hash = Math.round(x * 64) * 1048576 + Math.round(z * 64);
+        let seen = firstAt.get(hash) ?? -1,
+          last = -1;
+        while (seen >= 0) {
+          const j = seen * 3;
+          if (positions[j] === x && positions[j + 1] === y && positions[j + 2] === z) break;
+          last = seen;
+          seen = nextAt[seen];
         }
-        indices.push(index);
+        if (seen >= 0) {
+          indices[v] = indices[seen];
+          continue;
+        }
+        point.setValue(x, y, z);
+        indices[v] = triangles.findOrAddVertex(point, false) as number;
+        if (last >= 0) nextAt[last] = v;
+        else firstAt.set(hash, v);
       }
       triangles.getIndexedMeshArray().at(0).m_numTriangles = data.indices.length / 3;
       for (const index of data.indices) triangles.addIndex(indices[index]);

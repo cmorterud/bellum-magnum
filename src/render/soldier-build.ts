@@ -30,6 +30,7 @@ import { bayonetMount, weaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
+import { earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
 import { kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
@@ -40,7 +41,16 @@ import * as pc from "playcanvas";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
-import { color, shadowCascadeDue, shadowCascadeStale, rifleShown, showRifle, type SoldierRig } from "./shared";
+import {
+  color,
+  cornerSphere,
+  shadowCascadeCovers,
+  shadowCascadeDue,
+  shadowCascadeReuse,
+  rifleShown,
+  showRifle,
+  type SoldierRig,
+} from "./shared";
 
 export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
   const h = self.localHandover,
@@ -228,6 +238,13 @@ export function createSoldier(self: Renderer, p: Soldier) {
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
       ...classKitLook(classOf(p), p.faction as KitFaction, hat),
+      // The player's own rank and earned kit (src/personal-kit.ts).
+      ...(personalKitSig(p)
+        ? [
+            ...rankParts(p.faction as KitFaction, personalKit.rank),
+            ...earnedKitParts(p.faction as KitFaction, classOf(p), hat, personalKit.worn, personalKit.ribbons),
+          ]
+        : []),
       ...faceParts(look, p.faction),
     ]) {
       const e = part(
@@ -768,12 +785,13 @@ export function buildWeapon(
           );
   if (service && design?.reload !== "tube") {
     self.cube("clip bridge", 0, 0, 0, 0.085, 0.015, 0.025, "#6f7568", false, reloadMagazine);
-    for (let i = 0; i < 5; i++) part("brass cartridge", (i - 2) * 0.016, 0.035, 0, 0.013, 0.07, 0.013, "#b29b58", reloadMagazine, "limb");
+    for (let i = 0; i < 5; i++)
+      self.riflePart("brass cartridge", (i - 2) * 0.016, 0.035, 0, 0.013, 0.07, 0.013, "brass", reloadMagazine, "pin");
   }
   if (design?.reload === "tube" || design?.reload === "revolver") {
     for (const render of reloadMagazine.findComponents("render") as pc.RenderComponent[]) render.entity.removeComponent("render");
     for (let i = 0; i < 3; i++)
-      self.riflePart("loose cartridge", (i - 1) * 0.017, 0.015, 0, 0.013, 0.065, 0.013, "edge", reloadMagazine, "pin");
+      self.riflePart("loose cartridge", (i - 1) * 0.017, 0.015, 0, 0.013, 0.065, 0.013, "brass", reloadMagazine, "pin");
   }
   if (design?.family === "webley") {
     magazine.reparent(bolt);
@@ -988,20 +1006,58 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
   }
 }
 
+// Far cascades are fitted on a sphere `shadowCascadeReuse.margin` larger
+// than their slice (the engine asks the camera for the slice's corners only
+// to fit cascades), so they can be reused for a while as the view turns.
+function widenFarCascades(camera: pc.Camera) {
+  const tagged = camera as pc.Camera & { cascadeWidened?: boolean };
+  if (tagged.cascadeWidened) return;
+  tagged.cascadeWidened = true;
+  const corners = camera.getFrustumCorners.bind(camera);
+  const centre = new pc.Vec3();
+  camera.getFrustumCorners = (near = camera.nearClip, far = camera.farClip) => {
+    const points = corners(near, far);
+    if (near <= camera.nearClip) return points;
+    centre.set(0, 0, 0);
+    for (let i = 0; i < 8; i++) centre.add(points[i]);
+    centre.mulScalar(1 / 8);
+    const k = shadowCascadeReuse.margin;
+    for (let i = 0; i < 8; i++) {
+      const p = points[i];
+      p.set(centre.x + (p.x - centre.x) * k, centre.y + (p.y - centre.y) * k, centre.z + (p.z - centre.z) * k);
+    }
+    return points;
+  };
+}
+
+const sliceCorners = Array.from({ length: 8 }, () => new pc.Vec3());
 export function scheduleShadowCascades(self: Renderer) {
   const light = self.sun?.light;
-  if (!light?.castShadows || light.numCascades < 2 || !self.camera) {
+  const camera = self.camera?.camera?.camera;
+  if (!light?.castShadows || light.numCascades < 2 || !self.camera || !camera) {
     if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null;
     self.cascadeViews.length = 0;
     return;
   }
+  widenFarCascades(camera);
   const overrides = (light.shadowUpdateOverrides ??= []);
-  const at = self.camera.getPosition(),
-    forward = self.camera.forward;
+  const engineLight = (light as unknown as { _light?: { _shadowCascadeDistances?: number[] } })._light;
+  const distances = engineLight?._shadowCascadeDistances;
+  const world = self.camera.getWorldTransform();
   for (let cascade = 0; cascade < light.numCascades; cascade++) {
-    const due = shadowCascadeDue(cascade, self.drawCount) || shadowCascadeStale(self.cascadeViews[cascade], at, forward);
+    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount);
+    let sphere: ReturnType<typeof cornerSphere> | undefined;
+    if (cascade > 0 && distances) {
+      // The slice as the engine will fit it this frame, unwidened.
+      const near = distances[cascade - 1],
+        far = distances[cascade];
+      const points = (pc.Camera.prototype.getFrustumCorners as (n: number, f: number) => pc.Vec3[]).call(camera, near, far);
+      for (let i = 0; i < 8; i++) world.transformPoint(points[i], sliceCorners[i]);
+      sphere = cornerSphere(sliceCorners);
+      if (!shadowCascadeCovers(self.cascadeViews[cascade], sphere, light.shadowResolution)) due = true;
+    }
     overrides[cascade] = due ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
-    if (due) self.cascadeViews[cascade] = { x: at.x, y: at.y, z: at.z, fx: forward.x, fy: forward.y, fz: forward.z };
+    if (due) self.cascadeViews[cascade] = sphere && { ...sphere, radius: sphere.radius * shadowCascadeReuse.margin };
   }
 }
 
@@ -1027,7 +1083,7 @@ export function boundSoldiers(self: Renderer) {
 
 export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
   self.kitMeshes ??= new Map();
-  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
+  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {

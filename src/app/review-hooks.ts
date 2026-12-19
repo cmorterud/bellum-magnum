@@ -35,9 +35,12 @@ import { burnable, igniteFromChange } from "../timber-fire";
 import { groundHeight, blocked, trenchGround, bodyBlocked, supportHeight } from "../map";
 import { dugouts, signboards } from "../trench-dressing";
 import { lightAt } from "../night";
+import { personalKit } from "../personal-kit";
+import { kitUnlocks } from "../kit-unlocks";
 import { flareRules } from "../flares";
 import { masked } from "../gas";
 import { artilleryTargetReason, requestArtillery } from "../artillery";
+import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
@@ -59,6 +62,8 @@ export interface ReviewHost {
   aim: boolean;
   yaw: number;
   pitch: number;
+  // Field glasses at the eyes (src/field-glasses.ts).
+  glasses: boolean;
   advanceReview: (ticks: number) => { tick: number; frames: number };
   handle: (e: Event) => void;
   start: (arrival?: TrainingArrival | undefined) => void;
@@ -403,6 +408,75 @@ export function installReviewHooks(host: ReviewHost) {
           host.renderer.remember(host.game);
           host.advanceReview(6);
           return { x: p.x, z: p.z, y: p.y };
+        },
+        // Field glasses (src/field-glasses.ts): stand at a point looking
+        // along heading/tilt with the glasses up and, optionally, send a
+        // ranging round or fire for effect onto the ground under the cross,
+        // then let `ticks` pass.
+        glasses: (x: number, z: number, heading: number, tilt: number, call?: "ranging" | "effect" | "shrapnel" | "smoke", ticks = 0) => {
+          host.reviewManual = true;
+          host.keys.clear();
+          host.triggerDown = host.fire = host.aim = false;
+          host.preferredFirstPerson = true;
+          host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: tilt });
+          const p = host.game.localPlayer;
+          Object.assign(p, {
+            x,
+            z,
+            y: groundHeight(x, z, host.game.map),
+            vx: 0,
+            vz: 0,
+            yaw: heading,
+            pitch: tilt,
+            protectedUntil: Infinity,
+          });
+          host.yaw = heading;
+          host.pitch = tilt;
+          host.glasses = true;
+          host.game.artillery.readyAt[p.team] = Math.min(host.game.artillery.readyAt[p.team], host.game.tick);
+          host.renderer.remember(host.game);
+          host.advanceReview(12);
+          const mark = glassesMark(host.game.map, (a, b) => host.game.collision.ray(a, b), p, heading, tilt);
+          const called =
+            !!mark &&
+            !!call &&
+            requestArtillery(host.game, p, {
+              x: mark.x,
+              z: mark.z,
+              ...(call === "ranging" ? { ranging: true } : call === "shrapnel" || call === "smoke" ? { shell: call } : {}),
+            });
+          if (ticks) host.advanceReview(ticks);
+          return { mark, called, spotting: host.game.artillery.spotting?.[p.team] ?? null };
+        },
+        // Shell shock (src/shell-shock.ts): a field shell bursts `distance`
+        // metres in front of the player standing at a point; `ticks` pass.
+        shellShock: (x: number, z: number, heading: number, distance: number, ticks = 2) => {
+          host.reviewManual = true;
+          host.keys.clear();
+          host.preferredFirstPerson = true;
+          host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: -0.05 });
+          const p = host.game.localPlayer;
+          Object.assign(p, {
+            x,
+            z,
+            y: groundHeight(x, z, host.game.map),
+            vx: 0,
+            vz: 0,
+            yaw: heading,
+            pitch: -0.05,
+            protectedUntil: 0,
+            hp: 100,
+          });
+          host.yaw = heading;
+          host.pitch = -0.05;
+          host.renderer.remember(host.game);
+          host.advanceReview(4);
+          const bx = x + Math.sin(heading) * distance,
+            bz = z - Math.cos(heading) * distance;
+          host.game.explode({ x: bx, y: groundHeight(bx, bz, host.game.map) + 0.1, z: bz }, -1, null, artilleryExplosionProfile);
+          p.protectedUntil = Infinity;
+          host.advanceReview(ticks);
+          return { hp: p.hp, concussion: p.concussion, shock: p.shock, stagger: p.staggerUntil - host.game.tick };
         },
         // Arm the player (first person) with one army's kit to look at the view
         // weapon: `loadout`, the slot in hand, aimed or at the hip, and `idle`
@@ -1604,6 +1678,18 @@ export function installReviewHooks(host: ReviewHost) {
           return r;
         },
         // The canvas as the next frame leaves it (no HUD), as a data URL.
+        // Dress a soldier in the player's rank and earned kit (src/personal-kit.ts),
+        // to film it on any model: every item up to `rank` unless `worn` names them.
+        // The model is rebuilt on the next frame. ribbons: service ribbon stripes.
+        earnedKit: (soldier: number, rank: number, worn?: string[], ribbons: string[][] = []) => {
+          Object.assign(personalKit, {
+            playerId: soldier,
+            rank,
+            worn: worn ?? kitUnlocks.filter((u) => u.rank <= rank).map((u) => u.id),
+            ribbons,
+          });
+          return { ...personalKit };
+        },
         still: (type = "image/png", quality = 0.92) =>
           new Promise<string>((done) =>
             host.renderer.app.once("postrender", () => done(host.renderer.app.graphicsDevice.canvas.toDataURL(type, quality))),

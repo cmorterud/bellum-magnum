@@ -64,6 +64,8 @@ export class CoopHud {
   private pingLine = document.createElement("span");
   private pingWarning = document.createElement("b");
   private rec = document.createElement("div");
+  // A public battle's vote on removing a player (src/coop/fair-play.ts).
+  private voting = document.createElement("div");
   // Squadmates' spots (src/spotting.ts), made as needed.
   private spotMarkers: MateMarker[] = [];
 
@@ -86,7 +88,11 @@ export class CoopHud {
     this.ping.append(this.pingLine, this.pingWarning);
     this.rec.id = "coop-recording";
     this.rec.hidden = true;
-    root.append(this.rally, this.link, this.salute, this.ping, this.rec);
+    this.voting.id = "coop-vote";
+    this.voting.className = "coop-notice";
+    this.voting.hidden = true;
+    this.voting.setAttribute("role", "status");
+    root.append(this.rally, this.link, this.salute, this.ping, this.rec, this.voting);
   }
 
   private markerAt(i: number): MateMarker {
@@ -118,6 +124,12 @@ export class CoopHud {
 
   status(message: string) {
     this.notice(this.link, message);
+  }
+
+  /** The running vote's line, or none. */
+  vote(line: string | undefined) {
+    this.voting.hidden = !line;
+    if (line && this.voting.textContent !== line) this.voting.textContent = line;
   }
 
   private recNoteUntil = 0;

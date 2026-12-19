@@ -165,12 +165,24 @@ jobs:
         env:
           MAPS: ${{ inputs.maps }}
           CHROME_PATH: /usr/bin/google-chrome
+          # A PR may ask for an A/B of page switches and fewer scenarios with
+          # lines in its description, e.g. "gpu-profile-ab: simworker=0" and
+          # "gpu-profile-maps: spring-offensive,verdun" (tools/profile.mjs --ab, --map).
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           args=(--headless-gpu --out "$RUNNER_TEMP/gpu-profile")
-          if [ -n "$MAPS" ]; then args+=(--map "$MAPS"); fi
+          if [ -z "$MAPS" ]; then MAPS=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-maps: *//p' | head -n 1); fi
+          if [[ "$MAPS" =~ ^[a-z0-9@,-]+$ ]]; then args+=(--map "$MAPS"); fi
+          ab=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-ab: *//p' | head -n 1)
+          if [[ "$ab" =~ ^[A-Za-z0-9=\;,._-]+$ ]]; then args+=(--ab "$ab"); fi
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
           node tools/profile.mjs "${args[@]}"
+          # The whole report in the job log too: the log stays readable through
+          # the API where an artifact download may not be.
+          echo "::group::summary.md"
+          cat "$RUNNER_TEMP/gpu-profile/summary.md"
+          echo "::endgroup::"
           {
             echo "## GPU profile (NVIDIA T4, Linux)"
             echo
