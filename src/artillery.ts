@@ -439,12 +439,10 @@ export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
 export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boolean; ranging?: boolean }): boolean {
   if (artilleryTargetReason(g, p, target)) return false;
   const area = !!target.area;
-  // A bot spotter ranges before it fires for effect, as a player can: the
-  // round is the warning the men under it get.
+  // Bots call by the old book: no ranging round, laid true on what they saw.
+  // Only a player's own eye through the glasses carries a laying error.
   const human = g.humanPlayerIds.includes(p.id);
-  const ranging =
-    !area && (target.ranging || (!human && target.ranging === undefined && rangingLeft(g, p.team) > 0 && !rangedOn(g, p.team, target)));
-  if (ranging) return rangingRound(g, p, target);
+  if (!area && human && target.ranging) return rangingRound(g, p, target);
   if (area) target = artillerySector(g.map, target);
   let center: Vec, uncertainty: number;
   if (area) {
@@ -452,8 +450,7 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
     const angle = g.random() * Math.PI * 2;
     const drift = Math.sqrt(g.random()) * uncertainty;
     center = { x: target.x + Math.cos(angle) * drift, z: target.z + Math.sin(angle) * drift };
-  } else if (!human && target.ranging === false) {
-    // Registered ground (a bot storm's preparation on a flag): laid true.
+  } else if (!human) {
     uncertainty = 0;
     center = { x: target.x, z: target.z };
   } else {

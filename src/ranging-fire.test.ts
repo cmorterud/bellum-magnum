@@ -106,17 +106,16 @@ describe("ranging fire", () => {
     expect(artilleryTargetReason(g, p, { ...far, area: true })).toContain("70 m");
     expect(artilleryTargetReason(g, p, { ...far, area: true, ranging: true })).toBe("Range from the field glasses");
   });
-  it("lets a bot spotter range first, then fire for effect on the same men", () => {
+  it("leaves bot spotters calling as before: no ranging round, laid true", () => {
     const g = scene(),
       bot = g.players[0];
     Object.assign(bot, { x: -60, y: groundHeight(-60, 0, g.map) });
     g.humanPlayerIds.length = 0;
-    expect(requestArtillery(g, bot, { x: -10, z: 0 })).toBe(true);
-    expect(g.artillery.missions[0].ranging).toBe(true);
-    land(g);
-    expect(requestArtillery(g, bot, { x: -12, z: 2 })).toBe(true);
-    expect(g.artillery.missions[0].ranging).toBeUndefined();
-    expect(g.artillery.missions[0].impacts).toHaveLength(artilleryRules.shellCount);
+    expect(requestArtillery(g, bot, { x: -10, z: 0, ranging: true })).toBe(true);
+    const m = g.artillery.missions[0];
+    expect(m.ranging).toBeUndefined();
+    expect(m.uncertainty).toBe(0);
+    expect(m.impacts).toHaveLength(artilleryRules.shellCount);
   });
   it("lays gas through the glasses with what ranging taught the battery", () => {
     const g = scene(),

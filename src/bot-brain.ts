@@ -252,12 +252,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   c.gasStrike = botGasTarget(g, p) ?? undefined;
   // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
   const squad = g.tactics ? squadOf(g, p) : undefined;
-  if (!c.gasStrike) {
-    // A storm's preparation falls on the flag, ground the guns registered long
-    // ago: no ranging round. Fire on men seen in the open is ranged first.
-    const registered = stormFireMission(g, p, squad);
-    c.artillery = registered ? { ...registered, ranging: false } : (botArtilleryTarget(g, p) ?? undefined);
-  }
+  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
   c.flare = botFlareTarget(g, p) ?? undefined;
   c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;
