@@ -37,7 +37,7 @@ The SSH key is generated and thrown away at launch.
    curl -fsSLO https://raw.githubusercontent.com/cmorterud/sector-control/main/tools/gpu-runner/setup-azure.sh
    bash setup-azure.sh
    ```
-   It uses Cloud Shell's current subscription and your account's email, shows
+   It lists your subscriptions to pick by number, uses your account's email, shows
    them and asks before changing anything (`--subscription <id>`, `--email`,
    `--region` to choose others; region defaults to `japanwest`). It prints `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and
    `AZURE_LOCATION`.
