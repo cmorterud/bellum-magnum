@@ -27,6 +27,14 @@ function scene() {
   g.tick = artilleryRules.initialDelay;
   return { g, caller };
 }
+// A bot's call opens with a high-explosive ranging round (tested in
+// src/ranging-fire.test.ts); these tests watch the salvo alone.
+function salvoOnly(g: Game) {
+  const m = g.artillery.missions[0];
+  m.impacts.shift();
+  m.impactOffsets.shift();
+  delete m.sighter;
+}
 function fly(g: Game, ticks = artilleryRules.warning + artilleryRules.barrageDuration + 120) {
   const events: Game["events"] = [];
   for (let i = 0; i < ticks; i++) {
@@ -51,6 +59,7 @@ describe("shrapnel", () => {
     victims.forEach((p, i) => Object.assign(p, { x: -12 + (i % 3) * 6, z: -4 + Math.floor(i / 3) * 8, protectedUntil: 0 }));
     for (const p of victims) p.y = groundHeight(p.x, p.z, g.map);
     expect(requestArtillery(g, caller, { x: -6, z: 0, shell: "shrapnel" })).toBe(true);
+    salvoOnly(g);
     expect(g.artillery.missions[0].shell).toBe("shrapnel");
     const events = fly(g);
     const bursts = events.filter((e) => e.type === "shrapnelBurst");
@@ -63,7 +72,8 @@ describe("shrapnel", () => {
     expect(events.some((e) => e.type === "artilleryImpact" || e.type === "destruction")).toBe(false);
     const hurt = victims.filter((p) => p.hp < 100);
     expect(hurt.length).toBeGreaterThanOrEqual(3);
-    expect(events.some((e) => e.type === "death" && e.report?.weapon === "Shrapnel")).toBe(true);
+    // A bot's salvo is laid off the mark as after one ranging round, so not every man under it dies.
+    expect(victims.some((p) => p.hp <= 50)).toBe(true);
   });
   it("is stopped by a roof over the men", () => {
     const roofed: MapDefinition = { ...open, boxes: [{ x: -6, z: 0, baseY: 3, w: 40, h: 0.5, d: 40, kind: "concrete" }] };
@@ -78,6 +88,7 @@ describe("shrapnel", () => {
     g.artillery.readyAt.red = 1e9;
     g.tick = artilleryRules.initialDelay;
     expect(requestArtillery(g, caller, { x: -6, z: 0, shell: "shrapnel" })).toBe(true);
+    salvoOnly(g);
     fly(g);
     expect(victim.hp).toBe(100);
   });
@@ -89,6 +100,7 @@ describe("smoke shells", () => {
     const victim = g.players.find((p) => p.team === "red")!;
     Object.assign(victim, { x: -6, z: 0, y: groundHeight(-6, 0, g.map), protectedUntil: 0 });
     expect(requestArtillery(g, caller, { x: -6, z: 0, shell: "smoke" })).toBe(true);
+    salvoOnly(g);
     const events = fly(g);
     expect(g.smokeClouds).toHaveLength(artilleryRules.shellCount);
     for (const c of g.smokeClouds) expect(c.expiresAt - c.bornAt).toBe(smokeShellRules.lifetime);
