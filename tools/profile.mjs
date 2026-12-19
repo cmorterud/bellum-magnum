@@ -37,6 +37,8 @@
 //   --rush             click Begin the moment it is enabled, before the briefing's
 //                      warm-up (route graph, shaders) finishes: the worst case
 //   --headless         no window, software GPU (SwiftShader): only for testing this tool
+//   --headless-gpu     no window, real GPU through Vulkan (the Linux GPU runner in CI);
+//                      stops if Chrome falls back to a software GPU
 //   CHROME_PATH=...    another Chrome or Chromium
 // To find the commit that slowed a scenario: npm run profile:bisect -- --good <rev>
 import { createServer } from "node:http";
@@ -48,6 +50,7 @@ import { resolve, join, extname, sep, basename, dirname } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { setTimeout as delay } from "node:timers/promises";
 import { CDP } from "./cdp.mjs";
+import { hasHardwareGpu } from "./gpu-runner/guard.mjs";
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -69,6 +72,7 @@ if (flag("--help") || flag("-h")) {
   process.exit(0);
 }
 const headless = flag("--headless"),
+  headlessGpu = flag("--headless-gpu"),
   uncapped = flag("--uncapped"),
   rush = flag("--rush");
 const extraQuery = Object.fromEntries(new URLSearchParams(option("--query", "")));
@@ -119,7 +123,9 @@ const chromePath =
       ? "/usr/bin/google-chrome"
       : "chromium");
 const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-const out = resolve(option("--out", join(root, "profiles", `${stamp}-${headless ? "headless" : platform()}`)));
+const out = resolve(
+  option("--out", join(root, "profiles", `${stamp}-${headless ? "headless" : headlessGpu ? `${platform()}-gpu` : platform()}`)),
+);
 const log = (...a) => console.log("[profile]", ...a);
 
 let before;
@@ -178,7 +184,17 @@ const base = `http://127.0.0.1:${server.address().port}${sitePath}`;
 const profileDir = await mkdtemp(join(tmpdir(), "sector-control-profile-"));
 const graphics = headless
   ? ["--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-  : ["--ignore-gpu-blocklist", "--enable-gpu-rasterization", `--window-size=${width},${height}`, "--window-position=0,0"];
+  : headlessGpu
+    ? // No display on a cloud GPU: headless Chrome draws on the GPU through ANGLE's Vulkan backend.
+      [
+        "--headless=new",
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+        "--ignore-gpu-blocklist",
+        "--enable-gpu-rasterization",
+        `--window-size=${width},${height}`,
+      ]
+    : ["--ignore-gpu-blocklist", "--enable-gpu-rasterization", `--window-size=${width},${height}`, "--window-position=0,0"];
 const chrome = spawn(
   chromePath,
   [
@@ -241,7 +257,7 @@ page.on("Runtime.consoleAPICalled", (p) => {
 await page.send("Runtime.enable");
 await page.send("Page.enable");
 await page.send("Performance.enable");
-if (headless) await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+if (headless || headlessGpu) await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 // Long tasks and long animation frames (with the scripts behind them) from the first byte.
 await page.send("Page.addScriptToEvaluateOnNewDocument", {
   source: `window.__profileLong={tasks:[],frames:[]};try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.tasks.push({start:e.startTime,ms:e.duration})}).observe({type:'longtask',buffered:true});new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.frames.push({start:e.startTime,ms:e.duration,blockingMs:e.blockingDuration,scripts:[...(e.scripts||[])].sort((a,b)=>b.duration-a.duration).slice(0,3).map(s=>({ms:Math.round(s.duration),invoker:s.invoker,source:(s.sourceFunctionName||'')+' '+(s.sourceURL||'').split('/').pop()+':'+s.sourceCharPosition}))})}).observe({type:'long-animation-frame',buffered:true});}catch(e){}`,
@@ -270,6 +286,7 @@ const system = {
   memoryGB: Math.round(totalmem() / 2 ** 30),
   chrome: (await browser.send("Browser.getVersion")).product,
   headless,
+  headlessGpu,
   uncapped,
   window: [width, height],
   quality,
@@ -284,6 +301,12 @@ try {
   };
 } catch (e) {
   system.gpu = { error: String(e) };
+}
+// A GPU runner whose driver failed would quietly profile SwiftShader: numbers that look real and aren't.
+if (headlessGpu && !hasHardwareGpu(system.gpu.devices)) {
+  console.error(`No hardware GPU in Chrome (devices: ${JSON.stringify(system.gpu.devices ?? system.gpu)}).`);
+  chrome.kill();
+  process.exit(1);
 }
 
 // 4. Tracing on the browser connection, streamed back gzipped.

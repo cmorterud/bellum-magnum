@@ -1,0 +1,46 @@
+# Backstop for the GPU runner: every 30 minutes, deletes any runner VM older
+# than 90 minutes (a teardown that never ran) and leftover runner registrations.
+# Runs once GPU_RUNNER is set at all (on or off), so it outlives a switch-off.
+name: GPU runner sweep
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    if: ${{ vars.GPU_RUNNER != '' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: gpu
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GitHub App token for runner removal
+        id: app
+        if: ${{ vars.GPU_APP_CLIENT_ID != '' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GPU_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GPU_APP_KEY }}
+          permission-administration: write
+      - name: Delete leftover runner VMs
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash tools/gpu-runner/reap.sh
