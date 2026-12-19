@@ -19,6 +19,10 @@ export interface LogEntry {
 }
 export interface ServiceRecord {
   v: 1;
+  // This browser's anonymous soldier: a random id, never a name or an
+  // address. An optional sign-in later links it to an account and folds the
+  // record in (mergeRecords); nobody has to sign in to play.
+  id: string;
   enlisted: string;
   merit: number;
   battles: number;
@@ -29,16 +33,32 @@ export interface ServiceRecord {
   // Battles in which you were hit and lived through the hit.
   wounds: number;
   mentions: number;
+  // Team work: downed comrades you bandaged back into the fight, and hurt
+  // comrades a stretcher bearer dressed on their feet.
+  revives: number;
+  dressings: number;
   // A gold time on the Training course earns the skill-at-arms badge.
   courseGold: boolean;
   ribbons: string[];
   // Each map's ribbon carries a bar once you have won there.
   bars: string[];
+  // Earned kit (src/kit-unlocks.ts) the soldier has taken off; everything
+  // else earned is worn.
+  stowed: string[];
   log: LogEntry[];
 }
 
+/** A new anonymous soldier id: random, so it says nothing about the player. */
+export function newSoldierId(): string {
+  const c = globalThis.crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+const soldierIdPattern = /^[\w-]{8,64}$/;
+
 export const freshRecord = (now = new Date()): ServiceRecord => ({
   v: 1,
+  id: newSoldierId(),
   enlisted: now.toISOString(),
   merit: 0,
   battles: 0,
@@ -48,9 +68,12 @@ export const freshRecord = (now = new Date()): ServiceRecord => ({
   deaths: 0,
   wounds: 0,
   mentions: 0,
+  revives: 0,
+  dressings: 0,
   courseGold: false,
   ribbons: [],
   bars: [],
+  stowed: [],
   log: [],
 });
 
@@ -69,6 +92,7 @@ export function loadRecord(storage?: Store): ServiceRecord {
   if (!raw || typeof raw !== "object") return fresh;
   return {
     v: 1,
+    id: typeof raw.id === "string" && soldierIdPattern.test(raw.id) ? raw.id : fresh.id,
     enlisted: typeof raw.enlisted === "string" ? raw.enlisted : fresh.enlisted,
     merit: count(raw.merit),
     battles: count(raw.battles),
@@ -78,9 +102,12 @@ export function loadRecord(storage?: Store): ServiceRecord {
     deaths: count(raw.deaths),
     wounds: count(raw.wounds),
     mentions: count(raw.mentions),
+    revives: count(raw.revives),
+    dressings: count(raw.dressings),
     courseGold: raw.courseGold === true,
     ribbons: [...new Set(strings(raw.ribbons))],
     bars: [...new Set(strings(raw.bars))],
+    stowed: [...new Set(strings(raw.stowed))],
     log: Array.isArray(raw.log)
       ? raw.log.filter((l): l is LogEntry => typeof l?.map === "string" && typeof l?.at === "string").slice(0, logKept)
       : [],
@@ -95,30 +122,84 @@ export function saveRecord(record: ServiceRecord, storage?: Store) {
 }
 
 // ── Ranks ────────────────────────────────────────────────────────────────
-// Private to Sergeant. Merit is the scoreboard's personal points plus a
-// bonus for finishing and winning, so a steady battle or two makes Lance
-// Corporal and Sergeant takes a good evening's fighting.
-export const rankMerit: readonly number[] = [0, 2000, 6000, 15000];
-export const rankNames: readonly string[] = ["Private", "Lance Corporal", "Corporal", "Sergeant"];
+// Private to Major: up through the NCO ranks, then a commission, as many
+// long-serving men were commissioned from the ranks in 1916-18. Merit is the
+// service's XP: the scoreboard's personal points, team work (bandaging and
+// dressing comrades) and a bonus for finishing and winning. A steady battle
+// or two makes Lance Corporal, Sergeant takes a good evening's fighting and
+// Major a long war. The first four steps are the original ladder, so nobody
+// loses a stripe.
+export const rankMerit: readonly number[] = [0, 2000, 6000, 15000, 30000, 50000, 80000, 120000, 170000, 240000];
+export const rankNames: readonly string[] = [
+  "Private",
+  "Lance Corporal",
+  "Corporal",
+  "Sergeant",
+  "Colour Sergeant",
+  "Company Sergeant Major",
+  "Second Lieutenant",
+  "Lieutenant",
+  "Captain",
+  "Major",
+];
+export const maxRank = rankMerit.length - 1;
+/** The first commissioned rank: officers' insignia and kit from here. */
+export const officerRank = 6;
+type Titles = readonly [string, string, string, string, string, string, string, string, string, string];
+const britishTitles: Titles = ["Pte.", "L/Cpl.", "Cpl.", "Sgt.", "C/Sgt.", "CSM", "2nd Lt.", "Lt.", "Capt.", "Maj."];
+const germanTitles: Titles = [
+  "Musketier",
+  "Gefreiter",
+  "Unteroffizier",
+  "Sergeant",
+  "Vizefeldwebel",
+  "Feldwebel",
+  "Leutnant",
+  "Oberleutnant",
+  "Hauptmann",
+  "Major",
+];
 // What each army called the same step, as the deploy slip writes it.
-const rankTitles: Record<FactionId, readonly [string, string, string, string]> = {
-  british: ["Pte.", "L/Cpl.", "Cpl.", "Sgt."],
-  anzac: ["Pte.", "L/Cpl.", "Cpl.", "Sgt."],
-  french: ["Soldat", "Soldat de 1re classe", "Caporal", "Sergent"],
-  german: ["Musketier", "Gefreiter", "Unteroffizier", "Sergeant"],
-  ottoman: ["Nefer", "Onbaşı", "Çavuş", "Başçavuş"],
-  trainingBlue: ["Recruit", "L/Cpl.", "Cpl.", "Sgt."],
-  trainingRed: ["Rekrut", "Gefreiter", "Unteroffizier", "Sergeant"],
+const rankTitles: Record<FactionId, Titles> = {
+  british: britishTitles,
+  anzac: britishTitles,
+  french: [
+    "Soldat",
+    "Soldat de 1re classe",
+    "Caporal",
+    "Sergent",
+    "Sergent-major",
+    "Adjudant",
+    "Sous-lieutenant",
+    "Lieutenant",
+    "Capitaine",
+    "Chef de bataillon",
+  ],
+  german: germanTitles,
+  ottoman: [
+    "Nefer",
+    "Onbaşı",
+    "Çavuş",
+    "Başçavuş",
+    "Bölük Emini",
+    "Zabit Vekili",
+    "Mülazım-ı Sani",
+    "Mülazım-ı Evvel",
+    "Yüzbaşı",
+    "Binbaşı",
+  ],
+  trainingBlue: ["Recruit", ...britishTitles.slice(1)] as unknown as Titles,
+  trainingRed: ["Rekrut", ...germanTitles.slice(1)] as unknown as Titles,
 };
 export const rankFor = (merit: number) => rankMerit.reduce((r, need, i) => (merit >= need ? i : r), 0);
-export const rankTitle = (rank: number, faction: FactionId) => rankTitles[faction][Math.max(0, Math.min(3, rank))];
-/** Progress toward the next rank, 0 to 1, or undefined at Sergeant. */
+export const rankTitle = (rank: number, faction: FactionId) => rankTitles[faction][Math.max(0, Math.min(maxRank, rank))];
+/** Progress toward the next rank, 0 to 1, or undefined at the top. */
 export function nextRank(merit: number) {
   const rank = rankFor(merit);
-  if (rank >= rankMerit.length - 1) return undefined;
+  if (rank >= maxRank) return undefined;
   const from = rankMerit[rank],
     to = rankMerit[rank + 1];
-  return { name: rankNames[rank + 1], need: to - merit, progress: (merit - from) / (to - from) };
+  return { rank: rank + 1, name: rankNames[rank + 1], need: to - merit, progress: (merit - from) / (to - from) };
 }
 
 // ── Ribbons ──────────────────────────────────────────────────────────────
@@ -223,13 +304,20 @@ export interface BattleReport {
   points: number;
   topOfSide: boolean;
   wounded: boolean;
+  // Team work this battle (optional: older open battles have none).
+  revives?: number;
+  dressings?: number;
 }
-export const meritRules = { finished: 200, victory: 600, mention: 400 };
+// Team work pays well: saving a downed comrade is worth more than a kill,
+// because it keeps a man in the fight and costs the side no reinforcement.
+export const meritRules = { finished: 200, victory: 600, mention: 400, revive: 150, dressing: 50 };
 const logKept = 12;
 
 export interface Entry {
   record: ServiceRecord;
   merit: number;
+  // The part of merit earned by team work.
+  teamwork: number;
   promotedTo?: number;
   newRibbons: string[];
   newUnlocks: string[];
@@ -243,8 +331,12 @@ export function enterBattle(before: ServiceRecord, b: BattleReport, now = new Da
   const won = b.result === "victory",
     finishedBattle = b.result !== "left";
   const mentioned = won && b.topOfSide && b.points > 0;
+  const revives = count(b.revives),
+    dressings = count(b.dressings);
+  const teamwork = revives * meritRules.revive + dressings * meritRules.dressing;
   const merit =
     Math.max(0, b.points) +
+    teamwork +
     (finishedBattle ? meritRules.finished : 0) +
     (won ? meritRules.victory : 0) +
     (mentioned ? meritRules.mention : 0);
@@ -258,6 +350,8 @@ export function enterBattle(before: ServiceRecord, b: BattleReport, now = new Da
   r.deaths += b.deaths;
   if (b.wounded) r.wounds++;
   if (mentioned) r.mentions++;
+  r.revives += revives;
+  r.dressings += dressings;
   const had = new Set(r.ribbons),
     give = (id: string, when: boolean) => {
       if (when) had.add(id);
@@ -284,7 +378,7 @@ export function enterBattle(before: ServiceRecord, b: BattleReport, now = new Da
       return insigniaAfter[u.id] > insigniaBefore[u.id];
     })
     .map((u) => u.id);
-  return { record: r, merit, promotedTo: rankAfter > rankBefore ? rankAfter : undefined, newRibbons, newUnlocks, mentioned, bar };
+  return { record: r, merit, teamwork, promotedTo: rankAfter > rankBefore ? rankAfter : undefined, newRibbons, newUnlocks, mentioned, bar };
 }
 
 // ── A battle in progress ─────────────────────────────────────────────────
@@ -302,6 +396,8 @@ export interface OpenBattle {
   points: number;
   wounded: boolean;
   seconds: number;
+  revives?: number;
+  dressings?: number;
 }
 type OpenStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export function saveOpenBattle(b: OpenBattle, storage?: OpenStore) {
@@ -334,16 +430,21 @@ export function settleOpenBattle(record: ServiceRecord, storage?: OpenStore, now
     captures: count(raw.captures),
     deaths: count(raw.deaths),
     points: count(raw.points),
+    revives: count(raw.revives),
+    dressings: count(raw.dressings),
   };
-  if (count(raw.seconds) < leftBattleRules.minSeconds && b.points === 0) return record;
+  if (count(raw.seconds) < leftBattleRules.minSeconds && b.points === 0 && b.revives === 0 && b.dressings === 0) return record;
   return enterBattle(record, { map: raw.map, result: "left", ...b, topOfSide: false, wounded: raw.wounded === true }, now).record;
 }
 
 /** Two records of the same soldier folded into one (the old address's and this one's). */
 export function mergeRecords(a: ServiceRecord, b: ServiceRecord): ServiceRecord {
+  const first = a.enlisted <= b.enlisted ? a : b;
   return {
     v: 1,
-    enlisted: a.enlisted < b.enlisted ? a.enlisted : b.enlisted,
+    // The longer-serving soldier's id carries on.
+    id: first.id,
+    enlisted: first.enlisted,
     merit: a.merit + b.merit,
     battles: a.battles + b.battles,
     victories: a.victories + b.victories,
@@ -352,9 +453,13 @@ export function mergeRecords(a: ServiceRecord, b: ServiceRecord): ServiceRecord 
     deaths: a.deaths + b.deaths,
     wounds: a.wounds + b.wounds,
     mentions: a.mentions + b.mentions,
+    revives: a.revives + b.revives,
+    dressings: a.dressings + b.dressings,
     courseGold: a.courseGold || b.courseGold,
     ribbons: [...new Set([...a.ribbons, ...b.ribbons, ...(a.battles + b.battles >= 25 ? ["old-sweat"] : [])])],
     bars: [...new Set([...a.bars, ...b.bars])],
+    // Kit stays off only where both records took it off.
+    stowed: a.stowed.filter((id) => b.stowed.includes(id)),
     log: [...a.log, ...b.log].sort((x, y) => y.at.localeCompare(x.at)).slice(0, logKept),
   };
 }

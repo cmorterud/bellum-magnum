@@ -2,8 +2,7 @@
 // Eight padded tiles keep uniforms, skin and equipment on one corpse material.
 export const modelSurfaces = ["cloth", "webbing", "leather", "skin", "metal", "walnut", "steel", "solid"] as const;
 export type ModelSurface = (typeof modelSurfaces)[number];
-export const modelAtlasSize = { width: 1024, height: 512 };
-const tileSize = modelAtlasSize.width / 4;
+export const modelAtlasSize = { width: 2048, height: 1024 };
 export function modelUV(u: number, v: number, surface: ModelSurface): [number, number] {
   const tile = modelSurfaces.indexOf(surface),
     pad = 3 / 128;
@@ -51,123 +50,238 @@ function noise(u: number, v: number, cells: number, seed: number) {
 }
 const fbm = (u: number, v: number, cells: number, seed: number) =>
   (noise(u, v, cells, seed) * 4 + noise(u, v, cells * 2, seed + 1) * 2 + noise(u, v, cells * 4, seed + 2)) / 7;
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+// Five octaves: the broad shape plus the fine break-up a 512 px tile needs.
+const fbm5 = (u: number, v: number, cells: number, seed: number) =>
+  (noise(u, v, cells, seed) * 16 +
+    noise(u, v, cells * 2, seed + 1) * 8 +
+    noise(u, v, cells * 4, seed + 2) * 4 +
+    noise(u, v, cells * 8, seed + 3) * 2 +
+    noise(u, v, cells * 16, seed + 4)) /
+  31;
+
+/**
+ * One texel of a tile: `h` height (for the normal map), `shade` (0..1 grey,
+ * multiplied by the part's tint), `shine` (0..255 gloss) and `grime` (0..1,
+ * how much of the map's soil lies on it: stored as 1 - alpha and laid on in
+ * the material's shader with the map's own soil colour, src/render/materials.ts).
+ * `u` runs round a part, `v` from its bottom (0) to its top (1).
+ */
+interface Texel {
+  h: number;
+  shade: number;
+  shine: number;
+  grime: number;
+}
+type TileFn = (x: number, y: number, u: number, v: number, t: Texel) => void;
+
+// Soil that gathers at a part's lower edge (hems, cuffs, the bottom of a
+// shin over the boot, a puttee's lower turns), broken into splashes.
+function hemGrime(u: number, v: number, seed: number) {
+  const edge = 1 - smooth(0.0, 0.18 + noise(u, v, 6, seed) * 0.22, v);
+  const splash = smooth(0.64, 0.8, fbm(u, v, 20, seed + 3)) * (1 - smooth(0.1, 0.55, v));
+  const smear = smooth(0.35, 0.75, fbm5(u, v, 8, seed + 5));
+  return clamp01(edge * smear * 0.75 + splash * 0.55);
+}
+
+const tiles: Record<ModelSurface, { bump: number; texel: (T: number, hash: (x: number, y: number) => number) => TileFn }> = {
+  // Wool serge: a 45 degree twill (period 4 texels round the part), felted
+  // fibre fuzz, dye that faded unevenly, a darker side seam, pilled and
+  // worn-shiny patches, and soil at the hem.
+  cloth: {
+    bump: 0.11,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const twill = Math.sin(((x + y) * Math.PI) / 2) * 0.5 + 0.5,
+        rib = Math.sin((x * Math.PI) / 2) * 0.5 + 0.5,
+        fuzz = hash(x * 0.7, y * 1.3),
+        felt = fbm5(u, v, 16, 3),
+        fade = fbm5(u, v, 3, 21),
+        seam = Math.exp(-(Math.min(u, 1 - u) ** 2) * 900),
+        pill = smooth(0.66, 0.8, fbm(u, v, 24, 33)),
+        worn = smooth(0.58, 0.78, fbm5(u, v, 5, 41)),
+        // Compression folds: creases that run round a sleeve or trouser leg,
+        // bunched toward the part's ends, wandering and broken.
+        bunch = 0.45 + 0.55 * Math.max(1 - smooth(0.0, 0.35, v), smooth(0.65, 1, v)),
+        wander = noise(u, v, 4, 37) * 5 + noise(u, v, 8, 39) * 1.5,
+        crease = (1 - Math.abs(Math.sin(v * Math.PI * 7 + wander))) ** 4 * smooth(0.4, 0.7, fbm(u, v, 3, 43)) * bunch,
+        damp = smooth(0.6, 0.8, fbm5(u, v, 3, 47)),
+        grime = hemGrime(u, v, 51);
+      t.h = twill * 0.5 + rib * 0.12 + fuzz * 0.22 + felt * 0.5 - seam * 0.6 + pill * 0.2 + crease * 7;
+      t.shade =
+        0.72 +
+        twill * 0.1 +
+        fuzz * 0.07 +
+        (felt - 0.5) * 0.14 +
+        (fade - 0.5) * 0.34 -
+        seam * 0.16 +
+        worn * 0.1 -
+        pill * 0.04 -
+        crease * 0.16 -
+        damp * 0.14;
+      t.shine = 14 + twill * 10 + worn * 40 + damp * 20;
+      t.grime = grime;
+    },
+  },
+  // Cotton webbing: tight ribs along the strap, bound edges, sweat and oil stains.
+  webbing: {
+    bump: 0.12,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const rib = Math.abs(Math.sin((y * Math.PI) / 3)),
+        weft = Math.sin((x * Math.PI) / 2) * 0.5 + 0.5,
+        edge = Math.exp(-(Math.min(u, 1 - u) ** 2) * 500),
+        stain = smooth(0.55, 0.85, fbm5(u, v, 4, 61)),
+        fray = hash(x, y);
+      t.h = rib * 0.7 + weft * 0.25 + fray * 0.12 + edge * 0.3;
+      t.shade = 0.74 + rib * 0.1 + weft * 0.05 + fray * 0.06 + edge * 0.06 - stain * 0.18 + (fbm(u, v, 3, 67) - 0.5) * 0.12;
+      t.shine = 20 + stain * 30;
+      t.grime = hemGrime(u, v, 71) * 0.6;
+    },
+  },
+  // Leather: pebbled grain, deep creases, pale scuffs, dubbin shine,
+  // stitched edges, and the boots' muddy welts.
+  leather: {
+    bump: 0.09,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const grain = fbm(u, v, 64, 5),
+        crease = 1 - Math.abs(fbm5(u, v, 6, 11) * 2 - 1),
+        fold = 1 - Math.abs(noise(u, v * 0.5, 9, 13) * 2 - 1),
+        scuff = smooth(0.6, 0.8, fbm5(u, v, 10, 17)),
+        e = Math.min(u, 1 - u),
+        stitch = e < 0.055 && e > 0.035 && y % 8 < 4 ? 1 : 0,
+        wear = Math.exp(-(Math.min(v, 1 - v) ** 2) * 160);
+      t.h = grain * 0.5 - crease ** 8 * 1.2 - fold ** 12 * 0.6 + hash(x, y) * 0.1 - stitch * 0.4;
+      t.shade = 0.66 + grain * 0.12 - crease ** 8 * 0.22 + scuff * 0.2 + wear * 0.1 - stitch * 0.18 + (fbm(u, v, 3, 19) - 0.5) * 0.16;
+      t.shine = 70 + grain * 40 - crease ** 8 * 60 - scuff * 50;
+      t.grime = hemGrime(u, v, 81) * 0.8;
+    },
+  },
+  // Skin: pores, ruddy and sallow blotches, a little dirt in the creases.
+  skin: {
+    bump: 0.02,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const pore = hash(x, y),
+        blotch = fbm5(u, v, 6, 7),
+        dirt = smooth(0.62, 0.86, fbm5(u, v, 9, 9));
+      t.h = fbm(u, v, 48, 7) * 0.4 + pore * 0.25;
+      t.shade = 0.86 + (blotch - 0.5) * 0.16 + pore * 0.03 - dirt * 0.12;
+      t.shine = 28 + (1 - blotch) * 22;
+      t.grime = dirt * 0.35;
+    },
+  },
+  // Painted steel (helmets, tins, buckles): sand-stippled matt paint,
+  // dents, chips to dark metal with bright rims, scratches and rust bloom.
+  metal: {
+    bump: 0.05,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const stipple = hash(x, y),
+        dent = fbm5(u, v, 4, 13),
+        chipField = fbm5(u, v, 36, 41),
+        chip = chipField > 0.7 ? 1 : 0,
+        rim = chipField > 0.665 && !chip ? 1 : 0,
+        scratch = Math.abs(Math.sin(u * 61 + v * 23 + noise(u, v, 4, 43) * 6)) > 0.995 ? 1 : 0,
+        rust = smooth(0.64, 0.82, fbm5(u, v, 7, 47));
+      t.h = dent * 0.8 + stipple * 0.25 - chip * 0.3 - scratch * 0.2;
+      t.shade = 0.76 + stipple * 0.08 + (dent - 0.5) * 0.1 - chip * 0.38 + rim * 0.1 + scratch * 0.15 - rust * 0.12;
+      t.shine = chip || scratch ? 170 : 55 + stipple * 30 + dent * 20 - rust * 30;
+      t.grime = rust * 0.35 + hemGrime(u, v, 91) * 0.3;
+    },
+  },
+  // Walnut tool handles: grain lines with figure, oil-dark where held.
+  walnut: {
+    bump: 0.04,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const ring = Math.sin(u * 140 + Math.sin(v * 6.28) * 3 + fbm(u, v, 5, 3) * 9) * 0.5 + 0.5,
+        held = smooth(0.3, 0.7, fbm(u, v, 2, 5));
+      t.h = ring * 0.6 + hash(x, y) * 0.1;
+      t.shade = 0.64 + ring * 0.2 + hash(x, y) * 0.04 - held * 0.12;
+      t.shine = 60 + held * 60;
+      t.grime = 0;
+    },
+  },
+  // Bare steel: brushed and worn bright.
+  steel: {
+    bump: 0.02,
+    texel: (_, hash) => (x, y, u, v, t) => {
+      const brush = hash(x * 0.2, y * 3);
+      t.h = brush * 0.3;
+      t.shade = 0.8 + brush * 0.1 + (fbm(u, v, 4, 23) - 0.5) * 0.12;
+      t.shine = 140 + brush * 60;
+      t.grime = 0;
+    },
+  },
+  // Flat colour for eyes, armbands and badges: tint alone.
+  solid: {
+    bump: 0,
+    texel: (_, hash) => (x, y, _u, _v, t) => {
+      t.h = 0;
+      t.shade = 0.94 + hash(x, y) * 0.04;
+      t.shine = 40;
+      t.grime = 0;
+    },
+  },
+};
+
 // Shared neutral surface atlas: vertex/material tint supplies faction colors.
-// Eight padded 256 px tiles keep uniforms, skin and equipment on one corpse
+// Eight padded 512 px tiles keep uniforms, skin and equipment on one corpse
 // material. Each is a height field (weave, grain, creases, dents), its
-// shade and its shine:
-// - cloth: wool serge twill with fibre fuzz, darker seams and worn, soiled patches;
-// - webbing: ribbed cotton webbing; leather: creased, scuffed hide with stitched edges;
-// - skin: faint pores and blotching; metal: stippled matt paint, dents and chips.
-export function modelSurfaceAtlas() {
-  const { width, height } = modelAtlasSize,
-    T = tileSize,
+// shade, its shine and its grime (alpha, see Texel above).
+export function modelSurfaceAtlas(atlasSize = modelAtlasSize) {
+  const { width, height } = atlasSize,
+    T = width / 4,
+    scale = T / 512,
     diffuse = new Uint8Array(width * height * 4),
     normal = new Uint8Array(diffuse.length),
     gloss = new Uint8Array(diffuse.length);
+  // Per-texel noise keyed on 512-texel coordinates, so a smaller atlas
+  // (tests) is the same picture at lower resolution.
   const hash = (x: number, y: number) => lattice[(Math.floor(y) & 255) * 256 + (Math.floor(x * 1.618 + y * 0.37) & 255)];
-  const field = new Float32Array((T + 2) * (T + 2));
+  const field = new Float32Array((T + 2) * (T + 2)),
+    texel: Texel = { h: 0, shade: 1, shine: 30, grime: 0 },
+    shades = new Float32Array(T * T),
+    shines = new Float32Array(T * T),
+    grimes = new Float32Array(T * T);
   for (const [tile, kind] of modelSurfaces.entries()) {
-    const cloth = kind === "cloth" || kind === "webbing",
-      skin = kind === "skin",
-      wood = kind === "walnut";
-    // Height and shade over the tile, with a one-texel wrapped border for the normals.
-    const heightAt = (x: number, y: number) => {
-      const u = (((x % T) + T) % T) / T,
-        v = (((y % T) + T) % T) / T;
-      if (kind === "cloth") {
-        const twill = Math.sin(((x + y) * Math.PI) / 2.5) * 0.5 + 0.5,
-          fuzz = hash(x * 0.7, y * 1.3);
-        return twill * 0.55 + fuzz * 0.25 + fbm(u, v, 8, 3) * 0.6;
+    const spec = tiles[kind],
+      at = spec.texel(T, hash);
+    for (let y = -1; y <= T; y++)
+      for (let x = -1; x <= T; x++) {
+        const wx = (x + T) % T,
+          wy = (y + T) % T,
+          u = wx / T,
+          v = wy / T;
+        at(wx / scale, wy / scale, u, v, texel);
+        field[(y + 1) * (T + 2) + x + 1] = texel.h;
+        if (x >= 0 && y >= 0 && x < T && y < T) {
+          shades[y * T + x] = texel.shade;
+          shines[y * T + x] = texel.shine;
+          grimes[y * T + x] = texel.grime;
+        }
       }
-      if (kind === "webbing") {
-        const rib = Math.abs(Math.sin((y * Math.PI) / 3)),
-          weft = Math.sin((x * Math.PI) / 2) * 0.5 + 0.5;
-        return rib * 0.7 + weft * 0.2 + hash(x, y) * 0.15;
-      }
-      if (kind === "leather") {
-        const crease = 1 - Math.abs(fbm(u, v, 6, 11) * 2 - 1);
-        return fbm(u, v, 24, 5) * 0.5 - crease ** 6 * 0.9 + hash(x, y) * 0.12;
-      }
-      if (skin) return fbm(u, v, 32, 7) * 0.4 + hash(x, y) * 0.12;
-      if (kind === "metal") {
-        const dent = fbm(u, v, 4, 13);
-        return dent * 0.8 + hash(x, y) * 0.18;
-      }
-      if (wood) return Math.sin(u * 73 + Math.sin(v * 6.28) * 2 + Math.sin(u * 17 + v * 5)) * 0.5;
-      return kind === "steel" ? hash(x, y) * 0.2 : 0;
-    };
-    for (let y = -1; y <= T; y++) for (let x = -1; x <= T; x++) field[(y + 1) * (T + 2) + x + 1] = heightAt(x, y);
-    const bump = cloth
-      ? kind === "webbing"
-        ? 0.09
-        : 0.07
-      : skin
-        ? 0.012
-        : wood
-          ? 0.035
-          : kind === "leather"
-            ? 0.05
-            : kind === "metal"
-              ? 0.03
-              : 0.018;
+    const bump = (spec.bump * 4 * 127) / scale;
     for (let y = 0; y < T; y++)
       for (let x = 0; x < T; x++) {
-        const u = x / T,
-          v = y / T,
-          noiseV = hash(x, y),
-          hgt = field[(y + 1) * (T + 2) + x + 1];
-        const seam = Math.exp(-(Math.min(u, 1 - u) ** 2) * 650),
-          wear = Math.exp(-(Math.min(v, 1 - v) ** 2) * 190);
-        const blotch = cloth || skin ? fbm(u, v, 4, 21) : 0.5,
-          soil = cloth ? Math.max(0, fbm(u, v, 3, 31) - 0.55) * 2.2 : 0;
-        let shade = 1,
-          shine = 30;
-        if (kind === "solid") {
-          shade = 1;
-          shine = 30;
-        } else if (kind === "cloth") {
-          shade = 0.86 + hgt * 0.05 - seam * 0.1 - soil * 0.07 + (blotch - 0.5) * 0.06;
-          shine = 18 + hgt * 8;
-        } else if (kind === "webbing") {
-          shade = 0.86 + hgt * 0.06 - seam * 0.08 - soil * 0.06;
-          shine = 22;
-        } else if (kind === "leather") {
-          const stitch = Math.min(u, 1 - u) < 0.06 && Math.min(u, 1 - u) > 0.035 && y % 6 < 3 ? -0.12 : 0,
-            scuff = Math.max(0, fbm(u, v, 10, 17) - 0.62) * 1.4;
-          shade = 0.82 + hgt * 0.05 + scuff * 0.1 + stitch + wear * 0.06;
-          shine = 40 + scuff * 45 - Math.max(0, -hgt) * 25;
-        } else if (skin) {
-          shade = 0.95 + (blotch - 0.5) * 0.05 + noiseV * 0.02;
-          shine = 30 + (1 - blotch) * 14;
-        } else if (wood) {
-          const grain = hgt * 2;
-          shade = 0.79 + grain * 0.11 + noiseV * 0.04;
-          shine = 65;
-        } else if (kind === "metal") {
-          const chip = fbm(u, v, 16, 41) > 0.74 ? 1 : 0;
-          shade = 0.84 + noiseV * 0.05 + (hgt - 0.4) * 0.06 + chip * 0.1 + wear * 0.05;
-          shine = chip ? 150 : 75 + hgt * 30 + wear * 30;
-        } else {
-          shade = 0.86 + noiseV * 0.04 + wear * 0.075;
-          shine = 110 + wear * 40;
-        }
-        const at = ((Math.floor(tile / 4) * T + y) * width + (tile % 4) * T + x) * 4;
-        for (let c = 0; c < 3; c++) diffuse[at + c] = Math.round(Math.min(1, Math.max(0, shade)) * 255);
-        diffuse[at + 3] = 255;
+        const i = y * T + x,
+          o = ((Math.floor(tile / 4) * T + y) * width + (tile % 4) * T + x) * 4;
+        const shade = Math.round(clamp01(shades[i]) * 255);
+        diffuse[o] = diffuse[o + 1] = diffuse[o + 2] = shade;
+        diffuse[o + 3] = Math.round((1 - clamp01(grimes[i])) * 255);
         const gx = field[(y + 1) * (T + 2) + x + 2] - field[(y + 1) * (T + 2) + x],
           gy = field[(y + 2) * (T + 2) + x + 1] - field[y * (T + 2) + x + 1];
-        normal.set(
-          [
-            Math.round(Math.max(0, Math.min(255, 128 - gx * bump * 127 * 4))),
-            Math.round(Math.max(0, Math.min(255, 128 - gy * bump * 127 * 4))),
-            255,
-            255,
-          ],
-          at,
-        );
-        shine = Math.round(Math.max(0, Math.min(255, shine)));
-        gloss.set([shine, shine, shine, 255], at);
+        normal[o] = Math.round(Math.max(0, Math.min(255, 128 - gx * bump)));
+        normal[o + 1] = Math.round(Math.max(0, Math.min(255, 128 - gy * bump)));
+        normal[o + 2] = normal[o + 3] = 255;
+        gloss[o] = gloss[o + 1] = gloss[o + 2] = Math.round(Math.max(0, Math.min(255, shines[i])));
+        gloss[o + 3] = 255;
       }
   }
   return { diffuse, normal, gloss };
 }
+
+// The renderer's copy when no worker baked one (tests, tools, the fallback
+// path): one atlas per page, since it is a pure function and takes most of a second.
+let shared: ReturnType<typeof modelSurfaceAtlas> | undefined;
+export const sharedModelAtlas = () => (shared ??= modelSurfaceAtlas());

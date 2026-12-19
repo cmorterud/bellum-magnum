@@ -60,8 +60,10 @@ import {
   saveRecord,
   type BattleResult,
 } from "./career";
-import { courseGoldHTML, entryReport, recordCard } from "./career-ui";
+import { courseGoldHTML, entryReport, recordCard, ribbonViews } from "./career-ui";
 import { viewInsignia } from "./career-insignia";
+import { personalKit } from "./personal-kit";
+import { toggleKit, wornKit } from "./kit-unlocks";
 import { TrainingSession, type TrainingArrival } from "./training";
 import { trainingCue } from "./training-ui";
 import { TrainingMarker } from "./training-markers";
@@ -725,6 +727,27 @@ if (editorPatches) {
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
 const training = mapTraits(map).practice ? new TrainingSession() : undefined;
+// ?simworker: a solo battle's simulation runs in a worker and this page draws
+// a copy fed from it, as a co-op page draws the server's (src/sim-worker/).
+// Training, the map editor's drafts, recordings, render reviews and the bot
+// debugger reach into the battle itself, so they keep it on the page.
+const simWorkers =
+  !coopMode &&
+  params.has("simworker") &&
+  params.get("simworker") !== "0" &&
+  isCoopMap(map.id) &&
+  !training &&
+  !editorPatches &&
+  !renderReview &&
+  !params.has("playtest") &&
+  params.get("botdebug") !== "1"
+    ? await import("./sim-worker/client")
+    : undefined;
+let simWorker: import("./sim-worker/client").SimWorkerClient | undefined;
+// The worker's battle is built and this page's copy holds its state.
+let simWorkerReady = false;
+// Ticks sent ahead of the last the page has drawn: past this the battle waits for the worker.
+const simWorkerAhead = 4;
 // Battles that go on the record: single-player battles a person fights, not
 // training, co-op, demos or captures.
 const careerCounts = !training && !coopMode && !demo && !params.has("playtest") && !editorPatches;
@@ -821,6 +844,29 @@ function sideChoiceHTML() {
   return sideChoiceHTMLView(landingHost);
 }
 let woundedThisMatch = false;
+// Team work this battle, for the service record's merit.
+let teamworkThisMatch = { revives: 0, dressings: 0 };
+// The player's own rank and earned kit on his model and cuff (src/personal-kit.ts).
+// Training and demos wear the plain kit.
+function wearEarnedKit(playerId = coopMode ? -1 : 0) {
+  const on = serviceCounts && !training;
+  personalKit.playerId = on ? playerId : -1;
+  personalKit.rank = on ? rankFor(career.merit) : 0;
+  personalKit.worn = on ? wornKit(career) : [];
+  personalKit.ribbons = on ? ribbonViews(career).map((v) => v.stripes) : [];
+}
+wearEarnedKit();
+// Earned kit taken off or put back on from the service record card.
+document.addEventListener("click", (e) => {
+  const button = (e.target as Element | null)?.closest?.<HTMLButtonElement>("button[data-kit]");
+  if (!button) return;
+  career = toggleKit(career, button.dataset.kit!);
+  saveRecord(career, browserStorage);
+  wearEarnedKit(personalKit.playerId === -1 ? undefined : personalKit.playerId);
+  const on = wornKit(career).includes(button.dataset.kit!);
+  button.classList.toggle("worn", on);
+  button.setAttribute("aria-pressed", String(on));
+});
 // Training wears only the badge it awards, so a gold run shows on the next.
 Object.assign(
   viewInsignia,
@@ -956,6 +1002,7 @@ function chooseKit(kit: Loadout) {
   if (!game) return;
   if (!coopMode) {
     game.selectLoadout(game.localPlayer, kit);
+    simWorker?.send({ type: "loadout", kit });
     return;
   }
   if (!started || game.phase !== "playing") return;
@@ -1110,6 +1157,7 @@ function start(arrival?: TrainingArrival) {
     },
   );
   game.selectLoadout(game.localPlayer, chosenLoadout);
+  startSimWorker();
   if (training) training.bestSplits = bestSplits(browserStorage);
   training?.begin(game, arrival);
   tallyReporter?.flush(performance.now());
@@ -1117,6 +1165,58 @@ function start(arrival?: TrainingArrival) {
   tallyAdded = undefined;
   countStart();
   presentMatch(operationStart, walkingKeys);
+}
+// The battle just built on the page, built again in the worker that will run it.
+function startSimWorker() {
+  simWorker?.dispose();
+  simWorker = undefined;
+  simWorkerReady = false;
+  if (!simWorkers || !isCoopMap(map.id)) return;
+  const client = new simWorkers.SimWorkerClient(),
+    battle = game;
+  simWorker = client;
+  void client
+    .start({
+      map: map.id,
+      mode: pageCoopMode,
+      revision: coopMapRevision(map),
+      bots,
+      durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
+      seed: 12345,
+      botSettings: { difficulty },
+      teamSize,
+      humanPlayerIds: autoplay ? [] : [0],
+      humanTeam: playerSide(),
+      tanks: tanksOn,
+      rain: rainOn,
+      zeroHour: params.get("zerohour") !== "0",
+      standTo: game.standTo,
+      loadout: chosenLoadout,
+      tank: params.get("tank") === "1" && !autoplay,
+      navigationMs: navigationFrameMs,
+    })
+    .then((ready) => {
+      if (simWorker !== client || game !== battle) return;
+      if (typeof ready === "string") {
+        console.warn(`The simulation worker can't run this battle (${ready}); it runs on the page`);
+        client.dispose();
+        simWorker = undefined;
+        return;
+      }
+      simWorkers.applySimResult(game, ready);
+      simWorkerReady = true;
+    });
+}
+// The worker's batches since the last frame, applied to this page's copy as a tick of its own is.
+function applySimWorker() {
+  if (!simWorker || !simWorkerReady || !simWorkers) return;
+  for (const result of simWorker.take()) {
+    renderer.remember(game);
+    const simStart = battlePerformance.begin();
+    simWorkers.applySimResult(game, result);
+    battlePerformance.end("simulation", simStart);
+    settleTick();
+  }
 }
 // Play counts (src/analytics.ts): each deployed battle, and each training
 // lesson once per visit, since lessons restart on every retry.
@@ -1131,10 +1231,12 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   lives = training ? [] : [soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial++, 0, careerRank())];
   beginIntro();
   woundedThisMatch = false;
+  teamworkThisMatch = { revives: 0, dressings: 0 };
+  wearEarnedKit(game.localPlayerId);
   battleStartTick = game.tick;
   openBattleNoted = -Infinity;
   identityNoticeUntil = game.tick + 150;
-  if (!coopMode && (bots || training)) {
+  if (!coopMode && !simWorker && (bots || training)) {
     prepareNavigation(game.map);
     warmTankRoutes(game);
   }
@@ -1278,6 +1380,7 @@ function skipIntro() {
   if (!left) return false;
   if (!coopMode && game.standingTo) {
     game.shortenStandTo(left * 30);
+    simWorker?.send({ type: "shortenStandTo", ticks: left * 30 });
     // The intro's star shell goes out with the stand to.
     for (const f of game.flares.flares) f.endsAt = Math.min(f.endsAt, game.standTo);
   }
@@ -1319,9 +1422,8 @@ function introOverlay(drawTick: number) {
   if (introFlare && t >= introFlare.t && t < plan.dropAt) {
     const burst = game.tick + 20,
       lit = Math.min(flareRules.burnTicks, game.standTo - burst - 15);
-    if (!game.standingTo || lit > 90)
-      game.flares.flares.push({
-        id: ++game.flares.sequence,
+    if (!game.standingTo || lit > 90) {
+      const flare = {
         team: game.localPlayer.team,
         actor: game.localPlayerId,
         x: introFlare.x,
@@ -1329,7 +1431,10 @@ function introOverlay(drawTick: number) {
         heading: Math.PI / 2,
         burstAt: burst,
         endsAt: burst + (game.standingTo ? lit : flareRules.burnTicks),
-      });
+      };
+      game.flares.flares.push({ id: ++game.flares.sequence, ...flare });
+      simWorker?.send({ type: "flare", flare });
+    }
     introFlare = null;
   }
   root.dataset.stage = t < introRules.title ? "title" : t < plan.dropAt ? "fly" : "drop";
@@ -1962,6 +2067,10 @@ window.addEventListener("pageshow", (e) => {
 });
 function handle(e: Event) {
   combatFeedback.event(game, e);
+  // Team work for the service record: a downed comrade bandaged back into
+  // the fight, or a hurt one dressed on his feet by a stretcher bearer.
+  if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
+  if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
   reinforcementNotices.event(game, e, performance.now(), teamName);
   offensiveNotices.event(game, e, performance.now());
   if (e.type === "periscope" && e.owner === 0) {
@@ -2210,10 +2319,12 @@ function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: string) {
     points,
     topOfSide: side.every((q) => personalPoints(game, q) < points),
     wounded: woundedThisMatch,
+    ...teamworkThisMatch,
   });
   career = entry.record;
   saveRecord(career, browserStorage);
   Object.assign(viewInsignia, insigniaFor(career));
+  wearEarnedKit(game.localPlayerId);
   return entryReport(entry, factionFor(map, p.team), preferredFirstPerson, honour);
 }
 // Keeps the battle being fought beside the record, so leaving it early still
@@ -2235,6 +2346,7 @@ function noteOpenBattle(now: number, force = false) {
       points: personalPoints(game, p),
       wounded: woundedThisMatch,
       seconds: Math.max(0, game.tick - battleStartTick) / 30,
+      ...teamworkThisMatch,
     },
     browserStorage,
   );
@@ -2566,7 +2678,9 @@ let coopPredictedShots = 0;
 // Co-op hit markers already shown as their snapshot arrived (CoopClient arrived).
 const coopEarlyHits = new Set<number>();
 function stepSimulation() {
-  const input = autoplay && !reviewManual && game.localPlayer.hp > 0 ? botCommand(game, game.localPlayer) : command();
+  const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
+  // A worker's bot decides there, where the battle is.
+  const input = botDriven && !simWorker ? botCommand(game, game.localPlayer) : command();
   input.firstPerson = preferredFirstPerson;
   if (introHolds()) {
     // The intro flies the camera; the soldier stands ready, seen from outside
@@ -2598,6 +2712,10 @@ function stepSimulation() {
     }
     return;
   }
+  if (simWorker) {
+    simWorker.input(input, botDriven && !introHolds());
+    return;
+  }
   renderer.remember(game);
   const simStart = battlePerformance.begin();
   game.step(input);
@@ -2610,6 +2728,27 @@ function stepSimulation() {
   if (training?.trial?.started && !clockWasRunning) sound(880, 0.12, 0.05);
   if (training?.splitAt !== undefined && training.nextStation !== null) sound(1175, 0.07, 0.04);
   battlePerformance.end("simulation", simStart);
+  settleTick();
+  const diagnosticsStart = battlePerformance.begin();
+  if (recording)
+    recording.log.presentation = {
+      feedback: { ...battlefield.stats },
+      audio: audio ? structuredClone(audio.stats) : undefined,
+      recent: [...battlefield.recent],
+      soldiers: { ...renderer.soldierStats },
+    };
+  recording?.tick(game, input);
+  battlePerformance.end("diagnostics", diagnosticsStart);
+  if (training?.finalePassed && !finaleWasPassed) showTrainingDebrief(training);
+  const nextStation = training?.advanceRoute(game);
+  if (training && nextStation != null) {
+    training.select(nextStation, false, true);
+    start({ x: game.localPlayer.x, z: game.localPlayer.z, yaw, pitch });
+  }
+}
+// After a tick, on the page or in the worker: the view follows what the
+// soldier became, and the tick's events are heard and shown.
+function settleTick() {
   const player = game.localPlayer;
   if (training && game.events.some((e) => e.type === "respawn" && e.actor === game.localPlayerId)) {
     yaw = player.yaw;
@@ -2634,22 +2773,6 @@ function stepSimulation() {
   const feedbackStart = battlePerformance.begin();
   battlefield.step(game);
   battlePerformance.end("feedback", feedbackStart);
-  const diagnosticsStart = battlePerformance.begin();
-  if (recording)
-    recording.log.presentation = {
-      feedback: { ...battlefield.stats },
-      audio: audio ? structuredClone(audio.stats) : undefined,
-      recent: [...battlefield.recent],
-      soldiers: { ...renderer.soldierStats },
-    };
-  recording?.tick(game, input);
-  battlePerformance.end("diagnostics", diagnosticsStart);
-  if (training?.finalePassed && !finaleWasPassed) showTrainingDebrief(training);
-  const nextStation = training?.advanceRoute(game);
-  if (training && nextStation != null) {
-    training.select(nextStation, false, true);
-    start({ x: player.x, z: player.z, yaw, pitch });
-  }
 }
 function advanceReview(ticks: number) {
   if (!renderReview || !started || paused || !Number.isInteger(ticks) || ticks < 0 || ticks > 900) throw Error("Invalid review advance");
@@ -2989,16 +3112,18 @@ function runFrame(now: number) {
       gasAudio.volume(audioVolume);
       gasAudio.update(game.localPlayer.hp > 0 && masked(game.localPlayer, game.tick), gasScreen.breath, gasScreen.kind);
       steadyScope(dt, now);
+      applySimWorker();
       accumulator += dt;
       let steps = 0;
       // All of this frame's ticks share one navigation rebuild budget.
       if (!coopMode) game.navigationDeadline = performance.now() + navigationFrameMs;
       const catchUp = coopMode ? coopCatchUpInputs : maxCatchUpTicks;
-      while (accumulator >= 1 / 30 && steps++ < catchUp) {
+      while (accumulator >= 1 / 30 && steps++ < catchUp && !(simWorker && simWorker.inFlight + steps > simWorkerAhead)) {
         accumulator -= 1 / 30;
         stepSimulation();
         if (paused) break;
       }
+      simWorker?.flush();
       if (!coopMode) game.navigationDeadline = Infinity;
       // After a long frame, catch up over the next frames instead of
       // running a burst of ticks that makes the next frame long too. A
@@ -3012,6 +3137,15 @@ function runFrame(now: number) {
     // Co-op draws between snapshots two ticks apart; every clock runs across that gap.
     renderer.tickSpan = coopClient?.span ?? 1;
     renderer.soldierLead = coopClient?.lead ?? 0;
+    // The worker's soldier takes the mouse's look a frame late: this page's
+    // copy turns with it now, where nothing but the mouse turns him.
+    if (simWorker && !autoplay) {
+      const p = game.localPlayer;
+      if (p.hp > 0 && !p.downed && !p.mantle && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined) {
+        p.yaw = yaw;
+        p.pitch = Math.max(-1.1, Math.min(1.1, pitch));
+      }
+    }
     const drawTick = renderer.drawTick(game, alpha);
     renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !paused);
     const drawStart = battlePerformance.begin();

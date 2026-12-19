@@ -10,6 +10,9 @@ import {
   freshRecord,
   insigniaFor,
   loadRecord,
+  maxRank,
+  meritRules,
+  mergeRecords,
   nextRank,
   rankFor,
   rankTitle,
@@ -97,10 +100,19 @@ describe("service record", () => {
     expect(settleOpenBattle(r, store)).toBe(r);
   });
 
-  it("promotes from Private to Sergeant and titles each army's ranks", () => {
-    expect([0, 1999, 2000, 6000, 15000, 99999].map(rankFor)).toEqual([0, 0, 1, 2, 3, 3]);
-    expect(nextRank(1000)).toMatchObject({ name: "Lance Corporal", need: 1000, progress: 0.5 });
-    expect(nextRank(15000)).toBeUndefined();
+  it("promotes from Private to Major and titles each army's ranks", () => {
+    // The first four steps are the original ladder, so nobody lost a stripe.
+    expect([0, 1999, 2000, 6000, 15000, 99999, 240000, 9e9].map(rankFor)).toEqual([0, 0, 1, 2, 3, 6, 9, 9]);
+    expect(nextRank(1000)).toMatchObject({ rank: 1, name: "Lance Corporal", need: 1000, progress: 0.5 });
+    expect(nextRank(15000)).toMatchObject({ name: "Colour Sergeant", need: 15000 });
+    expect(nextRank(240000)).toBeUndefined();
+    expect(rankTitle(9, "british")).toBe("Maj.");
+    expect(rankTitle(6, "german")).toBe("Leutnant");
+    expect(rankTitle(8, "ottoman")).toBe("Yüzbaşı");
+    expect(rankTitle(5, "trainingBlue")).toBe("CSM");
+    expect(rankTitle(42, "french")).toBe("Chef de bataillon");
+    for (const faction of ["british", "anzac", "french", "german", "ottoman", "trainingBlue", "trainingRed"] as const)
+      for (let rank = 0; rank <= maxRank; rank++) expect(rankTitle(rank, faction)).toMatch(/\S/);
     expect(rankTitle(3, "french")).toBe("Sergent");
     expect(rankTitle(2, "german")).toBe("Unteroffizier");
     expect(rankTitle(1, "ottoman")).toBe("Onbaşı");
@@ -147,6 +159,42 @@ describe("service record", () => {
     expect(r.ribbons).toContain("old-sweat");
     expect(insigniaFor(r).woundStripes).toBe(5);
     expect(r.log.length).toBe(12);
+  });
+
+  it("pays merit for team work and keeps it when a battle is left early", () => {
+    const e = enterBattle(freshRecord(), battle({ revives: 2, dressings: 3 }));
+    expect(e.teamwork).toBe(2 * meritRules.revive + 3 * meritRules.dressing);
+    expect(e.merit).toBe(275 + 200 + e.teamwork);
+    expect(e.record).toMatchObject({ revives: 2, dressings: 3 });
+    const store = {
+      ...memory(),
+      removeItem(k: string) {
+        this.data.delete(k);
+      },
+    };
+    // A short battle with nothing but a comrade saved still counts.
+    saveOpenBattle(
+      { map: "verdun", kills: 0, assists: 0, captures: 0, deaths: 0, points: 0, wounded: false, seconds: 30, revives: 1 },
+      store,
+    );
+    expect(settleOpenBattle(freshRecord(), store)).toMatchObject({ revives: 1, merit: meritRules.revive });
+  });
+
+  it("keeps one anonymous soldier id per browser, and the older one when records merge", () => {
+    const store = memory();
+    const a = freshRecord(new Date("2026-01-01"));
+    expect(a.id).toMatch(/^[\w-]{8,64}$/);
+    expect(freshRecord().id).not.toBe(a.id);
+    saveRecord(a, store);
+    expect(loadRecord(store).id).toBe(a.id);
+    // A record from before ids gets one; a bad id is replaced.
+    store.setItem(careerStorageKey, JSON.stringify({ merit: 10, id: "<script>" }));
+    expect(loadRecord(store).id).toMatch(/^[\w-]{8,64}$/);
+    const b = { ...freshRecord(new Date("2026-06-01")), stowed: ["whistle", "map-case"] };
+    const merged = mergeRecords(b, { ...a, stowed: ["whistle"], revives: 2 });
+    expect(merged.id).toBe(a.id);
+    expect(merged.stowed).toEqual(["whistle"]);
+    expect(merged.revives).toBe(2);
   });
 
   it("every front ribbon names a real battlefield and a year of the war", () => {

@@ -16,7 +16,11 @@ const loaders: Record<CoopMapId, () => Promise<MapDefinition>> = {
   railhead: async () => (await import("../railhead-map")).railheadMap,
   sawmill: async () => (await import("../sawmill-map")).sawmillMap,
 };
-export const loadCoopMap = (id: CoopMapId) => loaders[id]();
+export const loadCoopMap = (id: CoopMapId) => {
+  // Ids arrive from pages and workers: only the battlefields above load.
+  if (!Object.hasOwn(loaders, id)) throw Error(`No co-op battlefield ${String(id)}`);
+  return loaders[id]();
+};
 
 /**
  * The battlefield laid out for a co-op mode, and the mode it really plays:
