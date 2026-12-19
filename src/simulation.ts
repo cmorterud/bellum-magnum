@@ -54,6 +54,7 @@ import { maskBlocksAim } from "./hip-fire";
 import { suppressionRules } from "./suppression";
 import { createAssaultState, advanceAssaults } from "./assault";
 import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
+import { recoverShock } from "./shell-shock";
 import { advanceZeroHour, createZeroHour } from "./zero-hour";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
 import { dist, industrialMap, supportHeight, type MapDefinition, trenchGround } from "./map";
@@ -617,7 +618,10 @@ export class Game {
     advanceEmplacements(this);
     advanceArmoury(this);
     advanceMortars(this);
-    for (const p of this.players) coolBarrel(p.barrel);
+    for (const p of this.players) {
+      coolBarrel(p.barrel);
+      recoverShock(this, p);
+    }
     advanceTanks(this);
     advanceSidecars(this);
     advanceNavigation(

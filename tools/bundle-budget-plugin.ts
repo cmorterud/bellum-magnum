@@ -22,8 +22,10 @@ export const bundleBudgets = {
   bootKb: 12,
   /** Every chunk a visit to the game can load (boot + game + vendors). */
   gameKb: 1760,
-  /** The game's own code (all of the above but PlayCanvas and the physics engine). */
-  ownCodeKb: 760,
+  /** The game's own code (all of the above but PlayCanvas and the physics engine).
+   * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
+   * shrapnel and smoke shells) took it to 762 KB. */
+  ownCodeKb: 780,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

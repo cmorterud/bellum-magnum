@@ -1,3 +1,4 @@
+import { shellKinds, type ShellKind } from "../shell-kinds";
 import { heldPosition } from "../lag-compensation";
 import type { DestructionChange } from "../destruction";
 import type { Emplacement } from "../emplacements";
@@ -37,7 +38,12 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 34: soldiers by relevance (src/coop/soldier-relay.ts): far soldiers go less
 // often, each player's own; a soldier left out of a snapshot is held.
 // 35: classes (src/soldier-classes.ts): a sniper's hit marks the man (Soldier.marked), and grenades per class.
-export const coopProtocol = 36;
+// 36: fair play (src/coop/fair-play.ts): input step budget, reports and vote-kick.
+// 37: field glasses (src/field-glasses.ts): Command.artillery.ranging calls a
+// ranging round; the snapshot's artillery carries each side's spotting, and
+// each player's own soldier carries shell shock (src/shell-shock.ts);
+// Command.artillery.shell fires shrapnel or smoke (src/shell-kinds.ts).
+export const coopProtocol = 37;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -284,7 +290,7 @@ export type Snapshot = Pick<
   tanks: Pick<Game["tanks"], "list" | "shells">;
   // Motorcycles (src/sidecar.ts): where each is, who rides it, its gun.
   sidecars: Pick<Game["sidecars"], "list">;
-  artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary">;
+  artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary" | "spotting">;
   // The newest destruction revision; changes arrive as destruction events.
   world: number;
   players: SoldierSnapshot[];
@@ -931,10 +937,18 @@ export function readClientMessage(
       !record(target) ||
       !numberWithin(target.x, -2000, 2000) ||
       !numberWithin(target.z, -2000, 2000) ||
-      (target.area !== undefined && typeof target.area !== "boolean")
+      (target.area !== undefined && typeof target.area !== "boolean") ||
+      (target.ranging !== undefined && typeof target.ranging !== "boolean") ||
+      (target.shell !== undefined && !shellKinds.includes(target.shell as ShellKind))
     )
       return;
-    command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
+    command[key] = {
+      x: target.x,
+      z: target.z,
+      ...(target.area ? { area: true } : {}),
+      ...(key === "artillery" && target.ranging ? { ranging: true } : {}),
+      ...(key === "artillery" && target.shell ? { shell: target.shell as ShellKind } : {}),
+    };
   }
   if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
   if (source.deploy !== undefined) {

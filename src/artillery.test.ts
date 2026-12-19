@@ -102,7 +102,8 @@ describe("artillery missions", () => {
       expected = scene();
     ready(g);
     ready(expected);
-    for (let i = 0; i < 16; i++) expected.random(); // Existing eight-shell scatter.
+    // The battery's lay error on a mark in sight, then the eight-shell scatter.
+    for (let i = 0; i < 18; i++) expected.random();
     requestArtillery(g, g.players[0], target);
     expect(g.seed).toBe(expected.seed);
     const snapshot = g.snapshot();

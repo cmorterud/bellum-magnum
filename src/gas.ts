@@ -6,7 +6,7 @@
 // enemy; a mask cuts it to a slow burn. Everything here is plain state
 // advanced by the fixed-tick simulation.
 import { artillerySector } from "./artillery-sectors";
-import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, teamHasHuman } from "./artillery";
+import { artilleryRules, artilleryTargetReason, barrageOffsets, launchShell, observedLay, teamHasHuman } from "./artillery";
 import { sightLimit } from "./night";
 import { spawnLineDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
@@ -331,8 +331,14 @@ export function requestGasStrike(g: Game, p: Soldier, target: Vec & { area?: boo
   if (gasStrikeReason(g, p, target)) return false;
   const gas = g.gas,
     area = playArea(g.map),
-    at = target.area ? artillerySector(g.map, target) : target,
     m = gasStrikeRules.edgeMargin;
+  let at: Vec = target.area ? artillerySector(g.map, target) : target;
+  // Through field glasses the battery lays with what ranging taught it.
+  if (!target.area && g.humanPlayerIds.includes(p.id)) {
+    const error = observedLay(g, p, target);
+    at = { x: at.x + error.x, z: at.z + error.z };
+  }
+  if (g.artillery.spotting) delete g.artillery.spotting[p.team];
   const cloud: GasCloud = {
     id: ++gas.sequence,
     team: p.team,

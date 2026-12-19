@@ -380,9 +380,38 @@ Destruction events record the source, world revision, object health/stage, chang
 
 ## Artillery prototype
 
-Press **Q** to open a quick tactical map, then click a broad **16 m sector** to request fire. Press Q again or right-click to cancel. The battle keeps moving; movement and crouch still work, while aiming/firing/throws are suppressed. The map shows the authored trench layout and your position, without live enemy markers. Mouse capture stays active during normal play, using a visible map cursor.
+### Field glasses and ranging fire
 
-You can request artillery from the trench floor or behind cover. Calls are approximate: the salvo center may drift up to **6 m with a clear view**, or **10 m when blind**, followed by the existing **14 m shell scatter**. You cannot refine a call into a precise point. Range remains **15–70 m**, evaluated to the sector center; unavailable sectors are dimmed with a reason. Charge/cooldown and human-team ownership still apply. Map-edge impacts stay inside the battlefield.
+On foot, press **Q** to raise your field glasses (six-power, with a mil scale and range ladder). The slip along the bottom names the shell, the range and sector under the cross, and what each button does or why the battery can't. You can call fire on any ground you can see up to **300 m** away, from a firing step or open ground.
+
+- **Left-click: ranging round.** One shell lands about **3 seconds** later where the battery lays, up to **12 m** off the mark. It is a real high-explosive shell. It costs nothing from the charge, but the charge must be ready, and a battery gives **three** before it fires for effect.
+- **Watch the burst.** The slip reads where it fell from your mark ("10 m over, 4 m left"). Put the cross back on the target and send another: each round on the same mark (within 30 m) takes **60%** of the error out.
+- **Right-click: fire for effect.** The eight-shell salvo comes down on the corrected lay and spends the charge as any call does. Fired without ranging, it can land up to 12 m off.
+- **F** steps through high explosive, shrapnel, smoke, gas and (at night) flares; ranging rounds are always high explosive. **Q** again swaps the glasses for the tactical map; a weapon key lowers them.
+- A battery left ranging for **45 seconds** with no fire for effect stands down, and its charge comes back half a minute later.
+
+Bot spotters still call by the old book: no ranging round, laid true on the men they saw. The rules live in `rangingRules` in `src/artillery.ts`; the glasses in `src/field-glasses.ts` and `src/app/field-glasses-view.ts`. Co-op protocol 37 carries the ranging flag and each side's spotting.
+
+### Shrapnel and smoke shells
+
+**F** on the tactical map or in the field glasses steps through the battery's shells: high explosive, **shrapnel**, **smoke**, then gas and (at night) flares. All share the same once-a-minute charge and the same eight-shell salvo. Ranging rounds are always high explosive (`src/shell-kinds.ts`).
+
+- **Shrapnel** bursts in the air, about **9 m** over the ground (each shell's fuse varies by a metre and a half), and drives a cone of balls forward and down along the shell's flight, hurting out to about 26 m. It digs no crater and breaks nothing. A man standing in the open under it is cut down; anything solid between the burst and him (a parapet, a roof, the wall of a deep trench) stops the balls, and a man lying flat shows them less than half as much. The burst is a hard crack and a grey-white puff that hangs in the air. Bot spotters fire shrapnel when the men they see have open sky over them, and high explosive otherwise.
+- **Smoke shells** land and burst into eight low clouds that screen the sector for **45 seconds**, against 20 seconds for a smoke grenade. They harm no one.
+
+### Shell shock
+
+A blast that doesn't kill you still reaches you (`src/shell-shock.ts`). How hard it lands depends on how close it burst, how big the charge was and whether earth stood between you: a parapet or a crater lip takes about two thirds of it. A grenade concusses out to about 15 m and a called shell to about 20 m, harder the closer it lands.
+
+- **What you see and hear.** The screen whites out and blurs for a moment, colour drains, earth patters down on your helmet and clods stick to the edge of your sight, and the battle goes muffled under a ringing (`src/app/shell-shock-view.ts`).
+- **Knocked down.** A big burst close by, with nothing between you, throws you off your feet for half a second: the camera drops and rolls, and you can't fire or throw until you're up. Prone men, tank crews and gunners on a mounted gun keep their feet.
+- **Shaken.** Shelling builds up. A man under a bombardment finds his aim wandering more with each burst; it holds for 8 seconds after the last one, then fades over 6. Bots spread their shots the same way.
+
+### Tactical map
+
+Press **Q** twice (or once from a tank, a mounted gun or while waiting to redeploy) to open a quick tactical map, then click a broad **16 m sector** to request fire. Press Q again or right-click to cancel. The battle keeps moving; movement and crouch still work, while aiming/firing/throws are suppressed. The map shows the authored trench layout and your position, without live enemy markers. Mouse capture stays active during normal play, using a visible map cursor.
+
+You can request artillery from the trench floor or behind cover. Calls are approximate: the salvo center may drift up to **6 m with a clear view**, or **10 m when blind**, followed by the existing **14 m shell scatter**. You cannot refine a call into a precise point. Map calls reach **15–70 m**, evaluated to the sector center; unavailable sectors are dimmed with a reason. Charge/cooldown and human-team ownership still apply. Map-edge impacts stay inside the battlefield.
 
 Each team has one shared charge: first available **10 seconds** into the match, then **60 seconds** after each confirmed call (HE or gas); a side never has two strikes in the air. Death does not replenish it or cancel an ordered barrage. If a team has a human player, only that human can call its artillery, including while waiting to respawn. Teams made entirely of bots coordinate their own calls. In normal play this reserves Blue's charge for you; autoplay has no human-controlled soldiers, so both teams can call automatically.
 

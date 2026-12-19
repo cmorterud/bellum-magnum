@@ -1,3 +1,4 @@
+import type { ShellKind } from "./shell-kinds";
 import type { Vec } from "./engine/vec";
 import type { WeaponSlot, Loadout } from "./loadouts";
 
@@ -12,7 +13,8 @@ export interface Command {
   reload: boolean;
   mantle: boolean;
   grenade: boolean;
-  artillery?: Vec & { area?: boolean };
+  // `ranging`: one ranging round onto ground marked through field glasses.
+  artillery?: Vec & { area?: boolean; ranging?: boolean; shell?: ShellKind };
   // Night maps: send up a flare over this point (src/flares.ts).
   flare?: Vec & { area?: boolean };
   smoke?: boolean;

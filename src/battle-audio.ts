@@ -1499,6 +1499,17 @@ export class BattleAudio {
       0,
     );
   }
+  // Earth thrown up by a near burst coming down on the helmet: a few hollow
+  // knocks on the steel and a patter of grit.
+  helmetGrit(volume = 0.3) {
+    const knocks: [number, number, number, number, number][] = [];
+    for (let i = 0; i < 3; i++) {
+      const at = i * (0.05 + Math.random() * 0.09),
+        pitch = 520 + Math.random() * 380;
+      knocks.push([at, pitch, pitch * 0.7, 0.05, i ? 0.4 : 0.8]);
+    }
+    this.innerThumps(knocks, volume * 0.5, 0.7);
+  }
   // The body hitting the ground: a dull thump with a scuff of earth.
   bodyFall(volume = 0.4) {
     this.innerThumps(
