@@ -979,15 +979,35 @@ export function inWire(x: number, z: number, map: MapDefinition, team?: "blue" |
   return !!map.wireBelts?.some((b) => b.team !== team && !cut?.[b.id] && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
 }
 export function bodyBlocked(x: number, z: number, feet: number, r: number, map: MapDefinition, bodyHeight = 1.8): boolean {
-  return (
-    outOfBounds(x, z, 1 + r, map) ||
-    nearbyCover(x, z, r, map).some(
-      (b) =>
-        Math.abs(x - b.x) < b.w / 2 + r &&
-        Math.abs(z - b.z) < b.d / 2 + r &&
-        (b.baseY ?? 0) + b.h > feet + (b.walkable ? 0.23 : 0.025) &&
-        (b.baseY ?? 0) < feet + bodyHeight - 0.025,
-    )
+  return bodyBlocker(x, z, feet, r, map, bodyHeight) !== undefined;
+}
+/** What bodyBlocked runs into: the map's edge or the first box, skipping those in `ignore`. */
+export function bodyBlocker(
+  x: number,
+  z: number,
+  feet: number,
+  r: number,
+  map: MapDefinition,
+  bodyHeight = 1.8,
+  ignore?: ReadonlySet<unknown>,
+): Box | "bounds" | undefined {
+  if (outOfBounds(x, z, 1 + r, map)) return "bounds";
+  return nearbyCover(x, z, r, map).find(
+    (b) =>
+      Math.abs(x - b.x) < b.w / 2 + r &&
+      Math.abs(z - b.z) < b.d / 2 + r &&
+      (b.baseY ?? 0) + b.h > feet + (b.walkable ? 0.23 : 0.025) &&
+      (b.baseY ?? 0) < feet + bodyHeight - 0.025 &&
+      !ignore?.has(b),
+  );
+}
+/** The box whose top makes supportHeight's answer at a point (undefined: the ground). */
+export function supportBox(x: number, z: number, map: MapDefinition, top: number, radius = 0): Box | undefined {
+  return nearbyCover(x, z, radius, map).find(
+    (b) =>
+      Math.abs((b.baseY ?? 0) + b.h - top) < 0.002 &&
+      Math.abs(x - b.x) <= b.w / 2 + radius + 0.001 &&
+      Math.abs(z - b.z) <= b.d / 2 + radius + 0.001,
   );
 }
 export function blocked(x: number, z: number, r = 0.5, map: MapDefinition = industrialMap): boolean {

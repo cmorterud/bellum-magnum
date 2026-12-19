@@ -3,8 +3,8 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { sawmillMap } from "./sawmill-map";
-import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld } from "./sidecar";
-import { groundHeight } from "./map";
+import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld, type Sidecar } from "./sidecar";
+import { groundHeight, type Box } from "./map";
 import { sidecarBotCommand } from "./bot-sidecar";
 
 function valley() {
@@ -252,4 +252,70 @@ test("on any ground the body sits clear of the turf between and beyond the wheel
           expect(groundHeight(at.x, at.z, g.map) - plane, `${x},${z},${yaw}`).toBeLessThan(r.clearance + 0.05);
         }
       }
+});
+
+// Cody 2026-12-19: over a crest the car flew, came down on a rock's edge
+// and sat there nose down, unable to go forward or back.
+const rocksOf = (g: Game) => g.map.boxes.filter((b) => /-rock-\d/.test(b.id ?? ""));
+function dropOnto(g: Game, bike: Sidecar, rock: Box, yaw: number, off: number) {
+  const x = rock.x - Math.sin(yaw) * off,
+    z = rock.z + Math.cos(yaw) * off;
+  Object.assign(bike, {
+    x,
+    z,
+    yaw,
+    y: (rock.baseY ?? 0) + rock.h + 0.8,
+    air: -2,
+    speed: 3,
+    pitch: 0,
+    roll: 0,
+    slip: undefined,
+  });
+}
+
+test("a car that comes down on a rock's edge or against its side always drives off again", () => {
+  let landed = 0;
+  for (const yaw of [0, 0.7, 1.57, 2.4])
+    for (const off of [-2.4, -1.6, -0.8, 0.8, 1.6, 2.4]) {
+      const { g, p, bike } = valley();
+      g.sidecars.list = [bike];
+      const rock = rocksOf(g)[0];
+      dropOnto(g, bike, rock, yaw, off);
+      board(g, bike, p, "driver");
+      step(g, { drive: { throttle: 0, turn: 0 } }, 60);
+      if (bike.air !== undefined || bike.state !== "ready") continue;
+      landed++;
+      const start = { x: bike.x, z: bike.z };
+      let moved = 0;
+      // Forward, and if that goes nowhere, back.
+      for (const throttle of [1, -1])
+        for (let i = 0; i < 120 && moved < 2; i++) {
+          step(g, { drive: { throttle, turn: 0 } });
+          moved = Math.max(moved, Math.hypot(bike.x - start.x, bike.z - start.z));
+        }
+      expect(moved, `yaw ${yaw}, ${off} m off the rock`).toBeGreaterThanOrEqual(2);
+    }
+  expect(landed).toBeGreaterThan(15);
+});
+
+test("driven at a rock from open ground the car stops against it and doesn't pass through", () => {
+  const { g, p, bike } = valley();
+  g.sidecars.list = [bike];
+  const rock = rocksOf(g).find((b) => b.h > 0.8)!;
+  // Square on from 10 m out, nose toward the rock.
+  const yaw = Math.PI / 2;
+  const x = rock.x - 10,
+    z = rock.z;
+  Object.assign(bike, {
+    x,
+    z,
+    yaw,
+    ...sidecarPose(g.map, x, z, yaw),
+    speed: 0,
+  });
+  board(g, bike, p, "driver");
+  for (let i = 0; i < 240; i++) {
+    step(g, { drive: { throttle: 1, turn: 0 } });
+    expect(toWorld(bike, sidecarRules.front, 0).x).toBeLessThan(rock.x - rock.w / 2 + 0.3);
+  }
 });
