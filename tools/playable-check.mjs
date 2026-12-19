@@ -12,12 +12,13 @@
 //
 //   node tools/playable-check.mjs [outDir]
 //   PLAYABLE_BROWSERS=chromium,firefox,webkit PLAYABLE_MAPS=sawmill,trenches
+//   PLAYABLE_BROWSERS=chrome,msedge,firefox (Windows) or safari,webkit (macOS)
 //   CHROME_PATH=/usr/bin/google-chrome uses that Chrome for chromium.
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium, firefox, webkit } from "playwright-core";
+import { engineOf, launchBrowser } from "./browser-launch.mjs";
 
 const outDir = process.argv[2] ?? "playtest-artifacts/playable";
 const base = process.env.PAGES_BASE_PATH ?? "/";
@@ -31,7 +32,6 @@ const playSeconds = 5;
 const battleLimitMs = 480_000;
 const loadLimitMs = 150_000;
 
-const engines = { chromium, firefox, webkit };
 const preview = spawn(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", base],
@@ -54,14 +54,14 @@ async function waitForPreview(url) {
 }
 
 async function play(engineName, mapId) {
-  const engine = engines[engineName];
-  if (!engine) throw Error(`Unknown browser ${engineName} (chromium, firefox or webkit)`);
-  const chromePath = engineName === "chromium" ? process.env.CHROME_PATH : undefined;
-  const browser = await engine.launch({
+  const chromiumLike = engineOf(engineName) === "chromium";
+  const browser = await launchBrowser(engineName, {
     // PLAYABLE_HEADED=1 under xvfb-run: headless Firefox on Linux has no WebGL at all.
     headless: process.env.PLAYABLE_HEADED !== "1",
-    ...(chromePath ? { executablePath: chromePath } : {}),
-    args: engineName === "chromium" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
+    // Linux runners have no GPU: SwiftShader. Windows draws with its own software adapter (WARP).
+    args: chromiumLike
+      ? [...(process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []), "--mute-audio"]
+      : [],
     // Headless Firefox on a GPU-less runner refuses WebGL 2 unless told the software one is fine.
     ...(engineName === "firefox"
       ? {
@@ -82,7 +82,7 @@ async function play(engineName, mapId) {
     page = await browser.newPage({ viewport: { width: 640, height: 400 } });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
     // PLAYABLE_CPU_SLOWDOWN=4: a slow machine, to reproduce a CI runner's timing locally (Chrome only).
-    if (engineName === "chromium" && Number(process.env.PLAYABLE_CPU_SLOWDOWN) > 1)
+    if (chromiumLike && Number(process.env.PLAYABLE_CPU_SLOWDOWN) > 1)
       await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", {
         rate: Number(process.env.PLAYABLE_CPU_SLOWDOWN),
       });
@@ -165,7 +165,8 @@ async function play(engineName, mapId) {
       );
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
     if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
-    else if (engineName === "chromium" && last?.started && !last.worker)
+    // Chrome and Safari must run the default path: Safari's worker is what froze on 2026-12-19.
+    else if ((chromiumLike || engineName === "safari") && last?.started && !last.worker)
       problems.push("the battle did not run in the simulation worker, the default path");
     problems.push(...errors);
     if (problems.length) problems.push(`last page messages:\n       ${log.slice(-25).join("\n       ")}`);
