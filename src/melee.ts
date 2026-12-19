@@ -297,7 +297,7 @@ type Seen = { x: number; y: number; z: number; yaw: number; crouched: boolean; p
 // he is. Undefined for a soldier dead or in a tank on that screen.
 function seenBy(g: Game, p: Soldier): (q: Soldier) => Seen | undefined {
   const rewind = g.viewLag.get(p.id) ?? 0;
-  const past = rewind ? g.hitHistory?.at(g.tick - rewind) : undefined;
+  const past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
   return (q) => {
     const pose = past?.[q.id];
     if (!pose) return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, crouched: q.crouched, prone: !!q.prone, downed: !!q.downed };
