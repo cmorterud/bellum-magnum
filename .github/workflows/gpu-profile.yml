@@ -166,7 +166,7 @@ jobs:
           MAPS: ${{ inputs.maps }}
           CHROME_PATH: /usr/bin/google-chrome
           # A PR may ask for an A/B of page switches and fewer scenarios with
-          # lines in its description, e.g. "gpu-profile-ab: simworker" and
+          # lines in its description, e.g. "gpu-profile-ab: simworker=0" and
           # "gpu-profile-maps: spring-offensive,verdun" (tools/profile.mjs --ab, --map).
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |

@@ -30,7 +30,8 @@
 //   --query shafts=1   extra page options (URL query) for every scenario, e.g. a feature switch
 //   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
 //                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
-//                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1
+//                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1,
+//                      simworker=0 (simulation on the page thread)
 //   --uncapped         turn off vsync and the frame-rate limit, to see headroom past the display rate
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
 //   --no-build         reuse dist-profile/ from the last run
