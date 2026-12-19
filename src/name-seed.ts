@@ -5,9 +5,10 @@
 export const nameSeedLimit = 2 ** 31;
 export const isNameSeed = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < nameSeedLimit;
 
-/** A fresh seed: random, so it says nothing about the player. */
-export function newNameSeed(random?: () => number): number {
-  const c = globalThis.crypto;
-  if (!random && c?.getRandomValues) return c.getRandomValues(new Uint32Array(1))[0] % nameSeedLimit;
-  return Math.floor((random ?? Math.random)() * nameSeedLimit) % nameSeedLimit;
+/**
+ * A fresh seed. A name is not a secret and only needs to look varied, so an
+ * ordinary random number does: nothing here is security-sensitive.
+ */
+export function newNameSeed(random: () => number = Math.random): number {
+  return Math.min(nameSeedLimit - 1, Math.floor(random() * nameSeedLimit));
 }
