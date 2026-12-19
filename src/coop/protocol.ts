@@ -39,7 +39,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 35: classes (src/soldier-classes.ts): a sniper's hit marks the man (Soldier.marked), and grenades per class.
 // 36: fair play (src/coop/fair-play.ts): input step budget, reports and vote-kick.
 // 37: field glasses (src/field-glasses.ts): Command.artillery.ranging calls a
-// ranging round; the snapshot's artillery carries each side's spotting.
+// ranging round; the snapshot's artillery carries each side's spotting, and
+// each player's own soldier carries shell shock (src/shell-shock.ts).
 export const coopProtocol = 37;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;

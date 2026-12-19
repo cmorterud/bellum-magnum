@@ -390,7 +390,15 @@ On foot, press **Q** to raise your field glasses (six-power, with a mil scale an
 - **F** steps through high explosive, gas and (at night) flares; ranging rounds are always high explosive. **Q** again swaps the glasses for the tactical map; a weapon key lowers them.
 - A battery left ranging for **45 seconds** with no fire for effect stands down, and its charge comes back half a minute later.
 
-Bot spotters range the same way: one round first, then fire for effect onto the same men, so the first burst near you is the warning. The rules live in `rangingRules` in `src/artillery.ts`; the glasses in `src/field-glasses.ts` and `src/app/field-glasses-view.ts`. Co-op protocol 36 carries the ranging flag and each side's spotting.
+Bot spotters still call by the old book: no ranging round, laid true on the men they saw. The rules live in `rangingRules` in `src/artillery.ts`; the glasses in `src/field-glasses.ts` and `src/app/field-glasses-view.ts`. Co-op protocol 37 carries the ranging flag and each side's spotting.
+
+### Shell shock
+
+A blast that doesn't kill you still reaches you (`src/shell-shock.ts`). How hard it lands depends on how close it burst, how big the charge was and whether earth stood between you: a parapet or a crater lip takes about two thirds of it. A grenade concusses out to about 15 m and a called shell to about 20 m, harder the closer it lands.
+
+- **What you see and hear.** The screen whites out and blurs for a moment, colour drains, earth patters down on your helmet and clods stick to the edge of your sight, and the battle goes muffled under a ringing (`src/app/shell-shock-view.ts`).
+- **Knocked down.** A big burst close by, with nothing between you, throws you off your feet for half a second: the camera drops and rolls, and you can't fire or throw until you're up. Prone men, tank crews and gunners on a mounted gun keep their feet.
+- **Shaken.** Shelling builds up. A man under a bombardment finds his aim wandering more with each burst; it holds for 8 seconds after the last one, then fades over 6. Bots spread their shots the same way.
 
 ### Tactical map
 

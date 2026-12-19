@@ -90,6 +90,11 @@ export interface SoldierWeapons {
   triggerHeld: boolean;
   triggerPressed: boolean;
   aimBloom: number;
+  // Shell shock (src/shell-shock.ts): how shaken by shelling, 0..1, and the
+  // last blast that concussed him (its tick and strength).
+  shock?: number;
+  concussedAt?: number;
+  concussion?: number;
   // The periscope rifle's frame: how high it is raised, and whether its mirror is smashed.
   periscope?: PeriscopeState;
   recoilPitch: number;

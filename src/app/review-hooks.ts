@@ -440,6 +440,36 @@ export function installReviewHooks(host: ReviewHost) {
           if (ticks) host.advanceReview(ticks);
           return { mark, called, spotting: host.game.artillery.spotting?.[p.team] ?? null };
         },
+        // Shell shock (src/shell-shock.ts): a field shell bursts `distance`
+        // metres in front of the player standing at a point; `ticks` pass.
+        shellShock: (x: number, z: number, heading: number, distance: number, ticks = 2) => {
+          host.reviewManual = true;
+          host.keys.clear();
+          host.preferredFirstPerson = true;
+          host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: -0.05 });
+          const p = host.game.localPlayer;
+          Object.assign(p, {
+            x,
+            z,
+            y: groundHeight(x, z, host.game.map),
+            vx: 0,
+            vz: 0,
+            yaw: heading,
+            pitch: -0.05,
+            protectedUntil: 0,
+            hp: 100,
+          });
+          host.yaw = heading;
+          host.pitch = -0.05;
+          host.renderer.remember(host.game);
+          host.advanceReview(4);
+          const bx = x + Math.sin(heading) * distance,
+            bz = z - Math.cos(heading) * distance;
+          host.game.explode({ x: bx, y: groundHeight(bx, bz, host.game.map) + 0.1, z: bz }, -1, null, artilleryExplosionProfile);
+          p.protectedUntil = Infinity;
+          host.advanceReview(ticks);
+          return { hp: p.hp, concussion: p.concussion, shock: p.shock, stagger: p.staggerUntil - host.game.tick };
+        },
         // Arm the player (first person) with one army's kit to look at the view
         // weapon: `loadout`, the slot in hand, aimed or at the hip, and `idle`
         // seconds already stood still (for the grip shifts). "flame" hands the

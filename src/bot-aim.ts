@@ -2,6 +2,7 @@ import { smooth, type Vec } from "./engine/vec";
 import { navigationStep } from "./map";
 import type { BotSettings, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
+import { shellShockRules } from "./shell-shock";
 
 export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
   const sample = (index: number) => {
@@ -17,7 +18,7 @@ export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
   const blend = smooth(time - index);
   const a = sample(index),
     b = sample(index + 1);
-  const spread = baseSpread * (1 + 0.75 * p.aimBloom);
+  const spread = baseSpread * (1 + 0.75 * p.aimBloom + shellShockRules.botSpread * (p.shock ?? 0));
   return {
     yaw: (a.yaw + (b.yaw - a.yaw) * blend) * spread,
     pitch: (a.pitch + (b.pitch - a.pitch) * blend) * spread,

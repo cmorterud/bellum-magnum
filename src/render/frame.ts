@@ -575,15 +575,19 @@ export function draw(
     self.camera.translateLocal(n(1) * tremor * 0.09, n(2) * tremor * 0.12, n(3) * tremor * 0.05);
     self.camera.rotateLocal(0, 0, n(4) * tremor * 1.6);
   }
+  // Knocked down by a blast: the eye drops and rolls, then comes back up.
+  if (firstPerson && self.knock > 0.01 && !overview) {
+    self.camera.translateLocal(0, -0.45 * self.knock, 0);
+    self.camera.rotateLocal(-4 * self.knock, 0, 9 * self.knock);
+  }
   self.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;
-  const bareFov =
-    crewed
-      ? 65 + (ride?.recoil ?? 0) * 6
-      : p.hp <= 0
-        ? 70 - 15 * (deathView?.zoom ?? 0)
-        : 70 +
-          ((!gun && scoped(p) ? scopeFov : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
-            (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)));
+  const bareFov = crewed
+    ? 65 + (ride?.recoil ?? 0) * 6
+    : p.hp <= 0
+      ? 70 - 15 * (deathView?.zoom ?? 0)
+      : 70 +
+        ((!gun && scoped(p) ? scopeFov : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
+          (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)));
   // Field glasses follow their own raise, so the zoom arrives with the lenses.
   if (self.glasses > 0 && firstPerson) self.camera.camera!.fov = bareFov + (glassesFov - bareFov) * self.glasses;
   else self.camera.camera!.fov += (bareFov - self.camera.camera!.fov) * (1 - Math.exp(-16 * dt));

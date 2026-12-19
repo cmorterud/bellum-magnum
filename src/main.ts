@@ -122,6 +122,7 @@ import "./briefing.css";
 import "./match-intro.css";
 import { ArtilleryMap, mapCallKey, type MapCall } from "./artillery-map";
 import { FieldGlassesView } from "./app/field-glasses-view";
+import { ShellShockView, type ShockFrame } from "./app/shell-shock-view";
 import { fallOfShot, glassesCalls, glassesFov, glassesMark, glassesRules } from "./field-glasses";
 import { artilleryTargetReason, layUncertainty, rangedOn, rangingLeft } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
@@ -424,6 +425,9 @@ const chargeVignette = el("charge-vignette");
 const scopeSight = new ScopeSight(el("hud"));
 // Field glasses (src/field-glasses.ts): Q raises them on foot, Q again opens the map.
 const glassesView = new FieldGlassesView(el("hud"));
+// Shell shock as felt (src/app/shell-shock-view.ts), updated each frame.
+let shellShockView: ShellShockView | undefined;
+let shockFrame: ShockFrame = { muffle: 0, knock: 0, yaw: 0, pitch: 0, grit: 0 };
 let glasses = false,
   glassesRaise = 0,
   glassesKind: MapCall = "shell";
@@ -2904,6 +2908,11 @@ function runFrame(now: number) {
   const dt = frameSeconds(now, last);
   last = Math.max(last, now);
   if (started) {
+    // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
+    shellShockView ??= new ShellShockView(el("hud"), renderer.canvas);
+    // A render review's clock is its ticks, so its stills land where it asks.
+    shockFrame = shellShockView.update(game.localPlayer, game.tick, renderReview ? (game.tick * 1000) / 30 : now, paused ? 0 : dt, !paused);
+    renderer.knock = shockFrame.knock;
     if (!paused && !renderReview) {
       const p = game.localPlayer,
         view = weaponAim(p);
@@ -2912,7 +2921,12 @@ function runFrame(now: number) {
         combatFeedback.camera(game, game.tick, view)?.yaw ?? view.yaw,
         combatFeedback.camera(game, game.tick, view)?.pitch ?? view.pitch,
       );
-      audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0));
+      if (!autoplay) {
+        yaw += shockFrame.yaw;
+        pitch = Math.max(-1.1, Math.min(1.1, pitch + shockFrame.pitch));
+      }
+      if (shockFrame.grit) audio?.helmetGrit(0.25 + shockFrame.grit * 0.3);
+      audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
       if (game.tick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && game.tick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
