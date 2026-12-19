@@ -32,8 +32,7 @@ function walk(ticks: number, perTick: number, stall?: { from: number; length: nu
     const now = tick * (1000 / coopTickRate);
     const stalled = stall && tick >= stall.from && tick < stall.from + stall.length;
     if (stalled) owed += perTick;
-    else
-      for (let i = 0; i < perTick + owed; i++) room.input(0, { type: "input", sequence: ++sequence, command: { ...idle(), x: 1 } }, now);
+    else for (let i = 0; i < perTick + owed; i++) room.input(0, { type: "input", sequence: ++sequence, command: { ...idle(), x: 1 } }, now);
     if (!stalled) owed = 0;
     room.step(now);
   }
