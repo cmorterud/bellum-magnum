@@ -40,7 +40,16 @@ import * as pc from "playcanvas";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
-import { color, shadowCascadeDue, shadowCascadeStale, rifleShown, showRifle, type SoldierRig } from "./shared";
+import {
+  color,
+  cornerSphere,
+  shadowCascadeCovers,
+  shadowCascadeDue,
+  shadowCascadeReuse,
+  rifleShown,
+  showRifle,
+  type SoldierRig,
+} from "./shared";
 
 export function easeLocalHandover(self: Renderer, source: string, at: V3, reset: boolean, dt: number): V3 {
   const h = self.localHandover,
@@ -988,20 +997,58 @@ export function mergeRigidParts(self: Renderer, root: pc.Entity, keep: Set<pc.Gr
   }
 }
 
+// Far cascades are fitted on a sphere `shadowCascadeReuse.margin` larger
+// than their slice (the engine asks the camera for the slice's corners only
+// to fit cascades), so they can be reused for a while as the view turns.
+function widenFarCascades(camera: pc.Camera) {
+  const tagged = camera as pc.Camera & { cascadeWidened?: boolean };
+  if (tagged.cascadeWidened) return;
+  tagged.cascadeWidened = true;
+  const corners = camera.getFrustumCorners.bind(camera);
+  const centre = new pc.Vec3();
+  camera.getFrustumCorners = (near = camera.nearClip, far = camera.farClip) => {
+    const points = corners(near, far);
+    if (near <= camera.nearClip) return points;
+    centre.set(0, 0, 0);
+    for (let i = 0; i < 8; i++) centre.add(points[i]);
+    centre.mulScalar(1 / 8);
+    const k = shadowCascadeReuse.margin;
+    for (let i = 0; i < 8; i++) {
+      const p = points[i];
+      p.set(centre.x + (p.x - centre.x) * k, centre.y + (p.y - centre.y) * k, centre.z + (p.z - centre.z) * k);
+    }
+    return points;
+  };
+}
+
+const sliceCorners = Array.from({ length: 8 }, () => new pc.Vec3());
 export function scheduleShadowCascades(self: Renderer) {
   const light = self.sun?.light;
-  if (!light?.castShadows || light.numCascades < 2 || !self.camera) {
+  const camera = self.camera?.camera?.camera;
+  if (!light?.castShadows || light.numCascades < 2 || !self.camera || !camera) {
     if (light?.shadowUpdateOverrides) light.shadowUpdateOverrides = null;
     self.cascadeViews.length = 0;
     return;
   }
+  widenFarCascades(camera);
   const overrides = (light.shadowUpdateOverrides ??= []);
-  const at = self.camera.getPosition(),
-    forward = self.camera.forward;
+  const engineLight = (light as unknown as { _light?: { _shadowCascadeDistances?: number[] } })._light;
+  const distances = engineLight?._shadowCascadeDistances;
+  const world = self.camera.getWorldTransform();
   for (let cascade = 0; cascade < light.numCascades; cascade++) {
-    const due = shadowCascadeDue(cascade, self.drawCount) || shadowCascadeStale(self.cascadeViews[cascade], at, forward);
+    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount);
+    let sphere: ReturnType<typeof cornerSphere> | undefined;
+    if (cascade > 0 && distances) {
+      // The slice as the engine will fit it this frame, unwidened.
+      const near = distances[cascade - 1],
+        far = distances[cascade];
+      const points = (pc.Camera.prototype.getFrustumCorners as (n: number, f: number) => pc.Vec3[]).call(camera, near, far);
+      for (let i = 0; i < 8; i++) world.transformPoint(points[i], sliceCorners[i]);
+      sphere = cornerSphere(sliceCorners);
+      if (!shadowCascadeCovers(self.cascadeViews[cascade], sphere, light.shadowResolution)) due = true;
+    }
     overrides[cascade] = due ? pc.SHADOWUPDATE_THISFRAME : pc.SHADOWUPDATE_NONE;
-    if (due) self.cascadeViews[cascade] = { x: at.x, y: at.y, z: at.z, fx: forward.x, fy: forward.y, fz: forward.z };
+    if (due) self.cascadeViews[cascade] = sphere && { ...sphere, radius: sphere.radius * shadowCascadeReuse.margin };
   }
 }
 

@@ -35,24 +35,45 @@ export const color = (hex: string) => new pc.Color().fromString(hex);
 // second on odd frames, the third on every fourth, later ones every eighth.
 export const shadowCascadeDue = (cascade: number, frame: number) =>
   cascade === 0 || (cascade === 1 ? frame % 2 === 1 : cascade === 2 ? frame % 4 === 0 : frame % 8 === 2);
-// The engine fits each cascade to the slice of the view it covers, so a
-// cascade left over from an earlier frame covers where the camera looked
-// then. Once the view has turned or moved further than this since a cascade
-// was drawn, the edge of the slice falls outside its map and walls and floors
-// there flicker between lit and shaded as the player turns (2026-12-13): such
-// a cascade is drawn again this frame, whatever its turn in the rota.
-export const shadowCascadeDrift = { degrees: 0.75, metres: 0.35 };
-export function shadowCascadeStale(
-  drawn: { x: number; y: number; z: number; fx: number; fy: number; fz: number } | undefined,
-  at: { x: number; y: number; z: number },
-  forward: { x: number; y: number; z: number },
-) {
-  if (!drawn) return true;
-  const cos = drawn.fx * forward.x + drawn.fy * forward.y + drawn.fz * forward.z;
-  return (
-    cos < Math.cos((shadowCascadeDrift.degrees * Math.PI) / 180) ||
-    Math.hypot(at.x - drawn.x, at.y - drawn.y, at.z - drawn.z) > shadowCascadeDrift.metres
-  );
+// The engine fits each cascade to a sphere around the slice of the view it
+// covers, so a cascade left over from an earlier frame covers where the
+// camera looked then. Where the view's slice now pokes out of that sphere,
+// walls and floors at the edge flicker between lit and shaded as the player
+// turns (2026-12-13). So a far cascade is drawn on a sphere `margin` larger
+// than its slice, and reused while the current slice still fits inside the
+// sphere it was drawn on (less one snapping texel); otherwise it is drawn
+// again this frame, whatever its turn in the rota. The old rule redrew on any
+// turn past 0.75 degrees, which in play meant every cascade every frame.
+export const shadowCascadeReuse = { margin: 1.12 };
+export interface CascadeSphere {
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+}
+// Whether a cascade drawn on `drawn` still covers a slice now bounded by `now`.
+export function shadowCascadeCovers(drawn: CascadeSphere | undefined, now: CascadeSphere, resolution: number) {
+  if (!drawn) return false;
+  const snap = (4 * drawn.radius) / Math.max(1, resolution);
+  return Math.hypot(now.x - drawn.x, now.y - drawn.y, now.z - drawn.z) + now.radius + snap <= drawn.radius;
+}
+// The bounding sphere of eight world-space corners, as the engine fits it:
+// centred on their mean, out to the farthest corner.
+export function cornerSphere(points: ArrayLike<{ x: number; y: number; z: number }>, scale = 1): CascadeSphere {
+  let x = 0,
+    y = 0,
+    z = 0;
+  for (let i = 0; i < 8; i++) {
+    x += points[i].x;
+    y += points[i].y;
+    z += points[i].z;
+  }
+  x /= 8;
+  y /= 8;
+  z /= 8;
+  let radius = 0;
+  for (let i = 0; i < 8; i++) radius = Math.max(radius, Math.hypot(points[i].x - x, points[i].y - y, points[i].z - z));
+  return { x, y, z, radius: radius * scale };
 }
 // How often a soldier's limbs are posed, in frames, and whether it is in view.
 // Near soldiers are posed every frame. In view, one beyond 30 m is posed every
