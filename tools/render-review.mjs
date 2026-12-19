@@ -687,7 +687,8 @@ try {
      window.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
     }
     if(i===4){
-     press('KeyQ');const map=document.getElementById('tactical-map');
+     // Q raises the field glasses first (PR 579); Q again opens the map.
+     press('KeyQ');const map=document.getElementById('tactical-map');if(map.classList.contains('hidden'))press('KeyQ');
      check(!map.classList.contains('hidden')&&map.textContent.includes('EXERCISE AREA'),'Q did not open the marked training artillery map');
      const bounds=map.getBoundingClientRect(),cancel=map.querySelector(':scope > button').getBoundingClientRect();
      check(bounds.top>=0&&bounds.bottom<=innerHeight&&cancel.bottom<=innerHeight,'The artillery map or cancel button is clipped by the viewport');

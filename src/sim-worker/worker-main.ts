@@ -1,0 +1,71 @@
+// The simulation worker's message handling (the worker itself is
+// sim.worker.ts, which loads this). The page sends each frame's inputs; this
+// steps the battle and posts back the events and the state to draw
+// (src/sim-worker/battle.ts).
+import { loadCoopBattle } from "../coop/maps";
+import { coopMapRevision, isCoopMap } from "../coop/protocol";
+import { loadoutIds, type Loadout } from "../loadouts";
+import { WorkerBattle } from "./battle";
+import type { PageMessage, WorkerMessage } from "./protocol";
+
+const scope = self as unknown as { postMessage(message: WorkerMessage): void };
+let battle: WorkerBattle | undefined;
+// Messages that arrive while the battlefield loads wait for it.
+let loading: Promise<void> | undefined;
+
+// Only this game's page talks to the worker, but what names a map, a kit or
+// a weapon slot is still checked before it picks code or a property to use.
+const isKit = (kit: unknown): kit is Loadout => loadoutIds.includes(kit as Loadout);
+function checked(message: PageMessage): PageMessage | undefined {
+  if (message.type === "start") return isCoopMap(message.battle.map) && isKit(message.battle.loadout) ? message : undefined;
+  if (message.type === "loadout") return isKit(message.kit) ? message : undefined;
+  if (message.type === "step")
+    for (const { command } of message.inputs) {
+      if (command.equip !== undefined && command.equip !== "primary" && command.equip !== "sidearm") delete command.equip;
+      if (command.loadout !== undefined && !isKit(command.loadout)) delete command.loadout;
+    }
+  return message;
+}
+
+export function handle(e: MessageEvent<PageMessage>) {
+  const message = checked(e.data);
+  if (!message) {
+    if (e.data.type === "start") scope.postMessage({ type: "ready", ok: false, reason: "not a battle this worker runs" });
+    return;
+  }
+  if (message.type === "start") {
+    battle = undefined;
+    loading = (async () => {
+      try {
+        const { map } = await loadCoopBattle(message.battle.map, message.battle.mode);
+        const revision = coopMapRevision(map);
+        if (revision !== message.battle.revision) {
+          scope.postMessage({
+            type: "ready",
+            ok: false,
+            reason: `map ${message.battle.map} is ${revision}, the page's is ${message.battle.revision}`,
+          });
+          return;
+        }
+        battle = new WorkerBattle(message.battle, map);
+        scope.postMessage({ type: "ready", ok: true, ...battle.snapshot() });
+      } catch (error) {
+        scope.postMessage({ type: "ready", ok: false, reason: String(error) });
+      }
+    })();
+    return;
+  }
+  void (loading ?? Promise.resolve()).then(() => {
+    if (!battle) {
+      // Never drop a tick quietly: the page waits on every one it sent.
+      if (message.type === "step") scope.postMessage({ type: "error", message: "a tick arrived with no battle to step" });
+      return;
+    }
+    try {
+      if (message.type === "step") scope.postMessage({ type: "result", ...battle.step(message.inputs) });
+      else battle.apply(message);
+    } catch (error) {
+      scope.postMessage({ type: "error", message: error instanceof Error ? (error.stack ?? error.message) : String(error) });
+    }
+  });
+}

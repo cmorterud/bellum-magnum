@@ -1,0 +1,151 @@
+// Playable check: the gate before anything deploys. It opens the production
+// build (dist/) the way a player does, in each browser engine we ship to:
+// the landing page, Deploy, Begin operation, a key to skip the intro, and
+// then the battle must actually run: the clock past the whistle and still
+// ticking, with no script errors. It plays the default path, so a solo
+// battle on a battlefield the simulation worker runs must run in that worker.
+//
+// Born of 2026-12-19: the worker default froze every solo battle in Safari at
+// the "3" of the countdown, and nothing before the deploy played a match the
+// way a player does (the renders and the live check use review modes that
+// keep the simulation on the page).
+//
+//   node tools/playable-check.mjs [outDir]
+//   PLAYABLE_BROWSERS=chromium,webkit PLAYABLE_MAPS=sawmill,trenches
+//   CHROME_PATH=/usr/bin/google-chrome uses that Chrome for chromium.
+import { spawn } from "node:child_process";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium, webkit } from "playwright-core";
+
+const outDir = process.argv[2] ?? "playtest-artifacts/playable";
+const base = process.env.PAGES_BASE_PATH ?? "/";
+const port = Number(process.env.PLAYABLE_PORT ?? 4180);
+const browsers = (process.env.PLAYABLE_BROWSERS ?? "chromium").split(",").filter(Boolean);
+const maps = (process.env.PLAYABLE_MAPS ?? "sawmill").split(",").filter(Boolean);
+// Seconds of battle that must pass after the whistle.
+const playSeconds = 5;
+// A CI runner's software renderer draws a few frames a second; the battle
+// still runs a few ticks a frame, so this is far more than a healthy page needs.
+const battleLimitMs = 240_000;
+const loadLimitMs = 150_000;
+
+const engines = { chromium, webkit };
+const preview = spawn(
+  process.execPath,
+  ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", base],
+  { stdio: ["ignore", "pipe", "pipe"] },
+);
+let previewLog = "";
+for (const stream of [preview.stdout, preview.stderr]) stream.on("data", (chunk) => (previewLog = (previewLog + chunk).slice(-4000)));
+
+async function waitForPreview(url) {
+  const until = Date.now() + 60_000;
+  while (Date.now() < until) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await delay(500);
+  }
+  throw Error(`The production preview never answered at ${url}\n${previewLog}`);
+}
+
+async function play(engineName, mapId) {
+  const engine = engines[engineName];
+  if (!engine) throw Error(`Unknown browser ${engineName} (chromium or webkit)`);
+  const chromePath = engineName === "chromium" ? process.env.CHROME_PATH : undefined;
+  const browser = await engine.launch({
+    ...(chromePath ? { executablePath: chromePath } : {}),
+    args: engineName === "chromium" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
+  });
+  const label = `${engineName} · ${mapId}`;
+  const errors = [];
+  const log = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+    page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
+    page.on("console", (m) => {
+      const text = m.text();
+      if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text))
+        errors.push(`console: ${text.slice(0, 500)}`);
+      if (/Simulation worker/i.test(text)) errors.push(`console: ${text.slice(0, 500)}`);
+    });
+    page.on("worker", (w) => log.push(`worker ${w.url().split("/").pop()}`));
+    const url = new URL(base, `http://127.0.0.1:${port}`);
+    url.search = new URLSearchParams({ map: mapId, quality: "low" }).toString();
+    await page.goto(url.href, { timeout: loadLimitMs });
+    await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
+    await page.click("#hero-deploy");
+    await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
+    // Wait for the battle, then skip the intro as most players do.
+    const state = () => page.evaluate(() => window.__matchState?.());
+    const until = Date.now() + battleLimitMs;
+    let skipped = false;
+    let last;
+    let whistle;
+    while (Date.now() < until) {
+      last = await state();
+      if (last?.started && last.tick > 0 && !skipped) {
+        await page.keyboard.press("KeyK");
+        skipped = true;
+      }
+      if (last?.started && last.tick >= last.standTo) whistle ??= last.tick;
+      if (whistle !== undefined && last.tick >= whistle + playSeconds * 30) break;
+      if (last?.phase && last.phase !== "playing") break;
+      await delay(1000);
+    }
+    await mkdir(outDir, { recursive: true });
+    await page.screenshot({ path: join(outDir, `${engineName}-${mapId}.png`) });
+    const problems = [];
+    if (!last?.started) problems.push("the battle never started");
+    else if (whistle === undefined) problems.push(`the countdown never ended (tick ${last.tick}, whistle at ${last.standTo})`);
+    else if (last.tick < whistle + playSeconds * 30)
+      problems.push(`the battle stopped ${((last.tick - whistle) / 30).toFixed(1)} s after the whistle`);
+    if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
+    if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
+    else if (engineName === "chromium" && last?.started && !last.worker)
+      problems.push("the battle did not run in the simulation worker, the default path");
+    problems.push(...errors);
+    return { label, state: last, problems, log };
+  } finally {
+    await browser.close();
+  }
+}
+
+const results = [];
+try {
+  await waitForPreview(new URL(base, `http://127.0.0.1:${port}`).href);
+  for (const engineName of browsers)
+    for (const mapId of maps) {
+      const started = Date.now();
+      let result;
+      try {
+        result = await play(engineName, mapId);
+      } catch (error) {
+        result = {
+          label: `${engineName} · ${mapId}`,
+          problems: [`check failed: ${error instanceof Error ? error.message : error}`],
+          log: [],
+        };
+      }
+      result.seconds = Math.round((Date.now() - started) / 1000);
+      results.push(result);
+      console.log(
+        `${result.problems.length ? "FAIL" : "ok  "} ${result.label} (${result.seconds} s) ${JSON.stringify(result.state ?? {})}` +
+          result.problems.map((p) => `\n     ${p}`).join(""),
+      );
+    }
+} finally {
+  preview.kill();
+}
+await mkdir(outDir, { recursive: true });
+await writeFile(join(outDir, "playable.json"), JSON.stringify(results, null, 2));
+const failed = results.filter((r) => r.problems.length);
+if (failed.length) {
+  console.error(`::error::Not playable: ${failed.map((r) => r.label).join(", ")}`);
+  process.exit(1);
+}
+console.log(`Playable in ${results.map((r) => r.label).join(", ")}`);

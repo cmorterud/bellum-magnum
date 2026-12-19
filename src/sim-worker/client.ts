@@ -9,6 +9,9 @@ import { applyCoopDestruction, applyCoopSnapshot } from "../coop/client";
 import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
 
+/** How long the worker may stay silent before the page gives up on it. */
+export const workerQuietMs = { start: 20_000, ticks: 5_000 };
+
 export class SimWorkerClient {
   private readonly worker: Worker;
   private readonly results: SimResult[] = [];
@@ -17,11 +20,14 @@ export class SimWorkerClient {
   /** Ticks sent and not yet come back. */
   inFlight = 0;
   failed?: string;
+  /** When the worker last answered, or ticks last went out to an idle worker (performance.now()). */
+  private heardAt = 0;
   constructor() {
     this.worker = new Worker(new URL("./sim.worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
       const message = e.data;
-      if (message.type === "ready") this.ready?.(message.ok ? message : message.reason);
+      this.heardAt = performance.now();
+      if (message.type === "ready") this.answer(message.ok ? message : message.reason);
       else if (message.type === "result") {
         this.inFlight -= message.events.length;
         this.results.push(message);
@@ -31,8 +37,8 @@ export class SimWorkerClient {
       }
     };
     this.worker.onerror = (e) => {
-      this.failed = e.message;
-      this.ready?.(e.message);
+      this.failed = e.message || "the worker stopped";
+      this.answer(this.failed);
     };
   }
   /** The battle's starting state, or why the worker can't run it. */
@@ -41,8 +47,14 @@ export class SimWorkerClient {
     this.inputs = [];
     this.inFlight = 0;
     this.failed = undefined;
+    this.heardAt = performance.now();
     this.post({ type: "start", battle });
     return new Promise((resolve) => (this.ready = resolve));
+  }
+  private answer(value: { snapshot: Snapshot; local: LocalSoldierSnapshot } | string) {
+    const ready = this.ready;
+    this.ready = undefined;
+    ready?.(value);
   }
   /** One tick's input, sent with the frame's others by flush(). */
   input(command: Command, bot: boolean) {
@@ -50,6 +62,7 @@ export class SimWorkerClient {
   }
   flush() {
     if (!this.inputs.length) return;
+    if (!this.inFlight) this.heardAt = performance.now();
     this.inFlight += this.inputs.length;
     this.post({ type: "step", inputs: this.inputs });
     this.inputs = [];
@@ -58,6 +71,18 @@ export class SimWorkerClient {
     // After the inputs already given, so it lands between the same ticks it would on the page.
     this.flush();
     this.post(message);
+  }
+  /**
+   * Why this worker can't be relied on any more, if it can't: it failed, or
+   * it has sat on ticks (or on the start) for longer than any batch takes.
+   */
+  trouble(now: number): string | undefined {
+    if (this.failed) return this.failed;
+    const quiet = now - this.heardAt;
+    // Building the battle (map, navigation) takes seconds on a slow machine; a batch of ticks a fraction of one.
+    if (this.ready && quiet > workerQuietMs.start) return `no battle after ${Math.round(quiet)} ms`;
+    if (!this.ready && this.inFlight > 0 && quiet > workerQuietMs.ticks) return `no ticks back for ${Math.round(quiet)} ms`;
+    return undefined;
   }
   take(): SimResult[] {
     return this.results.splice(0);
