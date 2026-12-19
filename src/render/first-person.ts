@@ -4,7 +4,8 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
-import { insigniaParts, viewInsignia } from "../career-insignia";
+import { cuffRankParts, insigniaParts, viewInsignia } from "../career-insignia";
+import { personalKit } from "../personal-kit";
 import { rideOf } from "../sidecar";
 import { carStepFrame, startCarStep, type CarStepFrame } from "../car-boarding";
 import { stepViewWeight, viewWeight } from "../view-weight";
@@ -249,8 +250,12 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   // Service insignia the career has earned (src/career-insignia.ts).
   // Only the left (support) forearm is in view. On the Training Grounds
   // main sets only the crossed rifles, the course's own gold award.
+  // Rank worn on the cuff (French galons, British officers' cuff rank).
   if (player)
-    for (const mark of insigniaParts(viewInsignia, player.faction === "anzac" ? { x: 0.065, z: 0.075 } : undefined)) {
+    for (const mark of [
+      ...insigniaParts(viewInsignia, player.faction === "anzac" ? { x: 0.065, z: 0.075 } : undefined),
+      ...(player.id === personalKit.playerId ? cuffRankParts(player.faction ?? "", personalKit.rank) : []),
+    ]) {
       const e = self.organic(
         mark.name,
         mark.at[0],

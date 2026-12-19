@@ -30,6 +30,7 @@ import { bayonetMount, weaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
+import { earnedKitParts, personalKit, personalKitSig, rankParts } from "../personal-kit";
 import type { CharacterShape } from "../character-geometry";
 import { kitOccluders, kitShade } from "../figure-geometry";
 import { detailedRifleParts, detailedBoltParts, type RifleShape } from "../rifle-geometry";
@@ -237,6 +238,13 @@ export function createSoldier(self: Renderer, p: Soldier) {
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
       ...classKitLook(classOf(p), p.faction as KitFaction, hat),
+      // The player's own rank and earned kit (src/personal-kit.ts).
+      ...(personalKitSig(p)
+        ? [
+            ...rankParts(p.faction as KitFaction, personalKit.rank),
+            ...earnedKitParts(p.faction as KitFaction, classOf(p), hat, personalKit.worn, personalKit.ribbons),
+          ]
+        : []),
       ...faceParts(look, p.faction),
     ]) {
       const e = part(
@@ -1075,7 +1083,7 @@ export function boundSoldiers(self: Renderer) {
 
 export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
   self.kitMeshes ??= new Map();
-  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
+  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {

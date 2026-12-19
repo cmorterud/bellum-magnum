@@ -1684,6 +1684,15 @@ b.behind, span.behind { color: #e0907e; }
 .muster-match #coop-next-go {width:100%;}
 .muster small {letter-spacing:0;line-height:1.5;}
 .muster-listed[hidden] {display:none;}
+/* Kit earned with rank (src/career-ui.ts kitLocker): earned items toggle on and off. */
+.kit-locker small {display:block; font-size:10px; letter-spacing:2px; color:#c8ba8a; font-weight:700; margin-top:4px;}
+.kit-locker ul {display:flex; flex-wrap:wrap; gap:4px 6px; margin:4px 0 0; padding:0; list-style:none; font-size:11px;}
+.kit-locker li.locked {padding:2px 7px; border:1px dashed #c8ba8a55; color:#8f988f;}
+.kit-locker li.locked small {display:inline; font-size:10px; letter-spacing:0; font-weight:400; color:#8f988f; margin:0;}
+.kit-toggle {font:inherit; font-size:11px; text-transform:none; letter-spacing:0; min-height:0; padding:2px 7px; border:1px solid #c8ba8a55; background:transparent; color:#aab2a8; cursor:pointer;}
+.kit-toggle.worn {background:#c8ba8a2a; color:#efe3c8; border-color:#d9b864aa;}
+.kit-toggle:hover, .kit-toggle:focus-visible {border-color:#d9b864;}
+.service-entry li.new-kit b {color:#e8cf86;}
 /* Public battles: report a player from the pause menu (src/coop/fair-play.ts reportListHTML). */
 .report-players {margin:10px 0;text-align:left;}
 .report-players summary {cursor:pointer;font-weight:700;}
