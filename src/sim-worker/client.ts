@@ -8,6 +8,7 @@ import type { LocalSoldierSnapshot } from "../coop/soldier-snapshot";
 import { applyCoopDestruction, applyCoopSnapshot } from "../coop/client";
 import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
+import { SimPlayout } from "./playout";
 
 export class SimWorkerClient {
   private readonly worker: Worker;
@@ -17,6 +18,8 @@ export class SimWorkerClient {
   /** Ticks sent and not yet come back. */
   inFlight = 0;
   failed?: string;
+  /** The screen's place between the ticks that have come back (src/sim-worker/playout.ts). */
+  readonly playout = new SimPlayout();
   constructor() {
     this.worker = new Worker(new URL("./sim.worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
@@ -41,6 +44,7 @@ export class SimWorkerClient {
     this.inputs = [];
     this.inFlight = 0;
     this.failed = undefined;
+    this.playout.reset();
     this.post({ type: "start", battle });
     return new Promise((resolve) => (this.ready = resolve));
   }
