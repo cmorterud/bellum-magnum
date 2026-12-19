@@ -3,7 +3,8 @@
 # workflow run only. Runs on a GitHub-hosted runner, signed in to Azure.
 #
 # env: NAME (VM name, also the runner's only label), GH_TOKEN (GitHub App
-# token with Administration: write), AZURE_LOCATION, GPU_MONTHLY_CAP (dollars)
+# token with Administration: write), AZURE_LOCATION, GPU_MONTHLY_CAP (dollars),
+# QUOTA_WAIT_MINUTES (default 0: how long to wait for another GPU job's VM to go)
 set -euo pipefail
 here=$(dirname "$0")
 # shellcheck source=common.sh
@@ -33,6 +34,22 @@ elif awk -v s="$spent" -v c="$CAP" 'BEGIN { exit !(s >= c) }'; then
 else
   printf 'GPU spend this month: $%.2f of $%s\n' "$spent" "$CAP"
 fi
+
+# 1b. One VM fills the T4 quota. A workflow that can fall back (README media)
+#     waits a while for another GPU job to finish instead of failing at once.
+cores() { # "used limit" for the NCasT4_v3 family
+  az vm list-usage -l "$AZURE_LOCATION" --query "[].[name.value, currentValue, limit]" -o tsv |
+    awk -F'\t' 'tolower($1) ~ /ncas.*t4/ { print $2, $3; exit }'
+}
+deadline=$(( SECONDS + ${QUOTA_WAIT_MINUTES:-0} * 60 ))
+while read -r used limit < <(cores) && [ -n "${limit:-}" ] && [ $(( used + 4 )) -gt "$limit" ]; do
+  if [ "$SECONDS" -ge "$deadline" ]; then
+    echo "::error::Another GPU job's VM is using the T4 quota ($used of $limit cores)."
+    exit 1
+  fi
+  echo "The T4 quota is in use ($used of $limit cores); waiting for the other GPU job to finish."
+  sleep 60
+done
 
 # 2. A one-job runner config. Its label is this VM's name, which only this run knows.
 jit=$(gh api -X POST "repos/$REPO/actions/runners/generate-jitconfig" \
