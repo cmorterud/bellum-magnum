@@ -135,7 +135,9 @@ az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-typ
 
 say "Budget: \$$BUDGET a month, emails at 50/80/100%"
 START=$(date -u +%Y-%m-01)
-az rest --method put \
+# Some offers (credit subscriptions with a spending limit) refuse budgets; the
+# spending limit and the launcher's GPU_MONTHLY_CAP still hold, so carry on.
+if ! az rest --method put \
   --url "https://management.azure.com/subscriptions/$SUBSCRIPTION/providers/Microsoft.Consumption/budgets/gpu-ci?api-version=2023-05-01" \
   --body "{
     \"properties\": {
@@ -147,7 +149,9 @@ az rest --method put \
         \"all\":   { \"enabled\": true, \"operator\": \"GreaterThanOrEqualTo\", \"threshold\": 100, \"contactEmails\": [\"$EMAIL\"] }
       }
     }
-  }" -o none
+  }" -o none; then
+  echo "This subscription did not accept a budget; skipping the budget emails."
+fi
 
 cat <<DONE
 
