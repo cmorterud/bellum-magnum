@@ -265,30 +265,36 @@ async function film(piece) {
     if (clips) {
       const clip = join(clips, `${piece.name}.mp4`),
         poster = join(clips, `${piece.name}.jpg`);
-      execFileSync("ffmpeg", [
-        "-y",
-        "-loglevel",
-        "error",
-        "-framerate",
-        String(fps),
-        "-i",
-        join(dir, "f%04d.png"),
-        "-vf",
-        `scale=${w}:-2:flags=lanczos,format=yuv420p`,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "slow",
-        "-crf",
-        String(piece.crf ?? 27),
-        ...(piece.gop ? ["-g", String(piece.gop)] : []),
-        "-profile:v",
-        "main",
-        "-movflags",
-        "+faststart",
-        "-an",
-        clip,
-      ]);
+      // src/landing-clips.test.ts caps a clip at 900 KB: raise the CRF until it fits.
+      for (let crf = piece.crf ?? 27; ; crf++) {
+        execFileSync("ffmpeg", [
+          "-y",
+          "-loglevel",
+          "error",
+          "-framerate",
+          String(fps),
+          "-i",
+          join(dir, "f%04d.png"),
+          "-vf",
+          `scale=${w}:-2:flags=lanczos,format=yuv420p`,
+          "-c:v",
+          "libx264",
+          "-preset",
+          "slow",
+          "-crf",
+          String(crf),
+          ...(piece.gop ? ["-g", String(piece.gop)] : []),
+          "-profile:v",
+          "main",
+          "-movflags",
+          "+faststart",
+          "-an",
+          clip,
+        ]);
+        const bytes = (await stat(clip)).size;
+        if (bytes < 880_000 || crf >= 35) break;
+        console.log(JSON.stringify({ piece: piece.name, clip: `${bytes} bytes at CRF ${crf}, over 880 KB; trying ${crf + 1}` }));
+      }
       execFileSync("ffmpeg", [
         "-y",
         "-loglevel",
