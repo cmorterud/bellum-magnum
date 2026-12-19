@@ -72,3 +72,64 @@ export function insigniaParts(insignia: Insignia, sleeve: { x: number; z: number
     });
   return parts;
 }
+
+/**
+ * Rank worn on the cuff, in the same forearm space: French galons (diagonal
+ * bars on the lower sleeve for the ranks, short gold bars for officers, as
+ * worn from 1915) and British officers' cuff rank (a braid ring and pips;
+ * a crown for a Major). Other armies wore rank where first person never looks:
+ * the collar, shoulders and upper sleeve (src/personal-kit.ts rankParts).
+ */
+export function cuffRankParts(faction: string, rank: number, sleeve: { x: number; z: number } = { x: 0.073, z: 0.086 }): KitPart[] {
+  const parts: KitPart[] = [];
+  const top = (y: number, across: number, lift = 0.004): [number, number, number] => [sleeve.x + lift, y, across];
+  const red = "#a8322a",
+    gold = "#c9a544";
+  if (faction === "french" && rank > 0) {
+    if (rank >= 6) {
+      // Officers: one to four short gold bars across the outer cuff.
+      for (let i = 0; i < rank - 5; i++)
+        parts.push({ name: "cuff galon", at: top(0.03 + i * 0.011, 0), size: [0.005, 0.005, 0.036], tint: gold, shape: "pouch" });
+    } else {
+      // One or two diagonal bars: red wool for soldat de 1re classe and
+      // caporal, gold for sergent and sergent-major, gold with a red line
+      // for an adjudant.
+      const bars = rank === 1 || rank === 3 || rank === 5 ? 1 : 2;
+      const tint = rank <= 2 ? red : gold;
+      for (let i = 0; i < bars; i++) {
+        parts.push({
+          name: "cuff galon",
+          at: top(0.064 + i * 0.012, 0),
+          size: [0.005, 0.006, 0.04],
+          tint,
+          shape: "pouch",
+          rotation: [30, 0, 0],
+        });
+        if (rank === 5)
+          parts.push({
+            name: "cuff galon line",
+            at: top(0.064, 0, 0.006),
+            size: [0.004, 0.002, 0.04],
+            tint: red,
+            shape: "pouch",
+            rotation: [30, 0, 0],
+          });
+      }
+    }
+  }
+  if (faction === "british" && rank >= 6) {
+    // Braid round the cuff, the pips on the cuff's flap below it.
+    parts.push({ name: "cuff braid", at: [0, 0.072, 0], size: [0.166, 0.006, 0.186], tint: "#b5a77a", shape: "disc" });
+    const pips = rank === 9 ? 1 : rank - 5;
+    for (let i = 0; i < pips; i++)
+      parts.push({
+        name: rank === 9 ? "cuff crown" : "cuff pip",
+        at: top(0.054, (i - (pips - 1) / 2) * 0.016, 0.006),
+        size: rank === 9 ? [0.004, 0.016, 0.016] : [0.004, 0.011, 0.011],
+        tint: worsted,
+        shape: "disc",
+        rotation: [0, 0, 90],
+      });
+  }
+  return parts;
+}

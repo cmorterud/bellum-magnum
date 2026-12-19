@@ -59,8 +59,10 @@ import {
   saveRecord,
   type BattleResult,
 } from "./career";
-import { courseGoldHTML, entryReport, recordCard } from "./career-ui";
+import { courseGoldHTML, entryReport, recordCard, ribbonViews } from "./career-ui";
 import { viewInsignia } from "./career-insignia";
+import { personalKit } from "./personal-kit";
+import { toggleKit, wornKit } from "./kit-unlocks";
 import { TrainingSession, type TrainingArrival } from "./training";
 import { trainingCue } from "./training-ui";
 import { TrainingMarker } from "./training-markers";
@@ -785,6 +787,29 @@ function sideChoiceHTML() {
   return sideChoiceHTMLView(landingHost);
 }
 let woundedThisMatch = false;
+// Team work this battle, for the service record's merit.
+let teamworkThisMatch = { revives: 0, dressings: 0 };
+// The player's own rank and earned kit on his model and cuff (src/personal-kit.ts).
+// Training and demos wear the plain kit.
+function wearEarnedKit(playerId = coopMode ? -1 : 0) {
+  const on = serviceCounts && !training;
+  personalKit.playerId = on ? playerId : -1;
+  personalKit.rank = on ? rankFor(career.merit) : 0;
+  personalKit.worn = on ? wornKit(career) : [];
+  personalKit.ribbons = on ? ribbonViews(career).map((v) => v.stripes) : [];
+}
+wearEarnedKit();
+// Earned kit taken off or put back on from the service record card.
+document.addEventListener("click", (e) => {
+  const button = (e.target as Element | null)?.closest?.<HTMLButtonElement>("button[data-kit]");
+  if (!button) return;
+  career = toggleKit(career, button.dataset.kit!);
+  saveRecord(career, browserStorage);
+  wearEarnedKit(personalKit.playerId === -1 ? undefined : personalKit.playerId);
+  const on = wornKit(career).includes(button.dataset.kit!);
+  button.classList.toggle("worn", on);
+  button.setAttribute("aria-pressed", String(on));
+});
 // Training wears only the badge it awards, so a gold run shows on the next.
 Object.assign(
   viewInsignia,
@@ -1073,6 +1098,8 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   lives = training ? [] : [soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial++, 0, careerRank())];
   beginIntro();
   woundedThisMatch = false;
+  teamworkThisMatch = { revives: 0, dressings: 0 };
+  wearEarnedKit(game.localPlayerId);
   battleStartTick = game.tick;
   openBattleNoted = -Infinity;
   identityNoticeUntil = game.tick + 150;
@@ -1898,6 +1925,10 @@ window.addEventListener("pageshow", (e) => {
 });
 function handle(e: Event) {
   combatFeedback.event(game, e);
+  // Team work for the service record: a downed comrade bandaged back into
+  // the fight, or a hurt one dressed on his feet by a stretcher bearer.
+  if (e.type === "revived" && e.rescuer === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.revives++;
+  if (e.type === "dressed" && e.by === game.localPlayerId && e.actor !== game.localPlayerId) teamworkThisMatch.dressings++;
   reinforcementNotices.event(game, e, performance.now(), teamName);
   offensiveNotices.event(game, e, performance.now());
   if (e.type === "periscope" && e.owner === 0) {
@@ -2146,10 +2177,12 @@ function serviceEntry(result: "Victory" | "Defeat" | "Draw", honour?: string) {
     points,
     topOfSide: side.every((q) => personalPoints(game, q) < points),
     wounded: woundedThisMatch,
+    ...teamworkThisMatch,
   });
   career = entry.record;
   saveRecord(career, browserStorage);
   Object.assign(viewInsignia, insigniaFor(career));
+  wearEarnedKit(game.localPlayerId);
   return entryReport(entry, factionFor(map, p.team), preferredFirstPerson, honour);
 }
 // Keeps the battle being fought beside the record, so leaving it early still
@@ -2171,6 +2204,7 @@ function noteOpenBattle(now: number, force = false) {
       points: personalPoints(game, p),
       wounded: woundedThisMatch,
       seconds: Math.max(0, game.tick - battleStartTick) / 30,
+      ...teamworkThisMatch,
     },
     browserStorage,
   );
