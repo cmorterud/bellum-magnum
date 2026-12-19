@@ -15,6 +15,14 @@ run() { # runs a script on the VM as root; run-command hides exit codes, so look
   echo "$out"
   grep -q '^GPU_STEP_OK$' <<<"$out" || { echo "::error::$(basename "$1") failed on the image VM"; exit 1; }
 }
+# Builds take turns, so any other build VM is one a failed cleanup left
+# behind. It holds the whole GPU quota, so delete it first.
+az vm list -g "$RG" --query "[?starts_with(name, 'gpu-image-')].name" -o tsv |
+  while read -r old; do
+    [ -n "$old" ] && [ "$old" != "$NAME" ] || continue
+    echo "::warning::Deleting $old, left behind by an earlier build."
+    delete_vm "$old"
+  done
 ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/throwaway"
 az network public-ip create -g "$RG" -n "$NAME-ip" -l "$AZURE_LOCATION" --sku Standard --tags gpu-runner="$NAME" created="$(date -u +%s)" -o none
 az network nic create -g "$RG" -n "$NAME-nic" -l "$AZURE_LOCATION" --vnet-name "$VNET" --subnet "$SUBNET" \

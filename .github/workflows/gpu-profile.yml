@@ -220,6 +220,8 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: GitHub App token for runner removal
         id: app
+        # Without it only the runner registration stays; the VM still goes.
+        continue-on-error: true
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.GPU_APP_CLIENT_ID }}
