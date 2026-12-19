@@ -45,6 +45,15 @@ import {
   type Seat,
 } from "../src/coop/protocol";
 import type { Loadout } from "../src/loadouts";
+import {
+  addressKey,
+  fairPlayFlagLabels,
+  RemovedList,
+  reportReasonLabels,
+  VoteKick,
+  type ReportReason,
+  type VoteOutcome,
+} from "../src/coop/fair-play";
 import { leaderboardRequest, type BoardEnv } from "./leaderboard";
 import { warOfficeRequest, type WarOfficeEnv } from "./war-office";
 import { fieldReportRequest, type FieldReportsEnv } from "./field-reports";
@@ -85,6 +94,11 @@ type Claim = {
   listed?: true;
   ready?: true;
   left?: true;
+  // A short hash of the player's address with the room's name
+  // (src/coop/fair-play.ts addressKey): a public battle keeps a player its
+  // players voted out from coming straight back, and one address can't call
+  // votes faster by taking another seat.
+  address?: string;
 };
 // A mustering player's seat, kept while their page reloads (the leader moved
 // the squad, or a refresh) so they come back to it.
@@ -95,7 +109,7 @@ type HeldSeat = { token: string; seat: Seat; kit: Loadout; until: number };
 const heldSeatMs = 5_000;
 // Tries at building a round before the squad hears it failed.
 const launchAttempts = 3;
-type Pending = { joinBy: number; lobbyUntil: number; name?: string };
+type Pending = { joinBy: number; lobbyUntil: number; name?: string; address?: string };
 type Connection = Claim | Pending;
 // history: the next state for this player carries the round's destruction so
 // far; slack: how many more queued bytes that large message may leave behind;
@@ -242,6 +256,10 @@ export class FortVauxRoom extends DurableObject<Env> {
   private listing?: string;
   private listingAt = 0;
   private name?: string;
+  // Public battles: the vote on removing a player, and addresses voted out
+  // (kept in storage, so a room woken from hibernation still knows them).
+  private votes = new VoteKick();
+  private removed?: RemovedList;
 
   /** The battlefield, tanks, rain and side of the round or of the player waiting in the lobby. */
   currentSetup(): CoopSetup | null {
@@ -257,6 +275,8 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (new URL(request.url).pathname.endsWith("/stats")) return Response.json(this.report(), { headers: { "Cache-Control": "no-store" } });
     const room = new URL(request.url).pathname.match(/^\/coop\/([^/]+)$/)?.[1];
     if (room && (isSquadRoom(room) || isBattleRoom(room))) this.name = room;
+    const ip = request.headers.get("CF-Connecting-IP");
+    const address = room && isBattleRoom(room) && ip ? await addressKey(ip, room) : undefined;
     const [client, server] = Object.values(new WebSocketPair());
     const now = Date.now();
     const lobby = this.lobbySockets(now);
@@ -268,7 +288,12 @@ export class FortVauxRoom extends DurableObject<Env> {
     } else {
       this.ctx.acceptWebSocket(server);
       const lobbyUntil = lobby[0]?.state.lobbyUntil ?? now + lobbyTimeoutMs;
-      server.serializeAttachment({ joinBy: now + joinTimeoutMs, lobbyUntil, ...(this.name ? { name: this.name } : {}) } satisfies Pending);
+      server.serializeAttachment({
+        joinBy: now + joinTimeoutMs,
+        lobbyUntil,
+        ...(this.name ? { name: this.name } : {}),
+        ...(address ? { address } : {}),
+      } satisfies Pending);
       await this.scheduleLobbyAlarm(now);
     }
     return new Response(null, { status: 101, webSocket: client });
@@ -341,6 +366,13 @@ export class FortVauxRoom extends DurableObject<Env> {
           if (room.game.phase === "ended" && this.rematchUntil) this.publishRematch();
           this.reportListing(now);
         }
+      } else if (input?.type === "report") {
+        if (room.setup.public) this.reportPlayer(current, input.seat, input.reason, now);
+      } else if (input?.type === "vote") {
+        if (room.setup.public) {
+          this.votes.cast(current.seat, input.yes);
+          this.settleVote(now);
+        }
       } else if (input?.type === "leave") this.release(current.seat);
       else if (input?.type !== "ready") this.reject(socket, "Invalid input for the squad.");
       return;
@@ -370,6 +402,16 @@ export class FortVauxRoom extends DurableObject<Env> {
         socket,
         this.battleRoom() ? "This is a public battle. Use Play to join it." : "This is a squad's room, not a public battle.",
       );
+      return;
+    }
+    if (this.battleRoom() && (await this.removedList()).has(current.address, now)) {
+      this.totals.rejects.removed = (this.totals.rejects.removed ?? 0) + 1;
+      this.send(socket, {
+        type: "error",
+        removed: true,
+        message: "The players of this battle voted you out of it. Press Play online to find another battle.",
+      });
+      socket.close(1008, "Room policy");
       return;
     }
     // Everyone in a room fights on the battlefield and side its first player chose.
@@ -451,6 +493,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       token: mine?.token ?? crypto.randomUUID(),
       setup: players[0]?.claim.setup ?? message.setup,
       ...listing,
+      ...(current.address ? { address: current.address } : {}),
     } satisfies Claim;
     socket.serializeAttachment(player);
     this.send(socket, { type: "waiting", seat, token: player.token, ack: 0 });
@@ -688,6 +731,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       token: crypto.randomUUID(),
       setup: this.nextSetup ?? room.setup,
       ...listingClaim(attached(socket) ?? {}, message),
+      ...((attached(socket) as Pending | null)?.address ? { address: (attached(socket) as Pending).address } : {}),
     } satisfies Claim;
     socket.serializeAttachment(claim);
     const session: PlayerSession = { claim, rate: new InputRate(now), socket, history: true };
@@ -729,6 +773,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.sessions![seat] = undefined;
     this.nextKits[seat] = null;
     this.room?.leave(seat);
+    this.votes.cancel(seat);
     const socket = session.socket;
     if (socket?.readyState === WebSocket.OPEN) {
       if (message) this.reject(socket, message);
@@ -1063,7 +1108,10 @@ export class FortVauxRoom extends DurableObject<Env> {
           room.step(now);
           if (room.game.phase === "ended") this.publish(room);
           else if (room.updateDue(snapshotTicks)) publishDue = true;
-          if (room.game.tick % coopTickRate === 0) this.reportListing(now);
+          if (room.game.tick % coopTickRate === 0) {
+            this.reportListing(now);
+            if (room.setup.public) this.checkFairPlay(room, now);
+          }
           if (room.game.phase === "ended") {
             this.roundEnded(room);
             break;
@@ -1136,6 +1184,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.keep(window, now);
       if (sessions.some((session) => (session.profileUntil ?? 0) > now)) stats = ',"server":' + JSON.stringify(window);
     }
+    const voters = room.setup.public && this.votes.running !== undefined ? this.voters() : undefined;
     let historyBytes = 0,
       // The biggest snapshot a page got: they differ by the soldiers near each.
       bytes = head.length + stateJson.length + tail.length;
@@ -1194,6 +1243,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         const idle = room.game.phase === "playing" ? room.idleMs(seat, now) : 0,
           limits = this.idleLimits();
         if (idle >= limits.warn) extra += ',"idle":' + Math.max(0, Math.ceil((limits.kick - idle) / 1000));
+        const vote = voters && this.votes.view(seat, voters, now);
+        if (vote) extra += ',"vote":' + JSON.stringify(vote);
         socket.send(
           lead +
             history +
@@ -1216,6 +1267,117 @@ export class FortVauxRoom extends DurableObject<Env> {
     const n = (stateCount.get(socket) ?? 0) + 1;
     stateCount.set(socket, n);
     return n;
+  }
+
+  // Fair play in public battles (src/coop/fair-play.ts).
+
+  /** The players who may vote: every seated player with a page in the room. */
+  private voters(): Seat[] {
+    return this.players()
+      .filter((p) => p.socket?.readyState === WebSocket.OPEN)
+      .map((p) => p.claim.seat);
+  }
+
+  private async removedList() {
+    this.removed ??= new RemovedList((await this.ctx.storage.get<[string, number][]>("removed")) ?? []);
+    return this.removed;
+  }
+
+  private notifyAll(message: string, except?: Seat) {
+    for (const p of this.players()) if (p.socket && p.claim.seat !== except) this.send(p.socket, { type: "notice", message });
+  }
+
+  private reportPlayer(caller: Claim, target: Seat, reason: ReportReason, now: number) {
+    const room = this.room!;
+    const result = this.votes.report(caller.seat, caller.address ?? `seat ${caller.seat}`, target, reason, this.voters(), now);
+    const socket = this.sessions?.[caller.seat]?.socket;
+    if (result === "invalid") return;
+    const { stats, refusedSteps } = room.fairPlay(target);
+    this.logFairPlay({ fairPlay: "report", target, reason, result, record: { ...stats.summary(), refusedSteps } });
+    const name = `Player ${target + 1}`;
+    const answers: Record<Exclude<typeof result, "invalid" | "started" | "counted">, string> = {
+      busy: `Thank you · Your report on ${name} is kept · Another vote is running`,
+      callerCooldown: `Thank you · Your report on ${name} is kept · You can call another vote in a couple of minutes`,
+      targetCooldown: `Thank you · Your report on ${name} is kept · A vote on them just ended`,
+      tooFew: `Thank you · Your report on ${name} is kept · Too few players here to vote`,
+    };
+    if (result === "started")
+      this.notifyAll(`A vote to remove ${name} has begun · ${reportReasonLabels[reason]} · Answer it on screen`, target);
+    else if (result !== "counted" && socket) this.send(socket, { type: "notice", message: answers[result] });
+    this.settleVote(now);
+  }
+
+  private settleVote(now: number) {
+    const outcome = this.votes.settle(this.voters(), now);
+    if (outcome) this.voteSettled(outcome, now);
+  }
+
+  private voteSettled(outcome: VoteOutcome, now: number) {
+    const name = `Player ${outcome.target + 1}`;
+    const session = this.sessions?.[outcome.target];
+    this.logFairPlay({
+      fairPlay: "vote",
+      ...outcome,
+      record: this.room ? { ...this.room.fairPlay(outcome.target).stats.summary() } : null,
+    });
+    if (!outcome.passed) {
+      this.notifyAll(`The vote on ${name} did not pass (${outcome.yes} of ${outcome.needed} yes)`);
+      return;
+    }
+    this.totals.rejects.votedOut = (this.totals.rejects.votedOut ?? 0) + 1;
+    if (session?.claim.address) {
+      const removed = this.removed ?? new RemovedList();
+      this.removed = removed;
+      removed.add(session.claim.address, now);
+      void this.ctx.storage.put("removed", removed.entries(now));
+    }
+    if (session?.socket)
+      this.send(session.socket, {
+        type: "error",
+        removed: true,
+        message: `The players of this battle voted you out of it (${reportReasonLabels[outcome.reason].toLowerCase()}). Press Play online to find another battle.`,
+      });
+    this.notifyAll(`${name} was removed by a vote of the battle (${outcome.yes} yes) · A bot takes their soldier`, outcome.target);
+    this.release(outcome.target);
+  }
+
+  /** Once a second in a public battle: decide a vote that ran out, and look at each player's record. */
+  private checkFairPlay(room: CoopRoom, now: number) {
+    this.settleVote(now);
+    for (const seat of room.game.humanPlayerIds) {
+      const { stats, refusedSteps } = room.fairPlay(seat);
+      for (const flag of stats.newFlags(refusedSteps)) {
+        this.logFairPlay({ fairPlay: "flag", seat, flag, record: { ...stats.summary(), refusedSteps } });
+        // A run of team kills puts the question to the battle; the other flags are for review only.
+        if (flag === "teamKilling" && this.votes.callVote(seat, "teamKilling", this.voters(), now))
+          this.notifyAll(
+            `Player ${seat + 1} has been ${fairPlayFlagLabels.teamKilling} · The battle votes on removing them · Answer it on screen`,
+            seat,
+          );
+      }
+    }
+  }
+
+  // A report, a vote's end or a flag: one line to the log and Analytics Engine
+  // (kind "fairPlay"; tools/coop-rooms.mjs lists them). Seats only, no names
+  // or addresses.
+  private logFairPlay(line: Record<string, unknown>) {
+    const json = JSON.stringify({
+      ...line,
+      room: this.ctx.id.toString().slice(0, 16),
+      map: this.room?.setup.map ?? null,
+      tick: this.room?.game.tick ?? 0,
+    });
+    console.log(json);
+    try {
+      this.env.COOP_STATS?.writeDataPoint({
+        indexes: [this.ctx.id.toString().slice(0, 16)],
+        blobs: ["fairPlay", this.room?.setup.map ?? "", this.roomName() ?? "", json.slice(0, 15_000)],
+        doubles: [this.room?.game.tick ?? 0, this.room?.game.teamSize ?? 0, this.voters().length, 0, 0, 0, 0, 0],
+      });
+    } catch (error) {
+      this.countError("fairPlay", error);
+    }
   }
 
   private send(socket: WebSocket, message: RoomMessage) {

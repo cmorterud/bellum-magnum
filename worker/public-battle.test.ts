@@ -227,3 +227,87 @@ it("moves a public battle through the rotation, keeping its sides", async () => 
   expect(seen.size).toBe(battleRotation.length);
   expect(setup.map).toBe(battleRotation[0]);
 });
+
+it("removes a player its battle votes out and keeps their address out of the room", async () => {
+  const { FortVauxRoom } = await import("./coop");
+  const { battleSetup, coopMapRevision, coopProtocol } = await import("../src/coop/protocol");
+  const { loadCoopBattle } = await import("../src/coop/maps");
+  const name = "pb-cdefghjkmnpq";
+  const sockets: FakeSocket[] = [];
+  const store = new Map<string, unknown>();
+  const ctx = {
+    id: { toString: () => name },
+    getWebSockets: () => sockets,
+    storage: {
+      get: async (k: string) => store.get(k),
+      put: async (k: string, v: unknown) => {
+        store.set(k, v);
+      },
+      delete: async (k: string) => store.delete(k),
+      setAlarm: async () => {},
+      deleteAlarm: async () => {},
+    },
+    waitUntil: () => {},
+  };
+  const object = new FortVauxRoom(ctx as never, {} as never) as unknown as {
+    webSocketMessage(socket: unknown, data: string): Promise<void>;
+    room?: { game: { humanPlayerIds: number[] } };
+    timer?: ReturnType<typeof setInterval>;
+    name?: string;
+  };
+  object.name = name;
+  const setup = battleSetup("railhead");
+  const { map } = await loadCoopBattle("railhead", "map");
+  const messages = (socket: FakeSocket) => socket.sent.map((text) => JSON.parse(text));
+  const join = async (address: string) => {
+    const socket: FakeSocket = {
+      readyState: WebSocket.OPEN,
+      bufferedAmount: 0,
+      sent: [],
+      attachment: { joinBy: Date.now() + 20_000, lobbyUntil: Date.now() + 60_000, name, address },
+      send(text) {
+        this.sent.push(text);
+      },
+      close(_code, reason) {
+        this.closed = reason ?? "closed";
+        this.readyState = WebSocket.CLOSED;
+      },
+      serializeAttachment(value) {
+        this.attachment = value;
+      },
+      deserializeAttachment() {
+        return this.attachment;
+      },
+    };
+    sockets.push(socket);
+    await object.webSocketMessage(
+      socket,
+      JSON.stringify({ type: "join", version: coopProtocol, mapRevision: coopMapRevision(map), kit: "rifleman", setup }),
+    );
+    return { socket, seat: messages(socket).find((m) => m.type === "waiting")?.seat as number };
+  };
+  try {
+    const a = await join("aaaa"),
+      b = await join("bbbb"),
+      c = await join("cccc");
+    expect(object.room!.game.humanPlayerIds.sort()).toEqual([a.seat, b.seat, c.seat].sort());
+    // A report calls the vote, and everyone but its target hears of it.
+    await object.webSocketMessage(a.socket, JSON.stringify({ type: "report", seat: c.seat, reason: "cheating" }));
+    expect(messages(b.socket).some((m) => m.type === "notice" && /vote to remove/i.test(m.message))).toBe(true);
+    expect(messages(c.socket).some((m) => m.type === "notice")).toBe(false);
+    expect(c.socket.closed).toBeUndefined();
+    // The second yes carries it (2 of the 2 other players).
+    await object.webSocketMessage(b.socket, JSON.stringify({ type: "vote", yes: true }));
+    const removed = messages(c.socket).find((m) => m.type === "error");
+    expect(removed).toMatchObject({ removed: true });
+    expect(c.socket.closed).toBeTruthy();
+    expect(object.room!.game.humanPlayerIds).not.toContain(c.seat);
+    expect(store.get("removed")).toEqual([["cccc", expect.any(Number)]]);
+    // Back from the same address: kept out. Another address takes the seat.
+    const again = await join("cccc");
+    expect(messages(again.socket).find((m) => m.type === "error")).toMatchObject({ removed: true });
+    expect((await join("dddd")).seat).toBeTypeOf("number");
+  } finally {
+    clearInterval(object.timer);
+  }
+}, 60_000);
