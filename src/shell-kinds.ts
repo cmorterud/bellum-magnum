@@ -26,11 +26,11 @@ export const shrapnelRules = {
   heightSpread: 3,
   // The balls' cone: half-angle about the shell's flight line, and how far
   // they still kill.
-  cone: 0.85,
+  cone: 0.8,
   reach: 26,
   // Damage to a man fully in the cone close under the burst, falling off with
   // distance and towards the cone's edge.
-  damage: 140,
+  damage: 105,
   // A man lying flat shows the cone much less of himself.
   prone: 0.45,
   // The crack of the burst shakes those under it, without the earth.
