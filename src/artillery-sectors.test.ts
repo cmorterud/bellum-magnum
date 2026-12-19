@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { artillerySector, artillerySectors } from "./artillery-sectors";
-import { artilleryRules, artilleryTargetReason, artilleryUncertainty, requestArtillery, artilleryThreat } from "./artillery";
+import { artilleryRules, artilleryTargetReason, artilleryUncertainty, requestArtillery, artilleryThreat, mapCallRules } from "./artillery";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -26,15 +26,15 @@ it("allows a blind call from the trench floor with bounded extra dispersion and 
     p = g.players[0],
     target = { x: 17, z: 2, area: true };
   expect(artilleryTargetReason(g, p, target)).toBeNull();
-  expect(artilleryUncertainty(g, p, target)).toBe(10);
+  expect(artilleryUncertainty(g, p, target)).toBe(mapCallRules.blind);
   g.random = () => 0.5;
   const c = idle();
   c.artillery = target;
   g.step(c);
   const m = g.artillery.missions[0];
   expect(m.target).toEqual({ x: 24, z: 8 });
-  expect(m.uncertainty).toBe(10);
-  expect(m.dangerRadius).toBe(40);
+  expect(m.uncertainty).toBe(mapCallRules.blind);
+  expect(m.dangerRadius).toBe(30 + mapCallRules.blind);
   expect(m.firstImpactAt - m.calledAt).toBe(120);
   expect(m.endsAt - m.firstImpactAt).toBe(150);
   expect(m.impacts).toHaveLength(8);
@@ -70,7 +70,7 @@ it("gives clear-view requests less drift and preserves exact bot spotting constr
     p = g.players[0],
     target = { x: 24, z: 8 };
   Object.assign(p, { x: -18, z: -1, y: 2.4, crouched: false });
-  expect(artilleryUncertainty(g, p, target)).toBe(6);
+  expect(artilleryUncertainty(g, p, target)).toBe(mapCallRules.observed);
   p.x = -23;
   p.y = 0;
   expect(artilleryTargetReason(g, p, target)).toContain("firing step");

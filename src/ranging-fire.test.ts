@@ -106,16 +106,37 @@ describe("ranging fire", () => {
     expect(artilleryTargetReason(g, p, { ...far, area: true })).toContain("70 m");
     expect(artilleryTargetReason(g, p, { ...far, area: true, ranging: true })).toBe("Range from the field glasses");
   });
-  it("leaves bot spotters calling as before: no ranging round, laid true", () => {
+  it("gives a bot's call a ranging round ahead of its salvo, without the bot ranging", () => {
     const g = scene(),
       bot = g.players[0];
     Object.assign(bot, { x: -60, y: groundHeight(-60, 0, g.map) });
     g.humanPlayerIds.length = 0;
+    const draws = g.random.bind(g);
+    let random = 0;
+    g.random = () => (random++, draws());
     expect(requestArtillery(g, bot, { x: -10, z: 0, ranging: true })).toBe(true);
+    // The round comes from the mission's own hash: the salvo draws what it always did.
+    expect(random).toBe(artilleryRules.shellCount * 2);
     const m = g.artillery.missions[0];
     expect(m.ranging).toBeUndefined();
-    expect(m.uncertainty).toBe(0);
-    expect(m.impacts).toHaveLength(artilleryRules.shellCount);
+    expect(m.sighter).toBe(true);
+    expect(m.impacts).toHaveLength(artilleryRules.shellCount + 1);
+    const off = Math.hypot(m.impacts[0].x + 10, m.impacts[0].z);
+    expect(off).toBeGreaterThan(rangingRules.error * 0.4 - 0.01);
+    expect(off).toBeLessThanOrEqual(rangingRules.error + 0.01);
+    // The salvo is laid as after one ranging round: 40% of that miss and a little more.
+    expect(m.uncertainty).toBeGreaterThan(0);
+    expect(m.uncertainty).toBeLessThanOrEqual(off * rangingRules.keep + rangingRules.settle + 0.01);
+    expect(m.impactOffsets[0]).toBe(0);
+    expect(Math.min(...m.impactOffsets.slice(1))).toBeGreaterThanOrEqual(rangingRules.botLead);
+    // The ranging round lands alone first, then the salvo.
+    const bursts: number[] = [];
+    for (let i = 0; i < artilleryRules.warning + rangingRules.botLead + artilleryRules.barrageDuration + 60; i++) {
+      g.step(idle());
+      for (const e of g.events) if (e.type === "artilleryImpact" && e.mission === m.id) bursts.push(g.tick);
+    }
+    expect(bursts).toHaveLength(artilleryRules.shellCount + 1);
+    expect(bursts[1] - bursts[0]).toBeGreaterThanOrEqual(rangingRules.botLead - 30);
   });
   it("lays gas through the glasses with what ranging taught the battery", () => {
     const g = scene(),

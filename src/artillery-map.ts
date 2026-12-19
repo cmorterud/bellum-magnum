@@ -1,5 +1,5 @@
 import { artillerySector, artillerySectors } from "./artillery-sectors";
-import { artilleryRules, artilleryTargetReason, artilleryUncertainty } from "./artillery";
+import { artilleryRules, artilleryTargetReason, artilleryUncertainty, mapCallRules } from "./artillery";
 import { flareRules, flareTargetReason } from "./flares";
 import { gasAgent, gasMap, gasStrikeReason, gasStrikeRules } from "./gas";
 import { shellKinds, smokeShellRules, type ShellKind } from "./shell-kinds";
@@ -364,7 +364,7 @@ export class ArtilleryMap {
         ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : "CLICK TO SEND A FLARE"} · light in ${flareRules.flightTicks / 30}s`
         : gas
           ? `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : `CLICK TO FIRE ${gasAgent(g.map).shells}`} · cloud in ${gasStrikeRules.flightTicks / 30}s`
-          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : this.mode === "shell" ? "CLICK TO FIRE" : `CLICK TO FIRE ${mapCallName(g.map, this.mode)}`} · shells in ${artilleryRules.warning / 30}s · ${error === 10 ? "BLIND" : "OBSERVED"} ±${error}m drift + shell scatter`;
+          : `${selected.name} · ${reason ? reason + (ready ? ` · ${ready}s` : "") : this.mode === "shell" ? "CLICK TO FIRE" : `CLICK TO FIRE ${mapCallName(g.map, this.mode)}`} · shells in ${artilleryRules.warning / 30}s · ${error === mapCallRules.blind ? "BLIND" : "OBSERVED"} ±${error}m drift + shell scatter`;
       this.status.classList.toggle("can-fire", !reason);
       // The circle the shells (or the gas, or the flare's light) will cover.
       const area = playArea(g.map);

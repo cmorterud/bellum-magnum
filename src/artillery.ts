@@ -88,6 +88,10 @@ export const rangingRules = {
   forget: 45 * 30,
   // The round's flight from the call: shorter than a fire mission's warning.
   warning: 3 * 30,
+  // A bot spotter's call: one ranging round up to `error` off the mark lands
+  // first, and the salvo follows this long after it, the time a player would
+  // take to see the burst and fire for effect. Bots don't range themselves.
+  botLead: 4 * 30,
 };
 // Jitter interior arrivals, anchoring the first/last shell to the same window.
 // A local random stream keeps timing from consuming combat/scatter randomness.
@@ -123,6 +127,9 @@ export interface FireMission {
   ranging?: true;
   // Shrapnel or smoke; high explosive when absent (src/shell-kinds.ts).
   shell?: ShellKind;
+  // A bot's call: impacts[0] is a ranging round (high explosive) ahead of the
+  // salvo (rangingRules.botLead).
+  sighter?: true;
 }
 // What a side's battery has learned from ranging rounds on its observer's mark.
 export interface Spotting {
@@ -428,6 +435,11 @@ function rangingRound(g: Game, p: Soldier, target: Vec) {
   });
   return true;
 }
+// How far a tactical map call's salvo centre may drift, by whether the caller
+// can see the sector. Coarser than an unranged call through the glasses
+// (rangingRules.error) since 2026-12-19: the map is the blind call, and the
+// glasses with ranging are the way to put shells close.
+export const mapCallRules = { observed: 12, blind: 16 };
 export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
   const from = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const to = {
@@ -440,8 +452,40 @@ export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
   return (g.map.terrain && from.y - hillHeight(p.x, p.z, g.map) < g.map.terrain.bankHeight + 0.04) ||
     smokeBlocks(g, from, to) ||
     g.collision.ray(from, to) < 0.995
-    ? 10
-    : 6;
+    ? mapCallRules.blind
+    : mapCallRules.observed;
+}
+// A bot's fire mission gets the warning and the aim a player's ranging round
+// gives: one high-explosive round up to rangingRules.error off the mark, then
+// the salvo rangingRules.botLead later, laid as corrected from that burst. Drawn from the mission's own hash, not
+// g.random(), so the battle's random stream is the same as without it.
+function addSighter(g: Game, mission: FireMission) {
+  const h = (salt: number) => ((Math.imul(mission.id ^ g.seed ^ Math.imul(salt, 2654435761), 2246822519) >>> 0) % 10007) / 10007;
+  const angle = h(1) * Math.PI * 2,
+    radius = (0.4 + 0.6 * Math.sqrt(h(2))) * rangingRules.error;
+  const area = playArea(g.map);
+  mission.impacts.unshift({
+    x: Math.max(-area.width / 2 + 1, Math.min(area.width / 2 - 1, mission.target.x + Math.cos(angle) * radius)),
+    z: Math.max(-area.depth / 2 + 1, Math.min(area.depth / 2 - 1, mission.target.z + Math.sin(angle) * radius)),
+  });
+  // The salvo is laid as a player's would be after one ranging round on that
+  // burst: 40% of its error left (rangingRules.keep) and a little of the guns' own.
+  const settle = Math.sqrt(h(3)) * rangingRules.settle,
+    turn = h(4) * Math.PI * 2;
+  const shift = {
+    x: Math.cos(angle) * radius * rangingRules.keep + Math.cos(turn) * settle,
+    z: Math.sin(angle) * radius * rangingRules.keep + Math.sin(turn) * settle,
+  };
+  for (const impact of mission.impacts.slice(1)) {
+    impact.x = Math.max(-area.width / 2 + 1, Math.min(area.width / 2 - 1, impact.x + shift.x));
+    impact.z = Math.max(-area.depth / 2 + 1, Math.min(area.depth / 2 - 1, impact.z + shift.z));
+  }
+  const error = Math.hypot(shift.x, shift.z);
+  mission.uncertainty = (mission.uncertainty ?? 0) + error;
+  mission.dangerRadius = (mission.dangerRadius ?? artilleryRules.dangerRadius) + error;
+  mission.impactOffsets = [0, ...mission.impactOffsets.map((o) => o + rangingRules.botLead)];
+  mission.endsAt += rangingRules.botLead;
+  mission.sighter = true;
 }
 export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boolean; ranging?: boolean; shell?: ShellKind }): boolean {
   if (artilleryTargetReason(g, p, target)) return false;
@@ -490,6 +534,7 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
       z: Math.max(-playArea(g.map).depth / 2 + 1, Math.min(playArea(g.map).depth / 2 - 1, center.z + Math.sin(angle) * radius)),
     });
   }
+  if (!human && !area) addSighter(g, mission);
   auditArtilleryCall(g, p.team, target);
   g.artillery.readyAt[p.team] = g.tick + artilleryRules.cooldown;
   g.artillery.missions.push(mission);
@@ -503,7 +548,7 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
     firstImpactAt: mission.firstImpactAt,
     endsAt: mission.endsAt,
     radius: mission.dangerRadius!,
-    uncertainty,
+    uncertainty: mission.uncertainty,
     ...(kind ? { shell: kind } : {}),
   });
   return true;
@@ -535,8 +580,21 @@ export function advanceArtillery(g: Game) {
       mission.launched < mission.impacts.length &&
       g.tick >= mission.firstImpactAt - artilleryRules.flightTicks + mission.impactOffsets[mission.launched]
     ) {
+      // A bot's ranging round is high explosive whatever the salvo fires.
+      const sighter = mission.sighter && mission.launched === 0;
       const target = mission.impacts[mission.launched++];
-      launchShell(g, target, mission.id, mission.actor, mission.team, false, false, undefined, undefined, mission.shell);
+      launchShell(
+        g,
+        target,
+        mission.id,
+        mission.actor,
+        mission.team,
+        false,
+        false,
+        undefined,
+        undefined,
+        sighter ? undefined : mission.shell,
+      );
     }
   }
   const active: ArtilleryShell[] = [];
