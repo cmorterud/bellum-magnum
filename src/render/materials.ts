@@ -12,6 +12,7 @@ import { gripHandGeometry } from "../hand-geometry";
 import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
 import { modelWear, modelWearDiffusePS } from "../model-wear";
 import { flagCloth } from "../flag";
+import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../sliced-work";
 import { battlefieldSurfaces, surfaceSize, type BakedSurface, type SurfaceSet } from "../surface-bake";
@@ -72,6 +73,19 @@ export function* prepareSurface(self: Renderer, kind: SurfaceKind | Architectura
     self.texture("earth-diffuse", 512, 512, () => earth.diffuse);
     yield "ground texture";
     self.texture("earth-normal", 512, 512, () => earth.normal);
+    yield "ground texture";
+  }
+  if (ground && !self.textures.has("cut-earth-diffuse")) {
+    // The worker bakes it from the start of the build (src/surface-bake.ts);
+    // without one it is baked here in slices.
+    const baker = self.surfaceBaker;
+    baker?.want(["cut-earth"]);
+    const waiting = baker?.ready(["cut-earth"]);
+    if (waiting) yield waiting;
+    const cut = baker?.take("cut-earth") ?? (yield* cutEarthPixelsWork());
+    self.texture("cut-earth-diffuse", cutEarthSize, cutEarthSize, () => cut.diffuse);
+    yield "ground texture";
+    self.texture("cut-earth-normal", cutEarthSize, cutEarthSize, () => cut.normal);
     yield "ground texture";
   }
   if (ground && chalkCountry(self.map) && !self.textures.has("chalk-diffuse")) {
@@ -152,6 +166,10 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
       earthDiffuse.srgb = true;
       m.setParameter("earthDiffuse", earthDiffuse);
       m.setParameter("earthNormal", self.textures.get("earth-normal")!);
+      const cutDiffuse = self.textures.get("cut-earth-diffuse")!;
+      cutDiffuse.srgb = true;
+      m.setParameter("cutDiffuse", cutDiffuse);
+      m.setParameter("cutNormal", self.textures.get("cut-earth-normal")!);
       // Chalk downland: cut faces below the topsoil are white chalk.
       const chalky = chalkCountry(self.map);
       const chalkDiffuse = chalky ? self.textures.get("chalk-diffuse")! : earthDiffuse;

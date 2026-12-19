@@ -7,10 +7,11 @@
 import { architecturalTextures, architecturePixels, type ArchitecturalTexture } from "./architecture-surfaces";
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { modelSurfaceAtlas } from "./model-surfaces";
+import { cutEarthPixels } from "./cut-earth";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A surface, or the soldiers' 2048x1024 material atlas (src/model-surfaces.ts, most of a second to bake). */
-export type BakeKind = BakedSurface | "model-atlas";
+export type BakeKind = BakedSurface | "model-atlas" | "cut-earth";
 export interface SurfaceSet {
   diffuse: Uint8Array;
   normal: Uint8Array;
@@ -22,6 +23,10 @@ const architectural = (kind: BakedSurface): kind is ArchitecturalTexture => (arc
 export const surfaceSize = (kind: BakedSurface) => (architectural(kind) ? 256 : 512);
 export function bakeSurface(kind: BakeKind): SurfaceSet {
   if (kind === "model-atlas") return modelSurfaceAtlas();
+  if (kind === "cut-earth") {
+    const { diffuse, normal } = cutEarthPixels();
+    return { diffuse, normal, gloss: new Uint8Array(0) };
+  }
   return architectural(kind) ? architecturePixels(kind, surfaceSize(kind)) : surfacePixels(kind, surfaceSize(kind));
 }
 /** Every surface a battlefield's buildings, cover and trees can use; the fort's only on Fort Vaux. */
