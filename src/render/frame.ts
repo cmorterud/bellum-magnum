@@ -8,6 +8,7 @@ import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
 import { emplacementView, mountedGun } from "../emplacements";
 import { SidecarView } from "../sidecar-render";
+import { vehicleMaterial } from "./materials";
 import { crewTank, tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { coopGesture } from "../coop/salute";
@@ -170,7 +171,7 @@ export function draw(
       (...a) => self.cube(...a),
       (c) => self.material(c),
       {
-        meshMaterial: () => self.modelMaterial("#ffffff", true),
+        meshMaterial: () => vehicleMaterial(self),
         fx: () => self.battle().core,
         ground: (x, z) => groundHeight(x, z, self.map),
         wet: () => groundMaterial(self.map) === "mud",
