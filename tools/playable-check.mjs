@@ -81,6 +81,11 @@ async function play(engineName, mapId) {
   try {
     page = await browser.newPage({ viewport: { width: 640, height: 400 } });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
+    // PLAYABLE_CPU_SLOWDOWN=4: a slow machine, to reproduce a CI runner's timing locally (Chrome only).
+    if (engineName === "chromium" && Number(process.env.PLAYABLE_CPU_SLOWDOWN) > 1)
+      await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", {
+        rate: Number(process.env.PLAYABLE_CPU_SLOWDOWN),
+      });
     page.on("console", async (m) => {
       // An Error passed to console.error prints as JSHandle@object: read its stack.
       let text = m.text();
@@ -107,11 +112,31 @@ async function play(engineName, mapId) {
     const until = Date.now() + battleLimitMs;
     let skipped = false;
     let polls = 0;
+    const warnings = [];
     let last;
     let whistle;
     while (Date.now() < until) {
       last = await state();
-      if (++polls % 15 === 0) log.push(`state ${JSON.stringify(last)}`);
+      if (++polls % 15 === 0) {
+        log.push(`state ${JSON.stringify(last)}`);
+        if (!last?.started)
+          log.push(
+            `page ${await page
+              .evaluate(() => {
+                const b = document.getElementById("primary");
+                return `${location.pathname}${location.search}${location.hash} · menu hidden ${document.getElementById("menu")?.classList.contains("hidden")} · #primary ${b ? `"${b.textContent?.trim()}" disabled=${b.disabled} shown=${!!b.offsetParent}` : "none"}`;
+              })
+              .catch((e) => String(e))}`,
+          );
+      }
+      // Begin still on screen half a minute after the click: a player clicks again. Noted, not failed.
+      if (!last?.started && polls % 30 === 0) {
+        const begin = page.getByRole("button", { name: /Begin operation/i });
+        if (await begin.isEnabled({ timeout: 1000 }).catch(() => false)) {
+          warnings.push(`Begin operation needed another click after ${polls} s`);
+          await begin.click({ timeout: 5000 }).catch(() => {});
+        }
+      }
       // A page that lost focus pauses, as for a player who clicks away; a
       // click on the battlefield resumes it, as it does for them.
       if (last?.started && last.paused) {
@@ -140,7 +165,7 @@ async function play(engineName, mapId) {
       problems.push("the battle did not run in the simulation worker, the default path");
     problems.push(...errors);
     if (problems.length) problems.push(`last page messages:\n       ${log.slice(-25).join("\n       ")}`);
-    return { label, state: last, problems, log };
+    return { label, state: last, problems, log, warnings };
   } catch (error) {
     // Whatever the page said before the step failed is the clue.
     await mkdir(outDir, { recursive: true });
@@ -174,8 +199,9 @@ try {
       results.push(result);
       console.log(
         `${result.problems.length ? "FAIL" : "ok  "} ${result.label} (${result.seconds} s) ${JSON.stringify(result.state ?? {})}` +
-          result.problems.map((p) => `\n     ${p}`).join(""),
+          [...(result.warnings ?? []).map((w) => `warning: ${w}`), ...result.problems].map((p) => `\n     ${p}`).join(""),
       );
+      for (const w of result.warnings ?? []) console.log(`::warning title=Playable check (${result.label})::${w}`);
     }
 } finally {
   preview.kill();

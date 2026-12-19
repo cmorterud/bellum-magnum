@@ -334,16 +334,33 @@ export class BattleAudio {
     const l = this.context.listener,
       t = this.context.currentTime;
     for (const [id, flame] of this.flames) if (t - flame.last > 0.22) this.endFlame(id, t);
+    const fx = Math.sin(yaw) * Math.cos(pitch),
+      fy = Math.sin(pitch),
+      fz = -Math.cos(yaw) * Math.cos(pitch),
+      ux = -Math.sin(yaw) * Math.sin(pitch),
+      uy = Math.cos(pitch),
+      uz = Math.cos(yaw) * Math.sin(pitch);
+    this.heard = { x: at.x, y: at.y, z: at.z };
+    // Firefox's listener has no AudioParams (positionX is undefined), only the
+    // older setPosition/setOrientation: reaching for them threw every frame
+    // and froze the battle at its countdown (2026-12-19).
+    if (!l.positionX) {
+      l.setPosition(at.x, at.y, at.z);
+      l.setOrientation(fx, fy, fz, ux, uy, uz);
+      return;
+    }
     l.positionX.setValueAtTime(at.x, t);
     l.positionY.setValueAtTime(at.y, t);
     l.positionZ.setValueAtTime(at.z, t);
-    l.forwardX.setValueAtTime(Math.sin(yaw) * Math.cos(pitch), t);
-    l.forwardY.setValueAtTime(Math.sin(pitch), t);
-    l.forwardZ.setValueAtTime(-Math.cos(yaw) * Math.cos(pitch), t);
-    l.upX.setValueAtTime(-Math.sin(yaw) * Math.sin(pitch), t);
-    l.upY.setValueAtTime(Math.cos(pitch), t);
-    l.upZ.setValueAtTime(Math.cos(yaw) * Math.sin(pitch), t);
+    l.forwardX.setValueAtTime(fx, t);
+    l.forwardY.setValueAtTime(fy, t);
+    l.forwardZ.setValueAtTime(fz, t);
+    l.upX.setValueAtTime(ux, t);
+    l.upY.setValueAtTime(uy, t);
+    l.upZ.setValueAtTime(uz, t);
   }
+  /** Where the listener was last put (Firefox can't be asked). */
+  private heard = { x: 0, y: 0, z: 0 };
   muffle(amount: number) {
     const t = this.context.currentTime;
     this.world.frequency.setTargetAtTime(18000 * Math.pow(0.065, amount), t, 0.035);
@@ -1101,8 +1118,7 @@ export class BattleAudio {
     return true;
   }
   private listenerAt() {
-    const l = this.context.listener;
-    return { x: l.positionX.value, y: l.positionY.value, z: l.positionZ.value };
+    return { ...this.heard };
   }
   private endFlame(id: number, t: number) {
     const flame = this.flames.get(id);

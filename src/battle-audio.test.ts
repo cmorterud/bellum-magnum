@@ -257,6 +257,20 @@ it("rotates the listener with aim, recovers muffled hearing and clamps volume in
   a.volume(5);
   expect(c.nodes[2].gain.value).toBe(1);
 });
+it("places a Firefox listener, which has no AudioParams, with setPosition and setOrientation", () => {
+  // Firefox froze every battle at the countdown (2026-12-19): listener.positionX is undefined there.
+  const { a, c } = setup();
+  const calls: number[][] = [];
+  (c as unknown as { listener: object }).listener = {
+    setPosition: (...v: number[]) => calls.push(v),
+    setOrientation: (...v: number[]) => calls.push(v),
+  };
+  expect(() => a.listener({ x: 4, y: 2, z: 8 }, Math.PI / 2, 0)).not.toThrow();
+  expect(calls[0]).toEqual([4, 2, 8]);
+  expect(calls[1][0]).toBeCloseTo(1);
+  expect(calls[1][2]).toBeCloseTo(0);
+  expect(calls[1][4]).toBe(1);
+});
 it("shares the limited game mix with capture and cleans up completed voice nodes", () => {
   const { a, c } = setup();
   expect(c.nodes[3].targets).toContain(c.destination);
