@@ -101,7 +101,7 @@ export const setPieces = [
     query: { tanks: "0" },
     size: [480, 270],
     clipSize: [960, 540],
-    crf: 23,
+    crf: 25, // the GPU's sharper frames ran 1.07 MB at 23
     fps: 15,
     frames: 120,
     ticks: 2,
