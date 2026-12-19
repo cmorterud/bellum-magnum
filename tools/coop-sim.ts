@@ -48,6 +48,8 @@ let clock = 1000;
 const realPerformanceNow = performance.now.bind(performance);
 performance.now = () => clock;
 // Pages arm watchdog timers; the simulated clock never waits on them.
+// Nightly runs see 0-3 a minute at 40 ms; a broken page sees hundreds.
+const maxPullsPerMinute = 30;
 const timers = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
 
 let random = seed >>> 0;
@@ -156,7 +158,18 @@ class Samples {
 
 const importSide = (name: string) => import(`${sideUrl}?${name}`) as Promise<Side>;
 const server = await importSide("server");
-const { CoopRoom, coopSetup, coopSeats, coopTickRate, encodeState, wireEvents, allCopies, readClientMessage, battlePerformance } = server;
+const {
+  CoopRoom,
+  coopSetup,
+  coopSeats,
+  coopTickRate,
+  encodeState,
+  wireEvents,
+  withSoldiers,
+  allCopies,
+  readClientMessage,
+  battlePerformance,
+} = server;
 if (!server.coopMapIds.includes(mapId as never)) throw Error(`Unknown co-op map ${mapId}; one of ${server.coopMapIds.join(", ")}`);
 const setup = coopSetup(mapId as Parameters<typeof coopSetup>[0], tanks, false);
 const serverMap = await server.loadCoopMap(setup.map);
@@ -181,6 +194,10 @@ type Page = {
   up: Link;
   down: Link;
   first: boolean;
+  // The soldiers this page holds, as the Worker keeps them per socket (src/coop/soldier-relay.ts).
+  relay: { sent: Map<number, number> };
+  // Snapshots that carried this page any soldiers at all (see the checks at the end).
+  soldierSnapshots: number;
   ping?: number;
   receiveMs: Samples;
   applyMs: Samples;
@@ -398,6 +415,8 @@ for (let seat = 0 as Seat; seat < players; seat = (seat + 1) as Seat) {
     up: new Link(rtt / 2),
     down: new Link(rtt / 2),
     first: true,
+    relay: { sent: new Map() },
+    soldierSnapshots: 0,
     receiveMs: new Samples(),
     applyMs: new Samples(),
     frameMs: new Samples(),
@@ -522,27 +541,28 @@ function publish(sentAt: number) {
   const evs = room.takeEvents();
   const pings = coopSeats.map((seat) => pages[seat]?.ping ?? null);
   const connected = coopSeats.map((seat) => seat < players);
-  const body =
-    '{"type":"state","round":1,"state":' +
-    encodeState(wire) +
-    ',"events":' +
-    JSON.stringify(wireEvents(evs)) +
-    ',"connected":' +
-    JSON.stringify(connected) +
-    ',"pings":' +
-    JSON.stringify(pings);
+  // Each page gets its own soldiers, near ones every snapshot (as the Worker sends them).
+  const state = encodeState(wire);
+  const rest =
+    ',"events":' + JSON.stringify(wireEvents(evs)) + ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
+  let bodyLength = 0;
   const messages = pages.map((page) => {
     let history = "";
     if (page.first) {
       history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(snapshot));
       page.first = false;
       historyBytes += history.length;
+      room.holdsAll(page.relay);
     }
+    const soldiers = room.soldiersFor(page.seat, page.relay);
+    if (soldiers) page.soldierSnapshots++;
+    const body = '{"type":"state","round":1,"state":' + withSoldiers(state, soldiers) + rest;
+    bodyLength = Math.max(bodyLength, body.length);
     return body + history + ',"local":' + JSON.stringify(room.localSnapshot(page.seat)) + ',"ack":' + room.ack(page.seat) + "}";
   });
   const ms = hr() - t0;
   publishMs.add(ms);
-  bodyBytes.add(body.length);
+  bodyBytes.add(bodyLength);
   events.add(evs.length);
   for (const m of messages) seatBytes.add(m.length);
   // permessage-deflate on the real socket; one message a second is enough
@@ -710,7 +730,7 @@ const stages = Object.entries(perf.stages as Record<string, { totalMs: number; c
   }));
 const ticks = stepMs.values.length,
   simulatedSeconds = ticks / coopTickRate;
-const counts = coopSeats.map((seat) => room.inputCounts(seat));
+const counts = room.seats.map((seat) => room.inputCounts(seat));
 const result = {
   version: 1,
   map: mapId,
@@ -808,3 +828,19 @@ console.log(
     `${s.ticksOverBudget} over 33 ms · load ${(s.load * 100).toFixed(0)}% · snapshot ${(s.snapshotBytes.mean / 1024).toFixed(1)} KB · ` +
     `latency ${result.pages.map((p) => p.latencyMs.p50).join("/")} ms`,
 );
+
+// The sim itself going wrong must not pass for a healthy night: pages that
+// get no soldiers (the room's relay not wired in, as after #562) or a
+// player on a good link pulled back all the time are the tool, or the game's
+// prediction, broken. Either fails the run.
+const broken: string[] = [];
+for (const page of pages)
+  if (page.soldierSnapshots < page.shown / 2)
+    broken.push(`player ${page.seat + 1} got soldiers in ${page.soldierSnapshots} of ${page.shown} snapshots`);
+const best = result.pages[0];
+if (best && best.motion.pulledBack.perMinute > maxPullsPerMinute)
+  broken.push(`player 1 (${best.rttMs} ms) pulled back ${best.motion.pulledBack.perMinute} times a minute`);
+if (broken.length) {
+  console.error(`${mapId}: the simulated match is broken: ${broken.join("; ")}`);
+  process.exitCode = 1;
+}

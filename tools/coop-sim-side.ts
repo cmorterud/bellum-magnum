@@ -24,5 +24,6 @@ export {
   readClientMessage,
   snapshotTicks,
   wireEvents,
+  withSoldiers,
 } from "../src/coop/protocol";
 export { CoopRoom } from "../src/coop/room";
