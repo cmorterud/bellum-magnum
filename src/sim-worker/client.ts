@@ -10,7 +10,7 @@ import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
 
 /** How long the worker may stay silent before the page gives up on it. */
-export const workerQuietMs = { start: 20_000, ticks: 5_000 };
+export const workerQuietMs = { start: 30_000, ticks: 15_000 };
 
 export class SimWorkerClient {
   private readonly worker: Worker;
@@ -79,7 +79,8 @@ export class SimWorkerClient {
   trouble(now: number): string | undefined {
     if (this.failed) return this.failed;
     const quiet = now - this.heardAt;
-    // Building the battle (map, navigation) takes seconds on a slow machine; a batch of ticks a fraction of one.
+    // Building the battle (map, navigation) takes seconds on a slow machine, and a starved CI runner once
+    // went 6 s between batches (2026-12-19): only a worker silent far longer than that has given out.
     if (this.ready && quiet > workerQuietMs.start) return `no battle after ${Math.round(quiet)} ms`;
     if (!this.ready && this.inFlight > 0 && quiet > workerQuietMs.ticks) return `no ticks back for ${Math.round(quiet)} ms`;
     return undefined;
