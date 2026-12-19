@@ -1,14 +1,27 @@
 import type { MapDefinition } from "./map";
+import type { Vec } from "./engine/vec";
+import { openness } from "./open-ground";
 import { type BotSettings, type Difficulty, difficultyProfiles } from "./sim-types";
 
 // How far bots pick and fire at a target, whatever the round could reach:
-// they stay intelligent but not deadly at range (each map's engagementRange
-// is at most this).
+// they stay intelligent but not deadly at range. Through woods, streets and
+// clutter they engage out to botEngagementCap; across open ground (a field,
+// no man's land) out to botLongRange.reach, their long shots loosened by
+// botLongAim. The same rule on every map (Cody, 2026-12-19), read from the
+// ground between the two men (src/open-ground.ts), never from a map's name.
 export const botEngagementCap = 59;
-// Ypres's lines stand ~95 m apart: there (Cody, 2026-12-07) bots open fire
-// out to botLongRange.reach, their long shots loosened by botLongAim.
-export const botReach = (map: Pick<MapDefinition, "layoutWiden">, settings: Pick<BotSettings, "engagementRange">) =>
-  Math.min(map.layoutWiden ? botLongRange.reach : botEngagementCap, settings.engagementRange);
+// Openness (0-1) at or below `closed` keeps the close reach; at or above
+// `open` gives the full long reach; linear between.
+export const openGroundReach = { closed: 0.25, open: 0.75 };
+/** The farthest a bot ever engages under these settings. */
+export const botReach = (settings: Pick<BotSettings, "engagementRange">) => Math.min(botLongRange.reach, settings.engagementRange);
+/** How far a bot at `from` engages a man at `to`, by how open the ground between them is. */
+export function lineReach(map: MapDefinition, from: Vec, to: Vec, cap: number): number {
+  const d = Math.hypot(to.x - from.x, to.z - from.z);
+  if (d < botEngagementCap || cap <= botEngagementCap) return Math.min(cap, botEngagementCap);
+  const t = Math.max(0, Math.min(1, (openness(map, from, to) - openGroundReach.closed) / (openGroundReach.open - openGroundReach.closed)));
+  return Math.min(cap, botEngagementCap + (botLongRange.reach - botEngagementCap) * t);
+}
 // Where a bot's sights converge with its barrel when nothing nearer is under
 // them: the old 60 m reach, which its aim was tuned against.
 export const botSightReach = 60;
@@ -18,15 +31,14 @@ export const botSightReach = 60;
 export const suppressionReach = 60;
 // Past `from` metres a bot's aim error grows by `per` of itself for every
 // further `step` metres, on top of the angle already widening the miss.
-export const botLongRange = { reach: 110, from: 60, step: 50, per: 1 };
+export const botLongRange = { reach: 100, from: 60, step: 50, per: 1 };
 export const botLongAim = (d: number) => (d > botLongRange.from ? 1 + (botLongRange.per * (d - botLongRange.from)) / botLongRange.step : 1);
 export function botSettingsFor(map: MapDefinition, difficulty: Difficulty = "regular"): BotSettings {
   const base = {
     ...defaultBotSettings,
-    ...(map.terrain?.firingPositions ? { engagementRange: 59, aimError: 0.04 } : {}),
-    // Ypres's lines stand ~95 m apart: they trade fire across no man's land,
-    // with the long shots loosened (botLongAim) so the crossing stays survivable.
-    ...(map.layoutWiden ? { engagementRange: botLongRange.reach } : {}),
+    // The cap; each line's own reach comes from the ground (lineReach).
+    engagementRange: botLongRange.reach,
+    ...(map.terrain?.firingPositions ? { aimError: 0.04 } : {}),
   };
   const profile = difficultyProfiles[difficulty] ?? difficultyProfiles.regular;
   return {

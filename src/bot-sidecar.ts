@@ -19,6 +19,7 @@ import { dist } from "./map";
 import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import { botAimOffset } from "./bot-aim";
+import { botEngagementCap } from "./bot-settings";
 import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
@@ -63,7 +64,8 @@ function riderGunnery(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Comman
     settings = g.settingsOf(p.team);
   const eye = gun ? gunAt(b) : { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   let best: { q: Soldier; at: { x: number; y: number; z: number } } | undefined;
-  let reach = gun ? botSidecarRules.gunRange : settings.engagementRange;
+  // From a moving car a rider fires only at the close reach.
+  let reach = gun ? botSidecarRules.gunRange : Math.min(botEngagementCap, settings.engagementRange);
   const held = riderTargets.get(p);
   for (const q of g.players) {
     if (q.team === p.team || q.hp <= 0 || q.tank !== undefined) continue;

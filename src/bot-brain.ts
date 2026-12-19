@@ -39,7 +39,7 @@ import { objectiveOpen } from "./offensive";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { firingPosition, exposedAimHeight, rifleHeight, projectileRange } from "./combat-rules";
-import { botLongAim, botReach, botEngagementCap } from "./bot-settings";
+import { botLongAim, botReach, lineReach } from "./bot-settings";
 import { smokeBlocks } from "./smoke";
 import {
   audible,
@@ -308,9 +308,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
     }
   }
-  // In attack and defend bots open fire only at the usual reach: trading
-  // shots across Ypres's wide no man's land, the attack never got over it.
-  const range = g.offensive ? Math.min(botEngagementCap, botReach(g.map, g.botSettings)) : botReach(g.map, g.botSettings);
+  // The farthest any line reaches; each enemy's own reach is read from the
+  // ground between (lineReach): farther across open fields than through woods.
+  const range = botReach(g.botSettings);
   if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil) {
     const min = g.botSettings.distractionMinTicks,
       max = Math.max(min, g.botSettings.distractionMaxTicks);
@@ -336,7 +336,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       targetable(g, q) &&
       (canNotice(g, p, q) || (!!g.tactics && audible(g, p, q))) &&
       // At night an unlit soldier is only seen close up (src/night.ts).
-      dist(q, p) < Math.min(range * senses(g, p).sight, sightLimit(g, q)) &&
+      dist(q, p) < Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q)) &&
       !smokeBlocks(g, { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) &&
       g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) > 0.99;
     const existing = g.players.find((q) => q.id === p.target);
@@ -345,7 +345,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     for (const q of g.players) {
       if (q.team === p.team || Math.abs(q.x - p.x) >= range || Math.abs(q.z - p.z) >= range || !targetable(g, q)) continue;
       const d = dist(q, p);
-      if (d < range) ranged.push({ q, d });
+      if (d < range && d < lineReach(g.map, p, q, range)) ranged.push({ q, d });
     }
     // With squad tactics, the most dangerous visible enemy among the nearest
     // few comes first; otherwise the nearest.

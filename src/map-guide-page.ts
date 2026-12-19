@@ -29,7 +29,7 @@ import {
 import { publicAsset } from "./public-assets";
 import { artilleryRules } from "./artillery";
 import { projectileRange } from "./combat-rules";
-import { botEngagementCap } from "./bot-settings";
+import { botEngagementCap, botLongRange } from "./bot-settings";
 import { strideRules } from "./movement";
 import { redeployTicks } from "./offensive";
 
@@ -146,7 +146,7 @@ root.innerHTML = `
   <div class="mg-nums">
     <div><b>${strideRules.walk} m/s</b><span>walking; ${strideRules.sprint} m/s sprinting. 100 m of open ground takes ${Math.round(100 / strideRules.sprint)} s at a sprint.</span></div>
     <div><b>${dominationRules.radius} m</b><span>flag capture radius (within ${dominationRules.heightTolerance} m of height); one soldier takes a flag in ${dominationRules.captureTicks / 30} s.</span></div>
-    <div><b>${botEngagementCap} m</b><span>how far bots pick and fire at targets. Rounds fly on to ${projectileRange} m, so long sight lines favour players.</span></div>
+    <div><b>${botEngagementCap}-${botLongRange.reach} m</b><span>how far bots pick and fire at targets: ${botEngagementCap} m through woods, streets and clutter, up to ${botLongRange.reach} m across open ground. Rounds fly on to ${projectileRange} m, so long sight lines favour players.</span></div>
     <div><b>${redeployTicks / 30} s</b><span>to redeploy after falling (an attack's defender may wait longer).</span></div>
     <div><b>${dominationRules.scoreLimit} / ${dominationRules.largeScoreLimit}</b><span>domination points to win; ${dominationRules.largeScoreLimit} on maps with ${dominationRules.largeFlags} or more flags.</span></div>
     <div><b>${ctfRules.captureLimit}</b><span>captures win capture the flag unless a map sets its own. Pickup radius ${ctfRules.pickupRadius} m, drop point ${ctfRules.dropRadius} m.</span></div>
