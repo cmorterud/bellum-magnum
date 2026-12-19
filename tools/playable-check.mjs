@@ -58,10 +58,8 @@ async function play(engineName, mapId) {
   const browser = await launchBrowser(engineName, {
     // PLAYABLE_HEADED=1 under xvfb-run: headless Firefox on Linux has no WebGL at all.
     headless: process.env.PLAYABLE_HEADED !== "1",
-    // Linux runners have no GPU: SwiftShader. Windows draws with its own software adapter (WARP).
-    args: chromiumLike
-      ? [...(process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []), "--mute-audio"]
-      : [],
+    // Runners have no GPU. SwiftShader: on Windows, Chrome and Edge's own fallback drew about a frame a second.
+    args: chromiumLike ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
     // Headless Firefox on a GPU-less runner refuses WebGL 2 unless told the software one is fine.
     ...(engineName === "firefox"
       ? {
@@ -155,7 +153,10 @@ async function play(engineName, mapId) {
       await delay(1000);
     }
     await mkdir(outDir, { recursive: true });
-    await page.screenshot({ path: join(outDir, `${engineName}-${mapId}.png`) });
+    // A picture for the artifact; a page too slow to draw one has already said so in its ticks.
+    await page
+      .screenshot({ path: join(outDir, `${engineName}-${mapId}.png`) })
+      .catch((e) => log.push(`no screenshot: ${e.message.split("\n")[0]}`));
     const problems = [];
     if (!last?.started) problems.push("the battle never started");
     else if (whistle === undefined) problems.push(`the countdown never ended (tick ${last.tick}, whistle at ${last.standTo})`);
