@@ -135,6 +135,7 @@ const local = [
   "inventory",
   "reserve",
   "grenades",
+  "rifleGrenades",
   "smokes",
   "nextShot",
   "aimBloom",

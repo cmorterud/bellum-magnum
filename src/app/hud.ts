@@ -56,6 +56,7 @@ import { soldierName } from "../soldier-names";
 import { casualtyNote, deployNotice, type SoldierIdentity } from "../soldier-record";
 import { crewTank } from "../tanks";
 import { tankPanel, tankPrompt } from "../tank-hud";
+import { firesRifleGrenades } from "../rifle-grenade";
 
 // What these read and write of the page's state (src/main.ts).
 export interface HudHost {
@@ -323,7 +324,7 @@ export function hud(host: HudHost, now: number) {
   staged.health = `<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
-  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (host.coopClient?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>`;
+  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (host.coopClient?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}`;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);

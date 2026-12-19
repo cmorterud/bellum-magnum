@@ -28,6 +28,7 @@ import {
   smokeSpeed,
 } from "../combat-rules";
 import type { Game } from "../simulation";
+import { rifleGrenadeRules } from "../rifle-grenade";
 
 // Sweep the center and six points on the grenade shell, including during release.
 export function grenadeSweep(g: Game, from: V3, to: V3) {
@@ -180,6 +181,8 @@ export function advanceGrenades(g: Game) {
           const f = g.grenadeSweep(from, to);
           grenade[axis] += delta * (f < 1 ? Math.max(0, f - 0.003 / Math.abs(delta)) : 1);
           if (f < 1) {
+            // A rifle grenade bursts where it strikes (src/rifle-grenade.ts).
+            if (grenade.kind === "rifle" && g.tick - grenade.bornAt >= rifleGrenadeRules.armTicks) grenade.explodeAt = g.tick;
             if (Math.abs(grenade[velocity]) > 2.25) bounced = true;
             grenade[velocity] *= -0.38;
             if (axis === "y") {
@@ -227,7 +230,10 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
     return;
   }
   const at = { x: grenade.x, y: grenade.y, z: grenade.z };
-  const hits = g.explode(at, grenade.actor, grenade.team, { ...grenadeExplosionProfile, label: grenadeLook(g.map, grenade.team).name });
+  const hits = g.explode(at, grenade.actor, grenade.team, {
+    ...grenadeExplosionProfile,
+    label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name,
+  });
   g.emit({
     type: "grenadeExplosion",
     actor: grenade.actor,

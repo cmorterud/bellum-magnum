@@ -18,6 +18,8 @@ import type { Game } from "./simulation";
 import { exposedAimHeight, rifleHeight, minThrowSpeed, grenadeGravity, grenadeSpeed, grenadeBlastRadius } from "./combat-rules";
 import type { Event, Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
+import { firesRifleGrenades, rifleGrenadeElevation, rifleGrenadeRules } from "./rifle-grenade";
+import { eyeHeightOf } from "./crouch";
 export const squadRules = {
   size: 5,
   // The commander reassigns flags every two seconds.
@@ -633,7 +635,9 @@ export function suppressiveFire(g: Game, p: Soldier, c: Command) {
 export function grenadeCommand(g: Game, p: Soldier, c: Command) {
   const t = g.tactics;
   const s = squadOf(g, p);
-  if (!t || !s || !squadFeatures.grenades || p.grenades <= 0 || p.reloadAt || p.mantle || p.melee) return false;
+  // A rifleman also fires rifle grenades at hidden enemies past throwing range (src/rifle-grenade.ts).
+  const rifle = firesRifleGrenades(p) && p.weapon === "serviceRifle" && p.equippedSlot !== "sidearm" && (p.rifleGrenades ?? 0) > 0;
+  if (!t || !s || !squadFeatures.grenades || (p.grenades <= 0 && !rifle) || p.reloadAt || p.mantle || p.melee) return false;
   if (g.tick < p.nextGrenade || g.tick < p.throwUntil || g.tick < (t.nextFrag[p.id] ?? 0)) return false;
   if (g.tick - s.lastGrenade < g.settingsOf(p.team).grenadeGapTicks || g.tick % 3 !== p.id % 3) return false;
   const contact = squadContact(g, p);
@@ -645,7 +649,8 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
   if (!known) return false;
   const target = { x: known.x, y: known.y - 1.2, z: known.z };
   const range = Math.hypot(target.x - p.x, target.z - p.z);
-  if (range > 25 || range < 3) return false;
+  const launch = range > 25 || p.grenades <= 0;
+  if (launch ? !rifle || range < rifleGrenadeRules.botMinRange || range > rifleGrenadeRules.botMaxRange : range < 3) return false;
   const mine = kitBuildingAt(g, p)?.id ?? null;
   // Closer than the blast reaches only through a wall or doorway.
   if (range < grenadeBlastRadius * 0.85 && (!known.building || known.building === mine)) return false;
@@ -654,6 +659,19 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
   if (!hidden) return false;
   if (g.players.some((q) => q.team === p.team && q.hp > 0 && dist(q, target) < grenadeBlastRadius * 0.9)) return false;
   const yaw = yawTo(p, target);
+  if (launch) {
+    const elevation = rifleGrenadeElevation(range, target.y + 0.3 - (p.y + eyeHeightOf(p)));
+    if (elevation === null || g.tick < p.nextShot) return false;
+    c.grenade = true;
+    c.aim = true;
+    c.smoke = c.fire = c.reload = false;
+    c.yaw = yaw;
+    c.pitch = elevation - rifleGrenadeRules.lift;
+    s.lastGrenade = g.tick;
+    t.nextFrag[p.id] = g.tick + Math.max(squadRules.personalGrenadeTicks, rifleGrenadeRules.botGapTicks);
+    p.mode = "Rifle grenade";
+    return true;
+  }
   const release = { x: p.x + Math.sin(yaw) * 0.55, y: p.y + 1.95, z: p.z - Math.cos(yaw) * 0.55 };
   const arc = throwArc(g, release, target, yaw);
   if (!arc) return false;

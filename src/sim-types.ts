@@ -83,6 +83,8 @@ export interface SoldierWeapons {
   reserve: number;
   grenades: number;
   smokes: number;
+  // The rifleman's rifle grenades left this life (src/rifle-grenade.ts).
+  rifleGrenades?: number;
   reloadAt: number;
   nextShot: number;
   triggerHeld: boolean;
@@ -449,6 +451,8 @@ export type Event = { id: number; tick: number } & (
       from: V3;
       velocity: V3;
       explodeAt: number;
+      // Fired from a rifle's cup discharger (src/rifle-grenade.ts), not thrown.
+      launched?: boolean;
     }
   | { type: "grenadeBounce"; actor: number; grenade: number; at: V3 }
   | {
@@ -609,7 +613,8 @@ export interface Projectile extends V3 {
   rewind?: number;
 }
 export interface Grenade extends V3 {
-  kind?: "smoke";
+  // A smoke canister, or a rifle grenade that bursts where it lands (src/rifle-grenade.ts).
+  kind?: "smoke" | "rifle";
   id: number;
   actor: number;
   team: Team;

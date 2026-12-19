@@ -13,6 +13,7 @@ import { roleLabels, soldierHealth, tankHits, weaponStats, weaponTicksPerSecond,
 import { mortarFor, mortarRules, mortarExplosionProfile } from "./mortar-stats";
 import { issuedKits } from "./issued-kits";
 import { classOfLoadout, classRules, grenadesFor, type SoldierClass } from "./soldier-classes";
+import { rifleGrenadeRules } from "./rifle-grenade";
 export { issuedKits };
 import { gasMap } from "./gas";
 import { factionGrenade, type GrenadeLook } from "./grenade-look";
@@ -156,7 +157,11 @@ export function weaponBars(w: CarriedWeapon): Stat[] {
 
 // What each class alone brings, beside its gun (src/soldier-classes.ts).
 const signatures: Record<SoldierClass, string[]> = {
-  rifleman: ["Bomber: four hand grenades, the most of any class", "Bayonet charge from a sprint"],
+  rifleman: [
+    "Rifle grenades: with the sights up, the grenade key fires a bomb from the muzzle cup, out to about 90 m, bursting where it lands",
+    "Bomber: four hand grenades, the most of any class",
+    "Bayonet charge from a sprint",
+  ],
   sniper: [
     "Every man you hit and leave alive is marked for your whole side for six seconds, and your side's bots know where he is",
     "A pale sacking cover hides the helmet's shine and outline",
@@ -257,6 +262,16 @@ export function kitDetail(
             : "Thrown over cover to clear a bay",
     },
     { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Screens a crossing for a few seconds" },
+    ...(cls === "rifleman" && primary.kind === "serviceRifle"
+      ? [
+          {
+            name: "Rifle grenades",
+            icon: "grenade" as const,
+            count: rifleGrenadeRules.perLife,
+            detail: "Sights up and the grenade key: fired from the muzzle cup to about 90 m",
+          },
+        ]
+      : []),
     ...(cls === "medic"
       ? [{ name: "Field dressings", icon: "dressing" as const, detail: "Bandage the downed in 1.5 s; dress the standing back to full" }]
       : []),

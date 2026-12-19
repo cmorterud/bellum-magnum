@@ -88,6 +88,7 @@ import { gameAiHooks } from "./ai-hooks";
 import { selectLoadout, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
 import { fire, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
 import { markSniperHit } from "./sniper-marks";
+import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
 
@@ -781,7 +782,20 @@ export class Game {
         }
       }
       if (
+        c.grenade &&
+        rifleGrenadeReady(p, c) &&
+        !p.mantle &&
+        !p.melee &&
+        !p.throwAction &&
+        this.tick >= p.staggerUntil &&
+        !p.reloadAt &&
+        this.tick >= p.nextGrenade &&
+        this.tick >= p.nextShot
+      )
+        launchRifleGrenade(this, p);
+      else if (
         (c.grenade || c.smoke) &&
+        !(c.grenade && rifleGrenadeReady(p, c)) &&
         !p.mantle &&
         !p.melee &&
         this.tick >= p.staggerUntil &&

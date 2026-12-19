@@ -15,6 +15,7 @@ import { dropFlame } from "../flamethrower";
 import { equipLoadout, kitFor, loadoutIds, factionFor, rosterLoadout, type Loadout } from "../loadouts";
 import { kitIssued, scopedAtPerches } from "../issued-kits";
 import { grenadesFor } from "../soldier-classes";
+import { firesRifleGrenades, rifleGrenadeRules } from "../rifle-grenade";
 import { villageSpawn, usesVillageTactics } from "../village-tactics";
 import { freshAwareness } from "../awareness";
 import { smokeRules } from "../smoke";
@@ -127,6 +128,7 @@ export function respawn(g: Game, p: Soldier) {
   if (p.inventory) Object.assign(p.inventory[p.equippedSlot ?? "primary"], { ammo: p.ammo, reserve: p.reserve });
   // The mortarman's tube and bombs leave room for one grenade.
   p.grenades = grenadesFor(p.loadout);
+  p.rifleGrenades = firesRifleGrenades(p) ? rifleGrenadeRules.perLife : 0;
   p.marked = null;
   p.smokes = smokeRules.perSpawn;
   p.botSmokeReadyAt = g.tick + smokeRules.botSpawnDelay;
