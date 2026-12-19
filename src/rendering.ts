@@ -708,7 +708,11 @@ export class Renderer {
   patientShaders = true;
   patientInBattle = true;
   *setUpSteps(quality: Quality): Work {
-    this.surfaceBaker?.want([...battlefieldSurfaces(!!this.map.fort), "model-atlas"]);
+    this.surfaceBaker?.want([
+      ...(this.map.terrain ? (["cut-earth"] as const) : []),
+      ...battlefieldSurfaces(!!this.map.fort),
+      "model-atlas",
+    ]);
     yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);

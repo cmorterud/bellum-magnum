@@ -101,7 +101,7 @@ const recorded = {
   trench: "407b8cf387ded0257592f165ff8ee2f85e2c2ad4e9b2372672f64bb9cc665bc4",
   // Verdun re-recorded with the living Souville woods (whole and sliced agree).
   verdun: "ef1286e0ab4d5f101c21264faebe5afcdf2e7c58c3cb0777cc1352e03670de9b",
-  earth: "3f3b47e30b9910324c91cf90ce3e9b20b242751b29b1f5eb7173e98b132eba8f",
+  earth: "311f196545004ebe69ddb6015d5755fa39454e7c1a6d262e10145405f9807183",
   chalk: "e3f8d4c931226675ed01150215b471c4342d191eccdee56fbb01c13e76d0570d",
   sky: "e3077d7aba5b8c9e91217ee8e156bd8b199eb034ebfe5fa89a85c42143d941fe",
 };
