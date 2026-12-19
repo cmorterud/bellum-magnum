@@ -42,10 +42,17 @@ jobs:
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
           VERSION: 1.0.${{ github.run_number }}
         run: bash tools/gpu-runner/build-image.sh
+      # Sign in again: a long build can outlive the first sign-in, and then the
+      # delete fails quietly and leaves a VM holding the whole GPU quota.
+      - name: Sign in to Azure again for the cleanup
+        if: always()
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Delete the build VM
         if: always()
         env:
           NAME: gpu-image-${{ github.run_id }}
-        run: |
-          . tools/gpu-runner/common.sh
-          delete_vm "$NAME"
+        run: bash tools/gpu-runner/teardown.sh
