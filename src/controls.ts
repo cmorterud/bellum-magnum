@@ -60,7 +60,7 @@ export const controlLabels: Record<ControlAction, string> = {
   primary: "Primary weapon",
   sidearm: "Sidearm",
   interact: "Interact with equipment",
-  emplace: "Set up / pack machine gun",
+  emplace: "Set up / pack machine gun or mortar; sniper's loophole plate",
   whistle: "Whistle: squad charge",
   mask: "Gas mask on / off",
   salute: "Co-op salute",
