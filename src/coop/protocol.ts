@@ -32,7 +32,9 @@ import type { SpotMark } from "../spotting";
 // 33: public battles (and Command.deploy: where a dead player comes back, a squadmate included) (CoopSetup.public, pb- rooms) seat up to 32 players, split between the sides.
 // 32: objects and lists in a snapshot (tanks, field guns, artillery...) go as
 // nested changes (WireSnapshot.patch), and tanks no longer carry their bot's plans.
-export const coopProtocol = 33;
+// 34: soldiers by relevance (src/coop/soldier-relay.ts): far soldiers go less
+// often, each player's own; a soldier left out of a snapshot is held.
+export const coopProtocol = 34;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -355,8 +357,9 @@ export const cardKeys = [
 type CardKey = (typeof cardKeys)[number];
 export type SoldierCard = Pick<SoldierSnapshot, CardKey>;
 export type WireSoldier = Omit<SoldierSnapshot, CardKey>;
-// A soldier as sent: id and the hot fields that changed since the room's last
-// snapshot; "-": fields now gone. Without earlier copies, every field.
+// A soldier as sent: id and the hot fields that changed since the copy the
+// page holds; "-": fields now gone; "=": 1, the soldier whole in place of that copy.
+// Without earlier copies, every field.
 export type WireSoldierChange = { id: number } & { [key: string]: unknown };
 // The rest of a snapshot goes key by key, each only when it changed (flags,
 // emplacements, fires, scores... mostly stand still); gone: keys now absent.
@@ -365,7 +368,9 @@ export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> &
     gone?: string[];
     // Keys whose object or list changed only in part: what changed inside (Patch).
     patch?: Record<string, Patch>;
+    // The soldiers sent: a soldier left out (count says how many there are) is held.
     players: WireSoldierChange[];
+    count?: number;
     // Cards that changed since the last snapshot, by soldier id.
     cards?: [number, SoldierCard][];
     // list: weapons still moving; resting: ids of those lying still; settled:
@@ -519,10 +524,15 @@ function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   }
   return [hot as WireSoldier, card as SoldierCard];
 }
-/** A snapshot as sent. sent: what this room sent before; without it, everything goes. */
+/** Takes each snapshot's soldiers to send to each player apart (src/coop/soldier-relay.ts). */
+export type Relay = { publish(poses: SoldierSnapshot[], hots: WireSoldier[]): void };
+/**
+ * A snapshot as sent. sent: what this room sent before; without it, everything
+ * goes. With a relay, players is left empty, last, for each player's own.
+ */
 export function wireSnapshot(
   snapshot: Snapshot,
-  sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentTree },
+  sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentTree; relay?: Relay },
 ): WireSnapshot {
   const { players: poses, weaponDrops, ...whole } = snapshot;
   let rest: Record<string, unknown> = whole,
@@ -533,11 +543,13 @@ export function wireSnapshot(
     rest.tick = whole.tick;
   }
   const cards: [number, SoldierCard][] = [];
-  const players = poses.map((pose) => {
+  const hots = poses.map((pose) => {
     const [hot, card] = splitSoldier(pose);
     if (!sent || sent.cards.changed(pose.id, card)) cards.push([pose.id, card]);
-    return sent?.hot ? sent.hot.change(hot) : (hot as WireSoldierChange);
+    return hot;
   });
+  sent?.relay?.publish(poses, hots);
+  const players = sent?.relay ? [] : hots.map((hot) => (sent?.hot ? sent.hot.change(hot) : (hot as WireSoldierChange)));
   sent?.hot?.keepOnly(new Set(poses.map((pose) => pose.id)));
   const list: WireDrop[] = [],
     resting: number[] = [],
@@ -555,10 +567,17 @@ export function wireSnapshot(
     ...(rest as Pick<Snapshot, "tick">),
     ...(gone.length ? { gone } : {}),
     ...(Object.keys(patch).length ? { patch } : {}),
-    players,
+    count: poses.length,
     ...(cards.length ? { cards } : {}),
     weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) },
+    players,
   };
+}
+/** A room's snapshot JSON (encodeState of a relay's wireSnapshot) with one player's soldiers put in. */
+export function withSoldiers(stateJson: string, soldiers: string) {
+  const end = '"players":[]}';
+  if (!stateJson.endsWith(end)) throw Error("A relayed snapshot ends with its empty soldiers");
+  return stateJson.slice(0, -2) + soldiers + "]}";
 }
 /** Every card and still weapon in a full snapshot, for a player who joins again. */
 export function allCopies(snapshot: Snapshot): Copies {
@@ -569,16 +588,30 @@ export function allCopies(snapshot: Snapshot): Copies {
     rest: (({ players: _p, weaponDrops: _w, ...rest }) => rest)(snapshot),
   };
 }
+// A held soldier's copy moved on by seconds along its last velocity: a
+// quarter second at most, and only a living one on foot.
+const maxCarry = 0.25;
+function carriedOn(pose: Record<string, unknown>, seconds: number): Record<string, unknown> {
+  const vx = (pose.vx as number) || 0,
+    vz = (pose.vz as number) || 0,
+    t = Math.min(maxCarry, seconds);
+  if (t <= 0 || (!vx && !vz) || !((pose.hp as number) > 0)) return pose;
+  return { ...pose, x: (pose.x as number) + vx * t, z: (pose.z as number) + vz * t };
+}
 /** A client's copies: turns each snapshot as sent back into the whole snapshot. */
 export class ReceivedCopies {
   private readonly cards = new Map<number, SoldierCard>();
   private readonly drops = new Map<number, WireDrop>();
   private readonly hot = new Map<number, Record<string, unknown>>();
+  // The tick each soldier's copy was sent at, for carrying a held one on.
+  private readonly hotTicks = new Map<number, number>();
+  private tick = 0;
   private rest: Record<string, unknown> = {};
   clear() {
     this.cards.clear();
     this.drops.clear();
     this.hot.clear();
+    this.hotTicks.clear();
     this.rest = {};
   }
   /** undefined when a copy is missing, so the client rejoins for all of them. */
@@ -588,10 +621,13 @@ export class ReceivedCopies {
       for (const [id, card] of copies.cards) this.cards.set(id, card);
       for (const drop of copies.drops) this.drops.set(drop.id, drop);
       for (const pose of copies.hot ?? []) this.hot.set(pose.id, { ...pose });
+      const at = (copies.rest?.tick as number | undefined) ?? wire.tick;
+      for (const id of this.hot.keys()) this.hotTicks.set(id, at);
       this.rest = { ...copies.rest };
     }
     const {
       players: hot,
+      count,
       cards,
       gone,
       patch,
@@ -617,18 +653,37 @@ export class ReceivedCopies {
     for (const id of this.drops.keys()) if (!still.has(id)) this.drops.delete(id);
     if (this.drops.size !== still.size || hot.some((pose) => !this.cards.has(pose.id))) return;
     // Each soldier's hot fields: the last copy with this snapshot's changes.
+    const changes = new Map(hot.map((change) => [change.id, change]));
+    const tick = (rest.tick as number | undefined) ?? this.tick;
     const poses: Record<string, unknown>[] = [];
-    for (const change of hot) {
-      let pose = this.hot.get(change.id);
+    // An older room's snapshot sends every soldier; a relayed one says how many there are.
+    const ids = count === undefined ? hot.map((change) => change.id) : Array.from({ length: count }, (_, id) => id);
+    for (const id of ids) {
+      const change = changes.get(id);
+      let pose = this.hot.get(id);
+      if (!change) {
+        // Held: far off, it comes less often (src/coop/soldier-relay.ts).
+        // Carried on along its last velocity meanwhile, from the copy as sent.
+        if (!pose || !this.cards.has(id)) return;
+        poses.push(carriedOn(pose, (tick - (this.hotTicks.get(id) ?? tick)) / coopTickRate));
+        continue;
+      }
       // A soldier never seen whole: a copy went missing, so rejoin for all of them.
-      if (!pose && change.x === undefined) return;
-      pose = pose ? { ...pose } : {};
-      for (const key in change) if (key !== "-") pose[key] = change[key];
+      if ((!pose || change["="]) && change.x === undefined) return;
+      pose = pose && !change["="] ? { ...pose } : {};
+      for (const key in change) if (key !== "-" && key !== "=") pose[key] = change[key];
       for (const key of (change["-"] as string[] | undefined) ?? []) delete pose[key];
+      this.hot.set(id, pose);
+      this.hotTicks.set(id, tick);
       poses.push(pose);
     }
-    this.hot.clear();
-    for (const pose of poses) this.hot.set(pose.id as number, pose);
+    const kept = new Set(ids);
+    for (const id of this.hot.keys())
+      if (!kept.has(id)) {
+        this.hot.delete(id);
+        this.hotTicks.delete(id);
+      }
+    this.tick = tick;
     const list = [...moving, ...this.drops.values()].sort((a, b) => a.id - b.id);
     const players = poses.map(
       (pose) => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot,
@@ -685,7 +740,7 @@ export type RoomMessage =
 // Positions, angles and timers to the millimetre or thousandth: about a fifth
 // smaller on the wire, and far below anything a screen shows. Destruction
 // changes travel as events, exactly, since clients replay them.
-const compactNumber = (_key: string, value: unknown) =>
+export const compactNumber = (_key: string, value: unknown) =>
   typeof value === "number" && !Number.isInteger(value) && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
 export const encodeState = (state: WireSnapshot | Copies | Snapshot) => JSON.stringify(state, compactNumber);
 

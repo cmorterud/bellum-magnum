@@ -3,6 +3,7 @@ import { requestOrigin } from "./origins";
 import { liveRoom, roomAllowed, squadsOpen, type AccessEnv } from "./access";
 import { InputRate } from "../src/coop/input-rate";
 import { CoopRoom } from "../src/coop/room";
+import type { RelayView } from "../src/coop/soldier-relay";
 import { standToSeconds } from "../src/stand-to";
 import { RoomStatsWindow, summarizeWindows } from "../src/coop/room-stats";
 import { loadCoopBattle } from "../src/coop/maps";
@@ -19,6 +20,7 @@ import {
   coopMapNames,
   coopMapRevision,
   encodeState,
+  withSoldiers,
   coopProtocol,
   coopIdleKickMs,
   coopIdleWarnMs,
@@ -110,6 +112,9 @@ type PlayerSession = {
   slack?: number;
   profileUntil?: number;
   missed?: ReturnType<typeof wireEvents>;
+  // The soldiers' copies this page holds of relayRoom's round (src/coop/soldier-relay.ts).
+  relay?: RelayView;
+  relayRoom?: CoopRoom;
 };
 // A recording client says so every half second; a stopped one soon gets plain snapshots again.
 const profileHoldMs = 3_000;
@@ -1115,7 +1120,9 @@ export class FortVauxRoom extends DurableObject<Env> {
     const stateJson = encodeState(wire),
       eventsWire = wireEvents(events);
     const rest = ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
-    const body = '{"type":"state","round":' + this.round + ',"state":' + stateJson + ',"events":' + JSON.stringify(eventsWire) + rest;
+    // Each page's own soldiers go into the room's snapshot (near ones every tick, far ones less often).
+    const head = '{"type":"state","round":' + this.round + ',"state":',
+      tail = ',"events":' + JSON.stringify(eventsWire) + rest;
     const now = Date.now();
     // Once a second, the room's stats ride along to players recording a profile.
     let stats = "";
@@ -1129,7 +1136,9 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.keep(window, now);
       if (sessions.some((session) => (session.profileUntil ?? 0) > now)) stats = ',"server":' + JSON.stringify(window);
     }
-    let historyBytes = 0;
+    let historyBytes = 0,
+      // The biggest snapshot a page got: they differ by the soldiers near each.
+      bytes = head.length + stateJson.length + tail.length;
     for (const session of sessions) {
       const {
         claim: { seat },
@@ -1152,13 +1161,20 @@ export class FortVauxRoom extends DurableObject<Env> {
           }
           continue;
         }
-        let lead = body;
+        // A new round's room: the page holds none of its soldiers yet, so each goes whole.
+        if (session.relayRoom !== room) {
+          session.relay = { sent: new Map() };
+          session.relayRoom = room;
+        }
+        const view = session.relay!;
+        // A page sent every copy holds every soldier as of this snapshot.
+        if (session.missed || session.history) room.holdsAll(view);
+        let lead = head + withSoldiers(stateJson, room.soldiersFor(seat, view)) + tail;
+        bytes = Math.max(bytes, lead.length);
         if (session.missed) {
           lead =
-            '{"type":"state","round":' +
-            this.round +
-            ',"state":' +
-            stateJson +
+            head +
+            withSoldiers(stateJson, "") +
             ',"events":' +
             JSON.stringify([...session.missed, ...eventsWire]) +
             rest +
@@ -1192,7 +1208,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         );
       }
     }
-    this.stats.publish(body.length, events.length, historyBytes);
+    this.stats.publish(bytes, events.length, historyBytes);
     this.totals.publishes++;
   }
 

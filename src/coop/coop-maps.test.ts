@@ -77,7 +77,8 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
       now = 0,
       packets = 0,
       wireBytes = 0;
-    const copies = new ReceivedCopies();
+    const copies = new ReceivedCopies(),
+      everyTick = { sent: new Map<number, number>(), everyTick: true };
     const events: Event[] = [];
     for (let tick = 0; tick < Number(process.env.COOP_TEST_SECONDS ?? 20) * 30; tick++) {
       now += 1000 / 30;
@@ -101,7 +102,8 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
       const batch = room.takeEvents();
       events.push(...batch);
       const { snapshot: full, wire } = room.publishSnapshot();
-      const sent = encodeState(wire);
+      // Every soldier every tick: the screen must match the room exactly (src/coop/soldier-relay.test.ts holds far ones).
+      const sent = encodeState(room.wireFor(wire, 0, everyTick));
       wireBytes += sent.length;
       const shown = copies.read(JSON.parse(sent));
       if (!shown) throw Error("a card or still weapon went missing");
