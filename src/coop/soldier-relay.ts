@@ -63,14 +63,18 @@ export class SoldierRelay {
   private n = 0;
   // Each soldier's fields at each of the last kept snapshots, by snapshot number.
   private readonly history: Map<number, Fields>[] = [];
+  // The tick of each snapshot in history.
+  private readonly ticks: number[] = [];
   private poses: SoldierSnapshot[] = [];
   private hots: WireSoldier[] = [];
   // This snapshot's change for a soldier from a gap back, serialized.
   private readonly changes = new Map<number, string | null>();
 
   /** The next snapshot's soldiers: whole, and their hot fields as sent. */
-  publish(poses: SoldierSnapshot[], hots: WireSoldier[]) {
+  publish(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number) {
     this.n++;
+    this.ticks.push(tick);
+    if (this.ticks.length > relayRules.kept) this.ticks.shift();
     this.poses = poses;
     this.hots = hots;
     this.changes.clear();
@@ -78,6 +82,11 @@ export class SoldierRelay {
     for (const hot of hots) fields.set(hot.id, fieldsOf(hot));
     this.history.push(fields);
     if (this.history.length > relayRules.kept) this.history.shift();
+  }
+
+  /** The tick of the last snapshot published. */
+  get tick() {
+    return this.ticks.at(-1) ?? -1;
   }
 
   /** A view that holds every soldier of this snapshot (it was sent them all whole). */
@@ -104,6 +113,23 @@ export class SoldierRelay {
       if (change !== null) out.push(change);
     }
     return out.join(",");
+  }
+
+  /**
+   * After json: the tick of the copy of each soldier (by id) the view's page
+   * now holds, -1 where that copy is older than the snapshots kept. The room
+   * judges that player's rounds against these (HitHistory.pageHeld).
+   */
+  heldTicks(view: RelayView): Int32Array {
+    let size = 0;
+    for (const hot of this.hots) size = Math.max(size, hot.id + 1);
+    const held = new Int32Array(size).fill(-1);
+    for (const hot of this.hots) {
+      const sent = view.sent.get(hot.id);
+      const back = sent === undefined ? Infinity : this.n - sent;
+      if (back < this.ticks.length) held[hot.id] = this.ticks[this.ticks.length - 1 - back];
+    }
+    return held;
   }
 
   // null: nothing to send (no change, standing still).

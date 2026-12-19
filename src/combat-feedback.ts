@@ -6,6 +6,14 @@ import type { Event, Team } from "./sim-types";
 import type { V3 } from "./engine/vec";
 import { reinforcementCountdown } from "./reinforcement-hud";
 import { hue } from "./team-colors";
+import { weaponStats } from "./weapon-stats";
+
+// A marksman's kill tells him how far and where: "HEADSHOT · 214 m".
+const longShot = (weapon: string | undefined) => {
+  if (!weapon) return false;
+  const role = weaponStats.find((w) => w.name === weapon)?.role;
+  return role === "scoped" || role === "periscope" || /^scoped /i.test(weapon);
+};
 
 export type DeathView = { yaw: number; pitch: number; zoom: number };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -33,7 +41,7 @@ export class CombatFeedback {
   private arcs: { tick: number; bearing: number; strength: number }[] = [];
   private notices: { tick: number; text: string }[] = [];
   private deaths: FeedDeath[] = [];
-  private lastKill?: { tick: number; name: string; count: number };
+  private lastKill?: { tick: number; name: string; count: number; shot?: string };
   private deathMarker?: { at: V3; expires: number };
   private viewReport?: DeathReport;
   private clearView = false;
@@ -78,7 +86,12 @@ export class CombatFeedback {
         this.deaths = this.deaths.slice(-4);
         if (killer?.id === g.localPlayerId) {
           const count = this.lastKill?.tick === e.tick ? this.lastKill.count + 1 : 1;
-          this.lastKill = { tick: e.tick, name, count };
+          const r = e.report,
+            shot =
+              r && longShot(r.weapon) && r.distance !== undefined
+                ? `${r.zone === "head" ? "HEADSHOT · " : ""}${Math.round(r.distance)} m`
+                : undefined;
+          this.lastKill = { tick: e.tick, name, count, ...(shot ? { shot } : {}) };
         }
       }
     }
@@ -119,7 +132,7 @@ export class CombatFeedback {
   killConfirmation(g: Game): string {
     const kill = this.lastKill;
     if (!kill || g.tick - kill.tick >= killConfirmationTicks) return "";
-    return `You killed ${kill.name}${kill.count > 1 ? ` + ${kill.count - 1} more` : ""}`;
+    return `You killed ${kill.name}${kill.count > 1 ? ` + ${kill.count - 1} more` : kill.shot ? ` · ${kill.shot}` : ""}`;
   }
   killFeed(g: Game): string {
     return this.deaths

@@ -344,6 +344,8 @@ export class BattleFxCore {
   readonly burners: Burner[] = [];
   private shakes: Shake[] = [];
   streaks: Streak[] = [];
+  /** This frame's scope glints (src/render/effects.ts drawScopeGlints): lens, size in metres, strength. */
+  glints: { x: number; y: number; z: number; size: number; k: number }[] = [];
   readonly holes: Hole[] = [];
   private nextHole = 0;
   readonly marks: Mark[] = [];
@@ -2324,6 +2326,12 @@ export class BattleFxCore {
         );
       }
     }
+    // A telescope's objective catching the light: a hot point and a thin
+    // horizontal flare, the way a lens throws it.
+    for (const s of this.glints) {
+      fire.sprite(s.x, s.y, s.z, s.size, s.size, 0, flashFrames.glow, s.k, s.k * 0.97, s.k * 0.9);
+      fire.sprite(s.x, s.y, s.z, s.size * 3.4, s.size * 0.28, 0, flashFrames.glow, s.k * 0.5, s.k * 0.48, s.k * 0.44);
+    }
     for (const p of this.smoke) put(smoke, p, false);
     this.stats.peakFire = Math.max(this.stats.peakFire, fire.count);
     this.stats.peakSmoke = Math.max(this.stats.peakSmoke, smoke.count);
@@ -2367,6 +2375,7 @@ export class BattleFxCore {
     this.haze.clear();
     this.shakes = [];
     this.streaks = [];
+    this.glints = [];
     this.nextFire = this.nextSmoke = 0;
   }
 }
@@ -2483,6 +2492,7 @@ export class BattleFx {
     this.smokeQuads.begin(e, R, U);
     this.core.write(this.fireQuads, this.smokeQuads, { x: eye.x, y: eye.y, z: eye.z });
     this.core.streaks = [];
+    this.core.glints = [];
     const fireCount = this.fireQuads.end(),
       smokeCount = this.smokeQuads.end(),
       drawing = fireCount + smokeCount > 0;

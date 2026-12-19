@@ -23,6 +23,9 @@ import {
 import { railheadDressed } from "../railhead-yard";
 import { campSmokePuff, campSmokeRules, trainingCampDressed } from "../training-camp";
 import { weaponAim } from "../recoil";
+import { scoped } from "../loadouts";
+import { aimBlend } from "../weapon-handling";
+import { eyeHeightOf } from "../crouch";
 import { WeaponFx } from "../weapon-fx";
 import { blastKind, blastMarkRules, type BlastKind } from "../battle-fx";
 import { shellStreak } from "../shell-streak";
@@ -340,6 +343,51 @@ export function drawProjectiles(self: Renderer, g: Game, alpha: number) {
     const far = Math.hypot(ex, ey, ez);
     const length = Math.max(0.12, Math.min(lit ? 5 : snap ? 3.5 : Math.min(speed / 30, 1.6 + far * 0.03), travelled));
     core.streaks.push({ x, y, z, dx, dy, dz, length, kind: lit ? "tracer" : snap ? "snap" : "ball" });
+  }
+}
+
+// A marksman's scope seen from the other end: when a soldier with a scoped
+// rifle has it at his eye and it points near this camera, its objective lens
+// catches the light. The warning a careful player looks for before he
+// crosses an open stretch. Dimmer at night (flares and the moon only).
+export const glintRules = {
+  /** The glint starts this far off the line to the camera (cosine) and peaks here. */
+  start: Math.cos((14 * Math.PI) / 180),
+  full: Math.cos((4 * Math.PI) / 180),
+  /** Closer than this a man is seen, not a glint. */
+  nearest: 12,
+  /** Size in radians of view, so it reads at any range, and its floor in metres. */
+  angle: 0.016,
+  floor: 0.08,
+  night: 0.35,
+};
+export function scopeGlint(eye: V3, lens: V3, look: V3, night: boolean, phase: number) {
+  const dx = eye.x - lens.x,
+    dy = eye.y - lens.y,
+    dz = eye.z - lens.z,
+    d = Math.hypot(dx, dy, dz);
+  if (d < glintRules.nearest) return null;
+  const facing = (look.x * dx + look.y * dy + look.z * dz) / d;
+  if (facing <= glintRules.start) return null;
+  const t = Math.min(1, (facing - glintRules.start) / (glintRules.full - glintRules.start)),
+    k = t * t * (3 - 2 * t) * (night ? glintRules.night : 1) * (0.8 + 0.2 * Math.sin(phase));
+  return { size: Math.max(glintRules.floor, d * glintRules.angle) * (0.6 + 0.4 * k), k: 3 * k };
+}
+export function drawScopeGlints(self: Renderer, g: Game, alpha: number) {
+  const core = self.battle().core,
+    eye = self.camera.getPosition(),
+    time = performance.now() / 1000;
+  for (const q of g.players) {
+    if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined || !scoped(q) || aimBlend(q, g.tick) < 0.6) continue;
+    // From the simulation, not the body: a far soldier is drawn as a stand-in.
+    const was = self.previous[q.id] ?? q,
+      at = { x: was.x + (q.x - was.x) * alpha, y: was.y + (q.y - was.y) * alpha, z: was.z + (q.z - was.z) * alpha },
+      { yaw, pitch } = weaponAim(q),
+      look = viewDirection(yaw, pitch),
+      // The objective: a hand's width ahead of the eye, just over the barrel.
+      lens = { x: at.x + look.x * 0.32, y: at.y + eyeHeightOf(q) + look.y * 0.32 + 0.02, z: at.z + look.z * 0.32 };
+    const glint = scopeGlint({ x: eye.x, y: eye.y, z: eye.z }, lens, look, !!self.map.night, time * 6 + q.id);
+    if (glint) core.glints.push({ ...lens, ...glint });
   }
 }
 

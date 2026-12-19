@@ -1,3 +1,4 @@
+import { heldPosition } from "../lag-compensation";
 import type { DestructionChange } from "../destruction";
 import type { Emplacement } from "../emplacements";
 import { loadoutIds, type Loadout } from "../loadouts";
@@ -526,7 +527,7 @@ function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
   return [hot as WireSoldier, card as SoldierCard];
 }
 /** Takes each snapshot's soldiers to send to each player apart (src/coop/soldier-relay.ts). */
-export type Relay = { publish(poses: SoldierSnapshot[], hots: WireSoldier[]): void };
+export type Relay = { publish(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number): void };
 /**
  * A snapshot as sent. sent: what this room sent before; without it, everything
  * goes. With a relay, players is left empty, last, for each player's own.
@@ -549,7 +550,7 @@ export function wireSnapshot(
     if (!sent || sent.cards.changed(pose.id, card)) cards.push([pose.id, card]);
     return hot;
   });
-  sent?.relay?.publish(poses, hots);
+  sent?.relay?.publish(poses, hots, whole.tick);
   const players = sent?.relay ? [] : hots.map((hot) => (sent?.hot ? sent.hot.change(hot) : (hot as WireSoldierChange)));
   sent?.hot?.keepOnly(new Set(poses.map((pose) => pose.id)));
   const list: WireDrop[] = [],
@@ -589,15 +590,11 @@ export function allCopies(snapshot: Snapshot): Copies {
     rest: (({ players: _p, weaponDrops: _w, ...rest }) => rest)(snapshot),
   };
 }
-// A held soldier's copy moved on by seconds along its last velocity: a
-// quarter second at most, and only a living one on foot.
-const maxCarry = 0.25;
+// A held soldier's copy moved on by seconds along its last velocity, as the
+// server judges a round fired at him (heldPosition, src/lag-compensation.ts).
 function carriedOn(pose: Record<string, unknown>, seconds: number): Record<string, unknown> {
-  const vx = (pose.vx as number) || 0,
-    vz = (pose.vz as number) || 0,
-    t = Math.min(maxCarry, seconds);
-  if (t <= 0 || (!vx && !vz) || !((pose.hp as number) > 0)) return pose;
-  return { ...pose, x: (pose.x as number) + vx * t, z: (pose.z as number) + vz * t };
+  const at = heldPosition(pose as { x: number; z: number; vx?: number; vz?: number }, (pose.hp as number) > 0, seconds);
+  return at === pose ? pose : { ...pose, x: at.x, z: at.z };
 }
 /** A client's copies: turns each snapshot as sent back into the whole snapshot. */
 export class ReceivedCopies {

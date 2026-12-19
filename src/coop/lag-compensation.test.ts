@@ -10,7 +10,7 @@ import { CoopRoom } from "./room";
 
 // 100 ms between the server moving a soldier and the guest's screen drawing
 // it there: three 30 Hz ticks.
-const latencyTicks = 3;
+const defaultLatencyTicks = 3;
 const botSpeed = 5; // m/s, a running man
 const range = 8;
 
@@ -75,7 +75,7 @@ function aimAt(from: V3, to: V3) {
  * where their screen shows him: 100 ms behind the server. Returns whether
  * the bot was hit.
  */
-async function fireAtRunningBot(sendView: boolean) {
+async function fireAtRunningBot(sendView: boolean, latencyTicks = defaultLatencyTicks) {
   const { room, guest, bot, yaw, across } = await setUp();
   const g = room.game;
   const shown = new Map<number, V3>();
@@ -105,6 +105,11 @@ it("lands a guest's shot on a running bot where the guest saw him at 100 ms late
   expect(await fireAtRunningBot(true)).toBe(true);
   // Judged where the bot is on the server, the same shot falls behind him.
   expect(await fireAtRunningBot(false)).toBe(false);
+});
+
+it("still lands it for a player an ocean away: 450 ms behind the server", async () => {
+  expect(await fireAtRunningBot(true, 14)).toBe(true);
+  expect(await fireAtRunningBot(false, 14)).toBe(false);
 });
 
 it("rewinds no further than the limit and never into the future", () => {

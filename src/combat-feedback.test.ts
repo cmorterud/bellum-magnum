@@ -187,3 +187,31 @@ it("keeps names distinct at full roster size and consistent after respawning", (
   fort.respawn(french);
   expect(soldierName(french, fort.map)).toBe("P. Bernard");
 });
+it("tells a marksman how far his kill was and whether it took the head", () => {
+  const g = scene(),
+    f = new CombatFeedback();
+  const report = (weapon: string, zone: "head" | "chest", distance: number) =>
+    ({
+      kind: "bullet",
+      weapon,
+      zone,
+      distance,
+      source: 0,
+      tick: g.tick,
+      damage: 150,
+      life: 0,
+      at: { x: 0, y: 0, z: 0 },
+      sourceName: "YOU",
+      hits: 1,
+      assists: [],
+    }) as const;
+  f.event(g, { type: "death", actor: 5, killer: 0, tick: g.tick, report: report("Scoped Gewehr 98", "head", 213.6) } as unknown as Event);
+  expect(f.killConfirmation(g)).toBe(`You killed ${soldierName(g.players[5], g.map)} · HEADSHOT · 214 m`);
+  g.tick += 1;
+  f.event(g, { type: "death", actor: 6, killer: 0, tick: g.tick, report: report("Scoped SMLE", "chest", 88.2) } as unknown as Event);
+  expect(f.killConfirmation(g)).toBe(`You killed ${soldierName(g.players[6], g.map)} · 88 m`);
+  g.tick += 1;
+  // An ordinary rifle's kill reads as it always did.
+  f.event(g, { type: "death", actor: 7, killer: 0, tick: g.tick, report: report("SMLE Mk III", "head", 40) } as unknown as Event);
+  expect(f.killConfirmation(g)).toBe(`You killed ${soldierName(g.players[7], g.map)}`);
+});
