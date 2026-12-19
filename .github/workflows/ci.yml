@@ -424,6 +424,13 @@ jobs:
         with:
           name: production-build
           path: dist
+      # Engine-specific answers (map fingerprints, snapshot decoding, number
+      # printing) must match the co-op Worker's V8: tools/browser-units.mjs.
+      - name: Browser unit tests
+        env:
+          PLAYABLE_BROWSERS: ${{ matrix.browser }}
+          CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
+        run: node tools/browser-units.mjs
       - name: Deploy, skip the intro and fight past the whistle
         env:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
