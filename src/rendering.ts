@@ -44,11 +44,11 @@ import type { CloudLayer } from "./cloud-layer";
 import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-fog";
 import { visualSwitch } from "./visual-switches";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
-import { SurfaceBaker, battlefieldSurfaces } from "./surface-bake";
+import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
 import type { RifleShape } from "./rifle-geometry";
-import type { WeaponSurface } from "./weapon-surfaces";
+import { weaponSurfaceSizes, weaponSurfaces, type WeaponSurface } from "./weapon-surfaces";
 import { armLengths } from "./weapons";
 import type { reloadMotion } from "./soldier-presentation";
 import type { SurfaceKind } from "./battlefield-look";
@@ -203,6 +203,7 @@ import {
   prepareSurface,
   prepareBreakageSurfaces,
   collectBakedSurfaces,
+  collectBakedWeapons,
   surfaceMaterial,
   dustMaterial,
   faceCamera,
@@ -713,11 +714,17 @@ export class Renderer {
       ...battlefieldSurfaces(!!this.map.fort),
       "model-atlas",
     ]);
+    // Weapons last: the build only waits for them at its very end.
+    if (this.surfaceBaker) {
+      const sizes = (this.weaponBakeSizes = weaponSurfaceSizes(quality));
+      this.surfaceBaker.want(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
+    }
     yield* this.applyLookSteps();
     yield "sky";
     this.setQuality(quality);
     yield "quality";
     yield* this.buildMapSteps();
+    yield* collectBakedWeapons(this);
     this.surfaceBaker?.dispose();
     this.surfaceBaker = undefined;
     this.app.start();
@@ -1327,7 +1334,9 @@ export class Renderer {
   get weaponTints() {
     return (this.weaponTintMap ??= new Map());
   }
-  weaponMapCache?: Map<WeaponSurface, Record<"diffuse" | "normal" | "gloss", pc.Texture>>;
+  weaponMapCache?: Map<WeaponSurface, Record<"diffuse" | "normal", pc.Texture>>;
+  /** Weapon surface sizes the worker is baking for this build's quality. */
+  weaponBakeSizes?: Record<WeaponSurface, number>;
   get weaponMaps() {
     return (this.weaponMapCache ??= new Map());
   }
