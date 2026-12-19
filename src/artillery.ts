@@ -441,8 +441,9 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
   const area = !!target.area;
   // A bot spotter ranges before it fires for effect, as a player can: the
   // round is the warning the men under it get.
+  const human = g.humanPlayerIds.includes(p.id);
   const ranging =
-    !area && (target.ranging || (!g.humanPlayerIds.includes(p.id) && rangingLeft(g, p.team) > 0 && !rangedOn(g, p.team, target)));
+    !area && (target.ranging || (!human && target.ranging === undefined && rangingLeft(g, p.team) > 0 && !rangedOn(g, p.team, target)));
   if (ranging) return rangingRound(g, p, target);
   if (area) target = artillerySector(g.map, target);
   let center: Vec, uncertainty: number;
@@ -451,6 +452,10 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
     const angle = g.random() * Math.PI * 2;
     const drift = Math.sqrt(g.random()) * uncertainty;
     center = { x: target.x + Math.cos(angle) * drift, z: target.z + Math.sin(angle) * drift };
+  } else if (!human && target.ranging === false) {
+    // Registered ground (a bot storm's preparation on a flag): laid true.
+    uncertainty = 0;
+    center = { x: target.x, z: target.z };
   } else {
     uncertainty = layUncertainty(g, p.team, target);
     const error = layError(g, p.team, target);
