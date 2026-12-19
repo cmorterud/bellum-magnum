@@ -5,6 +5,7 @@
 import { dist, moveOnMap, walkSegment } from "./map";
 import type { Vec } from "./engine/vec";
 import { usesVillageTactics } from "./village-tactics";
+import { refusedLegs } from "./bot-aim";
 import type { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import type { Soldier } from "./sim-types";
@@ -24,6 +25,10 @@ export const unstickRules = {
   wanderTicks: 90,
   // A station further off than this is somewhere to go, not where the bot stands.
   stationFar: 8,
+  // A route leg refused within this many ticks counts as pressing to walk.
+  refusedWithin: 10,
+  // ...refused this many times running without his moving.
+  refusedTimes: 3,
 };
 
 // Where a routeless bot still means to go: its post, or on a village-tactics
@@ -71,19 +76,30 @@ interface Watch {
   step?: { x: number; z: number; until: number };
   // Where an assault wave stood when it last got somewhere (unstickRules.wander).
   anchor?: { x: number; z: number; tick: number };
+  // The anchor before that: back within `wander` of it is to and fro, not progress.
+  before?: { x: number; z: number; tick: number };
 }
 const watches = new WeakMap<Soldier, Watch>();
 
 // An assault wave that keeps moving without getting anywhere: sliding to and
 // fro along a trench wall it means to cross (src/assault.ts).
+// So is a village soldier relocating to his post who shuffles about a pier
+// at a doorway, each step undone by the next replan (Spring Offensive's
+// presbytery, 2026-12-19).
 function sliding(g: Game, p: Soldier, w: Watch) {
-  if (p.mode !== "Advancing with squad") {
-    w.anchor = undefined;
+  if (p.mode !== "Advancing with squad" && !(p.mode === "Moving to cover" && p.villagePlan)) {
+    w.anchor = w.before = undefined;
     return false;
   }
-  if (!w.anchor || dist(p, w.anchor) > unstickRules.wander) w.anchor = { x: p.x, z: p.z, tick: g.tick };
+  if (!w.anchor || dist(p, w.anchor) > unstickRules.wander) {
+    // Back where it was before (a wave shuttling 2 m along a trench wall at
+    // Ypres, 2026-12-19): the clock runs on from then.
+    const back = w.before && dist(p, w.before) <= unstickRules.wander ? w.before : undefined;
+    w.before = w.anchor;
+    w.anchor = back ?? { x: p.x, z: p.z, tick: g.tick };
+  }
   if (g.tick - w.anchor.tick < unstickRules.wanderTicks) return false;
-  w.anchor = undefined;
+  w.anchor = w.before = undefined;
   // The usual wait has passed: step off now.
   w.tick = g.tick - unstickRules.ticks;
   return true;
@@ -93,7 +109,16 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
   // Ordered to walk, or left with no route at all to a post still well off
   // (no planned route leaves some spots on a fire step or a trench lip).
   const goal = !p.path.length && p.target < 0 && !keptStill.has(p.mode) ? wantedGoal(g, p) : undefined;
-  const routeless = !!goal;
+  // His route's first leg refused a moment ago (src/bot-aim.ts): each replan
+  // hands him the same leg and he stands still between them, wedged.
+  const refused = refusedLegs.get(p);
+  const wedged =
+    !!refused &&
+    refused.count >= unstickRules.refusedTimes &&
+    g.tick - refused.tick <= unstickRules.refusedWithin &&
+    !keptStill.has(p.mode) &&
+    p.target < 0;
+  const routeless = !!goal || wedged;
   // Standing on a waypoint whose next leg it can't walk from there (two men
   // of a village garrison met in a doorway on one, 2026-12-13): its steps
   // come to nothing, so it presses on nowhere and counts as walking.
@@ -114,7 +139,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     w.z = p.z;
     w.tick = g.tick;
     w.step = undefined;
-    w.anchor = undefined;
+    w.anchor = w.before = undefined;
   }
   w.seen = g.tick;
   if (w.step && g.tick < w.step.until) {
@@ -156,7 +181,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     return c;
   }
   if (g.tick - w.tick < unstickRules.ticks) return c;
-  const toward = goal ?? { x: p.x + c.x, z: p.z + c.z };
+  const toward = goal ?? (wedged ? refused!.toward : { x: p.x + c.x, z: p.z + c.z });
   const heading = Math.atan2(toward.x - p.x, toward.z - p.z);
   for (const turn of routeless
     ? [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]

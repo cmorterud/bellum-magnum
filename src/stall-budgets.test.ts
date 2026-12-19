@@ -134,9 +134,11 @@ test("when a whole side wants new posts in one tick, some wait a few ticks for a
   // 1,000 since the route trim was bounded: at 400 one candidate's search
   // already fills a tick, so a soldier weighs one post a tick and 45 ticks
   // cover only two soldiers (2 of 11 found a post; at 1,000, 11 of 11 with
-  // 19 held over a tick).
+  // 19 held over a tick). 1,500 since bots trade fire across open ground
+  // (2026-12-19): the burst at tick 900 is 18 soldiers, not 11, and 1,000
+  // re-posts 9 of them in the 45 ticks (1,500 and the game's 3,000, all).
   const free = burst(Infinity),
-    held = burst(1000);
+    held = burst(1500);
   expect(free.deferred).toBe(0);
   expect(held.deferred).toBeGreaterThan(0);
   // Bots' own orders send some elsewhere; as many find a post as without the budget, give or take.

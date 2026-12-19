@@ -281,7 +281,7 @@ describe("trench prototype", () => {
     // No man's land is about 90 m across: the lines fight each other from
     // their steps only once bullets carry that far and bots open fire at that
     // range; until then they hold without a shot.
-    if (Math.min(projectileRange, botReach(trenchMap, botSettingsFor(trenchMap))) > 95) {
+    if (Math.min(projectileRange, botReach(botSettingsFor(trenchMap))) > 95) {
       expect(counts.fire).toBeGreaterThan(100);
       expect(counts.damage).toBeGreaterThan(0);
       expect(counts.death).toBeGreaterThan(0);

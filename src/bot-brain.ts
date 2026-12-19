@@ -40,7 +40,7 @@ import { objectiveOpen } from "./offensive";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { firingPosition, exposedAimHeight, rifleHeight, projectileRange } from "./combat-rules";
-import { botLongAim, botReach, botEngagementCap } from "./bot-settings";
+import { botEngagementCap, botLongAim, botReach, lineReach } from "./bot-settings";
 import { smokeBlocks } from "./smoke";
 import {
   audible,
@@ -234,6 +234,14 @@ export function swimBotCommand(g: Game, p: Soldier): Command | undefined {
   p.mode = "Swimming";
   return c;
 }
+// A look's sight test: smoke and foliage, then the ray.
+function sightClear(g: Game, p: Soldier, q: Soldier): boolean {
+  const from = { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z },
+    to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z };
+  return !smokeBlocks(g, from, to) && g.collision.ray(from, to) > 0.99;
+}
+// Distant men (past the close reach) a look sweeps.
+export const farLookRules = { perLook: 1 };
 export function chooseBotCommand(g: Game, p: Soldier): Command {
   const swim = swimBotCommand(g, p);
   if (swim) return swim;
@@ -310,9 +318,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       else p.path = pathfind(p, g.sectors[p.objective], g.map, true, dangerCost(g, p.team));
     }
   }
-  // In attack and defend bots open fire only at the usual reach: trading
-  // shots across Ypres's wide no man's land, the attack never got over it.
-  const range = g.offensive ? Math.min(botEngagementCap, botReach(g.map, g.botSettings)) : botReach(g.map, g.botSettings);
+  // The farthest any line reaches; each enemy's own reach is read from the
+  // ground between (lineReach): farther across open fields than through woods.
+  const range = botReach(g.botSettings);
   if (p.target >= 0 && p.focusUntil > 0 && g.botSettings.focusMaxTicks > 0 && g.tick >= p.focusUntil) {
     const min = g.botSettings.distractionMinTicks,
       max = Math.max(min, g.botSettings.distractionMaxTicks);
@@ -333,21 +341,25 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   }
   if (g.tick >= p.distractedUntil && (g.botSettings.awareness ? g.tick >= p.awareness.nextLook : dueOn(g.tick, p.id, 3))) {
     p.awareness.nextLook = g.tick + 5 + (p.id % 5);
-    const visible = (q: Soldier) =>
-      q.team !== p.team &&
-      targetable(g, q) &&
-      (canNotice(g, p, q) || (!!g.tactics && audible(g, p, q))) &&
+    // Past the close reach a look sweeps only a couple of distant men: the
+    // sight rays there are long and mostly blocked, and were most of the
+    // cost of the open-ground reach.
+    let farLooks = 0;
+    const visible = (q: Soldier) => {
+      if (q.team === p.team || !targetable(g, q) || !(canNotice(g, p, q) || (!!g.tactics && audible(g, p, q)))) return false;
+      const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
-      dist(q, p) < Math.min(range * senses(g, p).sight, sightLimit(g, q)) &&
-      !smokeBlocks(g, { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) &&
-      g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) > 0.99;
+      if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
+      if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
+      return sightClear(g, p, q);
+    };
     const existing = g.players.find((q) => q.id === p.target);
     // Each enemy's distance once, not again at every comparison of the sort.
     const ranged: { q: Soldier; d: number }[] = [];
     for (const q of g.players) {
       if (q.team === p.team || Math.abs(q.x - p.x) >= range || Math.abs(q.z - p.z) >= range || !targetable(g, q)) continue;
       const d = dist(q, p);
-      if (d < range) ranged.push({ q, d });
+      if (d < range && d < lineReach(g.map, p, q, range)) ranged.push({ q, d });
     }
     // With squad tactics, the most dangerous visible enemy among the nearest
     // few comes first; otherwise the nearest.

@@ -22,6 +22,8 @@ export const relayRules = {
   sights: 0.1,
   // Snapshots of each soldier's fields kept for players a few behind.
   kept: 8,
+  // Metres moved in one snapshot that only a respawn or teleport covers.
+  jump: 3,
 };
 
 /** Where a player looks from: their soldier, and whether they are aiming. */
@@ -69,6 +71,11 @@ export class SoldierRelay {
   private hots: WireSoldier[] = [];
   // This snapshot's change for a soldier from a gap back, serialized.
   private readonly changes = new Map<number, string | null>();
+  // Where each soldier stood last snapshot, and the snapshot each last jumped
+  // (a respawn, a teleport): a held copy can't be carried on to there, so a
+  // jump goes to every viewer at once, however far.
+  private readonly lastAt = new Map<number, { x: number; z: number }>();
+  private readonly jumped = new Map<number, number>();
 
   /** The next snapshot's soldiers: whole, and their hot fields as sent. */
   publish(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number) {
@@ -78,6 +85,11 @@ export class SoldierRelay {
     this.poses = poses;
     this.hots = hots;
     this.changes.clear();
+    for (const pose of poses) {
+      const was = this.lastAt.get(pose.id);
+      if (was && Math.hypot(pose.x - was.x, pose.z - was.z) > relayRules.jump) this.jumped.set(pose.id, this.n);
+      this.lastAt.set(pose.id, { x: pose.x, z: pose.z });
+    }
     const fields = new Map<number, Fields>();
     for (const hot of hots) fields.set(hot.id, fieldsOf(hot));
     this.history.push(fields);
@@ -107,7 +119,7 @@ export class SoldierRelay {
         last = view.sent.get(id);
       const every = relayEvery(viewer, this.poses[i]);
       // Due on its turn (staggered by id), or once a full gap has passed.
-      if (last !== undefined && (this.n + id) % every !== 0 && this.n - last < every) continue;
+      if (last !== undefined && (this.n + id) % every !== 0 && this.n - last < every && (this.jumped.get(id) ?? -1) <= last) continue;
       const change = this.change(hot, last === undefined ? undefined : this.n - last);
       view.sent.set(id, this.n);
       if (change !== null) out.push(change);
