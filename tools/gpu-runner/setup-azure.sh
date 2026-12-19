@@ -2,7 +2,11 @@
 # One-time Azure setup for the GPU CI runner (tools/gpu-runner/README.md).
 # Run it in Azure Cloud Shell (Bash), signed in as an owner of the CI-only subscription:
 #
-#   bash setup-azure.sh <subscription-id> <alert-email> [region]
+#   bash setup-azure.sh [--subscription <id>] [--email <address>] [--region japanwest] [--yes]
+#
+# Without --subscription it uses Cloud Shell's current subscription, and without
+# --email the signed-in account's address. It shows what it picked and asks
+# before changing anything (--yes skips the question).
 #
 # It creates, in that subscription only:
 #   - resource group rg-gpu-ci with a network that refuses every inbound connection
@@ -15,9 +19,16 @@
 # and prints the three values to paste into the `gpu` environment. Safe to run again.
 set -euo pipefail
 
-SUBSCRIPTION="${1:?usage: setup-azure.sh <subscription-id> <alert-email> [region]}"
-EMAIL="${2:?usage: setup-azure.sh <subscription-id> <alert-email> [region]}"
-LOCATION="${3:-japanwest}"
+SUBSCRIPTION="" EMAIL="" LOCATION=japanwest YES=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --subscription) SUBSCRIPTION="$2"; shift 2 ;;
+    --email) EMAIL="$2"; shift 2 ;;
+    --region) LOCATION="$2"; shift 2 ;;
+    --yes | -y) YES=1; shift ;;
+    *) echo "Unknown option $1 (see the top of this file)"; exit 1 ;;
+  esac
+done
 REPO="${GPU_REPO:-cmorterud/sector-control}"
 BUDGET="${GPU_BUDGET:-40}"
 RG=rg-gpu-ci
@@ -27,7 +38,31 @@ APP=bellum-gpu-ci
 
 say() { printf '\n== %s\n' "$*"; }
 
+if [ -z "$SUBSCRIPTION" ]; then SUBSCRIPTION=$(az account show --query id -o tsv); fi
 az account set --subscription "$SUBSCRIPTION"
+SUB_NAME=$(az account show --query name -o tsv)
+if [ -z "$EMAIL" ]; then
+  EMAIL=$(az ad signed-in-user show --query "mail || userPrincipalName" -o tsv 2>/dev/null || true)
+  [ -n "$EMAIL" ] || EMAIL=$(az account show --query user.name -o tsv)
+  # Personal Microsoft accounts sign in as live.com#you@example.com.
+  EMAIL="${EMAIL##*#}"
+fi
+case "$EMAIL" in *@*) ;; *) echo "No email address found for budget alerts; pass --email you@example.com"; exit 1 ;; esac
+
+echo "Subscription: $SUB_NAME ($SUBSCRIPTION)"
+echo "Region:       $LOCATION"
+echo "Budget email: $EMAIL"
+others=$(az account list --query "[?state=='Enabled' && id!='$SUBSCRIPTION'].[name, id]" -o tsv)
+if [ -n "$others" ]; then
+  echo
+  echo "Other subscriptions you can use (pass --subscription <id> to pick one):"
+  while IFS= read -r line; do echo "  $line"; done <<<"$others"
+fi
+if [ -z "$YES" ]; then
+  echo
+  read -r -p "Set up the GPU runner in '$SUB_NAME'? Use only a subscription for CI. [y/N] " answer
+  case "$answer" in y | Y | yes | YES) ;; *) echo "Nothing changed."; exit 0 ;; esac
+fi
 TENANT=$(az account show --query tenantId -o tsv)
 
 say "Resource providers"
