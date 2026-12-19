@@ -18,6 +18,7 @@ import type { ForestShape } from "../forest-geometry";
 import { windStrength, type SwayKind, type Wind } from "../wind";
 import type { Box } from "../map";
 import type { Soldier } from "../sim-types";
+import { personalKitSig } from "../personal-kit";
 
 // How bright a fresh flare's light is; tuned on a real GPU.
 export const flareLightIntensity = 9;
@@ -149,9 +150,11 @@ export const supportForearmLength = armLengths.forearm;
 export const actorBatchGroups = 1,
   weaponBatchGroups = 4;
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
-export const actorKit = (p: Soldier) => `${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
+// The player's own earned kit (src/personal-kit.ts) is part of his model too.
+export const actorKit = (p: Soldier) =>
+  `${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
 /** The part of an actorKit that a weapon swap leaves as it is. */
-export const actorBody = (kit: string) => kit.split("-", 2).join("-");
+export const actorBody = (kit: string) => `${kit.split("-", 2).join("-")}${kit.match(/~[^~]*?(?=-unarmed$|$)/)?.[0] ?? ""}`;
 export const standInKit = (p: Soldier) =>
   `${p.team}|${p.faction}|${classOf(p)}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
 export type SoldierRig = {
