@@ -50,6 +50,7 @@ import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from
 import { gasMap } from "../gas";
 import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui";
 import { flagStatus } from "../offensive";
+import { bearingTo, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally, spectateTarget } from "../reinforcement-hud";
 import { soldierName } from "../soldier-names";
@@ -144,6 +145,8 @@ export interface HudHost {
   paused: boolean;
   readonly periscopeNotice: HTMLDivElement;
   readonly periscopeNoticeUntil: number;
+  readonly resupplyNoticeUntil: number;
+  readonly resupplyNoticeText: string;
   readonly preferredFirstPerson: boolean;
   readonly reinforcementNotice: HTMLDivElement;
   readonly reinforcementNotices: ReinforcementNotices;
@@ -202,7 +205,13 @@ export function hud(host: HudHost, now: number) {
     playBreath(host.audio, Math.min(1, chargeAge));
     host.nextChargeBreath = now + 720 - 300 * Math.min(1, chargeAge);
   } else if (!charging) host.nextChargeBreath = 0;
-  const mirrorText = !host.paused && now < host.periscopeNoticeUntil ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY" : "";
+  const mirrorText = host.paused
+    ? ""
+    : now < host.periscopeNoticeUntil
+      ? "MIRROR SHOT AWAY · AIM FROM THE SHOULDER UNTIL YOU REDEPLOY"
+      : now < host.resupplyNoticeUntil
+        ? host.resupplyNoticeText
+        : "";
   if (host.periscopeNotice.textContent !== mirrorText) host.periscopeNotice.textContent = mirrorText;
   const clearHUD = playing && !host.tacticalMap.open;
   // Training teaches the standard HUD, so the Front line preset waits for a battle.
@@ -567,22 +576,41 @@ export function hud(host: HudHost, now: number) {
     : host.game.scoring === "eliminations" ||
         (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
       ? ""
-      : host.game.sectors
-          .map((s) => {
-            const v = host.renderer.project({
-              x: s.x,
-              y: (s.y ?? groundHeight(s.x, s.z, host.game.map)) + 4,
-              z: s.z,
-            });
-            return v.z > 0 && (!frontLine || frontLineFlagShown(dist(p, s)))
-              ? `<div class="objective ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""} ${flagStatus(host.game, s)}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${flagStatus(host.game, s) === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${flagStatus(host.game, s) === "open" ? "" : padlock}${s.contested ? " · !" : ""}<small>${Math.round(dist(p, s))}m</small></div>`
-              : "";
-          })
-          .join("");
+      : objectiveLabels(host, p, frontLine);
   for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
     const markup = staged[key]!;
     if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;
   }
+}
+
+// Floating flag labels. On attack and defend the open phase's flags are the
+// objectives: a large marker with what to do there, pinned to the screen edge
+// with an arrow when off screen; locked and taken flags stay small and faint.
+const edgeInset = { top: 232, right: 70, bottom: 200, left: 70 };
+function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
+  const g = host.game,
+    width = innerWidth,
+    height = innerHeight;
+  const camera = host.renderer.camera,
+    eye = camera.getPosition(),
+    forward = camera.forward;
+  return g.sectors
+    .map((s) => {
+      const v = host.renderer.project({ x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z });
+      const range = Math.round(dist(p, s));
+      if (frontLine && !frontLineFlagShown(range)) return "";
+      const status = flagStatus(g, s),
+        tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
+      const verb = objectiveVerb(g, s);
+      if (verb) {
+        const edge = offScreen(v, width, height, edgeInset) ? edgePoint(bearingTo(eye, forward, s), width, height, edgeInset) : undefined;
+        const at = edge ?? v;
+        return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
+      }
+      if (v.z <= 0) return "";
+      return `<div class="objective ${tone} ${status}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}</div>`;
+    })
+    .join("");
 }
 
 // The deploy choice shown while down: the main spawn and every open forward point.

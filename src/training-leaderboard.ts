@@ -3,6 +3,7 @@
 // so the browser can refuse what the Worker would refuse before sending.
 import { ticksPerSecond } from "./weapon-heat";
 import { trainingStations } from "./training-map";
+import { isNameSeed } from "./name-seed";
 import { saveKeys } from "./save-store";
 
 /** Bump when the course changes enough that old times stop being comparable. */
@@ -15,10 +16,13 @@ export interface LeaderboardEntry {
   splits: number[];
   at: string;
 }
+// The name on the board comes from the player's name seed, written out by
+// the Worker (boardName, src/soldier-name.ts): nobody types a name that
+// anyone else reads.
 export interface LeaderboardSubmission {
   revision: string;
   player: string;
-  name: string;
+  nameSeed: number;
   ticks: number;
   splits: number[];
 }
@@ -51,21 +55,15 @@ export const courseFloorTicks = Math.max(
 );
 export const courseCeilingTicks = seconds(2 * 60 * 60);
 
-export const namePattern = /^[A-Za-z0-9][A-Za-z0-9 _.-]{1,14}[A-Za-z0-9._-]$/;
 export const playerPattern = /^[A-Za-z0-9_-]{16,64}$/;
-
-export function cleanName(name: string) {
-  return name.normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, 16);
-}
 
 /** Why a run can't go on the board, or null when it can. */
 export function submissionProblem(s: unknown): string | null {
   if (!s || typeof s !== "object") return "Not a submission";
-  const { revision, player, name, ticks, splits } = s as Partial<LeaderboardSubmission>;
+  const { revision, player, nameSeed, ticks, splits } = s as Partial<LeaderboardSubmission>;
   if (revision !== trainingCourseRevision) return "This course has changed since the run";
   if (typeof player !== "string" || !playerPattern.test(player)) return "Missing player id";
-  if (typeof name !== "string" || cleanName(name) !== name || !namePattern.test(name))
-    return "Names are 3 to 16 letters, digits, spaces, dots, dashes or underscores";
+  if (!isNameSeed(nameSeed)) return "Missing name";
   if (!Number.isInteger(ticks) || ticks! < courseFloorTicks || ticks! > courseCeilingTicks)
     return "That time is outside the possible range";
   if (!Array.isArray(splits) || splits.length !== trainingStations.length || !splits.every(Number.isInteger))

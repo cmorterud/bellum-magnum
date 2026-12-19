@@ -50,7 +50,7 @@ export function trialResultHTML(
       ${
         online
           ? `<section aria-live="polite"><h2>Leaderboard</h2>
-        <form id="leaderboard-form" class="leaderboard-form"><label>Name on the board <input id="leaderboard-name" maxlength="16" minlength="3" required autocomplete="nickname" value="${escape(name)}"></label><button class="secondary" id="leaderboard-post">Post this time</button></form>
+        <form id="leaderboard-form" class="leaderboard-form"><p class="leaderboard-name">Posts as <b>${escape(name)}</b> <small>(change your name on the briefing)</small></p><button class="secondary" id="leaderboard-post">Post this time</button></form>
         <div id="leaderboard-board" class="training-board-online"><small>Loading the leaderboard…</small></div></section>`
           : ""
       }

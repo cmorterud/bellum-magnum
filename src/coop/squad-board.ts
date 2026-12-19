@@ -1,4 +1,12 @@
-import { difficultyHints, difficultyNames, readSquadList, squadPhaseLabel, type SquadListing } from "./squads";
+import {
+  battleTimeLabel,
+  difficultyHints,
+  difficultyNames,
+  readSquadList,
+  squadPhaseLabel,
+  type BattleListing,
+  type SquadListing,
+} from "./squads";
 import { squadSeats } from "./protocol";
 import type { Difficulty } from "../sim-types";
 
@@ -8,6 +16,8 @@ import type { Difficulty } from "../sim-types";
 // Each squad's ping is timed once per page with its setup lookup, which is
 // answered by the room object itself, wherever Cloudflare placed it.
 export type SquadNames = (listing: SquadListing) => { map: string; side: string; href: string } | undefined;
+/** A public battle's battlefield name and the link that joins it; undefined hides the row. */
+export type BattleNames = (battle: BattleListing) => { map: string; href: string } | undefined;
 /** A co-op battlefield as the raise card offers it: its name and each side's army. */
 // modes: the modes the battlefield plays in co-op, its own first (src/coop/protocol.ts CoopMode).
 export type CoopHubMap = {
@@ -46,6 +56,34 @@ export function squadBoardHTML(board: boolean) {
     <ul class="squad-list" id="squad-list"></ul>
     <p class="squad-empty" id="squad-empty" role="status">Looking for open squads…</p>
   </section>`;
+}
+
+// The public battles going on now (pb- rooms, src/coop/squads.ts openBattles),
+// beside Quick match, which still picks one for you (main.ts playOnline).
+export function battleHubHTML(board: boolean) {
+  return `<section class="battle-hub" id="battles" aria-labelledby="battles-title">
+    <div class="landing-section-head"><div class="eyebrow">PUBLIC BATTLES · PLAYERS ON BOTH SIDES</div><h2 id="battles-title">Fight other players</h2>
+      <p>Strangers on both sides, with bots filling every empty place. Quick match drops you into the fullest battle with room, or pick one yourself below. You join whichever side has fewer players.</p></div>
+    <div class="battle-hub-actions"><button type="button" class="battle-quick" id="battle-quick">Quick match <span aria-hidden="true">→</span></button></div>
+    <section class="squad-board battle-board" id="battle-board" aria-labelledby="battle-board-title"${board ? "" : " hidden"}>
+      <h3 id="battle-board-title">Battles now <span class="squad-live" aria-hidden="true"></span></h3>
+      <ul class="squad-list" id="battle-list"></ul>
+      <p class="squad-empty" id="battle-empty" role="status">Looking for battles…</p>
+    </section>
+  </section>`;
+}
+
+/** One row of the battle list; full battles show without a Join link. */
+export function battleRowHTML(battle: BattleListing, named: { map: string; href: string }, now: number, ms?: number) {
+  const full = battle.players >= battle.seats;
+  return (
+    `<li class="squad-row battle-row${full ? " full" : ""}"><span class="squad-map">${escape(named.map)}</span>` +
+    `<span class="squad-players">${battle.players} of ${battle.seats} players</span>` +
+    `<span class="battle-time">${escape(battleTimeLabel(battle, now))}</span>` +
+    `<span class="squad-ping">${typeof ms === "number" ? `${ms} ms` : ""}</span>` +
+    (full ? `<span class="battle-full">Full</span>` : `<a class="secondary squad-join" href="${escape(named.href)}">Join</a>`) +
+    `</li>`
+  );
 }
 
 export function coopHubHTML(o: CoopHubOptions) {
@@ -109,10 +147,19 @@ export function bindCoopHub(root: ParentNode, maps: CoopHubMap[], bindings: Coop
   update(false);
 }
 
-/** Fills the board and keeps it fresh until the page leaves the landing; returns a stop function. */
-export function runSquadBoard(root: ParentNode, endpoint: string, names: SquadNames, counted?: (open: number) => void): () => void {
+/** Fills the boards (squads, and public battles when battleNames is given) and keeps them fresh until the page leaves the landing; returns a stop function. */
+export function runSquadBoard(
+  root: ParentNode,
+  endpoint: string,
+  names: SquadNames,
+  counted?: (open: number) => void,
+  battleNames?: BattleNames,
+): () => void {
   const board = root.querySelector<HTMLElement>("#squad-board");
   if (!board || board.hidden) return () => {};
+  const battleBoard = battleNames ? root.querySelector<HTMLElement>("#battle-board") : null;
+  // The server's clock, so a battle's time left reads right whatever this computer's clock says.
+  let skew = 0;
   const pings = new Map<string, number | null>();
   let timer: ReturnType<typeof setTimeout> | undefined,
     stopped = false,
@@ -148,22 +195,43 @@ export function runSquadBoard(root: ParentNode, endpoint: string, names: SquadNa
     empty.textContent = "No open squads right now. Raise one and it shows here for others to join.";
     counted?.(rows.length);
   };
+  const drawBattles = (battles: BattleListing[]) => {
+    if (!battleBoard || !battleNames) return;
+    const now = Date.now() + skew;
+    const rows = battles.flatMap((battle) => {
+      const named = battleNames(battle);
+      return named ? [battleRowHTML(battle, named, now, pings.get(battle.room) ?? undefined)] : [];
+    });
+    battleBoard.querySelector<HTMLElement>("#battle-list")!.innerHTML = rows.join("");
+    const none = battleBoard.querySelector<HTMLElement>("#battle-empty")!;
+    none.hidden = rows.length > 0;
+    none.textContent = "No public battles right now. Quick match starts one, and others who press Play online join you.";
+  };
   const refresh = async () => {
     if (stopped || !board.isConnected) return;
     try {
       const response = await fetch(new URL("/coop-squads", endpoint), { cache: "no-store" });
       if (!response.ok) throw new Error(String(response.status));
-      const { squads } = readSquadList(await response.json());
+      const { squads, battles = [], at } = readSquadList(await response.json());
+      if (at) skew = at - Date.now();
       answered = true;
       draw(squads);
-      const fresh = squads.slice(0, pingedRooms).filter((s) => !pings.has(s.room));
+      drawBattles(battles);
+      const fresh = [...squads.slice(0, pingedRooms), ...(battleBoard ? battles.slice(0, pingedRooms) : [])].filter(
+        (s) => !pings.has(s.room),
+      );
       if (fresh.length) {
         await Promise.all(fresh.map((s) => ping(s.room)));
         draw(squads);
+        drawBattles(battles);
       }
     } catch {
       // The list stays as it was; before a first answer, say so instead of spinning.
-      if (!answered) empty.textContent = "The squad list can't be reached right now. You can still raise a squad and share its link.";
+      if (!answered) {
+        empty.textContent = "The squad list can't be reached right now. You can still raise a squad and share its link.";
+        const none = battleBoard?.querySelector<HTMLElement>("#battle-empty");
+        if (none) none.textContent = "The battle list can't be reached right now. Quick match may still find you one.";
+      }
     }
     if (!stopped && board.isConnected) timer = setTimeout(refresh, refreshMs);
   };

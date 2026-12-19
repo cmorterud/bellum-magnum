@@ -93,8 +93,8 @@ describe("the quick-join list", () => {
         squads: [{ room: "x" }, { room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }],
         at: 5,
       }),
-    ).toEqual({ squads: [{ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }], at: 5 });
-    expect(readSquadList("nonsense")).toEqual({ squads: [], at: 0 });
+    ).toEqual({ squads: [{ room: "sq-bbbbbbbbbbbb", map: "verdun", side: "red", players: 2, phase: "ended" }], battles: [], at: 5 });
+    expect(readSquadList("nonsense")).toEqual({ squads: [], battles: [], at: 0 });
   });
 
   it("carries the Open squad choice in the join only when it is on", () => {
@@ -165,4 +165,47 @@ it("sends Play to the fullest public battle with a free seat, mid-round before b
   expect(pickBattle([row("a", 1, "playing", now - 200_000), row("b", 32, "playing")], now)).toBeUndefined();
   expect(readBattleListing(row("a", 3, "playing"))).toBeTruthy();
   expect(readBattleListing({ ...row("a", 3, "playing"), room: "sq-aaaaaaaaaaaa" })).toBeUndefined();
+});
+
+it("lists public battles for the landing: open ones first, full ones last, with their clocks", async () => {
+  const { openBattles, battleTimeLabel, readSquadList } = await import("./squads");
+  const now = 1_000_000;
+  const row = (name: string, players: number, phase: "waiting" | "playing" | "ended", extra: { ends?: number; updated?: number } = {}) => ({
+    room: `pb-${name.repeat(12)}`,
+    map: "trenches",
+    players,
+    seats: 32,
+    phase,
+    updated: extra.updated ?? now,
+    ...(extra.ends ? { ends: extra.ends } : {}),
+  });
+  const listed = openBattles(
+    [
+      row("a", 32, "playing"),
+      row("b", 10, "playing", { ends: now + 600_000 }),
+      row("c", 20, "ended", { ends: now + 40_000 }),
+      row("d", 14, "playing"),
+      row("e", 0, "playing"),
+      row("f", 5, "playing", { updated: now - 200_000 }),
+    ],
+    now,
+  );
+  // Empty and quiet battles go; full ones stay, last; no updated field leaks out.
+  expect(listed.map((b) => b.room[3])).toEqual(["d", "b", "c", "a"]);
+  expect(listed[1]).toEqual({
+    room: `pb-${"b".repeat(12)}`,
+    map: "trenches",
+    players: 10,
+    seats: 32,
+    phase: "playing",
+    ends: now + 600_000,
+  });
+  expect(battleTimeLabel(listed[1], now)).toBe("10 min left");
+  expect(battleTimeLabel(listed[1], now + 590_000)).toBe("Under a minute left");
+  expect(battleTimeLabel(listed[2], now)).toBe("Next battle in 40 s");
+  expect(battleTimeLabel(listed[0], now)).toBe("Fighting");
+  expect(battleTimeLabel({ ...listed[0], phase: "waiting" }, now)).toBe("Starting");
+  // The browser reads battles beside squads; a list from before battles reads as none.
+  expect(readSquadList({ squads: [], battles: [...listed, { room: "sq-aaaaaaaaaaaa" }], at: now }).battles).toHaveLength(4);
+  expect(readSquadList({ squads: [], at: now }).battles).toEqual([]);
 });

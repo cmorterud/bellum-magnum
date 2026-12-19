@@ -43,7 +43,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // ranging round; the snapshot's artillery carries each side's spotting, and
 // each player's own soldier carries shell shock (src/shell-shock.ts);
 // Command.artillery.shell fires shrapnel or smoke (src/shell-kinds.ts).
-export const coopProtocol = 37;
+// 38: gunners' ammunition boxes ("resupplied") and sappers' wire cutting
+// ("wireCut", Soldier.wireCut) and bundled charges (Grenade.kind "charge").
+export const coopProtocol = 38;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

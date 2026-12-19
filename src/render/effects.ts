@@ -144,8 +144,17 @@ export function drawGrenades(self: Renderer, g: Game, alpha: number) {
       // Smoke is the usual canister; a bomb takes its side's look.
       const look = grenade.kind === "smoke" ? { shape: "egg", body: "#b8b49e", fuse: "#ebc77a" } : grenadeLook(g.map, grenade.team);
       const shell = new pc.Entity("grenade shell");
-      shell.addComponent("render", { type: look.shape === "tin" ? "cylinder" : "sphere", material: self.material(look.body) });
-      if (look.shape === "tin") {
+      shell.addComponent("render", {
+        type: look.shape === "tin" || grenade.kind === "charge" ? "cylinder" : "sphere",
+        material: self.material(look.body),
+      });
+      if (grenade.kind === "charge") {
+        // A sapper's bundled charge (src/sapper.ts): six heads wired round a
+        // seventh, its handle out of the bundle.
+        shell.setLocalScale(0.3, 0.16, 0.3);
+        self.cube("charge binding", 0, 0, 0, 0.31, 0.03, 0.31, "#6d5f47", false, entity);
+        self.cube("charge handle", 0, 0.2, 0, 0.04, 0.3, 0.04, "#8a6a44", false, entity);
+      } else if (look.shape === "tin") {
         // A jam tin, its lid bound down with wire, the fuse out of the top.
         shell.setLocalScale(0.17, 0.2, 0.17);
         self.cube("jam tin binding", 0, 0.02, 0, 0.18, 0.025, 0.18, "#6d5f47", false, entity);
@@ -481,7 +490,7 @@ export function effect(self: Renderer, e: Event) {
   }
   if (e.type === "destruction") {
     // Holes go with the walls that held them.
-    if (self.battleFxView && e.change.kind !== "settle") {
+    if (self.battleFxView && e.change.kind !== "settle" && e.change.kind !== "cut") {
       self.battleFxView.core.clearHoles(e.change.at, e.change.kind === "rifle" ? 0.6 : 4);
       for (const id of e.change.collapses ?? []) {
         const b = self.map.destruction?.objects[id]?.original;
@@ -511,8 +520,9 @@ export function effect(self: Renderer, e: Event) {
     }
     if (e.change.kind === "rifle") {
       self.spawnDebris(e.change.at, "wood", 2, e.id, true);
-    } else if (e.change.kind === "settle") {
-      // A crater's slopes settling a tick after the blast: no new burst.
+    } else if (e.change.kind === "settle" || e.change.kind === "cut") {
+      // A crater's slopes settling a tick after the blast, or wire cut by
+      // hand (src/sapper.ts): no new burst.
     } else if (e.change.kind === "collapse") {
       self.spawnDebris(
         e.change.at,
