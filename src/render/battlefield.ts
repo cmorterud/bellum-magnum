@@ -35,6 +35,7 @@ import { SoldierStandIns } from "../soldier-standins";
 import { duckboards, intactBoard } from "../battlefield";
 import { dominationRules } from "../domination";
 import * as pc from "playcanvas";
+import { layPropDetail } from "./materials";
 import { revetmentMaps, revetmentSize } from "../revetment-surfaces";
 import { TerrainPhysics } from "../physics";
 import { terrainPatchKeys } from "../terrain-geometry";
@@ -641,6 +642,7 @@ export function paintedMaterial(self: Renderer) {
     painted = new pc.StandardMaterial();
     painted.diffuseVertexColor = true;
     painted.gloss = 0.08;
+    layPropDetail(self, painted);
     painted.update();
     self.materials.set("backdrop scenery", painted);
   }

@@ -11,6 +11,7 @@ import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
 import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
 import { modelWear, modelWearDiffusePS } from "../model-wear";
+import { propDetailDiffusePS, propDetailPixels, propDetailSize } from "../prop-detail";
 import { vehiclePlatePixels, vehiclePlateSize, vehicleUv1, vehicleWearChunk } from "../vehicle-surfaces";
 import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
@@ -128,7 +129,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate"]);
+  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -143,6 +144,8 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   if (atlas) installModelAtlas(self, atlas);
   const plate = baker.take("vehicle-plate");
   if (plate) installVehiclePlate(self, plate);
+  const detail = baker.take("prop-detail");
+  if (detail) propDetailTexture(self, detail.diffuse);
 }
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
@@ -226,11 +229,45 @@ export function faceCamera(self: Renderer, entity: pc.Entity, roll = 0) {
   entity.rotateLocal(0, roll, 0);
 }
 
+// The shared close-up weathering tile for flat-colour materials
+// (src/prop-detail.ts): from the worker when it baked it, else drawn here.
+export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
+  self.textures ??= new Map();
+  let texture = self.textures.get("prop-detail");
+  if (!texture) {
+    texture = new pc.Texture(self.app.graphicsDevice, {
+      name: "prop detail",
+      width: propDetailSize,
+      height: propDetailSize,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      anisotropy: 4,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    (texture.lock() as Uint8Array).set(pixels ?? propDetailPixels());
+    texture.unlock();
+    self.textures.set("prop-detail", texture);
+  }
+  return texture;
+}
+
+// Grain, grime and rain streaks faded in within a few metres (src/prop-detail.ts),
+// on a flat or vertex-coloured material with no diffuse map.
+export function layPropDetail(self: Renderer, m: pc.StandardMaterial) {
+  if (!self.app.graphicsDevice) return;
+  m.setParameter("prop_detail", propDetailTexture(self));
+  m.getShaderChunks().set("diffusePS", propDetailDiffusePS);
+}
+
 export function material(self: Renderer, c: string) {
   if (!self.materials.has(c)) {
     const m = new pc.StandardMaterial();
     m.diffuse = color(c);
     m.gloss = 0.1;
+    layPropDetail(self, m);
     m.update();
     self.materials.set(c, m);
   }
@@ -351,6 +388,10 @@ export function setWindUniforms(self: Renderer, seconds: number) {
     v[2] = eye.z;
     v[3] = wireRules.thickness * pixelsPerMetre(camera.fov, height);
     scope.resolve("wire_view").setValue(v);
+    self.propEye[0] = eye.x;
+    self.propEye[1] = eye.y;
+    self.propEye[2] = eye.z;
+    scope.resolve("prop_eye").setValue(self.propEye);
   }
 }
 
