@@ -166,9 +166,12 @@ it("rejoins for every copy when a numbered state message never arrived", async (
     );
     const socket = FakeSocket.all[0];
     socket.emit("message", JSON.stringify({ type: "waiting", seat: 1, token: "t", ack: 0 }));
+    const view = { sent: new Map<number, number>() };
     const send = (n: number, first = false) => {
       room.step(0);
-      const { snapshot, wire } = room.publishSnapshot();
+      const { snapshot, wire: shared } = room.publishSnapshot();
+      if (first) room.holdsAll(view);
+      const wire = room.wireFor(shared, 1, view);
       socket.emit(
         "message",
         JSON.stringify({

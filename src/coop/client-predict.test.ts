@@ -99,7 +99,7 @@ async function walk({ x = -66, z = 0, shove = true, jumpAt = -1 } = {}) {
       data: JSON.stringify({
         type: "state",
         round: 1,
-        state: JSON.parse(encodeState(wire)),
+        state: JSON.parse(encodeState(room.wireFor(wire, 1))),
         events: wireEvents(room.takeEvents()),
         connected: [true, true, false, false],
         pings: [null, null, null, null],

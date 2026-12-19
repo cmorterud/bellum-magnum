@@ -89,8 +89,11 @@ async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
     serverDue = 0,
     accumulator = 0,
     tick = 0;
+  const view = { sent: new Map<number, number>() };
   const publish = () => {
-    const { snapshot, wire } = room.publishSnapshot();
+    const { snapshot, wire: shared } = room.publishSnapshot();
+    if (first) room.holdsAll(view);
+    const wire = room.wireFor(shared, 0, view);
     const events = room.takeEvents();
     serverShots += events.filter((e) => e.type === "fire" && e.actor === 0).length;
     toPage.push({

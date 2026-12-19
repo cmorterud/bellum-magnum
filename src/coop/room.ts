@@ -18,7 +18,6 @@ import {
   seatSides,
   snapshotTicks,
   SentCopies,
-  SentFields,
   SentTree,
   wireChange,
   wireDrop,
@@ -33,6 +32,7 @@ import {
 import { walkStep, walkingFreely } from "./prediction";
 import { beckonDurationTicks, beckonHandsFree, saluteActive, saluteHandsFree } from "./salute";
 import { localSoldierSnapshot, soldierSnapshot } from "./soldier-snapshot";
+import { SoldierRelay, type RelayView } from "./soldier-relay";
 import { spotFrom, spotRules, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 
@@ -154,7 +154,8 @@ export class CoopRoom {
   readonly history: DestructionChange[] = [];
   // The same changes as sent, each serialized once (see historyJson).
   private readonly historyWire: string[] = [];
-  private readonly sent = { cards: new SentCopies(), drops: new SentCopies(), hot: new SentFields(), rest: new SentTree() };
+  private readonly relay = new SoldierRelay();
+  private readonly sent = { cards: new SentCopies(), drops: new SentCopies(), rest: new SentTree(), relay: this.relay };
   readonly setup: CoopSetup;
 
   // map: the battlefield setup.map names (src/coop/maps.ts loads it).
@@ -426,10 +427,33 @@ export class CoopRoom {
     return localSoldierSnapshot(this.game.players[seat]);
   }
 
-  /** The next snapshot as sent: cards and still weapons only where they changed since the last. */
+  /**
+   * The next snapshot as sent: cards and still weapons only where they
+   * changed since the last. Its soldiers are left out: each player's go in
+   * apart (soldiersFor, withSoldiers in src/coop/protocol.ts).
+   */
   publishSnapshot(): { snapshot: Snapshot; wire: WireSnapshot } {
     const snapshot = this.snapshot();
     return { snapshot, wire: wireSnapshot(snapshot, this.sent) };
+  }
+  /** The soldiers of the last published snapshot due to a seat's page, as the inside of a JSON list. */
+  soldiersFor(seat: Seat, view: RelayView): string {
+    const p = this.game.players[seat];
+    return this.relay.json(view, p && !view.everyTick ? { x: p.x, z: p.z, yaw: p.yaw, aim: !!p.command.aim } : undefined);
+  }
+  /** A view now holding every soldier of the last published snapshot (the page was sent all its copies). */
+  holdsAll(view: RelayView) {
+    this.relay.holdsAll(view);
+  }
+  // Each seat's copies for wireFor without a view of its own (tests and tools).
+  private readonly views = new Map<Seat, RelayView>();
+  /** The last published snapshot as one seat's page gets it. */
+  wireFor(
+    wire: WireSnapshot,
+    seat: Seat,
+    view = this.views.get(seat) ?? this.views.set(seat, { sent: new Map() }).get(seat)!,
+  ): WireSnapshot {
+    return { ...wire, players: JSON.parse("[" + this.soldiersFor(seat, view) + "]") as WireSnapshot["players"] };
   }
 
   snapshot(): Snapshot {

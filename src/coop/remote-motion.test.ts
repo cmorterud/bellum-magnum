@@ -83,7 +83,7 @@ async function watch() {
       data: JSON.stringify({
         type: "state",
         round: 1,
-        state: JSON.parse(encodeState(wire)),
+        state: JSON.parse(encodeState(room.wireFor(wire, 0))),
         events: wireEvents(room.takeEvents()),
         connected: [true, false, false, false],
         pings: [null, null, null, null],
