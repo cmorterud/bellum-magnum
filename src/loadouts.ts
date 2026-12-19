@@ -177,6 +177,8 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
   p.periscope = undefined;
 }
 export function switchWeapon(p: Soldier, slot: WeaponSlot, tick: number) {
+  // Slots come from player input: only the two a soldier carries.
+  if (slot !== "primary" && slot !== "sidearm") return false;
   if ((p.loadout === "emplacement" || p.loadout === "mortar") && slot === "primary" && p.inventory?.primary.kind !== "flamethrower")
     return false;
   if (!p.inventory || p.equippedSlot === slot || p.hp <= 0 || p.mantle || p.melee || tick < p.throwUntil) return false;
