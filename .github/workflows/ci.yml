@@ -418,6 +418,9 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      # Windows' Git Bash turns "/pr-preview/..." into "C:/Program Files/Git/pr-preview/..." for node unless told not to.
+      MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
     steps:
       - uses: actions/checkout@v6
         with:
