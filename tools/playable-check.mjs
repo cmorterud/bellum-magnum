@@ -64,8 +64,9 @@ async function play(engineName, mapId) {
   const label = `${engineName} · ${mapId}`;
   const errors = [];
   const log = [];
+  let page;
   try {
-    const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
+    page = await browser.newPage({ viewport: { width: 640, height: 400 } });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
     page.on("console", (m) => {
       const text = m.text();
@@ -120,6 +121,14 @@ async function play(engineName, mapId) {
     problems.push(...errors);
     if (problems.length) problems.push(`last page messages:\n       ${log.slice(-25).join("\n       ")}`);
     return { label, state: last, problems, log };
+  } catch (error) {
+    // Whatever the page said before the step failed is the clue.
+    await mkdir(outDir, { recursive: true });
+    await page?.screenshot({ path: join(outDir, `${engineName}-${mapId}-failed.png`) }).catch(() => {});
+    const hero = await page?.evaluate(() => document.querySelector("#hero")?.outerHTML.slice(0, 600) ?? "no #hero").catch(() => "");
+    const problems = [`check failed: ${error instanceof Error ? error.message.split("\n")[0] : error}`, ...errors];
+    problems.push(`hero: ${hero}`, `last page messages:\n       ${log.slice(-25).join("\n       ")}`);
+    return { label, problems, log };
   } finally {
     await browser.close();
   }
