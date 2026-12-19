@@ -81,12 +81,19 @@ async function play(engineName, mapId) {
   try {
     page = await browser.newPage({ viewport: { width: 640, height: 400 } });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
-    page.on("console", (m) => {
-      const text = m.text();
-      log.push(`${m.type()}: ${text.slice(0, 300)}`);
+    page.on("console", async (m) => {
+      // An Error passed to console.error prints as JSHandle@object: read its stack.
+      let text = m.text();
+      if (m.type() === "error" && /JSHandle@/.test(text))
+        text = (
+          await Promise.all(
+            m.args().map((a) => a.evaluate((v) => (v instanceof Error ? `${v.message}\n${v.stack}` : String(v))).catch(() => "?")),
+          )
+        ).join(" ");
+      log.push(`${m.type()}: ${text.slice(0, m.type() === "error" ? 1200 : 300)}`);
       if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text))
-        errors.push(`console: ${text.slice(0, 500)}`);
-      if (/Simulation worker/i.test(text)) errors.push(`console: ${text.slice(0, 500)}`);
+        errors.push(`console: ${text.slice(0, 1200)}`);
+      if (/Simulation worker/i.test(text)) errors.push(`console: ${text.slice(0, 1200)}`);
     });
     page.on("worker", (w) => log.push(`worker ${w.url().split("/").pop()}`));
     const url = new URL(base, `http://127.0.0.1:${port}`);
