@@ -58,6 +58,8 @@ async function play(engineName, mapId) {
   if (!engine) throw Error(`Unknown browser ${engineName} (chromium, firefox or webkit)`);
   const chromePath = engineName === "chromium" ? process.env.CHROME_PATH : undefined;
   const browser = await engine.launch({
+    // PLAYABLE_HEADED=1 under xvfb-run: headless Firefox on Linux has no WebGL at all.
+    headless: process.env.PLAYABLE_HEADED !== "1",
     ...(chromePath ? { executablePath: chromePath } : {}),
     args: engineName === "chromium" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
     // Headless Firefox on a GPU-less runner refuses WebGL 2 unless told the software one is fine.

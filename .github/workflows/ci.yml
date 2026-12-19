@@ -422,7 +422,7 @@ jobs:
       # Firefox finds no GL driver on a GPU-less runner without Mesa's software one.
       - name: Install Mesa's software GL for Firefox
         if: matrix.browser == 'firefox'
-        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 xvfb
       - name: Download the production build
         uses: actions/download-artifact@v8
         with:
@@ -445,7 +445,11 @@ jobs:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: node tools/playable-check.mjs playtest-artifacts/playable
+          # Headless Firefox on Linux has no WebGL; a real window on a virtual display does.
+          PLAYABLE_HEADED: ${{ matrix.browser == 'firefox' && '1' || '' }}
+        run: |
+          if [ "$PLAYABLE_HEADED" = 1 ]; then xvfb-run -a -s "-screen 0 1280x800x24" node tools/playable-check.mjs playtest-artifacts/playable
+          else node tools/playable-check.mjs playtest-artifacts/playable; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
