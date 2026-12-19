@@ -591,11 +591,18 @@ try {
   assert.deepEqual((await state(second)).scores, results[1].scores);
   await ready(first);
   let lastRematch;
-  const rematch = await waitFor("both players in a fresh round using their selected kits", async () => {
-    const views = await Promise.all([state(first), state(second)]);
-    lastRematch = views.map((view) => view && { seat: view.seat, round: view.round, phase: view.phase, ready: view.ready });
-    return views.every((view) => view?.round === 2 && view.phase === "playing") && views;
-  }).catch(async (error) => {
+  const rematch = await waitFor(
+    "both players in a fresh round using their selected kits",
+    async () => {
+      const views = await Promise.all([state(first), state(second)]);
+      lastRematch = views.map((view) => view && { seat: view.seat, round: view.round, phase: view.phase, ready: view.ready });
+      return views.every((view) => view?.round === 2 && view.phase === "playing") && views;
+      // A new round starts a whole battlefield on both pages: on a loaded CI
+      // runner that took 24 s (2026-12-19; 10 s on an idle machine), past the
+      // 20 s default, so it gets the same allowance as a briefing load.
+    },
+    briefingLoad,
+  ).catch(async (error) => {
     const buttons = await Promise.all([text(first, "#primary"), text(second, "#primary")]);
     const status = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
     throw Error(`${error.message}: ${JSON.stringify({ views: lastRematch, buttons, status })}`);

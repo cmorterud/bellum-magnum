@@ -45,7 +45,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // Command.artillery.shell fires shrapnel or smoke (src/shell-kinds.ts).
 // 38: gunners' ammunition boxes ("resupplied") and sappers' wire cutting
 // ("wireCut", Soldier.wireCut) and bundled charges (Grenade.kind "charge").
-export const coopProtocol = 38;
+// 39: snipers' loophole plates (src/loophole-plate.ts): Soldier.plateLaid and
+// "plate" destruction changes carrying their pieces as shapes.
+export const coopProtocol = 39;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

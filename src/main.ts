@@ -1,4 +1,5 @@
 import { soldierName } from "./soldier-names";
+import { isSniper, platePlacement } from "./loophole-plate";
 import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
@@ -2618,6 +2619,9 @@ window.addEventListener("keydown", (e) => {
     if (game.emplacements.has(player.id)) kitCommand = "pack";
     else placingGun = !placingGun;
   }
+  // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
+  if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
+    kitCommand = "deploy";
   if (isKey("view", e.code) && !e.repeat) {
     preferredFirstPerson = !preferredFirstPerson;
     settings.firstPerson = preferredFirstPerson;
