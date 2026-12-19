@@ -86,6 +86,36 @@ export function classKitLook(cls: SoldierClass, faction: KitFaction, hat: boolea
       roll("ammunition belt cartridge", [0.15, 0.52, 0.17], [-0.22, 0.03, 0.2], 0.06, "#b08d48"),
       { name: "spare parts case", at: [-0.215, -0.06, -0.05], size: [0.08, 0.15, 0.12], tint: leather, shape: "pouch", parent: "hips" },
     ];
+  if (cls === "medic")
+    // The stretcher bearer: a white brassard with a red cross on the left
+    // arm, the haversack of field dressings, and the stretcher's two poles
+    // rolled in its canvas on the back.
+    return [
+      { name: "red cross armband", at: [-0.279, 0.25, 0], size: [0.02, 0.1, 0.3], tint: "#e8e4d8", shape: "soft" },
+      { name: "red cross armband cross", at: [-0.291, 0.25, 0], size: [0.006, 0.075, 0.022], tint: "#b3261e", shape: "soft", small: true },
+      {
+        name: "red cross armband cross bar",
+        at: [-0.291, 0.25, 0],
+        size: [0.006, 0.022, 0.075],
+        tint: "#b3261e",
+        shape: "soft",
+        small: true,
+      },
+      { name: "dressing haversack", at: [0.23, -0.07, -0.04], size: [0.2, 0.21, 0.13], tint: "#9a9070", shape: "pouch", parent: "hips" },
+      {
+        name: "dressing haversack cross",
+        at: [0.23, -0.06, -0.108],
+        size: [0.06, 0.06, 0.006],
+        tint: "#b3261e",
+        shape: "pouch",
+        parent: "hips",
+        small: true,
+      },
+      roll("dressing haversack strap", [-0.17, 0.52, -0.13], [0.22, 0.02, -0.19], 0.045, "#9a9070"),
+      roll("stretcher pole", [-0.24, -0.05, 0.3], [0.2, 0.75, 0.3], 0.05, "#7a5a36"),
+      roll("stretcher pole", [-0.17, -0.08, 0.33], [0.27, 0.72, 0.33], 0.05, "#7a5a36"),
+      roll("stretcher canvas", [-0.2, 0.06, 0.32], [0.2, 0.6, 0.32], 0.12, "#a39a7a"),
+    ];
   // Sapper: the entrenching tool on the hip, wire cutters in their frog, and
   // empty sandbags rolled on the back.
   return [

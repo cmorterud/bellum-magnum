@@ -138,6 +138,7 @@ export function respawn(g: Game, p: Soldier) {
   p.downed = p.tending = null;
   p.downedThisLife = p.dressed = false;
   p.dressing = 0;
+  p.dressingOf = undefined;
   p.rescueOf = p.rescueDrag = undefined;
   p.carrying = false;
   p.duckUntil = 0;

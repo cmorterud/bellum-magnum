@@ -168,6 +168,8 @@ export interface SoldierLife {
   // Self-dressing a light wound: ticks held, and whether this life's is used.
   dressing?: number;
   dressed?: boolean;
+  // A stretcher bearer dressing a comrade on his feet (src/medic.ts): whom.
+  dressingOf?: number;
   // Bots: the casualty this one is sent to help, and where to drag them.
   rescueOf?: number;
   rescueDrag?: { goal?: Vec; until: number };

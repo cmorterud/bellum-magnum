@@ -4,8 +4,8 @@
 // as they were: they go over the co-op wire and into saved settings.
 import type { Loadout } from "./loadouts";
 
-export type SoldierClass = "rifleman" | "sniper" | "gunner" | "sapper";
-export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "sniper", "gunner", "sapper"];
+export type SoldierClass = "rifleman" | "sniper" | "gunner" | "medic" | "sapper";
+export const soldierClassIds: readonly SoldierClass[] = ["rifleman", "sniper", "gunner", "medic", "sapper"];
 
 export const classOfLoadout: Record<Loadout, SoldierClass> = {
   rifleman: "rifleman",
@@ -15,6 +15,7 @@ export const classOfLoadout: Record<Loadout, SoldierClass> = {
   emplacement: "gunner",
   mortar: "gunner",
   antiTank: "sapper",
+  medic: "medic",
 };
 export const classOf = (p: { loadout?: Loadout }): SoldierClass => classOfLoadout[p.loadout ?? "rifleman"] ?? "rifleman";
 
@@ -31,6 +32,8 @@ export const classRules: Record<SoldierClass, ClassRules> = {
   // Hangs back; one bomb for a man who gets too close.
   sniper: { name: "Sniper", role: "Kills and marks from far off", grenades: 1 },
   gunner: { name: "Gunner", role: "Pins the enemy and holds ground", grenades: 2 },
+  // The stretcher bearer (src/medic.ts): his work is the wounded.
+  medic: { name: "Stretcher bearer", role: "Gets the wounded back into the fight", grenades: 1 },
   sapper: { name: "Sapper", role: "Breaks tanks and obstacles", grenades: 2 },
 };
 

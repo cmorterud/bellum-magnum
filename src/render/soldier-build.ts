@@ -1027,7 +1027,7 @@ export function boundSoldiers(self: Renderer) {
 
 export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
   self.kitMeshes ??= new Map();
-  const key = `${p.team}-${p.faction}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
+  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {

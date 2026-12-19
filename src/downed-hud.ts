@@ -1,4 +1,5 @@
 import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
+import { isMedic, medicRules, patientInReach } from "./medic";
 import { soldierName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
@@ -49,11 +50,20 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   const casualty = casualtyInReach(g, p);
   if (casualty)
     return `<small class="care-prompt">HOLD ${use} · BANDAGE ${soldierName(casualty, g.map).toUpperCase()} · MOVE WHILE HOLDING TO DRAG</small>`;
-  if (p.dressing) return `<small>DRESSING YOUR WOUND</small>${bar(p.dressing / downedRules.dressTicks)}`;
+  if (p.dressing && p.dressingOf !== undefined) {
+    const q = g.players[p.dressingOf];
+    return `<small>DRESSING ${q ? soldierName(q, g.map).toUpperCase() : ""}'S WOUNDS · KEEP HOLDING ${use}</small>${bar(p.dressing / medicRules.dressTicks)}`;
+  }
+  if (p.dressing)
+    return `<small>DRESSING YOUR WOUND</small>${bar(p.dressing / (isMedic(p) ? medicRules.dressTicks : downedRules.dressTicks))}`;
+  // A stretcher bearer beside a hurt comrade on his feet.
+  const patient = patientInReach(g, p);
+  if (patient) return `<small class="care-prompt">HOLD ${use} · DRESS ${soldierName(patient, g.map).toUpperCase()}'S WOUNDS</small>`;
   return "";
 }
 
 // A quieter line under the vitals for a light wound you can still dress.
 export function dressingHint(p: Soldier, use: string): string {
+  if (isMedic(p)) return p.hp > 0 && !p.downed && p.hp < 100 ? `<small>HOLD ${use} · DRESS WOUND</small>` : "";
   return p.hp > 0 && !p.downed && !p.dressed && p.hp < downedRules.dressHp ? `<small>HOLD ${use} · DRESS WOUND (ONCE)</small>` : "";
 }
