@@ -20,7 +20,7 @@ export const unstickRules = {
   // An assault wave sliding back and forth along a trench wall moves, but
   // gets nowhere: less than `wander` metres from where it was this long ago
   // counts as stuck too.
-  wander: 2.5,
+  wander: 1.2,
   wanderTicks: 90,
   // A station further off than this is somewhere to go, not where the bot stands.
   stationFar: 8,
@@ -71,6 +71,8 @@ interface Watch {
   step?: { x: number; z: number; until: number };
   // Where an assault wave stood when it last got somewhere (unstickRules.wander).
   anchor?: { x: number; z: number; tick: number };
+  // The anchor before that: back within `wander` of it is to and fro, not progress.
+  before?: { x: number; z: number; tick: number };
 }
 const watches = new WeakMap<Soldier, Watch>();
 
@@ -81,12 +83,18 @@ const watches = new WeakMap<Soldier, Watch>();
 // presbytery, 2026-12-19).
 function sliding(g: Game, p: Soldier, w: Watch) {
   if (p.mode !== "Advancing with squad" && !(p.mode === "Moving to cover" && p.villagePlan)) {
-    w.anchor = undefined;
+    w.anchor = w.before = undefined;
     return false;
   }
-  if (!w.anchor || dist(p, w.anchor) > unstickRules.wander) w.anchor = { x: p.x, z: p.z, tick: g.tick };
+  if (!w.anchor || dist(p, w.anchor) > unstickRules.wander) {
+    // Back where it was before (a wave shuttling 2 m along a trench wall at
+    // Ypres, 2026-12-19): the clock runs on from then.
+    const back = w.before && dist(p, w.before) <= unstickRules.wander ? w.before : undefined;
+    w.before = w.anchor;
+    w.anchor = back ?? { x: p.x, z: p.z, tick: g.tick };
+  }
   if (g.tick - w.anchor.tick < unstickRules.wanderTicks) return false;
-  w.anchor = undefined;
+  w.anchor = w.before = undefined;
   // The usual wait has passed: step off now.
   w.tick = g.tick - unstickRules.ticks;
   return true;
@@ -117,7 +125,7 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     w.z = p.z;
     w.tick = g.tick;
     w.step = undefined;
-    w.anchor = undefined;
+    w.anchor = w.before = undefined;
   }
   w.seen = g.tick;
   if (w.step && g.tick < w.step.until) {
