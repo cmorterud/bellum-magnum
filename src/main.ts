@@ -1490,6 +1490,9 @@ if (import.meta.env.DEV || navigator.webdriver)
       phase: started ? game.phase : "",
       worker: !!simWorker && simWorkerReady,
       workerGaveOut: simWorkerBroken,
+      inFlight: simWorker?.inFlight ?? 0,
+      paused,
+      frames: reviewFrames,
     }),
   });
 if (import.meta.env.DEV)

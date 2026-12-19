@@ -69,6 +69,7 @@ async function play(engineName, mapId) {
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
     page.on("console", (m) => {
       const text = m.text();
+      log.push(`${m.type()}: ${text.slice(0, 300)}`);
       if (m.type() === "error" && !/GL Driver|WebGL|favicon|Failed to load resource/i.test(text))
         errors.push(`console: ${text.slice(0, 500)}`);
       if (/Simulation worker/i.test(text)) errors.push(`console: ${text.slice(0, 500)}`);
@@ -84,10 +85,18 @@ async function play(engineName, mapId) {
     const state = () => page.evaluate(() => window.__matchState?.());
     const until = Date.now() + battleLimitMs;
     let skipped = false;
+    let polls = 0;
     let last;
     let whistle;
     while (Date.now() < until) {
       last = await state();
+      if (++polls % 15 === 0) log.push(`state ${JSON.stringify(last)}`);
+      // A page that lost focus pauses, as for a player who clicks away; a
+      // click on the battlefield resumes it, as it does for them.
+      if (last?.started && last.paused) {
+        await page.bringToFront();
+        await page.mouse.click(320, 200);
+      }
       if (last?.started && last.tick > 0 && !skipped) {
         await page.keyboard.press("KeyK");
         skipped = true;
@@ -109,6 +118,7 @@ async function play(engineName, mapId) {
     else if (engineName === "chromium" && last?.started && !last.worker)
       problems.push("the battle did not run in the simulation worker, the default path");
     problems.push(...errors);
+    if (problems.length) problems.push(`last page messages:\n       ${log.slice(-25).join("\n       ")}`);
     return { label, state: last, problems, log };
   } finally {
     await browser.close();
