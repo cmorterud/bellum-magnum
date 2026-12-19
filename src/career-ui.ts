@@ -1,5 +1,6 @@
 // The service record on paper: the briefing's record card and the entry
 // written under a finished battle.
+import { playerNameLine } from "./soldier-name";
 import {
   fronts,
   frontRibbon,
@@ -62,7 +63,7 @@ export function courseGoldHTML() {
 }
 
 /** The briefing's service record card. */
-export function recordCard(record: ServiceRecord, faction: FactionId, firstPerson: boolean) {
+export function recordCard(record: ServiceRecord, faction: FactionId, firstPerson: boolean, nameSeed = record.name) {
   const rank = rankFor(record.merit),
     next = nextRank(record.merit),
     insignia = insigniaFor(record);
@@ -74,7 +75,7 @@ export function recordCard(record: ServiceRecord, faction: FactionId, firstPerso
     })
     .join("");
   return `<section class="service-record" aria-label="Service record">
-    <div class="record-head"><small>SERVICE RECORD</small><strong>${escape(rankNames[rank])}</strong><span>${escape(rankTitle(rank, faction))} on this front · ${number(record.merit)} merit</span></div>
+    <div class="record-head"><small>SERVICE RECORD · <b class="record-name" data-record-name>${escape(playerNameLine(nameSeed, faction))}</b></small><strong>${escape(rankNames[rank])}</strong><span>${escape(rankTitle(rank, faction))} on this front · ${number(record.merit)} merit</span></div>
     ${next ? `<div class="merit-bar" title="${number(next.need)} merit to ${next.name}"><i style="width:${Math.round(next.progress * 100)}%"></i></div><small class="merit-next">${number(next.need)} merit to ${escape(next.name)}</small>` : `<small class="merit-next">Highest rank on the field</small>`}
     <p class="record-tally">${record.battles ? `${record.battles} ${record.battles === 1 ? "battle" : "battles"} · ${record.victories} won · ${record.kills} kills · ${record.captures} captures${record.mentions ? ` · ${record.mentions} ${record.mentions === 1 ? "mention" : "mentions"} in despatches` : ""}${record.revives ? ` · ${record.revives} ${record.revives === 1 ? "comrade" : "comrades"} saved` : ""}` : "No battles yet. Fight one to open your record."}</p>
     ${ribbonBar(record)}
