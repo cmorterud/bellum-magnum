@@ -36,7 +36,13 @@ run "$here/image-setup.sh"
 az vm restart -g "$RG" -n "$NAME" -o none
 run "$here/image-verify.sh"
 run "$here/image-generalize.sh"
-sleep 90 # the detached deprovision finishes
+# The deprovision runs two minutes after that step and powers the VM off.
+for _ in $(seq 60); do
+  state=$(az vm get-instance-view -g "$RG" -n "$NAME" --query "instanceView.statuses[?starts_with(code, 'PowerState/')].code | [0]" -o tsv)
+  [ "$state" = PowerState/stopped ] && break
+  sleep 15
+done
+[ "$state" = PowerState/stopped ] || { echo "::error::The image VM did not power off after deprovisioning ($state)"; exit 1; }
 az vm deallocate -g "$RG" -n "$NAME" -o none
 az vm generalize -g "$RG" -n "$NAME" -o none
 az sig image-version create -g "$RG" --gallery-name "$GALLERY" --gallery-image-definition "$IMAGE" \
