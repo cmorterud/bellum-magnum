@@ -28,7 +28,7 @@ const maps = (process.env.PLAYABLE_MAPS ?? "sawmill").split(",").filter(Boolean)
 const playSeconds = 5;
 // A CI runner's software renderer draws a few frames a second; the battle
 // still runs a few ticks a frame, so this is far more than a healthy page needs.
-const battleLimitMs = 240_000;
+const battleLimitMs = 480_000;
 const loadLimitMs = 150_000;
 
 const engines = { chromium, firefox, webkit };
@@ -112,10 +112,12 @@ async function play(engineName, mapId) {
     const until = Date.now() + battleLimitMs;
     let skipped = false;
     let polls = 0;
+    let previousTick;
     const warnings = [];
     let last;
     let whistle;
     while (Date.now() < until) {
+      previousTick = last?.tick;
       last = await state();
       if (++polls % 15 === 0) {
         log.push(`state ${JSON.stringify(last)}`);
@@ -158,7 +160,9 @@ async function play(engineName, mapId) {
     if (!last?.started) problems.push("the battle never started");
     else if (whistle === undefined) problems.push(`the countdown never ended (tick ${last.tick}, whistle at ${last.standTo})`);
     else if (last.tick < whistle + playSeconds * 30)
-      problems.push(`the battle stopped ${((last.tick - whistle) / 30).toFixed(1)} s after the whistle`);
+      problems.push(
+        `only ${((last.tick - whistle) / 30).toFixed(1)} s of battle after the whistle in ${battleLimitMs / 1000} s (${last.tick === previousTick ? "stopped" : "still running, too slowly"})`,
+      );
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
     if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
     else if (engineName === "chromium" && last?.started && !last.worker)
