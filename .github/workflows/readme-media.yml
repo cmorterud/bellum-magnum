@@ -7,6 +7,10 @@ name: README media
 # request with any that changed.
 # Run it by hand from the Actions tab (optionally naming set pieces), and it
 # runs on its own when a release is published.
+# The set pieces film on the GPU runner (a throwaway Azure T4 VM,
+# tools/gpu-runner/README.md) when it is set up and free, all on one VM; if
+# it isn't, or anything there fails, they film on free hosted runners with
+# SwiftShader as before.
 on:
   workflow_dispatch:
     inputs:
@@ -72,9 +76,157 @@ jobs:
           path: dist/
           retention-days: 1
 
-  render:
+  # GPU first: guard (no secrets) -> launch (Azure + GitHub App) -> film on
+  # the VM (no secrets) -> teardown (always). The runner is shared with the GPU
+  # profile and image builds and one VM fills the quota, so when another is
+  # running the launch fails and the hosted render below takes over.
+  gpu-guard:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ vars.GPU_RUNNER != 'off' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.guard.outputs.allowed }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: May this run start a GPU VM?
+        id: guard
+        env:
+          GPU_RUNNER: ${{ vars.GPU_RUNNER }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          GPU_APP_CLIENT_ID: ${{ vars.GPU_APP_CLIENT_ID }}
+          GPU_APP_KEY: ${{ secrets.GPU_APP_KEY != '' && 'set' || '' }}
+        run: node tools/gpu-runner/guard.mjs readme-media
+
+  gpu-launch:
+    needs: gpu-guard
+    if: ${{ needs.gpu-guard.outputs.allowed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+      runner-id: ${{ steps.launch.outputs.runner_id }}
+      ready: ${{ steps.launch.outputs.ready }}
+    steps:
+      - name: Name this run's VM
+        id: name
+        run: echo "name=gpu-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GitHub App token for runner registration
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GPU_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GPU_APP_KEY }}
+          permission-administration: write
+      - name: Start the GPU VM
+        id: launch
+        env:
+          NAME: ${{ steps.name.outputs.name }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
+          GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '40' }}
+        run: bash tools/gpu-runner/launch.sh
+
+  gpu-render:
+    needs: [build, gpu-launch]
+    if: ${{ needs.gpu-launch.outputs.ready == 'true' }}
+    runs-on: ${{ needs.gpu-launch.outputs.name }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: readme-media-build
+          path: dist
+      - name: Film every set piece on the T4
+        env:
+          PIECES: ${{ needs.build.outputs.pieces }}
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          mapfile -t pieces < <(jq -r '.[]' <<<"$PIECES")
+          for piece in "${pieces[@]}"; do
+            start=$SECONDS
+            node tools/readme-media.mjs "$piece" --gpu --out media --clips media/clips
+            echo "$piece took $((SECONDS - start)) s"
+          done
+      # Only a complete set: a partial one would ship next to the hosted render's copies.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: readme-media-gpu
+          path: media/
+          retention-days: 14
+
+  gpu-teardown:
+    needs: [gpu-launch, gpu-render]
+    if: ${{ always() && needs.gpu-launch.outputs.name != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: gpu
+      deployment: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/gpu-runner
+      - name: Sign in to Azure (OIDC, no stored password)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: GitHub App token for runner removal
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.GPU_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GPU_APP_KEY }}
+          permission-administration: write
+      - name: Delete the GPU VM
+        env:
+          NAME: ${{ needs.gpu-launch.outputs.name }}
+          RUNNER_ID: ${{ needs.gpu-launch.outputs.runner-id }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: bash tools/gpu-runner/teardown.sh
+
+  # Free hosted runners with SwiftShader: only when the GPU didn't film them.
+  render:
+    needs: [build, gpu-render]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.gpu-render.result != 'success' }}
     runs-on: ubuntu-latest
     # SwiftShader takes 5-15 s a frame at 480x270; a piece is 60-120 frames.
     # The landing clips film at 960x540 (clipSize), about twice as slow:
@@ -187,7 +339,7 @@ jobs:
           if-no-files-found: ignore
 
   pull-request:
-    needs: [build, render, previews, heat]
+    needs: [build, gpu-render, render, previews, heat]
     # A piece that runs out of time reports as cancelled, not failed. Ship the
     # pieces that did render unless the whole run was cancelled.
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -225,7 +377,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RENDER_RESULT: ${{ needs.render.result }}
+          RENDER_RESULT: ${{ needs.gpu-render.result == 'success' && 'success' || needs.render.result }}
           PREVIEWS_RESULT: ${{ needs.previews.result }}
           HEAT_RESULT: ${{ needs.heat.result }}
         run: |

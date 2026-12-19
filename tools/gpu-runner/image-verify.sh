@@ -6,4 +6,5 @@ vulkaninfo --summary | tee /tmp/vulkan.txt
 grep -qi nvidia /tmp/vulkan.txt
 google-chrome --version
 node --version
+ffmpeg -hide_banner -version >/dev/null
 test -x /opt/actions-runner/run.sh
