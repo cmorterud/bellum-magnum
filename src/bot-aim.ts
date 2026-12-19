@@ -1,5 +1,5 @@
 import { smooth, type Vec } from "./engine/vec";
-import { navigationStep } from "./map";
+import { dist, navigationStep } from "./map";
 import type { BotSettings, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { shellShockRules } from "./shell-shock";
@@ -25,13 +25,18 @@ export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
   };
 }
 export const navigationSteps = new WeakMap<Soldier, { revision: number; point: Vec }>();
+export const closeWaypoint = 1;
 export function safeBotDestination(g: Game, p: Soldier): Vec | undefined {
   let dest: Vec | undefined = p.path[0];
   const revision = g.map.destruction?.revision ?? 0;
   const checked = navigationSteps.get(p);
   if (dest && (checked?.revision !== revision || checked.point !== dest)) {
     navigationSteps.set(p, { revision, point: dest });
-    if (!navigationStep(p, dest, g.map)) {
+    // A waypoint within a step stays even when the strict check (a 1.2 m
+    // wide body) fails from where he stands: off the middle of a 1.25 m
+    // doorway it never passes, and every replan gave him the same waypoint
+    // back (Spring Offensive's presbytery, 2026-12-19). His walk fits.
+    if (dist(p, dest) > closeWaypoint && !navigationStep(p, dest, g.map)) {
       p.path = [];
       dest = undefined;
       p.nextThink = Math.min(p.nextThink, g.tick + 1 + (p.id % 5));
