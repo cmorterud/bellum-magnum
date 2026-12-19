@@ -1,5 +1,5 @@
 // Playable check: the gate before anything deploys. It opens the production
-// build (dist/) the way a player does, in each browser engine we ship to:
+// build (dist/) the way a player does, in each browser engine we ship to (Chrome, Firefox, WebKit):
 // the landing page, Deploy, Begin operation, a key to skip the intro, and
 // then the battle must actually run: the clock past the whistle and still
 // ticking, with no script errors. It plays the default path, so a solo
@@ -11,13 +11,13 @@
 // keep the simulation on the page).
 //
 //   node tools/playable-check.mjs [outDir]
-//   PLAYABLE_BROWSERS=chromium,webkit PLAYABLE_MAPS=sawmill,trenches
+//   PLAYABLE_BROWSERS=chromium,firefox,webkit PLAYABLE_MAPS=sawmill,trenches
 //   CHROME_PATH=/usr/bin/google-chrome uses that Chrome for chromium.
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium, webkit } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 
 const outDir = process.argv[2] ?? "playtest-artifacts/playable";
 const base = process.env.PAGES_BASE_PATH ?? "/";
@@ -31,7 +31,7 @@ const playSeconds = 5;
 const battleLimitMs = 240_000;
 const loadLimitMs = 150_000;
 
-const engines = { chromium, webkit };
+const engines = { chromium, firefox, webkit };
 const preview = spawn(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", base],
@@ -55,7 +55,7 @@ async function waitForPreview(url) {
 
 async function play(engineName, mapId) {
   const engine = engines[engineName];
-  if (!engine) throw Error(`Unknown browser ${engineName} (chromium or webkit)`);
+  if (!engine) throw Error(`Unknown browser ${engineName} (chromium, firefox or webkit)`);
   const chromePath = engineName === "chromium" ? process.env.CHROME_PATH : undefined;
   const browser = await engine.launch({
     ...(chromePath ? { executablePath: chromePath } : {}),

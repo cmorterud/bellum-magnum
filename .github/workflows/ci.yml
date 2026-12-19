@@ -393,7 +393,7 @@ jobs:
 
   # The gate before any deploy (Cody, 2026-12-19: "an explicit test that the
   # game is playable"): the production build played as a player plays it,
-  # in Chrome and in WebKit (Safari's engine), with the default solo path.
+  # in Chrome, Firefox and WebKit (Safari's engine), with the default solo path.
   # The renders and live check use review modes that keep the simulation on
   # the page, so on 2026-12-19 a battle frozen at the countdown in Safari
   # reached production. tools/playable-check.mjs.
@@ -406,7 +406,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, webkit]
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -416,9 +416,9 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
-      - name: Install WebKit
-        if: matrix.browser == 'webkit'
-        run: npx playwright-core install --with-deps webkit
+      - name: Install ${{ matrix.browser }}
+        if: matrix.browser != 'chromium'
+        run: npx playwright-core install --with-deps ${{ matrix.browser }}
       - name: Download the production build
         uses: actions/download-artifact@v8
         with:
@@ -475,7 +475,7 @@ jobs:
           # A superseded main run checks nothing; the newest main run does.
           if [ "$SUPERSEDED" = true ]; then exit 0; fi
           test "$BUILD_RESULT" = success
-          # Every run that could deploy first plays a battle in Chrome and WebKit.
+          # Every run that could deploy first plays a battle in Chrome, Firefox and WebKit.
           test "$PLAYABLE_RESULT" = success
           # Co-op browser rounds: every run plays them (PRs two battlefields, others Fort Vaux).
           test "$COOP_RESULT" = success
