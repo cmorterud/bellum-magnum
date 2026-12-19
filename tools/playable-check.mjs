@@ -101,30 +101,28 @@ async function play(engineName, mapId) {
     page.on("worker", (w) => log.push(`worker ${w.url().split("/").pop()}`));
     page.on("framenavigated", (f) => f === page.mainFrame() && log.push(`navigated to ${f.url()}`));
     page.on("crash", () => errors.push("the page crashed"));
+    const warnings = [];
     const url = new URL(base, `http://127.0.0.1:${port}`);
     url.search = new URLSearchParams({ map: mapId, quality: "low" }).toString();
     await page.goto(url.href, { timeout: loadLimitMs });
     await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
-    // Deploy and Begin are clicked in the page, not at a point: on a slow
-    // Windows runner the page was still laying out, and a click at the
-    // button's old place hit the Training Grounds link beside it.
-    await page.evaluate(() => document.getElementById("hero-deploy")?.click());
-    // Clicks Begin operation if it is shown and enabled; says whether it did.
-    const clickBegin = () =>
-      page
-        .evaluate(() => {
-          const begin = [...document.querySelectorAll("button")].find(
-            (b) => b.offsetParent && /Begin operation/i.test(b.textContent ?? ""),
-          );
-          if (!begin || begin.disabled) return false;
-          begin.click();
-          return true;
-        })
-        .catch(() => false);
-    const beginBy = Date.now() + loadLimitMs;
-    while (!(await clickBegin())) {
-      if (Date.now() > beginBy) throw Error(`Begin operation never became clickable in ${loadLimitMs / 1000} s`);
-      await delay(500);
+    // Real clicks, as a player's: a click made in script is no user gesture,
+    // so the battle can't take the mouse and opens paused. On a slow Windows
+    // runner a click sometimes landed while the page still laid out and hit
+    // the Training Grounds link beside the button: then go back and click
+    // again, noted as a warning (the final check still fails a page that
+    // ends up off the battlefield).
+    const onBattlefield = async (what) => {
+      if (page.url().includes(`map=${mapId}`)) return true;
+      warnings.push(`${what} landed on ${page.url()} while the page laid out; went back`);
+      await page.goto(url.href, { timeout: loadLimitMs });
+      return false;
+    };
+    for (let attempt = 0; ; attempt++) {
+      await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
+      await page.click("#hero-deploy");
+      await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
+      if ((await onBattlefield("Deploy or Begin")) || attempt >= 2) break;
     }
     // Wait for the battle, then skip the intro as most players do.
     // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
@@ -140,7 +138,6 @@ async function play(engineName, mapId) {
     let skipped = false;
     let polls = 0;
     let previousTick;
-    const warnings = [];
     let last;
     let whistle;
     while (Date.now() < until) {
@@ -160,13 +157,19 @@ async function play(engineName, mapId) {
       }
       // Begin still on screen half a minute after the click: a player clicks again. Noted, not failed.
       if (!last?.started && polls % 30 === 0) {
-        if (await clickBegin()) warnings.push(`Begin operation needed another click after ${polls} s`);
+        const begin = page.getByRole("button", { name: /Begin operation/i });
+        if (await begin.isEnabled({ timeout: 1000 }).catch(() => false)) {
+          warnings.push(`Begin operation needed another click after ${polls} s`);
+          await begin.click({ timeout: 5000 }).catch(() => {});
+        }
       }
-      // A page that lost focus pauses, as for a player who clicks away; a
-      // click on the battlefield resumes it, as it does for them.
+      // A page that lost focus pauses, as for a player who clicks away; they
+      // click Resume (or the battlefield, when no menu is up), and so does this.
       if (last?.started && last.paused) {
         await page.bringToFront();
-        await page.mouse.click(320, 200);
+        const resume = page.getByRole("button", { name: /^Resume/i });
+        if (await resume.isEnabled({ timeout: 1000 }).catch(() => false)) await resume.click({ timeout: 5000 }).catch(() => {});
+        else await page.mouse.click(320, 200);
       }
       if (last?.started && last.tick > 0 && !skipped) {
         await page.keyboard.press("KeyK");
