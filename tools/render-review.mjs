@@ -423,7 +423,12 @@ try {
     }
     console.log(JSON.stringify({ map, mode, stage: "intact-rendered" }));
     if (visualOnly || viewsPart) continue;
-    const advanced = await client.evaluate(`window.sectorRenderReview.advance(${scenarioTicks})`);
+    // In slices: 900 drawn ticks of Spring Offensive's 64 a side took over
+    // CDP's 60 s for one evaluate on slow runners (main, 2026-12-19). The
+    // ticks and draws are the same; only the page answers between slices.
+    let advanced;
+    for (let done = 0; done < scenarioTicks; done += 150)
+      advanced = await client.evaluate(`window.sectorRenderReview.advance(${Math.min(150, scenarioTicks - done)})`);
     console.log(JSON.stringify({ map, mode, stage: "battle-advanced", ...advanced }));
     // Each flag's cloth must wear its state's dye: one dye per state, and no two states alike.
     // Builds from before the cloth flags have no such report and are skipped.
