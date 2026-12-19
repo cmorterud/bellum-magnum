@@ -279,11 +279,14 @@ it("finishes a seeded Fort Vaux bot battle with the reinforcement rule in force"
   let finalAt: number | null = null;
   while (g.phase === "playing") {
     const empty = { ...g.reinforcements.remaining };
+    // Stretcher evacuations (src/sim/spawning.ts evacuate) bring a living,
+    // downed soldier back without spending a reinforcement: only the dead count.
+    const dead = new Set(g.players.filter((p) => p.hp <= 0).map((p) => p.id));
     g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
     if (finalAt === null && finalPhase(g)) finalAt = g.tick;
     // Respawns on the opening tick come before the phase does, and are free.
     for (const e of g.events)
-      if (e.type === "respawn" && g.reinforcements.finalAt !== null && e.tick > g.reinforcements.finalAt) {
+      if (e.type === "respawn" && dead.has(e.actor) && g.reinforcements.finalAt !== null && e.tick > g.reinforcements.finalAt) {
         const t = g.players[e.actor].team;
         // Nobody came back after their side's pool was already spent.
         expect(empty[t]).toBeGreaterThan(0);

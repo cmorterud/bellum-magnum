@@ -662,6 +662,15 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
   if (launch) {
     const elevation = rifleGrenadeElevation(range, target.y + 0.3 - (p.y + eyeHeightOf(p)));
     if (elevation === null || g.tick < p.nextShot) return false;
+    // Under a roof or a gallery ceiling the round would strike overhead and
+    // burst on the firer: launch only along an open arc.
+    const muzzle = {
+      x: p.x + Math.sin(yaw) * 0.9,
+      y: p.y + eyeHeightOf(p) - 0.05 + Math.sin(elevation) * 0.9,
+      z: p.z - Math.cos(yaw) * 0.9,
+    };
+    const flight = range / (rifleGrenadeRules.speed * Math.cos(elevation));
+    if (!arcClear(g, muzzle, target, yaw, elevation, rifleGrenadeRules.speed, flight)) return false;
     c.grenade = true;
     c.aim = true;
     c.smoke = c.fire = c.reload = false;
@@ -700,29 +709,34 @@ function throwArc(g: Game, from: V3, to: V3, yaw: number) {
     if (reach <= 0.05) continue;
     const speed = Math.sqrt((grenadeGravity * range * range) / (2 * cos * cos * reach));
     if (speed > grenadeSpeed || speed < minThrowSpeed) continue;
-    const flight = range / (speed * cos);
-    let last: V3 = from,
-      clear = true;
-    for (let i = 1; i <= 12 && clear; i++) {
-      const time = (flight * i) / 12,
-        across = speed * cos * time;
-      const next = {
-        x: from.x + Math.sin(yaw) * across,
-        y: from.y + speed * Math.sin(elevation) * time - (grenadeGravity * time * time) / 2,
-        z: from.z - Math.cos(yaw) * across,
-      };
-      const f = g.collision.ray(last, next);
-      if (f < 1) {
-        const hit = { x: last.x + (next.x - last.x) * f, z: last.z + (next.z - last.z) * f };
-        // Glancing off something next to the target still lands it there.
-        clear = Math.hypot(hit.x - to.x, hit.z - to.z) < 2.5;
-        if (clear) break;
-      }
-      last = next;
-    }
+    const clear = arcClear(g, from, to, yaw, elevation, speed, range / (speed * cos));
     if (clear) return { elevation, speed };
   }
   return null;
+}
+
+// Whether a lob from `from` at this elevation and speed lands at `to`
+// without striking a wall or roof first, checked along the flight's
+// `flight` seconds. Glancing off something next to the target still lands it there.
+function arcClear(g: Game, from: V3, to: V3, yaw: number, elevation: number, speed: number, flight: number) {
+  const cos = Math.cos(elevation);
+  let last: V3 = from;
+  for (let i = 1; i <= 12; i++) {
+    const time = (flight * i) / 12,
+      across = speed * cos * time;
+    const next = {
+      x: from.x + Math.sin(yaw) * across,
+      y: from.y + speed * Math.sin(elevation) * time - (grenadeGravity * time * time) / 2,
+      z: from.z - Math.cos(yaw) * across,
+    };
+    const f = g.collision.ray(last, next);
+    if (f < 1) {
+      const hit = { x: last.x + (next.x - last.x) * f, z: last.z + (next.z - last.z) * f };
+      return Math.hypot(hit.x - to.x, hit.z - to.z) < 2.5;
+    }
+    last = next;
+  }
+  return true;
 }
 
 // Reloading in contact is worth telling the squad.

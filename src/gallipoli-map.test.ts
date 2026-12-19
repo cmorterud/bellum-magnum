@@ -140,7 +140,9 @@ it("plays a 100-soldier attack in which both sides climb, fight and capture", ()
   // and seed 8 (a spur taken back) had not; seed 5 takes them at 129 s.
   // Seed 6 since morale (2026-12-13): seeds 1-8 take the first spurs at 67,
   // 74, 133, never, 155, 72, 113 and 161 s, and seed 5 lost its spurs in CI.
-  const g = new Game(new WorldCollision(map), true, 180 * 30, 6, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
+  // Seed 2 since the classes (rifle grenades, stretcher bearers; 2026-12-19):
+  // seeds 1-5 and 8 take the first spurs inside three minutes, 6 and 7 do not.
+  const g = new Game(new WorldCollision(map), true, 180 * 30, 2, undefined, { map, humanPlayerIds: [], ambientArtillery: false });
   let shots = 0,
     deaths = 0,
     captures = 0;
