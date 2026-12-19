@@ -695,14 +695,15 @@ if (editorPatches) {
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
 const training = mapTraits(map).practice ? new TrainingSession() : undefined;
-// ?simworker: a solo battle's simulation runs in a worker and this page draws
-// a copy fed from it, as a co-op page draws the server's (src/sim-worker/).
-// Training, the map editor's drafts, recordings, render reviews and the bot
-// debugger reach into the battle itself, so they keep it on the page.
+// A solo battle's simulation runs in a worker and this page draws a copy fed
+// from it, as a co-op page draws the server's (src/sim-worker/): on the T4
+// profile it took Spring Offensive from 17 to 27 FPS (PR 578). ?simworker=0
+// keeps it on the page. Training, the map editor's drafts, recordings, render
+// reviews and the bot debugger reach into the battle itself, so they do too.
 const simWorkers =
   !coopMode &&
-  params.has("simworker") &&
   params.get("simworker") !== "0" &&
+  typeof Worker === "function" &&
   isCoopMap(map.id) &&
   !training &&
   !editorPatches &&
@@ -1140,8 +1141,14 @@ function startSimWorker() {
   simWorker = undefined;
   simWorkerReady = false;
   if (!simWorkers || !isCoopMap(map.id)) return;
-  const client = new simWorkers.SimWorkerClient(),
-    battle = game;
+  let client: import("./sim-worker/client").SimWorkerClient;
+  try {
+    client = new simWorkers.SimWorkerClient();
+  } catch (error) {
+    console.warn("No simulation worker; the battle runs on the page", error);
+    return;
+  }
+  const battle = game;
   simWorker = client;
   void client
     .start({
