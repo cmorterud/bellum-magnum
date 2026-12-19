@@ -232,26 +232,14 @@ export function swimBotCommand(g: Game, p: Soldier): Command | undefined {
   p.mode = "Swimming";
   return c;
 }
-// A look's sight test (smoke, then the ray), shared by the pair for a few
-// ticks: when one man has just looked along a line, the other looking back
-// along it sees what he saw. Long open-ground reach puts many more men in
-// each look's range, and the rays are most of a look's cost.
-export const sightShareTicks = 6;
-export const farLookRules = { perLook: 1 };
-const sightTests = new WeakMap<Game, Map<number, number>>();
+// A look's sight test: smoke and foliage, then the ray.
 function sightClear(g: Game, p: Soldier, q: Soldier): boolean {
-  let tests = sightTests.get(g);
-  if (!tests) sightTests.set(g, (tests = new Map()));
-  const key = p.id < q.id ? p.id * 65536 + q.id : q.id * 65536 + p.id,
-    held = tests.get(key);
-  if (held !== undefined && g.tick - (held >> 1) < sightShareTicks) return (held & 1) === 1;
   const from = { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z },
     to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z };
-  const clear = !smokeBlocks(g, from, to) && g.collision.ray(from, to) > 0.99;
-  if (tests.size > 20000) tests.clear();
-  tests.set(key, g.tick * 2 + (clear ? 1 : 0));
-  return clear;
+  return !smokeBlocks(g, from, to) && g.collision.ray(from, to) > 0.99;
 }
+// Distant men (past the close reach) a look sweeps.
+export const farLookRules = { perLook: 1 };
 export function chooseBotCommand(g: Game, p: Soldier): Command {
   const swim = swimBotCommand(g, p);
   if (swim) return swim;
