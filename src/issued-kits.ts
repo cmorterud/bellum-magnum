@@ -24,6 +24,8 @@ export function issuedKits(map: Pick<MapDefinition, "id" | "artillery" | "era">,
     ...(mortarMap(map) ? ["mortar" as const] : []),
     // Every army has its stretcher bearers (src/medic.ts).
     "medic",
+    // And its sappers, with wire cutters and charges (src/sapper.ts).
+    "sapper",
     ...(supportsTanks(map) && f.antiTank ? ["antiTank" as const] : []),
   ];
 }

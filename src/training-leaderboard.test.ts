@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   LeaderboardClient,
-  cleanName,
   courseFloorTicks,
   leaderboardPlayer,
   stationFloorTicks,
@@ -15,7 +14,7 @@ import { trialMedals } from "./training-trial";
 
 const run = (legSeconds = 60): LeaderboardSubmission => {
   const splits = trainingStations.map((_, i) => (i + 1) * legSeconds * 30);
-  return { revision: trainingCourseRevision, player: "abcdefghijklmnopqrstuv", name: "Pte Atkins", ticks: splits.at(-1)!, splits };
+  return { revision: trainingCourseRevision, player: "abcdefghijklmnopqrstuv", nameSeed: 4127, ticks: splits.at(-1)!, splits };
 };
 
 describe("training leaderboard rules", () => {
@@ -23,8 +22,9 @@ describe("training leaderboard rules", () => {
     expect(submissionProblem(run())).toBeNull();
     expect(submissionProblem({ ...run(), revision: "2020-01-01" })).toMatch(/changed/);
     expect(submissionProblem({ ...run(), player: "x" })).toMatch(/player/);
-    for (const name of ["ab", "<script>", "a".repeat(17), " lead", "Ünïcode☃"])
-      expect(submissionProblem({ ...run(), name }), name).toMatch(/Names/);
+    // The board writes the name from the seed; a typed name is no longer taken.
+    for (const nameSeed of [undefined, -1, 1.5, 2 ** 31, "Pte Atkins"])
+      expect(submissionProblem({ ...run(), nameSeed }), String(nameSeed)).toMatch(/Missing name/);
     expect(submissionProblem({ ...run(), ticks: run().ticks + 1 })).toMatch(/add up/);
     expect(submissionProblem({ ...run(), splits: run().splits.slice(1) })).toMatch(/split/);
     const fast = run(1);
@@ -36,8 +36,7 @@ describe("training leaderboard rules", () => {
     expect(submissionProblem({ ...run(), ticks: 3.5e5, splits: [...run().splits.slice(0, -1), 3.5e5] })).toMatch(/outside/);
     expect(courseFloorTicks).toBeLessThan(trialMedals[0].ticks / 2);
   });
-  it("cleans names and keeps one anonymous player id per browser", () => {
-    expect(cleanName("  Pte   Atkins  ")).toBe("Pte Atkins");
+  it("keeps one anonymous player id per browser", () => {
     const data = new Map<string, string>(),
       store = {
         getItem: (k: string) => data.get(k) ?? null,
@@ -58,7 +57,7 @@ describe("training leaderboard rules", () => {
     const client = new LeaderboardClient("https://board.example", fetcher);
     await client.top("abcdefghijklmnopqrstuv");
     expect(calls[0][0]).toBe(`https://board.example/leaderboard/training/${trainingCourseRevision}?player=abcdefghijklmnopqrstuv`);
-    await expect(client.submit({ ...run(), name: "x" })).rejects.toThrow(/Names/);
+    await expect(client.submit({ ...run(), nameSeed: -1 })).rejects.toThrow(/Missing name/);
     expect(calls).toHaveLength(1);
     expect(await client.submit(run())).toMatchObject({ rank: 1 });
     expect(calls[1][1]?.method).toBe("POST");

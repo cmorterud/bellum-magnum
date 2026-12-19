@@ -63,7 +63,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   sheet.querySelector("#deploy-sheet-title")!.textContent = options.battlefieldName;
   const body = sheet.querySelector<HTMLElement>(".deploy-sheet-body")!;
   const card = sheet.querySelector<HTMLElement>(".deploy-sheet-card")!;
-  for (const selector of [".side-choice", ".mode-choice", "#kit-slot", ".match-setup"]) {
+  for (const selector of [".soldier-name", ".side-choice", ".mode-choice", "#kit-slot", ".match-setup"]) {
     const el = take(selector);
     if (!el) continue;
     if (selector === ".mode-choice") body.insertAdjacentHTML("beforeend", `<div class="deploy-sheet-label">BATTLE</div>`);
@@ -127,6 +127,9 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   if (tally) communique.querySelector(".communique-body")!.append(tally);
   front.append(communique);
   // Co-op: open squads and raising one, second only to what the game looks like.
+  // Public battles first: strangers on both sides, a list to pick from beside Quick match.
+  const battles = take<HTMLElement>(".battle-hub");
+  if (battles) battles.classList.add("landing-section");
   const coop = take<HTMLElement>(".coop-hub");
   if (coop) coop.classList.add("landing-section");
   const fields = section(
@@ -224,7 +227,12 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   // Whatever is left (the training menu) stays, after the battlefields.
   const leftovers = Array.from(panel.children).filter(
     (el) =>
-      el !== hero && el !== clips && el !== coop && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"),
+      el !== hero &&
+      el !== clips &&
+      el !== coop &&
+      el !== battles &&
+      !el.classList.contains("phone-notice") &&
+      !el.classList.contains("landing-section"),
   );
   let after: Element = clips ?? hero;
   const place = (el: Element | null) => {
@@ -235,6 +243,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   };
   place(panel.querySelector(".phone-notice"));
   place(clips);
+  place(battles);
   place(coop);
   place(fields);
   place(armies);

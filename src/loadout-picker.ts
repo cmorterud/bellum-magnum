@@ -41,7 +41,7 @@ export interface Stat {
 export interface Item {
   name: string;
   detail: string;
-  icon: "pistol" | "grenade" | "smoke" | "mask" | "blade" | "emplacement" | "mortar" | "telephone" | "dressing";
+  icon: "pistol" | "grenade" | "smoke" | "mask" | "blade" | "emplacement" | "mortar" | "telephone" | "dressing" | "ammo" | "cutters";
   count?: number;
 }
 export interface KitDetail {
@@ -167,14 +167,17 @@ const signatures: Record<SoldierClass, string[]> = {
     "A pale sacking cover hides the helmet's shine and outline",
     "One grenade: you are meant to be far from the bombing",
   ],
-  gunner: ["Two grenades", "Ammunition box and spare parts case at the belt"],
+  gunner: ["Ammunition box: every 3 s each comrade within 8 m gets a magazine of reserve back, and every 30 s a grenade", "Two grenades"],
   medic: [
     "Bandages a downed man in 1.5 s instead of 4, and he gets up with 70 health instead of 30",
     "Hold Interact beside a hurt comrade on his feet to dress him back to full",
     "Dresses his own wounds as often as he likes, back to full",
     "Your side's bots send him first when a man goes down, from up to 60 m",
   ],
-  sapper: ["Two grenades", "Entrenching tool, wire cutters and sandbags"],
+  sapper: [
+    "Wire cutters: hold Interact at a wire belt to cut a lane through it in 2 s",
+    "Bundled charges instead of grenades: bring down timber and walls, cut wire wide and hurt tanks",
+  ],
 };
 const descriptions: Record<Loadout, { name: string; tagline: string; description: string }> = {
   rifleman: {
@@ -219,6 +222,12 @@ const descriptions: Record<Loadout, { name: string; tagline: string; description
     description:
       "Follows the attack with field dressings and a Red Cross brassard. Kneel by a downed man to bandage him fast and stand him up fit to fight, and patch up anyone hurt who is still on his feet. Carries the service rifle, but his work is the wounded.",
   },
+  sapper: {
+    name: "Sapper",
+    tagline: "Opens the way through wire and walls",
+    description:
+      "A pioneer with wire cutters and bundled charges. Cut lanes through the belts in front of the enemy line, and blow in the walls and dugouts the riflemen can't get into. Carries the service rifle.",
+  },
   antiTank: {
     name: "Anti-tank",
     tagline: "Stops tanks",
@@ -251,15 +260,17 @@ export function kitDetail(
   const equipment: Item[] = [
     { name: sidearm.id, icon: "pistol", detail: `${sidearm.role} · ${sidearm.magazine} rounds · ${sidearm.damage} damage` },
     {
-      name: grenade.name,
+      name: cls === "sapper" ? "Bundled charge" : grenade.name,
       icon: "grenade",
       count: grenades,
       detail:
-        loadout === "mortar"
-          ? "One bomb; the mortar does the rest"
-          : grenades === 1
-            ? "One bomb, for a man who gets too close"
-            : "Thrown over cover to clear a bay",
+        cls === "sapper"
+          ? "Grenade heads wired round one: breaks walls and timber, cuts wire wide, hurts tanks"
+          : loadout === "mortar"
+            ? "One bomb; the mortar does the rest"
+            : grenades === 1
+              ? "One bomb, for a man who gets too close"
+              : "Thrown over cover to clear a bay",
     },
     { name: "Smoke grenade", icon: "smoke", count: smokeRules.perSpawn, detail: "Screens a crossing for a few seconds" },
     ...(cls === "rifleman" && primary.kind === "serviceRifle"
@@ -274,6 +285,12 @@ export function kitDetail(
       : []),
     ...(cls === "medic"
       ? [{ name: "Field dressings", icon: "dressing" as const, detail: "Bandage the downed in 1.5 s; dress the standing back to full" }]
+      : []),
+    ...(cls === "gunner"
+      ? [{ name: "Ammunition box", icon: "ammo" as const, detail: "Comrades within 8 m draw rounds every 3 s and a grenade every 30 s" }]
+      : []),
+    ...(cls === "sapper"
+      ? [{ name: "Wire cutters", icon: "cutters" as const, detail: "Hold Interact at a wire belt: a lane through it in 2 s" }]
       : []),
     ...(gasMap(map)
       ? [{ name: "Gas mask", icon: "mask" as const, detail: "Put it on when the shells hiss; no sights through the eyepieces" }]
@@ -373,6 +390,14 @@ export function itemIcon(icon: Item["icon"] | "emplacement" | "mortar" | "rifle"
     case "telephone":
       return svg(
         `<rect x="9" y="20" width="30" height="20" rx="2" fill="#5a4a32"/><rect x="13" y="24" width="10" height="12" rx="1" fill="#3a3024"/><circle cx="31" cy="30" r="4" fill="#c9b67a"/><path d="M38 28h4v-6" stroke="#6b5a40" stroke-width="2.5" fill="none"/><path d="M10 16c0-5 28-5 28 0" stroke="#2b3231" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="7" y="13" width="7" height="6" rx="2" fill="#2b3231"/><rect x="34" y="13" width="7" height="6" rx="2" fill="#2b3231"/>`,
+      );
+    case "ammo":
+      return svg(
+        `<rect x="8" y="18" width="32" height="20" rx="2" fill="#5d6247"/><rect x="8" y="14" width="32" height="6" rx="1" fill="#474b36"/><rect x="20" y="10" width="8" height="5" rx="1" fill="#2e3226"/><path d="M12 24h24" stroke="#0004" stroke-width="2"/><path d="M14 30h3M20 30h3M26 30h3M32 30h3" stroke="#c9a24a" stroke-width="3"/>`,
+      );
+    case "cutters":
+      return svg(
+        `<path d="M14 40l12-16M34 40L22 24" stroke="#4a3a28" stroke-width="5" stroke-linecap="round"/><path d="M26 24l-6-14M22 24l6-14" stroke="#7d8478" stroke-width="3.5" stroke-linecap="round"/><circle cx="24" cy="23" r="2.4" fill="#2b3231"/>`,
       );
     case "dressing":
       return svg(

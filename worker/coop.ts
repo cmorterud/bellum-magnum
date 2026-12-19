@@ -217,6 +217,23 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
+// When a public battle's clock runs out, for the landing's battle list: the
+// clock its players see (the attack's deadline on attack and defend), or the
+// next battle's start between rounds. Rounded to 15 s, so the listing only
+// changes, and goes to the lobby, when the clock really moves.
+function battleEnds(
+  game: { tick: number; duration: number; offensive?: { deadline: number } | null },
+  phase: BattleListing["phase"],
+  rematchUntil: number,
+  now: number,
+): { ends?: number } {
+  const round = (at: number) => Math.round(at / 15_000) * 15_000;
+  if (phase === "ended") return rematchUntil > now ? { ends: round(rematchUntil) } : {};
+  const end = game.offensive ? game.offensive.deadline : game.duration;
+  if (!Number.isFinite(end) || end >= Number.MAX_SAFE_INTEGER) return {};
+  return { ends: round(now + (Math.max(0, end - game.tick) * 1000) / coopTickRate) };
+}
+
 export class FortVauxRoom extends DurableObject<Env> {
   private room?: CoopRoom;
   private stats = new RoomStatsWindow(Date.now());
@@ -1502,7 +1519,14 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (!players || !setup) return null;
     const map = this.maps[`${setup.map}:${setup.mode}`]?.map;
     const phase = !this.room ? "waiting" : this.room.game.phase === "ended" ? "ended" : "playing";
-    return { room: name, map: setup.map, players, seats: map ? roomSeats(setup, coopTeamSize(map)) : coopBattleSeats, phase };
+    return {
+      room: name,
+      map: setup.map,
+      players,
+      seats: map ? roomSeats(setup, coopTeamSize(map)) : coopBattleSeats,
+      phase,
+      ...(this.room ? battleEnds(this.room.game, phase, this.rematchUntil, now) : {}),
+    };
   }
 
   private reportListing(now: number, closing?: WebSocket) {

@@ -30,6 +30,7 @@ import {
 } from "../combat-rules";
 import type { Game } from "../simulation";
 import { rifleGrenadeRules } from "../rifle-grenade";
+import { chargeExplosionProfile, isSapper } from "../sapper";
 
 // Sweep the center and six points on the grenade shell, including during release.
 export function grenadeSweep(g: Game, from: V3, to: V3) {
@@ -129,7 +130,7 @@ export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: numb
     vz: -Math.cos(p.yaw) * Math.cos(elevation) * speed,
     bornAt: g.tick,
     explodeAt: g.tick + (smoke ? smokeRules.fuse : grenadeFuseTicks),
-    ...(smoke ? { kind: "smoke" as const } : {}),
+    ...(smoke ? { kind: "smoke" as const } : isSapper(p) ? { kind: "charge" as const } : {}),
   };
   if (smoke) {
     p.smokes--;
@@ -231,16 +232,20 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
     return;
   }
   const at = { x: grenade.x, y: grenade.y, z: grenade.z };
-  const hits = g.explode(at, grenade.actor, grenade.team, {
-    ...grenadeExplosionProfile,
-    label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name,
-  });
+  const hits = g.explode(
+    at,
+    grenade.actor,
+    grenade.team,
+    grenade.kind === "charge"
+      ? chargeExplosionProfile
+      : { ...grenadeExplosionProfile, label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name },
+  );
   g.emit({
     type: "grenadeExplosion",
     actor: grenade.actor,
     grenade: grenade.id,
     at,
-    radius: grenadeBlastRadius,
+    radius: grenade.kind === "charge" ? chargeExplosionProfile.radius : grenadeBlastRadius,
     hits,
   });
 }
