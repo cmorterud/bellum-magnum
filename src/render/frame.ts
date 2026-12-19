@@ -36,6 +36,7 @@ import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
 import { BatteryView } from "../battery-render";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
+import { glassesFov } from "../field-glasses";
 import { flagStatus } from "../offensive";
 import { dominationRules, flagContains } from "../domination";
 import * as pc from "playcanvas";
@@ -575,16 +576,17 @@ export function draw(
     self.camera.rotateLocal(0, 0, n(4) * tremor * 1.6);
   }
   self.camera.camera!.projection = pc.PROJECTION_PERSPECTIVE;
-  self.camera.camera!.fov +=
-    ((crewed
+  const bareFov =
+    crewed
       ? 65 + (ride?.recoil ?? 0) * 6
       : p.hp <= 0
         ? 70 - 15 * (deathView?.zoom ?? 0)
         : 70 +
           ((!gun && scoped(p) ? scopeFov : !gun && periscopeRaised(p) ? periscopeRules.fov : 50) - 70) *
-            (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)))) -
-      self.camera.camera!.fov) *
-    (1 - Math.exp(-16 * dt));
+            (gun ? Number(p.command.aim) : aimBlend(p, self.drawTick(g, alpha)));
+  // Field glasses follow their own raise, so the zoom arrives with the lenses.
+  if (self.glasses > 0 && firstPerson) self.camera.camera!.fov = bareFov + (glassesFov - bareFov) * self.glasses;
+  else self.camera.camera!.fov += (bareFov - self.camera.camera!.fov) * (1 - Math.exp(-16 * dt));
   self.camera.camera!.nearClip = firstPerson || (dying && (self.deathFrame?.lift ?? 1) < 0.5) ? 0.04 : 0.08;
   if (self.fortRoof) self.fortRoof.enabled = !overview;
   self.applyMatchLight(g, alpha);
@@ -600,6 +602,7 @@ export function draw(
   self.drawFirstPerson(visualWeapon(p, self.drawTick(g, alpha)), self.drawTick(g, alpha), dt, gestureFor(p, self.drawTick(g, alpha)));
   if (self.firstPersonRig && ((scoped(p) && sighted(p, g.tick, true)) || periscopeRaised(p))) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && (overview || gun || crewed)) self.firstPersonRig.root.enabled = false;
+  if (self.firstPersonRig && self.glasses > 0.5) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
   self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);
   const film = overview ? null : self.filmCamera;

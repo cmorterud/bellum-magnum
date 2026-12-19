@@ -36,7 +36,9 @@ import type { SpotMark } from "../spotting";
 // 34: soldiers by relevance (src/coop/soldier-relay.ts): far soldiers go less
 // often, each player's own; a soldier left out of a snapshot is held.
 // 35: classes (src/soldier-classes.ts): a sniper's hit marks the man (Soldier.marked), and grenades per class.
-export const coopProtocol = 35;
+// 36: field glasses (src/field-glasses.ts): Command.artillery.ranging calls a
+// ranging round; the snapshot's artillery carries each side's spotting.
+export const coopProtocol = 36;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -278,7 +280,7 @@ export type Snapshot = Pick<
   tanks: Pick<Game["tanks"], "list" | "shells">;
   // Motorcycles (src/sidecar.ts): where each is, who rides it, its gun.
   sidecars: Pick<Game["sidecars"], "list">;
-  artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary">;
+  artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary" | "spotting">;
   // The newest destruction revision; changes arrive as destruction events.
   world: number;
   players: SoldierSnapshot[];
@@ -907,10 +909,16 @@ export function readClientMessage(
       !record(target) ||
       !numberWithin(target.x, -2000, 2000) ||
       !numberWithin(target.z, -2000, 2000) ||
-      (target.area !== undefined && typeof target.area !== "boolean")
+      (target.area !== undefined && typeof target.area !== "boolean") ||
+      (target.ranging !== undefined && typeof target.ranging !== "boolean")
     )
       return;
-    command[key] = { x: target.x, z: target.z, ...(target.area ? { area: true } : {}) };
+    command[key] = {
+      x: target.x,
+      z: target.z,
+      ...(target.area ? { area: true } : {}),
+      ...(key === "artillery" && target.ranging ? { ranging: true } : {}),
+    };
   }
   if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;
   if (source.deploy !== undefined) {

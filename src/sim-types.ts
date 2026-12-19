@@ -361,6 +361,8 @@ export type Event = { id: number; tick: number } & (
       endsAt: number;
       radius: number;
       uncertainty?: number;
+      // A single ranging round (src/artillery.ts rangingRules).
+      ranging?: boolean;
     }
   | {
       type: "artilleryLaunch";

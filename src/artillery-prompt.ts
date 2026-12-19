@@ -95,6 +95,16 @@ function humanActor(g: Game, actor: number, p: Soldier) {
 function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
   const sector = artillerySector(g.map, m.target).name;
   const landing = g.tick >= m.firstImpactAt;
+  if (m.ranging)
+    return m.actor === p.id
+      ? {
+          tone: "mission",
+          title: `RANGING ROUND · ${sector}`,
+          detail: landing
+            ? "Watch where it falls, then correct or fire for effect"
+            : `Lands in ${secondsTo(g, m.firstImpactAt)}s · watch for the burst`,
+        }
+      : { tone: "ally", title: "TEAMMATE RANGING THE GUNS", detail: `Sector ${sector}` };
   if (m.actor !== p.id)
     return {
       tone: "ally",
@@ -111,5 +121,9 @@ function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
 }
 
 export function readyBanner(key: string, gas: boolean): ArtilleryBanner {
-  return { tone: "ready", title: "ARTILLERY READY", detail: `Press ${key} · pick a sector on the map${gas ? " · F for gas" : ""}` };
+  return {
+    tone: "ready",
+    title: "ARTILLERY READY",
+    detail: `Press ${key} for field glasses · ${key} again for the map${gas ? " · F for gas" : ""}`,
+  };
 }

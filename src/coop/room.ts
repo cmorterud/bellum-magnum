@@ -462,6 +462,7 @@ export class CoopRoom {
   snapshot(): Snapshot {
     const g = this.game;
     const { readyAt, missions, shells, reports, boundary } = g.artillery;
+    const spotting = g.artillery.spotting ?? {};
     const visible = (point: RallyPoint | null) => (point && g.tick - point.tick < rallyVisibleTicks ? point : null);
     return {
       setup: this.setup,
@@ -494,7 +495,7 @@ export class CoopRoom {
       // A tank's bot plans stay on the server, like a soldier's.
       tanks: { list: g.tanks.list.map(({ bot: _bot, ...tank }) => tank as Tank), shells: g.tanks.shells },
       sidecars: { list: g.sidecars.list },
-      artillery: { readyAt, missions, shells, reports, boundary },
+      artillery: { readyAt, missions, shells, reports, boundary, spotting },
       world: g.map.destruction!.revision,
       humans: [...g.humanPlayerIds].sort((a, b) => a - b),
       salutes: [...this.salutes],

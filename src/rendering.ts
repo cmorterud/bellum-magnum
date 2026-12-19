@@ -556,6 +556,8 @@ export class Renderer {
   grenades = new Map<number, pc.Entity>();
   previousGrenades = new Map<number, V3>();
   artilleryPreview: { target: Vec; valid: boolean } | null = null;
+  // Field glasses at the eye, 0 lowered to 1 raised (src/field-glasses.ts).
+  glasses = 0;
   artilleryMarkers = new Map<number, pc.Entity>();
   shells = new Map<number, pc.Entity>();
   smokeVolumes = new Map<number, { root: pc.Entity; material: pc.StandardMaterial }>();
