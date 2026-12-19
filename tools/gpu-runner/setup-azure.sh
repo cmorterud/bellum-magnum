@@ -124,16 +124,29 @@ say "Sign-in for GitHub Actions (OIDC, environment 'gpu' only)"
 APP_ID=$(az ad app list --display-name "$APP" --query "[0].appId" -o tsv)
 if [ -z "$APP_ID" ]; then APP_ID=$(az ad app create --display-name "$APP" --query appId -o tsv); fi
 az ad sp show --id "$APP_ID" -o none 2>/dev/null || az ad sp create --id "$APP_ID" -o none
-SUBJECT="repo:${REPO}:environment:gpu"
-existing=$(az ad app federated-credential list --id "$APP_ID" --query "[?subject=='$SUBJECT'].name" -o tsv)
-if [ -z "$existing" ]; then
-  az ad app federated-credential create --id "$APP_ID" --parameters "{
-    \"name\": \"github-gpu-environment\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"$SUBJECT\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }" -o none
+# GitHub sends the repository either by name or, for newer setups, with its
+# numeric owner and repository ids (repo:owner@123/name@456:...). Trust both.
+ids=$(curl -fsSL "https://api.github.com/repos/$REPO" | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["owner"]["id"], r["id"])' || true)
+SUBJECTS=("repo:${REPO}:environment:gpu")
+if [ -n "$ids" ]; then
+  read -r owner_id repo_id <<<"$ids"
+  SUBJECTS+=("repo:${REPO%%/*}@${owner_id}/${REPO##*/}@${repo_id}:environment:gpu")
+else
+  echo "Could not read the repository's ids from GitHub; only the name form is trusted."
 fi
+n=0
+for SUBJECT in "${SUBJECTS[@]}"; do
+  n=$((n + 1))
+  existing=$(az ad app federated-credential list --id "$APP_ID" --query "[?subject=='$SUBJECT'].name" -o tsv)
+  if [ -z "$existing" ]; then
+    az ad app federated-credential create --id "$APP_ID" --parameters "{
+      \"name\": \"github-gpu-environment-$n\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"$SUBJECT\",
+      \"audiences\": [\"api://AzureADTokenExchange\"]
+    }" -o none
+  fi
+done
 SP_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv)
 RG_ID=$(az group show -n "$RG" --query id -o tsv)
 for i in 1 2 3 4 5 6; do
