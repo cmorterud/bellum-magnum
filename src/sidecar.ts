@@ -22,7 +22,7 @@
 import { carriedFlag } from "./ctf";
 import type { ExplosionProfile } from "./destruction";
 import { factionFor, factions } from "./loadouts";
-import { bodyBlocked, dist, groundHeight, supportHeight, type MapDefinition } from "./map";
+import { bodyBlocked, bodyBlocker, dist, groundHeight, supportBox, supportHeight, type Box, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import type { DamageDetails } from "./combat-history";
 import type { Game } from "./simulation";
@@ -77,6 +77,11 @@ export const sidecarRules = {
   track: 0.7,
   // Low walls and logs it rolls over, metres.
   clearance: 0.3,
+  // Caught on something with the throttle held this long, s, it eases out
+  // at this speed, m/s, to the nearest clear spot within this reach, m.
+  freeAfter: 1.2,
+  freeSpeed: 2.5,
+  freeReach: 6,
   hp: 240,
   // Share of a round's damage the machine takes.
   bulletShare: 0.4,
@@ -154,6 +159,11 @@ export interface Sidecar extends V3 {
   // and the climb it was making along the ground the last tick.
   air?: number;
   climb?: number;
+  // Ticks the driver has held the throttle without the car going anywhere,
+  // and the clear spot it is easing to when it has come to rest caught on
+  // something (sim only, not sent to co-op clients).
+  stuck?: number;
+  freeing?: { x: number; z: number; yaw: number };
   home: { x: number; z: number; yaw: number };
   aimYaw: number;
   aimPitch: number;
@@ -265,18 +275,162 @@ function outline(x: number, z: number, yaw: number) {
       if (f !== 0 || s !== (r.right - r.left) / 2) pts.push(toWorld({ x, z, yaw }, f, s));
   return pts;
 }
-function obstructed(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number) {
-  for (const p of outline(x, z, yaw)) {
-    // A ledge too high to roll up: a deck or slab standing well proud of
-    // the turf there (slopes are the pitch's business, not this).
-    const top = heightAt(g.map, p.x, p.z, y),
-      turf = groundHeight(p.x, p.z, g.map);
-    if (top - turf > 0.5 && top - y > 0.5) return true;
-    if (bodyBlocked(p.x, p.z, y + sidecarRules.clearance, 0.12, g.map, 1.1)) return true;
+// What one sample point of the outline runs into: a ledge too high to roll
+// up (a deck or slab standing well proud of the turf there; slopes are the
+// pitch's business, not this) or a box at body height.
+function pointBlocker(g: Game, p: Vec, y: number, reach = 0.12): unknown {
+  const top = heightAt(g.map, p.x, p.z, y),
+    turf = groundHeight(p.x, p.z, g.map);
+  if (top - turf > 0.5 && top - y > 0.5) {
+    return supportBox(p.x, p.z, g.map, top, 0.3) ?? "ledge";
   }
-  for (const o of g.sidecars.list) if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw }, o)) return true;
-  for (const t of g.tanks?.list ?? []) if (Math.hypot(t.x - x, t.z - z) < 6) return true;
+  return bodyBlocker(p.x, p.z, y + sidecarRules.clearance, reach, g.map, 1.1);
+}
+// The first thing the car's outline runs into at a pose: a ledge, a box,
+// another car or a tank (undefined: clear).
+function obstacleAt(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number): unknown {
+  for (const p of outline(x, z, yaw)) {
+    const hit = pointBlocker(g, p, y);
+    if (hit !== undefined) return hit;
+  }
+  for (const o of g.sidecars.list) if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw }, o)) return o;
+  for (const t of g.tanks?.list ?? []) if (Math.hypot(t.x - x, t.z - z) < 6) return t;
+  return undefined;
+}
+// The outline sampled every third of a metre or so, so a box corner can't
+// sit between the points.
+const denseOutline: [number, number][] = [];
+{
+  const r = sidecarRules;
+  for (let i = 0; i <= 10; i++) {
+    const f = -r.back + ((r.front + r.back) * i) / 10;
+    for (const s of [-r.left, 0, r.right]) denseOutline.push([f, s]);
+  }
+  for (const f of [-r.back, r.front]) for (const s of [-r.left / 2, r.right / 2]) denseOutline.push([f, s]);
+}
+// How deep the car stands in things at a pose: the dense points caught,
+// plus one for each car or tank it overlaps, and the things themselves.
+function overlapAt(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number, reach = 0.12) {
+  const things = new Set<unknown>();
+  let count = 0;
+  for (const [f, s] of denseOutline) {
+    const hit = pointBlocker(g, toWorld({ x, z, yaw }, f, s), y, reach);
+    if (hit !== undefined) {
+      count++;
+      things.add(hit);
+    }
+  }
+  for (const o of g.sidecars.list)
+    if (o !== self && Math.hypot(o.x - x, o.z - z) < 4.2 && carsOverlap({ x, z, yaw }, o)) count++, things.add(o);
+  for (const t of g.tanks?.list ?? []) if (Math.hypot(t.x - x, t.z - z) < 6) count++, things.add(t);
+  return { count, things };
+}
+// How far the car's outline at a pose sinks into a box, metres (negative:
+// clear of it by that much), by separating axes.
+function boxDepth(x: number, z: number, yaw: number, box: Box) {
+  const r = sidecarRules,
+    fw = forwardOf(yaw),
+    rt = rightOf(yaw),
+    c = toWorld({ x, z, yaw }, (r.front - r.back) / 2, (r.right - r.left) / 2),
+    hf = (r.front + r.back) / 2,
+    hs = (r.left + r.right) / 2;
+  let depth = Infinity;
+  for (const axis of [fw, rt, { x: 1, z: 0 }, { x: 0, z: 1 }]) {
+    const car = hf * Math.abs(fw.x * axis.x + fw.z * axis.z) + hs * Math.abs(rt.x * axis.x + rt.z * axis.z),
+      held = (box.w / 2) * Math.abs(axis.x) + (box.d / 2) * Math.abs(axis.z),
+      apart = Math.abs((box.x - c.x) * axis.x + (box.z - c.z) * axis.z);
+    depth = Math.min(depth, car + held - apart);
+  }
+  return depth;
+}
+const isBox = (t: unknown): t is Box => typeof t === "object" && t !== null && "w" in t && "d" in t && "h" in t;
+// Whether the car may move to a pose. Whatever it already stands against
+// (it came down on a rock's edge, a cart was shoved into it) holds it only
+// against going deeper in, so it can always drive off or along it again;
+// anything new, and the map's edge, holds as usual.
+function obstructed(g: Game, self: Sidecar, x: number, z: number, yaw: number, y: number) {
+  if (obstacleAt(g, self, x, z, yaw, y) === undefined) return false;
+  const there = overlapAt(g, self, x, z, yaw, y);
+  // The map's edge always holds, and so does a hit only the sparse outline found.
+  if (there.things.has("bounds") || !there.count) return true;
+  // What it touches where it stands, at the height it would move at and its own.
+  const against = new Set<unknown>();
+  let deepest = 0;
+  for (const at of y === self.y ? [y] : [y, self.y]) {
+    const here = overlapAt(g, self, self.x, self.z, self.yaw, at, touchReach);
+    for (const t of here.things) against.add(t);
+    if (at === y) deepest = overlapAt(g, self, self.x, self.z, self.yaw, at).count;
+  }
+  for (const t of there.things) {
+    if (!against.has(t)) return true;
+    if (isBox(t) ? boxDepth(x, z, yaw, t) > boxDepth(self.x, self.z, self.yaw, t) + 0.001 : there.count > deepest) return true;
+  }
   return false;
+}
+// Within this of a box the car counts as standing against it (the dense
+// outline's points stand 0.36 m apart).
+const touchReach = 0.3;
+// Caught where it stands: something already in its outline, or the ground
+// under it would lift it well clear of where it sits.
+function caughtInPlace(g: Game, b: Sidecar) {
+  if (overlapAt(g, b, b.x, b.z, b.yaw, b.y).count) return true;
+  return Math.abs(sidecarPose(g.map, b.x, b.z, b.yaw, b.y).y - b.y) > 0.3;
+}
+
+// A pose the car could stand at from scratch: on the ground (not up on a
+// box), not too tilted, its body clear of everything.
+function carFits(g: Game, self: Sidecar, x: number, z: number, yaw: number) {
+  const ground = groundHeight(x, z, g.map),
+    pose = sidecarPose(g.map, x, z, yaw, ground);
+  if (pose.y - ground > 0.35 || Math.abs(pose.pitch) > 0.35 || Math.abs(pose.roll) > sidecarRules.holdRoll) return false;
+  return obstacleAt(g, self, x, z, yaw, pose.y) === undefined;
+}
+// The nearest clear spot, searched in widening rings, the heading kept
+// (or turned a little) so it eases off rather than spins.
+function nearestFit(g: Game, b: Sidecar) {
+  const r = sidecarRules;
+  for (let ring = 0.5; ring <= r.freeReach; ring += 0.5) {
+    let best: { x: number; z: number; yaw: number; d: number } | undefined;
+    const n = Math.max(8, Math.round(ring * 6));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2,
+        x = b.x + Math.sin(a) * ring,
+        z = b.z + Math.cos(a) * ring;
+      for (const turn of [0, 0.35, -0.35]) {
+        const yaw = b.yaw + turn,
+          d = ring + Math.abs(turn);
+        if ((!best || d < best.d) && carFits(g, b, x, z, yaw)) best = { x, z, yaw, d };
+      }
+    }
+    if (best) return { x: best.x, z: best.z, yaw: best.yaw };
+  }
+  return undefined;
+}
+// Easing to the clear spot: rolled along at a walk, on the ground under it.
+function easeFree(g: Game, b: Sidecar) {
+  const to = b.freeing!,
+    step = sidecarRules.freeSpeed / 30,
+    d = Math.hypot(to.x - b.x, to.z - b.z),
+    k = d <= step ? 1 : step / d;
+  const x = b.x + (to.x - b.x) * k,
+    z = b.z + (to.z - b.z) * k,
+    yaw = b.yaw + Math.atan2(Math.sin(to.yaw - b.yaw), Math.cos(to.yaw - b.yaw)) * k;
+  const pose = sidecarPose(g.map, x, z, yaw, Math.min(b.y, groundHeight(x, z, g.map) + 0.3));
+  Object.assign(b, {
+    x,
+    z,
+    yaw,
+    y: b.y + (pose.y - b.y) * (k === 1 ? 1 : 0.35),
+    pitch: pose.pitch,
+    roll: pose.roll,
+    speed: 0,
+  });
+  b.slip = b.air = undefined;
+  b.climb = 0;
+  if (k === 1) {
+    b.freeing = undefined;
+    b.stuck = 0;
+  }
 }
 
 // Two cars' outlines (a little margin round each) overlap: separating axes
@@ -701,6 +855,7 @@ function topSpeed(g: Game, b: Sidecar) {
 }
 
 function drive(g: Game, b: Sidecar) {
+  if (b.freeing) return easeFree(g, b);
   const r = sidecarRules,
     dt = 1 / 30;
   const flying = b.air !== undefined;
@@ -913,6 +1068,16 @@ export function advanceSidecars(g: Game) {
       b.gun.reloadAt = 0;
     }
     drive(g, b);
+    // Held throttle going nowhere: caught on something it can't drive off,
+    // it eases out to the nearest clear spot.
+    const was = b.previous;
+    if (!b.freeing && b.air === undefined && b.input.throttle && Math.hypot(b.x - was.x, b.z - was.z) < 0.02) {
+      b.stuck = (b.stuck ?? 0) + 1;
+      if (b.stuck >= sidecarRules.freeAfter * 30 && caughtInPlace(g, b)) {
+        b.freeing = nearestFit(g, b);
+        b.stuck = 0;
+      }
+    } else if (!b.freeing) b.stuck = 0;
     for (const seat of seatNames) {
       const id = b.seats[seat];
       if (id !== undefined) seatRider(b, g.players[id], seat);

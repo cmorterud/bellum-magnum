@@ -1,3 +1,4 @@
+import { burstShrapnel, burstSmokeShell, shrapnelAxis, shrapnelFuse, shrapnelRules, type ShellKind } from "./shell-kinds";
 import { auditArtilleryCall } from "./artillery-audit";
 import { eyeHeightOf } from "./crouch";
 import { carriedFlag } from "./ctf";
@@ -62,7 +63,35 @@ export const artilleryRules = {
   scatterRadius: 21,
   dangerRadius: 21 + artilleryExplosionProfile.radius,
   minRange: 15,
+  // Tactical-map calls and bot spotters: ground within 70 m of the caller.
   maxRange: 70,
+  // Through field glasses a player calls fire on any ground he can see this
+  // far off (src/field-glasses.ts).
+  spotRange: 300,
+};
+// Ranging fire (field glasses): a single round shows where the battery's
+// lay is off, and each round on the same mark takes most of that error out
+// before the observer fires for effect. Rounds cost nothing from the charge;
+// fire for effect spends it, as any call does.
+export const rangingRules = {
+  // Ranging rounds a battery gives before it fires for effect.
+  rounds: 3,
+  // How far off the battery lands an unranged call, at most (metres).
+  error: 12,
+  // What is left of the error after the observer corrects on a round he
+  // saw land, and a little new error from the guns themselves.
+  keep: 0.4,
+  settle: 1.5,
+  // A new mark within this of the last is a correction; farther is a new target.
+  sameTarget: 30,
+  // The battery forgets its corrections this long after the last round.
+  forget: 45 * 30,
+  // The round's flight from the call: shorter than a fire mission's warning.
+  warning: 3 * 30,
+  // A bot spotter's call: one ranging round up to `error` off the mark lands
+  // first, and the salvo follows this long after it, the time a player would
+  // take to see the burst and fire for effect. Bots don't range themselves.
+  botLead: 4 * 30,
 };
 // Jitter interior arrivals, anchoring the first/last shell to the same window.
 // A local random stream keeps timing from consuming combat/scatter randomness.
@@ -94,6 +123,25 @@ export interface FireMission {
   impactOffsets: number[];
   uncertainty?: number;
   dangerRadius?: number;
+  // A single ranging round (rangingRules), not a fire mission.
+  ranging?: true;
+  // Shrapnel or smoke; high explosive when absent (src/shell-kinds.ts).
+  shell?: ShellKind;
+  // A bot's call: impacts[0] is a ranging round (high explosive) ahead of the
+  // salvo (rangingRules.botLead).
+  sighter?: true;
+}
+// What a side's battery has learned from ranging rounds on its observer's mark.
+export interface Spotting {
+  actor: number;
+  // The last ground marked, and how far off the battery lays onto it now.
+  aim: Vec;
+  error: Vec;
+  // Ranging rounds fired since the last fire for effect.
+  rounds: number;
+  // The tick of the last ranging call, and where its round burst once it has.
+  at: number;
+  burst?: Vec;
 }
 export interface ArtilleryShell extends V3 {
   ambient?: boolean;
@@ -105,6 +153,8 @@ export interface ArtilleryShell extends V3 {
   // Struck last tick and held there (artilleryRules.burstsPerTick): it bursts
   // where it is before anything else moves it.
   held?: true;
+  // Shrapnel or smoke (src/shell-kinds.ts); high explosive when absent.
+  kind?: ShellKind;
   id: number;
   mission: number;
   actor: number;
@@ -127,6 +177,8 @@ export interface ArtilleryState {
   boundary?: { mission: number; launchAt: number; target: Vec }[];
   // The shelling of both lines while the match intro plays (src/opening-shelling.ts).
   opening?: OpeningShelling;
+  // Ranging fire per side (rangingRules); absent until a side ranges.
+  spotting?: Partial<Record<Team, Spotting>>;
 }
 export interface ArtilleryEvade {
   mission: number;
@@ -196,6 +248,7 @@ export function launchShell(
   boundary = false,
   gas?: number,
   barrage?: ArtilleryShell["barrage"],
+  kind?: ShellKind,
 ) {
   const shell: ArtilleryShell = {
     id: ++g.artillery.shellSequence,
@@ -206,6 +259,7 @@ export function launchShell(
     ...(boundary ? { boundary: true } : {}),
     ...(gas !== undefined ? { gas } : {}),
     ...(barrage ? { barrage } : {}),
+    ...(kind ? { kind } : {}),
     ...shellStart(g, target, team),
     bornAt: g.tick,
   };
@@ -261,11 +315,12 @@ function advanceAmbient(g: Game) {
 export function teamHasHuman(g: Game, p: Soldier): boolean {
   return g.players.some((q) => q.team === p.team && g.humanPlayerIds.includes(q.id));
 }
-export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean }): string | null {
+export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?: boolean; ranging?: boolean }): string | null {
   if (!g.artillery.enabled || g.phase !== "playing") return "Artillery unavailable";
   if (teamHasHuman(g, p) && !g.humanPlayerIds.includes(p.id)) return "Artillery is reserved for your team's human player";
   if (target.area && !g.humanPlayerIds.includes(p.id)) return "Tactical map calls require a human soldier";
   if (p.hp <= 0) return "Redeploy before calling artillery";
+  if (target.ranging && target.area) return "Range from the field glasses";
   if (!target.area && (p.mantle || p.hop || p.fall)) return "Stand on solid ground to spot";
   if (!Number.isFinite(target.x) || !Number.isFinite(target.z)) return "Choose a target";
   if (target.area && (Math.abs(target.x) > playArea(g.map).width / 2 || Math.abs(target.z) > playArea(g.map).depth / 2))
@@ -273,8 +328,9 @@ export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?
   if (target.area) target = { ...artillerySector(g.map, target), area: true };
   if (!target.area && g.map.terrain && p.y - hillHeight(p.x, p.z, g.map) + eyeHeightOf(p) < g.map.terrain.bankHeight + 0.04)
     return "Use a firing step to spot over the parapet";
-  const range = dist(p, target);
-  if (range < artilleryRules.minRange || range > artilleryRules.maxRange) return "Mark ground 15–70 m away";
+  const range = dist(p, target),
+    reach = artilleryReach(g, p, target);
+  if (range < artilleryRules.minRange || range > reach) return `Mark ground ${artilleryRules.minRange}–${reach} m away`;
   const margin = target.area ? 1 : artilleryRules.scatterRadius + 1;
   if (Math.abs(target.x) > playArea(g.map).width / 2 - margin || Math.abs(target.z) > playArea(g.map).depth / 2 - margin)
     return "Target too close to the map boundary";
@@ -290,9 +346,100 @@ export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?
   if (deadGround(g.map, p.team, target)) return "Dead ground: the ships' guns can't reach it";
   if (g.tick < g.artillery.readyAt[p.team]) return "Artillery is reloading";
   if (g.artillery.missions.some((m) => m.team === p.team) || g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt))
-    return "Fire mission already active";
+    return g.artillery.missions.some((m) => m.team === p.team && m.ranging) ? "Ranging round in the air" : "Fire mission already active";
+  if (target.ranging && rangingLeft(g, p.team) <= 0) return "No ranging rounds left: fire for effect";
   return null;
 }
+// How far off a call may fall: through field glasses (a player's own call on
+// ground he marks, not a map sector) anything in sight to spotRange.
+export function artilleryReach(g: Game, p: Soldier, target: { area?: boolean }) {
+  return !target.area && g.humanPlayerIds.includes(p.id) ? artilleryRules.spotRange : artilleryRules.maxRange;
+}
+export function rangingLeft(g: Game, team: Team) {
+  return rangingRules.rounds - (g.artillery.spotting?.[team]?.rounds ?? 0);
+}
+// The battery has a round's fall to correct from on this mark.
+export function rangedOn(g: Game, team: Team, target: Vec) {
+  const s = g.artillery.spotting?.[team];
+  return !!s?.burst && g.tick - s.at < rangingRules.forget && dist(s.aim, target) < rangingRules.sameTarget;
+}
+// How far off the battery lays onto a mark the observer sees: what was left
+// after his correction on the last round, or a fresh error on a new target.
+function layError(g: Game, team: Team, target: Vec): Vec {
+  const s = g.artillery.spotting?.[team];
+  const ranged = s && rangedOn(g, team, target);
+  const angle = g.random() * Math.PI * 2,
+    radius = Math.sqrt(g.random()) * (ranged ? rangingRules.settle : rangingRules.error);
+  return {
+    x: (ranged ? s.error.x * rangingRules.keep : 0) + Math.cos(angle) * radius,
+    z: (ranged ? s.error.z * rangingRules.keep : 0) + Math.sin(angle) * radius,
+  };
+}
+// Expected miss of a glasses call on `target` now (for the map circle and HUD).
+export function layUncertainty(g: Game, team: Team, target: Vec) {
+  const s = g.artillery.spotting?.[team];
+  return s && rangedOn(g, team, target) ? Math.hypot(s.error.x, s.error.z) * rangingRules.keep + rangingRules.settle : rangingRules.error;
+}
+// A call on ground in sight: the error the battery lays with, spending what
+// it learned from ranging (a fire for effect clears it).
+export function observedLay(g: Game, p: Soldier, target: Vec): Vec {
+  return layError(g, p.team, target);
+}
+function clampToArea(g: Game, v: Vec, margin = 1): Vec {
+  const area = playArea(g.map);
+  return {
+    x: Math.max(-area.width / 2 + margin, Math.min(area.width / 2 - margin, v.x)),
+    z: Math.max(-area.depth / 2 + margin, Math.min(area.depth / 2 - margin, v.z)),
+  };
+}
+// One round onto the mark, so the observer sees where the battery lays.
+function rangingRound(g: Game, p: Soldier, target: Vec) {
+  const error = layError(g, p.team, target),
+    impact = clampToArea(g, { x: target.x + error.x, z: target.z + error.z });
+  const prior = g.artillery.spotting?.[p.team];
+  const mission: FireMission = {
+    id: ++g.artillery.missionSequence,
+    actor: p.id,
+    team: p.team,
+    target: { x: target.x, z: target.z },
+    uncertainty: Math.hypot(error.x, error.z),
+    dangerRadius: shellProfileFor(g.map, p.team).radius + Math.hypot(error.x, error.z) + 2,
+    calledAt: g.tick,
+    firstImpactAt: g.tick + rangingRules.warning,
+    endsAt: g.tick + rangingRules.warning + 30,
+    launched: 0,
+    impacts: [impact],
+    impactOffsets: [0],
+    ranging: true,
+  };
+  (g.artillery.spotting ??= {})[p.team] = {
+    actor: p.id,
+    aim: { x: target.x, z: target.z },
+    error,
+    rounds: (prior?.rounds ?? 0) + 1,
+    at: g.tick,
+  };
+  g.artillery.missions.push(mission);
+  p.protectedUntil = 0;
+  g.emit({
+    type: "artilleryCall",
+    actor: p.id,
+    team: p.team,
+    mission: mission.id,
+    target: { x: target.x, z: target.z },
+    firstImpactAt: mission.firstImpactAt,
+    endsAt: mission.endsAt,
+    radius: mission.dangerRadius!,
+    uncertainty: mission.uncertainty,
+    ranging: true,
+  });
+  return true;
+}
+// How far a tactical map call's salvo centre may drift, by whether the caller
+// can see the sector. Coarser than an unranged call through the glasses
+// (rangingRules.error) since 2026-12-19: the map is the blind call, and the
+// glasses with ranging are the way to put shells close.
+export const mapCallRules = { observed: 12, blind: 16 };
 export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
   const from = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
   const to = {
@@ -305,20 +452,65 @@ export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
   return (g.map.terrain && from.y - hillHeight(p.x, p.z, g.map) < g.map.terrain.bankHeight + 0.04) ||
     smokeBlocks(g, from, to) ||
     g.collision.ray(from, to) < 0.995
-    ? 10
-    : 6;
+    ? mapCallRules.blind
+    : mapCallRules.observed;
 }
-export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boolean }): boolean {
+// A bot's fire mission gets the warning and the aim a player's ranging round
+// gives: one high-explosive round up to rangingRules.error off the mark, then
+// the salvo rangingRules.botLead later, laid as corrected from that burst. Drawn from the mission's own hash, not
+// g.random(), so the battle's random stream is the same as without it.
+function addSighter(g: Game, mission: FireMission) {
+  const h = (salt: number) => ((Math.imul(mission.id ^ g.seed ^ Math.imul(salt, 2654435761), 2246822519) >>> 0) % 10007) / 10007;
+  const angle = h(1) * Math.PI * 2,
+    radius = (0.4 + 0.6 * Math.sqrt(h(2))) * rangingRules.error;
+  const area = playArea(g.map);
+  mission.impacts.unshift({
+    x: Math.max(-area.width / 2 + 1, Math.min(area.width / 2 - 1, mission.target.x + Math.cos(angle) * radius)),
+    z: Math.max(-area.depth / 2 + 1, Math.min(area.depth / 2 - 1, mission.target.z + Math.sin(angle) * radius)),
+  });
+  // The salvo is laid as a player's would be after one ranging round on that
+  // burst: 40% of its error left (rangingRules.keep) and a little of the guns' own.
+  const settle = Math.sqrt(h(3)) * rangingRules.settle,
+    turn = h(4) * Math.PI * 2;
+  const shift = {
+    x: Math.cos(angle) * radius * rangingRules.keep + Math.cos(turn) * settle,
+    z: Math.sin(angle) * radius * rangingRules.keep + Math.sin(turn) * settle,
+  };
+  for (const impact of mission.impacts.slice(1)) {
+    impact.x = Math.max(-area.width / 2 + 1, Math.min(area.width / 2 - 1, impact.x + shift.x));
+    impact.z = Math.max(-area.depth / 2 + 1, Math.min(area.depth / 2 - 1, impact.z + shift.z));
+  }
+  const error = Math.hypot(shift.x, shift.z);
+  mission.uncertainty = (mission.uncertainty ?? 0) + error;
+  mission.dangerRadius = (mission.dangerRadius ?? artilleryRules.dangerRadius) + error;
+  mission.impactOffsets = [0, ...mission.impactOffsets.map((o) => o + rangingRules.botLead)];
+  mission.endsAt += rangingRules.botLead;
+  mission.sighter = true;
+}
+export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boolean; ranging?: boolean; shell?: ShellKind }): boolean {
   if (artilleryTargetReason(g, p, target)) return false;
   const area = !!target.area;
+  // Bots call by the old book: no ranging round, laid true on what they saw.
+  // Only a player's own eye through the glasses carries a laying error.
+  const human = g.humanPlayerIds.includes(p.id);
+  if (!area && human && target.ranging) return rangingRound(g, p, target);
+  const kind = target.shell;
   if (area) target = artillerySector(g.map, target);
-  const uncertainty = area ? artilleryUncertainty(g, p, target) : 0;
-  const angle = uncertainty ? g.random() * Math.PI * 2 : 0;
-  const drift = uncertainty ? Math.sqrt(g.random()) * uncertainty : 0;
-  const center = {
-    x: target.x + Math.cos(angle) * drift,
-    z: target.z + Math.sin(angle) * drift,
-  };
+  let center: Vec, uncertainty: number;
+  if (area) {
+    uncertainty = artilleryUncertainty(g, p, target);
+    const angle = g.random() * Math.PI * 2;
+    const drift = Math.sqrt(g.random()) * uncertainty;
+    center = { x: target.x + Math.cos(angle) * drift, z: target.z + Math.sin(angle) * drift };
+  } else if (!human) {
+    uncertainty = 0;
+    center = { x: target.x, z: target.z };
+  } else {
+    uncertainty = layUncertainty(g, p.team, target);
+    const error = layError(g, p.team, target);
+    center = { x: target.x + error.x, z: target.z + error.z };
+  }
+  if (g.artillery.spotting) delete g.artillery.spotting[p.team];
   const mission: FireMission = {
     id: ++g.artillery.missionSequence,
     actor: p.id,
@@ -332,6 +524,7 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
     launched: 0,
     impacts: [],
     impactOffsets: barrageOffsets(g.seed ^ Math.imul(g.artillery.missionSequence, 83492791) ^ g.tick),
+    ...(kind ? { shell: kind } : {}),
   };
   for (let i = 0; i < artilleryRules.shellCount; i++) {
     const angle = g.random() * Math.PI * 2,
@@ -341,6 +534,7 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
       z: Math.max(-playArea(g.map).depth / 2 + 1, Math.min(playArea(g.map).depth / 2 - 1, center.z + Math.sin(angle) * radius)),
     });
   }
+  if (!human && !area) addSighter(g, mission);
   auditArtilleryCall(g, p.team, target);
   g.artillery.readyAt[p.team] = g.tick + artilleryRules.cooldown;
   g.artillery.missions.push(mission);
@@ -354,7 +548,8 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
     firstImpactAt: mission.firstImpactAt,
     endsAt: mission.endsAt,
     radius: mission.dangerRadius!,
-    uncertainty,
+    uncertainty: mission.uncertainty,
+    ...(kind ? { shell: kind } : {}),
   });
   return true;
 }
@@ -373,13 +568,33 @@ export function advanceArtillery(g: Game) {
       return false;
     });
   g.artillery.reports = (g.artillery.reports ?? []).filter((r) => g.tick - r.tick < 90);
+  // A battery left ranging with no fire for effect stands down: its charge goes.
+  for (const team of ["blue", "red"] as const) {
+    const s = g.artillery.spotting?.[team];
+    if (!s || g.tick - s.at < rangingRules.forget) continue;
+    delete g.artillery.spotting![team];
+    g.artillery.readyAt[team] = Math.max(g.artillery.readyAt[team], g.tick + artilleryRules.cooldown / 2);
+  }
   for (const mission of g.artillery.missions) {
     while (
-      mission.launched < artilleryRules.shellCount &&
+      mission.launched < mission.impacts.length &&
       g.tick >= mission.firstImpactAt - artilleryRules.flightTicks + mission.impactOffsets[mission.launched]
     ) {
+      // A bot's ranging round is high explosive whatever the salvo fires.
+      const sighter = mission.sighter && mission.launched === 0;
       const target = mission.impacts[mission.launched++];
-      launchShell(g, target, mission.id, mission.actor, mission.team);
+      launchShell(
+        g,
+        target,
+        mission.id,
+        mission.actor,
+        mission.team,
+        false,
+        false,
+        undefined,
+        undefined,
+        sighter ? undefined : mission.shell,
+      );
     }
   }
   const active: ArtilleryShell[] = [];
@@ -400,6 +615,28 @@ export function advanceArtillery(g: Game) {
         };
     if (!held) shell.vy -= shellGravity / 30;
     let fraction = held ? 0 : g.collision.ray(from, to);
+    // A shrapnel shell's time fuse fires above the ground before it lands.
+    if (!held && shell.kind === "shrapnel" && shell.vy < 0) {
+      const fuse = shrapnelFuse(shell);
+      const above = (t: number) =>
+        from.y + (to.y - from.y) * t - groundHeight(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, g.map) - fuse;
+      if (above(Math.min(1, fraction)) <= 0) {
+        let low = 0,
+          high = Math.min(1, fraction);
+        if (above(0) <= 0) high = 0;
+        else
+          for (let i = 0; i < 10; i++) {
+            const t = (low + high) / 2;
+            if (above(t) <= 0) high = t;
+            else low = t;
+          }
+        const at = { x: from.x + (to.x - from.x) * high, y: from.y + (to.y - from.y) * high, z: from.z + (to.z - from.z) * high };
+        const hits = burstShrapnel(g, at, shell, shell.actor, shell.team);
+        g.artillery.reports.push({ mission: shell.mission, at: { x: at.x, z: at.z }, tick: g.tick });
+        g.emit({ type: "shrapnelBurst", actor: shell.actor, mission: shell.mission, shell: shell.id, at, dir: shrapnelAxis(shell), hits });
+        continue;
+      }
+    }
     // Ground crossing fallback handles short native-ray contact tolerances.
     if (!held && to.y <= groundHeight(to.x, to.z, g.map) + 0.025) {
       let low = 0,
@@ -419,10 +656,22 @@ export function advanceArtillery(g: Game) {
     shell.z = from.z + (to.z - from.z) * fraction;
     if (fraction < 1 || to.y <= groundHeight(to.x, to.z, g.map) + 0.026 || g.tick - shell.bornAt >= 90) {
       const at = { x: shell.x, y: shell.y + 0.025, z: shell.z };
-      if (shell.gas === undefined && bursts >= artilleryRules.burstsPerTick) {
+      if (shell.gas === undefined && !shell.kind && bursts >= artilleryRules.burstsPerTick) {
         // Held where it struck; it bursts there next tick.
         shell.held = true;
         active.push(shell);
+        continue;
+      }
+      if (shell.kind === "smoke") {
+        burstSmokeShell(g, at, shell.actor, shell.team, shell.id);
+        g.emit({ type: "smokeShellImpact", actor: shell.actor, mission: shell.mission, shell: shell.id, at });
+        continue;
+      }
+      if (shell.kind === "shrapnel") {
+        // Fuse set too long for the ground it met: it bursts where it struck.
+        const hits = burstShrapnel(g, { ...at, y: at.y + 0.5 }, shell, shell.actor, shell.team);
+        g.artillery.reports.push({ mission: shell.mission, at: { x: at.x, z: at.z }, tick: g.tick });
+        g.emit({ type: "shrapnelBurst", actor: shell.actor, mission: shell.mission, shell: shell.id, at, dir: shrapnelAxis(shell), hits });
         continue;
       }
       if (shell.gas !== undefined) {
@@ -446,6 +695,8 @@ export function advanceArtillery(g: Game) {
         shell.ambient || shell.boundary || shell.barrage ? null : shell.team,
         profile,
       );
+      const spotting = g.artillery.spotting?.[shell.team];
+      if (spotting && g.artillery.missions.some((m) => m.id === shell.mission && m.ranging)) spotting.burst = { x: at.x, z: at.z };
       g.artillery.reports.push({
         mission: shell.mission,
         at: { x: at.x, z: at.z },
@@ -489,7 +740,7 @@ export function perceivedArtillery(g: Game, p: Vec, team?: Team): { id: number; 
   const report = (g.artillery.reports ?? []).find((r) => g.tick - r.tick < 60 && dist(p, r.at) < 24 && !(own && r.barrage));
   if (report) return { id: report.mission, at: report.at, endsAt: report.tick + 90 };
 }
-export function botArtilleryTarget(g: Game, p: Soldier): Vec | null {
+export function botArtilleryTarget(g: Game, p: Soldier): (Vec & { shell?: ShellKind }) | null {
   if (!g.artillery.enabled || g.tick < g.artillery.readyAt[p.team] || g.tick % 30 !== p.id % 30 || teamHasHuman(g, p)) return null;
   // An enemy tank in reach is worth a fire mission on its own.
   const armour = g.tanks?.list.find(
@@ -523,7 +774,11 @@ export function botArtilleryTarget(g: Game, p: Soldier): Vec | null {
   // At night a spotter must be able to see what it calls fire onto: lit by a
   // flare or a fire, or close. Darkness hides the rest (src/night.ts).
   const target = targets.find((target) => dist(p, target) < sightLimit(g, target) && !artilleryTargetReason(g, p, target));
-  return target ? { x: target.x, z: target.z } : null;
+  if (!target) return null;
+  // Men with open sky over them get shrapnel; men under a bank or a roof, high explosive.
+  const over = { x: target.x, y: target.y + shrapnelRules.height, z: target.z };
+  const open = g.collision.ray(over, { x: target.x, y: target.y + 1, z: target.z }) >= 0.999;
+  return open ? { x: target.x, z: target.z, shell: "shrapnel" } : { x: target.x, z: target.z };
 }
 // Planning a way out of a barrage. Every soldier under a fire mission hears
 // it in the same tick, and each tried up to eight routes at once: on

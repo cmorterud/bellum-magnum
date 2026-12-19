@@ -7,6 +7,7 @@ import { damageEmplacements } from "../emplacements";
 import { recordHit } from "../hit-reaction";
 import { battlePerformance } from "../battle-performance";
 import { reactToThreat } from "../combat-reaction";
+import { concuss, concussionStrength, shellShockRules } from "../shell-shock";
 import { explosionOnTanks, rayTanks } from "../tanks";
 import { explosionOnSidecars } from "../sidecar";
 import { grenadeLook } from "../grenade-look";
@@ -29,6 +30,7 @@ import {
 } from "../combat-rules";
 import type { Game } from "../simulation";
 import { rifleGrenadeRules } from "../rifle-grenade";
+import { chargeExplosionProfile, isSapper } from "../sapper";
 
 // Sweep the center and six points on the grenade shell, including during release.
 export function grenadeSweep(g: Game, from: V3, to: V3) {
@@ -128,7 +130,7 @@ export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: numb
     vz: -Math.cos(p.yaw) * Math.cos(elevation) * speed,
     bornAt: g.tick,
     explodeAt: g.tick + (smoke ? smokeRules.fuse : grenadeFuseTicks),
-    ...(smoke ? { kind: "smoke" as const } : {}),
+    ...(smoke ? { kind: "smoke" as const } : isSapper(p) ? { kind: "charge" as const } : {}),
   };
   if (smoke) {
     p.smokes--;
@@ -230,16 +232,20 @@ export function explodeGrenade(g: Game, grenade: Grenade) {
     return;
   }
   const at = { x: grenade.x, y: grenade.y, z: grenade.z };
-  const hits = g.explode(at, grenade.actor, grenade.team, {
-    ...grenadeExplosionProfile,
-    label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name,
-  });
+  const hits = g.explode(
+    at,
+    grenade.actor,
+    grenade.team,
+    grenade.kind === "charge"
+      ? chargeExplosionProfile
+      : { ...grenadeExplosionProfile, label: grenade.kind === "rifle" ? "Rifle grenade" : grenadeLook(g.map, grenade.team).name },
+  );
   g.emit({
     type: "grenadeExplosion",
     actor: grenade.actor,
     grenade: grenade.id,
     at,
-    radius: grenadeBlastRadius,
+    radius: grenade.kind === "charge" ? chargeExplosionProfile.radius : grenadeBlastRadius,
     hits,
   });
 }
@@ -255,9 +261,10 @@ export function explode(g: Game, at: V3, actor: number, team: Team | null, profi
     if (p.hp > 0 && g.tick >= p.protectedUntil) {
       const reach = profile.radius * 1.8;
       const distance = Math.hypot(p.x - at.x, p.y + 1 - at.y, p.z - at.z);
-      if (distance < reach) {
+      if (distance < Math.max(reach, profile.radius * shellShockRules.reach)) {
         const sheltered = g.collision.ray(at, { x: p.x, y: p.y + 1, z: p.z }) < 0.98;
-        reactToThreat(g, p, at, "blast", (1 - distance / reach) * (sheltered ? 0.3 : 1));
+        if (distance < reach) reactToThreat(g, p, at, "blast", (1 - distance / reach) * (sheltered ? 0.3 : 1));
+        concuss(g, p, concussionStrength(profile, distance, sheltered), sheltered);
       }
     }
     if (p.hp <= 0 || p.tank !== undefined || (p.team === team && p.id !== actor && !profile.friendlyFire) || g.tick < p.protectedUntil)

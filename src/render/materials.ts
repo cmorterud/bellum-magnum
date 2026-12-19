@@ -5,21 +5,30 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
-import { architecturePixels, architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
+import { architecturePixels, architecturalTextures, architectureSize, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
 import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
 import { modelWear, modelWearDiffusePS } from "../model-wear";
+import { propDetailDiffusePS, propDetailPixels, propDetailSize } from "../prop-detail";
+import { vehiclePlatePixels, vehiclePlateSize, vehicleUv1, vehicleWearChunk } from "../vehicle-surfaces";
 import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../sliced-work";
-import { battlefieldSurfaces, surfaceSize, type BakedSurface, type SurfaceSet } from "../surface-bake";
+import { battlefieldSurfaces, surfaceSize, weaponBake, type BakedSurface, type SurfaceSet } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
-import { weaponSurfaceMaps, weaponSurfaceSize, weaponLooks, type WeaponSurface } from "../weapon-surfaces";
+import {
+  weaponSurfaceMaps,
+  weaponSurfaceSize,
+  weaponSurfaces,
+  weaponLooks,
+  type WeaponSurface,
+  type WeaponSurfaceSet,
+} from "../weapon-surfaces";
 import { groundSurfacePixelsWork, chalkCountry } from "../ground-surface";
 import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look";
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
@@ -57,7 +66,7 @@ export function texture(self: Renderer, name: string, width: number, height: num
 export function* prepareSurface(self: Renderer, kind: SurfaceKind | ArchitecturalTexture): Work {
   const ground = kind === "mud";
   const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-  const size = ground ? 1024 : architectural ? 256 : 512;
+  const size = ground ? 1024 : architectural ? architectureSize : 512;
   if (!self.textures.has(`${kind}-diffuse`)) {
     const data = ground
       ? yield* groundSurfacePixelsWork(self.map, size)
@@ -120,7 +129,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas"]);
+  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -133,6 +142,10 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   }
   const atlas = baker.take("model-atlas");
   if (atlas) installModelAtlas(self, atlas);
+  const plate = baker.take("vehicle-plate");
+  if (plate) installVehiclePlate(self, plate);
+  const detail = baker.take("prop-detail");
+  if (detail) propDetailTexture(self, detail.diffuse);
 }
 
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
@@ -140,8 +153,8 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
   if (!self.materials.has(key)) {
     const ground = kind === "mud";
     const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-    // Shared 1.6 m architectural tiles need no per-house large textures.
-    const size = ground ? 1024 : architectural ? 256 : 512;
+    // Shared 1.6 m architectural tiles (512 px) need no per-house large textures.
+    const size = ground ? 1024 : architectural ? architectureSize : 512;
     if (!self.textures.has(`${kind}-diffuse`)) finish(self.prepareSurface(kind));
     const m = new pc.StandardMaterial();
     m.diffuse = color(tint);
@@ -216,11 +229,45 @@ export function faceCamera(self: Renderer, entity: pc.Entity, roll = 0) {
   entity.rotateLocal(0, roll, 0);
 }
 
+// The shared close-up weathering tile for flat-colour materials
+// (src/prop-detail.ts): from the worker when it baked it, else drawn here.
+export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
+  self.textures ??= new Map();
+  let texture = self.textures.get("prop-detail");
+  if (!texture) {
+    texture = new pc.Texture(self.app.graphicsDevice, {
+      name: "prop detail",
+      width: propDetailSize,
+      height: propDetailSize,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      anisotropy: 4,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    (texture.lock() as Uint8Array).set(pixels ?? propDetailPixels());
+    texture.unlock();
+    self.textures.set("prop-detail", texture);
+  }
+  return texture;
+}
+
+// Grain, grime and rain streaks faded in within a few metres (src/prop-detail.ts),
+// on a flat or vertex-coloured material with no diffuse map.
+export function layPropDetail(self: Renderer, m: pc.StandardMaterial) {
+  if (!self.app.graphicsDevice) return;
+  m.setParameter("prop_detail", propDetailTexture(self));
+  m.getShaderChunks().set("diffusePS", propDetailDiffusePS);
+}
+
 export function material(self: Renderer, c: string) {
   if (!self.materials.has(c)) {
     const m = new pc.StandardMaterial();
     m.diffuse = color(c);
     m.gloss = 0.1;
+    layPropDetail(self, m);
     m.update();
     self.materials.set(c, m);
   }
@@ -341,6 +388,10 @@ export function setWindUniforms(self: Renderer, seconds: number) {
     v[2] = eye.z;
     v[3] = wireRules.thickness * pixelsPerMetre(camera.fov, height);
     scope.resolve("wire_view").setValue(v);
+    self.propEye[0] = eye.x;
+    self.propEye[1] = eye.y;
+    self.propEye[2] = eye.z;
+    scope.resolve("prop_eye").setValue(self.propEye);
   }
 }
 
@@ -418,6 +469,7 @@ export function modelMesh(
   self: Renderer,
   key: string,
   build: () => { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; colors?: number[] },
+  vehicle = false,
 ) {
   self.kitMeshes ??= new Map();
   if (!self.kitMeshes.has(key)) {
@@ -428,6 +480,7 @@ export function modelMesh(
     mesh.setUvs(0, data.uvs);
     mesh.setIndices(data.indices);
     if (data.colors) mesh.setColors(data.colors);
+    if (vehicle) mesh.setUvs(1, vehicleUv1(data.positions, data.normals));
     mesh.setVertexStream(
       pc.SEMANTIC_TANGENT,
       pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices).map((v) => (Number.isFinite(v) ? v : 0)),
@@ -490,6 +543,70 @@ export function modelMaterial(self: Renderer, tint: string, merged = false) {
     self.materials.set(key, material);
   }
   return self.materials.get(key)!;
+}
+
+// The vehicle plate's two textures (src/vehicle-surfaces.ts): from the
+// worker when it baked them, else drawn here.
+export function installVehiclePlate(self: Renderer, maps?: SurfaceSet) {
+  self.textures ??= new Map();
+  if (self.textures.has("vehicle-plate-detail")) return;
+  const data = maps ? { detail: maps.diffuse, normal: maps.normal } : vehiclePlatePixels();
+  for (const channel of ["detail", "normal"] as const) {
+    const texture = new pc.Texture(self.app.graphicsDevice, {
+      name: `vehicle plate ${channel}`,
+      width: vehiclePlateSize,
+      height: vehiclePlateSize,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      anisotropy: 4,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    (texture.lock() as Uint8Array).set(data[channel]);
+    texture.unlock();
+    self.textures.set(`vehicle-plate-${channel}`, texture);
+  }
+}
+
+// Lays the vehicle plate (chips, rust runs, grease) over a material through
+// the mesh's second UVs (vehicleUv1). `wear` is [chips, rust].
+function layVehiclePlate(self: Renderer, material: pc.StandardMaterial, wear: [number, number]) {
+  installVehiclePlate(self);
+  material.diffuseDetailMap = self.textures.get("vehicle-plate-detail")!;
+  material.diffuseDetailMapUv = 1;
+  if (material.normalMap) {
+    material.normalDetailMap = self.textures.get("vehicle-plate-normal")!;
+    material.normalDetailMapUv = 1;
+    material.normalDetailMapBumpiness = 1;
+  }
+  material.setParameter("vehicleWear", wear);
+  material.getShaderChunks().set("diffusePS", vehicleWearChunk(modelWearDiffusePS));
+}
+
+// Tanks, cars and sidecars: the soldiers' merged atlas material with the
+// vehicle plate laid over it.
+export function vehicleMaterial(self: Renderer) {
+  let material = self.materials.get("vehicle-plate") as pc.StandardMaterial | undefined;
+  if (!material) {
+    material = (modelMaterial(self, "#ffffff", true) as pc.StandardMaterial).clone();
+    // The atlas relief is cut for soldier-sized parts and stretches across
+    // whole plates; the vehicle plate's own relief carries the surface.
+    material.bumpiness = 0.15;
+    layVehiclePlate(self, material, [0.9, 0.75]);
+    material.update();
+    self.materials.set("vehicle-plate", material);
+  }
+  return material;
+}
+
+// Painted field-gun steel: flat colour, so the plate alone with no soil or dust.
+export function paintVehiclePlate(self: Renderer, material: pc.StandardMaterial) {
+  material.setParameter("wearSoil", [0, 0, 0]);
+  material.setParameter("wearDust", [0, 0, 0]);
+  material.setParameter("wearAmount", [0, 0]);
+  layVehiclePlate(self, material, [0.8, 0.6]);
 }
 
 export function gripHand(self: Renderer, name: string, parent: pc.Entity, side: "left" | "right") {
@@ -587,35 +704,13 @@ export function weaponMaterial(self: Renderer, tint: string, base: string) {
   material.gloss = look.gloss;
   material.specular = color(look.specular);
   if (self.app.graphicsDevice) {
-    const kind: WeaponSurface = tint === "walnut" ? "walnut" : tint === "edge" || tint === "brass" ? "edge" : "steel";
-    let maps = self.weaponMaps.get(kind);
-    if (!maps) {
-      const data = weaponSurfaceMaps(kind);
-      maps = {} as Record<"diffuse" | "normal" | "gloss", pc.Texture>;
-      for (const channel of ["diffuse", "normal", "gloss"] as const) {
-        const texture = new pc.Texture(self.app.graphicsDevice, {
-          name: `weapon ${kind} ${channel}`,
-          width: weaponSurfaceSize,
-          height: weaponSurfaceSize,
-          format: channel === "diffuse" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
-          mipmaps: true,
-          minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-          magFilter: pc.FILTER_LINEAR,
-          addressU: pc.ADDRESS_REPEAT,
-          addressV: pc.ADDRESS_REPEAT,
-          anisotropy: 4,
-        });
-        (texture.lock() as Uint8Array).set(data[channel]);
-        texture.unlock();
-        self.textures.set(`weapon-${kind}-${channel}`, texture);
-        maps[channel] = texture;
-      }
-      self.weaponMaps.set(kind, maps);
-    }
+    const kind: WeaponSurface = tint === "walnut" ? "walnut" : tint === "brass" ? "brass" : tint === "edge" ? "edge" : "steel";
+    const maps = self.weaponMaps.get(kind) ?? installWeaponMaps(self, kind);
     material.diffuseMap = maps.diffuse;
     material.normalMap = maps.normal;
-    material.glossMap = maps.gloss;
-    material.glossMapChannel = "r";
+    // Gloss rides in the normal map's alpha: one texture fewer per surface.
+    material.glossMap = maps.normal;
+    material.glossMapChannel = "a";
     material.bumpiness = look.bump;
     const [r, g, b] = look.tint ?? [1, 1, 1];
     material.diffuse = new pc.Color(look.shade * r, look.shade * g, look.shade * b);
@@ -624,6 +719,67 @@ export function weaponMaterial(self: Renderer, tint: string, base: string) {
   self.materials.set(materialKey, material);
   self.weaponTints.set(material, color(base));
   return material;
+}
+
+// A weapon surface's two textures. The worker's bake when it has one;
+// while it is still baking a tiny stand-in drawn here, which the end of the
+// build swaps for the full size in place (collectBakedWeapons); with no
+// worker at all (tests, tools) the page draws it at weaponSurfaceSize.
+export function installWeaponMaps(self: Renderer, kind: WeaponSurface, baked?: WeaponSurfaceSet, bakedSize = 0) {
+  const sizes = self.weaponBakeSizes;
+  const baker = self.surfaceBaker;
+  if (!baked && sizes && baker) {
+    baked = baker.take(weaponBake(kind, sizes[kind]));
+    bakedSize = sizes[kind];
+  }
+  const size = baked ? bakedSize : sizes && baker ? 16 : weaponSurfaceSize;
+  const data = baked ?? weaponSurfaceMaps(kind, size);
+  let maps = self.weaponMaps.get(kind);
+  if (!maps) {
+    maps = {} as Record<"diffuse" | "normal", pc.Texture>;
+    for (const channel of ["diffuse", "normal"] as const) {
+      const texture = new pc.Texture(self.app.graphicsDevice, {
+        name: `weapon ${kind} ${channel}`,
+        width: size,
+        height: size,
+        format: channel === "diffuse" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
+        mipmaps: true,
+        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+        magFilter: pc.FILTER_LINEAR,
+        addressU: pc.ADDRESS_REPEAT,
+        addressV: pc.ADDRESS_REPEAT,
+        anisotropy: 8,
+      });
+      self.textures.set(`weapon-${kind}-${channel}`, texture);
+      maps[channel] = texture;
+    }
+    self.weaponMaps.set(kind, maps);
+  }
+  for (const channel of ["diffuse", "normal"] as const) {
+    const texture = maps[channel];
+    if (texture.width !== size) texture.resize(size, size);
+    (texture.lock() as Uint8Array).set(data[channel]);
+    texture.unlock();
+  }
+  return maps;
+}
+
+// The end of the build: waits for the worker's full-size weapon surfaces and
+// puts them into the textures every weapon material already uses.
+export function* collectBakedWeapons(self: Renderer): Work {
+  const baker = self.surfaceBaker,
+    sizes = self.weaponBakeSizes;
+  if (!baker || !sizes) return;
+  const waiting = baker.ready(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
+  if (waiting) yield waiting;
+  for (const kind of weaponSurfaces) {
+    const set = baker.take(weaponBake(kind, sizes[kind]));
+    // A worker that failed leaves the stand-ins: the page draws them after all.
+    if (set) installWeaponMaps(self, kind, set, sizes[kind]);
+    else if (self.weaponMaps.get(kind)?.diffuse.width === 16) installWeaponMaps(self, kind, weaponSurfaceMaps(kind), weaponSurfaceSize);
+    else continue;
+    yield "surfaces";
+  }
 }
 
 export function riflePart(

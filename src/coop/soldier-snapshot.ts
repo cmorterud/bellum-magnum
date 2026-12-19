@@ -136,9 +136,17 @@ const local = [
   "reserve",
   "grenades",
   "rifleGrenades",
+  // Holding Interact at wire or beside a hurt man, for the progress bar (src/downed-hud.ts).
+  "wireCut",
+  "dressing",
+  "dressingOf",
   "smokes",
   "nextShot",
   "aimBloom",
+  // Shell shock, for the page's ringing ears and wandering aim.
+  "shock",
+  "concussedAt",
+  "concussion",
   "aimMotion",
   "aimSince",
   "suppression",

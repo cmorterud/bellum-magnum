@@ -18,6 +18,7 @@ import { groundHeight } from "../map";
 import type { Game } from "../simulation";
 import type { Renderer } from "../rendering";
 import { color, rifleShown, showRifle, type EmplacementMesh } from "./shared";
+import { paintVehiclePlate } from "./materials";
 
 // Each nation's mounted gun: the Vickers with its fluted water jacket and
 // steam condenser, the MG 08 on its sled with a smooth jacket and muzzle
@@ -122,7 +123,7 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
     const entity = new pc.Entity(label);
     parent.addChild(entity);
     if (!self.app.graphicsDevice) return entity;
-    const mesh = self.modelMesh(`field-gun-${model}-${key}`, () => meshes[key]);
+    const mesh = self.modelMesh(`field-gun-${model}-${key}`, () => meshes[key], true);
     // Lit, not shadowed by itself: from the layer's seat the backs of the
     // shield and carriage would otherwise go black.
     entity.addComponent("render", {
@@ -183,6 +184,7 @@ export function fieldGunPaintMaterial(self: Renderer, tint: string) {
   paint.gloss = 0.32;
   paint.specular = color("#1c1d1b");
   paint.cull = pc.CULLFACE_NONE;
+  if (self.app.graphicsDevice) paintVehiclePlate(self, paint);
   paint.update();
   self.materials.set(key, paint);
   return paint;

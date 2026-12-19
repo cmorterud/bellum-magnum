@@ -511,3 +511,16 @@
   .landing-page .landing-section.reveal:not(.seen) > * { opacity: 1; transform: none; }
   .despatch, .despatch:hover { transform: none; }
 }
+
+/* The landing's public battles (#battles, src/coop/squad-board.ts battleHubHTML):
+   Quick match, then every battle going on to pick from. */
+.battle-hub-actions { margin: 0 0 14px; }
+.battle-quick { display: inline-flex; gap: 14px; width: auto; margin: 0; padding: 12px 22px; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; background: #c8452f; border: 1px solid #e07a5f; color: #fbf3e2; cursor: pointer; }
+.battle-quick:hover:not(:disabled) { background: #d9583f; }
+.battle-quick:disabled { opacity: .75; cursor: default; }
+.landing-page .battle-hub .battle-board { margin-top: 0; }
+.battle-row { grid-template-columns: 1.6fr 1fr 1.4fr 60px 72px; }
+.battle-time { color: #c9c3b0; font-variant-numeric: tabular-nums; }
+.battle-full { text-align: center; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #9fb0aa; }
+.battle-row.full { opacity: .7; }
+@media (max-width: 760px) { .battle-row { grid-template-columns: 1fr 1fr; } }

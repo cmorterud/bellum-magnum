@@ -3,6 +3,7 @@
 // ground. Presentation only: nothing here changes a rule.
 import { rankTitle } from "./career";
 import { factionFor, type FactionId } from "./loadouts";
+import { playerName } from "./soldier-name";
 import { anzac, british, french, german, ottoman } from "./soldier-names";
 import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
@@ -252,6 +253,9 @@ export type SoldierIdentity = {
   unit: string;
   company?: string;
   formation: string;
+  // The player's own chosen name (src/soldier-name.ts) rather than a fresh
+  // man drawn for this life.
+  own?: true;
   // How this life ended, once it has.
   fate?: { kind: "killed" | "redeployed"; place: string };
 };
@@ -278,15 +282,18 @@ export function sideFor(map: { id: string; name: string }, team: Team): Side & {
 
 // The same seed and life always give the same soldier. careerRank (0 Private
 // to 3 Sergeant, src/career.ts) sets the player's rank from their service
-// record instead of the draw.
+// record instead of the draw; nameSeed (the record's name) keeps the player's
+// own name and number on every life instead of drawing a new man.
 export function soldierIdentity(
   map: { id: string; name: string },
   team: Team,
   seed: number,
   life: number,
   careerRank?: number,
+  nameSeed?: number,
 ): SoldierIdentity {
-  const r = random(seed * 1013 + life * 7919 + 17);
+  // The player's own man keeps one unit for the whole action.
+  const r = random(seed * 1013 + (nameSeed === undefined ? life : 0) * 7919 + 17);
   const side = sideFor(map, team),
     faction = side.faction;
   const unit = pick(r, side.units);
@@ -314,6 +321,10 @@ export function soldierIdentity(
   const number = faction === "british" || faction === "anzac" ? String(1000 + Math.floor(r() * 49000)) : undefined;
   // A unit already named down to the company keeps its own.
   const coy = /compagnie|Besatzung|Rekrut|Training/.test(unit.name) ? undefined : company(faction, Math.floor(r() * 12));
+  if (nameSeed !== undefined) {
+    const own = playerName(nameSeed, faction);
+    return { life, faction, rank, name: own.name, number: own.number, unit: unit.name, company: coy, formation: unit.formation, own: true };
+  }
   return { life, faction, rank, name, number, unit: unit.name, company: coy, formation: unit.formation };
 }
 
@@ -338,14 +349,14 @@ export function placeOfDeath(g: Game, at: { x: number; z: number }) {
 
 // Shown for a few seconds as each life deploys.
 export function deployNotice(s: SoldierIdentity) {
-  return `<small>${s.life ? "REPLACEMENT · " : ""}DEPLOYING</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))} · ${escape(s.formation)}</span>`;
+  return `<small>${s.life ? (s.own ? "BACK TO THE LINE · " : "REPLACEMENT · ") : ""}DEPLOYING</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))} · ${escape(s.formation)}</span>`;
 }
 
 // The head of the death card: what the battalion clerk would have written.
 export function casualtyNote(s: SoldierIdentity, map: { id: string; name: string }) {
   const where = setting(map),
     killed = s.fate?.kind !== "redeployed";
-  return `<div class="casualty-note"><small>CASUALTY NOTE · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))}</span><em>${killed ? `Killed in action${s.fate ? " near " + escape(s.fate.place) : ""}.` : "Struck off strength: returned to the line."}</em></div>`;
+  return `<div class="casualty-note"><small>CASUALTY NOTE · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><strong>${escape(soldierTitle(s))}</strong><span>${escape(soldierUnit(s))}</span><em>${killed ? (s.own ? `Hit${s.fate ? " near " + escape(s.fate.place) : ""}. Carried back; returns to the line.` : `Killed in action${s.fate ? " near " + escape(s.fate.place) : ""}.`) : "Struck off strength: returned to the line."}</em></div>`;
 }
 
 // The briefing's head: an operation order addressed to the first life.
@@ -367,7 +378,7 @@ export function casualtyReturn(g: Game, lives: SoldierIdentity[]) {
   const record = lives
     .map(
       (s) =>
-        `<li><b>${escape(soldierTitle(s))}</b>, ${escape(soldierUnit(s))}: ${s.fate ? (s.fate.kind === "killed" ? "killed in action near " + escape(s.fate.place) : "struck off strength") : "survived the action"}</li>`,
+        `<li><b>${escape(soldierTitle(s))}</b>, ${escape(soldierUnit(s))}: ${s.fate ? (s.fate.kind === "killed" ? (s.own ? "hit near " : "killed in action near ") + escape(s.fate.place) : "struck off strength") : "survived the action"}</li>`,
     )
     .join("");
   return `<section class="casualty-return" aria-label="Casualty return"><small>CASUALTY RETURN · ${escape(where.place.toUpperCase())}${where.date ? " · " + escape(where.date.toUpperCase()) : ""}</small><table><thead><tr><th></th><th scope="col">Strength</th><th scope="col">Casualties</th></tr></thead><tbody>${row(g.players[0]?.team ?? "blue")}${row(g.players[0]?.team === "red" ? "blue" : "red")}</tbody></table>${lives.length ? `<small>YOUR SERVICE IN THIS ACTION</small><ol>${record}</ol>` : ""}</section>`;

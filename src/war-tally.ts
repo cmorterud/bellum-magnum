@@ -58,6 +58,8 @@ export function tallyEvent(counts: TallyCounts, e: TallyEvent): void {
       if (!e.ambient) counts.shells++;
       break;
     case "gasShellImpact":
+    case "shrapnelBurst":
+    case "smokeShellImpact":
       counts.shells++;
       break;
     case "mortar":

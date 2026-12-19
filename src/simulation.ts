@@ -54,6 +54,7 @@ import { maskBlocksAim } from "./hip-fire";
 import { suppressionRules } from "./suppression";
 import { createAssaultState, advanceAssaults } from "./assault";
 import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
+import { recoverShock } from "./shell-shock";
 import { advanceZeroHour, createZeroHour } from "./zero-hour";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
 import { dist, industrialMap, supportHeight, type MapDefinition, trenchGround } from "./map";
@@ -91,6 +92,8 @@ import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
+import { updateAmmoBoxes } from "./ammo-box";
+import { updateWireCutting } from "./sapper";
 
 const aiHooks = new WeakMap<Game, AiHooks>();
 const localPlayerIds = [0] as const;
@@ -617,7 +620,10 @@ export class Game {
     advanceEmplacements(this);
     advanceArmoury(this);
     advanceMortars(this);
-    for (const p of this.players) coolBarrel(p.barrel);
+    for (const p of this.players) {
+      coolBarrel(p.barrel);
+      recoverShock(this, p);
+    }
     advanceTanks(this);
     advanceSidecars(this);
     advanceNavigation(
@@ -682,7 +688,7 @@ export class Game {
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
           ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing ? { interact: p.command.interact } : {}),
+          ...(p.tending || p.dressing || p.wireCut ? { interact: p.command.interact } : {}),
         };
       else {
         p.command = botCommand(this, p);
@@ -744,7 +750,7 @@ export class Game {
         continue;
       }
       if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this, p)) pickUpWeapon(this, p);
-      if (!rescuing) updateDressing(this, p, c);
+      if (!rescuing && !updateWireCutting(this, p, c)) updateDressing(this, p, c);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
       if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)
@@ -878,6 +884,7 @@ export class Game {
     }
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
+    updateAmmoBoxes(this);
     for (const p of this.players) {
       const action = reloadCue(p, this.tick);
       if (action) this.emit({ type: "weaponAction", actor: p.id, action, weaponId: p.weaponId });

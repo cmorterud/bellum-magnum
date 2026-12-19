@@ -1,3 +1,4 @@
+import { smokeShellRules } from "./shell-kinds";
 import { artilleryRules, type FireMission } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { gasAgent } from "./gas";
@@ -95,21 +96,48 @@ function humanActor(g: Game, actor: number, p: Soldier) {
 function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
   const sector = artillerySector(g.map, m.target).name;
   const landing = g.tick >= m.firstImpactAt;
+  if (m.ranging)
+    return m.actor === p.id
+      ? {
+          tone: "mission",
+          title: `RANGING ROUND · ${sector}`,
+          detail: landing
+            ? "Watch where it falls, then correct or fire for effect"
+            : `Lands in ${secondsTo(g, m.firstImpactAt)}s · watch for the burst`,
+        }
+      : { tone: "ally", title: "TEAMMATE RANGING THE GUNS", detail: `Sector ${sector}` };
+  const what = m.shell === "shrapnel" ? "SHRAPNEL" : m.shell === "smoke" ? "SMOKE" : undefined;
   if (m.actor !== p.id)
     return {
       tone: "ally",
-      title: "TEAMMATE CALLED ARTILLERY",
+      title: what ? `TEAMMATE CALLED ${what}` : "TEAMMATE CALLED ARTILLERY",
       detail: `Sector ${sector} · ${landing ? "shells landing" : `first shell in ${secondsTo(g, m.firstImpactAt)}s`}`,
     };
   return landing
-    ? { tone: "mission", title: `SHELLS LANDING ON ${sector}`, detail: `${artilleryRules.shellCount} rounds over about four seconds` }
+    ? {
+        tone: "mission",
+        title:
+          m.shell === "shrapnel"
+            ? `SHRAPNEL BURSTING OVER ${sector}`
+            : m.shell === "smoke"
+              ? `SMOKE SCREEN ON ${sector}`
+              : `SHELLS LANDING ON ${sector}`,
+        detail: `${artilleryRules.shellCount} rounds over about four seconds`,
+      }
     : {
         tone: "mission",
-        title: `FIRE MISSION · ${sector}`,
-        detail: `First shell in ${secondsTo(g, m.firstImpactAt)}s · keep clear of the sector`,
+        title: `${what ? `${what} ` : ""}FIRE MISSION · ${sector}`,
+        detail:
+          m.shell === "smoke"
+            ? `First shell in ${secondsTo(g, m.firstImpactAt)}s · the screen lasts ${smokeShellRules.lifetime / 30}s`
+            : `First shell in ${secondsTo(g, m.firstImpactAt)}s · keep clear of the sector`,
       };
 }
 
 export function readyBanner(key: string, gas: boolean): ArtilleryBanner {
-  return { tone: "ready", title: "ARTILLERY READY", detail: `Press ${key} · pick a sector on the map${gas ? " · F for gas" : ""}` };
+  return {
+    tone: "ready",
+    title: "ARTILLERY READY",
+    detail: `Press ${key} for field glasses · ${key} again for the map${gas ? " · F for gas" : ""}`,
+  };
 }

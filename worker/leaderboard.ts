@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { boardName } from "../src/soldier-name";
 import { originAllowed, requestOrigin } from "./origins";
 import {
   leaderboardSize,
@@ -94,6 +95,7 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
     }
     const problem = submissionProblem(entry);
     if (problem) return new Response(problem, { status: 422 });
+    const name = boardName(entry.nameSeed);
     const now = Date.now(),
       address = await addressKey(request);
     this.ctx.storage.sql.exec(`DELETE FROM posts WHERE at < ?`, now - 3_600_000);
@@ -108,7 +110,7 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
       this.ctx.storage.sql.exec(
         `INSERT OR REPLACE INTO runs (player, name, ticks, splits, at, posted) VALUES (?, ?, ?, ?, ?, ?)`,
         entry.player,
-        entry.name,
+        name,
         entry.ticks,
         JSON.stringify(entry.splits),
         new Date(now).toISOString(),
@@ -116,7 +118,7 @@ export class TrainingBoard extends DurableObject<BoardEnv> {
       );
     } else {
       // A slower run keeps the best time but can rename the row.
-      this.ctx.storage.sql.exec(`UPDATE runs SET name = ?, posted = ? WHERE player = ?`, entry.name, now, entry.player);
+      this.ctx.storage.sql.exec(`UPDATE runs SET name = ?, posted = ? WHERE player = ?`, name, now, entry.player);
     }
     return json(this.board(entry.player));
   }

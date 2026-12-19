@@ -32,6 +32,8 @@ export const saveKeys = {
   lastMap: "bellum-last-map",
   landingSound: "bellum-landing-sound",
   squadOpen: "bellum-magnum.squad-open",
+  // The Training board name players once typed; boards now use the record's
+  // generated name. Listed so a "forget me" still clears old browsers.
   callsign: "sector-control-callsign",
   // Progress: what the player earned. Losing it costs hours.
   career: "sector-control-career",

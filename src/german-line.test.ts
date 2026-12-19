@@ -4,7 +4,8 @@ import { clearOfMebus, feldbahnWagons, germanConcrete, germanLineBoxes, mebuSite
 import { dist, groundHeight } from "./map";
 import { nightRaidMap } from "./night-map";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { paradosBags, revetmentPixels, revetmentStyle } from "./trench-dressing";
+import { paradosBags, revetmentStyle } from "./trench-dressing";
+import { revetmentMaps, revetmentSize } from "./revetment-surfaces";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
@@ -39,7 +40,7 @@ it("lines German walls on Ypres with concrete slabs between timber, and leaves o
     expect(revetmentStyle(i, 50)).not.toBe("concrete");
     expect(revetmentStyle(i, -50, "british", true)).not.toBe("concrete");
   }
-  expect(revetmentPixels("concrete")).toHaveLength(128 * 64 * 4);
+  expect(revetmentMaps("concrete").diffuse).toHaveLength(revetmentSize.width * revetmentSize.height * 4);
 });
 
 it("parks the field railway's wagons on open ground behind the German line, clear of flags and spawns", () => {

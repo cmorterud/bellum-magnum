@@ -1,3 +1,4 @@
+import { revetmentMaps, revetmentSize } from "./revetment-surfaces";
 import { expect, it } from "vitest";
 import { brazierSites } from "./atmosphere";
 import { backdropBoxMesh } from "./backdrop";
@@ -6,7 +7,6 @@ import {
   dugoutBoxes,
   dugouts,
   paradosBags,
-  revetmentPixels,
   scalingLadders,
   revetmentStyle,
   signboards,
@@ -79,14 +79,20 @@ it("gives each side its own revetment finishes and textures", () => {
     expect(["timber", "wicker"]).toContain(revetmentStyle(i, 30));
   }
   // Nine ribs across the panel: count upward crossings of the mean on a smoothed row.
-  const iron = revetmentPixels("corrugated"),
-    raw = Array.from({ length: 128 }, (_, x) => iron[(10 * 128 + x) * 4]);
+  const iron = revetmentMaps("corrugated", 128, 64).diffuse,
+    raw = Array.from({ length: 128 }, (_, x) => iron[(20 * 128 + x) * 4]);
   const row = raw.map((_, x) => [-2, -1, 0, 1, 2].reduce((n, d) => n + raw[(x + d + 128) % 128], 0) / 5);
   const mean = row.reduce((n, v) => n + v, 0) / row.length;
   const ribs = row.filter((v, x) => x > 0 && row[x - 1] < mean && v >= mean).length;
   expect(ribs).toBeGreaterThanOrEqual(8);
   expect(ribs).toBeLessThanOrEqual(10);
-  for (const style of ["wicker", "sandbag"] as const) expect(revetmentPixels(style)).toHaveLength(128 * 64 * 4);
+  for (const style of ["wicker", "sandbag"] as const) {
+    const maps = revetmentMaps(style);
+    expect(maps.diffuse).toHaveLength(revetmentSize.width * revetmentSize.height * 4);
+    expect(maps.normal).toHaveLength(maps.diffuse.length);
+    // Relief: the normals tilt, not a flat painted panel.
+    expect(new Set(maps.normal.filter((_, i) => i % 4 === 0)).size).toBeGreaterThan(30);
+  }
 });
 
 it("keeps all trench dressing within a modest triangle budget", () => {

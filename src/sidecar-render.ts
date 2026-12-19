@@ -8,6 +8,7 @@
 // engine's beat, the rear wheels throw dust or mud and press tyre tracks.
 // A wreck is charred and sits low on burst tyres. Local -Z is forward, +X
 // to the right.
+import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { BattleFxCore } from "./battle-fx";
@@ -128,6 +129,7 @@ export class SidecarView {
       mesh.setPositions(data.positions);
       mesh.setNormals(data.normals);
       mesh.setUvs(0, data.uvs);
+      mesh.setUvs(1, vehicleUv1(data.positions, data.normals));
       mesh.setColors(data.colors);
       mesh.setIndices(data.indices);
       mesh.update(pc.PRIMITIVE_TRIANGLES);

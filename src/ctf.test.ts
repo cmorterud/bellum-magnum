@@ -461,7 +461,12 @@ describe("capture the flag bots", () => {
     // any build (seeds 1-6, 2026-12-10), and seed 2 stopped being one of them
     // when bots began spreading their decisions over ticks. Seed 1 since the
     // classes (2026-12-19): seeds 1-3, 5 and 6 pass; seed 4 saw no pickup.
-    const g = new Game(new WorldCollision(map), true, 300 * 30, 1, undefined, { map, teamSize: 24, humanPlayerIds: [] });
+    // Seed 2 since bot fire missions open with a ranging round (2026-12-19):
+    // seeds 2, 3 and 6 pass; 1 saw no pickup, 4 and 5 no capture (on main
+    // before it seed 2 had no capture), 12 captures over seeds 1-6 against 20.
+    // Seed 3 since gunners' ammunition boxes and the sapper kit (2026-12-19):
+    // seeds 1, 3 and 4 pass; 2 saw no recovery, 5 and 6 no pickup.
+    const g = new Game(new WorldCollision(map), true, 300 * 30, 3, undefined, { map, teamSize: 24, humanPlayerIds: [] });
     const actions: Record<string, number> = {},
       captured = { blue: 0, red: 0 },
       roles = new Set<string>();

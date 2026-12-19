@@ -99,7 +99,7 @@ test("material atlas isolates cloth, skin, leather and metal tiles; rifle reflec
   }
   expect(atlas.normal.length).toBe(atlas.diffuse.length);
   expect(atlas.gloss).not.toEqual(atlas.diffuse);
-  expect(rifleSurfaceMaps("walnut").gloss).not.toEqual(rifleSurfaceMaps("steel").gloss);
+  expect(rifleSurfaceMaps("walnut").normal).not.toEqual(rifleSurfaceMaps("steel").normal);
 });
 
 test.each(["french", "german"] as const)(
