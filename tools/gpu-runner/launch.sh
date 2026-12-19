@@ -11,6 +11,13 @@ here=$(dirname "$0")
 : "${NAME:?}" "${GH_TOKEN:?}" "${AZURE_LOCATION:?}"
 CAP="${GPU_MONTHLY_CAP:-40}"
 
+# 0. No image yet (setup done, "GPU runner image" not run): say so, start nothing.
+if [ -z "$(az sig image-version list -g "$RG" --gallery-name "$GALLERY" --gallery-image-definition "$IMAGE" --query "[0].name" -o tsv 2>/dev/null)" ]; then
+  echo "::notice::No GPU runner image yet. Run Actions > GPU runner image on main once; GPU jobs start after that."
+  echo "ready=false" >>"$GITHUB_OUTPUT"
+  exit 0
+fi
+
 # 1. The spending cap: Azure budgets only send emails, so the launcher itself
 #    refuses to start a VM once this month's spend reaches the cap.
 SUB=$(az account show --query id -o tsv)
@@ -49,4 +56,5 @@ az vm create -g "$RG" -n "$NAME" -l "$AZURE_LOCATION" --size "$SIZE" --image "$i
   --security-type Standard --admin-username azureuser --ssh-key-values "$RUNNER_TEMP/throwaway.pub" \
   --custom-data "$boot" --tags gpu-runner="$NAME" created="$(date -u +%s)" -o none
 rm -f "$boot" "$RUNNER_TEMP/throwaway" "$RUNNER_TEMP/throwaway.pub"
+echo "ready=true" >>"$GITHUB_OUTPUT"
 echo "VM $NAME is up; its runner takes this run's GPU job."

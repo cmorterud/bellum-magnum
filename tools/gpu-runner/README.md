@@ -4,8 +4,9 @@ A real GPU for CI, safe on a public repository. Each GPU job gets a fresh
 Azure `Standard_NC4as_T4_v3` VM (4 vCPU, NVIDIA T4) that runs that one job
 and is then deleted. Today it runs the GPU profile (`.github/workflows/gpu-profile.yml`).
 
-Nothing runs until the repository variable `GPU_RUNNER` is `on`. Set it to
-`off` to stop everything; jobs are then skipped.
+It turns itself on: once the `gpu` environment holds every value below and an
+image exists, GPU jobs run. Until then they skip with a note saying what is
+missing. To stop it, set the repository variable `GPU_RUNNER` to `off`.
 
 A T4 on Linux is not an M3 Mac. These profiles show what changed between
 commits on one machine; `npm run profile` on the Mac stays the final word.
@@ -52,11 +53,13 @@ The SSH key is generated and thrown away at launch.
 5. **Fork safety** (Settings > Actions > General > "Approval for running fork
    pull request workflows from contributors"): **Require approval for all
    external contributors**.
-6. **Repository variables** (Settings > Secrets and variables > Actions >
-   Variables): `GPU_RUNNER` = `off` for now, optionally `GPU_MONTHLY_CAP` (default 40).
-7. **Image**: Actions > "GPU runner image" > Run workflow on main (~30-60 min).
-8. **Turn on**: set `GPU_RUNNER` to `on`, then Actions > "GPU profile" > Run workflow.
-   Label a pull request `gpu-profile` to profile it against the newest nightly.
+6. **Image**: Actions > "GPU runner image" > Run workflow on main (~30-60 min).
+   From then on the nightly profile runs, and a pull request labelled
+   `gpu-profile` is profiled against the newest nightly. Actions > "GPU profile"
+   > Run workflow tries it at once.
+
+Optional repository variables (Settings > Secrets and variables > Actions):
+`GPU_RUNNER` = `off` to stop it, `GPU_MONTHLY_CAP` (default 40).
 
 ## Costs
 

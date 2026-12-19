@@ -3,17 +3,32 @@
 // the nightly schedule, a manual run, or a same-repository pull request that
 // carries the opt-in label. Fork pull requests never do, whatever their label.
 //
-// CLI (in a workflow, no secrets needed): node tools/gpu-runner/guard.mjs <label>
-// reads GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REPOSITORY and GPU_RUNNER,
-// and writes allowed=true|false to GITHUB_OUTPUT.
+// The runner turns itself on once setup is done: every value the launcher needs
+// is set in the `gpu` environment. GPU_RUNNER=off (a repository variable) is
+// the only switch, and only turns it off.
+//
+// CLI (in a workflow, on the gpu environment): node tools/gpu-runner/guard.mjs <label>
+// reads GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GPU_RUNNER and
+// the setup values below, and writes allowed=true|false to GITHUB_OUTPUT.
 import { appendFileSync, readFileSync } from "node:fs";
 
+/** What the launcher needs from the gpu environment (variables, and the App key as a secret). */
+export const SETUP_VALUES = ["AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID", "GPU_APP_CLIENT_ID", "GPU_APP_KEY"];
+
+/** The setup values that are still empty. */
+export function missingSetup(env) {
+  return SETUP_VALUES.filter((name) => !env[name]?.trim());
+}
+
 /**
- * @param {{ eventName: string, event: any, repository: string, enabled: string | undefined, label: string }} run
+ * @param {{ eventName: string, event: any, repository: string, switchedOff?: string, missing?: string[], label: string }} run
  * @returns {{ allowed: boolean, reason: string }}
  */
-export function gpuRunAllowed({ eventName, event, repository, enabled, label }) {
-  if (enabled !== "on") return { allowed: false, reason: "the GPU runner is switched off (repository variable GPU_RUNNER is not 'on')" };
+export function gpuRunAllowed({ eventName, event, repository, switchedOff, missing = [], label }) {
+  if (switchedOff?.trim().toLowerCase() === "off")
+    return { allowed: false, reason: "the GPU runner is switched off (GPU_RUNNER is 'off')" };
+  if (missing.length)
+    return { allowed: false, reason: `GPU runner setup isn't finished (no ${missing.join(", ")} in the gpu environment)` };
   if (eventName === "schedule" || eventName === "workflow_dispatch") {
     // A manual run can name any branch, but only people with write access can start one.
     return { allowed: true, reason: `${eventName} run` };
@@ -58,7 +73,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     eventName,
     event,
     repository: process.env.GITHUB_REPOSITORY ?? "",
-    enabled: process.env.GPU_RUNNER,
+    switchedOff: process.env.GPU_RUNNER,
+    missing: missingSetup(process.env),
     label,
   });
   console.log(`${result.allowed ? "Starting" : "Not starting"} a GPU VM: ${result.reason}.`);

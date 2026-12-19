@@ -1,6 +1,8 @@
 # GPU profile on a throwaway Azure T4 VM (tools/gpu-runner/README.md).
 #
-# Nothing here runs until the repository variable GPU_RUNNER is "on". Then:
+# Nothing here runs until setup is done (the gpu environment holds every value
+# tools/gpu-runner/README.md lists, and an image exists); then it runs by itself.
+# The repository variable GPU_RUNNER=off switches it off. It runs:
 #   - nightly on main, kept as the baseline later runs compare against
 #   - a manual run on any branch
 #   - pull requests from this repository with the `gpu-profile` label
@@ -31,7 +33,7 @@ on:
 # that will never start a VM (unlabelled PRs, runner off) stay out of the queue.
 concurrency:
   group: >-
-    ${{ vars.GPU_RUNNER == 'on' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'gpu-profile'))
+    ${{ vars.GPU_RUNNER != 'off' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'gpu-profile'))
         && 'gpu-runner' || format('gpu-profile-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
@@ -40,9 +42,16 @@ permissions:
 
 jobs:
   guard:
-    if: ${{ vars.GPU_RUNNER == 'on' }}
+    # Unlabelled and fork PRs stop here without touching the gpu environment.
+    if: >-
+      ${{ vars.GPU_RUNNER != 'off' && (github.event_name != 'pull_request' ||
+          (contains(github.event.pull_request.labels.*.name, 'gpu-profile') && github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    # Reads whether setup is done; no deployment record for a check.
+    environment:
+      name: gpu
+      deployment: false
     permissions:
       contents: read
       actions: read
@@ -59,6 +68,12 @@ jobs:
         id: guard
         env:
           GPU_RUNNER: ${{ vars.GPU_RUNNER }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          GPU_APP_CLIENT_ID: ${{ vars.GPU_APP_CLIENT_ID }}
+          # Only whether it is set: the key itself stays out of this job.
+          GPU_APP_KEY: ${{ secrets.GPU_APP_KEY != '' && 'set' || '' }}
         run: node tools/gpu-runner/guard.mjs gpu-profile
       - name: Find the newest main profile to compare against
         id: baseline
@@ -75,13 +90,16 @@ jobs:
     if: ${{ needs.guard.outputs.allowed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: gpu
+    environment:
+      name: gpu
+      deployment: false
     permissions:
       contents: read
       id-token: write
     outputs:
       name: ${{ steps.name.outputs.name }}
       runner-id: ${{ steps.launch.outputs.runner_id }}
+      ready: ${{ steps.launch.outputs.ready }}
     steps:
       # Set first, so teardown knows what to delete even if launch fails half way.
       - name: Name this run's VM
@@ -116,6 +134,8 @@ jobs:
 
   profile:
     needs: [guard, launch]
+    # No image yet: launch says so and stops without a VM.
+    if: ${{ needs.launch.outputs.ready == 'true' }}
     runs-on: ${{ needs.launch.outputs.name }}
     timeout-minutes: 45
     # The VM gets no secrets, no Azure sign-in and a read-only token.
@@ -180,7 +200,9 @@ jobs:
     if: ${{ always() && needs.launch.outputs.name != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: gpu
+    environment:
+      name: gpu
+      deployment: false
     permissions:
       contents: read
       id-token: write
