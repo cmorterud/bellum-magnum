@@ -572,7 +572,13 @@ const battleMode = coopRoom !== null && isBattleRoom(coopRoom);
 const coopHud = coopMode ? new CoopHud(el("hud")) : undefined;
 const markHud = new MarkHud(el("hud"));
 const loopback = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-const coopEndpoint = import.meta.env.VITE_COOP_URL || (loopback ? `http://${location.hostname}:8787` : undefined);
+// A local co-op review round (tools/coop-browser.mjs) plays against the local
+// Worker even in a production build, which names the live one: on main the
+// round otherwise knocked on bellummagnum.com, which turns 127.0.0.1 away.
+const localCoopReview = loopback && params.has("coop") && params.has("coopReview");
+const coopEndpoint = localCoopReview
+  ? `http://${location.hostname}:8787`
+  : import.meta.env.VITE_COOP_URL || (loopback ? `http://${location.hostname}:8787` : undefined);
 // The shared Training Grounds board lives on the co-op Worker.
 const leaderboard = new LeaderboardClient(coopEndpoint);
 // So does the War Office tally of the whole war (src/war-tally.ts).
