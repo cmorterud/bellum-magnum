@@ -37,6 +37,15 @@ class SafariPage {
     this.keyboard = { press: (key) => this.press(key) };
   }
 
+  /** The page's address as of the last call (Playwright's page.url() is synchronous). */
+  url() {
+    return this.address ?? "";
+  }
+
+  mainFrame() {
+    return this;
+  }
+
   on(event, listener) {
     this.listeners[event]?.push(listener);
   }
@@ -66,6 +75,7 @@ class SafariPage {
 
   /** Hands the page's collected console lines and errors to the listeners. */
   async drain() {
+    this.address = await this.browser.command("GET", "/url").catch(() => this.address);
     let entries = [];
     try {
       entries = (await this.script("const l = window.__driverLog || []; window.__driverLog = []; return l;")) ?? [];

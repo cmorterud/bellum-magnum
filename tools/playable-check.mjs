@@ -99,14 +99,27 @@ async function play(engineName, mapId) {
       if (/Simulation worker/i.test(text)) errors.push(`console: ${text.slice(0, 1200)}`);
     });
     page.on("worker", (w) => log.push(`worker ${w.url().split("/").pop()}`));
+    page.on("framenavigated", (f) => f === page.mainFrame() && log.push(`navigated to ${f.url()}`));
+    page.on("crash", () => errors.push("the page crashed"));
     const url = new URL(base, `http://127.0.0.1:${port}`);
     url.search = new URLSearchParams({ map: mapId, quality: "low" }).toString();
     await page.goto(url.href, { timeout: loadLimitMs });
     await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
-    await page.click("#hero-deploy");
+    // Clicked in the page, not at a point: on a slow Windows runner the hero
+    // was still laying out, and a click at Deploy's old place hit the
+    // Training Grounds link beside it.
+    await page.evaluate(() => document.getElementById("hero-deploy")?.click());
     await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
     // Wait for the battle, then skip the intro as most players do.
-    const state = () => page.evaluate(() => window.__matchState?.());
+    // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
+    const state = () =>
+      page
+        .evaluate(() => window.__matchState?.())
+        .catch((e) => {
+          if (!/context was destroyed|navigat/i.test(e.message)) throw e;
+          log.push(`navigated while polling: ${page.url()}`);
+          return undefined;
+        });
     const until = Date.now() + battleLimitMs;
     let skipped = false;
     let polls = 0;
@@ -165,6 +178,7 @@ async function play(engineName, mapId) {
         `only ${((last.tick - whistle) / 30).toFixed(1)} s of battle after the whistle in ${battleLimitMs / 1000} s (${last.tick === previousTick ? "stopped" : "still running, too slowly"})`,
       );
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
+    if (!page.url().includes(`map=${mapId}`)) problems.push(`the page left the battlefield for ${page.url()}`);
     if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
     // Chrome and Safari must run the default path: Safari's worker is what froze on 2026-12-19.
     else if ((chromiumLike || engineName === "safari") && last?.started && !last.worker)
