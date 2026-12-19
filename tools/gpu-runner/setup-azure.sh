@@ -4,7 +4,7 @@
 #
 #   bash setup-azure.sh [--subscription <id>] [--email <address>] [--region japanwest] [--yes]
 #
-# Without --subscription it uses Cloud Shell's current subscription, and without
+# Without --subscription it lists your subscriptions to pick by number, and without
 # --email the signed-in account's address. It shows what it picked and asks
 # before changing anything (--yes skips the question).
 #
@@ -38,7 +38,21 @@ APP=bellum-gpu-ci
 
 say() { printf '\n== %s\n' "$*"; }
 
-if [ -z "$SUBSCRIPTION" ]; then SUBSCRIPTION=$(az account show --query id -o tsv); fi
+if [ -z "$SUBSCRIPTION" ]; then
+  mapfile -t subs < <(az account list --query "[?state=='Enabled'].[id, name]" -o tsv)
+  if [ "${#subs[@]}" -gt 1 ] && [ -z "$YES" ]; then
+    echo "Which subscription is for CI?"
+    for i in "${!subs[@]}"; do printf '  %d) %s\n' $((i + 1)) "${subs[$i]#*$'\t'}"; done
+    read -r -p "Number: " pick
+    if ! [[ "$pick" =~ ^[0-9]+$ ]] || [ "$pick" -lt 1 ] || [ "$pick" -gt "${#subs[@]}" ]; then
+      echo "No subscription picked. Nothing changed."
+      exit 1
+    fi
+    SUBSCRIPTION="${subs[$((pick - 1))]%%$'\t'*}"
+  else
+    SUBSCRIPTION=$(az account show --query id -o tsv)
+  fi
+fi
 az account set --subscription "$SUBSCRIPTION"
 SUB_NAME=$(az account show --query name -o tsv)
 if [ -z "$EMAIL" ]; then
@@ -52,12 +66,6 @@ case "$EMAIL" in *@*) ;; *) echo "No email address found for budget alerts; pass
 echo "Subscription: $SUB_NAME ($SUBSCRIPTION)"
 echo "Region:       $LOCATION"
 echo "Budget email: $EMAIL"
-others=$(az account list --query "[?state=='Enabled' && id!='$SUBSCRIPTION'].[name, id]" -o tsv)
-if [ -n "$others" ]; then
-  echo
-  echo "Other subscriptions you can use (pass --subscription <id> to pick one):"
-  while IFS= read -r line; do echo "  $line"; done <<<"$others"
-fi
 if [ -z "$YES" ]; then
   echo
   read -r -p "Set up the GPU runner in '$SUB_NAME'? Use only a subscription for CI. [y/N] " answer
