@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
 import { emplacementView, mountedGun } from "../emplacements";
@@ -611,6 +612,7 @@ export function draw(
   }
   if (firstPerson) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
   self.drawProjectiles(g, alpha);
+  drawScopeGlints(self, g, alpha);
   self.drawGrenades(g, alpha);
   self.drawArtillery(g, alpha);
   self.drawSmoke(g, alpha);

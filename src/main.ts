@@ -102,7 +102,13 @@ import { ControlsPanel } from "./controls-panel";
 import { controlHints, type HintSituation } from "./control-hints";
 import { forwardMenuWheel } from "./menu-wheel";
 import { EscapePause } from "./escape-pause";
-import { sighted } from "./player-view";
+import { sighted, firstPersonView } from "./player-view";
+import { ScopeSteady } from "./scope-steady";
+import { playScopeBreath } from "./scope-audio";
+import { ScopeSight, reticleFor } from "./app/scope-sight";
+import { lmgBrace } from "./lmg-handling";
+import { aimBlend } from "./weapon-handling";
+import { boltMotion } from "./weapons";
 import { fortVauxMap } from "./fort-vaux-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { fortAcoustics } from "./fort-acoustics";
@@ -133,7 +139,7 @@ import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
 import { BattlefieldFeedback } from "./battlefield";
-import { weaponAim } from "./recoil";
+import { weaponAim, recoilPulse } from "./recoil";
 import { CrouchToggle, eyeHeightOf } from "./crouch";
 import { periscopeRaised } from "./periscope";
 import { PlaytestRecorder } from "./playtest";
@@ -408,6 +414,14 @@ let callout = "",
   calloutUntil = 0;
 // The closing vignette and next breath of a player's bayonet charge.
 const chargeVignette = el("charge-vignette");
+// The marksman's telescope: the sight picture and the rifle's wander and breath.
+const scopeSight = new ScopeSight(el("hud"));
+el("reticle").after(scopeSight.root);
+const scopeSteady = new ScopeSteady();
+// Shown under the lens until the breath has been held once this visit.
+let breathHintShown = true;
+let inScope = false;
+let scopedSince = 0;
 // The player's own death (src/death-sequence.ts): the canvas loses colour and
 // focus, a veil closes in from the edges, the heart slows and stops.
 const deathVeil = el("death-veil");
@@ -2313,7 +2327,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (mouseCaptureNeeded && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
   keys.add(e.code);
-  if (isKey("sprint", e.code)) sprintInput.press(e.repeat, settings.toggleSprint);
+  // In the sights the same key holds the breath (src/scope-steady.ts), not sprint.
+  if (isKey("sprint", e.code) && !inScope) sprintInput.press(e.repeat, settings.toggleSprint);
   if (isKey("crouch", e.code) && game.localPlayer.hp > 0) crouchInput.press(e.repeat);
   if (isKey("prone", e.code) && game.localPlayer.hp > 0) crouchInput.pressProne(e.repeat);
   if (isKey("tactical", e.code) && !e.repeat && game.localPlayer.mountedGun === undefined) {
@@ -2650,6 +2665,54 @@ function frame(now: number) {
     last = Math.max(last, now);
   }
 }
+// The rifle's wander in the sights, added to the look as the mouse's moves are.
+function steadyScope(dt: number, now: number) {
+  const p = game.localPlayer;
+  const sights = !tacticalMap.open && !autoplay && p.hp > 0 && !p.downed && scoped(p) && sighted(p, game.tick, true);
+  if (sights && !inScope) scopedSince = now;
+  inScope = sights;
+  const brace = sights ? lmgBrace(p, game.map) : undefined;
+  const step = scopeSteady.step(dt, {
+    scoped: sights,
+    stance: brace ?? (p.crouched ? "crouched" : "standing"),
+    moving: Math.hypot(p.vx, p.vz) > 0.4,
+    hold: held("sprint"),
+    sinceShot: (game.tick - p.lastShotAt) / 30,
+    wound: 1 - p.hp / 100,
+  });
+  yaw += step.yaw;
+  pitch = Math.max(-1.1, Math.min(1.1, pitch + step.pitch));
+  if (step.cue === "inhale") breathHintShown = false;
+  if (step.cue && audio) playScopeBreath(audio, step.cue);
+}
+function drawScope(drawTick: number, now: number) {
+  const p = game.localPlayer;
+  if (paused || tacticalMap.open || p.hp <= 0 || p.downed || !scoped(p) || !firstPersonView(p, true) || renderer.filmCamera) {
+    scopeSight.hide();
+    return;
+  }
+  const look = renderReview || autoplay ? weaponAim(p) : { yaw, pitch };
+  scopeSight.draw(
+    {
+      raise: aimBlend(p, drawTick),
+      style: reticleFor(p.faction ?? factionFor(game.map, p.team)),
+      yaw: look.yaw,
+      pitch: look.pitch,
+      speed: Math.hypot(p.vx, p.vz),
+      kick: recoilPulse(p, drawTick),
+      bolt: boltMotion(p, drawTick)?.lift ?? 0,
+      breath: scopeSteady.breath,
+      holding: scopeSteady.holding,
+      steadiness: scopeSteady.steadiness,
+      strain: scopeSteady.strain,
+      rested: inScope ? lmgBrace(p, game.map) : undefined,
+      hint: breathHintShown && inScope && now - scopedSince < 5000 ? keyLabel(settings.bindings.sprint) : undefined,
+    },
+    now,
+    window.innerWidth,
+    window.innerHeight,
+  );
+}
 function runFrame(now: number) {
   battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
   rawFrameMs = now - last;
@@ -2734,6 +2797,7 @@ function runFrame(now: number) {
       }
       gasAudio.volume(audioVolume);
       gasAudio.update(game.localPlayer.hp > 0 && masked(game.localPlayer, game.tick), gasScreen.breath, gasScreen.kind);
+      steadyScope(dt, now);
       accumulator += dt;
       let steps = 0;
       // All of this frame's ticks share one navigation rebuild budget.
@@ -2773,6 +2837,7 @@ function runFrame(now: number) {
       coopMode ? coopSalutes : undefined,
       coopMode ? coopRallies : undefined,
     );
+    drawScope(drawTick, now);
     // At a field gun the look is where the handwheels have got the gun to.
     const laidGun = coopClient ? mountedGun(game, game.localPlayer) : undefined;
     if (laidGun?.field) ({ yaw, pitch } = laidGun);
