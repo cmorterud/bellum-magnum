@@ -177,7 +177,8 @@ describe("shared memory and perception", () => {
   });
 
   it("lets a rifleman fire after a target that just went out of sight, but not through a friend", () => {
-    const g = field([wall]);
+    // The enemy line 45 m off stays out of reach: only the remembered man counts.
+    const g = field([wall], { engagementRange: 40 });
     const rifleman = blue(g).find((p) => p.id % 3 === 0)!;
     rifleman.awareness.observed = { x: 21.5, y: 1.3, z: rifleman.z };
     rifleman.awareness.seenAt = g.tick - 20;

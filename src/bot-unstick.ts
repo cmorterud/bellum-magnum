@@ -76,8 +76,11 @@ const watches = new WeakMap<Soldier, Watch>();
 
 // An assault wave that keeps moving without getting anywhere: sliding to and
 // fro along a trench wall it means to cross (src/assault.ts).
+// So is a village soldier relocating to his post who shuffles about a pier
+// at a doorway, each step undone by the next replan (Spring Offensive's
+// presbytery, 2026-12-19).
 function sliding(g: Game, p: Soldier, w: Watch) {
-  if (p.mode !== "Advancing with squad") {
+  if (p.mode !== "Advancing with squad" && !(p.mode === "Moving to cover" && p.villagePlan)) {
     w.anchor = undefined;
     return false;
   }

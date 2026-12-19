@@ -39,7 +39,7 @@ import { objectiveOpen } from "./offensive";
 import type { Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { firingPosition, exposedAimHeight, rifleHeight, projectileRange } from "./combat-rules";
-import { botLongAim, botReach, lineReach } from "./bot-settings";
+import { botEngagementCap, botLongAim, botReach, lineReach } from "./bot-settings";
 import { smokeBlocks } from "./smoke";
 import {
   audible,
@@ -232,6 +232,26 @@ export function swimBotCommand(g: Game, p: Soldier): Command | undefined {
   p.mode = "Swimming";
   return c;
 }
+// A look's sight test (smoke, then the ray), shared by the pair for a few
+// ticks: when one man has just looked along a line, the other looking back
+// along it sees what he saw. Long open-ground reach puts many more men in
+// each look's range, and the rays are most of a look's cost.
+export const sightShareTicks = 6;
+export const farLookRules = { perLook: 1 };
+const sightTests = new WeakMap<Game, Map<number, number>>();
+function sightClear(g: Game, p: Soldier, q: Soldier): boolean {
+  let tests = sightTests.get(g);
+  if (!tests) sightTests.set(g, (tests = new Map()));
+  const key = p.id < q.id ? p.id * 65536 + q.id : q.id * 65536 + p.id,
+    held = tests.get(key);
+  if (held !== undefined && g.tick - (held >> 1) < sightShareTicks) return (held & 1) === 1;
+  const from = { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z },
+    to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z };
+  const clear = !smokeBlocks(g, from, to) && g.collision.ray(from, to) > 0.99;
+  if (tests.size > 20000) tests.clear();
+  tests.set(key, g.tick * 2 + (clear ? 1 : 0));
+  return clear;
+}
 export function chooseBotCommand(g: Game, p: Soldier): Command {
   const swim = swimBotCommand(g, p);
   if (swim) return swim;
@@ -331,14 +351,18 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   }
   if (g.tick >= p.distractedUntil && (g.botSettings.awareness ? g.tick >= p.awareness.nextLook : dueOn(g.tick, p.id, 3))) {
     p.awareness.nextLook = g.tick + 5 + (p.id % 5);
-    const visible = (q: Soldier) =>
-      q.team !== p.team &&
-      targetable(g, q) &&
-      (canNotice(g, p, q) || (!!g.tactics && audible(g, p, q))) &&
+    // Past the close reach a look sweeps only a couple of distant men: the
+    // sight rays there are long and mostly blocked, and were most of the
+    // cost of the open-ground reach.
+    let farLooks = 0;
+    const visible = (q: Soldier) => {
+      if (q.team === p.team || !targetable(g, q) || !(canNotice(g, p, q) || (!!g.tactics && audible(g, p, q)))) return false;
+      const d = dist(q, p);
       // At night an unlit soldier is only seen close up (src/night.ts).
-      dist(q, p) < Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q)) &&
-      !smokeBlocks(g, { x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) &&
-      g.collision.ray({ x: p.x, y: p.y + rifleHeight(g.map, p), z: p.z }, { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z }) > 0.99;
+      if (d >= Math.min(lineReach(g.map, p, q, range) * senses(g, p).sight, sightLimit(g, q))) return false;
+      if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
+      return sightClear(g, p, q);
+    };
     const existing = g.players.find((q) => q.id === p.target);
     // Each enemy's distance once, not again at every comparison of the sort.
     const ranged: { q: Soldier; d: number }[] = [];

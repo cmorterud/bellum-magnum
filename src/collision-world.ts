@@ -25,12 +25,15 @@ export class WorldCollision implements CollisionWorld {
   }
   // Broad phase only: retain the exact existing slab and terrain intersections.
   // Most projectile/grenade sweeps touch one eight-meter cell, not every lining.
-  private rayBoxes(minX: number, maxX: number, minZ: number, maxZ: number) {
+  // A long diagonal walks only the cells its line crosses, column by column
+  // (a box is listed in every cell it overlaps, so none on the line is missed).
+  private rayBoxes(a: V3, b: V3, minX: number, maxX: number, minZ: number, maxZ: number) {
     const x0 = Math.floor(minX / 8),
       x1 = Math.floor(maxX / 8),
       z0 = Math.floor(minZ / 8),
       z1 = Math.floor(maxZ / 8);
-    if ((x1 - x0 + 1) * (z1 - z0 + 1) > 16) return this.map.boxes;
+    const long = (x1 - x0 + 1) * (z1 - z0 + 1) > 16;
+    if (long && this.map.boxes.length < 64) return this.map.boxes;
     let index = this.boxBuckets;
     if (!index || index.boxes !== this.map.boxes || index.length !== this.map.boxes.length) {
       const cells = new Map<string, MapDefinition["boxes"]>();
@@ -48,6 +51,25 @@ export class WorldCollision implements CollisionWorld {
     }
     if (x0 === x1 && z0 === z1) return index.cells.get(`${x0},${z0}`) ?? [];
     const boxes = new Set<MapDefinition["boxes"][number]>();
+    if (long) {
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      for (let x = x0; x <= x1; x++) {
+        // The line's z span inside this column (all of it when it runs along z).
+        let zLow = minZ,
+          zHigh = maxZ;
+        if (Math.abs(dx) > 1e-9) {
+          const t1 = Math.max(0, Math.min(1, (x * 8 - a.x) / dx)),
+            t2 = Math.max(0, Math.min(1, ((x + 1) * 8 - a.x) / dx));
+          zLow = a.z + dz * Math.min(t1, t2);
+          zHigh = a.z + dz * Math.max(t1, t2);
+          if (zLow > zHigh) [zLow, zHigh] = [zHigh, zLow];
+        }
+        for (let z = Math.floor(zLow / 8 - 1e-6); z <= Math.floor(zHigh / 8 + 1e-6); z++)
+          for (const box of index.cells.get(`${x},${z}`) ?? []) boxes.add(box);
+      }
+      return boxes;
+    }
     for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (const box of index.cells.get(`${x},${z}`) ?? []) boxes.add(box);
     return boxes;
   }
@@ -69,7 +91,7 @@ export class WorldCollision implements CollisionWorld {
       minZ = Math.min(a.z, b.z),
       maxZ = Math.max(a.z, b.z);
     // Exact slabs matter for short grenade sweeps and very thin timber panels.
-    for (const box of this.rayBoxes(minX, maxX, minZ, maxZ)) {
+    for (const box of this.rayBoxes(a, b, minX, maxX, minZ, maxZ)) {
       if (box.architecture?.roofPitch) {
         nearest = Math.min(nearest, pitchedBoxRay(a, b, box));
         continue;
