@@ -5,7 +5,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
-import { architecturePixels, architecturalTextures, type ArchitecturalTexture } from "../architecture-surfaces";
+import { architecturePixels, architecturalTextures, architectureSize, type ArchitecturalTexture } from "../architecture-surfaces";
 import type { BillboardBuffer } from "../billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
@@ -15,11 +15,18 @@ import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
 import { finish, type Work } from "../sliced-work";
-import { battlefieldSurfaces, surfaceSize, type BakedSurface, type SurfaceSet } from "../surface-bake";
+import { battlefieldSurfaces, surfaceSize, weaponBake, type BakedSurface, type SurfaceSet } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { shadedFigureShapes } from "../figure-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
-import { weaponSurfaceMaps, weaponSurfaceSize, weaponLooks, type WeaponSurface } from "../weapon-surfaces";
+import {
+  weaponSurfaceMaps,
+  weaponSurfaceSize,
+  weaponSurfaces,
+  weaponLooks,
+  type WeaponSurface,
+  type WeaponSurfaceSet,
+} from "../weapon-surfaces";
 import { groundSurfacePixelsWork, chalkCountry } from "../ground-surface";
 import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look";
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
@@ -57,7 +64,7 @@ export function texture(self: Renderer, name: string, width: number, height: num
 export function* prepareSurface(self: Renderer, kind: SurfaceKind | ArchitecturalTexture): Work {
   const ground = kind === "mud";
   const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-  const size = ground ? 1024 : architectural ? 256 : 512;
+  const size = ground ? 1024 : architectural ? architectureSize : 512;
   if (!self.textures.has(`${kind}-diffuse`)) {
     const data = ground
       ? yield* groundSurfacePixelsWork(self.map, size)
@@ -140,8 +147,8 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
   if (!self.materials.has(key)) {
     const ground = kind === "mud";
     const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-    // Shared 1.6 m architectural tiles need no per-house large textures.
-    const size = ground ? 1024 : architectural ? 256 : 512;
+    // Shared 1.6 m architectural tiles (512 px) need no per-house large textures.
+    const size = ground ? 1024 : architectural ? architectureSize : 512;
     if (!self.textures.has(`${kind}-diffuse`)) finish(self.prepareSurface(kind));
     const m = new pc.StandardMaterial();
     m.diffuse = color(tint);
@@ -587,35 +594,13 @@ export function weaponMaterial(self: Renderer, tint: string, base: string) {
   material.gloss = look.gloss;
   material.specular = color(look.specular);
   if (self.app.graphicsDevice) {
-    const kind: WeaponSurface = tint === "walnut" ? "walnut" : tint === "edge" || tint === "brass" ? "edge" : "steel";
-    let maps = self.weaponMaps.get(kind);
-    if (!maps) {
-      const data = weaponSurfaceMaps(kind);
-      maps = {} as Record<"diffuse" | "normal" | "gloss", pc.Texture>;
-      for (const channel of ["diffuse", "normal", "gloss"] as const) {
-        const texture = new pc.Texture(self.app.graphicsDevice, {
-          name: `weapon ${kind} ${channel}`,
-          width: weaponSurfaceSize,
-          height: weaponSurfaceSize,
-          format: channel === "diffuse" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
-          mipmaps: true,
-          minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
-          magFilter: pc.FILTER_LINEAR,
-          addressU: pc.ADDRESS_REPEAT,
-          addressV: pc.ADDRESS_REPEAT,
-          anisotropy: 4,
-        });
-        (texture.lock() as Uint8Array).set(data[channel]);
-        texture.unlock();
-        self.textures.set(`weapon-${kind}-${channel}`, texture);
-        maps[channel] = texture;
-      }
-      self.weaponMaps.set(kind, maps);
-    }
+    const kind: WeaponSurface = tint === "walnut" ? "walnut" : tint === "brass" ? "brass" : tint === "edge" ? "edge" : "steel";
+    const maps = self.weaponMaps.get(kind) ?? installWeaponMaps(self, kind);
     material.diffuseMap = maps.diffuse;
     material.normalMap = maps.normal;
-    material.glossMap = maps.gloss;
-    material.glossMapChannel = "r";
+    // Gloss rides in the normal map's alpha: one texture fewer per surface.
+    material.glossMap = maps.normal;
+    material.glossMapChannel = "a";
     material.bumpiness = look.bump;
     const [r, g, b] = look.tint ?? [1, 1, 1];
     material.diffuse = new pc.Color(look.shade * r, look.shade * g, look.shade * b);
@@ -624,6 +609,67 @@ export function weaponMaterial(self: Renderer, tint: string, base: string) {
   self.materials.set(materialKey, material);
   self.weaponTints.set(material, color(base));
   return material;
+}
+
+// A weapon surface's two textures. The worker's bake when it has one;
+// while it is still baking a tiny stand-in drawn here, which the end of the
+// build swaps for the full size in place (collectBakedWeapons); with no
+// worker at all (tests, tools) the page draws it at weaponSurfaceSize.
+export function installWeaponMaps(self: Renderer, kind: WeaponSurface, baked?: WeaponSurfaceSet, bakedSize = 0) {
+  const sizes = self.weaponBakeSizes;
+  const baker = self.surfaceBaker;
+  if (!baked && sizes && baker) {
+    baked = baker.take(weaponBake(kind, sizes[kind]));
+    bakedSize = sizes[kind];
+  }
+  const size = baked ? bakedSize : sizes && baker ? 16 : weaponSurfaceSize;
+  const data = baked ?? weaponSurfaceMaps(kind, size);
+  let maps = self.weaponMaps.get(kind);
+  if (!maps) {
+    maps = {} as Record<"diffuse" | "normal", pc.Texture>;
+    for (const channel of ["diffuse", "normal"] as const) {
+      const texture = new pc.Texture(self.app.graphicsDevice, {
+        name: `weapon ${kind} ${channel}`,
+        width: size,
+        height: size,
+        format: channel === "diffuse" ? pc.PIXELFORMAT_SRGBA8 : pc.PIXELFORMAT_RGBA8,
+        mipmaps: true,
+        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+        magFilter: pc.FILTER_LINEAR,
+        addressU: pc.ADDRESS_REPEAT,
+        addressV: pc.ADDRESS_REPEAT,
+        anisotropy: 8,
+      });
+      self.textures.set(`weapon-${kind}-${channel}`, texture);
+      maps[channel] = texture;
+    }
+    self.weaponMaps.set(kind, maps);
+  }
+  for (const channel of ["diffuse", "normal"] as const) {
+    const texture = maps[channel];
+    if (texture.width !== size) texture.resize(size, size);
+    (texture.lock() as Uint8Array).set(data[channel]);
+    texture.unlock();
+  }
+  return maps;
+}
+
+// The end of the build: waits for the worker's full-size weapon surfaces and
+// puts them into the textures every weapon material already uses.
+export function* collectBakedWeapons(self: Renderer): Work {
+  const baker = self.surfaceBaker,
+    sizes = self.weaponBakeSizes;
+  if (!baker || !sizes) return;
+  const waiting = baker.ready(weaponSurfaces.map((kind) => weaponBake(kind, sizes[kind])));
+  if (waiting) yield waiting;
+  for (const kind of weaponSurfaces) {
+    const set = baker.take(weaponBake(kind, sizes[kind]));
+    // A worker that failed leaves the stand-ins: the page draws them after all.
+    if (set) installWeaponMaps(self, kind, set, sizes[kind]);
+    else if (self.weaponMaps.get(kind)?.diffuse.width === 16) installWeaponMaps(self, kind, weaponSurfaceMaps(kind), weaponSurfaceSize);
+    else continue;
+    yield "surfaces";
+  }
 }
 
 export function riflePart(

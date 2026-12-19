@@ -785,12 +785,13 @@ export function buildWeapon(
           );
   if (service && design?.reload !== "tube") {
     self.cube("clip bridge", 0, 0, 0, 0.085, 0.015, 0.025, "#6f7568", false, reloadMagazine);
-    for (let i = 0; i < 5; i++) part("brass cartridge", (i - 2) * 0.016, 0.035, 0, 0.013, 0.07, 0.013, "#b29b58", reloadMagazine, "limb");
+    for (let i = 0; i < 5; i++)
+      self.riflePart("brass cartridge", (i - 2) * 0.016, 0.035, 0, 0.013, 0.07, 0.013, "brass", reloadMagazine, "pin");
   }
   if (design?.reload === "tube" || design?.reload === "revolver") {
     for (const render of reloadMagazine.findComponents("render") as pc.RenderComponent[]) render.entity.removeComponent("render");
     for (let i = 0; i < 3; i++)
-      self.riflePart("loose cartridge", (i - 1) * 0.017, 0.015, 0, 0.013, 0.065, 0.013, "edge", reloadMagazine, "pin");
+      self.riflePart("loose cartridge", (i - 1) * 0.017, 0.015, 0, 0.013, 0.065, 0.013, "brass", reloadMagazine, "pin");
   }
   if (design?.family === "webley") {
     magazine.reparent(bolt);
