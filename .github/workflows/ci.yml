@@ -419,6 +419,10 @@ jobs:
       - name: Install ${{ matrix.browser }}
         if: matrix.browser != 'chromium'
         run: npx playwright-core install --with-deps ${{ matrix.browser }}
+      # Firefox finds no GL driver on a GPU-less runner without Mesa's software one.
+      - name: Install Mesa's software GL for Firefox
+        if: matrix.browser == 'firefox'
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2
       - name: Download the production build
         uses: actions/download-artifact@v8
         with:
@@ -440,6 +444,7 @@ jobs:
         env:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: node tools/playable-check.mjs playtest-artifacts/playable
       - uses: actions/upload-artifact@v7
         if: always()
