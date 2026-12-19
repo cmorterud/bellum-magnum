@@ -11,7 +11,7 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 |---|---|---|
 | `prior` | yes | Skips a main run a newer push supersedes. Finds an earlier run that passed the tests or the renders on this exact source tree, so this run skips them. |
 | `build` | yes (no co-op server, no play counts) | yes (production settings) |
-| `tests` (3 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused |
+| `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused |
 | `coop-browser` (Fort Vaux and Ypres) | yes: two browsers play a local co-op round on the build, in parallel jobs after it | — |
 | `render` (every map, `render-maps.yml`) | only with the `render-maps` label | yes, unless **Deploy now** |
 | `checks-passed` (the required check) | build, tests and co-op rounds (and renders with the label) | everything above |

@@ -245,7 +245,7 @@ jobs:
           retention-days: 7
 
   tests:
-    name: Game tests (${{ matrix.shard }}/3)
+    name: Game tests (${{ matrix.shard }}/4)
     needs: prior
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "skip tests" ticked builds and deploys only.
@@ -263,7 +263,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Require the production confirmation for Deploy now
         if: inputs.deploy_now && !inputs.confirm
@@ -293,11 +293,12 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         # Two workers per shard: with one per vCPU (4) every test ran about
-        # 1.7x slower and the long battles hit their time limits. Three
-        # shards, not four: balanced, three end about with the co-op browser
-        # rounds (PR runs) and the renders (main), so a fourth would mostly add
-        # runner queue time (measured 2026-12-12).
-        run: npm test -- --maxWorkers=2 --shard="$SHARD/3" --reporter=default --reporter=json --outputFile.json=playtest-artifacts/test-report.json
+        # 1.7x slower and the long battles hit their time limits. Four shards
+        # (2026-12-19; three until then): balanced, four take about 263 s
+        # each against about 350 s for three. The count must match the
+        # matrix above; "Test shards ran every file once" reads every
+        # shard's report, whatever the count.
+        run: npm test -- --maxWorkers=2 --shard="$SHARD/4" --reporter=default --reporter=json --outputFile.json=playtest-artifacts/test-report.json
       - name: Save this shard's test times
         uses: actions/upload-artifact@v7
         with:
