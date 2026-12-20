@@ -9,6 +9,8 @@
 // here, the player's look in main.ts) and drains once it has been quiet a while.
 import type { ExplosionProfile } from "./destruction";
 import type { Soldier } from "./sim-types";
+import type { Command } from "./command";
+import { hillHeight } from "./map";
 import type { Game } from "./simulation";
 
 export const shellShockRules = {
@@ -30,6 +32,16 @@ export const shellShockRules = {
   drainTicks: 6 * 30,
   // How much a fully shaken bot's aim spreads, as a multiple of its usual.
   botSpread: 1.2,
+  // A burst this strong beside a man down in a trench brings the wall in on
+  // him: half-buried, he can't move, fire or throw until he digs out
+  // (each Interact press takes digPress off) or a mate pulls him free.
+  bury: 0.62,
+  buryTicks: 5 * 30,
+  digPress: 30,
+  // How close a mate must stand to pull him out with Interact.
+  mateReach: 1.8,
+  // Deeper than this below the lip counts as down in a trench (metres).
+  trenchDepth: 1.1,
 };
 
 // How hard a blast at `distance` hits a man, 0..1.
@@ -48,16 +60,49 @@ export function concuss(g: Game, p: Soldier, strength: number, sheltered: boolea
     p.concussion = g.tick === p.concussedAt ? Math.max(strength, p.concussion ?? 0) : strength;
     p.concussedAt = g.tick;
   }
+  if (strength >= shellShockRules.bury && inTrench(g, p) && p.tank === undefined && p.mountedGun === undefined && !p.downed) {
+    p.buriedUntil = Math.max(p.buriedUntil ?? 0, g.tick + shellShockRules.buryTicks);
+    p.buriedAt = g.tick;
+  }
   if (strength >= shellShockRules.knock && !sheltered && !p.prone && p.tank === undefined && p.mountedGun === undefined) {
     p.staggerAt = g.tick;
     p.staggerUntil = Math.max(p.staggerUntil, g.tick + shellShockRules.knockTicks);
   }
 }
 
+// Down in a trench: the floor well below the lip of the bank either side.
+export function inTrench(g: Game, p: Soldier) {
+  const t = g.map.terrain;
+  return !!t && hillHeight(p.x, p.z, g.map) + t.bankHeight - p.y > shellShockRules.trenchDepth;
+}
+export const buried = (g: Pick<Game, "tick">, p: Pick<Soldier, "buriedUntil" | "hp">) => p.hp > 0 && g.tick < (p.buriedUntil ?? 0);
+
+// A buried man's command: stuck, crouched in the earth, no weapon, and each
+// Interact press digs him a second nearer free. Returns whether he is buried.
+export function restrainBuried(g: Game, p: Soldier, c: Command, interactPressed: boolean): boolean {
+  if (!buried(g, p)) return false;
+  if (interactPressed) p.buriedUntil = Math.max(g.tick, (p.buriedUntil ?? 0) - shellShockRules.digPress);
+  c.x = c.z = 0;
+  c.fire = c.aim = c.sprint = c.grenade = c.smoke = c.mantle = c.reload = c.melee = c.prone = false;
+  c.crouch = true;
+  return true;
+}
+// A mate's Interact beside a buried man pulls him out at once.
+export function digOutMate(g: Game, p: Soldier): boolean {
+  const mate = g.players.find(
+    (q) => q !== p && q.team === p.team && buried(g, q) && Math.hypot(q.x - p.x, q.z - p.z) < shellShockRules.mateReach,
+  );
+  if (!mate) return false;
+  mate.buriedUntil = g.tick;
+  g.emit({ type: "dugOut", actor: p.id, target: mate.id });
+  return true;
+}
+
 export function recoverShock(g: Game, p: Soldier) {
   if (!p.shock) return;
   if (p.hp <= 0) {
     p.shock = 0;
+    p.buriedUntil = undefined;
     return;
   }
   if (g.tick - (p.concussedAt ?? -Infinity) > shellShockRules.hold) p.shock = Math.max(0, p.shock - 1 / shellShockRules.drainTicks);

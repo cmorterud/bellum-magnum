@@ -40,6 +40,10 @@ export class ShellShockView {
   readonly root: HTMLElement;
   private readonly flash: HTMLElement;
   private readonly earth: SVGSVGElement;
+  private readonly buried: HTMLElement;
+  private readonly buriedPrompt: HTMLElement;
+  /** The Interact key's label for the dig-out prompt. */
+  digKey = "E";
   private clods: Clod[] = [];
   private seen = -1;
   private blast = { at: -Infinity, strength: 0 };
@@ -63,7 +67,13 @@ export class ShellShockView {
     this.earth.setAttribute("class", "shock-earth");
     this.earth.setAttribute("viewBox", "0 0 100 100");
     this.earth.setAttribute("preserveAspectRatio", "none");
-    this.root.append(this.flash, this.earth);
+    // Half-buried: earth up over the chest and the edge of the view.
+    this.buried = document.createElement("div");
+    this.buried.className = "shock-buried";
+    this.buriedPrompt = document.createElement("div");
+    this.buriedPrompt.className = "shock-buried-prompt";
+    this.buried.append(this.buriedPrompt);
+    this.root.append(this.flash, this.earth, this.buried);
     parent.append(this.root);
   }
 
@@ -91,6 +101,14 @@ export class ShellShockView {
         : "";
     if (filter !== this.canvasFilter) this.canvas.style.filter = this.canvasFilter = filter;
     this.drawClods(now);
+    // Half-buried: the earth stands while he's in it and falls away as he digs.
+    const left = p.hp > 0 && enabled ? (p.buriedUntil ?? 0) - tick : 0;
+    this.buried.style.opacity = left > 0 ? Math.min(1, left / 20).toFixed(2) : "0";
+    if (left > 0) {
+      this.buried.style.setProperty("--depth", `${Math.round(18 + 22 * Math.min(1, left / shellShockRules.buryTicks))}%`);
+      const prompt = `BURIED · PRESS ${this.digKey} TO DIG OUT`;
+      if (this.buriedPrompt.textContent !== prompt) this.buriedPrompt.textContent = prompt;
+    }
     // Knocked down: the view drops and rolls back over half a second.
     const knockAge = (tick - at) / shellShockRules.knockTicks;
     const knock =
@@ -162,6 +180,7 @@ export class ShellShockView {
     this.pendingGrit = [];
     this.blast = { at: -Infinity, strength: 0 };
     this.flash.style.opacity = "0";
+    this.buried.style.opacity = "0";
     if (this.canvasFilter) this.canvas.style.filter = this.canvasFilter = "";
   }
 }

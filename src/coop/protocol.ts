@@ -49,7 +49,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // ("wireCut", Soldier.wireCut) and bundled charges (Grenade.kind "charge").
 // 39: snipers' loophole plates (src/loophole-plate.ts): Soldier.plateLaid and
 // "plate" destruction changes carrying their pieces as shapes.
-export const coopProtocol = 39;
+// 40: half-buried soldiers (src/shell-shock.ts): Soldier.buriedUntil/buriedAt
+// in the local snapshot, and the dugOut event.
+export const coopProtocol = 40;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
