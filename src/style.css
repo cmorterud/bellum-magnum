@@ -47,8 +47,8 @@
   background:#14262ef2;border:1px solid #74bdd6;color:#c4efff;padding:4px 8px;
 }
 .coop-mate b,#coop-rally b {display:block;line-height:1.2;text-shadow:0 1px 4px #000;}
-#coop-rally {color:#b4e5c1;}
-#coop-rally span {background:#172e23f2;border-color:#81bd96;color:#d0f4db;}
+#coop-rally {color:#9fd6ea;}
+#coop-rally span {background:#12263af2;border-color:#64bdd6;color:#dcf1f8;}
 #coop-rally[data-pulsing] span {box-shadow:0 0 0 calc(1px + 13px * var(--rally-pulse)) rgb(129 189 150 / calc(.7 * (1 - var(--rally-pulse))));}
 .coop-mate[data-saluting] span {
   background:#25382f;border-color:#ffe292;color:#fff0bc;
@@ -102,8 +102,8 @@
 #coop-salute {bottom:clamp(106px,18vh,170px);}
 .coop-mate[hidden],#coop-rally[hidden],.coop-notice[hidden],.coop-spot[hidden] {display:none;}
 /* Squadmates' spots: a place in the regroup green, an enemy in the enemy red. */
-.coop-spot {position:absolute;top:0;left:0;z-index:4;pointer-events:none;color:#b4e5c1;text-align:center;font-size:12px;font-weight:750;white-space:nowrap;}
-.coop-spot span {padding:4px 8px;border:1px solid #81bd96;background:#172e23f2;color:#d0f4db;}
+.coop-spot {position:absolute;top:0;left:0;z-index:4;pointer-events:none;color:#9fd6ea;text-align:center;font-size:12px;font-weight:750;white-space:nowrap;}
+.coop-spot span {padding:4px 8px;border:1px solid #64bdd6;background:#12263af2;color:#dcf1f8;}
 .coop-spot b {display:block;line-height:1.2;text-shadow:0 1px 4px #000;}
 .coop-spot[data-enemy] {color:#f0a08a;}
 .coop-spot[data-enemy] span {border-color:#e0705a;background:#3a1712f2;color:#ffd9cf;}
@@ -149,13 +149,13 @@ header {
   letter-spacing: -2px;
 }
 .brand span {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 3px;
   margin-left: 12px;
 }
 .hint {
   text-align: right;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 2;
   letter-spacing: 2px;
   color: #d5d9ce;
@@ -211,7 +211,7 @@ nav {
 .mode-tag small {
   display: block;
   margin-top: 4px;
-  font-size: 9px;
+  font-size: 11px;
   color: #c7c8b9;
 }
 .flag-sector {
@@ -334,7 +334,7 @@ nav {
 }
 small {
   display: block;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 1.7px;
   line-height: 1.7;
 }
@@ -455,10 +455,10 @@ em {
 .controls {
   min-width: 0;
   text-align: center;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 1px;
   color: #d1d8cf;
-  background: #15242480;
+  background: #152424cc;
   padding: 10px;
   display: flex;
   flex-wrap: wrap;
@@ -494,7 +494,7 @@ em {
   border-top: 3px solid #c8ba8a;
 }
 .eyebrow {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 2px;
   color: #bfb79b;
 }
@@ -593,7 +593,7 @@ a.armory-link:hover { background: #3f5856; }
   animation: none;
 }
 .objective small {
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0;
 }
 #damage {
@@ -618,7 +618,7 @@ a.armory-link:hover { background: #3f5856; }
 .deploy-option.chosen { border-color:#e39a80;color:#fff3e4;background:#e39a8033; }
 .deploy-option.chosen kbd { background:#f3b39b; }
 .deploy-option.closed { opacity:.55; }
-.death-card small { display:block;font-size:9px;letter-spacing:.12em;color:#c2c6b8; }
+.death-card small { display:block;font-size:11px;letter-spacing:.12em;color:#c2c6b8; }
 .death-damage { font-size:12px;color:#c9cdbf; }
 .death-countdown { margin:13px 0 8px;color:#e2c78a;font-size:13px; }
 .combat-notices { position:absolute;right:32px;bottom:max(138px,25vh);max-width:280px;text-align:right; }
@@ -1340,7 +1340,7 @@ a.armory-link:hover { background: #3f5856; }
 .mode-choice { margin-top: 10px; }
 .mode-choice strong { display: block; font-size: 13px; }
 .ctf-flag { min-width: 30px; padding: 5px 8px; text-align: center; }
-.ctf-flag small { margin-top: 2px; font-size: 9px; letter-spacing: 0; line-height: 1.2; }
+.ctf-flag small { margin-top: 2px; font-size: 10px; letter-spacing: 0; line-height: 1.2; }
 .ctf-flag.home { background: color-mix(in srgb, currentColor 22%, #192525cf); }
 .ctf-flag.carried { animation: blink 0.7s infinite alternate; }
 .ctf-flag.dropped { border-style: dashed; }
@@ -1399,7 +1399,7 @@ a.armory-link:hover { background: #3f5856; }
 /* The bayonet-charge prompt (src/charge.ts) stands out from flag and ledge prompts. */
 #capture .charge-prompt { color: #f4ce86; font-size: 12px; font-weight: 700; }
 /* Final-phase reinforcements: the pools under the score and a phase banner. */
-.reinforcement-hint { margin-top: 6px; font-size: 9px; color: #c7c8b9; }
+.reinforcement-hint { margin-top: 6px; font-size: 11px; color: #c7c8b9; }
 .reinforcement-tally {
   display: inline-flex;
   align-items: center;
@@ -1411,7 +1411,7 @@ a.armory-link:hover { background: #3f5856; }
 }
 .reinforcement-tally b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .reinforcement-tally b.low { animation: blink 0.7s infinite alternate; }
-.reinforcement-tally small { font-size: 9px; color: #f3ead0; }
+.reinforcement-tally small { font-size: 11px; color: #f3ead0; }
 .reinforcement-notice {
   position: absolute;
   z-index: 9;
@@ -1460,13 +1460,13 @@ a.armory-link:hover { background: #3f5856; }
 .hud-frontline.ammo-hidden #ammo { display: none; }
 /* The weapon card keeps its corner while the left side is empty. */
 .hud-frontline #hud > footer { justify-content: flex-end; }
-.controls-panel > label.hud-preset small { display: block; margin: 4px 0 0 24px; color: #b8c4c0; font-size: 12px; line-height: 1.4; }
+.controls-panel > label.hud-preset small, .controls-panel > label.reduce-motion small { display: block; margin: 4px 0 0 24px; color: #b8c4c0; font-size: 12px; line-height: 1.4; }
 /* The player's soldier on paper (src/soldier-record.ts): a deploy slip, the
    casualty note heading the death card, the operation order heading the
    briefing and the casualty return after the match. Typed-form colours. */
 .identity-notice {position:absolute; left:50%; top:24%; transform:translateX(-50%); z-index:4; display:flex; flex-direction:column; align-items:center; gap:3px; max-width:min(620px,86vw); padding:9px 18px 10px; background:#1d1a14d8; border-top:2px solid #b8925a; color:#efe3c8; pointer-events:none; text-align:center; animation:identity-in .5s ease-out;}
 .identity-notice:empty {display:none;}
-.identity-notice small {font-size:9px; letter-spacing:.16em; color:#c8ba8a;}
+.identity-notice small {font-size:11px; letter-spacing:.16em; color:#c8ba8a;}
 .identity-notice strong {font-size:17px; letter-spacing:.03em;}
 .identity-notice span {font-size:12px; color:#cfc6b0;}
 @keyframes identity-in {from {opacity:0; transform:translate(-50%,-6px);}}
@@ -1762,3 +1762,19 @@ b.behind, span.behind { color: #e0907e; }
 .report-players .report-name small {opacity:.7;}
 .report-players button.report-button {width:auto;margin:0;padding:3px 8px;font-size:12px;}
 .report-players .report-done {font-size:12px;opacity:.75;}
+
+/* Legible HUD (accessibility, WCAG 1.4.3/1.4.4 in spirit). Small HUD text gets a
+   dark halo so it reads over a bright sky, and the HUD text size setting
+   (Controls; --hud-scale on #ui, set in main.ts) enlarges the HUD's panels.
+   zoom scales a panel with its own offsets; world-placed labels use scale so
+   their projected positions stay put. */
+#hud > header .hint, #hud > header .brand span, #hud > footer #health, #hud > footer #ammo, #hud nav, .objective, .death-card, .assist-notice {
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+#hud > header, #hud > footer, .battle-sidebar, .combat-notices, .death-card, #artillery-banner, #artillery-status, #capture,
+.kill-notice, .boundary-warning, .ctf-announcer, .reinforcement-notice, .spectate-label, .field-notices, .periscope-notice, .identity-notice {
+  zoom: var(--hud-scale, 1);
+}
+#labels .objective { scale: var(--hud-scale, 1); }
+/* The deploy notice sits under the score panel, which grows with the HUD size. */
+.identity-notice { top: calc(24% + (var(--hud-scale, 1) - 1) * 80px); }
