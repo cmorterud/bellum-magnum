@@ -8,7 +8,7 @@
 //   ?ssaoscale=1   SSAO resolution scale on Medium/High (default 0.5)
 // And for finding where the GPU's time goes (npm run profile -- --ab):
 //   ?msaa=1        multisample count on Medium/High (1, 2 or 4); turns TAA off
-//   ?taa=0         multisampling instead of temporal anti-aliasing
+//   ?taa=1         temporal anti-aliasing instead of multisampling
 //   ?ssao=0        no ambient occlusion
 //   ?shadows=0     no sun shadows
 //   ?cascades=1    sun shadow cascades (1 to 3)

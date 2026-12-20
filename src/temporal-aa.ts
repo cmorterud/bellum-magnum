@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 
-// Temporal anti-aliasing on Medium and High, in place of 2x multisampling.
+// Temporal anti-aliasing on Medium and High, in place of 2x multisampling
+// (`?taa=1` while it is being profiled).
 //
 // Multisampling smooths only triangle edges, and on Cody's M3 the 2x samples
 // cost about 6 ms of a 20 ms GPU frame on Spring Offensive (2026-12-18 A/B:
@@ -26,7 +27,8 @@ import * as pc from "playcanvas";
 // - A fresh start (no history) on the frame after dynamic resolution resizes
 //   the target, whose history textures then hold nothing.
 //
-// `?taa=0` goes back to multisampling, for before/after profiles.
+// Off by default until a real-GPU profile backs it (agreed 2026-12-20):
+// `?taa=1` turns it on, `npm run profile -- --ab "taa=1"` compares.
 
 export const temporalAa = {
   // Linear view depth (m) under which a pixel belongs to the first-person
@@ -49,7 +51,7 @@ export const temporalAa = {
 };
 
 export function temporalAaEnabled() {
-  return typeof location === "undefined" || new URLSearchParams(location.search).get("taa") !== "0";
+  return typeof location !== "undefined" && new URLSearchParams(location.search).get("taa") === "1";
 }
 
 const f = (n: number) => n.toFixed(4);
