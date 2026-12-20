@@ -12,7 +12,7 @@ import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
-import { behind } from "./bot-engage";
+import { behind } from "./ai/engage";
 import { climbFor, isNest, outOfReach, perchGoal, pickupWaiting } from "./map-armoury";
 import { seatAt, seatNames, type SeatName } from "./sidecar";
 import { factionFor, factions } from "./loadouts";
@@ -405,7 +405,7 @@ function pressOn(g: Game, p: Soldier, c: Command) {
     c.z = (next.z - p.z) / d;
     // An enemy already behind a party on the move is left behind: it keeps
     // going and stops shooting over its shoulder instead of walking on away
-    // from the man it is firing at (src/bot-engage.ts).
+    // from the man it is firing at (src/ai/engage.ts).
     const enemy = c.aim && p.target >= 0 ? g.players.find((q) => q.id === p.target && q.hp > 0) : undefined;
     if (enemy && behind(p, enemy, c)) c.aim = c.fire = false;
     if (!c.aim) c.yaw = Math.atan2(c.x, -c.z);

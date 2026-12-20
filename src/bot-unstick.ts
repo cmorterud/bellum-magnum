@@ -10,26 +10,9 @@ import type { Game } from "./simulation";
 import { firingPosition } from "./combat-rules";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
+import { unstickRules, unstickStep } from "./ai/unstick";
 
-export const unstickRules = {
-  // Moving less than this...
-  still: 0.15,
-  // ...for this long while ordered to walk counts as stuck.
-  ticks: 45,
-  // How long the side step lasts.
-  stepTicks: 15,
-  // An assault wave sliding back and forth along a trench wall moves, but
-  // gets nowhere: less than `wander` metres from where it was this long ago
-  // counts as stuck too.
-  wander: 1.2,
-  wanderTicks: 90,
-  // A station further off than this is somewhere to go, not where the bot stands.
-  stationFar: 8,
-  // A route leg refused within this many ticks counts as pressing to walk.
-  refusedWithin: 10,
-  // ...refused this many times running without his moving.
-  refusedTimes: 3,
-};
+export { unstickRules } from "./ai/unstick";
 
 // Where a routeless bot still means to go: its post, or on a village-tactics
 // map with no post found, its flag (not a firing-step station).
@@ -68,43 +51,6 @@ const keptStill = new Set([
   "Tank",
 ]);
 
-interface Watch {
-  x: number;
-  z: number;
-  tick: number;
-  seen: number;
-  step?: { x: number; z: number; until: number };
-  // Where an assault wave stood when it last got somewhere (unstickRules.wander).
-  anchor?: { x: number; z: number; tick: number };
-  // The anchor before that: back within `wander` of it is to and fro, not progress.
-  before?: { x: number; z: number; tick: number };
-}
-const watches = new WeakMap<Soldier, Watch>();
-
-// An assault wave that keeps moving without getting anywhere: sliding to and
-// fro along a trench wall it means to cross (src/assault.ts).
-// So is a village soldier relocating to his post who shuffles about a pier
-// at a doorway, each step undone by the next replan (Spring Offensive's
-// presbytery, 2026-12-19).
-function sliding(g: Game, p: Soldier, w: Watch) {
-  if (p.mode !== "Advancing with squad" && !(p.mode === "Moving to cover" && p.villagePlan)) {
-    w.anchor = w.before = undefined;
-    return false;
-  }
-  if (!w.anchor || dist(p, w.anchor) > unstickRules.wander) {
-    // Back where it was before (a wave shuttling 2 m along a trench wall at
-    // Ypres, 2026-12-19): the clock runs on from then.
-    const back = w.before && dist(p, w.before) <= unstickRules.wander ? w.before : undefined;
-    w.before = w.anchor;
-    w.anchor = back ?? { x: p.x, z: p.z, tick: g.tick };
-  }
-  if (g.tick - w.anchor.tick < unstickRules.wanderTicks) return false;
-  w.anchor = w.before = undefined;
-  // The usual wait has passed: step off now.
-  w.tick = g.tick - unstickRules.ticks;
-  return true;
-}
-
 export function unstick(g: Game, p: Soldier, c: Command): Command {
   // Ordered to walk, or left with no route at all to a post still well off
   // (no planned route leaves some spots on a fire step or a trench lip).
@@ -130,76 +76,49 @@ export function unstick(g: Game, p: Soldier, c: Command): Command {
     Math.hypot(c.x, c.z) < 0.5 &&
     !walkSegment(p, p.path[1], g.map);
   const moving = Math.hypot(c.x, c.z) >= 0.5 || routeless || parked;
-  let w = watches.get(p);
-  if (!w) watches.set(p, (w = { x: p.x, z: p.z, tick: g.tick, seen: g.tick }));
-  // A gap in this bot's orders (dead, down, or not its turn to think for a
-  // while) starts the watch again.
-  if (g.tick - w.seen > 3) {
-    w.x = p.x;
-    w.z = p.z;
-    w.tick = g.tick;
-    w.step = undefined;
-    w.anchor = w.before = undefined;
-  }
-  w.seen = g.tick;
-  if (w.step && g.tick < w.step.until) {
-    // Carry on with the step even while the route is being planned again.
-    c.x = w.step.x;
-    c.z = w.step.z;
-    c.sprint = false;
-    return c;
-  }
-  w.step = undefined;
   // Only a bot following its route: sheltering from shells or gas, a cover
   // dash or a charge may press against a wall on purpose.
   // An assault wave steers straight for its next crater or trench with no
   // planned route (src/assault.ts), and can press into a trench wall it
   // cannot climb: watch it as if it followed one.
   const steered = p.path.length > 0 || routeless || p.mode === "Advancing with squad";
-  if (
-    !moving ||
-    !steered ||
-    p.artilleryEvade ||
-    p.gasEscape ||
-    p.combatCover ||
-    p.charge ||
-    p.mantle ||
-    p.hop ||
-    p.fall ||
-    p.downed ||
-    p.tending ||
-    p.carrying ||
-    p.rescueOf !== undefined ||
-    p.mountedGun !== undefined ||
-    p.tank !== undefined ||
-    p.sidecar !== undefined ||
-    (dist(p, w) >= unstickRules.still && !sliding(g, p, w))
-  ) {
-    w.x = p.x;
-    w.z = p.z;
-    w.tick = g.tick;
-    return c;
-  }
-  if (g.tick - w.tick < unstickRules.ticks) return c;
-  const toward = goal ?? (wedged ? refused!.toward : { x: p.x + c.x, z: p.z + c.z });
-  const heading = Math.atan2(toward.x - p.x, toward.z - p.z);
-  for (const turn of routeless
-    ? [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]
-    : [0.785, -0.785, 1.571, -1.571, 2.356, -2.356, 3.142]) {
-    const x = Math.sin(heading + turn),
-      z = Math.cos(heading + turn);
-    const to = moveOnMap(p, { x: x * 0.3, z: z * 0.3 }, g.map);
-    if (dist(to, p) < 0.2) continue;
-    w.step = { x, z, until: g.tick + unstickRules.stepTicks };
-    c.x = x;
-    c.z = z;
-    c.sprint = false;
+  const answer = unstickStep(p, {
+    tick: g.tick,
+    pressing: moving,
+    watched:
+      steered &&
+      !(
+        p.artilleryEvade ||
+        p.gasEscape ||
+        p.combatCover ||
+        p.charge ||
+        p.mantle ||
+        p.hop ||
+        p.fall ||
+        p.downed ||
+        p.tending ||
+        p.carrying ||
+        p.rescueOf !== undefined ||
+        p.mountedGun !== undefined ||
+        p.tank !== undefined ||
+        p.sidecar !== undefined
+      ),
+    // An assault wave sliding to and fro along a trench wall it means to
+    // cross (src/assault.ts), or a village soldier relocating to his post
+    // who shuffles about a pier at a doorway, each step undone by the next
+    // replan (Spring Offensive's presbytery, 2026-12-19).
+    wanders: p.mode === "Advancing with squad" || (p.mode === "Moving to cover" && !!p.villagePlan),
+    routeless,
+    toward: () => goal ?? (wedged ? refused!.toward : { x: p.x + c.x, z: p.z + c.z }),
+    steps: (x, z) => dist(moveOnMap(p, { x: x * 0.3, z: z * 0.3 }, g.map), p) >= 0.2,
+  });
+  if (!answer) return c;
+  c.x = answer.x;
+  c.z = answer.z;
+  c.sprint = false;
+  if (!answer.carry) {
     p.path = [];
     p.nextThink = Math.min(p.nextThink, g.tick + unstickRules.stepTicks);
-    break;
   }
-  w.x = p.x;
-  w.z = p.z;
-  w.tick = g.tick;
   return c;
 }

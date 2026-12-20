@@ -102,9 +102,19 @@ soldier stands on an objective, smoke, fire missions). `Game` satisfies
 `AiWorld` as it stands; its hooks are built in `src/ai-hooks.ts`. Another game
 reuses the AI by giving its own world object that shape.
 
+Besides the team brain, `src/ai/` holds the per-soldier pieces any shooter's
+bots can use: `senses.ts` (a bot's hold on one enemy: confidence, last seen,
+eased velocity, repeatable samples), `aim.ts` (`aimWander`, the smooth seeded
+aim drift a game scales by its spread), `engage.ts` (a walk that never carries
+a bot past or away from the man it fights) and `unstick.ts` (`unstickStep`,
+the watch that steps a wedged bot off the first way the ground allows; the
+game says whether it presses to move and is worth watching). Their game sides
+are `src/awareness.ts`, `src/bot-aim.ts` and `src/bot-unstick.ts`.
+
 Game-side glue stays in the `src/` root: `src/bot-brain.ts` (one bot's
 per-tick decision), `src/squads.ts` (squads and the legacy commander), and the
-weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...). When glue
+weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...), and the contact drill
+(`bot-contact`), which reads squads and kit rules. When glue
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
 

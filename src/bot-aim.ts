@@ -1,28 +1,14 @@
-import { smooth, type Vec } from "./engine/vec";
+import { aimWander } from "./ai/aim";
+import type { Vec } from "./engine/vec";
 import { dist, navigationStep } from "./map";
 import type { BotSettings, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { shellShockRules } from "./shell-shock";
 
 export function botAimOffset(p: Soldier, tick: number, baseSpread: number) {
-  const sample = (index: number) => {
-    let seed = (Math.imul(index + 1, 374761393) + Math.imul(p.id + 1, 668265263)) >>> 0;
-    seed = Math.imul(seed ^ (seed >>> 13), 1274126177) >>> 0;
-    const angle = (seed / 4294967296) * Math.PI * 2;
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const radius = Math.sqrt(seed / 4294967296);
-    return { yaw: Math.cos(angle) * radius, pitch: Math.sin(angle) * radius };
-  };
-  const time = (tick + p.id * 7) / 30;
-  const index = Math.floor(time);
-  const blend = smooth(time - index);
-  const a = sample(index),
-    b = sample(index + 1);
+  const wander = aimWander(p.id, tick);
   const spread = baseSpread * (1 + 0.75 * p.aimBloom + shellShockRules.botSpread * (p.shock ?? 0));
-  return {
-    yaw: (a.yaw + (b.yaw - a.yaw) * blend) * spread,
-    pitch: (a.pitch + (b.pitch - a.pitch) * blend) * spread,
-  };
+  return { yaw: wander.yaw * spread, pitch: wander.pitch * spread };
 }
 export const navigationSteps = new WeakMap<Soldier, { revision: number; point: Vec }>();
 export const closeWaypoint = 1;

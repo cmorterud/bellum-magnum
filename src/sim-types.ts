@@ -215,7 +215,7 @@ export interface SoldierBrain {
   spottedAt: number;
   focusUntil: number;
   distractedUntil: number;
-  // The enemy a bot was fighting when its attention broke (src/bot-engage.ts).
+  // The enemy a bot was fighting when its attention broke (src/ai/engage.ts).
   distractedFrom: number;
   mode: string;
   artilleryEvade: ArtilleryEvade | null;
