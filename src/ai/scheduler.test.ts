@@ -5,7 +5,7 @@ import { botCommand } from "../bot-brain";
 import { WorldCollision } from "../collision-world";
 import { pathfind, prepareNavigation } from "../navigation";
 import { idle } from "../command";
-import { searchWork } from "../navigation-search";
+import { searchWork } from "../engine/nav/search";
 import { springOffensiveMap } from "../spring-offensive-map";
 import { trenchMap } from "../trench-map";
 

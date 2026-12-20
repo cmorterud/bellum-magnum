@@ -24,7 +24,7 @@ import { artillerySector } from "./artillery-sectors";
 import { sightLimit } from "./night";
 import { cloudExposure } from "./gas";
 import { botWorkRules } from "./ai/scheduler";
-import { searchWork } from "./navigation-search";
+import { searchWork } from "./engine/nav/search";
 import { battlePerformance } from "./engine/battle-performance";
 import type { OpeningShelling } from "./opening-shelling";
 
