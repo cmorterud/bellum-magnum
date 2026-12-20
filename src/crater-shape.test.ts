@@ -90,6 +90,10 @@ it("excavates a tight firing bay while preserving remote ledges and an exit back
   expect(groundHeight(-19, 35, g.map)).toBe(distant);
   expect(groundHeight(-17, 12, g.map)).toBe(groundHeight(-17, 12, trenchMap));
   expect(p.fall).not.toBeNull();
+  // The burst at his feet half-buries him (src/shell-shock.ts); this test is
+  // about the ground, so he is dug out at once.
+  expect(p.buriedUntil).toBeGreaterThan(g.tick);
+  p.buriedUntil = undefined;
   for (let i = 0; i < 45; i++) g.step(idle());
   for (let i = 0; i < 14; i++) g.step({ ...idle(), x: -1, yaw: -Math.PI / 2 });
   for (let i = 0; i < 30; i++) g.step({ ...idle(), z: 1, yaw: Math.PI });

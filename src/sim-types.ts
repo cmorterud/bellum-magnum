@@ -103,6 +103,9 @@ export interface SoldierWeapons {
   shock?: number;
   concussedAt?: number;
   concussion?: number;
+  // Half-buried by a close burst in a trench until this tick (src/shell-shock.ts).
+  buriedUntil?: number;
+  buriedAt?: number;
   // The periscope rifle's frame: how high it is raised, and whether its mirror is smashed.
   periscope?: PeriscopeState;
   recoilPitch: number;
@@ -408,6 +411,8 @@ export type Event = { id: number; tick: number } & (
       dir: V3;
       hits: { target: number; damage: number }[];
     }
+  // A mate pulled a half-buried man out of the earth (src/shell-shock.ts).
+  | { type: "dugOut"; actor: number; target: number }
   | { type: "smokeShellImpact"; actor: number; mission: number; shell: number; at: V3 }
   | {
       type: "smokeBloom";

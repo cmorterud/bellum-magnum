@@ -396,7 +396,7 @@ Bot spotters get no edge over you. A bot's fire mission opens with one high-expl
 
 **F** on the tactical map or in the field glasses steps through the battery's shells: high explosive, **shrapnel**, **smoke**, then gas and (at night) flares. All share the same once-a-minute charge and the same eight-shell salvo. Ranging rounds are always high explosive (`src/shell-kinds.ts`).
 
-- **Shrapnel** bursts in the air, about **9 m** over the ground (each shell's fuse varies by a metre and a half), and drives a cone of balls forward and down along the shell's flight, hurting out to about 26 m. It digs no crater and breaks nothing. A man standing in the open under it is cut down; anything solid between the burst and him (a parapet, a roof, the wall of a deep trench) stops the balls, and a man lying flat shows them less than half as much. The burst is a hard crack and a grey-white puff that hangs in the air. Bot spotters fire shrapnel when the men they see have open sky over them, and high explosive otherwise.
+- **Shrapnel** bursts in the air, about **9 m** over the ground (each shell's fuse varies by a metre and a half), and drives a cone of balls forward and down along the shell's flight, hurting out to about 26 m. It digs no crater and breaks nothing. A man standing in the open under it is cut down; anything solid between the burst and him (a parapet, a roof, the wall of a deep trench) stops the balls, and a man lying flat shows them less than half as much. The burst is a hard crack and a grey-white puff that hangs in the air. Bot spotters fire shrapnel when the men they see have open sky over them, and high explosive otherwise. At Gallipoli the ANZAC warships' shrapnel comes in flat (8°): it bursts about 14 m short of the mark and sprays forward along the slope, so it sweeps open hillside but barely reaches into a trench or a fold, as the fleet's fire did in 1915.
 - **Smoke shells** land and burst into eight low clouds that screen the sector for **45 seconds**, against 20 seconds for a smoke grenade. They harm no one.
 
 ### Shell shock
@@ -405,6 +405,7 @@ A blast that doesn't kill you still reaches you (`src/shell-shock.ts`). How hard
 
 - **What you see and hear.** The screen whites out and blurs for a moment, colour drains, earth patters down on your helmet and clods stick to the edge of your sight, and the battle goes muffled under a ringing (`src/app/shell-shock-view.ts`).
 - **Knocked down.** A big burst close by, with nothing between you, throws you off your feet for half a second: the camera drops and rolls, and you can't fire or throw until you're up. Prone men, tank crews and gunners on a mounted gun keep their feet.
+- **Half-buried.** A big burst close by while you're down in a trench brings the wall in on you. You can't move, fire or throw; each press of **Interact** digs you a second nearer free (five seconds at most), and a mate pressing Interact beside you pulls you out at once.
 - **Shaken.** Shelling builds up. A man under a bombardment finds his aim wandering more with each burst; it holds for 8 seconds after the last one, then fades over 6. Bots spread their shots the same way.
 
 ### Tactical map

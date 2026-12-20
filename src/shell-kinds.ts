@@ -15,6 +15,8 @@ import { hitCentres } from "./crouch";
 import { concuss } from "./shell-shock";
 import type { SmokeCloud } from "./smoke";
 import type { Team } from "./sim-types";
+import type { MapDefinition } from "./map";
+import { navalGun, navalRules } from "./naval-gunfire";
 import type { Game } from "./simulation";
 
 export type ShellKind = "shrapnel" | "smoke";
@@ -76,8 +78,30 @@ export function shrapnelAxis(v: { vx: number; vy: number; vz: number }): V3 {
   return { x: x / n, y: y / n, z: z / n };
 }
 
-export function burstShrapnel(g: Game, at: V3, velocity: { vx: number; vy: number; vz: number }, actor: number, team: Team) {
-  const dir = shrapnelAxis(velocity);
+// A warship's shrapnel (MapDefinition.navalGunfire) comes in flat, at the
+// descent the dead-ground check uses (navalRules.descent): the burst sits
+// short of the mark and its cone sprays forward along the ground, not down,
+// so it sweeps a slope but barely reaches into a trench or a fold. Historically
+// the fleet's flat fire made its shrapnel poor at Anzac.
+export const navalShrapnelRules = { lead: 14 };
+export function shrapnelCone(
+  map: MapDefinition,
+  team: Team,
+  at: V3,
+  velocity: { vx: number; vy: number; vz: number },
+): { at: V3; dir: V3 } {
+  if (map.navalGunfire?.team !== team) return { at, dir: shrapnelAxis(velocity) };
+  const gun = navalGun(map, at);
+  const dx = at.x - gun.x,
+    dz = at.z - gun.z,
+    flat = Math.hypot(dx, dz) || 1;
+  const down = Math.tan((navalRules.descent * Math.PI) / 180);
+  const n = Math.hypot(1, down);
+  const dir = { x: dx / flat / n, y: -down / n, z: dz / flat / n };
+  const back = Math.min(navalShrapnelRules.lead, flat - 1);
+  return { at: { x: at.x - (dx / flat) * back, y: at.y, z: at.z - (dz / flat) * back }, dir };
+}
+export function burstShrapnel(g: Game, at: V3, dir: V3, actor: number, team: Team) {
   const hits: { target: number; damage: number }[] = [];
   for (const p of g.players) {
     if (p.hp <= 0 || g.tick < p.protectedUntil) continue;

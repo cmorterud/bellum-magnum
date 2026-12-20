@@ -55,7 +55,7 @@ import { maskBlocksAim } from "./hip-fire";
 import { suppressionRules } from "./suppression";
 import { createAssaultState, advanceAssaults } from "./assault";
 import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
-import { recoverShock } from "./shell-shock";
+import { digOutMate, recoverShock, restrainBuried } from "./shell-shock";
 import { advanceZeroHour, createZeroHour } from "./zero-hour";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
 import { dist, industrialMap, supportHeight, type MapDefinition, trenchGround } from "./map";
@@ -718,6 +718,9 @@ export class Game {
       // held Interact beside a downed comrade drags or bandages them, and
       // otherwise dresses a light wound of your own.
       let rescuing = false;
+      // Half-buried by a close burst: dig with Interact; a mate's Interact pulls him out.
+      if (!p.downed && restrainBuried(this, p, c, interactPressed)) rescuing = true;
+      else if (!p.downed && interactPressed && digOutMate(this, p)) rescuing = true;
       if (p.downed) {
         if (restrainDowned(this, p, c)) {
           this.finishDowned(p, "gaveUp");

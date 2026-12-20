@@ -149,6 +149,9 @@ const local = [
   "shock",
   "concussedAt",
   "concussion",
+  // Half-buried (src/shell-shock.ts): the page shows the earth and the dig prompt.
+  "buriedUntil",
+  "buriedAt",
   "aimMotion",
   "aimSince",
   "suppression",

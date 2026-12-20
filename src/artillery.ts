@@ -1,4 +1,4 @@
-import { burstShrapnel, burstSmokeShell, shrapnelAxis, shrapnelFuse, shrapnelRules, type ShellKind } from "./shell-kinds";
+import { burstShrapnel, burstSmokeShell, shrapnelCone, shrapnelFuse, shrapnelRules, type ShellKind } from "./shell-kinds";
 import { auditArtilleryCall } from "./artillery-audit";
 import { eyeHeightOf } from "./crouch";
 import { carriedFlag } from "./ctf";
@@ -631,9 +631,10 @@ export function advanceArtillery(g: Game) {
             else low = t;
           }
         const at = { x: from.x + (to.x - from.x) * high, y: from.y + (to.y - from.y) * high, z: from.z + (to.z - from.z) * high };
-        const hits = burstShrapnel(g, at, shell, shell.actor, shell.team);
+        const cone = shrapnelCone(g.map, shell.team, at, shell);
+        const hits = burstShrapnel(g, cone.at, cone.dir, shell.actor, shell.team);
         g.artillery.reports.push({ mission: shell.mission, at: { x: at.x, z: at.z }, tick: g.tick });
-        g.emit({ type: "shrapnelBurst", actor: shell.actor, mission: shell.mission, shell: shell.id, at, dir: shrapnelAxis(shell), hits });
+        g.emit({ type: "shrapnelBurst", actor: shell.actor, mission: shell.mission, shell: shell.id, at: cone.at, dir: cone.dir, hits });
         continue;
       }
     }
@@ -669,9 +670,10 @@ export function advanceArtillery(g: Game) {
       }
       if (shell.kind === "shrapnel") {
         // Fuse set too long for the ground it met: it bursts where it struck.
-        const hits = burstShrapnel(g, { ...at, y: at.y + 0.5 }, shell, shell.actor, shell.team);
+        const cone = shrapnelCone(g.map, shell.team, { ...at, y: at.y + 0.5 }, shell);
+        const hits = burstShrapnel(g, cone.at, cone.dir, shell.actor, shell.team);
         g.artillery.reports.push({ mission: shell.mission, at: { x: at.x, z: at.z }, tick: g.tick });
-        g.emit({ type: "shrapnelBurst", actor: shell.actor, mission: shell.mission, shell: shell.id, at, dir: shrapnelAxis(shell), hits });
+        g.emit({ type: "shrapnelBurst", actor: shell.actor, mission: shell.mission, shell: shell.id, at: cone.at, dir: cone.dir, hits });
         continue;
       }
       if (shell.gas !== undefined) {

@@ -4,7 +4,7 @@ import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryRules, requestArtillery } from "./artillery";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";
-import { shrapnelRules, shrapnelWeight, smokeShellRules } from "./shell-kinds";
+import { navalShrapnelRules, shrapnelCone, shrapnelRules, shrapnelWeight, smokeShellRules } from "./shell-kinds";
 import { mapCalls } from "./artillery-map";
 
 // Shrapnel airbursts and smoke shells (src/shell-kinds.ts).
@@ -91,6 +91,22 @@ describe("shrapnel", () => {
     salvoOnly(g);
     fly(g);
     expect(victim.hp).toBe(100);
+  });
+});
+
+describe("naval shrapnel", () => {
+  it("bursts short of the mark and sprays flat along the ground, not down", () => {
+    const naval = { ...open, navalGunfire: { team: "blue" as const, guns: [{ x: -200, y: 8, z: 0 }] } };
+    const v = { vx: 30, vy: -60, vz: 0 };
+    const field = shrapnelCone(naval, "red", { x: 0, y: 9, z: 0 }, v);
+    expect(field.dir.y).toBeLessThan(-0.8);
+    const ship = shrapnelCone(naval, "blue", { x: 0, y: 9, z: 0 }, v);
+    expect(ship.at.x).toBeCloseTo(-navalShrapnelRules.lead);
+    expect(ship.dir.x).toBeGreaterThan(0.98);
+    expect(ship.dir.y).toBeCloseTo(-Math.sin((8 * Math.PI) / 180), 3);
+    // A man right under the burst is spared; one on the ground ahead of it is hit.
+    expect(shrapnelWeight(ship.at, ship.dir, { x: ship.at.x, y: 0.5, z: 0 })).toBe(0);
+    expect(shrapnelWeight(ship.at, ship.dir, { x: 0, y: 0.5, z: 0 })).toBeGreaterThan(0.2);
   });
 });
 

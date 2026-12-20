@@ -4,7 +4,9 @@ import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
-import { concussionStrength, recoverShock, shellShockRules } from "./shell-shock";
+import { buried, concuss, concussionStrength, inTrench, recoverShock, shellShockRules } from "./shell-shock";
+import { trenchMap } from "./trench-map";
+import { hillHeight } from "./map";
 import { botAimOffset } from "./bot-aim";
 
 const open: MapDefinition = {
@@ -73,5 +75,37 @@ describe("shell shock", () => {
     p.shock = 1;
     const shaken = botAimOffset(p, 40, 0.02);
     expect(Math.hypot(shaken.yaw, shaken.pitch)).toBeGreaterThan(Math.hypot(steady.yaw, steady.pitch) * 1.8);
+  });
+  it("half-buries a man down in a trench: he digs out with Interact, or a mate pulls him free", () => {
+    const g = new Game(new WorldCollision(trenchMap), true, 5000, 12345, undefined, { map: trenchMap, teamSize: 4, humanPlayerIds: [0] });
+    g.bots = false;
+    const p = g.players[0];
+    const mate = g.players.find((q) => q.team === p.team && q !== p)!;
+    // On open ground a close burst knocks him down but buries no one.
+    Object.assign(p, { y: hillHeight(p.x, p.z, g.map) + trenchMap.terrain!.bankHeight, protectedUntil: 0 });
+    expect(inTrench(g, p)).toBe(false);
+    concuss(g, p, 0.9, false);
+    expect(buried(g, p)).toBe(false);
+    // Down on a trench floor the wall comes in on him.
+    p.y = hillHeight(p.x, p.z, g.map) + 0.2;
+    expect(inTrench(g, p)).toBe(true);
+    concuss(g, p, shellShockRules.bury - 0.01, true);
+    expect(buried(g, p)).toBe(false);
+    concuss(g, p, 0.9, true);
+    expect(buried(g, p)).toBe(true);
+    const until = p.buriedUntil!;
+    // Stuck: no move, no fire; each press digs a second off.
+    const x = p.x;
+    g.step({ ...idle(), x: 1, fire: true, interact: true });
+    expect(p.x).toBeCloseTo(x, 3);
+    expect(p.buriedUntil).toBe(until - shellShockRules.digPress);
+    g.step({ ...idle(), interact: false });
+    g.step({ ...idle(), interact: true });
+    expect(p.buriedUntil).toBe(until - 2 * shellShockRules.digPress);
+    // A mate beside him pulls him out at once.
+    Object.assign(mate, { x: p.x + 1, z: p.z, y: p.y, hp: 100 });
+    g.commandOverride = (_g, q) => (q === mate ? { ...idle(), interact: q.commandInteractHeld ? false : true } : undefined);
+    g.step({ ...idle() });
+    expect(buried(g, p)).toBe(false);
   });
 });

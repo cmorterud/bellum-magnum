@@ -3176,6 +3176,7 @@ function runFrame(now: number) {
     // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
     shellShockView ??= new ShellShockView(el("hud"), renderer.canvas);
     shellShockView.calm = calm;
+    shellShockView.digKey = keyLabel(settings.bindings.interact);
     renderer.deathSequenceOn = deathcamAllowed && !calm;
     // A render review's clock is its ticks, so its stills land where it asks.
     shockFrame = shellShockView.update(game.localPlayer, game.tick, renderReview ? (game.tick * 1000) / 30 : now, paused ? 0 : dt, !paused);
