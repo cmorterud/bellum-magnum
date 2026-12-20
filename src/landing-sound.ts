@@ -342,7 +342,8 @@ export class LandingSoundscape {
   private paint() {
     for (const b of this.buttons) {
       b.setAttribute("aria-pressed", String(this.on));
-      b.setAttribute("aria-label", this.on ? "Turn the front's sound off" : "Hear the front");
+      // The spoken name starts with the words on the button (WCAG 2.5.3).
+      b.setAttribute("aria-label", this.on ? "Sound on: mute the front" : "Sound off: hear the front");
       b.title = this.on ? "Mute the front" : "Hear the front";
       b.innerHTML = `${speaker(this.on)}<span>${this.on ? "Sound on" : "Sound off"}</span>`;
     }

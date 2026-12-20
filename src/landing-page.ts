@@ -7,6 +7,7 @@ import { battlefields } from "./battlefields";
 import { mountFrontsMap, type FrontEntry } from "./fronts-map";
 import { warDate, warDayFor } from "./great-war-calendar";
 import { builtDespatches, despatchCards, type Despatch } from "./despatches";
+import { inertOthers, wrapTab } from "./focus-trap";
 
 export interface LandingPageOptions {
   /** A returning soldier: the hero offers to carry on where they left off. */
@@ -277,9 +278,12 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
 
   // Deploy opens the sheet; a returning soldier can carry straight on.
   let opener: HTMLElement | null = null;
+  // While the sheet is up the page behind it is inert, so Tab and screen readers stay in the sheet.
+  let restorePage: (() => void) | null = null;
   const open = (from: HTMLElement | null) => {
     opener = from;
     sheet.hidden = false;
+    restorePage ??= inertOthers(panel, sheet);
     panel.classList.add("sheet-open");
     requestAnimationFrame(() => sheet.classList.add("open"));
     (sheet.querySelector<HTMLElement>('.side-tile.selected input, input[name="loadout"]:checked, #primary') ?? card).focus({
@@ -291,6 +295,8 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     sheet.classList.remove("open");
     panel.classList.remove("sheet-open");
     sheet.hidden = true;
+    restorePage?.();
+    restorePage = null;
     opener?.focus({ preventScroll: true });
   };
   sheet.addEventListener("click", (e) => {
@@ -307,7 +313,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
       e.stopPropagation();
       e.preventDefault();
       close();
-    }
+    } else if (wrapTab(sheet, e)) e.stopPropagation();
   });
   nav.querySelector<HTMLButtonElement>(".landing-nav-deploy")!.onclick = (e) => open(e.currentTarget as HTMLElement);
   revealSections(panel);

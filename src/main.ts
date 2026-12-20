@@ -46,7 +46,7 @@ const heatGauge = (b: BarrelHeat) =>
   `<div class="barrel-heat${b.overheated ? " overheated" : b.heat > 0.8 ? " hot" : ""}" aria-label="Barrel heat" title="Barrel heat · jams at full, fires again below ${Math.round(heatRules.resumeAt * 100)}%"><i style="width:${Math.round(b.heat * 100)}%"></i></div>`;
 import { frameSeconds } from "./frame-timing";
 import { CombatFeedback } from "./combat-feedback";
-import { deathScreen } from "./death-sequence";
+import { deathScreen, deathSequenceEnabled } from "./death-sequence";
 import { personalPoints, scoreboardTable } from "./scoreboard";
 import { ownThenEnemy } from "./team-colors";
 import {
@@ -106,7 +106,7 @@ import { prepareMap } from "./lazy-map";
 import type { LandingSoundscape } from "./landing-sound";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
-import { loadControls, saveControls, keyLabel, SprintInput, type ControlAction } from "./controls";
+import { calmMotion, loadControls, saveControls, keyLabel, SprintInput, type ControlAction } from "./controls";
 import { ControlsPanel } from "./controls-panel";
 import { controlHints, type HintSituation } from "./control-hints";
 import { forwardMenuWheel } from "./menu-wheel";
@@ -146,6 +146,7 @@ import { mantleLook } from "./movement";
 import { difficulties, type Event, type Difficulty, type Soldier } from "./sim-types";
 import { idle, type Command } from "./command";
 import { calloutText } from "./squads";
+import { wrapTab } from "./focus-trap";
 import { whistleNotice } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { playBladeHit, playThrust } from "./melee-audio";
@@ -357,10 +358,20 @@ const keys = new Set<string>();
 const crouchInput = new CrouchToggle();
 const sprintInput = new SprintInput();
 let settings = loadControls(saveStore);
-battleFxSettings.shake = settings.cameraShake;
+// Accessibility settings (Controls): Reduce motion and flashes, and the HUD's text size.
+let calm = false;
+const deathcamAllowed = deathSequenceEnabled();
+function applyAccessibility() {
+  calm = calmMotion(settings);
+  battleFxSettings.shake = settings.cameraShake && !calm;
+  root.style.setProperty("--hud-scale", String(settings.hudScale));
+  root.classList.toggle("hud-large", settings.hudScale > 1);
+}
+applyAccessibility();
+matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", applyAccessibility);
 function persistSettings() {
   preferredFirstPerson = settings.firstPerson;
-  battleFxSettings.shake = settings.cameraShake;
+  applyAccessibility();
   sprintInput.reset();
   saveControls(settings, saveStore);
   updateControlHints();
@@ -2588,6 +2599,11 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+  // The pause menu is modal: Tab cycles through its controls, never out to the page.
+  if (paused && started && e.code === "Tab" && !el("menu").classList.contains("hidden")) {
+    wrapTab(el("menu"), e);
+    return;
+  }
   if (paused) return;
   if (Object.values(settings.bindings).includes(e.code)) e.preventDefault();
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3144,6 +3160,8 @@ function runFrame(now: number) {
   if (started) {
     // Shell shock: the near burst whites out, rings and dulls; shaking wanders the aim.
     shellShockView ??= new ShellShockView(el("hud"), renderer.canvas);
+    shellShockView.calm = calm;
+    renderer.deathSequenceOn = deathcamAllowed && !calm;
     // A render review's clock is its ticks, so its stills land where it asks.
     shockFrame = shellShockView.update(game.localPlayer, game.tick, renderReview ? (game.tick * 1000) / 30 : now, paused ? 0 : dt, !paused);
     renderer.knock = shockFrame.knock;

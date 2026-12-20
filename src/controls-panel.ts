@@ -1,4 +1,14 @@
-import { controlLabels, freshControls, keyLabel, rebind, type ControlAction, type ControlSettings } from "./controls";
+import {
+  calmMotion,
+  controlLabels,
+  freshControls,
+  hudScales,
+  keyLabel,
+  rebind,
+  type ControlAction,
+  type ControlSettings,
+  type HudScale,
+} from "./controls";
 import { mapCallKey } from "./artillery-map";
 
 const keyActions: Record<ControlAction, string> = {
@@ -273,6 +283,38 @@ export class ControlsPanel {
     };
     shake.append(shakeBox, " Camera shake near explosions");
     this.panel.append(shake);
+    const calm = document.createElement("label");
+    calm.className = "reduce-motion";
+    const calmBox = document.createElement("input");
+    calmBox.type = "checkbox";
+    calmBox.checked = calmMotion(this.settings);
+    calmBox.onchange = () => {
+      this.settings.reduceMotion = calmBox.checked;
+      shakeBox.disabled = calmBox.checked;
+      this.changed();
+    };
+    shakeBox.disabled = calmBox.checked;
+    const calmNote = document.createElement("small");
+    calmNote.textContent =
+      "No camera shake, shell-shock whiteout, knock-down roll or aim wander, and a gentler death. Follows your system's reduce motion setting until you change it.";
+    calm.append(calmBox, " Reduce motion and flashes", calmNote);
+    this.panel.append(calm);
+    const size = document.createElement("label");
+    size.className = "hud-size";
+    const sizeSelect = document.createElement("select");
+    for (const scale of hudScales) {
+      const option = document.createElement("option");
+      option.value = String(scale);
+      option.textContent = scale === 1 ? "Standard" : `${Math.round(scale * 100)}%`;
+      option.selected = scale === this.settings.hudScale;
+      sizeSelect.append(option);
+    }
+    sizeSelect.onchange = () => {
+      this.settings.hudScale = Number(sizeSelect.value) as HudScale;
+      this.changed();
+    };
+    size.append("HUD text size ", sizeSelect);
+    this.panel.append(size);
     const preset = document.createElement("label");
     preset.className = "hud-preset";
     const frontLine = document.createElement("input");

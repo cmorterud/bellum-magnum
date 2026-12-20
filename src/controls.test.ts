@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { freshControls, loadControls, saveControls, rebind, SprintInput } from "./controls";
+import { calmMotion, freshControls, loadControls, saveControls, rebind, SprintInput } from "./controls";
 const key = (code: string) => ({ code, ctrlKey: false, metaKey: false, altKey: false });
 it("persists bindings, sprint and camera settings and tolerates invalid or unavailable storage", () => {
   const settings = freshControls();
@@ -98,4 +98,20 @@ it("adds On me on J or the first free letter while preserving a custom salute bi
   expect(restored.bindings.salute).toBe("KeyJ");
   expect(restored.bindings.rally).toBe("KeyK");
   expect(rebind(restored, "rally", key("KeyL"))).toBeNull();
+});
+
+it("keeps the HUD text size and reduce motion choices, and follows the system until one is made", () => {
+  const settings = freshControls();
+  expect(settings.hudScale).toBe(1);
+  expect(settings.reduceMotion).toBeNull();
+  expect(calmMotion(settings)).toBe(false);
+  settings.hudScale = 1.5;
+  settings.reduceMotion = true;
+  let data = "";
+  saveControls(settings, { setItem: (_, v) => (data = v) });
+  const loaded = loadControls({ getItem: () => data });
+  expect(loaded.hudScale).toBe(1.5);
+  expect(calmMotion(loaded)).toBe(true);
+  // A size the menu never offered falls back to standard.
+  expect(loadControls({ getItem: () => JSON.stringify({ hudScale: 3 }) }).hudScale).toBe(1);
 });
