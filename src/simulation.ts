@@ -92,6 +92,9 @@ import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
 import { structuralFailure, applyDestruction } from "./sim/destruction";
+import { updateAmmoBoxes } from "./ammo-box";
+import { updateWireCutting } from "./sapper";
+import { botWantsPlate, isSniper, layPlate } from "./loophole-plate";
 
 const aiHooks = new WeakMap<Game, AiHooks>();
 const localPlayerIds = [0] as const;
@@ -686,7 +689,7 @@ export class Game {
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
         p.command = {
           ...carryCommand(p.command, !(p.path.length === 1 && dist(p, p.path[0]) <= 0.6)),
-          ...(p.tending || p.dressing ? { interact: p.command.interact } : {}),
+          ...(p.tending || p.dressing || p.wireCut ? { interact: p.command.interact } : {}),
         };
       else {
         p.command = botCommand(this, p);
@@ -740,6 +743,12 @@ export class Game {
         operateTank(this, p, tank, c);
         continue;
       }
+      // A sniper's set-up key props up his loophole plate (src/loophole-plate.ts).
+      if (!playerControlled && botWantsPlate(this, p)) c.deployGun = true;
+      if (c.deployGun && isSniper(p)) {
+        layPlate(this, p);
+        c.deployGun = false;
+      }
       const gunAction = emplacementCommand(this, p, c, interact && !tankAction && !bikeAction);
       const gun = mountedGun(this, p);
       if (gun) {
@@ -748,7 +757,7 @@ export class Game {
         continue;
       }
       if (interact && !gunAction && !tankAction && !bikeAction && !pickupFlame(this, p)) pickUpWeapon(this, p);
-      if (!rescuing) updateDressing(this, p, c);
+      if (!rescuing && !updateWireCutting(this, p, c)) updateDressing(this, p, c);
       const switched = c.equip ? switchWeapon(p, c.equip, this.tick) : false;
       if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
       if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)
@@ -882,6 +891,7 @@ export class Game {
     }
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
+    updateAmmoBoxes(this);
     for (const p of this.players) {
       const action = reloadCue(p, this.tick);
       if (action) this.emit({ type: "weaponAction", actor: p.id, action, weaponId: p.weaponId });

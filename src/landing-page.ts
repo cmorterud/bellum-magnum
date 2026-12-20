@@ -7,6 +7,7 @@ import { battlefields } from "./battlefields";
 import { mountFrontsMap, type FrontEntry } from "./fronts-map";
 import { warDate, warDayFor } from "./great-war-calendar";
 import { builtDespatches, despatchCards, type Despatch } from "./despatches";
+import { inertOthers, wrapTab } from "./focus-trap";
 
 export interface LandingPageOptions {
   /** A returning soldier: the hero offers to carry on where they left off. */
@@ -63,7 +64,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   sheet.querySelector("#deploy-sheet-title")!.textContent = options.battlefieldName;
   const body = sheet.querySelector<HTMLElement>(".deploy-sheet-body")!;
   const card = sheet.querySelector<HTMLElement>(".deploy-sheet-card")!;
-  for (const selector of [".side-choice", ".mode-choice", "#kit-slot", ".match-setup"]) {
+  for (const selector of [".soldier-name", ".side-choice", ".mode-choice", "#kit-slot", ".match-setup"]) {
     const el = take(selector);
     if (!el) continue;
     if (selector === ".mode-choice") body.insertAdjacentHTML("beforeend", `<div class="deploy-sheet-label">BATTLE</div>`);
@@ -127,6 +128,9 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   if (tally) communique.querySelector(".communique-body")!.append(tally);
   front.append(communique);
   // Co-op: open squads and raising one, second only to what the game looks like.
+  // Public battles first: strangers on both sides, a list to pick from beside Quick match.
+  const battles = take<HTMLElement>(".battle-hub");
+  if (battles) battles.classList.add("landing-section");
   const coop = take<HTMLElement>(".coop-hub");
   if (coop) coop.classList.add("landing-section");
   const fields = section(
@@ -220,11 +224,22 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     copy.textContent = "Source on GitHub";
     footer.append(copy);
   }
+  // What the game keeps and counts, and the contact address (privacy/index.html).
+  const privacy = document.createElement("a");
+  privacy.className = "landing-footer-link privacy-link";
+  privacy.href = "privacy/";
+  privacy.textContent = "Privacy and contact";
+  footer.append(privacy);
 
   // Whatever is left (the training menu) stays, after the battlefields.
   const leftovers = Array.from(panel.children).filter(
     (el) =>
-      el !== hero && el !== clips && el !== coop && !el.classList.contains("phone-notice") && !el.classList.contains("landing-section"),
+      el !== hero &&
+      el !== clips &&
+      el !== coop &&
+      el !== battles &&
+      !el.classList.contains("phone-notice") &&
+      !el.classList.contains("landing-section"),
   );
   let after: Element = clips ?? hero;
   const place = (el: Element | null) => {
@@ -235,6 +250,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
   };
   place(panel.querySelector(".phone-notice"));
   place(clips);
+  place(battles);
   place(coop);
   place(fields);
   place(armies);
@@ -262,9 +278,12 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
 
   // Deploy opens the sheet; a returning soldier can carry straight on.
   let opener: HTMLElement | null = null;
+  // While the sheet is up the page behind it is inert, so Tab and screen readers stay in the sheet.
+  let restorePage: (() => void) | null = null;
   const open = (from: HTMLElement | null) => {
     opener = from;
     sheet.hidden = false;
+    restorePage ??= inertOthers(panel, sheet);
     panel.classList.add("sheet-open");
     requestAnimationFrame(() => sheet.classList.add("open"));
     (sheet.querySelector<HTMLElement>('.side-tile.selected input, input[name="loadout"]:checked, #primary') ?? card).focus({
@@ -276,6 +295,8 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     sheet.classList.remove("open");
     panel.classList.remove("sheet-open");
     sheet.hidden = true;
+    restorePage?.();
+    restorePage = null;
     opener?.focus({ preventScroll: true });
   };
   sheet.addEventListener("click", (e) => {
@@ -292,7 +313,7 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
       e.stopPropagation();
       e.preventDefault();
       close();
-    }
+    } else if (wrapTab(sheet, e)) e.stopPropagation();
   });
   nav.querySelector<HTMLButtonElement>(".landing-nav-deploy")!.onclick = (e) => open(e.currentTarget as HTMLElement);
   revealSections(panel);

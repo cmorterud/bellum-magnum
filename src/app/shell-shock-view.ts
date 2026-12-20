@@ -47,6 +47,8 @@ export class ShellShockView {
   private lastWander = { yaw: 0, pitch: 0 };
   private pendingGrit: number[] = [];
   private canvasFilter = "";
+  /** Reduce motion and flashes (src/controls.ts): no whiteout, blur, knock-down roll or aim wander; the ears still ring. */
+  calm = false;
 
   constructor(
     parent: HTMLElement,
@@ -79,10 +81,13 @@ export class ShellShockView {
     // White, then blur and grey easing off.
     const white = s >= shellShockViewRules.whiteout ? Math.max(0, 1 - age / (0.25 + 0.9 * s)) * Math.min(1, s * 1.3) : 0;
     const swim = s >= shellShockViewRules.whiteout ? Math.max(0, 1 - age / (1 + 3 * s)) * s : 0;
-    this.flash.style.opacity = enabled ? (white * 0.92).toFixed(3) : "0";
+    this.flash.style.opacity = enabled && !this.calm ? (white * 0.92).toFixed(3) : "0";
+    // Calm keeps only the colour draining, so the hit still reads without a flash or blur.
     const filter =
       enabled && swim > 0.02
-        ? `blur(${(swim * 4).toFixed(2)}px) saturate(${(1 - swim * 0.7).toFixed(2)}) contrast(${(1 - swim * 0.25).toFixed(2)})`
+        ? this.calm
+          ? `saturate(${(1 - swim * 0.5).toFixed(2)})`
+          : `blur(${(swim * 4).toFixed(2)}px) saturate(${(1 - swim * 0.7).toFixed(2)}) contrast(${(1 - swim * 0.25).toFixed(2)})`
         : "";
     if (filter !== this.canvasFilter) this.canvas.style.filter = this.canvasFilter = filter;
     this.drawClods(now);
@@ -94,7 +99,7 @@ export class ShellShockView {
         : 0;
     // A slow wander that grows with the shaking.
     this.wanderPhase += dt;
-    const amount = (p.hp > 0 ? (p.shock ?? 0) : 0) * shellShockViewRules.wander,
+    const amount = (p.hp > 0 && !this.calm ? (p.shock ?? 0) : 0) * shellShockViewRules.wander,
       t = this.wanderPhase;
     const wander = {
       yaw: amount * (Math.sin(t * 1.7) * 0.6 + Math.sin(t * 4.3 + 1.1) * 0.4),
@@ -107,7 +112,7 @@ export class ShellShockView {
     while (this.pendingGrit.length && this.pendingGrit[0] <= now) grit = Math.max(grit, this.pendingGrit.shift()!);
     return {
       muffle: enabled ? Math.min(1, muffle) : 0,
-      knock: enabled ? knock * Math.min(1, (p.concussion ?? 0) * 1.4) : 0,
+      knock: enabled && !this.calm ? knock * Math.min(1, (p.concussion ?? 0) * 1.4) : 0,
       yaw,
       pitch,
       grit,

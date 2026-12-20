@@ -43,7 +43,7 @@ import { installToneCurve, toneCurveFor } from "./tone-curve";
 import type { ContactBlobs, BlobCaster } from "./contact-blobs";
 import type { CloudLayer } from "./cloud-layer";
 import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-fog";
-import { visualSwitch } from "./visual-switches";
+import { onUnlessOff, visualSwitch } from "./visual-switches";
 import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
 import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
@@ -72,6 +72,7 @@ import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
 import { installLazyBatchBounds } from "./batch-bounds";
+import { installShadowProxies } from "./shadow-proxies";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -402,7 +403,8 @@ export class Renderer {
   // The player's own death, seen from the eye (src/death-sequence.ts): this
   // frame's screen and sound values for the page, null while alive.
   deathFrame: DeathFrame | null = null;
-  readonly deathSequenceOn = deathSequenceEnabled();
+  // Off with `?deathcam=0` or Reduce motion and flashes (main.ts sets it).
+  deathSequenceOn = deathSequenceEnabled();
   // Where the living eye last was, for the fall to start from.
   livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; ground: number };
   deathAgeSeen = 0;
@@ -541,6 +543,7 @@ export class Renderer {
   // the weapon (swapWeapon) and regenerates only its weapon group: rebuilding
   // the whole 128-soldier batch cost a 100-200 ms frame each time.
   actorBatches: number[] = [];
+  shadowProxies?: { groups: number; proxies: number };
   weaponBatches: number[] = [];
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
@@ -660,6 +663,9 @@ export class Renderer {
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
     installLazyBatchBounds(this.app.batcher!);
+    // Static batches cast shadows through one merged depth mesh per group
+    // (src/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
+    if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is

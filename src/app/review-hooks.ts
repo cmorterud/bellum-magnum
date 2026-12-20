@@ -5,6 +5,7 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { layPlate } from "../loophole-plate";
 import type { MapDefinition } from "../map";
 import type { Game } from "../simulation";
 import type { CombatFeedback } from "../combat-feedback";
@@ -42,6 +43,7 @@ import { masked } from "../gas";
 import { artilleryTargetReason, requestArtillery } from "../artillery";
 import { glassesMark } from "../field-glasses";
 import { tankRules, toWorld } from "../tanks";
+import { flagStatus } from "../offensive";
 
 // What installReviewHooks reads and writes of the page's state (src/main.ts).
 export interface ReviewHost {
@@ -409,6 +411,20 @@ export function installReviewHooks(host: ReviewHost) {
           host.advanceReview(6);
           return { x: p.x, z: p.z, y: p.y };
         },
+        // A sniper's loophole plate (src/loophole-plate.ts): the player as a
+        // sniper at a point facing `heading`, plate laid, lying behind it.
+        plate: (x: number, z: number, heading: number, prone = true) => {
+          host.reviewManual = true;
+          host.keys.clear();
+          host.triggerDown = host.fire = host.aim = false;
+          const p = host.game.localPlayer;
+          equipLoadout(p, "marksman", kitFor(host.game.map));
+          Object.assign(p, { x, z, y: groundHeight(x, z, host.game.map), vx: 0, vz: 0, yaw: heading, pitch: 0, plateLaid: false });
+          const change = layPlate(host.game, p);
+          host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: 0, prone });
+          host.advanceReview(45);
+          return { laid: !!change, pieces: change?.shapes?.length ?? 0 };
+        },
         // Field glasses (src/field-glasses.ts): stand at a point looking
         // along heading/tilt with the glasses up and, optionally, send a
         // ranging round or fire for effect onto the ground under the cross,
@@ -585,6 +601,13 @@ export function installReviewHooks(host: ReviewHost) {
           host.showTrainingDebrief(host.training);
         },
         advance: host.advanceReview,
+        // Attack and defend: each flag's place and status, and the player's side.
+        objectives: () => ({
+          team: host.game.localPlayer.team,
+          attacker: host.game.offensive?.attacker,
+          player: { x: host.game.localPlayer.x, z: host.game.localPlayer.z },
+          flags: host.game.sectors.map((s, i) => ({ id: s.id, x: s.x, z: s.z, owner: s.owner, status: flagStatus(host.game, i) })),
+        }),
         // Rain: show the water as it stands this many seconds into the downpour.
         flood: (seconds: number) => {
           if (!host.game.rain) throw Error("No rain on this operation");

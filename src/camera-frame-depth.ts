@@ -1,6 +1,7 @@
 import * as pc from "playcanvas";
 import { eyeAdaptationEnabled, LuminancePass } from "./eye-adaptation";
 import { fadeSsaoPass } from "./ssao-fade";
+import { tuneTaaPass } from "./temporal-aa";
 
 // Ambient occlusion reads the scene's depth. With multisampling on (Medium
 // and High), PlayCanvas's CameraFrame cannot write that depth alongside the
@@ -14,11 +15,16 @@ import { fadeSsaoPass } from "./ssao-fade";
 // ordinary hardware depth. The colour target, the multisampling and the
 // occlusion settings are unchanged; only where the depth comes from differs.
 //
+// Without multisampling (temporal anti-aliasing on, src/temporal-aa.ts) the
+// engine would instead write linear depth into a second colour target from
+// every material. Here the scene target simply gets a depth texture as its
+// depth buffer, which costs nothing extra: no resolve, no second target.
+//
 // `?depthPrepass` keeps the engine's own prepass, for before/after profiles.
 // Anything this does not cover (no multisampling, stencil, WebGPU, an engine
 // without the expected hooks) also falls back to the engine's own path.
 
-type FrameOptions = { samples: number; stencil: boolean; prepassEnabled: boolean; ssaoType: string };
+type FrameOptions = { samples: number; stencil: boolean; prepassEnabled: boolean; sceneTextureDepth: boolean; ssaoType: string };
 type Hooks = {
   options: FrameOptions;
   scenePass?: pc.RenderPass & { after(): void };
@@ -28,6 +34,9 @@ type Hooks = {
   collectPasses(): (pc.RenderPass | null | undefined)[];
   sceneTexture: pc.Texture;
   composePass: pc.RenderPass;
+  sanitizeOptions(options: FrameOptions): FrameOptions;
+  setupTaaPass(options: FrameOptions): pc.Texture;
+  taaPass?: { shader: pc.Shader; sourceTexture: pc.Texture; before(): void } | null;
   ssaoPass?: { shader: pc.Shader } | null;
   setupScenePass(options: FrameOptions): unknown;
   frameUpdate(): void;
@@ -42,7 +51,7 @@ export function resolvedDepthSupported(device: pc.GraphicsDevice) {
     !enginePrepass &&
     device.isWebGL2 &&
     !!proto &&
-    ["createRenderTarget", "setupScenePrepass", "setupScenePass", "setupSsaoPass", "frameUpdate", "reset"].every(
+    ["createRenderTarget", "setupScenePrepass", "setupScenePass", "setupSsaoPass", "sanitizeOptions", "frameUpdate", "reset"].every(
       (k) => typeof proto[k as keyof Hooks] === "function",
     )
   );
@@ -60,7 +69,17 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   }
   private wantsResolvedDepth() {
     const o = this.hooks.options;
-    return !!o && o.prepassEnabled && o.samples > 1 && !o.stencil && o.ssaoType !== pc.SSAOTYPE_LIGHTING;
+    return !!o && o.prepassEnabled && !o.stencil && o.ssaoType !== pc.SSAOTYPE_LIGHTING;
+  }
+  // Without multisampling the engine picks a linear-depth colour target over
+  // a prepass. Route that case through the depth texture too.
+  sanitizeOptions(options: FrameOptions) {
+    const o = super.sanitizeOptions(options) as FrameOptions;
+    if (o.sceneTextureDepth && o.samples === 1 && !o.stencil && o.ssaoType !== pc.SSAOTYPE_LIGHTING) {
+      o.sceneTextureDepth = false;
+      o.prepassEnabled = true;
+    }
+    return o;
   }
   createRenderTarget(name: string, depth: boolean, stencil: boolean, samples: number, sceneTextures?: pc.Texture[]) {
     if (name !== "SceneColor" || !depth || !this.wantsResolvedDepth())
@@ -104,6 +123,12 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   setupSsaoPass(options: FrameOptions) {
     super.setupSsaoPass(options);
     fadeSsaoPass(this.hooks.ssaoPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
+  }
+  // Temporal anti-aliasing with the game's own resolve (src/temporal-aa.ts).
+  setupTaaPass(options: FrameOptions) {
+    const texture = super.setupTaaPass(options) as pc.Texture;
+    tuneTaaPass(this.hooks.taaPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
+    return texture;
   }
   frameUpdate() {
     super.frameUpdate();

@@ -1,0 +1,177 @@
+import * as pc from "playcanvas";
+
+// Temporal anti-aliasing on Medium and High, in place of 2x multisampling
+// (`?taa=1` while it is being profiled).
+//
+// Multisampling smooths only triangle edges, and on Cody's M3 the 2x samples
+// cost about 6 ms of a 20 ms GPU frame on Spring Offensive (2026-12-18 A/B:
+// msaa=1 took the GPU frame from 20.2 to 14.5 ms). TAA nudges the camera by a
+// sub-pixel each frame and blends each pixel with where it was last frame, so
+// it also calms what multisampling never touched: barbed wire, grass blades,
+// fence pickets and specular glints that crawl as the view moves. Its own
+// cost is one full-screen pass reading the scene, its depth and a history.
+//
+// PlayCanvas ships a TAA pass (CameraFrame.taa); this swaps its resolve
+// shader for one tuned to a shooter:
+// - Variance clipping in YCoCg (the history is pulled toward the mean of the
+//   pixel's 3x3 neighbourhood, not boxed by its min/max), which leaves much
+//   less of a smear behind running soldiers. The engine reprojects with the
+//   camera only (no per-object motion), so this is what stops the ghosting.
+// - The first-person rifle and hands ride with the camera, so reprojecting
+//   them as if they stood in the world would smear them on every turn. Pixels
+//   nearer than `viewModelDepth` take their history from the same screen spot.
+// - More of the current frame the faster a pixel moves on screen: turning
+//   stays sharp, holding still converges to the smoothest edges.
+// - Luma-weighted blend so a muzzle flash or shell burst (HDR, many times
+//   brighter than the scene) cannot leave a bright trail or flicker.
+// - A fresh start (no history) on the frame after dynamic resolution resizes
+//   the target, whose history textures then hold nothing.
+//
+// Off by default until a real-GPU profile backs it (agreed 2026-12-20):
+// `?taa=1` turns it on, `npm run profile -- --ab "taa=1"` compares.
+
+export const temporalAa = {
+  // Linear view depth (m) under which a pixel belongs to the first-person
+  // view model: the rifle's muzzle sits about 0.75 m out, a fixed bayonet
+  // under 1.1 m, and nothing of the world is drawn nearer than the eye's
+  // collision radius lets it get except a wall pressed against.
+  viewModelDepth: 1.15,
+  // Share of the current frame when the pixel is still, and when it moves
+  // `fastPixels` or more on screen since the last frame.
+  stillBlend: 0.09,
+  movingBlend: 0.22,
+  fastPixels: 24,
+  // Neighbourhood standard deviations the history may sit from the mean.
+  clipSigma: 1.25,
+  // Extra contrast-adaptive sharpening on top of the finish's (post-finish.ts)
+  // to win back the texture detail the history blend softens.
+  extraSharpness: 0.2,
+  // Camera jitter in pixels (the engine's Halton sequence, ±half this).
+  jitter: 1,
+};
+
+export function temporalAaEnabled() {
+  return typeof location !== "undefined" && new URLSearchParams(location.search).get("taa") === "1";
+}
+
+const f = (n: number) => n.toFixed(4);
+
+// The resolve shader (GLSL, WebGL2). The uniforms are the ones the engine's
+// RenderPassTAA sets each frame, plus taaFresh.
+export function temporalAaSource(t = temporalAa) {
+  return `
+#include "sampleCatmullRomPS"
+#include "screenDepthPS"
+uniform sampler2D sourceTexture;
+uniform sampler2D historyTexture;
+uniform mat4 matrix_viewProjectionPrevious;
+uniform mat4 matrix_viewProjectionInverse;
+uniform vec4 jitters;
+uniform vec2 textureSize;
+uniform float taaFresh;
+varying vec2 uv0;
+
+vec2 reproject(vec2 uv, float depth) {
+  vec4 ndc = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+  ndc.xy -= jitters.xy;
+  vec4 world = matrix_viewProjectionInverse * ndc;
+  world /= world.w;
+  vec4 previous = matrix_viewProjectionPrevious * world;
+  return (previous.xy / previous.w) * 0.5 + 0.5;
+}
+
+vec3 toYCoCg(vec3 c) {
+  return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25)));
+}
+vec3 fromYCoCg(vec3 c) {
+  return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
+}
+
+// Pulls q toward the box centre until it lies inside the box (clipping keeps
+// the hue of the history where clamping per channel would shift it).
+vec3 clipToBox(vec3 lo, vec3 hi, vec3 q) {
+  vec3 centre = 0.5 * (hi + lo);
+  vec3 extent = 0.5 * (hi - lo) + 1e-5;
+  vec3 offset = q - centre;
+  vec3 units = abs(offset / extent);
+  float far = max(units.x, max(units.y, units.z));
+  return far > 1.0 ? centre + offset / far : q;
+}
+
+void main() {
+  vec4 source = texture2D(sourceTexture, uv0);
+  vec3 current = toYCoCg(source.rgb);
+  vec3 m1 = vec3(0.0);
+  vec3 m2 = vec3(0.0);
+  for (float x = -1.0; x <= 1.0; ++x) {
+    for (float y = -1.0; y <= 1.0; ++y) {
+      vec3 s = toYCoCg(texture2D(sourceTexture, uv0 + vec2(x, y) / textureSize).rgb);
+      m1 += s;
+      m2 += s * s;
+    }
+  }
+  vec3 mean = m1 / 9.0;
+  vec3 sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3(0.0)));
+
+  float linearDepth = getLinearScreenDepth(uv0);
+  bool viewModel = linearDepth < ${f(t.viewModelDepth)};
+  vec2 historyUv = viewModel ? uv0 : reproject(uv0, delinearizeDepth(linearDepth));
+  bool outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
+  if (outside || taaFresh > 0.5) {
+    gl_FragColor = source;
+    return;
+  }
+
+  vec3 history = toYCoCg(max(SampleTextureCatmullRom(TEXTURE_PASS(historyTexture), historyUv, textureSize).rgb, vec3(0.0)));
+  history = clipToBox(mean - ${f(t.clipSigma)} * sigma, mean + ${f(t.clipSigma)} * sigma, history);
+
+  float pixels = length((uv0 - historyUv) * textureSize);
+  float blend = mix(${f(t.stillBlend)}, ${f(t.movingBlend)}, clamp(pixels / ${f(t.fastPixels)}, 0.0, 1.0));
+  float wCurrent = blend / (1.0 + current.x);
+  float wHistory = (1.0 - blend) / (1.0 + history.x);
+  vec3 resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
+  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), source.a);
+}
+`;
+}
+
+type ShaderChunkMap = Map<string, string>;
+type Chunks = { get(device: pc.GraphicsDevice, language: string): ShaderChunkMap };
+type Utils = {
+  addScreenDepthChunkDefines(params: unknown, defines: Map<string, string>): string;
+  createShader(device: pc.GraphicsDevice, options: object): pc.Shader;
+};
+type TaaPass = { shader: pc.Shader; sourceTexture: pc.Texture; before(): void };
+
+// Swaps the engine TAA pass's resolve shader for temporalAaSource and adds
+// the fresh start after a resize (WebGL2 only). Returns whether it did;
+// anything unexpected leaves the engine's own resolve in place.
+export function tuneTaaPass(pass: TaaPass | null | undefined, device: pc.GraphicsDevice, camera: pc.CameraComponent) {
+  const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks,
+    utils = (pc as unknown as { ShaderUtils?: Utils }).ShaderUtils;
+  if (!pass || !chunks || !utils || !device.isWebGL2 || typeof pass.before !== "function") return false;
+  const glsl = chunks.get(device, pc.SHADERLANGUAGE_GLSL);
+  if (!glsl.get("sampleCatmullRomPS") || !glsl.get("screenDepthPS")) return false;
+  glsl.set("bmTaaResolvePS", temporalAaSource());
+  const defines = new Map<string, string>();
+  const depthKey = utils.addScreenDepthChunkDefines(camera.shaderParams, defines);
+  pass.shader = utils.createShader(device, {
+    uniqueName: `BmTaaResolveShader${depthKey}`,
+    attributes: { aPosition: pc.SEMANTIC_POSITION },
+    vertexChunk: "quadVS",
+    fragmentChunk: "bmTaaResolvePS",
+    fragmentDefines: defines,
+  });
+  const fresh = device.scope.resolve("taaFresh"),
+    engineBefore = pass.before.bind(pass);
+  let width = 0,
+    height = 0;
+  pass.before = () => {
+    engineBefore();
+    const { width: w, height: h } = pass.sourceTexture;
+    fresh.setValue(w !== width || h !== height ? 1 : 0);
+    width = w;
+    height = h;
+  };
+  return true;
+}

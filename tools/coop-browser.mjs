@@ -591,11 +591,18 @@ try {
   assert.deepEqual((await state(second)).scores, results[1].scores);
   await ready(first);
   let lastRematch;
-  const rematch = await waitFor("both players in a fresh round using their selected kits", async () => {
-    const views = await Promise.all([state(first), state(second)]);
-    lastRematch = views.map((view) => view && { seat: view.seat, round: view.round, phase: view.phase, ready: view.ready });
-    return views.every((view) => view?.round === 2 && view.phase === "playing") && views;
-  }).catch(async (error) => {
+  const rematch = await waitFor(
+    "both players in a fresh round using their selected kits",
+    async () => {
+      const views = await Promise.all([state(first), state(second)]);
+      lastRematch = views.map((view) => view && { seat: view.seat, round: view.round, phase: view.phase, ready: view.ready });
+      return views.every((view) => view?.round === 2 && view.phase === "playing") && views;
+      // A new round starts a whole battlefield on both pages: on a loaded CI
+      // runner that took 24 s (2026-12-19; 10 s on an idle machine), past the
+      // 20 s default, so it gets the same allowance as a briefing load.
+    },
+    briefingLoad,
+  ).catch(async (error) => {
     const buttons = await Promise.all([text(first, "#primary"), text(second, "#primary")]);
     const status = await Promise.all([text(first, "#coop-rematch-status"), text(second, "#coop-rematch-status")]);
     throw Error(`${error.message}: ${JSON.stringify({ views: lastRematch, buttons, status })}`);
@@ -613,9 +620,14 @@ try {
     // The battlefield starts fresh. On a slow runner the first shells of the
     // new round can land before this read, so a crater or two is allowed, and
     // on Ypres attack and defend zero hour's bombardment opens at once, so up
-    // to a third of the last round's; carried-over destruction would be all of it.
+    // to a third of the last round's; carried-over destruction would be all of
+    // it. A loaded runner can read the new round 30 s in (tick 909 with 137 of
+    // the last round's 349 on 2026-12-19, as bots trade fire across no man's
+    // land): then up to twice the last round's pace to that tick, never 80%.
+    const pace = Math.min(0.8, (2 * view.tick) / Math.max(1, results[0].tick));
     assert.ok(
-      view.cover <= Math.max(Math.min(3, Math.max(0, results[0].cover - 1)), Math.floor(results[0].cover / 3)),
+      view.cover <=
+        Math.max(Math.min(3, Math.max(0, results[0].cover - 1)), Math.floor(results[0].cover / 3), Math.floor(results[0].cover * pace)),
       `the rematch starts on a fresh battlefield (cover ${view.cover} at tick ${view.tick}, last round ${results[0].cover})`,
     );
     assert.deepEqual(

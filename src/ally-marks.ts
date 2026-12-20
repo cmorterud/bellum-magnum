@@ -3,12 +3,14 @@ import type { Game } from "./simulation";
 
 // Friendly soldiers drawn on the corner minimap and the artillery map: your
 // own side's living soldiers in the own-side blue (src/team-colors.ts), and the
-// other people in a co-op squad in green, so a teammate stands out from the
-// bots around them. Enemies never show. Both maps paint these onto one small
+// other people in a co-op squad as larger white diamonds, so a teammate stands
+// out from the bots around them. White and a shape of its own rather than a
+// hue: green read almost the same as the enemy's red to red-green colour-blind
+// players. Enemies never show. Both maps paint these onto one small
 // 2D canvas each at the HUD's 20 Hz rather than one element per soldier, so
 // 64 allies cost one cheap repaint, not 64 layout boxes.
 export const allyColour = "#64bdd6";
-export const teammateColour = "#6fe06a";
+export const teammateColour = "#ffffff";
 
 export type AllyMark = { x: number; z: number; human: boolean; id: number };
 
@@ -46,13 +48,20 @@ export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: numb
   return ctx;
 }
 
-// One dot: bots small and blue, people larger and green with a light rim.
+// One mark: bots a small blue dot, people a larger white diamond with a dark rim.
 export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number, human: boolean, size = 1) {
   ctx.beginPath();
-  ctx.arc(x, y, (human ? 3.4 : 2.1) * size, 0, Math.PI * 2);
+  if (human) {
+    const r = 4.4 * size;
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r, y);
+    ctx.closePath();
+  } else ctx.arc(x, y, 2.1 * size, 0, Math.PI * 2);
   ctx.fillStyle = human ? teammateColour : allyColour;
   ctx.fill();
-  ctx.lineWidth = human ? 1.2 : 0.9;
-  ctx.strokeStyle = human ? "#f4f8e8" : "#0d1a1c";
+  ctx.lineWidth = human ? 1.4 : 0.9;
+  ctx.strokeStyle = "#0d1a1c";
   ctx.stroke();
 }

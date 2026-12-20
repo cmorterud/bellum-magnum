@@ -48,8 +48,13 @@ function world(game: Game) {
     cuts: Object.fromEntries(Object.entries(d.cuts).map(([k, v]) => [k, Math.round(v * 1e6) || 0])),
     craters: d.craters.map((c) => [c.id, c.x, c.z, c.radius]),
     wire: d.wire ?? {},
-    objects: Object.values(d.objects).map((o) => [o.id, o.hp, o.stage]),
-    boxes: game.map.boxes.map((b) => [b.id, b.h, b.baseY]),
+    objects: Object.values(d.objects)
+      .map((o) => [o.id, o.hp, o.stage])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    // Objects and boxes as sets: a sniper's loophole plate laid between a
+    // collapse's change and its rubble settling lands before the rubble on the
+    // server and after it on a screen; nothing reads either list's order.
+    boxes: game.map.boxes.map((b) => [b.id, b.h, b.baseY]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
   };
 }
 

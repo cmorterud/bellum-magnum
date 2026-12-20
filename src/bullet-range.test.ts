@@ -75,13 +75,11 @@ it("drops a round once it leaves the battlefield or climbs above anything it cou
 
 it("keeps bots firing only within their own engagement range, not the round's reach", () => {
   expect(botEngagementCap).toBeLessThan(projectileRange / 4);
-  // Ypres's 90 m no man's land is the one exception (Cody, 2026-12-07):
-  // 110 m, with long shots loosened by botLongAim.
+  // Across open ground up to botLongRange.reach (Cody, 2026-12-19), with
+  // long shots loosened by botLongAim; never near the round's reach.
   for (const map of battlefields)
-    for (const d of difficulties)
-      expect(botReach(map, botSettingsFor(map, d)), `${map.id} ${d}`).toBeLessThanOrEqual(
-        map.layoutWiden ? botLongRange.reach : botEngagementCap,
-      );
+    for (const d of difficulties) expect(botReach(botSettingsFor(map, d)), `${map.id} ${d}`).toBeLessThanOrEqual(botLongRange.reach);
+  expect(botLongRange.reach).toBeLessThan(projectileRange / 4);
 });
 
 it("draws every ball round at least a couple of pixels wide, even end-on and far away", () => {

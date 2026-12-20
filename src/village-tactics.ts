@@ -10,7 +10,7 @@ import { botSmokeAvailable, smokeRules } from "./smoke";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
-import { senses } from "./bot-aim";
+import { closeStep, senses } from "./bot-aim";
 import { searchWork } from "./navigation-search";
 import { battlePerformance } from "./battle-performance";
 import { mapTraits } from "./map-traits";
@@ -508,7 +508,8 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
       p.path = [];
     }
     const destination = old.approach ?? old.goal;
-    if (!p.path.length || !navigationStep(p, p.path[0], g.map)) p.path = route(p, destination);
+    // See closeStep (src/bot-aim.ts).
+    if (!p.path.length || (!closeStep(g, p, p.path[0]) && !navigationStep(p, p.path[0], g.map))) p.path = route(p, destination);
   }
 }
 

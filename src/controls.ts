@@ -35,7 +35,20 @@ export interface ControlSettings {
   hud: HudPreset;
   /** Near blasts shake the camera (position and roll only). */
   cameraShake: boolean;
+  /** Size of the battle HUD's text and panels (1, 1.25 or 1.5). */
+  hudScale: HudScale;
+  /**
+   * Calmer screen effects: no shake, no shell-shock whiteout, roll or aim
+   * wander, a gentler death sequence. null follows the system's
+   * reduced-motion setting until the player chooses (see calmMotion).
+   */
+  reduceMotion: boolean | null;
 }
+export const hudScales = [1, 1.25, 1.5] as const;
+export type HudScale = (typeof hudScales)[number];
+export const systemReducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Whether the calmer screen effects are on: the player's choice, else the system's. */
+export const calmMotion = (settings: Pick<ControlSettings, "reduceMotion">) => settings.reduceMotion ?? systemReducedMotion();
 const canonicalKey = (code: string) => (code === "ShiftRight" ? "ShiftLeft" : code);
 export const keyLabel = (code: string) =>
   code
@@ -60,7 +73,7 @@ export const controlLabels: Record<ControlAction, string> = {
   primary: "Primary weapon",
   sidearm: "Sidearm",
   interact: "Interact with equipment",
-  emplace: "Set up / pack machine gun",
+  emplace: "Set up / pack machine gun or mortar; sniper's loophole plate",
   whistle: "Whistle: squad charge",
   mask: "Gas mask on / off",
   salute: "Co-op salute",
@@ -69,7 +82,15 @@ export const controlLabels: Record<ControlAction, string> = {
   prone: "Go prone / get up",
 };
 export function freshControls(): ControlSettings {
-  return { bindings: { ...defaultBindings }, toggleSprint: false, firstPerson: true, hud: "standard", cameraShake: true };
+  return {
+    bindings: { ...defaultBindings },
+    toggleSprint: false,
+    firstPerson: true,
+    hud: "standard",
+    cameraShake: true,
+    hudScale: 1,
+    reduceMotion: null,
+  };
 }
 export function loadControls(storage?: Pick<Storage, "getItem">): ControlSettings {
   const settings = freshControls();
@@ -80,6 +101,8 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
     if (typeof saved.toggleSprint === "boolean") settings.toggleSprint = saved.toggleSprint;
     if (saved.hud === "frontLine") settings.hud = "frontLine";
     if (typeof saved.cameraShake === "boolean") settings.cameraShake = saved.cameraShake;
+    if (hudScales.includes(saved.hudScale)) settings.hudScale = saved.hudScale;
+    if (typeof saved.reduceMotion === "boolean") settings.reduceMotion = saved.reduceMotion;
     const bindings = saved.bindings ? { ...saved.bindings } : undefined;
     // Actions added since a layout was saved take their default key, or the
     // first free one, so an older custom layout survives.

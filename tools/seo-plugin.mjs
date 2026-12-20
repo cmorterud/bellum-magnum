@@ -18,6 +18,7 @@ export const pages = [
   { path: "armory/", file: "armory/index.html" },
   { path: "map-guide/", file: "map-guide/index.html" },
   { path: "engineering/co-op/", file: "engineering/co-op/index.html" },
+  { path: "privacy/", file: "privacy/index.html" },
 ];
 
 // Pictures of real play, for search engines' image results.

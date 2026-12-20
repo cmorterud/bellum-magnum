@@ -43,7 +43,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // ranging round; the snapshot's artillery carries each side's spotting, and
 // each player's own soldier carries shell shock (src/shell-shock.ts);
 // Command.artillery.shell fires shrapnel or smoke (src/shell-kinds.ts).
-export const coopProtocol = 37;
+// 38: gunners' ammunition boxes ("resupplied") and sappers' wire cutting
+// ("wireCut", Soldier.wireCut) and bundled charges (Grenade.kind "charge").
+// 39: snipers' loophole plates (src/loophole-plate.ts): Soldier.plateLaid and
+// "plate" destruction changes carrying their pieces as shapes.
+export const coopProtocol = 39;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -190,7 +194,11 @@ export function coopMapRevision(map: MapDefinition) {
   let revision = revisions.get(map);
   if (revision) return revision;
   let hash = 2166136261;
-  const authoredMap = JSON.stringify(map);
+  // Numbers to a ten-thousandth: maps are built with Math.sin, Math.pow and
+  // the like, whose last bits differ between engines, so Safari's exact
+  // numbers never matched the Worker's and every Safari player was told
+  // they had "a different game version" (2026-12-19).
+  const authoredMap = JSON.stringify(map, (_key, value) => (typeof value === "number" ? Math.round(value * 1e4) / 1e4 : value));
   for (let i = 0; i < authoredMap.length; i++) hash = Math.imul(hash ^ authoredMap.charCodeAt(i), 16777619);
   revisions.set(map, (revision = (hash >>> 0).toString(16)));
   return revision;

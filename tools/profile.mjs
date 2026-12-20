@@ -31,7 +31,8 @@
 //   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
 //                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
 //                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1,
-//                      simworker=0 (simulation on the page thread)
+//                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
+//                      cascades=1..3, pixels=50 (3D canvas at a fixed percent of CSS pixels)
 //   --uncapped         turn off vsync and the frame-rate limit, to see headroom past the display rate
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
 //   --no-build         reuse dist-profile/ from the last run
@@ -496,6 +497,89 @@ function framePipeline(gz) {
     return { error: String(e).slice(0, 200) };
   }
 }
+// Which JavaScript functions the page spends its animation frames in, from
+// the trace's V8 sampling profile of the page's main thread: self and total
+// ms per frame by function (the profile build is unminified, so names read
+// as in the source). Samples outside animation frames (the Begin click,
+// messages between frames) are left out. Lets a run on a remote machine (the
+// GPU runner, whose artifacts may not download) say where the time goes.
+function hotFunctions(gz, top = 30) {
+  try {
+    const json = JSON.parse(gunzipSync(gz).toString("utf8")),
+      events = Array.isArray(json) ? json : json.traceEvents;
+    const names = new Map();
+    for (const e of events) if (e.ph === "M" && e.name === "thread_name") names.set(`${e.pid}:${e.tid}`, e.args.name);
+    const fires = new Map(),
+      frameSpans = new Map();
+    for (const e of events)
+      if (e.ph === "X" && e.name === "FireAnimationFrame" && names.get(`${e.pid}:${e.tid}`) === "CrRendererMain") {
+        fires.set(e.pid, (fires.get(e.pid) ?? 0) + 1);
+        (frameSpans.get(e.pid) ?? frameSpans.set(e.pid, []).get(e.pid)).push([e.ts, e.ts + e.dur]);
+      }
+    const page = [...fires].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (page === undefined) return null;
+    const spans = frameSpans.get(page).sort((a, b) => a[0] - b[0]);
+    // The main thread's profile: its Profile event names the id its chunks carry.
+    const profile = events.find((e) => e.name === "Profile" && e.pid === page && names.get(`${e.pid}:${e.tid}`) === "CrRendererMain");
+    if (!profile) return null;
+    const nodes = new Map(),
+      parent = new Map();
+    let t = profile.args?.data?.startTime ?? 0;
+    const samples = [];
+    for (const e of events) {
+      if (e.name !== "ProfileChunk" || e.id !== profile.id || e.pid !== page) continue;
+      const d = e.args.data,
+        cp = d.cpuProfile ?? {};
+      for (const n of cp.nodes ?? []) {
+        nodes.set(n.id, n.callFrame);
+        if (n.parent !== undefined) parent.set(n.id, n.parent);
+      }
+      (cp.samples ?? []).forEach((id, i) => {
+        t += d.timeDeltas?.[i] ?? 0;
+        samples.push([t, id]);
+      });
+    }
+    if (!samples.length) return null;
+    const label = (c) =>
+      `${c.functionName || "(anonymous)"} ${(c.url || "")
+        .split("/")
+        .pop()
+        .replace(/-[\w-]{8}\.js$/, ".js")}${c.url ? `:${c.lineNumber + 1}` : ""}`;
+    const self = new Map(),
+      total = new Map();
+    let inFrames = 0,
+      j = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const [ts, id] = samples[i];
+      const dt = (samples[i + 1]?.[0] ?? ts) - ts;
+      while (j < spans.length && spans[j][1] < ts) j++;
+      if (j >= spans.length || spans[j][0] > ts || dt <= 0 || dt > 50000) continue;
+      inFrames += dt;
+      const c = nodes.get(id);
+      if (!c) continue;
+      const l = label(c);
+      self.set(l, (self.get(l) ?? 0) + dt);
+      const seen = new Set();
+      for (let k = id; k !== undefined; k = parent.get(k)) {
+        const cf = nodes.get(k);
+        if (!cf || !cf.url) continue;
+        const ll = label(cf);
+        if (seen.has(ll)) continue;
+        seen.add(ll);
+        total.set(ll, (total.get(ll) ?? 0) + dt);
+      }
+    }
+    const frames = spans.length,
+      list = (m) =>
+        [...m]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, top)
+          .map(([fn, us]) => ({ fn, msPerFrame: Math.round((us / 1000 / frames) * 100) / 100 }));
+    return { frames, sampledMsPerFrame: Math.round((inFrames / 1000 / frames) * 100) / 100, self: list(self), total: list(total) };
+  } catch (e) {
+    return { error: String(e).slice(0, 200) };
+  }
+}
 // GPU ms per render pass, from PlayCanvas's GPU profiler (timer queries).
 function passStats(list) {
   const by = new Map();
@@ -681,8 +765,10 @@ async function run(s) {
     cpuStages: stages,
     events: perf.counters,
     scene,
-    breakdown: breakdown ? { total: breakdown.total, top: breakdown.groups.slice(0, 15) } : null,
-    trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz) } : null,
+    breakdown: breakdown
+      ? { total: breakdown.total, top: breakdown.groups.slice(0, 15), shadowPasses: breakdown.shadowPasses ?? null }
+      : null,
+    trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz), hot: hotFunctions(traceGz) } : null,
     gpuPasses,
     errors: [...new Set(errors)].slice(0, 10),
   };
@@ -772,7 +858,7 @@ function markdown(results, before) {
       "",
       `## ${r.key}`,
       "",
-      `${r.scene ? `${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances. ` : ""}Events: ${
+      `${r.scene ? `${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances${r.scene.shadowProxies ? `, ${r.scene.shadowProxies.proxies} merged scenery shadow casters` : ""}. ` : ""}Events: ${
         Object.entries(r.events ?? {})
           .filter(([k]) => !/navigation/.test(k))
           .map(([k, v]) => `${k} ${v}`)
@@ -783,7 +869,7 @@ function markdown(results, before) {
     if (r.breakdown) {
       const k = (n) => `${r1(n / 1000)}k`;
       L.push(
-        `Last frame by what draws it (${r.breakdown.total.draws} draws, ${k(r.breakdown.total.triangles)} triangles; shadows ${r.breakdown.total.shadowDraws} draws, ${k(r.breakdown.total.shadowTriangles)} triangles; all groups in breakdown.json):`,
+        `Last frame by what draws it (${r.breakdown.total.draws} draws, ${k(r.breakdown.total.triangles)} triangles; shadows ${r.breakdown.total.shadowDraws} draws${r.breakdown.shadowPasses?.length ? ` (per cascade drawn: ${r.breakdown.shadowPasses.join(", ")})` : ""}, ${k(r.breakdown.total.shadowTriangles)} triangles; all groups in breakdown.json):`,
         "",
         "| Group | Draws | Triangles | Shadow draws | Shadow triangles |",
         "|---|---|---|---|---|",
@@ -838,6 +924,20 @@ function markdown(results, before) {
         "|---|---|---|",
       );
       for (const x of pipe.rows) L.push(`| ${x.thread} | ${x.label} | ${x.msPerFrame} |`);
+    }
+    const hot = r.trace?.hot;
+    if (hot?.self?.length) {
+      L.push(
+        "",
+        `Hot JavaScript in animation frames (V8 samples, ${hot.sampledMsPerFrame} ms per frame sampled over ${hot.frames} frames; self = in the function itself, total = with what it calls):`,
+        "",
+        "| Self ms/frame | Function | | Total ms/frame | Function |",
+        "|---|---|---|---|---|",
+      );
+      for (let i = 0; i < Math.max(hot.self.length, hot.total.length); i++)
+        L.push(
+          `| ${hot.self[i]?.msPerFrame ?? ""} | ${hot.self[i]?.fn ?? ""} | | ${hot.total[i]?.msPerFrame ?? ""} | ${hot.total[i]?.fn ?? ""} |`,
+        );
     }
     if (r.gpuPasses?.length) {
       L.push("", "GPU time per render pass, ms (timer queries; mean / p50 / p95):", "");

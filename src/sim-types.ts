@@ -86,6 +86,12 @@ export interface SoldierWeapons {
   smokes: number;
   // The rifleman's rifle grenades left this life (src/rifle-grenade.ts).
   rifleGrenades?: number;
+  // A gunner's ammunition box (src/ammo-box.ts): when it may next hand this man a grenade.
+  grenadeResupplyAt?: number;
+  // A sniper's loophole plate is down this life (src/loophole-plate.ts).
+  plateLaid?: boolean;
+  // A sapper cutting wire (src/sapper.ts): which length, and ticks cut so far.
+  wireCut?: { id: string; ticks: number };
   reloadAt: number;
   nextShot: number;
   triggerHeld: boolean;
@@ -558,6 +564,10 @@ export type Event = { id: number; tick: number } & (
     }
   | { type: "death"; actor: number; report?: DeathReport; killer?: number; fate?: DownedFate }
   | DownedEvent
+  // A gunner's ammunition box filled this man's pouches (src/ammo-box.ts).
+  | { type: "resupplied"; actor: number; by: number; rounds: number; grenade: boolean }
+  // A sapper cut a length of wire (src/sapper.ts).
+  | { type: "wireCut"; actor: number; wire: string }
   | StretcherEvent
   | { type: "assist"; actor: number; target: number; damage: number }
   | { type: "respawn" | "reload"; actor: number }
@@ -635,8 +645,9 @@ export interface Projectile extends V3 {
   rewind?: number;
 }
 export interface Grenade extends V3 {
-  // A smoke canister, or a rifle grenade that bursts where it lands (src/rifle-grenade.ts).
-  kind?: "smoke" | "rifle";
+  // A smoke canister, a rifle grenade that bursts where it lands (src/rifle-grenade.ts),
+  // or a sapper's bundled charge (src/sapper.ts).
+  kind?: "smoke" | "rifle" | "charge";
   id: number;
   actor: number;
   team: Team;

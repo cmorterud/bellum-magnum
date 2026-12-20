@@ -223,6 +223,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: npm run build -- --base "$PAGES_BASE_PATH"
 
+      # Safari evaluates a worker's entry script again when a chunk imports
+      # it, which froze every solo battle there on 2026-12-19.
+      - name: Check no chunk imports a worker's entry script
+        run: node tools/check-worker-chunks.mjs dist
+
       # The build fails past the budgets in tools/bundle-budget-plugin.ts; this shows the sizes either way.
       - name: Game download size
         if: always()
@@ -245,7 +250,7 @@ jobs:
           retention-days: 7
 
   tests:
-    name: Game tests (${{ matrix.shard }}/3)
+    name: Game tests (${{ matrix.shard }}/4)
     needs: prior
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "skip tests" ticked builds and deploys only.
@@ -263,7 +268,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Require the production confirmation for Deploy now
         if: inputs.deploy_now && !inputs.confirm
@@ -293,11 +298,12 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         # Two workers per shard: with one per vCPU (4) every test ran about
-        # 1.7x slower and the long battles hit their time limits. Three
-        # shards, not four: balanced, three end about with the co-op browser
-        # rounds (PR runs) and the renders (main), so a fourth would mostly add
-        # runner queue time (measured 2026-12-12).
-        run: npm test -- --maxWorkers=2 --shard="$SHARD/3" --reporter=default --reporter=json --outputFile.json=playtest-artifacts/test-report.json
+        # 1.7x slower and the long battles hit their time limits. Four shards
+        # (2026-12-19; three until then): balanced, four take about 263 s
+        # each against about 350 s for three. The count must match the
+        # matrix above; "Test shards ran every file once" reads every
+        # shard's report, whatever the count.
+        run: npm test -- --maxWorkers=2 --shard="$SHARD/4" --reporter=default --reporter=json --outputFile.json=playtest-artifacts/test-report.json
       - name: Save this shard's test times
         uses: actions/upload-artifact@v7
         with:
@@ -360,14 +366,15 @@ jobs:
   coop-browser:
     name: Co-op browser round (${{ matrix.map }})
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         # Fort Vaux, then Ypres: tanks, shellfire and craters both screens must agree on.
-        map: [fort-vaux, trenches]
+        # Runs that can deploy play Fort Vaux's round too: co-op must be playable before it ships.
+        map: ${{ fromJSON(github.event_name == 'pull_request' && '["fort-vaux","trenches"]' || '["fort-vaux"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -385,6 +392,96 @@ jobs:
           COOP_MAP: ${{ matrix.map }}
         run: npm run test:coop-browser
 
+  # The gate before any deploy (Cody, 2026-12-19: "an explicit test that the
+  # game is playable"): the production build played as a player plays it,
+  # with the default solo path, in the browsers players use: Chrome, Firefox
+  # and WebKit on Linux, real Safari on macOS (safaridriver), and Chrome, Edge
+  # and Firefox on Windows. The renders and live check use review modes that
+  # keep the simulation on the page, so on 2026-12-19 a battle frozen at the
+  # countdown in Safari reached production. tools/playable-check.mjs.
+  playable:
+    name: Playable check (${{ matrix.browser }}, ${{ matrix.os }})
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: ubuntu-latest, browser: webkit }
+          - { os: macos-15, browser: safari }
+          - { os: windows-latest, browser: chrome }
+          - { os: windows-latest, browser: msedge }
+          - { os: windows-latest, browser: firefox }
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Windows' Git Bash turns "/pr-preview/..." into "C:/Program Files/Git/pr-preview/..." for node unless told not to.
+      MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      # Chrome, Edge and Safari come with the runner images; the rest are Playwright's builds.
+      - name: Install ${{ matrix.browser }}
+        if: contains(fromJSON('["firefox","webkit"]'), matrix.browser)
+        run: npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.browser }}
+      # Firefox finds no GL driver on a GPU-less Linux runner without Mesa's software one.
+      - name: Install Mesa's software GL for Firefox
+        if: matrix.browser == 'firefox' && runner.os == 'Linux'
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 xvfb
+      - name: Let safaridriver drive Safari
+        if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - name: Download the production build
+        uses: actions/download-artifact@v8
+        with:
+          name: production-build
+          path: dist
+      # Engine-specific answers (map fingerprints, snapshot decoding, number
+      # printing) must match the co-op Worker's V8: tools/browser-units.mjs.
+      - name: Browser unit tests
+        env:
+          PLAYABLE_BROWSERS: ${{ matrix.browser }}
+          CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
+        run: node tools/browser-units.mjs
+      - name: Deploy, skip the intro and fight past the whistle
+        # Report without gating:
+        # - Linux WebKit (WPE) is not Safari: on 2026-12-19 it refused the
+        #   worker's own same-origin map chunk ("access control checks") and
+        #   never started the battle. Real Safari on macOS gates.
+        # - Windows: Chrome and Edge draw about a frame a second on the GPU-less
+        #   runner (a match takes 5-8 minutes and sometimes runs out of time),
+        #   and Firefox's worker once took over 30 s to start the battle, so the
+        #   page fell back to running it. They gate once they run reliably;
+        #   their browser unit tests above already gate.
+        continue-on-error: ${{ matrix.browser == 'webkit' || runner.os == 'Windows' }}
+        env:
+          PLAYABLE_BROWSERS: ${{ matrix.browser }}
+          CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          # Headless Firefox on Linux has no WebGL; a real window on a virtual display does.
+          PLAYABLE_HEADED: ${{ matrix.browser == 'firefox' && runner.os == 'Linux' && '1' || '' }}
+        run: |
+          if [ "$PLAYABLE_HEADED" = 1 ]; then xvfb-run -a -s "-screen 0 1280x800x24" node tools/playable-check.mjs playtest-artifacts/playable
+          else node tools/playable-check.mjs playtest-artifacts/playable; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: playable-${{ matrix.browser }}-${{ runner.os }}
+          path: playtest-artifacts/playable/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Map renders are about 70% of a PR run's runner time, so they run on main
   # (before anything publishes) and on PRs only with the `render-maps` label.
   # PRs always get the build, every test shard and the co-op browser round.
@@ -401,17 +498,18 @@ jobs:
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, test-timings, coop-browser, render]
+    needs: [prior, build, tests, test-timings, coop-browser, playable, render]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require the build, every test shard, (on PRs) the co-op rounds and (off PRs) every rendered check
+      - name: Require the build, the playable check, every test shard, (on PRs) the co-op rounds and (off PRs) every rendered check
         env:
           SUPERSEDED: ${{ needs.prior.outputs.superseded }}
           PRIOR_RUN: ${{ needs.prior.outputs.run }}
           PRIOR_RENDER_RUN: ${{ needs.prior.outputs.render-run }}
           BUILD_RESULT: ${{ needs.build.result }}
           COOP_RESULT: ${{ needs.coop-browser.result }}
+          PLAYABLE_RESULT: ${{ needs.playable.result }}
           TEST_RESULT: ${{ needs.tests.result }}
           TIMINGS_RESULT: ${{ needs.test-timings.result }}
           RENDER_RESULT: ${{ needs.render.result }}
@@ -422,9 +520,10 @@ jobs:
           # A superseded main run checks nothing; the newest main run does.
           if [ "$SUPERSEDED" = true ]; then exit 0; fi
           test "$BUILD_RESULT" = success
-          # Co-op browser rounds: every PR plays them; other runs never do.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then test "$COOP_RESULT" = success
-          else test "$COOP_RESULT" = skipped; fi
+          # Every run that could deploy first plays a battle in Chrome, Firefox and WebKit.
+          test "$PLAYABLE_RESULT" = success
+          # Co-op browser rounds: every run plays them (PRs two battlefields, others Fort Vaux).
+          test "$COOP_RESULT" = success
           # Tests: passed here, or skipped because an earlier run passed this
           # exact source tree, or skipped on purpose by a confirmed Deploy now.
           if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_RUN" ]; then test "$TEST_RESULT" = skipped

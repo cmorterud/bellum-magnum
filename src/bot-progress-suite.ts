@@ -12,6 +12,7 @@ import { idle } from "./command";
 import { supportsTanks } from "./tanks";
 import { attackLimit, attackSign } from "./zero-hour";
 import { mapTraits } from "./map-traits";
+import { botReach, lineReach } from "./bot-settings";
 
 // Shared by src/bot-progress-*.test.ts, which vitest runs in parallel.
 // Seeded, headless all-bot battles on every battlefield in every mode it
@@ -98,6 +99,12 @@ function atPost(g: Game, p: Game["players"][number]) {
   // being stuck. Over six seeds on main every soldier but a handful that this
   // check called stranded was one of these (2026-12-10).
   if (g.players.some((q) => q.team !== p.team && q.hp > 0 && dist(p, q) < botProgressRules.inContact)) return true;
+  // Bots trade fire across open ground out to their line reach (src/bot-settings.ts,
+  // 2026-12-19): a soldier with an enemy that close across open ground is in the
+  // fight too (a British anti-tank rifleman 61 m from the Germans over the
+  // Spring Offensive's fields; a mortarman 90 m across Ypres's no man's land).
+  const reach = botReach(g.botSettings);
+  if (g.players.some((q) => q.team !== p.team && q.hp > 0 && dist(p, q) < reach && dist(p, q) < lineReach(g.map, p, q, reach))) return true;
   // So is one that has fired in the last ten seconds: bots open fire out to
   // 60 m, beyond `inContact`, and a German holding a fire step of the reserve
   // trench he spawned in, shooting at the British in the line ahead, was

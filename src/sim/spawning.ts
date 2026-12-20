@@ -129,6 +129,9 @@ export function respawn(g: Game, p: Soldier) {
   // The mortarman's tube and bombs leave room for one grenade.
   p.grenades = grenadesFor(p.loadout);
   p.rifleGrenades = firesRifleGrenades(p) ? rifleGrenadeRules.perLife : 0;
+  p.grenadeResupplyAt = 0;
+  p.wireCut = undefined;
+  p.plateLaid = false;
   p.marked = null;
   p.smokes = smokeRules.perSpawn;
   p.botSmokeReadyAt = g.tick + smokeRules.botSpawnDelay;

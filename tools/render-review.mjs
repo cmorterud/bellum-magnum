@@ -423,7 +423,12 @@ try {
     }
     console.log(JSON.stringify({ map, mode, stage: "intact-rendered" }));
     if (visualOnly || viewsPart) continue;
-    const advanced = await client.evaluate(`window.sectorRenderReview.advance(${scenarioTicks})`);
+    // In slices: 900 drawn ticks of Spring Offensive's 64 a side took over
+    // CDP's 60 s for one evaluate on slow runners (main, 2026-12-19). The
+    // ticks and draws are the same; only the page answers between slices.
+    let advanced;
+    for (let done = 0; done < scenarioTicks; done += 150)
+      advanced = await client.evaluate(`window.sectorRenderReview.advance(${Math.min(150, scenarioTicks - done)})`);
     console.log(JSON.stringify({ map, mode, stage: "battle-advanced", ...advanced }));
     // Each flag's cloth must wear its state's dye: one dye per state, and no two states alike.
     // Builds from before the cloth flags have no such report and are skipped.
@@ -571,6 +576,11 @@ try {
     await stage("respawn");
     await key("KeyQ");
     await key("KeyQ", "keyup");
+    // Q raises the field glasses first (PR 579); Q again opens the map.
+    if (!(await client.evaluate(`document.querySelector('.battle-sidebar').hidden`))) {
+      await key("KeyQ");
+      await key("KeyQ", "keyup");
+    }
     await until(() => client.evaluate(`document.querySelector('.battle-sidebar').hidden`));
     await client.evaluate(
       `(()=>{const s=window.sectorRenderReview.state(),m=document.querySelector('.map-death');if(s.player.hp!==100||s.combat.view||!m||m.hidden||!s.combat.marker)throw Error('Respawn did not retain the death marker and restore the camera');})()`,
@@ -687,7 +697,8 @@ try {
      window.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
     }
     if(i===4){
-     press('KeyQ');const map=document.getElementById('tactical-map');
+     // Q raises the field glasses first (PR 579); Q again opens the map.
+     press('KeyQ');const map=document.getElementById('tactical-map');if(map.classList.contains('hidden'))press('KeyQ');
      check(!map.classList.contains('hidden')&&map.textContent.includes('EXERCISE AREA'),'Q did not open the marked training artillery map');
      const bounds=map.getBoundingClientRect(),cancel=map.querySelector(':scope > button').getBoundingClientRect();
      check(bounds.top>=0&&bounds.bottom<=innerHeight&&cancel.bottom<=innerHeight,'The artillery map or cancel button is clipped by the viewport');
@@ -706,12 +717,13 @@ try {
    const change=(id,value)=>{const el=document.getElementById(id);if(typeof value==='boolean')el.checked=value;else el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));};
    change('training-station','6');change('training-free',false);
    document.getElementById('primary').click();b.advance(2);
-   window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',bubbles:true}));
-   window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyQ',bubbles:true}));
+   const q=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyQ',bubbles:true}));};
    const map=document.getElementById('tactical-map');
+   // Q raises the field glasses first (PR 579); Q again opens the map.
+   q();if(map.classList.contains('hidden'))q();
    if(!map.querySelector('.exercise-mode'))throw Error('Gas drill did not highlight the mode switch');
-   window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',bubbles:true}));
-   window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF',bubbles:true}));
+   // F steps high explosive, shrapnel, smoke, gas (PR 579): step on to gas.
+   for(let i=0;i<5&&!map.querySelector('.exercise-sector.selected');i++){window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF',bubbles:true}));}
    if(!map.querySelector('.exercise-sector.selected'))throw Error('Gas drill did not highlight and preselect the sector');
   })()`);
     await screenshot("training-gas-map");
@@ -773,7 +785,7 @@ try {
     await client.evaluate(`(()=>{
    const b=window.sectorRenderReview,press=code=>{window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}));};
    // Artillery calls are taught at the demolition yard; fire support is a mortar mission (#265).
-   b.training(5);b.advance(2);press('KeyQ');
+   b.training(5);b.advance(2);press('KeyQ');if(document.getElementById('tactical-map').classList.contains('hidden'))press('KeyQ');
    if(document.querySelector('#tactical-map .exercise-mode'))press('KeyF');
    const map=document.getElementById('tactical-map');
    if(!/Click highlighted sector [A-Z]+[0-9]+/.test(map.textContent) || !map.querySelector('.exercise-sector'))

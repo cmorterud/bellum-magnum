@@ -193,7 +193,14 @@ export function foliageBlocks(map: MapDefinition, from: V3, to: V3): boolean {
   const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
   if (length < 0.01) return false;
   let cover = 0;
+  const minX = Math.min(from.x, to.x),
+    maxX = Math.max(from.x, to.x),
+    minZ = Math.min(from.z, to.z),
+    maxZ = Math.max(from.z, to.z);
   for (const b of map.vegetation ?? []) {
+    // Off the line's box even at the widest crown: skip the lookups below.
+    const widest = b.kind === "tree" ? b.h * 0.3 : b.w * 0.55;
+    if (b.h < 0.6 || maxX < b.x - widest || minX > b.x + widest || maxZ < b.z - widest || minZ > b.z + widest) continue;
     const object = map.destruction?.objects[b.id!];
     const stage = object?.stage ?? 0;
     const crown = b.kind === "tree" ? crownLevel(b, object) : 2;
