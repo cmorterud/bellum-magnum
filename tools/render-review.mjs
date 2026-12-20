@@ -325,7 +325,9 @@ try {
       if (!published) break;
       // The page under test must be the published build, not a cached predecessor.
       // Only the site's own files count: the host may add its own scripts from
-      // elsewhere (Cloudflare's analytics beacon is static.cloudflareinsights.com).
+      // elsewhere (Cloudflare's analytics beacon is static.cloudflareinsights.com),
+      // or from its own reserved /cdn-cgi/ path on the site's origin (the bot
+      // detection script it injects into every page), which no build ever has.
       const site = new URL(base),
         root = site.pathname;
       const loaded = (
@@ -334,7 +336,7 @@ try {
         )
       )
         .map((href) => new URL(href))
-        .filter((url) => url.origin === site.origin)
+        .filter((url) => url.origin === site.origin && !url.pathname.startsWith("/cdn-cgi/"))
         .map((url) => url.pathname);
       const foreign = loaded.filter((path) => path.startsWith(root) && !Object.hasOwn(published.files, path.slice(root.length)));
       if (loaded.some((path) => path.startsWith(root + "assets/")) && !foreign.length) break;
