@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { artilleryRules, requestArtillery } from "./artillery";
+import { artilleryRules, rangingRules, requestArtillery } from "./artillery";
 import { groundHeight, industrialMap, type MapDefinition } from "./map";
 import { navalShrapnelRules, shrapnelCone, shrapnelRules, shrapnelWeight, smokeShellRules } from "./shell-kinds";
 import { mapCalls } from "./artillery-map";
@@ -35,7 +35,7 @@ function salvoOnly(g: Game) {
   m.impactOffsets.shift();
   delete m.sighter;
 }
-function fly(g: Game, ticks = artilleryRules.warning + artilleryRules.barrageDuration + 120) {
+function fly(g: Game, ticks = artilleryRules.warning + rangingRules.botLead + artilleryRules.barrageDuration + 60) {
   const events: Game["events"] = [];
   for (let i = 0; i < ticks; i++) {
     g.step(idle());

@@ -35,7 +35,7 @@ it("allows a blind call from the trench floor with bounded extra dispersion and 
   expect(m.target).toEqual({ x: 24, z: 8 });
   expect(m.uncertainty).toBe(mapCallRules.blind);
   expect(m.dangerRadius).toBe(30 + mapCallRules.blind);
-  expect(m.firstImpactAt - m.calledAt).toBe(120);
+  expect(m.firstImpactAt - m.calledAt).toBe(artilleryRules.warning);
   expect(m.endsAt - m.firstImpactAt).toBe(150);
   expect(m.impacts).toHaveLength(8);
   expect(m.impacts.every((v) => dist(v, m.target) <= 31.001)).toBe(true);

@@ -127,8 +127,8 @@ it("fires every fire-mission shell from its own side's guns, arriving exactly wh
       expect(level).toBeLessThanOrEqual(last + 1e-9);
       last = level;
     }
-    // Fast: well over 100 m/s out of the muzzle.
-    expect(Math.hypot(shot.v0.x, shot.v0.y, shot.v0.z)).toBeGreaterThan(100);
+    // A real flight of seconds is a lob, still well over 80 m/s out of the muzzle.
+    expect(Math.hypot(shot.v0.x, shot.v0.y, shot.v0.z)).toBeGreaterThan(80);
   }
 });
 

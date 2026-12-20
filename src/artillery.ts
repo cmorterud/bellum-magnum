@@ -53,7 +53,10 @@ export const artilleryRules = {
   // One called strike (HE or gas) per side a minute, from the call (Cody
   // 2026-12-13: 30 s filled the sky). A side never has two in the air.
   cooldown: 60 * 30,
-  warning: 4 * 30,
+  // From the call to the first burst: the guns' reaction and a real shell's
+  // flight (6-9 s from the batteries behind the line), the field telephone's
+  // ring, the report of the guns and the shells' rush on the way in.
+  warning: 7 * 30,
   shellCount: shellsPerBarrage,
   barrageDuration,
   interval: barrageDuration / (shellsPerBarrage - 1),
@@ -87,11 +90,12 @@ export const rangingRules = {
   // The battery forgets its corrections this long after the last round.
   forget: 45 * 30,
   // The round's flight from the call: shorter than a fire mission's warning.
-  warning: 3 * 30,
+  warning: 6 * 30,
   // A bot spotter's call: one ranging round up to `error` off the mark lands
   // first, and the salvo follows this long after it, the time a player would
-  // take to see the burst and fire for effect. Bots don't range themselves.
-  botLead: 4 * 30,
+  // take to see the burst and call fire for effect, whose shells take a
+  // fire mission's warning to arrive. Bots don't range themselves.
+  botLead: 7 * 30,
 };
 // Jitter interior arrivals, anchoring the first/last shell to the same window.
 // A local random stream keeps timing from consuming combat/scatter randomness.

@@ -150,7 +150,7 @@ describe("artillery missions", () => {
     expect(g.artillery.readyAt.blue).toBe(300);
     expect(g.artillery.missions).toHaveLength(0);
   });
-  it("gives four seconds of warning and spreads eight moving shells over the same four-second impact window", () => {
+  it("gives seven seconds of warning and spreads eight moving shells over the same four-second impact window", () => {
     const g = scene();
     ready(g);
     g.step({ ...idle(), artillery: target });
@@ -168,7 +168,7 @@ describe("artillery missions", () => {
     expect(Math.abs(g.artillery.shells[0].x - shell.x)).toBeGreaterThan(0.3);
     events.push(...advance(g, 180));
     const impacts = events.filter((e) => e.type === "artilleryImpact");
-    expect(mission.firstImpactAt - mission.calledAt).toBe(120);
+    expect(mission.firstImpactAt - mission.calledAt).toBe(7 * 30);
     expect(impacts).toHaveLength(8);
     expect(impacts.at(-1)!.tick - impacts[0].tick).toBe(120);
     const radii = mission.impacts.map((p) => Math.hypot(p.x - mission.target.x, p.z - mission.target.z));
@@ -197,7 +197,7 @@ describe("artillery missions", () => {
     expect(g.artillery.missions[0].target.x).toBe(10);
     g.players[0].hp = 0;
     g.players[0].respawnAt = 1e9;
-    for (let i = 0; i < 331; i++) {
+    for (let i = 0; i < artilleryRules.warning + artilleryRules.barrageDuration + 91; i++) {
       g.step(idle());
       log.recordTick(g, idle(), i / 30);
     }

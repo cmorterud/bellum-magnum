@@ -53,7 +53,7 @@ export const gasRules = {
 // scatter and arrival pattern); each shell leaves its own patch of gas.
 export const gasStrikeRules = {
   // From the call to the first shell landing and its gas starting to spread.
-  flightTicks: 3 * 30,
+  flightTicks: 6 * 30,
   // How long each shell's patch of gas lasts from the moment it lands.
   lifetime: 25 * 30,
   grow: 3 * 30,

@@ -392,8 +392,10 @@ it("plays a seeded headland battle in which bayonets do not dominate the killing
   // either; seed 4 did. Since hive soldiers commit to their posts (PR 518),
   // seed 4 is the one of 1-8 with no whistle; seed 5 whistles and charges.
   // Since bots trade fire across open ground (2026-12-19), seeds 4 and 5
-  // don't whistle; seed 3 whistles twice and charges 15 times.
-  const g = new Game(new WorldCollision(headlandMap), true, 120 * 30, 3, undefined, { map: headlandMap, humanPlayerIds: [] });
+  // don't whistle; seed 3 whistles twice and charges 15 times. Since called
+  // shells fly 7 s (2026-12-20) seed 3 doesn't whistle; seed 2 whistles and
+  // charges 7 times.
+  const g = new Game(new WorldCollision(headlandMap), true, 120 * 30, 2, undefined, { map: headlandMap, humanPlayerIds: [] });
   let deaths = 0,
     melee = 0,
     charges = 0,

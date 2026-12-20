@@ -41,14 +41,14 @@ export const batteryRules = {
   // many metres of range, within these bounds. The guns only learn of a fire
   // mission when it is called, so its first shells fly as long as the call
   // leaves them (the crew's reaction taken off) and no longer.
-  metresPerSecond: 48,
+  metresPerSecond: 28,
   minFlightTicks: 30,
-  maxFlightTicks: 195,
+  maxFlightTicks: 270,
   reactionTicks: 12,
   // The shell sheds most of its speed along the range on the way: at the
   // hand-off it moves at the simulation's 22.5 m/s, never less than this share
   // of that gives the drag room to work.
-  approachShare: 1.35,
+  approachShare: 1.2,
   // A warship's gun fires flat and fast: its shell comes in on a shallow line
   // all the way to the burst (src/naval-gunfire.ts), at about this speed, a
   // few degrees steeper than the dead-ground rule's line so it clears what

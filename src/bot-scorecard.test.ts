@@ -38,7 +38,9 @@ describe("bot scorecard", () => {
       const hash = createHash("sha256");
       let shots = 0,
         deaths = 0;
-      for (let i = 0; i < 1500; i++) {
+      // 60 s: since called shells fly 7 s (2026-12-20) the first deaths come
+      // later; 50 s saw only one.
+      for (let i = 0; i < 1800; i++) {
         card?.before();
         step(g);
         card?.after();
@@ -72,7 +74,7 @@ describe("bot scorecard", () => {
       expect(side.hitsPerShot).toBeLessThanOrEqual(1);
       expect(side.squadSpread).toBeGreaterThan(0);
     }
-    expect(measured.result!.seconds).toBe(50);
+    expect(measured.result!.seconds).toBe(60);
   });
 });
 
