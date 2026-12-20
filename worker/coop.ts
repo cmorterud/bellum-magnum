@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { requestOrigin } from "./origins";
 import { liveRoom, roomAllowed, squadsOpen, type AccessEnv } from "./access";
-import { InputRate } from "../src/coop/input-rate";
+import { InputRate } from "../src/net/input-rate";
 import { CoopRoom } from "../src/coop/room";
 import type { RelayView } from "../src/coop/soldier-relay";
 import { standToSeconds } from "../src/stand-to";
@@ -65,7 +65,7 @@ import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { callerAddress, overLimit } from "./limits";
 import { cspReportRequest } from "./csp-reports";
-import { runRenewMs, runRefusal, type RunVerdict } from "../src/coop/room-cap";
+import { runRenewMs, runRefusal, type RunVerdict } from "../src/net/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
 interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
@@ -104,7 +104,7 @@ type Claim = {
   // votes faster by taking another seat.
   address?: string;
   // A short hash of the player's address alone, the same in every room: the
-  // squad lobby counts how many running rooms one address leads (src/coop/room-cap.ts).
+  // squad lobby counts how many running rooms one address leads (src/net/room-cap.ts).
   runner?: string;
 };
 // A mustering player's seat, kept while their page reloads (the leader moved
@@ -1556,7 +1556,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     };
   }
 
-  // The cap on rooms running at once (src/coop/room-cap.ts), kept by the
+  // The cap on rooms running at once (src/net/room-cap.ts), kept by the
   // squad lobby. Only open squads and public battles count: the private test
   // rooms and local rooms have no name here. Any failure lets the round
   // start, so a lobby outage never stops a battle.

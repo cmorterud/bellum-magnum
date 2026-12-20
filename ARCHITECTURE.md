@@ -11,7 +11,7 @@ bring its own maps, weapons and art. The plan and its order:
 | Engine rendering techniques (PlayCanvas): batching, shadows, anti-aliasing, tone, post, profilers | `src/engine/render/` | `src/engine/`, PlayCanvas |
 | Engine page helpers: focus trap | `src/engine/ui/` | `src/engine/` |
 | Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
-| Netcode: rooms, prediction, playout, lag compensation | `src/net/` (moving in) | engine |
+| Netcode: playout clock, rewind for shooter-favoured hits, delta snapshots, input and room limits | `src/net/` | `src/net/`, engine |
 | Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
 | Game: maps, kits, weapons, HUD, landing, co-op rules | `src/` root | everything |
 
@@ -27,6 +27,7 @@ in the build job:
 - `src/engine/` outside `src/engine/render/` never loads PlayCanvas (it runs on
   the co-op server and in tools).
 - `src/ai/` imports only `src/ai/` and `src/engine/` (tests excepted).
+- `src/net/` imports only `src/net/` and `src/engine/` (tests excepted).
 - Nothing the simulation (`src/simulation.ts`) or the Worker (`worker/`) reaches
   may load PlayCanvas: both run on the co-op server.
 - Runtime code never imports test files.
@@ -49,6 +50,7 @@ proves the engine against the game's own maps lives in the `src/` root
 | `sliced-work.ts` | long jobs as generators run in slices so the page stays responsive |
 | `frame-timing.ts` | the frame clock guard |
 | `battle-performance.ts` | opt-in CPU phase timing |
+| `tick.ts` | the fixed tick rate (30 a second) |
 | `collision.ts` | `Collider`, what the engine asks of a solid world (move and ray); the game's `CollisionWorld` extends it |
 | `nav/route-graph.ts` | route graphs for any `NavWorld`: node lattice, kept walk checks, nearest nodes, components, budgeted `pathfind` |
 | `nav/edges.ts`, `nav/search.ts`, `nav/nearest.ts` | the walk-check store, the A* search and nearest-node candidates |
@@ -70,6 +72,25 @@ copy of an authored map the source whose pristine graph it may share.
 `src/navigation.ts` builds that world for a battlefield (`navWorld(map)`) and
 keeps the old functions taking a `MapDefinition`, so callers did not change.
 `src/engine/nav/route-graph.test.ts` routes round a wall in a made-up world.
+
+## Netcode
+
+`src/net/` is the part of co-op any server-authoritative game can reuse:
+
+| Module | Holds |
+| --- | --- |
+| `playout.ts` | `Playout`: which server tick a client draws, adapting its delay to jitter |
+| `rewind.ts` | `RewindHistory`: where every body stood each tick and what each page drew, `rewindTicks`, `heldPosition` |
+| `delta.ts` | delta snapshots: `SentFields` (per-record changed fields), `SentTree` (per-key changes with nested `Patch`es), `SentCopies`, `patchOf`/`applyPatch`, `compactNumber` |
+| `input-rate.ts` | the soft and hard input buckets that stop floods |
+| `room-cap.ts` | how many rooms may run at once, in all and per address |
+
+The co-op game sits on top in `src/coop/` (the protocol and snapshot types,
+the room, the client, prediction) and `worker/`: `src/coop/playout.ts` is the
+net `Playout` at the room's rates, `src/lag-compensation.ts`'s `HitHistory`
+records our soldiers' hit poses in a `RewindHistory`, and
+`src/coop/protocol.ts` re-exports the delta pieces. Own-player prediction and
+the client still read `Game` directly.
 
 ## Bot AI
 

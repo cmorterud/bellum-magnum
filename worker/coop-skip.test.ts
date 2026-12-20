@@ -29,7 +29,7 @@ it("skips a backed-up player's stale snapshots, then resumes with every copy and
   const { CoopRoom } = await import("../src/coop/room");
   const { loadCoopMap } = await import("../src/coop/maps");
   const { coopSetup, ReceivedCopies } = await import("../src/coop/protocol");
-  const { InputRate } = await import("../src/coop/input-rate");
+  const { InputRate } = await import("../src/net/input-rate");
   const setup = coopSetup("fort-vaux", true, false);
   const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map));
   const host = socket(),
@@ -89,7 +89,7 @@ it("sends each page its own soldiers, far ones less often, and every soldier who
   const { CoopRoom } = await import("../src/coop/room");
   const { loadCoopBattle } = await import("../src/coop/maps");
   const { battleSetup, ReceivedCopies } = await import("../src/coop/protocol");
-  const { InputRate } = await import("../src/coop/input-rate");
+  const { InputRate } = await import("../src/net/input-rate");
   const setup = battleSetup("spring-offensive");
   const { map } = await loadCoopBattle(setup.map, setup.mode);
   const pages = [socket(), socket()];

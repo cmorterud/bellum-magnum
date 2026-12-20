@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { InputRate } from "./input-rate";
-import { coopTickRate } from "./protocol";
+import { ticksPerSecond as coopTickRate } from "../engine/tick";
 
 const tickMs = 1000 / coopTickRate;
 
