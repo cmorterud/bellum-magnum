@@ -56,6 +56,9 @@ test("colours of one family share one batch; a lone family and unregistered mate
   const family = folding.familyMaterial("flat");
   for (const mi of [a, b, c]) expect(mi.material).toBe(family);
   expect(family.diffuseVertexColor).toBe(true);
+  // The batch copies the first instance's shader defines: they must say
+  // "vertex colours", or the family shader drops them (every tint white).
+  for (const mi of [a, b, c]) expect((mi as unknown as { _shaderDefs: number })._shaderDefs & pc.SHADERDEF_VCOLOR).toBeTruthy();
   expect(family.diffuse.r).toBe(1);
   expect(s.material).toBe(stone);
   expect(s.mesh).toBe(w.mesh);

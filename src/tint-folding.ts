@@ -80,6 +80,10 @@ export class TintFolding {
       const mesh = this.coloured(mi.mesh!, t, had);
       if (!mesh) continue;
       mi.mesh = mesh;
+      // The mesh setter keeps the shader defines of the old mesh, and the
+      // batcher copies them onto the batch: without the colour flag the
+      // family shader compiles without vertex colours (all tints white).
+      (mi as unknown as { _shaderDefs: number })._shaderDefs |= pc.SHADERDEF_VCOLOR;
       mi.material = this.familyMaterial(t.family);
       n++;
     }
