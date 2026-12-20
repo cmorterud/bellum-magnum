@@ -611,7 +611,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   const frame = (self.frame ??= new ResolvedDepthCameraFrame(self.app, self.camera.camera!));
   frame.rendering.toneMapping = pc.TONEMAP_NEUTRAL;
   // Temporal anti-aliasing replaces multisampling (src/temporal-aa.ts);
-  // on with `?taa=1` for now; `?msaa=` still forces multisampling.
+  // `?taa=0` or `?msaa=` brings multisampling back.
   const taa = temporalAaEnabled() && !hasSwitch("msaa");
   frame.taa.enabled = taa;
   frame.taa.jitter = temporalAa.jitter;
