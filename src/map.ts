@@ -797,7 +797,11 @@ const solidTopKinds = new Set<string>(["masonry", "wood", "sandbag", "barrier", 
 export const standable = (b: Box) =>
   !!b.walkable || ((solidTopKinds.has(b.kind) || b.kind === "bunker") && b.architecture?.part !== "roof");
 export function supportHeight(x: number, z: number, map: MapDefinition, maxY = Infinity, radius = 0): number {
-  let height = groundHeight(x, z, map);
+  return supportOver(groundHeight(x, z, map), x, z, map, maxY, radius);
+}
+// supportHeight over a ground height the caller already has for (x, z).
+export function supportOver(ground: number, x: number, z: number, map: MapDefinition, maxY = Infinity, radius = 0): number {
+  let height = ground;
   if (!map.buildings) return height;
   for (const b of nearbyCover(x, z, radius, map)) {
     const top = (b.baseY ?? 0) + b.h;
