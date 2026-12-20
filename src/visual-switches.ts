@@ -12,6 +12,8 @@
 //   ?ssao=0        no ambient occlusion
 //   ?shadows=0     no sun shadows
 //   ?cascades=1    sun shadow cascades (1 to 3)
+//   ?pcf=3         sun shadow filter: 1, 3 or 5 (High's default 5, Medium's 3)
+//   ?shadowres=1024  sun shadow map size per cascade
 //   ?pixels=50     the 3D canvas at a fixed percent of CSS pixels (no automatic resolution)
 const params = () => (typeof location === "undefined" ? undefined : new URLSearchParams(location.search));
 

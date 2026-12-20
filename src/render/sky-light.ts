@@ -588,8 +588,10 @@ export function setQuality(self: Renderer, quality: Quality) {
   if (!onUnlessOff("shadows")) light.castShadows = false;
   light.cascadeDistribution = 0.6;
   light.shadowDistance = profile.shadowDistance;
-  light.shadowResolution = profile.shadowResolution;
-  light.shadowType = quality === "high" ? pc.SHADOW_PCF5 : pc.SHADOW_PCF3;
+  light.shadowResolution = numberSwitch("shadowres", profile.shadowResolution, 256, 4096);
+  // ?pcf=1|3|5 forces the shadow filter (profiling the cost of soft edges).
+  const pcf = numberSwitch("pcf", quality === "high" ? 5 : 3, 1, 5);
+  light.shadowType = pcf >= 5 ? pc.SHADOW_PCF5 : pcf >= 3 ? pc.SHADOW_PCF3 : pc.SHADOW_PCF1;
   // High draws the canvas at the screen's pixel ratio, with the scene's
   // scale stepped by frame times (src/dynamic-resolution.ts).
   const ratio =

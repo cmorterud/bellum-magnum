@@ -32,7 +32,7 @@
 //                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
 //                      visuals=0, blobs=0, clouds=0, heightfog=0, tonechunk=0, ssaoscale=1,
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
-//                      cascades=1..3, pixels=50 (3D canvas at a fixed percent of CSS pixels),
+//                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),
 //                      gpuhide=soldiers,terrain,scenery,transparent,sky,all (groups left out of the scene pass)
 //   --uncapped         turn off vsync and the frame-rate limit, to see headroom past the display rate
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
