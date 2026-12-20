@@ -109,6 +109,44 @@ jobs:
         # Unit-tested in tools/prior-checks.test.mjs.
         run: node tools/prior-checks.mjs
 
+  # Fails a production run at once, by name, if a setting it needs is
+  # missing, instead of after the build and renders (docs/DEPLOY.md). The
+  # deploy secrets live in the production environment, which only main may
+  # use, so only a job in that environment can see them; deployment: false
+  # keeps this check off the environment's deployment list.
+  settings:
+    name: Check production settings
+    if: inputs.production
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    environment:
+      name: production
+      deployment: false
+    steps:
+      - name: Check production settings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          COOP_TEST_ROOM: ${{ secrets.COOP_TEST_ROOM }}
+          VITE_GOATCOUNTER_CODE: ${{ vars.VITE_GOATCOUNTER_CODE }}
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Missing secret $name::Add the secret $name to the production environment (Settings → Environments → production). See docs/DEPLOY.md."
+              missing=1
+            fi
+          done
+          if [ -n "$COOP_TEST_ROOM" ] && { [ "${#COOP_TEST_ROOM}" -lt 24 ] || ! printf '%s' "$COOP_TEST_ROOM" | grep -Eq '^[A-Za-z0-9_-]+$'; }; then
+            echo "::error title=Invalid secret COOP_TEST_ROOM::COOP_TEST_ROOM (optional, a private co-op room) must be at least 24 letters, digits, - or _. Delete it if you don't use it. See docs/DEPLOY.md."
+            missing=1
+          fi
+          if [ -z "$VITE_GOATCOUNTER_CODE" ]; then
+            echo "::warning title=No play counts::The variable VITE_GOATCOUNTER_CODE is not set, so the site counts no plays (optional; docs/ANALYTICS.md)."
+          fi
+          exit "$missing"
+
   build:
     needs: prior
     # A failed lookup leaves no output, so the build runs. It always runs:
@@ -123,31 +161,17 @@ jobs:
     outputs:
       render-groups: ${{ steps.groups.outputs.matrix }}
     steps:
-      # Fails a production run at once, by name, if a setting it needs is
-      # missing, instead of after the build and renders (docs/DEPLOY.md).
-      - name: Check production settings
+      # The deploy token belongs to the production environment only (main's
+      # deploys). If this job, outside it, can still see one, it is also a
+      # repository secret that any branch's workflow could read.
+      - name: Check the deploy token is not a repository secret
         if: inputs.production
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          COOP_TEST_ROOM: ${{ secrets.COOP_TEST_ROOM }}
-          VITE_GOATCOUNTER_CODE: ${{ vars.VITE_GOATCOUNTER_CODE }}
+          VISIBLE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && 'yes' || '' }}
         run: |
-          missing=0
-          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
-            if [ -z "${!name}" ]; then
-              echo "::error title=Missing secret $name::Add the repository secret $name (Settings → Secrets and variables → Actions). See docs/DEPLOY.md."
-              missing=1
-            fi
-          done
-          if [ -n "$COOP_TEST_ROOM" ] && { [ "${#COOP_TEST_ROOM}" -lt 24 ] || ! printf '%s' "$COOP_TEST_ROOM" | grep -Eq '^[A-Za-z0-9_-]+$'; }; then
-            echo "::error title=Invalid secret COOP_TEST_ROOM::COOP_TEST_ROOM (optional, a private co-op room) must be at least 24 letters, digits, - or _. Delete it if you don't use it. See docs/DEPLOY.md."
-            missing=1
+          if [ -n "$VISIBLE" ]; then
+            echo "::warning title=Deploy token readable by every branch::CLOUDFLARE_API_TOKEN is a repository secret. Move it to the production environment and delete the repository copy (docs/DEPLOY.md)."
           fi
-          if [ -z "$VITE_GOATCOUNTER_CODE" ]; then
-            echo "::warning title=No play counts::The variable VITE_GOATCOUNTER_CODE is not set, so the site counts no plays (optional; docs/ANALYTICS.md)."
-          fi
-          exit "$missing"
       - name: Require the production confirmation for Deploy now
         if: inputs.deploy_now && !inputs.confirm
         run: |
@@ -570,9 +594,9 @@ jobs:
   # site and co-op server are always the same version.
   publish:
     name: Deploy to Cloudflare
-    needs: [prior, checks-passed]
+    needs: [prior, settings, checks-passed]
     if: >-
-      ${{ !cancelled() && inputs.production && needs.checks-passed.result == 'success' && github.event_name != 'pull_request' &&
+      ${{ !cancelled() && inputs.production && needs.settings.result == 'success' && needs.checks-passed.result == 'success' && github.event_name != 'pull_request' &&
           github.ref == 'refs/heads/main' && needs.prior.outputs.superseded != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

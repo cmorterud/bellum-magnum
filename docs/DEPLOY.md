@@ -10,21 +10,33 @@ The first job of every production run (**Check production settings**, in `build`
 
 | Name | Kind | Required | What it is |
 |---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` | secret | yes | Cloudflare API token from the **Edit Cloudflare Workers** template, limited to this account, with **Zone → Workers Routes → Edit** on `bellummagnum.com` (only needed while the custom domain is first attached). It lets `wrangler deploy` publish the site and Worker and set its secret. |
-| `CLOUDFLARE_ACCOUNT_ID` | secret | yes | The Account ID shown on the Cloudflare **Workers & Pages** overview. |
-| `COOP_TEST_ROOM` | secret | no | An optional private co-op room only its holders can open, even with `COOP_SQUADS` off: at least 24 letters, digits, `-` or `_` (for example `openssl rand -hex 16`). The live co-op test and the co-op profile don't use it: they raise their own invite-only squad like players. Delete it if you don't use it. |
+| `CLOUDFLARE_API_TOKEN` | production environment secret | yes | Cloudflare API token from the **Edit Cloudflare Workers** template, limited to this account, with **Zone → Workers Routes → Edit** on `bellummagnum.com` (only needed while the custom domain is first attached). It lets `wrangler deploy` publish the site and Worker and set its secret. |
+| `CLOUDFLARE_ACCOUNT_ID` | secret | yes | The Account ID shown on the Cloudflare **Workers & Pages** overview. A repository secret: the read-only history workflows need it too. |
+| `COOP_STATS_TOKEN` | secret | for the history workflows | A Cloudflare API token with only **Account → Account Analytics → Read**, for **Co-op rooms (history)** and **Field reports**. It can't change anything, so it stays a repository secret. |
+| `COOP_TEST_ROOM` | production environment secret | no | An optional private co-op room only its holders can open, even with `COOP_SQUADS` off: at least 24 letters, digits, `-` or `_` (for example `openssl rand -hex 16`). The live co-op test and the co-op profile don't use it: they raise their own invite-only squad like players. Delete it if you don't use it. |
 | `VITE_COOP_URL` | variable | no | Where the game opens co-op rooms. Defaults to `https://bellummagnum.com` (the same Worker that serves the site). Leave it unset unless the Worker moves. |
 | `VITE_GOATCOUNTER_CODE` | variable | no | GoatCounter code for play counts ([ANALYTICS.md](ANALYTICS.md)). Without it the site counts nothing. |
 | `COOP_ORIGIN` | variable | no | The browser origins the Worker accepts, comma-separated (scheme and host, no path). Defaults to `https://bellummagnum.com,https://codymorterud.com`. Set it if the site moves. |
 | `COOP_SQUADS` | variable | no | `off` closes open co-op squads (anyone's `?coop=sq-…` rooms) while the private test rooms keep working. Unset means open. See [COOP_TEST.md](COOP_TEST.md#open-squads). |
 | `COOP_MAX_ROOMS` | variable | no | How many open squads and public battles may run a round at once, across the game (default 24; one address may lead 2). A squad over the cap is told the front is full. Each running room spends Durable Object time for its whole round, so raise it only with the Cloudflare plan's allowance in mind. |
 
-Secrets and variables live under the repository's **Settings → Secrets and variables → Actions**. PR builds never receive any of them: PR runs leave every `VITE_` value empty and deploy nothing.
+Variables, `CLOUDFLARE_ACCOUNT_ID` and `COOP_STATS_TOKEN` live under the repository's **Settings → Secrets and variables → Actions**. PR runs leave every `VITE_` value empty and deploy nothing.
+
+### The production environment
+
+The deploy token can replace the live site, so it lives in the **production** environment, not with the repository's secrets. A repository secret can be read by a workflow on any branch of this repository, including a branch's own edited workflow in a pull request; an environment secret only by jobs that name the environment, and the environment only lets `main` in. Set it up once:
+
+1. **Settings → Environments → production** (it exists after the first deploy). Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
+2. In the same page, under **Environment secrets**, add `CLOUDFLARE_API_TOKEN` (same value) and, if you use it, `COOP_TEST_ROOM`.
+3. **Settings → Secrets and variables → Actions**: delete the repository copies of `CLOUDFLARE_API_TOKEN` and `COOP_TEST_ROOM`.
+4. Create `COOP_STATS_TOKEN` (table above) for the history workflows, which no longer fall back to the deploy token.
+
+While the repository copy still exists, each production run warns "Deploy token readable by every branch".
 
 ## One-time setup
 
 1. **Cloudflare account.** Sign up at dash.cloudflare.com and open **Workers & Pages** once, so the account gets its `<subdomain>.workers.dev` address (here `codymorterud.workers.dev`). The free Workers plan is enough: Durable Objects with SQLite storage are included.
-2. **API token.** Go to **My Profile → API Tokens → Create Token**, choose the **Edit Cloudflare Workers** template, limit **Account Resources** to this account and **Zone Resources** to `bellummagnum.com` (the template's Workers Routes permission lets the first deploy attach the custom domain), and create the token. Save it as the `CLOUDFLARE_API_TOKEN` secret. When the token expires or is rolled, replace the secret and re-run production.
+2. **API token.** Go to **My Profile → API Tokens → Create Token**, choose the **Edit Cloudflare Workers** template, limit **Account Resources** to this account and **Zone Resources** to `bellummagnum.com` (the template's Workers Routes permission lets the first deploy attach the custom domain), and create the token. Save it as the `CLOUDFLARE_API_TOKEN` secret of the **production** environment ([The production environment](#the-production-environment)). When the token expires or is rolled, replace the secret and re-run production.
 3. **Account ID.** Save it as the `CLOUDFLARE_ACCOUNT_ID` secret.
 4. **Private room (optional).** Only if you want a room that works even with open squads closed: generate a code and save it as the `COOP_TEST_ROOM` secret. Each deploy then stores it as a Worker secret. Deleting the GitHub secret later leaves the last stored copy on the Worker; remove that under **Workers & Pages → sector-control-coop → Settings → Variables and Secrets**.
 5. **Domain.** `bellummagnum.com` is a zone in the same Cloudflare account, with no DNS record on the apex: the first deploy attaches it to the Worker as a custom domain and creates the record and certificate. (Or add it once by hand under **Workers & Pages → sector-control-coop → Settings → Domains & Routes → Add → Custom domain**; then the token needs no zone permission.) Optional: a redirect rule from `www.bellummagnum.com` to the apex.
