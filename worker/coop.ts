@@ -64,6 +64,7 @@ export { SquadLobby } from "./squad-lobby";
 import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
 import { callerAddress, overLimit } from "./limits";
+import { cspReportRequest } from "./csp-reports";
 import { runRenewMs, runRefusal, type RunVerdict } from "../src/coop/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
@@ -186,6 +187,8 @@ export default {
     if (tally) return tally;
     const report = await fieldReportRequest(request, env);
     if (report) return report;
+    const csp = await cspReportRequest(request, env);
+    if (csp) return csp;
     const squads = await lobbyRequest(request, env);
     if (squads) return squads;
     const url = new URL(request.url);
