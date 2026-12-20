@@ -414,6 +414,8 @@ export interface MapDefinition {
   // as in domination; ?mode=domination plays the map without it.
   offensive?: OffensivePlan;
   spawn: Record<"blue" | "red", Vec>;
+  // Observation posts named by hand (src/observation-posts.ts finds them otherwise).
+  observationPosts?: (Vec & { team: "blue" | "red"; name?: string })[];
   landmarks?: Landmark[];
   farmland?: FarmFront;
   woodland?: Woodland;

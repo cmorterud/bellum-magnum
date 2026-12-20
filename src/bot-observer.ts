@@ -1,0 +1,85 @@
+// A side with no human player sends one rifleman up to an observation post
+// (src/observation-posts.ts) to watch for the guns. Map-agnostic: the posts
+// come from map data. At the post he keeps low, glasses up (Command.observing,
+// so his lenses glint and enemy spotters call on him first) and calls fire as
+// any bot spotter does (src/artillery.ts botArtilleryTarget), with the post's
+// longer reach and tighter lay. A player gets the same from the same posts.
+import { observerPost, sidePosts, teamHasHuman } from "./artillery";
+import { carriedFlag } from "./ctf";
+import { dist } from "./map";
+import { opRules } from "./observation-posts";
+import type { Command } from "./command";
+import type { Vec } from "./engine/vec";
+import type { Game } from "./simulation";
+import type { Soldier, Team } from "./sim-types";
+
+export const botObserverRules = {
+  // How often each side's observer is chosen again.
+  rosterTicks: 5 * 30,
+  // A rifleman this far from a post is not sent for it.
+  callUp: 150,
+};
+
+type Roster = { tick: number; bot: Partial<Record<Team, number>> };
+const rosters = new WeakMap<Game, Roster>();
+
+function eligible(g: Game, q: Soldier) {
+  return (
+    q.hp > 0 &&
+    !q.downed &&
+    q.loadout === "rifleman" &&
+    q.tank === undefined &&
+    q.mountedGun === undefined &&
+    q.sidecar === undefined &&
+    !g.humanPlayerIds.includes(q.id) &&
+    !carriedFlag(g, q)
+  );
+}
+
+function roster(g: Game) {
+  let r = rosters.get(g);
+  if (!r) rosters.set(g, (r = { tick: -Infinity, bot: {} }));
+  if (g.tick - r.tick < botObserverRules.rosterTicks) return r.bot;
+  r.tick = g.tick;
+  for (const team of ["blue", "red"] as const) {
+    const posts = g.artillery.enabled && g.map.artillery !== false ? sidePosts(g, team) : [];
+    const kept = r.bot[team] !== undefined ? g.players[r.bot[team]!] : undefined;
+    const anyone = g.players.find((q) => q.team === team);
+    if (!posts.length || !anyone || teamHasHuman(g, anyone)) {
+      delete r.bot[team];
+      continue;
+    }
+    const near = (q: Soldier) => Math.min(...posts.map((o) => dist(o, q)));
+    if (kept && eligible(g, kept) && near(kept) <= botObserverRules.callUp) continue;
+    let best: Soldier | undefined,
+      bestD = botObserverRules.callUp;
+    for (const q of g.players) {
+      if (q.team !== team || !eligible(g, q)) continue;
+      const d = near(q);
+      if (d < bestD) {
+        best = q;
+        bestD = d;
+      }
+    }
+    if (best) r.bot[team] = best.id;
+    else delete r.bot[team];
+  }
+  return r.bot;
+}
+
+// Where the side's observer is going: his nearest post. Used as the route goal
+// by the bot's own movement (src/bot-brain.ts chooseBotCommand).
+export function observerGoal(g: Game, p: Soldier): Vec | undefined {
+  if (roster(g)[p.team] !== p.id) return undefined;
+  const posts = sidePosts(g, p.team);
+  let best: Vec | undefined;
+  for (const o of posts) if (!best || dist(o, p) < dist(best, p)) best = o;
+  // At the post: no more walking.
+  return best && dist(best, p) > opRules.reach * 0.6 ? { x: best.x, z: best.z } : undefined;
+}
+
+// At his post the observer stops, keeps low and watches.
+export function observerBotCommand(g: Game, p: Soldier, c: Command): Command {
+  if (roster(g)[p.team] !== p.id || !observerPost(g, p) || c.fire) return c;
+  return { ...c, x: 0, z: 0, sprint: false, crouch: true, observing: true };
+}

@@ -131,7 +131,8 @@ import { ShellShockView, type ShockFrame } from "./app/shell-shock-view";
 import { shellKindLabel, type ShellKind } from "./shell-kinds";
 import { fallOfShot, glassesCalls, glassesFov, glassesMark, glassesRules } from "./field-glasses";
 import { earthFallSeconds, earthRainRules, earthRainStrength } from "./earth-rain";
-import { artilleryRules, artilleryTargetReason, layUncertainty, rangedOn, rangingLeft } from "./artillery";
+import { opRules } from "./observation-posts";
+import { artilleryReach, observerPost, artilleryRules, artilleryTargetReason, layUncertainty, rangedOn, rangingLeft } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { ArtilleryReadyWatch, type ArtilleryBanner } from "./artillery-prompt";
 import { Minimap } from "./minimap";
@@ -2809,6 +2810,8 @@ function stepSimulation() {
   // A worker's bot decides there, where the battle is.
   const input = botDriven && !simWorker ? botCommand(game, game.localPlayer) : command();
   input.firstPerson = preferredFirstPerson;
+  // Through the glasses he is an observer at work: his lenses glint to the enemy.
+  if (glasses && renderer.glasses > 0.5) input.observing = true;
   if (introHolds()) {
     // The intro flies the camera; the soldier stands ready, seen from outside
     // until the drop is nearly in his eyes.
@@ -3050,7 +3053,7 @@ function steadyScope(dt: number, now: number) {
 // What the glasses would call now: the mark under the cross and why not.
 function glassesTarget() {
   const p = game.localPlayer;
-  return glassesMark(game.map, (a, b) => game.collision.ray(a, b), p, yaw, pitch);
+  return glassesMark(game.map, (a, b) => game.collision.ray(a, b), p, yaw, pitch, artilleryReach(game, p, {}));
 }
 function glassesReason(ranging: boolean): string | null {
   const p = game.localPlayer,
@@ -3096,7 +3099,8 @@ function drawGlasses(dt: number) {
     secondRefusal = flare ? undefined : refusal(false);
   const left = rangingLeft(game, team);
   const readyIn = Math.ceil((game.artillery.readyAt[team] - game.tick) / 30);
-  const lay = mark && !flare ? Math.round(layUncertainty(game, team, mark)) : undefined;
+  const post = observerPost(game, p);
+  const lay = mark && !flare ? Math.round(layUncertainty(game, team, mark, !!post)) : undefined;
   glassesView.draw(
     {
       raise: renderer.glasses,
@@ -3120,7 +3124,9 @@ function drawGlasses(dt: number) {
           ? `BATTERY READY IN ${readyIn}s`
           : spotting && mark && !rangedOn(game, team, mark) && spotting.burst
             ? "NEW TARGET: RANGE AGAIN"
-            : undefined,
+            : post
+              ? `${post.name} · SEE ${opRules.spotRange} m · TIGHTER LAY`
+              : undefined,
       fall: spotting?.burst ? fallOfShot(p, spotting.aim, spotting.burst) : undefined,
       keys: `${glassesCalls(game.map).length > 1 ? `${keyLabel(mapCallKey)} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.tactical)} MAP`,
     },

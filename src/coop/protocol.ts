@@ -51,7 +51,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // "plate" destruction changes carrying their pieces as shapes.
 // 40: half-buried soldiers (src/shell-shock.ts): Soldier.buriedUntil/buriedAt
 // in the local snapshot, and the dugOut event.
-export const coopProtocol = 40;
+// 41: observers (src/observation-posts.ts): Command.observing in input and the
+// pose command.
+export const coopProtocol = 41;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -693,6 +695,7 @@ const booleanKeys = [
   "crouch",
   "prone",
   "firstPerson",
+  "observing",
   "interact",
   "deployGun",
   "packGun",

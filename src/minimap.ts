@@ -9,6 +9,7 @@ import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
 import { allyMarks, drawAllyDot, fitCanvas } from "./ally-marks";
+import { sidePosts } from "./artillery";
 
 // Heading-up minimap: the soldier stays in the middle with the arrow pointing
 // up, and the battlefield turns under them as they look around, so "ahead" on
@@ -224,6 +225,26 @@ export class Minimap {
       mid = size / 2;
     const reach = (allyCanvasShare / 2) * 2 * this.radius,
       rim = this.radius * rimShare;
+    // Your side's observation posts in reach: small gold triangles.
+    if (g.artillery.enabled)
+      for (const o of sidePosts(g, g.localPlayer.team)) {
+        const dx = o.x - this.centre.x,
+          dz = o.z - this.centre.z;
+        if (Math.hypot(dx, dz) > reach) continue;
+        const x = mid + dx * scale,
+          y = mid + dz * scale,
+          r = this.frameSize < 150 ? 3.5 : 4.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r, y + r * 0.7);
+        ctx.lineTo(x - r, y + r * 0.7);
+        ctx.closePath();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#0d1a1c";
+        ctx.stroke();
+        ctx.fillStyle = "#efd07b";
+        ctx.fill();
+      }
     for (const a of allyMarks(g)) {
       let dx = a.x - this.centre.x,
         dz = a.z - this.centre.z;

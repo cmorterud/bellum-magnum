@@ -5,6 +5,7 @@ import { carriedFlag } from "./ctf";
 import { smokeBlocks } from "./smoke";
 import { spawnLineDistance } from "./spawn-front";
 import { teamSpawn } from "./offensive";
+import { observationPosts, opRules, postAt } from "./observation-posts";
 import { deadGround, shellProfileFor } from "./naval-gunfire";
 import { hillHeight, beyondPlayArea, blocked, dist, groundHeight, playArea, walkSegment, walkWork, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
@@ -357,7 +358,18 @@ export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?
 // How far off a call may fall: through field glasses (a player's own call on
 // ground he marks, not a map sector) anything in sight to spotRange.
 export function artilleryReach(g: Game, p: Soldier, target: { area?: boolean }) {
-  return !target.area && g.humanPlayerIds.includes(p.id) ? artilleryRules.spotRange : artilleryRules.maxRange;
+  // From an observation post the glasses, and a bot spotter's eye, see farther.
+  const post = !target.area && observerPost(g, p);
+  if (!target.area && g.humanPlayerIds.includes(p.id)) return post ? opRules.spotRange : artilleryRules.spotRange;
+  return post ? opRules.botReach : artilleryRules.maxRange;
+}
+// A side's observation posts as it deploys now (src/observation-posts.ts).
+export function sidePosts(g: Pick<Game, "map" | "offensive">, team: Team) {
+  return observationPosts(g.map, team, teamSpawn(g, team), teamSpawn(g, team === "blue" ? "red" : "blue"));
+}
+// The post a soldier calls from, if he stands at one of his side's.
+export function observerPost(g: Game, p: Soldier) {
+  return g.artillery.enabled ? postAt(sidePosts(g, p.team), p) : undefined;
 }
 export function rangingLeft(g: Game, team: Team) {
   return rangingRules.rounds - (g.artillery.spotting?.[team]?.rounds ?? 0);
@@ -369,25 +381,31 @@ export function rangedOn(g: Game, team: Team, target: Vec) {
 }
 // How far off the battery lays onto a mark the observer sees: what was left
 // after his correction on the last round, or a fresh error on a new target.
-function layError(g: Game, team: Team, target: Vec): Vec {
+// From an observation post (`post`) he sees the fall of shot better: the
+// error he leaves, and the battery's fresh one, shrink to opRules.lay.
+function layError(g: Game, team: Team, target: Vec, post = false): Vec {
   const s = g.artillery.spotting?.[team];
   const ranged = s && rangedOn(g, team, target);
+  const k = post ? opRules.lay : 1;
   const angle = g.random() * Math.PI * 2,
-    radius = Math.sqrt(g.random()) * (ranged ? rangingRules.settle : rangingRules.error);
+    radius = Math.sqrt(g.random()) * (ranged ? rangingRules.settle : rangingRules.error) * k;
   return {
-    x: (ranged ? s.error.x * rangingRules.keep : 0) + Math.cos(angle) * radius,
-    z: (ranged ? s.error.z * rangingRules.keep : 0) + Math.sin(angle) * radius,
+    x: (ranged ? s.error.x * rangingRules.keep * k : 0) + Math.cos(angle) * radius,
+    z: (ranged ? s.error.z * rangingRules.keep * k : 0) + Math.sin(angle) * radius,
   };
 }
 // Expected miss of a glasses call on `target` now (for the map circle and HUD).
-export function layUncertainty(g: Game, team: Team, target: Vec) {
+export function layUncertainty(g: Game, team: Team, target: Vec, post = false) {
   const s = g.artillery.spotting?.[team];
-  return s && rangedOn(g, team, target) ? Math.hypot(s.error.x, s.error.z) * rangingRules.keep + rangingRules.settle : rangingRules.error;
+  const k = post ? opRules.lay : 1;
+  return s && rangedOn(g, team, target)
+    ? (Math.hypot(s.error.x, s.error.z) * rangingRules.keep + rangingRules.settle) * k
+    : rangingRules.error * k;
 }
 // A call on ground in sight: the error the battery lays with, spending what
 // it learned from ranging (a fire for effect clears it).
 export function observedLay(g: Game, p: Soldier, target: Vec): Vec {
-  return layError(g, p.team, target);
+  return layError(g, p.team, target, !!observerPost(g, p));
 }
 function clampToArea(g: Game, v: Vec, margin = 1): Vec {
   const area = playArea(g.map);
@@ -398,7 +416,7 @@ function clampToArea(g: Game, v: Vec, margin = 1): Vec {
 }
 // One round onto the mark, so the observer sees where the battery lays.
 function rangingRound(g: Game, p: Soldier, target: Vec) {
-  const error = layError(g, p.team, target),
+  const error = layError(g, p.team, target, !!observerPost(g, p)),
     impact = clampToArea(g, { x: target.x + error.x, z: target.z + error.z });
   const prior = g.artillery.spotting?.[p.team];
   const mission: FireMission = {
@@ -463,10 +481,10 @@ export function artilleryUncertainty(g: Game, p: Soldier, target: Vec): number {
 // gives: one high-explosive round up to rangingRules.error off the mark, then
 // the salvo rangingRules.botLead later, laid as corrected from that burst. Drawn from the mission's own hash, not
 // g.random(), so the battle's random stream is the same as without it.
-function addSighter(g: Game, mission: FireMission) {
+function addSighter(g: Game, mission: FireMission, post = false) {
   const h = (salt: number) => ((Math.imul(mission.id ^ g.seed ^ Math.imul(salt, 2654435761), 2246822519) >>> 0) % 10007) / 10007;
   const angle = h(1) * Math.PI * 2,
-    radius = (0.4 + 0.6 * Math.sqrt(h(2))) * rangingRules.error;
+    radius = (0.4 + 0.6 * Math.sqrt(h(2))) * rangingRules.error * (post ? opRules.lay : 1);
   const area = playArea(g.map);
   mission.impacts.unshift({
     x: Math.max(-area.width / 2 + 1, Math.min(area.width / 2 - 1, mission.target.x + Math.cos(angle) * radius)),
@@ -510,8 +528,8 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
     uncertainty = 0;
     center = { x: target.x, z: target.z };
   } else {
-    uncertainty = layUncertainty(g, p.team, target);
-    const error = layError(g, p.team, target);
+    uncertainty = layUncertainty(g, p.team, target, !!observerPost(g, p));
+    const error = layError(g, p.team, target, !!observerPost(g, p));
     center = { x: target.x + error.x, z: target.z + error.z };
   }
   if (g.artillery.spotting) delete g.artillery.spotting[p.team];
@@ -538,7 +556,7 @@ export function requestArtillery(g: Game, p: Soldier, target: Vec & { area?: boo
       z: Math.max(-playArea(g.map).depth / 2 + 1, Math.min(playArea(g.map).depth / 2 - 1, center.z + Math.sin(angle) * radius)),
     });
   }
-  if (!human && !area) addSighter(g, mission);
+  if (!human && !area) addSighter(g, mission, !!observerPost(g, p));
   auditArtilleryCall(g, p.team, target);
   g.artillery.readyAt[p.team] = g.tick + artilleryRules.cooldown;
   g.artillery.missions.push(mission);
@@ -748,13 +766,14 @@ export function perceivedArtillery(g: Game, p: Vec, team?: Team): { id: number; 
 }
 export function botArtilleryTarget(g: Game, p: Soldier): (Vec & { shell?: ShellKind }) | null {
   if (!g.artillery.enabled || g.tick < g.artillery.readyAt[p.team] || g.tick % 30 !== p.id % 30 || teamHasHuman(g, p)) return null;
+  const reach = artilleryReach(g, p, {});
   // An enemy tank in reach is worth a fire mission on its own.
   const armour = g.tanks?.list.find(
     (t) =>
       t.team !== p.team &&
       t.state !== "wreck" &&
       dist(p, t) >= 35 &&
-      dist(p, t) <= 70 &&
+      dist(p, t) <= reach &&
       dist(p, t) < sightLimit(g, t) &&
       !artilleryTargetReason(g, p, t),
   );
@@ -762,20 +781,25 @@ export function botArtilleryTarget(g: Game, p: Soldier): (Vec & { shell?: ShellK
   // A spotter 35 m off and more can't pick out men lying flat: he calls fire
   // on those he can see standing or crouched (src/bot-contact.ts puts
   // halted soldiers down).
+  // An enemy observer at work on a post is seen by his glinting glasses,
+  // even lying flat, and is called on before anyone else.
+  const watching = (q: Soldier) => !!q.command.observing && !!observerPost(g, q);
   const targets = g.players.filter(
     (q) =>
       q.hp > 0 &&
       q.tank === undefined &&
       q.team !== p.team &&
-      !q.prone &&
+      (!q.prone || watching(q)) &&
       g.tick >= q.protectedUntil &&
       dist(p, q) >= 35 &&
-      dist(p, q) <= 70,
+      dist(p, q) <= reach,
   );
   targets.sort(
     (a, b) =>
+      Number(watching(b)) - Number(watching(a)) ||
       g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, b) < 10).length -
-        g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, a) < 10).length || dist(p, a) - dist(p, b),
+        g.players.filter((q) => q.hp > 0 && !q.prone && q.team !== p.team && dist(q, a) < 10).length ||
+      dist(p, a) - dist(p, b),
   );
   // At night a spotter must be able to see what it calls fire onto: lit by a
   // flare or a fire, or close. Darkness hides the rest (src/night.ts).

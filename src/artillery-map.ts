@@ -1,5 +1,5 @@
 import { artillerySector, artillerySectors } from "./artillery-sectors";
-import { artilleryRules, artilleryTargetReason, artilleryUncertainty, mapCallRules } from "./artillery";
+import { artilleryRules, artilleryTargetReason, artilleryUncertainty, mapCallRules, sidePosts } from "./artillery";
 import { flareRules, flareTargetReason } from "./flares";
 import { gasAgent, gasMap, gasStrikeReason, gasStrikeRules } from "./gas";
 import { shellKinds, smokeShellRules, type ShellKind } from "./shell-kinds";
@@ -417,6 +417,24 @@ export class ArtilleryMap {
     const at = (v: number, span: number, size: number) => Math.max(0, Math.min(1, v / span + 0.5)) * size;
     ctx.font = "700 10px system-ui, sans-serif";
     ctx.textAlign = "center";
+    // Your side's observation posts: a small triangle, the post's name over it.
+    for (const o of sidePosts(g, g.localPlayer.team)) {
+      const x = at(o.x, area.width, width),
+        y = at(o.z, area.depth, height);
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x + 5, y + 3);
+      ctx.lineTo(x - 5, y + 3);
+      ctx.closePath();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#0d1a1c";
+      ctx.stroke();
+      ctx.fillStyle = "#efd07b";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeText(o.name, x, y - 9);
+      ctx.fillText(o.name, x, y - 9);
+    }
     for (const a of allyMarks(g)) {
       const x = at(a.x, area.width, width),
         y = at(a.z, area.depth, height);

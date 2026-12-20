@@ -23,6 +23,9 @@ export interface Command {
   // Wanted flat on the belly (src/crouch.ts proneRules); wins over crouch.
   prone?: boolean;
   firstPerson?: boolean;
+  // Looking through the field glasses (src/observation-posts.ts): his lenses
+  // glint to the enemy, and at a post he is the enemy spotters' first mark.
+  observing?: boolean;
   equip?: WeaponSlot;
   loadout?: Loadout;
   interact?: boolean;

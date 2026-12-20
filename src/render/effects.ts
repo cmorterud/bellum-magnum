@@ -391,14 +391,19 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
     eye = self.camera.getPosition(),
     time = performance.now() / 1000;
   for (const q of g.players) {
-    if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined || !scoped(q) || aimBlend(q, g.tick) < 0.6) continue;
+    // A scope laid on the shoulder, or an observer's field glasses at his eyes.
+    const glasses = !!q.command.observing;
+    if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined) continue;
+    if (!glasses && (!scoped(q) || aimBlend(q, g.tick) < 0.6)) continue;
     // From the simulation, not the body: a far soldier is drawn as a stand-in.
     const was = self.previous[q.id] ?? q,
       at = { x: was.x + (q.x - was.x) * alpha, y: was.y + (q.y - was.y) * alpha, z: was.z + (q.z - was.z) * alpha },
-      { yaw, pitch } = weaponAim(q),
+      { yaw, pitch } = glasses ? { yaw: q.yaw, pitch: q.pitch } : weaponAim(q),
       look = viewDirection(yaw, pitch),
-      // The objective: a hand's width ahead of the eye, just over the barrel.
-      lens = { x: at.x + look.x * 0.32, y: at.y + eyeHeightOf(q) + look.y * 0.32 + 0.02, z: at.z + look.z * 0.32 };
+      // The objective: a hand's width ahead of the eye, just over the barrel
+      // (the glasses' a little nearer, at the eye itself).
+      ahead = glasses ? 0.14 : 0.32,
+      lens = { x: at.x + look.x * ahead, y: at.y + eyeHeightOf(q) + look.y * ahead + (glasses ? 0 : 0.02), z: at.z + look.z * ahead };
     const glint = scopeGlint({ x: eye.x, y: eye.y, z: eye.z }, lens, look, !!self.map.night, time * 6 + q.id);
     if (glint) core.glints.push({ ...lens, ...glint });
   }
