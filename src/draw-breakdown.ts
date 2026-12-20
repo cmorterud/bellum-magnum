@@ -36,7 +36,10 @@ const trianglesOf = (m: pc.MeshInstance) => {
 
 // Records the next frame. Resolves with the groups, largest triangle count
 // first, once that frame has been drawn.
-export function recordDrawBreakdown(app: pc.AppBase, root: pc.GraphNode | null): Promise<{ groups: DrawGroup[]; total: DrawGroup }> {
+export function recordDrawBreakdown(
+  app: pc.AppBase,
+  root: pc.GraphNode | null,
+): Promise<{ groups: DrawGroup[]; total: DrawGroup; shadowPasses: number[] }> {
   const internals = app as unknown as Internals,
     renderer = internals.renderer,
     shadows = renderer.shadowRenderer;
@@ -52,6 +55,8 @@ export function recordDrawBreakdown(app: pc.AppBase, root: pc.GraphNode | null):
   }
   const groups = new Map<string, DrawGroup>();
   let inShadow = false;
+  // Shadow draws per caster submission: one per cascade (or light face) drawn.
+  const shadowPasses: number[] = [];
   const setMatrices = renderer.setMeshInstanceMatrices,
     submit = shadows?.submitCasters;
   renderer.setMeshInstanceMatrices = function (m, normal) {
@@ -60,6 +65,7 @@ export function recordDrawBreakdown(app: pc.AppBase, root: pc.GraphNode | null):
     if (!g) groups.set(name, (g = { name, draws: 0, instances: 0, triangles: 0, shadowDraws: 0, shadowTriangles: 0 }));
     const t = trianglesOf(m);
     if (inShadow) {
+      shadowPasses[shadowPasses.length - 1]++;
       g.shadowDraws++;
       g.shadowTriangles += t;
     } else {
@@ -72,6 +78,7 @@ export function recordDrawBreakdown(app: pc.AppBase, root: pc.GraphNode | null):
   if (shadows && submit)
     shadows.submitCasters = function (...a: unknown[]) {
       inShadow = true;
+      shadowPasses.push(0);
       try {
         return submit.apply(this, a);
       } finally {
@@ -94,7 +101,7 @@ export function recordDrawBreakdown(app: pc.AppBase, root: pc.GraphNode | null):
         }),
         { name: "total", draws: 0, instances: 0, triangles: 0, shadowDraws: 0, shadowTriangles: 0 },
       );
-      resolve({ groups: list, total });
+      resolve({ groups: list, total, shadowPasses });
     });
     app.renderNextFrame = true;
   });

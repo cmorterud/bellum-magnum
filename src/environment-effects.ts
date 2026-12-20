@@ -121,11 +121,15 @@ export function advanceDebris(
   for (let i = 0; i < steps; i++) {
     const radius = debrisRadius(piece);
     piece.age += h;
-    const floor = ground(piece.at.x, piece.at.z, piece.at.y) + radius;
-    if (piece.resting && piece.at.y > floor + 0.03) piece.resting = false;
+    // Only a resting piece needs the floor under it (the call is the costly
+    // part of a step, three a step for every piece in the air).
     if (piece.resting) {
-      piece.at.y = floor;
-      continue;
+      const floor = ground(piece.at.x, piece.at.z, piece.at.y) + radius;
+      if (piece.at.y > floor + 0.03) piece.resting = false;
+      else {
+        piece.at.y = floor;
+        continue;
+      }
     }
     const drag = Math.exp(-(piece.kind === "leaf" ? 1.8 : 0.35) * h);
     piece.velocity.x *= drag;

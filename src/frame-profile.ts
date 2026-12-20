@@ -68,6 +68,7 @@ export class FrameProfile {
   ) {
     const device = app.graphicsDevice as Device;
     if (device.gpuProfiler) device.gpuProfiler.enabled = true;
+    timeEachPass(device);
     app.on("frameupdate", (ms: number) => {
       if (this.recording) this.sample(ms);
     });
@@ -147,4 +148,55 @@ export class FrameProfile {
       maxPixelRatio: device.maxPixelRatio,
     };
   }
+}
+
+// WebGL timer queries cannot nest, and the engine's WebGL profiler times only
+// the whole frame ("GpuFrame"). Timing each render pass instead (shadow
+// cascades, scene, SSAO, compose...) says which pass the GPU spends its frame
+// on; the frame time is then their sum. Profiler builds only (the engine's
+// gpuProfiler exists there); the shipped game never calls this.
+type PassProfiler = {
+  _enabled: boolean;
+  processEnableRequest(): void;
+  frameStart(): void;
+  frameEnd(): void;
+  start(name: string): number | undefined;
+  end(slot: number | undefined): void;
+};
+type PassDevice = {
+  gpuProfiler?: unknown;
+  extDisjointTimerQuery?: unknown;
+  startRenderPass?: (pass: { name?: string }) => void;
+  endRenderPass?: (pass: { name?: string }) => void;
+};
+export function timeEachPass(device: PassDevice) {
+  const prof = device.gpuProfiler as PassProfiler | undefined;
+  if (!prof || !device.extDisjointTimerQuery || !device.startRenderPass || !device.endRenderPass || typeof prof.start !== "function")
+    return false;
+  prof.frameStart = () => prof.processEnableRequest();
+  prof.frameEnd = () => {};
+  const start = device.startRenderPass.bind(device),
+    end = device.endRenderPass.bind(device);
+  // One query at a time: a pass whose start or end the engine skips (shadow
+  // cascades drawn into one target share a start and an end) is timed with
+  // its neighbours, and a new pass closes any query still open.
+  let open: number | undefined,
+    active = false;
+  const close = () => {
+    if (active) prof.end(open);
+    active = false;
+  };
+  device.startRenderPass = (pass) => {
+    start(pass);
+    close();
+    if (prof._enabled) {
+      open = prof.start(pass.name || pass.constructor?.name || "pass");
+      active = open !== undefined;
+    }
+  };
+  device.endRenderPass = (pass) => {
+    close();
+    end(pass);
+  };
+  return true;
 }

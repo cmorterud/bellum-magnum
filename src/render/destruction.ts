@@ -34,7 +34,7 @@ import { TerrainGeometryCache, type TerrainGeometry } from "../terrain-geometry"
 import { crownLevel, treeHasCrown } from "../vegetation";
 import { forestVariant } from "../forest-geometry";
 import { phaseOf, type SwayKind } from "../wind";
-import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportHeight, terrainPatchSize, swingClosed } from "../map";
+import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, terrainPatchSize, swingClosed } from "../map";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
 import { swingOpenAngle, relightRules, type FallingTree, windSemantic } from "./shared";
@@ -327,9 +327,22 @@ export function drawEnvironmentEffects(self: Renderer, dt: number) {
   }
   const destruction = self.map.destruction,
     debrisStart = battlePerformance.begin();
+  // A piece's steps ask for the ground at the point it just moved to more
+  // than once (the move test, then the landing test): keep the last answer.
+  let lastX = NaN,
+    lastZ = NaN,
+    lastGround = 0;
+  const ground = (x: number, z: number) => {
+    if (x !== lastX || z !== lastZ) {
+      lastX = x;
+      lastZ = z;
+      lastGround = groundHeight(x, z, self.map);
+    }
+    return lastGround;
+  };
   self.debris.advance(
     dt,
-    (x, z, y) => (y === undefined ? groundHeight(x, z, self.map) : supportHeight(x, z, self.map, y + 0.3)),
+    (x, z, y) => (y === undefined ? ground(x, z) : supportOver(ground(x, z), x, z, self.map, y + 0.3)),
     destruction?.revision ?? 0,
   );
   if (!self.debrisView && self.app.graphicsDevice) self.debrisView = new DebrisView(self.app, self.app.root, maxDebris);
