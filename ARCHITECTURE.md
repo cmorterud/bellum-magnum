@@ -17,6 +17,16 @@ bring its own maps, weapons and art. The plan and its order:
 
 Files still in the `src/` root are game code until they move into a layer.
 
+## Proof: a second game on the layers
+
+`examples/skirmish/` is a small modern skirmish (container yard, carbines,
+three objectives) built only from `src/engine`, `src/ai` and `src/net`. The
+`examples-use-layers-only` rule fails CI if it imports game code, and its
+test plays a match twice, checking that both sides fight and capture, that
+delta snapshots rebuild the server's state every tick, and that the runs
+match. When a layer gains something another game would need, the example
+should be able to use it without reaching into the game.
+
 ## Rules CI enforces
 
 `npm run check:deps` ([.dependency-cruiser.cjs](.dependency-cruiser.cjs)) runs
@@ -28,6 +38,7 @@ in the build job:
   the co-op server and in tools).
 - `src/ai/` imports only `src/ai/` and `src/engine/` (tests excepted).
 - `src/net/` imports only `src/net/` and `src/engine/` (tests excepted).
+- `examples/` imports only `src/engine/`, `src/ai/` and `src/net/`.
 - Nothing the simulation (`src/simulation.ts`) or the Worker (`worker/`) reaches
   may load PlayCanvas: both run on the co-op server.
 - Runtime code never imports test files.
