@@ -95,7 +95,8 @@ export function invalidateNavigationSegments(
 // region, grown by `nodeSampleReach`, covers it; a gap in the revisions (a
 // change that did not come through here) drops them all.
 export const nodeSampleReach = 3;
-type NodeSample = { x: number; z: number; y: number | undefined; open: boolean; probe: number | undefined };
+// `node` is the candidate's node key, `${x},${z}` or `${x},${z},${y}`.
+type NodeSample = { x: number; z: number; y: number | undefined; open: boolean; probe: number | undefined; node: string };
 const nodeSamples = new WeakMap<MapDefinition, { revision: number; samples: Map<string, NodeSample> }>();
 function forgetNodeSamples(map: MapDefinition, change: DestructionChange, bounds: NavigationBounds | undefined) {
   const memo = nodeSamples.get(map);
@@ -202,45 +203,35 @@ export function navigationNodes(map: MapDefinition) {
   while (!result.done) result = work.next();
   return result.value;
 }
-export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { nodes: Vec[]; nodeKeys: string[] }> {
+// The authored candidates (lattice, posts, ramps, trench bends, routes) and
+// their memo keys never change during a match; only craters and breaches add
+// more. Building their key strings again on every restart (each shell) was
+// most of a rebuild's own bookkeeping on Spring Offensive.
+type Candidate = { x: number; z: number; probe: number | undefined; key: string };
+const authoredCandidates = new WeakMap<
+  MapDefinition,
+  { step: number; points: unknown; buildings: unknown; terrain: unknown; width: number; depth: number; list: Candidate[] }
+>();
+const candidate = (x: number, z: number, probe?: number): Candidate => ({ x, z, probe, key: `${x},${z},${probe}` });
+function authoredNavigationCandidates(map: MapDefinition): Candidate[] {
   const step = map.navSpacing,
-    nodes: Vec[] = [],
-    nodeKeys: string[] = [];
-  const unique = new Set<string>();
-  const candidates: [number, number, number | undefined][] = [];
+    area = playArea(map);
+  const cached = authoredCandidates.get(map);
+  if (
+    cached &&
+    cached.step === step &&
+    cached.points === map.navigationPoints &&
+    cached.buildings === map.buildings &&
+    cached.terrain === map.terrain &&
+    cached.width === area.width &&
+    cached.depth === area.depth
+  )
+    return cached.list;
+  const list: Candidate[] = [];
   const add = (x: number, z: number, y?: number) => {
-    candidates.push([x, z, y]);
-  };
-  const samples = nodeSampleMemo(map);
-  // The tests for one candidate, as they come out on the map as it is now.
-  const sample = (x: number, z: number, probe?: number): NodeSample => {
-    const key = `${x},${z},${probe}`;
-    let found = samples.get(key);
-    if (found) return found;
-    let y = probe;
-    // Match soldiers' support footprint on narrow treads. A point sample can
-    // leave an otherwise valid stair anchor embedded in the next riser.
-    if (map.buildings) y = supportHeight(x, z, map, (y ?? groundHeight(x, z, map)) + 0.23, 0.45);
-    const open = map.buildings
-      ? !(bodyBlocked(x, z, y!, 0.6, map) || Math.abs(supportHeight(x, z, map, y! + 0.02, 0.45) - y!) > 0.1)
-      : !blocked(x, z, 0.7, map);
-    found = { x, z, y, open, probe };
-    samples.set(key, found);
-    return found;
-  };
-  const evaluate = (x: number, z: number, probe?: number) => {
-    const { y, open } = sample(x, z, probe);
-    // In the sky, a point with no deck under it is open air, not a route.
-    if (map.sky && y! < map.sky.fallLimit) return;
-    const key = `${x},${z}${y === undefined ? "" : "," + y}`;
-    if (!unique.has(key) && open) {
-      unique.add(key);
-      nodes.push(y === undefined ? { x, z } : { x, z, y });
-      nodeKeys.push(key);
-    }
+    list.push(candidate(x, z, y));
   };
   // The lattice covers the play area only: bots never route through a dead zone.
-  const area = playArea(map);
   for (let x = -area.width / 2 + step; x <= area.width / 2 - step; x += step)
     for (let z = -area.depth / 2 + step; z <= area.depth / 2 - step; z += step) add(x, z);
   for (const point of map.navigationPoints ?? []) add(point.x, point.z, point.y);
@@ -270,6 +261,49 @@ export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { no
       const steps = Math.ceil(dist(a, b) / (step / 2));
       for (let j = 0; j <= steps; j++) add(a.x + ((b.x - a.x) * j) / steps, a.z + ((b.z - a.z) * j) / steps);
     }
+  authoredCandidates.set(map, {
+    step,
+    points: map.navigationPoints,
+    buildings: map.buildings,
+    terrain: map.terrain,
+    width: area.width,
+    depth: area.depth,
+    list,
+  });
+  return list;
+}
+export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { nodes: Vec[]; nodeKeys: string[] }> {
+  const nodes: Vec[] = [],
+    nodeKeys: string[] = [];
+  const unique = new Set<string>();
+  const samples = nodeSampleMemo(map);
+  // The tests for one candidate, as they come out on the map as it is now.
+  const sample = ({ x, z, probe, key }: Candidate): NodeSample => {
+    let found = samples.get(key);
+    if (found) return found;
+    let y = probe;
+    // Match soldiers' support footprint on narrow treads. A point sample can
+    // leave an otherwise valid stair anchor embedded in the next riser.
+    if (map.buildings) y = supportHeight(x, z, map, (y ?? groundHeight(x, z, map)) + 0.23, 0.45);
+    const open = map.buildings
+      ? !(bodyBlocked(x, z, y!, 0.6, map) || Math.abs(supportHeight(x, z, map, y! + 0.02, 0.45) - y!) > 0.1)
+      : !blocked(x, z, 0.7, map);
+    found = { x, z, y, open, probe, node: `${x},${z}${y === undefined ? "" : "," + y}` };
+    samples.set(key, found);
+    return found;
+  };
+  const evaluate = (c: Candidate) => {
+    const { x, z, y, open, node } = sample(c);
+    // In the sky, a point with no deck under it is open air, not a route.
+    if (map.sky && y! < map.sky.fallLimit) return;
+    if (open && !unique.has(node)) {
+      unique.add(node);
+      nodes.push(y === undefined ? { x, z } : { x, z, y });
+      nodeKeys.push(node);
+    }
+  };
+  const authored = authoredNavigationCandidates(map),
+    candidates: Candidate[] = [];
   for (const crater of map.destruction?.craters ?? [])
     for (const [dx, dz] of [
       [0, 0],
@@ -278,11 +312,12 @@ export function* navigationNodeWork(map: MapDefinition): Generator<boolean, { no
       [0, -1],
       [0, 1],
     ])
-      add(crater.x + dx * crater.radius, crater.z + dz * crater.radius);
+      candidates.push(candidate(crater.x + dx * crater.radius, crater.z + dz * crater.radius));
   // Either side of a blast hole through a ground-floor wall (breachVault).
-  for (const h of map.destruction?.breaches ?? []) for (const side of [-1.1, 1.1]) add(h.x + h.nx * side, h.z + h.nz * side);
-  for (let i = 0; i < candidates.length; i++) {
-    evaluate(...candidates[i]);
+  for (const h of map.destruction?.breaches ?? [])
+    for (const side of [-1.1, 1.1]) candidates.push(candidate(h.x + h.nx * side, h.z + h.nz * side));
+  for (let i = 0, total = authored.length + candidates.length; i < total; i++) {
+    evaluate(i < authored.length ? authored[i] : candidates[i - authored.length]);
     if (i % 16 === 15) yield false;
   }
   return { nodes, nodeKeys };
