@@ -3,7 +3,7 @@ import type { Vec } from "./engine/vec";
 import { lookNoise, surfacePixels } from "./battlefield-look";
 import { woodlandDensity } from "./verdun-forest";
 import { villagePaving, villageYardSurface } from "./village-outdoors";
-import { finish, type Work } from "./sliced-work";
+import { finish, type Work } from "./engine/sliced-work";
 import { gallipoliPaths } from "./gallipoli-dressing";
 import { dressed, mapTraits } from "./map-traits";
 

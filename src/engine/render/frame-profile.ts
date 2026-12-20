@@ -34,7 +34,7 @@ export const frameColumns = [
   "shaderCompileMs",
   "vramMB",
   "heapMB",
-  // The 3D scene's share of the canvas, in percent (automatic resolution, src/dynamic-resolution.ts).
+  // The 3D scene's share of the canvas, in percent (automatic resolution, src/engine/render/dynamic-resolution.ts).
   "renderScalePct",
 ] as const;
 

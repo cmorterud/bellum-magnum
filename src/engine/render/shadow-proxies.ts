@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 
 // Static scenery is batched by material: one draw per material per 32 m cell
-// (src/scenery-batches.ts), so a cell of trench revetments, posts, sandbags,
+// (src/engine/render/scenery-batches.ts), so a cell of trench revetments, posts, sandbags,
 // crates and ruins is thirty-odd draws. The shadow pass draws every one of
 // them again for each cascade it renders, although a shadow map only needs
 // depth and the materials make no difference there. On Spring Offensive

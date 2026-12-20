@@ -2,7 +2,7 @@ import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
 import { evadeArtillery, botArtilleryTarget } from "./artillery";
 import { assaultCommand } from "./assault";
 import { angleDelta, awarenessSample, canNotice, freshAwareness, observeTarget, semiAutoIntent, turnToward } from "./awareness";
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { holdsUnderContact, holdStance } from "./bot-contact";
 import { emplacementBotCommand } from "./bot-emplacement";
 import { respectTarget } from "./bot-engage";

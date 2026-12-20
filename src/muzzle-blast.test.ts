@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blastShape, flashFrames, flashLayers, muzzleProfile, tracerRound } from "./muzzle-blast";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import { recoilFeel } from "./recoil";
 
 describe("muzzle blast", () => {

@@ -7,7 +7,9 @@ bring its own maps, weapons and art. The plan and its order:
 
 | Layer | Folder | May import |
 | --- | --- | --- |
-| Engine core: vectors, collision interface, fixed tick, navigation, sliced work | `src/engine/` | only `src/engine/` |
+| Engine core: vectors, sliced work, frame clock, CPU timing (collision and navigation moving in) | `src/engine/` | only `src/engine/`, never PlayCanvas |
+| Engine rendering techniques (PlayCanvas): batching, shadows, anti-aliasing, tone, post, profilers | `src/engine/render/` | `src/engine/`, PlayCanvas |
+| Engine page helpers: focus trap | `src/engine/ui/` | `src/engine/` |
 | Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
 | Netcode: rooms, prediction, playout, lag compensation | `src/net/` (moving in) | engine |
 | Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
@@ -22,6 +24,8 @@ in the build job:
 
 - No runtime import cycles. Type-only imports (`import type`) are fine.
 - `src/engine/` imports nothing outside itself.
+- `src/engine/` outside `src/engine/render/` never loads PlayCanvas (it runs on
+  the co-op server and in tools).
 - `src/ai/` imports only `src/ai/` and `src/engine/` (tests excepted).
 - Nothing the simulation (`src/simulation.ts`) or the Worker (`worker/`) reaches
   may load PlayCanvas: both run on the co-op server.
@@ -31,6 +35,27 @@ Cycles that existed when the rules arrived are listed in
 `.dependency-cruiser-known-violations.json`. When a refactor removes some, run
 `npm run check:deps:baseline` to shrink the list. Never regenerate it to let a
 new cycle in: move the shared piece into a lower module instead.
+
+## Engine
+
+What is in `src/engine/` already works for any game: nothing there names a
+battlefield, a kit or an army. Engine tests use made-up data; a test that
+proves the engine against the game's own maps lives in the `src/` root
+(`baked-textures-sliced.test.ts`, `terrain-blocks-maps.test.ts`).
+
+| Module | Holds |
+| --- | --- |
+| `vec.ts` | vectors |
+| `sliced-work.ts` | long jobs as generators run in slices so the page stays responsive |
+| `frame-timing.ts` | the frame clock guard |
+| `battle-performance.ts` | opt-in CPU phase timing |
+| `render/scenery-batches.ts`, `render/tint-folding.ts` | static batching per cell, colours folded into vertex colours |
+| `render/shadow-proxies.ts`, `render/shadow-filter.ts`, `render/contact-blobs.ts`, `render/cloud-shadow.ts` | shadows |
+| `render/terrain-blocks.ts`, `render/batch-bounds.ts`, `render/billboards.ts`, `render/fx-quads.ts`, `render/wire-lines.ts`, `render/prop-detail.ts` | geometry and draw-call savers |
+| `render/temporal-aa.ts`, `render/ssao-fade.ts`, `render/tone-curve.ts`, `render/eye-adaptation.ts`, `render/post-finish.ts`, `render/dynamic-resolution.ts` | image quality |
+| `render/visual-work.ts` | presentation jobs on a frame budget |
+| `render/frame-profile.ts`, `render/draw-breakdown.ts` | the `?profile` recorders |
+| `ui/focus-trap.ts` | keyboard focus inside modal layers |
 
 ## Bot AI
 

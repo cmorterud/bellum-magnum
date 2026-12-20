@@ -1,4 +1,4 @@
-import type { FxQuads } from "./fx-quads";
+import type { FxQuads } from "./engine/render/fx-quads";
 import { flashFrames, hash } from "./muzzle-blast";
 import type { V3 } from "./engine/vec";
 

@@ -3,7 +3,7 @@ import { feldbahnWagons } from "./german-line";
 import { buildLandmarks } from "./landmarks";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
-import { finish, type Work } from "./sliced-work";
+import { finish, type Work } from "./engine/sliced-work";
 import { vegetationFor } from "./vegetation";
 import {
   groundHeight,

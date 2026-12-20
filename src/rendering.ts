@@ -1,5 +1,5 @@
-import { installNearShadowFilter } from "./shadow-filter";
-import { TintFolding } from "./tint-folding";
+import { installNearShadowFilter } from "./engine/render/shadow-filter";
+import { TintFolding } from "./engine/render/tint-folding";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
 import type { FieldGunModel } from "./field-gun-stats";
@@ -20,19 +20,19 @@ import type { ArchitecturalTexture } from "./architecture-surfaces";
 import type { clothGeometry, MistBank } from "./atmosphere";
 
 // How bright a fresh flare's light is; tuned on a real GPU.
-import type { BillboardBuffer } from "./billboards";
+import type { BillboardBuffer } from "./engine/render/billboards";
 import type { GasView } from "./gas-view";
 import type { WireCache } from "./no-mans-land";
 import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
 import type { ResolvedDepthCameraFrame } from "./camera-frame-depth";
-import { EyeAdaptation } from "./eye-adaptation";
-import type { DynamicResolution } from "./dynamic-resolution";
-import { type TerrainBlocks, boxesGeometry } from "./terrain-blocks";
+import { EyeAdaptation } from "./engine/render/eye-adaptation";
+import type { DynamicResolution } from "./engine/render/dynamic-resolution";
+import { type TerrainBlocks, boxesGeometry } from "./engine/render/terrain-blocks";
 import type { ModelSurface } from "./model-surfaces";
-import { VisualWorkQueue } from "./visual-work";
-import { SceneryBatches } from "./scenery-batches";
+import { VisualWorkQueue } from "./engine/render/visual-work";
+import { SceneryBatches } from "./engine/render/scenery-batches";
 import type { DroppedKit } from "./settled-casualties";
 import type { RearFigure } from "./rear-figures";
 import type { DeathCause } from "./death-style";
@@ -41,12 +41,12 @@ import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
 import { CtfMarkers } from "./ctf-render";
 import type { FactionId } from "./loadouts";
-import { installToneCurve, toneCurveFor } from "./tone-curve";
-import type { ContactBlobs, BlobCaster } from "./contact-blobs";
+import { installToneCurve, toneCurveFor } from "./engine/render/tone-curve";
+import type { ContactBlobs, BlobCaster } from "./engine/render/contact-blobs";
 import type { CloudLayer } from "./cloud-layer";
 import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-fog";
 import { onUnlessOff, visualSwitch } from "./visual-switches";
-import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
+import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
 import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
 import type { RagdollPhysics, Ragdoll } from "./ragdoll";
@@ -73,8 +73,8 @@ import type { WeaponFx } from "./weapon-fx";
 import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
-import { installLazyBatchBounds } from "./batch-bounds";
-import { installShadowProxies } from "./shadow-proxies";
+import { installLazyBatchBounds } from "./engine/render/batch-bounds";
+import { installShadowProxies } from "./engine/render/shadow-proxies";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -508,7 +508,7 @@ export class Renderer {
   look!: MapLook;
   sun!: pc.Entity;
   frame?: ResolvedDepthCameraFrame;
-  // Eye adaptation's exposure (src/eye-adaptation.ts).
+  // Eye adaptation's exposure (src/engine/render/eye-adaptation.ts).
   readonly eye = new EyeAdaptation();
   quality: Quality = "medium";
   blastSequence = 0;
@@ -589,7 +589,7 @@ export class Renderer {
   // Terrain patches reshaped by explosions, rebuilt a few per frame.
   terrainWork = new Set<string>();
   // Each 8 m patch keeps its entity for the collider; the ground is drawn
-  // in 32 m blocks (src/terrain-blocks.ts).
+  // in 32 m blocks (src/engine/render/terrain-blocks.ts).
   terrainPatches = new Map<string, { entity: pc.Entity; data?: TerrainGeometry }>();
   // Polish D4: spray and scorch each crater leaves (src/crater-marks.ts),
   // painted into the patches it reaches; the newest scorch fades in the shader.
@@ -666,13 +666,13 @@ export class Renderer {
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
     installLazyBatchBounds(this.app.batcher!);
-    // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/shadow-filter.ts).
+    // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
-    // (src/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
+    // (src/engine/render/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
     if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
     // Colours of one scenery material share a batch through vertex colours
-    // (src/tint-folding.ts); ?tintfold=0 keeps one batch per colour.
+    // (src/engine/render/tint-folding.ts); ?tintfold=0 keeps one batch per colour.
     if (onUnlessOff("tintfold")) {
       this.tintFolding = new TintFolding(this.app.graphicsDevice);
       this.tintFolding.install(this.app.batcher! as unknown as Parameters<TintFolding["install"]>[0]);
@@ -688,7 +688,7 @@ export class Renderer {
     const device = this.app.graphicsDevice as unknown as { setShader?: (shader: unknown, asyncCompile?: boolean) => void };
     const setShader = device.setShader?.bind(device);
     if (setShader) device.setShader = (shader, asyncCompile = false) => setShader(shader, asyncCompile || this.patientShaders);
-    // One grade and tone curve on every level (src/tone-curve.ts), installed
+    // One grade and tone curve on every level (src/engine/render/tone-curve.ts), installed
     // before anything compiles; its uniforms follow the look every frame.
     if (visualSwitch("tonechunk")) installToneCurve(this.app.graphicsDevice as pc.GraphicsDevice);
     this.app.on("update", () => this.applyTone());
@@ -1223,7 +1223,7 @@ export class Renderer {
     return material(this, c);
   }
   // Line strands (wire, cable): lit like material(c), with alpha-to-coverage
-  // from their apparent thickness (src/wire-lines.ts).
+  // from their apparent thickness (src/engine/render/wire-lines.ts).
   wireMaterial(c: string) {
     return wireMaterial(this, c);
   }
@@ -1864,7 +1864,7 @@ export class Renderer {
   blobCasters: BlobCaster[] = [];
   // The direction the sunlight travels, for the blobs' stretch (scratch).
   blobSun = { x: 0, y: -1, z: 0 };
-  // Soft discs under soldiers and tanks past the shadow distance (src/contact-blobs.ts).
+  // Soft discs under soldiers and tanks past the shadow distance (src/engine/render/contact-blobs.ts).
   drawContactBlobs(g: Game) {
     return drawContactBlobs(this, g);
   }

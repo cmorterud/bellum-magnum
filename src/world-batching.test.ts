@@ -1,7 +1,7 @@
 import { test, expect, vi } from "vitest";
 import { Renderer } from "./rendering";
 import type { DestructionChange } from "./destruction";
-import { SceneryBatches } from "./scenery-batches";
+import { SceneryBatches } from "./engine/render/scenery-batches";
 import * as pc from "playcanvas";
 // Several impacts may be processed in one render interval. Impacted terrain
 // patches are queued for the frame budget and each scenery batch is

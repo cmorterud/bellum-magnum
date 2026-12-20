@@ -35,7 +35,7 @@ import { voteLine, type VoteView } from "../coop/fair-play";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
-import { battlePerformance } from "../battle-performance";
+import { battlePerformance } from "../engine/battle-performance";
 import { factions, factionFor, type Loadout } from "../loadouts";
 import { type LoadoutPicker, kitDetail } from "../loadout-picker";
 import type { LandingSoundscape } from "../landing-sound";

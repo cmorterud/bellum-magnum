@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as pc from "playcanvas";
 import { Renderer } from "./rendering";
-import { VisualWorkQueue } from "./visual-work";
+import { VisualWorkQueue } from "./engine/render/visual-work";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { industrialMap, groundHeight } from "./map";

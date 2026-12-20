@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import { fortVaultHeight } from "./fort-vaux-map";
 import type { MapDefinition } from "./map";
 import { dustPoints, fortThumps, type DustPoint } from "./fort-siege";

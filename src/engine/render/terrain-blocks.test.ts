@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as pc from "playcanvas";
 import { boxesGeometry, mergeTerrainPatches, terrainBlockKey, type TerrainPatchArrays } from "./terrain-blocks";
-import { terrainPatchSize } from "./map";
-import { terrainGeometry, terrainPatchKeys } from "./terrain-geometry";
-import { battlefields } from "./battlefields";
 
 const patch = (offset: number, vertices: number): TerrainPatchArrays => ({
   positions: Array.from({ length: vertices * 3 }, (_, i) => offset + i),
@@ -49,17 +46,6 @@ describe("terrain blocks", () => {
   it("switches to 32-bit indices past 65,535 vertices", () => {
     const merged = mergeTerrainPatches(new Map([["0,0", patch(0, 70000)]]));
     expect(merged.indices).toBeInstanceOf(Uint32Array);
-  });
-  it("keeps every block of the biggest map within a sane vertex count", () => {
-    const map = battlefields.find((m) => m.id === "spring-offensive")!;
-    const blocks = new Map<string, number>();
-    for (const key of terrainPatchKeys(map)) {
-      const block = terrainBlockKey(key);
-      blocks.set(block, (blocks.get(block) ?? 0) + terrainGeometry(map, key).positions.length / 3);
-    }
-    expect(blocks.size).toBeLessThan(terrainPatchKeys(map).length / 8);
-    expect(Math.max(...blocks.values())).toBeLessThan(200_000);
-    expect(terrainPatchSize).toBe(8);
   });
 });
 

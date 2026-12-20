@@ -2,7 +2,7 @@ import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireS
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
-import { finish } from "./sliced-work";
+import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildKitHouse, buildKitTerrace, kitBay, type KitBuilt, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house-kit-plans";

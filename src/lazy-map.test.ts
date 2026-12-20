@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { builtMaps, lazyMap, mapPending, onceWork, prepareMap } from "./lazy-map";
 import type { MapDefinition } from "./map";
-import { finish } from "./sliced-work";
+import { finish } from "./engine/sliced-work";
 // This file checks what stays unbuilt (src/test-setup.ts).
 (globalThis as { keepMapsLazy?: boolean }).keepMapsLazy = true;
 

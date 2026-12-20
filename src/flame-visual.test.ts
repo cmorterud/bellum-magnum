@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { drawFlameJet, flameVisual, type FlameJet } from "./flame-visual";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 
 test.each([false, true])("the jet grows to the clipped endpoint within its budget (low quality: %s)", (sparse) => {
   const quads = new FxQuads(flameVisual.quadsPerStream * 2);

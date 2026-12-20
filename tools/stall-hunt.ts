@@ -8,7 +8,7 @@
 import { Session } from "node:inspector/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { battlePerformance } from "../src/battle-performance";
+import { battlePerformance } from "../src/engine/battle-performance";
 import { battlefields, battleModes } from "../src/battlefields";
 import { coopTeamSize } from "../src/coop/protocol";
 import { coopNavigationChecks, coopNavigationSteps } from "../src/coop/room";
