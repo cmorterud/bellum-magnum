@@ -59,12 +59,12 @@ The SSH key is generated and thrown away at launch.
    > Run workflow tries it at once.
 
 Optional repository variables (Settings > Secrets and variables > Actions):
-`GPU_RUNNER` = `off` to stop it, `GPU_MONTHLY_CAP` (default 40).
+`GPU_RUNNER` = `off` to stop it, `GPU_MONTHLY_CAP` (default 120).
 
 ## Costs
 
 $0.768 an hour in Japan West, only while a VM exists (about 10-15 minutes for
-a profile). The subscription's budget emails at 50, 80 and 100% of $40 a month,
+a profile). The subscription's budget emails at 50, 80 and 100% of `GPU_BUDGET` a month (120; $40 when first set up),
 and the launcher stops starting VMs once month-to-date spend reaches
 `GPU_MONTHLY_CAP` (Azure's cost data lags by several hours).
 

@@ -1,4 +1,5 @@
 import type { CarStep, CarStepFrame } from "../car-boarding";
+import type { SpareWeapon } from "./soldier-build";
 import type { ViewWeight } from "../view-weight";
 import type { MovementWeight } from "../movement-weight";
 import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
@@ -220,6 +221,12 @@ export type SoldierRig = {
   reloadMagazine: pc.Entity;
   magazineScale: pc.Vec3;
   reloadMagazineScale: pc.Vec3;
+  // Which weapon is in the hands (undefined: one that is never set aside),
+  // its moving parts as built, and weapons set aside for a swap back
+  // (swapWeapon in src/render/soldier-build.ts).
+  weaponKey?: string;
+  heldFresh?: SpareWeapon["fresh"];
+  spareWeapons?: Map<string, SpareWeapon>;
   style: ReturnType<typeof soldierStyle>;
   // A grenade in the right hand while winding up a throw; scaled away otherwise.
   heldGrenade?: pc.Entity;

@@ -25,6 +25,7 @@ import * as pc from "playcanvas";
 import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
+import { isSpareWeapon } from "./soldier-build";
 import { rifleShown, supportUpperLength, supportForearmLength, type SoldierRig } from "./shared";
 
 export function ragdollPose(self: Renderer, p: Soldier) {
@@ -443,7 +444,13 @@ export function bakeStandIn(self: Renderer, p: Soldier, key: string) {
     let piece: BakePart["piece"] = "torso",
       skip = false;
     for (let node: pc.GraphNode | null = entity; node && node !== root; node = node.parent) {
-      if (node === rig.reloadMagazine || node === rig.gasMask || node === rig.heldGrenade || (node === rig.rifle && !rifleShown(rig))) {
+      if (
+        node === rig.reloadMagazine ||
+        node === rig.gasMask ||
+        node === rig.heldGrenade ||
+        (node === rig.rifle && !rifleShown(rig)) ||
+        isSpareWeapon(node)
+      ) {
         skip = true;
         break;
       }
@@ -504,7 +511,8 @@ export function casualtyMesh(self: Renderer, p: Soldier, pose = self.ragdollPose
     while (
       carried &&
       carried !== self.soldiers[p.id].reloadMagazine &&
-      !(carried === self.soldiers[p.id].rifle && !rifleShown(self.soldiers[p.id]))
+      !(carried === self.soldiers[p.id].rifle && !rifleShown(self.soldiers[p.id])) &&
+      !isSpareWeapon(carried)
     )
       carried = carried.parent;
     if (carried) continue;

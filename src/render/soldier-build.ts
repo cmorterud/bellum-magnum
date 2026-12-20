@@ -348,6 +348,12 @@ export function createSoldier(self: Renderer, p: Soldier) {
   const previousGroup = self.batchGroup;
   if (self.weaponBatches?.length && previousGroup !== -1) self.batchGroup = self.weaponBatchFor(p.id);
   const { rifle, design, supportHand, bolt, magazine, reloadMagazine } = self.buildWeapon(p, upper, arms, part, refined, skin);
+  // As built, so a swap can set this weapon aside and take it up again.
+  const heldFresh = freshPose([rifle, supportHand, bolt, magazine, reloadMagazine]);
+  // The sidearm too, built now and set aside: the first draw of the pistol
+  // then takes it up instead of regenerating the weapon batch (~17 ms).
+  const sidearm = self.batchGroup !== previousGroup && p.id !== self.localPlayerId ? sidearmOf(p) : undefined;
+  const spare = sidearm && spareWeapon(self.buildWeapon(sidearm, upper, arms, part, refined, skin));
   self.batchGroup = previousGroup;
   if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
   if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined);
@@ -419,6 +425,9 @@ export function createSoldier(self: Renderer, p: Soldier) {
     reloadMagazine,
     magazineScale: magazine.getLocalScale().clone(),
     reloadMagazineScale: reloadMagazine.getLocalScale().clone(),
+    weaponKey: keepsSpare(p) ? spareKey(p) : undefined,
+    heldFresh,
+    ...(sidearm && spare && { spareWeapons: new Map([[spareKey(sidearm), spare]]) }),
     style: soldierStyle(p.id),
     look: refined ? look : undefined,
     heldGrenade,
@@ -455,10 +464,12 @@ export function createSoldier(self: Renderer, p: Soldier) {
         ...armJoints,
         ...woundPatches.map((w) => w.part),
         ...mudPatches.map((m) => m.part),
+        ...(spare ? [spare.rifle, spare.supportHand, spare.bolt, spare.magazine, spare.reloadMagazine] : []),
       ]),
     );
   }
   settleSoldierShadows(root);
+  if (spare) setAside(spare);
 }
 
 // Full rigs cast into the near shadow cascades only, and their small kit
@@ -470,8 +481,59 @@ export function settleSoldierShadows(root: pc.Entity) {
   }
 }
 
-// A new weapon in the same soldier's hands: the old weapon's parts go, the
-// new ones are built in place, and only that weapon group is regenerated.
+// A weapon built for a soldier and set aside, scaled away, while he holds
+// another: a soldier who swaps back (rifle to pistol and back again) takes it
+// up again without the weapon batch being regenerated, which cost ~50 ms.
+export type SpareWeapon = ReturnType<Renderer["buildWeapon"]> & {
+  magazineScale: pc.Vec3;
+  reloadMagazineScale: pc.Vec3;
+  // Local transforms of the moving parts as built, put back on reuse.
+  fresh: { node: pc.GraphNode; position: pc.Vec3; rotation: pc.Quat; scale: pc.Vec3 }[];
+};
+// Spares kept per soldier besides the weapon in his hands.
+const sparesPerSoldier = 1;
+const spareTag = "spare-weapon";
+// True for a node under a weapon set aside (casualty and stand-in bakes skip it).
+export const isSpareWeapon = (node: pc.GraphNode) => (node as pc.Entity).tags?.has(spareTag) ?? false;
+const spareKey = (p: Soldier) => `${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
+// The flamethrower puts its tanks and hose on the back, outside the weapon.
+const keepsSpare = (p: Pick<Soldier, "weapon">) => p.weapon !== "flamethrower";
+
+// The pistol a soldier with another weapon in hand can draw. The page's
+// copies of soldiers carry no inventory, so it comes from the army's kit.
+function sidearmOf(p: Soldier): Soldier | undefined {
+  if (p.weapon === "pistol" || p.unarmed || !keepsSpare(p)) return undefined;
+  const pistol = factions[p.faction as keyof typeof factions]?.pistol;
+  return pistol ? { ...p, weapon: "pistol", weaponId: pistol } : undefined;
+}
+function spareWeapon(made: ReturnType<Renderer["buildWeapon"]>): SpareWeapon {
+  return {
+    ...made,
+    magazineScale: made.magazine.getLocalScale().clone(),
+    reloadMagazineScale: made.reloadMagazine.getLocalScale().clone(),
+    fresh: freshPose([made.rifle, made.supportHand, made.bolt, made.magazine, made.reloadMagazine]),
+  };
+}
+// Scaled away (not disabled: that would regenerate the batch) and tagged.
+function setAside(spare: Pick<SpareWeapon, "rifle" | "reloadMagazine">) {
+  for (const node of [spare.rifle, spare.reloadMagazine]) {
+    node.setLocalScale(0, 0, 0);
+    node.tags.add(spareTag);
+  }
+}
+
+function freshPose(nodes: pc.GraphNode[]): SpareWeapon["fresh"] {
+  return nodes.map((node) => ({
+    node,
+    position: node.getLocalPosition().clone(),
+    rotation: node.getLocalRotation().clone(),
+    scale: node.getLocalScale().clone(),
+  }));
+}
+
+// A new weapon in the same soldier's hands: the old weapon is set aside (or
+// its parts go), the new one is taken from the spares or built in place, and
+// only a newly built weapon regenerates that weapon group.
 export function swapWeapon(self: Renderer, p: Soldier) {
   const rig = self.soldiers[p.id];
   if (!rig) return;
@@ -500,15 +562,58 @@ export function swapWeapon(self: Renderer, p: Soldier) {
   const reloadScale = rig.reloadMagazine.getLocalScale().clone(),
     magazineScale = rig.magazine.getLocalScale().clone();
   const magazineHidden = magazineScale.x === 0;
-  rig.rifle.destroy();
-  rig.reloadMagazine.destroy();
-  const previousGroup = self.batchGroup;
-  self.batchGroup = self.weaponBatchFor(p.id);
-  let built: ReturnType<Renderer["buildWeapon"]>;
-  try {
-    built = self.buildWeapon(p, rig.upper, rig.arms, part, refined, skin);
-  } finally {
-    self.batchGroup = previousGroup;
+  rig.spareWeapons ??= new Map();
+  const spares = rig.spareWeapons;
+  // Take the new weapon from the spares first, so setting the old one aside
+  // cannot push it out.
+  const key = spareKey(p);
+  const spare = keepsSpare(p) ? spares.get(key) : undefined;
+  if (spare) spares.delete(key);
+  // Set the old weapon aside when it can be taken up again, else drop it.
+  const oldKey = rig.weaponKey;
+  if (oldKey !== undefined && rig.heldFresh && !spares.has(oldKey)) {
+    setAside(rig);
+    spares.set(oldKey, {
+      rifle: rig.rifle,
+      design: rig.design,
+      supportHand: rig.supportHand,
+      bolt: rig.bolt,
+      magazine: rig.magazine,
+      reloadMagazine: rig.reloadMagazine,
+      magazineScale: rig.magazineScale,
+      reloadMagazineScale: rig.reloadMagazineScale,
+      fresh: rig.heldFresh,
+    });
+    // The oldest spare goes once there are too many (Map keeps insertion order).
+    while (spares.size > sparesPerSoldier) {
+      const [key, spare] = spares.entries().next().value!;
+      spares.delete(key);
+      spare.rifle.destroy();
+      spare.reloadMagazine.destroy();
+    }
+  } else {
+    rig.rifle.destroy();
+    rig.reloadMagazine.destroy();
+  }
+  let built: SpareWeapon;
+  if (spare) {
+    for (const node of [spare.rifle, spare.reloadMagazine]) node.tags.remove(spareTag);
+    for (const pose of spare.fresh) {
+      pose.node.setLocalPosition(pose.position);
+      pose.node.setLocalRotation(pose.rotation);
+      pose.node.setLocalScale(pose.scale);
+    }
+    built = spare;
+  } else {
+    const previousGroup = self.batchGroup;
+    self.batchGroup = self.weaponBatchFor(p.id);
+    let made: ReturnType<Renderer["buildWeapon"]>;
+    try {
+      made = self.buildWeapon(p, rig.upper, rig.arms, part, refined, skin);
+    } finally {
+      self.batchGroup = previousGroup;
+    }
+    built = spareWeapon(made);
   }
   Object.assign(rig, {
     rifle: built.rifle,
@@ -517,8 +622,10 @@ export function swapWeapon(self: Renderer, p: Soldier) {
     bolt: built.bolt,
     magazine: built.magazine,
     reloadMagazine: built.reloadMagazine,
-    magazineScale: built.magazine.getLocalScale().clone(),
-    reloadMagazineScale: built.reloadMagazine.getLocalScale().clone(),
+    magazineScale: built.magazineScale,
+    reloadMagazineScale: built.reloadMagazineScale,
+    weaponKey: keepsSpare(p) ? key : undefined,
+    heldFresh: built.fresh,
   });
   // Carry over the pose the animation last gave the old weapon.
   built.rifle.setLocalPosition(position);
@@ -526,6 +633,7 @@ export function swapWeapon(self: Renderer, p: Soldier) {
   if (!shown) built.rifle.setLocalScale(rifleScale);
   if (magazineHidden) built.magazine.setLocalScale(0, 0, 0);
   if (reloadScale.x === 0) built.reloadMagazine.setLocalScale(0, 0, 0);
+  if (spare) return;
   if (self.app.graphicsDevice)
     self.mergeRigidParts(
       built.rifle,
@@ -887,6 +995,9 @@ export function reuseSoldier(self: Renderer, p: Soldier, root: pc.Entity, rig: S
     reloadMagazine: rig.reloadMagazine,
     magazineScale: rig.magazineScale,
     reloadMagazineScale: rig.reloadMagazineScale,
+    weaponKey: rig.weaponKey,
+    heldFresh: rig.heldFresh,
+    ...(rig.spareWeapons && { spareWeapons: rig.spareWeapons }),
     style: soldierStyle(p.id),
     look: rig.look,
     heldGrenade: rig.heldGrenade,

@@ -129,7 +129,7 @@ jobs:
           NAME: ${{ steps.name.outputs.name }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
-          GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '40' }}
+          GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '120' }}
         run: bash tools/gpu-runner/launch.sh
 
   profile:

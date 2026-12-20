@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 REPO="${GPU_REPO:-cmorterud/sector-control}"
-BUDGET="${GPU_BUDGET:-40}"
+BUDGET="${GPU_BUDGET:-120}"
 RG=rg-gpu-ci
 GALLERY=gpu_ci_gallery
 IMAGE=gpu-runner

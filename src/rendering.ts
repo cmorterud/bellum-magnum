@@ -75,6 +75,7 @@ import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
+import { installChangedSkinPalette } from "./engine/render/skin-palette";
 import { installShadowProxies } from "./engine/render/shadow-proxies";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
@@ -666,6 +667,9 @@ export class Renderer {
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
     installLazyBatchBounds(this.app.batcher!);
+    // Soldier batch palettes copy and upload only parts that moved
+    // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
+    if (onUnlessOff("skinpalette")) installChangedSkinPalette();
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
