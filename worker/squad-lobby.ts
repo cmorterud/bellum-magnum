@@ -1,7 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { originAllowed, requestOrigin } from "./origins";
+import { callerAddress, overLimit } from "./limits";
 import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
 import { loadCoopBattle } from "../src/coop/maps";
+import { maxRooms, runExpiryMs, runVerdict, type RunRow, type RunVerdict } from "../src/coop/room-cap";
 import {
   isBattleRoom,
   newBattleRoom,
@@ -24,6 +26,11 @@ export interface LobbyEnv {
   SQUAD_LOBBY: DurableObjectNamespace<SquadLobby>;
   COOP_ORIGIN?: string;
   COOP_SQUADS?: string;
+  // Rooms that may run a round at once (src/coop/room-cap.ts; default 24).
+  COOP_MAX_ROOMS?: string;
+  // Cloudflare rate limiters (wrangler.jsonc "ratelimits"); missing in unit tests.
+  COOP_JOIN_LIMIT?: RateLimit;
+  COOP_STATS_LIMIT?: RateLimit;
 }
 const localOrigins = new Set(["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:4173", "http://localhost:4173"]);
 const cacheMs = 4_000;
@@ -72,6 +79,9 @@ async function battleRequest(request: Request, env: LobbyEnv): Promise<Response>
     "Cache-Control": "no-store",
   };
   if (env.COOP_SQUADS?.trim().toLowerCase() === "off") return new Response("Public battles are closed today", { status: 503, headers });
+  // Each answer counts a player into a battle, so it shares the join limit.
+  if (await overLimit(env.COOP_JOIN_LIMIT, `join:${callerAddress(request)}`))
+    return new Response("Too many tries from this address. Wait a minute.", { status: 429, headers });
   try {
     // Battles whose players voted this one out (src/coop/squads.ts removedFromRooms).
     const avoid = (new URL(request.url).searchParams.get("avoid") ?? "").split(",").filter(isBattleRoom).slice(0, 3);
@@ -115,6 +125,36 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
     } catch {
       /* already there */
     }
+    // Rooms running a round now (since 2026-12-20), for the cap on how many run at once.
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS running (room TEXT PRIMARY KEY, runner TEXT NOT NULL, updated INTEGER NOT NULL)`);
+  }
+
+  /**
+   * A room asks to start a round: "ok" takes (or keeps) its place on the
+   * running list, anything else refuses (src/coop/room-cap.ts).
+   */
+  claimRun(room: string, runner: string, now = Date.now()): RunVerdict {
+    this.ctx.storage.sql.exec(`DELETE FROM running WHERE updated < ?`, now - runExpiryMs);
+    const rows = this.ctx.storage.sql.exec<RunRow>(`SELECT room, runner, updated FROM running`).toArray();
+    const verdict = runVerdict(rows, room, runner, now, maxRooms(this.env.COOP_MAX_ROOMS));
+    if (verdict === "ok")
+      this.ctx.storage.sql.exec(
+        `INSERT INTO running (room, runner, updated) VALUES (?, ?, ?) ON CONFLICT (room) DO UPDATE SET updated = excluded.updated`,
+        room,
+        runner,
+        now,
+      );
+    return verdict;
+  }
+
+  /** A running room is still running. */
+  renewRun(room: string, now = Date.now()): void {
+    this.ctx.storage.sql.exec(`UPDATE running SET updated = ? WHERE room = ?`, now, room);
+  }
+
+  /** A room stopped: its place goes to the next squad. */
+  endRun(room: string): void {
+    this.ctx.storage.sql.exec(`DELETE FROM running WHERE room = ?`, room);
   }
 
   /**

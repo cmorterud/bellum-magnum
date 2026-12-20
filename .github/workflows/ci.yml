@@ -604,6 +604,8 @@ jobs:
       # Open co-op squads: set the Actions variable COOP_SQUADS to "off" and
       # rerun the deploy to close them (the private test rooms keep working).
       COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
+      # Co-op rooms that may run a round at once (src/coop/room-cap.ts); empty = the default.
+      COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -676,6 +678,8 @@ jobs:
       - name: Deploy the site and co-op Worker
         if: steps.context.outputs.publish == 'true'
         run: |
+          caps=()
+          if [ -n "$COOP_MAX_ROOMS" ]; then caps=(--var "COOP_MAX_ROOMS:$COOP_MAX_ROOMS"); fi
           secrets=()
           if [ -n "$COOP_TEST_ROOM" ]; then
             node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ COOP_TEST_ROOM: process.env.COOP_TEST_ROOM }), { mode: 0o600 })' "$RUNNER_TEMP/coop-secrets.json"
@@ -685,7 +689,7 @@ jobs:
           for attempt in 1 2 3; do
             if npx wrangler deploy --config worker/wrangler.jsonc --assets playtest-artifacts/pages-site \
                  --domain bellummagnum.com --old-asset-ttl 86400 --var "COOP_ORIGIN:$COOP_ORIGIN" --var "COOP_SQUADS:$COOP_SQUADS" \
-                 "${secrets[@]}"; then exit 0; fi
+                 "${caps[@]}" "${secrets[@]}"; then exit 0; fi
             echo "::warning::wrangler deploy failed (attempt $attempt); retrying."
             sleep $((attempt * 20))
           done

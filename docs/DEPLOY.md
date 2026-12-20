@@ -17,6 +17,7 @@ The first job of every production run (**Check production settings**, in `build`
 | `VITE_GOATCOUNTER_CODE` | variable | no | GoatCounter code for play counts ([ANALYTICS.md](ANALYTICS.md)). Without it the site counts nothing. |
 | `COOP_ORIGIN` | variable | no | The browser origins the Worker accepts, comma-separated (scheme and host, no path). Defaults to `https://bellummagnum.com,https://codymorterud.com`. Set it if the site moves. |
 | `COOP_SQUADS` | variable | no | `off` closes open co-op squads (anyone's `?coop=sq-…` rooms) while the private test rooms keep working. Unset means open. See [COOP_TEST.md](COOP_TEST.md#open-squads). |
+| `COOP_MAX_ROOMS` | variable | no | How many open squads and public battles may run a round at once, across the game (default 24; one address may lead 2). A squad over the cap is told the front is full. Each running room spends Durable Object time for its whole round, so raise it only with the Cloudflare plan's allowance in mind. |
 
 Secrets and variables live under the repository's **Settings → Secrets and variables → Actions**. PR builds never receive any of them: PR runs leave every `VITE_` value empty and deploy nothing.
 
