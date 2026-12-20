@@ -1,3 +1,5 @@
+import { coopState } from "./coop-state";
+import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { isSniper } from "../loophole-plate";
 import type { ControlSettings } from "../controls";
@@ -5,7 +7,6 @@ import { fieldGunRules, fieldGunSpecs } from "../field-gun-stats";
 import { loadingFor } from "../field-guns";
 import { angleDelta } from "../awareness";
 import { emplacementRules, emplacementWeapon, kitOwns, mountedGun, nearbyGun, setsUpKit } from "../emplacements";
-import type { CoopClient } from "../coop/client";
 import { flightTicks, mortarAim, mortarSpread, mortarTargetBlocked } from "../mortar";
 import { mortarRules } from "../mortar-stats";
 import { ventSeconds, type BarrelHeat } from "../weapon-heat";
@@ -62,8 +63,6 @@ import { firesRifleGrenades } from "../rifle-grenade";
 
 // What these read and write of the page's state (src/main.ts).
 export interface HudHost {
-  readonly aim: boolean;
-  readonly ammoPeekUntil: number;
   readonly artilleryNotice: string;
   readonly artilleryNoticeUntil: number;
   readonly artilleryWatch: ArtilleryReadyWatch;
@@ -76,7 +75,6 @@ export interface HudHost {
   readonly chargeVignette: HTMLElement;
   readonly chosenLoadout: Loadout;
   readonly combatFeedback: CombatFeedback;
-  coopClient: CoopClient | undefined;
   readonly coopMode: boolean;
   readonly ctfAnnouncer: CtfAnnouncer;
   readonly damageUntil: number;
@@ -136,7 +134,6 @@ export interface HudHost {
   readonly killFeed: HTMLElement;
   readonly killNotice: HTMLDivElement;
   readonly lives: SoldierIdentity[];
-  readonly coopHumans: readonly number[];
   readonly map: MapDefinition;
   readonly minimap: Minimap;
   readonly minimapGas: GasOverlay;
@@ -170,7 +167,7 @@ export interface HudHost {
 
 export function hud(host: HudHost, now: number) {
   host.noteOpenBattle(now);
-  if (host.botDebug && !host.coopClient) {
+  if (host.botDebug && !coopState.client) {
     const me = host.game.localPlayer,
       look = weaponAim(me).yaw;
     host.botDebug.draw(host.game, { x: me.x + Math.sin(look) * 20, z: me.z - Math.cos(look) * 20 });
@@ -341,7 +338,7 @@ export function hud(host: HudHost, now: number) {
   staged.health = `<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
-  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (host.coopClient?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LOOPHOLE PLATE · LIE BEHIND IT AND FIRE THROUGH THE SLIT"}</small>` : ""}`;
+  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LOOPHOLE PLATE · LIE BEHIND IT AND FIRE THROUGH THE SLIT"}</small>` : ""}`;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
@@ -529,7 +526,7 @@ export function hud(host: HudHost, now: number) {
         reloading: !!p.reloadAt,
         overheated: p.weapon === "machineGun" && p.barrel.overheated,
         now,
-        peekUntil: host.ammoPeekUntil,
+        peekUntil: buttons.ammoPeekUntil,
       }),
   );
   const artilleryReady = p.hp > 0 && !p.downed && artilleryReadiness(host.game, p).ready;
@@ -578,7 +575,7 @@ export function hud(host: HudHost, now: number) {
       host.displayedScoreboard = standings;
     }
   }
-  host.el("labels").classList.toggle("aiming", host.aim);
+  host.el("labels").classList.toggle("aiming", buttons.aim);
   staged.labels = host.game.ctf
     ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
     : host.game.scoring === "eliminations" ||
@@ -639,7 +636,7 @@ type DeployOption = { id: string; label: string; open: boolean };
 export function deployOptions(host: HudHost, p: Soldier): DeployOption[] {
   const { game, map } = host;
   const points = map.deployments && !map.offensive ? deploymentPoints(game, p.team) : [];
-  const humans = host.coopMode ? host.coopHumans : game.humanPlayerIds;
+  const humans = host.coopMode ? coopState.humans : game.humanPlayerIds;
   const mates = humans.flatMap((id) => {
     const q = game.players[id];
     if (!q || q.id === p.id || q.team !== p.team || playerSquad(q.id) !== playerSquad(p.id)) return [];

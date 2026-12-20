@@ -6,7 +6,16 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**/*.ts", "worker/**/*.ts", "tools/**/*.ts", "tools/**/*.mjs", "*.ts", "!**/playtest-artifacts", "!**/dist"]
+    "includes": [
+      "src/**/*.ts",
+      "examples/**/*.ts",
+      "worker/**/*.ts",
+      "tools/**/*.ts",
+      "tools/**/*.mjs",
+      "*.ts",
+      "!**/playtest-artifacts",
+      "!**/dist"
+    ]
   },
   "formatter": {
     "enabled": true,

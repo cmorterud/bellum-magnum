@@ -11,11 +11,21 @@ bring its own maps, weapons and art. The plan and its order:
 | Engine rendering techniques (PlayCanvas): batching, shadows, anti-aliasing, tone, post, profilers | `src/engine/render/` | `src/engine/`, PlayCanvas |
 | Engine page helpers: focus trap | `src/engine/ui/` | `src/engine/` |
 | Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
-| Netcode: rooms, prediction, playout, lag compensation | `src/net/` (moving in) | engine |
+| Netcode: playout clock, rewind for shooter-favoured hits, delta snapshots, input and room limits | `src/net/` | `src/net/`, engine |
 | Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
 | Game: maps, kits, weapons, HUD, landing, co-op rules | `src/` root | everything |
 
 Files still in the `src/` root are game code until they move into a layer.
+
+## Proof: a second game on the layers
+
+`examples/skirmish/` is a small modern skirmish (container yard, carbines,
+three objectives) built only from `src/engine`, `src/ai` and `src/net`. The
+`examples-use-layers-only` rule fails CI if it imports game code, and its
+test plays a match twice, checking that both sides fight and capture, that
+delta snapshots rebuild the server's state every tick, and that the runs
+match. When a layer gains something another game would need, the example
+should be able to use it without reaching into the game.
 
 ## Rules CI enforces
 
@@ -27,6 +37,8 @@ in the build job:
 - `src/engine/` outside `src/engine/render/` never loads PlayCanvas (it runs on
   the co-op server and in tools).
 - `src/ai/` imports only `src/ai/` and `src/engine/` (tests excepted).
+- `src/net/` imports only `src/net/` and `src/engine/` (tests excepted).
+- `examples/` imports only `src/engine/`, `src/ai/` and `src/net/`.
 - Nothing the simulation (`src/simulation.ts`) or the Worker (`worker/`) reaches
   may load PlayCanvas: both run on the co-op server.
 - Runtime code never imports test files.
@@ -49,6 +61,7 @@ proves the engine against the game's own maps lives in the `src/` root
 | `sliced-work.ts` | long jobs as generators run in slices so the page stays responsive |
 | `frame-timing.ts` | the frame clock guard |
 | `battle-performance.ts` | opt-in CPU phase timing |
+| `tick.ts` | the fixed tick rate (30 a second) |
 | `collision.ts` | `Collider`, what the engine asks of a solid world (move and ray); the game's `CollisionWorld` extends it |
 | `nav/route-graph.ts` | route graphs for any `NavWorld`: node lattice, kept walk checks, nearest nodes, components, budgeted `pathfind` |
 | `nav/edges.ts`, `nav/search.ts`, `nav/nearest.ts` | the walk-check store, the A* search and nearest-node candidates |
@@ -71,6 +84,25 @@ copy of an authored map the source whose pristine graph it may share.
 keeps the old functions taking a `MapDefinition`, so callers did not change.
 `src/engine/nav/route-graph.test.ts` routes round a wall in a made-up world.
 
+## Netcode
+
+`src/net/` is the part of co-op any server-authoritative game can reuse:
+
+| Module | Holds |
+| --- | --- |
+| `playout.ts` | `Playout`: which server tick a client draws, adapting its delay to jitter |
+| `rewind.ts` | `RewindHistory`: where every body stood each tick and what each page drew, `rewindTicks`, `heldPosition` |
+| `delta.ts` | delta snapshots: `SentFields` (per-record changed fields), `SentTree` (per-key changes with nested `Patch`es), `SentCopies`, `patchOf`/`applyPatch`, `compactNumber` |
+| `input-rate.ts` | the soft and hard input buckets that stop floods |
+| `room-cap.ts` | how many rooms may run at once, in all and per address |
+
+The co-op game sits on top in `src/coop/` (the protocol and snapshot types,
+the room, the client, prediction) and `worker/`: `src/coop/playout.ts` is the
+net `Playout` at the room's rates, `src/lag-compensation.ts`'s `HitHistory`
+records our soldiers' hit poses in a `RewindHistory`, and
+`src/coop/protocol.ts` re-exports the delta pieces. Own-player prediction and
+the client still read `Game` directly.
+
 ## Bot AI
 
 The team AI in `src/ai/` never imports game code. It reads the match through
@@ -81,9 +113,19 @@ soldier stands on an objective, smoke, fire missions). `Game` satisfies
 `AiWorld` as it stands; its hooks are built in `src/ai-hooks.ts`. Another game
 reuses the AI by giving its own world object that shape.
 
+Besides the team brain, `src/ai/` holds the per-soldier pieces any shooter's
+bots can use: `senses.ts` (a bot's hold on one enemy: confidence, last seen,
+eased velocity, repeatable samples), `aim.ts` (`aimWander`, the smooth seeded
+aim drift a game scales by its spread), `engage.ts` (a walk that never carries
+a bot past or away from the man it fights) and `unstick.ts` (`unstickStep`,
+the watch that steps a wedged bot off the first way the ground allows; the
+game says whether it presses to move and is worth watching). Their game sides
+are `src/awareness.ts`, `src/bot-aim.ts` and `src/bot-unstick.ts`.
+
 Game-side glue stays in the `src/` root: `src/bot-brain.ts` (one bot's
 per-tick decision), `src/squads.ts` (squads and the legacy commander), and the
-weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...). When glue
+weapon drills (`bot-mortar`, `bot-field-gun`, `bot-sidecar`, ...), and the contact drill
+(`bot-contact`), which reads squads and kit rules. When glue
 turns out to be game-agnostic, move it into `src/ai/` and add what it reads to
 `AiWorld`.
 
@@ -121,15 +163,23 @@ a method on one renderer (tests do) still catches every call:
 | `shared.ts` | helpers, scratch values and types the systems share |
 
 New rendering work goes into the system it belongs to (or a new one), not into
-the class. The systems still read game types directly; making rendering a
-reusable layer would need a scene interface the way `src/ai/world.ts` is one
-for the AI.
+the class.
+
+The renderer draws a `RenderScene` ([src/render/scene.ts](src/render/scene.ts)),
+never the `Game` class: the match state it reads (soldiers, rounds, shells,
+vehicles, smoke, gas, objectives, the map) plus `RenderHooks`, the few game
+rules a picture depends on (the gun a man mans, the seat he rides, whether a
+lunge is on, where a mortar lands, a battery's shots). `Game` satisfies it as
+it stands; its hooks come from `src/render-hooks.ts` (`game.drawRules`).
+`src/render/scene.test.ts` fails if the renderer or its views import
+`simulation.ts`. The systems still use game types for soldiers and maps, so
+rendering is not yet a reusable layer; the PlayCanvas techniques that are
+live in `src/engine/render/`.
 
 ## The page
 
 `src/main.ts` is the browser page: it owns the page's state (the running
-`Game`, the `Renderer`, input flags, settings, co-op connection) as module
-variables, runs the frame loop and handles input. Larger parts live in
+`Game`, the `Renderer`, settings) as module variables, runs the frame loop and handles input. Larger parts live in
 `src/app/` as functions that take a host object:
 
 | Module | Holds |
@@ -141,9 +191,13 @@ variables, runs the frame loop and handles input. Larger parts live in
 
 Each declares the page state it reads and writes as an interface
 (`HudHost`, `LandingHost`, ...); `src/main.ts` builds that host from its
-variables with getters (and setters for what the module writes). That makes
-each part's dependencies explicit. The next step is moving the state itself
-out of `src/main.ts` into small state modules, after which the hosts shrink.
+variables with getters (and setters for what the module writes). State that
+several parts share lives in small state modules instead, which the parts
+import directly: `src/app/buttons.ts` (`buttons`: held buttons and one-shot
+presses waiting for the next command) and `src/app/coop-state.ts`
+(`coopState`: the co-op connection, seats, notices and what the last snapshot
+said about them). Moving more of `src/main.ts`'s variables into such modules
+shrinks the hosts further.
 
 ## Co-op wire
 

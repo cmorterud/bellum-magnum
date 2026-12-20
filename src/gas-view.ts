@@ -4,11 +4,11 @@
 // one draw. Quads near the camera are left out, as for mist, so standing in a
 // cloud never fills the screen; the screen haze in src/gas-ui.ts says you are
 // in it.
+import type { RenderScene } from "./render/scene";
 import type { BillboardBuffer } from "./engine/render/billboards";
 import { cloudPatches, gasAgent, gasPoolRules, gasStrikeRules } from "./gas";
 import type { Quality } from "./graphics-quality";
 import { groundHeight, playArea, type MapDefinition } from "./map";
-import type { Game } from "./simulation";
 
 type Batch = { buffer: BillboardBuffer };
 export interface GasViewHooks {
@@ -49,7 +49,7 @@ export class GasView {
   hide() {
     this.hooks.enable(false);
   }
-  draw(g: Game, alpha: number, eye: { x: number; y: number; z: number }, quality: Quality) {
+  draw(g: RenderScene, alpha: number, eye: { x: number; y: number; z: number }, quality: Quality) {
     const gas = g.gas;
     this.hooks.enable(gas.clouds.length > 0);
     if (!gas.clouds.length) return;

@@ -374,7 +374,7 @@ describe("period balance", () => {
     const screened = [35, 45].map((gap) => assault(gap, true));
     const sum = (r: { lost: number; killed: number }[], k: "lost" | "killed") => r.reduce((n, x) => n + x[k], 0);
     // In the open most of the ten chargers fall and the line holds. Survivors
-    // who stand and fight it out rather than fall back (src/bot-engage.ts)
+    // who stand and fight it out rather than fall back (src/ai/engage.ts)
     // can still take a defender each run. With one-thrust kills and the
     // charge's final lunge (bayonet plan PR 6) a few more chargers get in.
     expect(sum(open, "lost")).toBeGreaterThanOrEqual(5);

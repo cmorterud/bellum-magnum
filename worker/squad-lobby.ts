@@ -3,7 +3,7 @@ import { originAllowed, requestOrigin } from "./origins";
 import { callerAddress, overLimit } from "./limits";
 import { battleRotation, battleSetup, coopSquadSeats, coopTeamSize, roomSeats } from "../src/coop/protocol";
 import { loadCoopBattle } from "../src/coop/maps";
-import { maxRooms, runExpiryMs, runVerdict, type RunRow, type RunVerdict } from "../src/coop/room-cap";
+import { maxRooms, runExpiryMs, runVerdict, type RunRow, type RunVerdict } from "../src/net/room-cap";
 import {
   isBattleRoom,
   newBattleRoom,
@@ -26,7 +26,7 @@ export interface LobbyEnv {
   SQUAD_LOBBY: DurableObjectNamespace<SquadLobby>;
   COOP_ORIGIN?: string;
   COOP_SQUADS?: string;
-  // Rooms that may run a round at once (src/coop/room-cap.ts; default 24).
+  // Rooms that may run a round at once (src/net/room-cap.ts; default 24).
   COOP_MAX_ROOMS?: string;
   // Cloudflare rate limiters (wrangler.jsonc "ratelimits"); missing in unit tests.
   COOP_JOIN_LIMIT?: RateLimit;
@@ -131,7 +131,7 @@ export class SquadLobby extends DurableObject<LobbyEnv> {
 
   /**
    * A room asks to start a round: "ok" takes (or keeps) its place on the
-   * running list, anything else refuses (src/coop/room-cap.ts).
+   * running list, anything else refuses (src/net/room-cap.ts).
    */
   claimRun(room: string, runner: string, now = Date.now()): RunVerdict {
     this.ctx.storage.sql.exec(`DELETE FROM running WHERE updated < ?`, now - runExpiryMs);

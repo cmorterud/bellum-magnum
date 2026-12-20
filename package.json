@@ -24,7 +24,7 @@
     "test": "vitest run",
     "test:timings": "vitest run --reporter=json --outputFile=playtest-artifacts/test-timings.json && node tools/test-timings.mjs playtest-artifacts/test-timings.json",
     "check": "tsc --noEmit && vitest run",
-    "check:deps": "depcruise src worker --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err-long",
+    "check:deps": "depcruise src worker examples --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json --output-type err-long",
     "check:map-ids": "node tools/check-map-ids.mjs",
     "test:pages": "node --test tools/old-address.test.mjs tools/seo-plugin.test.mjs tools/pages-preview.test.mjs tools/visual-comparison.test.mjs tools/coverage-badge.test.mjs tools/build-env.test.mjs tools/net-profile-summary.test.mjs tools/prior-checks.test.mjs tools/test-timings.test.mjs tools/despatches.test.mjs tools/coop-sim-report.test.mjs tools/bot-scorecard-report.test.mjs tools/gpu-runner/guard.test.mjs",
     "coverage": "vitest run --coverage",
@@ -38,7 +38,7 @@
     "dev:coop": "wrangler dev --local --config worker/wrangler.jsonc --ip 127.0.0.1 --port 8787",
     "check:coop": "tsc --noEmit -p worker/tsconfig.json",
     "check:tools": "tsc --noEmit -p tools/tsconfig.json",
-    "check:deps:baseline": "depcruise src worker --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json",
+    "check:deps:baseline": "depcruise src worker examples --config .dependency-cruiser.cjs --output-type baseline > .dependency-cruiser-known-violations.json",
     "lint": "biome check .",
     "format": "biome check --write ."
   },

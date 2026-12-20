@@ -5,7 +5,7 @@ import { angleDelta, awarenessSample, canNotice, freshAwareness, observeTarget, 
 import { battlePerformance } from "./engine/battle-performance";
 import { holdsUnderContact, holdStance } from "./bot-contact";
 import { emplacementBotCommand } from "./bot-emplacement";
-import { respectTarget } from "./bot-engage";
+import { respectTarget } from "./ai/engage";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { nestBotCommand } from "./bot-nest";

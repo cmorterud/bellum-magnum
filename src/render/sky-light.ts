@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { everywhereMask } from "../zeppelin-light";
 import { qualityProfiles, type Quality } from "../graphics-quality";
 import { lookFor, hexColor } from "../map-look";
@@ -31,7 +32,6 @@ import { rainIntensity } from "../weather";
 import * as pc from "playcanvas";
 import { driftSpeed } from "../wind";
 import { hillHeight, playArea, groundHeight } from "../map";
-import type { Game } from "../simulation";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { flareLightIntensity, burstLightIntensity, color, smokeLean } from "./shared";
@@ -184,7 +184,7 @@ export function buildAtmosphere(self: Renderer) {
   root.enabled = self.quality !== "low";
 }
 
-export function drawAtmosphere(self: Renderer, g: Game, alpha: number) {
+export function drawAtmosphere(self: Renderer, g: RenderScene, alpha: number) {
   const a = self.atmosphere;
   if (!a?.root.enabled) return;
   const tick = self.drawTick(g, alpha) + 1,
@@ -266,7 +266,7 @@ export function drawAtmosphere(self: Renderer, g: Game, alpha: number) {
 
 // The viewer's own night sight follows the camera, and each burning flare
 // carries a light down with it (src/flares.ts gives its place and strength).
-export function drawNight(self: Renderer, g: Game, alpha: number) {
+export function drawNight(self: Renderer, g: RenderScene, alpha: number) {
   const eye = self.camera.getPosition(),
     tick = self.drawTick(g, alpha) + 1;
   self.nightVision?.setPosition(eye.x, eye.y + 1.4, eye.z);
@@ -313,7 +313,7 @@ export function drawNight(self: Renderer, g: Game, alpha: number) {
   });
 }
 
-export function drawBackdrop(self: Renderer, g: Game, alpha: number) {
+export function drawBackdrop(self: Renderer, g: RenderScene, alpha: number) {
   const b = self.backdrop;
   if (!b?.life.enabled) return;
   const tick = self.drawTick(g, alpha) + 1,
@@ -413,7 +413,7 @@ export function* applyLookSteps(self: Renderer): Work {
   if (atlas && atlas !== self.app.scene.envAtlas) atlas.destroy();
 }
 
-export function applyMatchLight(self: Renderer, g: Game, alpha: number) {
+export function applyMatchLight(self: Renderer, g: RenderScene, alpha: number) {
   const seconds = self.matchLightTime ?? (self.drawTick(g, alpha) + 1) / 30,
     look = self.look;
   if (!look.sunPath && !self.raining && !look.fogLift) return;
@@ -686,7 +686,7 @@ export function setPixelRatio(self: Renderer, ratio: number) {
   self.app.resizeCanvas();
 }
 
-export function drawSkyLife(self: Renderer, g: Game, alpha: number, dt: number, overview: boolean) {
+export function drawSkyLife(self: Renderer, g: RenderScene, alpha: number, dt: number, overview: boolean) {
   if (!self.app.graphicsDevice || !self.skyLifeOn) return;
   const start = battlePerformance.begin(),
     view = self.skyLife();

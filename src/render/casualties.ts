@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { nearCascades, standInKeeps } from "../detail-budget";
 import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
@@ -22,7 +23,6 @@ import type { BakePart } from "../soldier-standins";
 import { pronePose } from "../prone-pose";
 import * as pc from "playcanvas";
 import { groundHeight } from "../map";
-import type { Game } from "../simulation";
 import type { Event, Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
 import { rifleShown, supportUpperLength, supportForearmLength, type SoldierRig } from "./shared";
@@ -232,7 +232,7 @@ export function poseDeathFall(self: Renderer, p: Soldier, rig: SoldierRig, age: 
 // Down and bleeding, dragging a comrade, or kneeling to bandage one
 // (src/downed-pose.ts): laid over the ordinary pose.
 // Says whether the soldier's weapon lies on the ground.
-export function poseCasualtyCare(self: Renderer, g: Game, p: Soldier, rig: SoldierRig, tick: number, dt: number): boolean {
+export function poseCasualtyCare(self: Renderer, g: RenderScene, p: Soldier, rig: SoldierRig, tick: number, dt: number): boolean {
   const rescuer = p.downed?.rescuer !== undefined ? g.players[p.downed.rescuer] : undefined;
   const dragged = !!rescuer?.tending?.dragging && rescuer.tending.target === p.id;
   rig.crawl = ((rig.crawl ?? 0) + Math.hypot(p.vx, p.vz) * dt * 6) % (Math.PI * 2);
@@ -291,7 +291,7 @@ export function poseCasualtyCare(self: Renderer, g: Game, p: Soldier, rig: Soldi
   return grounded;
 }
 
-export function drawStretchers(self: Renderer, g: Game) {
+export function drawStretchers(self: Renderer, g: RenderScene) {
   const live = new Set<number>();
   for (const party of g.stretchers?.parties ?? []) {
     const place = stretcherPlacement(g, party);

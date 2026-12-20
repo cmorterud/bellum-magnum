@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { handlingPath, handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
 import type { CoopGesture } from "../coop/salute";
@@ -30,7 +31,6 @@ import { crouchRules } from "../crouch";
 import { weaponAim, recoilPulse, feelFor } from "../recoil";
 import * as pc from "playcanvas";
 import { groundHeight, supportHeight } from "../map";
-import type { Game } from "../simulation";
 import { rifleHeight } from "../combat-rules";
 import { mantleProgress, hopSpeed, hopGravity } from "../movement";
 import type { Mantle, Soldier } from "../sim-types";
@@ -116,7 +116,7 @@ export function poseGestureWrist(self: Renderer, rig: Pick<SoldierRig, "arms">, 
   hand.setLocalRotation(new pc.Quat().slerp(hand.getLocalRotation(), wrist, gesture.lift));
 }
 
-export function drawRearFigures(self: Renderer, g: Game, eye: { x: number; z: number }) {
+export function drawRearFigures(self: Renderer, g: RenderScene, eye: { x: number; z: number }) {
   if (!self.distantSoldiers) return;
   if (self.rearPlan?.map !== self.map.id) self.rearPlan = { map: self.map.id, figures: rearFigures(self.map) };
   if (!self.rearPlan.figures.length) return;

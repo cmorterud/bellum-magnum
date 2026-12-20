@@ -4,9 +4,10 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { nearCascades } from "../detail-budget";
-import { emplacementRules, emplacementView, mountedGun, type Emplacement } from "../emplacements";
-import { mortarAim, mortarSpread, mortarTargetBlocked, tubeElevation } from "../mortar";
+import { emplacementRules, emplacementView, type Emplacement } from "../emplacements";
+import { mortarSpread, tubeElevation } from "../mortar";
 import { isMortarWeapon } from "../mortar-stats";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "../field-gun-geometry";
 import { fieldGunModelOf, fieldGunRules, type FieldGunModel } from "../field-gun-stats";
@@ -16,7 +17,6 @@ import { viewDirection } from "../player-view";
 import * as pc from "playcanvas";
 import { dropFrame, type DroppedWeapon, type DropPoints } from "../weapon-drops";
 import { groundHeight } from "../map";
-import type { Game } from "../simulation";
 import type { Renderer } from "../rendering";
 import { color, rifleShown, showRifle, type EmplacementMesh } from "./shared";
 import { paintVehiclePlate } from "./materials";
@@ -345,7 +345,7 @@ export function drawFieldGun(self: Renderer, gun: Emplacement, mesh: Emplacement
   mesh.slide.setLocalPosition(0, 0, run * 0.42);
 }
 
-export function drawEmplacements(self: Renderer, g: Game, alpha = 1) {
+export function drawEmplacements(self: Renderer, g: RenderScene, alpha = 1) {
   for (const [id, mesh] of self.emplacementMeshes) {
     const gun = g.emplacements.get(id);
     if (!gun || gun.weaponId !== mesh.name) {
@@ -448,7 +448,7 @@ export function drawEmplacements(self: Renderer, g: Game, alpha = 1) {
   }
 }
 
-export function drawMortarBombs(self: Renderer, g: Game, alpha: number) {
+export function drawMortarBombs(self: Renderer, g: RenderScene, alpha: number) {
   const bombs = g.mortars?.bombs ?? [];
   const active = new Set(bombs.map((b) => b.id));
   for (const [id, entity] of self.mortarBombs)
@@ -501,9 +501,9 @@ export function ringMaterial(self: Renderer, refused: boolean) {
   return material;
 }
 
-export function drawMortarRing(self: Renderer, g: Game) {
+export function drawMortarRing(self: Renderer, g: RenderScene) {
   const p = g.localPlayer,
-    gun = mountedGun(g, p);
+    gun = g.drawRules.mountedGun(p);
   if (!gun?.mortar || p.hp <= 0) {
     if (self.mortarRing) self.mortarRing.root.enabled = false;
     return;
@@ -531,9 +531,9 @@ export function drawMortarRing(self: Renderer, g: Game) {
   }
   const ring = self.mortarRing;
   ring.root.enabled = true;
-  const aim = mortarAim(g, gun),
+  const aim = g.drawRules.mortarAim(gun),
     radius = mortarSpread(gun),
-    refused = mortarTargetBlocked(g, aim);
+    refused = g.drawRules.mortarTargetBlocked(aim);
   if (ring.refused !== refused) {
     ring.refused = refused;
     const material = self.ringMaterial(refused);
@@ -672,7 +672,7 @@ export function weaponTemplate(self: Renderer, drop: DroppedWeapon) {
   return template;
 }
 
-export function drawDroppedWeapons(self: Renderer, g: Game, alpha: number) {
+export function drawDroppedWeapons(self: Renderer, g: RenderScene, alpha: number) {
   const list = g.weaponDrops?.list ?? [];
   if (!list.length && !self.droppedWeapons.size) return;
   const live = new Set<number>();

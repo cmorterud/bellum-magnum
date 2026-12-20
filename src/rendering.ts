@@ -1,3 +1,4 @@
+import type { RenderScene } from "./render/scene";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import type { RememberedPose } from "./soldier-look";
@@ -85,7 +86,6 @@ import type { ForestShape } from "./forest-geometry";
 import { SkyLifeView } from "./sky-life-view";
 import { flagDroop, mapWind, type SwayKind, type Wind } from "./wind";
 import { industrialMap, groundHeight, moveOnMap, type MapDefinition, type Box, type CanalCrossing } from "./map";
-import type { Game } from "./simulation";
 import type { Mantle, Event, Soldier, Team } from "./sim-types";
 import type { Vec, V3 } from "./engine/vec";
 import { mapTraits } from "./map-traits";
@@ -423,7 +423,7 @@ export class Renderer {
   soldiers: SoldierRig[] = [];
   // The shader warm-up's deployment, hidden but kept: Begin reuses each
   // soldier whose kit matches instead of building it again.
-  standIns?: { game: Game; map: string; kits: string[]; hidden: pc.MeshInstance[] };
+  standIns?: { game: RenderScene; map: string; kits: string[]; hidden: pc.MeshInstance[] };
   firstPersonRig?: FirstPersonRig;
   ragdollPhysics?: RagdollPhysics;
   casualtyTemplates = new Map<string, pc.Mesh>();
@@ -437,7 +437,7 @@ export class Renderer {
   get localPlayerId() {
     return this.activeGame?.localPlayerId ?? 0;
   }
-  activeGame?: Game;
+  activeGame?: RenderScene;
   // Armbands and recognition bands use the player's colours: own side blue, enemy red.
   shownTeam(p: { team: Team }) {
     return shownTeam(p.team, this.activeGame ? viewerOf(this.activeGame) : "blue");
@@ -917,7 +917,7 @@ export class Renderer {
   // The raid round the Zeppelin (src/zeppelin-raid.ts): propellers turning,
   // sister ships, cloud streaming past, the French scouts' tracer, Archie
   // all match and L 44 going down in flames.
-  drawZeppelinRaid(g: Game, alpha: number, dt: number) {
+  drawZeppelinRaid(g: RenderScene, alpha: number, dt: number) {
     return drawZeppelinRaid(this, g, alpha, dt);
   }
   zeppelinGlow(hex: string) {
@@ -1016,7 +1016,7 @@ export class Renderer {
     return buildRailheadYard(this);
   }
   campSmoke?: { chimneys: ReturnType<typeof campChimneys>; buffer: BillboardBuffer; mesh: pc.Mesh };
-  drawCampSmoke(g: Game, alpha: number) {
+  drawCampSmoke(g: RenderScene, alpha: number) {
     return drawCampSmoke(this, g, alpha);
   }
   buildTrenchDressing() {
@@ -1035,15 +1035,15 @@ export class Renderer {
   buildAtmosphere() {
     return buildAtmosphere(this);
   }
-  drawAtmosphere(g: Game, alpha: number) {
+  drawAtmosphere(g: RenderScene, alpha: number) {
     return drawAtmosphere(this, g, alpha);
   }
   // The viewer's own night sight follows the camera, and each burning flare
   // carries a light down with it (src/flares.ts gives its place and strength).
-  drawNight(g: Game, alpha: number) {
+  drawNight(g: RenderScene, alpha: number) {
     return drawNight(this, g, alpha);
   }
-  drawBackdrop(g: Game, alpha: number) {
+  drawBackdrop(g: RenderScene, alpha: number) {
     return drawBackdrop(this, g, alpha);
   }
   // One mesh of pickets and one of line wires for the whole boundary belt.
@@ -1144,7 +1144,7 @@ export class Renderer {
   skyBake?: Work;
   skyBakedSun?: { elevation: number; azimuth: number };
   sunColor = new pc.Color();
-  applyMatchLight(g: Game, alpha: number) {
+  applyMatchLight(g: RenderScene, alpha: number) {
     return applyMatchLight(this, g, alpha);
   }
   rebakeSkyWork(sun: [number, number, number]) {
@@ -1246,7 +1246,7 @@ export class Renderer {
   // ground looking towards the killer, then up out of it to look down on
   // where he lies. Returns false when the old over-the-shoulder view applies
   // (a voluntary redeploy, `?deathcam=0`, or no record of the fall).
-  deathCamera(g: Game, p: Soldier, visual: pc.Vec3, alpha: number) {
+  deathCamera(g: RenderScene, p: Soldier, visual: pc.Vec3, alpha: number) {
     return deathCamera(this, g, p, visual, alpha);
   }
   ray(a: V3, b: V3) {
@@ -1483,7 +1483,7 @@ export class Renderer {
   // Cosmetic sentries and a ration party behind each line (src/rear-figures.ts),
   // as stand-in instances, only far from the eye and clear of any enemy.
   rearPlan?: { map: string; figures: RearFigure[] };
-  drawRearFigures(g: Game, eye: { x: number; z: number }) {
+  drawRearFigures(g: RenderScene, eye: { x: number; z: number }) {
     return drawRearFigures(this, g, eye);
   }
   // Apply a grip shift (src/grip-shift.ts) to a rig, first person or third:
@@ -1545,12 +1545,12 @@ export class Renderer {
   // Driving the patrol car or working its gun (src/sidecar-render.ts
   // handHolds): the rifle slung as a flag carrier's is, both hands on the
   // wheel's rim or the gun's grips. The passenger keeps his rifle.
-  poseCarHands(g: Game, p: Soldier, rig: SoldierRig) {
+  poseCarHands(g: RenderScene, p: Soldier, rig: SoldierRig) {
     return poseCarHands(this, g, p, rig);
   }
   // A soldier whose place in a patrol car changed is drawn stepping from
   // where he was last drawn to the new place (src/car-boarding.ts).
-  carStep(g: Game, p: Soldier, rig: SoldierRig, at: { x: number; y: number; z: number; yaw: number }, tick: number) {
+  carStep(g: RenderScene, p: Soldier, rig: SoldierRig, at: { x: number; y: number; z: number; yaw: number }, tick: number) {
     return carStep(this, g, p, rig, at, tick);
   }
   // The leading leg comes up over the car's side, and the body bends a
@@ -1621,13 +1621,13 @@ export class Renderer {
   // Down and bleeding, dragging a comrade, or kneeling to bandage one
   // (src/downed-pose.ts): laid over the ordinary pose.
   // Says whether the soldier's weapon lies on the ground.
-  poseCasualtyCare(g: Game, p: Soldier, rig: SoldierRig, tick: number, dt: number) {
+  poseCasualtyCare(g: RenderScene, p: Soldier, rig: SoldierRig, tick: number, dt: number) {
     return poseCasualtyCare(this, g, p, rig, tick, dt);
   }
   // One stretcher per party: two poles and a canvas, on the ground beside
   // the casualty while the bearers arrive, then carried between them.
   stretcherMeshes = new Map<number, pc.Entity>();
-  drawStretchers(g: Game) {
+  drawStretchers(g: RenderScene) {
     return drawStretchers(this, g);
   }
   queueCasualty(p: Soldier) {
@@ -1672,11 +1672,11 @@ export class Renderer {
     if (on && !this.rainView) this.rainView = new RainView(this.app, this.mapRoot, this.map, this.quality);
     if (this.rainView) this.rainView.root.enabled = on;
   }
-  reset(g: Game) {
+  reset(g: RenderScene) {
     finish(this.resetSteps(g));
   }
   // reset as a job that yields after each soldier it builds, for the warm-up.
-  resetSteps(g: Game) {
+  resetSteps(g: RenderScene) {
     return resetSteps(this, g);
   }
   // Rebuilds a flag ring's strip mesh from its enabled "boundary" strips.
@@ -1697,18 +1697,18 @@ export class Renderer {
   // player's view into a tiny offscreen target, so soldiers, their shadows,
   // the first-person rig and the flags compile before Begin. The briefing view
   // is restored and the stand-ins hidden; reset() replaces them at Begin.
-  warmShaders(g: Game) {
+  warmShaders(g: RenderScene) {
     finish(this.warmShadersWork(g));
   }
   // warmShaders as a job: the stand-in soldiers are built a few at a time.
   // Stop it (generator return) before deploying a real match.
-  warmShadersWork(g: Game) {
+  warmShadersWork(g: RenderScene) {
     return warmShadersWork(this, g);
   }
   // The landing page's live battle (src/showcase.ts) hands its soldiers on, as
   // the shader warm-up's stand-ins do: the match deployed next keeps each one
   // whose kit it deploys again instead of building it afresh.
-  keepAsStandIns(g: Game) {
+  keepAsStandIns(g: RenderScene) {
     if (this.activeGame !== g) return;
     this.standIns = { game: g, map: this.map.id, kits: g.players.map(standInKit), hidden: [] };
   }
@@ -1749,7 +1749,7 @@ export class Renderer {
   timeAlpha(alpha: number) {
     return 1 - this.tickSpan * (1 - alpha);
   }
-  remember(g: Game) {
+  remember(g: RenderScene) {
     this.previousShells = new Map(g.artillery.shells.map((s) => [s.id, { x: s.x, y: s.y, z: s.z }]));
     this.previous = g.players.map((p) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, hp: p.hp }));
     this.previousProjectiles = new Map(g.projectiles.map((p) => [p.id, { x: p.x, y: p.y, z: p.z }]));
@@ -1805,13 +1805,13 @@ export class Renderer {
     return drawFieldGun(this, gun, mesh, tick);
   }
 
-  drawEmplacements(g: Game, alpha = 1) {
+  drawEmplacements(g: RenderScene, alpha = 1) {
     return drawEmplacements(this, g, alpha);
   }
 
   // Bombs in flight, drawn from their velocity between ticks.
   mortarBombs = new Map<number, pc.Entity>();
-  drawMortarBombs(g: Game, alpha: number) {
+  drawMortarBombs(g: RenderScene, alpha: number) {
     return drawMortarBombs(this, g, alpha);
   }
 
@@ -1822,7 +1822,7 @@ export class Renderer {
   ringMaterial(refused: boolean) {
     return ringMaterial(this, refused);
   }
-  drawMortarRing(g: Game) {
+  drawMortarRing(g: RenderScene) {
     return drawMortarRing(this, g);
   }
 
@@ -1844,12 +1844,12 @@ export class Renderer {
   weaponTemplate(drop: DroppedWeapon) {
     return weaponTemplate(this, drop);
   }
-  drawDroppedWeapons(g: Game, alpha: number) {
+  drawDroppedWeapons(g: RenderScene, alpha: number) {
     return drawDroppedWeapons(this, g, alpha);
   }
   reviewCamera?: { eye: { x: number; y: number; z: number }; target: { x: number; y: number; z: number } };
   draw(
-    g: Game,
+    g: RenderScene,
     alpha: number,
     dt: number,
     overview = false,
@@ -1865,7 +1865,7 @@ export class Renderer {
   // The direction the sunlight travels, for the blobs' stretch (scratch).
   blobSun = { x: 0, y: -1, z: 0 };
   // Soft discs under soldiers and tanks past the shadow distance (src/engine/render/contact-blobs.ts).
-  drawContactBlobs(g: Game) {
+  drawContactBlobs(g: RenderScene) {
     return drawContactBlobs(this, g);
   }
   // The overview is a flat picture for the map guide (tools/map-overheads.mjs).
@@ -1895,16 +1895,16 @@ export class Renderer {
     return scatterMaterial(this);
   }
   // Hot light machine guns in other soldiers' hands shimmer and smoke too.
-  drawWeaponHeat(g: Game, dt: number) {
+  drawWeaponHeat(g: RenderScene, dt: number) {
     return drawWeaponHeat(this, g, dt);
   }
-  drawGrenades(g: Game, alpha: number) {
+  drawGrenades(g: RenderScene, alpha: number) {
     return drawGrenades(this, g, alpha);
   }
-  drawSmoke(g: Game, alpha: number) {
+  drawSmoke(g: RenderScene, alpha: number) {
     return drawSmoke(this, g, alpha);
   }
-  drawArtillery(g: Game, alpha: number) {
+  drawArtillery(g: RenderScene, alpha: number) {
     return drawArtillery(this, g, alpha);
   }
   // Every burst, from a grenade to a heavy shell, is drawn from the pooled
@@ -1926,7 +1926,7 @@ export class Renderer {
   // is a pale streak with a glint at its head, kept visible at any range
   // (roundRules in battle-fx.ts), that snaps past the eye on a near miss.
   // Nothing is created per round.
-  drawProjectiles(g: Game, alpha: number) {
+  drawProjectiles(g: RenderScene, alpha: number) {
     return drawProjectiles(this, g, alpha);
   }
   effect(e: Event) {
@@ -2015,7 +2015,7 @@ export class Renderer {
     }
     return this.skyLifeView;
   }
-  drawSkyLife(g: Game, alpha: number, dt: number, overview: boolean) {
+  drawSkyLife(g: RenderScene, alpha: number, dt: number, overview: boolean) {
     return drawSkyLife(this, g, alpha, dt, overview);
   }
   get weaponEffects() {

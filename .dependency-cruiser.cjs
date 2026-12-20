@@ -27,6 +27,20 @@ module.exports = {
       to: { path: "node_modules/playcanvas", reachable: true },
     },
     {
+      name: "net-stands-alone",
+      comment: "src/net is the reusable netcode (playout, rewind, delta snapshots, input and room limits): it may import src/net and src/engine and nothing else.",
+      severity: "error",
+      from: { path: "^src/net/", pathNot: "\\.test\\.ts$" },
+      to: { path: "^src/", pathNot: "^src/(net|engine)/" },
+    },
+    {
+      name: "examples-use-layers-only",
+      comment: "examples/ are other games built on the reusable layers: they may import src/engine, src/ai and src/net, never the game.",
+      severity: "error",
+      from: { path: "^examples/" },
+      to: { path: "^src/", pathNot: "^src/(engine|ai|net)/" },
+    },
+    {
       name: "ai-stands-alone",
       comment: "src/ai is the reusable bot AI: it reads a game only through src/ai/world.ts, so it may import src/ai and src/engine and nothing else.",
       severity: "error",

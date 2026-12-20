@@ -18,7 +18,8 @@ export const heatRules = {
   // after about 11 s; rifles and pistols warm up for the look of it but never seize.
   perShot: { emplaced: 0.0211, machineGun: 0.0255, serviceRifle: 0.03, rifle: 0.02, pistol: 0.015, flamethrower: 0 },
 };
-export const ticksPerSecond = 30;
+export { ticksPerSecond } from "./engine/tick";
+import { ticksPerSecond } from "./engine/tick";
 
 export interface BarrelHeat {
   heat: number;

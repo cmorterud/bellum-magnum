@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-// The cap on rooms running at once (src/coop/room-cap.ts) as a room meets
+// The cap on rooms running at once (src/net/room-cap.ts) as a room meets
 // it: the squad lobby refuses, the round doesn't start and the players hear
 // why; once allowed, the room takes its place and gives it back when it stops.
 vi.mock("cloudflare:workers", () => ({

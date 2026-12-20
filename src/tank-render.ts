@@ -7,11 +7,11 @@
 // rocks back when the gun fires, jolts when hit and shudders with the engine.
 // Exhaust, thrown earth and track marks come from the shared battle effects.
 // Local -Z is forward.
+import type { RenderScene } from "./render/scene";
 import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { BattleFxCore } from "./battle-fx";
-import type { Game } from "./simulation";
 import type { MapDefinition } from "./map";
 import { hullGeometry, runningGear, tankPalette, trackGeometry, trackPhases, trackPitch, type TankMeshData } from "./tank-geometry";
 import { machineGunMounts, mountAt, tankRules, type Tank, type TankModel } from "./tanks";
@@ -142,7 +142,7 @@ export class TankView {
   }
 
   // A glowing streak for each shell in flight.
-  private effects(g: Game, alpha: number) {
+  private effects(g: RenderScene, alpha: number) {
     if (!this.shells.length) {
       const glow = new pc.StandardMaterial();
       glow.diffuse = new pc.Color(0.2, 0.15, 0.08);
@@ -299,7 +299,7 @@ export class TankView {
 
   // timeAlpha: alpha as a clock (Renderer.timeAlpha), which co-op stretches
   // over the snapshot gap while positions blend by alpha.
-  draw(g: Game, alpha: number, timeAlpha = alpha) {
+  draw(g: RenderScene, alpha: number, timeAlpha = alpha) {
     this.effects(g, alpha);
     const list = g.tanks?.list ?? [];
     const now = (g.tick + timeAlpha) / 30;

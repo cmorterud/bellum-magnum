@@ -1,39 +1,14 @@
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
-import type { V3 } from "./engine/vec";
+import { angleDelta, seededSample, trackTarget } from "./ai/senses";
 import { senses } from "./bot-aim";
 import { gasRules, masked } from "./gas";
 import { botSightsReady } from "./hip-fire";
 import { markedFor } from "./soldier-classes";
 
-export interface Awareness {
-  confidence: number;
-  visible: boolean;
-  observed: V3 | null;
-  velocity: { x: number; z: number };
-  seenAt: number;
-  nextLook: number;
-  nextTrigger: number;
-  stringShots: number;
-}
-export const freshAwareness = (): Awareness => ({
-  confidence: 0,
-  visible: false,
-  observed: null,
-  velocity: { x: 0, z: 0 },
-  seenAt: -1000,
-  nextLook: 0,
-  nextTrigger: 0,
-  stringShots: 0,
-});
-export function awarenessSample(p: Soldier, tick: number, salt: number) {
-  let n = Math.imul(p.id + 1, 374761393) ^ Math.imul(tick + salt, 668265263);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
-export function angleDelta(from: number, to: number) {
-  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
-}
+export { type Awareness, angleDelta, freshAwareness, turnToward } from "./ai/senses";
+
+export const awarenessSample = (p: Soldier, tick: number, salt: number) => seededSample(p.id, tick, salt);
 export function canNotice(g: Game, p: Soldier, q: Soldier) {
   if (!g.botSettings.awareness) return true;
   const distance = Math.hypot(q.x - p.x, q.z - p.z);
@@ -52,20 +27,7 @@ export function canNotice(g: Game, p: Soldier, q: Soldier) {
   );
 }
 export function observeTarget(g: Game, p: Soldier, q: Soldier, aimY: number) {
-  const a = p.awareness;
-  if (a.observed && a.seenAt >= 0) {
-    const seconds = Math.max(1 / 30, (g.tick - a.seenAt) / 30);
-    const vx = Math.max(-7, Math.min(7, (q.x - a.observed.x) / seconds));
-    const vz = Math.max(-7, Math.min(7, (q.z - a.observed.z) / seconds));
-    a.velocity.x += (vx - a.velocity.x) * 0.35;
-    a.velocity.z += (vz - a.velocity.z) * 0.35;
-  }
-  a.observed = { x: q.x, y: aimY, z: q.z };
-  a.visible = true;
-  a.seenAt = g.tick;
-}
-export function turnToward(from: number, to: number, rate: number) {
-  return from + Math.max(-rate, Math.min(rate, angleDelta(from, to)));
+  trackTarget(p.awareness, g.tick, q.x, aimY, q.z);
 }
 export function semiAutoIntent(g: Game, p: Soldier) {
   if (
