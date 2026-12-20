@@ -179,8 +179,7 @@ live in `src/engine/render/`.
 ## The page
 
 `src/main.ts` is the browser page: it owns the page's state (the running
-`Game`, the `Renderer`, input flags, settings, co-op connection) as module
-variables, runs the frame loop and handles input. Larger parts live in
+`Game`, the `Renderer`, settings) as module variables, runs the frame loop and handles input. Larger parts live in
 `src/app/` as functions that take a host object:
 
 | Module | Holds |
@@ -192,9 +191,13 @@ variables, runs the frame loop and handles input. Larger parts live in
 
 Each declares the page state it reads and writes as an interface
 (`HudHost`, `LandingHost`, ...); `src/main.ts` builds that host from its
-variables with getters (and setters for what the module writes). That makes
-each part's dependencies explicit. The next step is moving the state itself
-out of `src/main.ts` into small state modules, after which the hosts shrink.
+variables with getters (and setters for what the module writes). State that
+several parts share lives in small state modules instead, which the parts
+import directly: `src/app/buttons.ts` (`buttons`: held buttons and one-shot
+presses waiting for the next command) and `src/app/coop-state.ts`
+(`coopState`: the co-op connection, seats, notices and what the last snapshot
+said about them). Moving more of `src/main.ts`'s variables into such modules
+shrinks the hosts further.
 
 ## Co-op wire
 

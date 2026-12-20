@@ -5,6 +5,8 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { coopState } from "./coop-state";
+import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
 import type { MapDefinition } from "../map";
 import type { Game } from "../simulation";
@@ -14,9 +16,7 @@ import type { TrainingArrival, TrainingSession } from "../training";
 import type { Event } from "../sim-types";
 import type { BattlefieldFeedback } from "../battlefield";
 import type { PlaytestRecorder } from "../playtest";
-import type { CoopClient } from "../coop/client";
 import type { BattleAudio } from "../battle-audio";
-import type { RallyPoint } from "../coop/protocol";
 import { layoutOf } from "../ypres-layout";
 import type { DamageKind } from "../combat-history";
 import type { HitZone } from "../weapon-stats";
@@ -59,9 +59,6 @@ export interface ReviewHost {
   readonly training: TrainingSession | undefined;
   reviewManual: boolean;
   readonly keys: Set<string>;
-  triggerDown: boolean;
-  fire: boolean;
-  aim: boolean;
   yaw: number;
   pitch: number;
   // Field glasses at the eyes (src/field-glasses.ts).
@@ -71,23 +68,13 @@ export interface ReviewHost {
   start: (arrival?: TrainingArrival | undefined) => void;
   showTrainingDebrief: (session: TrainingSession) => void;
   combatReview: (stage: string) => { hp: number; assists: number; tick: number };
-  kitCommand: "deploy" | "pack" | undefined;
-  pendingInteract: boolean;
   readonly battlefield: BattlefieldFeedback;
   hud: (now: number) => void;
   filmAnchor: { x: number; z: number } | null;
-  reload: boolean;
-  mantle: boolean;
-  grenade: boolean;
-  smoke: boolean;
-  melee: boolean;
   readonly params: URLSearchParams;
   readonly recording: PlaytestRecorder | undefined;
   readonly coopReview: boolean;
-  readonly coopClient: CoopClient | undefined;
   readonly audio: BattleAudio | undefined;
-  readonly coopRallies: readonly (RallyPoint | null)[];
-  readonly coopSalutes: readonly number[];
 }
 
 export function installReviewHooks(host: ReviewHost) {
@@ -193,7 +180,7 @@ export function installReviewHooks(host: ReviewHost) {
         lineup: (team: "blue" | "red" = "red", count = 5, distance = 4, loadouts: Loadout[] = ["rifleman", "marksman", "emplacement"]) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           host.game.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
           const p = host.game.localPlayer,
@@ -231,7 +218,7 @@ export function installReviewHooks(host: ReviewHost) {
         wounded: (distance = 4.5, turn = 0, self = false) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           const p = host.game.localPlayer,
             h = p.yaw,
@@ -322,7 +309,7 @@ export function installReviewHooks(host: ReviewHost) {
         stretcher: (distance = 5, waiting = false) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           const p = host.game.localPlayer,
             h = p.yaw,
@@ -391,7 +378,7 @@ export function installReviewHooks(host: ReviewHost) {
         stand: (x: number, z: number, heading: number, tilt = -0.25) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: tilt });
           const p = host.game.localPlayer;
@@ -416,7 +403,7 @@ export function installReviewHooks(host: ReviewHost) {
         plate: (x: number, z: number, heading: number, prone = true) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           const p = host.game.localPlayer;
           equipLoadout(p, "marksman", kitFor(host.game.map));
           Object.assign(p, { x, z, y: groundHeight(x, z, host.game.map), vx: 0, vz: 0, yaw: heading, pitch: 0, plateLaid: false });
@@ -432,7 +419,7 @@ export function installReviewHooks(host: ReviewHost) {
         glasses: (x: number, z: number, heading: number, tilt: number, call?: "ranging" | "effect" | "shrapnel" | "smoke", ticks = 0) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           host.game.commandOverride = () => ({ ...idle(), firstPerson: true, yaw: heading, pitch: tilt });
           const p = host.game.localPlayer;
@@ -508,8 +495,8 @@ export function installReviewHooks(host: ReviewHost) {
         ) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = false;
-          host.aim = aimed;
+          buttons.triggerDown = buttons.fire = false;
+          buttons.aim = aimed;
           host.preferredFirstPerson = true;
           const p = host.game.localPlayer;
           p.faction = faction;
@@ -658,14 +645,14 @@ export function installReviewHooks(host: ReviewHost) {
             host.yaw = p.yaw;
             host.pitch = p.pitch;
             host.preferredFirstPerson = true;
-            host.aim = true;
+            buttons.aim = true;
             p.command = { ...idle(), firstPerson: true, aim: true, yaw: host.yaw, pitch: host.pitch };
             host.renderer.remember(host.game);
             host.advanceReview(24);
             return { lift: p.periscope?.lift, weapon: p.weaponId };
           }
           host.preferredFirstPerson = true;
-          host.aim = false;
+          buttons.aim = false;
           const row = host.game.players.filter((q) => q.team === "blue" && q.id !== 0).slice(0, 3);
           const ids = new Set(row.map((q) => q.id));
           host.game.commandOverride = (_, q) =>
@@ -710,7 +697,7 @@ export function installReviewHooks(host: ReviewHost) {
           const heading = Math.atan2(f.home.x - x, -(f.home.z - z));
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           host.game.commandOverride = (_, q) =>
             q.id === host.game.localPlayerId ? { ...idle(), firstPerson: true, yaw: heading, pitch: tilt } : { ...idle(), yaw: q.yaw };
@@ -735,7 +722,7 @@ export function installReviewHooks(host: ReviewHost) {
           if (!host.game.ctf) throw Error("Not a capture the flag match");
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           const p = host.game.localPlayer,
             flag = (id: string) => host.game.ctf!.flags.find((f) => f.id === id)!;
@@ -821,12 +808,12 @@ export function installReviewHooks(host: ReviewHost) {
           p.pitch = Math.atan2(t.y + 1.3 - (p.y + 1.65), Math.hypot(t.x - p.x, t.z - p.z));
           host.yaw = p.yaw;
           host.pitch = p.pitch;
-          host.aim = true;
+          buttons.aim = true;
           p.command = { ...idle(), firstPerson: true, aim: true };
           if (stage === "fire") {
             p.nextShot = 0;
             p.ammo = Math.max(1, p.ammo);
-            host.fire = true;
+            buttons.fire = true;
           }
           if (stage === "aim") host.renderer.remember(host.game);
           host.advanceReview(stage === "aim" ? 24 : 3);
@@ -863,10 +850,10 @@ export function installReviewHooks(host: ReviewHost) {
             host.yaw = p.yaw;
             host.pitch = p.pitch;
             p.command = { ...idle(), firstPerson: true, yaw: host.yaw, pitch: host.pitch };
-            host.kitCommand = "deploy";
+            buttons.kitCommand = "deploy";
             host.advanceReview(1);
             host.advanceReview(emplacementRules.setupTicks + 1);
-            host.pendingInteract = true;
+            buttons.pendingInteract = true;
             host.advanceReview(2);
             const gun = mountedGun(host.game, p);
             if (!gun?.mortar) throw Error("Mortar did not set up");
@@ -897,7 +884,7 @@ export function installReviewHooks(host: ReviewHost) {
             // Stand up and step round to look back at the laid tube.
             const own = host.game.emplacements.get(0);
             if (!own) throw Error("No mortar laid");
-            host.pendingInteract = true;
+            buttons.pendingInteract = true;
             host.advanceReview(2);
             const x = own.at.x + Math.cos(own.baseYaw) * 1.9 + Math.sin(own.baseYaw) * 0.9,
               z = own.at.z + Math.sin(own.baseYaw) * 1.9 - Math.cos(own.baseYaw) * 0.9;
@@ -911,9 +898,9 @@ export function installReviewHooks(host: ReviewHost) {
           }
           const gun = mountedGun(host.game, p);
           if (stage === "fire") {
-            host.fire = true;
+            buttons.fire = true;
             host.advanceReview(1);
-            host.fire = false;
+            buttons.fire = false;
             host.advanceReview(Math.round(flightTicks(gun?.mortar?.range ?? range) * 0.55));
           }
           return {
@@ -963,7 +950,7 @@ export function installReviewHooks(host: ReviewHost) {
         ) => {
           host.reviewManual = true;
           host.keys.clear();
-          host.triggerDown = host.fire = host.aim = false;
+          buttons.triggerDown = buttons.fire = buttons.aim = false;
           host.preferredFirstPerson = true;
           host.game.commandOverride = (_, q) => ({ ...idle(), yaw: q.yaw });
           const p = host.game.localPlayer;
@@ -1613,7 +1600,15 @@ export function installReviewHooks(host: ReviewHost) {
           if (!host.reviewManual) {
             host.reviewManual = true;
             host.keys.clear();
-            host.triggerDown = host.fire = host.aim = host.reload = host.mantle = host.grenade = host.smoke = host.melee = false;
+            buttons.triggerDown =
+              buttons.fire =
+              buttons.aim =
+              buttons.reload =
+              buttons.mantle =
+              buttons.grenade =
+              buttons.smoke =
+              buttons.melee =
+                false;
           }
           host.preferredFirstPerson = true;
           Object.assign(host.game.localPlayer, { protectedUntil: Infinity });
@@ -1668,7 +1663,15 @@ export function installReviewHooks(host: ReviewHost) {
           if (!host.reviewManual) {
             host.reviewManual = true;
             host.keys.clear();
-            host.triggerDown = host.fire = host.aim = host.reload = host.mantle = host.grenade = host.smoke = host.melee = false;
+            buttons.triggerDown =
+              buttons.fire =
+              buttons.aim =
+              buttons.reload =
+              buttons.mantle =
+              buttons.grenade =
+              buttons.smoke =
+              buttons.melee =
+                false;
           }
           const gun = host.game.emplacements.get(owner);
           if (!gun?.field) throw Error("No field gun " + owner);
@@ -1692,11 +1695,11 @@ export function installReviewHooks(host: ReviewHost) {
           return host.advanceReview(Math.round(ticks));
         },
         fireGun: (ticks = 6) => {
-          host.fire = true;
-          host.triggerDown = true;
+          buttons.fire = true;
+          buttons.triggerDown = true;
           const r = host.advanceReview(1);
-          host.triggerDown = false;
-          host.fire = false;
+          buttons.triggerDown = false;
+          buttons.fire = false;
           host.advanceReview(Math.max(0, ticks - 1));
           return r;
         },
@@ -1727,7 +1730,7 @@ export function installReviewHooks(host: ReviewHost) {
           ? null
           : {
               seat: host.game.localPlayerId,
-              round: host.coopClient?.round,
+              round: coopState.client?.round,
               tick: host.game.tick,
               phase: host.game.phase,
               players: host.game.players.map(({ id, team, faction, x, z, yaw, hp, ammo, loadout, reloadAt }) => ({
@@ -1755,8 +1758,8 @@ export function installReviewHooks(host: ReviewHost) {
               ctfFlags: host.game.ctf?.flags.length ?? 0,
               gestureHands: host.renderer.reviewGestureHands(),
               coopVoicesPlayed: host.audio?.stats.byKind.voice ?? 0,
-              rallies: host.coopRallies,
-              salutes: host.coopSalutes,
+              rallies: coopState.rallies,
+              salutes: coopState.salutes,
             },
     });
 }

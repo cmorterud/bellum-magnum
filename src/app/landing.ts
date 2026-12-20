@@ -1,5 +1,5 @@
+import { coopState } from "./coop-state";
 import type { MapDefinition } from "../map";
-import type { CoopClient } from "../coop/client";
 import {
   difficultyHints,
   difficultyNames,
@@ -56,7 +56,6 @@ export interface LandingHost {
   chosenLoadout: Loadout;
   chosenSide: "blue" | "red";
   readonly controlsPanel: ControlsPanel;
-  readonly coopClient: CoopClient | undefined;
   readonly coopEndpoint: string | undefined;
   readonly coopHubMaps: () => CoopHubMap[];
   readonly coopMapFor: (id: unknown) => MapDefinition | undefined;
@@ -102,7 +101,6 @@ export interface LandingHost {
   readonly squadOpenKey: string;
   readonly start: (arrival?: TrainingArrival | undefined) => void;
   started: boolean;
-  stopSquadBoard: (() => void) | undefined;
   readonly tallyAdded: TallyCounts | undefined;
   tanksOn: boolean;
   readonly teamSize: number;
@@ -141,7 +139,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
     startArmies(host.el("menu"), host.battlefieldReady);
   }
   if (!host.training && host.warOfficeBoard) runWarOffice(document, host.warOffice);
-  host.stopSquadBoard?.();
+  coopState.stopSquadBoard?.();
   if (landing && host.coopEndpoint) {
     bindCoopHub(host.el("menu"), host.coopHubMaps(), {
       link: (id, side, level, mode) => squadLink(location.pathname, host.hubSquadRoom, id, side, level, mode, true),
@@ -155,7 +153,7 @@ export function menu(host: LandingHost, title: string, subtitle: string, button:
       },
     });
     if (host.warOfficeBoard)
-      host.stopSquadBoard = runSquadBoard(
+      coopState.stopSquadBoard = runSquadBoard(
         host.el("menu"),
         host.coopEndpoint,
         (...a: Parameters<typeof squadNames> extends [unknown, ...infer R] ? R : never) => squadNames(host, ...a),
@@ -362,7 +360,7 @@ export function followCoopRoom(host: LandingHost, room: string) {
         | { map?: string; side?: string; difficulty?: string; mode?: string; versus?: boolean }
         | null
         | undefined;
-      if (host.started || host.coopClient || !setup || !host.coopMapFor(setup.map)) return;
+      if (host.started || coopState.client || !setup || !host.coopMapFor(setup.map)) return;
       fixCoopDifficulty(host, readDifficulty(setup.difficulty));
       const mode = readCoopMode(setup.mode),
         side = (setup.side ?? "blue") === host.playerSide();

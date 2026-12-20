@@ -1,3 +1,5 @@
+import { coopState } from "./coop-state";
+import { buttons } from "./buttons";
 import type { MapDefinition } from "../map";
 import { gunAim, mountedGun } from "../emplacements";
 import { applyCoopDestruction, applyCoopSnapshot, CoopClient } from "../coop/client";
@@ -14,9 +16,7 @@ import {
   roomPattern,
   type CoopMapId,
   type CoopSetup,
-  type Pings,
   type Presence,
-  type RallyPoint,
   type RoomMessage,
 } from "../coop/protocol";
 import {
@@ -30,8 +30,7 @@ import {
   type MusterView,
 } from "../coop/muster";
 import type { NetProfileRecorder } from "../coop/net-profile";
-import type { SpotMark } from "../spotting";
-import { voteLine, type VoteView } from "../coop/fair-play";
+import { voteLine } from "../coop/fair-play";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
@@ -56,27 +55,15 @@ export interface CoopSessionHost {
   readonly bindMuster: () => void;
   chosenLoadout: Loadout;
   readonly clear: () => void;
-  coopClient: CoopClient | undefined;
-  coopConnected: Presence;
   readonly coopEarlyHits: Set<number>;
   readonly coopEndpoint: string | undefined;
   readonly coopHud: CoopHud | undefined;
-  coopHumans: readonly number[];
   readonly coopMapFor: (id: unknown) => MapDefinition | undefined;
-  coopNotice: string;
-  coopNoticeUntil: number;
-  // A public battle's running vote on removing a player (src/coop/fair-play.ts).
-  coopVote: VoteView | undefined;
-  coopPings: Pings;
-  coopRallies: readonly (RallyPoint | null)[];
-  coopSpots: readonly (SpotMark | null)[];
-  coopRallyTicks: readonly number[];
   readonly coopRallyVoices: CoopVoices;
   readonly coopRoom: string | null;
   coopRoomSetup: CoopSetup | undefined;
   coopRoomTeamSize: number;
   readonly coopSaluteVoices: CoopVoices;
-  coopSalutes: readonly number[];
   readonly difficulty: Difficulty;
   readonly el: (id: string) => HTMLElement;
   game: Game;
@@ -86,7 +73,6 @@ export interface CoopSessionHost {
   loadoutPicker: LoadoutPicker | undefined;
   readonly map: MapDefinition;
   readonly menu: (title: string, subtitle: string, button: string, action: () => void, extra?: string) => void;
-  movingSquad: boolean;
   musterLast: MusterView | undefined;
   readonly musterMaps: () => MusterMap[];
   readonly netProfile: NetProfileRecorder | undefined;
@@ -105,7 +91,6 @@ export interface CoopSessionHost {
   readonly params: URLSearchParams;
   paused: boolean;
   pitch: number;
-  placingGun: boolean;
   readonly playerSide: () => "blue" | "red";
   readonly presentMatch: (operationStart: number | undefined, walkingKeys: readonly string[]) => void;
   readonly rainOn: boolean;
@@ -121,7 +106,7 @@ export interface CoopSessionHost {
 }
 
 export function joinCoop(host: CoopSessionHost) {
-  if (host.coopClient) return;
+  if (coopState.client) return;
   const status = host.el("coop-status");
   const primary = host.el("primary") as HTMLButtonElement;
   const kit = host.loadoutPicker!;
@@ -159,26 +144,26 @@ export function joinCoop(host: CoopSessionHost) {
         showBriefingMuster(host, "muster");
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote }, newRound) => {
-        host.coopVote = snapshot.phase === "playing" ? vote : undefined;
-        host.coopHud?.vote(host.coopVote && voteLine(host.coopVote, `Player ${host.coopVote.target + 1}`));
+        coopState.vote = snapshot.phase === "playing" ? vote : undefined;
+        host.coopHud?.vote(coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`));
         host.coopRoomSetup = snapshot.setup;
         host.coopRoomTeamSize = snapshot.teamSize;
         if (host.netProfileAuto && newRound && snapshot.phase === "playing" && !host.netProfile?.recording) host.startNetProfile();
-        host.coopPings = pings ?? coopSeats.map(() => null);
-        host.coopHumans = snapshot.humans ?? coopSeats;
-        host.coopRallies = snapshot.rallies;
-        host.coopSpots = snapshot.spots ?? [];
-        host.coopRallyTicks = coopSeats.map((seat) => host.coopRallies[seat]?.tick ?? -1);
-        if (newRound || !host.coopConnected[client.seat!]) {
+        coopState.pings = pings ?? coopSeats.map(() => null);
+        coopState.humans = snapshot.humans ?? coopSeats;
+        coopState.rallies = snapshot.rallies;
+        coopState.spots = snapshot.spots ?? [];
+        coopState.rallyTicks = coopSeats.map((seat) => coopState.rallies[seat]?.tick ?? -1);
+        if (newRound || !coopState.connected[client.seat!]) {
           host.coopSaluteVoices.reset(snapshot.salutes);
-          host.coopRallyVoices.reset(host.coopRallyTicks);
+          host.coopRallyVoices.reset(coopState.rallyTicks);
         }
-        host.coopConnected = connected;
-        host.coopSalutes = snapshot.salutes;
-        const away = mates(client.seat!, host.coopHumans, connected, host.coopPings).find((m) => !m.connected);
+        coopState.connected = connected;
+        coopState.salutes = snapshot.salutes;
+        const away = mates(client.seat!, coopState.humans, connected, coopState.pings).find((m) => !m.connected);
         host.coopHud?.status(
-          performance.now() < host.coopNoticeUntil
-            ? host.coopNotice
+          performance.now() < coopState.noticeUntil
+            ? coopState.notice
             : snapshot.phase !== "playing"
               ? ""
               : idle !== undefined
@@ -197,7 +182,7 @@ export function joinCoop(host: CoopSessionHost) {
           }
           host.game = new Game(new ListenedCollision(host.map, [host.renderer]), true, snapshot.duration, 12345, undefined, {
             map: host.map,
-            humanPlayerIds: [...host.coopHumans],
+            humanPlayerIds: [...coopState.humans],
             teamSize: snapshot.teamSize,
             tanks: snapshot.setup.tanks,
             rain: snapshot.setup.rain,
@@ -210,7 +195,8 @@ export function joinCoop(host: CoopSessionHost) {
         } else {
           host.renderer.remember(host.game);
           // Players join and leave mid-round; their soldiers change hands with bots.
-          if (host.game.humanPlayerIds.join() !== host.coopHumans.join()) host.game.humanPlayerIds.splice(0, Infinity, ...host.coopHumans);
+          if (host.game.humanPlayerIds.join() !== coopState.humans.join())
+            host.game.humanPlayerIds.splice(0, Infinity, ...coopState.humans);
           host.game.localPlayerId = client.seat!;
           applyCoopSnapshot(host.game, snapshot, local);
         }
@@ -230,7 +216,7 @@ export function joinCoop(host: CoopSessionHost) {
         if (gun?.field) client.keepLay(gun);
         if (gun) ({ yaw: host.yaw, pitch: host.pitch } = gunAim(gun, host.yaw, host.pitch));
         else if (p.mantle) host.yaw = mantleLook(p.mantle, host.yaw);
-        if (p.hp <= 0) host.placingGun = false;
+        if (p.hp <= 0) buttons.placingGun = false;
         host.game.events = events;
         for (const event of events) host.handle(event);
         if (snapshot.phase === "ended" && !document.getElementById("coop-rematch-status")) host.showCoopDebrief();
@@ -242,8 +228,8 @@ export function joinCoop(host: CoopSessionHost) {
         if (line) line.textContent = message;
         else if (host.started) {
           // Mid-battle (a vote begun or decided, a report answered): the HUD's status line for a while.
-          host.coopNotice = message;
-          host.coopNoticeUntil = performance.now() + 8_000;
+          coopState.notice = message;
+          coopState.noticeUntil = performance.now() + 8_000;
           host.coopHud?.status(message);
         }
       },
@@ -251,7 +237,7 @@ export function joinCoop(host: CoopSessionHost) {
         if (host.coopRoom) rememberRemovedFrom(host.coopRoom);
       },
       squad: (packet) => {
-        if (host.started || host.movingSquad) return;
+        if (host.started || coopState.movingSquad) return;
         // The leader moved the squad before the first round: this page builds that battlefield.
         if (
           packet.setup.map !== host.map.id ||
@@ -313,7 +299,7 @@ export function joinCoop(host: CoopSessionHost) {
       reconnecting: () => {
         host.clear();
         host.accumulator = 0;
-        host.coopConnected = coopSeats.map(() => false);
+        coopState.connected = coopSeats.map(() => false);
         const rematch = document.getElementById("coop-rematch-status");
         if (rematch) {
           rematch.textContent = "Connection lost · Rejoining your seat…";
@@ -324,14 +310,14 @@ export function joinCoop(host: CoopSessionHost) {
       // The server was updated or reset under the squad: everyone lands in a
       // fresh round of the same battle instead of a "room closed" screen.
       restarted: (wasPlaying) => {
-        host.coopNotice = "The co-op server restarted · A fresh round is starting for the squad";
-        host.coopNoticeUntil = performance.now() + 10_000;
-        if (wasPlaying) host.coopHud?.status(host.coopNotice);
+        coopState.notice = "The co-op server restarted · A fresh round is starting for the squad";
+        coopState.noticeUntil = performance.now() + 10_000;
+        if (wasPlaying) host.coopHud?.status(coopState.notice);
         else status.textContent = "The co-op server restarted · Rejoining the squad…";
       },
       error: (message, room) => {
         host.saveNetProfile(`room closed: ${message}`);
-        host.coopClient = undefined;
+        coopState.client = undefined;
         // The room fights elsewhere or for the other side: open that briefing in the same room.
         if (
           room &&
@@ -377,7 +363,7 @@ export function joinCoop(host: CoopSessionHost) {
     host.pageCoopSetup(),
     listed,
   );
-  host.coopClient = client;
+  coopState.client = client;
 }
 
 // A public battle's debrief: long enough to read the scores, short of the
@@ -385,7 +371,7 @@ export function joinCoop(host: CoopSessionHost) {
 const battleDebriefMs = 12_000;
 let battleMoveTimer: ReturnType<typeof setTimeout> | undefined;
 export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
-  if (host.movingSquad) return;
+  if (coopState.movingSquad) return;
   // This page's battlefield and side: the last round's, or the briefing's.
   const side = host.started && host.coopRoomSetup ? host.coopRoomSetup.side : host.playerSide();
   if (
@@ -411,7 +397,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
   if (packet.setup.public) {
     const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
     if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} · starting shortly`;
-    if (!packet.ready[seat]) host.coopClient?.rematch(packet.kit ?? host.chosenLoadout);
+    if (!packet.ready[seat]) coopState.client?.rematch(packet.kit ?? host.chosenLoadout);
     return;
   }
   if (!document.getElementById("coop-rematch-status") && (host.started || !showBriefingMuster(host, "rematch"))) return;
@@ -460,7 +446,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
   button.disabled = false;
   button.onclick = () => {
     if (!ready) host.chosenLoadout = select.value as Loadout;
-    if (host.coopClient?.rematch(ready ? null : (select.value as Loadout))) button.disabled = true;
+    if (coopState.client?.rematch(ready ? null : (select.value as Loadout))) button.disabled = true;
   };
 }
 
@@ -577,7 +563,7 @@ export function bindMatch(host: CoopSessionHost) {
       };
   go.onclick = () => {
     const next = chosen();
-    if (next && host.coopClient?.next(next)) {
+    if (next && coopState.client?.next(next)) {
       for (const pick of picks) pick.disabled = true;
       go.disabled = true;
       host.el("coop-next-note").textContent = "Telling the squad…";
@@ -589,8 +575,8 @@ export function bindMatch(host: CoopSessionHost) {
 // Everyone's page rebuilds the battlefield the leader picked and rejoins its
 // seat there; the seat and the squad's invite link stay the same.
 export function followSquad(host: CoopSessionHost, setup: CoopSetup) {
-  if (host.movingSquad) return;
-  host.movingSquad = true;
+  if (coopState.movingSquad) return;
+  coopState.movingSquad = true;
   const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
   if (status) status.textContent = `Moving the squad to ${coopMapNames[setup.map]}…`;
   (host.el("primary") as HTMLButtonElement).disabled = true;

@@ -1,16 +1,17 @@
+import { coopState } from "./app/coop-state";
+import { buttons } from "./app/buttons";
 import { soldierName } from "./soldier-names";
 import { isSniper, platePlacement } from "./loophole-plate";
 import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
 import { mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
-import type { CoopClient } from "./coop/client";
-import { isReportReason, reportListHTML, type VoteView } from "./coop/fair-play";
+import { isReportReason, reportListHTML } from "./coop/fair-play";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
 import { isBattleRoom, isSquadRoom, newSquadRoom, removedFromRooms, type SquadListing, squadCode, squadLink } from "./coop/squads";
 import { playerSquad } from "./player-squads";
-import { spotShowing, type SpotMark } from "./spotting";
+import { spotShowing } from "./spotting";
 import { MarkHud } from "./app/mark-hud";
 import type { CoopHubMap } from "./coop/squad-board";
 import {
@@ -25,11 +26,8 @@ import {
   isCoopMap,
   type CoopMapId,
   type CoopSetup,
-  type Pings,
-  type Presence,
   type RallyPoint,
   type RoomMessage,
-  type Snapshot,
 } from "./coop/protocol";
 import { squadRosterHTML } from "./coop/squad-roster";
 import { musterHTML, type MusterMap, type MusterView } from "./coop/muster";
@@ -83,7 +81,7 @@ import { runSliced, WorkCancelled } from "./engine/sliced-work";
 import { battlePerformance } from "./engine/battle-performance";
 import { canDropEmptyFlame } from "./flamethrower";
 import { sidecarEngineVoice, rideOf } from "./sidecar";
-import { factionOverride, factions, factionFor, loadoutIds, parseFactionOverride, scoped, type Loadout, type WeaponSlot } from "./loadouts";
+import { factionOverride, factions, factionFor, loadoutIds, parseFactionOverride, scoped, type Loadout } from "./loadouts";
 import { battlefieldCard } from "./battlefield-info";
 import { LoadoutPicker } from "./loadout-picker";
 import { weaponPicture } from "./kit-render";
@@ -414,29 +412,6 @@ function updateControlHints(situation = hintSituation) {
   document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCOREBOARD<br>ESC · PAUSE`;
 }
 
-let triggerDown = false;
-// Front line HUD: pressing reload shows the ammo card briefly, even on a full magazine.
-let ammoPeekUntil = 0;
-let fire = false,
-  aim = false,
-  reload = false,
-  mantle = false,
-  grenade = false,
-  smoke = false,
-  melee = false,
-  whistle = false;
-let pendingEquip: WeaponSlot | undefined;
-let placingGun = false,
-  kitCommand: "deploy" | "pack" | undefined;
-// Co-op: inputs still to carry a kit change to the room (chooseKit).
-let coopKitSends = 0;
-let pendingInteract = false;
-let pendingRedeploy = false;
-let pendingSalute = false;
-let pendingRally = false;
-let pendingSpot = false;
-// Each seat's spot as the last snapshot had it (src/spotting.ts).
-let coopSpots: readonly (SpotMark | null)[] = [];
 // The last kit picked comes back on the next briefing: picking a map reloads the page.
 const loadoutStorageKey = saveKeys.loadout;
 const storedLoadout = saveStore.get(loadoutStorageKey);
@@ -512,14 +487,12 @@ function updateDeathScreen(now: number) {
   } else if (frame.heart === 0) nextHeartbeat = Infinity;
 }
 let nextChargeBreath = 0;
-let pendingArtillery: Command["artillery"], pendingFlare: Command["flare"], pendingGas: Command["gasStrike"];
-let pendingMask = false;
 const tacticalMap = new ArtilleryMap(
   () => game,
   (target, kind) => {
-    if (kind === "flare") pendingFlare = target;
-    else if (kind === "gas") pendingGas = target;
-    else pendingArtillery = kind === "shell" ? target : { ...target, shell: kind };
+    if (kind === "flare") buttons.pendingFlare = target;
+    else if (kind === "gas") buttons.pendingGas = target;
+    else buttons.pendingArtillery = kind === "shell" ? target : { ...target, shell: kind };
   },
   () => {
     const at = training?.artilleryTarget();
@@ -628,7 +601,6 @@ const coopSmoke = coopReview && params.get("coopReview") === "smoke";
 const bots = coopMode || params.get("bots") !== "0";
 const autoplay = !coopMode && params.has("autoplay");
 const demo = coopReview || (!coopMode && (params.has("demo") || autoplay));
-let coopClient: CoopClient | undefined;
 // ?botdebug=1 in a solo game: the bot debug map and decision log (src/bot-debug.ts).
 let botDebug: BotDebugView | undefined;
 // The squad leader moved the squad here after a round: this page joins its
@@ -637,24 +609,11 @@ let botDebug: BotDebugView | undefined;
 // the squad with the last kit used, the same way.
 const squadNext = coopMode && params.has("squadNext");
 const autoJoin = squadNext || (coopMode && params.has("join"));
-let movingSquad = false;
 // The landing's "Join a squad" board (src/coop/squad-board.ts), and the
 // briefing's remembered "Open squad" choice.
-let stopSquadBoard: (() => void) | undefined;
 const squadOpenKey = saveKeys.squadOpen;
-let coopConnected: Presence = coopSeats.map(() => false);
-// A short co-op notice that wins the HUD status line until coopNoticeUntil (performance.now ms).
-let coopNotice = "",
-  coopNoticeUntil = 0;
-// A public battle's running vote on removing a player, and the players this page reported this visit.
-let coopVote: VoteView | undefined;
+// The players this page reported in a public battle this visit.
 const coopReported = new Set<number>();
-let coopPings: Pings = coopSeats.map(() => null);
-// The seats with a player in them; the rest of the soldiers are bots.
-let coopHumans: readonly number[] = [];
-let coopSalutes: Snapshot["salutes"] = coopSeats.map(() => -1);
-let coopRallies: Snapshot["rallies"] = coopSeats.map(() => null);
-let coopRallyTicks: Snapshot["salutes"] = coopSeats.map(() => -1);
 const coopSaluteVoices = new CoopVoices(),
   coopRallyVoices = new CoopVoices();
 battlePerformance.enabled = params.has("perf") || params.has("playtest");
@@ -671,19 +630,19 @@ let netProfile: NetProfileRecorder | undefined;
 let coopRoomSetup: CoopSetup | undefined,
   coopRoomTeamSize = 0;
 function startNetProfile() {
-  if (!coopClient || !renderer || netProfile?.recording) return;
+  if (!coopState.client || !renderer || netProfile?.recording) return;
   netProfile ??= new NetProfileRecorder(new FrameProfile(renderer.app, () => (started ? game.tick : 0)));
   battlePerformance.enabled = true;
   battlePerformance.reset();
   netProfile.start();
-  coopClient.probe = netProfile;
+  coopState.client.probe = netProfile;
   coopHud?.recording(0);
 }
 function saveNetProfile(reason: string) {
   if (!netProfile?.recording) return;
   netProfile.mark(reason);
-  if (coopClient) coopClient.probe = undefined;
-  const seat = coopClient?.seat ?? (started ? game.localPlayerId : 0);
+  if (coopState.client) coopState.client.probe = undefined;
+  const seat = coopState.client?.seat ?? (started ? game.localPlayerId : 0);
   const file = netProfile.finish(
     {
       build: buildVersionLabel(),
@@ -1052,23 +1011,23 @@ function clear() {
   keys.clear();
   sprintInput.reset();
   tacticalMap.close();
-  fire = false;
-  triggerDown = false;
-  aim = false;
-  reload = false;
-  mantle = false;
-  grenade = false;
-  smoke = false;
-  melee = false;
-  whistle = false;
-  pendingArtillery = pendingGas = undefined;
-  pendingMask = false;
-  pendingEquip = undefined;
-  kitCommand = undefined;
-  placingGun = pendingInteract = false;
-  pendingRedeploy = false;
-  pendingSalute = false;
-  pendingRally = false;
+  buttons.fire = false;
+  buttons.triggerDown = false;
+  buttons.aim = false;
+  buttons.reload = false;
+  buttons.mantle = false;
+  buttons.grenade = false;
+  buttons.smoke = false;
+  buttons.melee = false;
+  buttons.whistle = false;
+  buttons.pendingArtillery = buttons.pendingGas = undefined;
+  buttons.pendingMask = false;
+  buttons.pendingEquip = undefined;
+  buttons.kitCommand = undefined;
+  buttons.placingGun = buttons.pendingInteract = false;
+  buttons.pendingRedeploy = false;
+  buttons.pendingSalute = false;
+  buttons.pendingRally = false;
   if (renderer) renderer.artilleryPreview = null;
 }
 function addLoadoutChoice(chosen: Loadout, caption: string) {
@@ -1117,9 +1076,9 @@ function chooseKit(kit: Loadout) {
     return;
   }
   if (!started || game.phase !== "playing") return;
-  coopKitSends = 15;
+  buttons.coopKitSends = 15;
   if (paused)
-    coopClient?.input({
+    coopState.client?.input({
       ...idle(),
       yaw,
       pitch,
@@ -1140,7 +1099,7 @@ function addCoopKitChoice() {
 function reportList(seat: number) {
   const mine = game.players[seat]?.team;
   return reportListHTML(
-    coopHumans
+    coopState.humans
       .filter((id) => id !== seat && game.players[id])
       .map((id) => ({ seat: id, name: `Player ${id + 1}`, side: game.players[id].team === mine ? "ally" : "enemy" })),
     coopReported,
@@ -1151,7 +1110,7 @@ function bindReportList() {
     button.onclick = () => {
       const seat = Number(button.dataset.seat),
         reason = button.dataset.reason;
-      if (!isReportReason(reason) || !coopClient?.report(seat, reason)) return;
+      if (!isReportReason(reason) || !coopState.client?.report(seat, reason)) return;
       coopReported.add(seat);
       const row = button.closest("li");
       for (const b of Array.from(row?.querySelectorAll(".report-button") ?? [])) b.remove();
@@ -1692,7 +1651,7 @@ function bindMuster() {
   leave.textContent = "Leave squad";
   el("coop-muster").append(leave);
   leave.onclick = () => {
-    coopClient?.leave();
+    coopState.client?.leave();
     location.reload();
   };
   // The invite brings a friend to this squad, battlefield, side and mode.
@@ -1732,7 +1691,7 @@ function bindMuster() {
     } catch {
       /* this visit only */
     }
-    coopClient?.list(listed.checked);
+    coopState.client?.list(listed.checked);
   };
 }
 // A kit's name in this army.
@@ -1876,7 +1835,7 @@ function pause() {
   accumulator = 0;
   if (!started || game.phase !== "playing") return;
   if (coopMode) {
-    coopClient?.input({
+    coopState.client?.input({
       ...idle(),
       yaw,
       pitch,
@@ -1884,7 +1843,7 @@ function pause() {
       prone: game.localPlayer.prone,
       firstPerson: preferredFirstPerson,
     });
-    const seat = coopClient?.seat ?? game.localPlayerId;
+    const seat = coopState.client?.seat ?? game.localPlayerId;
     menu(
       "Operation menu",
       "The online match is still running.",
@@ -1892,8 +1851,8 @@ function pause() {
       () => resume(),
       squadRosterHTML(
         seat,
-        coopSeats.map((id) => coopHumans.includes(id)),
-        coopSeats.map((id) => id === seat || coopConnected[id]),
+        coopSeats.map((id) => coopState.humans.includes(id)),
+        coopSeats.map((id) => id === seat || coopState.connected[id]),
         undefined,
         squadCode(coopRoom!),
       ) +
@@ -1903,7 +1862,7 @@ function pause() {
     addCoopKitChoice();
     bindReportList();
     el("leave-room").onclick = () => {
-      coopClient?.leave();
+      coopState.client?.leave();
       location.reload();
     };
     return;
@@ -1929,7 +1888,7 @@ function pause() {
     </div>`,
   );
   el("redeploy").onclick = () => {
-    pendingRedeploy = true;
+    buttons.pendingRedeploy = true;
     resume(true);
   };
   el("restart").onclick = () => {
@@ -2180,7 +2139,7 @@ function armPrimary() {
   primary.removeAttribute("aria-busy");
   delete primary.dataset.label;
   // Moved here by the squad leader: back into the seat without a click.
-  if (autoJoin && !started && !coopClient) primary.click();
+  if (autoJoin && !started && !coopState.client) primary.click();
 }
 // Picking another map loads a new page. Mark the card at once, so the choice
 // shows while the next battlefield loads.
@@ -2328,7 +2287,7 @@ function handle(e: Event) {
     const actor = game.players.find((q) => q.id === e.actor);
     const from = actor ? { x: actor.x, y: actor.y + 1.4, z: actor.z } : e.at;
     // A co-op thrust of our own was already heard at the key press.
-    const heard = own && e.phase === "start" && !!coopClient?.melee.claims(e.kind);
+    const heard = own && e.phase === "start" && !!coopState.client?.melee.claims(e.kind);
     if (!heard && dist(listener, e.phase === "start" ? from : e.at) < 24) {
       if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
       else if (e.phase === "start") playThrust(audio, own ? null : from, e.kind === "butt");
@@ -2540,54 +2499,54 @@ function command(): Command {
   c.prone = crouchInput.prone;
   c.sprint = settings.toggleSprint ? sprintInput.active : held("sprint");
   c.fire =
-    !placingGun &&
-    (fire ||
-      (triggerDown &&
+    !buttons.placingGun &&
+    (buttons.fire ||
+      (buttons.triggerDown &&
         (game.localPlayer.mountedGun !== undefined ||
           game.localPlayer.tank !== undefined ||
           rideOf(game, game.localPlayer)?.seat === "gunner" ||
           game.localPlayer.weapon === "machineGun" ||
           game.localPlayer.weapon === "flamethrower"))) &&
     !tacticalMap.open;
-  c.interact = !tacticalMap.open && (pendingInteract || held("interact"));
-  pendingInteract = false;
-  c.deployGun = kitCommand === "deploy";
-  c.packGun = kitCommand === "pack";
-  kitCommand = undefined;
-  c.equip = pendingEquip;
-  pendingEquip = undefined;
-  if (coopMode && coopKitSends > 0) {
+  c.interact = !tacticalMap.open && (buttons.pendingInteract || held("interact"));
+  buttons.pendingInteract = false;
+  c.deployGun = buttons.kitCommand === "deploy";
+  c.packGun = buttons.kitCommand === "pack";
+  buttons.kitCommand = undefined;
+  c.equip = buttons.pendingEquip;
+  buttons.pendingEquip = undefined;
+  if (coopMode && buttons.coopKitSends > 0) {
     c.loadout = chosenLoadout;
-    coopKitSends--;
+    buttons.coopKitSends--;
   }
-  fire = false;
-  c.artillery = pendingArtillery;
-  c.flare = pendingFlare;
-  c.gasStrike = pendingGas;
-  c.gasMask = pendingMask;
-  pendingArtillery = pendingFlare = pendingGas = undefined;
-  pendingMask = false;
-  c.aim = aim && !tacticalMap.open;
+  buttons.fire = false;
+  c.artillery = buttons.pendingArtillery;
+  c.flare = buttons.pendingFlare;
+  c.gasStrike = buttons.pendingGas;
+  c.gasMask = buttons.pendingMask;
+  buttons.pendingArtillery = buttons.pendingFlare = buttons.pendingGas = undefined;
+  buttons.pendingMask = false;
+  c.aim = buttons.aim && !tacticalMap.open;
   c.firstPerson = preferredFirstPerson;
   // Glasses at the eyes: no rifle, no sprint, the view from the eyes.
   if (glasses) {
     c.fire = c.aim = c.sprint = false;
     c.firstPerson = true;
   }
-  c.reload = reload;
+  c.reload = buttons.reload;
   // At a field gun, R calls for the other round.
-  const fieldGun = reload ? mountedGun(game, game.localPlayer) : undefined;
+  const fieldGun = buttons.reload ? mountedGun(game, game.localPlayer) : undefined;
   if (fieldGun?.field) c.shell = fieldGun.field.shell === "ap" ? "he" : "ap";
-  c.mantle = mantle;
-  c.grenade = grenade;
-  c.smoke = smoke;
-  c.melee = melee;
-  c.whistle = whistle && !tacticalMap.open;
-  melee = whistle = false;
-  reload = false;
-  mantle = false;
-  grenade = false;
-  smoke = false;
+  c.mantle = buttons.mantle;
+  c.grenade = buttons.grenade;
+  c.smoke = buttons.smoke;
+  c.melee = buttons.melee;
+  c.whistle = buttons.whistle && !tacticalMap.open;
+  buttons.melee = buttons.whistle = false;
+  buttons.reload = false;
+  buttons.mantle = false;
+  buttons.grenade = false;
+  buttons.smoke = false;
   return c;
 }
 // The deploy choice shown while down: the main spawn and every open forward point.
@@ -2613,12 +2572,12 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   // A public battle's vote: F1 yes, F2 no, once.
-  if ((e.code === "F1" || e.code === "F2") && coopClient && coopVote?.mine === null) {
+  if ((e.code === "F1" || e.code === "F2") && coopState.client && coopState.vote?.mine === null) {
     e.preventDefault();
-    if (!e.repeat && coopClient.vote(e.code === "F1")) coopVote = { ...coopVote, mine: e.code === "F1" };
+    if (!e.repeat && coopState.client.vote(e.code === "F1")) coopState.vote = { ...coopState.vote, mine: e.code === "F1" };
     return;
   }
-  if (e.code === "F9" && coopClient && !e.repeat) {
+  if (e.code === "F9" && coopState.client && !e.repeat) {
     e.preventDefault();
     if (netProfile?.recording) saveNetProfile("F9");
     else startNetProfile();
@@ -2680,7 +2639,7 @@ window.addEventListener("keydown", (e) => {
   if (isKey("crouch", e.code) && game.localPlayer.hp > 0) crouchInput.press(e.repeat);
   if (isKey("prone", e.code) && game.localPlayer.hp > 0) crouchInput.pressProne(e.repeat);
   if (isKey("tactical", e.code) && !e.repeat && game.localPlayer.mountedGun === undefined) {
-    fire = aim = grenade = smoke = mantle = melee = placingGun = false;
+    buttons.fire = buttons.aim = buttons.grenade = buttons.smoke = buttons.mantle = buttons.melee = buttons.placingGun = false;
     // On foot Q raises the field glasses; Q again swaps them for the map.
     if (glasses) {
       lowerGlasses();
@@ -2693,7 +2652,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (tacticalMap.open && e.code === mapCallKey && !e.repeat) tacticalMap.toggleMode();
   // The mask works with the map open too: gas does not wait.
-  if (isKey("mask", e.code) && !e.repeat && game.localPlayer.hp > 0) pendingMask = true;
+  if (isKey("mask", e.code) && !e.repeat && game.localPlayer.hp > 0) buttons.pendingMask = true;
   if (tacticalMap.open && !isKey("reload", e.code)) return;
   if (glasses) {
     // Through the glasses F steps through what can be called; a weapon key lowers them.
@@ -2706,7 +2665,7 @@ window.addEventListener("keydown", (e) => {
     else if (!isKey("interact", e.code) && !isKey("view", e.code)) return;
   }
   const player = game.localPlayer;
-  if (isKey("interact", e.code) && !e.repeat) pendingInteract = true;
+  if (isKey("interact", e.code) && !e.repeat) buttons.pendingInteract = true;
   if (
     isKey("emplace", e.code) &&
     !e.repeat &&
@@ -2715,12 +2674,12 @@ window.addEventListener("keydown", (e) => {
     player.mountedGun === undefined &&
     !player.emplacementLost
   ) {
-    if (game.emplacements.has(player.id)) kitCommand = "pack";
-    else placingGun = !placingGun;
+    if (game.emplacements.has(player.id)) buttons.kitCommand = "pack";
+    else buttons.placingGun = !buttons.placingGun;
   }
   // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
   if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
-    kitCommand = "deploy";
+    buttons.kitCommand = "deploy";
   if (isKey("view", e.code) && !e.repeat) {
     preferredFirstPerson = !preferredFirstPerson;
     settings.firstPerson = preferredFirstPerson;
@@ -2730,24 +2689,24 @@ window.addEventListener("keydown", (e) => {
       /* Session preference remains. */
     }
   }
-  if (isKey("primary", e.code) && !e.repeat) pendingEquip = "primary";
-  if (isKey("sidearm", e.code) && !e.repeat) pendingEquip = "sidearm";
+  if (isKey("primary", e.code) && !e.repeat) buttons.pendingEquip = "primary";
+  if (isKey("sidearm", e.code) && !e.repeat) buttons.pendingEquip = "sidearm";
   if (isKey("reload", e.code)) {
-    reload = true;
-    ammoPeekUntil = performance.now() + frontLineRules.ammoPeekMs;
+    buttons.reload = true;
+    buttons.ammoPeekUntil = performance.now() + frontLineRules.ammoPeekMs;
   }
   // From the belly, Space gets up rather than hopping.
   if (isKey("mantle", e.code) && !e.repeat) {
     if (crouchInput.prone) crouchInput.rise();
-    else mantle = true;
+    else buttons.mantle = true;
   }
-  if (isKey("grenade", e.code) && !e.repeat) grenade = true;
-  if (isKey("smoke", e.code) && !e.repeat) smoke = true;
-  if (isKey("melee", e.code) && !e.repeat) melee = true;
-  if (isKey("whistle", e.code) && !e.repeat) whistle = true;
-  if (coopMode && isKey("salute", e.code) && !e.repeat) pendingSalute = true;
-  if (coopMode && isKey("rally", e.code) && !e.repeat) pendingRally = true;
-  if (coopMode && isKey("spot", e.code) && !e.repeat) pendingSpot = true;
+  if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
+  if (isKey("smoke", e.code) && !e.repeat) buttons.smoke = true;
+  if (isKey("melee", e.code) && !e.repeat) buttons.melee = true;
+  if (isKey("whistle", e.code) && !e.repeat) buttons.whistle = true;
+  if (coopMode && isKey("salute", e.code) && !e.repeat) buttons.pendingSalute = true;
+  if (coopMode && isKey("rally", e.code) && !e.repeat) buttons.pendingRally = true;
+  if (coopMode && isKey("spot", e.code) && !e.repeat) buttons.pendingSpot = true;
 });
 window.addEventListener("keyup", (e) => {
   keys.delete(e.code);
@@ -2760,7 +2719,7 @@ window.addEventListener("mousemove", (e) => {
     return;
   }
   const sensitivity =
-    (glasses ? glassesRules.sensitivity : aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
+    (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
   yaw += e.movementX * sensitivity;
   pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity * (settings.invertY ? -1 : 1)));
 });
@@ -2772,15 +2731,15 @@ window.addEventListener("mousedown", (e) => {
   }
   if (started && intro && e.target === renderer.canvas && skipIntro()) return;
   if (glasses) {
-    fire = aim = false;
+    buttons.fire = buttons.aim = false;
     if (e.button === 0 || e.button === 2) glassesCall(e.button === 0);
     return;
   }
   if (tacticalMap.open) {
-    fire = aim = false;
+    buttons.fire = buttons.aim = false;
     if (e.button === 2) tacticalMap.close();
     if (e.button === 0) {
-      triggerDown = true;
+      buttons.triggerDown = true;
       if (document.pointerLockElement === renderer.canvas) tacticalMap.select();
     }
     return;
@@ -2790,25 +2749,25 @@ window.addEventListener("mousedown", (e) => {
     if (e.button === 0) spectateNext = true;
     return;
   }
-  if (placingGun) {
+  if (buttons.placingGun) {
     if (e.button === 0 && placementFor(game, game.localPlayer, yaw).valid) {
-      kitCommand = "deploy";
-      placingGun = false;
-      fire = triggerDown = false;
+      buttons.kitCommand = "deploy";
+      buttons.placingGun = false;
+      buttons.fire = buttons.triggerDown = false;
     }
-    if (e.button === 2) placingGun = false;
+    if (e.button === 2) buttons.placingGun = false;
     return;
   }
   if (e.button === 0) {
-    if (!triggerDown) fire = true;
-    triggerDown = true;
+    if (!buttons.triggerDown) buttons.fire = true;
+    buttons.triggerDown = true;
   }
   // Toggle aim (Controls): a click raises the sights and the next lowers them.
-  if (e.button === 2) aim = settings.toggleAim ? !aim : true;
+  if (e.button === 2) buttons.aim = settings.toggleAim ? !buttons.aim : true;
 });
 window.addEventListener("mouseup", (e) => {
-  if (e.button === 0) triggerDown = false;
-  if (e.button === 2 && !settings.toggleAim) aim = false;
+  if (e.button === 0) buttons.triggerDown = false;
+  if (e.button === 2 && !settings.toggleAim) buttons.aim = false;
 });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
@@ -2857,21 +2816,25 @@ function stepSimulation() {
       firstPerson: preferredFirstPerson && (!intro || t > intro.plan.length - introRules.drop * 0.35),
     });
   }
-  input.redeploy = pendingRedeploy;
-  pendingRedeploy = false;
+  input.redeploy = buttons.pendingRedeploy;
+  buttons.pendingRedeploy = false;
   if (game.localPlayer.hp <= 0) input.deploy = deployPick.choice;
   if (coopMode) {
-    const fired = coopClient?.input(input, { salute: pendingSalute, rally: pendingRally, spot: pendingSpot }, game.localPlayer);
+    const fired = coopState.client?.input(
+      input,
+      { salute: buttons.pendingSalute, rally: buttons.pendingRally, spot: buttons.pendingSpot },
+      game.localPlayer,
+    );
     // V pressed: the thrust is heard now, not a round trip later.
-    const lunged = coopClient?.melee.take();
+    const lunged = coopState.client?.melee.take();
     if (lunged && audio) {
       if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045);
       else playThrust(audio, null, lunged.kind === "butt");
     }
-    pendingSalute = pendingRally = pendingSpot = false;
+    buttons.pendingSalute = buttons.pendingRally = buttons.pendingSpot = false;
     // The shot is seen and heard at the trigger; the server's round follows.
-    if (fired && coopClient) {
-      const drawn = { ...(coopClient.drawn ?? game.localPlayer), yaw, pitch, ...coopClient.fire.recoil };
+    if (fired && coopState.client) {
+      const drawn = { ...(coopState.client.drawn ?? game.localPlayer), yaw, pitch, ...coopState.client.fire.recoil };
       handle(predictedFire(drawn, eyeHeightOf(drawn), -++coopPredictedShots, game.tick));
     }
     return;
@@ -2925,7 +2888,7 @@ function settleTick() {
   if (player.mountedGun !== undefined) yaw = player.yaw;
   else if (player.mantle) yaw = mantleLook(player.mantle, yaw);
   if (player.mountedGun !== undefined) pitch = player.pitch;
-  if (player.hp <= 0) placingGun = false;
+  if (player.hp <= 0) buttons.placingGun = false;
   const eventStart = battlePerformance.begin();
   if (tallyReporter) {
     tallyReporter.observe(game.events);
@@ -2955,9 +2918,17 @@ function combatReview(stage: string) {
     throw Error("Unknown combat review");
   reviewManual = true;
   keys.clear();
-  triggerDown = fire = aim = reload = mantle = grenade = smoke = melee = false;
-  pendingEquip = pendingArtillery = undefined;
-  pendingRedeploy = false;
+  buttons.triggerDown =
+    buttons.fire =
+    buttons.aim =
+    buttons.reload =
+    buttons.mantle =
+    buttons.grenade =
+    buttons.smoke =
+    buttons.melee =
+      false;
+  buttons.pendingEquip = buttons.pendingArtillery = undefined;
+  buttons.pendingRedeploy = false;
   preferredFirstPerson = true;
   chosenLoadout = "rifleman";
   start();
@@ -2975,7 +2946,7 @@ function combatReview(stage: string) {
   }
   if (stage === "death" || stage === "dying") {
     game.selectLoadout(player, "marksman");
-    aim = true;
+    buttons.aim = true;
   }
   yaw = player.yaw = 0;
   pitch = player.pitch = 0;
@@ -3096,10 +3067,10 @@ function glassesCall(ranging: boolean) {
     return;
   }
   const at = { x: mark.x, z: mark.z };
-  if (glassesKind === "flare") pendingFlare = at;
-  else if (ranging) pendingArtillery = { ...at, ranging: true };
-  else if (glassesKind === "gas") pendingGas = at;
-  else pendingArtillery = glassesShell() ? { ...at, shell: glassesShell() } : at;
+  if (glassesKind === "flare") buttons.pendingFlare = at;
+  else if (ranging) buttons.pendingArtillery = { ...at, ranging: true };
+  else if (glassesKind === "gas") buttons.pendingGas = at;
+  else buttons.pendingArtillery = glassesShell() ? { ...at, shell: glassesShell() } : at;
 }
 function drawGlasses(dt: number) {
   if (glasses && !canRaiseGlasses()) lowerGlasses();
@@ -3298,16 +3269,16 @@ function runFrame(now: number) {
       accumulator = Math.min(accumulator, catchUp / 30);
     }
     renderer.artilleryPreview = null;
-    renderer.machineGunPreview = placingGun && !paused && !tacticalMap.open ? placementFor(game, game.localPlayer, yaw) : undefined;
+    renderer.machineGunPreview = buttons.placingGun && !paused && !tacticalMap.open ? placementFor(game, game.localPlayer, yaw) : undefined;
     // Ticks still owed are drawn at the latest state rather than extrapolated.
     // A worker's ticks come back a little after the frame that sent them, so
     // the screen keeps its own clock across those instead of the accumulator's.
     const alpha =
-      coopClient?.alpha(now) ??
+      coopState.client?.alpha(now) ??
       (simWorker && simWorkerReady ? simWorker.playout.alpha(game.tick, paused ? 0 : dt) : Math.min(1, accumulator * 30));
     // Co-op draws between snapshots two ticks apart; every clock runs across that gap.
-    renderer.tickSpan = coopClient?.span ?? 1;
-    renderer.soldierLead = coopClient?.lead ?? 0;
+    renderer.tickSpan = coopState.client?.span ?? 1;
+    renderer.soldierLead = coopState.client?.lead ?? 0;
     // The worker's soldier takes the mouse's look a frame late: this page's
     // copy turns with it now, where nothing but the mouse turns him.
     if (simWorker && !autoplay) {
@@ -3329,14 +3300,14 @@ function runFrame(now: number) {
       // frames don't depend on how long the software GPU took over the last.
       paused || (renderer.filmCamera && !intro) ? 0 : dt,
       !coopMode && params.has("overview"),
-      !paused ? coopClient?.predict(game, yaw, pitch, preferredFirstPerson, accumulator * 30, now) : undefined,
-      coopMode ? coopSalutes : undefined,
-      coopMode ? coopRallies : undefined,
+      !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator * 30, now) : undefined,
+      coopMode ? coopState.salutes : undefined,
+      coopMode ? coopState.rallies : undefined,
     );
     drawScope(drawTick, now);
     drawGlasses(dt);
     // At a field gun the look is where the handwheels have got the gun to.
-    const laidGun = coopClient ? mountedGun(game, game.localPlayer) : undefined;
+    const laidGun = coopState.client ? mountedGun(game, game.localPlayer) : undefined;
     if (laidGun?.field) ({ yaw, pitch } = laidGun);
     updateTrainingMarker();
     updateDeathScreen(now);
@@ -3362,17 +3333,17 @@ function runFrame(now: number) {
       const player = game.localPlayer;
       // In a split squad the friends on the other side are enemies: no markers.
       // Teammates on your side; in a public battle, your squad (src/player-squads.ts).
-      const others = mates(player.id, coopHumans, coopConnected, coopPings).filter(
+      const others = mates(player.id, coopState.humans, coopState.connected, coopState.pings).filter(
         (m) => game.players[m.seat]?.team === player.team && (!battleMode || playerSquad(m.seat) === playerSquad(player.id)),
       );
       const playing = !paused && !held("scoreboard") && !tacticalMap.open && player.hp > 0;
-      const hearSignal = !paused && game.phase === "playing" && coopConnected[player.id];
+      const hearSignal = !paused && game.phase === "playing" && coopState.connected[player.id];
       coopRallyVoices.step(
         drawTick,
-        coopRallyTicks,
-        hearSignal ? (seat) => battlefield.coopVoice(game, seat, "on-me", coopRallies[seat]?.at) : undefined,
+        coopState.rallyTicks,
+        hearSignal ? (seat) => battlefield.coopVoice(game, seat, "on-me", coopState.rallies[seat]?.at) : undefined,
       );
-      coopSaluteVoices.step(drawTick, coopSalutes, hearSignal ? (seat) => battlefield.coopVoice(game, seat, "hold-line") : undefined);
+      coopSaluteVoices.step(drawTick, coopState.salutes, hearSignal ? (seat) => battlefield.coopVoice(game, seat, "hold-line") : undefined);
       const showMarkers = playing && !(scoped(player) && sighted(player, game.tick, true)) && !periscopeRaised(player);
       coopHud.draw(
         renderer,
@@ -3383,25 +3354,25 @@ function runFrame(now: number) {
           return { mate, soldier, tank: crewed === undefined ? undefined : game.tanks.list.find((t) => t.id === crewed) };
         }),
         drawTick,
-        coopSalutes,
+        coopState.salutes,
         showMarkers,
       );
       // The newest regroup call among the other players.
       const rally = others
-        .map((m) => coopRallies[m.seat])
+        .map((m) => coopState.rallies[m.seat])
         .reduce<RallyPoint | null>((a, r) => (r && (!a || r.tick > a.tick) ? r : a), null);
       coopHud.drawRally(renderer, player, showMarkers && hearSignal ? rally : null, drawTick);
       // Spots by you and your squad: an enemy where he is now, else the place.
       const spots = [player.id, ...others.map((m) => m.seat)].flatMap((seat) => {
-        const mark = coopSpots[seat];
+        const mark = coopState.spots[seat];
         if (!spotShowing(mark, drawTick)) return [];
         const enemy = mark.enemy !== undefined ? game.players[mark.enemy] : undefined;
         if (mark.enemy !== undefined && (!enemy || enemy.hp <= 0)) return [];
         return [{ at: enemy ?? mark.at, enemy: !!enemy }];
       });
       coopHud.drawSpots(renderer, player, showMarkers ? spots : []);
-      coopHud.salutes(game.tick, player.id, coopSalutes, playing && coopConnected[player.id], others);
-      coopHud.connection(coopClient && game.phase === "playing" ? coopClient.connection(now) : undefined, others);
+      coopHud.salutes(game.tick, player.id, coopState.salutes, playing && coopState.connected[player.id], others);
+      coopHud.connection(coopState.client && game.phase === "playing" ? coopState.client.connection(now) : undefined, others);
       if (netProfile?.recording) {
         if (netProfile.elapsedMs > maxNetProfileMs) saveNetProfile("15 minute limit");
         else coopHud.recording(netProfile.elapsedMs);
@@ -3417,12 +3388,6 @@ function runFrame(now: number) {
   } else showcase?.frame(dt);
 }
 const hudHost: HudHost = {
-  get aim() {
-    return aim;
-  },
-  get ammoPeekUntil() {
-    return ammoPeekUntil;
-  },
   get artilleryNotice() {
     return artilleryNotice;
   },
@@ -3458,12 +3423,6 @@ const hudHost: HudHost = {
   },
   get combatFeedback() {
     return combatFeedback;
-  },
-  get coopClient() {
-    return coopClient;
-  },
-  set coopClient(v) {
-    coopClient = v;
   },
   get coopMode() {
     return coopMode;
@@ -3539,9 +3498,6 @@ const hudHost: HudHost = {
   },
   get lives() {
     return lives;
-  },
-  get coopHumans() {
-    return coopHumans;
   },
   get map() {
     return map;
@@ -3671,18 +3627,6 @@ const coopSessionHost: CoopSessionHost = {
   get clear() {
     return clear;
   },
-  get coopClient() {
-    return coopClient;
-  },
-  set coopClient(v) {
-    coopClient = v;
-  },
-  get coopConnected() {
-    return coopConnected;
-  },
-  set coopConnected(v) {
-    coopConnected = v;
-  },
   get coopEarlyHits() {
     return coopEarlyHits;
   },
@@ -3692,59 +3636,11 @@ const coopSessionHost: CoopSessionHost = {
   get coopHud() {
     return coopHud;
   },
-  get coopHumans() {
-    return coopHumans;
-  },
-  set coopHumans(v) {
-    coopHumans = v;
-  },
   get coopMapFor() {
     return coopMapFor;
   },
-  get coopNotice() {
-    return coopNotice;
-  },
-  get coopVote() {
-    return coopVote;
-  },
-  set coopVote(v) {
-    coopVote = v;
-  },
-  set coopNotice(v) {
-    coopNotice = v;
-  },
-  get coopNoticeUntil() {
-    return coopNoticeUntil;
-  },
-  set coopNoticeUntil(v) {
-    coopNoticeUntil = v;
-  },
-  get coopPings() {
-    return coopPings;
-  },
-  set coopPings(v) {
-    coopPings = v;
-  },
-  get coopSpots() {
-    return coopSpots;
-  },
-  set coopSpots(v) {
-    coopSpots = v;
-  },
   get pageCoopSetup() {
     return pageCoopSetup;
-  },
-  get coopRallies() {
-    return coopRallies;
-  },
-  set coopRallies(v) {
-    coopRallies = v;
-  },
-  get coopRallyTicks() {
-    return coopRallyTicks;
-  },
-  set coopRallyTicks(v) {
-    coopRallyTicks = v;
   },
   get coopRallyVoices() {
     return coopRallyVoices;
@@ -3766,12 +3662,6 @@ const coopSessionHost: CoopSessionHost = {
   },
   get coopSaluteVoices() {
     return coopSaluteVoices;
-  },
-  get coopSalutes() {
-    return coopSalutes;
-  },
-  set coopSalutes(v) {
-    coopSalutes = v;
   },
   get difficulty() {
     return difficulty;
@@ -3808,12 +3698,6 @@ const coopSessionHost: CoopSessionHost = {
   },
   get menu() {
     return menu;
-  },
-  get movingSquad() {
-    return movingSquad;
-  },
-  set movingSquad(v) {
-    movingSquad = v;
   },
   get musterLast() {
     return musterLast;
@@ -3859,12 +3743,6 @@ const coopSessionHost: CoopSessionHost = {
   },
   set pitch(v) {
     pitch = v;
-  },
-  get placingGun() {
-    return placingGun;
-  },
-  set placingGun(v) {
-    placingGun = v;
   },
   get playerSide() {
     return playerSide;
@@ -3973,9 +3851,6 @@ const landingHost: LandingHost = {
   },
   get controlsPanel() {
     return controlsPanel;
-  },
-  get coopClient() {
-    return coopClient;
   },
   get coopEndpoint() {
     return coopEndpoint;
@@ -4121,12 +3996,6 @@ const landingHost: LandingHost = {
   set started(v) {
     started = v;
   },
-  get stopSquadBoard() {
-    return stopSquadBoard;
-  },
-  set stopSquadBoard(v) {
-    stopSquadBoard = v;
-  },
   get tallyAdded() {
     return tallyAdded;
   },
@@ -4208,24 +4077,6 @@ try {
       reviewManual = v;
     },
     keys,
-    get triggerDown() {
-      return triggerDown;
-    },
-    set triggerDown(v) {
-      triggerDown = v;
-    },
-    get fire() {
-      return fire;
-    },
-    set fire(v) {
-      fire = v;
-    },
-    get aim() {
-      return aim;
-    },
-    set aim(v) {
-      aim = v;
-    },
     get yaw() {
       return yaw;
     },
@@ -4243,18 +4094,6 @@ try {
     start,
     showTrainingDebrief,
     combatReview,
-    get kitCommand() {
-      return kitCommand;
-    },
-    set kitCommand(v) {
-      kitCommand = v;
-    },
-    get pendingInteract() {
-      return pendingInteract;
-    },
-    set pendingInteract(v) {
-      pendingInteract = v;
-    },
     battlefield,
     hud,
     get filmAnchor() {
@@ -4263,52 +4102,13 @@ try {
     set filmAnchor(v) {
       filmAnchor = v;
     },
-    get reload() {
-      return reload;
-    },
-    set reload(v) {
-      reload = v;
-    },
-    get mantle() {
-      return mantle;
-    },
-    set mantle(v) {
-      mantle = v;
-    },
-    get grenade() {
-      return grenade;
-    },
-    set grenade(v) {
-      grenade = v;
-    },
-    get smoke() {
-      return smoke;
-    },
-    set smoke(v) {
-      smoke = v;
-    },
-    get melee() {
-      return melee;
-    },
-    set melee(v) {
-      melee = v;
-    },
     params,
     get recording() {
       return recording;
     },
     coopReview,
-    get coopClient() {
-      return coopClient;
-    },
     get audio() {
       return audio;
-    },
-    get coopRallies() {
-      return coopRallies;
-    },
-    get coopSalutes() {
-      return coopSalutes;
     },
   });
   menu(
@@ -4367,7 +4167,7 @@ try {
   // ?scatter=0 leaves out the near-camera ground scatter, for before/after looks and frame times.
   if (params.get("scatter") === "0") renderer.groundScatterOn = false;
   if (params.get("skyLife") === "0") renderer.skyLifeOn = false;
-  if (params.get("botdebug") === "1" && !coopClient) botDebug = new BotDebugView(document.body);
+  if (params.get("botdebug") === "1" && !coopState.client) botDebug = new BotDebugView(document.body);
   // The co-op smoke check runs two clients on a software GPU. Keep the normal
   // input, network and HUD frame loop, with GPU submission covered by render review.
   if (coopSmoke || drawingOff) renderer.app.autoRender = false;
