@@ -9,6 +9,8 @@ import { respectTarget } from "./ai/engage";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { nestBotCommand } from "./bot-nest";
+import { observerBotCommand, observerGoal } from "./bot-observer";
+import { botSosCall, liftBotCommand } from "./fire-plans";
 import { botWorkRules, dueOn } from "./ai/scheduler";
 import { sidecarBotCommand } from "./bot-sidecar";
 import { unstick } from "./bot-unstick";
@@ -180,22 +182,30 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
         zeroHourBotCommand(
           g,
           p,
-          fieldGunBotCommand(
+          liftBotCommand(
             g,
             p,
-            mortarBotCommand(
+            fieldGunBotCommand(
               g,
               p,
-              sidecarBotCommand(
+              mortarBotCommand(
                 g,
                 p,
-                nestBotCommand(
+                sidecarBotCommand(
                   g,
                   p,
-                  emplacementBotCommand(
+                  nestBotCommand(
                     g,
                     p,
-                    moraleBotCommand(g, p, () => chooseBotCommand(g, p), g.tactics ? storming(g, p, squadOf(g, p)) : false),
+                    emplacementBotCommand(
+                      g,
+                      p,
+                      observerBotCommand(
+                        g,
+                        p,
+                        moraleBotCommand(g, p, () => chooseBotCommand(g, p), g.tactics ? storming(g, p, squadOf(g, p)) : false),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -262,7 +272,14 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   c.gasStrike = botGasTarget(g, p) ?? undefined;
   // A storm of the keep calls the guns onto it first (src/ai/storm.ts).
   const squad = g.tactics ? squadOf(g, p) : undefined;
-  if (!c.gasStrike) c.artillery = stormFireMission(g, p, squad) ?? botArtilleryTarget(g, p) ?? undefined;
+  // A defender's SOS light when the enemy is out in front of his line in
+  // numbers (src/fire-plans.ts), else a fire mission on what he sees.
+  if (!c.gasStrike)
+    c.artillery =
+      stormFireMission(g, p, squad) ??
+      (botSosCall(g, p) ? { x: p.x, z: p.z, plan: "sos" as const } : undefined) ??
+      botArtilleryTarget(g, p) ??
+      undefined;
   c.flare = botFlareTarget(g, p) ?? undefined;
   c.reload = p.ammo < 1 || (p.ammo < (p.weapon === "serviceRifle" ? 2 : 15) && p.target < 0);
   c.yaw = p.yaw;
@@ -274,7 +291,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     hunt = ctfRaid ? undefined : antiTankHunt(g, p);
   // Some attackers on the Nimy bank make for the swing bridge's gear.
   // Riflemen called up to crew a field gun walk to its seat.
-  const raid = ctfRaid ?? hunt ?? fieldGunPost(g, p) ?? swingWinchGoal(g, p);
+  // One rifleman a side goes up to an observation post (src/bot-observer.ts).
+  const raid = ctfRaid ?? hunt ?? fieldGunPost(g, p) ?? observerGoal(g, p) ?? swingWinchGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;

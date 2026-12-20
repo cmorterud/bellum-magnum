@@ -51,7 +51,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // "plate" destruction changes carrying their pieces as shapes.
 // 40: half-buried soldiers (src/shell-shock.ts): Soldier.buriedUntil/buriedAt
 // in the local snapshot, and the dugOut event.
-export const coopProtocol = 40;
+// 41: observers (src/observation-posts.ts): Command.observing in input and the
+// pose command; fire plans (src/fire-plans.ts): Command.artillery.plan, the
+// snapshot's artillery.plans and the firePlan event.
+export const coopProtocol = 41;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -302,7 +305,7 @@ export type Snapshot = Pick<
   tanks: Pick<Game["tanks"], "list" | "shells">;
   // Motorcycles (src/sidecar.ts): where each is, who rides it, its gun.
   sidecars: Pick<Game["sidecars"], "list">;
-  artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary" | "spotting">;
+  artillery: Pick<Game["artillery"], "readyAt" | "missions" | "shells" | "reports" | "boundary" | "spotting" | "plans">;
   // The newest destruction revision; changes arrive as destruction events.
   world: number;
   players: SoldierSnapshot[];
@@ -693,6 +696,7 @@ const booleanKeys = [
   "crouch",
   "prone",
   "firstPerson",
+  "observing",
   "interact",
   "deployGun",
   "packGun",
@@ -814,7 +818,8 @@ export function readClientMessage(
       !numberWithin(target.z, -2000, 2000) ||
       (target.area !== undefined && typeof target.area !== "boolean") ||
       (target.ranging !== undefined && typeof target.ranging !== "boolean") ||
-      (target.shell !== undefined && !shellKinds.includes(target.shell as ShellKind))
+      (target.shell !== undefined && !shellKinds.includes(target.shell as ShellKind)) ||
+      (target.plan !== undefined && (key !== "artillery" || (target.plan !== "sos" && target.plan !== "lift")))
     )
       return;
     command[key] = {
@@ -823,6 +828,7 @@ export function readClientMessage(
       ...(target.area ? { area: true } : {}),
       ...(key === "artillery" && target.ranging ? { ranging: true } : {}),
       ...(key === "artillery" && target.shell ? { shell: target.shell as ShellKind } : {}),
+      ...(key === "artillery" && target.plan ? { plan: target.plan as "sos" | "lift" } : {}),
     };
   }
   if (source.shell === "ap" || source.shell === "he") command.shell = source.shell;

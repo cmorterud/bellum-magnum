@@ -1557,6 +1557,53 @@ export class BattleAudio {
     }
     this.innerThumps(knocks, volume * 0.5, 0.7);
   }
+  // Earth from a close burst coming down all round (src/earth-rain.ts):
+  // `delay` seconds on, a hiss of grit swelling and dying over a second or
+  // two, with dull knocks of clods landing through it.
+  earthPatter(delay: number, strength: number) {
+    if (!this.running || this.voices.size >= 40 || strength <= 0) return;
+    const c = this.context,
+      start = c.currentTime + delay,
+      length = 1.1 + strength * 1.2;
+    const out = c.createGain(),
+      dirt = c.createBufferSource(),
+      band = c.createBiquadFilter(),
+      g = c.createGain();
+    out.gain.value = 0.22 * strength;
+    out.connect(this.master);
+    dirt.buffer = this.noise;
+    band.type = "bandpass";
+    band.frequency.value = 1600;
+    band.Q.value = 0.7;
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(1, start + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    dirt.connect(band).connect(g).connect(out);
+    dirt.start(start, Math.random() * 4, length + 0.05);
+    let cleaned = false;
+    const stop = () => {
+      if (cleaned) return;
+      cleaned = true;
+      dirt.onended = null;
+      try {
+        dirt.stop();
+      } catch {
+        /* already stopped */
+      }
+      for (const n of [dirt, band, g, out]) n.disconnect();
+      this.voices.delete(stop);
+    };
+    dirt.onended = stop;
+    this.voices.set(stop, 2);
+    this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
+    // Clods thudding down through the grit.
+    const knocks: [number, number, number, number, number][] = [];
+    for (let i = 0, n = 2 + Math.round(strength * 5); i < n; i++) {
+      const pitch = 70 + Math.random() * 90;
+      knocks.push([delay + Math.random() * length * 0.8, pitch, pitch * 0.6, 0.09, 0.4 + Math.random() * 0.6]);
+    }
+    this.innerThumps(knocks, 0.35 * strength, 0);
+  }
   // The body hitting the ground: a dull thump with a scuff of earth.
   bodyFall(volume = 0.4) {
     this.innerThumps(

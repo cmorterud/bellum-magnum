@@ -10,6 +10,7 @@ import { FxQuads } from "./engine/render/fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";
+import { earthFallSeconds, earthRainRules } from "./earth-rain";
 
 export type BlastKind = "grenade" | "mortar" | "tankShell" | "field" | "heavy";
 
@@ -1538,6 +1539,192 @@ export class BattleFxCore {
     this.sparks(at, this.count(16), 30, seed, 0.45, -1.2, dir);
   }
 
+  // Earth thrown up by a close burst coming down round the man at `eye`
+  // (src/earth-rain.ts): after the column has gone up, streaks of grit and
+  // tumbling clods drop all round him, thickest on the burst's side, each
+  // kicking up a little dust where it lands, and a few slow curtains of fine
+  // earth sift down after. Pieces wait out their delay unseen (negative age).
+  earthRain(at: V3, eye: V3, strength: number, seed: number) {
+    const R = earthRainRules,
+      r = (salt: number) => hash(seed, salt);
+    const [er, eg, eb] = this.options.earth;
+    const toward = Math.atan2(at.z - eye.z, at.x - eye.x);
+    // Thrown outward from the burst: a little drift away from it as it falls.
+    const out = { x: -Math.cos(toward), z: -Math.sin(toward) };
+    const drop = (i: number, drag: number) => {
+      // Most of it lands on the burst's side of him, the rest all round.
+      const a = r(i) < R.burstSide ? toward + (r(i + 1) - 0.5) * 2.2 : r(i + 2) * 6.28,
+        d = R.near + (R.far - R.near) * Math.sqrt(r(i + 3));
+      const x = eye.x + Math.cos(a) * d,
+        z = eye.z + Math.sin(a) * d,
+        ground = this.ground(x, z),
+        height = R.lowest + (R.highest - R.lowest) * r(i + 4) * (0.5 + 0.5 * strength),
+        vy = -(0.5 + r(i + 5) * 1.5),
+        delay = R.delay + r(i + 6) * R.spread * (0.6 + 0.4 * strength);
+      return { x, z, ground, y: ground + height, vy, delay, fall: earthFallSeconds(height, -vy, drag) };
+    };
+    const landPuff = (p: ReturnType<typeof drop>, i: number) =>
+      this.add("smoke", {
+        x: p.x - out.x * 0.3,
+        y: p.ground + 0.15,
+        z: p.z - out.z * 0.3,
+        vy: 0.5,
+        size: 0.45,
+        grow: 1.4,
+        life: 1.1 + r(i) * 0.6,
+        age: -(p.delay + p.fall),
+        drag: 2,
+        wind: 0.5,
+        frame: smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(i + 1) * 6.28,
+        r: er * 1.1,
+        g: eg * 1.1,
+        b: eb * 1.1,
+        alpha: 0.7,
+        fadeIn: 0.04,
+      });
+    for (let i = 0, n = this.count(R.grit * strength); i < n; i++) {
+      const p = drop(1000 + i * 8, 0.6),
+        drift = 0.3 + r(2000 + i) * 1;
+      this.add("smoke", {
+        x: p.x + out.x * drift * p.fall * 0.5,
+        y: p.y,
+        z: p.z + out.z * drift * p.fall * 0.5,
+        vx: -out.x * drift * 0.5,
+        vy: p.vy,
+        vz: -out.z * drift * 0.5,
+        size: 0.05,
+        life: 3,
+        age: -p.delay,
+        gravity: 9.8,
+        drag: 0.6,
+        floor: 2,
+        frame: smokeFrames.streak,
+        stretch: 0.1,
+        width: 0.12 + r(2200 + i) * 0.18,
+        r: er * 0.5,
+        g: eg * 0.5,
+        b: eb * 0.5,
+        alpha: 0.95,
+        fadeIn: 0.001,
+      });
+      if (i % 3 === 0) landPuff(p, 2400 + i);
+    }
+    for (let i = 0, n = this.count(R.clods * strength); i < n; i++) {
+      const p = drop(3000 + i * 8, 0.6);
+      this.add("smoke", {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        vy: p.vy,
+        size: 0.18 + r(4200 + i) * 0.27,
+        life: 6 + r(4300 + i) * 3,
+        age: -p.delay,
+        gravity: 9.8,
+        drag: 0.6,
+        floor: 1,
+        frame: smokeFrames.clod,
+        roll: r(4400 + i) * 6.28,
+        spin: (r(4500 + i) - 0.5) * 12,
+        r: er * 0.7,
+        g: eg * 0.7,
+        b: eb * 0.7,
+        alpha: 1,
+        fadeIn: 0.001,
+      });
+      landPuff(p, 4600 + i);
+    }
+    // Fine earth that comes down slowly after and hangs: a brown veil over him.
+    for (let i = 0, n = this.count(R.dust * strength); i < n; i++) {
+      const p = drop(5000 + i * 8, 0.8);
+      this.add("smoke", {
+        x: p.x,
+        y: eye.y + 2 + r(5100 + i) * 4,
+        z: p.z,
+        vx: out.x * 0.4,
+        vy: -(0.5 + r(5200 + i) * 0.6),
+        vz: out.z * 0.4,
+        size: 2 + r(5300 + i) * 1.5,
+        grow: 2.5,
+        life: 3.5 + r(5400 + i) * 2,
+        age: -p.delay - 0.4,
+        drag: 0.8,
+        wind: 0.6,
+        frame: smokeFrames.puff[i % smokeFrames.puff.length],
+        roll: r(5500 + i) * 6.28,
+        r: er,
+        g: eg,
+        b: eb,
+        alpha: 0.22 + 0.2 * strength,
+        fadeIn: 0.25,
+      });
+    }
+  }
+
+  // A Very light fired straight up (src/fire-plans.ts SOS): a hissing red
+  // streak climbing some 40 m, then a red star that hangs and sinks slowly.
+  veryLight(at: V3, seed: number, colour: [number, number, number] = [1, 0.18, 0.1]) {
+    const r = (salt: number) => hash(seed, salt);
+    const [cr, cg, cb] = colour;
+    const climb = 2.2;
+    this.add("fire", {
+      x: at.x,
+      y: at.y + 1.6,
+      z: at.z,
+      vx: (r(1) - 0.5) * 1.2,
+      vy: 28,
+      vz: (r(2) - 0.5) * 1.2,
+      size: 0.35,
+      life: climb,
+      gravity: 3,
+      frame: flashFrames.glow,
+      stretch: 0.08,
+      width: 0.25,
+      r: cr,
+      g: cg + 0.4,
+      b: cb + 0.2,
+      fadeIn: 0.01,
+    });
+    // The star: lit at the top of its climb, it hangs ten seconds.
+    const top = { x: at.x, y: at.y + 1.6 + 28 * climb - 1.5 * climb * climb, z: at.z };
+    this.add("fire", {
+      ...top,
+      vy: 0.6,
+      size: 1.6,
+      grow: 0.6,
+      life: 10,
+      age: -climb,
+      gravity: 0.15,
+      drag: 1.2,
+      wind: 0.8,
+      frame: flashFrames.glow,
+      r: cr,
+      g: cg,
+      b: cb,
+      r2: cr * 0.6,
+      g2: cg * 0.3,
+      b2: cb * 0.3,
+      fadeIn: 0.05,
+    });
+    for (let i = 0; i < 6; i++)
+      this.add("fire", {
+        ...top,
+        vx: (r(10 + i) - 0.5) * 6,
+        vy: r(20 + i) * 3,
+        vz: (r(30 + i) - 0.5) * 6,
+        size: 0.3,
+        life: 1.4,
+        age: -climb,
+        gravity: 4,
+        drag: 1,
+        frame: flashFrames.glow,
+        r: cr,
+        g: cg + 0.3,
+        b: cb,
+        fadeIn: 0.01,
+      });
+  }
+
   // A burning airship far off (src/zeppelin-raid.ts): great sheets of flame
   // licking up off the hull and a pall of black smoke left hanging behind it
   // as it falls. Call every frame per burning point; `heat` 0..1.
@@ -2034,7 +2221,8 @@ export class BattleFxCore {
       for (const p of list) {
         if (p.age >= p.life) continue;
         p.age += dt;
-        if (p.resting) continue;
+        // Still waiting out its delay (earthRain): unseen and held where it starts.
+        if (p.resting || p.age < 0) continue;
         const slow = Math.exp(-p.drag * dt);
         p.vx = p.vx * slow + drift.x * p.wind * (1 - slow);
         p.vz = p.vz * slow + drift.z * p.wind * (1 - slow);

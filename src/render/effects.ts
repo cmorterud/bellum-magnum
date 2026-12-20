@@ -11,6 +11,7 @@ import { deathStyle, deathStyleRules } from "../death-style";
 import { grenadeLook } from "../grenade-look";
 import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
+import { earthRainStrength } from "../earth-rain";
 import {
   blastFaces,
   boxMaterial,
@@ -304,6 +305,9 @@ export function blastEffect(self: Renderer, at: V3, _radius: number, kind: Blast
   // Far bursts still show, but a little smaller than their full look.
   const d = Math.hypot(at.x - eye.x, at.z - eye.z);
   self.battle().core.blast(at, kind, seed + self.blastSequence * 0.137, d > 220 ? 0.8 : 1);
+  // A close one brings its earth down all round the man watching.
+  const rain = earthRainStrength(at, eye, kind);
+  if (rain > 0) self.battle().core.earthRain(at, eye, rain, seed + self.blastSequence * 0.413);
   if (d < blastMarkRules.view) self.blastMarks(at, kind, seed + self.blastSequence * 0.291);
 }
 
@@ -387,14 +391,19 @@ export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
     eye = self.camera.getPosition(),
     time = performance.now() / 1000;
   for (const q of g.players) {
-    if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined || !scoped(q) || aimBlend(q, g.tick) < 0.6) continue;
+    // A scope laid on the shoulder, or an observer's field glasses at his eyes.
+    const glasses = !!q.command.observing;
+    if (q.id === self.localPlayerId || q.hp <= 0 || q.downed || q.tank !== undefined) continue;
+    if (!glasses && (!scoped(q) || aimBlend(q, g.tick) < 0.6)) continue;
     // From the simulation, not the body: a far soldier is drawn as a stand-in.
     const was = self.previous[q.id] ?? q,
       at = { x: was.x + (q.x - was.x) * alpha, y: was.y + (q.y - was.y) * alpha, z: was.z + (q.z - was.z) * alpha },
-      { yaw, pitch } = weaponAim(q),
+      { yaw, pitch } = glasses ? { yaw: q.yaw, pitch: q.pitch } : weaponAim(q),
       look = viewDirection(yaw, pitch),
-      // The objective: a hand's width ahead of the eye, just over the barrel.
-      lens = { x: at.x + look.x * 0.32, y: at.y + eyeHeightOf(q) + look.y * 0.32 + 0.02, z: at.z + look.z * 0.32 };
+      // The objective: a hand's width ahead of the eye, just over the barrel
+      // (the glasses' a little nearer, at the eye itself).
+      ahead = glasses ? 0.14 : 0.32,
+      lens = { x: at.x + look.x * ahead, y: at.y + eyeHeightOf(q) + look.y * ahead + (glasses ? 0 : 0.02), z: at.z + look.z * ahead };
     const glint = scopeGlint({ x: eye.x, y: eye.y, z: eye.z }, lens, look, !!self.map.night, time * 6 + q.id);
     if (glint) core.glints.push({ ...lens, ...glint });
   }
@@ -561,6 +570,10 @@ export function effect(self: Renderer, e: Event) {
   }
   if (e.type === "shrapnelBurst") {
     self.battle().core.shrapnel(e.at, e.dir, e.shell * 5.13 + e.at.x);
+    return;
+  }
+  if (e.type === "firePlan" && e.phase === "call" && e.kind === "sos") {
+    self.battle().core.veryLight(e.at, e.plan * 3.71);
     return;
   }
   if (e.type === "smokeShellImpact") {

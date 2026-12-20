@@ -124,7 +124,7 @@ const stance = {
 const steady = { ...identityAndBody, ...weapons, ...score };
 const passing = { ...actions, ...wounds, ...stance };
 
-type PoseCommand = Partial<Pick<Command, "aim" | "fire" | "sprint" | "firstPerson">>;
+type PoseCommand = Partial<Pick<Command, "aim" | "fire" | "sprint" | "firstPerson" | "observing">>;
 type Steady = keyof typeof steady;
 type Passing = keyof typeof passing;
 export type SoldierSnapshot = Pick<Soldier, Steady> & Partial<Pick<Soldier, Passing>> & { command?: PoseCommand };
@@ -218,10 +218,16 @@ const write = (out: Record<string, unknown>, fields: SharedFields, p: Soldier, t
 export function soldierSnapshot(p: Soldier, tick: number): SoldierSnapshot {
   const out: Record<string, unknown> = {};
   write(out, steady, p, tick);
-  const { aim, fire, sprint, firstPerson } = p.command;
+  const { aim, fire, sprint, firstPerson, observing } = p.command;
   out.command =
-    aim || fire || sprint || firstPerson
-      ? { aim: aim || undefined, fire: fire || undefined, sprint: sprint || undefined, firstPerson: firstPerson || undefined }
+    aim || fire || sprint || firstPerson || observing
+      ? {
+          aim: aim || undefined,
+          fire: fire || undefined,
+          sprint: sprint || undefined,
+          firstPerson: firstPerson || undefined,
+          observing: observing || undefined,
+        }
       : undefined;
   write(out, passing, p, tick);
   return out as SoldierSnapshot;

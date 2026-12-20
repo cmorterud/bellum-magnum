@@ -413,6 +413,18 @@ export type Event = { id: number; tick: number } & (
     }
   // A mate pulled a half-buried man out of the earth (src/shell-shock.ts).
   | { type: "dugOut"; actor: number; target: number }
+  // A fire plan (src/fire-plans.ts): the SOS light or a lifting barrage called, and its end.
+  | {
+      type: "firePlan";
+      phase: "call";
+      plan: number;
+      kind: "sos" | "lift";
+      actor: number;
+      team: Team;
+      at: { x: number; y: number; z: number };
+      start: number;
+    }
+  | { type: "firePlan"; phase: "end"; plan: number; kind: "sos" | "lift"; team: Team }
   | { type: "smokeShellImpact"; actor: number; mission: number; shell: number; at: V3 }
   | {
       type: "smokeBloom";
