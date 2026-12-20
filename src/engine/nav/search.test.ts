@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { searchGraph, searchWork } from "./navigation-search";
-import { dist } from "./map";
-import type { Vec } from "./engine/vec";
+import { searchGraph, searchWork } from "./search";
+import { dist } from "../vec";
+import type { Vec } from "../vec";
 
 // The search pathfind used before: the open set is a Set scanned in full for
 // the lowest score, the first in Set order winning a tie.
@@ -113,7 +113,7 @@ it("starts each search clean after a bigger graph and after an unreachable goal"
   expect(searchGraph(small.nodes, small.edges, 7, 7)).toEqual([7]);
 });
 it("a length limit gives the same route when it is short enough and stops early when none can be", async () => {
-  const { searchWork } = await import("./navigation-search");
+  const { searchWork } = await import("./search");
   // A wall across the lattice with one gap at the far end: the way round is long.
   const walled = lattice(30, (x, z) => x === 15 && z < 28, false);
   const from = 0,

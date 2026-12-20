@@ -1,3 +1,4 @@
+import type { Collider } from "./engine/collision";
 import type { ShellKind } from "./shell-kinds";
 import type { ArtilleryEvade } from "./artillery";
 import type { Awareness } from "./awareness";
@@ -680,9 +681,8 @@ export interface Fall {
   startTick: number;
   velocity: number;
 }
-export interface CollisionWorld {
+// The engine's Collider (src/engine/collision.ts) plus map swaps and destruction.
+export interface CollisionWorld extends Collider {
   setMap?(map: MapDefinition): void;
   updateWorld?(change: DestructionChange): void;
-  move(from: Vec, delta: Vec): Vec;
-  ray(from: V3, to: V3): number; // nearest world obstruction, fraction [0,1]
 }

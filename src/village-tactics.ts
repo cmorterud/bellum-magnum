@@ -11,7 +11,7 @@ import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
 import { closeStep, senses } from "./bot-aim";
-import { searchWork } from "./navigation-search";
+import { searchWork } from "./engine/nav/search";
 import { battlePerformance } from "./engine/battle-performance";
 import { mapTraits } from "./map-traits";
 

@@ -6,7 +6,7 @@ import { industrialMap, dist } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 import { battlePerformance } from "./engine/battle-performance";
 import { test, expect } from "vitest";
-import { NavigationEdges } from "./navigation-edges";
+import { NavigationEdges } from "./engine/nav/edges";
 import type { Vec } from "./engine/vec";
 // Independent full rebuild with the original bucket/order rules.
 function rebuild(nodes: Vec[], step: number, walk: (a: Vec, b: Vec) => boolean) {

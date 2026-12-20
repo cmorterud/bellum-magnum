@@ -12,14 +12,12 @@ import { supportHeight, bodyBlocked, type Box } from "../map";
 import type { DestructionChange } from "../destruction";
 import type { Vec } from "../engine/vec";
 import {
+  cancelNavigationRebuild,
   carryClosestMemo,
+  carryUnchangedWalking,
   invalidateNavigationSegments,
-  carryNodeSamples,
-  navigation,
   navigationChangeBounds,
-  navigationSegments,
   navigationSegmentTouches,
-  navigationWork,
 } from "../navigation";
 import { collapseDamage, collapseRepeatTicks } from "../combat-rules";
 import type { Game } from "../simulation";
@@ -70,14 +68,7 @@ export function applyDestruction(g: Game, actor: number, change: DestructionChan
     // Cosmetic tree damage advances the global destruction revision, but does
     // not change walkability. Preserve a graph pending a local rebuild instead
     // of discarding all its directed checks on the next path request.
-    const memo = navigationSegments.get(g.map);
-    if (memo && memo.revision === change.revision - 1) memo.revision = change.revision;
-    const cached = navigation.get(g.map),
-      pending = navigationWork.get(g.map);
-    carryClosestMemo(g.map, cached, change.revision, { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
-    if (cached?.revision === change.revision - 1) cached.revision = change.revision;
-    if (pending) pending.revision = change.revision;
-    carryNodeSamples(g.map, change.revision);
+    carryUnchangedWalking(g.map, change.revision);
     g.collision.updateWorld?.(change);
     g.emit({ type: "destruction", actor, change });
     return;
@@ -85,10 +76,10 @@ export function applyDestruction(g: Game, actor: number, change: DestructionChan
   const bounds = navigationChangeBounds(g.map, change),
     cells = navigationChangeBounds(g.map, change, true);
   invalidateNavigationSegments(g.map, change, cells, bounds);
-  carryClosestMemo(g.map, navigation.get(g.map), change.revision, cells);
+  carryClosestMemo(g.map, change.revision, cells);
   // Keep the last complete graph available while new checks are scheduled.
   // Completed local checks survive cancellation by overlapping shell edits.
-  if (g.navigationRestart && navigationWork.delete(g.map)) battlePerformance.count("navigationRestarts");
+  if (g.navigationRestart && cancelNavigationRebuild(g.map)) battlePerformance.count("navigationRestarts");
   g.collision.updateWorld?.(change);
   checkEmplacementSupport(g);
   for (const p of g.players) {

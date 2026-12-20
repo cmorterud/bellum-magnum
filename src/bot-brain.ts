@@ -34,7 +34,7 @@ import { stormFireMission, storming, stormPoint, stormSmoke } from "./ai/storm";
 import { breachVault, dist, groundHeight, mantleLanding, walkSegment, walkWork } from "./map";
 import { botMeleeIntent } from "./melee";
 import { pathfind } from "./navigation";
-import { searchWork } from "./navigation-search";
+import { searchWork } from "./engine/nav/search";
 import { sightLimit } from "./night";
 import { objectiveOpen } from "./offensive";
 import type { Soldier } from "./sim-types";

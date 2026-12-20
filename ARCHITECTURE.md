@@ -7,7 +7,7 @@ bring its own maps, weapons and art. The plan and its order:
 
 | Layer | Folder | May import |
 | --- | --- | --- |
-| Engine core: vectors, sliced work, frame clock, CPU timing (collision and navigation moving in) | `src/engine/` | only `src/engine/`, never PlayCanvas |
+| Engine core: vectors, collider interface, route graphs, sliced work, frame clock, CPU timing | `src/engine/` | only `src/engine/`, never PlayCanvas |
 | Engine rendering techniques (PlayCanvas): batching, shadows, anti-aliasing, tone, post, profilers | `src/engine/render/` | `src/engine/`, PlayCanvas |
 | Engine page helpers: focus trap | `src/engine/ui/` | `src/engine/` |
 | Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
@@ -49,6 +49,9 @@ proves the engine against the game's own maps lives in the `src/` root
 | `sliced-work.ts` | long jobs as generators run in slices so the page stays responsive |
 | `frame-timing.ts` | the frame clock guard |
 | `battle-performance.ts` | opt-in CPU phase timing |
+| `collision.ts` | `Collider`, what the engine asks of a solid world (move and ray); the game's `CollisionWorld` extends it |
+| `nav/route-graph.ts` | route graphs for any `NavWorld`: node lattice, kept walk checks, nearest nodes, components, budgeted `pathfind` |
+| `nav/edges.ts`, `nav/search.ts`, `nav/nearest.ts` | the walk-check store, the A* search and nearest-node candidates |
 | `render/scenery-batches.ts`, `render/tint-folding.ts` | static batching per cell, colours folded into vertex colours |
 | `render/shadow-proxies.ts`, `render/shadow-filter.ts`, `render/contact-blobs.ts`, `render/cloud-shadow.ts` | shadows |
 | `render/terrain-blocks.ts`, `render/batch-bounds.ts`, `render/billboards.ts`, `render/fx-quads.ts`, `render/wire-lines.ts`, `render/prop-detail.ts` | geometry and draw-call savers |
@@ -56,6 +59,17 @@ proves the engine against the game's own maps lives in the `src/` root
 | `render/visual-work.ts` | presentation jobs on a frame budget |
 | `render/frame-profile.ts`, `render/draw-breakdown.ts` | the `?profile` recorders |
 | `ui/focus-trap.ts` | keyboard focus inside modal layers |
+
+### Route finding
+
+`src/engine/nav/route-graph.ts` never sees a map. A game describes each
+world as a `NavWorld`: a revision that moves when walking may have changed,
+the lattice spacing, `walk(a, b)`, `step(a, b)`, where node candidates lie,
+how one tests out, an optional edge cost (swimming here), and for a match's
+copy of an authored map the source whose pristine graph it may share.
+`src/navigation.ts` builds that world for a battlefield (`navWorld(map)`) and
+keeps the old functions taking a `MapDefinition`, so callers did not change.
+`src/engine/nav/route-graph.test.ts` routes round a wall in a made-up world.
 
 ## Bot AI
 
@@ -167,7 +181,7 @@ runs (browser solo, co-op Worker, tests, bot tools). Around it:
 | `src/sim/spawning.ts` | respawn, redeploy, kit choice, the wounded leaving the field |
 | `src/command.ts` | `Command`, the per-tick input of a player or bot, and `idle()` |
 | `src/movement.ts` | stride, hops, falls and mantles |
-| `src/navigation.ts` | the route graph, its sliced rebuilds and `pathfind` |
+| `src/navigation.ts` | the battlefield as a route-graph world (`navWorld`) and `pathfind` on a map |
 | `src/combat-rules.ts` | grenade, projectile and capture constants, firing positions |
 | `src/bot-settings.ts` | bot reach and difficulty settings |
 | `src/bot-brain.ts` | `botCommand`, the per-tick decision of one bot |
