@@ -6,7 +6,7 @@ import * as pc from "playcanvas";
 // - Bloom: only the brightest light glows. The scene is drawn in high dynamic
 //   range and the threshold sits above anything sunlit (Gallipoli's midday
 //   sand stays under 0.8), so muzzle flashes, fires, flares, tracers and lamps
-//   (emissive 2-3.2) bleed light while the sky, chalk and sand do not.
+//   (emissive 2-6) bleed light while the sky, chalk and sand do not.
 // - Sharpening: PlayCanvas's contrast-adaptive sharpen. Takes the softness off
 //   screens that draw below their native pixel ratio (Retina at 1x).
 // - Film grain: fine, moving, strongest in the mid-darks and faint in

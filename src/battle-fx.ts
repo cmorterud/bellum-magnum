@@ -2486,7 +2486,9 @@ export class BattleFx {
     fire.emissiveMap = fireTexture;
     fire.emissiveVertexColor = true;
     fire.emissiveVertexColorChannel = "rgb";
-    fire.emissiveIntensity = 3.2;
+    // A white-hot core that clips and blooms well past the threshold
+    // (post-finish.ts); the fire's colour ramps keep its edges orange.
+    fire.emissiveIntensity = options.night ? 4.5 : 6;
     fire.blendType = pc.BLEND_ADDITIVE;
     fire.depthWrite = false;
     fire.cull = pc.CULLFACE_NONE;

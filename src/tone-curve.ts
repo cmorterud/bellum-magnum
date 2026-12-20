@@ -34,6 +34,7 @@ export const defaultToneCurve: ToneCurve = "neutral";
 
 export const toneMapChunk = `
 uniform float bmGradeOn;
+uniform float bmAdapt;
 uniform float bmToneCurve;
 uniform vec3 bmGrade;
 uniform vec3 bmTint;
@@ -80,7 +81,7 @@ vec3 toneMap(vec3 color) {
     // billboards lifting the darks) turned dark bark pure red.
     color = 0.18 * pow(max(color, vec3(0.0)) / 0.18, vec3(bmGrade.y));
   }
-  color *= getExposure();
+  color *= getExposure() * bmAdapt;
   color = mix(bmNeutral(color), bmFilmic(color), bmToneCurve);
   if (bmGradeOn > 0.5 && bmVignette.x > 0.0) {
     vec2 uv = gl_FragCoord.xy / bmViewport * 2.0 - 1.0;
@@ -107,6 +108,8 @@ export interface ToneState {
   grade: { brightness: number; contrast: number; saturation: number; tint: [number, number, number] };
   vignette: number;
   viewport: [number, number];
+  // Eye adaptation's exposure (src/eye-adaptation.ts); 1 when off.
+  adapt?: number;
 }
 
 // Sets the chunk's uniforms (global scope values, so they reach every shader).
@@ -118,5 +121,6 @@ export function applyToneState(device: pc.GraphicsDevice, s: ToneState) {
   scope.resolve("bmTint").setValue(s.grade.tint);
   // Same shape as the CameraFrame vignette set in setQuality: inner 0.55, outer 1.35, curvature 0.6.
   scope.resolve("bmVignette").setValue([s.vignette, 0.55, 1.35, 0.6]);
+  scope.resolve("bmAdapt").setValue(s.adapt ?? 1);
   scope.resolve("bmViewport").setValue([Math.max(1, s.viewport[0]), Math.max(1, s.viewport[1])]);
 }
