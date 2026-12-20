@@ -86,7 +86,20 @@ export function terrainNormals(map: MapDefinition, data: TerrainGeometry, faceNo
   const step = terrainResolution;
   const positions = data.positions,
     length = positions.length;
-  const ground = (x: number, z: number) => groundHeight(x, z, map);
+  // Each new normal asks for the ground at its point and at the grid points a
+  // step either side, so a patch asked for every grid point's height four or
+  // five times over. Those (exact multiples of the step) are kept for this
+  // build; the millimetre probes around a point are asked for as before.
+  const gridHeights = new Map<number, number>();
+  const ground = (x: number, z: number) => {
+    const ix = x / step,
+      iz = z / step;
+    if (!Number.isInteger(ix) || !Number.isInteger(iz)) return groundHeight(x, z, map);
+    const key = (ix + 32768) * 65536 + (iz + 32768);
+    let height = gridHeights.get(key);
+    if (height === undefined) gridHeights.set(key, (height = groundHeight(x, z, map)));
+    return height;
+  };
   const slope = (px: number, pz: number, height: number, dx: number, dz: number) => {
     const low = ground(px - dx * probe, pz - dz * probe);
     const high = ground(px + dx * probe, pz + dz * probe);

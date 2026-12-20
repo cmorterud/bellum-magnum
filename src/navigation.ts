@@ -8,7 +8,7 @@
 import { botWorkRules } from "./ai/scheduler";
 import { runtimeMap, runtimeSource, type DestructionChange } from "./destruction";
 import * as routes from "./engine/nav/route-graph";
-import type { ClosestProgress, NavigationBounds, NavWorld } from "./engine/nav/route-graph";
+import { nodeCandidate, type ClosestProgress, type NavigationBounds, type NavWorld, type NodeCandidate } from "./engine/nav/route-graph";
 import type { Work } from "./engine/sliced-work";
 import { dist, type Vec } from "./engine/vec";
 import {
@@ -59,7 +59,7 @@ export function navWorld(map: MapDefinition): NavWorld {
     walk: (a, b) => walkSegment(a, b, map),
     step: (a, b) => navigationStep(a, b, map),
     walkSamples: () => walkWork.samples,
-    nodeCandidates: (add) => nodeCandidates(map, add),
+    nodeCandidates: () => nodeCandidates(map),
     testNode: (x, z, probe) => {
       let y = probe;
       // Match soldiers' support footprint on narrow treads. A point sample can
@@ -94,10 +94,33 @@ export function navWorld(map: MapDefinition): NavWorld {
   return world;
 }
 
-function nodeCandidates(map: MapDefinition, add: (x: number, z: number, y?: number) => void) {
-  const step = map.navSpacing;
+// The authored candidates (lattice, posts, ramps, trench bends, routes) and
+// their memo keys never change during a match; only craters and breaches add
+// more. Building their key strings again on every restart (each shell) was
+// most of a rebuild's own bookkeeping on Spring Offensive.
+const authoredCandidates = new WeakMap<
+  MapDefinition,
+  { step: number; points: unknown; buildings: unknown; terrain: unknown; width: number; depth: number; list: NodeCandidate[] }
+>();
+function authoredNavigationCandidates(map: MapDefinition): NodeCandidate[] {
+  const step = map.navSpacing,
+    area = playArea(map);
+  const cached = authoredCandidates.get(map);
+  if (
+    cached &&
+    cached.step === step &&
+    cached.points === map.navigationPoints &&
+    cached.buildings === map.buildings &&
+    cached.terrain === map.terrain &&
+    cached.width === area.width &&
+    cached.depth === area.depth
+  )
+    return cached.list;
+  const list: NodeCandidate[] = [];
+  const add = (x: number, z: number, y?: number) => {
+    list.push(nodeCandidate(x, z, y));
+  };
   // The lattice covers the play area only: bots never route through a dead zone.
-  const area = playArea(map);
   for (let x = -area.width / 2 + step; x <= area.width / 2 - step; x += step)
     for (let z = -area.depth / 2 + step; z <= area.depth / 2 - step; z += step) add(x, z);
   for (const point of map.navigationPoints ?? []) add(point.x, point.z, point.y);
@@ -127,6 +150,22 @@ function nodeCandidates(map: MapDefinition, add: (x: number, z: number, y?: numb
       const steps = Math.ceil(dist(a, b) / (step / 2));
       for (let j = 0; j <= steps; j++) add(a.x + ((b.x - a.x) * j) / steps, a.z + ((b.z - a.z) * j) / steps);
     }
+  authoredCandidates.set(map, {
+    step,
+    points: map.navigationPoints,
+    buildings: map.buildings,
+    terrain: map.terrain,
+    width: area.width,
+    depth: area.depth,
+    list,
+  });
+  return list;
+}
+function nodeCandidates(map: MapDefinition) {
+  const extra: NodeCandidate[] = [];
+  const add = (x: number, z: number) => {
+    extra.push(nodeCandidate(x, z));
+  };
   for (const crater of map.destruction?.craters ?? [])
     for (const [dx, dz] of [
       [0, 0],
@@ -138,6 +177,7 @@ function nodeCandidates(map: MapDefinition, add: (x: number, z: number, y?: numb
       add(crater.x + dx * crater.radius, crater.z + dz * crater.radius);
   // Either side of a blast hole through a ground-floor wall (breachVault).
   for (const h of map.destruction?.breaches ?? []) for (const side of [-1.1, 1.1]) add(h.x + h.nx * side, h.z + h.nz * side);
+  return { fixed: authoredNavigationCandidates(map), extra };
 }
 
 // The region whose retained walk checks a change makes stale. By default the

@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Vec } from "../vec";
-import { advanceNavigation, graph, invalidateNavigationSegments, pathfind, routesJoin, type NavWorld } from "./route-graph";
+import {
+  advanceNavigation,
+  graph,
+  invalidateNavigationSegments,
+  nodeCandidate,
+  pathfind,
+  routesJoin,
+  type NavWorld,
+  type NodeCandidate,
+} from "./route-graph";
 
 // A made-up world: open 40 x 40 m ground with a wall along x = 0 from
 // z = -20 to `gapAt`, so routes must go round its end.
+const lattice: NodeCandidate[] = [];
+for (let x = -19; x <= 19; x += 2) for (let z = -19; z <= 19; z += 2) lattice.push(nodeCandidate(x, z));
+
 function wallWorld(gapAt = 10) {
   let samples = 0;
   const state = { revision: 0, gapAt };
@@ -26,9 +38,7 @@ function wallWorld(gapAt = 10) {
     walk,
     step: walk,
     walkSamples: () => samples,
-    nodeCandidates: (add) => {
-      for (let x = -19; x <= 19; x += 2) for (let z = -19; z <= 19; z += 2) add(x, z);
-    },
+    nodeCandidates: () => ({ fixed: lattice, extra: [] }),
     testNode: () => ({ y: undefined, open: true }),
   };
   return { world, state };

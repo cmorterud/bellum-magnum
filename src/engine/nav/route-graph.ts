@@ -19,6 +19,9 @@ export type { NavigationBounds } from "./edges";
 
 /** What one node candidate's support and clearance tests found. */
 export type NodeTest = { y: number | undefined; open: boolean };
+/** A point to test as a route node; `probe` is a height to test at (decks, stairs). `key` names the test. */
+export type NodeCandidate = { x: number; z: number; probe: number | undefined; key: string };
+export const nodeCandidate = (x: number, z: number, probe?: number): NodeCandidate => ({ x, z, probe, key: `${x},${z},${probe}` });
 
 /** Limits on route work, shared with whatever schedules bot decisions. Read live, so a game may tune them. */
 export interface RouteBudget {
@@ -43,8 +46,13 @@ export interface NavWorld {
   step(a: Vec, b: Vec): boolean;
   /** Ground samples taken by `walk` so far (a running counter), for budgets. */
   walkSamples(): number;
-  /** Every cheap node candidate, in a fixed order: `add(x, z, y?)`. */
-  nodeCandidates(add: (x: number, z: number, y?: number) => void): void;
+  /**
+   * Every node candidate, in a fixed order: `fixed`, the ones that never
+   * change while the world lives (a game should hand back the same list each
+   * time, since building key strings on every rebuild is dear), then `extra`,
+   * the ones changes added (craters, breaches).
+   */
+  nodeCandidates(): { fixed: readonly NodeCandidate[]; extra: readonly NodeCandidate[] };
   /** The dear tests for one candidate on the world as it is now. */
   testNode(x: number, z: number, probe?: number): NodeTest;
   /** Whether a tested open node at height `y` is a route node (false for open air). */
@@ -114,7 +122,8 @@ export function cancelNavigationRebuild(world: NavWorld) {
 // covers it; a gap in the revisions (a change that did not come through here)
 // drops them all.
 export const nodeSampleReach = 3;
-type NodeSample = NodeTest & { x: number; z: number; probe: number | undefined };
+// `node` is the candidate's node key, `${x},${z}` or `${x},${z},${y}`.
+type NodeSample = NodeTest & { x: number; z: number; probe: number | undefined; node: string };
 const nodeSamples = new WeakMap<NavWorld, { revision: number; samples: Map<string, NodeSample> }>();
 function forgetNodeSamples(world: NavWorld, revision: number, bounds: NavigationBounds | undefined) {
   const memo = nodeSamples.get(world);
@@ -212,32 +221,28 @@ export function* navigationNodeWork(world: NavWorld): Generator<boolean, { nodes
   const nodes: Vec[] = [],
     nodeKeys: string[] = [];
   const unique = new Set<string>();
-  const candidates: [number, number, number | undefined][] = [];
   const samples = nodeSampleMemo(world);
-  const sample = (x: number, z: number, probe?: number): NodeSample => {
-    const key = `${x},${z},${probe}`;
+  // The tests for one candidate, as they come out on the world as it is now.
+  const sample = ({ x, z, probe, key }: NodeCandidate): NodeSample => {
     let found = samples.get(key);
     if (found) return found;
     const { y, open } = world.testNode(x, z, probe);
-    found = { x, z, y, open, probe };
+    found = { x, z, y, open, probe, node: `${x},${z}${y === undefined ? "" : "," + y}` };
     samples.set(key, found);
     return found;
   };
-  const evaluate = (x: number, z: number, probe?: number) => {
-    const { y, open } = sample(x, z, probe);
+  const evaluate = (c: NodeCandidate) => {
+    const { x, z, y, open, node } = sample(c);
     if (world.keepsNode && !world.keepsNode(y)) return;
-    const key = `${x},${z}${y === undefined ? "" : "," + y}`;
-    if (!unique.has(key) && open) {
-      unique.add(key);
+    if (open && !unique.has(node)) {
+      unique.add(node);
       nodes.push(y === undefined ? { x, z } : { x, z, y });
-      nodeKeys.push(key);
+      nodeKeys.push(node);
     }
   };
-  world.nodeCandidates((x, z, y) => {
-    candidates.push([x, z, y]);
-  });
-  for (let i = 0; i < candidates.length; i++) {
-    evaluate(...candidates[i]);
+  const { fixed, extra } = world.nodeCandidates();
+  for (let i = 0, total = fixed.length + extra.length; i < total; i++) {
+    evaluate(i < fixed.length ? fixed[i] : extra[i - fixed.length]);
     if (i % 16 === 15) yield false;
   }
   return { nodes, nodeKeys };

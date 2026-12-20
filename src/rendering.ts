@@ -1460,8 +1460,8 @@ export class Renderer {
   // world bounds of each batched part into the batch's box, which means
   // transforming some 3,000 boxes to learn that soldiers are spread over the
   // field. Each soldier's parts share one box instead, moved with the soldier.
-  boundSoldiers() {
-    return boundSoldiers(this);
+  boundSoldiers(only?: number) {
+    return boundSoldiers(this, only);
   }
   mergeSoldierKit(upper: pc.Entity, p: Soldier, look?: number) {
     return mergeSoldierKit(this, upper, p, look);
