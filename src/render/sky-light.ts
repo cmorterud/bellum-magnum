@@ -17,12 +17,13 @@ import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFl
 import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "../post-finish";
 import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../dynamic-resolution";
+import { temporalAa, temporalAaEnabled } from "../temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../battle-performance";
 import { applyToneState } from "../tone-curve";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
-import { numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
+import { hasSwitch, numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
 import { earthDetailRange } from "../environment-surface";
 import { finish, type Work } from "../sliced-work";
 import { rainIntensity } from "../weather";
@@ -606,7 +607,12 @@ export function setQuality(self: Renderer, quality: Quality) {
   }
   const frame = (self.frame ??= new ResolvedDepthCameraFrame(self.app, self.camera.camera!));
   frame.rendering.toneMapping = pc.TONEMAP_NEUTRAL;
-  frame.rendering.samples = numberSwitch("msaa", profile.samples, 1, 4);
+  // Temporal anti-aliasing replaces multisampling (src/temporal-aa.ts);
+  // on with `?taa=1` for now; `?msaa=` still forces multisampling.
+  const taa = temporalAaEnabled() && !hasSwitch("msaa");
+  frame.taa.enabled = taa;
+  frame.taa.jitter = temporalAa.jitter;
+  frame.rendering.samples = taa ? 1 : numberSwitch("msaa", profile.samples, 1, 4);
   frame.grading.enabled = true;
   frame.grading.brightness = 1 + look.grade.brightness;
   frame.grading.contrast = look.grade.contrast;
@@ -626,7 +632,9 @@ export function setQuality(self: Renderer, quality: Quality) {
     frame.ssao.scale = ssaoScaleFor(profile.ssao.scale);
     frame.ssao.blurEnabled = true;
   }
-  applyPostFinish(self.app, frame, postFinishFor(!!self.map.night, postFinishEnabled()));
+  const finish = postFinishFor(!!self.map.night, postFinishEnabled());
+  applyPostFinish(self.app, frame, finish);
+  if (taa && finish.sharpness > 0) frame.rendering.sharpness = Math.min(1, finish.sharpness + temporalAa.extraSharpness);
   // Light shafts through the mist on misty maps, High only (src/light-shafts.ts).
   const shafts = quality === "high" && !self.raining ? lightShaftsFor(self.map, lightShaftsEnabled(self.map)) : undefined;
   frame.volumetricFog.enabled = !!shafts;
