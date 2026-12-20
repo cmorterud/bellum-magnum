@@ -4335,10 +4335,8 @@ try {
           alive: game.players.filter((p) => p.hp > 0).length,
           tanks: game.tanks.list.length,
           drawables: renderer!.drawables().total,
-          // Static scenery shadow casters merged (src/shadow-proxies.ts) and
-          // hidden soldiers skipped in the actor batches (src/actor-batch-skip.ts).
+          // Static scenery shadow casters merged (src/shadow-proxies.ts).
           shadowProxies: renderer!.shadowProxies ? { ...renderer!.shadowProxies } : null,
-          actorSkip: renderer!.actorSkip ? { ...renderer!.actorSkip.stats } : null,
         }),
         breakdown: () => recordDrawBreakdown(renderer!.app, renderer!.app.root),
       },
