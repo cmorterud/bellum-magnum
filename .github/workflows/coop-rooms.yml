@@ -5,9 +5,9 @@ name: Co-op rooms (history)
 # kept three months. tools/coop-rooms.mjs puts one table per room on the run
 # page; the artifact holds every stats line as JSON.
 #
-# Token: secret COOP_STATS_TOKEN (Account > Account Analytics > Read) if set,
-# else the deploy token CLOUDFLARE_API_TOKEN, which may lack that permission.
-# Only reads.
+# Token: repository secret COOP_STATS_TOKEN, a Cloudflare token with only
+# Account > Account Analytics > Read. Only reads. The deploy token is never
+# used here: it lives in the production environment, for main's deploys only.
 
 run-name: Co-op rooms · ${{ inputs.source }} · last ${{ inputs.hours }} h ${{ inputs.room }}
 
@@ -43,11 +43,15 @@ jobs:
       - name: Query Analytics Engine
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.COOP_STATS_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.COOP_STATS_TOKEN }}
           HOURS: ${{ inputs.hours }}
           ROOM: ${{ inputs.room }}
           SOURCE: ${{ inputs.source }}
         run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error title=Missing secret COOP_STATS_TOKEN::Add a Cloudflare API token with only Account Analytics: Read as the repository secret COOP_STATS_TOKEN (docs/DEPLOY.md)."
+            exit 1
+          fi
           set -o pipefail
           args=(--hours "$HOURS" --out coop-rooms)
           if [ -n "$ROOM" ]; then args+=(--room "$ROOM"); fi

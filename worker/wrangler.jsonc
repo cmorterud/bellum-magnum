@@ -27,6 +27,15 @@
     { "binding": "COOP_STATS", "dataset": "coop_room_stats" },
     { "binding": "FIELD_REPORTS", "dataset": "field_reports" }
   ],
+  // Per-address limits that hold across the Worker's copies in a Cloudflare
+  // location (worker/limits.ts). Joins: opening a co-op room's socket or
+  // asking the matchmaker; a page reconnecting through a bad link stays well
+  // under it. Stats: /coop/<room>/stats lookups, which wake the room.
+  // namespace_id is any number unique in the Cloudflare account.
+  "ratelimits": [
+    { "name": "COOP_JOIN_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "COOP_STATS_LIMIT", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "COOP_ROOMS", "class_name": "FortVauxRoom" },

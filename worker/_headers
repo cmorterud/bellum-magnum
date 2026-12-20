@@ -2,3 +2,35 @@
 # Vite names every file in assets/ by its content hash, so it never changes.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Security headers on every page and file (security review, 2026-12-20).
+# HSTS: browsers only ever use HTTPS here (a year; subdomains left out, since
+# the domain's mail and any other host aren't this Worker's to promise).
+# nosniff: a file is only ever read as the type it is served as.
+# Referrer: other sites see only the origin, never a page's path or query.
+# Permissions: no page here may ask for the camera, microphone, location,
+# payments or USB; fullscreen, pointer lock and gamepads stay allowed.
+#
+# The Content Security Policy only reports for now (Report-Only): browsers
+# post what it would have blocked to /csp-report (worker/csp-reports.ts),
+# and tools/field-reports.mjs lists it. Enforce it, by renaming the header to
+# Content-Security-Policy, once a few weeks of reports show nothing the game
+# needs. What it allows and why:
+# - scripts and workers from this origin only (Cloudflare's /cdn-cgi/ scripts
+#   included), with WebAssembly compilation for the physics engine;
+#   Cloudflare's inline bot-detection snippet will show as inline, and the
+#   report endpoint drops exactly that sample;
+# - inline styles (the HUD sets style attributes);
+# - images, sound and fonts from this origin plus data:/blob: (generated
+#   textures, sound bank, map editor downloads), and GoatCounter's counting
+#   pixel;
+# - connections to this origin (co-op WebSocket, War Office, leaderboard,
+#   field reports) and GoatCounter;
+# - framing by this site and CrazyGames only (the launch plan's portal);
+# - no plugins, no <base> changes, forms post only here.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'report-sample'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.goatcounter.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://bellummagnum.com https://*.goatcounter.com; frame-ancestors 'self' https://*.crazygames.com https://crazygames.com; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /csp-report

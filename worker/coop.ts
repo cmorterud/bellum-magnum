@@ -61,7 +61,11 @@ import { RateLimit, countsTotal, emptyCounts, reportEveryMs, tallyEvent } from "
 export { TrainingBoard } from "./leaderboard";
 export { WarOffice } from "./war-office";
 export { SquadLobby } from "./squad-lobby";
+import type { SquadLobby } from "./squad-lobby";
 import { lobbyRequest, type LobbyEnv } from "./squad-lobby";
+import { callerAddress, overLimit } from "./limits";
+import { cspReportRequest } from "./csp-reports";
+import { runRenewMs, runRefusal, type RunVerdict } from "../src/coop/room-cap";
 import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type SquadListing } from "../src/coop/squads";
 
 interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
@@ -99,6 +103,9 @@ type Claim = {
   // players voted out from coming straight back, and one address can't call
   // votes faster by taking another seat.
   address?: string;
+  // A short hash of the player's address alone, the same in every room: the
+  // squad lobby counts how many running rooms one address leads (src/coop/room-cap.ts).
+  runner?: string;
 };
 // A mustering player's seat, kept while their page reloads (the leader moved
 // the squad, or a refresh) so they come back to it.
@@ -109,7 +116,7 @@ type HeldSeat = { token: string; seat: Seat; kit: Loadout; until: number };
 const heldSeatMs = 5_000;
 // Tries at building a round before the squad hears it failed.
 const launchAttempts = 3;
-type Pending = { joinBy: number; lobbyUntil: number; name?: string; address?: string };
+type Pending = { joinBy: number; lobbyUntil: number; name?: string; address?: string; runner?: string };
 type Connection = Claim | Pending;
 // history: the next state for this player carries the round's destruction so
 // far; slack: how many more queued bytes that large message may leave behind;
@@ -180,6 +187,8 @@ export default {
     if (tally) return tally;
     const report = await fieldReportRequest(request, env);
     if (report) return report;
+    const csp = await cspReportRequest(request, env);
+    if (csp) return csp;
     const squads = await lobbyRequest(request, env);
     if (squads) return squads;
     const url = new URL(request.url);
@@ -191,6 +200,10 @@ export default {
         ? liveRoom(env, statsRoom) || (squadsOpen(env) && (isSquadRoom(statsRoom) || isBattleRoom(statsRoom)))
         : url.hostname === "127.0.0.1" || url.hostname === "localhost";
       if (!allowed || !roomPattern.test(statsRoom)) return new Response("Room not found", { status: 404 });
+      // Each look wakes the room, so lookups are counted per address (the
+      // pipeline's private rooms aside: its profile run polls them).
+      if (!liveRoom(env, statsRoom) && (await overLimit(env.COOP_STATS_LIMIT, `stats:${callerAddress(request)}`)))
+        return new Response("Too many lookups from this address. Wait a minute.", { status: 429 });
       return env.COOP_ROOMS.getByName(statsRoom).fetch(request);
     }
     const [, room, setup] = url.pathname.match(/^\/coop\/([^/]+)(\/setup)?$/) ?? [];
@@ -202,8 +215,10 @@ export default {
     const origin = requestOrigin(request);
     if (!roomAllowed(env, room, origin, url.hostname)) return new Response("Room unavailable", { status: 403 });
     if (env.COOP_ORIGIN && !liveRoom(env, room)) {
-      const address = request.headers.get("CF-Connecting-IP") ?? "local";
-      if (!squadJoins.take(address, Date.now()))
+      const address = callerAddress(request);
+      // Cloudflare's limiter holds across the Worker's copies in a location;
+      // the in-memory one also catches a slower churn within one copy.
+      if ((await overLimit(env.COOP_JOIN_LIMIT, `join:${address}`)) || !squadJoins.take(address, Date.now()))
         return new Response("Too many squad connections from this address. Try again in a few minutes.", { status: 429 });
     }
     if (!setup) return env.COOP_ROOMS.getByName(room).fetch(request);
@@ -294,6 +309,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (room && (isSquadRoom(room) || isBattleRoom(room))) this.name = room;
     const ip = request.headers.get("CF-Connecting-IP");
     const address = room && isBattleRoom(room) && ip ? await addressKey(ip, room) : undefined;
+    const runner = ip ? await addressKey(ip, "coop-runner") : undefined;
     const [client, server] = Object.values(new WebSocketPair());
     const now = Date.now();
     const lobby = this.lobbySockets(now);
@@ -310,6 +326,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         lobbyUntil,
         ...(this.name ? { name: this.name } : {}),
         ...(address ? { address } : {}),
+        ...(runner ? { runner } : {}),
       } satisfies Pending);
       await this.scheduleLobbyAlarm(now);
     }
@@ -511,6 +528,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       setup: players[0]?.claim.setup ?? message.setup,
       ...listing,
       ...(current.address ? { address: current.address } : {}),
+      ...(current.runner ? { runner: current.runner } : {}),
     } satisfies Claim;
     socket.serializeAttachment(player);
     this.send(socket, { type: "waiting", seat, token: player.token, ack: 0 });
@@ -616,13 +634,12 @@ export class FortVauxRoom extends DurableObject<Env> {
     try {
       const bySeat = coopSeats.map((id) => players.find((p) => p.claim.seat === id));
       this.sessions = bySeat.map((p) => p && { ...p, rate: new InputRate(now) });
-      if (
-        await this.launch(
-          bySeat.map((p) => p?.claim.kit ?? null),
-          bySeat.find(Boolean)!.claim.setup,
-          "start",
-        )
-      ) {
+      const started = await this.launch(
+        bySeat.map((p) => p?.claim.kit ?? null),
+        bySeat.find(Boolean)!.claim.setup,
+        "start",
+      );
+      if (started === true) {
         // Seats held for reloading players end with the muster; they drop in.
         void this.ctx.storage.delete("held");
         return;
@@ -637,8 +654,8 @@ export class FortVauxRoom extends DurableObject<Env> {
       }
       await this.musterChanged(Date.now());
       // After the squad's news, so the muster's status line keeps it.
-      for (const p of left)
-        this.send(p.socket, { type: "notice", message: "The battle didn't start after three tries. Press Ready to try again." });
+      const why = started === false ? "The battle didn't start after three tries. Press Ready to try again." : runRefusal(started);
+      for (const p of left) this.send(p.socket, { type: "notice", message: why });
     } catch (error) {
       this.countError("start", error);
     } finally {
@@ -749,6 +766,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       setup: this.nextSetup ?? room.setup,
       ...listingClaim(attached(socket) ?? {}, message),
       ...((attached(socket) as Pending | null)?.address ? { address: (attached(socket) as Pending).address } : {}),
+      ...((attached(socket) as Pending | null)?.runner ? { runner: (attached(socket) as Pending).runner } : {}),
     } satisfies Claim;
     socket.serializeAttachment(claim);
     const session: PlayerSession = { claim, rate: new InputRate(now), socket, history: true };
@@ -1000,7 +1018,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         setup = this.nextSetup ?? this.room!.setup;
       void this.launch(kits, setup, "rematch start")
         .then((started) => {
-          if (!started) this.stop("The rematch could not start after three tries. Open the invite again.");
+          if (started === false) this.stop("The rematch could not start after three tries. Open the invite again.");
+          else if (started !== true) this.stop(runRefusal(started));
         })
         .finally(() => {
           this.starting = false;
@@ -1067,7 +1086,14 @@ export class FortVauxRoom extends DurableObject<Env> {
   // live only in memory, and a room that slept or restarted has forgotten
   // them. A failure is retried (a fresh load each time) before the squad is
   // told; the lobby or rematch state is untouched until a round is built.
-  private async launch(kits: readonly (Loadout | null)[], setup: CoopSetup, what: string) {
+  private async launch(kits: readonly (Loadout | null)[], setup: CoopSetup, what: string): Promise<boolean | Exclude<RunVerdict, "ok">> {
+    if (!(this.room && this.room.game.phase !== "ended")) {
+      const verdict = await this.claimRun();
+      if (verdict !== "ok") {
+        this.totals.rejects[`run-${verdict}`] = (this.totals.rejects[`run-${verdict}`] ?? 0) + 1;
+        return verdict;
+      }
+    }
     for (let attempt = 0; attempt < launchAttempts; attempt++) {
       try {
         await this.battle(setup);
@@ -1125,6 +1151,7 @@ export class FortVauxRoom extends DurableObject<Env> {
           room.step(now);
           if (room.game.phase === "ended") this.publish(room);
           else if (room.updateDue(snapshotTicks)) publishDue = true;
+          if (room.game.tick % ((runRenewMs / 1000) * coopTickRate) === 0) this.renewRun();
           if (room.game.tick % coopTickRate === 0) {
             this.reportListing(now);
             if (room.setup.public) this.checkFairPlay(room, now);
@@ -1529,6 +1556,42 @@ export class FortVauxRoom extends DurableObject<Env> {
     };
   }
 
+  // The cap on rooms running at once (src/coop/room-cap.ts), kept by the
+  // squad lobby. Only open squads and public battles count: the private test
+  // rooms and local rooms have no name here. Any failure lets the round
+  // start, so a lobby outage never stops a battle.
+  private async claimRun(): Promise<RunVerdict> {
+    const name = this.roomName();
+    if (!name || !this.env.SQUAD_LOBBY) return "ok";
+    const lead = this.sessions?.find((s) => s?.claim.runner)?.claim.runner ?? "";
+    try {
+      return await this.env.SQUAD_LOBBY.getByName("lobby").claimRun(name, lead);
+    } catch (error) {
+      console.warn("Room cap check skipped", error);
+      return "ok";
+    }
+  }
+
+  private renewRun() {
+    this.tellLobby((lobby, name) => lobby.renewRun(name), "Room cap renewal dropped");
+  }
+
+  private endRun() {
+    this.tellLobby((lobby, name) => lobby.endRun(name), "Room cap release dropped");
+  }
+
+  private tellLobby(call: (lobby: DurableObjectStub<SquadLobby>, name: string) => unknown, failure: string) {
+    const name = this.roomName();
+    if (!name || !this.env.SQUAD_LOBBY) return;
+    try {
+      this.ctx.waitUntil(
+        Promise.resolve(call(this.env.SQUAD_LOBBY.getByName("lobby"), name)).catch((error) => console.warn(failure, error)),
+      );
+    } catch (error) {
+      console.warn(failure, error);
+    }
+  }
+
   private reportListing(now: number, closing?: WebSocket) {
     if (this.battleRoom()) {
       let battle: BattleListing | null;
@@ -1594,6 +1657,7 @@ export class FortVauxRoom extends DurableObject<Env> {
   }
 
   private stop(message?: string) {
+    this.endRun();
     this.sendTally();
     if (this.timer !== undefined) clearInterval(this.timer);
     this.timer = undefined;

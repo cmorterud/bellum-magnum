@@ -44,7 +44,7 @@ One-time setup:
 1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up) and open **Workers & Pages** once, so the account gets a `<subdomain>.workers.dev` address.
 2. Create an API token under **My Profile → API Tokens → Create Token** from the **Edit Cloudflare Workers** template, limited to your account.
 3. Copy the **Account ID** from the Workers & Pages overview.
-4. In the repository, under **Settings → Secrets and variables → Actions**, add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Optionally add `COOP_TEST_ROOM`, a private room (below).
+4. In the repository, under **Settings → Secrets and variables → Actions**, add the secret `CLOUDFLARE_ACCOUNT_ID`; put `CLOUDFLARE_API_TOKEN` (and optionally `COOP_TEST_ROOM`, a private room, below) in the **production** environment instead ([DEPLOY.md](DEPLOY.md#the-production-environment)).
 5. Merge to main, or use **Run workflow** (optionally with Deploy now) on main. The `publish` job's log prints the Worker's addresses: `https://bellummagnum.com` and `https://sector-control-coop.<subdomain>.workers.dev`.
 6. The production build in `ci.yml` opens co-op rooms on its own origin, `https://bellummagnum.com`. If the Worker lives elsewhere, set the Actions **variable** `VITE_COOP_URL` to its URL and rerun **Production deploy** on main. PR builds never connect.
 
