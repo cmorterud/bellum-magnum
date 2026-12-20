@@ -652,13 +652,29 @@ export async function newerPublication(base, expected, fetcher = fetch) {
   return newer ? live : null;
 }
 
+// bellummagnum.com sits behind Cloudflare, whose bot detection appends one
+// inline script, `window.__CF$cv$params=…`, just before </body> of every HTML
+// page it serves. That is the edge's addition, not a stale build: take off
+// exactly that one script (and nothing else) before comparing an HTML page's
+// hash. Any other difference still fails.
+const edgeInjection = /<script>window\.__CF\$cv\$params=\{[^<]*\}\)\(\);<\/script>(<\/body>)/;
+export function withoutEdgeInjection(path, bytes) {
+  if (!path.endsWith(".html")) return bytes;
+  const text = bytes.toString("utf8");
+  const stripped = text.replace(edgeInjection, "$1");
+  return stripped === text ? bytes : Buffer.from(stripped, "utf8");
+}
+
 export async function verifyPublished(base, head, pr, fetcher = fetch, build = {}) {
   if (!shaPattern.test(head)) throw Error("Invalid verification target");
   const url = new URL(base);
   const manifest = await readPublishedManifest(base, { repository: repositoryName(), head, pr, ...build }, fetcher);
   for (const [path, hash] of Object.entries(manifest.files)) {
     const asset = await fetcher(new URL(path, url), { cache: "no-store", signal: AbortSignal.timeout(30000) });
-    if (!asset.ok || digest(Buffer.from(await asset.arrayBuffer())) !== hash) throw Error(`Published asset missing or stale: ${path}`);
+    if (!asset.ok) throw Error(`Published asset missing or stale: ${path}`);
+    const bytes = Buffer.from(await asset.arrayBuffer());
+    if (digest(bytes) !== hash && digest(withoutEdgeInjection(path, bytes)) !== hash)
+      throw Error(`Published asset missing or stale: ${path}`);
   }
   console.log(`Verified ${Object.keys(manifest.files).length} published files for ${head}`);
 }
