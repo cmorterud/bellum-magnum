@@ -163,9 +163,18 @@ a method on one renderer (tests do) still catches every call:
 | `shared.ts` | helpers, scratch values and types the systems share |
 
 New rendering work goes into the system it belongs to (or a new one), not into
-the class. The systems still read game types directly; making rendering a
-reusable layer would need a scene interface the way `src/ai/world.ts` is one
-for the AI.
+the class.
+
+The renderer draws a `RenderScene` ([src/render/scene.ts](src/render/scene.ts)),
+never the `Game` class: the match state it reads (soldiers, rounds, shells,
+vehicles, smoke, gas, objectives, the map) plus `RenderHooks`, the few game
+rules a picture depends on (the gun a man mans, the seat he rides, whether a
+lunge is on, where a mortar lands, a battery's shots). `Game` satisfies it as
+it stands; its hooks come from `src/render-hooks.ts` (`game.drawRules`).
+`src/render/scene.test.ts` fails if the renderer or its views import
+`simulation.ts`. The systems still use game types for soldiers and maps, so
+rendering is not yet a reusable layer; the PlayCanvas techniques that are
+live in `src/engine/render/`.
 
 ## The page
 

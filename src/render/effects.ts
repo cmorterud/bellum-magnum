@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { qualityProfiles } from "../graphics-quality";
 import { burstRadius } from "../night";
 import { deathStyle, deathStyleRules } from "../death-style";
@@ -38,14 +39,13 @@ import * as pc from "playcanvas";
 import { grenadeExplosionProfile } from "../destruction";
 import { windStrength } from "../wind";
 import { groundHeight } from "../map";
-import type { Game } from "../simulation";
 import { projectileRange } from "../combat-rules";
 import type { Event } from "../sim-types";
 import type { Vec, V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
 import { impactRules, color, showRifle } from "./shared";
 
-export function drawCampSmoke(self: Renderer, g: Game, alpha: number) {
+export function drawCampSmoke(self: Renderer, g: RenderScene, alpha: number) {
   const c = self.campSmoke;
   if (!c || !(trainingCampDressed(self.map) || railheadDressed(self.map))) return;
   const smoke = self.beginBillboards(c),
@@ -60,7 +60,7 @@ export function drawCampSmoke(self: Renderer, g: Game, alpha: number) {
 
 // Soft ground shadows under soldiers past the stand-in switch and tanks past
 // the shadow distance (src/engine/render/contact-blobs.ts).
-export function drawContactBlobs(self: Renderer, g: Game) {
+export function drawContactBlobs(self: Renderer, g: RenderScene) {
   const casters = self.blobCasters,
     rules = contactBlobRules;
   casters.length = 0;
@@ -98,7 +98,7 @@ export function drawContactBlobs(self: Renderer, g: Game) {
 }
 
 // Hot light machine guns in other soldiers' hands shimmer and smoke too.
-export function drawWeaponHeat(self: Renderer, g: Game, dt: number) {
+export function drawWeaponHeat(self: Renderer, g: RenderScene, dt: number) {
   if (!self.weaponFx) return;
   const eye = self.camera.getPosition();
   for (const q of g.players) {
@@ -130,7 +130,7 @@ export function drawWeaponHeat(self: Renderer, g: Game, dt: number) {
   }
 }
 
-export function drawGrenades(self: Renderer, g: Game, alpha: number) {
+export function drawGrenades(self: Renderer, g: RenderScene, alpha: number) {
   const active = new Set(g.grenades.map((p) => p.id));
   for (const [id, entity] of self.grenades)
     if (!active.has(id)) {
@@ -181,7 +181,7 @@ export function drawGrenades(self: Renderer, g: Game, alpha: number) {
   }
 }
 
-export function drawSmoke(self: Renderer, g: Game, alpha: number) {
+export function drawSmoke(self: Renderer, g: RenderScene, alpha: number) {
   const wind = self.wind;
   const active = new Set(g.smokeClouds.map((s) => s.id));
   for (const [id, volume] of self.smokeVolumes)
@@ -235,7 +235,7 @@ export function drawSmoke(self: Renderer, g: Game, alpha: number) {
   }
 }
 
-export function drawArtillery(self: Renderer, g: Game, alpha: number) {
+export function drawArtillery(self: Renderer, g: RenderScene, alpha: number) {
   const markers: {
     id: number;
     target: Vec;
@@ -324,7 +324,7 @@ export function blastMarks(self: Renderer, at: V3, kind: BlastKind, seed: number
   if (blastMarkRules.hardGround.has(groundMaterial(self.map)) && Math.abs(at.y - ground) < 0.6)
     core.mark({ x: at.x, y: ground + 0.02, z: at.z }, { x: 0, y: 1, z: 0 }, "scorch", size * 1.2, seed + 9.1);
 }
-export function drawProjectiles(self: Renderer, g: Game, alpha: number) {
+export function drawProjectiles(self: Renderer, g: RenderScene, alpha: number) {
   if (!g.projectiles.length) return;
   const core = self.battle().core,
     eye = self.camera.getPosition();
@@ -382,7 +382,7 @@ export function scopeGlint(eye: V3, lens: V3, look: V3, night: boolean, phase: n
     k = t * t * (3 - 2 * t) * (night ? glintRules.night : 1) * (0.8 + 0.2 * Math.sin(phase));
   return { size: Math.max(glintRules.floor, d * glintRules.angle) * (0.6 + 0.4 * k), k: 3 * k };
 }
-export function drawScopeGlints(self: Renderer, g: Game, alpha: number) {
+export function drawScopeGlints(self: Renderer, g: RenderScene, alpha: number) {
   const core = self.battle().core,
     eye = self.camera.getPosition(),
     time = performance.now() / 1000;

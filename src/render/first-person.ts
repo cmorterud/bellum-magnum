@@ -4,9 +4,9 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { cuffRankParts, insigniaParts, viewInsignia } from "../career-insignia";
 import { personalKit } from "../personal-kit";
-import { rideOf } from "../sidecar";
 import { carStepFrame, startCarStep, type CarStepFrame } from "../car-boarding";
 import { stepViewWeight, viewWeight } from "../view-weight";
 import type { CoopGesture } from "../coop/salute";
@@ -24,7 +24,7 @@ import { bayonetMount, weaponDesign } from "../weapon-design";
 import { bodyGrip, gripPoint, staffRotation, viewGrip } from "../flag-carry";
 import { factions, type FactionId } from "../loadouts";
 import { factionGrenade } from "../grenade-look";
-import { lungeTarget, meleePose } from "../melee";
+import { meleePose } from "../melee";
 import { bladeView, heldTick, presentToward } from "../blade-view";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
@@ -34,7 +34,6 @@ import { recoilPulse, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
 import { supportHeight } from "../map";
-import type { Game } from "../simulation";
 import { mantleProgress } from "../movement";
 import type { Soldier } from "../sim-types";
 import { smooth } from "../engine/vec";
@@ -59,7 +58,7 @@ import {
 // ground looking towards the killer, then up out of it to look down on
 // where he lies. Returns false when the old over-the-shoulder view applies
 // (a voluntary redeploy, `?deathcam=0`, or no record of the fall).
-export function deathCamera(self: Renderer, g: Game, p: Soldier, visual: pc.Vec3, alpha: number) {
+export function deathCamera(self: Renderer, g: RenderScene, p: Soldier, visual: pc.Vec3, alpha: number) {
   const rig = self.soldiers[g.localPlayerId],
     living = self.livingEye,
     report = p.lastDeath;
@@ -339,7 +338,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
 
 export function handsOnMachine(self: Renderer, p: Soldier) {
   if (p.sidecar === undefined || !self.activeGame) return false;
-  const seat = rideOf(self.activeGame, p)?.seat;
+  const seat = self.activeGame?.drawRules.rideOf(p)?.seat;
   return seat === "driver" || seat === "gunner";
 }
 
@@ -407,13 +406,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     p.weapon === "serviceRifle" &&
     p.hp > 0 &&
     ((!!p.melee && p.melee.kind !== "charge") ||
-      (!p.melee &&
-        !p.command.aim &&
-        !p.reloadAt &&
-        !throwing &&
-        !!game &&
-        game.humanPlayerIds.includes(p.id) &&
-        !!lungeTarget(game, game.players[p.id] ?? p)));
+      (!p.melee && !p.command.aim && !p.reloadAt && !throwing && !!game && game.humanPlayerIds.includes(p.id) && game.drawRules.lunges(p)));
   rig.blade = presentToward(rig.blade ?? 0, bladeWanted ? 1 : 0, dt);
   const blade = bladeView(p.melee, tick, (rig.blade ?? 0) * (1 - rig.ads), melee?.thrust ?? 0);
   const throwLower = throwing?.lower ?? 0;
@@ -675,8 +668,8 @@ export function poseFlagCarry(self: Renderer, rig: SoldierRig) {
 // Driving the patrol car or working its gun (src/sidecar-render.ts
 // handHolds): the rifle slung as a flag carrier's is, both hands on the
 // wheel's rim or the gun's grips. The passenger keeps his rifle.
-export function poseCarHands(self: Renderer, g: Game, p: Soldier, rig: SoldierRig) {
-  const ride = rideOf(g, p),
+export function poseCarHands(self: Renderer, g: RenderScene, p: Soldier, rig: SoldierRig) {
+  const ride = g.drawRules.rideOf(p),
     holds = ride && self.sidecarView?.handHolds(ride.bike.id, ride.seat);
   if (!holds) return;
   rig.rifle.setLocalPosition(0.05, 0.28, 0.24);
@@ -693,13 +686,13 @@ export function poseCarHands(self: Renderer, g: Game, p: Soldier, rig: SoldierRi
 // where he was last drawn to the new place (src/car-boarding.ts).
 export function carStep(
   self: Renderer,
-  g: Game,
+  g: RenderScene,
   p: Soldier,
   rig: SoldierRig,
   at: { x: number; y: number; z: number; yaw: number },
   tick: number,
 ) {
-  const ride = p.hp > 0 ? rideOf(g, p) : undefined,
+  const ride = p.hp > 0 ? g.drawRules.rideOf(p) : undefined,
     place = ride ? `${ride.bike.id}:${ride.seat}` : "";
   const seated = !!ride && ride.seat !== "gunner";
   if (p.hp <= 0) rig.carStep = undefined;

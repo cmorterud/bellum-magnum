@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { publicAsset } from "../public-assets";
 import { coastalGeometry, coastalGrass, coastalWaterNormals, coastalRules } from "../coastal-scenery";
 import { boundaryWireGeometry } from "../boundary-wire";
@@ -45,7 +46,6 @@ import { forestFloorProps } from "../forest-floor";
 import { forestVariant } from "../forest-geometry";
 import { clothSway, flagDroop } from "../wind";
 import { hillHeight, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
-import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
@@ -1412,7 +1412,7 @@ export function drawStrawDummy(self: Renderer, p: Soldier, tick: number) {
 }
 
 // reset as a job that yields after each soldier it builds, for the warm-up.
-export function* resetSteps(self: Renderer, g: Game): Work {
+export function* resetSteps(self: Renderer, g: RenderScene): Work {
   self.patientShaders = self.patientInBattle;
   self.setRain(g.rain);
   self.visualWork.clear();

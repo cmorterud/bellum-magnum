@@ -3,13 +3,14 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
-import { emplacementView, mountedGun } from "../emplacements";
+import { emplacementView } from "../emplacements";
 import { SidecarView } from "../sidecar-render";
 import { vehicleMaterial } from "./materials";
-import { crewTank, tankCamera } from "../tanks";
+import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { coopGesture } from "../coop/salute";
 import type { Snapshot } from "../coop/protocol";
@@ -39,12 +40,11 @@ import { BatteryView } from "../battery-render";
 import { firstPersonView, sighted, scopeFov } from "../player-view";
 import { glassesFov } from "../field-glasses";
 import { flagStatus } from "../offensive";
-import { dominationRules, flagContains } from "../domination";
+import { dominationRules } from "../domination";
 import * as pc from "playcanvas";
 import { GroundScatterView } from "../scatter-render";
 import { driftSpeed } from "../wind";
 import { groundHeight, supportHeight, terrainResolution } from "../map";
-import type { Game } from "../simulation";
 import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
@@ -53,7 +53,7 @@ import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKi
 
 // warmShaders as a job: the stand-in soldiers are built a few at a time.
 // Stop it (generator return) before deploying a real match.
-export function* warmShadersWork(self: Renderer, g: Game): Work {
+export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   const main = self.camera.camera!;
   const position = self.camera.getPosition().clone(),
     rotation = self.camera.getRotation().clone();
@@ -127,7 +127,7 @@ export function* warmShadersWork(self: Renderer, g: Game): Work {
 
 export function draw(
   self: Renderer,
-  g: Game,
+  g: RenderScene,
   alpha: number,
   dt: number,
   overview = false,
@@ -458,7 +458,7 @@ export function draw(
           : point.y;
         e.setLocalPosition(local.x, surface - root.getPosition().y + 0.04, local.z);
         // Strips over open drops are left out of the ring's mesh.
-        if (flagContains(g, point, s)) e.tags.remove("gap");
+        if (g.drawRules.flagContains(point, s)) e.tags.remove("gap");
         else e.tags.add("gap");
       }
     }
@@ -469,8 +469,8 @@ export function draw(
   const p = predicted ?? g.localPlayer,
     watched =
       p.hp <= 0 && !overview && self.spectating !== null && g.players[self.spectating]?.hp > 0 ? g.players[self.spectating] : undefined,
-    gun = mountedGun(g, p),
-    crewed = p.hp > 0 && !overview ? crewTank(g, p) : undefined,
+    gun = g.drawRules.mountedGun(p),
+    crewed = p.hp > 0 && !overview ? g.drawRules.crewTank(p) : undefined,
     firstPerson = (firstPersonView(p, true) || !!gun) && !overview && !watched && !crewed,
     deathView = p.hp <= 0 && !overview && !watched ? self.deathView : null,
     baseView = deathView ?? gun ?? weaponAim(watched ?? p),

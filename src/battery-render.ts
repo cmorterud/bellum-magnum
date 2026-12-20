@@ -6,12 +6,12 @@
 // A gun is two meshes shared by all eight guns (carriage and barrel), so the
 // batteries cost 16 draw calls; shells in flight are streaks in the pooled
 // battle effects, drawn as the simulation's own falling shells are.
+import type { RenderScene } from "./render/scene";
 import * as pc from "playcanvas";
 import { BatteryPlan, batteryGuns, batteryRules, isShotShell, shotPosition, shotVelocity, type BatteryShot } from "./artillery-battery";
 import { shellStreak } from "./shell-streak";
 import { factionFor } from "./loadouts";
 import type { MapDefinition } from "./map";
-import type { Game } from "./simulation";
 import type { V3 } from "./engine/vec";
 import type { WeaponFx } from "./weapon-fx";
 import { fieldGunMuzzle } from "./muzzle-blast";
@@ -283,14 +283,14 @@ export class BatteryView {
     for (const gun of this.guns) gun.firedAt = -Infinity;
   }
 
-  draw(g: Game, alpha: number, dt: number, eye?: V3) {
+  draw(g: RenderScene, alpha: number, dt: number, eye?: V3) {
     if (!g.artillery.enabled || g.map.sky) {
       if (this.root) this.root.enabled = false;
       return;
     }
     if (this.map !== g.map) this.build(g.map);
     this.root!.enabled = true;
-    const shots = this.plan.update(g),
+    const shots = g.drawRules.batteryShots(this.plan),
       tick = g.tick - 1 + alpha;
     const layout = batteryGuns(g.map);
     // Each gun lays on its next shell, or holds on the last one it fired.
@@ -355,7 +355,7 @@ export class BatteryView {
 
   // Whether the battery draws this simulation shell itself (a warship's flat
   // shot flies on to the burst), so the shell's own steep drop is not drawn.
-  owns(g: Game, shell: Parameters<typeof isShotShell>[1]) {
+  owns(g: RenderScene, shell: Parameters<typeof isShotShell>[1]) {
     if (!g.artillery.enabled || g.map.sky || this.map !== g.map) return false;
     return this.plan.shots.some((shot) => shot.toBurst && isShotShell(shot, shell, g.tick));
   }

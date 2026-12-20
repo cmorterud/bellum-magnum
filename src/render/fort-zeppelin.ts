@@ -3,6 +3,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import type { RenderScene } from "./scene";
 import type { ArchitectureSurface } from "../architecture-geometry";
 import { longitudinals, lowerSkin, ringBands, tailSurfaces, upperSkin, type MeshData as ZeppelinMesh } from "../zeppelin-geometry";
 import { ZeppelinRaidView } from "../zeppelin-raid-view";
@@ -27,7 +28,6 @@ import { FortDustView } from "../fort-dust-view";
 import { siegeMarks, thumpShake } from "../fort-siege";
 import * as pc from "playcanvas";
 import type { Box } from "../map";
-import type { Game } from "../simulation";
 import type { Renderer } from "../rendering";
 import { fortLightLift, color } from "./shared";
 
@@ -323,7 +323,7 @@ export function shadeUnderSkin(self: Renderer) {
 // The raid round the Zeppelin (src/zeppelin-raid.ts): propellers turning,
 // sister ships, cloud streaming past, the French scouts' tracer, Archie
 // all match and L 44 going down in flames.
-export function drawZeppelinRaid(self: Renderer, g: Game, alpha: number, dt: number) {
+export function drawZeppelinRaid(self: Renderer, g: RenderScene, alpha: number, dt: number) {
   if (!self.app.graphicsDevice) return;
   const start = battlePerformance.begin(),
     tick = self.drawTick(g, alpha) + 1,

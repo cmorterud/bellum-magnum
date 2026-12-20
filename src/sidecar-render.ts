@@ -8,12 +8,12 @@
 // engine's beat, the rear wheels throw dust or mud and press tyre tracks.
 // A wreck is charred and sits low on burst tyres. Local -Z is forward, +X
 // to the right.
+import type { RenderScene } from "./render/scene";
 import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { BattleFxCore } from "./battle-fx";
 import { carBodyGeometry, carGunGeometry, carSteeringWheelGeometry, carWheelGeometry, carWheelRadius, steeringGrips } from "./car-geometry";
-import type { Game } from "./simulation";
 import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
 
@@ -242,7 +242,7 @@ export class SidecarView {
    * the gun follows that view, not the last tick's lay, so it stays still
    * in his sights while the car bucks under it.
    */
-  draw(g: Game, alpha: number, look?: { id: number; yaw: number; pitch: number }) {
+  draw(g: RenderScene, alpha: number, look?: { id: number; yaw: number; pitch: number }) {
     const list = g.sidecars?.list ?? [];
     const time = (g.tick + alpha) / 30,
       dt = this.lastTime < 0 ? 0 : Math.max(0, Math.min(0.1, time - this.lastTime));

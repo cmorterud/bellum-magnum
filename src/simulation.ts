@@ -1,3 +1,4 @@
+import { renderHooks } from "./render-hooks";
 import { advanceSwingBridges } from "./swing-bridge";
 import { swimming } from "./swimming";
 import { fireFieldGun, isFieldGun, placeFieldGuns } from "./field-guns";
@@ -445,6 +446,10 @@ export class Game {
   // Stand to: until this tick nobody moves and no clock runs; the match
   // starts when it passes. Every clock set from the first tick moves with it.
   standTo = 0;
+  // The game rules the renderer asks about (src/render/scene.ts).
+  get drawRules() {
+    return renderHooks(this);
+  }
   shiftClocks(ticks: number) {
     if (this.duration !== Number.MAX_SAFE_INTEGER) this.duration += ticks;
     if (this.offensive) this.offensive.deadline += ticks;

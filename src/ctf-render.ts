@@ -2,6 +2,7 @@
 // each team's drop point, and the flags themselves, on their stands, lying
 // where a carrier fell, or held high in both of a carrier's hands.
 // Presentation only; flag state comes from Game.ctf.
+import type { RenderScene } from "./render/scene";
 import * as pc from "playcanvas";
 import { flagColor, flagRingColor } from "./flag";
 import { groundHeight } from "./map";
@@ -18,7 +19,6 @@ import {
   viewGrip,
   type StaffGrip,
 } from "./flag-carry";
-import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
 import { hue } from "./team-colors";
 import type { Renderer } from "./rendering";
@@ -42,7 +42,7 @@ export class CtfMarkers {
   private models = new Map<string, FlagModel>();
   constructor(private renderer: Renderer) {}
 
-  reset(g: Game) {
+  reset(g: RenderScene) {
     this.root?.destroy();
     this.root = undefined;
     this.models.clear();
@@ -78,7 +78,7 @@ export class CtfMarkers {
   }
 
   // A dashed painted ring on the ground around a point.
-  private ring(parent: pc.Entity, at: { x: number; y: number; z: number }, radius: number, color: string, g: Game) {
+  private ring(parent: pc.Entity, at: { x: number; y: number; z: number }, radius: number, color: string, g: RenderScene) {
     const parts: pc.Entity[] = [];
     for (let i = 0; i < segments; i++) {
       const a = (i / segments) * Math.PI * 2,
@@ -95,7 +95,7 @@ export class CtfMarkers {
   }
 
   // The flag on its staff; the staff's foot is the entity's origin.
-  private banner(team: Team, g: Game) {
+  private banner(team: Team, g: RenderScene) {
     const r = this.renderer,
       banner = new pc.Entity("ctf flag");
     this.root!.addChild(banner);
@@ -113,7 +113,7 @@ export class CtfMarkers {
     return banner;
   }
 
-  draw(g: Game, overview = false) {
+  draw(g: RenderScene, overview = false) {
     const ctf = g.ctf;
     if (!ctf || !this.root) return;
     for (const f of ctf.flags) {
@@ -128,7 +128,7 @@ export class CtfMarkers {
     }
   }
 
-  private place(g: Game, f: CtfFlag, banner: pc.Entity, overview: boolean) {
+  private place(g: RenderScene, f: CtfFlag, banner: pc.Entity, overview: boolean) {
     if (f.state === "restocking") {
       banner.enabled = false;
       return;
@@ -179,7 +179,7 @@ export class CtfMarkers {
 
   // The local carrier's own flag in first person: frame is the view's, or
   // undefined when the view shows no staff.
-  placeView(g: Game, frame: pc.Mat4 | undefined, bob?: readonly [number, number]) {
+  placeView(g: RenderScene, frame: pc.Mat4 | undefined, bob?: readonly [number, number]) {
     const ctf = g.ctf;
     if (!ctf || !this.root || !frame) return;
     const f = ctf.flags.find((q) => q.state === "carried" && q.carrier === g.localPlayerId);
