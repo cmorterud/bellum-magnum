@@ -858,7 +858,7 @@ function markdown(results, before) {
       "",
       `## ${r.key}`,
       "",
-      `${r.scene ? `${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances. ` : ""}Events: ${
+      `${r.scene ? `${r.scene.soldiers} soldiers (${r.scene.alive} alive at the end), ${r.scene.tanks} tanks, ${r.scene.drawables} mesh instances${r.scene.shadowProxies ? `, ${r.scene.shadowProxies.proxies} merged scenery shadow casters` : ""}${r.scene.actorSkip ? `, ${r.scene.actorSkip.skipped} of ${r.scene.actorSkip.runs} soldier runs in the actor batches skipped as hidden` : ""}. ` : ""}Events: ${
         Object.entries(r.events ?? {})
           .filter(([k]) => !/navigation/.test(k))
           .map(([k, v]) => `${k} ${v}`)
