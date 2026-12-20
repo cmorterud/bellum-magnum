@@ -14,6 +14,7 @@ import {
   isCurrentPR,
   replaceBuild,
   verifyPublished,
+  withoutEdgeInjection,
   readPublishedManifest,
   awaitPublishedManifest,
   resolveContext,
@@ -1121,4 +1122,29 @@ test("a newer production publication during the live check is reported, not fail
   assert.equal(await newerPublication(base, ours, answer({ ...live, pr: 7 })), null);
   assert.equal(await newerPublication(base, ours, answer({ ...live, repository: "someone/else" })), null);
   assert.equal(await newerPublication(base, ours, async () => new Response("", { status: 404 })), null);
+});
+
+test("deployed verification ignores only Cloudflare's injected bot-detection script", async () => {
+  const page = "<!doctype html><html><body><main></main>\n  </body>\n</html>\n";
+  const injected = page.replace(
+    "</body>",
+    "<script>window.__CF$cv$params={r:'a6ce',t:'MTc5'};(function(){if(!document.body)return;var s=document.createElement('script');document.head.appendChild(s);})();</script></body>",
+  );
+  assert.equal(withoutEdgeInjection("armory/index.html", Buffer.from(injected)).toString(), page);
+  assert.equal(withoutEdgeInjection("assets/a.js", Buffer.from(injected)).toString(), injected);
+  const other = page.replace("</body>", "<script>alert(1)</script></body>");
+  assert.equal(withoutEdgeInjection("index.html", Buffer.from(other)).toString(), other);
+
+  const original = process.env.GITHUB_REPOSITORY;
+  process.env.GITHUB_REPOSITORY = repository;
+  try {
+    const base = "https://example.com/pr-preview/pr-42/";
+    const build = { ...manifest(), files: { "index.html": hash(page) } };
+    const serve = (body) => async (url) => new Response(url.pathname.endsWith("revision.json") ? JSON.stringify(build) : body);
+    await verifyPublished(base, head, 42, serve(injected));
+    await assert.rejects(verifyPublished(base, head, 42, serve(other)), /missing or stale/);
+  } finally {
+    if (original === undefined) delete process.env.GITHUB_REPOSITORY;
+    else process.env.GITHUB_REPOSITORY = original;
+  }
 });
