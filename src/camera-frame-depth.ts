@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
-import { eyeAdaptationEnabled, LuminancePass } from "./eye-adaptation";
-import { fadeSsaoPass } from "./ssao-fade";
-import { tuneTaaPass } from "./temporal-aa";
+import { eyeAdaptationEnabled, LuminancePass } from "./engine/render/eye-adaptation";
+import { fadeSsaoPass } from "./engine/render/ssao-fade";
+import { tuneTaaPass } from "./engine/render/temporal-aa";
 
 // Ambient occlusion reads the scene's depth. With multisampling on (Medium
 // and High), PlayCanvas's CameraFrame cannot write that depth alongside the
@@ -15,7 +15,7 @@ import { tuneTaaPass } from "./temporal-aa";
 // ordinary hardware depth. The colour target, the multisampling and the
 // occlusion settings are unchanged; only where the depth comes from differs.
 //
-// Without multisampling (temporal anti-aliasing on, src/temporal-aa.ts) the
+// Without multisampling (temporal anti-aliasing on, src/engine/render/temporal-aa.ts) the
 // engine would instead write linear depth into a second colour target from
 // every material. Here the scene target simply gets a depth texture as its
 // depth buffer, which costs nothing extra: no resolve, no second target.
@@ -62,7 +62,7 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   // Declared without an initializer: the engine's constructor already builds
   // the passes, and a field initializer would run after it and clear this.
   declare resolvedDepth: pc.Texture | null | undefined;
-  // The scene's average brightness for eye adaptation (src/eye-adaptation.ts).
+  // The scene's average brightness for eye adaptation (src/engine/render/eye-adaptation.ts).
   declare luminancePass: LuminancePass | null | undefined;
   private get hooks() {
     return this as unknown as Hooks;
@@ -119,12 +119,12 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
     }
     return result;
   }
-  // Occlusion fades out with distance (src/ssao-fade.ts).
+  // Occlusion fades out with distance (src/engine/render/ssao-fade.ts).
   setupSsaoPass(options: FrameOptions) {
     super.setupSsaoPass(options);
     fadeSsaoPass(this.hooks.ssaoPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
   }
-  // Temporal anti-aliasing with the game's own resolve (src/temporal-aa.ts).
+  // Temporal anti-aliasing with the game's own resolve (src/engine/render/temporal-aa.ts).
   setupTaaPass(options: FrameOptions) {
     const texture = super.setupTaaPass(options) as pc.Texture;
     tuneTaaPass(this.hooks.taaPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);

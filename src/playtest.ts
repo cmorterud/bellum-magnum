@@ -1,4 +1,4 @@
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import type { Game } from "./simulation";
 import type { Event } from "./sim-types";
 import type { Command } from "./command";

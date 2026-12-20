@@ -8,7 +8,7 @@ import type { Event, Soldier } from "./sim-types";
 import { industrialMap } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
-import type { VisualWorkQueue } from "./visual-work";
+import type { VisualWorkQueue } from "./engine/render/visual-work";
 import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
 

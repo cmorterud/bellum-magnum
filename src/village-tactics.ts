@@ -12,7 +12,7 @@ import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
 import { closeStep, senses } from "./bot-aim";
 import { searchWork } from "./navigation-search";
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { mapTraits } from "./map-traits";
 
 // A new post costs up to ten route searches. When a flag falls, a whole side

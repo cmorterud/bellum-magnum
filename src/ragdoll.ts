@@ -1,4 +1,4 @@
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { type AmmoPhysicsWorld, Vec2, Vec3, Quat, Mat4, BODYGROUP_STATIC, BODYGROUP_USER_1, BODYGROUP_USER_2 } from "playcanvas";
 import { supportHeight, type MapDefinition, type Box } from "./map";
 

@@ -13,7 +13,7 @@ import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
 import { battlefields, battleModes } from "../src/battlefields";
-import { battlePerformance } from "../src/battle-performance";
+import { battlePerformance } from "../src/engine/battle-performance";
 import { dominationRules } from "../src/domination";
 import { dist } from "../src/map";
 import { supportsTanks } from "../src/tanks";

@@ -2,7 +2,7 @@ import { groundHeight, hillHeight, type MapDefinition, type Box, type WireSegmen
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
-import { finish } from "./sliced-work";
+import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildVerdunForest, verdunWoodland, verdunFlankX, woodlandDensity } from "./verdun-forest";
 import { buildVerdunHill } from "./verdun-relief";

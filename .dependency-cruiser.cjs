@@ -20,6 +20,13 @@ module.exports = {
       to: { path: "^src/", pathNot: "^src/engine/" },
     },
     {
+      name: "engine-core-never-renders",
+      comment: "src/engine outside src/engine/render runs on the co-op server and in tools: it may not load PlayCanvas. PlayCanvas techniques live in src/engine/render.",
+      severity: "error",
+      from: { path: "^src/engine/", pathNot: "^src/engine/render/|\\.test\\.ts$" },
+      to: { path: "node_modules/playcanvas", reachable: true },
+    },
+    {
       name: "ai-stands-alone",
       comment: "src/ai is the reusable bot AI: it reads a game only through src/ai/world.ts, so it may import src/ai and src/engine and nothing else.",
       severity: "error",

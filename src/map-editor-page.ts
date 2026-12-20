@@ -37,7 +37,7 @@ import { drawPlan } from "./map-plan";
 import { layoutChecks, routeChecks, submittable, type RuleResult } from "./map-rules";
 import { publicAsset } from "./public-assets";
 import { prepareNavigationWork } from "./navigation";
-import { runSliced } from "./sliced-work";
+import { runSliced } from "./engine/sliced-work";
 import { mapTraits } from "./map-traits";
 import { saveStore } from "./save-store";
 

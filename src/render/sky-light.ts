@@ -12,21 +12,21 @@ import { skyCubemapFacesWork } from "../sky";
 import { brazierSites, clothGeometry, clothScraps, mistBanks } from "../atmosphere";
 import { nightLamps, nightRules, tapeBoxes } from "../night";
 import { flareBrightness, flarePosition as starShellPosition, flareRules } from "../flares";
-import { BillboardBuffer } from "../billboards";
+import { BillboardBuffer } from "../engine/render/billboards";
 import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFlashes, flarePosition, flareTicks } from "../backdrop";
 import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
-import { applyPostFinish, postFinishEnabled, postFinishFor } from "../post-finish";
-import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../dynamic-resolution";
-import { eyeRules } from "../eye-adaptation";
-import { temporalAa, temporalAaEnabled } from "../temporal-aa";
+import { applyPostFinish, postFinishEnabled, postFinishFor } from "../engine/render/post-finish";
+import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../engine/render/dynamic-resolution";
+import { eyeRules } from "../engine/render/eye-adaptation";
+import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
-import { battlePerformance } from "../battle-performance";
-import { applyToneState } from "../tone-curve";
+import { battlePerformance } from "../engine/battle-performance";
+import { applyToneState } from "../engine/render/tone-curve";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
 import { hasSwitch, numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
 import { earthDetailRange } from "../environment-surface";
-import { finish, type Work } from "../sliced-work";
+import { finish, type Work } from "../engine/sliced-work";
 import { rainIntensity } from "../weather";
 import * as pc from "playcanvas";
 import { driftSpeed } from "../wind";
@@ -595,7 +595,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   const pcf = numberSwitch("pcf", quality === "high" ? 5 : 3, 1, 5);
   light.shadowType = pcf >= 5 ? pc.SHADOW_PCF5 : pcf >= 3 ? pc.SHADOW_PCF3 : pc.SHADOW_PCF1;
   // High draws the canvas at the screen's pixel ratio, with the scene's
-  // scale stepped by frame times (src/dynamic-resolution.ts).
+  // scale stepped by frame times (src/engine/render/dynamic-resolution.ts).
   const ratio =
     quality === "high" && dynamicResolutionEnabled() && typeof window !== "undefined" ? pixelRatioFor(window.devicePixelRatio) : 1;
   // ?pixels=50: the canvas at that percent of CSS pixels, fixed (profiling:
@@ -612,7 +612,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   }
   const frame = (self.frame ??= new ResolvedDepthCameraFrame(self.app, self.camera.camera!));
   frame.rendering.toneMapping = pc.TONEMAP_NEUTRAL;
-  // Temporal anti-aliasing replaces multisampling (src/temporal-aa.ts);
+  // Temporal anti-aliasing replaces multisampling (src/engine/render/temporal-aa.ts);
   // `?taa=0` or `?msaa=` brings multisampling back.
   const taa = temporalAaEnabled() && !hasSwitch("msaa");
   frame.taa.enabled = taa;
@@ -668,7 +668,7 @@ export function resolutionFrame(self: Renderer, ms: number, active: boolean) {
   if (self.dynamicResolution?.frame(ms, active) !== undefined) self.setPixelRatio(self.dynamicResolution.pixelRatio);
 }
 
-// Eye adaptation (src/eye-adaptation.ts): reads the scene's brightness every
+// Eye adaptation (src/engine/render/eye-adaptation.ts): reads the scene's brightness every
 // few frames and eases the exposure. Held still in menus, pause and reviews,
 // so renders stay repeatable.
 export function eyeFrame(self: Renderer, ms: number, active: boolean) {

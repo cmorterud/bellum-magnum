@@ -3,7 +3,7 @@
 import * as pc from "playcanvas";
 import { duckboards } from "../src/battlefield";
 import { verdunMap } from "../src/verdun-map";
-import { SceneryBatches } from "../src/scenery-batches";
+import { SceneryBatches } from "../src/engine/render/scenery-batches";
 
 function run(local: boolean) {
   const device = new pc.NullGraphicsDevice(),

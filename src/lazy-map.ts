@@ -9,7 +9,7 @@
 // spreads (`{ ...trenchMap, id: "night-raid" }`) and later writes behave as
 // they did for a plain object.
 import type { MapDefinition } from "./map";
-import { finish, runSliced, type SliceOptions, type Work } from "./sliced-work";
+import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
 
 // Every MapDefinition field. Typed as a Record so a field added to the
 // interface but not here fails to compile: a missing key would never build.
@@ -105,7 +105,7 @@ const isWork = (value: unknown): value is Work<MapDefinition> =>
 
 /**
  * A battlefield built on first use. `build` returns the map, or a job
- * (src/sliced-work.ts) that yields between its long steps: then `prepareMap`
+ * (src/engine/sliced-work.ts) that yields between its long steps: then `prepareMap`
  * can build it in slices with the page live, and a plain read still builds it
  * at once.
  */

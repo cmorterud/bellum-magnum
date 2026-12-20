@@ -10,11 +10,11 @@
 //                     process, including waits for the GPU) and GPU ms per render pass
 //   summary.json      the same numbers, for --compare
 //   system.json       Chrome's GPU info (chrome://gpu), WebGL renderer, OS, CPU
-//   <scenario>/frames.csv   one row per frame (see src/frame-profile.ts)
+//   <scenario>/frames.csv   one row per frame (see src/engine/render/frame-profile.ts)
 //   <scenario>/gpu-passes.json  GPU ms per render pass, one entry per frame row
 //   <scenario>/breakdown.json   the last frame's draws and triangles, view and
-//                     shadow passes apart, by what draws them (src/draw-breakdown.ts)
-//   <scenario>/perf.json    the game's CPU stage timings (src/battle-performance.ts)
+//                     shadow passes apart, by what draws them (src/engine/render/draw-breakdown.ts)
+//   <scenario>/perf.json    the game's CPU stage timings (src/engine/battle-performance.ts)
 //   <scenario>/trace.json.gz  Chrome trace of the opening seconds: open it in
 //                     DevTools > Performance > Load profile
 //   <scenario>/load.json    long tasks and long animation frames while loading
@@ -690,7 +690,7 @@ async function run(s) {
   const left = seconds * 1000 - (Date.now() - clickAt);
   if (left > 0) await delay(left);
   const scene = await evaluate("window.sectorProfile.started()?window.sectorProfile.scene():null");
-  // One frame's draws and triangles by what draws them (src/draw-breakdown.ts).
+  // One frame's draws and triangles by what draws them (src/engine/render/draw-breakdown.ts).
   const breakdown = await evaluate("window.sectorProfile.breakdown?.()").catch(() => null);
   if (breakdown) await writeFile(join(dir, "breakdown.json"), JSON.stringify(breakdown, null, 1));
   const { columns, rows, passes, marks, shaders } = await evaluate("window.sectorProfile.stop()");

@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { createScorecard } from "../src/bot-scorecard";
 import { battlefields, battleModes } from "../src/battlefields";
-import { battlePerformance } from "../src/battle-performance";
+import { battlePerformance } from "../src/engine/battle-performance";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";

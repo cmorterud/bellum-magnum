@@ -4,7 +4,7 @@
 // when no current picture exists; the map editor draws it under its edits.
 import { groundHeight, type MapDefinition } from "./map";
 import { overheadFrame } from "./map-guide-data";
-import { yieldToBrowser } from "./sliced-work";
+import { yieldToBrowser } from "./engine/sliced-work";
 
 // A plan from the map data: ground height shaded, water, solid boxes by kind, trees.
 export async function drawPlan(map: MapDefinition): Promise<HTMLCanvasElement> {

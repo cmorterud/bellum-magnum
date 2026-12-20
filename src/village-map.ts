@@ -2,7 +2,7 @@ import { groundHeight, type Box, type Canal, type MapDefinition, type TerrainEle
 import type { Vec } from "./engine/vec";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, mapWork, onceWork } from "./lazy-map";
-import { finish } from "./sliced-work";
+import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation } from "./terrain-relief";
 import { addVillageOutdoors } from "./village-outdoors";
 import { addTerraces } from "./village-terraces";

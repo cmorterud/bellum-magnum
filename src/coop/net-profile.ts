@@ -1,6 +1,6 @@
 // A profile of one player's side of a live co-op match over the internet:
-// frame times (src/frame-profile.ts), the game's CPU stages
-// (src/battle-performance.ts), every snapshot that arrived and when it was
+// frame times (src/engine/render/frame-profile.ts), the game's CPU stages
+// (src/engine/battle-performance.ts), every snapshot that arrived and when it was
 // drawn, the inputs sent, and once a second the room's own numbers from the
 // Worker. Off unless the page has ?netprofile or the player presses F9 in a
 // co-op match; nothing here runs for anyone else. The file stays in the
@@ -8,7 +8,7 @@
 // room code, seat token, address or name: only timings, sizes and the
 // machine's browser, screen and GPU.
 // `npm run profile:net -- <files>` (tools/net-profile.mjs) summarises it.
-import type { FrameProfile } from "../frame-profile";
+import type { FrameProfile } from "../engine/render/frame-profile";
 import type { CoopSetup, RoomStats, Seat } from "./protocol";
 
 export const netProfileFormat = "sector-control-coop-profile";

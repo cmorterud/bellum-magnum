@@ -9,7 +9,7 @@ import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
 import { vehiclePlatePixels } from "./vehicle-surfaces";
-import { propDetailPixels } from "./prop-detail";
+import { propDetailPixels } from "./engine/render/prop-detail";
 import { drawWeaponSurface, type WeaponSurface } from "./weapon-surfaces";
 
 export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;

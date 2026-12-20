@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
 import { backdropBoxMesh } from "./backdrop";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import type { MapDefinition } from "./map";
 import {
   craftAt,

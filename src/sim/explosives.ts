@@ -5,7 +5,7 @@
 // method of the same name that calls each.
 import { damageEmplacements } from "../emplacements";
 import { recordHit } from "../hit-reaction";
-import { battlePerformance } from "../battle-performance";
+import { battlePerformance } from "../engine/battle-performance";
 import { reactToThreat } from "../combat-reaction";
 import { concuss, concussionStrength, shellShockRules } from "../shell-shock";
 import { explosionOnTanks, rayTanks } from "../tanks";
