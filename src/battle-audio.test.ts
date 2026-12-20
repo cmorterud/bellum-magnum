@@ -227,7 +227,7 @@ it("disconnects all voices on pause and restart, cancels delayed sounds, and ign
   a.play(cue);
   a.play({ ...cue, kind: "grenade", distance: 85 });
   a.tone(500);
-  const voices = c.nodes.slice(6); // world, world gain, master, limiter, duck and capture are persistent.
+  const voices = c.nodes.slice(8); // world, world gain, master, limiter, duck, ambience and battle mixes and capture are persistent.
   a.pause();
   expect(c.state).toBe("suspended");
   expect(voices.every((n) => n.disconnected)).toBe(true);
@@ -278,7 +278,7 @@ it("shares the limited game mix with capture and cleans up completed voice nodes
   a.play({ ...cue, occluded: true });
   expect(a.stats.occluded).toBe(1);
   expect(a.stats.spatial).toBe(1);
-  const nodes = c.nodes.slice(6);
+  const nodes = c.nodes.slice(8);
   const source = nodes.find((n) => n.onended)!;
   expect(source).toBeDefined();
   source.onended!();

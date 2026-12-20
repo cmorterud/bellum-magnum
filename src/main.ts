@@ -147,6 +147,7 @@ import { difficulties, type Event, type Difficulty, type Soldier } from "./sim-t
 import { idle, type Command } from "./command";
 import { calloutText } from "./squads";
 import { wrapTab } from "./focus-trap";
+import { SoundCues } from "./sound-cues";
 import { whistleNotice } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { playBladeHit, playThrust } from "./melee-audio";
@@ -251,6 +252,11 @@ const combatFeedback = new CombatFeedback(),
   combatOverlay = document.createElement("div");
 combatOverlay.id = "combat-feedback";
 el("hud").append(combatOverlay);
+// Assist notices: one persistent live region beside the overlay (src/app/hud.ts).
+const combatNotices = document.createElement("div");
+combatNotices.className = "combat-notices";
+combatNotices.setAttribute("role", "status");
+el("hud").append(combatNotices);
 const battleSidebar = document.createElement("aside");
 battleSidebar.className = "battle-sidebar";
 battleSidebar.hidden = true;
@@ -364,11 +370,14 @@ const deathcamAllowed = deathSequenceEnabled();
 function applyAccessibility() {
   calm = calmMotion(settings);
   battleFxSettings.shake = settings.cameraShake && !calm;
-  root.style.setProperty("--hud-scale", String(settings.hudScale));
+  // The browser's own text size (its default font size, 16 px unless changed) scales the HUD too.
+  const browserText = Math.min(2, Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1));
+  root.style.setProperty("--hud-scale", (settings.hudScale * browserText).toFixed(3));
   root.classList.toggle("hud-large", settings.hudScale > 1);
+  soundCues.enabled = settings.soundCues;
+  audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
+  if (!soundCues.enabled) soundCues.reset();
 }
-applyAccessibility();
-matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", applyAccessibility);
 function persistSettings() {
   preferredFirstPerson = settings.firstPerson;
   applyAccessibility();
@@ -551,7 +560,26 @@ function showArtilleryBanner(banner: ArtilleryBanner | null) {
 }
 let audio: BattleAudio | undefined;
 const skyPlanes: Aircraft[] = [];
-const battlefield = new BattlefieldFeedback((cue) => audio?.play(cue));
+// Sounds shown on screen (Controls, src/sound-cues.ts): shells landing near you come from the audio's own plan.
+const soundCues = new SoundCues();
+const soundCueLayer = document.createElement("div");
+soundCueLayer.id = "sound-cues";
+soundCueLayer.setAttribute("aria-hidden", "true");
+el("hud").append(soundCueLayer);
+let shownSoundCues = "";
+const battlefield = new BattlefieldFeedback((cue) => {
+  audio?.play(cue);
+  const landing = cue.kind === "incoming" ? cue.path?.at(-1)?.at : undefined;
+  if (landing && game) soundCues.hear("shell", landing, game.localPlayer, performance.now());
+});
+function updateSoundCues(now: number) {
+  const p = game.localPlayer,
+    markup = soundCues.enabled && !paused && p.hp > 0 ? soundCues.html(p, yaw, now) : "";
+  if (markup !== shownSoundCues) soundCueLayer.innerHTML = shownSoundCues = markup;
+}
+// After every binding applyAccessibility reads (audio, soundCues) exists.
+applyAccessibility();
+matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", applyAccessibility);
 let audioVolume = 0.65;
 let cameraReactions = true;
 let recording: PlaytestRecorder | undefined;
@@ -1171,6 +1199,7 @@ function resume(fromEscape = false) {
   landingSound?.leave();
   audio ??= new BattleAudio();
   audio.volume(audioVolume);
+  audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
   audio.resume();
   if (demo || fromEscape) {
     mouseCaptureNeeded = !demo;
@@ -1359,6 +1388,7 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   audio ??= new BattleAudio();
   audio.reset();
   audio.volume(audioVolume);
+  audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
   audio.rain(game.rain, rainIntensity(0));
   // The weapon sound bank renders in a worker: the battle's own guns first.
   {
@@ -2209,6 +2239,15 @@ function handle(e: Event) {
   }
   renderer.effect(e);
   battlefield.event(game, e);
+  if (soundCues.enabled) {
+    const p = game.localPlayer,
+      now = performance.now();
+    if (e.type === "fire" && game.players[e.actor]?.team !== p.team) soundCues.hear("gunfire", e.from, p, now);
+    if (e.type === "nearMiss" && e.actor === game.localPlayerId) {
+      const shooter = game.players[e.source];
+      soundCues.hear("nearMiss", shooter ?? e.at, p, now);
+    }
+  }
   if (e.type === "smokeThrow" && e.actor === game.localPlayerId) sound(300, 0.12, 0.035);
   if (e.type === "smokeBloom" && dist(game.localPlayer, e.at) < 45) sound(200, 0.9, 0.025);
   // The pop of the burst and the hiss of it burning, heard across the field.
@@ -2473,6 +2512,7 @@ addEventListener("pagehide", () => {
 });
 const hudTargets = {
   combat: () => combatOverlay,
+  notices: () => combatNotices,
   training: () => trainingOverlay,
   trainingAction: () => trainingAction,
   health: () => el("health"),
@@ -2718,9 +2758,10 @@ window.addEventListener("mousemove", (e) => {
     tacticalMap.move(e, document.pointerLockElement === renderer.canvas);
     return;
   }
-  const sensitivity = glasses ? glassesRules.sensitivity : aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002;
+  const sensitivity =
+    (glasses ? glassesRules.sensitivity : aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
   yaw += e.movementX * sensitivity;
-  pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity));
+  pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity * (settings.invertY ? -1 : 1)));
 });
 window.addEventListener("mousedown", (e) => {
   if (paused) return;
@@ -2761,11 +2802,12 @@ window.addEventListener("mousedown", (e) => {
     if (!triggerDown) fire = true;
     triggerDown = true;
   }
-  if (e.button === 2) aim = true;
+  // Toggle aim (Controls): a click raises the sights and the next lowers them.
+  if (e.button === 2) aim = settings.toggleAim ? !aim : true;
 });
 window.addEventListener("mouseup", (e) => {
   if (e.button === 0) triggerDown = false;
-  if (e.button === 2) aim = false;
+  if (e.button === 2 && !settings.toggleAim) aim = false;
 });
 window.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("pointerlockchange", () => {
@@ -3275,7 +3317,7 @@ function runFrame(now: number) {
       }
     }
     const drawTick = renderer.drawTick(game, alpha);
-    renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !paused);
+    renderer.cameraReaction = battlefield.state(drawTick, cameraReactions && !calm && !paused);
     const drawStart = battlePerformance.begin();
     renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
     introCamera(drawTick);
@@ -3297,6 +3339,7 @@ function runFrame(now: number) {
     if (laidGun?.field) ({ yaw, pitch } = laidGun);
     updateTrainingMarker();
     updateDeathScreen(now);
+    updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
     // The mouse's own yaw, so it never waits for a tick; a bot-driven review follows the soldier.

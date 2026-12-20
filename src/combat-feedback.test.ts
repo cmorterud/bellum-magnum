@@ -122,6 +122,18 @@ it("shows the cause, distance, actual damage/hits and bounded assist notices", (
   expect(f.html(g, 0)).not.toContain("assist-notice");
   expect(deathCard({ ...g.players[0].lastDeath!, weapon: '<img src="x">' }, 4)).toContain("&lt;img");
 });
+it("keeps the death card's markup steady while its countdown ticks, so it isn't rebuilt", () => {
+  const g = scene(),
+    f = new CombatFeedback();
+  kill(g, f);
+  const first = f.parts(g, 0);
+  g.tick += 3;
+  const later = f.parts(g, 0);
+  expect(later.view).toBe(first.view);
+  expect(later.countdown).not.toBe(first.countdown);
+  expect(first.view).toContain('<div class="death-countdown"></div>');
+  expect(f.html(g, 0)).toContain(later.countdown.split(" ")[0]);
+});
 it("confirms only credited player kills and keeps a short team-colored feed", () => {
   const g = scene(),
     f = new CombatFeedback();

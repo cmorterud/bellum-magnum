@@ -28,6 +28,20 @@ export const sampledRules = {
 };
 
 // Local synthesized effects and two bundled wordless co-op calls; no microphone or speech service.
+// Sounds of the place rather than the fight: the Ambience slider's share.
+const ambientKinds = new Set<SoundCue["kind"]>([
+  "drip",
+  "leaves",
+  "forestWind",
+  "forestCreak",
+  "branchSnap",
+  "distantBattle",
+  "wireWind",
+  "distantGun",
+  "churchBell",
+  "steam",
+]);
+
 export class BattleAudio {
   readonly context: AudioContext;
   readonly capture: MediaStreamAudioDestinationNode;
@@ -85,6 +99,11 @@ export class BattleAudio {
     // A brief duck of the whole battle when a round snaps past close: the flinch.
     this.duck = c.createGain();
     this.world.connect(this.worldGain).connect(this.duck).connect(this.master).connect(limiter);
+    // Weather, wind, the distant front and bells: their own level (Controls, "Ambience").
+    this.ambient = c.createGain();
+    this.ambient.connect(this.world);
+    this.battle = c.createGain();
+    this.battle.connect(this.world);
     limiter.connect(c.destination);
     // An offline render (the listening-clip harness) has no stream to capture.
     this.capture =
@@ -95,8 +114,8 @@ export class BattleAudio {
     this.noise = c.createBuffer(1, c.sampleRate * 8, c.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    this.tanks = new TankAudio(c, this.world, this.noise);
-    this.motorcycles = new TankAudio(c, this.world, this.noise);
+    this.tanks = new TankAudio(c, this.battle, this.noise);
+    this.motorcycles = new TankAudio(c, this.battle, this.noise);
   }
   // Patrol cars (src/sidecar.ts): the same engine beds tuned to a light
   // four-cylinder (sidecarEngineVoice).
@@ -143,7 +162,7 @@ export class BattleAudio {
         voice(0.83, "highpass", 2400, 0.5, 0.28, hiss),
         voice(0.61, "lowpass", 700, 0.6, 0.6, gain),
       ];
-      gain.connect(this.world);
+      gain.connect(this.ambient);
       this.rainBed = { sources, gain, hiss };
     }
     const t = c.currentTime;
@@ -188,7 +207,7 @@ export class BattleAudio {
       noise.connect(band).connect(wash).connect(gain);
       noise.start(t, Math.random() * 7);
       filter.connect(gain);
-      gain.connect(this.world);
+      gain.connect(this.ambient);
       this.engineBed = { oscillators: [...oscillators, noise as unknown as OscillatorNode], gain, wash };
     }
     const bed = this.engineBed;
@@ -268,7 +287,7 @@ export class BattleAudio {
   // For effects synthesized elsewhere (src/charge-audio.ts): the spatial mix
   // bus, and whether the battle is running.
   get bus(): AudioNode {
-    return this.world;
+    return this.battle;
   }
   get live() {
     return this.running;
@@ -289,6 +308,18 @@ export class BattleAudio {
         }
       }),
     );
+  }
+  // The two mixes under the battlefield volume (Controls): the fighting, and the ambience.
+  private readonly ambient: GainNode;
+  private readonly battle: GainNode;
+  private mixBus(cue: Pick<SoundCue, "kind">) {
+    return ambientKinds.has(cue.kind) ? this.ambient : this.battle;
+  }
+  mix(levels: { battle: number; ambience: number }) {
+    const t = this.context.currentTime,
+      clamp = (v: number) => Math.max(0, Math.min(1.5, v));
+    this.battle.gain.setTargetAtTime(clamp(levels.battle), t, 0.02);
+    this.ambient.gain.setTargetAtTime(clamp(levels.ambience), t, 0.02);
   }
   volume(value: number) {
     this.master.gain.setTargetAtTime(Math.max(0, Math.min(1, value)), this.context.currentTime, 0.02);
@@ -431,7 +462,7 @@ export class BattleAudio {
       air.buffer = this.noise;
       air.loop = true;
       air.playbackRate.value = 0.62;
-      air.connect(windBand).connect(wind).connect(this.world);
+      air.connect(windBand).connect(wind).connect(this.ambient);
       air.start();
       this.fort = { send, passage, cistern, wind, mix: { passage: 0, cistern: 0, yard: 0 } };
     }
@@ -735,10 +766,10 @@ export class BattleAudio {
       pan.positionX.value = cue.at.x;
       pan.positionY.value = cue.at.y;
       pan.positionZ.value = cue.at.z;
-      envelope.connect(pan).connect(this.world);
+      envelope.connect(pan).connect(this.mixBus(cue));
       nodes.push(pan);
       output = pan;
-    } else envelope.connect(this.world);
+    } else envelope.connect(this.mixBus(cue));
     // Keep the positional dry cue. Critical warnings and speech stay clear
     // while footsteps, reports, and their impacts pick up room reflections.
     if (this.fort && (this.fort.mix.passage || this.fort.mix.cistern) && (rifle || explosion || foot || mechanism || cue.kind === "debris"))
@@ -1011,9 +1042,9 @@ export class BattleAudio {
       pan.positionX.value = cue.at.x;
       pan.positionY.value = cue.at.y;
       pan.positionZ.value = cue.at.z;
-      output.connect(pan).connect(this.world);
+      output.connect(pan).connect(this.mixBus(cue));
       nodes.push(pan);
-    } else output.connect(this.world);
+    } else output.connect(this.mixBus(cue));
     // The echo falls away far slower than the direct sound, which is most of
     // what makes a far report sound far.
     if (this.spaces && sound.wet > 0) {
@@ -1097,7 +1128,7 @@ export class BattleAudio {
       pan.refDistance = 4;
       pan.rolloffFactor = 1;
       gain.gain.value = 0;
-      source.connect(gain).connect(pan).connect(this.world);
+      source.connect(gain).connect(pan).connect(this.mixBus(cue));
       if (this.spaces) {
         const send = c.createGain();
         send.gain.value = 0.25;
@@ -1149,7 +1180,7 @@ export class BattleAudio {
     pan.positionX.value = at.x;
     pan.positionY.value = at.y;
     pan.positionZ.value = at.z;
-    source.connect(gain).connect(pan).connect(this.world);
+    source.connect(gain).connect(pan).connect(this.mixBus(cue));
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
@@ -1230,7 +1261,7 @@ export class BattleAudio {
       pan.positionY.linearRampToValueAtTime(point.at.y, start + point.t);
       pan.positionZ.linearRampToValueAtTime(point.at.z, start + point.t);
     }
-    into.connect(pan).connect(this.world);
+    into.connect(pan).connect(this.mixBus(cue));
     nodes.push(pan);
     const noise = (rate: number, type: BiquadFilterType, from: number, to: number, q: number, level: number) => {
       const source = c.createBufferSource(),
@@ -1300,7 +1331,7 @@ export class BattleAudio {
     tone.type = "lowpass";
     tone.frequency.value = 2200;
     tone.Q.value = 1.4;
-    tone.connect(out).connect(this.world);
+    tone.connect(out).connect(this.battle);
     const parts: AudioScheduledSourceNode[] = [],
       nodes: AudioNode[] = [out, tone];
     for (const [harmonic, at, length] of bugleNotes[call]) {
@@ -1368,7 +1399,7 @@ export class BattleAudio {
     pan.positionZ.value = cue.at.z;
     const out = c.createGain();
     out.gain.value = cue.volume * (cue.occluded ? 0.7 : 1);
-    out.connect(pan).connect(this.world);
+    out.connect(pan).connect(this.mixBus(cue));
     const parts: AudioScheduledSourceNode[] = [],
       nodes: AudioNode[] = [out, pan];
     const partials: [number, number, number][] = [

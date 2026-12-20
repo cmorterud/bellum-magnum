@@ -115,3 +115,14 @@ it("keeps the HUD text size and reduce motion choices, and follows the system un
   // A size the menu never offered falls back to standard.
   expect(loadControls({ getItem: () => JSON.stringify({ hudScale: 3 }) }).hudScale).toBe(1);
 });
+
+it("keeps the mouse, sound cue and mix choices and drops values out of range", () => {
+  const settings = freshControls();
+  expect([settings.lookSpeed, settings.invertY, settings.toggleAim, settings.soundCues]).toEqual([1, false, false, false]);
+  Object.assign(settings, { lookSpeed: 1.6, invertY: true, toggleAim: true, soundCues: true, battleVolume: 0.4, ambienceVolume: 0 });
+  let data = "";
+  saveControls(settings, { setItem: (_, v) => (data = v) });
+  expect(loadControls({ getItem: () => data })).toEqual(settings);
+  const odd = loadControls({ getItem: () => JSON.stringify({ lookSpeed: 50, battleVolume: -1, ambienceVolume: 7 }) });
+  expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume]).toEqual([1, 1, 1]);
+});

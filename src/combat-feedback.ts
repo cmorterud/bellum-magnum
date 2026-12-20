@@ -29,10 +29,15 @@ type FeedSoldier = { name: string; team: Team };
 type FeedDeath = { tick: number; victim: FeedSoldier; killer?: FeedSoldier; cause?: string };
 
 // head: trusted markup at the top of the card (the casualty note).
-export function deathCard(report: DeathReport, seconds: number, countdown?: string, extra = "", head = "") {
+// The countdown line's text, kept apart from the card so the page can update it
+// without rebuilding the card (which re-reads it to screen readers).
+export const deathCountdownText = (seconds: number, countdown?: string) =>
+  countdown ?? `Redeploying in ${Math.max(0, seconds).toFixed(1)}s`;
+// `countdown` null leaves the countdown line empty for the page to fill (CombatFeedback.parts).
+export function deathCard(report: DeathReport, seconds: number, countdown?: string | null, extra = "", head = "") {
   const voluntary = report.kind === "redeploy",
     blast = report.kind === "grenade" || report.kind === "artillery";
-  return `<section class="death-card" aria-label="Death report">${head}<small>${voluntary ? "REDEPLOYING" : "KILLED BY"}</small><h2>${escape(report.sourceName)}</h2>${voluntary ? "" : `<p>${escape(report.weapon)}${report.distance !== undefined ? ` · ${blast ? "BLAST" : "DISTANCE"} ${Math.round(report.distance)} m` : ""}</p><div class="death-damage">${damageText(report.damage)} damage · ${report.hits} ${report.hits === 1 ? "hit" : "hits"} from this attacker</div>`}<div class="death-countdown">${escape(countdown ?? `Redeploying in ${Math.max(0, seconds).toFixed(1)}s`)}</div>${!voluntary && report.from ? `<small>${blast ? "IMPACT LOCATION" : "LAST ATTACK DIRECTION"}</small>` : ""}${extra}</section>`;
+  return `<section class="death-card" aria-label="Death report">${head}<small>${voluntary ? "REDEPLOYING" : "KILLED BY"}</small><h2>${escape(report.sourceName)}</h2>${voluntary ? "" : `<p>${escape(report.weapon)}${report.distance !== undefined ? ` · ${blast ? "BLAST" : "DISTANCE"} ${Math.round(report.distance)} m` : ""}</p><div class="death-damage">${damageText(report.damage)} damage · ${report.hits} ${report.hits === 1 ? "hit" : "hits"} from this attacker</div>`}<div class="death-countdown">${countdown === null ? "" : escape(deathCountdownText(seconds, countdown))}</div>${!voluntary && report.from ? `<small>${blast ? "IMPACT LOCATION" : "LAST ATTACK DIRECTION"}</small>` : ""}${extra}</section>`;
 }
 
 // All directions and camera targets are frozen from real damage events. The
@@ -171,6 +176,16 @@ export class CombatFeedback {
   // extra: trusted markup added to the foot of the death card (the deploy choice);
   // head: trusted markup at its top (the casualty note).
   html(g: Game, yaw: number, extra = "", head = "") {
+    const p = this.parts(g, yaw, extra, head);
+    return (
+      p.view.replace('<div class="death-countdown"></div>', `<div class="death-countdown">${escape(p.countdown)}</div>`) +
+      `<div class="combat-notices" role="status">${p.notices}</div>`
+    );
+  }
+  // The same, in three parts the page applies separately: the arcs and death
+  // card (rebuilt only when they change), the countdown text (updated in place,
+  // ten times a second) and the notices (a live region that must persist).
+  parts(g: Game, yaw: number, extra = "", head = "") {
     const p = g.localPlayer;
     const arcs =
       p.hp > 0
@@ -178,18 +193,18 @@ export class CombatFeedback {
             .filter((a) => g.tick - a.tick < combatRules.indicatorTicks)
             .map(
               (a) =>
-                `<svg class="damage-bearing" aria-label="Incoming damage direction" viewBox="0 0 200 200" style="transform:rotate(${angleDelta(yaw, a.bearing)}rad);opacity:${a.strength * (1 - (g.tick - a.tick) / combatRules.indicatorTicks)}"><path d="M76 20 Q100 8 124 20"/></svg>`,
+                `<svg class="damage-bearing" aria-hidden="true" viewBox="0 0 200 200" style="transform:rotate(${angleDelta(yaw, a.bearing)}rad);opacity:${a.strength * (1 - (g.tick - a.tick) / combatRules.indicatorTicks)}"><path d="M76 20 Q100 8 124 20"/></svg>`,
             )
             .join("")
         : "";
-    const card =
-      p.hp <= 0 && p.lastDeath
-        ? deathCard(p.lastDeath, (p.respawnAt - g.tick) / 30, reinforcementCountdown(g, p, (p.respawnAt - g.tick) / 30), extra, head)
-        : "";
+    const dead = p.hp <= 0 && !!p.lastDeath,
+      seconds = (p.respawnAt - g.tick) / 30;
+    const card = dead ? deathCard(p.lastDeath!, seconds, null, extra, head) : "";
+    const countdown = dead ? deathCountdownText(seconds, reinforcementCountdown(g, p, seconds)) : "";
     const notices = this.notices
       .filter((n) => g.tick - n.tick < 90)
       .map((n) => `<div class="assist-notice">${escape(n.text)}</div>`)
       .join("");
-    return arcs + card + `<div class="combat-notices" role="status">${notices}</div>`;
+    return { view: arcs + card, countdown, notices };
   }
 }
