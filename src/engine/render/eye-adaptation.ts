@@ -160,8 +160,12 @@ export class LuminancePass extends pc.RenderPassShaderQuad {
     const texture = this.target.colorBuffer as pc.Texture & {
       read(x: number, y: number, w: number, h: number, o: object): Promise<Uint8Array>;
     };
+    // `frequent`: the copy out of the pixel-pack buffer waits for the start of
+    // a frame. Done as soon as the fence passed, Chrome's copy waited for the
+    // rest of the frame's commands queued ahead of it: ~4 ms of the page
+    // thread blocked on each of these reads (M3 trace, 2026-12-20).
     texture
-      .read(0, 0, 1, 1, { renderTarget: this.target, immediate: false })
+      .read(0, 0, 1, 1, { renderTarget: this.target, immediate: false, frequent: true })
       .then((px) => done(unpackLuminance(px[0], px[1])))
       .catch(() => undefined)
       .finally(() => {

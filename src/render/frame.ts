@@ -242,7 +242,7 @@ export function draw(
       old.destroy();
       self.batchGroup = -1;
       self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
-      self.boundSoldiers();
+      self.boundSoldiers(p.id);
       if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
     }
     // Dead actors keep the kit actually rendered at death while setup waits.
