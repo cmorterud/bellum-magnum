@@ -1,0 +1,1 @@
+import{trenchMap as i}from"./trench-map-DZ29Nv_Z.js";import{l as t,m as r}from"./lazy-map-92E2Qkar.js";import"./worker-main-BarIZHgE.js";import"./terrain-relief-N9ljlINL.js";const o=t({id:"night-raid",name:"Ypres at night"},function*(){return yield*r(i),{...i,id:"night-raid",name:"Ypres at night",night:{sight:15}}});export{o as nightRaidMap};
