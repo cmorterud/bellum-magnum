@@ -151,56 +151,64 @@ export function* collectBakedSurfaces(self: Renderer): Work {
 export function surfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
   const key = `surface-${kind}-${tint}`;
   if (!self.materials.has(key)) {
-    const ground = kind === "mud";
-    const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
-    // Shared 1.6 m architectural tiles (512 px) need no per-house large textures.
-    const size = ground ? 1024 : architectural ? architectureSize : 512;
-    if (!self.textures.has(`${kind}-diffuse`)) finish(self.prepareSurface(kind));
-    const m = new pc.StandardMaterial();
-    m.diffuse = color(tint);
-    m.diffuseMap = self.textures.get(`${kind}-diffuse`)!;
-    // Authored color texels are sRGB; decode both terrain layers in hardware.
-    // Normal/roughness textures remain linear data.
-    if (ground || kind === "plaster" || kind === "wood" || kind === "floorboards" || architectural) m.diffuseMap.srgb = true;
-    m.normalMap = self.textures.get(`${kind}-normal`)!;
-    m.bumpiness = ground ? 0.4 : kind === "wood" || kind === "floorboards" ? 0.35 : 0.7;
-    m.glossMap = self.textures.get(`${kind}-gloss`)!;
-    m.glossMapChannel = "r";
-    // Broad soil highlights must not bleach an entire bank as its normal
-    // turns toward the sun. Separate puddles retain their glossy water finish.
-    m.gloss = ground ? 0.35 : kind === "bark" ? 0.18 : kind === "floorboards" ? 0.25 : 0.6;
-    m.specular = color(ground ? "#343b30" : "#252728");
-    if (ground) {
-      for (const channel of ["diffuse", "normal", "gloss"] as const) {
-        m[`${channel}MapTiling`].set(3 / self.map.width, 3 / self.map.depth);
-        m[`${channel}MapOffset`].set(0.5, 0.5);
-      }
-      const earthDiffuse = self.textures.get("earth-diffuse")!;
-      earthDiffuse.srgb = true;
-      m.setParameter("earthDiffuse", earthDiffuse);
-      m.setParameter("earthNormal", self.textures.get("earth-normal")!);
-      const cutDiffuse = self.textures.get("cut-earth-diffuse")!;
-      cutDiffuse.srgb = true;
-      m.setParameter("cutDiffuse", cutDiffuse);
-      m.setParameter("cutNormal", self.textures.get("cut-earth-normal")!);
-      // Chalk downland: cut faces below the topsoil are white chalk.
-      const chalky = chalkCountry(self.map);
-      const chalkDiffuse = chalky ? self.textures.get("chalk-diffuse")! : earthDiffuse;
-      chalkDiffuse.srgb = true;
-      m.setParameter("chalkDiffuse", chalkDiffuse);
-      m.setParameter("chalkLine", chalky ? (self.map.terrain?.bankHeight ?? 0) - 0.45 : -1e4);
-      m.setParameter("cutTint", gallipoliDressed(self.map) ? gallipoliCutTint : [1, 1, 1]);
-      m.setParameter("freshCraters[0]", self.freshCraterUniform);
-      self.setEarthDetailRange(m);
-      m.setParameter("cloud_map", self.cloudTexture());
-      m.getShaderChunks().set("diffusePS", earthDiffusePS);
-      m.getShaderChunks().set("glossPS", earthGlossPS);
-      m.getShaderChunks().set("normalMapPS", earthNormalPS);
-    }
-    m.update();
+    const m = buildSurfaceMaterial(self, kind, tint);
+    // Tints of one textured surface fold into one vertex-coloured batch
+    // material (src/tint-folding.ts); the ground has its own shader and stays.
+    if (kind !== "mud") self.tintFolding?.register(m, `surface-${kind}`, color(tint), () => buildSurfaceMaterial(self, kind, "#ffffff"));
     self.materials.set(key, m);
   }
   return self.materials.get(key)!;
+}
+
+function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalTexture, tint: string) {
+  const ground = kind === "mud";
+  const architectural = architecturalTextures.includes(kind as ArchitecturalTexture);
+  // Shared 1.6 m architectural tiles (512 px) need no per-house large textures.
+  const size = ground ? 1024 : architectural ? architectureSize : 512;
+  if (!self.textures.has(`${kind}-diffuse`)) finish(self.prepareSurface(kind));
+  const m = new pc.StandardMaterial();
+  m.diffuse = color(tint);
+  m.diffuseMap = self.textures.get(`${kind}-diffuse`)!;
+  // Authored color texels are sRGB; decode both terrain layers in hardware.
+  // Normal/roughness textures remain linear data.
+  if (ground || kind === "plaster" || kind === "wood" || kind === "floorboards" || architectural) m.diffuseMap.srgb = true;
+  m.normalMap = self.textures.get(`${kind}-normal`)!;
+  m.bumpiness = ground ? 0.4 : kind === "wood" || kind === "floorboards" ? 0.35 : 0.7;
+  m.glossMap = self.textures.get(`${kind}-gloss`)!;
+  m.glossMapChannel = "r";
+  // Broad soil highlights must not bleach an entire bank as its normal
+  // turns toward the sun. Separate puddles retain their glossy water finish.
+  m.gloss = ground ? 0.35 : kind === "bark" ? 0.18 : kind === "floorboards" ? 0.25 : 0.6;
+  m.specular = color(ground ? "#343b30" : "#252728");
+  if (ground) {
+    for (const channel of ["diffuse", "normal", "gloss"] as const) {
+      m[`${channel}MapTiling`].set(3 / self.map.width, 3 / self.map.depth);
+      m[`${channel}MapOffset`].set(0.5, 0.5);
+    }
+    const earthDiffuse = self.textures.get("earth-diffuse")!;
+    earthDiffuse.srgb = true;
+    m.setParameter("earthDiffuse", earthDiffuse);
+    m.setParameter("earthNormal", self.textures.get("earth-normal")!);
+    const cutDiffuse = self.textures.get("cut-earth-diffuse")!;
+    cutDiffuse.srgb = true;
+    m.setParameter("cutDiffuse", cutDiffuse);
+    m.setParameter("cutNormal", self.textures.get("cut-earth-normal")!);
+    // Chalk downland: cut faces below the topsoil are white chalk.
+    const chalky = chalkCountry(self.map);
+    const chalkDiffuse = chalky ? self.textures.get("chalk-diffuse")! : earthDiffuse;
+    chalkDiffuse.srgb = true;
+    m.setParameter("chalkDiffuse", chalkDiffuse);
+    m.setParameter("chalkLine", chalky ? (self.map.terrain?.bankHeight ?? 0) - 0.45 : -1e4);
+    m.setParameter("cutTint", gallipoliDressed(self.map) ? gallipoliCutTint : [1, 1, 1]);
+    m.setParameter("freshCraters[0]", self.freshCraterUniform);
+    self.setEarthDetailRange(m);
+    m.setParameter("cloud_map", self.cloudTexture());
+    m.getShaderChunks().set("diffusePS", earthDiffusePS);
+    m.getShaderChunks().set("glossPS", earthGlossPS);
+    m.getShaderChunks().set("normalMapPS", earthNormalPS);
+  }
+  m.update();
+  return m;
 }
 
 // Smoke and dust are drawn unlit. At night that would make them glow, so
@@ -262,13 +270,20 @@ export function layPropDetail(self: Renderer, m: pc.StandardMaterial) {
   m.getShaderChunks().set("diffusePS", propDetailDiffusePS);
 }
 
+function flatMaterial(self: Renderer, c: string) {
+  const m = new pc.StandardMaterial();
+  m.diffuse = color(c);
+  m.gloss = 0.1;
+  layPropDetail(self, m);
+  m.update();
+  return m;
+}
+
 export function material(self: Renderer, c: string) {
   if (!self.materials.has(c)) {
-    const m = new pc.StandardMaterial();
-    m.diffuse = color(c);
-    m.gloss = 0.1;
-    layPropDetail(self, m);
-    m.update();
+    const m = flatMaterial(self, c);
+    // Every flat colour folds into one vertex-coloured batch material (src/tint-folding.ts).
+    self.tintFolding?.register(m, "flat", color(c), () => flatMaterial(self, "#ffffff"));
     self.materials.set(c, m);
   }
   return self.materials.get(c)!;

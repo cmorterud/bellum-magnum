@@ -187,6 +187,7 @@ import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
 import { battleFxSettings } from "./battle-fx";
 import { recordDrawBreakdown } from "./draw-breakdown";
+import { installGpuHide } from "./gpu-hide";
 import { FrameProfile } from "./frame-profile";
 import { takeAboutGame } from "./about-game";
 import { tankBrief, tankNotice, tankStorageKey } from "./tank-hud";
@@ -4403,6 +4404,8 @@ try {
         breakdown: () => recordDrawBreakdown(renderer!.app, renderer!.app.root),
       },
     });
+    // ?gpuhide=soldiers: what each group costs the GPU's scene pass (src/gpu-hide.ts).
+    installGpuHide(renderer.app, renderer.camera.camera!.camera);
   }
   if (params.has("standIns")) renderer.standInDistance = Number(params.get("standIns")) > 0 ? Number(params.get("standIns")) : Infinity;
   let renderStart: number | undefined;

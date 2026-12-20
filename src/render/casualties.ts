@@ -4,7 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
-import { standInKeeps } from "../detail-budget";
+import { nearCascades, standInKeeps } from "../detail-budget";
 import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
 import { battlePerformance } from "../battle-performance";
@@ -404,8 +404,13 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
   skin.bones = bones;
   skin.rootBone = entity;
   instance.skinInstance = skin;
-  instance.castShadow = false;
-  entity.addComponent("render", { meshInstances: [instance] });
+  // The render component's own castShadows (default on) decides, so the
+  // instance's flag alone never kept the body out of the shadow passes. Like
+  // the living rigs, a body casts into the near two cascades only
+  // (src/detail-budget.ts): ~600 k shadow triangles a frame on Spring went
+  // into the far cascade, whose texels are wider than a fallen arm.
+  entity.addComponent("render", { meshInstances: [instance], castShadows: true });
+  instance.shadowCascadeMask = nearCascades;
   const part = (name: string) => pose.parts.findIndex((q) => q.name === name);
   const settle = {
     key: `${p.team}|${self.actorKits?.get(p.id) ?? ""}`,

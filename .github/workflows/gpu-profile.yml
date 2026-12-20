@@ -137,7 +137,8 @@ jobs:
     # No image yet: launch says so and stops without a VM.
     if: ${{ needs.launch.outputs.ready == 'true' }}
     runs-on: ${{ needs.launch.outputs.name }}
-    timeout-minutes: 45
+    # 60: a nine-variant A/B on one map (18 one-minute runs) fits; the reaper still deletes any VM past 90 minutes.
+    timeout-minutes: 60
     # The VM gets no secrets, no Azure sign-in and a read-only token.
     permissions:
       contents: read
@@ -174,7 +175,15 @@ jobs:
           if [ -z "$MAPS" ]; then MAPS=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-maps: *//p' | head -n 1); fi
           if [[ "$MAPS" =~ ^[a-z0-9@,-]+$ ]]; then args+=(--map "$MAPS"); fi
           ab=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-ab: *//p' | head -n 1)
-          if [[ "$ab" =~ ^[A-Za-z0-9=\;,._-]+$ ]]; then args+=(--ab "$ab"); fi
+          # "&" joins switches inside one variant, e.g. "pixels=200&ssao=0".
+          ab_ok='^[A-Za-z0-9=;,.&_-]+$'
+          if [[ "$ab" =~ $ab_ok ]]; then args+=(--ab "$ab"); fi
+          # "gpu-profile-size: 3200x1800" plays in a bigger window: as many pixels as
+          # a Retina laptop's screen, so the GPU's fill cost shows (tools/profile.mjs --size).
+          # (Chrome's --force-device-scale-factor in headless does not enlarge the
+          # WebGL canvas and adds a ~33 ms compositor wait, so a scale factor is no stand-in.)
+          size=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-size: *//p' | head -n 1)
+          if [[ "$size" =~ ^[0-9]{3,4}x[0-9]{3,4}$ ]]; then args+=(--size "$size"); fi
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
           node tools/profile.mjs "${args[@]}"

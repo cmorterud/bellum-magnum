@@ -477,8 +477,8 @@ export function buildBackdrop(self: Renderer) {
     ...(solids.indices.length ? [new pc.MeshInstance(shapes, painted, root)] : []),
     ...(wireLines.length ? [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)] : []),
   ];
-  for (const instance of instances) instance.castShadow = false;
-  root.addComponent("render", { meshInstances: instances });
+  // castShadows: false on the component: its default (on) would overwrite each instance's own flag.
+  root.addComponent("render", { meshInstances: instances, castShadows: false });
   const life = self.joint("backdrop life", root);
   const shape = (
     name: string,
@@ -752,9 +752,9 @@ export function buildWireBelts(self: Renderer, near?: { x: number; z: number }) 
     new pc.MeshInstance(posts, self.paintedMaterial(), root),
     new pc.MeshInstance(strands, self.wireMaterial("#2b2824"), root),
   ];
-  instances[0].castShadow = true;
-  instances[1].castShadow = false;
   root.addComponent("render", { meshInstances: instances });
+  // After the component, whose castShadows (on) is copied onto every instance it is given.
+  instances[1].castShadow = false;
 }
 
 // Crater ponds and trench sumps use the same muted water as the old puddles.
@@ -1102,10 +1102,10 @@ export function buildBoundaryWire(self: Renderer) {
   strands.setNormals(new Float32Array(wire.lines.length).map((_, i) => (i % 3 === 1 ? 1 : 0)));
   strands.update(pc.PRIMITIVE_LINES);
   const posts = new pc.MeshInstance(pickets, self.material("#3a332a"), root);
-  posts.castShadow = true;
   const wires = new pc.MeshInstance(strands, self.wireMaterial("#2b2824"), root);
-  wires.castShadow = false;
   root.addComponent("render", { meshInstances: [posts, wires] });
+  // After the component, whose castShadows (on) is copied onto every instance it is given.
+  wires.castShadow = false;
 }
 
 // The canal's still water: the coastal water material, ripples drifting.
@@ -1340,8 +1340,7 @@ export function buildGroundDressing(self: Renderer) {
     mesh.setIndices(p.indices);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     const instance = new pc.MeshInstance(mesh, material, root);
-    instance.castShadow = false;
-    root.addComponent("render", { meshInstances: [instance] });
+    root.addComponent("render", { meshInstances: [instance], castShadows: false });
     self.waterMeshes.push(mesh);
     self.groundDecor.push({ root, x: p.x, z: p.z, radius: p.radius });
   }

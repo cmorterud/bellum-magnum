@@ -1,3 +1,5 @@
+import { installNearShadowFilter } from "./shadow-filter";
+import { TintFolding } from "./tint-folding";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
 import type { FieldGunModel } from "./field-gun-stats";
@@ -473,6 +475,7 @@ export class Renderer {
     }));
   }
   materials = new Map<string, pc.StandardMaterial>();
+  tintFolding?: TintFolding;
   architecturalModels?: Map<string, { surface: ArchitectureSurface; meshKey: string }[]>;
   coastalSea?: { water: pc.StandardMaterial; foam: pc.StandardMaterial; time: number; pending: number };
   swingSpans: { crossing: CanalCrossing; pivot: pc.Entity; angle: number }[] = [];
@@ -663,9 +666,17 @@ export class Renderer {
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
     installLazyBatchBounds(this.app.batcher!);
+    // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/shadow-filter.ts).
+    if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
     // (src/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
     if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
+    // Colours of one scenery material share a batch through vertex colours
+    // (src/tint-folding.ts); ?tintfold=0 keeps one batch per colour.
+    if (onUnlessOff("tintfold")) {
+      this.tintFolding = new TintFolding(this.app.graphicsDevice);
+      this.tintFolding.install(this.app.batcher! as unknown as Parameters<TintFolding["install"]>[0]);
+    }
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
