@@ -176,16 +176,25 @@ export function timeEachPass(device: PassDevice) {
   prof.frameEnd = () => {};
   const start = device.startRenderPass.bind(device),
     end = device.endRenderPass.bind(device);
-  const slots = new WeakMap<object, number | undefined>();
+  // One query at a time: a pass whose start or end the engine skips (shadow
+  // cascades drawn into one target share a start and an end) is timed with
+  // its neighbours, and a new pass closes any query still open.
+  let open: number | undefined,
+    active = false;
+  const close = () => {
+    if (active) prof.end(open);
+    active = false;
+  };
   device.startRenderPass = (pass) => {
     start(pass);
-    if (prof._enabled) slots.set(pass, prof.start(pass.name || pass.constructor?.name || "pass"));
+    close();
+    if (prof._enabled) {
+      open = prof.start(pass.name || pass.constructor?.name || "pass");
+      active = open !== undefined;
+    }
   };
   device.endRenderPass = (pass) => {
-    if (slots.has(pass)) {
-      prof.end(slots.get(pass));
-      slots.delete(pass);
-    }
+    close();
     end(pass);
   };
   return true;
