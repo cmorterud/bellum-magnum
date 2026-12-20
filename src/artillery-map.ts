@@ -7,24 +7,30 @@ import type { MapDefinition } from "./map";
 
 // What a click on the map asks for. Flares exist only on night maps; gas
 // shells are an alternate artillery strike wherever artillery is offered.
-export type MapCall = "shell" | ShellKind | "flare" | "gas";
-// What the battery can fire on this map, in the order F steps through it.
+export type MapCall = "shell" | ShellKind | "flare" | "gas" | FirePlanKind;
+// What the battery can fire on this map, in the order F steps through it:
+// the shells, flares at night, gas, then the fire plans (src/fire-plans.ts).
 export function mapCalls(map: MapDefinition): MapCall[] {
-  return ["shell", ...shellKinds, ...(map.night ? ["flare" as const] : []), ...(gasMap(map) ? ["gas" as const] : [])];
+  return ["shell", ...shellKinds, ...(map.night ? ["flare" as const] : []), ...(gasMap(map) ? ["gas" as const] : []), "sos", "lift"];
 }
 // The call's name on the map and the glasses.
 export function mapCallName(map: MapDefinition, call: MapCall) {
-  return call === "flare"
-    ? "FLARE"
-    : call === "gas"
-      ? gasAgent(map).shells
-      : call === "shrapnel"
-        ? "SHRAPNEL"
-        : call === "smoke"
-          ? "SMOKE SHELLS"
-          : "HIGH EXPLOSIVE";
+  return call === "sos"
+    ? "SOS BARRAGE"
+    : call === "lift"
+      ? "LIFTING BARRAGE"
+      : call === "flare"
+        ? "FLARE"
+        : call === "gas"
+          ? gasAgent(map).shells
+          : call === "shrapnel"
+            ? "SHRAPNEL"
+            : call === "smoke"
+              ? "SMOKE SHELLS"
+              : "HIGH EXPLOSIVE";
 }
 export const mapCallKey = "KeyF";
+import { firePlanReason, firePlanRules, type FirePlanKind } from "./fire-plans";
 import type { Game } from "./simulation";
 import { playArea } from "./map";
 import type { Vec } from "./engine/vec";
@@ -155,11 +161,15 @@ export class ArtilleryMap {
         ? `Lights about ${flareRules.radius} m of ground for ${flareRules.burnTicks / 30} seconds. Its own cooldown. Battle continues.`
         : gas
           ? `${gasStrikeRules.shells} shells over the same ground as a fire mission, each leaving a low cloud about ${gasStrikeRules.radius * 2} m across for ${gasStrikeRules.lifetime / 30} seconds, drifting slowly along the front. It harms anyone unmasked, your own side too. Uses the artillery cooldown. Battle continues.`
-          : this.mode === "shrapnel"
-            ? "Shells burst in the air over the sector: deadly to men in the open, little to men under cover, and no craters. Uses the artillery cooldown. Battle continues."
-            : this.mode === "smoke"
-              ? `${artilleryRules.shellCount} smoke shells lay a screen across the sector for ${smokeShellRules.lifetime / 30} seconds. They harm no one. Uses the artillery cooldown. Battle continues.`
-              : "Broad coordinates, imperfect fire. Battle continues.";
+          : this.mode === "sos"
+            ? `Your red SOS light: the guns box no man's land in front of your line, on the stretch you stand behind, for ${firePlanRules.sos.seconds} seconds. Click anywhere to fire it. Uses the artillery cooldown. Battle continues.`
+            : this.mode === "lift"
+              ? `A barrage that starts on the line you pick and walks toward the enemy ${firePlanRules.lift.liftMetres} m every ${firePlanRules.lift.liftTicks / 30} seconds, ${firePlanRules.lift.lifts} lifts. Your side's soldiers follow ${firePlanRules.lift.followGap} m behind it. Uses the artillery cooldown. Battle continues.`
+              : this.mode === "shrapnel"
+                ? "Shells burst in the air over the sector: deadly to men in the open, little to men under cover, and no craters. Uses the artillery cooldown. Battle continues."
+                : this.mode === "smoke"
+                  ? `${artilleryRules.shellCount} smoke shells lay a screen across the sector for ${smokeShellRules.lifetime / 30} seconds. They harm no one. Uses the artillery cooldown. Battle continues.`
+                  : "Broad coordinates, imperfect fire. Battle continues.";
     const modes = this.modes(),
       next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
     this.modeButton.hidden = modes.length < 2;
@@ -289,6 +299,7 @@ export class ArtilleryMap {
   }
   private reason(target: Vec & { area: true }) {
     const g = this.game();
+    if (this.mode === "sos" || this.mode === "lift") return firePlanReason(g, g.localPlayer, this.mode, target);
     return this.mode === "flare"
       ? flareTargetReason(g, g.localPlayer, target)
       : this.mode === "gas"

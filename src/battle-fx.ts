@@ -1661,6 +1661,70 @@ export class BattleFxCore {
     }
   }
 
+  // A Very light fired straight up (src/fire-plans.ts SOS): a hissing red
+  // streak climbing some 40 m, then a red star that hangs and sinks slowly.
+  veryLight(at: V3, seed: number, colour: [number, number, number] = [1, 0.18, 0.1]) {
+    const r = (salt: number) => hash(seed, salt);
+    const [cr, cg, cb] = colour;
+    const climb = 2.2;
+    this.add("fire", {
+      x: at.x,
+      y: at.y + 1.6,
+      z: at.z,
+      vx: (r(1) - 0.5) * 1.2,
+      vy: 28,
+      vz: (r(2) - 0.5) * 1.2,
+      size: 0.35,
+      life: climb,
+      gravity: 3,
+      frame: flashFrames.glow,
+      stretch: 0.08,
+      width: 0.25,
+      r: cr,
+      g: cg + 0.4,
+      b: cb + 0.2,
+      fadeIn: 0.01,
+    });
+    // The star: lit at the top of its climb, it hangs ten seconds.
+    const top = { x: at.x, y: at.y + 1.6 + 28 * climb - 1.5 * climb * climb, z: at.z };
+    this.add("fire", {
+      ...top,
+      vy: 0.6,
+      size: 1.6,
+      grow: 0.6,
+      life: 10,
+      age: -climb,
+      gravity: 0.15,
+      drag: 1.2,
+      wind: 0.8,
+      frame: flashFrames.glow,
+      r: cr,
+      g: cg,
+      b: cb,
+      r2: cr * 0.6,
+      g2: cg * 0.3,
+      b2: cb * 0.3,
+      fadeIn: 0.05,
+    });
+    for (let i = 0; i < 6; i++)
+      this.add("fire", {
+        ...top,
+        vx: (r(10 + i) - 0.5) * 6,
+        vy: r(20 + i) * 3,
+        vz: (r(30 + i) - 0.5) * 6,
+        size: 0.3,
+        life: 1.4,
+        age: -climb,
+        gravity: 4,
+        drag: 1,
+        frame: flashFrames.glow,
+        r: cr,
+        g: cg + 0.3,
+        b: cb,
+        fadeIn: 0.01,
+      });
+  }
+
   // A burning airship far off (src/zeppelin-raid.ts): great sheets of flame
   // licking up off the hull and a pall of black smoke left hanging behind it
   // as it falls. Call every frame per burning point; `heat` 0..1.

@@ -28,6 +28,7 @@ import { botWorkRules } from "./ai/scheduler";
 import { searchWork } from "./engine/nav/search";
 import { battlePerformance } from "./engine/battle-performance";
 import type { OpeningShelling } from "./opening-shelling";
+import type { FirePlan } from "./fire-plan-shells";
 
 export const ambientArtilleryRules = {
   minInterval: 8 * 30,
@@ -184,6 +185,8 @@ export interface ArtilleryState {
   opening?: OpeningShelling;
   // Ranging fire per side (rangingRules); absent until a side ranges.
   spotting?: Partial<Record<Team, Spotting>>;
+  // SOS boxes and lifting barrages being fired (src/fire-plans.ts).
+  plans?: FirePlan[];
 }
 export interface ArtilleryEvade {
   mission: number;
@@ -350,7 +353,11 @@ export function artilleryTargetReason(g: Game, p: Soldier, target: Vec & { area?
   if (!target.area && (smokeBlocks(g, from, to) || g.collision.ray(from, to) < 0.995)) return "No clear view of that area";
   if (deadGround(g.map, p.team, target)) return "Dead ground: the ships' guns can't reach it";
   if (g.tick < g.artillery.readyAt[p.team]) return "Artillery is reloading";
-  if (g.artillery.missions.some((m) => m.team === p.team) || g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt))
+  if (
+    g.artillery.missions.some((m) => m.team === p.team) ||
+    g.gas.clouds.some((c) => c.team === p.team && g.tick < c.landAt) ||
+    (g.artillery.plans ?? []).some((pl) => pl.team === p.team && g.tick < pl.end)
+  )
     return g.artillery.missions.some((m) => m.team === p.team && m.ranging) ? "Ranging round in the air" : "Fire mission already active";
   if (target.ranging && rangingLeft(g, p.team) <= 0) return "No ranging rounds left: fire for effect";
   return null;

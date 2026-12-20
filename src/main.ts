@@ -132,6 +132,7 @@ import { shellKindLabel, type ShellKind } from "./shell-kinds";
 import { fallOfShot, glassesCalls, glassesFov, glassesMark, glassesRules } from "./field-glasses";
 import { earthFallSeconds, earthRainRules, earthRainStrength } from "./earth-rain";
 import { opRules } from "./observation-posts";
+import { firePlanReason, firePlanRules } from "./fire-plans";
 import { artilleryReach, observerPost, artilleryRules, artilleryTargetReason, layUncertainty, rangedOn, rangingLeft } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { ArtilleryReadyWatch, type ArtilleryBanner } from "./artillery-prompt";
@@ -494,6 +495,7 @@ const tacticalMap = new ArtilleryMap(
   (target, kind) => {
     if (kind === "flare") buttons.pendingFlare = target;
     else if (kind === "gas") buttons.pendingGas = target;
+    else if (kind === "sos" || kind === "lift") buttons.pendingArtillery = { ...target, plan: kind };
     else buttons.pendingArtillery = kind === "shell" ? target : { ...target, shell: kind };
   },
   () => {
@@ -2225,6 +2227,22 @@ function handle(e: Event) {
   }
   // The banner follows the mission; the telephone rings back to confirm it.
   if (e.type === "artilleryCall" && e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
+  // A fire plan (src/fire-plans.ts): the Very pistol's thump and the line's banner.
+  if (e.type === "firePlan" && e.phase === "call") {
+    if (e.kind === "sos" && dist(game.localPlayer, e.at) < 160) {
+      const near = Math.max(0.25, 1 - dist(game.localPlayer, e.at) / 160);
+      sound(140, 0.12, 0.06 * near);
+      sound(620, 0.5, 0.012 * near);
+    }
+    if (e.team === game.localPlayer.team) {
+      artilleryNotice =
+        e.kind === "sos"
+          ? `SOS · THE GUNS BOX NO MAN'S LAND IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s`
+          : `LIFTING BARRAGE IN ${Math.round((e.start - game.tick) / 30 + artilleryRules.flightTicks / 30)}s · FOLLOW ${firePlanRules.lift.followGap} m BEHIND IT`;
+      artilleryNoticeUntil = performance.now() + 4000;
+      if (e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
+    }
+  }
   if (e.type === "artilleryImpact") {
     if (e.actor === game.localPlayerId && e.hits.some((hit) => hit.target !== game.localPlayerId)) hitUntil = performance.now() + 200;
     // The earth it threw up patters down round him as it lands.
@@ -3056,8 +3074,10 @@ function glassesTarget() {
   return glassesMark(game.map, (a, b) => game.collision.ray(a, b), p, yaw, pitch, artilleryReach(game, p, {}));
 }
 function glassesReason(ranging: boolean): string | null {
-  const p = game.localPlayer,
-    mark = glassesTarget();
+  const p = game.localPlayer;
+  // The SOS light needs no mark: it brings the box down in front of his line.
+  if (glassesKind === "sos" || glassesKind === "lift") return firePlanReason(game, p, "sos");
+  const mark = glassesTarget();
   if (!mark) return "No ground in sight";
   const at = { x: mark.x, z: mark.z };
   if (glassesKind === "flare") return flareTargetReason(game, p, at);
@@ -3068,6 +3088,12 @@ function glassesReason(ranging: boolean): string | null {
 const glassesShell = (): ShellKind | undefined => (glassesKind === "shrapnel" || glassesKind === "smoke" ? glassesKind : undefined);
 // LMB: a ranging round (a flare at night when flares are picked); RMB: fire for effect.
 function glassesCall(ranging: boolean) {
+  if (glassesKind === "sos" || glassesKind === "lift") {
+    const p = game.localPlayer;
+    if (firePlanReason(game, p, "sos")) audio?.fieldTelephone("ready", 0.02);
+    else buttons.pendingArtillery = { x: p.x, z: p.z, plan: "sos" };
+    return;
+  }
   const mark = glassesTarget();
   if (!mark || glassesReason(ranging && glassesKind !== "flare")) {
     audio?.fieldTelephone("ready", 0.02);
@@ -3092,15 +3118,22 @@ function drawGlasses(dt: number) {
     mark = glassesTarget(),
     team = p.team,
     spotting = game.artillery.spotting?.[team];
-  const flare = glassesKind === "flare";
-  const kind = flare ? "FLARE" : glassesKind === "gas" ? gasAgent(game.map).shells.replace(" SHELLS", "") : shellKindLabel(glassesShell());
+  const flare = glassesKind === "flare",
+    sos = glassesKind === "sos";
+  const kind = sos
+    ? "SOS"
+    : flare
+      ? "FLARE"
+      : glassesKind === "gas"
+        ? gasAgent(game.map).shells.replace(" SHELLS", "")
+        : shellKindLabel(glassesShell());
   const refusal = (ranging: boolean) => glassesReason(ranging)?.toUpperCase();
   const firstRefusal = refusal(!flare),
     secondRefusal = flare ? undefined : refusal(false);
   const left = rangingLeft(game, team);
   const readyIn = Math.ceil((game.artillery.readyAt[team] - game.tick) / 30);
   const post = observerPost(game, p);
-  const lay = mark && !flare ? Math.round(layUncertainty(game, team, mark, !!post)) : undefined;
+  const lay = mark && !flare && !sos ? Math.round(layUncertainty(game, team, mark, !!post)) : undefined;
   glassesView.draw(
     {
       raise: renderer.glasses,
@@ -3108,12 +3141,14 @@ function drawGlasses(dt: number) {
       kind,
       range: mark ? mark.range : null,
       sector: mark ? artillerySector(game.map, mark).name : undefined,
-      primary: flare
-        ? { label: firstRefusal ?? "FIRE FLARE", ready: !firstRefusal }
-        : { label: firstRefusal ?? `RANGING ROUND (${left} LEFT)`, ready: !firstRefusal },
+      primary: sos
+        ? { label: firstRefusal ?? "FIRE THE SOS LIGHT", ready: !firstRefusal }
+        : flare
+          ? { label: firstRefusal ?? "FIRE FLARE", ready: !firstRefusal }
+          : { label: firstRefusal ?? `RANGING ROUND (${left} LEFT)`, ready: !firstRefusal },
       // One refusal for both buttons is said once.
       secondary:
-        flare || (secondRefusal && secondRefusal === firstRefusal)
+        flare || sos || (secondRefusal && secondRefusal === firstRefusal)
           ? undefined
           : {
               label: secondRefusal ?? `FIRE ${kind === "HE" ? "FOR EFFECT" : kind}${lay !== undefined ? ` ±${lay} m` : ""}`,

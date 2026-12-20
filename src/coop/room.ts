@@ -503,7 +503,8 @@ export class CoopRoom {
  */
 export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes" | "rallies" | "spots">): Snapshot {
   const { readyAt, missions, shells, reports, boundary } = g.artillery;
-  const spotting = g.artillery.spotting ?? {};
+  const spotting = g.artillery.spotting ?? {},
+    plans = g.artillery.plans ?? [];
   return {
     setup: squad.setup,
     teamSize: g.teamSize,
@@ -535,7 +536,7 @@ export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes
     // A tank's bot plans stay on the server, like a soldier's.
     tanks: { list: g.tanks.list.map(({ bot: _bot, ...tank }) => tank as Tank), shells: g.tanks.shells },
     sidecars: { list: g.sidecars.list },
-    artillery: { readyAt, missions, shells, reports, boundary, spotting },
+    artillery: { readyAt, missions, shells, reports, boundary, spotting, plans },
     world: g.map.destruction!.revision,
     humans: [...g.humanPlayerIds].sort((a, b) => a - b),
     salutes: squad.salutes,

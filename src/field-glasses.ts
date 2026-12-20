@@ -23,8 +23,9 @@ export const glassesRules = {
 export const glassesFov = (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / glassesRules.power) * 180) / Math.PI;
 
 // What the glasses can call on this front, in the order F steps through them.
+// A lifting barrage is laid on the map; the SOS light goes up from the glasses too.
 export function glassesCalls(map: MapDefinition): MapCall[] {
-  return mapCalls(map);
+  return mapCalls(map).filter((c) => c !== "lift");
 }
 
 type Ray = (from: V3, to: V3) => number;

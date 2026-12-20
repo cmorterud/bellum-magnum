@@ -17,7 +17,8 @@ import { observationPosts, opRules, postAt } from "./observation-posts";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { gallipoliMap } from "./gallipoli-map";
-import { observerBotCommand, observerGoal } from "./bot-observer";
+import { botObserverRules, observerBotCommand, observerGoal } from "./bot-observer";
+import type { Soldier } from "./sim-types";
 
 const open: MapDefinition = {
   ...industrialMap,
@@ -92,12 +93,12 @@ describe("observation posts", () => {
     }
     // Only on his own side's posts, and only on his feet.
     expect(postAt(sidePosts(g, "red"), p)).toBeUndefined();
-    expect(postAt(sidePosts(g, "blue"), { ...p, downed: true })).toBeUndefined();
+    expect(postAt(sidePosts(g, "blue"), { ...p, downed: {} as Soldier["downed"] })).toBeUndefined();
   });
 
   it("sends one bot a side up to a post, where he stops and watches; enemy spotters call on him first", () => {
-    const g = new Game(new WorldCollision(open), true, 5000, 7, undefined, { map: open, humanPlayerIds: [], teamSize: 6 });
-    g.tick = artilleryRules.initialDelay;
+    const g = new Game(new WorldCollision(open), true, 5000, 7, undefined, { map: open, humanPlayerIds: [], teamSize: 12 });
+    g.tick = Math.max(artilleryRules.initialDelay, botObserverRules.fromTick);
     const goals = g.players.map((q) => observerGoal(g, q));
     const sent = g.players.filter((_, i) => goals[i]);
     expect(sent.map((q) => q.team).sort()).toEqual(["blue", "red"]);

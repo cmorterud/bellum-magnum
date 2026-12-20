@@ -17,6 +17,7 @@ import { verdunBackdropScenery, verdunDeadZoneTrees } from "./verdun-backdrop";
 import { gasShellOffsets, gasShellTarget, gasStrikeRules } from "./gas";
 import { upcomingBarrageShells } from "./zero-hour";
 import { upcomingOpeningShells } from "./opening-shelling";
+import { upcomingPlanShells } from "./fire-plan-shells";
 import { groundHeight, playArea, type MapDefinition } from "./map";
 import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
@@ -460,6 +461,9 @@ export class BatteryPlan {
     // The opening shelling while the intro plays, both sides' guns.
     for (const shot of upcomingOpeningShells(g, batteryRules.maxFlightTicks + 2))
       want(shot.key, shot.team, gunFor(shot.team, shot.index), shot.target, shot.launch);
+    // SOS boxes and lifting barrages (src/fire-plans.ts), fired from the call.
+    for (const shot of upcomingPlanShells(g, batteryRules.maxFlightTicks + 2))
+      want(shot.key, shot.team, gunFor(shot.team, shot.index), shot.target, shot.launch, false, shot.calledAt + reaction);
     if (g.phase === "playing") {
       const { nextAt, seed } = g.artillery.ambient;
       if (this.stray?.nextAt !== nextAt || this.stray.seed !== seed) this.stray = { nextAt, seed, shell: nextAmbientShell(g) };

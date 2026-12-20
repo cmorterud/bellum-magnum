@@ -18,6 +18,10 @@ export const botObserverRules = {
   rosterTicks: 5 * 30,
   // A rifleman this far from a post is not sent for it.
   callUp: 150,
+  // Small fights can't spare a man, and the opening rush goes in whole: the
+  // observer is only sent up on a side this big, after this long.
+  sideAtLeast: 12,
+  fromTick: 40 * 30,
 };
 
 type Roster = { tick: number; bot: Partial<Record<Team, number>> };
@@ -44,8 +48,15 @@ function roster(g: Game) {
   for (const team of ["blue", "red"] as const) {
     const posts = g.artillery.enabled && g.map.artillery !== false ? sidePosts(g, team) : [];
     const kept = r.bot[team] !== undefined ? g.players[r.bot[team]!] : undefined;
-    const anyone = g.players.find((q) => q.team === team);
-    if (!posts.length || !anyone || teamHasHuman(g, anyone)) {
+    const side = g.players.filter((q) => q.team === team);
+    const anyone = side[0];
+    if (
+      !posts.length ||
+      !anyone ||
+      side.length < botObserverRules.sideAtLeast ||
+      g.tick < botObserverRules.fromTick ||
+      teamHasHuman(g, anyone)
+    ) {
       delete r.bot[team];
       continue;
     }
@@ -70,7 +81,8 @@ function roster(g: Game) {
 // Where the side's observer is going: his nearest post. Used as the route goal
 // by the bot's own movement (src/bot-brain.ts chooseBotCommand).
 export function observerGoal(g: Game, p: Soldier): Vec | undefined {
-  if (roster(g)[p.team] !== p.id) return undefined;
+  // A man in a fight finishes it first.
+  if (p.target >= 0 || roster(g)[p.team] !== p.id) return undefined;
   const posts = sidePosts(g, p.team);
   let best: Vec | undefined;
   for (const o of posts) if (!best || dist(o, p) < dist(best, p)) best = o;

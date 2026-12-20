@@ -14,7 +14,7 @@ export interface Command {
   mantle: boolean;
   grenade: boolean;
   // `ranging`: one ranging round onto ground marked through field glasses.
-  artillery?: Vec & { area?: boolean; ranging?: boolean; shell?: ShellKind };
+  artillery?: Vec & { area?: boolean; ranging?: boolean; shell?: ShellKind; plan?: "sos" | "lift" };
   // Night maps: send up a flare over this point (src/flares.ts).
   flare?: Vec & { area?: boolean };
   smoke?: boolean;
