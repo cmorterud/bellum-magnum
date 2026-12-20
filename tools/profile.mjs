@@ -761,7 +761,7 @@ async function run(s) {
     cpuStages: stages,
     events: perf.counters,
     scene,
-    breakdown: breakdown ? { total: breakdown.total, top: breakdown.groups.slice(0, 15) } : null,
+    breakdown: breakdown ? { total: breakdown.total, top: breakdown.groups.slice(0, 15), shadowPasses: breakdown.shadowPasses ?? null } : null,
     trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz), hot: hotFunctions(traceGz) } : null,
     gpuPasses,
     errors: [...new Set(errors)].slice(0, 10),
@@ -863,7 +863,7 @@ function markdown(results, before) {
     if (r.breakdown) {
       const k = (n) => `${r1(n / 1000)}k`;
       L.push(
-        `Last frame by what draws it (${r.breakdown.total.draws} draws, ${k(r.breakdown.total.triangles)} triangles; shadows ${r.breakdown.total.shadowDraws} draws, ${k(r.breakdown.total.shadowTriangles)} triangles; all groups in breakdown.json):`,
+        `Last frame by what draws it (${r.breakdown.total.draws} draws, ${k(r.breakdown.total.triangles)} triangles; shadows ${r.breakdown.total.shadowDraws} draws${r.breakdown.shadowPasses?.length ? ` (per cascade drawn: ${r.breakdown.shadowPasses.join(", ")})` : ""}, ${k(r.breakdown.total.shadowTriangles)} triangles; all groups in breakdown.json):`,
         "",
         "| Group | Draws | Triangles | Shadow draws | Shadow triangles |",
         "|---|---|---|---|---|",
