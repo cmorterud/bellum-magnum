@@ -171,7 +171,8 @@ type PassDevice = {
 };
 export function timeEachPass(device: PassDevice) {
   const prof = device.gpuProfiler as PassProfiler | undefined;
-  if (!prof || !device.extDisjointTimerQuery || !device.startRenderPass || !device.endRenderPass || typeof prof.start !== "function") return false;
+  if (!prof || !device.extDisjointTimerQuery || !device.startRenderPass || !device.endRenderPass || typeof prof.start !== "function")
+    return false;
   prof.frameStart = () => prof.processEnableRequest();
   prof.frameEnd = () => {};
   const start = device.startRenderPass.bind(device),

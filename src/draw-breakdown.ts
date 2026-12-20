@@ -36,7 +36,10 @@ const trianglesOf = (m: pc.MeshInstance) => {
 
 // Records the next frame. Resolves with the groups, largest triangle count
 // first, once that frame has been drawn.
-export function recordDrawBreakdown(app: pc.AppBase, root: pc.GraphNode | null): Promise<{ groups: DrawGroup[]; total: DrawGroup; shadowPasses: number[] }> {
+export function recordDrawBreakdown(
+  app: pc.AppBase,
+  root: pc.GraphNode | null,
+): Promise<{ groups: DrawGroup[]; total: DrawGroup; shadowPasses: number[] }> {
   const internals = app as unknown as Internals,
     renderer = internals.renderer,
     shadows = renderer.shadowRenderer;

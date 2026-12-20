@@ -540,7 +540,11 @@ function hotFunctions(gz, top = 30) {
       });
     }
     if (!samples.length) return null;
-    const label = (c) => `${c.functionName || "(anonymous)"} ${(c.url || "").split("/").pop().replace(/-[\w-]{8}\.js$/, ".js")}${c.url ? `:${c.lineNumber + 1}` : ""}`;
+    const label = (c) =>
+      `${c.functionName || "(anonymous)"} ${(c.url || "")
+        .split("/")
+        .pop()
+        .replace(/-[\w-]{8}\.js$/, ".js")}${c.url ? `:${c.lineNumber + 1}` : ""}`;
     const self = new Map(),
       total = new Map();
     let inFrames = 0,
@@ -761,7 +765,9 @@ async function run(s) {
     cpuStages: stages,
     events: perf.counters,
     scene,
-    breakdown: breakdown ? { total: breakdown.total, top: breakdown.groups.slice(0, 15), shadowPasses: breakdown.shadowPasses ?? null } : null,
+    breakdown: breakdown
+      ? { total: breakdown.total, top: breakdown.groups.slice(0, 15), shadowPasses: breakdown.shadowPasses ?? null }
+      : null,
     trace: traceGz ? { seconds: traceSeconds, ...traceBusy(traceGz), pipeline: framePipeline(traceGz), hot: hotFunctions(traceGz) } : null,
     gpuPasses,
     errors: [...new Set(errors)].slice(0, 10),
@@ -929,7 +935,9 @@ function markdown(results, before) {
         "|---|---|---|---|---|",
       );
       for (let i = 0; i < Math.max(hot.self.length, hot.total.length); i++)
-        L.push(`| ${hot.self[i]?.msPerFrame ?? ""} | ${hot.self[i]?.fn ?? ""} | | ${hot.total[i]?.msPerFrame ?? ""} | ${hot.total[i]?.fn ?? ""} |`);
+        L.push(
+          `| ${hot.self[i]?.msPerFrame ?? ""} | ${hot.self[i]?.fn ?? ""} | | ${hot.total[i]?.msPerFrame ?? ""} | ${hot.total[i]?.fn ?? ""} |`,
+        );
     }
     if (r.gpuPasses?.length) {
       L.push("", "GPU time per render pass, ms (timer queries; mean / p50 / p95):", "");
