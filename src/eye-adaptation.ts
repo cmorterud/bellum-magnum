@@ -99,7 +99,6 @@ void main() {
   for (float x = 0.0; x < 8.0; ++x) {
     for (float y = 0.0; y < 8.0; ++y) {
       vec2 uv = (vec2(x, y) + 0.5) / 8.0;
-      // The middle of the view counts for more than its edges.
       float w = 1.0 - 0.6 * length(uv - 0.5) * 1.4142;
       vec3 c = texture2DLod(sourceTexture, uv, 0.0).rgb;
       float l = min(dot(c, vec3(0.2126, 0.7152, 0.0722)), ${cap.toFixed(2)});
