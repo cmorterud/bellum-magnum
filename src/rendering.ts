@@ -1,3 +1,4 @@
+import { installNearShadowFilter } from "./shadow-filter";
 import { TintFolding } from "./tint-folding";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
@@ -661,6 +662,8 @@ export class Renderer {
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
     installLazyBatchBounds(this.app.batcher!);
+    // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/shadow-filter.ts).
+    if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
     // (src/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
     if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
