@@ -394,20 +394,34 @@ jobs:
 
   # The gate before any deploy (Cody, 2026-12-19: "an explicit test that the
   # game is playable"): the production build played as a player plays it,
-  # in Chrome, Firefox and WebKit (Safari's engine), with the default solo path.
-  # The renders and live check use review modes that keep the simulation on
-  # the page, so on 2026-12-19 a battle frozen at the countdown in Safari
-  # reached production. tools/playable-check.mjs.
+  # with the default solo path, in the browsers players use: Chrome, Firefox
+  # and WebKit on Linux, real Safari on macOS (safaridriver), and Chrome, Edge
+  # and Firefox on Windows. The renders and live check use review modes that
+  # keep the simulation on the page, so on 2026-12-19 a battle frozen at the
+  # countdown in Safari reached production. tools/playable-check.mjs.
   playable:
-    name: Playable check (${{ matrix.browser }})
+    name: Playable check (${{ matrix.browser }}, ${{ matrix.os }})
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        include:
+          - { os: ubuntu-latest, browser: chromium }
+          - { os: ubuntu-latest, browser: firefox }
+          - { os: ubuntu-latest, browser: webkit }
+          - { os: macos-15, browser: safari }
+          - { os: windows-latest, browser: chrome }
+          - { os: windows-latest, browser: msedge }
+          - { os: windows-latest, browser: firefox }
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Windows' Git Bash turns "/pr-preview/..." into "C:/Program Files/Git/pr-preview/..." for node unless told not to.
+      MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
     steps:
       - uses: actions/checkout@v6
         with:
@@ -417,13 +431,17 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      # Chrome, Edge and Safari come with the runner images; the rest are Playwright's builds.
       - name: Install ${{ matrix.browser }}
-        if: matrix.browser != 'chromium'
-        run: npx playwright-core install --with-deps ${{ matrix.browser }}
-      # Firefox finds no GL driver on a GPU-less runner without Mesa's software one.
+        if: contains(fromJSON('["firefox","webkit"]'), matrix.browser)
+        run: npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ matrix.browser }}
+      # Firefox finds no GL driver on a GPU-less Linux runner without Mesa's software one.
       - name: Install Mesa's software GL for Firefox
-        if: matrix.browser == 'firefox'
+        if: matrix.browser == 'firefox' && runner.os == 'Linux'
         run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl1 libegl-mesa0 libgles2 xvfb
+      - name: Let safaridriver drive Safari
+        if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
       - name: Download the production build
         uses: actions/download-artifact@v8
         with:
@@ -437,24 +455,29 @@ jobs:
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
         run: node tools/browser-units.mjs
       - name: Deploy, skip the intro and fight past the whistle
-        # Linux WebKit (WPE) is not Safari: on 2026-12-19 it refused the
-        # worker's own same-origin map chunk ("access control checks") and
-        # never started the battle. It reports here until that is understood;
-        # WebKit's browser unit tests above still gate.
-        continue-on-error: ${{ matrix.browser == 'webkit' }}
+        # Report without gating:
+        # - Linux WebKit (WPE) is not Safari: on 2026-12-19 it refused the
+        #   worker's own same-origin map chunk ("access control checks") and
+        #   never started the battle. Real Safari on macOS gates.
+        # - Windows: Chrome and Edge draw about a frame a second on the GPU-less
+        #   runner (a match takes 5-8 minutes and sometimes runs out of time),
+        #   and Firefox's worker once took over 30 s to start the battle, so the
+        #   page fell back to running it. They gate once they run reliably;
+        #   their browser unit tests above already gate.
+        continue-on-error: ${{ matrix.browser == 'webkit' || runner.os == 'Windows' }}
         env:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
           LIBGL_ALWAYS_SOFTWARE: "1"
           # Headless Firefox on Linux has no WebGL; a real window on a virtual display does.
-          PLAYABLE_HEADED: ${{ matrix.browser == 'firefox' && '1' || '' }}
+          PLAYABLE_HEADED: ${{ matrix.browser == 'firefox' && runner.os == 'Linux' && '1' || '' }}
         run: |
           if [ "$PLAYABLE_HEADED" = 1 ]; then xvfb-run -a -s "-screen 0 1280x800x24" node tools/playable-check.mjs playtest-artifacts/playable
           else node tools/playable-check.mjs playtest-artifacts/playable; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playable-${{ matrix.browser }}
+          name: playable-${{ matrix.browser }}-${{ runner.os }}
           path: playtest-artifacts/playable/
           if-no-files-found: ignore
           retention-days: 14

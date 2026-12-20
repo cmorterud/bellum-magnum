@@ -12,12 +12,13 @@
 //
 //   node tools/playable-check.mjs [outDir]
 //   PLAYABLE_BROWSERS=chromium,firefox,webkit PLAYABLE_MAPS=sawmill,trenches
+//   PLAYABLE_BROWSERS=chrome,msedge,firefox (Windows) or safari,webkit (macOS)
 //   CHROME_PATH=/usr/bin/google-chrome uses that Chrome for chromium.
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium, firefox, webkit } from "playwright-core";
+import { engineOf, launchBrowser } from "./browser-launch.mjs";
 
 const outDir = process.argv[2] ?? "playtest-artifacts/playable";
 const base = process.env.PAGES_BASE_PATH ?? "/";
@@ -31,7 +32,6 @@ const playSeconds = 5;
 const battleLimitMs = 480_000;
 const loadLimitMs = 150_000;
 
-const engines = { chromium, firefox, webkit };
 const preview = spawn(
   process.execPath,
   ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", base],
@@ -54,14 +54,12 @@ async function waitForPreview(url) {
 }
 
 async function play(engineName, mapId) {
-  const engine = engines[engineName];
-  if (!engine) throw Error(`Unknown browser ${engineName} (chromium, firefox or webkit)`);
-  const chromePath = engineName === "chromium" ? process.env.CHROME_PATH : undefined;
-  const browser = await engine.launch({
+  const chromiumLike = engineOf(engineName) === "chromium";
+  const browser = await launchBrowser(engineName, {
     // PLAYABLE_HEADED=1 under xvfb-run: headless Firefox on Linux has no WebGL at all.
     headless: process.env.PLAYABLE_HEADED !== "1",
-    ...(chromePath ? { executablePath: chromePath } : {}),
-    args: engineName === "chromium" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
+    // Runners have no GPU. SwiftShader: on Windows, Chrome and Edge's own fallback drew about a frame a second.
+    args: chromiumLike ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"] : [],
     // Headless Firefox on a GPU-less runner refuses WebGL 2 unless told the software one is fine.
     ...(engineName === "firefox"
       ? {
@@ -82,7 +80,7 @@ async function play(engineName, mapId) {
     page = await browser.newPage({ viewport: { width: 640, height: 400 } });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
     // PLAYABLE_CPU_SLOWDOWN=4: a slow machine, to reproduce a CI runner's timing locally (Chrome only).
-    if (engineName === "chromium" && Number(process.env.PLAYABLE_CPU_SLOWDOWN) > 1)
+    if (chromiumLike && Number(process.env.PLAYABLE_CPU_SLOWDOWN) > 1)
       await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", {
         rate: Number(process.env.PLAYABLE_CPU_SLOWDOWN),
       });
@@ -101,19 +99,45 @@ async function play(engineName, mapId) {
       if (/Simulation worker/i.test(text)) errors.push(`console: ${text.slice(0, 1200)}`);
     });
     page.on("worker", (w) => log.push(`worker ${w.url().split("/").pop()}`));
+    page.on("framenavigated", (f) => f === page.mainFrame() && log.push(`navigated to ${f.url()}`));
+    page.on("crash", () => errors.push("the page crashed"));
+    const warnings = [];
     const url = new URL(base, `http://127.0.0.1:${port}`);
     url.search = new URLSearchParams({ map: mapId, quality: "low" }).toString();
     await page.goto(url.href, { timeout: loadLimitMs });
     await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
-    await page.click("#hero-deploy");
-    await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
+    // Real clicks, as a player's: a click made in script is no user gesture,
+    // so the battle can't take the mouse and opens paused. On a slow Windows
+    // runner a click sometimes landed while the page still laid out and hit
+    // the Training Grounds link beside the button: then go back and click
+    // again, noted as a warning (the final check still fails a page that
+    // ends up off the battlefield).
+    const onBattlefield = async (what) => {
+      if (page.url().includes(`map=${mapId}`)) return true;
+      warnings.push(`${what} landed on ${page.url()} while the page laid out; went back`);
+      await page.goto(url.href, { timeout: loadLimitMs });
+      return false;
+    };
+    for (let attempt = 0; ; attempt++) {
+      await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
+      await page.click("#hero-deploy");
+      await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
+      if ((await onBattlefield("Deploy or Begin")) || attempt >= 2) break;
+    }
     // Wait for the battle, then skip the intro as most players do.
-    const state = () => page.evaluate(() => window.__matchState?.());
+    // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
+    const state = () =>
+      page
+        .evaluate(() => window.__matchState?.())
+        .catch((e) => {
+          if (!/context was destroyed|navigat/i.test(e.message)) throw e;
+          log.push(`navigated while polling: ${page.url()}`);
+          return undefined;
+        });
     const until = Date.now() + battleLimitMs;
     let skipped = false;
     let polls = 0;
     let previousTick;
-    const warnings = [];
     let last;
     let whistle;
     while (Date.now() < until) {
@@ -139,11 +163,13 @@ async function play(engineName, mapId) {
           await begin.click({ timeout: 5000 }).catch(() => {});
         }
       }
-      // A page that lost focus pauses, as for a player who clicks away; a
-      // click on the battlefield resumes it, as it does for them.
+      // A page that lost focus pauses, as for a player who clicks away; they
+      // click Resume (or the battlefield, when no menu is up), and so does this.
       if (last?.started && last.paused) {
         await page.bringToFront();
-        await page.mouse.click(320, 200);
+        const resume = page.getByRole("button", { name: /^Resume/i });
+        if (await resume.isEnabled({ timeout: 1000 }).catch(() => false)) await resume.click({ timeout: 5000 }).catch(() => {});
+        else await page.mouse.click(320, 200);
       }
       if (last?.started && last.tick > 0 && !skipped) {
         await page.keyboard.press("KeyK");
@@ -155,7 +181,10 @@ async function play(engineName, mapId) {
       await delay(1000);
     }
     await mkdir(outDir, { recursive: true });
-    await page.screenshot({ path: join(outDir, `${engineName}-${mapId}.png`) });
+    // A picture for the artifact; a page too slow to draw one has already said so in its ticks.
+    await page
+      .screenshot({ path: join(outDir, `${engineName}-${mapId}.png`) })
+      .catch((e) => log.push(`no screenshot: ${e.message.split("\n")[0]}`));
     const problems = [];
     if (!last?.started) problems.push("the battle never started");
     else if (whistle === undefined) problems.push(`the countdown never ended (tick ${last.tick}, whistle at ${last.standTo})`);
@@ -164,8 +193,10 @@ async function play(engineName, mapId) {
         `only ${((last.tick - whistle) / 30).toFixed(1)} s of battle after the whistle in ${battleLimitMs / 1000} s (${last.tick === previousTick ? "stopped" : "still running, too slowly"})`,
       );
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
+    if (!page.url().includes(`map=${mapId}`)) problems.push(`the page left the battlefield for ${page.url()}`);
     if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
-    else if (engineName === "chromium" && last?.started && !last.worker)
+    // Chrome and Safari must run the default path: Safari's worker is what froze on 2026-12-19.
+    else if ((chromiumLike || engineName === "safari") && last?.started && !last.worker)
       problems.push("the battle did not run in the simulation worker, the default path");
     problems.push(...errors);
     if (problems.length) problems.push(`last page messages:\n       ${log.slice(-25).join("\n       ")}`);

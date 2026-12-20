@@ -1,20 +1,19 @@
 // Browser unit tests: checks whose answer depends on the JavaScript engine,
-// run in node (the co-op Worker's V8) and in Chrome, Firefox and WebKit, and
+// run in node (the co-op Worker's V8) and in Chrome, Edge, Firefox, WebKit and Safari, and
 // compared. Born of 2026-12-19, when Safari's Math functions gave map numbers
 // different last bits, so its co-op map fingerprint never matched the
 // Worker's ("This client has a different game version").
 //
 //   node tools/browser-units.mjs
-//   PLAYABLE_BROWSERS=chromium,firefox,webkit CHROME_PATH=... (as playable-check.mjs)
+//   PLAYABLE_BROWSERS=chromium,firefox,webkit,chrome,msedge,safari CHROME_PATH=... (as playable-check.mjs)
 import { createServer } from "node:http";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { chromium, firefox, webkit } from "playwright-core";
+import { launchBrowser } from "./browser-launch.mjs";
 
-const engines = { chromium, firefox, webkit };
 const browsers = (process.env.PLAYABLE_BROWSERS ?? "chromium").split(",").filter(Boolean);
 const out = await mkdtemp(join(tmpdir(), "browser-units-"));
 await build({
@@ -76,10 +75,7 @@ function compare(label, name, got, want) {
 
 try {
   for (const name of browsers) {
-    const engine = engines[name];
-    if (!engine) throw Error(`Unknown browser ${name} (chromium, firefox or webkit)`);
-    const chromePath = name === "chromium" ? process.env.CHROME_PATH : undefined;
-    const browser = await engine.launch(chromePath ? { executablePath: chromePath } : {});
+    const browser = await launchBrowser(name);
     try {
       const page = await browser.newPage();
       const errors = [];
