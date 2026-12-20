@@ -593,8 +593,11 @@ export function setQuality(self: Renderer, quality: Quality) {
   // scale stepped by frame times (src/dynamic-resolution.ts).
   const ratio =
     quality === "high" && dynamicResolutionEnabled() && typeof window !== "undefined" ? pixelRatioFor(window.devicePixelRatio) : 1;
-  self.dynamicResolution = ratio > 1 ? new DynamicResolution(ratio) : undefined;
-  self.setPixelRatio(self.dynamicResolution?.pixelRatio ?? 1);
+  // ?pixels=50: the canvas at that percent of CSS pixels, fixed (profiling:
+  // does the GPU's time follow the pixel count or the geometry?).
+  const pixels = numberSwitch("pixels", 0, 10, 300);
+  self.dynamicResolution = ratio > 1 && !pixels ? new DynamicResolution(ratio) : undefined;
+  self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? 1));
   if (!profile.postProcessing) {
     self.frame?.destroy();
     self.frame = undefined;

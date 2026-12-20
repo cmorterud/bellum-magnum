@@ -11,6 +11,7 @@
 //   ?ssao=0        no ambient occlusion
 //   ?shadows=0     no sun shadows
 //   ?cascades=1    sun shadow cascades (1 to 3)
+//   ?pixels=50     the 3D canvas at a fixed percent of CSS pixels (no automatic resolution)
 const params = () => (typeof location === "undefined" ? undefined : new URLSearchParams(location.search));
 
 export function visualSwitch(name: string) {
