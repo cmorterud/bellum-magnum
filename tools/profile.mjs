@@ -27,6 +27,8 @@
 //   --trace 15         seconds of Chrome trace from the Begin click (0: none)
 //   --quality high     low | medium | high
 //   --size 1600x900    browser window size
+//   --scale 2          device pixel ratio Chrome reports (a Retina screen on a 1x
+//                      machine; with pixels=200 the 3D canvas then has 4x the pixels)
 //   --query shafts=1   extra page options (URL query) for every scenario, e.g. a feature switch
 //   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
 //                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
@@ -83,6 +85,7 @@ const seconds = Number(option("--seconds", 60)),
   traceSeconds = Math.min(Number(option("--trace", 15)), seconds);
 const quality = option("--quality", "high");
 const [width, height] = option("--size", "1600x900").split("x").map(Number);
+const scale = Number(option("--scale", 0));
 if (!(seconds > 0) || !(traceSeconds >= 0) || !["low", "medium", "high"].includes(quality) || !(width > 0 && height > 0))
   throw Error("Bad option: see --help");
 const baseScenarios = option("--map", "spring-offensive,verdun,night-raid")
@@ -207,6 +210,7 @@ const chrome = spawn(
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-extensions",
+    ...(scale > 0 ? [`--force-device-scale-factor=${scale}`] : []),
     "--disable-default-apps",
     "--disable-sync",
     "--disable-component-update",

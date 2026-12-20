@@ -137,7 +137,8 @@ jobs:
     # No image yet: launch says so and stops without a VM.
     if: ${{ needs.launch.outputs.ready == 'true' }}
     runs-on: ${{ needs.launch.outputs.name }}
-    timeout-minutes: 45
+    # 60: a nine-variant A/B on one map (18 one-minute runs) fits; the reaper still deletes any VM past 90 minutes.
+    timeout-minutes: 60
     # The VM gets no secrets, no Azure sign-in and a read-only token.
     permissions:
       contents: read
@@ -174,7 +175,12 @@ jobs:
           if [ -z "$MAPS" ]; then MAPS=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-maps: *//p' | head -n 1); fi
           if [[ "$MAPS" =~ ^[a-z0-9@,-]+$ ]]; then args+=(--map "$MAPS"); fi
           ab=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-ab: *//p' | head -n 1)
-          if [[ "$ab" =~ ^[A-Za-z0-9=\;,._-]+$ ]]; then args+=(--ab "$ab"); fi
+          # "&" joins switches inside one variant, e.g. "pixels=200&ssao=0".
+          ab_ok='^[A-Za-z0-9=;,.&_-]+$'
+          if [[ "$ab" =~ $ab_ok ]]; then args+=(--ab "$ab"); fi
+          # "gpu-profile-scale: 2" plays at a Retina pixel ratio (tools/profile.mjs --scale).
+          scale=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-scale: *//p' | head -n 1)
+          if [[ "$scale" =~ ^[1-3]$ ]]; then args+=(--scale "$scale"); fi
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
           node tools/profile.mjs "${args[@]}"
