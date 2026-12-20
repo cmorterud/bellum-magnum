@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy and contact · Bellum Magnum</title>
+    <meta name="description" content="What Bellum Magnum keeps in your browser, what it counts, what the co-op servers see, and how to reach whoever runs the game." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://bellummagnum.com/privacy/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bellum Magnum" />
+    <meta property="og:title" content="Privacy and contact · Bellum Magnum" />
+    <meta property="og:url" content="https://bellummagnum.com/privacy/" />
+    <meta property="og:image" content="https://bellummagnum.com/social-preview.png" />
+    <meta property="og:image:alt" content="Bellum Magnum: storm troops waiting for zero hour under the barrage, with Verdun, Ypres, Gallipoli and stretcher bearers below" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#202c2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="stylesheet" crossorigin href="/assets/engineering-DUBJVmpw.css">
+  </head>
+  <body>
+    <main>
+      <a class="back" href="../">← Bellum Magnum</a>
+      <!--
+        Keep this page true to the code. What it describes lives in:
+          browser storage: src/save-store.ts (saveKeys), src/coop/client.ts (reconnect token), src/war-tally.ts (backoff)
+          play counts: src/analytics.ts, docs/ANALYTICS.md
+          field reports: src/field-reports.ts, worker/field-reports.ts
+          Training board: src/training-leaderboard.ts, worker/leaderboard.ts
+          War Office tally: src/war-tally.ts, worker/war-office.ts
+          co-op and public battles: worker/coop.ts, src/coop/fair-play.ts (addressKey, removedMs)
+        A change to any of them should change this page too.
+      -->
+      <article id="privacy">
+        <h1>Privacy and contact</h1>
+        <p class="byline">Last updated 20 December 2026</p>
+
+        <p class="lede">Bellum Magnum is a free game you play in your browser. There are no accounts, no sign-in, no advertising and no tracking cookies. This page says what the game keeps, what it counts, and how to get in touch.</p>
+
+        <h2 id="contact">Contact</h2>
+        <p>Questions, bug reports, takedown or privacy requests: <a href="mailto:contact@bellummagnum.com">contact@bellummagnum.com</a>.</p>
+        <p>Bugs and ideas are also welcome as issues on <a href="https://github.com/cmorterud/sector-control/issues" rel="noopener">GitHub</a>, where the game's source code lives.</p>
+
+        <h2 id="browser">What stays in your browser</h2>
+        <p>The game saves a few things in your browser's local storage so you don't lose them between visits. They never leave your computer unless a section below says so.</p>
+        <ul>
+          <li><b>Settings:</b> controls, graphics quality, difficulty, chosen kit and side, the last battlefield, sound and similar choices.</li>
+          <li><b>Your service record:</b> rank, merit, battles, ribbons and earned kit. It belongs to an anonymous soldier: a random id and a name picked from generated period names, never one you type.</li>
+          <li><b>Training:</b> lessons finished and your best course times, plus a random id that keeps one row per browser on the Training board.</li>
+          <li><b>Public battle removals:</b> battles whose players voted you out, and when that ends.</li>
+          <li><b>Map editor drafts</b>, if you use the editor.</li>
+        </ul>
+        <p>For the length of a visit the game also keeps a co-op reconnect token (so a dropped connection can take your seat back) and a note to stop calling an unreachable server for a while. These go when you close the tab.</p>
+        <p>To delete all of it, clear this site's data in your browser's settings. That also resets your service record, because there is no copy anywhere else.</p>
+
+        <h2 id="counts">What is counted</h2>
+        <p>The public site counts visits with <a href="https://www.goatcounter.com" rel="noopener">GoatCounter</a>, a privacy-friendly counter that sets no cookies and stores no identifier in your browser. It records page views, the site that sent you, and events such as a battle started, a battle finished and its result, a Training lesson, or a co-op room joined. GoatCounter's own handling is described in <a href="https://www.goatcounter.com/help/privacy" rel="noopener">its privacy policy</a>.</p>
+        <p>The game also sends <b>field reports</b> to its own server: script errors (cut to a short message and file names), and after a battle of at least 20 seconds a summary of how smoothly it ran. A report carries the battlefield and mode, graphics settings, the graphics card name, core count, screen scale, and a browser and system family such as "firefox" and "windows". Cloudflare adds the country. No address, identifier or cookie is stored with it. Reports are kept for three months.</p>
+        <p>The <b>War Office</b> board on the front page adds every battle's totals (casualties, flags taken and so on) to one shared tally for the whole war. Only the numbers are sent, nothing that says who sent them.</p>
+
+        <h2 id="online">Co-op, public battles and the Training board</h2>
+        <p>Online play runs on Cloudflare Workers. Like any web server, Cloudflare sees your IP address when your browser connects. The game uses it only for rate limits (so one address can't flood a room or a board), held in memory and not saved.</p>
+        <ul>
+          <li><b>Co-op and public battles:</b> the server receives your inputs and chosen kit while you play, and other players in the battle see your soldier. Rooms record technical statistics (tick rate, ping, bandwidth, player count, battlefield) for three months to keep matches smooth. These name a room by a short internal id, never a private room's code or any player's name.</li>
+          <li><b>Reports and vote-kicks in public battles:</b> a report or vote records the seat involved, the reason and that seat's match numbers, kept with the room statistics. If players vote someone out, the room stores a short one-way hash of that player's IP address and the room's name for 30 minutes, so they can't rejoin that battle straight away. The address itself is not stored.</li>
+          <li><b>Training board:</b> if you post a course time, the board keeps your browser's random id, your generated soldier name, the time and the date. It also keeps a one-way hash of your IP address to limit how often one address can post.</li>
+        </ul>
+
+        <h2 id="others">Game portals</h2>
+        <p>If you play Bellum Magnum on a game portal such as CrazyGames or itch.io, that site has its own privacy policy, which covers what it collects around the game.</p>
+
+        <h2 id="changes">Changes</h2>
+        <p>If the game starts keeping something new, this page changes first. The full history of this page, like the rest of the game, is public on GitHub.</p>
+      </article>
+    </main>
+  </body>
+</html>
