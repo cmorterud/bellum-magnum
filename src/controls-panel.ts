@@ -233,7 +233,7 @@ export class ControlsPanel {
       <div class="mouse-diagram" aria-hidden="true"><span>L</span><span>R</span></div>
       <dl>
         <div><dt>Left click</dt><dd>Fire</dd></div>
-        <div><dt>Right click</dt><dd>Hold to aim</dd></div>
+        <div><dt>Right click</dt><dd data-aim-hint>${this.settings.toggleAim ? "Aim on / off" : "Hold to aim"}</dd></div>
         <div><dt>Move mouse</dt><dd>Look around</dd></div>
       </dl>`;
     return mouse;
@@ -322,6 +322,8 @@ export class ControlsPanel {
     aimBox.checked = this.settings.toggleAim;
     aimBox.onchange = () => {
       this.settings.toggleAim = aimBox.checked;
+      const hint = this.panel.querySelector("[data-aim-hint]");
+      if (hint) hint.textContent = aimBox.checked ? "Aim on / off" : "Hold to aim";
       this.changed();
     };
     aimToggle.append(aimBox, " Toggle aim (right-click to raise the sights, again to lower)");
