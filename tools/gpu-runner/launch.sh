@@ -10,7 +10,7 @@ here=$(dirname "$0")
 # shellcheck source=common.sh
 . "$here/common.sh"
 : "${NAME:?}" "${GH_TOKEN:?}" "${AZURE_LOCATION:?}"
-CAP="${GPU_MONTHLY_CAP:-40}"
+CAP="${GPU_MONTHLY_CAP:-120}"
 
 # 0. No image yet (setup done, "GPU runner image" not run): say so, start nothing.
 if [ -z "$(az sig image-version list -g "$RG" --gallery-name "$GALLERY" --gallery-image-definition "$IMAGE" --query "[0].name" -o tsv 2>/dev/null)" ]; then
