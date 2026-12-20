@@ -50,7 +50,8 @@ export function installGpuHide(app: pc.AppBase, camera: pc.Camera, hide = gpuHid
       batchList = list;
       batchCount = list.length;
       batchFor = new WeakMap();
-      for (const b of list) if (b.meshInstance) batchFor.set(b.meshInstance, `batch: ${drawGroupName(b.origMeshInstances[0]?.node ?? null, app.root)}`);
+      for (const b of list)
+        if (b.meshInstance) batchFor.set(b.meshInstance, `batch: ${drawGroupName(b.origMeshInstances[0]?.node ?? null, app.root)}`);
     }
     return batchFor.get(m) ?? drawGroupName(m.node, app.root);
   };

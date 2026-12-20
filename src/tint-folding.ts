@@ -22,12 +22,7 @@ import * as pc from "playcanvas";
 
 type Tint = { family: string; linear: [number, number, number]; key: string };
 type Batcher = {
-  prepare(
-    meshInstances: pc.MeshInstance[],
-    dynamic: boolean,
-    maxAabbSize?: number,
-    translucent?: boolean,
-  ): pc.MeshInstance[][];
+  prepare(meshInstances: pc.MeshInstance[], dynamic: boolean, maxAabbSize?: number, translucent?: boolean): pc.MeshInstance[][];
 };
 
 export const tintFoldStats = { folded: 0, meshes: 0, families: 0 };
@@ -43,17 +38,8 @@ export class TintFolding {
 
   // `material` is one colour (`tint`, an sRGB colour) of `family`; `make`
   // builds the family's material in white (vertex colours are switched on here).
-  register(
-    material: pc.Material,
-    family: string,
-    tint: pc.Color,
-    make: () => pc.StandardMaterial,
-  ) {
-    const linear: [number, number, number] = [
-      tint.r ** 2.2,
-      tint.g ** 2.2,
-      tint.b ** 2.2,
-    ];
+  register(material: pc.Material, family: string, tint: pc.Color, make: () => pc.StandardMaterial) {
+    const linear: [number, number, number] = [tint.r ** 2.2, tint.g ** 2.2, tint.b ** 2.2];
     this.tints.set(material, {
       family,
       linear,
@@ -89,8 +75,7 @@ export class TintFolding {
     let n = 0;
     for (const mi of instances) {
       const t = mi.material && this.tints.get(mi.material);
-      if (!t || (colours.get(t.family)?.size ?? 0) < 2 || !foldable(mi))
-        continue;
+      if (!t || (colours.get(t.family)?.size ?? 0) < 2 || !foldable(mi)) continue;
       const had = (mi.material as pc.StandardMaterial).diffuseVertexColor;
       const mesh = this.coloured(mi.mesh!, t, had);
       if (!mesh) continue;
@@ -141,32 +126,19 @@ export class TintFolding {
 
 function foldable(mi: pc.MeshInstance) {
   const p = mi.mesh?.primitive?.[0];
-  return (
-    !!p &&
-    p.type === pc.PRIMITIVE_TRIANGLES &&
-    !mi.skinInstance &&
-    !mi.morphInstance &&
-    !!mi.mesh?.vertexBuffer
-  );
+  return !!p && p.type === pc.PRIMITIVE_TRIANGLES && !mi.skinInstance && !mi.morphInstance && !!mi.mesh?.vertexBuffer;
 }
 
 // A copy of `source` with every vertex stream it has, and a colour stream of
 // `linear` (times its own colours when the material used them).
-export function colouredCopy(
-  device: pc.GraphicsDevice,
-  source: pc.Mesh,
-  linear: [number, number, number],
-  keepColours: boolean,
-) {
+export function colouredCopy(device: pc.GraphicsDevice, source: pc.Mesh, linear: [number, number, number], keepColours: boolean) {
   type Element = {
     name: string;
     numComponents: number;
     dataType: number;
     normalize: boolean;
   };
-  const format = source.vertexBuffer?.format as unknown as
-    | { elements: Element[] }
-    | undefined;
+  const format = source.vertexBuffer?.format as unknown as { elements: Element[] } | undefined;
   if (!format) return undefined;
   const mesh = new pc.Mesh(device);
   let count = 0,
@@ -180,18 +152,10 @@ export function colouredCopy(
     if (el.name === pc.SEMANTIC_COLOR) {
       colours = data;
       if (el.normalize && el.dataType === pc.TYPE_UINT8) colourScale = 1 / 255;
-      else if (el.normalize && el.dataType === pc.TYPE_UINT16)
-        colourScale = 1 / 65535;
+      else if (el.normalize && el.dataType === pc.TYPE_UINT16) colourScale = 1 / 65535;
       continue;
     }
-    mesh.setVertexStream(
-      el.name,
-      data,
-      el.numComponents,
-      undefined,
-      el.dataType,
-      el.normalize,
-    );
+    mesh.setVertexStream(el.name, data, el.numComponents, undefined, el.dataType, el.normalize);
   }
   if (!count) return undefined;
   const rgba = new Float32Array(count * 4),
@@ -199,17 +163,13 @@ export function colouredCopy(
   for (let i = 0; i < count; i++) {
     const own = keepColours && colours;
     rgba[i * 4] = linear[0] * (own ? colours![i * stride] * colourScale : 1);
-    rgba[i * 4 + 1] =
-      linear[1] * (own ? colours![i * stride + 1] * colourScale : 1);
-    rgba[i * 4 + 2] =
-      linear[2] * (own ? colours![i * stride + 2] * colourScale : 1);
-    rgba[i * 4 + 3] =
-      own && stride > 3 ? colours![i * stride + 3] * colourScale : 1;
+    rgba[i * 4 + 1] = linear[1] * (own ? colours![i * stride + 1] * colourScale : 1);
+    rgba[i * 4 + 2] = linear[2] * (own ? colours![i * stride + 2] * colourScale : 1);
+    rgba[i * 4 + 3] = own && stride > 3 ? colours![i * stride + 3] * colourScale : 1;
   }
   mesh.setColors(rgba);
   const indices: number[] = [];
-  if (source.indexBuffer?.[0] && source.getIndices(indices))
-    mesh.setIndices(indices);
+  if (source.indexBuffer?.[0] && source.getIndices(indices)) mesh.setIndices(indices);
   mesh.update(pc.PRIMITIVE_TRIANGLES);
   return mesh;
 }
