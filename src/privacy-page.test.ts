@@ -1,0 +1,40 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { saveKeys, savePrefixes } from "./save-store";
+
+// privacy/index.html says what the game keeps in the browser. A new stored key
+// fails here until it is sorted into a heading below and the page says so.
+const html = readFileSync(new URL("../privacy/index.html", import.meta.url), "utf8");
+const described: Record<string, readonly string[]> = {
+  "<b>Settings:</b>": [
+    "controls",
+    "quality",
+    "difficulty",
+    "loadout",
+    "side",
+    "tanks",
+    "rain",
+    "lastMap",
+    "landingSound",
+    "squadOpen",
+    "callsign",
+  ],
+  "<b>Your service record:</b>": ["career", "careerOpen", "carried"],
+  "<b>Training:</b>": ["trainingDone", "trainingTimes", "leaderboardPlayer"],
+  "<b>Public battle removals:</b>": ["removedFrom"],
+  "<b>Map editor drafts</b>": ["editorDraft"],
+  "": ["saveVersion"],
+};
+
+describe("privacy page", () => {
+  it("describes every key the game stores", () => {
+    const listed = Object.values(described).flat().sort();
+    expect(listed).toEqual([...Object.keys(saveKeys), ...Object.keys(savePrefixes)].sort());
+    for (const heading of Object.keys(described)) expect(html).toContain(heading);
+  });
+
+  it("gives the contact alias and nothing personal", () => {
+    expect(html).toContain('href="mailto:contact@bellummagnum.com"');
+    expect(html.match(/[\w.+-]+@[\w-]+\.[\w.]+/g)?.every((a) => a === "contact@bellummagnum.com")).toBe(true);
+  });
+});

@@ -223,6 +223,12 @@ export function arrangeLandingPage(panel: HTMLElement, options: LandingPageOptio
     copy.textContent = "Source on GitHub";
     footer.append(copy);
   }
+  // What the game keeps and counts, and the contact address (privacy/index.html).
+  const privacy = document.createElement("a");
+  privacy.className = "landing-footer-link privacy-link";
+  privacy.href = "privacy/";
+  privacy.textContent = "Privacy and contact";
+  footer.append(privacy);
 
   // Whatever is left (the training menu) stays, after the battlefields.
   const leftovers = Array.from(panel.children).filter(

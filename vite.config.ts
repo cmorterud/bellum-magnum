@@ -106,6 +106,7 @@ export default defineConfig(async () => {
           main: resolve(__dirname, "index.html"),
           armory: resolve(__dirname, "armory/index.html"),
           engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
+          privacy: resolve(__dirname, "privacy/index.html"),
         },
         // PlayCanvas and the physics engine in chunks of their own, named by
         // their content: a deploy that changes only the game's code leaves
