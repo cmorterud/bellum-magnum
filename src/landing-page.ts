@@ -7,7 +7,7 @@ import { battlefields } from "./battlefields";
 import { mountFrontsMap, type FrontEntry } from "./fronts-map";
 import { warDate, warDayFor } from "./great-war-calendar";
 import { builtDespatches, despatchCards, type Despatch } from "./despatches";
-import { inertOthers, wrapTab } from "./focus-trap";
+import { inertOthers, wrapTab } from "./engine/ui/focus-trap";
 
 export interface LandingPageOptions {
   /** A returning soldier: the hero offers to carry on where they left off. */

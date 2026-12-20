@@ -1,4 +1,4 @@
-import { finish, type Work } from "./sliced-work";
+import { finish, type Work } from "./engine/sliced-work";
 import { hexColor, type MapLook } from "./map-look";
 
 type Vec3 = [number, number, number];

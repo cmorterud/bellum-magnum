@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { BattleFxCore, battleFxLimits, earthTint, roundRules } from "./battle-fx";
 import { battlefields } from "./battlefields";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import { equipLoadout, switchWeapon } from "./loadouts";
 import { industrialMap } from "./map";
 import { Game } from "./simulation";

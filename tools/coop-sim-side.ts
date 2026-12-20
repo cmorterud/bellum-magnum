@@ -4,7 +4,7 @@
 // different query string, so the server and each page get their own copy of
 // every module, maps included, as separate machines would. (Sharing one map
 // object, a page would find each crater already dug by the server and skip it.)
-export { battlePerformance } from "../src/battle-performance";
+export { battlePerformance } from "../src/engine/battle-performance";
 export { battlefields } from "../src/battlefields";
 export { Game } from "../src/simulation";
 export { WorldCollision } from "../src/collision-world";

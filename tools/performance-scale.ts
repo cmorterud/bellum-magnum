@@ -9,7 +9,7 @@ import { trenchMap } from "../src/trench-map";
 import { verdunMap } from "../src/verdun-map";
 import { springOffensiveMap } from "../src/spring-offensive-map";
 import { gallipoliMap } from "../src/gallipoli-map";
-import { battlePerformance } from "../src/battle-performance";
+import { battlePerformance } from "../src/engine/battle-performance";
 const maps = { trenches: trenchMap, verdun: verdunMap, "spring-offensive": springOffensiveMap, gallipoli: gallipoliMap } as const;
 const map = maps[(process.argv[2] ?? "spring-offensive") as keyof typeof maps];
 const ticks = Number(process.argv[3] ?? 900);

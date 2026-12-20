@@ -21,7 +21,7 @@ import {
 import { fortVault, fortVaultHeight, type FortRect } from "../fort-vaux-map";
 import { cisternWaterNormals } from "../architecture-surfaces";
 import { backdropBoxMesh } from "../backdrop";
-import { battlePerformance } from "../battle-performance";
+import { battlePerformance } from "../engine/battle-performance";
 import { lookNoise } from "../battlefield-look";
 import { FortDustView } from "../fort-dust-view";
 import { siegeMarks, thumpShake } from "../fort-siege";

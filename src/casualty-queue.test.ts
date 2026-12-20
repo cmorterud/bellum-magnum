@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import * as pc from "playcanvas";
 import { Renderer } from "./rendering";
-import { VisualWorkQueue } from "./visual-work";
+import { VisualWorkQueue } from "./engine/render/visual-work";
 
 test("queued casualties retain blast impulse, deduplicate and cannot hide respawned or replaced actors", () => {
   const players = [0, 1].map((id) => ({ id, hp: 0, x: 0, y: 0, z: 0 }));

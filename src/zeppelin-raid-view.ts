@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import type { MapLook } from "./map-look";
 import type { ZeppelinLayout } from "./zeppelin-map";
 import { airshipModel } from "./zeppelin-geometry";

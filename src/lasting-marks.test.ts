@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { BattleFxCore, battleFxLimits, blastMarkRules, earthTint } from "./battle-fx";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import { blastFaces, nearestFace } from "./impact-surface";
 import { industrialMap, type Box } from "./map";
 import { runtimeMap } from "./destruction";

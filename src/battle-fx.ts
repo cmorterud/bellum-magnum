@@ -6,7 +6,7 @@
 // draw calls and creates nothing per event. Presentation only: nothing here
 // reads back into the simulation, and it never draws from the game's RNG.
 import * as pc from "playcanvas";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import { drawFlashAtlas, drawSmokeAtlas, flashFrames, hash, smokeFrames } from "./muzzle-blast";
 import type { ImpactMaterial } from "./impact-surface";
 import type { V3 } from "./engine/vec";

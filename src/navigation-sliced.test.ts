@@ -14,8 +14,8 @@ async function playAfter(prepare: "whole" | "sliced") {
     ...(await import("./command")),
   };
   const { trenchMap } = await import("./trench-map");
-  const { runSliced } = await import("./sliced-work");
-  const { battlePerformance } = await import("./battle-performance");
+  const { runSliced } = await import("./engine/sliced-work");
+  const { battlePerformance } = await import("./engine/battle-performance");
   if (prepare === "whole") sim.prepareNavigation(trenchMap);
   else await runSliced(sim.prepareNavigationWork(trenchMap), { budgetMs: 1 });
   battlePerformance.enabled = true;

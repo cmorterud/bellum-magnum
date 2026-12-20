@@ -5,7 +5,7 @@
 // method of the same name that calls each.
 import type { Soldier } from "../sim-types";
 import { checkEmplacementSupport } from "../emplacements";
-import { battlePerformance } from "../battle-performance";
+import { battlePerformance } from "../engine/battle-performance";
 import { igniteFromChange } from "../timber-fire";
 import { insideCrushZone, kitCrushZone, kitFall } from "../kit-fall";
 import { supportHeight, bodyBlocked, type Box } from "../map";

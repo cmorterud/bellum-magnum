@@ -9,7 +9,7 @@
 //   sky          the sky layer
 //   all          nothing at all (what the passes cost with no draws)
 import type * as pc from "playcanvas";
-import { drawGroupName } from "./draw-breakdown";
+import { drawGroupName } from "./engine/render/draw-breakdown";
 
 export type GpuHideGroup = "soldiers" | "terrain" | "scenery" | "transparent" | "sky" | "all";
 const groups: GpuHideGroup[] = ["soldiers", "terrain", "scenery", "transparent", "sky", "all"];

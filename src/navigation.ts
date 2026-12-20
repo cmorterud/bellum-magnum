@@ -1,4 +1,4 @@
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { botWorkRules } from "./ai/scheduler";
 import { runtimeMap, runtimeSource, type DestructionChange } from "./destruction";
 import type { Vec } from "./engine/vec";
@@ -22,7 +22,7 @@ import {
 import { NavigationEdges, type NavigationBounds } from "./navigation-edges";
 import { nearestCandidates } from "./navigation-nearest";
 import { searchGraph, searchWork } from "./navigation-search";
-import type { Work } from "./sliced-work";
+import type { Work } from "./engine/sliced-work";
 import { swimRules } from "./swimming";
 
 // Each map owns a cached height-aware navigation graph.

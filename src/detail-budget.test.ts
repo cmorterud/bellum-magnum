@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blobGrowth, castReach, contactBlobRules } from "./contact-blobs";
+import { blobGrowth, castReach, contactBlobRules } from "./engine/render/contact-blobs";
 import { modelDetailRules, nearCascades, nearShadowForest, soldierPartCastsShadow, standInKeeps, viewDistanceScale } from "./detail-budget";
 import { standInRules } from "./soldier-standins";
 

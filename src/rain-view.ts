@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 import { backdropBoxMesh } from "./backdrop";
 import { duckboards } from "./battlefield";
 import { groundHeight, type MapDefinition } from "./map";

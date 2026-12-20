@@ -4,7 +4,7 @@
 // tone, stones bedded in them, roots hanging through, and the scoops a spade
 // leaves, all neutral brown so the map's own vertex colour and cut tint
 // still decide what earth it is.
-import { finish, type Work } from "./sliced-work";
+import { finish, type Work } from "./engine/sliced-work";
 import { lookNoise } from "./battlefield-look";
 
 const fract = (n: number) => n - Math.floor(n);

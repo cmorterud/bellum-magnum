@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 
 // Static scenery is batched one draw per material per 32 m cell
-// (src/scenery-batches.ts), and most scenery materials differ only in their
+// (src/engine/render/scenery-batches.ts), and most scenery materials differ only in their
 // colour: material("#6b5a3e") and material("#5d4f37") are the same shader
 // with another `diffuse`, and so are surface("wood", tint) for each tint. On
 // Spring Offensive that made ~380 of a frame's ~620 scene draws, each a

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { toneMapChunk, defaultToneCurve } from "./tone-curve";
+import { toneMapChunk, defaultToneCurve } from "./engine/render/tone-curve";
 import { fogChunk, heightFogFor, heightFogDefault } from "./height-fog";
 import { mapLooks } from "./map-look";
 import { skyShade } from "./terrain-geometry";
@@ -62,7 +62,7 @@ it("flies earth and stone as closed, outward-facing clods", async () => {
 });
 
 it("grows contact blobs in only as the sun's shadow runs out", async () => {
-  const { blobGrowth } = await import("./contact-blobs");
+  const { blobGrowth } = await import("./engine/render/contact-blobs");
   expect(blobGrowth(30, 120)).toBe(0);
   expect(blobGrowth(100, 120)).toBeGreaterThan(0);
   expect(blobGrowth(130, 120)).toBe(1);

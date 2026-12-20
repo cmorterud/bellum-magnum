@@ -8,7 +8,7 @@ import { qualityProfiles } from "../graphics-quality";
 import { burstRadius } from "../night";
 import { deathStyle, deathStyleRules } from "../death-style";
 import { grenadeLook } from "../grenade-look";
-import { ContactBlobs, contactBlobRules } from "../contact-blobs";
+import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
 import {
   blastFaces,
@@ -59,7 +59,7 @@ export function drawCampSmoke(self: Renderer, g: Game, alpha: number) {
 }
 
 // Soft ground shadows under soldiers past the stand-in switch and tanks past
-// the shadow distance (src/contact-blobs.ts).
+// the shadow distance (src/engine/render/contact-blobs.ts).
 export function drawContactBlobs(self: Renderer, g: Game) {
   const casters = self.blobCasters,
     rules = contactBlobRules;

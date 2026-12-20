@@ -5,7 +5,7 @@ import { advanceEmplacements, emplacementCommand, mountedGun, operateGun, type E
 import type { DamageDetails } from "./combat-history";
 import { advanceStretchers, carried, createStretchers, type StretcherState } from "./stretcher";
 import { advanceDowned, restrainDowned, updateDressing, updateTending, type DownedFate } from "./downed";
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { advanceBoundary } from "./boundary";
 import { advanceFires, createFires, fireRules, type FireState } from "./timber-fire";
 import { advanceGas, createGasState, requestGasStrike, type GasState } from "./gas";

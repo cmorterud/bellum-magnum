@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { BattleFxCore, battleFxLimits, blastKind, blastLooks, earthTint } from "./battle-fx";
-import { FxQuads } from "./fx-quads";
+import { FxQuads } from "./engine/render/fx-quads";
 
 const core = (quality = "high", night = false) => new BattleFxCore(() => 0, { quality, night, earth: earthTint("earth") });
 const run = (c: BattleFxCore, seconds: number) => {

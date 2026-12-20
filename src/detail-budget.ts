@@ -3,7 +3,7 @@
 //
 // Each cascade is a full pass over everything that casts into it. A frame on
 // Verdun at High drew 9 M triangles into the three cascades against 3.4 M in
-// the view (sectorProfile.breakdown(), src/draw-breakdown.ts): every soldier
+// the view (sectorProfile.breakdown(), src/engine/render/draw-breakdown.ts): every soldier
 // rig and every tree's fine limbs went into all three, though the far one
 // (from ~38 m to the shadow distance) has texels some 15 cm wide.
 //
@@ -11,7 +11,7 @@
 //   src/soldier-standins.ts); past ~38 m the far cascade takes over, so they
 //   cast into the near two only. Their batches span the whole field, so
 //   culling never kept them out of a cascade. Contact blobs take over at the
-//   same distance (src/contact-blobs.ts).
+//   same distance (src/engine/render/contact-blobs.ts).
 // - Fine tree limbs are thinner than a far-cascade texel: near two only.
 // - Small soldier kit (brass, armbands, mud, wound patches, eyepieces,
 //   sights) casts no shadow at all; its shadow is inside the body's.

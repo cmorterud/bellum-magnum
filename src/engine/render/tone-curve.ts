@@ -108,7 +108,7 @@ export interface ToneState {
   grade: { brightness: number; contrast: number; saturation: number; tint: [number, number, number] };
   vignette: number;
   viewport: [number, number];
-  // Eye adaptation's exposure (src/eye-adaptation.ts); 1 when off.
+  // Eye adaptation's exposure (src/engine/render/eye-adaptation.ts); 1 when off.
   adapt?: number;
 }
 

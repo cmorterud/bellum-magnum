@@ -7,8 +7,8 @@
 import { nearCascades, standInKeeps } from "../detail-budget";
 import { backdropBoxMesh } from "../backdrop";
 import { modelUV } from "../model-surfaces";
-import { battlePerformance } from "../battle-performance";
-import { VisualWorkQueue } from "../visual-work";
+import { battlePerformance } from "../engine/battle-performance";
+import { VisualWorkQueue } from "../engine/render/visual-work";
 import { droppedKitBoxes, droppedKitFor, settledPieces, settledRules, type DroppedKit } from "../settled-casualties";
 import { deathImpulse, deathStyleTicks } from "../death-style";
 import { bearerPose, downedPose, rescuerPose, stretcherHeight } from "../downed-pose";

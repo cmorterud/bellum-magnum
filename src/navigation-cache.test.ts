@@ -7,7 +7,7 @@ import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
 // The classic 45 m layout: these test crater and route mechanics, not Ypres's field.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { addDestructible, destructibles, runtimeMap } from "./destruction";
 
 // Every match on a map shares one prebuilt graph of the untouched map. A

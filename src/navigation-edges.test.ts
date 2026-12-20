@@ -4,7 +4,7 @@ import { pathfind } from "./navigation";
 import { idle } from "./command";
 import { industrialMap, dist } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 import { test, expect } from "vitest";
 import { NavigationEdges } from "./navigation-edges";
 import type { Vec } from "./engine/vec";

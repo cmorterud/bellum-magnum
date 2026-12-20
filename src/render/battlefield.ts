@@ -19,12 +19,12 @@ import { backdropBoxMesh, backdropGround, backdropLife, backdropScenery } from "
 import { verdunBackdropScenery, verdunDeadZoneTrees } from "../verdun-backdrop";
 import { villageGardenProps } from "../village-outdoors";
 import { canalWaterGeometry } from "../canal-geometry";
-import { SceneryBatches } from "../scenery-batches";
+import { SceneryBatches } from "../engine/render/scenery-batches";
 import { settledRules } from "../settled-casualties";
 import { rearRules } from "../rear-figures";
 import { flagCloth, flagColor } from "../flag";
 import { viewerOf } from "../team-colors";
-import type { Work } from "../sliced-work";
+import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { railheadDrawsBox, railheadDressed, railheadYard } from "../railhead-yard";

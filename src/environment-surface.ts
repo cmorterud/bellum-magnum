@@ -1,7 +1,7 @@
-import { finish, type Work } from "./sliced-work";
+import { finish, type Work } from "./engine/sliced-work";
 import { lookNoise } from "./battlefield-look";
 import { craterMarkRules } from "./crater-marks";
-import { cloudShadowGLSL } from "./cloud-shadow";
+import { cloudShadowGLSL } from "./engine/render/cloud-shadow";
 import { cutEarthTile } from "./cut-earth";
 
 const fract = (n: number) => n - Math.floor(n);

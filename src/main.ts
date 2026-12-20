@@ -44,7 +44,7 @@ import { heatRules, type BarrelHeat } from "./weapon-heat";
 // Barrel heat for machine guns: fills as the barrel warms, red once it seizes.
 const heatGauge = (b: BarrelHeat) =>
   `<div class="barrel-heat${b.overheated ? " overheated" : b.heat > 0.8 ? " hot" : ""}" aria-label="Barrel heat" title="Barrel heat · jams at full, fires again below ${Math.round(heatRules.resumeAt * 100)}%"><i style="width:${Math.round(b.heat * 100)}%"></i></div>`;
-import { frameSeconds } from "./frame-timing";
+import { frameSeconds } from "./engine/frame-timing";
 import { CombatFeedback } from "./combat-feedback";
 import { deathScreen, deathSequenceEnabled } from "./death-sequence";
 import { personalPoints, scoreboardTable } from "./scoreboard";
@@ -79,8 +79,8 @@ import { onlineBoardHTML, trialResultHTML } from "./training-debrief";
 import { LeaderboardClient, leaderboardPlayer, trainingCourseRevision, type BoardReply } from "./training-leaderboard";
 import { resolveTeamSize } from "./combat-rules";
 import { prepareNavigationWork, prepareNavigation } from "./navigation";
-import { runSliced, WorkCancelled } from "./sliced-work";
-import { battlePerformance } from "./battle-performance";
+import { runSliced, WorkCancelled } from "./engine/sliced-work";
+import { battlePerformance } from "./engine/battle-performance";
 import { canDropEmptyFlame } from "./flamethrower";
 import { sidecarEngineVoice, rideOf } from "./sidecar";
 import { factionOverride, factions, factionFor, loadoutIds, parseFactionOverride, scoped, type Loadout, type WeaponSlot } from "./loadouts";
@@ -146,7 +146,7 @@ import { mantleLook } from "./movement";
 import { difficulties, type Event, type Difficulty, type Soldier } from "./sim-types";
 import { idle, type Command } from "./command";
 import { calloutText } from "./squads";
-import { wrapTab } from "./focus-trap";
+import { wrapTab } from "./engine/ui/focus-trap";
 import { SoundCues } from "./sound-cues";
 import { whistleNotice } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
@@ -186,9 +186,9 @@ import { supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
 import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
 import { battleFxSettings } from "./battle-fx";
-import { recordDrawBreakdown } from "./draw-breakdown";
+import { recordDrawBreakdown } from "./engine/render/draw-breakdown";
 import { installGpuHide } from "./gpu-hide";
-import { FrameProfile } from "./frame-profile";
+import { FrameProfile } from "./engine/render/frame-profile";
 import { takeAboutGame } from "./about-game";
 import { tankBrief, tankNotice, tankStorageKey } from "./tank-hud";
 import { mapTraits } from "./map-traits";
@@ -4398,7 +4398,7 @@ try {
           alive: game.players.filter((p) => p.hp > 0).length,
           tanks: game.tanks.list.length,
           drawables: renderer!.drawables().total,
-          // Static scenery shadow casters merged (src/shadow-proxies.ts).
+          // Static scenery shadow casters merged (src/engine/render/shadow-proxies.ts).
           shadowProxies: renderer!.shadowProxies ? { ...renderer!.shadowProxies } : null,
         }),
         breakdown: () => recordDrawBreakdown(renderer!.app, renderer!.app.root),

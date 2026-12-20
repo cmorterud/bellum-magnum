@@ -6,7 +6,7 @@ import { pathfind, prepareNavigation, advanceNavigation, navigationChecksPerTick
 import { industrialMap, walkSegment } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 import { evadeArtillery } from "./artillery";
-import { battlePerformance } from "./battle-performance";
+import { battlePerformance } from "./engine/battle-performance";
 
 const source = { ...industrialMap, width: 64, depth: 64, navSpacing: 2, boxes: [{ kind: "wood" as const, x: 0, z: 0, w: 2, d: 24, h: 3 }] };
 test("overlapping destruction coalesces into bounded slices, preserves distant routes and eventually publishes fresh paths", () => {

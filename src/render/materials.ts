@@ -6,17 +6,17 @@
 // a renderer still sees every call go through it.
 import { modelDetailRules, nearCascades, nearShadowForest, viewDistanceScale } from "../detail-budget";
 import { architecturePixels, architecturalTextures, architectureSize, type ArchitecturalTexture } from "../architecture-surfaces";
-import type { BillboardBuffer } from "../billboards";
+import type { BillboardBuffer } from "../engine/render/billboards";
 import { GasView } from "../gas-view";
 import { gripHandGeometry } from "../hand-geometry";
 import { sharedModelAtlas, modelAtlasSize, modelUV, type ModelSurface } from "../model-surfaces";
 import { modelWear, modelWearDiffusePS } from "../model-wear";
-import { propDetailDiffusePS, propDetailPixels, propDetailSize } from "../prop-detail";
+import { propDetailDiffusePS, propDetailPixels, propDetailSize } from "../engine/render/prop-detail";
 import { vehiclePlatePixels, vehiclePlateSize, vehicleUv1, vehicleWearChunk } from "../vehicle-surfaces";
 import { flagCloth } from "../flag";
 import { cutEarthPixelsWork, cutEarthSize } from "../cut-earth";
 import { earthPixelsWork, earthDiffusePS, earthGlossPS, earthNormalPS } from "../environment-surface";
-import { finish, type Work } from "../sliced-work";
+import { finish, type Work } from "../engine/sliced-work";
 import { battlefieldSurfaces, surfaceSize, weaponBake, type BakedSurface, type SurfaceSet } from "../surface-bake";
 import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { shadedFigureShapes } from "../figure-geometry";
@@ -34,7 +34,7 @@ import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
 import { forestGeometry, type ForestShape } from "../forest-geometry";
-import { pixelsPerMetre, wireOpacityPS, wireRules } from "../wire-lines";
+import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-lines";
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
 import type { Soldier } from "../sim-types";
 import type { Renderer } from "../rendering";
@@ -153,7 +153,7 @@ export function surfaceMaterial(self: Renderer, kind: SurfaceKind | Architectura
   if (!self.materials.has(key)) {
     const m = buildSurfaceMaterial(self, kind, tint);
     // Tints of one textured surface fold into one vertex-coloured batch
-    // material (src/tint-folding.ts); the ground has its own shader and stays.
+    // material (src/engine/render/tint-folding.ts); the ground has its own shader and stays.
     if (kind !== "mud") self.tintFolding?.register(m, `surface-${kind}`, color(tint), () => buildSurfaceMaterial(self, kind, "#ffffff"));
     self.materials.set(key, m);
   }
@@ -238,7 +238,7 @@ export function faceCamera(self: Renderer, entity: pc.Entity, roll = 0) {
 }
 
 // The shared close-up weathering tile for flat-colour materials
-// (src/prop-detail.ts): from the worker when it baked it, else drawn here.
+// (src/engine/render/prop-detail.ts): from the worker when it baked it, else drawn here.
 export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
   self.textures ??= new Map();
   let texture = self.textures.get("prop-detail");
@@ -262,7 +262,7 @@ export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
   return texture;
 }
 
-// Grain, grime and rain streaks faded in within a few metres (src/prop-detail.ts),
+// Grain, grime and rain streaks faded in within a few metres (src/engine/render/prop-detail.ts),
 // on a flat or vertex-coloured material with no diffuse map.
 export function layPropDetail(self: Renderer, m: pc.StandardMaterial) {
   if (!self.app.graphicsDevice) return;
@@ -282,7 +282,7 @@ function flatMaterial(self: Renderer, c: string) {
 export function material(self: Renderer, c: string) {
   if (!self.materials.has(c)) {
     const m = flatMaterial(self, c);
-    // Every flat colour folds into one vertex-coloured batch material (src/tint-folding.ts).
+    // Every flat colour folds into one vertex-coloured batch material (src/engine/render/tint-folding.ts).
     self.tintFolding?.register(m, "flat", color(c), () => flatMaterial(self, "#ffffff"));
     self.materials.set(c, m);
   }
@@ -290,7 +290,7 @@ export function material(self: Renderer, c: string) {
 }
 
 // Line strands (wire, cable): lit like material(c), with alpha-to-coverage
-// from their apparent thickness (src/wire-lines.ts).
+// from their apparent thickness (src/engine/render/wire-lines.ts).
 export function wireMaterial(self: Renderer, c: string) {
   const key = `wire:${c}`;
   if (!self.materials.has(key)) {

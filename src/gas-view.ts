@@ -1,10 +1,10 @@
 // Gas shell clouds as the camera sees them: low puffs, yellow-green mustard or
 // paler grey-white phosgene (gasAgent), that sit
-// on the ground and drift. Batched camera-facing quads (src/billboards.ts),
+// on the ground and drift. Batched camera-facing quads (src/engine/render/billboards.ts),
 // one draw. Quads near the camera are left out, as for mist, so standing in a
 // cloud never fills the screen; the screen haze in src/gas-ui.ts says you are
 // in it.
-import type { BillboardBuffer } from "./billboards";
+import type { BillboardBuffer } from "./engine/render/billboards";
 import { cloudPatches, gasAgent, gasPoolRules, gasStrikeRules } from "./gas";
 import type { Quality } from "./graphics-quality";
 import { groundHeight, playArea, type MapDefinition } from "./map";
