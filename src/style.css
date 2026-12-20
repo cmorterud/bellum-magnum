@@ -1778,3 +1778,11 @@ b.behind, span.behind { color: #e0907e; }
 #labels .objective { scale: var(--hud-scale, 1); }
 /* The deploy notice sits under the score panel, which grows with the HUD size. */
 .identity-notice { top: calc(24% + (var(--hud-scale, 1) - 1) * 80px); }
+/* Sounds shown on screen (src/sound-cues.ts): a labelled marker on a ring round
+   the crosshair, turned toward where the sound came from; the label stays upright. */
+#sound-cues { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.sound-cue { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--turn)) translateY(calc(-1 * min(30vh, 260px))); }
+.sound-cue span { position: absolute; transform: translate(-50%, -50%) rotate(calc(-1 * var(--turn))); padding: 3px 8px; background: #101a1ae0; border: 1px solid currentColor; color: #f4e6b8; font-size: 12px; font-weight: 800; letter-spacing: .12em; white-space: nowrap; zoom: var(--hud-scale, 1); }
+.sound-cue::before { content: "▲"; position: absolute; transform: translate(-50%, -38px); color: #f4e6b8; font-size: 14px; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.sound-cue.shell span { color: #ffd27a; }
+.sound-cue.nearMiss span { color: #f4f4f4; }

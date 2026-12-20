@@ -82,7 +82,7 @@ export interface HudHost {
   readonly damageUntil: number;
   displayedFeed: string;
   readonly displayedHud: Partial<
-    Record<"combat" | "training" | "trainingAction" | "health" | "ammo" | "capture" | "sectors" | "labels", string>
+    Record<"combat" | "notices" | "training" | "trainingAction" | "health" | "ammo" | "capture" | "sectors" | "labels", string>
   >;
   displayedIdentity: string;
   displayedScoreboard: string;
@@ -122,6 +122,7 @@ export interface HudHost {
   readonly hitUntil: number;
   readonly hudTargets: {
     combat: () => HTMLDivElement;
+    notices: () => HTMLDivElement;
     training: () => HTMLElement;
     trainingAction: () => HTMLElement;
     health: () => HTMLElement;
@@ -177,6 +178,7 @@ export function hud(host: HudHost, now: number) {
   // Build this tick's HUD markup first and touch the DOM only where it changed:
   // rewriting unchanged innerHTML every 50 ms reparses and relayouts it.
   const staged: Partial<Record<keyof typeof host.hudTargets, string>> = {};
+  let deferredCountdown = "";
   const p = host.game.localPlayer;
   const playing = !host.paused && !host.held("scoreboard");
   const aimingScope = p.hp > 0 && !host.paused && !host.tacticalMap.open && scoped(p) && sighted(p, host.game.tick, true);
@@ -219,14 +221,19 @@ export function hud(host: HudHost, now: number) {
   const frontLine = host.settings.hud === "frontLine" && !host.training;
   host.root.classList.toggle("hud-frontline", frontLine);
   host.root.classList.toggle("dead", p.hp <= 0);
-  staged.combat = playing
-    ? host.combatFeedback.html(
+  // The card is rebuilt only when it changes; its countdown ticks in place and
+  // the notices keep one live region, so screen readers aren't re-read the card.
+  const combat = playing
+    ? host.combatFeedback.parts(
         host.game,
         host.renderer.deathView?.yaw ?? weaponAim(p).yaw,
         p.hp <= 0 ? deploymentChoice(host, p) + nextKitLine(host, p) : "",
         p.hp <= 0 && host.lives.length ? casualtyNote(host.lives.at(-1)!, host.game.map) : "",
       )
-    : "";
+    : { view: "", countdown: "", notices: "" };
+  staged.combat = combat.view;
+  staged.notices = combat.notices;
+  deferredCountdown = combat.countdown;
   const identityText =
     playing && !host.tacticalMap.open && p.hp > 0 && host.lives.length > 0 && host.game.tick < host.identityNoticeUntil
       ? deployNotice(host.lives.at(-1)!) + (host.game.ctf ? ctfDeployLine(host.game) : "")
@@ -582,6 +589,8 @@ export function hud(host: HudHost, now: number) {
     const markup = staged[key]!;
     if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;
   }
+  const countdownLine = host.hudTargets.combat().querySelector(".death-countdown");
+  if (countdownLine && countdownLine.textContent !== deferredCountdown) countdownLine.textContent = deferredCountdown;
 }
 
 // Floating flag labels. On attack and defend the open phase's flags are the

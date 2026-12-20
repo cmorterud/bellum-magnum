@@ -4,6 +4,7 @@ import {
   freshControls,
   hudScales,
   keyLabel,
+  lookSpeedRange,
   rebind,
   type ControlAction,
   type ControlSettings,
@@ -283,6 +284,86 @@ export class ControlsPanel {
     };
     shake.append(shakeBox, " Camera shake near explosions");
     this.panel.append(shake);
+    // Mouse: look speed, invert, toggle aim.
+    const speed = document.createElement("label");
+    speed.className = "look-speed";
+    const speedRange = document.createElement("input");
+    speedRange.type = "range";
+    speedRange.min = String(lookSpeedRange.min);
+    speedRange.max = String(lookSpeedRange.max);
+    speedRange.step = String(lookSpeedRange.step);
+    speedRange.value = String(this.settings.lookSpeed);
+    const speedValue = document.createElement("output");
+    const showSpeed = () => {
+      speedValue.textContent = `${Math.round(this.settings.lookSpeed * 100)}%`;
+      speedRange.setAttribute("aria-valuetext", speedValue.textContent);
+    };
+    showSpeed();
+    speedRange.oninput = () => {
+      this.settings.lookSpeed = Number(speedRange.value);
+      showSpeed();
+    };
+    speedRange.onchange = () => this.changed();
+    speed.append("Mouse look speed ", speedRange, " ", speedValue);
+    this.panel.append(speed);
+    const invert = document.createElement("label");
+    const invertBox = document.createElement("input");
+    invertBox.type = "checkbox";
+    invertBox.checked = this.settings.invertY;
+    invertBox.onchange = () => {
+      this.settings.invertY = invertBox.checked;
+      this.changed();
+    };
+    invert.append(invertBox, " Invert mouse up and down");
+    this.panel.append(invert);
+    const aimToggle = document.createElement("label");
+    const aimBox = document.createElement("input");
+    aimBox.type = "checkbox";
+    aimBox.checked = this.settings.toggleAim;
+    aimBox.onchange = () => {
+      this.settings.toggleAim = aimBox.checked;
+      this.changed();
+    };
+    aimToggle.append(aimBox, " Toggle aim (right-click to raise the sights, again to lower)");
+    this.panel.append(aimToggle);
+    for (const [key, label] of [
+      ["battleVolume", "Battle sounds"],
+      ["ambienceVolume", "Ambience (weather, wind, the distant front)"],
+    ] as const) {
+      const level = document.createElement("label");
+      level.className = "look-speed";
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = "0";
+      range.max = "100";
+      range.value = String(Math.round(this.settings[key] * 100));
+      const value = document.createElement("output");
+      const show = () => {
+        value.textContent = `${range.value}%`;
+        range.setAttribute("aria-valuetext", value.textContent);
+      };
+      show();
+      range.oninput = () => {
+        this.settings[key] = Number(range.value) / 100;
+        show();
+        this.changed();
+      };
+      level.append(`${label} `, range, " ", value);
+      this.panel.append(level);
+    }
+    const cues = document.createElement("label");
+    cues.className = "reduce-motion";
+    const cuesBox = document.createElement("input");
+    cuesBox.type = "checkbox";
+    cuesBox.checked = this.settings.soundCues;
+    cuesBox.onchange = () => {
+      this.settings.soundCues = cuesBox.checked;
+      this.changed();
+    };
+    const cuesNote = document.createElement("small");
+    cuesNote.textContent = "Marks shells landing near you, enemy fire close by and rounds cracking past, in the direction they came from.";
+    cues.append(cuesBox, " Show sounds on screen", cuesNote);
+    this.panel.append(cues);
     const calm = document.createElement("label");
     calm.className = "reduce-motion";
     const calmBox = document.createElement("input");
