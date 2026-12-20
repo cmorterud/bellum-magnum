@@ -24,8 +24,9 @@ export const bundleBudgets = {
   gameKb: 1760,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
-   * shrapnel and smoke shells) took it to 762 KB. 800 since the accessibility
-   * settings (mouse, sound cues, mixes; 780.5 KB, PR after 612) left no room. */
+   * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
+   * adaptation (PRs 609, 610: two GLSL resolves shipped as strings) reached
+   * 780 with the day's other merges. */
   ownCodeKb: 800,
 };
 

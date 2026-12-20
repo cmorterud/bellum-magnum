@@ -164,7 +164,8 @@ export class WeaponFx {
     flash.emissiveMap = flashTexture;
     flash.emissiveVertexColor = true;
     flash.emissiveVertexColorChannel = "rgb";
-    flash.emissiveIntensity = 3;
+    // Hot enough that the core clips white and blooms (post-finish.ts).
+    flash.emissiveIntensity = options.night ? 4 : 5;
     flash.blendType = pc.BLEND_ADDITIVE;
     flash.depthWrite = false;
     flash.cull = pc.CULLFACE_NONE;

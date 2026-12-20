@@ -3185,6 +3185,7 @@ function runFrame(now: number) {
   rawFrameMs = now - last;
   if (renderer) fieldReports.pageReady(now);
   fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
+  renderer?.eyeFrame(rawFrameMs, (started ? !paused : !!showcase?.running) && !renderReview);
   renderer?.resolutionFrame(
     rawFrameMs,
     (started ? !paused : !!showcase?.running) && !renderReview && !(qualityChoice === "auto" && !autoQualityStored),
