@@ -72,6 +72,7 @@ import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
 import { installLazyBatchBounds } from "./batch-bounds";
 import { installShadowProxies } from "./shadow-proxies";
+import { ActorBatchSkip } from "./actor-batch-skip";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -539,6 +540,24 @@ export class Renderer {
   // the whole 128-soldier batch cost a 100-200 ms frame each time.
   actorBatches: number[] = [];
   shadowProxies?: { groups: number; proxies: number };
+  actorSkip?: ActorBatchSkip;
+  // Soldier roots by entity, for ActorBatchSkip's owner lookups.
+  private skipHiddenActors(skip: ActorBatchSkip) {
+    const roots = new Map<pc.GraphNode, number>();
+    this.people.forEach((root, id) => roots.set(root, id));
+    skip.update(
+      (this.app.batcher as unknown as { _batchList: Parameters<ActorBatchSkip["update"]>[0] })._batchList,
+      (group) => this.isActorBatch(group),
+      (node) => {
+        for (let n: pc.GraphNode | null = node; n; n = n.parent) {
+          const id = roots.get(n);
+          if (id !== undefined) return id;
+        }
+        return -1;
+      },
+      (id) => this.people[id]?.getLocalScale().x === 0,
+    );
+  }
   weaponBatches: number[] = [];
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
@@ -661,6 +680,12 @@ export class Renderer {
     // Static batches cast shadows through one merged depth mesh per group
     // (src/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
     if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
+    // Hidden soldiers' triangles in the actor batches made degenerate
+    // (src/actor-batch-skip.ts); ?actorskip=0 draws them all as before.
+    if (onUnlessOff("actorskip")) {
+      const skip = (this.actorSkip = new ActorBatchSkip(this.app.graphicsDevice as unknown as { unbindVertexArray?: () => void }));
+      this.app.on("prerender", () => this.skipHiddenActors(skip));
+    }
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
