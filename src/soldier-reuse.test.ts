@@ -125,14 +125,79 @@ it("poses a soldier whose weapon was swapped exactly like one built with it", ()
     swapped.animateSoldier(pistol, p.x, p.z, 1 / 30, tick);
     fresh.animateSoldier(pistol, p.x, p.z, 1 / 30, tick);
   }
+  // The rifle is set aside (scaled away, tagged) for a swap back.
+  const set = (e: Entity) => {
+    for (let node: Entity | null = e; node; node = node.parent as Entity | null) if (node.tags?.has("spare-weapon")) return true;
+    return false;
+  };
   const named = (root: Entity) =>
     root
-      .find(() => true)
+      .find((e) => !set(e as Entity))
       .map((e) => `${e.name} ${pose(e as Entity)[0]}`)
       .sort();
   expect(named(swapped.people[0])).toEqual(named(fresh.people[0]));
   const rig = swapped.soldiers[0] as Record<string, unknown>;
   expect(swapped.people[0].findByName("pistol grip")).toBeTruthy();
-  expect(swapped.people[0].findByName("rifle")).toBeFalsy();
+  expect(swapped.people[0].find((e) => e.name === "rifle" && !set(e as Entity))).toEqual([]);
   expect((rig.rifle as Entity).parent).toBeTruthy();
+
+  // Swapping back takes the rifle up again without regenerating the batch,
+  // and the soldier still poses like one built with the rifle.
+  let generated = 0;
+  (swapped.app as unknown as { batcher: { generate(): void } }).batcher.generate = () => generated++;
+  swapped.swapWeapon(p);
+  expect(generated).toBe(0);
+  const rifleFresh = stub(harness());
+  rifleFresh.createSoldier(p);
+  for (let tick = 30; tick < 40; tick++) {
+    swapped.animateSoldier(p, p.x, p.z, 1 / 30, tick);
+    rifleFresh.animateSoldier(p, p.x, p.z, 1 / 30, tick);
+  }
+  expect(named(swapped.people[0])).toEqual(named(rifleFresh.people[0]));
+  expect(swapped.people[0].find((e) => e.name === "pistol grip" && !set(e as Entity))).toEqual([]);
+});
+
+// The sidearm is built with the soldier and set aside: the first draw of the
+// pistol takes it up without regenerating the weapon batch.
+it("draws a sidearm built in advance exactly like one built with the soldier", () => {
+  const g = new Game(new WorldCollision(verdunMap), true, 30, 12345, undefined, {
+      map: verdunMap,
+      humanPlayerIds: [],
+      ambientArtillery: false,
+    }),
+    p = { ...g.players.find((s) => s.weapon !== "pistol")!, id: 0 };
+  let generated = 0;
+  const stub = (r: Harness) =>
+    Object.assign(r, {
+      app: Object.assign(r.app, { batcher: { generate: () => generated++ } }),
+      weaponBatches: [7],
+      actorBatches: [3],
+      batchGroup: 3,
+      // Another soldier is the human's, whose own weapon parts stay separate.
+      activeGame: { localPlayerId: 1 },
+    });
+  expect(p.weapon).not.toBe("pistol");
+  const swapped = stub(harness()) as unknown as Harness & { swapWeapon(p: Soldier): void };
+  swapped.createSoldier(p);
+  for (let tick = 1; tick < 20; tick++) swapped.animateSoldier(p, p.x, p.z, 1 / 30, tick);
+  const pistol = { ...p, weapon: "pistol" as const, weaponId: p.inventory!.sidearm.id };
+  swapped.swapWeapon(pistol);
+  expect(generated).toBe(0);
+  const fresh = stub(harness());
+  fresh.createSoldier(pistol);
+  for (let tick = 20; tick < 30; tick++) {
+    swapped.animateSoldier(pistol, p.x, p.z, 1 / 30, tick);
+    fresh.animateSoldier(pistol, p.x, p.z, 1 / 30, tick);
+  }
+  const kept = (e: Entity) => {
+    for (let node: Entity | null = e; node; node = node.parent as Entity | null) if (node.tags?.has("spare-weapon")) return false;
+    return true;
+  };
+  const named = (root: Entity) =>
+    root
+      .find((e) => kept(e as Entity))
+      .map((e) => `${e.name} ${pose(e as Entity)[0]}`)
+      .sort();
+  expect(named(swapped.people[0])).toEqual(named(fresh.people[0]));
+  expect(swapped.people[0].find((e) => e.name === "rifle" && kept(e as Entity))).toEqual([]);
 });
