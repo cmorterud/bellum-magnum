@@ -533,7 +533,7 @@ export function swapWeapon(self: Renderer, p: Soldier) {
     );
   settleSoldierShadows(built.rifle);
   self.app.batcher!.generate([self.weaponBatchFor(p.id)]);
-  self.boundSoldiers();
+  self.boundSoldiers(p.id);
 }
 
 // The carried weapon: its parts, bolt, magazines and the support hand that
@@ -1065,10 +1065,13 @@ export function scheduleShadowCascades(self: Renderer) {
 // world bounds of each batched part into the batch's box, which means
 // transforming some 3,000 boxes to learn that soldiers are spread over the
 // field. Each soldier's parts share one box instead, moved with the soldier.
-export function boundSoldiers(self: Renderer) {
+// `only`: just that soldier, whose parts were rebuilt (a weapon swap or a
+// new kit). Walking every soldier's whole tree for one changed soldier was
+// most of a weapon swap's cost on a 64-a-side field.
+export function boundSoldiers(self: Renderer, only?: number) {
   self.people.forEach((root, i) => {
     const rig = self.soldiers[i];
-    if (!rig) return;
+    if (!rig || (only !== undefined && i !== only)) return;
     rig.bounds ??= new pc.BoundingBox(root.getPosition().clone().add(pc.Vec3.UP), new pc.Vec3(1.7, 1.5, 1.7));
     for (const render of root.findComponents("render") as pc.RenderComponent[]) {
       if (!self.isActorBatch(render.batchGroupId)) continue;
