@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { eyeAdaptationEnabled, LuminancePass } from "./eye-adaptation";
 import { fadeSsaoPass } from "./ssao-fade";
 
 // Ambient occlusion reads the scene's depth. With multisampling on (Medium
@@ -24,6 +25,9 @@ type Hooks = {
   createRenderTarget(name: string, depth: boolean, stencil: boolean, samples: number, sceneTextures?: pc.Texture[]): pc.RenderTarget;
   setupScenePrepass(options: FrameOptions): void;
   setupSsaoPass(options: FrameOptions): void;
+  collectPasses(): (pc.RenderPass | null | undefined)[];
+  sceneTexture: pc.Texture;
+  composePass: pc.RenderPass;
   ssaoPass?: { shader: pc.Shader } | null;
   setupScenePass(options: FrameOptions): unknown;
   frameUpdate(): void;
@@ -49,6 +53,8 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   // Declared without an initializer: the engine's constructor already builds
   // the passes, and a field initializer would run after it and clear this.
   declare resolvedDepth: pc.Texture | null | undefined;
+  // The scene's average brightness for eye adaptation (src/eye-adaptation.ts).
+  declare luminancePass: LuminancePass | null | undefined;
   private get hooks() {
     return this as unknown as Hooks;
   }
@@ -109,7 +115,19 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
       (device as unknown as { renderVersion: number }).renderVersion,
     );
   }
+  // The luminance pass runs just before compose, on the HDR scene.
+  collectPasses() {
+    const passes = super.collectPasses();
+    const hooks = this.hooks;
+    if (!eyeAdaptationEnabled() || !hooks.sceneTexture) return passes;
+    this.luminancePass ??= new LuminancePass(this.app.graphicsDevice as pc.GraphicsDevice, hooks.sceneTexture);
+    const at = passes.indexOf(hooks.composePass);
+    passes.splice(at < 0 ? passes.length : at, 0, this.luminancePass);
+    return passes;
+  }
   reset() {
+    this.luminancePass?.destroy();
+    this.luminancePass = null;
     // The scene target owns the depth texture and destroys it with itself.
     this.resolvedDepth = null;
     super.reset();
@@ -122,6 +140,11 @@ export class ResolvedDepthCameraFrame extends pc.CameraFrame {
     const self = this as unknown as { app: pc.AppBase; cameraComponent: pc.CameraComponent; options: object };
     if (!resolvedDepthSupported(self.app.graphicsDevice)) return super.createRenderPass();
     return new ResolvedDepthFramePass(self.app, this, self.cameraComponent, self.options);
+  }
+  // The scene's one-pixel average brightness, where the frame draws one.
+  get luminancePass() {
+    const pass = (this as unknown as { renderPassCamera: unknown }).renderPassCamera;
+    return pass instanceof ResolvedDepthFramePass ? (pass.luminancePass ?? undefined) : undefined;
   }
   // True while the scene's depth comes from the resolve rather than a prepass.
   get resolvedDepth() {

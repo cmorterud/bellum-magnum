@@ -17,6 +17,7 @@ import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFl
 import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "../post-finish";
 import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../dynamic-resolution";
+import { eyeRules } from "../eye-adaptation";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../battle-performance";
 import { applyToneState } from "../tone-curve";
@@ -498,6 +499,7 @@ export function applyTone(self: Renderer) {
     },
     vignette: look.vignette,
     viewport: [device.width, device.height],
+    adapt: self.frame ? self.eye.exposure : 1,
   });
 }
 
@@ -597,6 +599,7 @@ export function setQuality(self: Renderer, quality: Quality) {
   self.setPixelRatio(self.dynamicResolution?.pixelRatio ?? 1);
   if (!profile.postProcessing) {
     self.frame?.destroy();
+    self.eye.reset();
     self.frame = undefined;
     self.camera.camera!.toneMapping = pc.TONEMAP_NEUTRAL;
     return;
@@ -650,6 +653,17 @@ export function setQuality(self: Renderer, quality: Quality) {
 
 export function resolutionFrame(self: Renderer, ms: number, active: boolean) {
   if (self.dynamicResolution?.frame(ms, active) !== undefined) self.setPixelRatio(self.dynamicResolution.pixelRatio);
+}
+
+// Eye adaptation (src/eye-adaptation.ts): reads the scene's brightness every
+// few frames and eases the exposure. Held still in menus, pause and reviews,
+// so renders stay repeatable.
+export function eyeFrame(self: Renderer, ms: number, active: boolean) {
+  const dt = Math.min(ms, 250) / 1000,
+    pass = self.frame?.luminancePass;
+  if (!pass || !active) return;
+  pass.poll((luminance) => self.eye.measure(luminance, eyeRules.readEvery * dt));
+  self.eye.advance(dt);
 }
 
 export function setPixelRatio(self: Renderer, ratio: number) {

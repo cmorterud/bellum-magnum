@@ -25,6 +25,7 @@ import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
 import type { ResolvedDepthCameraFrame } from "./camera-frame-depth";
+import { EyeAdaptation } from "./eye-adaptation";
 import type { DynamicResolution } from "./dynamic-resolution";
 import { type TerrainBlocks, boxesGeometry } from "./terrain-blocks";
 import type { ModelSurface } from "./model-surfaces";
@@ -178,6 +179,7 @@ import {
   setEarthDetailRange,
   setQuality,
   resolutionFrame,
+  eyeFrame,
   setPixelRatio,
   drawSkyLife,
 } from "./render/sky-light";
@@ -501,6 +503,8 @@ export class Renderer {
   look!: MapLook;
   sun!: pc.Entity;
   frame?: ResolvedDepthCameraFrame;
+  // Eye adaptation's exposure (src/eye-adaptation.ts).
+  readonly eye = new EyeAdaptation();
   quality: Quality = "medium";
   blastSequence = 0;
   previous: RememberedPose[] = [];
@@ -1175,6 +1179,9 @@ export class Renderer {
   dynamicResolution?: DynamicResolution;
   resolutionFrame(ms: number, active: boolean) {
     return resolutionFrame(this, ms, active);
+  }
+  eyeFrame(ms: number, active: boolean) {
+    return eyeFrame(this, ms, active);
   }
   setPixelRatio(ratio: number) {
     return setPixelRatio(this, ratio);
