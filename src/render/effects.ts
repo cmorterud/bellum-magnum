@@ -11,6 +11,7 @@ import { deathStyle, deathStyleRules } from "../death-style";
 import { grenadeLook } from "../grenade-look";
 import { ContactBlobs, contactBlobRules } from "../engine/render/contact-blobs";
 import { debrisRules } from "../debris-field";
+import { earthRainStrength } from "../earth-rain";
 import {
   blastFaces,
   boxMaterial,
@@ -304,6 +305,9 @@ export function blastEffect(self: Renderer, at: V3, _radius: number, kind: Blast
   // Far bursts still show, but a little smaller than their full look.
   const d = Math.hypot(at.x - eye.x, at.z - eye.z);
   self.battle().core.blast(at, kind, seed + self.blastSequence * 0.137, d > 220 ? 0.8 : 1);
+  // A close one brings its earth down all round the man watching.
+  const rain = earthRainStrength(at, eye, kind);
+  if (rain > 0) self.battle().core.earthRain(at, eye, rain, seed + self.blastSequence * 0.413);
   if (d < blastMarkRules.view) self.blastMarks(at, kind, seed + self.blastSequence * 0.291);
 }
 

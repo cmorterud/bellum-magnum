@@ -130,6 +130,7 @@ import { FieldGlassesView } from "./app/field-glasses-view";
 import { ShellShockView, type ShockFrame } from "./app/shell-shock-view";
 import { shellKindLabel, type ShellKind } from "./shell-kinds";
 import { fallOfShot, glassesCalls, glassesFov, glassesMark, glassesRules } from "./field-glasses";
+import { earthFallSeconds, earthRainRules, earthRainStrength } from "./earth-rain";
 import { artilleryRules, artilleryTargetReason, layUncertainty, rangedOn, rangingLeft } from "./artillery";
 import { artillerySector } from "./artillery-sectors";
 import { ArtilleryReadyWatch, type ArtilleryBanner } from "./artillery-prompt";
@@ -183,7 +184,7 @@ import { rainIntensity, rainStorageKey, supportsRain } from "./weather";
 import { supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
 import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
-import { battleFxSettings } from "./battle-fx";
+import { battleFxSettings, blastKind } from "./battle-fx";
 import { recordDrawBreakdown } from "./engine/render/draw-breakdown";
 import { installGpuHide } from "./gpu-hide";
 import { FrameProfile } from "./engine/render/frame-profile";
@@ -2225,6 +2226,9 @@ function handle(e: Event) {
   if (e.type === "artilleryCall" && e.actor === game.localPlayerId) audio?.fieldTelephone("confirm", 0.06);
   if (e.type === "artilleryImpact") {
     if (e.actor === game.localPlayerId && e.hits.some((hit) => hit.target !== game.localPlayerId)) hitUntil = performance.now() + 200;
+    // The earth it threw up patters down round him as it lands.
+    const rain = earthRainStrength(e.at, game.localPlayer, blastKind(e));
+    if (rain > 0) audio?.earthPatter(earthRainRules.delay + earthFallSeconds(earthRainRules.lowest), rain);
   }
   if (e.type === "grenadeThrow" && e.actor === game.localPlayerId) sound(320, 0.12, 0.035);
   // The mortarman reads each splash against the aim point and brackets onto it.
