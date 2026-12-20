@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { nearCascades } from "../detail-budget";
 import { emplacementRules, emplacementView, mountedGun, type Emplacement } from "../emplacements";
 import { mortarAim, mortarSpread, mortarTargetBlocked, tubeElevation } from "../mortar";
 import { isMortarWeapon } from "../mortar-stats";
@@ -695,6 +696,9 @@ export function drawDroppedWeapons(self: Renderer, g: Game, alpha: number) {
         castShadows: true,
         receiveShadows: true,
       });
+      // A rifle on the ground throws a shadow a few centimetres wide: the far
+      // cascade (texels ~15 cm) drew each one again for nothing (src/detail-budget.ts).
+      for (const mi of entity.render!.meshInstances) mi.shadowCascadeMask = nearCascades;
       self.app.root.addChild(entity);
       self.droppedWeapons.set(drop.id, entity);
     }
