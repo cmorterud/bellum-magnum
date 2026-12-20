@@ -28,9 +28,10 @@ test("a rebrand changes the name and address everywhere", () => {
       "https://overthebags.com/armory/",
       "https://overthebags.com/map-guide/",
       "https://overthebags.com/engineering/co-op/",
+      "https://overthebags.com/privacy/",
     ],
   );
-  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 4);
+  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 5);
   assert.throws(() => siteConfig({ SITE_URL: "http://example.com/" }));
 });
 
