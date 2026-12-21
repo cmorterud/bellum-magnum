@@ -164,7 +164,7 @@ jobs:
           github-token: ${{ github.token }}
       # "gpu-graphics-api: on" in a PR's description: WebGL 2 against WebGPU on one test scene.
       - name: Compare WebGL 2 and WebGPU
-        if: contains(github.event.pull_request.body, 'gpu-graphics-api: on')
+        if: "${{ contains(github.event.pull_request.body, 'gpu-graphics-api: on') }}"
         continue-on-error: true
         env:
           CHROME_PATH: /usr/bin/google-chrome
