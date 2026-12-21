@@ -31,8 +31,9 @@ import type { OpeningShelling } from "./opening-shelling";
 import type { FirePlan } from "./fire-plan-shells";
 
 export const ambientArtilleryRules = {
-  minInterval: 8 * 30,
-  maxInterval: 22 * 30,
+  // A stray every 15-35 s (was 8-22 s): background, not a second fire mission.
+  minInterval: 15 * 30,
+  maxInterval: 35 * 30,
   edgeMargin: 8,
   spawnClearance: 34,
   // Beyond a stray shell's 18 m reach of the line a side spreads along to deploy.

@@ -56,8 +56,6 @@ export const dominationWaves = {
   minPoints: 2,
   muster: 0.2,
   pushMuster: 0.3,
-  bombardSpacing: 14,
-  bombardStagger: 3 * 30,
   leanSeconds: 3,
   formUp: 30,
 };
@@ -302,8 +300,10 @@ export function advanceAssaults(g: Game) {
   }
 }
 
-// Fire missions along the enemy front trench across the push's lane and on
-// its flag, a few seconds apart. Returns the tick the wave goes over.
+// One fire mission on the enemy front trench in the push's lane, drawn from
+// the side's own battery like any call (src/artillery.ts): the charge must be
+// ready and nothing else of the side's in the air, and the call spends it.
+// Without it the wave goes over unsupported. Returns the tick it goes over.
 function bombard(
   g: Game,
   team: Team,
@@ -312,17 +312,21 @@ function bombard(
 ): number | undefined {
   const actor = g.players.find((p) => p.team === team && p.hp > 0 && !g.humanPlayerIds.includes(p.id));
   if (!actor) return undefined;
+  if (
+    !g.artillery.enabled ||
+    g.tick < g.artillery.readyAt[team] ||
+    g.artillery.missions.some((m) => m.team === team) ||
+    g.gas.clouds.some((c) => c.team === team && g.tick < c.landAt) ||
+    (g.artillery.plans ?? []).some((pl) => pl.team === team && g.tick < pl.end)
+  )
+    return g.tick;
+  g.artillery.readyAt[team] = g.tick + artilleryRules.cooldown;
   const near = line.sections.slice().sort((a, b) => Math.abs(a.z - flag.z) - Math.abs(b.z - flag.z))[0];
-  const aims = [-1, 0, 1].map((k) => {
-    const z = near.z + k * dominationWaves.bombardSpacing;
-    const at = line.sections.slice().sort((a, b) => Math.abs(a.z - z) - Math.abs(b.z - z))[0];
-    return { x: at.x, z };
-  });
-  aims.push({ x: flag.x, z: flag.z });
+  const aims = [{ x: near.x, z: near.z }];
   const half = { x: (g.map.playArea?.width ?? g.map.width) / 2 - 1, z: (g.map.playArea?.depth ?? g.map.depth) / 2 - 1 };
   let last = g.tick;
-  aims.forEach((aim, i) => {
-    const first = g.tick + artilleryRules.warning + i * dominationWaves.bombardStagger;
+  aims.forEach((aim) => {
+    const first = g.tick + artilleryRules.warning;
     const mission: FireMission = {
       id: ++g.artillery.missionSequence,
       actor: actor.id,
