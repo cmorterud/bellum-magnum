@@ -34,7 +34,7 @@ The SSH key is generated and thrown away at launch.
    "Standard NCASv3_T4 Family" quota in the region you'll use (default `japanwest`).
 2. **Azure setup**: open Azure Cloud Shell (Bash) and run
    ```
-   curl -fsSLO https://raw.githubusercontent.com/cmorterud/sector-control/main/tools/gpu-runner/setup-azure.sh
+   curl -fsSLO https://raw.githubusercontent.com/cmorterud/bellum-magnum/main/tools/gpu-runner/setup-azure.sh
    bash setup-azure.sh
    ```
    It lists your subscriptions to pick by number, uses your account's email, shows

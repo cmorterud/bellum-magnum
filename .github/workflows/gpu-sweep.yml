@@ -14,7 +14,8 @@ permissions:
 
 jobs:
   sweep:
-    if: ${{ github.ref == 'refs/heads/main' && github.repository == 'cmorterud/sector-control' }}
+    # The repository's numeric id, so a rename or a fork never changes who runs it.
+    if: ${{ github.ref == 'refs/heads/main' && github.repository_id == 1442270370 }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:

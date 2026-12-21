@@ -807,60 +807,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The game used to live at codymorterud.com/sector-control/ on GitHub Pages.
-  # Once the new address passed its live test, Pages serves a page there that
-  # forwards every old link (co-op invites included) to bellummagnum.com.
-  # Skips once the old address already serves this version of the page
-  # (bellum-magnum-carry: it hands settings and the service record over).
-  old-address:
-    name: Forward the old address
-    needs: [publish, live-check]
-    if: ${{ !cancelled() && needs.live-check.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - name: Check whether the old address already forwards
-        id: check
-        run: |
-          if curl -sfL "https://codymorterud.com/sector-control/" | grep -q 'bellum-magnum-carry'; then
-            echo "The old address already forwards." >> "$GITHUB_STEP_SUMMARY"
-            echo "needed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "needed=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@v6
-        if: steps.check.outputs.needed == 'true'
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        if: steps.check.outputs.needed == 'true'
-        with:
-          node-version: "26"
-      - name: Write the forwarding pages
-        if: steps.check.outputs.needed == 'true'
-        run: node tools/old-address.mjs playtest-artifacts/old-address
-      - uses: actions/upload-pages-artifact@v5
-        if: steps.check.outputs.needed == 'true'
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: playtest-artifacts/old-address
-      - uses: actions/configure-pages@v6
-        if: steps.check.outputs.needed == 'true'
-      - name: Let the artifact listing settle
-        if: steps.check.outputs.needed == 'true'
-        run: sleep 5
-      - uses: actions/deploy-pages@v5
-        if: steps.check.outputs.needed == 'true'
-        id: deploy
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
-
   # Stamps each production deploy that passed its live check: release and tag
   # vYYYY.MM.DD.N on the deployed commit, notes generated from the PRs merged
   # since the previous release. The game's corner shows the same commit.

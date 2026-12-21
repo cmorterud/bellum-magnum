@@ -27,7 +27,7 @@ import {
   newerPublication,
 } from "./pages-preview.mjs";
 
-const repository = "cmorterud/sector-control",
+const repository = "cmorterud/bellum-magnum",
   head = "a".repeat(40),
   source = "b".repeat(40);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -478,11 +478,8 @@ test("production deploys the site and co-op Worker in one Cloudflare deploy, the
   // Both live tests follow the one deploy, and the release waits for both.
   assert.match(job("live-coop"), /needs: publish\n/);
   assert.match(job("release"), /needs: \[publish, live-check, live-coop\]/);
-  // Pages only serves the forwarding page, after the new address passed its live test.
-  const old = job("old-address");
-  assert.match(old, /needs: \[publish, live-check\]/);
-  assert.match(old, /tools\/old-address\.mjs/);
-  assert.ok(old.indexOf("upload-pages-artifact@") < old.indexOf("deploy-pages@"));
+  // The old address's forwarding page lives in the cmorterud.github.io repo now.
+  assert.doesNotMatch(workflow, /\n  old-address:/);
 });
 
 test("a replaced build keeps only its own hashed bundle files, for one deployment", () => {
