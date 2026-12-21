@@ -139,12 +139,21 @@ for SUBJECT in "${SUBJECTS[@]}"; do
   n=$((n + 1))
   existing=$(az ad app federated-credential list --id "$APP_ID" --query "[?subject=='$SUBJECT'].name" -o tsv)
   if [ -z "$existing" ]; then
-    az ad app federated-credential create --id "$APP_ID" --parameters "{
-      \"name\": \"github-gpu-environment-$n\",
+    NAME="github-gpu-environment-$n"
+    PARAMS="{
+      \"name\": \"$NAME\",
       \"issuer\": \"https://token.actions.githubusercontent.com\",
       \"subject\": \"$SUBJECT\",
       \"audiences\": [\"api://AzureADTokenExchange\"]
-    }" -o none
+    }"
+    # After a repository rename the entry of that name still trusts the old
+    # name: point it at the new one instead of creating a second of that name.
+    if [ -n "$(az ad app federated-credential list --id "$APP_ID" --query "[?name=='$NAME'].name" -o tsv)" ]; then
+      echo "Updating $NAME to trust $SUBJECT"
+      az ad app federated-credential update --id "$APP_ID" --federated-credential-id "$NAME" --parameters "$PARAMS" -o none
+    else
+      az ad app federated-credential create --id "$APP_ID" --parameters "$PARAMS" -o none
+    fi
   fi
 done
 SP_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv)
