@@ -292,8 +292,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // Some attackers on the Nimy bank make for the swing bridge's gear.
   // Riflemen called up to crew a field gun walk to its seat.
   // One rifleman a side goes up to an observation post (src/bot-observer.ts).
-  const gunPost = ctfRaid ?? hunt ? undefined : fieldGunPost(g, p),
-    observer = ctfRaid ?? hunt ?? gunPost ? undefined : observerGoal(g, p);
+  const gunPost = (ctfRaid ?? hunt) ? undefined : fieldGunPost(g, p),
+    observer = (ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
   const raid = ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {

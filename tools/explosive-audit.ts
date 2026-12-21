@@ -17,12 +17,19 @@ const mode = battleModes(field).find((m) => m.id === modeId);
 if (!mode) throw Error(`Unknown mode ${modeId}`);
 const map = mode.map;
 const seconds = Number(secondsText);
-const g = new Game(new WorldCollision(map), true, seconds * 30, Number(seedText), { difficulty: "regular" }, {
-  map,
-  humanPlayerIds: [],
-  tanks: supportsTanks(map),
-  ...(sizeText ? { teamSize: Number(sizeText) } : {}),
-});
+const g = new Game(
+  new WorldCollision(map),
+  true,
+  seconds * 30,
+  Number(seedText),
+  { difficulty: "regular" },
+  {
+    map,
+    humanPlayerIds: [],
+    tanks: supportsTanks(map),
+    ...(sizeText ? { teamSize: Number(sizeText) } : {}),
+  },
+);
 prepareNavigation(g.map);
 
 const counts: Record<string, number> = {};
@@ -67,10 +74,19 @@ while (!g.over && g.tick - start < seconds * 30) {
       bump("hand grenade hits", e.hits.length);
       bump("hand grenade kills", dead);
     } else if (e.type === "mortar" && e.phase === "launch") bump("mortar bombs");
-    else if (e.type === "artilleryCall") called.add(e.mission), bump(e.ranging ? "artillery ranging calls" : `artillery missions (${e.shell ?? "he"})`);
+    else if (e.type === "artilleryCall")
+      called.add(e.mission), bump(e.ranging ? "artillery ranging calls" : `artillery missions (${e.shell ?? "he"})`);
     else if (e.type === "artilleryLaunch") {
       const shell = g.artillery.shells.find((s) => s.id === e.shell);
-      const kind = shell?.barrage ? `barrage ${shell.barrage}` : shell?.ambient ? "ambient" : shell?.boundary ? "boundary" : called.has(e.mission) ? "called" : "other";
+      const kind = shell?.barrage
+        ? `barrage ${shell.barrage}`
+        : shell?.ambient
+          ? "ambient"
+          : shell?.boundary
+            ? "boundary"
+            : called.has(e.mission)
+              ? "called"
+              : "other";
       bump(`shells: ${kind}`);
     } else if (e.type === "shrapnelBurst") {
       shellKills += e.hits.filter((h) => g.players[h.target]?.hp <= 0).length;
@@ -91,7 +107,8 @@ const spread = (a: number[]) => {
 };
 const side = g.players.filter((p) => p.team === "blue").length;
 console.log(`${mapId} ${modeId} seed ${seedText}, ${side} a side, ${minutes.toFixed(1)} min${g.over ? " (ended)" : ""}`);
-for (const [k, v] of Object.entries(counts).sort()) console.log(`  ${k.padEnd(32)} ${String(v).padStart(5)}  ${(v / minutes).toFixed(1)}/min`);
+for (const [k, v] of Object.entries(counts).sort())
+  console.log(`  ${k.padEnd(32)} ${String(v).padStart(5)}  ${(v / minutes).toFixed(1)}/min`);
 console.log(`  hand grenade burst to nearest enemy: ${spread(near)}`);
 console.log(`  rifle grenade burst to nearest enemy: ${spread(rifleNear)}`);
 console.log(`  deaths ${kills}: grenades ${grenadeKills}, mortar ${mortarKills}, shells ${shellKills}`);
