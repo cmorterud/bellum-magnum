@@ -58,7 +58,7 @@ it("debounces toggle sprint and clears the latch on lifecycle resets", () => {
 
 it("adds the emplacement binding without resetting an older custom layout", () => {
   const original = freshControls();
-  const { emplace: _missing, salute: _newerAction, rally: _rally, ...bindings } = original.bindings;
+  const { emplace: _missing, salute: _newerAction, rally: _rally, glasses: _glasses, ...bindings } = original.bindings;
   const saved = { ...original, bindings: { ...bindings, forward: "KeyB", interact: "KeyH" } };
   const restored = loadControls({ getItem: () => JSON.stringify(saved) });
   expect(restored.bindings.forward).toBe("KeyB");
@@ -125,4 +125,15 @@ it("keeps the mouse, sound cue and mix choices and drops values out of range", (
   expect(loadControls({ getItem: () => data })).toEqual(settings);
   const odd = loadControls({ getItem: () => JSON.stringify({ lookSpeed: 50, battleVolume: -1, ambienceVolume: 7 }) });
   expect([odd.lookSpeed, odd.battleVolume, odd.ambienceVolume]).toEqual([1, 1, 1]);
+});
+
+it("gives the field glasses their own key in a layout saved before they had one", () => {
+  const original = freshControls();
+  expect(original.bindings.glasses).toBe("KeyN");
+  const { glasses: _missing, ...bindings } = original.bindings;
+  expect(loadControls({ getItem: () => JSON.stringify({ ...original, bindings }) }).bindings.glasses).toBe("KeyN");
+  const taken = loadControls({ getItem: () => JSON.stringify({ ...original, bindings: { ...bindings, emplace: "KeyN" } }) });
+  expect(taken.bindings.emplace).toBe("KeyN");
+  expect(taken.bindings.glasses).toBe("KeyK");
+  expect(taken.bindings.tactical).toBe("KeyQ");
 });

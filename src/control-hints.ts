@@ -55,8 +55,8 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
   const context: ControlHint[] = [];
   if (s.pickup) context.push(special(`${key("interact")} TAKE ${s.pickup.toUpperCase()}`));
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
-  // The battery has reloaded: the map key leads the bar until it is used.
-  if (s.artillery) context.push(special(`${key("tactical")} CALL ARTILLERY`));
+  // The battery has reloaded: the glasses and map keys lead the bar until used.
+  if (s.artillery) context.push(special(`${key("glasses")} FIELD GLASSES`), special(`${key("tactical")} ARTILLERY MAP`));
   const kit = s.mortar ? "MORTAR" : "GUN";
   if (s.emplacement === "preview") context.push(special(`LMB SET UP ${kit}`), special(`${key("emplace")} CANCEL`));
   else if (s.emplacement === "carry") context.push(special(`${key("emplace")} SET UP ${s.mortar ? "MORTAR" : "MACHINE GUN"}`));
@@ -82,6 +82,6 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
     plain(`${key("view")} CHANGE VIEW`),
     plain(`${key("primary")} / ${key("sidearm")} WEAPONS`),
     plain(`${key("interact")} INTERACT`),
-    ...(s.artillery ? [] : [plain(`${key("tactical")} TACTICAL MAP`)]),
+    ...(s.artillery ? [] : [plain(`${key("glasses")} FIELD GLASSES`), plain(`${key("tactical")} TACTICAL MAP`)]),
   ];
 }

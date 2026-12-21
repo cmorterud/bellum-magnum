@@ -96,7 +96,7 @@ describe("artillery prompt", () => {
     expect(strikeBanner(g, g.players[0])).toMatchObject({ tone: "ally", title: "TEAMMATE CALLED ARTILLERY" });
   });
   it("names the key and the gas switch", () => {
-    expect(readyBanner("Q", true).detail).toBe("Press Q for field glasses · Q again for the map · F for gas");
-    expect(readyBanner("T", false).detail).not.toContain("gas");
+    expect(readyBanner("N", "Q", true).detail).toBe("N for field glasses · Q for the map · F for gas");
+    expect(readyBanner("N", "T", false).detail).not.toContain("gas");
   });
 });

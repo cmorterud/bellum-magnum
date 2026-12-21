@@ -134,10 +134,10 @@ function missionBanner(g: Game, p: Soldier, m: FireMission): ArtilleryBanner {
       };
 }
 
-export function readyBanner(key: string, gas: boolean): ArtilleryBanner {
+export function readyBanner(glassesKey: string, mapKey: string, gas: boolean): ArtilleryBanner {
   return {
     tone: "ready",
     title: "ARTILLERY READY",
-    detail: `Press ${key} for field glasses · ${key} again for the map${gas ? " · F for gas" : ""}`,
+    detail: `${glassesKey} for field glasses · ${mapKey} for the map${gas ? " · F for gas" : ""}`,
   };
 }

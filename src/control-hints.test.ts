@@ -34,7 +34,7 @@ describe("control hints", () => {
   });
   it("leads with calling artillery while the battery is ready", () => {
     const hints = controlHints(settings, { kind: "foot", artillery: true, gas: true });
-    expect(bold(hints)).toEqual(["M GAS MASK", "Q CALL ARTILLERY"]);
+    expect(bold(hints)).toEqual(["M GAS MASK", "N FIELD GLASSES", "Q ARTILLERY MAP"]);
     expect(hints.map((h) => h.text)).not.toContain("Q TACTICAL MAP");
     expect(bold(controlHints(settings, { kind: "tank", artillery: true }))).toContain("Q CALL ARTILLERY");
     expect(controlHints(settings).map((h) => h.text)).toContain("Q TACTICAL MAP");
