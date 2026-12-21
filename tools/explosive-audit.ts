@@ -44,7 +44,7 @@ let seen = 0;
 const called = new Set<number>();
 const rifleNear: number[] = [];
 const start = g.tick;
-while (!g.over && g.tick - start < seconds * 30) {
+while (g.phase === "playing" && g.tick - start < seconds * 30) {
   g.step(botCommand(g, g.players[0]));
   for (const e of g.events) {
     if (e.id <= seen) continue;
@@ -106,7 +106,7 @@ const spread = (a: number[]) => {
   return `p25 ${q(0.25)} m, median ${q(0.5)} m, p75 ${q(0.75)} m; within 3 m ${a.filter((d) => d < 3).length}/${a.length}`;
 };
 const side = g.players.filter((p) => p.team === "blue").length;
-console.log(`${mapId} ${modeId} seed ${seedText}, ${side} a side, ${minutes.toFixed(1)} min${g.over ? " (ended)" : ""}`);
+console.log(`${mapId} ${modeId} seed ${seedText}, ${side} a side, ${minutes.toFixed(1)} min${g.phase !== "playing" ? " (ended)" : ""}`);
 for (const [k, v] of Object.entries(counts).sort())
   console.log(`  ${k.padEnd(32)} ${String(v).padStart(5)}  ${(v / minutes).toFixed(1)}/min`);
 console.log(`  hand grenade burst to nearest enemy: ${spread(near)}`);
