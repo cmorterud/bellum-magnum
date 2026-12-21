@@ -49,6 +49,7 @@ import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
+import { debrisView } from "./destruction";
 import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
 
 // warmShaders as a job: the stand-in soldiers are built a few at a time.
@@ -81,6 +82,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   } finally {
     self.scatterBudget = 1.5;
   }
+  debrisView(self)?.warm();
   const device = self.app.graphicsDevice;
   const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
   const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
@@ -97,6 +99,14 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     renderTarget: target,
     priority: main.priority - 1,
   });
+  // Under post-processing the battle is drawn linear and untoned (the compose
+  // pass does both), which is part of a shader's key. Without the same here,
+  // everything the backdrop view leaves out of sight (guns behind the lines,
+  // balloons) compiled programs no battle uses.
+  if (self.frame) {
+    warm.camera!.gammaCorrection = pc.GAMMA_NONE;
+    warm.camera!.toneMapping = pc.TONEMAP_NONE;
+  }
   warm.setPosition(self.camera.getPosition());
   warm.setRotation(self.camera.getRotation());
   self.app.root.addChild(warm);
@@ -111,6 +121,8 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     target.destroy();
     color.destroy();
     if (self.activeGame !== g) return;
+    self.tankView?.reset();
+    self.debrisView?.draw(self.debris);
     for (const entity of others) entity.enabled = false;
     // Soldiers are hidden rather than disabled: disabling would mark the
     // actor batch dirty, and Begin would pay to rebuild it.

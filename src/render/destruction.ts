@@ -345,8 +345,7 @@ export function drawEnvironmentEffects(self: Renderer, dt: number) {
     (x, z, y) => (y === undefined ? ground(x, z) : supportOver(ground(x, z), x, z, self.map, y + 0.3)),
     destruction?.revision ?? 0,
   );
-  if (!self.debrisView && self.app.graphicsDevice) self.debrisView = new DebrisView(self.app, self.app.root, maxDebris);
-  self.debrisView?.draw(self.debris);
+  debrisView(self)?.draw(self.debris);
   battlePerformance.end("debris", debrisStart);
 }
 
@@ -1123,4 +1122,9 @@ export function relightRooms(self: Renderer, tick: number) {
     }
   }
   battlePerformance.end("roomRelight", start);
+}
+
+export function debrisView(self: Renderer) {
+  if (!self.debrisView && self.app.graphicsDevice) self.debrisView = new DebrisView(self.app, self.app.root, maxDebris);
+  return self.debrisView;
 }

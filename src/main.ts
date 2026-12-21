@@ -183,7 +183,7 @@ import {
   type SoldierIdentity,
 } from "./soldier-record";
 import { rainIntensity, rainStorageKey, supportsRain } from "./weather";
-import { supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
+import { deployTank, supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
 import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
 import { battleFxSettings, blastKind } from "./battle-fx";
@@ -4296,7 +4296,11 @@ try {
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,
+      tanks: training ? training.id === "tank" : tanksOn,
+      rain: !training && rainOn,
     });
+    // One tank a side, so their tracks and hulls have their shaders too.
+    if (standIn.tanks.enabled) for (const team of ["blue", "red"] as const) deployTank(standIn, team, standIn.map.spawn[team], 0);
     standIn.selectLoadout(standIn.players[0], chosenLoadout);
     standIn.players[0].command.firstPerson = true;
     yield "soldiers";
