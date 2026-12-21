@@ -20,6 +20,7 @@ import type { Event, Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
 import { firesRifleGrenades, rifleGrenadeElevation, rifleGrenadeRules } from "./rifle-grenade";
 import { eyeHeightOf } from "./crouch";
+import { fragAllowed, scatteredAim, spendFrag, type FragStore } from "./bot-frag-rules";
 export const squadRules = {
   size: 5,
   // The commander reassigns flags every two seconds.
@@ -102,6 +103,8 @@ export interface Tactics {
   danger: Record<Team, Map<number, DangerCell>>;
   unsafe: Record<string, number>;
   nextFrag: Record<number, number>;
+  // Each side's allowance of frags and rifle grenades (src/bot-frag-rules.ts).
+  frags: FragStore;
   heard: Record<number, { x: number; z: number; tick: number }>;
   // Each team's counterattack target, while it is behind on flags.
   assault: Record<Team, { flag: number; since: number } | null>;
@@ -118,6 +121,7 @@ export function createTactics(g: Game): Tactics | undefined {
     danger: { blue: new Map(), red: new Map() },
     unsafe: {},
     nextFrag: {},
+    frags: {},
     heard: {},
     assault: { blue: null, red: null },
   };
@@ -658,6 +662,11 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
   const hidden = !!known.building || g.collision.ray(eye, { ...target, y: known.y }) < 0.97;
   if (!hidden) return false;
   if (g.players.some((q) => q.team === p.team && q.hp > 0 && dist(q, target) < grenadeBlastRadius * 0.9)) return false;
+  const kind = launch ? "rifle" : "hand";
+  if (!fragAllowed(g, t.frags, p.team, kind)) return false;
+  // The throw is planned on the mark, then made by eye: off by a share of the range.
+  const aim = scatteredAim(g, p.id, p, target, kind, g.settingsOf(p.team).aimError);
+  const aimRange = Math.max(1, Math.hypot(aim.x - p.x, aim.z - p.z));
   const yaw = yawTo(p, target);
   if (launch) {
     const elevation = rifleGrenadeElevation(range, target.y + 0.3 - (p.y + eyeHeightOf(p)));
@@ -674,8 +683,9 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
     c.grenade = true;
     c.aim = true;
     c.smoke = c.fire = c.reload = false;
-    c.yaw = yaw;
-    c.pitch = elevation - rifleGrenadeRules.lift;
+    c.yaw = yawTo(p, aim);
+    c.pitch = (rifleGrenadeElevation(aimRange, target.y + 0.3 - (p.y + eyeHeightOf(p))) ?? elevation) - rifleGrenadeRules.lift;
+    spendFrag(g, t.frags, p.team, kind);
     s.lastGrenade = g.tick;
     t.nextFrag[p.id] = g.tick + Math.max(squadRules.personalGrenadeTicks, rifleGrenadeRules.botGapTicks);
     p.mode = "Rifle grenade";
@@ -687,10 +697,12 @@ export function grenadeCommand(g: Game, p: Soldier, c: Command) {
   c.grenade = true;
   c.smoke = false;
   c.fire = c.reload = false;
-  c.yaw = yaw;
-  // Bot throws leave at pitch + 0.65 (see throwGrenade).
+  c.yaw = yawTo(p, aim);
+  // Bot throws leave at pitch + 0.65 (see throwGrenade). At a fixed
+  // elevation the carry grows with the square of the speed.
   c.pitch = arc.elevation - 0.65;
-  c.throwSpeed = arc.speed;
+  c.throwSpeed = Math.min(grenadeSpeed, Math.max(minThrowSpeed, arc.speed * Math.sqrt(aimRange / Math.max(1, range))));
+  spendFrag(g, t.frags, p.team, kind);
   s.lastGrenade = g.tick;
   t.nextFrag[p.id] = g.tick + squadRules.personalGrenadeTicks;
   if (s.breach) s.breach.until = Math.max(s.breach.until, g.tick + 75);
