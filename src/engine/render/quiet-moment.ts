@@ -1,0 +1,103 @@
+import type * as pc from "playcanvas";
+
+// Work that asks the graphics driver a question (did this program link? is the
+// canvas resized?) blocks the page until the browser has run every command
+// queued before it. Asked in the middle of drawing, that is the whole frame:
+// 8-34 ms for a canvas resize and up to 160 ms for a burst of new shaders on
+// an M3 (2026-12-20 trace). Asked when the queue is empty it costs next to
+// nothing. So such work waits here for a quiet moment: a fence marks the end
+// of what was queued, and the work runs at the start of the first frame that
+// finds the fence passed. A busy GPU may never go quiet, so nothing waits
+// longer than `patience` frames.
+
+export const quietRules = {
+  // Frames a job waits at most for the queue to empty.
+  patience: 20,
+  // Shader programs finished in one frame while waiting ones remain, ms.
+  shaderBudgetMs: 3,
+};
+
+type Impl = {
+  isLinked(device: unknown): boolean;
+  finalize(device: unknown, shader: unknown): boolean;
+};
+export type PendingShader = { ready: boolean; failed: boolean; impl: Impl };
+type Fence = { passed(): boolean; drop(): void };
+
+export class QuietMoment {
+  private fence?: Fence;
+  private waited = 0;
+  private resize?: () => void;
+  private shaders = new Set<PendingShader>();
+  constructor(
+    private device: unknown,
+    private makeFence: () => Fence | undefined,
+    private now: () => number = () => performance.now(),
+    private rules = quietRules,
+  ) {}
+  get waiting() {
+    return !!this.resize || this.shaders.size > 0;
+  }
+  // Runs once, at the next quiet moment; a newer resize replaces an older one.
+  later(resize: () => void) {
+    this.resize = resize;
+  }
+  // A program being compiled in the background: its draws are skipped until a
+  // quiet moment finds it linked.
+  watch(shader: PendingShader) {
+    if (shader.ready || shader.failed || this.shaders.has(shader)) return;
+    this.shaders.add(shader);
+    // The engine would finish a linked program in the middle of the draw.
+    shader.impl.isLinked = () => false;
+  }
+  // The end of a frame's commands.
+  frameEnd() {
+    if (this.waiting && !this.fence) this.fence = this.makeFence();
+  }
+  // The start of a frame, before anything is queued.
+  frameStart() {
+    if (!this.waiting) {
+      this.dropFence();
+      return;
+    }
+    const forced = ++this.waited > this.rules.patience;
+    // Without a fence (none could be made yet) only patience decides.
+    if (!forced && !this.fence?.passed()) return;
+    this.dropFence();
+    this.waited = 0;
+    const resize = this.resize;
+    this.resize = undefined;
+    resize?.();
+    const start = this.now();
+    for (const shader of this.shaders) {
+      const linked = Object.getPrototypeOf(shader.impl).isLinked as Impl["isLinked"];
+      if (!shader.ready && !shader.failed) {
+        if (!linked.call(shader.impl, this.device)) continue;
+        if (!shader.impl.finalize(this.device, shader)) shader.failed = true;
+      }
+      this.release(shader);
+      if (this.now() - start > this.rules.shaderBudgetMs) break;
+    }
+  }
+  private release(shader: PendingShader) {
+    this.shaders.delete(shader);
+    delete (shader.impl as Partial<Impl>).isLinked;
+  }
+  private dropFence() {
+    this.fence?.drop();
+    this.fence = undefined;
+  }
+}
+
+// A WebGL fence behind everything queued so far.
+export function glFence(device: pc.GraphicsDevice): Fence | undefined {
+  const gl = (device as unknown as { gl?: WebGL2RenderingContext }).gl;
+  if (!gl || gl.isContextLost()) return undefined;
+  const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!sync) return undefined;
+  gl.flush();
+  return {
+    passed: () => gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED,
+    drop: () => gl.deleteSync(sync),
+  };
+}

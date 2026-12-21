@@ -665,7 +665,12 @@ export function setQuality(self: Renderer, quality: Quality) {
 }
 
 export function resolutionFrame(self: Renderer, ms: number, active: boolean) {
-  if (self.dynamicResolution?.frame(ms, active) !== undefined) self.setPixelRatio(self.dynamicResolution.pixelRatio);
+  if (self.dynamicResolution?.frame(ms, active) === undefined) return;
+  // Resizing the canvas waits for everything queued before it, and clears a
+  // frame already drawn: do it at the start of a quiet frame.
+  const resize = () => self.dynamicResolution && self.setPixelRatio(self.dynamicResolution.pixelRatio);
+  if (self.quiet) self.quiet.later(resize);
+  else resize();
 }
 
 // Eye adaptation (src/engine/render/eye-adaptation.ts): reads the scene's brightness every

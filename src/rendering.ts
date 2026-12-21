@@ -74,6 +74,7 @@ import type { WeaponFx } from "./weapon-fx";
 import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
+import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
 import { installShadowProxies } from "./engine/render/shadow-proxies";
@@ -691,7 +692,21 @@ export class Renderer {
     // one thing instead of a frozen page (see patientInBattle).
     const device = this.app.graphicsDevice as unknown as { setShader?: (shader: unknown, asyncCompile?: boolean) => void };
     const setShader = device.setShader?.bind(device);
-    if (setShader) device.setShader = (shader, asyncCompile = false) => setShader(shader, asyncCompile || this.patientShaders);
+    // Waiting programs, and canvas resizes, are finished at the start of a
+    // frame that finds the browser's command queue empty, where asking the
+    // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
+    // ?quiet=0 finishes them wherever they come up.
+    if (onUnlessOff("quiet")) {
+      this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice));
+      this.app.on("frameupdate", () => this.quiet!.frameStart());
+    }
+    const background = !!(device as { extParallelShaderCompile?: unknown }).extParallelShaderCompile;
+    if (setShader)
+      device.setShader = (shader, asyncCompile = false) => {
+        const patient = asyncCompile || this.patientShaders;
+        if (patient && background) this.quiet?.watch(shader as PendingShader);
+        setShader(shader, patient);
+      };
     // One grade and tone curve on every level (src/engine/render/tone-curve.ts), installed
     // before anything compiles; its uniforms follow the look every frame.
     if (visualSwitch("tonechunk")) installToneCurve(this.app.graphicsDevice as pc.GraphicsDevice);
@@ -1198,6 +1213,11 @@ export class Renderer {
   // Automatic resolution on High: one frame's interval, and whether the
   // battle is live (menus, pause and review frames only learn the refresh).
   dynamicResolution?: DynamicResolution;
+  quiet?: QuietMoment;
+  // Everything this frame draws and uploads is queued.
+  frameQueued() {
+    this.quiet?.frameEnd();
+  }
   resolutionFrame(ms: number, active: boolean) {
     return resolutionFrame(this, ms, active);
   }

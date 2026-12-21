@@ -3047,6 +3047,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   try {
     runFrame(now);
+    renderer?.frameQueued();
   } catch (error) {
     if (frameErrors++ < 5) console.error("Frame failed", error);
     fieldReports.error(error, "frame");
