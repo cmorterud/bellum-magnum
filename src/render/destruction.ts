@@ -36,6 +36,7 @@ import { forestVariant } from "../forest-geometry";
 import { phaseOf, type SwayKind } from "../wind";
 import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, terrainPatchSize, swingClosed } from "../map";
 import type { V3 } from "../engine/vec";
+import type { Box } from "../map";
 import type { Renderer } from "../rendering";
 import { swingOpenAngle, relightRules, type FallingTree, windSemantic } from "./shared";
 
@@ -229,6 +230,41 @@ export function startTreeFall(self: Renderer, object: Destructible) {
   });
 }
 
+// A tree or a wall on its way down is drawn apart from its batch, and a felled
+// tree's log and stump are in no intact wood: put one of each of the map's tree
+// styles and building parts down for the shader warm-up (frame.ts). Returns
+// what takes them away again.
+export function warmBreakage(self: Renderer) {
+  const samples = new Map<string, Destructible>();
+  for (const object of Object.values(self.map.destruction?.objects ?? {})) {
+    const b = object.original;
+    if (object.stage || object.lining || (b.kind !== "tree" && !b.architecture)) continue;
+    const sample = b.architecture ? `part ${b.architecture.part}` : `tree ${b.treeStyle}`;
+    if (!samples.has(sample)) samples.set(sample, object);
+  }
+  const ids: string[] = [];
+  for (const object of samples.values()) {
+    const { kind, x, z, w, h, d, baseY } = object.original;
+    const pieces: Box[] = [object.original];
+    // The shape does not matter here, so these need no clear ground.
+    if (kind === "tree") pieces.push({ kind: "log", x, z, w: h / 2, h: w, d, baseY }, { kind: "stump", x, z, w, h: 1.15, d, baseY });
+    for (const original of pieces) {
+      const id = `warm-up-${original.kind}-${object.id}`;
+      buildDestructible(self, { ...object, id, original }, -1);
+      ids.push(id);
+      for (const body of self.objectVisuals.get(id)?.findComponents("rigidbody") ?? []) body.entity.destroy();
+    }
+  }
+  return () => {
+    for (const id of ids) {
+      self.objectVisuals.get(id)?.destroy();
+      self.objectVisuals.delete(id);
+      self.objectStates.delete(id);
+      self.pieceModelKeys?.delete(id);
+    }
+  };
+}
+
 // A standing crown that thins or loses its top sheds leaves and twigs from
 // where it hung. A tree that falls whole carries its crown down instead.
 export function shedCrown(self: Renderer, object: Destructible) {
@@ -361,7 +397,7 @@ export function liftDestructible(self: Renderer, id: string) {
   return root;
 }
 
-export function buildDestructible(self: Renderer, object: Destructible) {
+export function buildDestructible(self: Renderer, object: Destructible, batch?: number) {
   const b = object.original;
   // Kit pieces bake the room light, which their building's breaches change.
   const building =
@@ -390,7 +426,7 @@ export function buildDestructible(self: Renderer, object: Destructible) {
   if (object.stage === 2 && !object.lining) return true;
   if (object.lining && object.stage > 0) return self.buildBrokenLining(object);
   const previousBatch = self.batchGroup;
-  self.batchGroup = self.worldBatch(self.coverBatch, b.x, b.z);
+  self.batchGroup = batch ?? self.worldBatch(self.coverBatch, b.x, b.z);
   const root = self.joint(object.id, self.mapRoot);
   const h = b.h * (object.stage === 1 && !b.architecture ? 0.6 : 1),
     base = b.baseY ?? 0;

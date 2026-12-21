@@ -183,6 +183,7 @@ import {
   type SoldierIdentity,
 } from "./soldier-record";
 import { rainIntensity, rainStorageKey, supportsRain } from "./weather";
+import { dropOnDeath } from "./weapon-drops";
 import { deployTank, supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
 import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
@@ -4303,6 +4304,9 @@ try {
     if (standIn.tanks.enabled) for (const team of ["blue", "red"] as const) deployTank(standIn, team, standIn.map.spawn[team], 0);
     standIn.selectLoadout(standIn.players[0], chosenLoadout);
     standIn.players[0].command.firstPerson = true;
+    // A weapon on the ground is drawn unlike one in the hands.
+    dropOnDeath(standIn, standIn.players[0]);
+    standIn.players[0].weaponDropped = false;
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
     warmedUp = true;

@@ -49,7 +49,7 @@ import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
-import { debrisView } from "./destruction";
+import { debrisView, warmBreakage } from "./destruction";
 import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
 
 // warmShaders as a job: the stand-in soldiers are built a few at a time.
@@ -83,6 +83,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     self.scatterBudget = 1.5;
   }
   debrisView(self)?.warm();
+  const clearBreakage = warmBreakage(self);
   const device = self.app.graphicsDevice;
   const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
   const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
@@ -120,6 +121,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     warm.destroy();
     target.destroy();
     color.destroy();
+    clearBreakage();
     if (self.activeGame !== g) return;
     self.tankView?.reset();
     self.debrisView?.draw(self.debris);
