@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option $1 (see the top of this file)"; exit 1 ;;
   esac
 done
-REPO="${GPU_REPO:-cmorterud/sector-control}"
+REPO="${GPU_REPO:-cmorterud/bellum-magnum}"
 BUDGET="${GPU_BUDGET:-120}"
 RG=rg-gpu-ci
 GALLERY=gpu_ci_gallery

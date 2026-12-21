@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { gpuRunAllowed, hasHardwareGpu, missingSetup } from "./guard.mjs";
 
-const repository = "cmorterud/sector-control";
+const repository = "cmorterud/bellum-magnum";
 const label = "gpu-profile";
 const pr = (action, { head = repository, labels = [label], added } = {}) => ({
   action,

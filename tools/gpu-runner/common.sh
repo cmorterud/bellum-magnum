@@ -6,7 +6,7 @@ IMAGE=gpu-runner
 VNET=gpu-ci-vnet
 SUBNET=runners
 SIZE=Standard_NC4as_T4_v3
-REPO="${GITHUB_REPOSITORY:-cmorterud/sector-control}"
+REPO="${GITHUB_REPOSITORY:-cmorterud/bellum-magnum}"
 
 # Deletes one runner VM and everything made for it. Missing pieces are fine.
 delete_vm() {

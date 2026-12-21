@@ -42,7 +42,7 @@ import { mapTraits } from "./map-traits";
 import { saveStore } from "./save-store";
 
 const root = document.getElementById("map-editor")!;
-const repository = root.dataset.repository || "https://github.com/cmorterud/sector-control";
+const repository = root.dataset.repository || "https://github.com/cmorterud/bellum-magnum";
 const local = import.meta.env.DEV;
 showBuildVersion();
 const esc = (s: unknown) =>

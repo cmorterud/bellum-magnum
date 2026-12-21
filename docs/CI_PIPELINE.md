@@ -18,7 +18,6 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `publish` (**Deploy to Cloudflare**) | — | Records the build as live on `pages-content`, then one `wrangler deploy` ships the site (as static assets) and the co-op Worker from the same commit to `https://bellummagnum.com/`. |
 | `live-check` (**Live site test (solo)**) | — | Hashes every published asset and plays Industrial on the live site, as soon as Cloudflare serves it. |
 | `live-coop` (**Live site test (co-op)**) | — | Right after the deploy, the host raises a squad from the live landing page (Raise a co-op squad, Open squad unticked so it stays off the public list) and the guest joins by its invite link; both must see each other in the round. Skipped with a notice while `COOP_SQUADS` is off. Fails on a "different game version". |
-| `old-address` (**Forward the old address**) | — | After the solo live test, deploys a GitHub Pages page that forwards `codymorterud.com/sector-control/...` to the same path on the new address. Skips once it already forwards. |
 | `release` | — | Tags and releases `vYYYY.MM.DD.N` on the deployed commit once both live tests pass, with notes from the PRs merged since the last one. |
 
 PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. Adding the `render-maps` label starts a run with the renders, and so does any push while the label is on. Any other label also starts a fresh run.

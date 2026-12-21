@@ -6,7 +6,7 @@
 // carries no despatches and the section stays hidden.
 import { execFileSync } from "node:child_process";
 
-const repository = process.env.GITHUB_REPOSITORY || "cmorterud/sector-control";
+const repository = process.env.GITHUB_REPOSITORY || "cmorterud/bellum-magnum";
 const bots = /\[bot\]$|^dependabot/i;
 
 /** One release line: `* Title by @someone in https://github.com/o/r/pull/12`. */

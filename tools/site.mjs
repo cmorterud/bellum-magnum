@@ -19,6 +19,6 @@ export function siteConfig(env = process.env) {
       "A free First World War shooter in your browser. Go over the top at Verdun, Ypres and Gallipoli in big battles with artillery, gas, tanks and stretcher bearers.",
     image: new URL("social-preview.png", url).href,
     imageAlt: `${name}: storm troops waiting for zero hour under the barrage, with Verdun, Ypres, Gallipoli and stretcher bearers below`,
-    repository: "https://github.com/cmorterud/sector-control",
+    repository: "https://github.com/cmorterud/bellum-magnum",
   };
 }
