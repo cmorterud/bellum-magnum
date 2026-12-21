@@ -736,7 +736,8 @@ try {
    const prompt=document.getElementById('training-action');
    b.advance(1);if(!prompt.textContent.includes('put on your gas mask'))throw Error('Gas call did not advance to the mask');
    press('KeyM');b.advance(32);if(!prompt.textContent.includes('watch the marked sector'))throw Error('Mask seal did not advance to watching the cloud');
-   b.advance(100);if(!prompt.textContent.includes('Walk into the marked cloud'))throw Error('The gas strike did not start the crossing');
+   // Gas shells fly about 6 s (PR 625): wait up to 10 s for the first burst.
+   for(let i=0;i<30&&!prompt.textContent.includes('Walk into the marked cloud');i++)b.advance(10);if(!prompt.textContent.includes('Walk into the marked cloud'))throw Error('The gas strike did not start the crossing');
    return {called:true,maskSealed:true,landed:true};
   })()`);
     const followTrainingCue = async (stop) => {
