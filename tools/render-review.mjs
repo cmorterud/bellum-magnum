@@ -578,7 +578,7 @@ try {
     await stage("respawn");
     await key("KeyQ");
     await key("KeyQ", "keyup");
-    // Q raises the field glasses first (PR 579); Q again opens the map.
+    // Q opens the map (the glasses have their own key); the second press covers older builds.
     if (!(await client.evaluate(`document.querySelector('.battle-sidebar').hidden`))) {
       await key("KeyQ");
       await key("KeyQ", "keyup");
@@ -699,7 +699,7 @@ try {
      window.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
     }
     if(i===4){
-     // Q raises the field glasses first (PR 579); Q again opens the map.
+     // Q opens the map (the glasses have their own key); the second press covers older builds.
      press('KeyQ');const map=document.getElementById('tactical-map');if(map.classList.contains('hidden'))press('KeyQ');
      check(!map.classList.contains('hidden')&&map.textContent.includes('EXERCISE AREA'),'Q did not open the marked training artillery map');
      const bounds=map.getBoundingClientRect(),cancel=map.querySelector(':scope > button').getBoundingClientRect();
@@ -721,7 +721,7 @@ try {
    document.getElementById('primary').click();b.advance(2);
    const q=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyQ',bubbles:true}));};
    const map=document.getElementById('tactical-map');
-   // Q raises the field glasses first (PR 579); Q again opens the map.
+   // Q opens the map (the glasses have their own key); the second press covers older builds.
    q();if(map.classList.contains('hidden'))q();
    if(!map.querySelector('.exercise-mode'))throw Error('Gas drill did not highlight the mode switch');
    // F steps high explosive, shrapnel, smoke, gas (PR 579): step on to gas.

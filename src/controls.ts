@@ -25,6 +25,7 @@ export const defaultBindings = {
   rally: "KeyJ",
   spot: "KeyY",
   prone: "KeyX",
+  glasses: "KeyN",
 };
 export type ControlAction = keyof typeof defaultBindings;
 export interface ControlSettings {
@@ -92,6 +93,7 @@ export const controlLabels: Record<ControlAction, string> = {
   rally: "Co-op regroup (On me)",
   spot: "Spot an enemy or mark a place for your squad",
   prone: "Go prone / get up",
+  glasses: "Field glasses: call artillery on what you see",
 };
 export function freshControls(): ControlSettings {
   return {
@@ -138,6 +140,7 @@ export function loadControls(storage?: Pick<Storage, "getItem">): ControlSetting
       ["salute", ["KeyH", "KeyJ", "KeyK"]],
       ["rally", ["KeyJ", "KeyK", "KeyL"]],
       ["prone", ["KeyX", "KeyK", "KeyL"]],
+      ["glasses", ["KeyN", "KeyK", "KeyL"]],
     ];
     for (const [action, preferred] of added)
       if (bindings && bindings[action] === undefined) {

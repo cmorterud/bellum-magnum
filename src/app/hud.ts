@@ -356,7 +356,9 @@ export function hud(host: HudHost, now: number) {
     !playing || host.tacticalMap.open || p.hp <= 0
       ? null
       : (strikeBanner(host.game, p) ??
-          (now < host.artilleryWatch.until ? readyBanner(keyLabel(host.settings.bindings.tactical), !!gasMap(host.game.map)) : null)),
+          (now < host.artilleryWatch.until
+            ? readyBanner(keyLabel(host.settings.bindings.glasses), keyLabel(host.settings.bindings.tactical), !!gasMap(host.game.map))
+            : null)),
   );
   if (gasMap(host.game.map)) staged.ammo += `<small>${gasStatus(host.game, p, keyLabel(host.settings.bindings.mask))}</small>`;
   host.tacticalMap.update();

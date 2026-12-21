@@ -37,6 +37,7 @@ const keyActions: Record<ControlAction, string> = {
   rally: "On me",
   spot: "Spot",
   prone: "Prone",
+  glasses: "Field glasses",
 };
 const keyboardRows = [
   "Escape Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace",

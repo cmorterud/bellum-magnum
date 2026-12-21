@@ -382,12 +382,12 @@ Destruction events record the source, world revision, object health/stage, chang
 
 ### Field glasses and ranging fire
 
-On foot, press **Q** to raise your field glasses (six-power, with a mil scale and range ladder). The slip along the bottom names the shell, the range and sector under the cross, and what each button does or why the battery can't. You can call fire on any ground you can see up to **300 m** away, from a firing step or open ground.
+On foot, press **N** to raise your field glasses (N again lowers them) (six-power, with a mil scale and range ladder). The slip along the bottom names the shell, the range and sector under the cross, and what each button does or why the battery can't. You can call fire on any ground you can see up to **300 m** away, from a firing step or open ground.
 
 - **Left-click: ranging round.** One shell lands about **6 seconds** later where the battery lays, up to **12 m** off the mark. It is a real high-explosive shell. It costs nothing from the charge, but the charge must be ready, and a battery gives **three** before it fires for effect.
 - **Watch the burst.** The slip reads where it fell from your mark ("10 m over, 4 m left"). Put the cross back on the target and send another: each round on the same mark (within 30 m) takes **60%** of the error out.
 - **Right-click: fire for effect.** The eight-shell salvo comes down on the corrected lay and spends the charge as any call does. Fired without ranging, it can land up to 12 m off.
-- **F** steps through high explosive, shrapnel, smoke, gas and (at night) flares; ranging rounds are always high explosive. **Q** again swaps the glasses for the tactical map; a weapon key lowers them.
+- **F** steps through high explosive, shrapnel, smoke, gas and (at night) flares; ranging rounds are always high explosive. **Q** opens the tactical map instead; a weapon key lowers them. The glasses and the map each have their own key, rebindable under Controls.
 - A battery left ranging for **45 seconds** with no fire for effect stands down, and its charge comes back half a minute later.
 
 Bot spotters get no edge over you. A bot's fire mission opens with one high-explosive ranging round 5–12 m off its mark, and the salvo follows **7 seconds** after that round (the time a player takes to call fire for effect on the burst, plus its flight), laid as a player's would be after one correction (40% of that miss, plus up to 1.5 m). A bot calls only on ground it can see from a firing step or open ground, within 35–70 m, shares its side's once-a-minute charge, and never calls while its side has a human player. The rules live in `rangingRules` in `src/artillery.ts`; the glasses in `src/field-glasses.ts` and `src/app/field-glasses-view.ts`. Co-op protocol 37 carries the ranging flag and each side's spotting.
@@ -415,7 +415,7 @@ A blast that doesn't kill you still reaches you (`src/shell-shock.ts`). How hard
 
 ### Tactical map
 
-Press **Q** twice (or once from a tank, a mounted gun or while waiting to redeploy) to open a quick tactical map, then click a broad **16 m sector** to request fire. Press Q again or right-click to cancel. The battle keeps moving; movement and crouch still work, while aiming/firing/throws are suppressed. The map shows the authored trench layout and your position, without live enemy markers. Mouse capture stays active during normal play, using a visible map cursor.
+Press **Q** (from anywhere: on foot, in a tank, on a mounted gun or while waiting to redeploy) to open a quick tactical map, then click a broad **16 m sector** to request fire. Press Q again or right-click to cancel. The battle keeps moving; movement and crouch still work, while aiming/firing/throws are suppressed. The map shows the authored trench layout and your position, without live enemy markers. Mouse capture stays active during normal play, using a visible map cursor.
 
 You can request artillery from the trench floor or behind cover. Calls are approximate: the salvo center may drift up to **12 m with a clear view**, or **16 m when blind** (6 and 10 m before 2026-12-19), followed by the **21 m shell scatter**. That is coarser than an unranged fire for effect through the field glasses; ranging first is the way to put shells close. You cannot refine a call into a precise point. Map calls reach **15–70 m**, evaluated to the sector center; unavailable sectors are dimmed with a reason. Charge/cooldown and human-team ownership still apply. Map-edge impacts stay inside the battlefield.
 
