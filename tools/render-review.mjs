@@ -578,11 +578,7 @@ try {
     await stage("respawn");
     await key("KeyQ");
     await key("KeyQ", "keyup");
-    // Q opens the map (the glasses have their own key); the second press covers older builds.
-    if (!(await client.evaluate(`document.querySelector('.battle-sidebar').hidden`))) {
-      await key("KeyQ");
-      await key("KeyQ", "keyup");
-    }
+    // Q opens the map in one press (the glasses have their own key); the sidebar hides on the next frame.
     await until(() => client.evaluate(`document.querySelector('.battle-sidebar').hidden`));
     await client.evaluate(
       `(()=>{const s=window.sectorRenderReview.state(),m=document.querySelector('.map-death');if(s.player.hp!==100||s.combat.view||!m||m.hidden||!s.combat.marker)throw Error('Respawn did not retain the death marker and restore the camera');})()`,
@@ -699,8 +695,8 @@ try {
      window.dispatchEvent(new MouseEvent('mouseup',{button:2,bubbles:true}));
     }
     if(i===4){
-     // Q opens the map (the glasses have their own key); the second press covers older builds.
-     press('KeyQ');const map=document.getElementById('tactical-map');if(map.classList.contains('hidden'))press('KeyQ');
+     // Q opens the map in one press (the glasses have their own key).
+     press('KeyQ');const map=document.getElementById('tactical-map');
      check(!map.classList.contains('hidden')&&map.textContent.includes('EXERCISE AREA'),'Q did not open the marked training artillery map');
      const bounds=map.getBoundingClientRect(),cancel=map.querySelector(':scope > button').getBoundingClientRect();
      check(bounds.top>=0&&bounds.bottom<=innerHeight&&cancel.bottom<=innerHeight,'The artillery map or cancel button is clipped by the viewport');
@@ -721,8 +717,8 @@ try {
    document.getElementById('primary').click();b.advance(2);
    const q=()=>{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyQ',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyQ',bubbles:true}));};
    const map=document.getElementById('tactical-map');
-   // Q opens the map (the glasses have their own key); the second press covers older builds.
-   q();if(map.classList.contains('hidden'))q();
+   // Q opens the map in one press (the glasses have their own key).
+   q();
    if(!map.querySelector('.exercise-mode'))throw Error('Gas drill did not highlight the mode switch');
    // F steps high explosive, shrapnel, smoke, gas (PR 579): step on to gas.
    for(let i=0;i<5&&!map.querySelector('.exercise-sector.selected');i++){window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyF',bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyF',bubbles:true}));}
@@ -788,7 +784,7 @@ try {
     await client.evaluate(`(()=>{
    const b=window.sectorRenderReview,press=code=>{window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}));};
    // Artillery calls are taught at the demolition yard; fire support is a mortar mission (#265).
-   b.training(5);b.advance(2);press('KeyQ');if(document.getElementById('tactical-map').classList.contains('hidden'))press('KeyQ');
+   b.training(5);b.advance(2);press('KeyQ');
    // F steps on through the calls (gas, then the SOS and lifting barrages since PR 625) back to high explosive.
    for(let i=0;i<8&&document.querySelector('#tactical-map .exercise-mode');i++)press('KeyF');
    const map=document.getElementById('tactical-map');
