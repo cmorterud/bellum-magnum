@@ -789,7 +789,8 @@ try {
    const b=window.sectorRenderReview,press=code=>{window.dispatchEvent(new KeyboardEvent('keydown',{code,bubbles:true}));window.dispatchEvent(new KeyboardEvent('keyup',{code,bubbles:true}));};
    // Artillery calls are taught at the demolition yard; fire support is a mortar mission (#265).
    b.training(5);b.advance(2);press('KeyQ');if(document.getElementById('tactical-map').classList.contains('hidden'))press('KeyQ');
-   if(document.querySelector('#tactical-map .exercise-mode'))press('KeyF');
+   // F steps on through the calls (gas, then the SOS and lifting barrages since PR 625) back to high explosive.
+   for(let i=0;i<8&&document.querySelector('#tactical-map .exercise-mode');i++)press('KeyF');
    const map=document.getElementById('tactical-map');
    if(!/Click highlighted sector [A-Z]+[0-9]+/.test(map.textContent) || !map.querySelector('.exercise-sector'))
     throw Error('The demolition yard should highlight the sector to shell');
