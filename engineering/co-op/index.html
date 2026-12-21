@@ -165,12 +165,12 @@ const steps = Math.max(0, Math.min(4, due));</code></pre>
         <ul>
           <li><b>A tick with no input</b> keeps the last input's aim, trigger and stance but takes no step, because the page hasn't walked that step either. When the late input lands (within 8 ticks), the next tick walks it as well as its own.</li>
           <li><b>More than three waiting:</b> the two oldest are folded into one. One-shot presses (fire, reload, grenade, melee and the rest) survive the fold, and the older input's walking step is still taken, so the soldier ends up where the page walked it.</li>
-          <li><b>A standing backlog:</b> if at least two inputs have been waiting at every tick for half a second (15 ticks), one is folded away. On a steady link that queue was a tick of delay on every action. Removing it took input-to-confirm on Fort Vaux at a 40 ms round trip from 105 ms to 72 ms in the simulated match (<a href="https://github.com/cmorterud/sector-control/pull/470">PR 470</a>).</li>
+          <li><b>A standing backlog:</b> if at least two inputs have been waiting at every tick for half a second (15 ticks), one is folded away. On a steady link that queue was a tick of delay on every action. Removing it took input-to-confirm on Fort Vaux at a 40 ms round trip from 105 ms to 72 ms in the simulated match (<a href="https://github.com/cmorterud/bellum-magnum/pull/470">PR 470</a>).</li>
         </ul>
         <p>A connected player may send 45 inputs a second sustained, with a short burst allowance. A new socket has 20 seconds to send a valid join.</p>
 
         <h3>CPU</h3>
-        <p>A Worker can't time its own CPU: its clock stands still while code runs. A room short of CPU shows up instead as fewer than 30 ticks a second and as ticks owed, and the room records both in one-second windows. The tick budget is 33 ms. Profiled headless in Node at 32 a side, a Spring Offensive tick ran 6.0 ms mean and 22 ms at p95, most of the spikes from rebuilding the bots' route graph after every new crater. Letting a rebuild finish instead of restarting it at each crater brought that to 4.6 ms mean and 11.3 ms p95 (<a href="https://github.com/cmorterud/sector-control/pull/301">PR 301</a>). A Durable Object is probably slower than a laptop running Node, which is one reason the live numbers below matter more than the local ones.</p>
+        <p>A Worker can't time its own CPU: its clock stands still while code runs. A room short of CPU shows up instead as fewer than 30 ticks a second and as ticks owed, and the room records both in one-second windows. The tick budget is 33 ms. Profiled headless in Node at 32 a side, a Spring Offensive tick ran 6.0 ms mean and 22 ms at p95, most of the spikes from rebuilding the bots' route graph after every new crater. Letting a rebuild finish instead of restarting it at each crater brought that to 4.6 ms mean and 11.3 ms p95 (<a href="https://github.com/cmorterud/bellum-magnum/pull/301">PR 301</a>). A Durable Object is probably slower than a laptop running Node, which is one reason the live numbers below matter more than the local ones.</p>
 
         <h2 id="snapshots">Snapshots that send only what changed</h2>
 
@@ -178,11 +178,11 @@ const steps = Math.max(0, Math.min(4, due));</code></pre>
 
         <h3>How it got here</h3>
         <ol>
-          <li><b>Cards and resting weapons</b> (<a href="https://github.com/cmorterud/sector-control/pull/268">PR 268</a>, then at 15 Hz). A soldier's side, kit, weapon, score, gas mask and wound marks rarely change, so they moved into a "card" sent only on change. Fallen weapons go out once when they come to rest. Spring Offensive at 32 a side went from a 39.9 KB snapshot to 17.7 KB.</li>
-          <li><b>30 snapshots a second</b> (<a href="https://github.com/cmorterud/sector-control/pull/455">PR 455</a>). Other soldiers were drawn about 30 ms closer to the present, at the cost of roughly doubling bandwidth.</li>
-          <li><b>Sockets backed up</b> (<a href="https://github.com/cmorterud/sector-control/pull/487">PR 487</a>). A live two-player Ypres room at 32 a side held 30 ticks a second, but sent about 550 KB/s to each player. Send buffers reached 500 KB per socket and players got 22.6 of 30 snapshots a second, late and in bursts, with 2 to 3 second input round trips. Co-op was cut to 16 a side as a stopgap.</li>
-          <li><b>Changed fields only</b> (<a href="https://github.com/cmorterud/sector-control/pull/499">PR 499</a>). Below.</li>
-          <li><b>Skip, don't queue</b> (<a href="https://github.com/cmorterud/sector-control/pull/498">PR 498</a>), and <b>back to 32 a side</b> (<a href="https://github.com/cmorterud/sector-control/pull/504">PR 504</a>).</li>
+          <li><b>Cards and resting weapons</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/268">PR 268</a>, then at 15 Hz). A soldier's side, kit, weapon, score, gas mask and wound marks rarely change, so they moved into a "card" sent only on change. Fallen weapons go out once when they come to rest. Spring Offensive at 32 a side went from a 39.9 KB snapshot to 17.7 KB.</li>
+          <li><b>30 snapshots a second</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/455">PR 455</a>). Other soldiers were drawn about 30 ms closer to the present, at the cost of roughly doubling bandwidth.</li>
+          <li><b>Sockets backed up</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/487">PR 487</a>). A live two-player Ypres room at 32 a side held 30 ticks a second, but sent about 550 KB/s to each player. Send buffers reached 500 KB per socket and players got 22.6 of 30 snapshots a second, late and in bursts, with 2 to 3 second input round trips. Co-op was cut to 16 a side as a stopgap.</li>
+          <li><b>Changed fields only</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/499">PR 499</a>). Below.</li>
+          <li><b>Skip, don't queue</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/498">PR 498</a>), and <b>back to 32 a side</b> (<a href="https://github.com/cmorterud/bellum-magnum/pull/504">PR 504</a>).</li>
         </ol>
 
         <h3>The delta encoding</h3>
@@ -308,9 +308,9 @@ if (gone.length) out["-"] = gone;</code></pre>
           <figcaption>Figure 5. An example with a 4-tick rewind. The room accepts 0 to 12 ticks (400 ms); a <code>view</code> further back is judged at 12.</figcaption>
         </figure>
 
-        <p>The room's alternative was to let the client report its own hits. Rounds pass through timber, strike tank plates and periscope mirrors, and suppress the men they pass, so client-reported hits would mean doing all of that in the page and then trusting it. Rewind keeps one authority. The only new thing the server trusts is <code>view</code>, and it is clamped. The history is recorded only when a co-op room asks for it, so single-player pays nothing (<a href="https://github.com/cmorterud/sector-control/pull/241">PR 241</a>).</p>
+        <p>The room's alternative was to let the client report its own hits. Rounds pass through timber, strike tank plates and periscope mirrors, and suppress the men they pass, so client-reported hits would mean doing all of that in the page and then trusting it. Rewind keeps one authority. The only new thing the server trusts is <code>view</code>, and it is clamped. The history is recorded only when a co-op room asks for it, so single-player pays nothing (<a href="https://github.com/cmorterud/bellum-magnum/pull/241">PR 241</a>).</p>
 
-        <p>In the test, a guest on Spring Offensive fires at a bot running 5 m/s across their sights 8 m away, aiming where a 100 ms-late screen shows him. The shot hits with <code>view</code> and misses without it. Melee later moved to the same history: a bayonet thrust at a man running across at 7.5 m/s misses when judged live and lands with a 6-tick view (<a href="https://github.com/cmorterud/sector-control/pull/447">PR 447</a>).</p>
+        <p>In the test, a guest on Spring Offensive fires at a bot running 5 m/s across their sights 8 m away, aiming where a 100 ms-late screen shows him. The shot hits with <code>view</code> and misses without it. Melee later moved to the same history: a bayonet thrust at a man running across at 7.5 m/s misses when judged live and lands with a 6-tick view (<a href="https://github.com/cmorterud/bellum-magnum/pull/447">PR 447</a>).</p>
 
         <h2 id="prediction">Prediction and eased corrections</h2>
 
@@ -318,11 +318,11 @@ if (gone.length) out["-"] = gone;</code></pre>
 
         <h3>Everyone else: a playout buffer</h3>
         <p>Other soldiers are drawn from snapshots, a little behind the newest one, so there is always a later snapshot to move toward. The delay is one snapshot gap plus the 90th-percentile jitter over the last 60 snapshots (about two seconds at 30 Hz) plus 5 ms, capped at 250 ms. The playout clock slows by up to 10% or speeds up by up to 25% to follow that target, so the delay changes without visible jumps. On a steady link it stays at one gap.</p>
-        <p>When a snapshot is later than the buffer allows, the clock may run on one more gap, 66 ms, carrying soldiers along their last motion, and the late snapshot picks them up from where they were drawn (<a href="https://github.com/cmorterud/sector-control/pull/453">PR 453</a>). In the simulated night raid, the world stood still 7.3 to 12 times a minute before that and 2.7 to 3.3 after. Stalls longer than 66 ms still hold.</p>
+        <p>When a snapshot is later than the buffer allows, the clock may run on one more gap, 66 ms, carrying soldiers along their last motion, and the late snapshot picks them up from where they were drawn (<a href="https://github.com/cmorterud/bellum-magnum/pull/453">PR 453</a>). In the simulated night raid, the world stood still 7.3 to 12 times a minute before that and 2.7 to 3.3 after. Stalls longer than 66 ms still hold.</p>
 
         <h3>Your own soldier: predicted</h3>
         <p>The player's own soldier can't wait a round trip, so the page walks it at once using the same walking code the room uses (<code>src/coop/prediction.ts</code>). Each snapshot says which input the room used last. The page takes the room's position for that input and replays up to 24 inputs the room hasn't confirmed yet on top of it. If the room and the page agree, the result is where the page already drew the soldier, and nothing moves.</p>
-        <p>Rubber banding is what you see when they disagree. In live play there were three sources (<a href="https://github.com/cmorterud/sector-control/pull/297">PR 297</a>):</p>
+        <p>Rubber banding is what you see when they disagree. In live play there were three sources (<a href="https://github.com/cmorterud/bellum-magnum/pull/297">PR 297</a>):</p>
         <ul>
           <li>When an input arrived a tick late, the room walked the soldier on a guess of the last input and then walked the late input too, one stride ahead (23 cm sprinting). When inputs piled up it folded two into one tick and dropped a stride. The <a href="#tick">input rules</a> above came from this: a tick with no input takes no step, and folded inputs keep their step.</li>
           <li>After a long frame, the page sent at most two inputs for three ticks of real time. It now sends up to six owed inputs.</li>
@@ -360,11 +360,11 @@ if (Math.hypot(gap.x + correction.x, gap.z + correction.z) &lt; maxCorrection) {
         </figure>
 
         <p>In the test for this change, the guest sprints in circles for 10 seconds over a link with 40 ms each way plus 0 to 60 ms of jitter, a 130 ms page stall every 1.5 seconds and a doubled server tick every 0.9 seconds. Corrections over 5 cm went from 53 to 0.</p>
-        <p>Later work closed the remaining gaps where the page stopped predicting. Jumps and climbs now start on the page at the key press, using shared climb and hop functions, instead of standing still for a round trip; at a 140 ms round trip on Ypres, that removed 6 prediction misses a minute with corrections up to 52 cm (<a href="https://github.com/cmorterud/sector-control/pull/469">PR 469</a>). A high-ping player landing after a drop into a trench now glides into place rather than snapping (<a href="https://github.com/cmorterud/sector-control/pull/446">PR 446</a>).</p>
+        <p>Later work closed the remaining gaps where the page stopped predicting. Jumps and climbs now start on the page at the key press, using shared climb and hop functions, instead of standing still for a round trip; at a 140 ms round trip on Ypres, that removed 6 prediction misses a minute with corrections up to 52 cm (<a href="https://github.com/cmorterud/bellum-magnum/pull/469">PR 469</a>). A high-ping player landing after a drop into a trench now glides into place rather than snapping (<a href="https://github.com/cmorterud/bellum-magnum/pull/446">PR 446</a>).</p>
 
         <h2 id="deploys">Rooms that survive deploys</h2>
 
-        <p>On 13 December a squad got "Co-op room closed" in the middle of a match, and the cause was our own deploys (<a href="https://github.com/cmorterud/sector-control/pull/476">PR 476</a>).</p>
+        <p>On 13 December a squad got "Co-op room closed" in the middle of a match, and the cause was our own deploys (<a href="https://github.com/cmorterud/bellum-magnum/pull/476">PR 476</a>).</p>
         <p>When new code is deployed, Cloudflare by default holds back a Durable Object's update for up to 300 seconds, waiting for the object to hibernate. A co-op room ticks 30 times a second during a round, so it never hibernates. Every production deploy therefore reset each live room five minutes later. That night's deploys finished at 01:34 and 01:42 UTC, which put the resets at about 01:39 and 01:47. The separate <code>wrangler secret put</code> after each deploy was a second deployment and did the same thing.</p>
         <p>Three changes:</p>
         <ul>
@@ -403,7 +403,7 @@ if (Math.hypot(gap.x + correction.x, gap.z + correction.z) &lt; maxCorrection) {
         <p><b>Free-plan limits.</b> Each player's 30 inputs a second count as one Durable Object request per 20 messages, so an eight-minute four-player round uses roughly 2,900 requests and 60 GB-s. The free plan's 100,000 requests a day covers about 30 such rounds; after that, Cloudflare refuses co-op connections until the daily reset. The $5 Workers Paid plan raises that to millions.</p>
 
         <footer>
-          <p>The code is in <a href="https://github.com/cmorterud/sector-control">cmorterud/sector-control</a>: the room in <code>worker/coop.ts</code> and <code>src/coop/room.ts</code>, the wire format in <code>src/coop/protocol.ts</code>, rewind in <code>src/lag-compensation.ts</code>, and the client in <code>src/coop/client.ts</code> and <code>src/coop/playout.ts</code>. <a href="../../">Play Bellum Magnum</a> and raise a co-op squad from the landing page.</p>
+          <p>The code is in <a href="https://github.com/cmorterud/bellum-magnum">cmorterud/bellum-magnum</a>: the room in <code>worker/coop.ts</code> and <code>src/coop/room.ts</code>, the wire format in <code>src/coop/protocol.ts</code>, rewind in <code>src/lag-compensation.ts</code>, and the client in <code>src/coop/client.ts</code> and <code>src/coop/playout.ts</code>. <a href="../../">Play Bellum Magnum</a> and raise a co-op squad from the landing page.</p>
         </footer>
       </article>
     </main>
