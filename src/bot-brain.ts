@@ -9,7 +9,7 @@ import { respectTarget } from "./ai/engage";
 import { fieldGunBotCommand, fieldGunPost } from "./bot-field-gun";
 import { mortarBotCommand } from "./bot-mortar";
 import { nestBotCommand } from "./bot-nest";
-import { observerBotCommand, observerGoal } from "./bot-observer";
+import { observerBotCommand, observerGoal, observerUnroutable } from "./bot-observer";
 import { botSosCall, liftBotCommand } from "./fire-plans";
 import { botWorkRules, dueOn } from "./ai/scheduler";
 import { sidecarBotCommand } from "./bot-sidecar";
@@ -292,7 +292,9 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // Some attackers on the Nimy bank make for the swing bridge's gear.
   // Riflemen called up to crew a field gun walk to its seat.
   // One rifleman a side goes up to an observation post (src/bot-observer.ts).
-  const raid = ctfRaid ?? hunt ?? fieldGunPost(g, p) ?? observerGoal(g, p) ?? swingWinchGoal(g, p);
+  const gunPost = ctfRaid ?? hunt ? undefined : fieldGunPost(g, p),
+    observer = ctfRaid ?? hunt ?? gunPost ? undefined : observerGoal(g, p);
+  const raid = ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;
@@ -302,6 +304,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       if (!p.path.length && dist(p, raid) > 1) {
         if (ctfRaid) ctfGoalUnroutable(g, p);
         else if (hunt) blockAntiTankHunt(g, p);
+        else if (observer) observerUnroutable(g, p);
       }
     } else if (station) p.path = pathfind(p, station, g.map, true);
     else if (ordered !== undefined) {

@@ -394,8 +394,10 @@ it("plays a seeded headland battle in which bayonets do not dominate the killing
   // Since bots trade fire across open ground (2026-12-19), seeds 4 and 5
   // don't whistle; seed 3 whistles twice and charges 15 times. Since called
   // shells fly 7 s (2026-12-20) seed 3 doesn't whistle; seed 2 whistles and
-  // charges 7 times.
-  const g = new Game(new WorldCollision(headlandMap), true, 120 * 30, 2, undefined, { map: headlandMap, humanPlayerIds: [] });
+  // charges 7 times. Since bots throw frags by eye from a side-wide
+  // allowance (2026-12-21) seed 2 doesn't whistle; seeds 1 and 4-9 do, seed 1
+  // three times with 16 charges.
+  const g = new Game(new WorldCollision(headlandMap), true, 120 * 30, 1, undefined, { map: headlandMap, humanPlayerIds: [] });
   let deaths = 0,
     melee = 0,
     charges = 0,

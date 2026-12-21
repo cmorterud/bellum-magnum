@@ -22,13 +22,17 @@ export const botObserverRules = {
   // observer is only sent up on a side this big, after this long.
   sideAtLeast: 12,
   fromTick: 40 * 30,
+  // A man with no route to any post (a reserve trench a parapet away from
+  // it) is passed over this long, and another sent.
+  refusedTicks: 60 * 30,
 };
 
-type Roster = { tick: number; bot: Partial<Record<Team, number>> };
+type Roster = { tick: number; bot: Partial<Record<Team, number>>; refused: Map<number, number> };
 const rosters = new WeakMap<Game, Roster>();
 
-function eligible(g: Game, q: Soldier) {
+function eligible(g: Game, q: Soldier, r: Roster) {
   return (
+    g.tick >= (r.refused.get(q.id) ?? -Infinity) &&
     q.hp > 0 &&
     !q.downed &&
     q.loadout === "rifleman" &&
@@ -42,7 +46,7 @@ function eligible(g: Game, q: Soldier) {
 
 function roster(g: Game) {
   let r = rosters.get(g);
-  if (!r) rosters.set(g, (r = { tick: -Infinity, bot: {} }));
+  if (!r) rosters.set(g, (r = { tick: -Infinity, bot: {}, refused: new Map() }));
   if (g.tick - r.tick < botObserverRules.rosterTicks) return r.bot;
   r.tick = g.tick;
   for (const team of ["blue", "red"] as const) {
@@ -61,11 +65,11 @@ function roster(g: Game) {
       continue;
     }
     const near = (q: Soldier) => Math.min(...posts.map((o) => dist(o, q)));
-    if (kept && eligible(g, kept) && near(kept) <= botObserverRules.callUp) continue;
+    if (kept && eligible(g, kept, r) && near(kept) <= botObserverRules.callUp) continue;
     let best: Soldier | undefined,
       bestD = botObserverRules.callUp;
     for (const q of g.players) {
-      if (q.team !== team || !eligible(g, q)) continue;
+      if (q.team !== team || !eligible(g, q, r)) continue;
       const d = near(q);
       if (d < bestD) {
         best = q;
@@ -88,6 +92,15 @@ export function observerGoal(g: Game, p: Soldier): Vec | undefined {
   for (const o of posts) if (!best || dist(o, p) < dist(best, p)) best = o;
   // At the post: no more walking.
   return best && dist(best, p) > opRules.reach * 0.6 ? { x: best.x, z: best.z } : undefined;
+}
+
+// No route reaches his post: stand him down and choose again at once.
+export function observerUnroutable(g: Game, p: Soldier) {
+  const r = rosters.get(g);
+  if (!r || r.bot[p.team] !== p.id) return;
+  r.refused.set(p.id, g.tick + botObserverRules.refusedTicks);
+  delete r.bot[p.team];
+  r.tick = -Infinity;
 }
 
 // At his post the observer stops, keeps low and watches.

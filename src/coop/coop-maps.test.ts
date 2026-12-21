@@ -85,6 +85,9 @@ describe.each(coopMapIds)("co-op on %s", (id) => {
     const copies = new ReceivedCopies(),
       everyTick = { sent: new Map<number, number>(), everyTick: true };
     const events: Event[] = [];
+    // Strays fall 15-35 s apart: bring the first inside the window, for maps
+    // (night raid) where the player's call can't see its mark.
+    g.artillery.ambient.nextAt = Math.min(g.artillery.ambient.nextAt, g.tick + 10 * 30);
     for (let tick = 0; tick < Number(process.env.COOP_TEST_SECONDS ?? 20) * 30; tick++) {
       now += 1000 / 30;
       // Two players; the room's other seats stay bots.
