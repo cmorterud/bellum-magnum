@@ -229,7 +229,9 @@ export function draw(
   const eye = self.camera.getPosition(),
     look = self.camera.forward,
     zoomed = self.camera.camera!.fov < 45;
-  const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, salutes?.[p.id], rallies?.[p.id]);
+  // A section man's hand goes up to his leader's order as a player's salute does.
+  const answers = new Map(Object.values(g.sections).flatMap((s) => (s.answer ? [[s.answer.id, s.answer.tick] as const] : [])));
+  const gestureFor = (p: Soldier, tick: number) => coopGesture(p, tick, answers.get(p.id) ?? salutes?.[p.id], rallies?.[p.id]);
   self.distantSoldiers?.begin();
   // Flag carriers (src/flag-carry.ts): always drawn in full, holding the staff.
   const carriers = self.flagCarriers;

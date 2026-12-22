@@ -27,6 +27,8 @@ import { clamp } from "./engine/vec";
 import { botFlareTarget } from "./flares";
 import { escapeGas, botGasTarget } from "./gas";
 import { columnBotCommand } from "./grey-columns";
+import { sectionBotCommand, sectionPart, sectionRouted, sectionUnroutable } from "./section";
+import { sectionOf } from "./section-roster";
 import { maskedBotAim } from "./hip-fire";
 import { moraleBotCommand } from "./ai/morale";
 import { reportSighting } from "./ai/picture";
@@ -129,6 +131,7 @@ export function carryCommand(c: Command, keepMoving = true): Command {
     gasMask: _m,
     whistle: _w,
     valour: _v,
+    order: _o,
     equip: _e,
     loadout: _l,
     throwSpeed: _t,
@@ -177,7 +180,7 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
     unstick(
       g,
       p,
-      columnBotCommand(
+      (sectionOf(g, p.id) ? sectionBotCommand : columnBotCommand)(
         g,
         p,
         zeroHourBotCommand(
@@ -296,24 +299,29 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   if (stormSmoke(g, p, squad, c)) return c;
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
-  const ctfRaid = ctfGoal(g, p),
-    hunt = ctfRaid ? undefined : antiTankHunt(g, p);
+  // A player's section goes where he sends it (src/section.ts).
+  const part = sectionPart(g, p);
+  const ctfRaid = part ? undefined : ctfGoal(g, p),
+    hunt = (part ?? ctfRaid) ? undefined : antiTankHunt(g, p);
   // Some attackers on the Nimy bank make for the swing bridge's gear.
   // Riflemen called up to crew a field gun walk to its seat.
   // One rifleman a side goes up to an observation post (src/bot-observer.ts).
-  const gunPost = (ctfRaid ?? hunt) ? undefined : fieldGunPost(g, p),
-    observer = (ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
-  const raid = ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
+  const gunPost = (part ?? ctfRaid ?? hunt) ? undefined : fieldGunPost(g, p),
+    observer = (part ?? ctfRaid ?? hunt ?? gunPost) ? undefined : observerGoal(g, p);
+  const raid = part?.goal ?? ctfRaid ?? hunt ?? gunPost ?? observer ?? swingWinchGoal(g, p);
   const station = raid ? undefined : firingPosition(g, p);
   if (g.tick >= p.nextThink && p.assaultId === null) {
     p.nextThink = g.tick + 30;
     const ordered = station || raid ? undefined : squadObjective(g, p);
-    if (raid) {
+    if (part) sectionRouted(g, p);
+    if (part?.over) p.path = [];
+    else if (raid) {
       p.path = pathfind(p, raid, g.map, true, dangerCost(g, p.team));
       if (!p.path.length && dist(p, raid) > 1) {
         if (ctfRaid) ctfGoalUnroutable(g, p);
         else if (hunt) blockAntiTankHunt(g, p);
         else if (observer) observerUnroutable(g, p);
+        else if (part) sectionUnroutable(g, p);
       }
     } else if (station) p.path = pathfind(p, station, g.map, true);
     else if (ordered !== undefined) {
@@ -595,7 +603,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     // A storm of the keep, gathering or gone, keeps moving while it shoots
     // (src/ai/storm.ts): stopping to trade shots is what bled attacks out.
     const forming = stormPoint(g, p, squad);
-    const pressing = storming(g, p, squad) || (!!forming && !forming.there);
+    const pressing = !!part?.press || storming(g, p, squad) || (!!forming && !forming.there);
     holding = !station && !raid && !pressing && holdsUnderContact(g, p, d);
     const advance = pressing ? 1 : p.villagePlan && dist(p, p.villagePlan.goal) > 1.4 ? 0.75 : 0.2;
     c.x *= advance;

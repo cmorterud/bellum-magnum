@@ -95,7 +95,7 @@ export const targetable = (g: Pick<Game, "tick">, q: Soldier) =>
 export const standing = (q: Soldier) => q.hp > 0 && !q.downed;
 // A stretcher bearer bandages faster and comes from further off (src/medic.ts).
 export const bandageTicksOf = (p: { loadout?: string }) => (isMedic(p) ? medicRules.bandageTicks : downedRules.bandageTicks);
-const rescueRangeOf = (p: Soldier) => (isMedic(p) ? medicRules.rescueRange : downedRules.rescueRange);
+export const rescueRangeOf = (p: Soldier) => (isMedic(p) ? medicRules.rescueRange : downedRules.rescueRange);
 
 export function putDown(g: Game, p: Soldier, wound: Wound, team: Team | null) {
   p.hp = downedRules.hp;
@@ -316,13 +316,16 @@ function assignRescuers(g: Game) {
       best = p;
       bestScore = score;
     }
-    if (best) {
-      best.rescueOf = q.id;
-      best.rescueDrag = undefined;
-      rescueRoutes.delete(best);
-      q.downed.rescuer = best.id;
-    }
+    if (best) sendRescuer(best, q);
   }
+}
+
+/** Sends a bot to a casualty: he goes at once, whatever he was doing. */
+export function sendRescuer(p: Soldier, q: Soldier) {
+  p.rescueOf = q.id;
+  p.rescueDrag = undefined;
+  rescueRoutes.delete(p);
+  q.downed!.rescuer = p.id;
 }
 
 function releaseRescue(p: Soldier, q?: Soldier) {

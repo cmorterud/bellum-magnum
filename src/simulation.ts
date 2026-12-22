@@ -49,6 +49,8 @@ import { changingStance, updateCrouch } from "./crouch";
 import { updateDash } from "./dash";
 import { smokeRules, type SmokeCloud } from "./smoke";
 import type { Burst } from "./night";
+import { advanceSections, giveOrder } from "./section";
+import type { Section } from "./section-roster";
 import type { Strafe } from "./strafe-path";
 import { advanceStrafes } from "./strafing-run";
 import { earnValour, observeValour, spendValour } from "./valour";
@@ -181,6 +183,8 @@ export class Game {
   // Fighters called with valour (src/strafing-run.ts).
   strafes: Strafe[] = [];
   strafeSequence = 0;
+  // Each player's section of bots, by his id (src/section.ts).
+  sections: Record<number, Section> = {};
   bursts: Burst[] = [];
   assaults = createAssaultState();
   charges: ChargeState = createChargeState();
@@ -503,6 +507,7 @@ export class Game {
       artillery: this.artillery,
       flareState: this.flares,
       strafes: this.strafes,
+      sections: this.sections,
       bursts: this.bursts,
       flames: this.flames,
       weaponDrops: this.weaponDrops,
@@ -661,6 +666,7 @@ export class Game {
     advanceTactics(this);
     advancePicture(this);
     advanceCharges(this);
+    advanceSections(this);
     for (const p of this.players) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
@@ -800,6 +806,7 @@ export class Game {
       if (changingStance(p, this.tick)) p.triggerPressed = false;
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
+      if (c.order) giveOrder(this, p);
       if (c.melee && !p.meleeHeld) startMelee(this, p, c);
       p.meleeHeld = !!c.melee;
       const meleeSpeed = meleeMovement(this, p, c);

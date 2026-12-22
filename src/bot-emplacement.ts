@@ -53,7 +53,9 @@ function facing(g: Game, p: Soldier) {
 }
 
 export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command {
-  if (p.loadout !== "emplacement" || p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id)) return c;
+  const crewing = p.mountedGun !== undefined && !g.emplacements.get(p.mountedGun)?.mortar;
+  // Any man a player's section puts on a gun fires it as a gunner does.
+  if ((p.loadout !== "emplacement" && !crewing) || p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id)) return c;
   // A flag carrier runs it home rather than setting up a gun.
   if (carriedFlag(g, p) && !mountedGun(g, p)) return c;
   const m = remember(g, p);

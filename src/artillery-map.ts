@@ -449,7 +449,7 @@ export class ArtilleryMap {
     for (const a of allyMarks(g)) {
       const x = at(a.x, area.width, width),
         y = at(a.z, area.depth, height);
-      drawAllyDot(ctx, x, y, a.human, a.human ? 1.15 : 1.45);
+      drawAllyDot(ctx, x, y, a.human, a.human ? 1.15 : 1.45, a.section);
       if (a.human) {
         ctx.lineWidth = 3;
         ctx.strokeStyle = "#0d1a1c";

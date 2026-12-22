@@ -75,6 +75,7 @@ const pressKeys = [
   "packGun",
   "redeploy",
   "whistle",
+  "order",
 ] as const;
 export function foldInputs(older: Input, newer: Input): Input {
   const command: Command = { ...newer.command };
@@ -106,6 +107,7 @@ const activePresses = [
   "packGun",
   "redeploy",
   "whistle",
+  "order",
 ] as const;
 export function activeInput({ command: c, salute, rally, spot }: Input, view: { yaw: number; pitch: number }) {
   return (
@@ -544,6 +546,7 @@ export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes
     emplacements: [...g.emplacements],
     flares: g.flares,
     strafes: g.strafes,
+    sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,
     rainSince: g.rainSince,

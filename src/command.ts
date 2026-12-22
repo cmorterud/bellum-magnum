@@ -41,6 +41,8 @@ export interface Command {
   whistle?: boolean;
   // Spend valour (src/valour.ts): a trench gun, or a fighter along this line.
   valour?: import("./valour").ValourOrder;
+  // An order to his section, by what he looks at (src/section.ts).
+  order?: boolean;
   // Where to deploy after death: a home flag's point (its sector id), a
   // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
   deploy?: string;

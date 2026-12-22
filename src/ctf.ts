@@ -5,6 +5,7 @@
 //
 // Plain serializable state on Game.ctf, advanced once a tick after movement
 // and damage. Bots get their CTF orders from ctfGoal; see docs/GAME_GUIDE.md.
+import { sectionOf } from "./section-roster";
 import { dueOn } from "./ai/scheduler";
 import { widenBy, widenedBy } from "./ypres-layout";
 import { dist, groundHeight, mantleLanding, playArea, type MapDefinition } from "./map";
@@ -534,10 +535,15 @@ const raidGroup = (g: Game, p: Soldier) => {
   return group % 5 !== 0 && group % 5 !== 2 ? group : -1;
 };
 
+// In a player's section, unless he has the flag: then he runs it home as anyone does.
+const answersToPlayer = (g: Game, q: Soldier) => !!sectionOf(g, q.id) && !carriedFlag(g, q);
+
 function orderTeam(g: Game, team: Team) {
   const ctf = g.ctf!,
     enemy = other(team);
-  const free = g.players.filter((q) => q.team === team && q.hp > 0 && !g.humanPlayerIds.includes(q.id));
+  const free = g.players.filter((q) => q.team === team && q.hp > 0 && !g.humanPlayerIds.includes(q.id) && !answersToPlayer(g, q));
+  // A player's own section answers to him, not to the raid plan.
+  for (const q of g.players) if (q.team === team && answersToPlayer(g, q)) delete ctf.roles[q.id];
   const previous = new Map(free.map((q) => [q.id, ctf.roles[q.id]] as const));
   for (const q of free) delete ctf.roles[q.id];
   const give = (qs: Soldier[], role: CtfRole) => {

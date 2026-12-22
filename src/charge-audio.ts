@@ -28,7 +28,7 @@ export function cleanup(sources: AudioScheduledSourceNode[], nodes: AudioNode[])
 
 // A pea whistle: a short blast then a long one, with the pea's rattle (a
 // fast tremolo) on a shrill tone around 2.9 kHz. `at` null plays it as yours.
-export function playWhistle(audio: BattleAudio, at: V3 | null, volume = 0.16) {
+export function playWhistle(audio: BattleAudio, at: V3 | null, volume = 0.16, short = false) {
   if (!audio.live) return;
   const c = audio.context,
     now = c.currentTime + 0.01;
@@ -50,7 +50,7 @@ export function playWhistle(audio: BattleAudio, at: V3 | null, volume = 0.16) {
   for (const [from, to] of [
     [0, 0.17],
     [0.3, 1.15],
-  ]) {
+  ].slice(0, short ? 1 : 2)) {
     env.gain.exponentialRampToValueAtTime(volume, now + from + 0.025);
     env.gain.setValueAtTime(volume, now + to - 0.04);
     env.gain.exponentialRampToValueAtTime(0.0001, now + to);

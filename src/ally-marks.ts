@@ -12,19 +12,28 @@ import type { Game } from "./simulation";
 export const allyColour = "#64bdd6";
 export const teammateColour = "#ffffff";
 
-export type AllyMark = { x: number; z: number; human: boolean; id: number };
+export type AllyMark = { x: number; z: number; human: boolean; id: number; section?: boolean };
 
 // Living soldiers on the local player's side, the local player left out;
 // squadmates (co-op seats in the player's squad, src/player-squads.ts) come
 // last so they draw on top; other players in a public battle mark as allies.
-export function allyMarks(g: Pick<Game, "players" | "localPlayerId" | "humanPlayerIds" | "localPlayer">): AllyMark[] {
+export function allyMarks(
+  g: Pick<Game, "players" | "localPlayerId" | "humanPlayerIds" | "localPlayer"> & Partial<Pick<Game, "sections">>,
+): AllyMark[] {
   const team = g.localPlayer?.team,
     bots: AllyMark[] = [],
     people: AllyMark[] = [];
   if (!team) return bots;
+  const own = new Set(g.sections?.[g.localPlayerId]?.men.map((m) => m.id));
   for (const p of g.players) {
     if (p.id === g.localPlayerId || p.team !== team || p.hp <= 0) continue;
-    const mark = { x: p.x, z: p.z, human: g.humanPlayerIds.includes(p.id) && playerSquad(p.id) === playerSquad(g.localPlayerId), id: p.id };
+    const mark = {
+      x: p.x,
+      z: p.z,
+      human: g.humanPlayerIds.includes(p.id) && playerSquad(p.id) === playerSquad(g.localPlayerId),
+      id: p.id,
+      ...(own.has(p.id) ? { section: true } : {}),
+    };
     (mark.human ? people : bots).push(mark);
   }
   return bots.concat(people);
@@ -49,7 +58,7 @@ export function fitCanvas(canvas: HTMLCanvasElement, width: number, height: numb
 }
 
 // One mark: bots a small blue dot, people a larger white diamond with a dark rim.
-export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number, human: boolean, size = 1) {
+export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number, human: boolean, size = 1, section = false) {
   ctx.beginPath();
   if (human) {
     const r = 4.4 * size;
@@ -58,10 +67,11 @@ export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number,
     ctx.lineTo(x, y + r);
     ctx.lineTo(x - r, y);
     ctx.closePath();
-  } else ctx.arc(x, y, 2.1 * size, 0, Math.PI * 2);
+  } else ctx.arc(x, y, (section ? 2.9 : 2.1) * size, 0, Math.PI * 2);
   ctx.fillStyle = human ? teammateColour : allyColour;
   ctx.fill();
-  ctx.lineWidth = human ? 1.4 : 0.9;
-  ctx.strokeStyle = "#0d1a1c";
+  ctx.lineWidth = human || section ? 1.4 : 0.9;
+  // Your own section's dots are larger, rimmed in white.
+  ctx.strokeStyle = section ? teammateColour : "#0d1a1c";
   ctx.stroke();
 }

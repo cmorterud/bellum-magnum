@@ -163,6 +163,7 @@ import { strafeAircraft, strafeRoar } from "./strafe-planes";
 import { strafeRules } from "./strafe-path";
 import { valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
 import { strafeNotice, ValourView } from "./app/valour-view";
+import { sectionNotice, SectionView } from "./app/section-view";
 import { BattlefieldFeedback } from "./battlefield";
 import { weaponAim, recoilPulse } from "./recoil";
 import { CrouchToggle, eyeHeightOf } from "./crouch";
@@ -294,6 +295,7 @@ let spectateStep = 0;
 // Where the round that killed you came from.
 const killerPin = new KillerPin(el("hud"));
 const valourView = new ValourView(el("hud"));
+const sectionView = new SectionView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
 let onlineHonours: RoundHonours | undefined;
@@ -1023,7 +1025,7 @@ function clear() {
   buttons.grenade = false;
   buttons.smoke = false;
   buttons.melee = false;
-  buttons.whistle = false;
+  buttons.whistle = buttons.order = false;
   buttons.pendingArtillery = buttons.pendingGas = undefined;
   buttons.pendingMask = false;
   buttons.pendingEquip = undefined;
@@ -2183,6 +2185,14 @@ function handle(e: Event) {
     calloutUntil = performance.now() + 3000;
   }
   if (valourView.event(game, e, performance.now())) audio?.fieldTelephone("confirm", 0.05);
+  const told = sectionNotice(game, e);
+  if (told) {
+    callout = told;
+    calloutUntil = performance.now() + 2600;
+  }
+  // One short blast gives a section its order.
+  if (e.type === "section" && e.phase === "order" && audio && dist(listener, e.at) < 50)
+    playWhistle(audio, e.actor === game.localPlayerId ? null : e.at, 0.07, true);
   const raked = strafeNotice(game, e, listener);
   if (raked) {
     callout = raked;
@@ -2495,7 +2505,8 @@ function command(): Command {
   c.whistle = buttons.whistle && !tacticalMap.open;
   c.valour = buttons.pendingValour;
   buttons.pendingValour = undefined;
-  buttons.melee = buttons.whistle = false;
+  c.order = buttons.order && !tacticalMap.open;
+  buttons.melee = buttons.whistle = buttons.order = false;
   buttons.reload = false;
   buttons.mantle = false;
   buttons.grenade = false;
@@ -2666,6 +2677,7 @@ window.addEventListener("keydown", (e) => {
   if (isKey("primary", e.code) && !e.repeat) buttons.pendingEquip = "primary";
   if (isKey("sidearm", e.code) && !e.repeat) buttons.pendingEquip = "sidearm";
   if (isKey("valour", e.code) && !e.repeat) pressValour();
+  if (isKey("order", e.code) && !e.repeat) buttons.order = true;
   if (isKey("reload", e.code)) {
     buttons.reload = true;
     buttons.ammoPeekUntil = performance.now() + frontLineRules.ammoPeekMs;
@@ -3392,6 +3404,7 @@ function runFrame(now: number) {
     updateDeathScreen(now);
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
+    sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
