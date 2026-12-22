@@ -1,4 +1,5 @@
 import { holdSides } from "../hold-sides";
+import { mapCards, type OfferedCard, type OfferedMapId } from "../maps/cards";
 import { workKinds, type WorkKind } from "../hold-works";
 import { readVeterans } from "../section-veterans";
 import {
@@ -137,21 +138,10 @@ export const roomPattern = /^[A-Za-z0-9_-]{1,64}$/;
 // Every battlefield but the Training Grounds can be fought in co-op, in the
 // map's own mode (attack and defend where it plans one, else domination).
 // Names only: src/coop/maps.ts loads the maps themselves.
-export const coopMapNames = {
-  "fort-vaux": "Fort Vaux",
-  zeppelin: "Zeppelin",
-  trenches: "Ypres",
-  "night-raid": "Ypres at night",
-  village: "Nimy, Mons 1914",
-  verdun: "Verdun sector",
-  "spring-offensive": "Spring Offensive",
-  gallipoli: "Gallipoli",
-  sawmill: "Sawmill Valley",
-  railhead: "Railhead",
-  "flanders-sky": "The air over Flanders",
-} as const;
-export type CoopMapId = keyof typeof coopMapNames;
-export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
+export type CoopMapId = Exclude<OfferedMapId, "training">;
+const coopCards = mapCards.filter((card): card is OfferedCard & { id: CoopMapId } => !card.traits.practice);
+export const coopMapNames = Object.fromEntries(coopCards.map((card) => [card.id, card.name])) as Record<CoopMapId, string>;
+export const coopMapIds: readonly CoopMapId[] = coopCards.map((card) => card.id);
 export const defaultCoopMapId: CoopMapId = "fort-vaux";
 export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(id as CoopMapId);
 // The Worker runs the whole battle for every player, and every soldier goes
@@ -218,16 +208,10 @@ export const battleSetup = (map: CoopMapId, side: Team = "blue"): CoopSetup => (
 });
 // The battlefields a public battle moves through, one after another. The two
 // six-a-side interiors seat too few strangers to be worth the wait.
-export const battleRotation: readonly CoopMapId[] = [
-  "spring-offensive",
-  "trenches",
-  "verdun",
-  "gallipoli",
-  "village",
-  "night-raid",
-  "sawmill",
-  "railhead",
-];
+export const battleRotation: readonly CoopMapId[] = coopCards
+  .filter((card) => card.publicTurn)
+  .sort((a, b) => a.publicTurn! - b.publicTurn!)
+  .map((card) => card.id);
 /** Where a public battle fights after this one. */
 export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
   const at = battleRotation.indexOf(last.map);
