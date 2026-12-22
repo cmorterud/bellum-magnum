@@ -182,7 +182,7 @@ live in `src/engine/render/`.
 ## The website and the game
 
 `src/boot.ts` starts every visit and `src/visit.ts` decides what it is for.
-The **website** (`src/site/`) is the home page, `/co-op/` and `/pvp/`: real
+The **website** (`src/site/`) is the home page, `/co-op/`, `/missions/` and `/pvp/`: real
 HTML pages for search engines and shared links, one small script that moves
 between them without a page load. It never builds a battlefield and never
 imports PlayCanvas, the physics engine or `src/main.ts` statically, so nothing

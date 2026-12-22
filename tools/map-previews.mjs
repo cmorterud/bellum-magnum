@@ -3,7 +3,8 @@
 //   node tools/map-previews.mjs [dist] [out] [map...]
 // Each picker map opens at quality=high with a fixed seed, runs the battle
 // for a fixed number of ticks and is captured with the HUD hidden. The frame
-// is taken at 1280x720 and downscaled to a 640x360 JPEG in public/previews/.
+// is taken at 1280x720 and downscaled to a 640x360 JPEG in public/previews/
+// (960x540 for a co-op mission, "mission-<id>").
 // Software rendering works; Chrome with a GPU gives the most faithful shot.
 // CHROME_PATH overrides the browser.
 import { createServer } from "node:http";
@@ -120,7 +121,8 @@ try {
     const shot = previewShots[map];
     await viewport(1280, 720);
     const query = new URLSearchParams({
-      map,
+      map: shot.map ?? map,
+      ...(shot.mission ? { mode: "mission" } : {}),
       view: shot.view,
       autoplay: "",
       renderReview: "",
@@ -140,22 +142,26 @@ try {
       await evaluate(
         `(window.sectorRenderReview.manual(),window.sectorRenderReview.survey(${shot.view === "first"}${typeof shot.survey === "string" ? "," + JSON.stringify(shot.survey) : ""}))`,
       );
+    if (shot.stage) await evaluate(`(window.sectorRenderReview.manual(),(${shot.stage})())`);
     const at = await frames();
     await until(`window.sectorRenderReview.state().frames>=${at + 3}`);
     await evaluate(
-      `(()=>{const s=document.createElement('style');s.textContent='#ui,.playtest{visibility:hidden!important}';document.head.append(s);})()`,
+      `(()=>{const s=document.createElement('style');s.textContent='#ui,.playtest,.build-version{visibility:hidden!important}';document.head.append(s);})()`,
     );
     const settled = await frames();
     await until(`window.sectorRenderReview.state().frames>=${settled + 2}`);
     const frame = Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64");
     // Downscale in the browser for a smooth result, then encode the card image.
-    const path = `${sitePath}__previews/${map}.png`;
+    const path = `${sitePath}__previews/${map}.png`,
+      [left, top, across] = shot.crop ?? [0, 0, 1280],
+      wide = shot.mission ? 960 : 640,
+      scale = wide / across;
     generated.set(path, { type: "image/png", body: frame });
     generated.set(`${sitePath}__previews/${map}.html`, {
       type: "text/html; charset=utf-8",
-      body: `<!doctype html><style>html,body{margin:0;overflow:hidden;background:#000}img{display:block;width:640px;height:360px}</style><img src="${path}">`,
+      body: `<!doctype html><style>html,body{margin:0;overflow:hidden;background:#000}img{display:block;width:${1280 * scale}px;height:${720 * scale}px;margin:${-top * scale}px 0 0 ${-left * scale}px}</style><img src="${path}">`,
     });
-    await viewport(640, 360);
+    await viewport(wide, (wide * 9) / 16);
     await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}${sitePath}__previews/${map}.html` });
     await until(`document.readyState==='complete'&&[...document.images].every(i=>i.complete&&i.naturalWidth)`);
     const jpeg = Buffer.from((await send("Page.captureScreenshot", { format: "jpeg", quality: 82 })).data, "base64");
