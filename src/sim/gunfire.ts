@@ -44,6 +44,51 @@ function proneZone(victim: Soldier, at: V3, side: number): HitZone {
   return ahead >= -0.8 ? "stomach" : "legs";
 }
 
+/**
+ * Where a player's camera stands as he looks along yaw and pitch, as
+ * src/render/frame.ts draws it: his eye in first person, otherwise behind and
+ * above him, off his right shoulder, drawn in where something is in the way.
+ */
+export function playerCamera(g: Game, p: Soldier, yaw: number, pitch: number): V3 {
+  const eye = periscopeEye(p);
+  if (firstPersonView(p, true)) return eye;
+  const distance = p.command.aim ? 2.5 : 4,
+    flat = Math.cos(pitch) * distance;
+  const desired = {
+    x: p.x - Math.sin(yaw) * flat + Math.cos(yaw) * 0.65,
+    y: p.y + cameraHeightOf(p) - Math.sin(pitch) * distance,
+    z: p.z + Math.cos(yaw) * flat + Math.sin(yaw) * 0.65,
+  };
+  const f = g.collision.ray(eye, desired) * 0.95;
+  return { x: eye.x + (desired.x - eye.x) * f, y: eye.y + (desired.y - eye.y) * f, z: eye.z + (desired.z - eye.z) * f };
+}
+
+// How far back a co-op player's screen is, in ticks, when the room still
+// remembers where everyone was then; otherwise 0.
+function seenRewind(g: Game, p: Soldier) {
+  const rewind = g.viewLag.get(p.id) ?? 0;
+  return rewind && g.hitHistory?.seenBy(p.id, g.tick - rewind) ? rewind : 0;
+}
+
+/** What a soldier's sights rest on from `from` along `dir`: the first thing in the way, or the point `reach` metres off. */
+export function sightsRestOn(g: Game, p: Soldier, from: V3, dir: V3, reach: number): V3 {
+  const far = { x: from.x + dir.x * reach, y: from.y + dir.y * reach, z: from.z + dir.z * reach };
+  let first = Math.min(g.collision.ray(from, far), g.tanks.list.length ? rayTanks(g, from, far).t : 1);
+  // Aboard a patrol car, sights and rounds alike pass its own frame and crew.
+  first = Math.min(first, raySidecars(g, from, far, p.id).t);
+  // A co-op player's sights were on the soldiers their screen showed.
+  // Manning a machine gun too: the page lays it on the mouse at once.
+  const rewind = seenRewind(g, p),
+    past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
+  for (const q of g.players) {
+    if (q === p || q.hp <= 0 || q.tank !== undefined || (p.sidecar !== undefined && q.sidecar === p.sidecar)) continue;
+    const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
+    if (!s || (past && !past[q.id]?.alive)) continue;
+    for (const centre of hitCentres(s)) first = Math.min(first, raySphere(from, far, centre, hitRadius(s)));
+  }
+  return { x: from.x + dir.x * reach * first, y: from.y + dir.y * reach * first, z: from.z + dir.z * reach * first };
+}
+
 export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = p.id === 0 || g.humanPlayerIds.includes(p.id)) {
   if (!gun && p.weapon === "flamethrower") {
     fireFlame(
@@ -89,49 +134,15 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
     y: Math.sin(pitch),
     z: -Math.cos(yaw) * Math.cos(pitch),
   };
-  const pivot = pose?.pivot ?? periscopeEye(p),
-    distance = p.command.aim ? 2.5 : 4;
-  const desired = {
-    x: p.x - dir.x * distance + Math.cos(yaw) * 0.65,
-    y: p.y + cameraHeightOf(p) - dir.y * distance,
-    z: p.z - dir.z * distance + Math.sin(yaw) * 0.65,
-  };
-  const f = g.collision.ray(pivot, desired) * 0.95;
+  const pivot = pose?.pivot ?? periscopeEye(p);
   const firstPerson = firstPersonView(p, playerControlled);
-  const camera =
-    pose?.eye ??
-    (playerControlled && !firstPerson
-      ? {
-          x: pivot.x + (desired.x - pivot.x) * f,
-          y: pivot.y + (desired.y - pivot.y) * f,
-          z: pivot.z + (desired.z - pivot.z) * f,
-        }
-      : pivot);
+  const camera = pose?.eye ?? (playerControlled ? playerCamera(g, p, yaw, pitch) : pivot);
   // A player's round flies to whatever the sights rest on, however far;
   // a bot's sights converge where they always did, so long reach leaves
   // its accuracy as it was.
-  const sights = playerControlled ? projectileRange : botSightReach;
-  let aim = {
-    x: camera.x + dir.x * sights,
-    y: camera.y + dir.y * sights,
-    z: camera.z + dir.z * sights,
-  };
-  let first = Math.min(g.collision.ray(camera, aim), g.tanks.list.length ? rayTanks(g, camera, aim).t : 1);
-  // A co-op player's sights were on the soldiers their screen showed.
-  // Manning a machine gun too: the page lays it on the mouse at once.
-  const rewind = g.viewLag.get(p.id) ?? 0;
-  const past = rewind ? g.hitHistory?.seenBy(p.id, g.tick - rewind) : undefined;
-  for (const q of g.players)
-    if (q !== p && q.hp > 0 && q.tank === undefined) {
-      const s: HitPose | Soldier | undefined = past ? past[q.id] : q;
-      if (!s || (past && !past[q.id]?.alive)) continue;
-      for (const centre of hitCentres(s)) first = Math.min(first, raySphere(camera, aim, centre, hitRadius(s)));
-    }
-  aim = {
-    x: camera.x + (aim.x - camera.x) * first,
-    y: camera.y + (aim.y - camera.y) * first,
-    z: camera.z + (aim.z - camera.z) * first,
-  };
+  const aim = sightsRestOn(g, p, camera, dir, playerControlled ? projectileRange : botSightReach);
+  // A co-op player's round meets soldiers where that player's screen showed them.
+  const rewind = seenRewind(g, p);
   const muzzle = profile.muzzle;
   // A raised periscope rifle's sights and muzzle are on the mirror's line.
   let from =
@@ -169,7 +180,7 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
     vz: ((aim.z - from.z) / length) * speed,
     remaining: projectileRange,
     bornAt: g.tick,
-    ...(past ? { rewind } : {}),
+    ...(rewind ? { rewind } : {}),
   };
   const barrel = gun?.barrel ?? p.barrel;
   const overheated = addShotHeat(barrel, gun ? "emplaced" : p.weapon);
@@ -195,8 +206,9 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
   // A crouched barrel must also clear the authoritative height field/cover.
   if (p.crouched) obstruction = Math.min(obstruction, g.grenadeCollision.ray(pivot, from));
   let muzzleVictim: Soldier | undefined;
+  // A passenger fires across the driver beside him, never into him.
   for (const q of g.players)
-    if (q !== p && q.hp > 0 && q.tank === undefined)
+    if (q !== p && q.hp > 0 && q.tank === undefined && (p.sidecar === undefined || q.sidecar !== p.sidecar))
       for (const centre of hitCentres(q)) {
         const t = raySphere(pivot, from, centre, hitRadius(q));
         if (t < obstruction) {

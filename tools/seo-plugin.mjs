@@ -16,6 +16,7 @@ const scriptJSON = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 export const pages = [
   { path: "", file: "index.html" },
   { path: "co-op/", file: "co-op/index.html" },
+  { path: "missions/", file: "missions/index.html" },
   { path: "pvp/", file: "pvp/index.html" },
   { path: "armory/", file: "armory/index.html" },
   { path: "map-guide/", file: "map-guide/index.html" },
