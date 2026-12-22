@@ -419,13 +419,12 @@ export function forestPart(
   }
   const bark = ["trunk", "snag", "limbs", "deadLimbs", "branch", "root"].includes(shape);
   const base = bark ? self.surfaceMaterial("bark", tint) : leaves ? foliageMaterial(self) : self.material(tint);
-  entity.render!.meshInstances = [
-    new pc.MeshInstance(
-      self.kitMeshes.get(key)!,
-      sway ? self.windMaterial(base, sway, leaves ? "leaves" : (bark ? "bark:" : "") + tint) : base,
-      entity,
-    ),
-  ];
+  const swayed = sway && self.windMaterial(base, sway, leaves ? "leaves" : (bark ? "bark:" : "") + tint);
+  // Trunks and limbs are two browns of one bark, so a cell of forest folds
+  // them into one batch (tint-folding.ts, cascade-merge.ts).
+  if (swayed && bark && sway === "tree")
+    self.tintFolding?.register(swayed, "wind-bark", color(tint), () => swaying(buildSurfaceMaterial(self, "bark", "#ffffff"), sway));
+  entity.render!.meshInstances = [new pc.MeshInstance(self.kitMeshes.get(key)!, swayed ?? base, entity)];
   // Twigs are thinner than a far-cascade texel (src/detail-budget.ts).
   if (nearShadowForest.has(shape)) entity.render!.shadowCascadeMask = nearCascades;
   return entity;
@@ -465,16 +464,17 @@ export function setWindUniforms(self: Renderer, seconds: number) {
 // the sway stream (src/wind.ts); the cost is a few vertex instructions.
 export function windMaterial(self: Renderer, base: pc.StandardMaterial, kind: SwayKind, key: string) {
   const cacheKey = `wind:${kind}:${key}`;
-  if (!self.materials.has(cacheKey)) {
-    const m = base.clone(),
-      amp = swayKinds[kind];
-    m.setAttribute("wind_sway", windSemantic);
-    setMaterialChunk(m, "transformVS", windTransformVS);
-    m.setParameter("wind_amp", [amp.bend, amp.flutter, amp.cloth]);
-    m.update();
-    self.materials.set(cacheKey, m);
-  }
+  if (!self.materials.has(cacheKey)) self.materials.set(cacheKey, swaying(base.clone(), kind));
   return self.materials.get(cacheKey)! as pc.StandardMaterial;
+}
+
+function swaying(m: pc.StandardMaterial, kind: SwayKind) {
+  const amp = swayKinds[kind];
+  m.setAttribute("wind_sway", windSemantic);
+  setMaterialChunk(m, "transformVS", windTransformVS);
+  m.setParameter("wind_amp", [amp.bend, amp.flutter, amp.cloth]);
+  m.update();
+  return m;
 }
 
 // Unit sphere, cone or box like the engine's primitives, with the sway stream.

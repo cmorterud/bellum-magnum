@@ -2,6 +2,7 @@ import type { RenderScene } from "./render/scene";
 import { installClampedDepth } from "./engine/render/gpu-api";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
+import { installCascadeMerge } from "./engine/render/cascade-merge";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
 import type { FieldGunModel } from "./field-gun-stats";
@@ -688,6 +689,9 @@ export class Renderer {
       this.tintFolding = new TintFolding(this.app.graphicsDevice);
       this.tintFolding.install(this.app.batcher! as unknown as Parameters<TintFolding["install"]>[0]);
     }
+    // Trunks and limbs share a batch though limbs cast only near the eye
+    // (src/engine/render/cascade-merge.ts); ?cascademerge=0 keeps them apart.
+    if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
