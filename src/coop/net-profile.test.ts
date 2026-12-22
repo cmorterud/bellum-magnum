@@ -108,6 +108,7 @@ it("sums a second of the room's ticks, snapshots and each seat's inputs, then st
 it("sums a stretch of room windows for the stats endpoint and the Worker log", () => {
   const base = {
     windowMs: 1000,
+    dueTicks: 30,
     publishes: 15,
     behindMax: 0,
     burstMax: 1,
@@ -131,7 +132,7 @@ it("sums a stretch of room windows for the stats endpoint and the Worker log", (
     ]),
   ).toMatchObject({
     seconds: 2,
-    ticksPerSecond: { mean: 27, min: 24 },
+    ticksPerSecond: { mean: 27, min: 24, due: 30 },
     behindMaxTicks: 5,
     snapshotsPerSecond: 15,
     snapshotBytes: { mean: 20000, max: 21000 },

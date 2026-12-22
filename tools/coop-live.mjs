@@ -230,7 +230,7 @@ async function playAndProfile(host, guest) {
       "## The Worker's own view (/stats, last five minutes)",
       "",
       `- ${s.seconds} s of one-second windows, ${s.soldiers} soldiers at most.`,
-      `- Ticks a second: mean ${s.ticksPerSecond.mean}, worst second ${s.ticksPerSecond.min} (30 due). Ticks owed at most ${s.behindMaxTicks}, timer gap at most ${s.timerGapMaxMs} ms, ${s.lateTimers} late timers.`,
+      `- Ticks a second: mean ${s.ticksPerSecond.mean}, worst second ${s.ticksPerSecond.min} (${s.ticksPerSecond.due ?? 30} due). Ticks owed at most ${s.behindMaxTicks}, timer gap at most ${s.timerGapMaxMs} ms, ${s.lateTimers} late timers.`,
       `- Snapshots ${s.snapshotsPerSecond} a second, ${Math.round(s.snapshotBytes.mean / 1024)} KB mean (max ${Math.round(s.snapshotBytes.max / 1024)} KB), ${s.kbOutPerSecondPerPlayer} KB/s to each player.`,
       `- Inputs a second (per seat, host first): ${s.inputsPerSecond.join(" / ")}; folded ${s.folded.join(" / ")}; backlog max ${s.backlogMax.join(" / ")}. Real players send up to 45; the headless players send one an animation frame, so the room carries a lighter input load here.`,
     ];

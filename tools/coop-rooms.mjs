@@ -126,18 +126,20 @@ for (const row of rows) {
   rooms.set(row.room, list);
 }
 const n = (v) => Number(v) || 0;
+// A room that averages more than 31 steps a second is one stepping 60 times.
+const slowMinute = (r) => r.kind === "minute" && n(r.tpsMin) < (n(r.tps) > 31 ? 60 : 30) * 0.97;
 const kb = (bytes) => `${Math.round(n(bytes) / 1024)}`;
 const lines = [
   `# Co-op rooms, last ${hours} h${room ? ` matching ${room}` : ""}${fromLogs ? " (Workers Logs)" : ""}`,
   "",
-  `${rooms.size} room(s), ${rows.length} stats line(s). Flags: **slow** = under 29 ticks/s at some second, **backed up** = a player's send buffer over 64 KB.`,
+  `${rooms.size} room(s), ${rows.length} stats line(s). Flags: **slow** = under 97% of the steps due (60 a second; 30 before 2026-12-22, or with COOP_TICK_RATE=30) at some second, **backed up** = a player's send buffer over 64 KB.`,
   "",
 ];
 for (const [id, list] of [...rooms].sort((a, b) => String(b[1].at(-1).timestamp).localeCompare(String(a[1].at(-1).timestamp)))) {
   const first = list[0],
     last = list.at(-1),
     name = list.find((r) => r.squad)?.squad;
-  const slow = list.filter((r) => r.kind === "minute" && n(r.tpsMin) < 29).length;
+  const slow = list.filter(slowMinute).length;
   const backed = list.filter((r) => n(r.bufferedMax) > 64 * 1024).length;
   lines.push(
     `## ${id}${name ? ` (${name})` : ""} · ${last.map || "lobby"} ${n(last.teamSize)} a side`,
@@ -148,9 +150,7 @@ for (const [id, list] of [...rooms].sort((a, b) => String(b[1].at(-1).timestamp)
     "|---|---|---|---|---|---|---|---|---|",
   );
   for (const r of list) {
-    const flags = [n(r.tpsMin) < 29 && r.kind === "minute" ? "slow" : "", n(r.bufferedMax) > 64 * 1024 ? "backed up" : ""]
-      .filter(Boolean)
-      .join(", ");
+    const flags = [slowMinute(r) ? "slow" : "", n(r.bufferedMax) > 64 * 1024 ? "backed up" : ""].filter(Boolean).join(", ");
     lines.push(
       `| ${String(r.timestamp).slice(11, 19)} | ${r.kind} | ${n(r.tick)} | ${n(r.players)} | ${n(r.pingMax)} | ${n(r.tps).toFixed(1)} (${n(r.tpsMin).toFixed(1)}) | ${n(r.kbOut).toFixed(0)} | ${kb(r.bufferedMax)} | ${flags} |`,
     );

@@ -25,11 +25,13 @@ export class RoomStatsWindow {
   private counted: Counts[];
   private readonly seats: readonly Seat[];
 
+  private readonly dueTicks: number;
   private readonly dueMs: number;
 
   // seats: how many the room has (a squad's four by default); stepTicks: how far it steps.
   constructor(now: number, seats = coopSquadSeats, stepTicks: StepTicks = 1) {
-    this.dueMs = 1000 / stepsPerSecond(stepTicks);
+    this.dueTicks = stepsPerSecond(stepTicks);
+    this.dueMs = 1000 / this.dueTicks;
     this.from = now;
     this.seats = coopSeats.slice(0, seats);
     this.bufferedMax = this.seats.map(() => 0);
@@ -71,6 +73,7 @@ export class RoomStatsWindow {
     const stats: RoomStats = {
       windowMs: now - this.from,
       ticks: this.ticks,
+      dueTicks: this.dueTicks,
       publishes: this.publishes,
       behindMax: this.behindMax,
       burstMax: this.burstMax,
@@ -107,7 +110,7 @@ export function summarizeWindows(windows: readonly RoomStats[]) {
   const seats = coopSeats.slice(0, Math.max(coopSquadSeats, ...windows.map((w) => w.inputs.length)));
   return {
     seconds: one(seconds),
-    ticksPerSecond: { mean: one(tps.reduce((a, b) => a + b, 0) / tps.length), min: one(Math.min(...tps)) },
+    ticksPerSecond: { mean: one(tps.reduce((a, b) => a + b, 0) / tps.length), min: one(Math.min(...tps)), due: windows[0].dueTicks },
     behindMaxTicks: max((w) => w.behindMax),
     burstMax: max((w) => w.burstMax),
     timerGapMaxMs: max((w) => w.timerGapMaxMs),
