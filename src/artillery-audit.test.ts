@@ -1,11 +1,11 @@
 import { test, expect } from "vitest";
 import { Game } from "./simulation";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { auditArtilleryCall } from "./artillery-audit";
 import { artilleryExplosionProfile } from "./destruction";
 test("artillery audit counts repeat flag calls and actual cover prevention without changing damage rules", () => {
   const g = new Game({ ray: () => 0, move: (p) => p }, true, 200, 5, undefined, {
-    map: { ...industrialMap, boxes: [] },
+    map: { ...testYard, boxes: [] },
     teamSize: 1,
     ambientArtillery: false,
   });

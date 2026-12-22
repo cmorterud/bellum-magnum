@@ -12,7 +12,7 @@ import {
   requestArtillery,
   sidePosts,
 } from "./artillery";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { observationPosts, opRules, postAt } from "./observation-posts";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
@@ -21,7 +21,7 @@ import { botObserverRules, observerBotCommand, observerGoal } from "./bot-observ
 import type { Soldier } from "./sim-types";
 
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   width: 320,
   boxes: [],
   spawn: { blue: { x: -120, z: 0 }, red: { x: 120, z: 0 } },

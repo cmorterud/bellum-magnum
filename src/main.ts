@@ -87,7 +87,7 @@ import { runSliced, WorkCancelled } from "./engine/sliced-work";
 import { battlePerformance } from "./engine/battle-performance";
 import { canDropEmptyFlame } from "./flamethrower";
 import { sidecarEngineVoice, rideOf } from "./sidecar";
-import { factionOverride, factions, factionFor, loadoutIds, parseFactionOverride, scoped, type Loadout } from "./loadouts";
+import { equipLoadout, factionOverride, factions, factionFor, loadoutIds, parseFactionOverride, scoped, type Loadout } from "./loadouts";
 import { battlefieldCard } from "./battlefield-info";
 import { LoadoutPicker } from "./loadout-picker";
 import { weaponPicture } from "./kit-render";
@@ -168,7 +168,7 @@ import { CrouchToggle, eyeHeightOf } from "./crouch";
 import { periscopeRaised } from "./periscope";
 import { PlaytestRecorder } from "./playtest";
 import { AutoQuality, parseQuality, qualityStorageKey, type Quality, type QualityChoice } from "./graphics-quality";
-import { dist, groundHeight, industrialMap, playArea } from "./map";
+import { dist, groundHeight, playArea } from "./map";
 import { flareRules, flareTargetReason } from "./flares";
 import { ctfMap, ctfOnly, ctfRules, supportsCtf } from "./ctf";
 import { CtfAnnouncer, ctfBrief, modeChoice, type GameMode } from "./ctf-hud";
@@ -728,7 +728,7 @@ const defaultCoopMap = fortVauxMap;
 // battle, with the zero hour barrage and the match intro over it.
 const chosenMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
-  : ([...battlefields, industrialMap].find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
+  : (battlefields.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
 // Lay the battlefield out in short slices before anything reads it, so the
 // landing hero boot.ts painted (src/landing-shell.ts) stays live meanwhile:
 // nothing on the page waits on a map being built.
@@ -1201,7 +1201,7 @@ function start(arrival?: TrainingArrival) {
   // The landing page's live battle gives the renderer up to the match.
   showcase?.stop();
   showcase = undefined;
-  if (!training && !coopMode && !demo && !mapTraits(map).testRange)
+  if (!training && !coopMode && !demo)
     try {
       saveStore.setItem(lastMapKey, map.id);
     } catch {
@@ -2976,7 +2976,7 @@ function advanceReview(ticks: number) {
   return { tick: game.tick, frames: reviewFrames };
 }
 function combatReview(stage: string) {
-  if (!renderReview || map.id !== "industrial" || !["hit", "dying", "death", "respawn", "assist", "kill"].includes(stage))
+  if (!renderReview || map.id !== "railhead" || !["hit", "dying", "death", "respawn", "assist", "kill"].includes(stage))
     throw Error("Unknown combat review");
   reviewManual = true;
   keys.clear();
@@ -2998,13 +2998,26 @@ function combatReview(stage: string) {
   const player = game.localPlayer,
     ally = game.players[1],
     enemy = game.players[game.teamSize];
+  // An open lane in Railhead's north-west corner, clear of both spawns.
   for (const [p, x, z] of [
-    [player, 0, 6],
-    [ally, -6, 6],
-    [enemy, 0, -6],
+    [player, -20, -1],
+    [ally, -17, -1],
+    [enemy, -20, -13],
   ] as const) {
-    game.selectLoadout(p, "rifleman");
-    Object.assign(p, { x, y: 0, z, vx: 0, vz: 0, protectedUntil: 0, command: { ...idle(), firstPerson: p.id === game.localPlayerId } });
+    // The training rifle takes four rounds to kill, so one hit leaves a wound to show.
+    const faction = p.faction;
+    p.faction = "trainingBlue";
+    equipLoadout(p, "rifleman", "trainer");
+    p.faction = faction;
+    Object.assign(p, {
+      x,
+      y: groundHeight(x, z, map),
+      z,
+      vx: 0,
+      vz: 0,
+      protectedUntil: 0,
+      command: { ...idle(), firstPerson: p.id === game.localPlayerId },
+    });
   }
   if (stage === "death" || stage === "dying") {
     game.selectLoadout(player, "marksman");
@@ -4219,7 +4232,7 @@ try {
     },
   });
   menu(
-    coopMode ? `${map.name} · co-op` : !mapTraits(map).testRange ? map.name : "Bellum Magnum",
+    coopMode ? `${map.name} · co-op` : map.name,
     (battleMode
       ? "Players on both sides, bots filling every empty place; the battle moves to the next battlefield after each round. "
       : coopMode

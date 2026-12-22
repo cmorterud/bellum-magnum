@@ -21,7 +21,7 @@ import {
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { weaponProfiles } from "./weapons";
 
 it("gives every Armory faction a rifle, scoped rifle, pistol, both machine-gun variants and an anti-tank kit", () => {
@@ -76,9 +76,9 @@ it("issues ANZAC the British rifles and pistol, and the Ottomans their own Mause
 });
 
 it("sends Support out with a rifle in an army without a light machine gun", () => {
-  const g = new Game(new WorldCollision(industrialMap), true, 1000, 3, undefined, {
+  const g = new Game(new WorldCollision(testYard), true, 1000, 3, undefined, {
     wounds: false,
-    map: industrialMap,
+    map: testYard,
     ambientArtillery: false,
     teamSize: 2,
   });
@@ -148,7 +148,7 @@ it("gives every infantry-carried weapon one muzzle velocity, with slower pistols
 });
 
 function weaponRange() {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
   g.commandOverride = () => idle();
   const [shooter, target] = g.players;
@@ -312,7 +312,7 @@ it("makes each carbine its rifle worked faster, with the same hit up close and l
 it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => {
   expect(kitFor(fortVauxMap)).toBe("carbine");
   expect(kitFor(trenchMap)).toBe("service");
-  expect(kitFor(industrialMap)).toBe("industrial");
+  expect(kitFor(testYard)).toBe("trainer");
   expect(riflemanWeapon("french", "carbine")).toBe("Berthier Mle 1892 M16");
   expect(riflemanWeapon("german", "carbine")).toBe("Karabiner 98AZ");
   // An army without a carbine keeps its rifle.

@@ -1,7 +1,7 @@
 import { pitchedBoxRay } from "./box-geometry";
 import type { DestructionChange } from "./destruction";
 import type { Vec, V3 } from "./engine/vec";
-import { type MapDefinition, industrialMap, invalidateCoverLookup, moveOnMap, blocked, groundHeight } from "./map";
+import { type MapDefinition, testYard, invalidateCoverLookup, moveOnMap, blocked, groundHeight } from "./map";
 import type { CollisionWorld } from "./sim-types";
 import { terrainRayCeiling } from "./terrain-ray-bounds";
 
@@ -11,7 +11,7 @@ export class WorldCollision implements CollisionWorld {
     length: number;
     cells: Map<string, MapDefinition["boxes"]>;
   };
-  constructor(public map: MapDefinition = industrialMap) {}
+  constructor(public map: MapDefinition = testYard) {}
   setMap(map: MapDefinition) {
     this.map = map;
     this.boxBuckets = undefined;

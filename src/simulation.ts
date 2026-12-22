@@ -59,7 +59,7 @@ import { digOutMate, recoverShock, restrainBuried } from "./shell-shock";
 import { advanceZeroHour, createZeroHour } from "./zero-hour";
 import { advanceFirePlans, requestFirePlan } from "./fire-plans";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
-import { dist, industrialMap, supportHeight, type MapDefinition, trenchGround } from "./map";
+import { dist, testYard, supportHeight, type MapDefinition, trenchGround } from "./map";
 import {
   runtimeMap,
   deformExplosion,
@@ -257,9 +257,9 @@ export class Game {
     } = {},
   ) {
     this.wounds = options.wounds ?? true;
-    this.rain = !!options.rain && supportsRain(options.map ?? industrialMap);
+    this.rain = !!options.rain && supportsRain(options.map ?? testYard);
     this.humanPlayerIds = [...(options.humanPlayerIds ?? [0])];
-    this.map = runtimeMap(options.map ?? industrialMap);
+    this.map = runtimeMap(options.map ?? testYard);
     this.tanks = createTanks(
       this,
       !!options.tanks,

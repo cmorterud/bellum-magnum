@@ -3,7 +3,7 @@ import { Entity } from "playcanvas";
 import { buildTrenchBanks } from "./trench-banks";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { groundHeight, industrialMap, moveOnMap, walkSegment } from "./map";
+import { groundHeight, testYard, moveOnMap, walkSegment } from "./map";
 import { TerrainPhysics } from "./physics";
 import { terrainGeometry } from "./terrain-geometry";
 
@@ -25,7 +25,7 @@ it("rounds both earth shoulders without narrowing the floor or turning banks int
   const entry = trenchMap.terrain!.ramps.find((r) => r.high === 2.4 && r.z === -1)!;
   const outside = entry.x + entry.direction * (entry.w / 2 + 0.25);
   expect(groundHeight(outside, entry.z, trenchMap)).toBeCloseTo(2.4);
-  expect(industrialMap.terrain).toBeUndefined();
+  expect(testYard.terrain).toBeUndefined();
 });
 
 it("seals rounded shoulders and corners with actual Ammo triangles, leaving remote ground coarse", () => {

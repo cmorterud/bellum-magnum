@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { battlefieldProps } from "./battlefield-dressing";
 import { treeHasCrown, foliageBlocks, foliageEntry, vegetationFor } from "./vegetation";
-import { blocked, groundHeight, industrialMap, type Box } from "./map";
+import { blocked, groundHeight, testYard, type Box } from "./map";
 import { runtimeMap } from "./destruction";
 import { WorldCollision } from "./collision-world";
 // The classic, narrower Ypres layout these coordinates were written for.
@@ -33,7 +33,7 @@ it("does not let leafless trees conceal silhouettes behind invisible foliage, wh
       baseY: 0,
       treeStyle,
     };
-    const map = runtimeMap({ ...industrialMap, boxes: [], vegetation: [tree] });
+    const map = runtimeMap({ ...testYard, boxes: [], vegetation: [tree] });
     expect(foliageBlocks(map, { x: -3, y: 4.2, z: 0.3 }, { x: 3, y: 4.2, z: 0.3 })).toBe(treeStyle === "sparse");
     expect(new WorldCollision(map).ray({ x: -2, y: 1, z: 0 }, { x: 2, y: 1, z: 0 })).toBeLessThan(1);
   }
@@ -50,12 +50,12 @@ it("places a bounded, repeatable selection of low equipment along usable trench 
     expect(prop.y).toBeLessThanOrEqual(0.1);
     expect(blocked(prop.x, prop.z, 0.45, trenchMap)).toBe(false);
   }
-  expect(battlefieldProps(industrialMap)).toEqual([]);
+  expect(battlefieldProps(testYard)).toEqual([]);
 });
 
 it("tells the landing camera where a line first enters a tree crown", () => {
   const tree: Box = { id: "tree", kind: "tree", x: 0, z: 0, w: 0.8, d: 0.8, h: 6, baseY: 0, treeStyle: "sparse" };
-  const map = runtimeMap({ ...industrialMap, boxes: [], vegetation: [tree] });
+  const map = runtimeMap({ ...testYard, boxes: [], vegetation: [tree] });
   const through = foliageEntry(map, { x: -10, y: 4.2, z: 0 }, { x: 10, y: 4.2, z: 0 });
   expect(through).toBeGreaterThan(0.3);
   expect(through).toBeLessThan(0.5);

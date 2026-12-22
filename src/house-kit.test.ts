@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { industrialMap, walkSegment, groundHeight, bodyBlocked, type MapDefinition } from "./map";
+import { testYard, walkSegment, groundHeight, bodyBlocked, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { collapseDamage } from "./combat-rules";
 import { WorldCollision } from "./collision-world";
@@ -14,7 +14,7 @@ import { architectureGeometry } from "./architecture-geometry";
 
 // Flat terrain gives soldiers the support-aware movement used on building maps.
 const flat = (): MapDefinition => ({
-  ...industrialMap,
+  ...testYard,
   width: 90,
   depth: 90,
   boxes: [],

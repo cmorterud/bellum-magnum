@@ -4,7 +4,7 @@ import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
-import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { testYard, groundHeight, type MapDefinition } from "./map";
 import { armouryRules, isNest, nestOwner } from "./map-armoury";
 import { issuedKits } from "./issued-kits";
 import { factions } from "./loadouts";
@@ -14,7 +14,7 @@ import { battleModes } from "./battlefields";
 import { applyModePatch } from "./map-layout-patch";
 
 const armed: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   id: "trenches",
   boxes: [],
   artillery: false,

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createScorecard, hitSide } from "./bot-scorecard";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { Game } from "./simulation";
 import { botSettingsFor } from "./bot-settings";
 import { botCommand } from "./bot-brain";
@@ -10,8 +10,8 @@ import type { Difficulty, Team } from "./sim-types";
 import { idle } from "./command";
 
 const battle = (sideDifficulty?: Partial<Record<Team, Difficulty>>) =>
-  new Game(new WorldCollision(industrialMap), true, 3000, 12345, undefined, {
-    map: industrialMap,
+  new Game(new WorldCollision(testYard), true, 3000, 12345, undefined, {
+    map: testYard,
     teamSize: 10,
     humanPlayerIds: [],
     ambientArtillery: false,
@@ -90,7 +90,7 @@ describe("a difficulty for each side", () => {
     const g = battle({ red: "veteran" });
     expect(g.settingsOf("blue")).toBe(g.botSettings);
     expect(g.settingsOf("blue").difficulty).toBe("regular");
-    expect(g.settingsOf("red")).toEqual(botSettingsFor(industrialMap, "veteran"));
+    expect(g.settingsOf("red")).toEqual(botSettingsFor(testYard, "veteran"));
     expect(g.settingsOf("red").aimError).toBeLessThan(g.settingsOf("blue").aimError);
     expect(g.settingsOf("red").reactionTicks).toBeLessThan(g.settingsOf("blue").reactionTicks);
     expect(g.settingsOf("red").hearingRange).toBeGreaterThan(g.settingsOf("blue").hearingRange);

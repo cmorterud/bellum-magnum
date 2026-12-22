@@ -9,7 +9,7 @@ import { earthPixels, exposedEarth, earthDiffusePS, earthNormalPS, earthGlossPS,
 import { trenchRoots } from "./battlefield-dressing";
 import { trenchMap } from "./trench-map";
 import { villageMap } from "./village-map";
-import { groundHeight, terrainCut, industrialMap } from "./map";
+import { groundHeight, terrainCut, testYard } from "./map";
 import { terrainGeometry } from "./terrain-geometry";
 import { artilleryExplosionProfile } from "./destruction";
 import { Game } from "./simulation";
@@ -69,7 +69,7 @@ it("anchors a bounded root dressing to existing bank slopes without touching wor
       expect(Math.hypot(p.x - r.x, p.z - r.z)).toBeLessThan(0.5);
     }
   expect(JSON.stringify(trenchMap)).toBe(before);
-  expect(trenchRoots(industrialMap)).toEqual([]);
+  expect(trenchRoots(testYard)).toEqual([]);
 });
 
 it("uploads and shares the actual earth material maps and all three engine shader overrides", () => {

@@ -3,7 +3,7 @@ import * as pc from "playcanvas";
 import { forestGeometry, type ForestShape } from "./forest-geometry";
 import { forestFloorProps } from "./forest-floor";
 import { verdunMap } from "./verdun-map";
-import { industrialMap, groundHeight } from "./map";
+import { testYard, groundHeight } from "./map";
 import { runtimeMap } from "./destruction";
 import { Renderer } from "./rendering";
 
@@ -108,5 +108,5 @@ it("spreads bounded knee-low floor dressing over the woods without changing cove
   expect(forestFloorProps(map)).toEqual(props);
   expect(JSON.stringify(map.destruction)).toBe(before);
   expect(map.boxes).toHaveLength(boxes);
-  expect(forestFloorProps(industrialMap)).toEqual([]);
+  expect(forestFloorProps(testYard)).toEqual([]);
 });

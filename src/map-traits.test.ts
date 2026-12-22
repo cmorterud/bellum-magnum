@@ -11,7 +11,7 @@ describe("map traits", () => {
   it("reproduce the battlefield lists shared code used to name", () => {
     expect(sorted(mapsWith((t) => t.tanks))).toEqual(sorted(["trenches", "spring-offensive"]));
     expect(sorted(mapsWith((t) => t.rain))).toEqual(["trenches"]);
-    expect(sorted(mapsWith((t) => t.mortars === false))).toEqual(sorted(["industrial", "training", "headland", "sawmill"]));
+    expect(sorted(mapsWith((t) => t.mortars === false))).toEqual(sorted(["test-yard", "training", "headland", "sawmill"]));
     expect(sorted(mapsWith((t) => t.front))).toEqual(
       sorted(["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"]),
     );
@@ -20,13 +20,13 @@ describe("map traits", () => {
       sorted(["village", "verdun", "spring-offensive", "gallipoli", "headland", "sawmill", "fort-vaux", "zeppelin"]),
     );
     expect(sorted(mapsWith((t) => t.brick))).toEqual(sorted(["spring-offensive", "trenches", "night-raid", "railhead"]));
-    expect(sorted(mapsWith((t) => t.landmark))).toEqual(sorted(["headland", "village", "industrial", "spring-offensive", "sawmill"]));
+    expect(sorted(mapsWith((t) => t.landmark))).toEqual(sorted(["headland", "village", "test-yard", "spring-offensive", "sawmill"]));
     expect(mapsWith((t) => t.ctfOnly)).toEqual(["sawmill"]);
     expect(mapsWith((t) => t.scopedPerches)).toEqual(["sawmill"]);
     expect(mapsWith((t) => t.phosgene)).toEqual(["verdun"]);
     expect(mapsWith((t) => t.gasPools)).toEqual(["verdun"]);
     expect(mapsWith((t) => t.practice)).toEqual(["training"]);
-    expect(mapsWith((t) => t.testRange)).toEqual(["industrial"]);
+    expect(mapsWith((t) => t.testRange)).toEqual(["test-yard"]);
   });
 
   it("dress each side in the armies it always had", () => {
@@ -35,7 +35,7 @@ describe("map traits", () => {
         ? team === "blue"
           ? "anzac"
           : "ottoman"
-        : id === "industrial"
+        : id === "test-yard"
           ? team === "blue"
             ? "trainingBlue"
             : "trainingRed"
@@ -46,7 +46,7 @@ describe("map traits", () => {
               : "british";
     for (const map of battlefields)
       for (const team of ["blue", "red"] as const) expect(factionFor({ id: map.id }, team), `${map.id} ${team}`).toBe(old(map.id, team));
-    expect(kitFor({ id: "industrial" })).toBe("industrial");
+    expect(kitFor({ id: "test-yard" })).toBe("trainer");
   });
 
   it("keep each battlefield's ground material", () => {

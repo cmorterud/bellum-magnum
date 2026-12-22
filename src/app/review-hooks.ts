@@ -1274,7 +1274,6 @@ export function installReviewHooks(host: ReviewHost) {
         survey: (firstPerson: boolean, detail?: string) => {
           const poses: Record<string, [number, number, number, number]> = {
             training: [0, 66, 0, 47],
-            industrial: [-18, 3, 0, 0],
             trenches: [-10, -16, 8, -8],
             "night-raid": [-10, -16, 8, -8],
             verdun: [-10, -18, 8, 0],

@@ -7,12 +7,12 @@ import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { artilleryRules, artilleryTargetReason, artilleryAim, requestArtillery, botArtilleryTarget, barrageOffsets } from "./artillery";
 import { artilleryExplosionProfile } from "./destruction";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { PlaytestLog, eventTimeline } from "./playtest";
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [],
   spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
   scoring: "eliminations",

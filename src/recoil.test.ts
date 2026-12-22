@@ -4,7 +4,7 @@ import { botCommand } from "./bot-brain";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { weaponAim, recoilRules } from "./recoil";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { raiseSights } from "./test-sights";
 type Shot = Extract<Event, { type: "fire" }>;
 function scene(bots = false) {
@@ -21,7 +21,7 @@ function scene(bots = false) {
       burstPeriodTicks: 1,
       burstFireTicks: 1,
     },
-    { map: { ...industrialMap, boxes: [] }, teamSize: 1, assaults: false },
+    { map: { ...testYard, boxes: [] }, teamSize: 1, assaults: false },
   );
   for (const p of g.players)
     Object.assign(p, {

@@ -9,13 +9,13 @@ import { WorldCollision } from "./collision-world";
 import type { CollisionWorld, Projectile } from "./sim-types";
 import { idle } from "./command";
 import { CrouchToggle, canStand, eyeHeightOf, cameraHeightOf } from "./crouch";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { requestArtillery } from "./artillery";
 import { PlaytestLog } from "./playtest";
 import { grenadesFor } from "./soldier-classes";
-const open: MapDefinition = { ...industrialMap, boxes: [] };
+const open: MapDefinition = { ...testYard, boxes: [] };
 function scene(map = open, collision: CollisionWorld = new WorldCollision(map)) {
   const g = new Game(collision, false, 5000, 12345, undefined, {
     map,

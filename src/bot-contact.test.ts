@@ -5,7 +5,7 @@ import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { Soldier } from "./sim-types";
 import { idle, type Command } from "./command";
-import { industrialMap, dist, type MapDefinition } from "./map";
+import { testYard, dist, type MapDefinition } from "./map";
 import { boundMover, contactRules, holdStance, holdsUnderContact } from "./bot-contact";
 import { unstick, unstickRules } from "./bot-unstick";
 import { villageMap } from "./village-map";
@@ -14,7 +14,7 @@ import { dominationRules } from "./domination";
 import { squadOf } from "./squads";
 import { fortVauxMap } from "./fort-vaux-map";
 
-const open = (map: MapDefinition = { ...industrialMap, boxes: [] }, teamSize = 10) => {
+const open = (map: MapDefinition = { ...testYard, boxes: [] }, teamSize = 10) => {
   const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 1800, 12345, undefined, {
     map,
     teamSize,
@@ -88,7 +88,7 @@ describe("contact drill", () => {
     const c: Command = { ...idle(), x: 1, z: 0, sprint: true };
     holdStance(g, p, c, 30);
     expect([c.x, c.z, c.sprint, c.crouch]).toEqual([0, 0, false, true]);
-    // The industrial yard has no open terrain: crouch, don't lie down.
+    // The test yard has no open terrain: crouch, don't lie down.
     expect(c.prone).toBeFalsy();
     expect(p.mode).toBe("Holding the line");
   });
@@ -165,7 +165,7 @@ describe("posts round a flag", () => {
 describe("unstick", () => {
   it("steps a bot pressing into a wall off to the side once it has stood still a while, then lets it plan again", () => {
     const wall = { x: 2, z: 0, w: 1, d: 6, h: 3, kind: "building" as const };
-    const g = open({ ...industrialMap, boxes: [wall] }, 1);
+    const g = open({ ...testYard, boxes: [wall] }, 1);
     const p = g.players[1];
     Object.assign(p, { x: 0.9, y: 0, z: 0, hp: 100 });
     p.path = [{ x: 6, z: 0 }];

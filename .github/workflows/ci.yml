@@ -763,7 +763,7 @@ jobs:
           EXPECTED_HEAD_SHA: ${{ needs.publish.outputs.head }}
           EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
           EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
-        run: node tools/render-review.mjs industrial dist playtest-artifacts/deployed-browser
+        run: node tools/render-review.mjs railhead dist playtest-artifacts/deployed-browser
       - uses: actions/upload-artifact@v7
         if: always()
         with:

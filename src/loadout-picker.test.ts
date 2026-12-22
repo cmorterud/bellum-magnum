@@ -83,7 +83,7 @@ test("every hand weapon on offer has a model to draw", () => {
       const faction = factionFor(m, team);
       for (const loadout of issuedKits(m, faction)) {
         const kit = kitDetail(m, loadout, true, faction);
-        if (kit.primary.kind === "rifle") continue; // Industrial's training rifle has no model
+        if (kit.primary.kind === "rifle") continue; // the training rifle has no model
         expect(weaponTriangles(kit.primary.kind, kit.primary.id).length, `${m.id} ${faction} ${loadout}`).toBeGreaterThan(50);
       }
     }

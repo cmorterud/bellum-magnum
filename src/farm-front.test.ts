@@ -1,6 +1,6 @@
 import { test, expect } from "vitest";
 import { trenchMap } from "./trench-map";
-import { blocked, industrialMap, groundHeight, type Box } from "./map";
+import { blocked, testYard, groundHeight, type Box } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
@@ -25,7 +25,7 @@ test("clusters destructible farm cover while keeping deployment, firing posts an
 });
 const scene = (b: Box) =>
   new Game(new WorldCollision(), false, 600, 12345, undefined, {
-    map: { ...industrialMap, boxes: [{ ...b, x: 0, z: 0, baseY: 0, footingY: 0 }], sectors: [] },
+    map: { ...testYard, boxes: [{ ...b, x: 0, z: 0, baseY: 0, footingY: 0 }], sectors: [] },
     ambientArtillery: false,
   });
 const noCrater = { craterRadius: 0, craterDepth: 0, terrainReach: 0, damage: 0 };

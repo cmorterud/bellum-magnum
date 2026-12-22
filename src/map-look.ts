@@ -13,7 +13,7 @@ export interface MapLook {
   exposure: number;
   // How much brighter the sky's ambient light is than the sky looks.
   ambient: number;
-  // Camera far clip in metres; fog must close before it. Default 210 (180 on Industrial).
+  // Camera far clip in metres; fog must close before it. Default 210 (180 on the test yard).
   farClip?: number;
   // Ground mist, brazier and crater smoke, cloth on the wire (src/atmosphere.ts).
   atmosphere?: Atmosphere;
@@ -40,8 +40,7 @@ export interface MapLook {
 // Daylight maps keep shadowStrength near 0.7 and ambient near 2 with a light
 // ground bounce: darker shadows over weaker fill read as one lamp (2026-12-06).
 export const mapLooks: Record<MapDefinition["id"], MapLook> = {
-  // Smoky, hazy noon among the warehouses.
-  industrial: {
+  "test-yard": {
     sun: { color: "#ffe4b8", intensity: 1.55, elevation: 58, azimuth: -30, shadowStrength: 0.68 },
     sky: { zenith: "#8a979e", horizon: "#b4b1a3", ground: "#77725f", clouds: 0.55, cloud: "#c9c4b5", glow: "#f3e2bd" },
     fog: { start: 35, end: 115 },

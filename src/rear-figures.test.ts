@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
-import { groundHeight, hillHeight, industrialMap } from "./map";
+import { groundHeight, hillHeight, testYard } from "./map";
 import { rearFigures, rearPose, rearRules, rearVisible } from "./rear-figures";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 
 test("trench maps get rear sentries on their own firing steps and a ration party; others get none", () => {
-  expect(rearFigures(industrialMap)).toEqual([]);
+  expect(rearFigures(testYard)).toEqual([]);
   for (const map of [trenchMap, springOffensiveMap, verdunMap]) {
     const figures = rearFigures(map);
     for (const team of ["blue", "red"] as const) {

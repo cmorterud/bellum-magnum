@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { testYard, groundHeight, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
 import { pickupFlame, advanceFlames, canDropEmptyFlame, flameRules } from "./flamethrower";
 import { switchWeapon } from "./loadouts";
@@ -10,7 +10,7 @@ import { activeTank, rayTanks, takeCommand } from "./tanks";
 
 function scene(blocked = false) {
   const g = new Game({ ray: () => (blocked ? 0.3 : 1), move: (p) => p }, true, 3000, 5, undefined, {
-    map: { ...industrialMap, boxes: [] },
+    map: { ...testYard, boxes: [] },
     teamSize: 1,
     ambientArtillery: false,
   });
@@ -22,7 +22,7 @@ function scene(blocked = false) {
   return { g, p, q };
 }
 function field(boxes: MapDefinition["boxes"] = [], tanks = false) {
-  const map: MapDefinition = { ...industrialMap, id: tanks ? "trenches" : "industrial", boxes };
+  const map: MapDefinition = { ...testYard, id: tanks ? "trenches" : "test-yard", boxes };
   const g = new Game(new WorldCollision(map), true, 10000, 5, undefined, { map, teamSize: 2, ambientArtillery: false, tanks });
   g.commandOverride = () => idle();
   g.step(idle());
@@ -173,7 +173,7 @@ test("enemy bots evade the flame while friendly bots keep their fire command", (
 });
 test("sustained flame burns wooden cover without deforming earth or damaging concrete", () => {
   const map = {
-    ...industrialMap,
+    ...testYard,
     boxes: [
       { id: "wood-test", x: 0, z: -4, w: 2, d: 0.3, h: 2, kind: "wood" as const },
       { id: "concrete-test", x: 0, z: -5, w: 2, d: 0.3, h: 2, kind: "concrete" as const },

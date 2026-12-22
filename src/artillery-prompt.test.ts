@@ -3,10 +3,10 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { artilleryRules, requestArtillery } from "./artillery";
 import { ArtilleryReadyWatch, artilleryPromptRules, artilleryReadiness, readyBanner, strikeBanner } from "./artillery-prompt";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [],
   spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
   scoring: "eliminations",

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { BattleFxCore, battleFxLimits, blastMarkRules, earthTint } from "./battle-fx";
 import { FxQuads } from "./engine/render/fx-quads";
 import { blastFaces, nearestFace } from "./impact-surface";
-import { industrialMap, type Box } from "./map";
+import { testYard, type Box } from "./map";
 import { runtimeMap } from "./destruction";
 
 const core = (quality = "high") => new BattleFxCore(() => 0, { quality, night: false, earth: earthTint("chalk") });
@@ -50,7 +50,7 @@ it("lies flat on its face, splash taller than wide and tinted with the map's ear
 });
 
 it("finds the wall faces a blast faces, nearest first, on the face and at blast height", () => {
-  const map = runtimeMap(industrialMap);
+  const map = runtimeMap(testYard);
   // The building at (-23, 21), 16 x 10: its south face is at z = 16.
   const faces = blastFaces(map, { x: -20, y: 0.1, z: 13.5 }, blastMarkRules.reach.field);
   expect(faces.length).toBeGreaterThan(0);

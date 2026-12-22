@@ -51,13 +51,8 @@ export function shellMapId(params: URLSearchParams, lastMap: string | null): str
   // Co-op lobbies, scripted runs and reviews open on their own screens.
   for (const key of ["coop", "autoplay", "demo", "coopReview"]) if (params.has(key)) return undefined;
   const requested = params.get("map") ?? (params.has("mode") ? null : lastMap);
-  const id =
-    requested && requested in shellBattlefieldNames
-      ? requested
-      : requested && mapTraits({ id: requested }).testRange
-        ? undefined
-        : firstVisitMap;
-  return id && mapTraits({ id }).practice ? undefined : id;
+  const id = requested && requested in shellBattlefieldNames ? requested : firstVisitMap;
+  return mapTraits({ id }).practice ? undefined : id;
 }
 
 const storage = (key: string) => {

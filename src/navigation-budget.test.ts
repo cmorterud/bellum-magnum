@@ -3,12 +3,12 @@ import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { pathfind, prepareNavigation, advanceNavigation, navigationChecksPerTick } from "./navigation";
-import { industrialMap, walkSegment } from "./map";
+import { testYard, walkSegment } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 import { evadeArtillery } from "./artillery";
 import { battlePerformance } from "./engine/battle-performance";
 
-const source = { ...industrialMap, width: 64, depth: 64, navSpacing: 2, boxes: [{ kind: "wood" as const, x: 0, z: 0, w: 2, d: 24, h: 3 }] };
+const source = { ...testYard, width: 64, depth: 64, navSpacing: 2, boxes: [{ kind: "wood" as const, x: 0, z: 0, w: 2, d: 24, h: 3 }] };
 test("overlapping destruction coalesces into bounded slices, preserves distant routes and eventually publishes fresh paths", () => {
   const g = new Game(new WorldCollision(source), false, 10000, 12345, undefined, { map: source, ambientArtillery: false });
   prepareNavigation(g.map);

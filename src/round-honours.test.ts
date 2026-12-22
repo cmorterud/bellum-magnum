@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { WorldCollision } from "./collision-world";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { roundHonours, RoundLedger, type HonourId } from "./round-honours";
 import { honoursHTML } from "./round-honours-ui";
 import { Game } from "./simulation";
 import type { Event } from "./sim-types";
 
 const scene = (humans = [0]) =>
-  new Game(new WorldCollision(industrialMap), true, 6000, 1, undefined, {
-    map: industrialMap,
+  new Game(new WorldCollision(testYard), true, 6000, 1, undefined, {
+    map: testYard,
     teamSize: 16,
     humanPlayerIds: humans,
     ambientArtillery: false,

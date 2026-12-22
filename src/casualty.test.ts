@@ -5,7 +5,7 @@ import { casualtyRules } from "./soldier-presentation";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event, Soldier } from "./sim-types";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { grenadeExplosionProfile } from "./destruction";
 import { TerrainPhysics } from "./physics";
 import type { VisualWorkQueue } from "./engine/render/visual-work";
@@ -13,7 +13,7 @@ import { terrainGeometry } from "./terrain-geometry";
 import type { Ragdoll, RagdollPhysics } from "./ragdoll";
 
 it("skins a live rig to physical ragdoll bones, bounds bodies, follows excavation and releases native/GPU resources", () => {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, {
     map,
   });
