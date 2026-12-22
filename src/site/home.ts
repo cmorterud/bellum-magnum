@@ -19,6 +19,7 @@ import { armyOf, fieldById, kitNames } from "./catalogue";
 import { html, type Page, Stops, escapeHTML } from "./dom";
 import { filmReel } from "./film";
 import { playersNow, squadsNow } from "./online";
+import { missionsTeaser } from "./missions-page";
 import type { Site } from "./site";
 import { showInWarRoom, soloSection } from "./solo";
 
@@ -38,7 +39,7 @@ function hero(site: Site, stops: Stops) {
     </div>
     <div class="doors" role="group" aria-label="Three ways to play">
       <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Lead from the front in battles of up to 64 a side. Set it up your way.</span><i>Set up a battle</i></span></a>
-      <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Two to four friends</small><b>Co-op</b><span>One squad, one side, and bots in every other pair of boots.</span><i data-now="squads">Raise a squad</i></span></a>
+      <a class="door coop-door" data-page="co-op" href="${sitePath("co-op", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/wounded.jpg")}')"></span><span class="door-words"><small>Two to four friends</small><b>Co-op</b><span>One squad on any battlefield, or on a mission of its own.</span><i data-now="squads">Raise a squad</i></span></a>
       <a class="door pvp-door" data-page="pvp" href="${sitePath("pvp", base)}"><span class="door-picture" style="background-image:url('${publicAsset("clips/gas.jpg")}')"></span><span class="door-words"><small>Up to 32 players</small><b>PvP</b><span>Players on both sides of no man's land. Walk into a battle at any moment.</span><i data-now="players">Quick match</i></span></a>
     </div>
   </section>`);
@@ -163,7 +164,15 @@ export function homePage(site: Site): Page {
   const clips = html(featureRowsHTML()),
     armies = html(armiesHTML(armyFor(site.choices.now.field, site.choices.now.side)));
   for (const section of [clips, armies]) section.classList.add("s-section");
-  element.append(hero(site, stops), soloSection(site, stops), clips, armies, frontSection(site), serviceSection(site, stops));
+  element.append(
+    hero(site, stops),
+    soloSection(site, stops),
+    missionsTeaser(),
+    clips,
+    armies,
+    frontSection(site),
+    serviceSection(site, stops),
+  );
   const despatches = despatchSection();
   if (despatches) element.append(despatches);
   element.append(aboutSection());

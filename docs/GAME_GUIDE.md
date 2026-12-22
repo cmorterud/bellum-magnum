@@ -254,7 +254,7 @@ Choose **Zeppelin** in the start menu or open `?map=zeppelin`. Six a side fight 
 
 ## Co-op missions
 
-A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share.
+A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share. The website shows them all at `/missions/` (`src/site/missions-page.ts`): a mission appears there, on the co-op page and on the home page once its battlefield lists it in `src/site/catalogue.ts`, and needs a 960 × 540 picture at `public/previews/mission-<id>.jpg`, which `src/site/catalogue.test.ts` checks for.
 
 - Only the players fight on their side, and nobody is replaced. A badly wounded player goes down and waits for a friend's bandage. With nobody left standing, the last man can hold Interact for three seconds to drag himself up: three times in a mission on Recruit, two on Regular, one on Veteran. After that the mission is lost and starts again.
 - A player who bleeds out is back beside a friend once the next job is done. Out of trouble for five seconds, everyone gets their breath back.

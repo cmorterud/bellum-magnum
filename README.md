@@ -62,7 +62,7 @@ Free, no install, no sign-in.</p>
   </tr>
 </table>
 
-**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
+**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/), [missions](https://bellummagnum.com/missions/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
 
 ## Features
 

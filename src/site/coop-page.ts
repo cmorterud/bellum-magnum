@@ -10,6 +10,7 @@ import { filmReel } from "./film";
 import { coverCard } from "./card";
 import { squadQuery } from "./launch";
 import { coopEndpoint, squadRowHTML, type Front } from "./online";
+import { missionsTeaser } from "./missions-page";
 import type { Site } from "./site";
 
 const deeds: { clip: string; title: string; text: string }[] = [
@@ -56,7 +57,7 @@ function hero(site: Site, stops: Stops, invite: string | undefined) {
       <div class="eyebrow">Co-op · up to four players</div>
       <h1>${invite ? "You are wanted at the front" : "Fight beside your friends"}</h1>
       <p class="hero-pitch">${invite ? "A friend is holding a place for you in their squad. Pick your kit and join them." : "Raise a squad, send the link, and go over the top together. Up to four of you on one side, with bots filling every other place in both armies."}</p>
-      <div class="hero-go">${invite ? `<button type="button" class="s-button deploy gold" id="join-invite"><b>Join the squad</b><small data-invite>Squad ${escapeHTML(squadCode(invite) ?? "")}</small></button><a class="s-text" href="#raise">Raise one of your own instead</a>` : `<a class="s-button deploy gold" href="#raise"><b>Raise a squad</b><small>and invite up to three friends</small></a><a class="s-text" href="#squads" data-count>See open squads</a>`}</div>
+      <div class="hero-go">${invite ? `<button type="button" class="s-button deploy gold" id="join-invite"><b>Join the squad</b><small data-invite>Squad ${escapeHTML(squadCode(invite) ?? "")}</small></button><a class="s-text" href="#raise">Raise one of your own instead</a>` : `<a class="s-button deploy gold" href="#raise"><b>Raise a squad</b><small>and invite up to three friends</small></a><a class="s-text" href="#missions">Co-op missions</a><a class="s-text" href="#squads" data-count>See open squads</a>`}</div>
     </div>
     <ol class="muster-places" aria-label="The four places in a squad">
       ${["You", "Friend", "Friend", "Friend"].map((who, i) => `<li class="${i ? "open" : "held"}"><i aria-hidden="true">${["I", "II", "III", "IV"][i]}</i><b>${who}</b><small ${i ? "" : "data-own-kit"}>${i ? "Waiting for your link" : ""}</small></li>`).join("")}
@@ -78,7 +79,7 @@ function followInvite(site: Site, box: HTMLElement, room: string, stops: Stops) 
   const asked = site.online.setupOf(room).then((setup) => {
     if (!setup || gone) return setup;
     site.choices.set({ field: setup.field.id, side: setup.side, mode: setup.mode });
-    note.textContent = `${setup.field.name} · ${armyName(setup.field, setup.side)}`;
+    note.textContent = `${setup.field.name} · ${modeOf(setup.field, setup.mode).mission ? modeOf(setup.field, setup.mode).name : armyName(setup.field, setup.side)}`;
     return setup;
   });
   const join = box.querySelector<HTMLButtonElement>("#join-invite")!;
@@ -210,7 +211,7 @@ export function coopPage(site: Site): Page {
   const element = html(`<div class="s-page coop"></div>`);
   const top = hero(site, stops, invite);
   if (invite) followInvite(site, top, invite, stops);
-  element.append(top);
+  element.append(top, missionsTeaser());
   if (coopEndpoint()) {
     const squads = openSquads(site, stops, top.querySelector("[data-count]"));
     element.append(raiseCard(site, stops), squads);

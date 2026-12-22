@@ -18,4 +18,67 @@ export const previewShots = {
   // From the west knoll down the valley to the sawmill and the far blockhouse.
   sawmill: { view: "third", ticks: 300, survey: true },
   village: { view: "third", ticks: 540, survey: "street" },
+  // The co-op missions' pictures on the website (src/site/missions-page.ts),
+  // named mission-<id>. stage: run in the page to set the scene and hold the
+  // camera, once the mission has begun. crop: left, top and width taken from
+  // the 1280x720 frame.
+  "mission-airship": {
+    map: "zeppelin",
+    mission: true,
+    view: "third",
+    ticks: 60,
+    // All three charges gone off, and the fire close behind a man on the top walk.
+    stage: () => {
+      const review = window.sectorRenderReview,
+        me = review.local(),
+        mission = review.mission();
+      const run = (ticks) => {
+        for (let left = ticks; left > 0; left -= 12) {
+          review.advance(12);
+          me.hp = 1000;
+          if (mission.tally.way) Object.assign(me, { x: mission.tally.fire + mission.tally.way * 3, y: 12.75, z: 0.6, yaw: -Math.PI / 2 });
+        }
+      };
+      for (const goal of mission.goals.slice()) {
+        goal.done = true;
+        goal.until = mission.since;
+        run(24);
+      }
+      run(1850);
+      review.aerial({ x: me.x - 7, y: 16.75, z: 0.5 }, { x: me.x + 6, y: 14.2, z: -0.4 });
+    },
+    crop: [330, 150, 760],
+  },
+  "mission-lights-out": {
+    map: "night-raid",
+    mission: true,
+    view: "third",
+    ticks: 30,
+    // From under the German wire, a sentry above it against a flare's light.
+    stage: () => {
+      const review = window.sectorRenderReview;
+      review.flare(62, -34);
+      review.stand(20, 4, Math.PI / 2, -0.05);
+      review.advance(20);
+      review.aerial({ x: 33.6, y: 2.75, z: -4.9 }, { x: 44, y: 3.3, z: -7.4 });
+    },
+    crop: [270, 100, 960],
+  },
+  "mission-eye-in-the-sky": {
+    map: "spring-offensive",
+    mission: true,
+    view: "third",
+    ticks: 420,
+    // Over the observer's shoulder, with the lines below.
+    stage: () => {
+      const review = window.sectorRenderReview,
+        plane = review.mission().planes.find((p) => p.side === "ours"),
+        x = Math.sin(plane.yaw),
+        z = -Math.cos(plane.yaw);
+      review.aerial(
+        { x: plane.x - x * 7 - z * 4, y: plane.y + 3.4, z: plane.z - z * 7 + x * 4 },
+        { x: plane.x + x * 5, y: plane.y - 1.5, z: plane.z + z * 5 },
+      );
+    },
+  },
 };

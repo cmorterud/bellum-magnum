@@ -55,10 +55,10 @@ export function isGameVisit(params: URLSearchParams): boolean {
 export const deploysItself = (params: URLSearchParams) =>
   params.has("play") || (params.has("coop") && (params.has("join") || params.has("squadNext")));
 
-export type SitePage = "home" | "co-op" | "pvp";
+export type SitePage = "home" | "co-op" | "missions" | "pvp";
 /** The website's page for a path under the site's root. */
 export function sitePage(pathname: string, base = "/"): SitePage {
   const path = (pathname.startsWith(base) ? pathname.slice(base.length) : pathname).replace(/^\/|\/(index\.html)?$|index\.html$/g, "");
-  return path === "co-op" || path === "pvp" ? path : "home";
+  return path === "co-op" || path === "missions" || path === "pvp" ? path : "home";
 }
 export const sitePath = (page: SitePage, base = "/") => (page === "home" ? base : `${base}${page}/`);
