@@ -11,7 +11,7 @@ import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
 import { mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
-import { isReportReason, reportListHTML } from "./coop/fair-play";
+import { isReportReason } from "./coop/fair-play";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
 import { isBattleRoom, isSquadRoom, squadCode } from "./coop/squads";
@@ -23,7 +23,6 @@ import {
   coopMapIds,
   coopMapRevision,
   coopProtocol,
-  coopSeats,
   coopSetup,
   type CoopMode,
   coopTeamSize,
@@ -33,7 +32,6 @@ import {
   type RallyPoint,
   type RoomMessage,
 } from "./coop/protocol";
-import { squadRosterHTML } from "./coop/squad-roster";
 import { musterHTML, type MusterMap, type MusterView } from "./coop/muster";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
@@ -131,6 +129,7 @@ import { editorDraft } from "./map-editor-model";
 import { everyField } from "./battlefields";
 import "./style.css";
 import "./briefing.css";
+import "./pause-page.css";
 import "./match-intro.css";
 import { ArtilleryMap, mapCallKey, type MapCall } from "./artillery-map";
 import { FieldGlassesView } from "./app/field-glasses-view";
@@ -188,7 +187,6 @@ import { ctfMap, ctfOnly, ctfRules, supportsCtf } from "./ctf";
 import { CtfAnnouncer, ctfBrief, modeChoice, type GameMode } from "./ctf-hud";
 import { gasAgent, gasMap, gasStrikeReason, masked } from "./gas";
 import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
-import { reinforcementsLeft } from "./reinforcements";
 import { holdMap, holdSide, supportsHold, wavesBeaten } from "./hold-line";
 import { missionMap, missionOf, supportsMission } from "./missions/scripts";
 import { missionBriefs, missionOrders, missionRecords, starsHTML } from "./missions/brief";
@@ -256,6 +254,7 @@ import {
   showMusic,
   type BriefingHost,
 } from "./app/briefing";
+import { closePause, pausePage, syncPauseSettings, type PauseHost } from "./app/pause-page";
 import { coverProgress, coverReady, coverUp, liftCover, raiseCover } from "./loading-cover";
 import { coverCard } from "./site/card";
 import { fieldById } from "./site/catalogue";
@@ -419,13 +418,16 @@ function applyAccessibility() {
   audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   if (!soundCues.enabled) soundCues.reset();
 }
+let savedFirstPerson = settings.firstPerson;
 function persistSettings() {
-  preferredFirstPerson = settings.firstPerson;
+  // Any other setting leaves the view the player switched to in the battle alone.
+  if (settings.firstPerson !== savedFirstPerson) preferredFirstPerson = savedFirstPerson = settings.firstPerson;
   applyAccessibility();
   sprintInput.reset();
   saveControls(settings, saveStore);
   updateControlHints();
   updateBriefControls();
+  syncPauseSettings();
   tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
 }
 const controlsPanel = new ControlsPanel(settings, persistSettings);
@@ -1250,40 +1252,13 @@ function chooseKit(kit: Loadout) {
       loadout: kit,
     });
 }
-// The co-op pause menu's kit screen: the same picker as the briefing, for this
-// army and the room's tank setting.
-function addCoopKitChoice() {
-  const picker = addLoadoutChoice(chosenLoadout, "Changes apply on your next spawn");
-  picker.setTanks(game.tanks.enabled);
-  picker.onchange = () => chooseKit(picker.value);
-}
-// Public battles: the pause menu lists the other players to report (src/coop/fair-play.ts).
-function reportList(seat: number) {
-  const mine = game.players[seat]?.team;
-  return reportListHTML(
-    coopState.humans
-      .filter((id) => id !== seat && game.players[id])
-      .map((id) => ({ seat: id, name: `Player ${id + 1}`, side: game.players[id].team === mine ? "ally" : "enemy" })),
-    coopReported,
-  );
-}
-function bindReportList() {
-  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".report-button")))
-    button.onclick = () => {
-      const seat = Number(button.dataset.seat),
-        reason = button.dataset.reason;
-      if (!isReportReason(reason) || !coopState.client?.report(seat, reason)) return;
-      coopReported.add(seat);
-      const row = button.closest("li");
-      for (const b of Array.from(row?.querySelectorAll(".report-button") ?? [])) b.remove();
-      row?.insertAdjacentHTML("beforeend", '<span class="report-done">Reported · thank you</span>');
-    };
-}
 function menu(title: string, subtitle: string, button: string, action: () => void, extra = "") {
+  closePause();
   return menuView(briefingHost, title, subtitle, button, action, extra);
 }
 function unpause() {
   controlsPanel.close();
+  closePause();
   paused = false;
   last = performance.now();
   accumulator = 0;
@@ -1298,7 +1273,9 @@ function mouseCaptureFailed() {
   // wait for another fresh gameplay key/click instead of retrying on a timer.
   if (mouseCaptureNeeded && !paused) return;
   pause();
-  el("menu").querySelector("p")!.textContent = pointerLockSupported
+  const note = el("menu").querySelector("p")!;
+  note.classList.add("trouble");
+  note.textContent = pointerLockSupported
     ? "Mouse capture was denied. Click Resume to retry."
     : "This browser can't capture the mouse, so Bellum Magnum can't be played here. Open it in a desktop browser with a keyboard and mouse.";
 }
@@ -1836,6 +1813,20 @@ function showCoopDebrief() {
 function showBriefingMuster(phase: "muster" | "rematch") {
   return showBriefingMusterView(coopSessionHost, phase);
 }
+// The invite brings a friend to this squad or battle: its battlefield, side and mode.
+function inviteLink(setup: CoopSetup | undefined) {
+  const invite = new URL(location.origin);
+  invite.pathname = location.pathname;
+  invite.searchParams.set("coop", coopRoom!);
+  invite.searchParams.set("map", setup?.map ?? map.id);
+  invite.searchParams.set("side", setup?.side ?? playerSide());
+  if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
+  if (setup?.versus) invite.searchParams.set("versus", "1");
+  // A squad's invite opens the co-op page, which says who is asking and lets
+  // the friend pick a kit; other rooms are joined on the spot.
+  if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
+  return invite.href;
+}
 function bindMuster() {
   const leave = document.createElement("button");
   leave.className = "secondary";
@@ -1846,26 +1837,11 @@ function bindMuster() {
     coopState.client?.leave();
     location.assign(headquarters());
   };
-  // The invite brings a friend to this squad, battlefield, side and mode.
-  const link = () => {
-    const invite = new URL(location.origin);
-    invite.pathname = location.pathname;
-    invite.searchParams.set("coop", coopRoom!);
-    const setup = musterLast?.setup;
-    invite.searchParams.set("map", setup?.map ?? map.id);
-    invite.searchParams.set("side", setup?.side ?? playerSide());
-    if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
-    if (setup?.versus) invite.searchParams.set("versus", "1");
-    // A squad's invite opens the co-op page, which says who is asking and lets
-    // the friend pick a kit; other rooms are joined on the spot.
-    if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
-    return invite.href;
-  };
   const copy = el("muster-invite") as HTMLButtonElement,
     field = el("muster-invite-url") as HTMLInputElement,
     said = el("muster-invite-status");
   copy.onclick = async () => {
-    field.value = link();
+    field.value = inviteLink(musterLast?.setup);
     try {
       await navigator.clipboard.writeText(field.value);
       field.hidden = true;
@@ -2088,72 +2064,48 @@ function pause() {
       prone: game.localPlayer.prone,
       firstPerson: preferredFirstPerson,
     });
-    const seat = coopState.client?.seat ?? game.localPlayerId;
-    menu(
-      "Operation menu",
-      "The online match is still running.",
-      "Resume operation",
-      () => resume(),
-      squadRosterHTML(
-        seat,
-        coopSeats.map((id) => coopState.humans.includes(id)),
-        coopSeats.map((id) => id === seat || coopState.connected[id]),
-        undefined,
-        squadCode(coopRoom!),
-        map.id as CoopMapId,
-      ) +
-        (battleMode ? reportList(seat) : "") +
-        '<button class="secondary" id="leave-room">Leave squad</button>',
-    );
-    addCoopKitChoice();
-    bindReportList();
-    el("leave-room").onclick = () => {
+  }
+  pausePage(pauseHost());
+}
+// What the pause page (src/app/pause-page.ts) shows and does in this battle.
+function pauseHost(): PauseHost {
+  return {
+    kind: battleMode ? "battle" : coopMode ? "squad" : training ? "training" : "solo",
+    briefing: briefingHost,
+    settings,
+    saveSettings: persistSettings,
+    game,
+    training,
+    seat: coopState.client?.seat ?? game.localPlayerId,
+    room: coopRoom,
+    reported: coopReported,
+    report: (seat, reason) => {
+      if (!isReportReason(reason) || !coopState.client?.report(seat, reason)) return false;
+      coopReported.add(seat);
+      return true;
+    },
+    invite: () => inviteLink(coopRoomSetup),
+    table,
+    battlefields: battlefieldChoices,
+    kitCaption: "Changes apply on your next spawn",
+    resume: () => resume(),
+    redeploy: () => {
+      buttons.pendingRedeploy = true;
+      resume(true);
+    },
+    restart: () => {
+      if (training?.basic) training.startBasic();
+      else if (training) training.select(training.lesson, true);
+      start();
+    },
+    restartCourse: () => {
+      training?.restartCourse();
+      start();
+    },
+    leave: () => {
       coopState.client?.leave();
       location.assign(headquarters());
-    };
-    return;
-  }
-  menu(
-    "Operation paused",
-    training
-      ? training.basic
-        ? "Resume to carry on where you left off, or choose something else to do at the camp."
-        : "Resume your exercise, change gear, resupply or choose another station below."
-      : reinforcementsLeft(game, game.localPlayer.team)
-        ? "Press Escape or click Resume to continue. Redeploy ends this life and respawns you in three seconds."
-        : "Press Escape or click Resume to continue. Your side has no reinforcements left, so there is no redeploy.",
-    "Resume operation",
-    () => resume(),
-    `<div class="pause-actions">
-      <button class="secondary" id="redeploy" ${game.localPlayer.hp <= 0 || !reinforcementsLeft(game, game.localPlayer.team) ? "disabled" : ""} title="Die now and redeploy at your team spawn in three seconds">Redeploy</button>
-      <button class="secondary" id="restart">${training?.basic ? "Start again" : training ? "Restart exercise" : "Restart match"}</button>
-      ${training ? `<button class="secondary" id="restart-trial">${training.trial ? "Restart timed course" : "Run the timed course"}</button>` : ""}
-      <button class="secondary" id="select-map" aria-expanded="false" aria-controls="pause-map-picker">Select map</button>
-      ${headquartersLink()}
-    </div>
-    <div id="pause-map-picker" class="pause-map-picker hidden">
-      <p>Choosing a different battlefield ends this match.</p>
-      ${battlefieldChoices()}
-    </div>`,
-  );
-  el("redeploy").onclick = () => {
-    buttons.pendingRedeploy = true;
-    resume(true);
-  };
-  el("restart").onclick = () => {
-    if (training?.basic) training.startBasic();
-    else if (training) training.select(training.lesson, true);
-    start();
-  };
-  if (training)
-    el("restart-trial").onclick = () => {
-      training.restartCourse();
-      start();
-    };
-  const selectMap = el("select-map");
-  selectMap.onclick = () => {
-    const expanded = !el("pause-map-picker").classList.toggle("hidden");
-    selectMap.setAttribute("aria-expanded", String(expanded));
+    },
   };
 }
 const headquartersLink = () => `<a class="secondary headquarters-link" id="headquarters" href="${headquarters()}">Back to headquarters</a>`;

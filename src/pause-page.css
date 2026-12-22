@@ -1,0 +1,164 @@
+/* The pause page (src/app/pause-page.ts): a rail that never scrolls (Resume,
+   music, tabs, the ways out) beside the open tab. */
+#menu > .panel.pause-page { display: grid; grid-template-columns: 280px minmax(0, 1fr); width: min(1280px, 96vw); height: min(820px, 94vh); max-height: none; padding: 0; overflow: hidden; background: #142222f5; border-top: 3px solid #c8ba8a; }
+.pause-page button { font-family: inherit; }
+.pause-page :is(small, .eyebrow) { letter-spacing: 0; }
+.pause-page .eyebrow { font-size: 13px; }
+.pause-rail { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 24px 20px 20px; overflow-y: auto; background: #0f1b1bf2; border-right: 1px solid #b5b39a33; }
+.pause-rail button { margin: 0; }
+.pause-title h1 { margin: 6px 0 6px; font-size: 40px; letter-spacing: -1px; }
+.pause-title h1:focus { outline: none; }
+.pause-title p { margin: 0; font-size: 13px; line-height: 1.5; color: #c3cdc6; }
+.pause-title p.trouble { padding: 8px 10px; background: #4a2a1ccc; border-left: 3px solid #e7a46b; color: #ffe3cc; }
+.pause-rail #primary { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 15px 16px; font-size: 16px; }
+.pause-page kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; box-sizing: border-box; border-radius: 3px; background: #eee8d7; color: #142323; font: 700 12px/1.3 Inter, Arial, sans-serif; letter-spacing: 0; text-align: center; text-transform: none; box-shadow: 0 2px 0 #8e9486; }
+.pause-rail .music-setting { flex: none; padding: 9px 12px; }
+.pause-rail .music-setting input[type="range"] { flex: 1; width: 40px; min-width: 40px; }
+
+.pause-tabs { display: flex; flex-direction: column; gap: 3px; }
+.pause-tabs button { padding: 11px 14px; background: transparent; border-left: 3px solid transparent; color: #cdd6d0; font-size: 14px; font-weight: 600; letter-spacing: .02em; text-transform: none; }
+.pause-tabs button:hover { background: #22343299; color: #fff; }
+.pause-tabs button[aria-selected="true"] { background: #2a3f3c; border-left-color: #f3d49a; color: #f6e6b6; }
+.pause-actions { display: grid; gap: 6px; margin-top: auto; }
+.pause-actions .secondary { padding: 10px 14px; background: transparent; border: 1px solid #b5b39a44; color: #cdd6d0; font-size: 13px; letter-spacing: .02em; text-transform: none; }
+.pause-actions .secondary:hover:not(:disabled) { border-color: #c8ba8a; background: #c8ba8a1f; color: #f6e6b6; }
+.pause-actions .secondary:disabled { opacity: .45; cursor: default; }
+.pause-actions .secondary.asking { background: #7c2f22; border-color: #e98d7b; color: #fff; font-weight: 700; }
+.pause-page :is(button, input, select, a, summary):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.pause-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pause-top { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 16px 28px; background: linear-gradient(90deg, #142222 20%, #142222b3), var(--hero) center 40% / cover no-repeat; border-bottom: 1px solid #b5b39a33; }
+.pause-where b { display: block; font-size: 20px; }
+.pause-where small { font-size: 12px; color: #d9cb9b; }
+.pause-score { display: flex; align-items: center; gap: 16px; padding: 6px 14px; background: #0d1919d9; font-variant-numeric: tabular-nums; }
+.pause-score .side { display: flex; align-items: center; gap: 10px; }
+.pause-score small { font-size: 12px; color: #d5ddd7; }
+.pause-score b { font-size: 26px; line-height: 1; }
+.pause-score .blue b { color: #87bade; }
+.pause-score .red b { color: #ee8f7f; }
+.pause-clock { font-size: 16px; font-weight: 700; color: #f3d49a; font-variant-numeric: tabular-nums; }
+.pause-online { display: flex; flex-basis: 100%; gap: 8px; }
+.pause-online p { margin: 0; }
+.pause-link { padding: 7px 12px; background: #0d1919d9; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pause-link:empty { display: none; }
+.pause-link[data-quality="fair"] { color: #f3d49a; }
+.pause-link[data-quality="poor"] { background: #6b2419; color: #fff; }
+/* The page says it itself; the corner's copy would lie over the score. */
+#ui:has(#menu:not(.hidden) .pause-page) #coop-ping { display: none; }
+.pause-live { flex: 1; padding: 7px 12px; background: #0d1919d9; border-left: 3px solid #9fd49a; font-size: 13px; }
+.pause-live.danger { background: #6b2419; border-left-color: #ffb4a3; color: #fff; font-weight: 700; }
+
+.pause-panel { flex: 1; min-height: 0; padding: 20px 28px 28px; overflow-y: auto; overscroll-behavior: contain; }
+.pause-panel[hidden] { display: none; }
+.pause-panel:focus-visible { outline: 2px solid #ffffff66; outline-offset: -3px; }
+.pause-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 24px 0 10px; font-size: 16px; font-weight: 700; color: #edf0e7; }
+.pause-panel > .pause-head:first-child, .pause-settings .pause-head, .pause-invite .pause-head, .pause-players .pause-head { margin-top: 0; }
+.pause-head small { font-size: 12px; font-weight: 400; color: #aebcb5; }
+.pause-fine { margin: 16px 0 0; font-size: 13px; color: #aebcb5; }
+.pause-fine a { color: #eadcae; }
+
+.pause-orders { padding: 12px 16px; background: #1f302e; border-left: 3px solid #f3d49a; }
+.pause-orders small { font-size: 12px; color: #d9cb9b; }
+.pause-orders p { margin: 3px 0 0; font-size: 17px; line-height: 1.4; }
+.pause-flags { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.pause-flags li { --tone: #b9c3bd; display: flex; align-items: center; gap: 12px; padding: 9px 12px; background: #1a2a29; border-left: 3px solid var(--tone); font-size: 14px; }
+.pause-flags li > b { min-width: 16px; font-size: 20px; color: var(--tone); }
+.pause-flags small { display: block; margin-top: 2px; font-size: 12px; color: #b7c4bd; }
+.pause-flags .blue { --tone: #87bade; }
+.pause-flags .red { --tone: #ee8f7f; }
+.pause-flags .contested, .pause-flags .open { --tone: #f3d49a; }
+.pause-flags .done { --tone: #9fd49a; }
+.pause-flags .shut { opacity: .62; }
+.pause-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pause-figures li { padding: 10px 12px; background: #1a2a29; }
+.pause-figures b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pause-figures span { font-size: 12px; color: #b7c4bd; }
+/* The page scrolls, not the table inside it. */
+.pause-page .rosters { max-height: none; overflow: visible; }
+.pause-page .score-key { margin: 0 0 8px; }
+
+.pause-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 18px; padding: 14px 16px; background: #1f302e; }
+.pause-invite > div { flex: 1 1 280px; }
+.pause-invite .pause-head { margin-bottom: 4px; }
+.pause-invite .pause-head small { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: #ecd6a2; }
+.pause-invite p { margin: 0; font-size: 13px; color: #c3cdc6; }
+.pause-invite button { width: auto; padding: 12px 18px; letter-spacing: .04em; text-transform: none; font-weight: 700; }
+.pause-invite input { flex: 1 1 100%; box-sizing: border-box; padding: 8px 10px; background: #0f1b1b; border: 1px solid #73867c; color: #e0e8e1; font: inherit; font-size: 13px; }
+.pause-invite [role="status"]:empty { display: none; }
+.pause-invite [role="status"] { font-size: 13px; color: #9fd49a; }
+.pause-squad, .pause-players ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+:is(.pause-squad, .pause-players) li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 28px; padding: 9px 14px; background: #1a2a29; border-left: 3px solid #87bade; font-size: 14px; }
+.pause-squad li { min-height: 40px; }
+.pause-squad li.out { border-left-color: #e98d7b; }
+.pause-players .red li { border-left-color: #ee8f7f; }
+:is(.pause-squad, .pause-players) li.empty { background: transparent; border: 1px dashed #4b6059; color: #aebcb5; }
+:is(.pause-squad, .pause-players) li.you > b { color: #87bade; }
+.pause-squad small { flex: 1; font-size: 13px; color: #b7c4bd; }
+.pause-page .tag { padding: 1px 7px; border-radius: 3px; background: #2f423e; color: #e2ebe5; font-size: 11px; font-weight: 700; }
+.pause-tally { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pause-ping { min-width: 52px; font-size: 12px; text-align: right; color: #9fd49a; font-variant-numeric: tabular-nums; }
+.pause-ping.fair { color: #f3d49a; }
+.pause-ping.poor { color: #ee8f7f; }
+.pause-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.pause-bots { margin: 8px 0 0; font-size: 12px; color: #aebcb5; }
+.report-player summary { padding: 4px 8px; font-size: 12px; color: #cdd6d0; cursor: pointer; text-decoration: underline; list-style: none; }
+.report-player summary::-webkit-details-marker { display: none; }
+.report-player[open] { flex-basis: 100%; }
+.report-player div { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.report-player .report-button { width: auto; margin: 0; padding: 7px 12px; font-size: 12px; letter-spacing: 0; text-transform: none; }
+.report-done { font-size: 12px; color: #aebcb5; }
+
+.pause-page .loadout-screen { margin: 0; }
+.pause-page .step-head .step { display: none; }
+.pause-page .step-head { font-size: 16px; }
+.pause-page .loadout-body { grid-template-columns: 250px minmax(0, 1fr); }
+
+.pause-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 26px 32px; }
+.pause-settings .wide { grid-column: 1 / -1; }
+.pause-settings label { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 14px; color: #dbe3dd; }
+.pause-settings .pause-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 5px 0; }
+.pause-settings .pause-slider input { grid-row: 2; grid-column: 1; width: 100%; margin: 0; }
+.pause-settings .pause-slider output { grid-row: 2; grid-column: 2; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #f0e6c4; }
+.pause-settings input { accent-color: #c8ba8a; }
+.pause-settings input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; }
+.pause-settings label:has(select) { margin: 6px 0; }
+.pause-settings select { flex: 1; min-width: 0; padding: 7px 8px; background: #0f1b1b; border: 1px solid #73867c; color: #e8eee9; font: inherit; }
+.pause-settings #controls-settings { width: auto; margin: 0 0 0 auto; padding: 9px 14px; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.pause-settings #controls-settings:hover { background: #c8ba8a; color: #142323; }
+.pause-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 9px 20px; margin: 0; }
+.pause-keys div { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.pause-keys dt { flex: none; min-width: 44px; }
+.pause-keys dd { margin: 0; color: #dbe3dd; }
+
+#menu .pause-page .map-choice { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-top: 0; }
+.pause-page .map-choice p { display: none; }
+
+.pause-page .camp-choices { margin-top: 0; }
+.pause-page .training-settings { background: #1a2a29; border: 1px solid #b5b39a33; }
+.pause-page .training-settings summary { padding: 13px 16px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.pause-page .training-settings fieldset { margin: 4px 16px 16px; }
+
+/* A low window: the rail tightens before it scrolls. */
+@media (max-height: 700px) {
+  .pause-rail { gap: 9px; padding: 14px 18px; }
+  .pause-title h1 { margin: 2px 0; font-size: 30px; }
+  .pause-rail #primary { padding: 11px 16px; }
+  .pause-tabs button { padding: 8px 14px; }
+  .pause-actions { gap: 4px; }
+  .pause-actions .secondary { padding: 7px 14px; }
+  .pause-top { padding: 10px 28px; }
+}
+@media (max-width: 1000px) {
+  #menu > .panel.pause-page { grid-template-columns: 220px minmax(0, 1fr); }
+  .pause-rail { padding-inline: 14px; }
+  .pause-top, .pause-panel { padding-inline: 18px; }
+  .pause-players { grid-template-columns: minmax(0, 1fr); }
+  .pause-page .loadout-body { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  #menu > .panel.pause-page { display: block; overflow-y: auto; }
+  .pause-rail { overflow: visible; }
+  .pause-tabs { flex-flow: row wrap; }
+  .pause-tabs button { width: auto; }
+  .pause-panel { overflow: visible; }
+}

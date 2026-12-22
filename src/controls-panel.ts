@@ -12,7 +12,7 @@ import {
 } from "./controls";
 import { mapCallKey } from "./artillery-map";
 
-const keyActions: Record<ControlAction, string> = {
+export const keyActions: Record<ControlAction, string> = {
   forward: "Forward",
   backward: "Back",
   left: "Left",
