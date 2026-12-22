@@ -216,3 +216,13 @@ test("co-op soldier snapshots say whose weapon fell", async () => {
   p.weaponDropped = false;
   expect(decodeSoldier(soldierSnapshot(p, g.tick)).weaponDropped).toBeFalsy();
 });
+
+// The page keeps the kit he wears then (src/render/shared.ts wornClass).
+test("co-op soldier snapshots say who carries a weapon taken from the ground", async () => {
+  const { decodeSoldier, soldierSnapshot } = await import("./coop/soldier-snapshot");
+  const g = new Game(new WorldCollision(testYard), false, 600, 3, undefined, { map: testYard, teamSize: 2 });
+  const p = g.players.at(-1)!;
+  expect(decodeSoldier(soldierSnapshot(p, g.tick)).scavenged).toBeFalsy();
+  p.scavenged = true;
+  expect(decodeSoldier(soldierSnapshot(p, g.tick)).scavenged).toBe(true);
+});

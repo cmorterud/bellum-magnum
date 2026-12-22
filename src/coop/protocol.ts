@@ -102,7 +102,8 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // destruction changes, whose ground each page works out from DestructionChange.mine.
 // 56: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
 // MissionState.air, the shapes of its planes, and "burst" and "air" events.
-export const coopProtocol = 56;
+// 57: Soldier.scavenged.
+export const coopProtocol = 57;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -452,6 +453,7 @@ export const cardKeys = [
   "sidecar",
   "gasMask",
   "periscope",
+  "scavenged",
   "kills",
   "assists",
   "deaths",

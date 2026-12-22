@@ -42,6 +42,8 @@ import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
 import type { Renderer } from "../rendering";
 import {
+  actorBody,
+  actorKit,
   color,
   cornerSphere,
   shadowCascadeCovers,
@@ -49,6 +51,7 @@ import {
   shadowCascadeReuse,
   rifleShown,
   showRifle,
+  wornClass,
   type SoldierRig,
 } from "./shared";
 
@@ -77,7 +80,7 @@ export function easeLocalHandover(self: Renderer, source: string, at: V3, reset:
   return out;
 }
 
-export function createSoldier(self: Renderer, p: Soldier) {
+export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   const root = self.joint(`soldier-${p.id}`, self.app.root);
   root.setPosition(p.x, p.y, p.z);
   root.setEulerAngles(0, (-p.yaw * 180) / Math.PI, 0);
@@ -237,12 +240,12 @@ export function createSoldier(self: Renderer, p: Soldier) {
       ...factionKit(p.faction as KitFaction, shirt, helmetTint, look, self.map.era),
       ...uniformParts(p.faction as KitFaction, shirt, look),
       ...back,
-      ...classKitLook(classOf(p), p.faction as KitFaction, hat),
+      ...classKitLook(worn, p.faction as KitFaction, hat),
       // The player's own rank and earned kit (src/personal-kit.ts).
       ...(personalKitSig(p)
         ? [
             ...rankParts(p.faction as KitFaction, personalKit.rank),
-            ...earnedKitParts(p.faction as KitFaction, classOf(p), hat, personalKit.worn, personalKit.ribbons),
+            ...earnedKitParts(p.faction as KitFaction, worn, hat, personalKit.worn, personalKit.ribbons),
           ]
         : []),
       ...faceParts(look, p.faction),
@@ -356,7 +359,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
   const spare = sidearm && spareWeapon(self.buildWeapon(sidearm, upper, arms, part, refined, skin));
   self.batchGroup = previousGroup;
   if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
-  if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined);
+  if (self.app.graphicsDevice) self.mergeSoldierKit(upper, p, refined ? look : undefined, worn);
   // The gas mask, each army's own (src/gas-mask-look.ts): a joint of its
   // own, scaled away while it is not worn, so masking never rebuilds the
   // soldier's batched kit.
@@ -529,6 +532,33 @@ function freshPose(nodes: pc.GraphNode[]): SpareWeapon["fresh"] {
     rotation: node.getLocalRotation().clone(),
     scale: node.getLocalScale().clone(),
   }));
+}
+
+// Gives a soldier who is up the weapon and kit he has now (`visible` holds the
+// old weapon until a change is half done). Only a change of kit, as at a new
+// life, makes his whole model and the soldiers' batch again.
+export function refitSoldier(self: Renderer, p: Soldier, visible: Soldier) {
+  // Dead actors keep the kit actually rendered at death while setup waits.
+  if (p.hp <= 0) return;
+  const previousKit = self.actorKits.get(p.id),
+    worn = wornClass(p, previousKit),
+    kit = actorKit(visible, worn);
+  self.actorKits.set(p.id, kit);
+  if (previousKit === undefined || previousKit === kit) return;
+  if (previousKit.endsWith("-unarmed") === !!visible.unarmed && actorBody(previousKit) === actorBody(kit) && self.weaponBatches?.length)
+    self.swapWeapon(visible);
+  else {
+    const old = self.people[p.id];
+    self.batchGroup = self.actorBatchFor(p.id);
+    self.createSoldier(visible, worn);
+    self.people[p.id] = self.people.pop()!;
+    self.soldiers[p.id] = self.soldiers.pop()!;
+    old.destroy();
+    self.batchGroup = -1;
+    self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
+    self.boundSoldiers(p.id);
+  }
+  if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
 }
 
 // A new weapon in the same soldier's hands: the old weapon is set aside (or
@@ -1293,9 +1323,9 @@ export function boundSoldiers(self: Renderer, only?: number) {
   });
 }
 
-export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number) {
+export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, look?: number, worn = classOf(p)) {
   self.kitMeshes ??= new Map();
-  const key = `${p.team}-${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
+  const key = `${p.team}-${p.faction}-${worn}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {

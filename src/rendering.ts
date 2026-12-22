@@ -6,6 +6,7 @@ import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import type { GroundWorker } from "./ground-worker/client";
+import type { SoldierClass } from "./soldier-classes";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
 import type { FieldGunModel } from "./field-gun-stats";
@@ -1536,8 +1537,8 @@ export class Renderer {
   easeLocalHandover(source: string, at: V3, reset: boolean, dt: number) {
     return easeLocalHandover(this, source, at, reset, dt);
   }
-  createSoldier(p: Soldier) {
-    return createSoldier(this, p);
+  createSoldier(p: Soldier, worn?: SoldierClass) {
+    return createSoldier(this, p, worn);
   }
   // A new weapon in the same soldier's hands: the old weapon's parts go, the
   // new ones are built in place, and only that weapon group is regenerated.
@@ -1601,8 +1602,8 @@ export class Renderer {
   boundSoldiers(only?: number) {
     return boundSoldiers(this, only);
   }
-  mergeSoldierKit(upper: pc.Entity, p: Soldier, look?: number) {
-    return mergeSoldierKit(this, upper, p, look);
+  mergeSoldierKit(upper: pc.Entity, p: Soldier, look?: number, worn?: SoldierClass) {
+    return mergeSoldierKit(this, upper, p, look, worn);
   }
   // Soaked kit for rain (polish E4): wool a shade darker, and a sheen that
   // the vertex alpha (mergeSoldierKit) puts mostly on helmets and capes.

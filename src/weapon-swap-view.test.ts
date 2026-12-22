@@ -3,6 +3,7 @@ import * as pc from "playcanvas";
 import { modelScene } from "../tools/model-scene";
 import { idle } from "./command";
 import { factions } from "./loadouts";
+import { refitSoldier } from "./render/soldier-build";
 import type { Soldier } from "./sim-types";
 
 // The player's soldier draws in a batch with every other soldier. Making that
@@ -14,10 +15,10 @@ function batched(p: Soldier) {
   r.app._batcher = batcher;
   r.actorBatches = [batcher.addGroup("soldiers", true, 200).id];
   r.weaponBatches = [batcher.addGroup("weapons", true, 200).id];
-  let made = 0;
+  let made: (number[] | undefined)[] = [];
   const dirty = (batcher as unknown as { _dirtyGroups: number[] })._dirtyGroups;
-  batcher.generate = () => {
-    made++;
+  batcher.generate = (groups) => {
+    made.push(groups);
     dirty.length = 0;
   };
   r.people[0].destroy();
@@ -28,7 +29,7 @@ function batched(p: Soldier) {
   r.batchGroup = -1;
   batcher.generate();
   r.createFirstPersonRig(p.faction);
-  made = 0;
+  made = [];
   return { ...scene, dirty, made: () => made };
 }
 const view = (r: { firstPersonRig: { root: pc.Entity } }) =>
@@ -72,12 +73,40 @@ test("the player changes weapon without any soldier batch being made again, and 
     for (const [i, [p, tick]] of swaps.entries()) {
       swapped.r.swapWeapon(p);
       swapped.r.createFirstPersonRig(p.faction);
-      expect(swapped.made()).toBe(0);
+      expect(swapped.made()).toEqual([]);
       expect(swapped.dirty).toEqual([]);
       draw(swapped.r, p, tick);
       expect(view(swapped.r)).toEqual(built[i]);
     }
   } finally {
     swapped.destroy();
+  }
+}, 30_000);
+
+// A rifleman who took a fallen man's machine gun was dressed again as a
+// gunner, which made the batch of every soldier again (0.15 to 0.25 s).
+test("a rifleman who takes up a machine gun keeps the kit he wears until his next life", () => {
+  const rifleman = { ...modelScene("french").p, loadout: "rifleman" as const, scavenged: false } as Soldier,
+    gunner = { ...rifleman, loadout: "support" as const, weapon: "machineGun" as const, weaponId: factions.french.support! },
+    { r, made, destroy } = batched(rifleman),
+    all = [r.actorBatches[0], r.weaponBatches[0]],
+    model = r.people[0];
+  const worn = () => r.soldiers[0].upper.tags.list().find((t: string) => t.startsWith("model-near:"));
+  try {
+    r.actorKits = new Map();
+    refitSoldier(r, rifleman, rifleman);
+    const kit = worn();
+    refitSoldier(r, { ...gunner, scavenged: true }, { ...gunner, scavenged: true });
+    expect(r.soldiers[0].weaponKey).toContain("machineGun");
+    expect(r.people[0]).toBe(model);
+    expect(worn()).toBe(kit);
+    expect(made()).toEqual([r.weaponBatches]);
+    // Sent out as a gunner, he is dressed as one.
+    refitSoldier(r, gunner, gunner);
+    expect(r.people[0]).not.toBe(model);
+    expect(worn()).toContain("-gunner-");
+    expect(made().at(-1)).toEqual(all);
+  } finally {
+    destroy();
   }
 }, 30_000);
