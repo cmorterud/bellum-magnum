@@ -381,11 +381,9 @@ export function resupplyEmplacement(g: Game, p: Soldier) {
     });
 }
 
-/** How long a gun takes to load, in ticks. */
-export const gunReloadTicks = (gun: Pick<Emplacement, "weaponId">) => profileFor(gun).reloadTicks;
 /** 0..1 through a reload under way. */
 export const gunReloadProgress = (gun: Pick<Emplacement, "weaponId" | "reloadAt">, tick: number) =>
-  Math.max(0, Math.min(1, 1 - (gun.reloadAt - tick) / gunReloadTicks(gun)));
+  Math.max(0, Math.min(1, 1 - (gun.reloadAt - tick) / profileFor(gun).reloadTicks));
 
 export function emplacementView(gun: Emplacement) {
   if (gun.field) return fieldGunView(gun);

@@ -29,8 +29,7 @@ import type { Game } from "./simulation";
 import type { Event } from "./sim-types";
 import { weaponDesign } from "./weapon-design";
 import { brassDelay, gunReloadCues } from "./weapon-foley";
-import { gunReloadTicks } from "./emplacements";
-import { sidecarRules } from "./sidecar";
+import { carGunReloadTicks } from "./lmg-rules";
 import { weaponProfile } from "./weapons";
 import { clipCues, clipPlan } from "./rifle-reload";
 import type { ImpactKind } from "./gun-synth";
@@ -802,15 +801,15 @@ export class BattlefieldFeedback {
         this.cue(g, "bolt", at, own ? 0.2 : 0.12, own, true, g.tick + gun.reloadAt, undefined, { weaponId: gun.weaponId, action });
     };
     for (const gun of g.emplacements.values())
-      hear(`gun:${gun.owner}`, gun, gunReloadTicks(gun), { ...gun.at, y: gun.at.y + 1 }, gun.operator === g.localPlayerId);
-    for (const car of g.sidecars.list)
       hear(
-        `car:${car.id}`,
-        car.gun,
-        sidecarRules.gunReloadTicks,
-        { x: car.x, y: car.y + 1.4, z: car.z },
-        car.seats.gunner === g.localPlayerId,
+        `gun:${gun.owner}`,
+        gun,
+        weaponProfile({ weapon: "machineGun", weaponId: gun.weaponId }).reloadTicks,
+        { ...gun.at, y: gun.at.y + 1 },
+        gun.operator === g.localPlayerId,
       );
+    for (const car of g.sidecars.list)
+      hear(`car:${car.id}`, car.gun, carGunReloadTicks, { x: car.x, y: car.y + 1.4, z: car.z }, car.seats.gunner === g.localPlayerId);
   }
   // What only the man holding the weapon hears: the striker falling on an
   // empty chamber, and the weapon coming up to the eye or down from it.

@@ -52,3 +52,6 @@ export function lmgStride(stride: number, sprinting: boolean, aiming: boolean) {
   if (sprinting) return Math.min(stride, lmgRules.sprint);
   return Math.min(stride, aiming ? lmgRules.aimedWalk : lmgRules.walk);
 }
+
+/** The patrol car's Lewis: ticks to change its pan. */
+export const carGunReloadTicks = 3.5 * 30;
