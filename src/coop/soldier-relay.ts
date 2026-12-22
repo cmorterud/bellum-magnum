@@ -4,14 +4,15 @@
 // along its last velocity (ReceivedCopies.read) until the next one comes.
 //
 // Every player is sent the change since the copy they hold, which differs
-// player by player. Each soldier's fields are kept for the last few
-// snapshots, and each change is worked out and serialized once per gap, so
-// 64 players cost a lookup per soldier each, not a diff.
+// player by player. Each soldier's fields are kept with the snapshot each last
+// changed at, and each change is put together once per gap, so 64 players
+// cost a lookup per soldier each, not a diff.
 //
 // A room stepping by half ticks (60 Hz) also publishes between whole ticks,
 // when only its players have moved: those few go to the pages near them
 // (publishHalf), and everyone else is held for half a tick like a far soldier.
-import { compactNumber, type WireSoldier } from "./protocol";
+import { compactCopy, compactJson, type SentObject } from "../net/delta";
+import type { WireSoldier } from "./protocol";
 import type { StepTicks } from "../engine/tick";
 import type { SoldierSnapshot } from "./soldier-snapshot";
 
@@ -25,7 +26,7 @@ export const relayRules = {
   farEvery: 6,
   // Seen down the sights in this cone (radians either side), any range: every snapshot.
   sights: 0.1,
-  // Ticks of each soldier's fields kept for players a few behind.
+  // A player holding a copy older than this many ticks gets the soldier whole.
   kept: 8,
   // Metres moved in one snapshot that only a respawn or teleport covers.
   jump: 3,
@@ -33,21 +34,13 @@ export const relayRules = {
 
 /** Where a player looks from: their soldier, and whether they are aiming. */
 export type Viewer = { x: number; z: number; yaw: number; aim: boolean };
-/** A player's copies as last sent: each soldier's snapshot number. */
-export type RelayView = { sent: Map<number, number>; everyTick?: boolean };
+/** A player's copies as last sent: each soldier's snapshot number, and his own soldier's private state (CoopRoom.localFor). */
+export type RelayView = { sent: Map<number, number>; everyTick?: boolean; own?: SentObject };
 
-type Fields = Map<string, unknown>;
-const compactValue = (value: unknown) =>
-  typeof value === "number"
-    ? compactNumber("", value)
-    : value !== null && typeof value === "object"
-      ? JSON.stringify(value, compactNumber)
-      : value;
-function fieldsOf(hot: WireSoldier): Fields {
-  const fields: Fields = new Map();
-  for (const [key, value] of Object.entries(hot)) if (value !== undefined && key !== "id") fields.set(key, compactValue(value));
-  return fields;
-}
+// One field of a soldier: its value as sent, that as JSON after its name
+// ("" once the field is gone), and the snapshot it last changed at.
+type Field = { value: unknown; text: string; since: number };
+type Kept = { first: number; fields: Map<string, Field> };
 
 /** Ticks between sends of a soldier to a viewer: 1 is every tick, and every half tick he moves on. */
 export function relayEvery(viewer: Viewer | undefined, soldier: SoldierSnapshot) {
@@ -75,9 +68,10 @@ export class SoldierRelay {
   private readonly kept: number;
   // On a half tick, the soldiers it carries; undefined on a whole one.
   private moved?: ReadonlySet<number>;
-  // Each soldier's fields at each of the last kept snapshots, by snapshot number.
-  private readonly history: Map<number, Fields>[] = [];
-  // The tick of each snapshot in history.
+  // Each soldier's fields as of the last snapshot, and when each last changed:
+  // the change since any earlier copy is the fields newer than it.
+  private readonly soldiers = new Map<number, Kept>();
+  // The tick of each of the last kept snapshots.
   private readonly ticks: number[] = [];
   private poses: SoldierSnapshot[] = [];
   private hots: WireSoldier[] = [];
@@ -98,16 +92,20 @@ export class SoldierRelay {
   publish(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number) {
     this.wholes++;
     this.moved = undefined;
-    this.add(poses, hots, tick, new Map());
+    this.add(poses, hots, tick);
+    if (this.soldiers.size > hots.length) {
+      const ids = new Set(hots.map((hot) => hot.id));
+      for (const id of this.soldiers.keys()) if (!ids.has(id)) this.soldiers.delete(id);
+    }
   }
 
   /** The soldiers who moved on a half tick; everyone else is as last published, and held. */
   publishHalf(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number) {
     this.moved = new Set(hots.map((hot) => hot.id));
-    this.add(poses, hots, tick, new Map(this.history.at(-1)));
+    this.add(poses, hots, tick);
   }
 
-  private add(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number, fields: Map<number, Fields>) {
+  private add(poses: SoldierSnapshot[], hots: WireSoldier[], tick: number) {
     this.n++;
     this.ticks.push(tick);
     if (this.ticks.length > this.kept) this.ticks.shift();
@@ -119,9 +117,34 @@ export class SoldierRelay {
       if (was && Math.hypot(pose.x - was.x, pose.z - was.z) > relayRules.jump) this.jumped.set(pose.id, this.n);
       this.lastAt.set(pose.id, { x: pose.x, z: pose.z });
     }
-    for (const hot of hots) fields.set(hot.id, fieldsOf(hot));
-    this.history.push(fields);
-    if (this.history.length > this.kept) this.history.shift();
+    for (const hot of hots) this.keep(hot);
+  }
+
+  private keep(hot: WireSoldier) {
+    let kept = this.soldiers.get(hot.id);
+    if (!kept) this.soldiers.set(hot.id, (kept = { first: this.n, fields: new Map() }));
+    const { fields } = kept,
+      values = hot as unknown as Record<string, unknown>;
+    for (const key in values) {
+      const value = values[key];
+      if (value === undefined || key === "id") continue;
+      const sent =
+        value !== null && typeof value === "object" ? compactJson(value) : typeof value === "number" ? compactCopy(value) : value;
+      const field = fields.get(key);
+      if (field?.text && field.value === sent) continue;
+      const text = `"${key}":${typeof value === "object" ? sent : JSON.stringify(sent)}`;
+      if (field) {
+        field.value = sent;
+        field.text = text;
+        field.since = this.n;
+      } else fields.set(key, { value: sent, text, since: this.n });
+    }
+    for (const [key, field] of fields)
+      if (field.text && values[key] === undefined) {
+        field.text = "";
+        field.value = undefined;
+        field.since = this.n;
+      }
   }
 
   /** The tick of the last snapshot published. */
@@ -132,7 +155,9 @@ export class SoldierRelay {
   /** A view that holds every soldier of this snapshot (it was sent them all whole). */
   holdsAll(view: RelayView) {
     view.sent.clear();
-    for (const id of this.history.at(-1)?.keys() ?? []) view.sent.set(id, this.n);
+    for (const id of this.soldiers.keys()) view.sent.set(id, this.n);
+    // His own soldier goes whole with it.
+    view.own = undefined;
   }
 
   /**
@@ -162,11 +187,10 @@ export class SoldierRelay {
    * judges that player's rounds against these (HitHistory.pageHeld).
    */
   heldTicks(view: RelayView): Float64Array {
-    const ids = this.history.at(-1)?.keys() ?? [];
     let size = 0;
     for (const id of view.sent.keys()) size = Math.max(size, id + 1);
     const held = new Float64Array(size).fill(-1);
-    for (const id of ids) {
+    for (const id of this.soldiers.keys()) {
       const sent = view.sent.get(id);
       const back = sent === undefined ? Infinity : this.n - sent;
       if (back < this.ticks.length) held[id] = this.ticks[this.ticks.length - 1 - back];
@@ -179,25 +203,22 @@ export class SoldierRelay {
     const key = hot.id * 64 + (gap ?? 63);
     const cached = this.changes.get(key);
     if (cached !== undefined) return cached;
-    const now = this.history.at(-1)!.get(hot.id)!,
-      before = gap === undefined || gap > this.history.length - 1 ? undefined : this.history.at(-1 - gap)?.get(hot.id);
-    let json: string | null;
-    if (!before) {
-      // A copy too old or none: the soldier whole, in place of whatever the page holds.
-      json = JSON.stringify({ ...hot, "=": 1 }, compactNumber);
-    } else {
-      const change: Record<string, unknown> = { id: hot.id };
-      let changed = false;
-      for (const [field, value] of now)
-        if (before.get(field) !== value) {
-          change[field] = (hot as unknown as Record<string, unknown>)[field];
-          changed = true;
-        }
-      const gone = [...before.keys()].filter((field) => !now.has(field));
-      if (gone.length) change["-"] = gone;
-      // A moving soldier with nothing new still goes, so the page stops carrying him on.
-      json = changed || gone.length || hot.vx || hot.vz ? JSON.stringify(change, compactNumber) : null;
+    const { first, fields } = this.soldiers.get(hot.id)!;
+    // Too old a copy, or none: the soldier whole, in place of whatever the page holds.
+    const whole = gap === undefined || gap >= this.kept || this.n - gap < first,
+      since = whole ? -1 : this.n - gap;
+    let json: string | null = '{"id":' + hot.id,
+      changed = whole;
+    const gone: string[] = [];
+    for (const [field, { text, since: at }] of fields) {
+      if (at <= since) continue;
+      if (text) json += "," + text;
+      else if (!whole) gone.push(field);
+      changed = true;
     }
+    if (gone.length) json += ',"-":' + JSON.stringify(gone);
+    // A moving soldier with nothing new still goes, so the page stops carrying him on.
+    json = changed || hot.vx || hot.vz ? json + (whole ? ',"=":1}' : "}") : null;
     this.changes.set(key, json);
     return json;
   }

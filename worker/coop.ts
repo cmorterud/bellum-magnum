@@ -139,7 +139,13 @@ type PlayerSession = {
   // The soldiers' copies this page holds of relayRoom's round (src/coop/soldier-relay.ts).
   relay?: RelayView;
   relayRoom?: CoopRoom;
+  // Who is in and their pings, as last sent to this page, and when.
+  connected?: string;
+  pings?: string;
+  pingsAt?: number;
 };
+// Pings wander all the time and are only shown: a page hears them this often.
+const pingsEveryMs = 500;
 // A recording client says so every half second; a stopped one soon gets plain snapshots again.
 const profileHoldMs = 3_000;
 // The stats endpoint keeps five minutes of one-second windows; the log gets a line a minute.
@@ -729,6 +735,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         return;
       }
       const snapshot = room.snapshot();
+      // Sent apart from the snapshots that follow, which then start from whole copies again.
+      session.relayRoom = undefined;
       this.send(socket, {
         type: "state",
         round: this.round,
@@ -785,6 +793,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (room.game.phase === "ended") {
       session.history = false;
       const snapshot = room.snapshot();
+      session.relayRoom = undefined;
       if (!this.moved())
         this.send(socket, {
           type: "state",
@@ -1218,16 +1227,15 @@ export class FortVauxRoom extends DurableObject<Env> {
       /* The tally never stops a match. */
     }
     if (Date.now() - this.tallySentAt >= reportEveryMs) this.sendTally();
-    const connected = this.connected();
-    const pings = this.pings();
+    const connected = JSON.stringify(this.connected()),
+      pings = JSON.stringify(this.pings());
     // Serialize the common presentation state once. Only the owner receives
     // their private movement and HUD details and input acknowledgement.
     const stateJson = encodeState(wire),
       eventsWire = wireEvents(events);
-    const rest = ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
     // Each page's own soldiers go into the room's snapshot (near ones every tick, far ones less often).
     const head = '{"type":"state","round":' + this.round + ',"state":',
-      tail = ',"events":' + JSON.stringify(eventsWire) + rest;
+      tail = ',"events":' + JSON.stringify(eventsWire);
     const now = Date.now();
     // Once a second, the room's stats ride along to players recording a profile.
     let stats = "";
@@ -1276,8 +1284,9 @@ export class FortVauxRoom extends DurableObject<Env> {
           session.relayRoom = room;
         }
         const view = session.relay!;
+        const all = !!(session.missed || session.history);
         // A page sent every copy holds every soldier as of this snapshot.
-        if (session.missed || session.history) room.holdsAll(view);
+        if (all) room.holdsAll(view);
         let lead = head + withSoldiers(stateJson, room.soldiersFor(seat, view)) + tail;
         bytes = Math.max(bytes, lead.length);
         if (session.missed) {
@@ -1286,7 +1295,6 @@ export class FortVauxRoom extends DurableObject<Env> {
             withSoldiers(stateJson, "") +
             ',"events":' +
             JSON.stringify([...session.missed, ...eventsWire]) +
-            rest +
             ',"copies":' +
             encodeState(allCopies(state!));
           session.missed = undefined;
@@ -1299,6 +1307,11 @@ export class FortVauxRoom extends DurableObject<Env> {
           historyBytes += history.length;
         }
         let extra = (session.profileUntil ?? 0) > now ? stats : "";
+        if (all || session.connected !== connected) extra += ',"connected":' + (session.connected = connected);
+        if (all || (session.pings !== pings && now - (session.pingsAt ?? 0) >= pingsEveryMs)) {
+          extra += ',"pings":' + (session.pings = pings);
+          session.pingsAt = now;
+        }
         // Only an idle player hears how long they have left.
         const idle = room.game.phase === "playing" ? room.idleMs(seat, now) : 0,
           limits = this.idleLimits();
@@ -1311,7 +1324,7 @@ export class FortVauxRoom extends DurableObject<Env> {
             history +
             extra +
             ',"local":' +
-            JSON.stringify(room.localSnapshot(seat)) +
+            room.localFor(seat, view) +
             ',"ack":' +
             room.ack(seat) +
             ',"n":' +

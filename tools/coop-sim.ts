@@ -559,7 +559,7 @@ function publish(sentAt: number) {
     if (soldiers) page.soldierSnapshots++;
     const body = '{"type":"state","round":1,"state":' + withSoldiers(state, soldiers) + rest;
     bodyLength = Math.max(bodyLength, body.length);
-    return body + history + ',"local":' + JSON.stringify(room.localSnapshot(page.seat)) + ',"ack":' + room.ack(page.seat) + "}";
+    return body + history + ',"local":' + room.localFor(page.seat, page.relay) + ',"ack":' + room.ack(page.seat) + "}";
   });
   const ms = hr() - t0;
   publishMs.add(ms);

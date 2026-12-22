@@ -219,14 +219,16 @@ const clientOnly = (): Partial<Soldier> => ({
   artilleryEvade: null,
 });
 
-const write = (out: Record<string, unknown>, fields: SharedFields, p: Soldier, tick: number) => {
-  for (const [key, field] of Object.entries(fields) as [keyof Soldier, SharedField<keyof Soldier>][])
-    out[key] = field.send ? field.send(p, tick) : p[key];
+type FieldList = [keyof Soldier, SharedField<keyof Soldier>][];
+const steadyList = Object.entries(steady) as FieldList,
+  passingList = Object.entries(passing) as FieldList;
+const write = (out: Record<string, unknown>, fields: FieldList, p: Soldier, tick: number) => {
+  for (const [key, field] of fields) out[key] = field.send ? field.send(p, tick) : p[key];
 };
 
 export function soldierSnapshot(p: Soldier, tick: number): SoldierSnapshot {
   const out: Record<string, unknown> = {};
-  write(out, steady, p, tick);
+  write(out, steadyList, p, tick);
   const { aim, fire, sprint, firstPerson, observing } = p.command;
   out.command =
     aim || fire || sprint || firstPerson || observing
@@ -238,7 +240,7 @@ export function soldierSnapshot(p: Soldier, tick: number): SoldierSnapshot {
           observing: observing || undefined,
         }
       : undefined;
-  write(out, passing, p, tick);
+  write(out, passingList, p, tick);
   return out as SoldierSnapshot;
 }
 
@@ -250,8 +252,7 @@ export function localSoldierSnapshot(p: Soldier): LocalSoldierSnapshot {
 
 export function decodeSoldier(pose: SoldierSnapshot, local?: LocalSoldierSnapshot): Soldier {
   const soldier: Record<string, unknown> = { ...clientOnly(), ...pose, ...local };
-  for (const [key, field] of Object.entries(passing) as [keyof Soldier, SharedField<keyof Soldier>][])
-    if (field.missing) soldier[key] = (pose as Partial<Soldier>)[key] ?? field.missing();
+  for (const [key, field] of passingList) if (field.missing) soldier[key] = (pose as Partial<Soldier>)[key] ?? field.missing();
   soldier.command = local?.command ?? { ...idle(), ...pose.command };
   return soldier as unknown as Soldier;
 }

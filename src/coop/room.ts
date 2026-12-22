@@ -18,6 +18,7 @@ import {
   saluteCooldownTicks,
   seatSides,
   SentCopies,
+  SentObject,
   SentTree,
   wireChange,
   wireDrop,
@@ -465,6 +466,10 @@ export class CoopRoom {
   }
   localSnapshot(seat: Seat) {
     return localSoldierSnapshot(this.game.players[seat]);
+  }
+  /** The same as JSON for the page this view belongs to: only what changed since the view's last. */
+  localFor(seat: Seat, view: RelayView): string {
+    return JSON.stringify((view.own ??= new SentObject()).change(this.localSnapshot(seat)));
   }
 
   /**

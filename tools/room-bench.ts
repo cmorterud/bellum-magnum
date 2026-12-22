@@ -104,7 +104,7 @@ for (let i = 0; i < steps && g.phase === "playing"; i++) {
       withSoldiers(state, room.soldiersFor(seat, views.get(seat)!)) +
         tail +
         ',"local":' +
-        JSON.stringify(room.localSnapshot(seat)) +
+        room.localFor(seat, views.get(seat)!) +
         ',"ack":' +
         room.ack(seat) +
         "}",

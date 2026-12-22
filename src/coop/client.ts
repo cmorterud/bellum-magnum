@@ -9,11 +9,14 @@ import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
 import type { StepTicks } from "../engine/tick";
 import {
+  applyPatch,
   coopMapRevision,
   coopProtocol,
   coopTickRate,
   reconnectMs,
   type CoopSetup,
+  type Pings,
+  type Presence,
   type RoundInput,
   type RoomMessage,
   type Seat,
@@ -163,7 +166,12 @@ export function applyCoopDestruction(game: Game, changes: readonly DestructionCh
 
 type WirePacket = Extract<RoomMessage, { type: "state" }>;
 // A state message with the snapshot made whole again from the client's copies.
-type StatePacket = Omit<WirePacket, "state" | "copies"> & { state: Snapshot };
+type StatePacket = Omit<WirePacket, "state" | "copies" | "local" | "connected" | "pings"> & {
+  state: Snapshot;
+  local: LocalSoldierSnapshot;
+  connected: Presence;
+  pings: Pings;
+};
 export type ConnectionStats = {
   /** Input sent to input confirmed, smoothed; undefined before a sample. */
   latencyMs?: number;
@@ -234,6 +242,10 @@ export class CoopClient {
   private lastEventId = 0;
   private queue: StatePacket[] = [];
   private readonly copies = new ReceivedCopies();
+  // What each message sends only the changes of, as last known.
+  private own?: LocalSoldierSnapshot;
+  private connected: Presence = [];
+  private pings: Pings = [];
   // The last state message's number on this connection.
   private received?: number;
   private playout = new Playout();
@@ -418,7 +430,16 @@ export class CoopClient {
       this.resync();
       return;
     }
-    const packet: StatePacket = { ...rest, state };
+    const own = applyPatch(this.own, rest.local) as LocalSoldierSnapshot | undefined;
+    if (!own) {
+      this.resync();
+      return;
+    }
+    this.own = own;
+    this.connected = rest.connected ?? this.connected;
+    this.pings = rest.pings ?? this.pings;
+    // Cloned out, as the soldiers are (ReceivedCopies.read): the copy is what the next change applies to.
+    const packet: StatePacket = { ...rest, state, local: structuredClone(own), connected: this.connected, pings: this.pings };
     const newRound = packet.round > this.round;
     if (newRound) {
       this.probe?.mark(`round ${packet.round}`);

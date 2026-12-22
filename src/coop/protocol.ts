@@ -1,6 +1,6 @@
 import { readVeterans } from "../section-veterans";
-import { applyPatch, compactNumber, SentFields as NetSentFields, type Patch, type SentCopies, type SentTree } from "../net/delta";
-export { applyPatch, compactNumber, isPatch, patchOf, SentCopies, SentTree, type Patch } from "../net/delta";
+import { applyPatch, compactJson, SentFields as NetSentFields, type Patch, type SentCopies, type SentTree } from "../net/delta";
+export { applyPatch, compactNumber, isPatch, patchOf, SentCopies, SentObject, SentTree, type Patch } from "../net/delta";
 import { shellKinds, type ShellKind } from "../shell-kinds";
 import { arrivingPosition, heldPosition } from "../lag-compensation";
 import type { DestructionChange } from "../destruction";
@@ -411,6 +411,7 @@ export const cardKeys = [
   "woundMarks",
   "weaponDropped",
 ] as const;
+const onCard: ReadonlySet<string> = new Set(cardKeys);
 type CardKey = (typeof cardKeys)[number];
 export type SoldierCard = Pick<SoldierSnapshot, CardKey>;
 export type WireSoldier = Omit<SoldierSnapshot, CardKey>;
@@ -430,22 +431,25 @@ export type WireSnapshot = Partial<Omit<Snapshot, "players" | "weaponDrops">> &
     count?: number;
     // Cards that changed since the last snapshot, by soldier id.
     cards?: [number, SoldierCard][];
-    // list: weapons still moving; resting: ids of those lying still; settled:
-    // the ones that came to rest (or changed) since the last snapshot.
-    // Left out between whole ticks, when none has moved.
-    weaponDrops?: { list: WireDrop[]; sequence: number; resting: number[]; settled?: WireDrop[] };
+    // Fallen weapons still moving, and the ids of those lying still.
+    drops?: WireDrops;
+    // The weapons that came to rest (or changed) since the last snapshot.
+    settled?: WireDrop[];
+    // Sent between whole ticks: only what moved on the half tick.
+    half?: true;
   };
+type WireDrops = { list: WireDrop[]; sequence: number; resting: number[] };
 /** What a half tick moves besides soldiers. */
 export type HalfTickState = Pick<Snapshot, "tick" | "world" | "projectiles" | "grenades">;
 export type Copies = { cards: [number, SoldierCard][]; drops: WireDrop[]; hot?: WireSoldier[]; rest?: Record<string, unknown> };
 /** The hot fields of each soldier a room last sent (src/net/delta.ts). */
 export class SentFields extends NetSentFields<WireSoldier> {}
 function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
-  const hot: Record<string, unknown> = { ...pose },
+  const hot: Record<string, unknown> = {},
     card: Record<string, unknown> = {};
-  for (const key of cardKeys) {
-    if (hot[key] !== undefined) card[key] = hot[key];
-    delete hot[key];
+  for (const key in pose) {
+    const value = (pose as Record<string, unknown>)[key];
+    if (value !== undefined) (onCard.has(key) ? card : hot)[key] = value;
   }
   return [hot as WireSoldier, card as SoldierCard];
 }
@@ -458,11 +462,17 @@ export type Relay = {
  * A snapshot as sent. sent: what this room sent before; without it, everything
  * goes. With a relay, players is left empty, last, for each player's own.
  */
+const wireDrops = ({ list, sequence }: Snapshot["weaponDrops"]): WireDrops => ({
+  list: list.filter((drop) => !drop.resting),
+  sequence,
+  resting: list.filter((drop) => drop.resting).map((drop) => drop.id),
+});
 export function wireSnapshot(
   snapshot: Snapshot,
   sent?: { cards: SentCopies; drops: SentCopies; hot?: SentFields; rest?: SentTree; relay?: Relay },
 ): WireSnapshot {
-  const { players: poses, weaponDrops, ...whole } = snapshot;
+  const { players: poses, weaponDrops, ...others } = snapshot;
+  const whole = { ...others, drops: wireDrops(weaponDrops) };
   let rest: Record<string, unknown> = whole,
     gone: string[] = [],
     patch: Record<string, Patch> = {};
@@ -479,25 +489,15 @@ export function wireSnapshot(
   sent?.relay?.publish(poses, hots, whole.tick);
   const players = sent?.relay ? [] : hots.map((hot) => (sent?.hot ? sent.hot.change(hot) : (hot as WireSoldierChange)));
   sent?.hot?.keepOnly(new Set(poses.map((pose) => pose.id)));
-  const list: WireDrop[] = [],
-    resting: number[] = [],
-    settled: WireDrop[] = [];
-  for (const drop of weaponDrops.list) {
-    if (!drop.resting) {
-      list.push(drop);
-      continue;
-    }
-    resting.push(drop.id);
-    if (!sent || sent.drops.changed(drop.id, drop)) settled.push(drop);
-  }
-  sent?.drops.keepOnly(new Set(resting));
+  const settled = weaponDrops.list.filter((drop) => drop.resting && (!sent || sent.drops.changed(drop.id, drop)));
+  sent?.drops.keepOnly(new Set(whole.drops.resting));
   return {
     ...(rest as Pick<Snapshot, "tick">),
     ...(gone.length ? { gone } : {}),
     ...(Object.keys(patch).length ? { patch } : {}),
     count: poses.length,
     ...(cards.length ? { cards } : {}),
-    weaponDrops: { list, sequence: weaponDrops.sequence, resting, ...(settled.length ? { settled } : {}) },
+    ...(settled.length ? { settled } : {}),
     players,
   };
 }
@@ -523,6 +523,7 @@ export function wireHalfTick(
   return {
     ...changed,
     tick: state.tick,
+    half: true,
     ...(Object.keys(patch).length ? { patch } : {}),
     count,
     ...(cards.length ? { cards } : {}),
@@ -541,7 +542,7 @@ export function allCopies(snapshot: Snapshot): Copies {
     cards: snapshot.players.map((pose) => [pose.id, splitSoldier(pose)[1]]),
     drops: snapshot.weaponDrops.list.filter((drop) => drop.resting),
     hot: snapshot.players.map((pose) => splitSoldier(pose)[0]),
-    rest: (({ players: _p, weaponDrops: _w, ...rest }) => rest)(snapshot),
+    rest: (({ players: _p, weaponDrops, ...rest }) => ({ ...rest, drops: wireDrops(weaponDrops) }))(snapshot),
   };
 }
 type HeldPose = { x: number; y: number; z: number; yaw: number; vx?: number; vz?: number; hp: number };
@@ -581,8 +582,7 @@ export class ReceivedCopies {
   private readonly before = new Map<number, { pose: HeldPose; tick: number }>();
   private tick = 0;
   private rest: Record<string, unknown> = {};
-  // Falling weapons as last sent, and the last snapshot handed out.
-  private falling: { list: WireDrop[]; sequence: number } = { list: [], sequence: 0 };
+  // The last snapshot handed out.
   private out?: Snapshot;
   clear() {
     this.cards.clear();
@@ -604,7 +604,7 @@ export class ReceivedCopies {
       for (const id of this.hot.keys()) this.hotTicks.set(id, at);
       this.rest = { ...copies.rest };
     }
-    const { players: hot, count, cards, gone, patch, weaponDrops, ...changed } = wire;
+    const { players: hot, count, cards, gone, patch, settled, half, ...changed } = wire;
     // A first snapshot carries every key; after it, the last copy of each fills in.
     // Kept copies are cloned out: a screen may change what it is handed
     // (as it could each freshly parsed snapshot), never the copy itself.
@@ -619,10 +619,10 @@ export class ReceivedCopies {
     if (rest.phase === undefined) return;
     this.rest = rest;
     for (const [id, card] of cards ?? []) this.cards.set(id, card);
-    for (const drop of weaponDrops?.settled ?? []) this.drops.set(drop.id, drop);
-    if (weaponDrops) {
-      this.falling = { list: weaponDrops.list, sequence: weaponDrops.sequence };
-      const still = new Set(weaponDrops.resting);
+    for (const drop of settled ?? []) this.drops.set(drop.id, drop);
+    const drops = rest.drops as WireDrops;
+    if (!half) {
+      const still = new Set(drops.resting);
       for (const id of this.drops.keys()) if (!still.has(id)) this.drops.delete(id);
       if (this.drops.size !== still.size) return;
     }
@@ -669,16 +669,17 @@ export class ReceivedCopies {
       }
     this.tick = tick;
     // Between whole ticks the drops, and every key that wasn't sent, are the ones last handed out.
-    const last = weaponDrops ? undefined : this.out;
+    const last = half ? this.out : undefined;
     const shared = last ? pick(rest, [...Object.keys(changed), ...Object.keys(patch ?? {})]) : rest;
     const list = last?.weaponDrops ?? {
-      list: [...this.falling.list, ...this.drops.values()].sort((a, b) => a.id - b.id),
-      sequence: this.falling.sequence,
+      list: [...structuredClone(drops.list), ...this.drops.values()].sort((a, b) => a.id - b.id),
+      sequence: drops.sequence,
     };
     const players = poses.map(
       (pose) => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot,
     );
-    return (this.out = { ...last, ...structuredClone(shared), players, weaponDrops: list } as unknown as Snapshot);
+    const { drops: _drops, ...fresh } = shared;
+    return (this.out = { ...last, ...structuredClone(fresh), players, weaponDrops: list } as unknown as Snapshot);
   }
 }
 
@@ -690,7 +691,8 @@ export type RoomMessage =
       type: "state";
       round: number;
       state: WireSnapshot;
-      local: LocalSoldierSnapshot;
+      // The page's own soldier: whole, or a Patch of what changed since the last message.
+      local: LocalSoldierSnapshot | Patch;
       ack: number;
       events: Event[];
       // After a (re)join: every soldier's card and every weapon lying still.
@@ -698,8 +700,9 @@ export type RoomMessage =
       // This connection's count of state messages: a gap means a diff never
       // arrived, so the client rejoins for every copy (only a bug could cause one).
       n?: number;
-      connected: Presence;
-      pings: Pings;
+      // Only when they changed since the last message to this page.
+      connected?: Presence;
+      pings?: Pings;
       // To an idle player only: whole seconds until a bot takes their soldier.
       idle?: number;
       // After a (re)join: every destruction change of the round so far, in order.
@@ -736,7 +739,7 @@ export type RoomMessage =
 // Positions, angles and timers to the millimetre or thousandth: about a fifth
 // smaller on the wire, and far below anything a screen shows. Destruction
 // changes travel as events, exactly, since clients replay them.
-export const encodeState = (state: WireSnapshot | Copies | Snapshot) => JSON.stringify(state, compactNumber);
+export const encodeState = (state: WireSnapshot | Copies | Snapshot) => compactJson(state);
 
 // A shell's crater lists every ground cell it dug, as {"key":"-46,-201","depth":1.7496885576105425}:
 // 93% of a round's destruction bytes (4.7 MB of history after 200 s of
