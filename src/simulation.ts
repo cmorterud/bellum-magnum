@@ -49,7 +49,7 @@ import { changingStance, updateCrouch } from "./crouch";
 import { updateDash } from "./dash";
 import { smokeRules, type SmokeCloud } from "./smoke";
 import type { Burst } from "./night";
-import { advanceSections, giveOrder } from "./section";
+import { advanceSections, callVeterans, giveOrder } from "./section";
 import type { Section } from "./section-roster";
 import type { Strafe } from "./strafe-path";
 import { advanceStrafes } from "./strafing-run";
@@ -811,6 +811,7 @@ export class Game {
       if (changingStance(p, this.tick)) p.triggerPressed = false;
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
+      if (c.veterans) callVeterans(this, p, c.veterans);
       if (c.order) giveOrder(this, p);
       if (c.kick) startKick(this, p);
       if (c.melee && !p.meleeHeld) startMelee(this, p, c);

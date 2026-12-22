@@ -166,7 +166,8 @@ import { valourOf, valourReady, valourReason, valourTiers, type ValourOrder } fr
 import { strafeNotice, ValourView } from "./app/valour-view";
 import { ironNotice, IronView } from "./app/iron-view";
 import { playPlate } from "./iron-audio";
-import { sectionNotice, SectionView } from "./app/section-view";
+import { readVeterans, survivors } from "./section-veterans";
+import { sectionNotice, sectionReturn, SectionView } from "./app/section-view";
 import { BattlefieldFeedback, takedownHeard } from "./battlefield";
 import { weaponAim, recoilPulse } from "./recoil";
 import { CrouchToggle, eyeHeightOf } from "./crouch";
@@ -302,6 +303,16 @@ const sectionView = new SectionView(el("hud"));
 const ironView = new IronView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
+// The men of his section who lived through his last battle (src/section-veterans.ts).
+let veterans = readVeterans(saveStore.json(saveKeys.section)) ?? [];
+/** At the end of a battle: who goes on to the next, kept and shown. */
+function keepSection() {
+  const men = training ? undefined : survivors(game, game.localPlayerId);
+  if (!men) return "";
+  veterans = men;
+  saveStore.setJson(saveKeys.section, men);
+  return sectionReturn(men);
+}
 let onlineHonours: RoundHonours | undefined;
 const fieldNotices = document.createElement("div");
 fieldNotices.className = "field-notices";
@@ -1653,6 +1664,7 @@ function showCoopDebrief() {
     () => {},
     musterHTML("coop-rematch-status") +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
+      keepSection() +
       entry +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
@@ -2374,6 +2386,7 @@ function handle(e: Event) {
       start,
       (ending ? endingPassage(ending) : "") +
         (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
+        keepSection() +
         serviceEntry(result, ending?.honour) +
         battlefieldChoices() +
         `<p class="debrief-leave">${headquartersLink()}</p>` +
@@ -2523,6 +2536,8 @@ function command(): Command {
   c.valour = buttons.pendingValour;
   buttons.pendingValour = undefined;
   c.order = buttons.order && !tacticalMap.open;
+  // His men from the last battle fall in with this one's section (src/section-veterans.ts).
+  if (veterans.length && !training && !game.sections[game.localPlayerId]) c.veterans = veterans;
   c.kick = buttons.kick && !tacticalMap.open;
   buttons.melee = buttons.whistle = buttons.order = buttons.kick = false;
   buttons.reload = false;

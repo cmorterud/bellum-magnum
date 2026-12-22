@@ -134,7 +134,7 @@ Once you move off, up to five bots of your side fall in behind you: five on the 
 
 You blow a short whistle and the nearest man raises a hand. They are ordinary bots with ordinary aim: they fight, take cover and dodge shells as the rest do. When you are pinned one of them puts smoke between you and whoever is firing, and when you go down the nearest comes to drag you out at once. Where no path leads to you, as across no man's land at Ypres, they file to a step and go over the top.
 
-A man who dies is gone, and a stranger takes his place after 12 seconds. One who lives earns a stripe every 90 seconds, up to three. If you die, stand idle for 20 seconds or get more than 90 m away, they fight for the flags on their own until you are back. There is no section on the training grounds. The rules are in `src/section.ts`.
+A man who dies is gone, and a stranger takes his place after 12 seconds. One who lives earns a stripe every 90 seconds, up to three, and **whoever is alive at the end goes on with you to your next battle**, by name and with his stripes, on any map and in any army, solo or online. The end screen lists them. Your browser remembers them; leave a battle early and you keep the men you came with. If you die, stand idle for 20 seconds or get more than 90 m away, they fight for the flags on their own until you are back. There is no section on the training grounds. The rules are in `src/section.ts`.
 
 ### Bayonet charges and going over the top
 

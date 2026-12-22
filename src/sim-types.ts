@@ -92,6 +92,8 @@ export interface SoldierWeapons {
   // A kick under way, and a man thrown back by one (src/kick.ts).
   kick?: Kick;
   shove?: Shove;
+  // The name he brought from a player's last battle (src/section.ts), in place of the one the rolls give him.
+  name?: string;
   // Steel plate left on an iron trooper (src/iron-rules.ts).
   plate?: number;
   commandInteractHeld?: boolean;

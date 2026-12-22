@@ -1,5 +1,6 @@
 import type { ShellKind } from "./shell-kinds";
 import type { Vec } from "./engine/vec";
+import type { Veteran } from "./section-roster";
 import type { WeaponSlot, Loadout } from "./loadouts";
 
 export interface Command {
@@ -45,6 +46,8 @@ export interface Command {
   order?: boolean;
   // The boot, at an enemy at arm's length (src/kick.ts).
   kick?: boolean;
+  /** The men who lived through his last battle (src/section-veterans.ts), until his section forms. */
+  veterans?: Veteran[];
   // Where to deploy after death: a home flag's point (its sector id), a
   // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
   deploy?: string;
