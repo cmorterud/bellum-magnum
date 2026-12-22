@@ -24,7 +24,7 @@ describe("heading-up minimap", () => {
     // With will-change on the rotor, Chrome on an M3 waited ~13 ms a frame for the GPU (A/B 2026-12-13).
     const css = readFileSync(new URL("./style.css", import.meta.url), "utf8");
     const rule = css.match(/\n\.minimap-rotor \{[^}]*\}/)?.[0] ?? "";
-    expect(rule).toContain("rotate(");
+    expect(rule).toContain("inset: 0");
     expect(rule).not.toMatch(/will-change|translateZ|translate3d/);
   });
   it("masks the square frame, so Chrome draws the minimap as its own upright surface", () => {

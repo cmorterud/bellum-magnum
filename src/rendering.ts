@@ -689,6 +689,7 @@ export class Renderer {
     // one thing instead of a frozen page (see patientInBattle).
     const device = this.app.graphicsDevice as unknown as { setShader?: (shader: unknown, asyncCompile?: boolean) => void };
     const setShader = device.setShader?.bind(device);
+    this.measureCanvasOnResize();
     // Waiting programs, and canvas resizes, are finished at the start of a
     // frame that finds the browser's command queue empty, where asking the
     // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
@@ -1215,6 +1216,24 @@ export class Renderer {
   // page posed it: every picture was a frame old. From here on the page's loop
   // has it draw, right after posing.
   private driven = false;
+  // The engine measures the canvas on the page every frame, which makes the
+  // browser lay the page out there and then. It fills the window: once per
+  // resize will do.
+  private measureCanvasOnResize() {
+    const device = this.app.graphicsDevice as unknown as { updateClientRect?(): void; on(event: string, f: () => void): void };
+    if (typeof window === "undefined" || !device.updateClientRect) return;
+    const measure = device.updateClientRect.bind(device);
+    let stale = true;
+    const mark = () => {
+      stale = true;
+    };
+    device.on("resizecanvas", mark);
+    window.addEventListener("resize", mark);
+    device.updateClientRect = () => {
+      if (stale) measure();
+      stale = false;
+    };
+  }
   drive() {
     const app = this.app as unknown as { frameRequestId: number | null; requestAnimationFrame(): void };
     if (app.frameRequestId) cancelAnimationFrame(app.frameRequestId);

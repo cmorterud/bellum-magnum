@@ -471,6 +471,7 @@ let scopedSince = 0;
 // focus, a veil closes in from the edges, the heart slows and stops.
 const deathVeil = el("death-veil");
 let deathScreenFilter = "",
+  deathVeilStyle = "",
   nextHeartbeat = 0;
 function updateDeathScreen(now: number) {
   const frame = paused ? null : renderer.deathFrame,
@@ -478,9 +479,13 @@ function updateDeathScreen(now: number) {
   if (screen.filter !== deathScreenFilter) {
     renderer.canvas.style.filter = deathScreenFilter = screen.filter;
   }
-  deathVeil.style.setProperty("--death-dark", screen.veil.toFixed(3));
-  deathVeil.style.setProperty("--death-red", screen.red.toFixed(3));
-  combatOverlay.style.setProperty("--death-card", (frame ? frame.card : 1).toFixed(3));
+  const veil = [screen.veil, screen.red, frame ? frame.card : 1].map((v) => v.toFixed(3));
+  if (veil.join() !== deathVeilStyle) {
+    deathVeilStyle = veil.join();
+    deathVeil.style.setProperty("--death-dark", veil[0]);
+    deathVeil.style.setProperty("--death-red", veil[1]);
+    combatOverlay.style.setProperty("--death-card", veil[2]);
+  }
   if (!frame) {
     nextHeartbeat = 0;
     return;
