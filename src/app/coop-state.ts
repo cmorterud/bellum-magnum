@@ -14,8 +14,6 @@ export const coopState = {
   // (Raise squad, or Join on the open squads list) goes straight into the
   // squad with the last kit used, the same way.
   movingSquad: false,
-  // Stops the landing's "Join a squad" board (src/coop/squad-board.ts).
-  stopSquadBoard: undefined as (() => void) | undefined,
   connected: coopSeats.map(() => false) as Presence,
   // A short co-op notice that wins the HUD status line until noticeUntil (performance.now ms).
   notice: "",

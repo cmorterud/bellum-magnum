@@ -14,11 +14,10 @@ import { mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
 import { isReportReason, reportListHTML } from "./coop/fair-play";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
-import { isBattleRoom, isSquadRoom, newSquadRoom, removedFromRooms, type SquadListing, squadCode, squadLink } from "./coop/squads";
+import { isBattleRoom, isSquadRoom, squadCode } from "./coop/squads";
 import { playerSquad } from "./player-squads";
 import { spotShowing } from "./spotting";
 import { MarkHud } from "./app/mark-hud";
-import type { CoopHubMap } from "./coop/squad-board";
 import {
   battleSetup,
   coopMapIds,
@@ -93,7 +92,6 @@ import { LoadoutPicker } from "./loadout-picker";
 import { weaponPicture } from "./kit-render";
 import { publicAsset } from "./public-assets";
 import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "./device-gate";
-import { LandingShowcase, showcaseRefusal } from "./showcase";
 import {
   MatchIntro,
   facingYaw,
@@ -105,9 +103,7 @@ import {
   standToSeconds,
   type IntroHome,
 } from "./match-intro";
-import { lastMapKey } from "./landing-shell";
 import { prepareMap } from "./lazy-map";
-import type { LandingSoundscape } from "./landing-sound";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
 import { calmMotion, loadControls, saveControls, keyLabel, SprintInput, type ControlAction } from "./controls";
@@ -227,33 +223,17 @@ import {
   fixCoopDifficulty as fixCoopDifficultyView,
   difficultyOptionsHTML as difficultyOptionsHTMLView,
   bindCoopInvite as bindCoopInviteView,
-  coopHubOptions as coopHubOptionsView,
-  countOpenSquads as countOpenSquadsView,
-  squadNames as squadNamesView,
-  landingHeroHTML as landingHeroHTMLView,
-  landingClipsHTML as landingClipsHTMLView,
-  wireLandingHero as wireLandingHeroView,
-  heroLinksHTML as heroLinksHTMLView,
-  squadLinkHTML as squadLinkHTMLView,
-  trainingLink as trainingLinkView,
-  raiseSquadHref as raiseSquadHrefView,
-  type LandingHost,
-} from "./app/landing";
+  type BriefingHost,
+} from "./app/briefing";
+import { coverProgress, coverReady, coverUp, liftCover, raiseCover } from "./loading-cover";
+import { coverCard } from "./site/card";
+import { fieldById } from "./site/catalogue";
 import { saveKeys, saveStore } from "./save-store";
 
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
-// The landing hero boot.ts painted (src/landing-shell.ts) stays on screen while
-// the battlefield is laid out below; the briefing replaces it once that is done.
-// Without it the page showed only the empty HUD for seconds (Safari, 3-4 s).
-const landingShell = root.querySelector<HTMLElement>("#menu.landing-shell");
 root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
-if (landingShell) {
-  document.getElementById("menu")!.replaceWith(landingShell);
-  const busy = landingShell.querySelector(".hero-deploy.busy");
-  if (busy?.firstChild) busy.firstChild.textContent = "Preparing battlefield…";
-}
 const el = (id: string) => document.getElementById(id)!;
 const tankHits = new TankHitFeedback();
 let tankHit: { kind: string; text: string; until: number } | undefined;
@@ -311,11 +291,6 @@ const killerPin = new KillerPin(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
 let onlineHonours: RoundHonours | undefined;
-// Resolves once the battlefield is built (or a phone skips the build): the clip reel starts then.
-let markBattlefieldReady = () => {};
-const battlefieldReady = new Promise<void>((resolve) => {
-  markBattlefieldReady = resolve;
-});
 const fieldNotices = document.createElement("div");
 fieldNotices.className = "field-notices";
 const gasWarning = document.createElement("div");
@@ -591,8 +566,6 @@ let career = loadRecord(browserStorage);
 // A new soldier (or one enlisted before names) gets his drawn name kept now,
 // so the next page load shows the same man.
 if (!nameIsStored(browserStorage)) saveRecord(career, browserStorage);
-// Someone who has fought here before (or chosen a kit): the landing page offers to carry on.
-const returningSoldier = career.battles > 0 || storedLoadout !== null;
 {
   // A battle left unfinished last time goes on the record now.
   const settled = settleOpenBattle(career, browserStorage);
@@ -632,8 +605,10 @@ let botDebug: BotDebugView | undefined;
 // the squad with the last kit used, the same way.
 const squadNext = coopMode && params.has("squadNext");
 const autoJoin = squadNext || (coopMode && params.has("join"));
-// The landing's "Join a squad" board (src/coop/squad-board.ts), and the
-// briefing's remembered "Open squad" choice.
+// Deploy on the website (&play=1): the battle starts by itself, behind the
+// loading cover, with the choices made there.
+const deployed = !coopMode && params.has("play");
+// The remembered "Open squad" choice.
 const squadOpenKey = saveKeys.squadOpen;
 // The players this page reported in a public battle this visit.
 const coopReported = new Set<number>();
@@ -719,7 +694,7 @@ let reviewManual = false;
 let filmAnchor: { x: number; z: number } | null = null;
 const duration = Number(params.get("duration") ?? 480);
 // The battlefield you last deployed to opens the next visit (main.ts start()).
-const lastMap = saveStore.get(lastMapKey);
+const lastMap = saveStore.get(saveKeys.lastMap);
 const requestedMap = params.get("map") ?? (params.has("mode") ? null : lastMap);
 // Co-op fights on any battlefield but training; the room's first player picks it.
 const coopMapFor = (id: unknown) => (isCoopMap(id) ? battlefields.find((battlefield) => battlefield.id === id) : undefined);
@@ -730,8 +705,8 @@ const chosenMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
   : (battlefields.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
 // Lay the battlefield out in short slices before anything reads it, so the
-// landing hero boot.ts painted (src/landing-shell.ts) stays live meanwhile:
-// nothing on the page waits on a map being built.
+// loading cover boot.ts or the website raised stays live meanwhile.
+coverProgress(0.12, "Reading the map");
 await prepareMap(
   chosenMap,
   params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow map step: ${chosenMap.id} ${stage} ${ms.toFixed(0)} ms`) } : {},
@@ -883,11 +858,11 @@ const playerSide = (): "blue" | "red" => (sideChoosable() ? chosenSide : "blue")
 // The invite link carries it (?versus=1) like the side.
 let pageVersus = battleMode || (coopMode && params.get("versus") === "1");
 function saveSide(side: "blue" | "red") {
-  return saveSideView(landingHost, side);
+  return saveSideView(briefingHost, side);
 }
 // Two tiles, one per army; attack and defend names each side's role.
 function sideChoiceHTML() {
-  return sideChoiceHTMLView(landingHost);
+  return sideChoiceHTMLView(briefingHost);
 }
 let woundedThisMatch = false;
 // Team work this battle, for the service record's merit.
@@ -996,7 +971,7 @@ function battlefieldChoices() {
       if (!coopMapFor(battlefield.id)) return "";
       query.delete("view");
       query.set("coop", coopRoom!);
-      for (const key of ["coopReview", "quality"]) if (params.has(key)) query.set(key, params.get(key)!);
+      for (const key of ["coopReview", "quality", "gpu"]) if (params.has(key)) query.set(key, params.get(key)!);
     }
     return battlefieldCard(battlefield, `?${query}`);
   });
@@ -1141,7 +1116,7 @@ function bindReportList() {
     };
 }
 function menu(title: string, subtitle: string, button: string, action: () => void, extra = "") {
-  return menuView(landingHost, title, subtitle, button, action, extra);
+  return menuView(briefingHost, title, subtitle, button, action, extra);
 }
 function unpause() {
   controlsPanel.close();
@@ -1179,7 +1154,6 @@ function resume(fromEscape = false) {
     start();
     return;
   }
-  landingSound?.leave();
   audio ??= new BattleAudio();
   audio.volume(audioVolume);
   audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
@@ -1198,12 +1172,9 @@ function start(arrival?: TrainingArrival) {
     joinCoop();
     return;
   }
-  // The landing page's live battle gives the renderer up to the match.
-  showcase?.stop();
-  showcase = undefined;
   if (!training && !coopMode && !demo)
     try {
-      saveStore.setItem(lastMapKey, map.id);
+      saveStore.setItem(saveKeys.lastMap, map.id);
     } catch {
       /* the next visit opens the default */
     }
@@ -1407,6 +1378,7 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   for (const key of walkingKeys) keys.add(key);
   resume(coopMode);
   sound(500, 0.3);
+  liftCover();
 }
 // The match intro (src/match-intro.ts): the title card, the flight along the
 // objectives, the drop into your soldier's eyes and the count to the whistle.
@@ -1604,15 +1576,15 @@ function introOverlay(drawTick: number) {
 // a kit. A refused join that names the room's setup does the same (joinCoop).
 let followedRoom = false;
 function followCoopRoom(room: string) {
-  return followCoopRoomView(landingHost, room);
+  return followCoopRoomView(briefingHost, room);
 }
 // A room that already has soldiers fights at the difficulty its first one chose.
 let coopRoomDifficulty: Difficulty | undefined;
 function fixCoopDifficulty(room: Difficulty) {
-  return fixCoopDifficultyView(landingHost, room);
+  return fixCoopDifficultyView(briefingHost, room);
 }
 function difficultyOptionsHTML() {
-  return difficultyOptionsHTMLView(landingHost);
+  return difficultyOptionsHTMLView(briefingHost);
 }
 /** The setup this page joins with: its briefing's choices, or a public battle's own. */
 function pageCoopSetup(): CoopSetup {
@@ -1630,10 +1602,21 @@ function openCoopSetup(mapId: string, side: "blue" | "red", message: string, mod
   else next.set("mode", mode);
   if (versus) next.set("versus", "1");
   else next.delete("versus");
-  location.replace(`?${next}${location.hash}`);
+  leaveFor(next, "Joining your squad at", true);
 }
+// Another battlefield is another page (this file's state is one battle's).
+// The loading cover goes up first and the next page raises it again at once,
+// so the click shows a loading screen, never a frozen or blank page.
+function leaveFor(query: URLSearchParams, eyebrow: string, replace = false) {
+  const field = fieldById(query.get("map"));
+  if (field) raiseCover(coverCard(eyebrow, field));
+  const go = () => (replace ? location.replace(`?${query}`) : location.assign(`?${query}`));
+  requestAnimationFrame(() => setTimeout(go));
+}
+// Off to the website: its home, or the page of what was being played.
+const headquarters = () => import.meta.env.BASE_URL + (battleMode ? "pvp/" : coopMode ? "co-op/" : "");
 function bindCoopInvite(room: string) {
-  return bindCoopInviteView(landingHost, room);
+  return bindCoopInviteView(briefingHost, room);
 }
 function joinCoop() {
   return joinCoopView(coopSessionHost);
@@ -1681,7 +1664,7 @@ function bindMuster() {
   el("coop-muster").append(leave);
   leave.onclick = () => {
     coopState.client?.leave();
-    location.reload();
+    location.assign(headquarters());
   };
   // The invite brings a friend to this squad, battlefield, side and mode.
   const link = () => {
@@ -1693,7 +1676,9 @@ function bindMuster() {
     invite.searchParams.set("side", setup?.side ?? playerSide());
     if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
     if (setup?.versus) invite.searchParams.set("versus", "1");
-    invite.searchParams.set("join", "1");
+    // A squad's invite opens the co-op page, which says who is asking and lets
+    // the friend pick a kit; other rooms are joined on the spot.
+    if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
     return invite.href;
   };
   const copy = el("muster-invite") as HTMLButtonElement,
@@ -1739,7 +1724,7 @@ function coopModesFor(mapId: string): { id: CoopMode; label: string }[] {
 }
 let musterMapList: MusterMap[] | undefined;
 const musterMaps = () =>
-  (musterMapList ??= coopHubMaps().map((m) => {
+  (musterMapList ??= coopFields().map((m) => {
     const battlefield = coopMapFor(m.id)!;
     return { ...m, size: coopTeamSize(battlefield), tanks: supportsTanks(battlefield), rain: supportsRain(battlefield) };
   }));
@@ -1892,7 +1877,7 @@ function pause() {
     bindReportList();
     el("leave-room").onclick = () => {
       coopState.client?.leave();
-      location.reload();
+      location.assign(headquarters());
     };
     return;
   }
@@ -1910,6 +1895,7 @@ function pause() {
       <button class="secondary" id="restart">${training ? "Restart exercise" : "Restart match"}</button>
       ${training ? `<button class="secondary" id="restart-trial">${training.trial ? "Restart timed course" : "Run the timed course"}</button>` : ""}
       <button class="secondary" id="select-map" aria-expanded="false" aria-controls="pause-map-picker">Select map</button>
+      ${headquartersLink()}
     </div>
     <div id="pause-map-picker" class="pause-map-picker hidden">
       <p>Choosing a different battlefield ends this match.</p>
@@ -1935,7 +1921,8 @@ function pause() {
     selectMap.setAttribute("aria-expanded", String(expanded));
   };
 }
-// What the disabled Begin button says while the battlefield is built.
+const headquartersLink = () => `<a class="secondary headquarters-link" id="headquarters" href="${headquarters()}">Back to headquarters</a>`;
+// What the disabled Begin button and the loading cover say while the battlefield is built.
 const preparingStages: Record<string, string> = {
   sky: "lighting the sky",
   quality: "lighting the sky",
@@ -1961,7 +1948,11 @@ const preparingStages: Record<string, string> = {
   "map pieces": "raising cover",
   batches: "finishing",
 };
+const stagesSeen = new Set<string>();
 function showPreparing(stage: string | undefined) {
+  if (stage) stagesSeen.add(stage);
+  const doing = preparingStages[stage ?? ""];
+  coverProgress(0.3 + (0.5 * Math.min(stagesSeen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
   const primary = document.getElementById("primary") as HTMLButtonElement | null;
   if (!primary?.dataset.label) return;
   const text = `Preparing battlefield · ${preparingStages[stage ?? ""] ?? "loading"}…`;
@@ -1994,15 +1985,9 @@ async function phoneBriefing() {
   }
   primary.onclick = action;
 }
-// Raise a co-op squad: a fresh room on this battlefield (or Fort Vaux where
-// co-op doesn't fight) and side, whose briefing has the invite link to share.
-function raiseSquadHref() {
-  return raiseSquadHrefView(landingHost);
-}
-// The landing's co-op hub (src/coop/squad-board.ts): every co-op battlefield,
-// with each side's army, raised as one fresh squad name per page.
-const hubSquadRoom = newSquadRoom();
-function coopHubMaps(): CoopHubMap[] {
+// Every battlefield co-op fights on, with each side's army, for the leader's
+// choice of the next match.
+function coopFields(): Omit<MusterMap, "size" | "tanks" | "rain">[] {
   return coopMapIds.flatMap((id) => {
     const battlefield = coopMapFor(id);
     return battlefield
@@ -2018,43 +2003,7 @@ function coopHubMaps(): CoopHubMap[] {
       : [];
   });
 }
-function coopHubOptions() {
-  return coopHubOptionsView(landingHost);
-}
-// Play online: the matchmaker names a public battle with a free seat (or a
-// new one), and the page opens its battlefield and joins as soon as it is built.
-async function playOnline(button: HTMLButtonElement) {
-  if (!coopEndpoint || button.disabled) return;
-  const label = button.innerHTML;
-  button.disabled = true;
-  button.innerHTML = "Finding a battle…";
-  try {
-    const url = new URL("/coop-battle", coopEndpoint),
-      avoid = removedFromRooms();
-    if (avoid.length) url.searchParams.set("avoid", avoid.join(","));
-    const response = await fetch(url, { cache: "no-store" });
-    const match = response.ok ? ((await response.json()) as { room?: unknown; map?: unknown }) : null;
-    if (!match || typeof match.room !== "string" || !isBattleRoom(match.room) || !coopMapFor(match.map as string)) throw Error("no match");
-    location.assign(squadLink(location.pathname, match.room, match.map as string, "blue", undefined, undefined, true));
-  } catch {
-    button.innerHTML = "No battle right now · try again";
-    setTimeout(() => {
-      button.innerHTML = label;
-      button.disabled = false;
-    }, 4000);
-  }
-}
-// The hero's Co-op button says how many squads have room right now.
-function countOpenSquads(open: number) {
-  return countOpenSquadsView(landingHost, open);
-}
-function squadLinkHTML(landing = false) {
-  return squadLinkHTMLView(landingHost, landing);
-}
-function squadNames(listing: SquadListing) {
-  return squadNamesView(landingHost, listing);
-}
-// "Open squad": the room goes on the landing's Join a squad board. Remembered per browser.
+// "Open squad": the room goes on the co-op page's list. Remembered per browser.
 function squadOpen() {
   try {
     return saveStore.getItem(squadOpenKey) !== "0";
@@ -2062,103 +2011,23 @@ function squadOpen() {
     return true;
   }
 }
-// Everyone lands on the briefing with its clips; the Training Grounds are offered
-// from the hero, called out until this browser finishes the guided course.
-function trainingLink() {
-  return trainingLinkView(landingHost);
-}
-function heroLinksHTML(landing = false) {
-  return heroLinksHTMLView(landingHost, landing);
-}
-// The landing page's first screen: the name, what the game is, one button to
-// deploy, and the battlefield itself fighting behind it (src/showcase.ts).
-// Until the live battle starts, and wherever it can't (phones, reduced motion),
-// the battlefield's own picture stands in.
-function landingHeroHTML(subtitle: string, facts: string) {
-  return landingHeroHTMLView(landingHost, subtitle, facts);
-}
-// "What a battle feels like": filmed clips beside what they show (src/landing-clips.ts).
-function landingClipsHTML() {
-  return landingClipsHTMLView(landingHost);
-}
-// The live battle behind the landing hero (src/showcase.ts): the battlefield
-// you are about to deploy to, same side and size, fought by bots.
-function startShowcase() {
-  const hero = el("menu").querySelector<HTMLElement>(".landing-hero");
-  const refusal = showcaseRefusal(params, {
-    landing: !!hero && !started && !coopMode && !training,
-    phone: !!touchVisit.notice,
-    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
-    scripted: autoplay || demo || params.has("playtest") || params.has("profile"),
-  });
-  if (refusal || !hero || !renderer) return;
-  const dip = hero.querySelector<HTMLElement>(".hero-dip");
-  let shownDip = -1;
-  try {
-    showcase = new LandingShowcase(
-      {
-        renderer,
-        battlefield,
-        map,
-        create: (seed) => {
-          const g = new Game(
-            new ListenedCollision(map, [renderer]),
-            true,
-            30 * 60 * 20,
-            4000 + seed,
-            { difficulty },
-            { map, teamSize, humanPlayerIds: [], humanTeam: playerSide(), tanks: tanksOn, rain: rainOn },
-          );
-          // Soldier zero wears the kit you chose, so Begin keeps his model too.
-          g.selectLoadout(g.players[0], chosenLoadout);
-          return g;
-        },
-        onDip: (opacity) => {
-          const rounded = Math.round(opacity * 50) / 50;
-          if (dip && rounded !== shownDip) {
-            shownDip = rounded;
-            dip.style.opacity = String(rounded);
-          }
-        },
-        autoRender: !(coopSmoke || drawingOff),
-        // ?showcase=1 keeps it on whatever the pace, for a look on a software GPU.
-        onSlow:
-          params.get("showcase") === "1"
-            ? undefined
-            : () => {
-                console.info("Live battle too slow on this computer; showing the still picture");
-                showcase?.stop();
-                showcase = undefined;
-                hero.classList.remove("live");
-                hero.querySelector<HTMLElement>(".hero-live-tag")?.setAttribute("hidden", "");
-                if (dip) dip.style.opacity = "0";
-              },
-      },
-      Math.floor(Math.random() * 1000),
-    );
-  } catch (error) {
-    console.warn("Live battle skipped", error);
-    showcase = undefined;
-    return;
-  }
-  showcase.show(heroVisible && !document.hidden);
-  hero.classList.add("live");
-  hero.querySelector<HTMLElement>(".hero-live-tag")?.removeAttribute("hidden");
-}
-// The hero's Deploy button is the briefing's own Begin button, wherever the
-// page is scrolled to: it mirrors its label and state and presses it.
-// While the hero is on screen the sticky deploy bar steps aside.
-let showcase: LandingShowcase | undefined;
-// A distant front behind the landing page (src/landing-sound.ts): silent
-// until the soldier turns it on (remembered); never in scripted runs.
-let landingSound: LandingSoundscape | undefined;
-let heroObserver: IntersectionObserver | undefined;
-let heroVisible = true;
-function wireLandingHero() {
-  return wireLandingHeroView(landingHost);
-}
 const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-document.addEventListener("visibilitychange", () => showcase?.show(heroVisible && !document.hidden));
+// Behind the loading cover: work done per slice, and the longest the battle
+// waits for its shaders.
+const coveredSliceMs = 34,
+  coveredWarmUpMs = 12_000;
+// Off the cover and into the battle. Deploy took the mouse at the click; a
+// refreshed or shared link has had no click yet, so it asks for one.
+async function goOver() {
+  armPrimary();
+  if (coopMode) return;
+  const begin = () => {
+    coverProgress(1, "Ready");
+    start();
+  };
+  if (document.pointerLockElement === renderer.canvas) begin();
+  else coverReady("Go over the top", begin);
+}
 // Enable the briefing's Begin button once the renderer is built.
 function armPrimary() {
   const primary = document.getElementById("primary") as HTMLButtonElement | null;
@@ -2178,6 +2047,15 @@ document.addEventListener("click", (e) => {
   const card = (e.target as Element).closest?.<HTMLAnchorElement>(".map-choice a[data-battlefield]");
   if (!card) return;
   leavingForMap = true;
+  // A battle here follows a battle: straight to the next one.
+  if (!coopMode && started) {
+    e.preventDefault();
+    const query = new URLSearchParams(new URL(card.href).search);
+    query.set("play", "1");
+    if (params.has("gpu")) query.set("gpu", params.get("gpu")!);
+    leaveFor(query, "Deploying to");
+    return;
+  }
   const choices = card.closest(".map-choice")!;
   choices.classList.add("switching");
   card.classList.add("loading");
@@ -2456,6 +2334,7 @@ function handle(e: Event) {
         (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
         serviceEntry(result, ending?.honour) +
         battlefieldChoices() +
+        `<p class="debrief-leave">${headquartersLink()}</p>` +
         (lives.length ? casualtyReturn(game, lives) : "") +
         table(),
     );
@@ -3115,7 +2994,7 @@ function frame(now: number) {
     last = Math.max(last, now);
   }
   renderer?.drawFrame(now);
-  const battle = started ? !paused : !!showcase?.running;
+  const battle = started && !paused;
   pacer.ran(now, performance.now() - begun, battle, renderer?.dynamicResolution?.room ?? { less: false, more: false });
 }
 // The rifle's wander in the sights, added to the look as the mouse's moves are.
@@ -3272,12 +3151,8 @@ function runFrame(now: number) {
   rawFrameMs = now - last;
   if (renderer) fieldReports.pageReady(now);
   fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
-  renderer?.eyeFrame(rawFrameMs, (started ? !paused : !!showcase?.running) && !renderReview);
-  renderer?.resolutionFrame(
-    rawFrameMs,
-    (started ? !paused : !!showcase?.running) && !renderReview && !measuringQuality(),
-    pacer.intervalMs,
-  );
+  renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
+  renderer?.resolutionFrame(rawFrameMs, started && !paused && !renderReview && !measuringQuality(), pacer.intervalMs);
   if (started && !paused && !renderReview && measuringQuality()) {
     const next = autoQuality.frame(rawFrameMs);
     if (next) renderer.setQuality(next);
@@ -3506,7 +3381,7 @@ function runFrame(now: number) {
       battlePerformance.end("hud", hudStart);
       uiTime = now;
     }
-  } else showcase?.frame(dt);
+  }
 }
 const hudHost: HudHost = {
   get artilleryNotice() {
@@ -3721,6 +3596,8 @@ const hudHost: HudHost = {
   },
 };
 const coopSessionHost: CoopSessionHost = {
+  headquarters,
+  leaveFor,
   get accumulator() {
     return accumulator;
   },
@@ -3807,9 +3684,6 @@ const coopSessionHost: CoopSessionHost = {
   },
   set hitUntil(v) {
     hitUntil = v;
-  },
-  get landingSound() {
-    return landingSound;
   },
   get loadoutPicker() {
     return loadoutPicker;
@@ -3917,7 +3791,7 @@ const coopSessionHost: CoopSessionHost = {
     yaw = v;
   },
 };
-const landingHost: LandingHost = {
+const briefingHost: BriefingHost = {
   get activeQuality() {
     return activeQuality;
   },
@@ -3945,14 +3819,8 @@ const landingHost: LandingHost = {
   set autoQualityStored(v) {
     autoQualityStored = v;
   },
-  get battlefieldReady() {
-    return battlefieldReady;
-  },
   get battleMode() {
     return battleMode;
-  },
-  get playOnline() {
-    return playOnline;
   },
   get bots() {
     return bots;
@@ -3985,9 +3853,6 @@ const landingHost: LandingHost = {
   get coopEndpoint() {
     return coopEndpoint;
   },
-  get coopHubMaps() {
-    return coopHubMaps;
-  },
   get coopMapFor() {
     return coopMapFor;
   },
@@ -4002,9 +3867,6 @@ const landingHost: LandingHost = {
   },
   set coopRoomDifficulty(v) {
     coopRoomDifficulty = v;
-  },
-  get defaultCoopMap() {
-    return defaultCoopMap;
   },
   get demo() {
     return demo;
@@ -4029,27 +3891,6 @@ const landingHost: LandingHost = {
   },
   get game() {
     return game;
-  },
-  get heroObserver() {
-    return heroObserver;
-  },
-  set heroObserver(v) {
-    heroObserver = v;
-  },
-  get heroVisible() {
-    return heroVisible;
-  },
-  set heroVisible(v) {
-    heroVisible = v;
-  },
-  get hubSquadRoom() {
-    return hubSquadRoom;
-  },
-  get landingSound() {
-    return landingSound;
-  },
-  set landingSound(v) {
-    landingSound = v;
   },
   get loadoutPicker() {
     return loadoutPicker;
@@ -4096,14 +3937,8 @@ const landingHost: LandingHost = {
   get resume() {
     return resume;
   },
-  get returningSoldier() {
-    return returningSoldier;
-  },
   get saveQuality() {
     return saveQuality;
-  },
-  get showcase() {
-    return showcase;
   },
   get sideChoosable() {
     return sideChoosable;
@@ -4264,10 +4099,10 @@ try {
           : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.glasses)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about ${artilleryRules.warning / 30} seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
 
-  // The briefing is painted before the battlefield is built: building the
-  // renderer takes seconds on big maps, and picking another map reloads the
-  // page, so the new briefing would otherwise wait behind the whole scene.
-  // Begin stays disabled until the renderer exists.
+  // A visit that starts by itself keeps the loading cover up; any other reads
+  // its briefing while the battlefield is built, with Begin disabled meanwhile.
+  const behindCover = (deployed || autoJoin) && !touchVisit.notice && coverUp();
+  if (!behindCover) liftCover();
   // (A hidden tab gets no animation frames, so it goes ahead after a second.)
   await new Promise<void>((done) => {
     requestAnimationFrame(() => setTimeout(done));
@@ -4276,7 +4111,6 @@ try {
   // On a phone the briefing works by touch, but the battle needs a computer:
   // building it can exhaust a phone's memory, so wait for "Try anyway".
   if (touchVisit.notice) {
-    markBattlefieldReady();
     await phoneBriefing();
   }
   // The battlefield is then built in short slices, so the briefing stays live
@@ -4287,11 +4121,12 @@ try {
   const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true, device });
   const builtQuality = activeQuality();
   await building.buildGradually({
+    // Behind the cover nothing on the page needs quick answers, so it is laid faster.
+    ...(behindCover ? { budgetMs: coveredSliceMs } : {}),
     onSlice: (stage) => showPreparing(stage),
     ...(params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow battlefield step: ${stage} ${ms.toFixed(0)} ms`) } : {}),
   });
   renderer = building;
-  markBattlefieldReady();
   // Render review frames must be whole: draws wait for their shaders in battle.
   if (renderReview || coopSmoke) renderer.patientInBattle = false;
   // Graphics changed while it was building.
@@ -4357,17 +4192,15 @@ try {
       recording?.frame(game, rawFrameMs, paused);
     }
   });
-  armPrimary();
   renderer.drive();
   requestAnimationFrame(frame);
-  // Build the bot navigation graph while the briefing is read rather than in
-  // the Begin click; every match on this map then copies it.
-  // Then compile the match's shaders on a stand-in deployment, so the first
-  // frames after Begin don't stall on them.
-  // Both run in short slices, so the briefing stays live. Begin, or a click
-  // on another map card, stops them between slices; a match deployed first
-  // builds what it still needs itself.
-  const briefingOver = () => started || leavingForMap;
+  // Build the bot navigation graph, then compile the match's shaders on a
+  // stand-in deployment, so the first frames of the battle don't stall on them.
+  // Behind the cover the battle waits for both. On a briefing they run in short
+  // slices while it is read, and Begin, or a click on another map card, stops
+  // them; a match deployed first builds what it still needs itself.
+  let coverWaited = false;
+  const briefingOver = () => started || leavingForMap || coverWaited;
   const warmUp = function* () {
     if (!coopMode && (bots || training)) yield* prepareNavigationWork(map);
     if (renderReview || coopSmoke) return;
@@ -4392,22 +4225,40 @@ try {
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
     warmedUp = true;
-    // The warm-up hides its stand-ins at the end of the next frame; the live
-    // battle starts after that, taking them over.
-    renderer.app.once("frameend", () => {
-      requestAnimationFrame(() => {
-        if (!briefingOver()) startShowcase();
-      });
-    });
   };
-  const runWarmUp = () => {
+  const runWarmUp = async () => {
     if (briefingOver()) return;
-    runSliced(warmUp(), { cancelled: briefingOver }).catch((error) => {
+    await runSliced(warmUp(), {
+      cancelled: briefingOver,
+      ...(behindCover ? { budgetMs: coveredSliceMs } : {}),
+    }).catch((error) => {
       if (!(error instanceof WorkCancelled)) console.warn("Shader warm-up skipped", error);
     });
   };
-  "requestIdleCallback" in window ? requestIdleCallback(runWarmUp, { timeout: 2000 }) : setTimeout(runWarmUp, 500);
+  if (behindCover && (deployed || battleMode)) {
+    coverProgress(0.82, "Bringing up the men");
+    const waiting = window.setInterval(
+        () => coverProgress(Math.min(0.97, 0.82 + (0.15 * (performance.now() - warmFrom)) / coveredWarmUpMs)),
+        250,
+      ),
+      warmFrom = performance.now();
+    // A slow graphics card is not kept waiting for ever: the rest compiles in the battle.
+    await Promise.race([runWarmUp(), new Promise((done) => setTimeout(done, coveredWarmUpMs))]);
+    clearInterval(waiting);
+    // The stand-ins leave at the end of the frame that drew them last.
+    if (warmedUp && !document.hidden)
+      await new Promise<void>((done) => renderer.app.once("frameend", () => requestAnimationFrame(() => done())));
+    coverWaited = !warmedUp;
+    await goOver();
+  } else {
+    armPrimary();
+    "requestIdleCallback" in window
+      ? requestIdleCallback(() => void runWarmUp(), { timeout: 2000 })
+      : setTimeout(() => void runWarmUp(), 500);
+  }
 } catch (error) {
+  liftCover();
+  if (document.pointerLockElement) document.exitPointerLock();
   menu(
     "Unable to initialize",
     "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + String(error),

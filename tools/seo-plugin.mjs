@@ -15,6 +15,8 @@ const scriptJSON = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 export const pages = [
   { path: "", file: "index.html" },
+  { path: "co-op/", file: "co-op/index.html" },
+  { path: "pvp/", file: "pvp/index.html" },
   { path: "armory/", file: "armory/index.html" },
   { path: "map-guide/", file: "map-guide/index.html" },
   { path: "engineering/co-op/", file: "engineering/co-op/index.html" },
@@ -43,8 +45,8 @@ export function structuredData(site) {
         gamePlatform: "Web browser",
         applicationCategory: "Game",
         operatingSystem: "Any (desktop browser with WebGL 2)",
-        playMode: ["SinglePlayer", "CoOp"],
-        numberOfPlayers: { "@type": "QuantitativeValue", minValue: 1, maxValue: 2 },
+        playMode: ["SinglePlayer", "CoOp", "MultiPlayer"],
+        numberOfPlayers: { "@type": "QuantitativeValue", minValue: 1, maxValue: 32 },
         inLanguage: "en",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD", availability: "https://schema.org/InStock", url: site.url },

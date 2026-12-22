@@ -45,8 +45,9 @@ const withTestParams = (href) => {
   for (const [k, v] of Object.entries(testParams)) link.searchParams.set(k, v);
   return link.href;
 };
-const landing = new URL(base);
-landing.search = new URLSearchParams({ map: mapId, ...testParams }).toString();
+// The website's co-op page, where a squad is raised.
+const coopPage = new URL("co-op/", base);
+coopPage.search = new URLSearchParams({ map: mapId, ...testParams }).toString();
 const players = [];
 const errors = [];
 const briefingLoad = 90_000;
@@ -72,6 +73,7 @@ async function open(name, address) {
     process.env.CHROME_PATH ?? "/usr/bin/google-chrome",
     [
       "--headless=new",
+      ...(process.env.CHROME_NO_SANDBOX ? ["--no-sandbox"] : []),
       `--user-data-dir=${userData}`,
       "--remote-debugging-port=0",
       "--remote-debugging-address=127.0.0.1",
@@ -124,14 +126,28 @@ async function open(name, address) {
     await mkdir(player.downloads, { recursive: true });
     await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: player.downloads });
   }
-  await goTo(client, name, address);
+  await client.send("Page.navigate", { url: address });
   return client;
 }
-
-async function goTo(client, name, address) {
-  await client.send("Page.navigate", { url: address });
-  await waitFor(`${name}'s briefing`, () => client.evaluate("Boolean(document.querySelector('#primary:not(:disabled)'))"), briefingLoad);
+// Presses the website's button; the battlefield then loads behind the loading
+// screen and the page joins the squad by itself.
+async function press(client, name, button) {
+  await waitFor(
+    `${name}'s ${button} button`,
+    () => client.evaluate(`Boolean(document.querySelector('${button}:not(:disabled)'))`),
+    briefingLoad,
+  );
+  await client.evaluate(`document.querySelector('${button}').click()`);
 }
+const mustered = (client, name) =>
+  waitFor(
+    `${name}'s place in the muster`,
+    async () => {
+      await noRefusal(name, client);
+      return client.evaluate("Boolean(document.querySelector('#coop-muster #muster-invite'))");
+    },
+    briefingLoad,
+  );
 
 const status = (client) => client.evaluate("document.querySelector('#coop-status')?.textContent ?? ''");
 const teammate = (client) => client.evaluate("document.querySelector('#coop-teammate:not([hidden])')?.textContent ?? ''");
@@ -236,30 +252,30 @@ async function playAndProfile(host, guest) {
 
 let passed = false;
 try {
-  // The host raises a squad from the landing page, as a player does.
-  const host = await open("Host", landing.href);
-  const raise = await waitFor("the Raise a co-op squad link", () =>
-    host.evaluate("document.querySelector('a.squad-link')?.getAttribute('href') ?? ''"),
+  // The host raises a squad on the co-op page, as a player does, invite-only
+  // so the test squad stays off the public list.
+  const host = await open("Host", coopPage.href);
+  await waitFor(
+    "the co-op page's Raise squad button",
+    () => host.evaluate("Boolean(document.querySelector('#raise-squad'))"),
+    briefingLoad,
   );
-  room = new URL(raise, base).searchParams.get("coop") ?? "";
-  if (!/^sq-/.test(room)) throw Error("The Raise a co-op squad link opened no squad.");
-  // Raise squad goes straight in (&join=1) as an open squad; the test opens
-  // the squad's page without it, to make the squad invite-only first.
-  const manual = new URL(raise, base);
-  manual.searchParams.delete("join");
-  await goTo(host, "Host", withTestParams(manual.href));
-  // Invite-only: the test squad stays off the public Join a squad list.
   const listed = await host.evaluate(
-    "(() => { const box = document.querySelector('#squad-open'); if (!box) return null; if (box.checked) box.click(); return box.checked; })()",
+    "(() => { const box = document.querySelector('#squad-listed'); if (!box) return null; if (box.checked) box.click(); return box.checked; })()",
   );
-  if (listed !== false) throw Error("The squad briefing has no Open squad box to untick.");
-  const invite = await host.evaluate("document.querySelector('#coop-invite-url')?.value ?? ''");
-  if (!invite.includes(room)) throw Error("The squad briefing shows no invite link.");
-  await host.evaluate("document.querySelector('#primary').click()");
-  await waitFor("the host to hold a seat", async () => /Waiting/.test(await noRefusal("Host", host)), 30_000);
-  // The guest follows the host's invite link.
+  if (listed !== false) throw Error("The co-op page has no Open squad switch to turn off.");
+  await press(host, "Host", "#raise-squad");
+  room = await waitFor("the squad's address", () => host.evaluate("new URLSearchParams(location.search).get('coop') ?? ''"));
+  if (!/^sq-/.test(room)) throw Error("Raise squad opened no squad.");
+  await mustered(host, "Host");
+  // The guest follows the invite link the muster copies.
+  const invite = await host.evaluate(
+    "(document.querySelector('#muster-invite').click(), document.querySelector('#muster-invite-url').value)",
+  );
+  if (!invite.includes(room)) throw Error("The muster shows no invite link.");
   const guest = await open("Guest", withTestParams(invite));
-  await guest.evaluate("document.querySelector('#primary').click()");
+  await press(guest, "Guest", "#join-invite");
+  await mustered(guest, "Guest");
   // Both soldiers stand in the squad's muster; the round starts when both are ready.
   await waitFor(
     "both players in the muster",

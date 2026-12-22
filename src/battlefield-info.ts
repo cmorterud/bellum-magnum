@@ -1,6 +1,5 @@
 import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
-import { supportsTanks } from "./tanks";
 import { mapTraits } from "./map-traits";
 export const battlefieldInfo: Record<string, { setting: string; factions: string; description: string }> = {
   "fort-vaux": {
@@ -103,7 +102,7 @@ export function battlefieldCard(map: MapDefinition, href?: string) {
   const info = battlefieldInfo[map.id];
   const roster = map.id === "fort-vaux" || map.id === "zeppelin" || map.id === "railhead" ? teamSizeLine(map) : "";
   // Maps that field tanks say so on their card, over the preview image.
-  const tanks = supportsTanks(map) ? `<em class="tank-badge">TANKS</em>` : "";
+  const tanks = mapTraits(map).tanks ? `<em class="tank-badge">TANKS</em>` : "";
   const content = `${tanks}<img src="${publicAsset(`previews/${map.id}.jpg`)}" alt="${map.name} battlefield" width="320" height="180" loading="lazy"><strong>${map.name}</strong><small>${info.setting} · ${info.factions}</small><p>${roster}${info.description}</p>`;
   return href
     ? `<a data-battlefield="${map.id}" href="${href}">${content}</a>`

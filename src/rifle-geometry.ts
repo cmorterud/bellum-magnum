@@ -1,8 +1,44 @@
 import type { characterGeometry } from "./character-geometry";
-import { BoxGeometry } from "playcanvas";
 
 type MeshData = ReturnType<typeof characterGeometry> & { uvs: number[] };
 type Ring = [number, number, number, number?];
+// PlayCanvas's own unit box (new BoxGeometry()), vertex for vertex, so the kit
+// screen can draw a rifle without loading the engine (rifle-geometry.test.ts).
+export function unitBox(): MeshData {
+  const h = 0.5;
+  const corners = [
+    [-h, -h, h],
+    [h, -h, h],
+    [h, h, h],
+    [-h, h, h],
+    [h, -h, -h],
+    [-h, -h, -h],
+    [-h, h, -h],
+    [h, h, -h],
+  ];
+  // Front, back, top, bottom, right, left: a corner and the two its edges run to.
+  const faces = [
+    { axes: [0, 1, 3], normal: [0, 0, 1] },
+    { axes: [4, 5, 7], normal: [0, 0, -1] },
+    { axes: [3, 2, 6], normal: [0, 1, 0] },
+    { axes: [1, 0, 4], normal: [0, -1, 0] },
+    { axes: [1, 4, 2], normal: [1, 0, 0] },
+    { axes: [5, 0, 6], normal: [-1, 0, 0] },
+  ];
+  const box: MeshData = { positions: [], normals: [], indices: [], uvs: [] };
+  for (const { axes, normal } of faces) {
+    const [a, b, c] = axes.map((i) => corners[i]),
+      first = box.positions.length / 3;
+    for (const u of [0, 1])
+      for (const v of [0, 1]) {
+        for (let k = 0; k < 3; k++) box.positions.push(a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * v);
+        box.normals.push(...normal);
+        box.uvs.push(u, 1 - v);
+      }
+    box.indices.push(first + 2, first + 1, first, first + 2, first + 3, first + 1);
+  }
+  return box;
+}
 export type RifleShape =
   | "stock"
   | "handguard"
@@ -289,8 +325,7 @@ export function rifleGeometry(shape: RifleShape, detail: "view" | "world" | "far
   }
   if (shape === "slot" && detail === "view") return roundedBox(0.14, 3);
   if (shape === "slot") {
-    const box = new BoxGeometry();
-    return { positions: box.positions, normals: box.normals, indices: box.indices, uvs: box.uvs };
+    return unitBox();
   }
   if (shape === "notch") {
     const result: MeshData = { positions: [], normals: [], indices: [], uvs: [] };

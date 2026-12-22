@@ -62,7 +62,7 @@ Free, no install, no sign-in.</p>
   </tr>
 </table>
 
-**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse, and click **Begin operation** to start. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
+**[Play it in your browser](https://bellummagnum.com/)**. Use a desktop browser with a keyboard and mouse, and click **Deploy now** to start; the [co-op](https://bellummagnum.com/co-op/) and [PvP](https://bellummagnum.com/pvp/) pages have their own ways in. Phones and tablets without a mouse see a short notice instead, with a link to share to a computer and a **Try anyway** option; add `?desktop` to the URL to skip it.
 
 ## Features
 
@@ -170,7 +170,7 @@ npm run build    # type-check and build to dist/
 npm run preview  # serve the production build
 ```
 
-The briefing opens on Fort Vaux. Use `?map=zeppelin`, `trenches`, `night-raid`, `verdun`, `village`, `spring-offensive`, `gallipoli`, `headland`, `sawmill`, `railhead` or `training` to open another map directly. `mode=ctf` plays capture the flag on Ypres, Ypres at night, Verdun sector or Railhead (domination is the default), `mode=domination` plays Gallipoli or Spring Offensive as domination instead of attack and defend, `view=first` or `third` sets the camera, `bots=0` disables bots, `difficulty=recruit` (or `regular`, `veteran`) sets bot difficulty, `quality=low` (or `medium`, `high`, `auto`) sets graphics quality and `duration=30` shortens the match to thirty seconds, and `zerohour=0` starts attack and defend without its opening bombardment and creeping barrage. `factions=anzac,ottoman` (or `factions=gallipoli`) puts other armies on any map, blue first then red, to try their kit on familiar ground.
+The home page opens on the Spring Offensive, or the battlefield you fought last. Add `play=1` to go straight into the battle an address names (`?map=verdun&play=1`); without it the website opens with that battlefield picked. Use `?map=zeppelin`, `trenches`, `night-raid`, `verdun`, `village`, `spring-offensive`, `gallipoli`, `headland`, `sawmill`, `railhead` or `training` to open another map directly. `mode=ctf` plays capture the flag on Ypres, Ypres at night, Verdun sector or Railhead (domination is the default), `mode=domination` plays Gallipoli or Spring Offensive as domination instead of attack and defend, `view=first` or `third` sets the camera, `bots=0` disables bots, `difficulty=recruit` (or `regular`, `veteran`) sets bot difficulty, `quality=low` (or `medium`, `high`, `auto`) sets graphics quality and `duration=30` shortens the match to thirty seconds, and `zerohour=0` starts attack and defend without its opening bombardment and creeping barrage. `factions=anzac,ottoman` (or `factions=gallipoli`) puts other armies on any map, blue first then red, to try their kit on familiar ground.
 
 The private Fort Vaux co-op prototype has a separate local test setup. See [COOP_TEST.md](docs/COOP_TEST.md).
 

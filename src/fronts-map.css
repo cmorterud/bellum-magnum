@@ -34,6 +34,7 @@
 
 /* Pins: a medallion on a leader line from the place itself. */
 .fm-pin { cursor: pointer; outline: none; }
+.fm-reach { fill: transparent; }
 .fm-leader { fill: none; stroke: #2b2218; stroke-width: 1.1; stroke-dasharray: 2.5 2; }
 .fm-spot { fill: #2b2218; stroke: #ece2c8; stroke-width: 1.2; }
 .fm-medal { transition: transform .18s ease; }
@@ -44,15 +45,13 @@
 .fm-pin-number { font-family: Cinzel, Georgia, serif; font-size: 10px; font-weight: 700; letter-spacing: .02em; fill: #ece4d0; }
 .fm-pin-glyph { fill: #ece4d0; }
 .fm-pin-name { font-family: Cinzel, Georgia, serif; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; fill: #1d1a14; paint-order: stroke; stroke: #ece2c8; stroke-width: 3.5px; stroke-linejoin: round; transition: fill .18s; }
-.fm-pin:is(:hover, :focus-visible, .shown) .fm-ring { stroke: #fbf3e2; transform: scale(1.14); }
-.fm-pin:is(:hover, :focus-visible, .shown) .fm-face { transform: scale(1.14); }
-.fm-pin:is(:hover, :focus-visible, .shown) .fm-pin-name { fill: #7a2417; }
+.fm-pin:is(:hover, :focus-visible, .current) .fm-ring { stroke: #fbf3e2; transform: scale(1.14); }
+.fm-pin:is(:hover, :focus-visible, .current) .fm-face { transform: scale(1.14); }
+.fm-pin:is(:hover, :focus-visible, .current) .fm-pin-name { fill: #7a2417; }
 .fm-pin:focus-visible .fm-ring { stroke: #fff; stroke-width: 3; }
 .fm-pin.current .fm-face { fill: #d9a441; }
 .fm-pin.current .fm-pin-number, .fm-pin.current .fm-pin-glyph { fill: #1d1a14; }
 .fm-pin.current .fm-pulse { animation: fm-pulse 2.4s ease-out infinite; }
-.fronts.leaving .fm-pin:not(.loading) { opacity: .4; transition: opacity .2s; }
-.fm-pin.loading .fm-pulse { animation: fm-pulse .9s ease-out infinite; }
 @keyframes fm-pulse { 0% { opacity: .85; transform: scale(1); } 100% { opacity: 0; transform: scale(2.1); } }
 
 /* Pins drop onto the sheet the first time it scrolls into view. */
@@ -60,7 +59,7 @@
 .fronts.seen .fm-pin { animation: fm-drop .5s cubic-bezier(.2, .9, .3, 1.25) both; animation-delay: calc(var(--i) * 70ms + 150ms); }
 @keyframes fm-drop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
 
-/* The dossier: the battlefield under the pointer. */
+/* The dossier: the battlefield picked. */
 .fronts-dossier { position: sticky; top: 76px; background: #101a19; border: 1px solid #ece4d026; box-shadow: 0 22px 50px #0009; }
 .fronts-dossier-picture { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #0b1212; }
 .fronts-dossier-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -72,18 +71,7 @@
 .fronts-dossier-modes { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .fronts-dossier-modes li { padding: 4px 9px; border: 1px solid #ece4d033; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #ece4d0; }
 .fronts-dossier-text { margin: 14px 0 18px; font-size: 14px; line-height: 1.6; color: #d8d2c1; }
-.fronts-dossier-go { display: block; padding: 13px 16px; background: #ece4d0; color: #142323; font-weight: 800; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; text-align: center; text-decoration: none; transition: background .15s; }
-.fronts-dossier-go:hover, .fronts-dossier-go:focus-visible { background: #fbf3e2; }
-.fronts-dossier.current .fronts-dossier-go { background: #d9a441; }
-.fronts-dossier.current .fronts-dossier-go:hover { background: #f3d49a; }
-.fronts-dossier.swap .fronts-dossier-picture img, .fronts-dossier.swap .fronts-dossier-body > * { animation: fronts-swap .28s ease both; }
 @keyframes fronts-swap { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-
-/* The same choice as a list, folded under the map. */
-.fronts-list { margin-top: 22px; }
-.fronts-list > summary { cursor: pointer; width: max-content; padding: 6px 0; color: #c9d0c8; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; }
-.fronts-list > summary:hover { color: #fbf3e2; }
-.fronts-list[open] > summary { margin-bottom: 14px; }
 
 @media (max-width: 1000px) {
   .fronts { grid-template-columns: minmax(0, 1fr); }
@@ -99,6 +87,6 @@
   .fronts-dossier-picture { aspect-ratio: 16 / 9; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fronts.seen .fm-pin, .fm-pin.current .fm-pulse, .fm-pin.loading .fm-pulse, .fronts-dossier.swap .fronts-dossier-picture img, .fronts-dossier.swap .fronts-dossier-body > * { animation: none; }
+  .fronts.seen .fm-pin, .fm-pin.current .fm-pulse, .fronts-dossier.swap .fronts-dossier-picture img, .fronts-dossier.swap .fronts-dossier-body > * { animation: none; }
   .fronts.arming .fm-pin { opacity: 1; }
 }

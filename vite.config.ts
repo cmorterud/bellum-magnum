@@ -5,9 +5,11 @@ import { buildVersion } from "./tools/build-version";
 import { seoPlugin } from "./tools/seo-plugin.mjs";
 import { readDespatches } from "./tools/despatches.mjs";
 import { physicsHeapPlugin } from "./tools/physics-heap-plugin";
+import { gameFilesPlugin } from "./tools/game-files-plugin";
 import { bundleBudgetPlugin, vendorChunk } from "./tools/bundle-budget-plugin";
 
-// Three pages: the game, the Armory weapon reference and the co-op engineering note. The map guide and the
+// The website's three pages (home, co-op and PvP, all booted by src/boot.ts, which also opens the game), the
+// Armory weapon reference, the co-op engineering note and the privacy page. The map guide and the
 // map editor are built in their own pass (mapGuideBuild below).
 // SECTOR_PROFILE_BUILD=1 (npm run profile) links PlayCanvas's profiler build,
 // which counts draw calls by kind, triangles, shadow/cull/sort time per frame.
@@ -89,6 +91,7 @@ export default defineConfig(async () => {
     plugins: [
       seoPlugin(),
       physicsHeapPlugin(),
+      gameFilesPlugin(),
       mapGuideBuild(define),
       mapLayoutSave(),
       bundleBudgetPlugin({
@@ -104,6 +107,8 @@ export default defineConfig(async () => {
       rollupOptions: {
         input: {
           main: resolve(__dirname, "index.html"),
+          coop: resolve(__dirname, "co-op/index.html"),
+          pvp: resolve(__dirname, "pvp/index.html"),
           armory: resolve(__dirname, "armory/index.html"),
           engineeringCoop: resolve(__dirname, "engineering/co-op/index.html"),
           privacy: resolve(__dirname, "privacy/index.html"),

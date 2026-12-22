@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Names, addresses and structured data come from tools/site.mjs (tools/seo-plugin.mjs fills them in). -->
+    <title>Co-op for up to four players · {{site.name}}</title>
+    <meta name="description" content="Free online co-op for up to four players in your browser. Raise a squad, send the link, and fight the First World War side by side on eleven battlefields." />
+    <!--seo:head-->
+    <meta name="theme-color" content="#202c2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="{{site.url}}co-op/" />
+    <!-- Link previews need absolute URLs; these point at the public site. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="{{site.name}}" />
+    <meta property="og:title" content="Co-op for up to four players · {{site.name}}" />
+    <meta property="og:description" content="Free online co-op for up to four players in your browser. Raise a squad, send the link, and fight the First World War side by side on eleven battlefields." />
+    <meta property="og:url" content="{{site.url}}co-op/" />
+    <meta property="og:image" content="{{site.image}}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="{{site.imageAlt}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Co-op for up to four players · {{site.name}}" />
+    <meta name="twitter:description" content="Free online co-op for up to four players in your browser. Raise a squad, send the link, and fight the First World War side by side on eleven battlefields." />
+    <meta name="twitter:image" content="{{site.image}}" />
+    <meta name="twitter:image:alt" content="{{site.imageAlt}}" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="{{site.name}} battlefield"></canvas>
+    <div id="ui"><div class="boot-loading" role="status"><b>{{site.name}}</b><span>Loading battlefield…</span><i aria-hidden="true"></i></div></div>
+    <!-- Readable without scripts, for search engines and link readers. The page
+         itself (src/site/) replaces it with the same facts. -->
+    <article class="static-article">
+      <h1>Co-op: fight the First World War beside your friends</h1>
+      <p>{{site.name}} has free online co-op for up to four players in a desktop browser. Raise a squad on any of eleven battlefields, send the invite link, and go over the top together on one side, with bots filling every other place in both armies.</p>
+      <h2>How co-op works</h2>
+      <ul>
+        <li>Pick a battlefield, a battle type, your side and how hard the bots fight, then press Raise squad.</li>
+        <li>Copy the invite link from the squad's muster. Friends need no account and no download.</li>
+        <li>Friends can drop in while the battle is on. A bot holds the place of anyone who leaves.</li>
+        <li>After each battle the leader picks the next battlefield and the squad moves there together.</li>
+        <li>Open squads are listed for anyone to join.</li>
+      </ul>
+      <p>Prefer players on the other side? See <a href="../pvp/">PvP multiplayer</a>, or go <a href="../">back to {{site.name}}</a>. <a href="../engineering/co-op/">How co-op works</a> describes the server behind it.</p>
+    </article>
+    <script type="module" src="/src/boot.ts"></script>
+  </body>
+</html>
