@@ -3,6 +3,7 @@
 // behind it and fires in bursts, sparing the barrel. When nothing has come
 // into its arc for a while and its orders lie elsewhere, it packs the gun up
 // and moves on.
+import { sectionOf } from "./section-roster";
 import { angleDelta } from "./awareness";
 import { carriedFlag } from "./ctf";
 import { emplacementRules, mountedGun, placementFor } from "./emplacements";
@@ -53,7 +54,7 @@ function facing(g: Game, p: Soldier) {
 }
 
 export function emplacementBotCommand(g: Game, p: Soldier, c: Command): Command {
-  const crewing = p.mountedGun !== undefined && !g.emplacements.get(p.mountedGun)?.mortar;
+  const crewing = p.mountedGun !== undefined && !!sectionOf(g, p.id) && !g.emplacements.get(p.mountedGun)?.mortar;
   // Any man a player's section puts on a gun fires it as a gunner does.
   if ((p.loadout !== "emplacement" && !crewing) || p.hp <= 0 || p.tank !== undefined || g.humanPlayerIds.includes(p.id)) return c;
   // A flag carrier runs it home rather than setting up a gun.

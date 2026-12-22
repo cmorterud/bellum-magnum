@@ -10,11 +10,12 @@ import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { mantlePosition } from "./movement";
 
-const createGame = (seconds = 60) =>
+const createGame = (seconds = 60, humanPlayerIds = [0]) =>
   new Game(new WorldCollision(trenchMap), true, seconds * 30, 12345, undefined, {
     map: trenchMap,
     teamSize: 50,
     assaults: false,
+    humanPlayerIds,
   });
 
 describe("trench prototype", () => {
@@ -112,7 +113,8 @@ describe("trench prototype", () => {
   });
 
   it("walks all one hundred soldiers to their distinct posts through the asymmetric bends", () => {
-    const game = createGame(60);
+    // Nobody leads a section here (src/section.ts): its men go where he goes, not to posts of their own.
+    const game = createGame(60, []);
     game.botSettings.engagementRange = 0;
     game.artillery.enabled = false;
     for (let i = 0; i < 30 * 30; i++) game.step(botCommand(game, game.players[0]));
