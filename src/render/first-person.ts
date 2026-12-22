@@ -11,8 +11,9 @@ import { carStepFrame, startCarStep, type CarStepFrame } from "../car-boarding";
 import { stepViewWeight, viewWeight } from "../view-weight";
 import type { CoopGesture } from "../coop/salute";
 import { gatherMud, mudCover } from "../uniform-mud";
-import { gripHandGeometry, type HandPose } from "../hand-geometry";
-import { viewCuffParts, isKitFaction, looksFor } from "../soldier-kit";
+import type { ViewHandPose } from "../view-hand";
+import { fitViewArms, reachViewArm, setViewHand } from "./view-arms";
+import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import type { DeathStyle } from "../death-style";
 import { angleDelta } from "../awareness";
@@ -30,6 +31,7 @@ import { characterGeometry, type CharacterShape } from "../character-geometry";
 import { rifleGeometry, type RifleShape } from "../rifle-geometry";
 import { armLengths, boltMotion } from "../weapons";
 import { reloadMotion, chargePresentation, throwPresentation } from "../soldier-presentation";
+import { handlingWrist } from "../handling-pose";
 import { recoilPulse, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
@@ -227,32 +229,23 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   self.riflePart("held smoke canister", 0, 0.025, 0, 0.085, 0.16, 0.085, "edge", smoke, "shroud");
   self.cube("held smoke cap", 0, 0.115, 0, 0.05, 0.025, 0.05, "#414d29", false, smoke);
   grenade.enabled = false;
-  // Your own sleeves fill the bottom of the screen: faction cuffs and a
-  // wrist, which the world model is too small to need.
-  const player = self.activeGame?.localPlayer;
-  if (isKitFaction(player?.faction))
-    for (const arm of arms)
-      for (const cuff of viewCuffParts(player.faction, factions[player.faction].shirt, looksFor(player.faction)[source.look ?? 0].skin)) {
-        const e = self.organic(
-          cuff.name,
-          cuff.at[0],
-          -armLengths.forearm + cuff.at[1],
-          cuff.at[2],
-          ...cuff.size,
-          cuff.tint,
-          arm.elbow,
-          cuff.shape,
-          modelSurfaceFor(cuff.name),
-        );
-        if (cuff.rotation) e.setLocalEulerAngles(...cuff.rotation);
-      }
+  // Your own hands and sleeves fill the bottom of the screen, so they are
+  // models of their own (src/render/view-arms.ts).
+  const player = self.activeGame?.localPlayer,
+    supportHand = rifle.findByName("left hand grip") as pc.Entity;
+  const cut = isKitFaction(player?.faction) ? player.faction : "british",
+    skin = looksFor(cut)[source.look ?? 0].skin;
+  const hands = fitViewArms(self, arms, supportHand, cut, player?.faction ? factions[player.faction].shirt : factions.british.shirt, skin);
+  // Skin inside the cuff's opening, whichever way the wrist bends.
+  if (hands)
+    for (const arm of arms) self.organic("wrist", 0, -armLengths.forearm + 0.032, 0, 0.05, 0.078, 0.046, skin, arm.elbow, "limb", "skin");
   // Service insignia the career has earned (src/career-insignia.ts).
   // Only the left (support) forearm is in view. On the Training Grounds
   // main sets only the crossed rifles, the course's own gold award.
   // Rank worn on the cuff (French galons, British officers' cuff rank).
   if (player)
     for (const mark of [
-      ...insigniaParts(viewInsignia, player.faction === "anzac" ? { x: 0.065, z: 0.075 } : undefined),
+      ...insigniaParts(viewInsignia, cut),
       ...(player.id === personalKit.playerId ? cuffRankParts(player.faction ?? "", personalKit.rank) : []),
     ]) {
       const e = self.organic(
@@ -278,12 +271,10 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   for (const component of root.findComponents("render") as pc.RenderComponent[]) {
     const tags = component.entity.tags.list(),
       shape = tags.find((t) => t.startsWith("rifle-shape:"))?.slice(12) as RifleShape | undefined;
-    const side = tags.find((t) => t.startsWith("hand-side:"))?.slice(10) as "left" | "right" | undefined;
     if (shape) component.meshInstances[0].mesh = self.modelMesh(`rifle-${shape}-view`, () => rifleGeometry(shape, "view"));
-    if (side) component.meshInstances[0].mesh = self.modelMesh(`hand-${side}-view`, () => gripHandGeometry(side, "view"));
     // Sleeves and cloth at close range: the same profiles with many more sides.
     const organic = tags.find((t) => t.startsWith("model-near:organic-"))?.slice(11, -5);
-    if (organic && !side) {
+    if (organic) {
       const [, shape, surface] = organic.split("-") as [string, CharacterShape, ModelSurface | "coarse" | undefined];
       component.meshInstances[0].mesh = self.modelMesh(`${organic}-view`, () => {
         const data = characterGeometry(shape, 28);
@@ -319,12 +310,11 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     smoke,
     pullback: 0,
     heatGlow,
-    supportHand: rifle.findByName("left hand grip") as pc.Entity,
+    supportHand,
     bolt: rifle.findByName("bolt") as pc.Entity,
     magazine: rifle.findByName("weapon magazine") as pc.Entity,
     reloadMagazine: arms[1].shoulder.findByName(source.reloadMagazine.name) as pc.Entity,
-    rightHand: arms[1].elbow.findByName("hand") as pc.Entity,
-    handPose: "grip",
+    ...(hands && { hands }),
   };
   const carriedClip = clipParts(self.firstPersonRig.reloadMagazine),
     seatedParts = seated && clipParts(seated);
@@ -566,16 +556,26 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const grip = gripShift(p.id, (tick - rig.gripSince) / 30, rig.ads > 0.5);
   if (grip) self.shiftGrip(rig, grip);
   const left = rig.rifle.getLocalTransform().transformPoint(rig.supportHand.getLocalPosition());
-  self.poseArm(rig, 0, left, armLengths.upper, armLengths.forearm);
+  if (rig.hands) setViewHand(self, rig.hands[0], p.weapon === "flamethrower" ? "grip" : "cradle", dt);
+  reachViewArm(self, rig, 0, left);
   let right = rig.rifle
     .getLocalTransform()
     .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
   if (grip) right.add(rig.rifle.getLocalRotation().transformVector(new pc.Vec3(0, -grip.drop, grip.drop * 0.6)));
+  const trigger = right.clone();
   if (loading || boltMotion(p, tick)) {
     // Reuse the actual clip/bolt hand path in the new weapon's coordinate space.
     const hand = source.arms[1].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
     const local = source.rifle.getWorldTransform().clone().invert().transformPoint(hand);
     right = rig.rifle.getLocalTransform().transformPoint(local);
+    // On the bolt, the fingers stay on this view's own knob: the figure's
+    // arm is still on its way there, or short of it.
+    const knob = weaponDesign(p)?.boltGrip;
+    if (rig.hands && knob && p.weapon === "serviceRifle") {
+      const at = rig.rifle.getLocalTransform().transformPoint(rig.bolt.getLocalTransform().transformPoint(new pc.Vec3(...knob)));
+      if (loading) right.lerp(right, at, handlingWrist(p, tick).bolt);
+      else right.lerp(trigger, at, boltMotion(p, tick)!.reach);
+    }
   }
   if (throwing) right.lerp(right, new pc.Vec3(throwing.hand.x, throwing.hand.y, throwing.hand.z), throwing.weight);
   if (gesture?.kind === "beckon") {
@@ -588,13 +588,12 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   rig.explosive.enabled = !p.throwAction?.smoke;
   rig.smoke.enabled = !!p.throwAction?.smoke;
   if (throwing?.held) rig.grenade.setLocalPosition(right.x, right.y + 0.035, right.z - 0.025);
-  self.poseArm(rig, 1, right, armLengths.upper, armLengths.forearm);
   // The right hand's fingers follow the action: index on the trigger,
   // thumb and finger on the bolt knob, thumb down on a clip, round a grenade.
-  if (rig.rightHand?.tags.has("hand-side:right")) {
+  if (rig.hands) {
     const cycling = boltMotion(p, tick),
       service = p.weapon === "serviceRifle";
-    const wanted: HandPose = throwing?.held
+    const wanted: ViewHandPose = throwing?.held
       ? "grenade"
       : loading?.clip
         ? loading.clip.pressing
@@ -606,22 +605,27 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
             : service
               ? "pinch"
               : "grip"
-          : gesture?.kind === "beckon" && lift > 0.35
-            ? "beckon"
+          : gesture && lift > 0.35
+            ? gesture.kind === "beckon"
+              ? "beckon"
+              : "fist"
             : cycling && !gesture
               ? "pinch"
               : gesture || sprint > 0.5 || change.active || p.melee
                 ? "grip"
                 : "trigger";
-    if (wanted !== rig.handPose) {
-      rig.handPose = wanted;
-      rig.rightHand.render!.meshInstances[0].mesh = self.modelMesh(`hand-right-view-${wanted}`, () =>
-        gripHandGeometry("right", "view", wanted),
-      );
-    }
+    setViewHand(
+      self,
+      rig.hands[1],
+      wanted,
+      dt,
+      wanted === "pinch" ? rig.bolt.getLocalEulerAngles().z * handlingWrist(p, tick).bolt * 0.8 : 0,
+    );
   }
-  self.alignGripHand(rig, p, tick);
-  if (gesture) self.poseGestureWrist(rig, gesture);
+  reachViewArm(self, rig, 1, right, () => {
+    self.alignGripHand(rig, p, tick);
+    if (gesture) self.poseGestureWrist(rig, gesture);
+  });
 }
 
 // Mud climbs a living soldier's legs; a fresh life starts clean.
@@ -744,6 +748,19 @@ export function viewStaffFrame(self: Renderer): pc.Mat4 | undefined {
   return rig?.root.enabled && rig.flagStaff ? rig.root.getWorldTransform() : undefined;
 }
 
+// A hand off the weapon, its grip on a point of the view and turned to
+// `rotation`. The left hand lives on the rifle's fore-end: it is borrowed,
+// and given back at the next pose of the weapon.
+function holdFree(self: Renderer, rig: FirstPersonRig, index: 0 | 1, pose: ViewHandPose, at: pc.Vec3, rotation: pc.Quat) {
+  const hand = rig.hands?.[index];
+  if (hand) setViewHand(self, hand, pose, 1);
+  if (hand && index === 0) {
+    rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
+    rig.supportHand.setPosition(rig.root.getWorldTransform().transformPoint(at));
+  }
+  reachViewArm(self, rig, index, at, () => hand?.frame.setRotation(rotation));
+}
+
 export function drawFlagHands(self: Renderer, rig: FirstPersonRig, p: Soldier, tick: number) {
   rig.grenade.enabled = false;
   rig.pullback = 0;
@@ -755,16 +772,14 @@ export function drawFlagHands(self: Renderer, rig: FirstPersonRig, p: Soldier, t
     dip = (Math.cos(source.phase * 2) - 1) * source.motion * 0.006;
   rig.flagStaff = true;
   rig.flagBob = [bob, dip];
-  for (let i = 0; i < 2; i++) {
+  const staff = rig.root.getRotation().clone().mul(staffRotation(viewGrip.along)),
+    fist = staff.clone().mul(new pc.Quat().setFromEulerAngles(90, 0, 0));
+  for (const i of [0, 1] as const) {
     rig.arms[i].shoulder.setLocalPosition(...viewGrip.shoulders![i]);
     const [x, y, z] = gripPoint(viewGrip, viewGrip.hands[i]);
-    self.poseArm(rig, i, new pc.Vec3(x + bob, y + dip, z), armLengths.upper, armLengths.forearm);
+    holdFree(self, rig, i, "fist", new pc.Vec3(x + bob, y + dip, z), fist);
   }
-  self.gripStaff(rig, rig.root.getRotation().clone().mul(staffRotation(viewGrip.along)));
-  if (rig.rightHand?.tags.has("hand-side:right") && rig.handPose !== "grip") {
-    rig.handPose = "grip";
-    rig.rightHand.render!.meshInstances[0].mesh = self.modelMesh(`hand-right-view-grip`, () => gripHandGeometry("right", "view", "grip"));
-  }
+  if (!rig.hands) self.gripStaff(rig, staff);
   void p;
   void tick;
 }
@@ -782,7 +797,13 @@ export function drawMantleHands(self: Renderer, rig: FirstPersonRig, p: Soldier,
   const plant = reach * (1 - release);
   const toRoot = rig.root.getWorldTransform().clone().invert();
   const shoulders = [new pc.Vec3(-0.25, -0.58, 0.02), new pc.Vec3(0.27, -0.58, 0.02)];
-  for (let i = 0; i < 2; i++) {
+  // The grip frames are the rifle's: hold the hands as if it pointed where
+  // the eye does, tipped up a little from the ledge.
+  const flat = rig.root
+    .getRotation()
+    .clone()
+    .mul(new pc.Quat().setFromEulerAngles(mantleHandTilt * plant, 0, 0));
+  for (const i of [0, 1] as const) {
     rig.arms[i].shoulder.setLocalPosition(shoulders[i]);
     const side = i === 0 ? -1 : 1;
     // Palms a shoulder's width apart on the lip, just short of the edge.
@@ -804,24 +825,7 @@ export function drawMantleHands(self: Renderer, rig: FirstPersonRig, p: Soldier,
     const hand = rest.clone().lerp(rest, edge, plant);
     // Pushing down, the arms lock out and the hands sink a little.
     hand.y -= 0.025 * plant * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.2) / 0.45)));
-    self.poseArm(rig, i, hand, armLengths.upper, armLengths.forearm);
-  }
-  // The left hand lives on the rifle's fore-end: borrow it for the left
-  // wrist, and give it back when the climb is over.
-  rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
-  const wrist = rig.arms[0].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
-  rig.supportHand.setPosition(wrist);
-  // Both hand meshes are built in the rifle's frame: hold them as if the
-  // rifle pointed where the eye does, tipped down onto the ledge.
-  const flat = rig.root
-    .getRotation()
-    .clone()
-    .mul(new pc.Quat().setFromEulerAngles(-mantleHandTilt * plant, 0, 0));
-  rig.supportHand.setRotation(flat.clone().mul(rig.supportRest.rotation));
-  rig.rightHand?.setRotation(flat);
-  if (rig.rightHand?.tags.has("hand-side:right") && rig.handPose !== "plant") {
-    rig.handPose = "plant";
-    rig.rightHand.render!.meshInstances[0].mesh = self.modelMesh(`hand-right-view-plant`, () => gripHandGeometry("right", "view", "plant"));
+    holdFree(self, rig, i, "plant", hand, flat);
   }
 }
 

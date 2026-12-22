@@ -81,7 +81,7 @@ describe("first-person clips", () => {
       let rig = frame(r, p, 0.25);
       expect(shown(rig.reloadMagazine)).toBe(true);
       expect(rig.carriedClip.brass.filter(shown)).toHaveLength(5);
-      expect(rig.reloadMagazine.getPosition().distance(wrist(rig))).toBeLessThan(0.035);
+      expect(rig.reloadMagazine.getPosition().distance(rig.hands[1].frame.getPosition())).toBeLessThan(0.035);
       expect(shown(seated().root)).toBe(false);
       rig = frame(r, p, 0.31);
       expect(shown(rig.reloadMagazine)).toBe(false);

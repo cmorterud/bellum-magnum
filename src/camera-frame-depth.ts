@@ -36,6 +36,8 @@ type Hooks = {
   composePass: pc.RenderPass;
   sanitizeOptions(options: FrameOptions): FrameOptions;
   setupTaaPass(options: FrameOptions): pc.Texture;
+  setupVolumetricFogPass(options: FrameOptions): void;
+  rtSceneColor?: pc.RenderTarget | null;
   taaPass?: { shader: pc.Shader; sourceTexture: pc.Texture; before(): void } | null;
   ssaoPass?: { shader: pc.Shader } | null;
   setupScenePass(options: FrameOptions): unknown;
@@ -49,7 +51,7 @@ export function resolvedDepthSupported(device: pc.GraphicsDevice) {
   const proto = pc.FramePassCameraFrame?.prototype as unknown as Partial<Hooks> | undefined;
   return (
     !enginePrepass &&
-    device.isWebGL2 &&
+    (device.isWebGL2 || device.isWebGPU) &&
     !!proto &&
     ["createRenderTarget", "setupScenePrepass", "setupScenePass", "setupSsaoPass", "sanitizeOptions", "frameUpdate", "reset"].every(
       (k) => typeof proto[k as keyof Hooks] === "function",
@@ -57,7 +59,7 @@ export function resolvedDepthSupported(device: pc.GraphicsDevice) {
   );
 }
 
-class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
+export class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   // The texture the scene pass resolves its depth into; set while in use.
   // Declared without an initializer: the engine's constructor already builds
   // the passes, and a field initializer would run after it and clear this.
@@ -124,6 +126,17 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
     super.setupSsaoPass(options);
     fadeSsaoPass(this.hooks.ssaoPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
   }
+  // The light shafts are laid over the scene from its depth. Without
+  // multisampling that depth is the scene target's own, which no pass may draw
+  // over and read at once (WebGL dropped the draw, so Verdun had lost its
+  // shafts since temporal anti-aliasing became the default). They go through
+  // the engine's colour-only target instead. The engine destroys it, but only
+  // resizes it for its own linear depth, so frameUpdate does that here.
+  setupVolumetricFogPass(options: FrameOptions) {
+    if (this.resolvedDepth && options.samples === 1)
+      this.hooks.rtSceneColor ??= new pc.RenderTarget({ name: "SceneColorOnly", colorBuffers: [this.hooks.sceneTexture!], depth: false });
+    super.setupVolumetricFogPass(options);
+  }
   // Temporal anti-aliasing with the game's own resolve (src/engine/render/temporal-aa.ts).
   setupTaaPass(options: FrameOptions) {
     const texture = super.setupTaaPass(options) as pc.Texture;
@@ -134,6 +147,9 @@ class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
     super.frameUpdate();
     this.eyePass?.turn();
     if (!this.resolvedDepth) return;
+    const pass = this.hooks.scenePass as unknown as { options: { resizeSource?: pc.RenderTarget }; scaleX: number; scaleY: number };
+    const source = pass.options.resizeSource ?? this.app.graphicsDevice.backBuffer;
+    this.hooks.rtSceneColor?.resize(Math.floor(source.width * pass.scaleX), Math.floor(source.height * pass.scaleY));
     const device = this.app.graphicsDevice as pc.GraphicsDevice;
     device.scope.resolve("uSceneDepthMap").setValue(this.resolvedDepth);
     (this.cameraComponent.camera as unknown as { publishSceneDepthMap?(t: pc.Texture, v: number): void }).publishSceneDepthMap?.(

@@ -61,11 +61,13 @@ export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = f
   } else self.uploadTerrainPatch(key, data);
 }
 
-// Rebuilds queued terrain patches, nearest the camera first: always one,
-// then more while the frame's budget lasts. A patch's geometry and collider
-// change here; its mesh is uploaded as visual work on a following frame, so
-// no single frame carries both halves. Bullets and sight lines meet the old
-// ground for the frame or two before a distant patch is rebuilt.
+// Rebuilds queued terrain patches, nearest the camera first, while the frame's
+// budget lasts. A patch takes as many frames as it needs: its cells are shaped
+// a few at a time, its collider follows (on the next frame when the shaping
+// used up most of this one), and its mesh is uploaded as visual work after
+// that. Whole patches took 6 ms a frame on an M3, and up to 13 (2026-12-22).
+// Debris and bodies meet the old ground until then. Returns the patches worked
+// on, finished or not.
 export function flushTerrainWork(self: Renderer, budgetMs = 4, now = () => performance.now()) {
   if (!self.terrainWork.size) return 0;
   const start = now(),
@@ -83,6 +85,16 @@ export function flushTerrainWork(self: Renderer, budgetMs = 4, now = () => perfo
   const rebuilt: string[] = [];
   for (const key of keys) {
     if (done && now() - start >= budgetMs) break;
+    let shaped = false;
+    const stop = () => {
+      shaped = true;
+      return now() - start >= budgetMs;
+    };
+    const ready = self.terrainGeometryCache?.prepare(key, stop) ?? true;
+    if (!ready || (shaped && now() - start >= budgetMs / 2)) {
+      done++;
+      break;
+    }
     self.terrainWork.delete(key);
     self.rebuildTerrainPatch(key, true);
     rebuilt.push(key);

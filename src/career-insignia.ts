@@ -1,6 +1,6 @@
 // Service insignia on your own sleeve, in first person only: the parts of
 // the uniform the player actually sees. Positions are in forearm space like
-// viewCuffParts (src/soldier-kit.ts): y runs up the forearm from the wrist.
+// the sleeve itself (src/view-sleeve.ts): y runs up the forearm from the wrist.
 // Only the left forearm (the hand on the handguard) is in view, so
 // everything earned is worn there: the crossed rifles of the skill-at-arms
 // badge (a gold time on the Training course) just above the cuff, overseas
@@ -9,6 +9,7 @@
 // front chevrons on the left. A deliberate liberty, so they can be seen.)
 import { noInsignia, type Insignia } from "./career";
 import type { KitPart } from "./soldier-kit";
+import { sleeveRadius, type SleeveCut } from "./view-sleeve";
 
 // The live player's insignia, set by main before each deployment.
 export const viewInsignia: Insignia = { ...noInsignia };
@@ -17,11 +18,11 @@ const brass = "#c9a544",
   blue = "#2f4f86",
   worsted = "#d8c27a";
 
-/** Parts for the left forearm. sleeve: the forearm's half widths across and front to back. */
-export function insigniaParts(insignia: Insignia, sleeve: { x: number; z: number } = { x: 0.073, z: 0.086 }): KitPart[] {
+/** Parts for the left forearm, sewn to the surface of that army's sleeve. */
+export function insigniaParts(insignia: Insignia, sleeve: SleeveCut = "british"): KitPart[] {
   const parts: KitPart[] = [];
   // The outer face of the forearm as it is held, toward the camera: +x.
-  const top = (y: number, across: number, lift = 0.004): [number, number, number] => [sleeve.x + lift, y, across];
+  const top = (y: number, across: number, lift = 0.004): [number, number, number] => [sleeveRadius(sleeve, y) + lift, y, across];
   // The crossed rifles of the skill-at-arms badge sit just above the cuff:
   // the forearm leaves the bottom of the screen about 15 cm from the wrist,
   // so anything higher is never seen. Chevrons and stripes stack above them.
@@ -80,9 +81,13 @@ export function insigniaParts(insignia: Insignia, sleeve: { x: number; z: number
  * a crown for a Major). Other armies wore rank where first person never looks:
  * the collar, shoulders and upper sleeve (src/personal-kit.ts rankParts).
  */
-export function cuffRankParts(faction: string, rank: number, sleeve: { x: number; z: number } = { x: 0.073, z: 0.086 }): KitPart[] {
+export function cuffRankParts(faction: string, rank: number): KitPart[] {
   const parts: KitPart[] = [];
-  const top = (y: number, across: number, lift = 0.004): [number, number, number] => [sleeve.x + lift, y, across];
+  const top = (y: number, across: number, lift = 0.004): [number, number, number] => [
+    sleeveRadius(faction === "french" ? "french" : "british", y) + lift,
+    y,
+    across,
+  ];
   const red = "#a8322a",
     gold = "#c9a544";
   if (faction === "french" && rank > 0) {
@@ -119,7 +124,7 @@ export function cuffRankParts(faction: string, rank: number, sleeve: { x: number
   }
   if (faction === "british" && rank >= 6) {
     // Braid round the cuff, the pips on the cuff's flap below it.
-    parts.push({ name: "cuff braid", at: [0, 0.072, 0], size: [0.166, 0.006, 0.186], tint: "#b5a77a", shape: "disc" });
+    parts.push({ name: "cuff braid", at: [0, 0.072, 0], size: [0.092, 0.006, 0.096], tint: "#b5a77a", shape: "disc" });
     const pips = rank === 9 ? 1 : rank - 5;
     for (let i = 0; i < pips; i++)
       parts.push({

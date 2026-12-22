@@ -125,11 +125,15 @@ export function bayonetMount(muzzle: number): { blade: { at: V; size: V }; guard
     guard: { at: [0, 0.0035, muzzle + 0.03], size: [0.03, 0.083, 0.014] },
   };
 }
+// A straight handle runs all the way from the bolt body into its knob, however
+// far out that rifle's knob stands; the SMLE's turns down to it.
 const rifleAction = (straight: boolean, knob: V): RiflePart[] => [
   round("bolt body", [-0.05, 0.005, 0.02], [0.052, 0.24, 0.052]),
-  part("bolt handle", "steel", [0.015, 0, 0], [0.018, 0.075, 0.018], "steel", [0, 0, -90]),
-  ...(!straight ? [part("bolt handle bend", "shroud", [0.075, -0.028, 0], [0.016, 0.07, 0.016], "steel", [0, 0, -140])] : []),
-  part("bolt knob", "knob", knob, [0.041, 0.041, 0.041]),
+  straight
+    ? part("bolt handle", "steel", [(knob[0] - 0.03) / 2, 0, 0], [0.015, knob[0] + 0.03, 0.015], "steel", [0, 0, -90])
+    : part("bolt handle", "steel", [0.015, 0, 0], [0.015, 0.075, 0.015], "steel", [0, 0, -90]),
+  ...(!straight ? [part("bolt handle bend", "shroud", [0.075, -0.028, 0], [0.014, 0.07, 0.014], "steel", [0, 0, -140])] : []),
+  part("bolt knob", "knob", knob, [0.031, 0.031, 0.031]),
   round("cocking piece", [-0.05, 0.005, 0.15], [0.06, 0.075, 0.06]),
 ];
 // A carbine is its rifle with 18 cm off the barrel and no cleaning rod under it.
