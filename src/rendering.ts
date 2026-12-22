@@ -90,7 +90,8 @@ import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
-import { installShadowProxies } from "./engine/render/shadow-proxies";
+import { installShadowProxies, shadowProxyRules } from "./engine/render/shadow-proxies";
+import { StillCasters, stillCasterRules } from "./engine/render/still-casters";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
@@ -576,6 +577,9 @@ export class Renderer {
   // the whole 128-soldier batch cost a 100-200 ms frame each time.
   actorBatches: number[] = [];
   shadowProxies?: { groups: number; proxies: number };
+  // Shadows of the ground and still scenery, drawn together
+  // (src/engine/render/still-casters.ts); ?stillcasters=0 draws each alone.
+  stillCasters: StillCasters;
   weaponBatches: number[] = [];
   // Weapons built during the battle, taken from the ground or a new kit: apart,
   // so that adding one makes only the few of its own group again.
@@ -727,7 +731,9 @@ export class Renderer {
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
     // (src/engine/render/shadow-proxies.ts); ?shadowproxies=0 for the old casters.
-    if (onUnlessOff("shadowproxies")) this.shadowProxies = installShadowProxies(this.app, this.app.batcher!);
+    this.stillCasters = new StillCasters(this.app, onUnlessOff("stillcasters") ? stillCasterRules : { vertices: 0, indices: 0 });
+    if (onUnlessOff("shadowproxies"))
+      this.shadowProxies = installShadowProxies(this.app, this.app.batcher!, shadowProxyRules, this.stillCasters);
     // Colours of one scenery material share a batch through vertex colours
     // (src/engine/render/tint-folding.ts); ?tintfold=0 keeps one batch per colour.
     if (onUnlessOff("tintfold")) {

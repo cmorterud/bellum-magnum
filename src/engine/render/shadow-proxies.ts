@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
-import { drawIndices, indicesOf } from "./kept-batches";
+import { indicesOf } from "./kept-batches";
+import { StillCasters, type StillShape } from "./still-casters";
 
 // Static scenery is batched by material: one draw per material per 32 m cell
 // (src/engine/render/scenery-batches.ts), so a cell of trench revetments, posts, sandbags,
@@ -11,11 +12,9 @@ import { drawIndices, indicesOf } from "./kept-batches";
 // resolution or no MSAA saved nothing, no shadows saved 6 ms.
 //
 // So after each static batch group is (re)generated, its plain opaque batches
-// are merged into one position-only mesh per group (and shadow cascade mask)
-// that is only a shadow caster: it is added to the layers' shadow casters,
-// never to their drawn instances, and the batches themselves stop casting.
-// Shadows land exactly where they did; the cascades draw a few dozen meshes
-// instead of a thousand.
+// are merged into one position-only shape per group (and shadow cascade mask),
+// drawn into the shadow maps and nowhere else (still-casters.ts), and the
+// batches themselves stop casting. Shadows land exactly where they did.
 //
 // Left as they are: dynamic batches (soldiers), and any batch whose shadow
 // depends on its material: alpha-tested or blended surfaces, and vertex
@@ -38,7 +37,7 @@ interface Batcher {
 }
 // A source, where its vertices start in the proxy, and how many indices it had.
 type Source = { mi: pc.MeshInstance; vertex: number; count: number };
-type Proxy = { instance: pc.MeshInstance; layers: number[]; mask: number; sources: Source[] };
+type Proxy = { shape: StillShape; indices: Uint32Array; mask: number; sources: Source[] };
 
 export const shadowProxyRules = {
   // A group with fewer mergeable batches than this keeps its own casters.
@@ -86,23 +85,13 @@ function trianglesOf(mesh: pc.Mesh): { positions: Float32Array; indices: ArrayLi
   return { positions, indices: all.subarray(primitive.base, primitive.base + primitive.count) };
 }
 
-export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, rules = shadowProxyRules) {
+export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, rules = shadowProxyRules, casters = new StillCasters(app)) {
   const internals = batcher as unknown as Batcher;
-  const device = app.graphicsDevice;
   const proxies = new Map<number, Proxy[]>();
-  const node = new pc.GraphNode("shadow proxy");
-  const material = new pc.StandardMaterial();
-  // Depth only: both faces, so a material that drew either side still casts.
-  material.cull = pc.CULLFACE_NONE;
-  material.update();
   const stats = { groups: 0, proxies: 0 };
 
-  const destroyProxy = (p: Proxy) => {
-    for (const layerId of p.layers) app.scene.layers.getLayerById(layerId)?.removeShadowCasters([p.instance]);
-    p.instance.mesh?.destroy();
-  };
   const dropProxy = (id: number) => {
-    for (const p of proxies.get(id) ?? []) destroyProxy(p);
+    for (const p of proxies.get(id) ?? []) p.shape.remove();
     proxies.delete(id);
   };
 
@@ -111,8 +100,7 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
   const refresh = (proxy: Proxy, sources: pc.MeshInstance[]) => {
     if (sources.length !== proxy.sources.length || proxy.sources.some((s) => !sources.includes(s.mi))) return false;
     if (proxy.sources.every((s) => s.count === s.mi.mesh!.primitive[0].count)) return true;
-    const mesh = proxy.instance.mesh!,
-      list = indicesOf(mesh)!;
+    const list = proxy.indices;
     let k = 0;
     for (const s of proxy.sources) {
       const { base, count } = s.mi.mesh!.primitive[0],
@@ -120,7 +108,7 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
       for (let n = 0; n < count; n++) list[k++] = from[base + n] + s.vertex;
       s.count = count;
     }
-    drawIndices(mesh, list, k);
+    proxy.shape.trim(list, k);
     return true;
   };
 
@@ -131,7 +119,7 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
     proxies.delete(id);
     const group = internals._batchGroups[id];
     if (!group || group.dynamic) {
-      for (const p of old) destroyProxy(p);
+      for (const p of old) p.shape.remove();
       return;
     }
     const buckets = new Map<number, pc.MeshInstance[]>();
@@ -160,7 +148,7 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
         count += p.t!.indices.length;
       }
       const positions = new Float32Array(vertices * 3),
-        indices = vertices > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+        indices = new Uint32Array(count);
       let v = 0,
         k = 0;
       const box = new pc.BoundingBox();
@@ -173,21 +161,13 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
         if (i === 0) box.copy(mi.aabb);
         else box.add(mi.aabb);
       });
-      const mesh = new pc.Mesh(device);
-      mesh.setPositions(positions);
-      mesh.setIndices(indices);
-      mesh.update(pc.PRIMITIVE_TRIANGLES);
-      const instance = new pc.MeshInstance(mesh, material, node);
-      instance.castShadow = true;
-      instance.receiveShadow = false;
-      instance.shadowCascadeMask = mask;
-      instance.aabb = box;
-      (instance as unknown as { _updateAabb: boolean })._updateAabb = false;
-      for (const layerId of group.layers) app.scene.layers.getLayerById(layerId)?.addShadowCasters([instance]);
+      // Both faces, so a material that drew either side still casts.
+      const shape = casters.add({ cull: pc.CULLFACE_NONE, cascades: mask, layers: [...group.layers] });
+      shape.set(positions, indices, box);
       for (const { mi } of parts) mi.castShadow = false;
-      made.push({ instance, layers: [...group.layers], mask, sources: merged });
+      made.push({ shape, indices, mask, sources: merged });
     }
-    for (const p of old) destroyProxy(p);
+    for (const p of old) p.shape.remove();
     if (made.length) proxies.set(id, made);
   };
 

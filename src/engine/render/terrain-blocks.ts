@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import type { StillCasters, StillShape } from "./still-casters";
 
 // The ground is built, reshaped and collided in 8 m patches, but drawing one
 // mesh per patch made the ground the largest single source of draw calls:
@@ -62,12 +63,14 @@ export function mergeTerrainPatches(parts: Map<string, TerrainPatchArrays>) {
 }
 
 export class TerrainBlocks {
-  private blocks = new Map<string, { entity: pc.Entity; mesh: pc.Mesh; parts: Map<string, TerrainPatchArrays> }>();
+  private blocks = new Map<string, { entity: pc.Entity; mesh: pc.Mesh; shape?: StillShape; parts: Map<string, TerrainPatchArrays> }>();
   private dirty = new Set<string>();
   constructor(
     private device: pc.GraphicsDevice,
     private makeEntity: (name: string) => pc.Entity,
     private material: () => pc.Material,
+    // Casts the blocks' shadows for them, with the other still scenery's.
+    private casters?: StillCasters,
   ) {}
   get size() {
     return this.blocks.size;
@@ -119,8 +122,15 @@ export class TerrainBlocks {
       mesh.update(pc.PRIMITIVE_TRIANGLES);
       if (!block.entity.render) {
         const instance = new pc.MeshInstance(mesh, this.material(), block.entity);
-        instance.castShadow = true;
-        block.entity.addComponent("render", { meshInstances: [instance] });
+        block.entity.addComponent("render", { meshInstances: [instance], castShadows: !this.casters });
+      }
+      if (this.casters) {
+        block.shape ??= this.casters.add({
+          cull: block.entity.render!.meshInstances[0].material!.cull,
+          cascades: pc.SHADOW_CASCADE_ALL,
+          layers: block.entity.render!.layers,
+        });
+        block.shape.set(merged.positions, merged.indices, mesh.aabb);
       }
       rebuilt++;
     }
@@ -128,6 +138,7 @@ export class TerrainBlocks {
   }
   destroy() {
     for (const block of this.blocks.values()) {
+      block.shape?.remove();
       block.entity.destroy();
       block.mesh.destroy();
     }
