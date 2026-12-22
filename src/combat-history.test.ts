@@ -168,7 +168,8 @@ it("reports real bayonet and butt strikes with their correct cause", () => {
       v = g.players[5];
     Object.assign(p, { x: 0, z: 8, faction: "british" });
     if (bayonet) equipLoadout(p, "rifleman");
-    Object.assign(v, { x: 0, z: 6.9, hp: 40 });
+    // Facing him: a man with his back turned gets the knife (src/kick.test.ts).
+    Object.assign(v, { x: 0, z: 6.9, hp: 40, yaw: Math.PI });
     g.step({ ...idle(), melee: true });
     for (let n = 0; n < 12 && v.hp > 0; n++) g.step(idle());
     expect(v.lastDeath?.kind).toBe("melee");
