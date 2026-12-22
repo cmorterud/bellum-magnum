@@ -36,7 +36,7 @@ describe("early submit", () => {
     expect(device.gl.flush).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves WebGPU alone", () => {
+  it("leaves a device without WebGL alone", () => {
     const end = () => {},
       device = { endRenderPass: end, _drawCallsPerFrame: 0 };
     installEarlySubmit(device as never);

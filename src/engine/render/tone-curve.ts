@@ -1,6 +1,6 @@
 import type * as pc from "playcanvas";
 import { restEye } from "./eye-adaptation";
-import { deviceChunks, type ChunkPair } from "./shader-chunks";
+import { deviceChunks } from "./shader-chunks";
 
 // One colour pipeline on every graphics level (visual upgrades idea 1).
 //
@@ -34,7 +34,7 @@ export const toneCurveFor = (): ToneCurve => {
 // kept behind ?tone=filmic for a later retune of every map's exposure.
 export const defaultToneCurve: ToneCurve = "neutral";
 
-const toneMapGLSL = `
+export const toneMapChunk = `
 uniform float bmGradeOn;
 // Eye adaptation's exposure (eye-adaptation.ts). Only the compose shader sets
 // it, from a one-pixel texture; no other shader reads that texture.
@@ -97,72 +97,14 @@ vec3 toneMap(vec3 color) {
 }
 `;
 
-const toneMapWGSL = `
-uniform bmGradeOn: f32;
-var<private> bmAdapt: f32 = 1.0;
-var bmEyeState: texture_2d<uff>;
-uniform bmToneCurve: f32;
-uniform bmGrade: vec3f;
-uniform bmTint: vec3f;
-uniform bmVignette: vec4f;
-uniform bmViewport: vec2f;
-fn bmNeutral(colorIn: vec3f) -> vec3f {
-  let startCompression = 0.8 - 0.04;
-  let desaturation = 0.15;
-  let x = min(colorIn.r, min(colorIn.g, colorIn.b));
-  var color = colorIn - vec3f(select(0.04, x - 6.25 * x * x, x < 0.08));
-  let peak = max(color.r, max(color.g, color.b));
-  if (peak < startCompression) { return color; }
-  let d = 1.0 - startCompression;
-  let newPeak = 1.0 - d * d / (peak + d - startCompression);
-  color *= newPeak / peak;
-  let g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
-  return mix(color, vec3f(newPeak), g);
-}
-fn bmAces(xIn: f32) -> f32 {
-  let x = xIn * 0.6;
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-fn bmFilmic(color: vec3f) -> vec3f {
-  let l = dot(color, vec3f(0.2126, 0.7152, 0.0722));
-  let c = color * (bmAces(l) / max(l, 1e-5));
-  let peak = max(c.r, max(c.g, c.b));
-  if (peak > 1.0) { return mix(c / peak, vec3f(1.0), clamp((peak - 1.0) * 0.5, 0.0, 1.0)); }
-  return c;
-}
-fn toneMap(colorIn: vec3f) -> vec3f {
-  var color = colorIn;
-  if (uniform.bmGradeOn > 0.5) {
-    color *= uniform.bmTint;
-    color *= uniform.bmGrade.x;
-    var grey = dot(color, vec3f(0.3, 0.59, 0.11));
-    grey = grey / max(1.0, max(color.r, max(color.g, color.b)));
-    color = mix(vec3f(grey), color, uniform.bmGrade.z);
-    color = 0.18 * pow(max(color, vec3f(0.0)) / 0.18, vec3f(uniform.bmGrade.y));
-  }
-  color *= getExposure() * bmAdapt;
-  color = mix(bmNeutral(color), bmFilmic(color), uniform.bmToneCurve);
-  if (uniform.bmGradeOn > 0.5 && uniform.bmVignette.x > 0.0) {
-    let uv = pcPosition.xy / uniform.bmViewport * 2.0 - 1.0;
-    let r = length(uv * mix(vec2f(1.0), vec2f(uniform.bmViewport.x / uniform.bmViewport.y, 1.0), uniform.bmVignette.w) * 0.70710678);
-    color *= 1.0 - uniform.bmVignette.x * smoothstep(uniform.bmVignette.y, uniform.bmVignette.z, r);
-  }
-  return color;
-}
-`;
-
-export const toneMapChunk: ChunkPair = { glsl: toneMapGLSL, wgsl: toneMapWGSL };
-const readEye: ChunkPair = {
-  glsl: "bmAdapt = texelFetch(bmEyeState, ivec2(0), 0).g;",
-  wgsl: "bmAdapt = textureLoad(bmEyeState, vec2i(0), 0).g;",
-};
+const readEye = "bmAdapt = texelFetch(bmEyeState, ivec2(0), 0).g;";
 
 // Installs the chunk; call once before any material compiles.
 export function installToneCurve(device: pc.GraphicsDevice) {
   const chunks = deviceChunks(device);
   if (!chunks) return false;
-  chunks.map.set("tonemappingNeutralPS", toneMapChunk[chunks.language]);
-  chunks.map.set("composeMainStartPS", readEye[chunks.language]);
+  chunks.set("tonemappingNeutralPS", toneMapChunk);
+  chunks.set("composeMainStartPS", readEye);
   restEye(device);
   return true;
 }

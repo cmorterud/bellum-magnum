@@ -76,27 +76,6 @@ float finishHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.y
   return { declarations, end: lines.join("\n") };
 }
 
-// The same for WebGPU.
-export function finishShaderWGSL(finish: Pick<PostFinish, "grain" | "dither">) {
-  if (finish.grain <= 0 && !finish.dither) return { declarations: "", end: "" };
-  const declarations = `
-uniform uFinishTime: f32;
-fn finishHash(p: vec2f) -> f32 { var q = fract(vec3f(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-`;
-  const lines = ["{", "  var finishG = pow(max(result, vec3f(0.0)), vec3f(1.0 / 2.2));", "  let finishPx = pcPosition.xy;"];
-  if (finish.grain > 0) {
-    lines.push(
-      "  let finishSeed = finishPx + fract(uniform.uFinishTime * vec2f(7.31, 3.17)) * vec2f(311.7, 173.3);",
-      "  let finishN = finishHash(finishSeed) + finishHash(finishSeed + 57.3) - 1.0;",
-      "  let finishL = dot(finishG, vec3f(0.299, 0.587, 0.114));",
-      `  finishG += finishN * ${finish.grain.toFixed(4)} * mix(1.0, 0.3, smoothstep(0.25, 0.9, finishL)) * (0.35 + 0.65 * smoothstep(0.0, 0.08, finishL));`,
-    );
-  }
-  if (finish.dither) lines.push("  finishG += (finishHash(finishPx * 1.37 + 11.0) + finishHash(finishPx * 0.71 + 3.0) - 1.0) / 255.0;");
-  lines.push("  result = pow(max(finishG, vec3f(0.0)), vec3f(2.2));", "}");
-  return { declarations, end: lines.join("\n") };
-}
-
 const ticking = new WeakSet<pc.AppBase>();
 
 // Applies the finish to a CameraFrame; call frame.update() afterwards.
@@ -108,10 +87,10 @@ export function applyPostFinish(app: pc.AppBase, frame: pc.CameraFrame, finish: 
   const device = app.graphicsDevice as pc.GraphicsDevice;
   const chunks = deviceChunks(device);
   if (!chunks) return;
-  const shader = chunks.language === "wgsl" ? finishShaderWGSL(finish) : finishShader(finish);
+  const shader = finishShader(finish);
   // The compose pass rebuilds its shader when these chunks change.
-  chunks.map.set("composeDeclarationsPS", shader.declarations);
-  chunks.map.set("composeMainEndPS", shader.end);
+  chunks.set("composeDeclarationsPS", shader.declarations);
+  chunks.set("composeMainEndPS", shader.end);
   if (finish.grain > 0 && !ticking.has(app)) {
     ticking.add(app);
     const time = device.scope.resolve("uFinishTime");

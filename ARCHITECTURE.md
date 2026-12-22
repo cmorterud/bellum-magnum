@@ -71,7 +71,7 @@ proves the engine against the game's own maps lives in the `src/` root
 | `render/shadow-proxies.ts`, `render/shadow-filter.ts`, `render/contact-blobs.ts`, `render/cloud-shadow.ts` | shadows |
 | `render/terrain-blocks.ts`, `render/batch-bounds.ts`, `render/billboards.ts`, `render/fx-quads.ts`, `render/wire-lines.ts`, `render/prop-detail.ts` | geometry and draw-call savers |
 | `render/temporal-aa.ts`, `render/ssao-fade.ts`, `render/tone-curve.ts`, `render/eye-adaptation.ts`, `render/post-finish.ts`, `render/dynamic-resolution.ts` | image quality |
-| `render/gpu-api.ts`, `render/shader-chunks.ts` | WebGPU behind `?gpu=webgpu` (WebGL 2 is the default); every custom shader chunk is a GLSL and WGSL pair, change both |
+| `render/shader-chunks.ts` | The device's table of shader chunks (GLSL, WebGL 2), where every custom chunk goes in |
 | `render/visual-work.ts` | presentation jobs on a frame budget |
 | `render/frame-profile.ts`, `render/draw-breakdown.ts` | the `?profile` recorders |
 | `ui/focus-trap.ts` | keyboard focus inside modal layers |

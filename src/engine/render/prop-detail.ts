@@ -76,8 +76,7 @@ export function propDetailPixels(size = propDetailSize) {
 }
 
 /** The engine's flat (or vertex-coloured) diffuse with the detail faded in near the eye (prop_eye). */
-export const propDetailDiffusePS = {
-  glsl: `
+export const propDetailDiffusePS = `
 uniform vec3 material_diffuse;
 uniform sampler2D prop_detail;
 uniform vec3 prop_eye;
@@ -99,28 +98,4 @@ void getAlbedo() {
     dAlbedo *= mix(1.0, shade / 0.945, near);
   }
 }
-`,
-  wgsl: `
-uniform material_diffuse: vec3f;
-var prop_detail: texture_2d<f32>;
-var prop_detailSampler: sampler;
-uniform prop_eye: vec3f;
-@diagnostic(off, derivative_uniformity)
-fn getAlbedo() {
-  dAlbedo = uniform.material_diffuse.rgb;
-  #ifdef STD_DIFFUSE_VERTEX
-    dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
-  #endif
-  let near = 1.0 - smoothstep(${propDetailFade[0].toFixed(1)}, ${propDetailFade[1].toFixed(1)}, distance(vPositionW, uniform.prop_eye));
-  if (near > 0.0) {
-    var w = abs(dVertexNormalW);
-    w /= max(w.x + w.y + w.z, 0.001);
-    let p = vPositionW / ${propDetailTile.toFixed(2)};
-    let t = textureSample(prop_detail, prop_detailSampler, p.zy).rgb * w.x + textureSample(prop_detail, prop_detailSampler, p.xz).rgb * w.y + textureSample(prop_detail, prop_detailSampler, p.xy).rgb * w.z;
-    let side = 1.0 - w.y;
-    let shade = (0.76 + t.r * 0.48) * (1.0 - t.g * 0.22) * (1.0 - t.b * 0.25 * side);
-    dAlbedo *= mix(1.0, shade / 0.945, near);
-  }
-}
-`,
-};
+`;

@@ -1,4 +1,3 @@
-import { createWebGpuDevice, webGpuWanted } from "./engine/render/gpu-api";
 import { coopState } from "./app/coop-state";
 import { buttons } from "./app/buttons";
 import { shownName } from "./soldier-names";
@@ -1068,7 +1067,7 @@ function battlefieldChoices() {
       if (!coopMapFor(battlefield.id)) return "";
       query.delete("view");
       query.set("coop", coopRoom!);
-      for (const key of ["coopReview", "quality", "gpu"]) if (params.has(key)) query.set(key, params.get(key)!);
+      for (const key of ["coopReview", "quality"]) if (params.has(key)) query.set(key, params.get(key)!);
     }
     return battlefieldCard(battlefield, `?${query}`);
   });
@@ -2225,7 +2224,6 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     const query = new URLSearchParams(new URL(card.href).search);
     query.set("play", "1");
-    if (params.has("gpu")) query.set("gpu", params.get("gpu")!);
     leaveFor(query, "Deploying to");
     return;
   }
@@ -4625,8 +4623,7 @@ try {
   // (scrolling, map cards, settings) while it loads. Begin shows the stage.
   // `renderer` is only set once it is whole: input handlers check for it.
   const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
-  const device = webGpuWanted() ? await createWebGpuDevice(canvas) : undefined;
-  const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true, device });
+  const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true });
   const builtQuality = activeQuality();
   await building.buildGradually({
     // Behind the cover nothing on the page needs quick answers, so it is laid faster.
