@@ -2078,6 +2078,7 @@ function pause() {
         coopSeats.map((id) => id === seat || coopState.connected[id]),
         undefined,
         squadCode(coopRoom!),
+        map.id as CoopMapId,
       ) +
         (battleMode ? reportList(seat) : "") +
         '<button class="secondary" id="leave-room">Leave squad</button>',

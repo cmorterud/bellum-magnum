@@ -238,6 +238,10 @@ export const roomSeats = (setup: Pick<CoopSetup, "public"> & { map?: CoopMapId }
       setup.map && mapTraits({ id: setup.map }).flight
       ? 2
       : coopSquadSeats;
+/** The places a squad has on a battlefield: four, or two in a two-seater. */
+export const squadPlaces = (map: CoopMapId): readonly number[] => squadSeats.slice(0, roomSeats({ map }, coopMaxTeamSize));
+/** Whether everyone in a squad has a place on that battlefield. */
+export const squadFits = (map: CoopMapId, seated: Presence) => !seated.some((here, seat) => here && !squadPlaces(map).includes(seat));
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;
