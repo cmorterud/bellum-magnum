@@ -32,7 +32,7 @@ import { MeleePrediction } from "./melee-prediction";
 import { Playout, bridgeTicks } from "./playout";
 import { walkStep, walkingFreely, type Movement } from "./prediction";
 import type { NetProbe } from "./net-profile";
-import { decodeSoldier, type LocalSoldierSnapshot } from "./soldier-snapshot";
+import { decodeSoldier, type LocalSoldierSnapshot, type SoldierSnapshot } from "./soldier-snapshot";
 import { lmgBrace } from "../lmg-handling";
 
 // Half a tick's move of each machine and falling weapon, from the server's last
@@ -54,16 +54,27 @@ function carryHalf(at: Pose6) {
   if (half) for (const key of poseKeys) if (at[key] !== undefined && half[key]) at[key] += half[key];
   return half;
 }
+export type HeldSoldier = { id: number; x: number; y: number; z: number; yaw: number };
 const poseOf = <T extends Pose6>(p: T) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, roll: p.roll });
 /**
  * The snapshot between two whole ticks (Snapshot.stepTicks): the players,
  * rounds and grenades have moved; everything else the page still has, and
  * carries on for half a tick.
  */
-function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
+function applySnapshotHalf(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
   const { emplacements: _e, players, salutes: _s, rallies: _r, setup: _u, teamSize: _t, world: _w, ...state } = snapshot;
   const { tanks: _tanks, sidecars: _bikes, artillery: _artillery, weaponDrops: _drops, held, ...rest } = state;
-  Object.assign(game, rest);
+  applyHalfTick(game, rest, players, held ?? new Set(), local);
+}
+/** state: what the half tick changed besides soldiers. held: the soldiers of whom only where they stand is new. */
+export function applyHalfTick(
+  game: Game,
+  state: Pick<Snapshot, "tick" | "projectiles" | "grenades">,
+  players: readonly (SoldierSnapshot | HeldSoldier)[],
+  held: ReadonlySet<number>,
+  local: LocalSoldierSnapshot,
+) {
+  Object.assign(game, state);
   const tanks = new Map<number, Pose6 | undefined>(),
     bikes = new Map<number, Pose6 | undefined>();
   for (const t of game.tanks.list) {
@@ -91,10 +102,10 @@ function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapsh
   }
   game.players = players.map((pose) => {
     const own = pose.id === game.localPlayerId,
-      kept = !own && held?.has(pose.id) ? game.players[pose.id] : undefined;
+      kept = !own && held.has(pose.id) ? game.players[pose.id] : undefined;
     // Nothing new of him but where he stands.
     if (kept) Object.assign(kept, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
-    const p = kept ?? decodeSoldier(pose, own ? local : undefined);
+    const p = kept ?? decodeSoldier(pose as SoldierSnapshot, own ? local : undefined);
     const ride = p.tank !== undefined ? tanks.get(p.tank) : p.sidecar !== undefined ? bikes.get(p.sidecar) : undefined;
     if (ride && p.hp > 0) {
       p.x += ride.x;
@@ -106,7 +117,7 @@ function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapsh
 }
 
 export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
-  if (!Number.isInteger(snapshot.tick)) return applyHalfTick(game, snapshot, local);
+  if (!Number.isInteger(snapshot.tick)) return applySnapshotHalf(game, snapshot, local);
   const {
     emplacements,
     players,

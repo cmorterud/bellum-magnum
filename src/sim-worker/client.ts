@@ -4,8 +4,9 @@
 import type { Command } from "../command";
 import type { PageMessage, SimBattle, SimInput, SimResult, WorkerMessage } from "./protocol";
 import type { Snapshot } from "../coop/protocol";
-import type { LocalSoldierSnapshot } from "../coop/soldier-snapshot";
-import { applyCoopDestruction, applyCoopSnapshot } from "../coop/client";
+import type { LocalSoldierSnapshot, SoldierSnapshot } from "../coop/soldier-snapshot";
+import type { StepTicks } from "../engine/tick";
+import { applyCoopDestruction, applyCoopSnapshot, applyHalfTick, type HeldSoldier } from "../coop/client";
 import type { Event } from "../sim-types";
 import type { Game } from "../simulation";
 import { SimPlayout } from "./playout";
@@ -18,13 +19,15 @@ export class SimWorkerClient {
   private readonly results: SimResult[] = [];
   private inputs: SimInput[] = [];
   private ready?: (value: { snapshot: Snapshot; local: LocalSoldierSnapshot } | string) => void;
-  /** Ticks sent and not yet come back. */
+  /** Steps sent and not yet come back. */
   inFlight = 0;
+  /** How far each input steps the battle. */
+  stepTicks: StepTicks = 1;
   failed?: string;
   /** When the worker last answered, or ticks last went out to an idle worker (performance.now()). */
   private heardAt = 0;
   /** The screen's place between the ticks that have come back (src/sim-worker/playout.ts). */
-  readonly playout = new SimPlayout();
+  playout = new SimPlayout();
   constructor() {
     this.worker = new Worker(new URL("./sim.worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = (e: MessageEvent<WorkerMessage>) => {
@@ -34,6 +37,7 @@ export class SimWorkerClient {
       else if (message.type === "result") {
         this.inFlight -= message.events.length;
         this.results.push(message);
+        this.playout.arrive(message.tick);
       } else {
         this.failed = message.message;
         console.error("Simulation worker:", message.message);
@@ -51,7 +55,8 @@ export class SimWorkerClient {
     this.inFlight = 0;
     this.failed = undefined;
     this.heardAt = performance.now();
-    this.playout.reset();
+    this.stepTicks = battle.stepTicks;
+    this.playout = new SimPlayout(battle.stepTicks);
     this.post({ type: "start", battle });
     return new Promise((resolve) => (this.ready = resolve));
   }
@@ -60,7 +65,7 @@ export class SimWorkerClient {
     this.ready = undefined;
     ready?.(value);
   }
-  /** One tick's input, sent with the frame's others by flush(). */
+  /** One step's input, sent with the frame's others by flush(). */
   input(command: Command, bot: boolean) {
     this.inputs.push(bot ? { command, bot } : { command });
   }
@@ -89,8 +94,13 @@ export class SimWorkerClient {
     if (!this.ready && this.inFlight > 0 && quiet > workerQuietMs.ticks) return `no ticks back for ${Math.round(quiet)} ms`;
     return undefined;
   }
-  take(): SimResult[] {
-    return this.results.splice(0);
+  /**
+   * The next batch the screen has come to (or, where the battle's clock stands
+   * still, any that came back). shown: the tick the page's copy is at.
+   */
+  next(shown: number): SimResult | undefined {
+    const first = this.results[0];
+    return first && (first.tick <= shown || this.playout.shown > shown) ? this.results.shift() : undefined;
   }
   dispose() {
     this.worker.terminate();
@@ -105,12 +115,27 @@ export class SimWorkerClient {
  * state, and the craters, cut wire and fallen buildings in the order the
  * worker made them. Returns the batch's events in tick order.
  */
-export function applySimResult(game: Game, result: { snapshot: Snapshot; local: LocalSoldierSnapshot; events?: Event[][] }): Event[] {
-  const events = result.events?.flat() ?? [];
-  applyCoopSnapshot(game, result.snapshot, result.local);
+export function applySimResult(game: Game, result: Pick<SimResult, "snapshot" | "half" | "local"> & Partial<SimResult>): Event[] {
+  const events = result.events?.flat() ?? [],
+    { snapshot, half, local } = result,
+    world = result.world ?? snapshot!.world;
+  if (snapshot) applyCoopSnapshot(game, snapshot, local);
+  if (half) {
+    const { soldiers, poses, ...state } = half,
+      held = new Set(game.players.keys()),
+      players: (SoldierSnapshot | HeldSoldier)[] = Array.from(held, (id) => {
+        const [x, y, z, yaw] = poses.subarray(id * 4);
+        return { id, x, y, z, yaw };
+      });
+    for (const soldier of soldiers) {
+      held.delete(soldier.id);
+      players[soldier.id] = soldier;
+    }
+    applyHalfTick(game, state, players, held, local);
+  }
   const changes = events.flatMap((e) => (e.type === "destruction" ? [e.change] : []));
-  if (!applyCoopDestruction(game, changes) || game.map.destruction!.revision !== result.snapshot.world)
-    throw Error(`Simulation worker's world is at ${result.snapshot.world}, the page's at ${game.map.destruction!.revision}`);
+  if (!applyCoopDestruction(game, changes) || game.map.destruction!.revision !== world)
+    throw Error(`Simulation worker's world is at ${world}, the page's at ${game.map.destruction!.revision}`);
   game.events = events;
   return events;
 }

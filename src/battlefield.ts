@@ -604,7 +604,16 @@ export class BattlefieldFeedback {
       }
     }
   }
+  // The tick last stepped to, and the one before it: a battle at 60 Hz steps by half
+  // ticks, and a page short of frames by several at once, so what happens on
+  // a given tick is looked for in all the time between.
+  private steppedTo = 0;
+  private steppedFrom = -1;
   step(g: Game) {
+    const gap = g.tick - this.steppedTo;
+    this.steppedFrom = gap > 0 && gap <= 4 ? this.steppedTo : g.tick - 1;
+    this.steppedTo = g.tick;
+    const wholeFrom = Math.floor(this.steppedFrom) + 1;
     if (g.localPlayer.deaths !== this.lastLife || g.localPlayer.hp <= 0) {
       this.shock = { tick: -1000, strength: 0 };
       this.lastLife = g.localPlayer.deaths;
@@ -623,7 +632,7 @@ export class BattlefieldFeedback {
     if (mapTraits(g.map).practice && g.phase === "playing" && listener.hp > 0) this.campAmbience(g);
     // Fort Vaux: heavy shells on the roof, heard as muffled thumps (polish E6).
     if (g.map.fort && g.phase === "playing" && listener.hp > 0)
-      for (const t of fortThumps(g.tick, g.tick, g.standTo))
+      for (const t of fortThumps(wholeFrom, g.tick, g.standTo))
         this.cue(
           g,
           "distantBattle",
@@ -635,15 +644,15 @@ export class BattlefieldFeedback {
         );
     // The Zeppelin raid's opening: Archie cracking round the airship (src/flak.ts).
     if (g.map.sky && g.phase === "playing" && g.standTo > g.tick)
-      for (const b of flakBursts(g.tick, g.tick, g.standTo))
+      for (const b of flakBursts(wholeFrom, g.tick, g.standTo))
         this.cue(g, "distantGun", { x: b.x, y: b.y, z: b.z }, 0.75, false, false, b.seed);
     // The rest of the raid (src/zeppelin-raid.ts): Archie farther off, the
     // French scouts' guns as they pass, and L 44's hydrogen going up.
     if (g.map.zeppelin && g.phase === "playing") {
-      for (const b of raidFlak(g.tick, g.tick, g.standTo))
+      for (const b of raidFlak(wholeFrom, g.tick, g.standTo))
         this.cue(g, "distantGun", { x: b.x, y: b.y, z: b.z }, 0.45, false, false, b.seed);
       const t1 = g.tick / 30,
-        t0 = (g.tick - 1) / 30;
+        t0 = this.steppedFrom / 30;
       raidGunfire(t0, t1).forEach((at, i) => {
         if (i % 2 === 0 && Math.hypot(at.x - listener.x, at.y - listener.y, at.z - listener.z) < 150)
           this.cue(g, "machineGun", at, 0.35, false, false, g.tick * 7 + i);
@@ -757,7 +766,7 @@ export class BattlefieldFeedback {
     const p = this.ear(g);
     for (const flash of distantFlashes(g.map, g.tick - 36, g.tick + 1)) {
       const delay = Math.round((Math.hypot(flash.x - p.x, flash.z - p.z) / 343) * 30);
-      if (flash.tick + delay === g.tick)
+      if (flash.tick + delay > this.steppedFrom && flash.tick + delay <= g.tick)
         this.cue(g, "distantBattle", { x: flash.x, y: flash.y + 3, z: flash.z }, 0.45, false, false, g.tick, undefined, { arrived: true });
     }
   }

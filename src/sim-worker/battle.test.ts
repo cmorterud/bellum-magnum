@@ -29,6 +29,7 @@ const battle: SimBattle = {
   loadout: "rifleman",
   tank: false,
   navigationMs: Infinity,
+  stepTicks: 1,
 };
 
 // The page's copy, built the way main.ts builds a solo battle.
@@ -86,5 +87,47 @@ describe("solo battle in a worker", () => {
     }
     // The bots' battle in the worker is the one the page would have run.
     expect(worker.game.players.map((p) => [p.x, p.z, p.hp])).toEqual(plain.players.map((p) => [p.x, p.z, p.hp]));
+  });
+
+  it("carries the page's copy over half ticks, and has it whole on whole ones", async () => {
+    const own: SimBattle = { ...battle, humanPlayerIds: [0], stepTicks: 0.5 };
+    const { map } = await loadCoopBattle(own.map, own.mode);
+    const worker = new WorkerBattle(own, map),
+      page = pageGame(own);
+    applySimResult(page, structuredClone(worker.snapshot()));
+    let events = 0,
+      nearer = 0,
+      moving = 0;
+    // One step a frame, two, and three: batches that end on either kind of step.
+    for (let frame = 0; frame < 300; frame++) {
+      const steps = 1 + (frame % 3),
+        was = page.players.map((p) => ({ x: p.x, z: p.z })),
+        wasTick = page.tick;
+      const inputs = Array.from({ length: steps }, () => ({ command: { ...idle(), z: -1, firstPerson: true } }));
+      const result = structuredClone(worker.step(inputs));
+      expect(result.events).toHaveLength(steps);
+      events += applySimResult(page, result).length;
+      expect(page.tick).toBe(worker.game.tick);
+      expect(page.tick).toBe(wasTick + steps / 2);
+      expect(page.map.destruction!.revision).toBe(worker.game.map.destruction!.revision);
+      const mine = worker.game.localPlayer;
+      expect([page.localPlayer.x, page.localPlayer.y, page.localPlayer.z]).toEqual([mine.x, mine.y, mine.z]);
+      expect(page.projectiles).toEqual(worker.game.projectiles);
+      for (const p of worker.game.players) {
+        const q = page.players[p.id];
+        expect([q.hp, q.team, q.weaponId, q.ammo]).toEqual([p.hp, p.team, p.weaponId, p.ammo]);
+        const off = Math.hypot(q.x - p.x, q.z - p.z);
+        if (Number.isInteger(page.tick)) expect(off).toBe(0);
+        else expect(off).toBeLessThan(0.31);
+        // Between whole ticks a walking bot is shown on his way, not standing.
+        if (!Number.isInteger(page.tick) && steps === 1 && p.id && off > 0) {
+          moving++;
+          if (Math.hypot(q.x - was[p.id].x, q.z - was[p.id].z) > 0) nearer++;
+        }
+      }
+    }
+    expect(events).toBeGreaterThan(0);
+    expect(moving).toBeGreaterThan(50);
+    expect(nearer).toBe(moving);
   });
 });

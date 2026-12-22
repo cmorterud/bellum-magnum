@@ -1,64 +1,77 @@
 import { describe, expect, it } from "vitest";
+import type { StepTicks } from "../engine/tick";
 import { SimPlayout } from "./playout";
 
 // The frame loop of main.ts with a worker: inputs go out as the accumulator
-// fills, ticks come back `latency` later (at most four in flight), and each
-// frame draws the soldier at tick - 1 + alpha. Returns the soldier's on-screen
-// speed in ticks per second for each frame after the first second.
-function frames(hz: number, latency: [number, number], alphaOf: (tick: number, dt: number, accumulator: number) => number) {
+// fills, steps come back `latency` later (at most four ticks in flight), and
+// each frame draws the tick the clock is at. Returns the screen's speed in
+// ticks a second for each frame once it has settled, and how far behind the
+// player's hands it was, in milliseconds.
+function frames(hz: number, stepTicks: StepTicks, latency: [number, number]) {
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const arrivals: number[] = [];
+  const playout = new SimPlayout(stepTicks);
+  const coming: { at: number; tick: number }[] = [];
   let now = 0,
     accumulator = 0,
-    tick = 0,
+    sent = 0,
     last: number | undefined;
-  const speeds: number[] = [];
-  for (let f = 0; f < hz * 10; f++) {
+  const speeds: number[] = [],
+    lags: number[] = [];
+  for (let f = 0; f < hz * 12; f++) {
     const dt = 1 / hz + (random() - 0.5) * 0.002;
     now += dt;
-    while (arrivals.length && arrivals[0] <= now) arrivals.shift(), tick++;
+    while (coming.length && coming[0].at <= now) playout.arrive(coming.shift()!.tick);
+    playout.advance(dt);
     accumulator += dt;
-    while (accumulator >= 1 / 30 && arrivals.length < 4) {
-      accumulator -= 1 / 30;
-      arrivals.push(Math.max(now + latency[0] + random() * (latency[1] - latency[0]), arrivals.at(-1) ?? 0));
+    while (accumulator >= stepTicks / 30 && coming.length < 4 / stepTicks) {
+      accumulator -= stepTicks / 30;
+      sent += stepTicks;
+      coming.push({ at: Math.max(now + latency[0] + random() * (latency[1] - latency[0]), coming.at(-1)?.at ?? 0), tick: sent });
     }
     accumulator = Math.min(accumulator, 4 / 30);
-    const shown = tick - 1 + alphaOf(tick, dt, accumulator);
-    if (last !== undefined && f > hz) speeds.push((shown - last) / dt);
-    last = shown;
+    if (last !== undefined && f > hz * 3) {
+      speeds.push((playout.shown - last) / dt);
+      lags.push(((sent + accumulator * 30 - playout.shown) / 30) * 1000);
+    }
+    last = playout.shown;
   }
-  return speeds;
-}
-// A tenth of the frames measured (nine seconds of them).
-const speedsShare = (hz: number) => (hz * 9) / 10;
-const spread = (speeds: number[]) => {
-  const mean = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+  const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length,
+    speed = mean(speeds);
   return {
-    mean,
-    sd: Math.sqrt(speeds.reduce((a, b) => a + (b - mean) ** 2, 0) / speeds.length),
+    speed,
+    spread: Math.sqrt(mean(speeds.map((s) => (s - speed) ** 2))),
     backward: speeds.filter((s) => s < 0).length,
+    lag: mean(lags),
   };
-};
+}
 
 describe("worker tick playout", () => {
-  for (const hz of [60, 120]) {
-    it(`moves the screen steadily forward at ${hz} Hz while ticks come back late`, () => {
-      const playout = new SimPlayout();
-      const ours = spread(frames(hz, [0.003, 0.02], (tick, dt) => playout.alpha(tick, dt)));
-      expect(ours.backward).toBe(0);
-      expect(ours.mean).toBeCloseTo(30, 0);
-      expect(ours.sd).toBeLessThan(12);
-      // The accumulator's alpha, as drawn before: the screen stepped back on many frames.
-      const accumulator = spread(frames(hz, [0.003, 0.02], (_tick, _dt, a) => Math.min(1, a * 30)));
-      expect(accumulator.backward).toBeGreaterThan(speedsShare(hz));
-      expect(accumulator.sd).toBeGreaterThan(ours.sd * 3);
+  for (const hz of [60, 120, 144])
+    it(`moves the screen steadily forward at ${hz} Hz while steps come back late`, () => {
+      for (const latency of [
+        [0.003, 0.008],
+        [0.003, 0.02],
+      ] as [number, number][]) {
+        const whole = frames(hz, 1, latency),
+          half = frames(hz, 0.5, latency);
+        for (const run of [whole, half]) {
+          expect(run.backward).toBe(0);
+          expect(run.speed).toBeCloseTo(30, 0);
+          expect(run.spread).toBeLessThan(8);
+        }
+        // Half a tick's step reaches the screen at least 10 ms sooner.
+        expect(half.lag).toBeLessThan(whole.lag - 10);
+      }
     });
-  }
   it("holds on the newest tick while none come back, and jumps after a long stall", () => {
     const playout = new SimPlayout();
-    for (let i = 0; i < 10; i++) playout.alpha(5, 1 / 60);
-    expect(playout.alpha(5, 1 / 60)).toBe(1);
-    expect(playout.alpha(40, 1 / 60)).toBeCloseTo(0.5, 2);
+    playout.arrive(5);
+    for (let i = 0; i < 30; i++) playout.advance(1 / 60);
+    expect(playout.shown).toBe(5);
+    playout.arrive(40);
+    playout.advance(1 / 60);
+    expect(playout.shown).toBeGreaterThan(30);
+    expect(playout.shown).toBeLessThanOrEqual(40);
   });
 });
