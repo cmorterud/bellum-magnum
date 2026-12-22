@@ -123,7 +123,7 @@ it("fights at once: a minute of bots brings shots and deaths on both sides", () 
 });
 
 it("draws every wagon, store and wall it hides from the plain box renderer", () => {
-  const hidden = railheadMap.boxes.filter((b) => railheadDrawsBox(railheadMap, b));
+  const hidden = railheadMap.boxes.filter((b) => railheadDrawsBox(b));
   expect(hidden.map((b) => b.id).sort()).toEqual(
     railheadMap.boxes
       .filter((b) => b.kind === "container" || b.kind === "building")

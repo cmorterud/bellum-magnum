@@ -25,7 +25,7 @@ interface RibbonView {
   id: string;
   name: string;
   how: string;
-  stripes: string[];
+  stripes: readonly string[];
   bar?: boolean;
   leaves?: number;
 }

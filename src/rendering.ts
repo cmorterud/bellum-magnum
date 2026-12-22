@@ -119,8 +119,6 @@ import {
   buildStreams,
   streamMaterial,
   sumpWater,
-  buildTrainingCamp,
-  buildRailheadYard,
   buildTrenchDressing,
   buildBoundaryWire,
   buildCanal,
@@ -1088,17 +1086,6 @@ export class Renderer {
   craterGlows: pc.Entity[] = [];
   buildNight() {
     return buildNight(this);
-  }
-  // The Training Grounds' depot (src/training-camp.ts): one painted mesh for
-  // everything solid, one swaying mesh for hedges and trees, and the flags.
-  buildTrainingCamp() {
-    return buildTrainingCamp(this);
-  }
-  // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
-  // and the town and railway outside its walls (src/railhead-backdrop.ts):
-  // one more that casts no shadow, with the burning town's smoke.
-  buildRailheadYard() {
-    return buildRailheadYard(this);
   }
   campSmoke?: { chimneys: ReturnType<typeof campChimneys>; buffer: BillboardBuffer; mesh: pc.Mesh };
   drawCampSmoke(g: RenderScene, alpha: number) {

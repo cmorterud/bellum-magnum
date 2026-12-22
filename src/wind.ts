@@ -1,4 +1,5 @@
 import type { MapDefinition } from "./map";
+import { mapScenes } from "./maps/scenes";
 
 // One wind per map: a direction it blows toward, a mean strength and how hard
 // it gusts. Presentation only. It bends tree crowns, scrub, grass and flags in
@@ -15,35 +16,8 @@ export interface Wind {
   gust: number;
 }
 
-// Per map: strength, gust, and the compass bearing the wind blows toward in
-// degrees (0 = +z, 90 = +x). Each follows the map's day where we know it.
-const settings: Record<MapDefinition["id"], { strength: number; gust: number; toward: number }> = {
-  // Frezenberg, August 1917: overcast and windless for days, water stood.
-  trenches: { strength: 0.16, gust: 0.14, toward: 64 },
-  // A night raid: a light, steady night air.
-  "night-raid": { strength: 0.22, gust: 0.12, toward: 110 },
-  // 21 March 1918: dense still fog at dawn, so barely a breath of wind.
-  "spring-offensive": { strength: 0.2, gust: 0.18, toward: 75 },
-  // Fleury, June 1916: a warm summer breeze through the stripped wood.
-  verdun: { strength: 0.42, gust: 0.32, toward: 120 },
-  // Anzac, August 1915: the afternoon sea breeze off the Aegean.
-  gallipoli: { strength: 0.58, gust: 0.42, toward: 95 },
-  // A mountain valley: the breeze runs along it, gusting through the pines.
-  sawmill: { strength: 0.45, gust: 0.38, toward: 90 },
-  village: { strength: 0.4, gust: 0.3, toward: 58 },
-  "test-yard": { strength: 0.32, gust: 0.26, toward: 135 },
-  training: { strength: 0.36, gust: 0.24, toward: 70 },
-  // On an airship's deck high above the cloud.
-  "flanders-sky": { strength: 0.5, gust: 0.3, toward: 80 },
-  zeppelin: { strength: 0.85, gust: 0.4, toward: 90 },
-  // A walled yard: the wind comes over the sheds in fits.
-  railhead: { strength: 0.28, gust: 0.3, toward: 100 },
-  // Inside the fort: still air.
-  "fort-vaux": { strength: 0, gust: 0, toward: 0 },
-};
-
 export function mapWind(map: Pick<MapDefinition, "id" | "fort">): Wind {
-  const s = settings[map.id] ?? { strength: 0.3, gust: 0.2, toward: 90 };
+  const s = mapScenes[map.id]?.wind ?? { strength: 0.3, gust: 0.2, toward: 90 };
   const a = (s.toward * Math.PI) / 180;
   if (map.fort) return { dir: { x: Math.sin(a), z: Math.cos(a) }, strength: 0, gust: 0 };
   return { dir: { x: Math.sin(a), z: Math.cos(a) }, strength: s.strength, gust: s.gust };

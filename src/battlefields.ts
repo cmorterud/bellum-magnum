@@ -3,6 +3,7 @@ import { flandersSkyMap } from "./flight-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
 import type { MapDefinition } from "./map";
+import { mapCards, type OfferedMapId } from "./maps/cards";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { springOffensiveMap } from "./spring-offensive-map";
@@ -12,23 +13,25 @@ import { verdunOffensiveMap } from "./verdun-map";
 import { villageOffensiveMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";
 
+const byId: Record<OfferedMapId, MapDefinition> = {
+  "fort-vaux": fortVauxMap,
+  zeppelin: zeppelinMap,
+  training: trainingMap,
+  trenches: ypresMap,
+  "night-raid": nightRaidMap,
+  village: villageOffensiveMap,
+  verdun: verdunOffensiveMap,
+  "spring-offensive": springOffensiveMap,
+  gallipoli: gallipoliMap,
+  sawmill: sawmillMap,
+  railhead: railheadMap,
+  "flanders-sky": flandersSkyMap,
+};
 // Maps offered in the briefing, in card order. A new map added here is picked up by the bot progress
 // tests (src/bot-progress-suite.ts) on every mode battleModes (src/battle-modes.ts) lists for it.
-export const battlefields: readonly MapDefinition[] = [
-  fortVauxMap,
-  zeppelinMap,
-  trainingMap,
-  ypresMap,
-  nightRaidMap,
-  villageOffensiveMap,
-  verdunOffensiveMap,
-  springOffensiveMap,
-  gallipoliMap,
-  sawmillMap,
-  railheadMap,
-];
+export const battlefields: readonly MapDefinition[] = mapCards.filter((card) => !card.traits.missionOnly).map((card) => byId[card.id]);
 
 // Fields with nothing but a mission on them: offered like the others, but no battle is fought there.
-export const missionFields: readonly MapDefinition[] = [flandersSkyMap];
-/** Everything a player can pick. */
-export const everyField: readonly MapDefinition[] = [...battlefields, ...missionFields];
+export const missionFields: readonly MapDefinition[] = mapCards.filter((card) => card.traits.missionOnly).map((card) => byId[card.id]);
+/** Everything a player can pick, in the briefing's order. */
+export const everyField: readonly MapDefinition[] = mapCards.map((card) => byId[card.id]);

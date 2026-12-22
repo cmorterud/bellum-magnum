@@ -9,7 +9,7 @@ import type { SoldierClass } from "./soldier-classes";
 import { front, type KitFaction, type KitPart } from "./soldier-kit";
 
 /** Set by main before each deployment: who is the player, his rank and worn kit. */
-export const personalKit: { playerId: number; rank: number; worn: string[]; ribbons: string[][] } = {
+export const personalKit: { playerId: number; rank: number; worn: string[]; ribbons: (readonly string[])[] } = {
   playerId: -1,
   rank: 0,
   worn: [],
@@ -159,7 +159,7 @@ export function earnedKitParts(
   cls: SoldierClass,
   hat: boolean,
   worn: readonly string[],
-  ribbons: readonly string[][] = [],
+  ribbons: readonly (readonly string[])[] = [],
 ): KitPart[] {
   const parts: KitPart[] = [];
   const wearing = (id: string) => worn.includes(id);
@@ -278,7 +278,7 @@ export function earnedKitParts(
     });
   // Ribbons on the left breast: the gallantry ribbon first, then the service
   // record's, three to a row.
-  const bar: string[][] = [];
+  const bar: (readonly string[])[] = [];
   if (wearing("gallantry-ribbon")) bar.push(gallantry[faction]);
   if (wearing("ribbon-bar")) bar.push(...ribbons);
   const shown = bar.slice(0, 9);
