@@ -58,6 +58,8 @@ import { advanceFlares, createFlareState, requestFlare } from "./flares";
 import { recoverRecoil } from "./recoil";
 import { barrelReady, canOverheat, coolBarrel } from "./weapon-heat";
 import { maskBlocksAim } from "./hip-fire";
+import { armoured, ironCommand } from "./iron-rules";
+import { advanceIron } from "./iron-trooper";
 import { suppressionRules } from "./suppression";
 import { createAssaultState, advanceAssaults } from "./assault";
 import { createArtilleryState, requestArtillery, advanceArtillery, artilleryRules } from "./artillery";
@@ -667,6 +669,7 @@ export class Game {
     advancePicture(this);
     advanceCharges(this);
     advanceSections(this);
+    advanceIron(this);
     for (const p of this.players) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
@@ -723,6 +726,7 @@ export class Game {
       // gun is laid from inside the hull and fired by the right button, so a
       // masked commander can still fire it.
       if (maskBlocksAim(p) && p.tank === undefined) c.aim = false;
+      ironCommand(p, c);
       ctfCommand(this, p, c);
       // Swimming the canal: no weapon up, no stance but upright, no sprint.
       if (swimming(this.map, p)) {
@@ -857,7 +861,7 @@ export class Game {
         } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
       }
       if (!ride && canJump(this, p, c)) {
-        if (!this.startMantle(p, c)) this.startHop(p);
+        if (!this.startMantle(p, c) && !armoured(p)) this.startHop(p);
       }
       if (ride) {
         // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).

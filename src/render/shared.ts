@@ -205,6 +205,8 @@ export type SoldierRig = {
   design?: ReturnType<typeof weaponDesign>;
   // Shown, and pulled up over the face, while a gas mask goes on (src/gas.ts).
   gasMask?: pc.Entity;
+  // Steel plate, while an iron trooper wears it (src/render/iron-plate.ts).
+  ironPlate?: pc.Entity[];
   maskShown?: number;
   body: pc.Entity;
   hips: pc.Entity;

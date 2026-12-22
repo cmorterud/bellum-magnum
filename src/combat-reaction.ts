@@ -1,3 +1,4 @@
+import { armoured } from "./iron-rules";
 import { awarenessSample } from "./awareness";
 import { dist, groundHeight, walkSegment } from "./map";
 import type { Vec, V3 } from "./engine/vec";
@@ -33,7 +34,7 @@ export interface CombatCover {
 // Physical cues only: the incoming projectile segment or an actual blast.
 // No target acquisition, live enemy position lookup, or game RNG is involved.
 export function reactToThreat(g: Game, p: Soldier, from: V3, kind: ReactionKind, strength: number) {
-  if (p.hp <= 0 || g.tick < p.protectedUntil || strength < 0.18) return;
+  if (p.hp <= 0 || g.tick < p.protectedUntil || strength < 0.18 || armoured(p)) return;
   strength = Math.min(1, strength);
   const old = p.combatReaction;
   // A hit may upgrade the same close pass; repeated bursts cannot restart the

@@ -50,6 +50,7 @@ export function respawn(g: Game, p: Soldier) {
   dropFlame(g, p);
   p.burnUntil = 0;
   p.flameThreatUntil = 0;
+  p.plate = undefined;
   const retainedPrimary = p.pendingLoadout === p.loadout && !p.scavenged ? p.inventory?.primary : undefined;
   const legacyWeapon = p.inventory && p.inventory[p.equippedSlot ?? "primary"].kind !== p.weapon ? p.weapon : undefined;
   p.faction = factionFor(g.map, p.team);

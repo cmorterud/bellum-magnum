@@ -3,6 +3,8 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { armoured } from "../iron-rules";
+import { poseIronPlate } from "./iron-plate";
 import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
@@ -430,6 +432,7 @@ export function draw(
       if (rig.carFrame) self.poseCarStep(rig, rig.carFrame);
       self.applyModelDetail(p, rig);
       self.poseGasMask(rig, maskProgress(p, tick));
+      poseIronPlate(self, rig, armoured(p));
     } else {
       if (rig.deathAt === null) {
         rig.deathAt = tick;

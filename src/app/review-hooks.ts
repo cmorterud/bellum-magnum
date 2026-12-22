@@ -5,6 +5,8 @@
 //
 // It reads and writes the page's state through a ReviewHost that src/main.ts
 // builds from its own variables, so this file holds no state of its own.
+import { dist } from "../engine/vec";
+import { putOnPlate } from "../iron-trooper";
 import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
 import { layPlate } from "../loophole-plate";
@@ -150,6 +152,13 @@ export function installReviewHooks(host: ReviewHost) {
         },
         // Autoplay has no human soldier: count the local one as human, for
         // player-only behaviour such as the bayonet lunge (src/melee.ts).
+        // Steel plate on the nearest enemy (src/iron-trooper.ts).
+        iron: () => {
+          const p = host.game.localPlayer;
+          const q = host.game.players.filter((o) => o.team !== p.team && o.hp > 0).sort((a, b) => dist(a, p) - dist(b, p))[0];
+          putOnPlate(host.game, q);
+          return q.id;
+        },
         human: () => {
           const h = host.game.humanPlayerIds as number[];
           if (!h.includes(host.game.localPlayerId)) h.push(host.game.localPlayerId);

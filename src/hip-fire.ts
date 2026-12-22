@@ -5,6 +5,7 @@
 // the hip.
 import type { Soldier } from "./sim-types";
 import { equippedStats } from "./weapons";
+import { armoured, ironRules } from "./iron-rules";
 import { aimBlend } from "./weapon-handling";
 import type { WeaponRole } from "./weapon-stats";
 import { lmgAimedCone, lmgRules, type Brace } from "./lmg-rules";
@@ -57,7 +58,11 @@ export const hipFireRules = {
 // or going on.
 export const maskBlocksAim = (p: Pick<Soldier, "gasMask">) => !!p.gasMask?.worn;
 
-type Shooter = Pick<Soldier, "weapon" | "weaponId" | "aimMotion" | "command" | "vx" | "vz" | "crouched"> & { prone?: boolean };
+type Shooter = Pick<Soldier, "weapon" | "weaponId" | "aimMotion" | "command" | "vx" | "vz" | "crouched"> & {
+  prone?: boolean;
+  plate?: number;
+  hp?: number;
+};
 function hipCone(p: Shooter) {
   const role = equippedStats(p)?.role;
   if (role && role in hipFireRules.spread) return hipFireRules.spread[role as keyof typeof hipFireRules.spread];
@@ -74,6 +79,8 @@ export function hipSpread(p: Shooter, tick: number, brace?: Brace) {
   const speed = Math.hypot(p.vx, p.vz),
     moving = speed > hipFireRules.movingSpeed;
   const cone = hipCone(p) * hip * movementSpread(speed) * (p.prone ? hipFireRules.prone : p.crouched ? hipFireRules.crouched : 1);
+  // In plate the gun hangs from a sling and is fired on the walk (src/iron-rules.ts).
+  if (armoured(p)) return Math.min(ironRules.cone, cone || ironRules.cone);
   if (p.weapon !== "machineGun") return cone;
   // The heavy gun never settles fully at the shoulder unless it rests on something.
   const held = Math.max(cone, lmgAimedCone(brace ?? (p.prone ? "prone" : undefined), p.crouched) * (1 - hip));
@@ -92,5 +99,5 @@ export function hipFireOffset(p: Shooter, tick: number, random: () => number, br
 export const maskedBotAim = (p: Pick<Soldier, "gasMask">) => (maskBlocksAim(p) ? hipFireRules.maskedBotAim : 1);
 
 // Bots fire only once the sights are up, unless a mask means they never will be.
-export const botSightsReady = (p: Pick<Soldier, "gasMask" | "aimMotion" | "command">, tick: number) =>
-  maskBlocksAim(p) || aimBlend(p, tick) >= hipFireRules.botReady;
+export const botSightsReady = (p: Pick<Soldier, "gasMask" | "aimMotion" | "command"> & Partial<Soldier>, tick: number) =>
+  maskBlocksAim(p) || armoured(p) || aimBlend(p, tick) >= hipFireRules.botReady;

@@ -104,9 +104,18 @@ The rules are in `src/close-quarters.ts`; the spots are worked out from the grou
 What you do in a battle earns **valour**, shown as a gold bar under your health: 50 for a kill, 25 more if you or he stood at a flag your side holds, 20 for an assist, 150 for taking ground or bringing home a flag, 100 for saving a comrade. It survives death, starts empty in every battle and has nothing to do with rank. Only players earn it. Press **3** (remappable as *Spend valour*) to spend it, or save for the next reward:
 
 - **Trench gun, 300**: the pump shotgun with a full belt (6 + 30), for the rest of that life.
-- **Strafing run, 650**: **3** lays a 54 m line on the ground where you look, up to 120 m off, running away from you. Click to call it, right-click to cancel, **3** again to take a trench gun instead. Three seconds later a fighter of your side comes over your shoulder and rakes it. Its rounds are ordinary rounds, so roofs and walls stop them and it never hurts your own side. Enemies near the line are warned. A side has one in the air at a time, and none can be called on the enemy's spawn. There is none inside Fort Vaux or on the Zeppelin, where the bar stops at the trench gun.
+- **Strafing run, 650**: **3** lays a 54 m line on the ground where you look, up to 120 m off, running away from you. Click to call it, right-click to cancel, **3** again to take a trench gun instead (or the iron trooper's plate, once you can pay for it). Three seconds later a fighter of your side comes over your shoulder and rakes it. Its rounds are ordinary rounds, so roofs and walls stop them and it never hurts your own side. Enemies near the line are warned. A side has one in the air at a time, and none can be called on the enemy's spawn. There is none inside Fort Vaux or on the Zeppelin, where the plate comes straight after the trench gun.
+- **Iron trooper, 1000**: steel plate and a machine gun fired from the hip, until the plate is shot away. **3** twice puts it on (once where no fighter flies).
 
 The rules are in `src/valour.ts` and `src/strafing-run.ts`.
+
+### Iron troopers
+
+A man in steel plate is worth three: about six rifle rounds to shoot the plate away, and then the man inside. He carries a Lewis gun or an MG 08/15 that hits from the hip as he walks. In return he is slow (3.1 m/s), can't sprint, crouch, lie down, hop, aim down the sights or carry a flag, clanks at every step, and shows on both sides' screens and corner maps wherever he goes.
+
+What beats him: **grenades and shells** (the plate loses 1.6 for each point), **anti-tank rounds** (2.5), and **fire, gas or a blade in the back**, which the plate doesn't stop at all. A blade from the front mostly rings off it. Beating one earns 150 valour, for shooting the plate away and again for killing him in it.
+
+A side has one out at a time. Where every player is on one side (solo and co-op) the enemy sends one too, first after two and a half minutes and then three minutes and twenty seconds after the last one fell; he comes straight for you or for the nearest flag his side wants. They turn up on every battlefield whatever the year, but not on the training grounds. The rules are in `src/iron-rules.ts` and `src/iron-trooper.ts`.
 
 ### Your section
 

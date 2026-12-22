@@ -9,6 +9,7 @@ import type { CombatReaction, CombatCover } from "./combat-reaction";
 import type { Command } from "./command";
 import type { CtfEvent } from "./ctf";
 import type { ValourEvent } from "./valour";
+import type { IronEvent } from "./iron-trooper";
 import type { StrafeEvent } from "./strafing-run";
 import type { SectionEvent } from "./section-roster";
 import type { DestructionChange } from "./destruction";
@@ -88,6 +89,8 @@ export interface SoldierWeapons {
   club?: boolean;
   // Players only: valour earned this battle and not yet spent (src/valour.ts).
   valour?: number;
+  // Steel plate left on an iron trooper (src/iron-rules.ts).
+  plate?: number;
   commandInteractHeld?: boolean;
   aimMotion?: { tick: number; from: number; to: number; duration: number };
   aimSince?: number;
@@ -650,6 +653,7 @@ export type Event = { id: number; tick: number } & (
   | SidecarEvent
   | CtfEvent
   | ValourEvent
+  | IronEvent
   | StrafeEvent
   | SectionEvent
   | ChargeEvent

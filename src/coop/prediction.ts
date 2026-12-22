@@ -1,6 +1,7 @@
 import { updateCrouch } from "../crouch";
 import { updateDash } from "../dash";
 import { supportHeight } from "../map";
+import { armoured, ironCommand } from "../iron-rules";
 import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
 import type { Game } from "../simulation";
@@ -33,10 +34,12 @@ export const walkingFreely = (p: Soldier) =>
 export function walkStep(movement: Movement, p: Soldier, command: Command) {
   if (command.melee) return false;
   movement.tick++;
+  ironCommand(p, command);
   updateDash(movement, p, command);
   updateCrouch({ tick: movement.tick, map: movement.map, collision: movement.collision, emit() {} } as unknown as Game, p, command);
   // The server takes no jump in the canal (src/simulation.ts step).
-  if (canJump(movement, p, command) && !swimming(movement.map, p) && !startClimb(movement, p, command)) startHop(movement, p);
+  if (canJump(movement, p, command) && !swimming(movement.map, p) && !startClimb(movement, p, command) && !armoured(p))
+    startHop(movement, p);
   if (p.mantle) {
     mantleStep(movement, p, command);
     return true;

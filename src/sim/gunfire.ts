@@ -3,6 +3,7 @@
 //
 // Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
 // method of the same name that calls each.
+import { armoured, strikePlate } from "../iron-rules";
 import { isFieldGun, rayShields } from "../field-guns";
 import { dismount, emplacementView, type Emplacement } from "../emplacements";
 import { damageAt, type HitZone } from "../weapon-stats";
@@ -420,6 +421,16 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
   if (victim.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
   // Down, any further wound is the last.
   if (victim.downed) amount = victim.hp;
+  // Steel plate takes what it can first (src/iron-rules.ts).
+  const clad = armoured(victim),
+    at = { x: victim.x, y: victim.y, z: victim.z };
+  if (clad) {
+    const left = strikePlate(victim, amount, details),
+      phase = armoured(victim) ? (left < amount ? "hit" : undefined) : "broken";
+    if (phase) g.emit({ type: "iron", phase, actor: victim.id, team: victim.team, source, at });
+    if (left < 0.5) return;
+    amount = left;
+  }
   const actual = Math.min(victim.hp, amount),
     shooter = g.players.find((p) => p.id === source);
   const wound: Wound = {
@@ -432,7 +443,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
     tick: g.tick,
     damage: actual,
   };
-  const downs = amount >= victim.hp && woundsInstead(g, victim, amount, wound.kind, wound.zone);
+  const downs = amount >= victim.hp && !clad && woundsInstead(g, victim, amount, wound.kind, wound.zone);
   victim.hp = Math.max(0, victim.hp - actual);
   rememberWound(victim, wound);
   if (downs) {
@@ -466,6 +477,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
     ...(wound.zone ? { zone: wound.zone } : {}),
   });
   if (!victim.hp) {
+    if (clad) g.emit({ type: "iron", phase: "down", actor: victim.id, team: victim.team, source, at });
     const fate = victim.downed ? (g.dyingFate ?? "finished") : undefined;
     victim.downed = null;
     victim.tending = null;

@@ -9,6 +9,7 @@ import { groundHeight, inWire, mantleRoute, supportHeight } from "./map";
 import type { CollisionWorld, Mantle, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { stretcherRules } from "./stretcher";
+import { armoured, ironRules } from "./iron-rules";
 import { swimming, swimRules } from "./swimming";
 import { rainPace, floodAt } from "./weather";
 
@@ -183,7 +184,8 @@ export function advanceSoldierStride(
   const laden = p.weapon === "machineGun" && !meleeSpeed ? lmgStride(stride, c.sprint && !c.aim, !!c.aim) : stride;
   const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
-  const speed = swimming(g.map, p) ? Math.min(wired, swimRules.speed) : wired;
+  const afoot = armoured(p) ? Math.min(wired, ironRules.walk) : wired;
+  const speed = swimming(g.map, p) ? Math.min(afoot, swimRules.speed) : afoot;
   const thrown = meleeSpeed === undefined ? dashVelocity(g, p, c) : null;
   if (thrown) {
     p.vx = thrown.x;

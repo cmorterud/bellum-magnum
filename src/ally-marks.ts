@@ -10,6 +10,7 @@ import type { Game } from "./simulation";
 // 2D canvas each at the HUD's 20 Hz rather than one element per soldier, so
 // 64 allies cost one cheap repaint, not 64 layout boxes.
 export const allyColour = "#64bdd6";
+export const enemyColour = "#e2705c";
 export const teammateColour = "#ffffff";
 
 export type AllyMark = { x: number; z: number; human: boolean; id: number; section?: boolean };
@@ -74,4 +75,14 @@ export function drawAllyDot(ctx: CanvasRenderingContext2D, x: number, y: number,
   // Your own section's dots are larger, rimmed in white.
   ctx.strokeStyle = section ? teammateColour : "#0d1a1c";
   ctx.stroke();
+}
+
+// An iron trooper: a square, larger than any man's mark, in his side's colour.
+export function drawIronMark(ctx: CanvasRenderingContext2D, x: number, y: number, own: boolean, size = 1) {
+  const r = 3.8 * size;
+  ctx.fillStyle = own ? allyColour : enemyColour;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "#f4f1e6";
+  ctx.strokeRect(x - r, y - r, r * 2, r * 2);
 }
