@@ -2,6 +2,7 @@ import type { RenderScene } from "./render/scene";
 import { installClampedDepth } from "./engine/render/gpu-api";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
+import { InstancedCasters } from "./engine/render/instanced-casters";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import type { RememberedPose } from "./soldier-look";
 import type { Emplacement, Placement } from "./emplacements";
@@ -268,6 +269,7 @@ import {
   scheduleShadowCascades,
   boundSoldiers,
   mergeSoldierKit,
+  castTorsos,
   wetKit,
 } from "./render/soldier-build";
 import {
@@ -484,6 +486,10 @@ export class Renderer {
   }
   materials = new Map<string, pc.StandardMaterial>();
   tintFolding?: TintFolding;
+  torsoShadows?: InstancedCasters;
+  // The shape each far torso casts, and the one its kit's faces share.
+  torsoShapes = new WeakMap<pc.Mesh, pc.Mesh>();
+  farTorsos = new Map<string, pc.Mesh>();
   architecturalModels?: Map<string, { surface: ArchitectureSurface; meshKey: string }[]>;
   coastalSea?: { water: pc.StandardMaterial; foam: pc.StandardMaterial; time: number; pending: number };
   swingSpans: { crossing: CanalCrossing; pivot: pc.Entity; angle: number }[] = [];
@@ -730,6 +736,11 @@ export class Renderer {
     this.app.on("prerender", () => this.applyFog());
     // After draw() has placed the camera for this frame.
     this.app.on("prerender", () => this.scheduleShadowCascades());
+    // Torsos of one kit cast in one draw a cascade; ?torsoshadows=0 for one each.
+    if (onUnlessOff("torsoshadows")) {
+      this.torsoShadows = new InstancedCasters(this.app);
+      this.app.on("prerender", () => castTorsos(this));
+    }
     const trenches = !mapTraits(map).testRange;
     this.app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
     this.app.setCanvasResolution(pc.RESOLUTION_AUTO);
@@ -1925,6 +1936,9 @@ export class Renderer {
   // Weapons lying on the battlefield (src/weapon-drops.ts): one entity per
   // live drop, drawn from a per-weapon template of merged parts.
   droppedWeapons = new Map<number, pc.Entity>();
+  // The one-mesh shadow of each kind of dropped weapon, and each one's switch.
+  droppedShapes = new Map<string, pc.Mesh | undefined>();
+  droppedCasters = new WeakMap<pc.Entity, (shown: boolean) => void>();
   weaponTemplates = new Map<string, { mesh: pc.Mesh; material: pc.Material }[]>();
   // Merge a weapon's parts under `source` into one mesh per material, in the
   // weapon's own frame. Transforms are chained from `source` down, so a hidden

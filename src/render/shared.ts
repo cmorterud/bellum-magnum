@@ -173,6 +173,8 @@ export type SoldierRig = {
   farDetail?: boolean;
   // Drawn as a distant stand-in (src/soldier-standins.ts) with its own gait.
   standIn?: boolean;
+  // The torso's shadow is drawn with the other torsos' (castTorsos, soldier-build.ts).
+  castsTorso?: boolean;
   gait?: StandInGait;
   shoulderReady?: number;
   feetActive?: boolean;
