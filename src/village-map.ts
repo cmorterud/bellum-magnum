@@ -366,7 +366,7 @@ const village = onceWork(function* () {
       site("slagHeap", "A", "blue"),
       site("station", "B", "blue"),
       site("brewery", "C", "blue"),
-      site("church", "D"),
+      site("church", "D", "red"),
       site("pottery", "E", "red"),
       site("railwayBridge", "F", "red"),
       site("swingBridge", "G", "red"),
@@ -387,9 +387,13 @@ const village = onceWork(function* () {
     },
     // Soldiers come back behind each of these their side still holds, in
     // domination. From the rear alone the British walked about 230 m between
-    // lives and the Germans 175 m (map review, 2026-12-22).
+    // lives and the Germans 175 m (map review, 2026-12-22). The British point
+    // lies well behind the brewery and the Germans have one by the church:
+    // with a point 32 m behind the brewery and the church nobody's, Britain
+    // won every bot match; this way Germany won 4 of 6, all but one within 200.
     deployments: [
-      { sector: "C", x: -58, z: -3 },
+      { sector: "C", x: -84, z: -3 },
+      { sector: "D", x: 30, z: 24 },
       { sector: "E", x: 40, z: -48 },
       { sector: "F", x: 108, z: -44 },
       { sector: "G", x: 116, z: 4 },
