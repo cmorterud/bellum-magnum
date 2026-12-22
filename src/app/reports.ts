@@ -1,0 +1,88 @@
+// What a page sends home: play counts, the War Office tally and field reports.
+import { TallyClient, reportingAllowed, boardAllowed, type TallyReporter, type TallyCounts } from "../war-tally";
+import { FieldReporter, fieldReportsAllowed, beaconSender, platformOf } from "../field-reports";
+import { buildVersionLabel } from "../build-version";
+import { countEvent, eventName } from "../analytics";
+import { coopEndpoint, coopMode } from "./params";
+import { training, editorPatches, map, gameMode, teamSize } from "./page-map";
+import { activeQuality } from "./graphics-choice";
+import { renderer } from "./battle-state";
+
+// The War Office tally of the whole war (src/war-tally.ts) lives on the co-op Worker.
+export const warOffice = new TallyClient(coopEndpoint);
+// Battles that add to the War Office tally; co-op rooms report from the Worker.
+export const tallyReports =
+  !training &&
+  !coopMode &&
+  !editorPatches &&
+  reportingAllowed({
+    endpoint: coopEndpoint,
+    hostname: location.hostname,
+    pathname: location.pathname,
+    search: location.search,
+    webdriver: navigator.webdriver === true,
+  });
+// The briefing's War Office board; never in automated or review browsers.
+export const warOfficeBoard = boardAllowed({ endpoint: coopEndpoint, search: location.search, webdriver: navigator.webdriver === true });
+export let tallyReporter: TallyReporter | undefined;
+export const setTallyReporter = (value: typeof tallyReporter) => (tallyReporter = value);
+export let tallyAdded: TallyCounts | undefined;
+export const setTallyAdded = (value: typeof tallyAdded) => (tallyAdded = value);
+if (tallyReports)
+  addEventListener("pagehide", () => {
+    try {
+      tallyReporter?.flush(performance.now());
+    } catch {
+      /* best effort */
+    }
+  });
+// Field reports (src/field-reports.ts): real players' script errors and how
+// smoothly each battle ran, so hitches on machines we never see still reach us.
+let gpuName: string | undefined;
+function deviceGpu(): string {
+  if (gpuName !== undefined || !renderer) return gpuName ?? "";
+  try {
+    const gl = (renderer.app.graphicsDevice as unknown as { gl?: WebGL2RenderingContext }).gl;
+    const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+    gpuName = String((debug ? gl!.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER)) ?? "").slice(0, 160);
+  } catch {
+    gpuName = "";
+  }
+  return gpuName;
+}
+export const fieldReports = new FieldReporter(
+  fieldReportsAllowed({
+    endpoint: coopEndpoint,
+    hostname: location.hostname,
+    pathname: location.pathname,
+    search: location.search,
+    webdriver: navigator.webdriver === true,
+  })
+    ? beaconSender(coopEndpoint!)
+    : undefined,
+  () => ({
+    build: (buildVersionLabel() || "dev").slice(0, 64),
+    platform: platformOf(location.hostname, document.referrer),
+    map: map.id.slice(0, 64),
+    mode: (training ? `training-${training.id}` : gameMode).slice(0, 64),
+    quality: String(activeQuality()).slice(0, 64),
+    gpu: deviceGpu(),
+    coop: coopMode,
+    teamSize,
+    dpr: Math.min(16, window.devicePixelRatio || 1),
+    cores: Math.min(1024, navigator.hardwareConcurrency || 0),
+    memory: Math.min(1024, (navigator as { deviceMemory?: number }).deviceMemory || 0),
+  }),
+);
+fieldReports.install(window);
+addEventListener("pagehide", () => fieldReports.endBattle());
+// Play counts (src/analytics.ts): each deployed battle, and each training
+// lesson once per visit, since lessons restart on every retry.
+const countedLessons = new Set<string>();
+export function countStart() {
+  if (training) {
+    const lesson = training.basic ? "basic" : training.id;
+    if (!countedLessons.has(lesson)) countEvent(eventName("training", lesson));
+    countedLessons.add(lesson);
+  } else countEvent(eventName("match", map.id, gameMode));
+}

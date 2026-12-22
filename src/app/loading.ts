@@ -1,0 +1,111 @@
+// While the battlefield is built: the stages shown, the phone notice and the way in.
+import { coverProgress, coverReady } from "../loading-cover";
+import { phoneNoticeHTML, bindPhoneNotice } from "../device-gate";
+import { pads } from "../pads";
+import { coopState } from "./coop-state";
+import { el } from "./page-shell";
+import { coopMode, autoJoin } from "./params";
+import { renderer, started, setLeavingForMap } from "./battle-state";
+import { start } from "./battle-flow";
+
+// What the disabled Begin button and the loading cover say while the battlefield is built.
+const preparingStages: Record<string, string> = {
+  sky: "lighting the sky",
+  quality: "lighting the sky",
+  "ground texture": "painting the ground",
+  terrain: "shaping the ground",
+  craters: "shelling the ground",
+  "ground dressing": "scattering rubble",
+  "trench equipment": "dressing the trenches",
+  "bank roots": "dressing the trenches",
+  "ground detail": "laying duckboards",
+  fort: "raising the fort",
+  zeppelin: "rigging the airship",
+  boxes: "raising cover",
+  destructibles: "raising buildings and trees",
+  coast: "filling the sea",
+  boundary: "stringing wire",
+  backdrop: "filling the horizon",
+  forest: "planting woods",
+  "trench dressing": "dressing the trenches",
+  "no man's land": "wiring no man's land",
+  atmosphere: "laying mist",
+  night: "lighting flares",
+  "map pieces": "raising cover",
+  batches: "finishing",
+};
+const stagesSeen = new Set<string>();
+export function showPreparing(stage: string | undefined) {
+  if (stage) stagesSeen.add(stage);
+  const doing = preparingStages[stage ?? ""];
+  coverProgress(0.3 + (0.5 * Math.min(stagesSeen.size, 18)) / 18, doing && `${doing[0].toUpperCase()}${doing.slice(1)}`);
+  const primary = document.getElementById("primary") as HTMLButtonElement | null;
+  if (!primary?.dataset.label) return;
+  const text = `Preparing battlefield · ${preparingStages[stage ?? ""] ?? "loading"}…`;
+  if (primary.textContent !== text) primary.textContent = text;
+}
+// A phone's briefing: the notice under the hero, and the deploy button shares
+// the link instead. Resolves when the player taps "Try anyway".
+export async function phoneBriefing() {
+  const panel = el("menu").querySelector(".panel");
+  const primary = document.getElementById("primary") as HTMLButtonElement | null;
+  if (!panel || !primary) return;
+  (panel.querySelector(".briefing-hero") ?? panel.firstElementChild)!.insertAdjacentHTML(
+    "afterend",
+    phoneNoticeHTML(typeof navigator.share === "function"),
+  );
+  panel.classList.add("phone");
+  const label = primary.dataset.label,
+    action = primary.onclick;
+  primary.disabled = false;
+  primary.removeAttribute("aria-busy");
+  primary.innerHTML = `Play on a computer · ${typeof navigator.share === "function" ? "share" : "copy"} link <span>→</span>`;
+  primary.onclick = () => (el("phone-notice-link") as HTMLButtonElement).click();
+  await bindPhoneNotice(panel);
+  el("phone-notice-anyway").remove();
+  if (label) {
+    primary.dataset.label = label;
+    primary.disabled = true;
+    primary.setAttribute("aria-busy", "true");
+    primary.textContent = "Preparing battlefield…";
+  }
+  primary.onclick = action;
+}
+export const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+// Behind the loading cover: work done per slice, and the longest the battle
+// waits for its shaders.
+export const coveredSliceMs = 34,
+  coveredWarmUpMs = 12_000;
+// Off the cover and into the battle. Deploy took the mouse at the click; a
+// refreshed or shared link has had no click yet, so it asks for one.
+export async function goOver() {
+  armPrimary();
+  if (coopMode) return;
+  const begin = () => {
+    coverProgress(1, "Ready");
+    start();
+  };
+  if (document.pointerLockElement === renderer.canvas || pads.active) begin();
+  else coverReady("Go over the top", begin);
+}
+// Enable the briefing's Begin button once the renderer is built.
+export function armPrimary() {
+  const primary = document.getElementById("primary") as HTMLButtonElement | null;
+  if (!primary?.dataset.label) return;
+  primary.innerHTML = `${primary.dataset.label} <span>→</span>`;
+  primary.disabled = false;
+  primary.removeAttribute("aria-busy");
+  delete primary.dataset.label;
+  // Moved here by the squad leader: back into the seat without a click.
+  if (autoJoin && !started && !coopState.client) primary.click();
+}
+// Coming back to this page from history shows it as it was left.
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted) return;
+  setLeavingForMap(false);
+  for (const card of Array.from(document.querySelectorAll(".map-choice a.loading"))) {
+    card.classList.remove("loading");
+    card.removeAttribute("aria-busy");
+  }
+  for (const choices of Array.from(document.querySelectorAll(".map-choice.switching"))) choices.classList.remove("switching");
+});
