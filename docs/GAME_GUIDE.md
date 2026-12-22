@@ -254,7 +254,7 @@ Choose **Zeppelin** in the start menu or open `?map=zeppelin`. Six a side fight 
 
 ## Village front prototype
 
-Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). It keeps the trench map's 50v50 roster, service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules.
+Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). It keeps the trench map's 50v50 roster, service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules. The slag heap, Mons station and the brewery are the British flags, the pottery works and both bridges the German ones, and the church between them is nobody's. Soldiers come back behind the brewery, the pottery works and either bridge while their side holds it (see **Forward deployment** under Verdun).
 
 The 180 × 160 m battlefield has nine standing buildings arranged in a 3×3 village. **A Schoolhouse / aid post** and **B Orchard farmhouse** occupy the left corners; **D Village inn** and **E Town hall / post office** occupy the right corners. **C Saint-Martin Manor** is the central fifth flag, captured from its ground-floor entrance hall. The stable, bakery/workshop, smithy/storehouse and groundskeeper's cottage provide simpler intermediate buildings. Cobbled streets, gated stone gardens, rear lanes, carts and orchard trees connect the plots. Each team has three separate sunken approach lanes.
 
