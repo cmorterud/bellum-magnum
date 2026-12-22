@@ -49,6 +49,7 @@ import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
+import type { buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
 
@@ -84,6 +85,9 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   }
   debrisView(self)?.warm();
   const clearBreakage = warmBreakage(self);
+  // One of the stand-ins near the camera as a body on the ground.
+  let corpse: ReturnType<typeof buildCasualty>;
+  for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty(p))) break;
   const device = self.app.graphicsDevice;
   const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
   const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
@@ -122,6 +126,10 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     target.destroy();
     color.destroy();
     clearBreakage();
+    if (corpse && self.casualties.includes(corpse)) {
+      self.casualties.splice(self.casualties.indexOf(corpse), 1);
+      self.releaseCasualty(corpse);
+    }
     if (self.activeGame !== g) return;
     self.tankView?.reset();
     self.debrisView?.draw(self.debris);

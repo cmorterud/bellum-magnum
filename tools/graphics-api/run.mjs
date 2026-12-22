@@ -39,14 +39,14 @@ const adapterName = () =>
     (adapter) => (adapter ? `${adapter.info.vendor} ${adapter.info.architecture} ${adapter.info.description}`.trim() : "none"),
     (error) => String(error),
   ) ?? "no navigator.gpu";
-// Headless Chrome on Linux may hand WebGPU its software renderer while WebGL
-// is on the graphics card, so try a few switch sets until one gives the card.
+// Chrome's WebGPU refuses recent NVIDIA drivers on Linux by its own list (the
+// GPU runner's 620 gets no adapter at all), which its Dawn switch turns off.
+const vulkan = ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"];
 const switchSets = headless
   ? [
-      ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"],
-      ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface", "--disable-software-rasterizer"],
-      ["--use-angle=vulkan", "--enable-features=Vulkan", "--use-webgpu-power-preference=force-high-performance"],
-      ["--use-angle=gl-egl", "--enable-features=Vulkan", "--disable-vulkan-surface"],
+      [...vulkan, "--enable-dawn-features=allow_unsafe_apis,disable_adapter_blocklist"],
+      [...vulkan, "--enable-dawn-features=disable_adapter_blocklist", "--use-webgpu-adapter=default"],
+      vulkan,
     ]
   : [[]];
 const launch = (switches) =>

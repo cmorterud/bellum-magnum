@@ -4302,6 +4302,8 @@ try {
     });
     // One tank a side, so their tracks and hulls have their shaders too.
     if (standIn.tanks.enabled) for (const team of ["blue", "red"] as const) deployTank(standIn, team, standIn.map.spawn[team], 0);
+    const at = { ...standIn.map.spawn.blue, y: 5 };
+    standIn.tanks.shells.push({ ...at, previous: at, id: 0, tank: 0, actor: 0, team: "blue", vx: 1, vy: 0, vz: 0, remaining: 1 });
     standIn.selectLoadout(standIn.players[0], chosenLoadout);
     standIn.players[0].command.firstPerson = true;
     // A weapon on the ground is drawn unlike one in the hands.
