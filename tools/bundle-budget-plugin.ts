@@ -27,7 +27,7 @@ export const bundleBudgets = {
    * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
    * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
    * battlefield polish, 20 more like the own code below. */
-  gameKb: 1935,
+  gameKb: 1965,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
@@ -43,8 +43,11 @@ export const bundleBudgets = {
    * (three scripts, their screens and the sentries, 2026-12-22) and half ticks
    * reached 909, and the whole game by 20. 945 since the Ypres mine, the reloads and
    * the battle score merged the same day (2026-12-22): each fitted alone, but main then
-   * stood at 934 and could not deploy; and the whole game by 20. */
-  ownCodeKb: 945,
+   * stood at 934 and could not deploy; and the whole game by 20. 975 since Dawn Patrol
+   * (2026-12-22): a country seen from the air, three aeroplanes, their flying and the
+   * crew's screen, all made in code with no model or picture to download (30 KB, 967
+   * in all), and the whole game by 30. */
+  ownCodeKb: 975,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

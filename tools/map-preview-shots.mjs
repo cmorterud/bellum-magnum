@@ -18,6 +18,8 @@ export const previewShots = {
   // From the west knoll down the valley to the sawmill and the far blockhouse.
   sawmill: { view: "third", ticks: 300, survey: true },
   village: { view: "third", ticks: 540, survey: "street" },
+  // The mission of an empty sky: this field has no other mode, so the picture is of that, from the cockpit.
+  "flanders-sky": { view: "first", ticks: 480 },
   // The co-op missions' pictures on the website (src/site/missions-page.ts),
   // named mission-<id>. stage: run in the page to set the scene and hold the
   // camera, once the mission has begun. crop: left, top and width taken from
@@ -80,5 +82,23 @@ export const previewShots = {
         { x: plane.x + x * 5, y: plane.y - 1.5, z: plane.z + z * 5 },
       );
     },
+  },
+  "mission-dawn-patrol": {
+    map: "flanders-sky",
+    mission: true,
+    view: "first",
+    ticks: 900,
+    // Ahead of her wing tip on the way to the lines, both of the crew in their seats.
+    stage: () => {
+      const review = window.sectorRenderReview,
+        plane = review.mission().planes[0],
+        x = Math.sin(plane.yaw),
+        z = -Math.cos(plane.yaw);
+      review.aerial(
+        { x: plane.x + x * 9 - z * 8, y: plane.y + 2.2, z: plane.z + z * 9 + x * 8 },
+        { x: plane.x - x * 1.5, y: plane.y + 0.2, z: plane.z - z * 1.5 },
+      );
+    },
+    crop: [290, 150, 800],
   },
 };

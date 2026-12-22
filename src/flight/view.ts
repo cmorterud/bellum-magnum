@@ -1,0 +1,705 @@
+// The Dawn Patrol on screen: the country and what stands on it, the clouds,
+// the machines in the air and the cockpit the player looks out of. Reads the
+// mission's state and never changes it. Pictures: src/flight/land-picture.ts,
+// shapes: src/flight/aircraft.ts and src/flight/scenery.ts.
+import * as pc from "playcanvas";
+import type { BattleFxCore as BattleFx } from "../battle-fx";
+import { FxQuads } from "../engine/render/fx-quads";
+import type { V3 } from "../engine/vec";
+import type { AirState, MissionState, Plane } from "../missions/types";
+import type { Event } from "../sim-types";
+import { puffPixels } from "../zeppelin-raid-view";
+import { airman, balloonBody, brisfit, brisfitBody, brisfitElevator, brisfitRudder, propeller, ringGun, scoutBody } from "./aircraft";
+import { aerodrome, frontAt, landHeight, landSize, railhead, scatter, trainCars, villages } from "./land";
+import { grainPixels, paintLand } from "./land-picture";
+import { bomb, scenery, wagon } from "./scenery";
+import { Shape, tint } from "./shape";
+
+const deg = 180 / Math.PI;
+type Machine = { root: pc.Entity; prop: pc.Entity; blur: pc.Entity; rudder?: pc.Entity; elevator?: pc.Entity; seen: number };
+export interface Pose extends V3 {
+  yaw: number;
+  pitch: number;
+  roll: number;
+}
+/** Where a machine is at `tick`, carried on from when it was last flown a step. */
+export function poseAt(p: Plane, tick: number): Pose {
+  const late = Math.max(-1, Math.min(6, tick - p.at));
+  return {
+    x: p.x + p.vx * late,
+    y: p.y + p.vy * late,
+    z: p.z + p.vz * late,
+    yaw: p.yaw + p.turn * late,
+    pitch: p.pitch + (p.nod ?? 0) * late,
+    roll: p.roll + (p.lean ?? 0) * late,
+  };
+}
+const axis = { x: new pc.Vec3(1, 0, 0), y: new pc.Vec3(0, 1, 0), z: new pc.Vec3(0, 0, 1) };
+const q1 = new pc.Quat(),
+  q2 = new pc.Quat();
+export function attitude(p: { yaw: number; pitch: number; roll: number }, out = new pc.Quat()) {
+  out.setFromAxisAngle(axis.y, -p.yaw * deg);
+  out.mul(q1.setFromAxisAngle(axis.x, p.pitch * deg));
+  return out.mul(q2.setFromAxisAngle(axis.z, -p.roll * deg));
+}
+const mirror = (v: number, half: number) => {
+  const w = half * 2;
+  let k = (((v + half) % (w * 2)) + w * 2) % (w * 2);
+  if (k > w) k = w * 2 - k;
+  return k - half;
+};
+
+export class FlightView {
+  readonly root = new pc.Entity("the air over Flanders");
+  /** Seen from behind rather than from the cockpit; the player's own choice (src/main.ts). */
+  chase = false;
+  /** Where the mouse points, which the eye follows at once; without it, where the soldier looks. */
+  mouse?: { yaw: number; pitch: number };
+  private solid = new pc.StandardMaterial();
+  private haze = new pc.StandardMaterial();
+  private meshes: pc.Mesh[] = [];
+  private textures: pc.Texture[] = [];
+  private materials: pc.StandardMaterial[] = [this.solid, this.haze];
+  private kinds = new Map<string, pc.Mesh>();
+  private machines = new Map<number, Machine>();
+  private balloons: { root: pc.Entity; cable: pc.Entity }[] = [];
+  private wagons: pc.Entity[] = [];
+  private bombs: pc.Entity[] = [];
+  private racks: pc.Entity[] = [];
+  private pilot!: pc.Entity;
+  private gunner!: pc.Entity;
+  private gun!: pc.Entity;
+  private hands: pc.Entity[] = [];
+  private quads = new FxQuads(900, 1, 1);
+  private cloudMesh!: pc.Mesh;
+  private clouds: { x: number; y: number; z: number; size: number; seed: number; d: number; smoke?: boolean }[] = [];
+  private barrage = 0;
+  private burst0 = 1;
+  private sway = { x: 0, y: 0, roll: 0 };
+  private eye = new pc.Vec3();
+  private turn = new pc.Quat();
+  private carry = 0;
+  constructor(
+    private app: pc.AppBase,
+    parent: pc.Entity,
+    private quality: "low" | "medium" | "high",
+    private light: { top: pc.Color; shade: pc.Color },
+  ) {
+    parent.addChild(this.root);
+    const m = this.solid;
+    m.diffuseVertexColor = true;
+    m.gloss = 0.28;
+    m.cull = pc.CULLFACE_NONE;
+    m.update();
+  }
+
+  private mesh(s: Shape) {
+    const m = new pc.Mesh(this.app.graphicsDevice);
+    m.setPositions(s.positions);
+    m.setNormals(s.normals);
+    m.setColors(s.colors);
+    m.setIndices(s.indices);
+    m.update(pc.PRIMITIVE_TRIANGLES);
+    this.meshes.push(m);
+    return m;
+  }
+  private shape(kind: string, make: () => Shape) {
+    let m = this.kinds.get(kind);
+    if (!m) this.kinds.set(kind, (m = this.mesh(make())));
+    return m;
+  }
+  private place(name: string, mesh: pc.Mesh, parent = this.root, shadows = true, material = this.solid) {
+    const e = new pc.Entity(name);
+    e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, material, e)], castShadows: shadows, receiveShadows: shadows });
+    parent.addChild(e);
+    return e;
+  }
+
+  // ---- Laying it all out, in slices ----------------------------------------
+  *build(): Generator<string, void> {
+    yield* this.buildLand();
+    for (const s of scenery(this.quality === "low" ? 0.45 : 1)) {
+      this.place("country", this.mesh(s), this.root, false);
+      yield "country";
+    }
+    const box = this.shape("wagon", () => wagon()),
+      engine = this.shape("engine", () => wagon(true));
+    this.wagons = trainCars.map((q) => {
+      const e = this.place("ammunition train", q.engine ? engine : box);
+      e.setPosition(q.x, q.y, q.z);
+      return e;
+    });
+    const bag = this.shape("balloon", balloonBody),
+      cable = this.shape("cable", () => {
+        const s = new Shape();
+        s.tube([0, 0, 0], [0, 1, 0], 0.09, tint("#33322c"), 4);
+        return s;
+      });
+    this.balloons = [0, 1, 2].map(() => ({
+      root: this.place("balloon", bag, this.root, false),
+      cable: this.place("cable", cable, this.root, false),
+    }));
+    yield "balloons";
+    // Three more of the squadron's machines on the grass.
+    for (let i = 0; i < 3; i++) {
+      const e = this.place("parked", this.shape("brisfit", brisfitBody)),
+        x = aerodrome.x - 130 + i * 48,
+        z = aerodrome.z + 158;
+      e.setPosition(x, landHeight(x, z) + 1.72, z);
+      e.setEulerAngles(8, 0, 0);
+      const p = this.place(
+        "propeller",
+        this.shape("propeller", () => propeller()),
+        e,
+      );
+      p.setLocalPosition(brisfit.prop.x, brisfit.prop.y, brisfit.prop.z);
+      p.setLocalEulerAngles(0, 0, 70 + i * 40);
+    }
+    yield "aeroplanes";
+    for (const kind of ["albatros", "triplane"] as const) {
+      this.shape(kind, () => scoutBody(kind));
+      yield "aeroplanes";
+    }
+    const drop = this.shape("bomb", bomb);
+    for (let i = 0; i < 12; i++) {
+      const e = this.place("bomb", drop);
+      e.enabled = false;
+      this.bombs.push(e);
+    }
+    this.buildClouds();
+    yield "clouds";
+  }
+  private *buildLand(): Generator<string, void> {
+    const device = this.app.graphicsDevice,
+      wide = Math.min(this.quality === "low" ? 2048 : 4096, device.maxTextureSize),
+      high = (wide * 3) / 4;
+    const canvas = document.createElement("canvas");
+    canvas.width = wide;
+    canvas.height = high;
+    yield* paintLand(canvas.getContext("2d")!, wide, high);
+    const picture = new pc.Texture(device, {
+      name: "Flanders from the air",
+      width: wide,
+      height: high,
+      format: pc.PIXELFORMAT_SRGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_MIRRORED_REPEAT,
+      addressV: pc.ADDRESS_MIRRORED_REPEAT,
+      anisotropy: this.quality === "low" ? 2 : 8,
+    });
+    picture.setSource(canvas);
+    const grain = new pc.Texture(device, {
+      name: "grass and clods",
+      width: 256,
+      height: 256,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: true,
+      minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_REPEAT,
+      addressV: pc.ADDRESS_REPEAT,
+    });
+    (grain.lock() as Uint8Array).set(grainPixels(256));
+    grain.unlock();
+    this.textures.push(picture, grain);
+    yield "land picture";
+    const m = new pc.StandardMaterial();
+    this.materials.push(m);
+    m.diffuseMap = picture;
+    m.diffuseDetailMap = grain;
+    m.diffuseDetailMapTiling = new pc.Vec2(landSize.width / 17, landSize.depth / 17);
+    m.diffuseDetailMode = pc.DETAILMODE_OVERLAY;
+    m.gloss = 0.08;
+    m.update();
+    // Fine tiles under the sky they fly in; beyond, the same picture mirrored, to the edge of sight.
+    const halfX = landSize.width / 2,
+      halfZ = landSize.depth / 2;
+    const tile = (x0: number, z0: number, x1: number, z1: number, step: number) => {
+      const nx = Math.round((x1 - x0) / step),
+        nz = Math.round((z1 - z0) / step),
+        positions: number[] = [],
+        normals: number[] = [],
+        uvs: number[] = [],
+        indices: number[] = [];
+      const h = (x: number, z: number) => landHeight(mirror(x, halfX), mirror(z, halfZ));
+      for (let j = 0; j <= nz; j++)
+        for (let i = 0; i <= nx; i++) {
+          const x = x0 + ((x1 - x0) * i) / nx,
+            z = z0 + ((z1 - z0) * j) / nz;
+          // Dipped at a coarse tile's rim so that no gap shows along the join.
+          positions.push(x, h(x, z), z);
+          const a = h(x - 8, z) - h(x + 8, z),
+            b = h(x, z - 8) - h(x, z + 8),
+            l = Math.hypot(a, 16, b);
+          normals.push(a / l, 16 / l, b / l);
+          uvs.push((x + halfX) / landSize.width, (z + halfZ) / landSize.depth);
+        }
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) {
+          const a = j * (nx + 1) + i,
+            b = a + nx + 1;
+          indices.push(a, b, a + 1, a + 1, b, b + 1);
+        }
+      const mesh = new pc.Mesh(device);
+      mesh.setPositions(positions);
+      mesh.setNormals(normals);
+      mesh.setUvs(0, uvs);
+      mesh.setIndices(indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      this.meshes.push(mesh);
+      const e = new pc.Entity("land");
+      e.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, m, e)], castShadows: false, receiveShadows: true });
+      this.root.addChild(e);
+    };
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 4; j++) {
+        tile(-halfX + i * 1000, -halfZ + j * 950, -halfX + (i + 1) * 1000, -halfZ + (j + 1) * 950, 25);
+        yield "land";
+      }
+    const far = 3400;
+    for (const [x0, z0, x1, z1] of [
+      [-halfX - far, -halfZ - far, -halfX, halfZ + far],
+      [halfX, -halfZ - far, halfX + far, halfZ + far],
+      [-halfX, -halfZ - far, halfX, -halfZ],
+      [-halfX, halfZ, halfX, halfZ + far],
+    ] as const) {
+      tile(x0, z0, x1, z1, 100);
+      yield "land";
+    }
+  }
+  private buildClouds() {
+    const r = scatter(88);
+    // Heaps of morning cloud to dodge among, over the lines and the way there.
+    for (let i = 0; i < 46; i++)
+      this.clouds.push({
+        x: (r() - 0.5) * 5600,
+        y: 390 + r() * 270,
+        z: (r() - 0.5) * 4200,
+        size: 70 + r() * 110,
+        seed: 1 + i * 31,
+        d: 0,
+      });
+    // The front smokes.
+    for (let i = 0; i < 9; i++) {
+      const z = (i / 8 - 0.5) * 3300;
+      this.clouds.push({ x: frontAt(z) + (r() - 0.5) * 320, y: 0, z, size: 26 + r() * 22, seed: 5000 + i * 37, d: 0, smoke: true });
+    }
+    for (const v of villages) if (v.ruin > 0.5) this.clouds.push({ x: v.x, y: 0, z: v.z, size: 30, seed: 7000 + v.x, d: 0, smoke: true });
+    const device = this.app.graphicsDevice,
+      puff = new pc.Texture(device, {
+        name: "cloud",
+        width: 128,
+        height: 128,
+        format: pc.PIXELFORMAT_RGBA8,
+        mipmaps: true,
+        minFilter: pc.FILTER_LINEAR_MIPMAP_LINEAR,
+        magFilter: pc.FILTER_LINEAR,
+        addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+        addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+      });
+    (puff.lock() as Uint8Array).set(puffPixels(128));
+    puff.unlock();
+    this.textures.push(puff);
+    const m = this.haze;
+    m.diffuse = new pc.Color(0, 0, 0);
+    m.emissive = new pc.Color(1, 1, 1);
+    m.emissiveVertexColor = true;
+    m.opacityMap = puff;
+    m.opacityMapChannel = "a";
+    m.opacityVertexColor = true;
+    m.opacityVertexColorChannel = "a";
+    m.blendType = pc.BLEND_NORMAL;
+    m.depthWrite = false;
+    m.cull = pc.CULLFACE_NONE;
+    m.useLighting = false;
+    m.update();
+    const q = this.quads,
+      mesh = (this.cloudMesh = new pc.Mesh(device));
+    mesh.setPositions(q.positions);
+    const normals = new Float32Array(q.capacity * 12);
+    for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+    mesh.setNormals(normals);
+    mesh.setUvs(0, q.uvs);
+    mesh.setColors32(q.colors);
+    mesh.setIndices(q.indices);
+    mesh.update(pc.PRIMITIVE_TRIANGLES);
+    this.meshes.push(mesh);
+    const e = this.place("clouds", mesh, this.root, false, m);
+    e.render!.meshInstances[0].cull = false;
+  }
+
+  // ---- The machines ---------------------------------------------------------
+  private machine(p: Plane): Machine {
+    const own = p.side === "ours",
+      kind = p.kind ?? "albatros";
+    let m = this.machines.get(p.id);
+    if (m) return m;
+    const root = this.place(kind, this.shape(kind, kind === "brisfit" ? brisfitBody : () => scoutBody(kind)));
+    const at = kind === "brisfit" ? brisfit.prop : { x: 0, y: 0.02, z: kind === "triplane" ? -2.9 : -3.25 };
+    const prop = this.place(
+      "propeller",
+      this.shape("propeller", () => propeller()),
+      root,
+    );
+    prop.setLocalPosition(at.x, at.y, at.z);
+    const blur = this.place(
+      "propeller blur",
+      this.shape("blur", () => {
+        const s = new Shape();
+        s.disc([0, 0, 0], [0, 0, 1], 1.46, tint("#8a7a5c"), 28);
+        for (let i = 0; i < s.colors.length; i += 4) s.colors[i + 3] = i === 0 ? 0.02 : 0.17;
+        return s;
+      }),
+      root,
+      false,
+      this.blurMaterial(),
+    );
+    blur.setLocalPosition(at.x, at.y, at.z);
+    m = { root, prop, blur, seen: 0 };
+    if (own) {
+      const hinge = (name: string, make: () => Shape, o: V3) => {
+        const e = this.place(name, this.shape(name, make), root);
+        e.setLocalPosition(o.x, o.y, o.z);
+        return e;
+      };
+      m.rudder = hinge("rudder", brisfitRudder, brisfit.rudder);
+      m.elevator = hinge("elevator", brisfitElevator, brisfit.elevator);
+      this.pilot = hinge("pilot", () => airman(), brisfit.pilotEye);
+      this.gunner = hinge("observer", () => airman(true), brisfit.gunnerEye);
+      this.gun = hinge("ring gun", ringGun, brisfit.ring);
+      this.hands = brisfit.dials.map((d) =>
+        hinge(
+          "dial hand",
+          () => {
+            const s = new Shape();
+            s.box(0, 0.026, 0, 0.007, 0.06, 0.003, tint("#f0e6c8"));
+            return s;
+          },
+          { x: d.x, y: d.y, z: brisfit.dash + 0.018 },
+        ),
+      );
+      this.racks = Array.from({ length: 10 }, (_, i) =>
+        hinge("bomb", bomb, { x: (i % 2 ? 1 : -1) * (0.75 + Math.floor(i / 2) * 0.33), y: -1.12 + Math.floor(i / 2) * 0.01, z: -0.95 }),
+      );
+    }
+    this.machines.set(p.id, m);
+    return m;
+  }
+  private blurred?: pc.StandardMaterial;
+  private blurMaterial() {
+    if (this.blurred) return this.blurred;
+    const m = (this.blurred = new pc.StandardMaterial());
+    m.diffuseVertexColor = true;
+    m.opacityVertexColor = true;
+    m.opacityVertexColorChannel = "a";
+    m.blendType = pc.BLEND_NORMAL;
+    m.depthWrite = false;
+    m.cull = pc.CULLFACE_NONE;
+    m.update();
+    this.materials.push(m);
+    return m;
+  }
+
+  /** Puts the camera in the player's seat (or behind her), looking where he looks. Returns whether it did. */
+  look(
+    camera: pc.Entity,
+    m: MissionState | null | undefined,
+    id: number,
+    look: { yaw: number; pitch: number },
+    tick: number,
+    shake: boolean,
+  ) {
+    const own = m?.planes?.find((p) => p.side === "ours"),
+      a = m?.air;
+    if (!own || !a) return false;
+    const pose = poseAt(own, tick),
+      flies = id === a.pilot,
+      seat = flies ? brisfit.pilotEye : brisfit.gunnerEye;
+    attitude(pose, this.turn);
+    const s = this.sway;
+    if (this.chase && flies) {
+      const n = { x: Math.sin(look.yaw) * Math.cos(look.pitch), y: Math.sin(look.pitch), z: -Math.cos(look.yaw) * Math.cos(look.pitch) };
+      this.eye.set(pose.x - n.x * 15, pose.y - n.y * 15 + 3.4, pose.z - n.z * 15);
+      this.eye.y = Math.max(this.eye.y, landHeight(this.eye.x, this.eye.z) + 1.2);
+    } else {
+      this.eye.set(seat.x + s.x, seat.y + s.y, seat.z);
+      this.turn.transformVector(this.eye, this.eye);
+      this.eye.x += pose.x;
+      this.eye.y += pose.y;
+      this.eye.z += pose.z;
+    }
+    camera.setPosition(this.eye);
+    const c = Math.cos(look.pitch);
+    camera.lookAt(
+      this.eye.x + Math.sin(look.yaw) * c * 20,
+      this.eye.y + Math.sin(look.pitch) * 20,
+      this.eye.z - Math.cos(look.yaw) * c * 20,
+    );
+    // The horizon tips with her, less than she does, and the other way round when he looks aft.
+    const facing = Math.cos(look.yaw - pose.yaw);
+    camera.rotateLocal(0, 0, -(pose.roll * (this.chase && flies ? 0.25 : 0.55) * facing + (shake ? s.roll : 0)) * deg);
+    return true;
+  }
+
+  draw(o: {
+    mission: MissionState | null | undefined;
+    projectiles: readonly { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; bornAt: number }[];
+    camera: pc.Entity;
+    core: BattleFx;
+    tick: number;
+    dt: number;
+    local: number;
+    look: { yaw: number; pitch: number };
+    shake: boolean;
+  }) {
+    const { mission: m, core, tick, dt } = o,
+      a = m?.air,
+      seconds = tick / 30;
+    this.drawClouds(o.camera, seconds);
+    this.drawFront(core, o.camera.getPosition(), dt);
+    for (const b of o.projectiles) {
+      const v = Math.hypot(b.vx, b.vy, b.vz) || 1,
+        late = Math.max(-1, Math.min(1, tick - Math.floor(tick + 0.999))) / 30,
+        at = { x: b.x + b.vx * late, y: b.y + b.vy * late, z: b.z + b.vz * late };
+      const far = Math.hypot(at.x - this.eye.x, at.y - this.eye.y, at.z - this.eye.z);
+      core.streaks.push({
+        ...at,
+        dx: b.vx / v,
+        dy: b.vy / v,
+        dz: b.vz / v,
+        length: Math.min(11, Math.max(0.5, (tick - b.bornAt + 1) * 12)),
+        kind: "tracer",
+        width: 0.035 + far * 0.00075,
+      });
+    }
+    if (!m || !a) return;
+    this.drawGround(m, a, core, tick, dt);
+    for (const p of m.planes ?? []) this.drawPlane(p, m, a, o, tick, dt, seconds);
+    for (const [id, q] of this.machines)
+      if (!m.planes?.some((p) => p.id === id)) {
+        if (id === 1) q.root.enabled = false;
+        else {
+          q.root.destroy();
+          this.machines.delete(id);
+        }
+      }
+  }
+  private drawPlane(
+    p: Plane,
+    m: MissionState,
+    a: AirState,
+    o: { local: number; look: { yaw: number; pitch: number }; core: BattleFx; shake: boolean },
+    tick: number,
+    dt: number,
+    seconds: number,
+  ) {
+    const q = this.machine(p),
+      pose = poseAt(p, tick),
+      own = p.side === "ours",
+      wrecked = own && !!m.tally.wreck;
+    q.root.enabled = !wrecked;
+    if (wrecked) return;
+    q.root.setPosition(pose.x, pose.y, pose.z);
+    q.root.setRotation(attitude(pose, this.turn));
+    const engine = own ? (a.hp <= 0 ? 0 : 0.25 + a.throttle * 0.75) : p.down !== undefined ? 0.15 : 1,
+      fast = engine > 0.3;
+    q.blur.enabled = fast;
+    q.prop.enabled = !fast;
+    q.prop.setLocalEulerAngles(0, 0, (seconds * 700 * Math.max(0.2, engine)) % 360);
+    const v = { x: p.vx * 30, y: p.vy * 30, z: p.vz * 30 },
+      tail = this.turn.transformVector(new pc.Vec3(0, 0.2, 1));
+    if (p.down !== undefined && !own) {
+      o.core.skyFire(8000 + p.id, pose, 0.22, dt);
+      this.trail(o.core, pose, tail, v, 0.05, true, dt, 0.03);
+    }
+    if (!own) return;
+    q.rudder!.setLocalEulerAngles(0, Math.max(-24, Math.min(24, p.turn * 900)), 0);
+    q.elevator!.setLocalEulerAngles(Math.max(-20, Math.min(20, -(p.nod ?? 0) * 700)), 0, 0);
+    // Trouble shows behind her: petrol streaming from the tank, then smoke, then fire.
+    if (a.leak !== undefined) this.trail(o.core, pose, tail, v, 0.95, false, dt, 0.05);
+    if (a.hp < 45) this.trail(o.core, pose, tail, v, 0.2, a.hp < 25, dt, a.hp < 25 ? 0.05 : 0.1);
+    if (a.hp <= 0) o.core.skyFire(8001, pose, 0.35, dt);
+    const flies = o.local === a.pilot,
+      mans = o.local === a.gunner,
+      behind = this.chase && flies;
+    this.pilot.enabled = !flies || behind;
+    this.gunner.enabled = !mans;
+    this.racks.forEach((e, i) => (e.enabled = i < a.bombs));
+    // The gun lies along the observer's look, on the side of the ring he has pulled it to.
+    const looks = mans ? o.look : (this.gunnerLook ?? { yaw: pose.yaw + Math.PI, pitch: 0.1 }),
+      rel = looks.yaw - pose.yaw,
+      eye = brisfit.gunnerEye;
+    const n = { x: Math.sin(looks.yaw) * Math.cos(looks.pitch), y: Math.sin(looks.pitch), z: -Math.cos(looks.yaw) * Math.cos(looks.pitch) },
+      // Held well out where he can see over it; drawn in to him for the pilot, who sits just ahead.
+      reach = mans ? 0.86 : 0.48,
+      kick = Math.max(0, 1 - (tick - this.gunnerFired) / 2) * 0.03,
+      world = this.turn.transformVector(new pc.Vec3(eye.x, eye.y, eye.z));
+    this.gun.setPosition(
+      pose.x + world.x + n.x * (reach - kick),
+      pose.y + world.y + n.y * (reach - kick) - 0.215,
+      pose.z + world.z + n.z * (reach - kick),
+    );
+    this.gun.setRotation(attitude({ yaw: looks.yaw, pitch: looks.pitch, roll: pose.roll * 0.55 * Math.cos(rel) }));
+    this.gunner.setLocalEulerAngles(0, -rel * deg, 0);
+    // His dials: air speed, height, revolutions and petrol.
+    const left = m.deadline ? Math.max(0, Math.min(1, (m.deadline - tick) / 24000)) : 1,
+      reads = [a.speed / 70, (pose.y - aerodrome.y) / 620, engine + Math.sin(seconds * 31) * 0.01, left];
+    this.hands.forEach((e, i) => e.setLocalEulerAngles(0, 0, 135 - 270 * Math.max(0, Math.min(1, reads[i]))));
+    // She rumbles on the grass and shivers in the air; bursts close by throw the crew about.
+    const rough = a.ground ? Math.min(1, a.speed / 14) * 0.9 : 0.12 + 0.5 * Math.max(0, a.speed / 54 - 0.9),
+      t = seconds;
+    this.sway.roll *= Math.exp(-3 * dt);
+    this.sway.x = (Math.sin(t * 47) * 0.6 + Math.sin(t * 31.3) * 0.4) * rough * 0.007 * (o.shake ? 1 : 0.2);
+    this.sway.y = (Math.sin(t * 58 + 1) * 0.6 + Math.sin(t * 23.7) * 0.4) * rough * 0.011 * (o.shake ? 1 : 0.2);
+  }
+  /** Where the man on the gun looks and when he last fired, when he is somebody else. */
+  gunnerLook?: { yaw: number; pitch: number };
+  gunnerFired = -100;
+  private trail(core: BattleFx, at: V3, tail: V3, v: V3, load: number, cough: boolean, dt: number, every: number) {
+    this.carry += dt;
+    if (this.carry < every) return;
+    this.carry = 0;
+    core.exhaust(
+      { x: at.x + tail.x * 3, y: at.y + tail.y * 3, z: at.z + tail.z * 3 },
+      { x: v.x * 0.25, y: v.y * 0.25, z: v.z * 0.25 },
+      load,
+      this.burst0++,
+      cough,
+    );
+  }
+
+  private drawGround(m: MissionState, a: AirState, core: BattleFx, tick: number, dt: number) {
+    a.balloons.forEach((b, i) => {
+      const e = this.balloons[i],
+        burning = b.burnt !== undefined,
+        age = burning ? (tick - b.burnt!) / 30 : 0,
+        low = landHeight(b.x, b.z);
+      const left = burning ? Math.max(0, 1 - age / 5.5) : 1;
+      e.root.enabled = left > 0;
+      e.cable.enabled = !burning;
+      if (burning && age < 11) core.skyFire(8100 + i, b, Math.max(0.15, 1 - age / 9), dt);
+      if (left <= 0) return;
+      e.root.setPosition(b.x, b.y, b.z);
+      // Nose to the wind, a little up, folding as she goes.
+      e.root.setEulerAngles(9 + Math.sin(tick / 60 + i) * 2 + age * 6, 60 + i * 5 + Math.sin(tick / 90 + i) * 5, age * 4);
+      e.root.setLocalScale(0.4 + 0.6 * left, left, 0.5 + 0.5 * left);
+      e.cable.setPosition(b.x, low, b.z);
+      e.cable.setLocalScale(1, Math.max(1, b.y - 8 - low), 1);
+    });
+    a.train.forEach((hp, i) => {
+      const e = this.wagons[i],
+        gone = hp <= 0;
+      e.setLocalScale(1, gone ? 0.35 : 1, 1);
+      e.setEulerAngles(0, gone ? 14 * Math.sin(i * 7) : 0, gone ? 18 * Math.sin(i * 5) : 0);
+      if (gone) core.skyFire(8200 + i, { x: railhead.x, y: railhead.y + 2, z: trainCars[i].z }, 0.16 + 0.1 * Math.sin(tick / 40 + i), dt);
+    });
+    const late = Math.max(0, Math.min(1, tick - Math.floor(tick))) / 30;
+    this.bombs.forEach((e, i) => {
+      const b = a.falling[i];
+      e.enabled = !!b;
+      if (!b) return;
+      e.setPosition(b.x + b.vx * late, b.y + b.vy * late, b.z + b.vz * late);
+      e.setRotation(attitude({ yaw: Math.atan2(b.vx, -b.vz), pitch: Math.atan2(b.vy, Math.hypot(b.vx, b.vz)), roll: 0 }));
+    });
+  }
+  private drawFront(core: BattleFx, eye: pc.Vec3, dt: number) {
+    this.barrage -= dt;
+    if (this.barrage > 0) return;
+    const r = Math.random;
+    this.barrage = 0.35 + r() * 0.9;
+    const z = Math.max(-1850, Math.min(1850, eye.z + (r() - 0.5) * 1500)),
+      x = frontAt(z) + (r() - 0.5) * 300;
+    if (Math.abs(x - eye.x) < 1300) core.blast({ x, y: landHeight(x, z), z }, "heavy", this.burst0++, 1.25);
+  }
+  private drawClouds(camera: pc.Entity, seconds: number) {
+    const eye = camera.getPosition(),
+      right = camera.right,
+      up = camera.up,
+      ahead = camera.forward,
+      q = this.quads,
+      { top, shade } = this.light;
+    q.begin([eye.x, eye.y, eye.z], [right.x, right.y, right.z], [up.x, up.y, up.z]);
+    for (const c of this.clouds) c.d = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2;
+    this.clouds.sort((x, y) => y.d - x.d);
+    for (const c of this.clouds) {
+      if ((c.x - eye.x) * ahead.x + (c.y - eye.y) * ahead.y + (c.z - eye.z) * ahead.z < -c.size * 2 || c.d > 3000 ** 2) continue;
+      const r = scatter(c.seed);
+      if (c.smoke) {
+        const low = landHeight(c.x, c.z);
+        for (let i = 0; i < 11; i++) {
+          const rise = (seconds * 0.018 + i / 11) % 1,
+            size = c.size * (0.35 + rise * 1.7);
+          q.sprite(
+            c.x + rise ** 1.5 * 190,
+            low + rise * 170,
+            c.z + rise * 24 + Math.sin(i * 2.1) * 7,
+            size,
+            size,
+            i * 1.3,
+            0,
+            0.1,
+            0.09,
+            0.085,
+            0.5 * (1 - rise) * Math.min(1, rise * 8),
+          );
+        }
+        continue;
+      }
+      for (let k = 0; k < 14; k++) {
+        const high = r(),
+          x = c.x + (r() - 0.5) * c.size * 2.3,
+          y = c.y + (high - 0.25) * c.size * 0.62 * (1 - Math.abs(x - c.x) / c.size / 2),
+          z = c.z + (r() - 0.5) * c.size * 1.7,
+          size = c.size * (0.55 + r() * 0.6);
+        const d = Math.hypot(x - eye.x, y - eye.y, z - eye.z),
+          near = Math.max(0.05, Math.min(1, (d - size * 0.25) / (size * 0.9))),
+          lit = 0.18 + 0.82 * high;
+        q.sprite(
+          x,
+          y,
+          z,
+          size,
+          size * 0.78,
+          (r() - 0.5) * 0.9,
+          0,
+          shade.r + (top.r - shade.r) * lit,
+          shade.g + (top.g - shade.g) * lit,
+          shade.b + (top.b - shade.b) * lit,
+          (0.34 + 0.22 * r()) * near,
+        );
+      }
+    }
+    q.end();
+    this.cloudMesh.setPositions(q.positions);
+    this.cloudMesh.setUvs(0, q.uvs);
+    this.cloudMesh.setColors32(q.colors);
+    this.cloudMesh.update(pc.PRIMITIVE_TRIANGLES, false);
+  }
+
+  /** Shells, bombs and hits, as the mission tells of them. */
+  burst(e: Extract<Event, { type: "mission" }>, core: BattleFx) {
+    if (e.phase !== "burst") return;
+    const at = e.at,
+      seed = this.burst0++;
+    if (e.kind === "archie") {
+      core.flak(at, seed);
+      const d = Math.hypot(at.x - this.eye.x, at.y - this.eye.y, at.z - this.eye.z);
+      if (d < 45) this.sway.roll += (seed % 2 ? 1 : -1) * 0.12 * (1 - d / 45);
+    } else if (e.kind === "hit") core.exhaust(at, { x: 0, y: 1, z: 0 }, 0.6, seed);
+    else if (e.kind === "bomb") core.blast(at, "heavy", seed, 1.3);
+    else if (e.kind === "wagon") {
+      core.blast(at, "heavy", seed, 2.6);
+      core.skyBurst({ x: at.x, y: at.y + 6, z: at.z }, seed);
+    } else if (e.kind === "balloon") core.skyBurst(at, seed);
+    else if (e.kind === "crash") core.blast(at, "heavy", seed, 1.8);
+    else core.blast(at, "field", seed, 1.2);
+  }
+  destroy() {
+    this.root.destroy();
+    for (const m of this.meshes) m.destroy();
+    for (const m of this.materials) m.destroy();
+    for (const t of this.textures) t.destroy();
+  }
+}

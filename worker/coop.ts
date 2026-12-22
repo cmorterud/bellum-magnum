@@ -11,6 +11,8 @@ import type { MapDefinition } from "../src/map";
 import {
   coopBattleSeats,
   coopSquadSeats,
+  squadFits,
+  squadPlaces,
   squadSeats,
   coopTeamSize,
   nextBattle,
@@ -325,7 +327,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     const now = Date.now();
     const lobby = this.lobbySockets(now);
     const pending = lobby.filter(({ state }) => "joinBy" in state).length;
-    const full = !this.room && lobby.length - pending >= (this.battleRoom() ? coopBattleSeats : coopSquadSeats);
+    const full = !this.room && lobby.length - pending >= (this.battleRoom() ? coopBattleSeats : this.places());
     if (full || pending >= (this.battleRoom() ? maxBattlePending : maxPending)) {
       server.accept();
       this.reject(server, full ? "This squad is full." : "The room is handling other joins. Try again shortly.");
@@ -606,6 +608,9 @@ export class FortVauxRoom extends DurableObject<Env> {
   private async musterMove(claim: Claim, setup: CoopSetup, now: number) {
     const players = this.lobbyPlayers(now);
     if (squadLeader(coopSeats.map((id) => players.some((p) => p.claim.seat === id))) !== claim.seat) return;
+    const held = await this.heldSeats(now);
+    const taken = coopSeats.map((id) => players.some((p) => p.claim.seat === id) || held.some((h) => h.seat === id));
+    if (!squadFits(setup.map, taken)) return;
     try {
       await this.battle(setup);
     } catch (error) {
@@ -768,7 +773,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         socket,
         setup.public
           ? "This battle is full. Press Play to find another."
-          : `This room is full: ${coopSquadSeats} players are already fighting.`,
+          : `This room is full: ${this.places()} players are already fighting.`,
       );
       return;
     }
@@ -860,6 +865,12 @@ export class FortVauxRoom extends DurableObject<Env> {
   /** The seats of the round (or of the room about to start one). */
   private seatList(): readonly Seat[] {
     return this.room?.seats ?? (this.battleRoom() ? coopSeats : squadSeats);
+  }
+
+  /** How many a squad's room takes where it fights: four, or two in a two-seater. */
+  private places() {
+    const setup = this.currentSetup();
+    return setup ? squadPlaces(setup.map).length : coopSquadSeats;
   }
 
   private connected(): Presence {
@@ -978,6 +989,14 @@ export class FortVauxRoom extends DurableObject<Env> {
     const connected = this.connected();
     const seated: Presence = coopSeats.map((id) => !!this.sessions?.[id] && connected[id]);
     if (squadLeader(seated) !== seat || !this.rematchUntil || now >= this.rematchUntil) return;
+    // Someone whose page is on its way back keeps his place too.
+    if (
+      !squadFits(
+        setup.map,
+        coopSeats.map((id) => !!this.sessions?.[id]),
+      )
+    )
+      return;
     const current = this.nextSetup ?? this.room!.setup;
     if (JSON.stringify(current) === JSON.stringify(setup)) return;
     try {
@@ -1559,7 +1578,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (!name || !claims.length) return null;
     // The player in the lowest seat speaks for the room (the first, while they stay).
     const lead = [...claims].sort((a, b) => a.seat - b.seat)[0];
-    if (!lead.listed || claims.length >= coopSquadSeats || isBattleRoom(name)) return null;
+    if (!lead.listed || claims.length >= this.places() || isBattleRoom(name)) return null;
     const setup = this.nextSetup ?? this.room?.setup ?? lead.setup;
     const phase = !this.room ? "waiting" : this.room.game.phase === "ended" ? "ended" : "playing";
     return { room: name, map: setup.map, side: setup.side, players: claims.length, phase, difficulty: setup.difficulty ?? "regular" };

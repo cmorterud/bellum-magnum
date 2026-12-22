@@ -129,7 +129,8 @@ export type SoundCue = {
 };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
-const boardOffsets = [
+// Where a board rests on the ground.
+export const boardOffsets = [
   [0, 0],
   [-0.6, 0],
   [0.6, 0],

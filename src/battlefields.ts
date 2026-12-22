@@ -1,10 +1,12 @@
 import { ctfMap, ctfOnly, supportsCtf } from "./ctf";
 import { sawmillMap } from "./sawmill-map";
 import { dominationMap } from "./offensive";
+import { flandersSkyMap } from "./flight-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
 import { holdMap, supportsHold } from "./hold-line";
 import type { MapDefinition } from "./map";
+import { mapTraits } from "./map-traits";
 import { missionMap, supportsMission } from "./missions/scripts";
 import { layoutPatches, withLayoutPatch } from "./map-layout-patch";
 import { nightRaidMap } from "./night-map";
@@ -32,6 +34,11 @@ export const battlefields: readonly MapDefinition[] = [
   railheadMap,
 ];
 
+// Fields with nothing but a mission on them: offered like the others, but no battle is fought there.
+export const missionFields: readonly MapDefinition[] = [flandersSkyMap];
+/** Everything a player can pick. */
+export const everyField: readonly MapDefinition[] = [...battlefields, ...missionFields];
+
 export interface BattleMode {
   // The ?mode= value, or "default" for the map's own scoring.
   id: string;
@@ -42,6 +49,7 @@ export interface BattleMode {
 // Each is laid out with its committed layout patch (src/map-layout-patch.ts);
 // the map editor passes no patches to get the code's own layout.
 export function battleModes(map: MapDefinition, patches = layoutPatches): BattleMode[] {
+  if (mapTraits(map).missionOnly) return [{ id: "mission", map: missionMap(map) }];
   return [
     { id: "default", map: withLayoutPatch(map, patches) },
     // A map that plans an attack (src/offensive.ts) is also held against waves of it

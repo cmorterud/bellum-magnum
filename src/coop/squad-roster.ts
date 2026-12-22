@@ -1,4 +1,4 @@
-import { squadSeats, squadLeader, type Presence } from "./protocol";
+import { squadPlaces, squadSeats, squadLeader, type CoopMapId, type Presence } from "./protocol";
 
 /**
  * Who is in the squad, for the lobby, the post-match screen and the pause
@@ -8,10 +8,19 @@ import { squadSeats, squadLeader, type Presence } from "./protocol";
  */
 // code: the squad's name (src/coop/squads.ts squadCode), so players can check
 // they are in the same one. Empty places show as open, so the count reads at a glance.
-export function squadRosterHTML(localSeat: number, seated: Presence, connected: Presence, ready?: Presence, code?: string) {
+// map: where they fight, since a two-seater has two places.
+export function squadRosterHTML(
+  localSeat: number,
+  seated: Presence,
+  connected: Presence,
+  ready?: Presence,
+  code?: string,
+  map?: CoopMapId,
+) {
+  const places = map ? squadPlaces(map) : squadSeats;
   const leader = squadLeader(seated);
   const seats = squadSeats.filter((seat) => seated[seat]);
-  const open = squadSeats
+  const open = places
     .filter((seat) => !seated[seat])
     .map((seat) => `<li class="empty" data-open="${seat}"><b>Open place</b><span class="state">bot until someone joins</span></li>`)
     .join("");
@@ -28,5 +37,5 @@ export function squadRosterHTML(localSeat: number, seated: Presence, connected: 
     })
     .join("");
   const name = code ? ` <span class="squad-code">${code}</span>` : "";
-  return `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Squad${name} · <span class="squad-count">${seats.length} of ${squadSeats.length}</span> in</h3><ul>${items}${open}</ul></section>`;
+  return `<section class="squad-roster" id="coop-roster" aria-label="Your squad"><h3>Squad${name} · <span class="squad-count">${seats.length} of ${places.length}</span> in</h3><ul>${items}${open}</ul></section>`;
 }

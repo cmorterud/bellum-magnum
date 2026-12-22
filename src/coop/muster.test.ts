@@ -32,6 +32,14 @@ const maps: MusterMap[] = [
 ];
 
 describe("squad muster", () => {
+  it("has two places in a two-seater, and doesn't offer it to a squad of three", () => {
+    const pair = musterSeatsHTML(view({ setup: { ...setup, map: "flanders-sky", mode: "mission" } }), "Britain");
+    expect(pair).toContain("2 of 2");
+    expect(pair).not.toContain("Open place<");
+    const both = [...maps, { ...maps[0], id: "flanders-sky", name: "Flanders" }];
+    expect(musterMatchHTML(view(), both, true)).toContain('value="flanders-sky"');
+    expect(musterMatchHTML(view({ seated: [true, true, true, false] }), both, true)).not.toContain('value="flanders-sky"');
+  });
   it("lists every seat: who leads, kits, ready or not, and open places as bots", () => {
     const html = musterSeatsHTML(view(), "France");
     expect(html).toContain("2 of 4");

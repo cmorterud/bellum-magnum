@@ -16,6 +16,7 @@ import type { CoopGesture } from "./coop/salute";
 import type { Snapshot } from "./coop/protocol";
 import type { ArchitectureSurface } from "./architecture-geometry";
 import type { ZeppelinRaidView } from "./zeppelin-raid-view";
+import type { FlightView } from "./flight/view";
 import type { sisterFireSites, RaidRound } from "./zeppelin-raid";
 import type { FaceInsets } from "./zeppelin-light";
 import type { Quality } from "./graphics-quality";
@@ -28,7 +29,7 @@ import type { clothGeometry, MistBank } from "./atmosphere";
 // How bright a fresh flare's light is; tuned on a real GPU.
 import type { BillboardBuffer } from "./engine/render/billboards";
 import type { GasView } from "./gas-view";
-import type { WireCache } from "./no-mans-land";
+import type { WireBelts } from "./render/wire-belts";
 import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
@@ -387,6 +388,8 @@ export class Renderer {
   zeppelinExhausts: { x: number; y: number; z: number }[] = [];
   exhaustAt = 0;
   zeppelinRaid?: ZeppelinRaidView;
+  // The country and the machines of a mission flown in aeroplanes (src/flight/).
+  flightView?: FlightView;
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;
   raidBurstShown = false;
@@ -504,8 +507,7 @@ export class Renderer {
   coastalSea?: { water: pc.StandardMaterial; foam: pc.StandardMaterial; time: number; pending: number };
   swingSpans: { crossing: CanalCrossing; pivot: pc.Entity; angle: number }[] = [];
   // Intact and cut no-man's-land wire, rebuilt when a blast cuts a segment.
-  wireBelts?: pc.Entity;
-  wireCache: WireCache = new Map();
+  wireBelts?: WireBelts;
   // Ground mist, brazier and crater smoke, and cloth on the wire.
   atmosphere?: {
     root: pc.Entity;

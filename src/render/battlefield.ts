@@ -17,7 +17,8 @@ import { farCrowns, isFarCrown } from "../foliage";
 import { foliageMaterial } from "./materials";
 import { nearCascades } from "../detail-budget";
 import { streamRibbons } from "../streams";
-import { craterPonds, noMansLandDebris, wireBeltGeometry } from "../no-mans-land";
+import { craterPonds, noMansLandDebris } from "../no-mans-land";
+import { WireBelts } from "./wire-belts";
 import { clearOfMebus, germanLineParts } from "../german-line";
 import { PropFollow } from "../prop-follow";
 import { groupProps, propFooting } from "../prop-settle";
@@ -54,6 +55,7 @@ import { clothSway, flagDroop } from "../wind";
 import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
+import { FlightView } from "../flight/view";
 import type { Renderer } from "../rendering";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig, windSemantic } from "./shared";
 
@@ -204,6 +206,13 @@ export function* buildMapSteps(self: Renderer): Work {
   if (railheadDressed(map)) {
     self.buildRailheadYard();
     yield "yard";
+  }
+  if (mapTraits(map).flight && self.app.graphicsDevice) {
+    self.flightView = new FlightView(self.app, self.mapRoot, self.quality, {
+      top: color(self.look.sky.cloud),
+      shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
+    });
+    yield* self.flightView.build();
   }
   if (self.look.atmosphere) {
     self.buildAtmosphere();
@@ -430,6 +439,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.heatView = undefined;
   self.zeppelinRaid?.destroy();
   self.zeppelinRaid = undefined;
+  self.flightView?.destroy();
+  self.flightView = undefined;
   self.zeppelinProps = [];
   self.zeppelinInsets = undefined;
   self.groundScatter?.destroy();
@@ -752,33 +763,16 @@ export function buildNoMansLand(self: Renderer) {
   self.buildWireBelts();
 }
 
-// `near` is where a blast landed: segments within 10 m are resampled against
-// the cratered ground; the rest keep their cached geometry.
+// `near` is where a blast landed: only the segments it cut, and those within
+// 10 m, are laid again on the cratered ground.
 export function buildWireBelts(self: Renderer, near?: { x: number; z: number }) {
   if (!self.map.wireBelts?.length) return;
-  self.wireBelts?.destroy();
-  const device = self.app.graphicsDevice,
-    root = (self.wireBelts = self.joint("wire belts", self.mapRoot));
-  const wire = wireBeltGeometry(self.map, self.wireCache, near && ((s) => Math.hypot(s.x - near.x, s.z - near.z) < 10));
-  const solids = backdropBoxMesh(wire.boxes),
-    posts = new pc.Mesh(device);
-  posts.setPositions(solids.positions);
-  posts.setNormals(solids.normals);
-  posts.setColors(solids.colors);
-  posts.setIndices(solids.indices);
-  posts.update(pc.PRIMITIVE_TRIANGLES);
-  const strands = new pc.Mesh(device),
-    lines = new Float32Array(wire.lines);
-  strands.setPositions(lines);
-  strands.setNormals(new Float32Array(lines.length).map((_, i) => (i % 3 === 1 ? 1 : 0)));
-  strands.update(pc.PRIMITIVE_LINES);
-  const instances = [
-    new pc.MeshInstance(posts, self.paintedMaterial(), root),
-    new pc.MeshInstance(strands, self.wireMaterial("#2b2824"), root),
-  ];
-  root.addComponent("render", { meshInstances: instances });
-  // After the component, whose castShadows (on) is copied onto every instance it is given.
-  instances[1].castShadow = false;
+  if (near && self.wireBelts?.relay(self.map, near)) return;
+  self.wireBelts?.root.destroy();
+  self.wireBelts = new WireBelts(self.map, self.app.graphicsDevice, self.joint("wire belts", self.mapRoot), {
+    posts: self.paintedMaterial(),
+    strands: self.wireMaterial("#2b2824"),
+  });
 }
 
 // Crater ponds and trench sumps use the same muted water as the old puddles.
@@ -1598,6 +1592,9 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     if (self.kitMeshes?.size !== key) yield "soldiers";
   }
   self.createFirstPersonRig(g.localPlayer?.faction);
+  // The first step sorts every piece of ground and cover in the world, 15 to
+  // 28 ms: taken here, not in the frame of the battle's first fall.
+  self.terrainPhysics?.world?.step(1 / 60, 1, 1 / 60);
   for (const rig of self.soldiers) rig.reloadMagazine.setLocalScale(0, 0, 0);
   self.soldiers.forEach((rig, i) => {
     if (!rig.standIn) return;

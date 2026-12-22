@@ -44,6 +44,10 @@ export interface MapTraits {
   scopedPerches?: true;
   /** The co-op mission laid over this battlefield (src/missions/). */
   mission?: import("./missions/types").MissionId;
+  /** ...and nothing else is played on it. */
+  missionOnly?: true;
+  /** Fought from aeroplanes over the country of src/flight/. */
+  flight?: true;
   /** Only capture the flag is fought here. */
   ctfOnly?: true;
   /** The match intro's landmark: the tallest box whose id starts with `boxes`. */
@@ -144,6 +148,7 @@ const traits: Record<string, MapTraits> = {
   },
   "fort-vaux": { armies: { blue: "french", red: "german" }, ground: "stone", coverPosts: true },
   zeppelin: { armies: { blue: "french", red: "german" }, ground: "metal", coverPosts: true, mission: "airship" },
+  "flanders-sky": { armies: { blue: "british", red: "german" }, mission: "dawn-patrol", missionOnly: true, flight: true },
   railhead: { armies: { blue: "british", red: "german" }, brick: true, dressing: ["railhead-yard"] },
 };
 

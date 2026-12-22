@@ -188,6 +188,19 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     cloudSea: { top: "#f6d6bb", shade: "#9a7f88", scale: 2.4 },
     heightFog: null,
   },
+  // First light over Flanders: a low sun in the pilot's eyes on the way out,
+  // long clear air, and the far country going into haze. Drawn by src/flight/view.ts.
+  "flanders-sky": {
+    sun: { color: "#ffd9a6", intensity: 1.75, elevation: 17, azimuth: 62, shadowStrength: 0.72 },
+    sky: { zenith: "#5478a8", horizon: "#e9cfb0", ground: "#8c8a72", clouds: 0.42, cloud: "#fbe3c8", glow: "#ffd7a0" },
+    fog: { start: 750, end: 4100 },
+    grade: { brightness: 0, contrast: 1.06, saturation: 1.05, tint: "#fff4e6" },
+    vignette: 0.24,
+    exposure: 1.05,
+    ambient: 1.85,
+    farClip: 4600,
+    heightFog: null,
+  },
   "fort-vaux": {
     sun: { color: "#d5e5ed", intensity: 0.8, elevation: 55, azimuth: -42, shadowStrength: 0.9 },
     sky: { zenith: "#677b86", horizon: "#939e9d", ground: "#57554b", clouds: 0.8, cloud: "#b3c0c2", glow: "#d8ded7" },
