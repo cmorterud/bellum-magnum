@@ -256,15 +256,23 @@ export async function launchSafari() {
     }
     await delay(250);
   }
-  const res = await fetch(`${endpoint}/session`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari" } } }),
-  });
-  const json = await res.json();
-  if (!res.ok || !json.value?.sessionId) {
-    driver.kill();
-    throw Error(`Safari would not start a session: ${JSON.stringify(json.value).slice(0, 500)}\n${log}`);
+  // On a busy CI machine Safari can take longer to start than safaridriver
+  // waits for it ("timed out while connecting"). No page is open yet, so asking
+  // again hides nothing about the game.
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(`${endpoint}/session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ capabilities: { alwaysMatch: { browserName: "safari" } } }),
+    });
+    const json = await res.json();
+    if (res.ok && json.value?.sessionId) return new SafariBrowser(driver, endpoint, json.value.sessionId);
+    const why = JSON.stringify(json.value).slice(0, 500);
+    if (attempt === 3) {
+      driver.kill();
+      throw Error(`Safari would not start a session in ${attempt} tries: ${why}\n${log}`);
+    }
+    console.log(`Safari did not start (try ${attempt}): ${why}`);
+    await delay(3000);
   }
-  return new SafariBrowser(driver, endpoint, json.value.sessionId);
 }
