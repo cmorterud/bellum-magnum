@@ -153,7 +153,8 @@ export const supportForearmLength = armLengths.forearm;
 // What a soldier's built model depends on, to match warm-up soldiers to a match's.
 // ANZAC soldiers differ by hat and by shorts, which follow their face.
 export const actorBatchGroups = 1,
-  weaponBatchGroups = 4;
+  weaponBatchGroups = 4,
+  takenBatchGroups = 8;
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
 // The player's own earned kit (src/personal-kit.ts) is part of his model too.
 export const actorKit = (p: Soldier, worn = classOf(p)) =>

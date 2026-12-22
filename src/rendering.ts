@@ -333,6 +333,7 @@ import {
   color,
   actorBatchGroups,
   weaponBatchGroups,
+  takenBatchGroups,
   type SoldierRig,
   type FallingTree,
   type FirstPersonRig,
@@ -573,14 +574,21 @@ export class Renderer {
   actorBatches: number[] = [];
   shadowProxies?: { groups: number; proxies: number };
   weaponBatches: number[] = [];
+  // Weapons built during the battle, taken from the ground or a new kit: apart,
+  // so that adding one makes only the few of its own group again.
+  takenBatches: number[] = [];
   actorBatchFor(id: number) {
     return this.actorBatches?.length ? this.actorBatches[id % this.actorBatches.length] : -1;
   }
   weaponBatchFor(id: number) {
     return this.weaponBatches?.length ? this.weaponBatches[id % this.weaponBatches.length] : -1;
   }
+  takenBatchFor(id: number) {
+    return this.takenBatches?.length ? this.takenBatches[id % this.takenBatches.length] : this.weaponBatchFor(id);
+  }
   isActorBatch(group: number) {
-    return this.actorBatches?.length ? this.actorBatches.includes(group) || !!this.weaponBatches?.includes(group) : group === -1;
+    if (!this.actorBatches?.length) return group === -1;
+    return this.actorBatches.includes(group) || !!this.weaponBatches?.includes(group) || !!this.takenBatches?.includes(group);
   }
   drawCount = 0;
   // Set when the simulation changed the world since the last frame was drawn,
@@ -692,6 +700,10 @@ export class Renderer {
       { length: weaponBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`soldier weapons ${i + 1}`, true, 200).id,
     );
+    this.takenBatches = Array.from(
+      { length: takenBatchGroups },
+      (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
+    );
     installLazyBatchBounds(this.app.batcher!);
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
@@ -699,7 +711,7 @@ export class Renderer {
     // Those batches leave out the triangles of hidden soldiers
     // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
     if (onUnlessOff("shownparts")) {
-      const soldiers = [...this.actorBatches, ...this.weaponBatches],
+      const soldiers = [...this.actorBatches, ...this.weaponBatches, ...this.takenBatches],
         lists = installShownParts(this.app, soldiers);
       // Their shadows are drawn together, each cascade's own soldiers only
       // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
