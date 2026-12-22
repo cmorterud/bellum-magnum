@@ -8,6 +8,7 @@ import { idle } from "./command";
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { testYard, groundHeight } from "./map";
 import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
+import { fortVauxMap } from "./fort-vaux-map";
 import { verdunMap } from "./verdun-map";
 import { distantFlashes } from "./backdrop";
 import { weaponProfile } from "./weapons";
@@ -518,4 +519,25 @@ it("voices only a couple of far reports a step so a 64-a-side battle stays cheap
   g.tick++;
   feedback.event(g, event({ type: "fire", id: 50, actor: 9, weapon: "serviceRifle", from: { x: 0, y: 2, z: -250 } }));
   expect(cues.filter((c) => c.distance > 200)).toHaveLength(farFireRules.perStep + 1);
+});
+
+it("sounds what falls on a given tick once, however far apart the steps it hears", () => {
+  const map = fortVauxMap;
+  const heard = (from: number, by: number) => {
+    const cues: SoundCue[] = [],
+      feedback = new BattlefieldFeedback((c) => cues.push(c)),
+      g = new Game(new WorldCollision(map), false, 30 * 600, 3, undefined, { map });
+    g.standTo = 1e6;
+    for (g.tick = from; g.tick <= 2400; g.tick += by) feedback.step(g);
+    return cues.filter((c) => c.kind === "distantBattle").length;
+  };
+  const whole = heard(1, 1);
+  expect(whole).toBeGreaterThan(2);
+  // At 60 Hz, and on a page that shows only the half ticks, or every other tick.
+  for (const [from, by] of [
+    [0.5, 0.5],
+    [0.5, 1],
+    [1, 2],
+  ])
+    expect(heard(from, by)).toBe(whole);
 });

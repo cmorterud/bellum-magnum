@@ -4,9 +4,10 @@
 // (src/coop/client.ts applyCoopSnapshot).
 import type { Command } from "../command";
 import type { CoopMapId, CoopMode, Snapshot } from "../coop/protocol";
-import type { LocalSoldierSnapshot } from "../coop/soldier-snapshot";
+import type { LocalSoldierSnapshot, SoldierSnapshot } from "../coop/soldier-snapshot";
 import type { Loadout } from "../loadouts";
 import type { Flare } from "../flares";
+import type { StepTicks } from "../engine/tick";
 import type { BotSettings, Event, Team } from "../sim-types";
 
 /** The Game constructor's arguments a solo page uses, as plain data. */
@@ -33,10 +34,12 @@ export type SimBattle = {
   tank: boolean;
   /** Milliseconds of navigation rebuild each batch of ticks may spend. */
   navigationMs: number;
+  /** How far each input steps the battle (src/engine/tick.ts): half a tick runs it at 60 Hz. */
+  stepTicks: StepTicks;
 };
 
 /**
- * One tick's input. bot: an autoplaying soldier, whose bot decides in the
+ * One step's input. bot: an autoplaying soldier, whose bot decides in the
  * worker (where the battle is) and keeps the page's view and redeploy.
  */
 export type SimInput = { command: Command; bot?: boolean };
@@ -48,11 +51,29 @@ export type PageMessage =
   | { type: "shortenStandTo"; ticks: number }
   | { type: "flare"; flare: Omit<Flare, "id"> };
 
-/** A batch of ticks: each tick's events, then the state after the last. */
+/**
+ * What a half tick moved, for the page to lay over the whole tick before it:
+ * the soldiers it touched, and where everyone stands. Bots move on whole ticks
+ * only, so between two of them each goes on by half his last tick's step.
+ */
+export type SimHalfTick = Pick<Snapshot, "tick" | "projectiles" | "grenades"> & {
+  soldiers: SoldierSnapshot[];
+  /** x, y, z and yaw of every soldier, in id order. */
+  poses: Float64Array;
+};
+
+/** A batch of steps: each step's events, then the state after the last. */
 export type SimResult = {
   events: Event[][];
-  snapshot: Snapshot;
+  /** The battle's tick after the batch. */
+  tick: number;
+  /** The state after the batch's last whole tick, if it had one. */
+  snapshot?: Snapshot;
+  /** The half tick after that, when the batch ended on one. */
+  half?: SimHalfTick;
   local: LocalSoldierSnapshot;
+  /** The newest destruction revision, after the last step. */
+  world: number;
   /** Milliseconds the worker spent stepping the batch. */
   ms: number;
 };

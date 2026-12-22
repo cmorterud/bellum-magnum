@@ -827,8 +827,13 @@ const simWorkers =
 let simWorker: import("./sim-worker/client").SimWorkerClient | undefined;
 // The worker's battle is built and this page's copy holds its state.
 let simWorkerReady = false;
+// Ticks between the state drawn from and the worker's last applied.
+let simWorkerSpan = 1;
 // Set once a worker has failed this page: every battle after runs on the page.
 let simWorkerBroken = false;
+// Solo battles step by half ticks too, for 60 a second as online (?solohz=30: whole ticks). An
+// autoplaying soldier is a bot, and bots act on whole ticks.
+const soloStepTicks = params.get("solohz") === "30" || autoplay ? 1 : 0.5;
 // Ticks sent ahead of the last the page has drawn: past this the battle waits for the worker.
 const simWorkerAhead = 4;
 // Battles that go on the record: single-player battles a person fights, not
@@ -1331,6 +1336,7 @@ function startSimWorker() {
       loadout: chosenLoadout,
       tank: params.get("tank") === "1" && !autoplay,
       navigationMs: navigationFrameMs,
+      stepTicks: soloStepTicks,
     })
     .then((ready) => {
       if (simWorker !== client || game !== battle) return;
@@ -1361,12 +1367,14 @@ function checkSimWorker(now: number) {
     if (started && game.phase === "playing") start();
   });
 }
-// The worker's batches since the last frame, applied to this page's copy as a tick of its own is.
-function applySimWorker() {
+// The worker's batches the screen has come to, applied to this page's copy as a tick of its own is.
+function applySimWorker(dt: number) {
   checkSimWorker(performance.now());
   if (!simWorker || !simWorkerReady || !simWorkers) return;
-  for (const result of simWorker.take()) {
+  simWorker.playout.advance(dt);
+  for (let result = simWorker.next(game.tick); result; result = simWorker.next(game.tick)) {
     renderer.remember(game);
+    simWorkerSpan = result.tick - game.tick;
     const simStart = battlePerformance.begin();
     simWorkers.applySimResult(game, result);
     battlePerformance.end("simulation", simStart);
@@ -1599,7 +1607,7 @@ function introOverlay(drawTick: number) {
     root = el("intro"),
     plan = intro.plan;
   if (introFlare && t >= introFlare.t && t < plan.dropAt) {
-    const burst = game.tick + 20,
+    const burst = Math.ceil(game.tick) + 20,
       lit = Math.min(flareRules.burnTicks, game.standTo - burst - 15);
     if (!game.standingTo || lit > 90) {
       const flare = {
@@ -3025,8 +3033,8 @@ window.addEventListener("blur", () => {
 let coopPredictedShots = 0;
 // Co-op hit markers already shown as their snapshot arrived (CoopClient arrived).
 const coopEarlyHits = new Set<number>();
-// Seconds a step stands for: a room at 60 Hz takes an input every half tick (src/engine/tick.ts).
-const stepSeconds = () => (coopState.client?.stepTicks ?? 1) / 30;
+// Seconds a step stands for: a battle at 60 Hz takes an input every half tick (src/engine/tick.ts).
+const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?? 1) / 30;
 function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
@@ -3643,7 +3651,7 @@ function runFrame(now: number) {
       gasAudio.volume(audioVolume);
       gasAudio.update(game.localPlayer.hp > 0 && masked(game.localPlayer, game.tick), gasScreen.breath, gasScreen.kind);
       steadyScope(dt, now);
-      applySimWorker();
+      applySimWorker(dt);
       accumulator += dt;
       let steps = 0;
       // All of this frame's ticks share one navigation rebuild budget.
@@ -3651,7 +3659,7 @@ function runFrame(now: number) {
       const step = stepSeconds(),
         catchUp = coopMode ? coopCatchUpTicks / 30 : maxCatchUpTicks / 30,
         most = Math.round(catchUp / step);
-      while (accumulator >= step && steps++ < most && !(simWorker && simWorker.inFlight + steps > simWorkerAhead)) {
+      while (accumulator >= step && steps++ < most && !(simWorker && simWorker.inFlight + steps > simWorkerAhead / simWorker.stepTicks)) {
         accumulator -= step;
         stepSimulation();
         if (paused) break;
@@ -3670,9 +3678,11 @@ function runFrame(now: number) {
     // the screen keeps its own clock across those instead of the accumulator's.
     const alpha =
       coopState.client?.alpha(now) ??
-      (simWorker && simWorkerReady ? simWorker.playout.alpha(game.tick, paused ? 0 : dt) : Math.min(1, accumulator * 30));
-    // Co-op draws between snapshots, half a tick apart at 60 Hz; every clock runs across that gap.
-    renderer.tickSpan = coopState.client?.span ?? 1;
+      (simWorker && simWorkerReady
+        ? Math.max(0, Math.min(1, 1 - (game.tick - simWorker.playout.shown) / (simWorkerSpan || 1)))
+        : Math.min(1, accumulator * 30));
+    // Co-op and the worker draw between states half a tick apart or more; every clock runs across that gap.
+    renderer.tickSpan = coopState.client?.span ?? (simWorker && simWorkerReady ? simWorkerSpan : 1);
     renderer.soldierLead = coopState.client?.lead ?? 0;
     // The worker's soldier takes the mouse's look a frame late: this page's
     // copy turns with it now, where nothing but the mouse turns him.
