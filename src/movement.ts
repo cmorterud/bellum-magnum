@@ -10,6 +10,7 @@ import type { CollisionWorld, Mantle, Soldier } from "./sim-types";
 import type { Game } from "./simulation";
 import { stretcherRules } from "./stretcher";
 import { armoured, ironRules } from "./iron-rules";
+import { shoveVelocity } from "./shove";
 import { swimming, swimRules } from "./swimming";
 import { rainPace, floodAt } from "./weather";
 
@@ -186,7 +187,7 @@ export function advanceSoldierStride(
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const afoot = armoured(p) ? Math.min(wired, ironRules.walk) : wired;
   const speed = swimming(g.map, p) ? Math.min(afoot, swimRules.speed) : afoot;
-  const thrown = meleeSpeed === undefined ? dashVelocity(g, p, c) : null;
+  const thrown = shoveVelocity(g, p) ?? (meleeSpeed === undefined ? dashVelocity(g, p, c) : null);
   if (thrown) {
     p.vx = thrown.x;
     p.vz = thrown.z;

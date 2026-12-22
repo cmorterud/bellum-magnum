@@ -1,3 +1,4 @@
+import { readVeterans } from "../section-veterans";
 import { applyPatch, compactNumber, SentFields as NetSentFields, type Patch, type SentCopies, type SentTree } from "../net/delta";
 export { applyPatch, compactNumber, isPatch, patchOf, SentCopies, SentTree, type Patch } from "../net/delta";
 import { shellKinds, type ShellKind } from "../shell-kinds";
@@ -67,7 +68,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // sections and the section event.
 // 47: the iron trooper (src/iron-trooper.ts): Soldier.plate, the "iron" valour
 // order and the iron event.
-export const coopProtocol = 47;
+// 48: kicks (src/kick.ts: Command.kick, Soldier.kick and shove, the kick event)
+// and the "takedown" melee.
+// 49: men who carry over between battles (src/section-veterans.ts):
+// Command.veterans, Soldier.name, SectionMan.battles and Section.reserve.
+export const coopProtocol = 49;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -720,6 +725,7 @@ const booleanKeys = [
   "redeploy",
   "whistle",
   "order",
+  "kick",
 ] as const;
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -862,6 +868,11 @@ export function readClientMessage(
       if (!numberWithin(order.x, -2000, 2000) || !numberWithin(order.z, -2000, 2000) || !numberWithin(order.yaw, -100, 100)) return;
       Object.assign(command.valour, { x: order.x, z: order.z, yaw: order.yaw });
     }
+  }
+  if (source.veterans !== undefined) {
+    const veterans = readVeterans(source.veterans);
+    if (!veterans) return;
+    command.veterans = veterans;
   }
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;

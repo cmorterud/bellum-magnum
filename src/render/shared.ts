@@ -217,6 +217,7 @@ export type SoldierRig = {
   supportHand: pc.Entity;
   // The trench club, made the first time he carries one (src/render/club.ts).
   club?: pc.Entity;
+  knife?: pc.Entity;
   // Where the left hand sits on the weapon while it is borrowed (a flag staff).
   supportRest?: { at: pc.Vec3; rotation: pc.Quat };
   // Tick the weapon has been held still since (src/grip-shift.ts).
@@ -300,7 +301,10 @@ export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" |
   flagBob?: [number, number];
   // Tick the weapon has been held still since (src/grip-shift.ts).
   gripSince?: number;
+  // The player's own boot, once he has kicked (src/render/boot.ts).
+  boot?: pc.Entity;
   club?: pc.Entity;
+  knife?: pc.Entity;
   // The rest pose eased into and out of between shells.
   shellLower?: number;
   // 0..1 toward the presented bayonet (src/blade-view.ts).

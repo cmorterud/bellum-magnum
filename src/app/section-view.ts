@@ -4,8 +4,8 @@
 import { eyeHeightOf } from "../crouch";
 import { dist } from "../map";
 import type { Renderer } from "../rendering";
-import { orderFor } from "../section";
-import type { SectionMan, SectionOrder } from "../section-roster";
+import { orderFor, sectionRules } from "../section";
+import type { SectionMan, SectionOrder, Veteran } from "../section-roster";
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { soldierName } from "../soldier-names";
@@ -43,11 +43,27 @@ export function sectionRoster(g: Game, key: string, yaw: number, pitch: number):
 
 /** What he is told of them: a man lost, a stripe earned. */
 export function sectionNotice(g: Game, e: Event): string | undefined {
-  if (e.type !== "section" || e.phase === "order" || e.phase === "joined" || e.actor !== g.localPlayerId) return;
+  if (e.type !== "section" || e.phase === "order" || e.actor !== g.localPlayerId) return;
   const q = g.players[e.man];
   if (!q) return;
   const name = soldierName(q, g.map).toUpperCase();
+  if (e.phase === "joined") {
+    // Those who have just come up from his last battle, told in one line.
+    const back = (g.sections[e.actor]?.men ?? []).filter((m) => m.battles && m.since + m.stripes * sectionRules.stripeTicks > g.tick - 30);
+    if (!back.some((m) => m.id === e.man)) return;
+    return `${listed(back.map((m) => surname(soldierName(g.players[m.id], g.map)).toUpperCase()))} ${back.length > 1 ? "ARE" : "IS"} BACK WITH YOU`;
+  }
   return e.phase === "stripe" ? `${name} EARNS A STRIPE` : `${name} IS GONE · A REPLACEMENT IS COMING UP`;
+}
+
+const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} AND ${names.at(-1)}`);
+
+/** The end of a battle: who of them goes on to the next. */
+export function sectionReturn(men: readonly Veteran[]): string {
+  if (!men.length) return "";
+  const row = (v: Veteran) =>
+    `<li>${v.name}${v.stripes ? ` <b>${stripes(v.stripes)}</b>` : ""} <small>${v.battles === 1 ? "first battle" : `${v.battles} battles`}</small></li>`;
+  return `<section class="section-return" aria-label="Your section"><small>YOUR SECTION</small><p>${men.length === 1 ? "One man" : `${["", "", "Two", "Three", "Four", "Five"][men.length]} men`} came through with you. They will be there in the next battle.</p><ul>${men.map(row).join("")}</ul></section>`;
 }
 
 export class SectionView {

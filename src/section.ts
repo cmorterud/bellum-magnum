@@ -21,7 +21,8 @@ import { crossingTo, frontTrench } from "./over-the-top";
 import { armoured } from "./iron-rules";
 import { eyeHeightOf } from "./crouch";
 import { viewDirection } from "./player-view";
-import { sectionOf, type Section, type SectionOrder } from "./section-roster";
+import { sectionOf, type Section, type SectionOrder, type Veteran } from "./section-roster";
+import { soldierName, spareName } from "./soldier-names";
 import { botSmokeAvailable, lobSmoke } from "./smoke";
 import type { Command } from "./command";
 import type { V3, Vec } from "./engine/vec";
@@ -64,6 +65,11 @@ type Mind = {
   smoke?: { by: number; at: Vec; until: number };
   smokeAt: number;
   unreachable: Map<number, number>;
+  /** Men from his last battle, until his section forms. */
+  veterans?: Veteran[];
+  called?: true;
+  /** Men going by a veteran's name, to have their own back when they next live. */
+  lent: Set<number>;
   /** Men with a parapet between them and their place, going over the top to it. */
   over: Set<number>;
 };
@@ -83,6 +89,7 @@ function mindOf(g: Game, leader: number) {
         vacancies: [],
         smokeAt: 0,
         unreachable: new Map(),
+        lent: new Set(),
         over: new Set(),
       }),
     );
@@ -129,14 +136,51 @@ function recruit(g: Game, leader: Soldier, section: Section) {
   }
   if (!best) return false;
   section.men.push({ id: best.id, since: g.tick, stripes: 0 });
+  comeUp(g, leader, section);
   best.villagePlan = null;
   best.nextThink = 0;
-  g.emit({ type: "section", phase: "joined", actor: leader.id, man: best.id, stripes: 0 });
+  g.emit({ type: "section", phase: "joined", actor: leader.id, man: best.id, stripes: section.men.at(-1)!.stripes });
   return true;
 }
 
+// The man who has just joined turns out to be one who lived through the last
+// battle with him, if any of those is still to come.
+function comeUp(g: Game, leader: Soldier, section: Section, man = section.men.at(-1)!) {
+  const v = section.reserve?.[0];
+  if (!v) return;
+  section.reserve = section.reserve!.length > 1 ? section.reserve!.slice(1) : undefined;
+  Object.assign(man, { stripes: v.stripes, since: g.tick - v.stripes * sectionRules.stripeTicks, battles: v.battles });
+  const q = g.players[man.id],
+    side = g.players.filter((o) => o.team === q.team && o !== q);
+  // Anyone already going by that name takes another.
+  const double = side.find((o) => soldierName(o, g.map) === v.name);
+  if (double && !double.name) double.name = spareName(double, g.map, new Set([v.name, ...side.map((o) => soldierName(o, g.map))]));
+  q.name = v.name;
+  mindOf(g, leader.id).lent.add(q.id);
+}
+
+/** The men who lived through his last battle, sent by his page with his first commands: heard once a battle. */
+export function callVeterans(g: Game, p: Soldier, list: readonly Veteran[]) {
+  const mind = mindOf(g, p.id);
+  if (mind.called) return;
+  mind.called = true;
+  const section = g.sections[p.id];
+  if (!section) mind.veterans = [...list];
+  else {
+    section.reserve = [...list];
+    for (const m of section.men) if (!m.battles) comeUp(g, p, section, m);
+  }
+}
+
 export function advanceSections(g: Game) {
-  for (const key of Object.keys(g.sections)) if (!g.humanPlayerIds.includes(Number(key))) delete g.sections[Number(key)];
+  for (const key of Object.keys(g.sections))
+    if (!g.humanPlayerIds.includes(Number(key))) {
+      delete g.sections[Number(key)];
+      const mind = mindOf(g, Number(key));
+      for (const id of mind.lent) g.players[id].name = undefined;
+      mind.lent.clear();
+      mind.called = undefined;
+    }
   for (const id of g.humanPlayerIds) {
     const p = g.players[id];
     if (!p) continue;
@@ -147,11 +191,18 @@ export function advanceSections(g: Game) {
     let section = g.sections[id];
     // Nobody falls in behind a man who hasn't stirred.
     if (!section && size && standing(p) && mind.activeAt >= 0) {
-      section = g.sections[id] = { men: [], order: { kind: "form" } };
+      section = g.sections[id] = { men: [], order: { kind: "form" }, ...(mind.veterans?.length ? { reserve: mind.veterans } : {}) };
+      mind.veterans = undefined;
       while (section.men.length < size && recruit(g, p, section));
     }
     if (!section) continue;
     muster(g, p, section, mind, size);
+    // The dead man's name goes with him; whoever comes back in his place has his own.
+    for (const m of mind.lent)
+      if (!section.men.some((o) => o.id === m) && g.players[m].hp > 0) {
+        g.players[m].name = undefined;
+        mind.lent.delete(m);
+      }
     if (section.order.kind === "storm") {
       const s = g.sectors.find((q) => q.id === (section.order as { sector?: string }).sector);
       // Taken: they stay and hold it. Shut by the battle moving on: back to him.

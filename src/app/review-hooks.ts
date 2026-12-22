@@ -199,7 +199,14 @@ export function installReviewHooks(host: ReviewHost) {
         // Stand a row of one side's soldiers in front of the player, facing it, to
         // look at their uniforms (?factions= picks the armies). Slot `loadouts`
         // cycles through the kits; nobody moves or fires.
-        lineup: (team: "blue" | "red" = "red", count = 5, distance = 4, loadouts: Loadout[] = ["rifleman", "marksman", "emplacement"]) => {
+        lineup: (
+          team: "blue" | "red" = "red",
+          count = 5,
+          distance = 4,
+          loadouts: Loadout[] = ["rifleman", "marksman", "emplacement"],
+          // Stand them there to be fought instead, facing the player or with their backs to him.
+          fight?: "front" | "back",
+        ) => {
           host.reviewManual = true;
           host.keys.clear();
           buttons.triggerDown = buttons.fire = buttons.aim = false;
@@ -220,9 +227,9 @@ export function installReviewHooks(host: ReviewHost) {
               vx: 0,
               vz: 0,
               hp: 100,
-              yaw: heading + Math.PI - (i - (row.length - 1) / 2) * 0.25,
+              yaw: heading + (fight === "back" ? 0 : Math.PI) - (i - (row.length - 1) / 2) * 0.25,
               pitch: 0,
-              protectedUntil: Infinity,
+              protectedUntil: fight ? 0 : Infinity,
               crouched: false,
               command: idle(),
             });

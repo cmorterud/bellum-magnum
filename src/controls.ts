@@ -81,7 +81,7 @@ export const controlLabels: Record<ControlAction, string> = {
   melee: "Bayonet / rifle butt (while sprinting: bayonet charge)",
   grenade: "Grenade",
   smoke: "Smoke",
-  mantle: "Hop / mantle",
+  mantle: "Hop / mantle / kick",
   tactical: "Field glasses (again: tactical map)",
   view: "Change view",
   scoreboard: "Scoreboard",

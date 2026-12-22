@@ -86,6 +86,8 @@ const actions = {
   hop: orNull("hop"),
   fall: orNull("fall"),
   dash: orNothing("dash"),
+  kick: orNothing("kick"),
+  shove: orNothing("shove"),
   // Keep a margin for interpolation behind the authoritative tick.
   combatReaction: {
     send: (p, tick) => (p.combatReaction && tick - p.combatReaction.tick < 20 ? p.combatReaction : undefined),
@@ -113,6 +115,7 @@ const wounds = {
   tending: orNull("tending"),
   // A sniper's mark (src/soldier-classes.ts), only while it shows.
   plate: ifSet("plate", () => undefined),
+  name: ifSet("name", () => undefined),
   marked: { send: (p, tick) => (p.marked && tick - p.marked.tick < markRules.ticks ? p.marked : undefined), missing: () => null },
 } satisfies SharedFields;
 const stance = {

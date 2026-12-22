@@ -41,7 +41,7 @@ export class MeleePrediction {
    * serverTick: the tick the server will take this input on; viewTick: the
    * tick on screen. Returns the attack started, if this input starts one.
    */
-  input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number): MeleeAttack | undefined {
+  input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number, back = false): MeleeAttack | undefined {
     const pressed = !!command.melee && !this.held;
     this.held = !!command.melee;
     if (p.hp <= 0) {
@@ -50,7 +50,7 @@ export class MeleePrediction {
     }
     if (!pressed || this.active(viewTick) || p.mountedGun !== undefined || p.tank !== undefined || p.downed) return;
     if (!meleeReady({ tick: serverTick } as Game, p)) return;
-    const kind = meleeKind(p, command);
+    const kind = meleeKind(p, command, back);
     const rule = meleeRules[kind];
     const attack: MeleeAttack = {
       kind,

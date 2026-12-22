@@ -135,6 +135,8 @@ const boardOffsets = [
   [0, 0.85],
 ];
 
+// A takedown (src/melee.ts) is quiet: heard no farther than this.
+export const takedownHeard = 7;
 // Shared by visible planks and footstep classification. Cosmetic, with no collider.
 export function duckboards(map: MapDefinition): Vec[] {
   return (map.terrain?.trenchLines ?? [])
@@ -446,7 +448,11 @@ export class BattlefieldFeedback {
           this.cue(g, "machineGun", at, range < 90 ? 0.42 : 0.28, false, false, e.id + i / 100, undefined, { delay: i / 30 });
       }
     }
-    if (e.type === "melee" && (e.phase === "start" || (e.phase === "strike" && e.target !== null))) {
+    if (
+      e.type === "melee" &&
+      (e.kind !== "takedown" || Math.hypot(e.at.x - p.x, e.at.z - p.z) < takedownHeard) &&
+      (e.phase === "start" || (e.phase === "strike" && e.target !== null))
+    ) {
       const actor = g.players.find((q) => q.id === e.actor);
       const at = e.phase === "start" && actor ? { x: actor.x, y: actor.y + 1.3, z: actor.z } : e.at;
       if (Math.hypot(at.x - p.x, at.z - p.z) < 18)

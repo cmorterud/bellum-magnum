@@ -168,6 +168,8 @@ export function shownName(g: Pick<Game, "map" | "localPlayerId" | "humanPlayerId
 }
 /** The name his army's rolls give a soldier, the same on every screen. */
 export function soldierName(p: Soldier, map: Game["map"]): string {
+  // A man from a player's last battle brings his own (src/section.ts).
+  if (p.name) return p.name;
   const faction = p.faction ?? factionFor(map, p.team);
   if (faction === "ottoman") {
     const name = ottoman.names[p.teamIndex % ottoman.names.length];
@@ -180,4 +182,26 @@ export function soldierName(p: Soldier, map: Game["map"]): string {
   // Stable across respawns. Each pass through the surname list uses different initials.
   const initial = initials[((p.teamIndex % surnames.length) + Math.floor(p.teamIndex / surnames.length)) % initials.length];
   return `${initial}. ${surname}`;
+}
+
+const rolls = new Map<string, string[]>();
+// Every name an army's rolls can give.
+function rollOf(faction: keyof typeof pools | "ottoman") {
+  let roll = rolls.get(faction);
+  if (!roll) {
+    if (faction === "ottoman") roll = ottoman.fathers.flatMap((f) => ottoman.names.filter((n) => n !== f).map((n) => `${f} oğlu ${n}`));
+    else {
+      const { initials, surnames } = pools[faction];
+      roll = [...initials].flatMap((i) => surnames.map((s) => `${i}. ${s}`));
+    }
+    rolls.set(faction, roll);
+  }
+  return roll;
+}
+/** Whether any army's rolls hold this name. */
+export const isRollName = (name: string) =>
+  (["british", "french", "german", "anzac", "ottoman"] as const).some((faction) => rollOf(faction).includes(name));
+/** A name from his own army's rolls that nobody has. */
+export function spareName(p: Soldier, map: Game["map"], taken: ReadonlySet<string>): string | undefined {
+  return rollOf(p.faction ?? factionFor(map, p.team)).find((name) => !taken.has(name));
 }

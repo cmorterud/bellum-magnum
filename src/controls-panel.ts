@@ -23,7 +23,7 @@ const keyActions: Record<ControlAction, string> = {
   melee: "Melee",
   grenade: "Grenade",
   smoke: "Smoke",
-  mantle: "Hop / mantle",
+  mantle: "Hop / mantle / kick",
   tactical: "Tactical map",
   view: "Change view",
   scoreboard: "Scoreboard",

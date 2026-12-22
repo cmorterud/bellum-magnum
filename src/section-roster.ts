@@ -9,10 +9,16 @@ export interface SectionMan {
   id: number;
   since: number;
   stripes: number;
+  /** Battles he has already come through with this player. */
+  battles?: number;
 }
+/** A man who lived, as the next battle hears of him (src/section-veterans.ts). */
+export type Veteran = { name: string; stripes: number; battles: number };
 export interface Section {
   men: SectionMan[];
   order: SectionOrder;
+  /** Men from his last battle still to come up, the next first. */
+  reserve?: Veteran[];
   /** Who raised a hand to the last order, and when (src/coop/salute.ts draws it). */
   answer?: { id: number; tick: number };
 }

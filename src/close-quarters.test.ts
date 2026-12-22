@@ -132,8 +132,9 @@ describe("the trench club", () => {
     p.club = true;
     const comrade = g.players.find((q) => q !== p && q.team === p.team)!;
     Object.assign(comrade, { x: 0, z: -1 });
-    Object.assign(enemies[0], { x: -0.7, z: -1.3 });
-    Object.assign(enemies[1], { x: 0.4, z: -1.3 });
+    // Facing him: a man with his back turned gets the knife (src/kick.test.ts).
+    Object.assign(enemies[0], { x: -0.7, z: -1.3, yaw: Math.PI });
+    Object.assign(enemies[1], { x: 0.4, z: -1.3, yaw: Math.PI });
     g.step({ ...idle(), melee: true });
     expect(p.melee?.kind).toBe("club");
     wait(g, meleeRules.club.windup + 1);

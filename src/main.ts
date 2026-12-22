@@ -154,7 +154,8 @@ import { SoundCues } from "./sound-cues";
 import { whistleNotice } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { playBladeHit, playThrust } from "./melee-audio";
-import { blunt } from "./melee";
+import { kickTarget } from "./kick";
+import { blunt, takedownTarget } from "./melee";
 import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
@@ -165,8 +166,9 @@ import { valourOf, valourReady, valourReason, valourTiers, type ValourOrder } fr
 import { strafeNotice, ValourView } from "./app/valour-view";
 import { ironNotice, IronView } from "./app/iron-view";
 import { playPlate } from "./iron-audio";
-import { sectionNotice, SectionView } from "./app/section-view";
-import { BattlefieldFeedback } from "./battlefield";
+import { readVeterans, survivors } from "./section-veterans";
+import { sectionNotice, sectionReturn, SectionView } from "./app/section-view";
+import { BattlefieldFeedback, takedownHeard } from "./battlefield";
 import { weaponAim, recoilPulse } from "./recoil";
 import { CrouchToggle, eyeHeightOf } from "./crouch";
 import { periscopeRaised } from "./periscope";
@@ -301,6 +303,16 @@ const sectionView = new SectionView(el("hud"));
 const ironView = new IronView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
+// The men of his section who lived through his last battle (src/section-veterans.ts).
+let veterans = readVeterans(saveStore.json(saveKeys.section)) ?? [];
+/** At the end of a battle: who goes on to the next, kept and shown. */
+function keepSection() {
+  const men = training ? undefined : survivors(game, game.localPlayerId);
+  if (!men) return "";
+  veterans = men;
+  saveStore.setJson(saveKeys.section, men);
+  return sectionReturn(men);
+}
 let onlineHonours: RoundHonours | undefined;
 const fieldNotices = document.createElement("div");
 fieldNotices.className = "field-notices";
@@ -1028,7 +1040,7 @@ function clear() {
   buttons.grenade = false;
   buttons.smoke = false;
   buttons.melee = false;
-  buttons.whistle = buttons.order = false;
+  buttons.whistle = buttons.order = buttons.kick = false;
   buttons.pendingArtillery = buttons.pendingGas = undefined;
   buttons.pendingMask = false;
   buttons.pendingEquip = undefined;
@@ -1652,6 +1664,7 @@ function showCoopDebrief() {
     () => {},
     musterHTML("coop-rematch-status") +
       (onlineHonours ? honoursHTML(game, onlineHonours) : "") +
+      keepSection() +
       entry +
       (lives.length ? casualtyReturn(game, lives) : "") +
       table(),
@@ -2247,7 +2260,9 @@ function handle(e: Event) {
     const from = actor ? { x: actor.x, y: actor.y + 1.4, z: actor.z } : e.at;
     // A co-op thrust of our own was already heard at the key press.
     const heard = own && e.phase === "start" && !!coopState.client?.melee.claims(e.kind);
-    if (!heard && dist(listener, e.phase === "start" ? from : e.at) < 24) {
+    // A takedown is quiet: only a few steps away does anyone hear it.
+    const carries = e.kind === "takedown" ? takedownHeard : 24;
+    if (!heard && dist(listener, e.phase === "start" ? from : e.at) < carries) {
       if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
       else if (e.phase === "start") playThrust(audio, own ? null : from, blunt(e.kind));
       else
@@ -2260,6 +2275,11 @@ function handle(e: Event) {
           !!game.players.find((q) => q.id === e.target)?.strawDummy,
         );
     }
+  }
+  if (e.type === "kick" && audio && dist(listener, e.at) < 24) {
+    const near = e.actor === game.localPlayerId || e.target === game.localPlayerId;
+    if (e.phase === "start") playThrust(audio, near ? null : e.at, true);
+    else playBladeHit(audio, near ? null : e.at, true, false);
   }
   if (e.type === "callout" && listener.hp > 0 && e.actor !== game.localPlayerId) {
     const speaker = game.players.find((q) => q.id === e.actor);
@@ -2366,6 +2386,7 @@ function handle(e: Event) {
       start,
       (ending ? endingPassage(ending) : "") +
         (training ? "" : honoursHTML(game, roundHonours(game, roundLedger))) +
+        keepSection() +
         serviceEntry(result, ending?.honour) +
         battlefieldChoices() +
         `<p class="debrief-leave">${headquartersLink()}</p>` +
@@ -2515,7 +2536,10 @@ function command(): Command {
   c.valour = buttons.pendingValour;
   buttons.pendingValour = undefined;
   c.order = buttons.order && !tacticalMap.open;
-  buttons.melee = buttons.whistle = buttons.order = false;
+  // His men from the last battle fall in with this one's section (src/section-veterans.ts).
+  if (veterans.length && !training && !game.sections[game.localPlayerId]) c.veterans = veterans;
+  c.kick = buttons.kick && !tacticalMap.open;
+  buttons.melee = buttons.whistle = buttons.order = buttons.kick = false;
   buttons.reload = false;
   buttons.mantle = false;
   buttons.grenade = false;
@@ -2698,7 +2722,8 @@ window.addEventListener("keydown", (e) => {
       // Out of a slide, straight into a hop or a climb.
       crouchInput.rise();
       buttons.mantle = true;
-    } else buttons.mantle = true;
+    } else if (!keys.has(settings.bindings.backward) && kickTarget(game, game.localPlayer)) buttons.kick = true;
+    else buttons.mantle = true;
   }
   if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
   if (isKey("smoke", e.code) && !e.repeat) buttons.smoke = true;
@@ -2833,6 +2858,7 @@ function stepSimulation() {
         salute: buttons.pendingSalute,
         rally: buttons.pendingRally,
         spot: buttons.pendingSpot,
+        back: !!input.melee && !!takedownTarget(game, game.localPlayer),
         watch: spectator.current ?? undefined,
       },
       game.localPlayer,

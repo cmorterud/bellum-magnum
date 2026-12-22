@@ -37,6 +37,8 @@ export const saveKeys = {
   callsign: "sector-control-callsign",
   // Progress: what the player earned. Losing it costs hours.
   career: "sector-control-career",
+  // The men of the player's section who lived through the last battle.
+  section: "bellum-magnum.section",
   careerOpen: "sector-control-career-open",
   trainingDone: "sector-control-training-done",
   trainingTimes: "sector-control-training-times",

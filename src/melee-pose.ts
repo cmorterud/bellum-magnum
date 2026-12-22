@@ -38,7 +38,7 @@ export function meleeBody(a: MeleeAttack, tick: number): MeleeBody {
   // Gather (draw back), drive (to the strike), hold a beat, recover.
   const gather = ease(age / Math.max(1, hit - 3)) * (1 - ease((age - (hit - 3)) / 3));
   const drive = ease((age - (hit - 3)) / 3) * (1 - ease((age - hit - 3) / Math.max(1, (end - hit) * 0.6)));
-  if (a.kind === "bayonet")
+  if (a.kind === "bayonet" || a.kind === "takedown")
     return {
       ahead: -0.06 * gather + 0.3 * drive,
       drop: 0.02 * gather + 0.1 * drive,

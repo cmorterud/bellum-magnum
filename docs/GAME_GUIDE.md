@@ -117,6 +117,12 @@ What beats him: **grenades and shells** (the plate loses 1.6 for each point), **
 
 A side has one out at a time. Where every player is on one side (solo and co-op) the enemy sends one too, first after two and a half minutes and then three minutes and twenty seconds after the last one fell; he comes straight for you or for the nearest flag his side wants. They turn up on every battlefield whatever the year, but not on the training grounds. The rules are in `src/iron-rules.ts` and `src/iron-trooper.ts`.
 
+### The kick and the takedown
+
+**Kick.** With an enemy at arm's length in front of you, **Space** kicks instead of hopping (the prompt under the reticle says so; hold back to hop away as usual). It does little harm (15) but throws him two metres back and leaves him off balance for most of a second: off a firing step, over the lip of a trench, off a gun. A slide that runs into a man does the same. A man in steel plate only rocks on his heels.
+
+**Takedown.** Come up behind an enemy and **V** becomes **TAKE HIM DOWN**: you hold him and put the trench knife in, and he is dead in a third of a second, plate or no plate. Nobody more than 7 m away hears it. Only players do either. The rules are in `src/kick.ts` and `src/melee.ts`.
+
 ### Your section
 
 Once you move off, up to five bots of your side fall in behind you: five on the big fields, three when it is six a side, shared out when several players are on one side (none at all when that leaves fewer than two each). Their names stand over your health, and over their heads within 20 m; on the maps they are the larger dots with a white rim. Press **4** (remappable as *Order your section*) to give the one order that fits what you are looking at, shown above their names before you press:
@@ -128,7 +134,7 @@ Once you move off, up to five bots of your side fall in behind you: five on the 
 
 You blow a short whistle and the nearest man raises a hand. They are ordinary bots with ordinary aim: they fight, take cover and dodge shells as the rest do. When you are pinned one of them puts smoke between you and whoever is firing, and when you go down the nearest comes to drag you out at once. Where no path leads to you, as across no man's land at Ypres, they file to a step and go over the top.
 
-A man who dies is gone, and a stranger takes his place after 12 seconds. One who lives earns a stripe every 90 seconds, up to three. If you die, stand idle for 20 seconds or get more than 90 m away, they fight for the flags on their own until you are back. There is no section on the training grounds. The rules are in `src/section.ts`.
+A man who dies is gone, and a stranger takes his place after 12 seconds. One who lives earns a stripe every 90 seconds, up to three, and **whoever is alive at the end goes on with you to your next battle**, by name and with his stripes, on any map and in any army, solo or online. The end screen lists them. Your browser remembers them; leave a battle early and you keep the men you came with. If you die, stand idle for 20 seconds or get more than 90 m away, they fight for the flags on their own until you are back. There is no section on the training grounds. The rules are in `src/section.ts`.
 
 ### Bayonet charges and going over the top
 
