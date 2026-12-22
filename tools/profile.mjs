@@ -36,7 +36,10 @@
 //                      simworker=0 (simulation on the page thread), msaa=1, ssao=0, shadows=0,
 //                      cascades=1..3, pcf=1|3|5, shadowres=1024, pixels=50 (3D canvas at a fixed percent of CSS pixels),
 //                      gpuhide=soldiers,terrain,scenery,transparent,sky,all (groups left out of the scene pass),
-//   --uncapped         turn off vsync and the frame-rate limit, to see headroom past the display rate
+//   --uncapped         every limit off, to see what a frame really costs: vsync, Chrome's frame-rate
+//                      limit, the game's even pace (pace=0) and its automatic resolution (dynres=0:
+//                      a fixed 1x canvas). Give it with --ab, or a variant's saving is spent on
+//                      waiting for the pace or on a sharper picture and does not show
 //   --compare <dir|summary.json>   add a before/after table against an earlier run
 //   --no-build         reuse dist-profile/ from the last run
 //   --rush             click Begin the moment it is enabled, before the briefing's
@@ -690,6 +693,7 @@ async function run(s) {
     record: "1",
     duration: String(Math.max(600, seconds + 60)),
     ...(s.teamSize ? { teamSize: String(s.teamSize) } : {}),
+    ...(uncapped ? { pace: "0", dynres: "0" } : {}),
     ...extraQuery,
     ...(s.query ?? {}),
   });
@@ -851,7 +855,7 @@ function markdown(results, before) {
     `# Bellum Magnum performance profile`,
     ``,
     `${system.when.slice(0, 16).replace("T", " ")} UTC · ${system.chrome} · ${system.os} · ${system.cpu} (${system.cores} cores, ${system.memoryGB} GB)${commit ? ` · commit ${commit.slice(0, 7)}` : ""}`,
-    `GPU: ${results[0]?.webgl.renderer ?? "?"} · timer queries: ${results[0]?.webgl.gpuTimerQueries ? "yes" : "no (GPU ms unavailable; see trace)"} · canvas ${results[0]?.webgl.canvas?.join("×")} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped ? " · vsync off" : ""}${headless ? " · HEADLESS SOFTWARE GPU: numbers are not real" : ""}`,
+    `GPU: ${results[0]?.webgl.renderer ?? "?"} · timer queries: ${results[0]?.webgl.gpuTimerQueries ? "yes" : "no (GPU ms unavailable; see trace)"} · canvas ${results[0]?.webgl.canvas?.join("×")} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped ? " · uncapped (no vsync, even pace or automatic resolution unless a query sets them)" : ""}${headless ? " · HEADLESS SOFTWARE GPU: numbers are not real" : ""}`,
     ``,
     `| Scenario | FPS | Frame ms p50 / p95 / p99 / max | Uneven | >16.7 ms | >33 ms | GPU ms p50 / p95 | Draw calls avg (max) | Triangles avg | Load to Begin | Limiter |`,
     `|---|---|---|---|---|---|---|---|---|---|---|`,
