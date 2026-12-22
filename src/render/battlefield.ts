@@ -209,7 +209,7 @@ export function* buildMapSteps(self: Renderer): Work {
     self.buildAtmosphere();
     yield "atmosphere";
   }
-  if (map.night) {
+  if (map.night || map.hold) {
     self.buildNight();
     yield "night";
   }

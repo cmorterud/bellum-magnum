@@ -190,6 +190,7 @@ import { holdMap, holdSide, supportsHold } from "./hold-line";
 import { dominationMap, redeployTicks } from "./offensive";
 import { HoldView, buildChoices, buildOrder, canOpenBuilding } from "./app/hold-view";
 import { workSite, type WorkKind } from "./hold-works";
+import { nightfall } from "./hold-waves";
 import { holdBrief } from "./hold-hud";
 import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveSummary } from "./offensive-hud";
 import { ReinforcementNotices, reinforcementEndReason } from "./reinforcement-hud";
@@ -3299,6 +3300,7 @@ function placeWork() {
   else audio?.fieldTelephone("ready", 0.02);
 }
 function drawHold() {
+  if (game.hold) nightfall(game);
   holdGhost = holdView.draw(renderer, game, !!game.hold && !paused && !tacticalMap.open && !glasses, buttons.building, yaw, pitch, {
     build: keyLabel(settings.bindings.emplace),
     ownGun: holdOwnGun(),

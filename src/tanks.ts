@@ -293,7 +293,7 @@ export const machineGunMounts: Record<TankModel, GunMount[]> = {
 
 export function createTanks(g: Game, enabled: boolean, hurt: Hurt, destroy: TankState["destroy"]): TankState {
   const state: TankState = {
-    enabled: enabled && (supportsTanks(g.map) || !!mapTraits(g.map).practice),
+    enabled: (enabled || !!g.map.hold) && (supportsTanks(g.map) || !!mapTraits(g.map).practice),
     list: [],
     shells: [],
     sequence: 0,
@@ -528,16 +528,17 @@ function obstacle(g: Game, self: Tank | undefined, x: number, z: number, yaw: nu
 
 // ---- Life cycle ------------------------------------------------------------
 
-function spawnTank(g: Game, team: Team) {
-  const spot = spawnSpot(g, team);
+/** `near`: where to bring it up, instead of the side's own depot. */
+export function spawnTank(g: Game, team: Team, near?: Vec) {
+  const spot = spawnSpot(g, team, near);
   return spot && deployTank(g, team, spot.c, spot.yaw, spot.pose);
 }
 
 // Where a team's next tank arrives, as things stand.
-function spawnSpot(g: Game, team: Team) {
+function spawnSpot(g: Game, team: Team, near?: Vec) {
   // A map's tank depot, else beside the infantry's formation and a few metres behind it.
   const depot = g.map.tankDepot?.[team],
-    spawn = depot ? { x: depot.x, z: depot.z - 14 } : g.map.spawn[team],
+    spawn = near ? { x: near.x, z: near.z - 14 } : depot ? { x: depot.x, z: depot.z - 14 } : g.map.spawn[team],
     ahead = team === "blue" ? 1 : -1;
   const yaw = team === "blue" ? Math.PI / 2 : -Math.PI / 2;
   // Beside the infantry's formation and a few metres behind it.
@@ -1759,8 +1760,9 @@ function warmSpawnRoute(g: Game, team: Team) {
 export function advanceTanks(g: Game) {
   const state = g.tanks;
   if (!state?.enabled) return;
+  // In Hold the Line one comes with the waves that have one (src/hold-waves.ts).
   for (const team of ["blue", "red"] as const)
-    if (!mapTraits(g.map).practice && !activeTank(g, team)) {
+    if (!mapTraits(g.map).practice && !g.hold && !activeTank(g, team)) {
       if (g.tick >= state.nextSpawn[team]) {
         state.nextSpawn[team] = g.tick + 150;
         spawnTank(g, team);

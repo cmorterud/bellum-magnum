@@ -85,7 +85,8 @@ export function advanceIron(g: Game) {
     p.suppression = 0;
     if (g.tick % 30 === p.id % 30) p.marked = { tick: g.tick, team: p.team === "blue" ? "red" : "blue" };
   }
-  if (!enemy || g.phase !== "playing") return;
+  // Hold the Line has its own time for them (src/hold-waves.ts).
+  if (!enemy || g.phase !== "playing" || g.hold) return;
   if (out) nextFor.set(g, g.tick + ironTrooperRules.again);
   const due = nextFor.get(g) ?? ironTrooperRules.first;
   if (out || g.tick % 30 || g.tick < due) return;

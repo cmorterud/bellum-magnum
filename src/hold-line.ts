@@ -16,6 +16,7 @@ import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import { abandonGuns, advanceWorks, aidPostStands, bringStores, refitWorks, storesShare, workRules, type Work } from "./hold-works";
+import { advanceWaves } from "./hold-waves";
 import { clearSpawnSpot } from "./spawn-front";
 
 export interface HoldPlan {
@@ -62,7 +63,7 @@ export interface HoldState {
   wave: number;
   waves: number;
   phase: "build" | "wave";
-  // When the building stops, and when this wave came on.
+  // When the building stops, and when this wave, or the building, began.
   until: number;
   since: number;
   // Men this wave brings in all, and those not yet on the field.
@@ -204,6 +205,7 @@ function restore(g: Game) {
 
 function beginBuild(g: Game, h: HoldState) {
   h.phase = "build";
+  h.since = g.tick;
   h.until = g.tick + holdRules.buildTicks;
   h.ready = [];
   h.fewSince = undefined;
@@ -234,6 +236,7 @@ export function advanceHold(g: Game): Team | undefined {
   // A player's first stores, whenever he joins.
   for (const id of g.humanPlayerIds) h.stores[id] ??= storesShare(workRules.start, g.humanPlayerIds.length);
   if (o.phase > 0 && o.since === g.tick) abandonGuns(g, o.phase - 1);
+  advanceWaves(g);
   advanceWorks(g);
   if (aidPostStands(g))
     for (const p of g.players)

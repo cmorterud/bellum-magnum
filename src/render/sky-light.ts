@@ -11,8 +11,9 @@ import { qualityProfiles, type Quality } from "../graphics-quality";
 import { lookFor, hexColor } from "../map-look";
 import { fogLiftProgress, matchLight, skyRebakeDegrees } from "../match-light";
 import { skyCubemapFacesWork } from "../sky";
+import { duskAt } from "../hold-waves";
 import { brazierSites, clothGeometry, clothScraps, mistBanks } from "../atmosphere";
-import { nightLamps, nightRules, tapeBoxes } from "../night";
+import { nightField, nightLamps, nightRules, tapeBoxes } from "../night";
 import { flareBrightness, flarePosition as starShellPosition, flareRules } from "../flares";
 import { BillboardBuffer } from "../engine/render/billboards";
 import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFlashes, flarePosition, flareTicks } from "../backdrop";
@@ -37,15 +38,16 @@ import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import { flareLightIntensity, burstLightIntensity, color, smokeLean } from "./shared";
 
+const duskVision = { color: "#a9bfe6", intensity: 1.2, range: 19 };
 export function buildNight(self: Renderer) {
   const root = self.joint("night lamps", self.mapRoot);
-  const vision = self.look.nightVision;
+  const vision = self.look.nightVision ?? (self.map.hold && duskVision);
   if (vision) {
     self.nightVision = self.joint("night vision", self.app.root);
     self.nightVision.addComponent("light", {
       type: "omni",
       color: color(vision.color),
-      intensity: vision.intensity,
+      intensity: self.map.night ? vision.intensity : 0,
       range: vision.range,
       castShadows: false,
     });
@@ -87,6 +89,8 @@ export function buildNight(self: Renderer) {
     glow.enabled = false;
     return glow;
   });
+  // By day the ground needs neither lamps nor tape; a night wave has only its flares.
+  if (!self.map.night) return;
   const glow = { brazier: ["#ff8a3a", 2.0], lantern: ["#ffc878", 0.9], flag: ["#ffdca8", 0.8] } as const;
   for (const lamp of nightLamps(self.map)) {
     const [tint, intensity] = glow[lamp.kind];
@@ -281,7 +285,7 @@ export function drawNight(self: Renderer, g: RenderScene, alpha: number) {
     if (!flare) return;
     const { at, strength } = flare;
     rig.light.setPosition(at.x, at.y, at.z);
-    rig.light.light!.intensity = flareLightIntensity * strength;
+    rig.light.light!.intensity = flareLightIntensity * strength * (self.map.hold ? duskLight.flare : 1);
     // Reach the edge of the lit circle from wherever it hangs, and no farther,
     // so the ground a player sees lit is the ground the rule calls lit.
     rig.light.light!.range = Math.hypot(at.y, flareRules.radius) + 6;
@@ -443,6 +447,38 @@ export function applyMatchLight(self: Renderer, g: RenderScene, alpha: number) {
   if (self.skyBake && self.skyBake.next().done) self.skyBake = undefined;
 }
 
+// A night wave in Hold the Line (src/hold-waves.ts): the day's own light turned
+// down until the flares do the work. The sky and its light are one number, the
+// sun another, so nothing is baked or built when the dark comes.
+// The eye comes to it from daylight, so a flare burns lower than on a night field.
+const duskLight = { sun: 0.05, sky: 0.09, fog: 0.07, flare: 0.36, moon: [0.55, 0.68, 1] as const, settle: 1.6 };
+export function applyDusk(self: Renderer, g: RenderScene, alpha: number, dt: number) {
+  const to = g.hold ? duskAt(g, self.drawTick(g, alpha)) : 0;
+  // Smooth where a wave was called for early.
+  self.dusk = Math.abs(to - self.dusk) < 0.002 ? to : self.dusk + (to - self.dusk) * (1 - Math.exp(-dt / duskLight.settle));
+  const k = self.dusk;
+  if (!k && !self.duskShown) return;
+  self.duskShown = k > 0;
+  const look = self.look,
+    scene = self.app.scene,
+    sun = self.sun.light!,
+    // Where the match's own light has not set it this frame.
+    moved = !!look.sunPath || self.raining;
+  const mix = (day: number, night: number) => day + (day * night - day) * k;
+  sun.intensity = mix(moved ? sun.intensity : look.sun.intensity, duskLight.sun);
+  if (!moved) sun.color = self.sunColor.copy(color(look.sun.color));
+  const c = sun.color,
+    [r, gr, b] = duskLight.moon;
+  sun.color = self.sunColor.set(c.r + (r - c.r) * k, c.g + (gr - c.g) * k, c.b + (b - c.b) * k);
+  scene.skyboxIntensity = mix(skyIntensity, duskLight.sky);
+  const fog = color(look.sky.horizon),
+    dim = mix(1, duskLight.fog);
+  scene.fog.color = self.fogColor.set(fog.r * dim * (1 - 0.4 * k), fog.g * dim * (1 - 0.2 * k), fog.b * dim);
+  self.camera.camera!.clearColor = self.fogColor;
+  scene.ambientLight = self.fogColor;
+  if (self.nightVision) self.nightVision.light!.intensity = duskVision.intensity * k;
+}
+
 export function* rebakeSkyWork(self: Renderer, sun: [number, number, number]): Work {
   const start = battlePerformance.begin();
   const skybox = self.app.scene.skybox,
@@ -453,6 +489,7 @@ export function* rebakeSkyWork(self: Renderer, sun: [number, number, number]): W
   battlePerformance.end("skyRebake", start);
 }
 
+const skyIntensity = 1.6;
 export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number], rows = 32): Work {
   const up = self.sun.up,
     sun: [number, number, number] = sunAt ?? [up.x, up.y, up.z],
@@ -460,7 +497,6 @@ export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number],
   // Both cubemaps are stored dimmer by skyIntensity, which the scene restores.
   // The lighting copy is brighter by look.ambient, so shade isn't near black
   // while the visible sky keeps its colour.
-  const skyIntensity = 1.6;
   const cubemap = (name: string, size: number, faces: Uint8Array[]) =>
     new pc.Texture(device, {
       name,
@@ -476,7 +512,8 @@ export function* buildSkySteps(self: Renderer, sunAt?: [number, number, number],
   const skyFaces = yield* skyCubemapFacesWork(self.look, sun, 256, 1 / skyIntensity, rows);
   const lightingFaces = yield* skyCubemapFacesWork(self.look, sun, 64, self.look.ambient / skyIntensity, rows);
   self.app.scene.skybox = cubemap("generated sky", 256, skyFaces);
-  self.app.scene.skyboxIntensity = skyIntensity;
+  // A sky baked in the middle of a night wave stays dark.
+  if (!self.dusk) self.app.scene.skyboxIntensity = skyIntensity;
   const lighting = cubemap("generated sky lighting", 64, lightingFaces);
   const source = pc.EnvLighting.generateLightingSource(lighting);
   self.app.scene.envAtlas = pc.EnvLighting.generateAtlas(source);
@@ -505,7 +542,7 @@ export function applyTone(self: Renderer) {
 }
 
 export function cloudCover(self: Renderer) {
-  return cloudsEnabled() ? cloudCoverFor(self.look ?? lookFor(self.map), !!self.map.night, !!self.map.sky || !!self.map.fort) : 0;
+  return cloudsEnabled() ? cloudCoverFor(self.look ?? lookFor(self.map), nightField(self.map), !!self.map.sky || !!self.map.fort) : 0;
 }
 
 // The cloud noise, shared by the sheet and the ground's shade.
@@ -554,7 +591,7 @@ export function applyFog(self: Renderer) {
   const look = self.look;
   if (self.fogLook !== look) {
     self.fogLook = look;
-    self.fogSettings = heightFogFor(look, !!self.map.night);
+    self.fogSettings = heightFogFor(look, nightField(self.map));
   }
   const up = self.sun.up;
   applyHeightFog(
@@ -562,7 +599,7 @@ export function applyFog(self: Renderer) {
     self.camera.camera!,
     self.fogSettings,
     [up.x, up.y, up.z],
-    hexColor(look.sky.glow).map((v) => v ** 2.2) as [number, number, number],
+    hexColor(look.sky.glow).map((v) => v ** 2.2 * (1 - 0.97 * self.dusk)) as [number, number, number],
   );
 }
 
@@ -642,7 +679,7 @@ export function setQuality(self: Renderer, quality: Quality) {
     frame.ssao.scale = ssaoScaleFor(profile.ssao.scale);
     frame.ssao.blurEnabled = true;
   }
-  const finish = postFinishFor(!!self.map.night, postFinishEnabled());
+  const finish = postFinishFor(nightField(self.map), postFinishEnabled());
   applyPostFinish(self.app, frame, finish);
   if (taa && finish.sharpness > 0) frame.rendering.sharpness = Math.min(1, finish.sharpness + temporalAa.extraSharpness);
   // Light shafts through the mist on misty maps, High only (src/light-shafts.ts).
