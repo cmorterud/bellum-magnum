@@ -55,8 +55,10 @@ function decode(buffer) {
       out.push(r.u8(), r.u32());
       out.push(r.list(r.u8(), r.u32));
     } else if (op === 23) out.push(r.u8(), r.u32(), r.u32(), r.size());
-    else if (op === 24) out.push(r.u32(), r.u8() ? "uint32" : "uint16", r.u32(), r.size());
-    else if (op === 25 || op === 28) out.push(r.u32(), r.u32(), r.u32(), r.u32());
+    else if (op === 24)
+      out.push(r.u32(), r.u8() ? "uint32" : "uint16", r.u32(), r.size());
+    else if (op === 25 || op === 28)
+      out.push(r.u32(), r.u32(), r.u32(), r.u32());
     else if (op === 26) out.push(r.u32(), r.u32(), r.u32(), r.i32(), r.u32());
     else if (op === 27) out.push(...r.list(6, r.f32));
     else if (op === 30) out.push(r.list(4, r.f32));
@@ -85,7 +87,9 @@ function decode(buffer) {
 }
 
 async function main() {
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  const adapter = await navigator.gpu.requestAdapter({
+    powerPreference: "high-performance",
+  });
   const wanted = [
     "float32-filterable",
     "rg11b10ufloat-renderable",
@@ -99,19 +103,38 @@ async function main() {
     requiredLimits: { maxBufferSize: adapter.limits.maxBufferSize },
   });
   const errors = [];
-  device.addEventListener("uncapturederror", (e) => errors.length < 20 && errors.push(e.error.message));
+  device.addEventListener(
+    "uncapturederror",
+    (e) => errors.length < 20 && errors.push(e.error.message),
+  );
   // A lost card draws nothing and looks fast.
-  device.lost.then((l) => errors.unshift(`The graphics card was lost: ${l.message}`));
+  device.lost.then((l) =>
+    errors.unshift(`The graphics card was lost: ${l.message}`),
+  );
   const half = device.features.has("shader-f16");
   const head = await (await fetch("recording/head")).json();
   const canvas = document.querySelector("canvas");
   canvas.width = head.canvas.w;
   canvas.height = head.canvas.h;
   // A stand-in for the canvas where there is no screen to draw to (stills on a software card).
-  const usage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST;
+  const usage =
+    GPUTextureUsage.RENDER_ATTACHMENT |
+    GPUTextureUsage.COPY_SRC |
+    GPUTextureUsage.COPY_DST;
   const context = shots ? null : canvas.getContext("webgpu");
-  context?.configure({ device, format: head.canvas.format, usage, alphaMode: "opaque" });
-  const still = shots && device.createTexture({ size: [canvas.width, canvas.height], format: head.canvas.format, usage });
+  context?.configure({
+    device,
+    format: head.canvas.format,
+    usage,
+    alphaMode: "opaque",
+  });
+  const still =
+    shots &&
+    device.createTexture({
+      size: [canvas.width, canvas.height],
+      format: head.canvas.format,
+      usage,
+    });
 
   const things = new Array(head.maxId),
     kinds = new Array(head.maxId),
@@ -119,7 +142,8 @@ async function main() {
   let screen, canvasId;
   // References ({$: id}) become the things themselves.
   const real = (v) => {
-    if (v === null || typeof v !== "object" || v instanceof Uint8Array) return v ?? undefined;
+    if (v === null || typeof v !== "object" || v instanceof Uint8Array)
+      return v ?? undefined;
     if (v.$ !== undefined) return v.$ === canvasId ? screen : things[v.$];
     if (Array.isArray(v)) return v.map(real);
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, real(x)]));
@@ -130,22 +154,39 @@ async function main() {
       ? "enable f16;\n" +
         code.replace(
           /alias (half\w*) = (\w+);/g,
-          (_, name, type) => `alias ${name} = ${type === "f32" ? "f16" : `${type.slice(0, -1)}<f16>`};`,
+          (_, name, type) =>
+            `alias ${name} = ${type === "f32" ? "f16" : `${type.slice(0, -1)}<f16>`};`,
         )
       : code;
   const modules = new Map();
   const create = (e) => {
     const d = e.d;
     kinds[e.id] = e.k;
-    if (e.k === "buf") things[e.id] = device.createBuffer({ ...d, usage: d.usage | GPUBufferUsage.COPY_DST });
-    else if (e.k === "tex") things[e.id] = device.createTexture({ ...d, usage: d.usage | GPUTextureUsage.COPY_DST });
-    else if (e.k === "view") things[e.id] = (d.t === canvasId ? screen : things[d.t]).createView(real(d.v));
+    if (e.k === "buf")
+      things[e.id] = device.createBuffer({
+        ...d,
+        usage: d.usage | GPUBufferUsage.COPY_DST,
+      });
+    else if (e.k === "tex")
+      things[e.id] = device.createTexture({
+        ...d,
+        usage: d.usage | GPUTextureUsage.COPY_DST,
+      });
+    else if (e.k === "view")
+      things[e.id] = (d.t === canvasId ? screen : things[d.t]).createView(
+        real(d.v),
+      );
     else if (e.k === "smp") things[e.id] = device.createSampler(d);
     else if (e.k === "sm") {
-      if (!modules.has(d.code)) modules.set(d.code, device.createShaderModule({ code: source(d.code) }));
+      if (!modules.has(d.code))
+        modules.set(
+          d.code,
+          device.createShaderModule({ code: source(d.code) }),
+        );
       things[e.id] = modules.get(d.code);
     } else if (e.k === "bgl") things[e.id] = device.createBindGroupLayout(d);
-    else if (e.k === "abgl") things[e.id] = things[d.pipeline].getBindGroupLayout(d.index);
+    else if (e.k === "abgl")
+      things[e.id] = things[d.pipeline].getBindGroupLayout(d.index);
     else if (e.k === "pl") things[e.id] = device.createPipelineLayout(real(d));
     else if (e.k === "bg") things[e.id] = device.createBindGroup(real(d));
     else if (e.k === "rp") things[e.id] = device.createRenderPipeline(real(d));
@@ -161,26 +202,53 @@ async function main() {
   });
   const drawDepth = (texture, s, data) => {
     const size = [s.w, s.h, s.layers],
-      values = device.createTexture({ size, format: "r32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    device.queue.writeTexture({ texture: values }, data, { bytesPerRow: s.bpr, rowsPerImage: s.h }, size);
+      values = device.createTexture({
+        size,
+        format: "r32float",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+    device.queue.writeTexture(
+      { texture: values },
+      data,
+      { bytesPerRow: s.bpr, rowsPerImage: s.h },
+      size,
+    );
     const pipeline = device.createRenderPipeline({
       layout: "auto",
       vertex: { module: depthShader },
       fragment: { module: depthShader, targets: [] },
-      depthStencil: { format: texture.format, depthWriteEnabled: true, depthCompare: "always" },
+      depthStencil: {
+        format: texture.format,
+        depthWriteEnabled: true,
+        depthCompare: "always",
+      },
     });
     const encoder = device.createCommandEncoder();
     for (let layer = 0; layer < s.layers; layer++) {
       const one = (t, mip) =>
-        t.createView({ dimension: "2d", baseMipLevel: mip, mipLevelCount: 1, baseArrayLayer: layer, arrayLayerCount: 1 });
+        t.createView({
+          dimension: "2d",
+          baseMipLevel: mip,
+          mipLevelCount: 1,
+          baseArrayLayer: layer,
+          arrayLayerCount: 1,
+        });
       const pass = encoder.beginRenderPass({
         colorAttachments: [],
-        depthStencilAttachment: { view: one(texture, s.mip), depthLoadOp: "clear", depthClearValue: 1, depthStoreOp: "store" },
+        depthStencilAttachment: {
+          view: one(texture, s.mip),
+          depthLoadOp: "clear",
+          depthClearValue: 1,
+          depthStoreOp: "store",
+        },
       });
       pass.setPipeline(pipeline);
       pass.setBindGroup(
         0,
-        device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: one(values, 0) }] }),
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: one(values, 0) }],
+        }),
       );
       pass.draw(3);
       pass.end();
@@ -190,16 +258,18 @@ async function main() {
   const fill = async (again) => {
     for (const e of head.setup) {
       if (again && !e.dirty) continue;
-      if (e.k === "buf") device.queue.writeBuffer(things[e.id], 0, blob, e.at, e.n);
+      if (e.k === "buf")
+        device.queue.writeBuffer(things[e.id], 0, blob, e.at, e.n);
       for (const s of e.sub ?? []) {
         const data = new Uint8Array(blob, s.at, s.n);
         if (e.d.format.startsWith("depth")) drawDepth(things[e.id], s, data);
         else
-          device.queue.writeTexture({ texture: things[e.id], mipLevel: s.mip }, data, { bytesPerRow: s.bpr, rowsPerImage: s.h }, [
-            s.w,
-            s.h,
-            s.layers,
-          ]);
+          device.queue.writeTexture(
+            { texture: things[e.id], mipLevel: s.mip },
+            data,
+            { bytesPerRow: s.bpr, rowsPerImage: s.h },
+            [s.w, s.h, s.layers],
+          );
       }
     }
     await device.queue.onSubmittedWorkDone();
@@ -215,8 +285,10 @@ async function main() {
   const wantedFrames = shots ? Math.max(...shots) + 1 : head.frames.length;
   for (let i = 0; i < wantedFrames; i += 40) {
     say(`Loading the recorded battle: ${i} of ${wantedFrames} frames`);
-    const batch = Array.from({ length: Math.min(40, wantedFrames - i) }, async (_, j) =>
-      decode(await (await fetch(`recording/frame/${i + j}`)).arrayBuffer()),
+    const batch = Array.from(
+      { length: Math.min(40, wantedFrames - i) },
+      async (_, j) =>
+        decode(await (await fetch(`recording/frame/${i + j}`)).arrayBuffer()),
     );
     frames.push(...(await Promise.all(batch)));
   }
@@ -350,14 +422,27 @@ async function main() {
       await queue.onSubmittedWorkDone();
       if (!shots.includes(i)) continue;
       const row = Math.ceil((canvas.width * 4) / 256) * 256,
-        buffer = device.createBuffer({ size: row * canvas.height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
+        buffer = device.createBuffer({
+          size: row * canvas.height,
+          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+        }),
         encoder = device.createCommandEncoder();
-      encoder.copyTextureToBuffer({ texture: still }, { buffer, bytesPerRow: row }, [canvas.width, canvas.height]);
+      encoder.copyTextureToBuffer(
+        { texture: still },
+        { buffer, bytesPerRow: row },
+        [canvas.width, canvas.height],
+      );
       queue.submit([encoder.finish()]);
       await buffer.mapAsync(GPUMapMode.READ);
-      await fetch(`shot/${i}`, { method: "POST", body: buffer.getMappedRange().slice(0) });
+      await fetch(`shot/${i}`, {
+        method: "POST",
+        body: buffer.getMappedRange().slice(0),
+      });
     }
-    await fetch("result", { method: "POST", body: JSON.stringify({ label, errors, half }) });
+    await fetch("result", {
+      method: "POST",
+      body: JSON.stringify({ label, errors, half }),
+    });
     return;
   }
 
@@ -405,4 +490,9 @@ async function main() {
     }),
   });
 }
-main().catch((e) => fetch("result", { method: "POST", body: JSON.stringify({ label, errors: [String(e.stack ?? e)] }) }));
+main().catch((e) =>
+  fetch("result", {
+    method: "POST",
+    body: JSON.stringify({ label, errors: [String(e.stack ?? e)] }),
+  }),
+);
