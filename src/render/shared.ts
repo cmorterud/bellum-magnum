@@ -266,6 +266,7 @@ export type SoldierRig = {
   crouch: number;
   alive: boolean;
 };
+export type HiddenPart = { render: pc.RenderComponent; batch: number };
 export type FallingTree = {
   pivot: pc.Entity;
   root: pc.Entity;
@@ -274,7 +275,8 @@ export type FallingTree = {
   crown: boolean;
   log?: Box;
   pieces: string[];
-  hidden?: { log: pc.RenderComponent[]; stump: pc.RenderComponent[] };
+  // The final log and stump, out of sight and out of their static batches.
+  hidden?: { log: HiddenPart[]; stump: HiddenPart[] };
   axis: pc.Vec3;
   age: number;
   landed: boolean;
