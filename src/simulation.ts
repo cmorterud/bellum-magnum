@@ -46,6 +46,7 @@ import { observeMorale } from "./ai/morale";
 import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
 import { freshAwareness } from "./awareness";
 import { changingStance, updateCrouch } from "./crouch";
+import { updateDash } from "./dash";
 import { smokeRules, type SmokeCloud } from "./smoke";
 import type { Burst } from "./night";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
@@ -780,6 +781,10 @@ export class Game {
       p.triggerHeld = c.fire;
       recoverRecoil(p);
       if (p.melee) c.crouch = p.crouched;
+      if (playerControlled) {
+        const dash = updateDash(this, p, c);
+        if (dash) this.emit({ type: "dash", actor: p.id, kind: dash, at: { x: p.x, y: p.y, z: p.z } });
+      }
       updateCrouch(this, p, c);
       // Going down or getting up, the rifle can't be brought to bear.
       if (changingStance(p, this.tick)) p.triggerPressed = false;

@@ -159,6 +159,7 @@ export function respawn(g: Game, p: Soldier) {
   p.mantle = null;
   p.hop = null;
   p.fall = null;
+  p.dash = undefined;
   p.boundaryWarning = null;
   p.nextHop = g.tick;
   p.landedAt = -1000;

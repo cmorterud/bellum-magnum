@@ -133,6 +133,8 @@ export function updateCrouch(g: Game, p: Soldier, c: Command) {
   let crouched = p.crouched,
     prone = p.prone;
   const settled = !changingStance(p, g.tick);
+  // A dive holds its shape until it has landed (src/dash.ts).
+  if (p.dash?.kind === "dive") return;
   if (p.mantle || p.hop) crouched = prone = false;
   else {
     if (!prone && c.prone && !c.mantle && settled && canLieDown(p)) prone = true;

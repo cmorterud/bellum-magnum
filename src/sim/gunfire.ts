@@ -487,6 +487,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
     victim.combatReaction = victim.combatCover = null;
     victim.hop = null;
     victim.fall = null;
+    victim.dash = undefined;
     g.emit({ type: "death", actor: victim.id, report, ...(killer === undefined ? {} : { killer }), ...(fate ? { fate } : {}) });
   }
 }

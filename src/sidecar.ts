@@ -517,6 +517,7 @@ function seatRider(b: Sidecar, p: Soldier, seat: SeatName) {
   p.prone = false;
   p.fall = null;
   p.hop = null;
+  p.dash = undefined;
   p.mantle = null;
 }
 /** Seats a soldier may take: never the handlebars with the flag in his hands. */

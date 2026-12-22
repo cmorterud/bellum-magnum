@@ -105,6 +105,7 @@ export function putDown(g: Game, p: Soldier, wound: Wound, team: Team | null) {
   p.dressing = 0;
   p.reloadAt = 0;
   p.mantle = p.hop = null;
+  p.dash = undefined;
   p.throwAction = null;
   p.throwUntil = 0;
   p.charge = null;

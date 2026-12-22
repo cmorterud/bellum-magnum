@@ -1562,21 +1562,39 @@ export class BattleAudio {
   // two, with dull knocks of clods landing through it.
   earthPatter(delay: number, strength: number) {
     if (!this.running || this.voices.size >= 40 || strength <= 0) return;
+    const length = 1.1 + strength * 1.2;
+    this.grit(delay, length, 1600, 0.22 * strength, 0.25);
+    // Clods thudding down through the grit.
+    const knocks: [number, number, number, number, number][] = [];
+    for (let i = 0, n = 2 + Math.round(strength * 5); i < n; i++) {
+      const pitch = 70 + Math.random() * 90;
+      knocks.push([delay + Math.random() * length * 0.8, pitch, pitch * 0.6, 0.09, 0.4 + Math.random() * 0.6]);
+    }
+    this.innerThumps(knocks, 0.35 * strength, 0);
+  }
+  // Sliding on one hip (src/dash.ts): cloth and boot scouring the ground,
+  // dying away as he slows.
+  slideScrape() {
+    this.grit(0, 0.75, 750, 0.3, 0.06);
+    this.grit(0.02, 0.45, 2600, 0.08, 0.04);
+  }
+  // Loose earth moving: a band of noise swelling over `attack` seconds and dying away.
+  private grit(delay: number, length: number, pitch: number, level: number, attack: number) {
+    if (!this.running || this.voices.size >= 40) return;
     const c = this.context,
-      start = c.currentTime + delay,
-      length = 1.1 + strength * 1.2;
+      start = c.currentTime + delay;
     const out = c.createGain(),
       dirt = c.createBufferSource(),
       band = c.createBiquadFilter(),
       g = c.createGain();
-    out.gain.value = 0.22 * strength;
+    out.gain.value = level;
     out.connect(this.master);
     dirt.buffer = this.noise;
     band.type = "bandpass";
-    band.frequency.value = 1600;
+    band.frequency.value = pitch;
     band.Q.value = 0.7;
     g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(1, start + 0.25);
+    g.gain.exponentialRampToValueAtTime(1, start + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, start + length);
     dirt.connect(band).connect(g).connect(out);
     dirt.start(start, Math.random() * 4, length + 0.05);
@@ -1596,13 +1614,6 @@ export class BattleAudio {
     dirt.onended = stop;
     this.voices.set(stop, 2);
     this.stats.peakVoices = Math.max(this.stats.peakVoices, this.voices.size);
-    // Clods thudding down through the grit.
-    const knocks: [number, number, number, number, number][] = [];
-    for (let i = 0, n = 2 + Math.round(strength * 5); i < n; i++) {
-      const pitch = 70 + Math.random() * 90;
-      knocks.push([delay + Math.random() * length * 0.8, pitch, pitch * 0.6, 0.09, 0.4 + Math.random() * 0.6]);
-    }
-    this.innerThumps(knocks, 0.35 * strength, 0);
   }
   // The body hitting the ground: a dull thump with a scuff of earth.
   bodyFall(volume = 0.4) {
