@@ -533,13 +533,14 @@ export function installModelAtlas(self: Renderer, maps?: SurfaceSet) {
   }
 }
 
-export function modelMaterial(self: Renderer, tint: string, merged = false) {
+export function modelMaterial(self: Renderer, tint: string, merged = false, shaded = false) {
   installModelAtlas(self);
-  const key = merged ? "soldier-kit-textured" : `model-material-${tint}`;
+  // `shaded` meshes carry their own shadows and stains in the vertex colours.
+  const key = merged ? "soldier-kit-textured" : `model-material-${shaded ? "shaded-" : ""}${tint}`;
   if (!self.materials.has(key)) {
     const material = new pc.StandardMaterial();
     material.diffuse = color(tint);
-    material.diffuseVertexColor = merged;
+    material.diffuseVertexColor = merged || shaded;
     material.diffuseMap = self.textures.get("model-atlas-diffuse")!;
     material.normalMap = self.textures.get("model-atlas-normal")!;
     material.bumpiness = 0.45;
