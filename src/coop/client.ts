@@ -135,6 +135,9 @@ const maxQueued = 20;
 const pingEvery = 15;
 const retryIntervalMs = 1_000;
 const handshakeMs = 5_000;
+// A newcomer whose first connection drops or goes unanswered keeps trying this
+// long: a room just started on a freshly deployed Worker can miss the first one.
+const firstJoinMs = 20_000;
 // No snapshot for this long means the connection is gone.
 const snapshotTimeoutMs = 5_000;
 // A timer this late was held by a busy page (a long frame, a big rejoin), and
@@ -273,6 +276,7 @@ export class CoopClient {
           if (!wasPlaying) this.callbacks.waiting(packet.seat);
         }
         if (!resume) {
+          this.retryUntil = undefined;
           // Kept from the start, so a reload while the squad musters comes back to this seat.
           this.saveToken(packet.token);
           this.mustering = true;
@@ -463,17 +467,15 @@ export class CoopClient {
     this.ready = false;
     socket.close();
     this.probe?.mark("connection lost");
-    if (!this.token) {
-      this.fail("The connection to the squad closed.");
-      return;
-    }
+    // Without a token there is no seat to hold yet, so nothing on screen changes.
+    const newcomer = !this.token;
     if (this.retryUntil === undefined) {
-      this.retryUntil = Date.now() + reconnectMs;
-      this.callbacks.reconnecting();
+      this.retryUntil = Date.now() + (newcomer ? firstJoinMs : reconnectMs);
+      if (!newcomer) this.callbacks.reconnecting();
     }
     const remaining = this.retryUntil - Date.now();
     if (remaining <= 0) {
-      this.fail("Could not reconnect within 30 seconds.");
+      this.fail(newcomer ? "The connection to the squad closed." : "Could not reconnect within 30 seconds.");
       return;
     }
     this.retryTimer = setTimeout(() => this.connect(), Math.min(retryIntervalMs, remaining));
