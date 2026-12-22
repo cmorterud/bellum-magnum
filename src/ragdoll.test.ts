@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Vec3, Quat, Mat4, BODYGROUP_STATIC, BODYGROUP_USER_1 } from "playcanvas";
 import { createPhysicsWorld } from "./physics";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { RagdollPhysics, type RagdollPart } from "./ragdoll";
 
 function parts(): RagdollPart[] {
@@ -84,7 +84,7 @@ function scene(wall = false) {
   });
   world.addBody(body, BODYGROUP_STATIC, BODYGROUP_USER_1);
   const physics = new RagdollPhysics(world, {
-    ...industrialMap,
+    ...testYard,
     boxes: wall ? [{ x: 0.8, z: 0, w: 0.1, d: 5, h: 3, kind: "barrier" }] : [],
   });
   return {

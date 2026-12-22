@@ -20,9 +20,9 @@ describe("landing shell", () => {
     expect(at("?map=gallipoli", "verdun")).toBe("gallipoli");
     expect(at("?mode=ctf", "verdun")).toBe(firstVisitMap);
     expect(at("?map=nowhere")).toBe(firstVisitMap);
+    expect(at("?map=test-yard")).toBe(firstVisitMap);
     // Screens that are not the landing page keep the loading card.
     expect(at("?map=training")).toBeUndefined();
-    expect(at("?map=industrial")).toBeUndefined();
     expect(at("?coop=abc")).toBeUndefined();
     expect(at("?autoplay&map=verdun")).toBeUndefined();
   });

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { testYard, groundHeight, type MapDefinition } from "./map";
 import { equipLoadout } from "./loadouts";
 import { rifleGrenadeElevation, rifleGrenadeRules } from "./rifle-grenade";
 import { eyeHeightOf } from "./crouch";
@@ -11,7 +11,7 @@ import { fortVauxMap } from "./fort-vaux-map";
 import { botCommand } from "./bot-brain";
 
 const map: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   scoring: "eliminations",
   boxes: [],
   spawn: { blue: { x: 0, z: 0 }, red: { x: 300, z: 300 } },
@@ -21,7 +21,7 @@ function scene() {
   const g = new Game({ ray: (a, b) => world.ray(a, b), move: (p) => p }, false, 6000, 12345, undefined, { wounds: false, map });
   g.botSettings.engagementRange = 0;
   const p = g.players[0];
-  // Industrial issues its semi-automatic trainer; these riflemen carry the service rifle.
+  // The test yard issues the semi-automatic trainer; these riflemen carry the service rifle.
   equipLoadout(p, "rifleman", "service");
   Object.assign(p, { x: 0, z: 0, y: groundHeight(0, 0, map), protectedUntil: 0 });
   return g;

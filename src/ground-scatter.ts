@@ -245,8 +245,6 @@ export function scatterKindsFor(map: Pick<MapDefinition, "id" | "sky">): Scatter
         tins("#5f5d58", "#6e4c32"),
         fragments(0.04),
       ];
-    case "industrial":
-      return [bricks(0.2), stones("#8c8a84", "#6c6a64"), brass(0.04), tins()];
   }
   return [];
 }

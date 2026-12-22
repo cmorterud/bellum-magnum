@@ -2,13 +2,13 @@ import { test, expect } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { weaponProfiles, type WeaponKind } from "./weapons";
 import { switchRules } from "./weapon-handling";
 
 const kinds = ["rifle", "serviceRifle", "machineGun", "pistol"] as const;
 function scene(weapon: WeaponKind = "serviceRifle", reserve = 3) {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), false, 3000, 12345, undefined, { map, ambientArtillery: false });
   const p = g.players[0];
   Object.assign(p, { weapon, ammo: 0, reserve, protectedUntil: 0 });

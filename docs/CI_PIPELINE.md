@@ -16,7 +16,7 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `render` (every map, `render-maps.yml`) | only with the `render-maps` label | yes, unless **Deploy now** |
 | `checks-passed` (the required check) | build, tests and co-op rounds (and renders with the label) | everything above |
 | `publish` (**Deploy to Cloudflare**) | — | Records the build as live on `pages-content`, then one `wrangler deploy` ships the site (as static assets) and the co-op Worker from the same commit to `https://bellummagnum.com/`. |
-| `live-check` (**Live site test (solo)**) | — | Hashes every published asset and plays Industrial on the live site, as soon as Cloudflare serves it. |
+| `live-check` (**Live site test (solo)**) | — | Hashes every published asset and plays Railhead on the live site, as soon as Cloudflare serves it. |
 | `live-coop` (**Live site test (co-op)**) | — | Right after the deploy, the host raises a squad from the live landing page (Raise a co-op squad, Open squad unticked so it stays off the public list) and the guest joins by its invite link; both must see each other in the round. Skipped with a notice while `COOP_SQUADS` is off. Fails on a "different game version". |
 | `release` | — | Tags and releases `vYYYY.MM.DD.N` on the deployed commit once both live tests pass, with notes from the PRs merged since the last one. |
 

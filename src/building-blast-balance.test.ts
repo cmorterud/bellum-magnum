@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 const map: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   width: 40,
   depth: 40,
   spawn: { blue: { x: -10, z: 0 }, red: { x: 10, z: 0 } },

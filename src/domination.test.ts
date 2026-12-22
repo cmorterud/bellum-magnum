@@ -7,7 +7,7 @@ import type { Event } from "./sim-types";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { industrialMap, groundHeight, dist } from "./map";
+import { testYard, groundHeight, dist } from "./map";
 import { dominationRules, flagContains, flagOccupant } from "./domination";
 import { advanceAssaults } from "./assault";
 import { grenadeExplosionProfile } from "./destruction";
@@ -139,7 +139,7 @@ it("requires an alive grounded soldier in the actual trench zone, respecting sol
   expect(flagOccupant(g, p, s)).toBe(true);
 });
 it("does not award team points for kills and ends at the score limit or timeout", () => {
-  const map = { ...industrialMap, scoring: "domination" as const, boxes: [] };
+  const map = { ...testYard, scoring: "domination" as const, boxes: [] };
   const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });

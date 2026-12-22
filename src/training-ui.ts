@@ -548,7 +548,7 @@ export function bindTrainingMenu(
       id: "training-loadout",
       heading: "Armory",
       kits: ["rifleman", "marksman", "support", "emplacement"],
-      kit: session.faction === "trainingBlue" ? "industrial" : "service",
+      kit: session.faction === "trainingBlue" ? "trainer" : "service",
     });
     root.querySelector("#training-kit-slot")?.replaceChildren(picker.element);
     picker.onchange = () => {
@@ -581,7 +581,7 @@ export function trainingMenu(session: TrainingSession, started: boolean) {
       ["british", "Britain"],
       ["french", "France"],
       ["german", "Imperial Germany"],
-      ["trainingBlue", "Industrial training kit"],
+      ["trainingBlue", "Training kit"],
     ]
       .map(([id, name]) => `<option value="${id}" ${session.faction === id ? "selected" : ""}>${name}</option>`)
       .join("")}</select></label>

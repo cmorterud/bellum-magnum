@@ -15,7 +15,7 @@ import {
 import { Renderer } from "./rendering";
 import { DebrisField } from "./debris-field";
 import { runtimeMap, type Destructible } from "./destruction";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 
 it("accelerates into the fall, rebounds above the floor once, and ends at the log orientation", () => {
   expect(treeFallPose(0).angle).toBe(0);
@@ -77,7 +77,7 @@ type Harness = {
 function harness() {
   const r = Object.create(Renderer.prototype) as Harness;
   r.app = { root: new Entity("world") };
-  r.map = runtimeMap({ ...industrialMap, boxes: [] });
+  r.map = runtimeMap({ ...testYard, boxes: [] });
   r.objectVisuals = new Map();
   r.objectStates = new Map();
   r.fallingTrees = [];

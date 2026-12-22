@@ -5,10 +5,10 @@ import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
 import type { Soldier } from "../sim-types";
 import { idle } from "../command";
-import { industrialMap } from "../map";
+import { testYard } from "../map";
 
 function soldier(): Soldier {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), true, 3000, 1, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
   return Object.assign(g.players[0], { weapon: "serviceRifle", protectedUntil: 0 });
 }

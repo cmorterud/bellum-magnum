@@ -2,14 +2,14 @@ import { expect, test } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { testYard, groundHeight, type MapDefinition } from "./map";
 import { equipLoadout, type Loadout } from "./loadouts";
 import { botWantsPlate, isPlate, layPlate, plateRules, proneEye } from "./loophole-plate";
 import { grenadeExplosionProfile, replayDestruction, runtimeMap } from "./destruction";
 import type { Event } from "./sim-types";
 
 const map: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   scoring: "eliminations",
   boxes: [],
   spawn: { blue: { x: 0, z: 0 }, red: { x: 300, z: 300 } },

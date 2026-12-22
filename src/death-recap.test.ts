@@ -2,15 +2,15 @@ import { expect, it } from "vitest";
 import { WorldCollision } from "./collision-world";
 import { CombatFeedback } from "./combat-feedback";
 import { pinLabel } from "./app/killer-pin";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { Game } from "./simulation";
 import type { Team } from "./sim-types";
 import { shownName, soldierName } from "./soldier-names";
 
 const scene = () =>
-  new Game(new WorldCollision(industrialMap), true, 6000, 1, undefined, {
+  new Game(new WorldCollision(testYard), true, 6000, 1, undefined, {
     wounds: false,
-    map: industrialMap,
+    map: testYard,
     teamSize: 5,
     ambientArtillery: false,
   });

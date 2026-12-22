@@ -11,7 +11,7 @@ import { idle } from "./command";
 import { villageMap } from "./village-map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { industrialMap, dist, groundHeight, type Box, type MapDefinition } from "./map";
+import { testYard, dist, groundHeight, type Box, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import { canNotice } from "./awareness";
 import { planVillageMove } from "./village-tactics";
@@ -45,7 +45,7 @@ const village = (settings: Partial<BotSettings> = {}) =>
 // Two five-soldier teams on open ground, every bot parked so tests drive it.
 function field(boxes: Box[] = [], settings: Partial<BotSettings> = {}) {
   const map: MapDefinition = {
-    ...industrialMap,
+    ...testYard,
     boxes,
     spawn: { blue: { x: 0, z: 0 }, red: { x: 45, z: 0 } },
   };

@@ -6,14 +6,14 @@ import type { Event } from "./sim-types";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { industrialMap, groundHeight } from "./map";
+import { testYard, groundHeight } from "./map";
 import { grenadeExplosionProfile, artilleryExplosionProfile } from "./destruction";
 import { verdunMap } from "./verdun-map";
 import { distantFlashes } from "./backdrop";
 import { weaponProfile } from "./weapons";
 function scene(trench = true) {
-  const g = new Game(new WorldCollision(trench ? trenchMap : { ...industrialMap, boxes: [] }), false, 5000, 12345, undefined, {
-    map: trench ? trenchMap : { ...industrialMap, boxes: [] },
+  const g = new Game(new WorldCollision(trench ? trenchMap : { ...testYard, boxes: [] }), false, 5000, 12345, undefined, {
+    map: trench ? trenchMap : { ...testYard, boxes: [] },
   });
   const cues: SoundCue[] = [];
   const feedback = new BattlefieldFeedback((c) => cues.push(c));
@@ -23,8 +23,8 @@ function scene(trench = true) {
 const event = (e: object) => ({ tick: 0, id: 1, ...e }) as Event;
 describe("battlefield presentation", () => {
   it("mixes a co-op salute relative to the current seat and respects cover and distance", () => {
-    const g = new Game(new WorldCollision(industrialMap), true, 5000, 12345, undefined, {
-      map: industrialMap,
+    const g = new Game(new WorldCollision(testYard), true, 5000, 12345, undefined, {
+      map: testYard,
       humanPlayerIds: [0, 1],
       teamSize: 2,
     });
@@ -293,7 +293,7 @@ describe("battlefield presentation", () => {
     expect(intactBoard(board, g.map)).toBe(true);
     expect(footSurface(board, g.map)).toBe("wood");
     expect(footSurface({ x: board.x + 1, z: board.z }, g.map)).toBe("mud");
-    expect(footSurface(p, industrialMap)).toBe("concrete");
+    expect(footSurface(p, testYard)).toBe("concrete");
     g.explode({ ...board, y: 0.1 }, 0, "blue", {
       ...grenadeExplosionProfile,
       damage: 0,

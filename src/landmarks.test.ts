@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { trenchMap } from "./trench-map";
 import { buildLandmarks, isStructure } from "./landmarks";
-import { blocked, moveOnMap, groundHeight, industrialMap, type MapDefinition } from "./map";
+import { blocked, moveOnMap, groundHeight, testYard, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -39,10 +39,10 @@ it("gives each flag a named, distinct destructible neighborhood without obstruct
     navigationPoints: [...(trenchMap.navigationPoints ?? [])],
   });
   expect(buildLandmarks(base())).toEqual(buildLandmarks(base()));
-  expect(industrialMap.landmarks).toBeUndefined();
+  expect(testYard.landmarks).toBeUndefined();
 });
 const wallMap: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [
     {
       id: "landmark-A-wall",
@@ -130,7 +130,7 @@ it("keeps concrete tougher than brick and records structural damage alongside or
 
 it("lets soldiers walk and fire beneath solid roofs, then drops the roof when supports fail", () => {
   const map: MapDefinition = {
-    ...industrialMap,
+    ...testYard,
     sectors: [],
     boxes: [
       {

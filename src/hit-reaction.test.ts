@@ -3,7 +3,7 @@ import { flinchTicks, hitFlinch, markPlacement, recordHit, woundedPosture, wound
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, groundHeight } from "./map";
+import { testYard, groundHeight } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 import { modelScene } from "../tools/model-scene";
 import { soldierSnapshot, decodeSoldier } from "./coop/soldier-snapshot";
@@ -71,7 +71,7 @@ test("wounded posture starts below 35 HP, favours the body wound and limps on a 
 });
 
 function scene() {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
   g.artillery.enabled = false;
   g.tick = 100;
@@ -145,9 +145,9 @@ test("a blast that leaves a soldier standing knocks them back; one that kills re
 test("rendered soldier flinches, shows wound patches and presses a hand to the wound, simulation untouched", () => {
   const { r, p, destroy } = modelScene("british");
   try {
-    r.map = industrialMap;
+    r.map = testYard;
     const rig = r.soldiers[0];
-    p.y = groundHeight(0, 0, industrialMap);
+    p.y = groundHeight(0, 0, testYard);
     r.people[0].setPosition(0, p.y, 0);
     p.command = idle();
     for (let i = 0; i < 20; i++) r.animateSoldier(p, 0, 0, 1 / 60, 100 + i / 2);

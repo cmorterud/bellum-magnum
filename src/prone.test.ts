@@ -4,7 +4,7 @@ import { WorldCollision } from "./collision-world";
 import type { Projectile } from "./sim-types";
 import { idle, type Command } from "./command";
 import { CrouchToggle, eyeHeightOf, hitCentres, proneAmount, proneRules } from "./crouch";
-import { groundHeight, industrialMap, moveOnMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, moveOnMap, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
 import { HitHistory } from "./lag-compensation";
 import { decodeSoldier, soldierSnapshot } from "./coop/soldier-snapshot";
@@ -12,7 +12,7 @@ import { readClientMessage } from "./coop/protocol";
 import { loadControls } from "./controls";
 import { reactionCoverCommand, braceCommand } from "./combat-reaction";
 
-const open: MapDefinition = { ...industrialMap, boxes: [] };
+const open: MapDefinition = { ...testYard, boxes: [] };
 function scene(map = open, humanPlayerIds = [0]) {
   const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, { map, assaults: false, humanPlayerIds });
   Object.assign(g.players[0], { x: 0, z: 0, y: 0, protectedUntil: 0 });

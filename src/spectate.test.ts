@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
 import { WorldCollision } from "./collision-world";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { Game } from "./simulation";
 import { Spectator, spectateRules, watchOrder } from "./spectate";
 
 const scene = (humans = [0]) =>
-  new Game(new WorldCollision(industrialMap), true, 60000, 1, undefined, {
+  new Game(new WorldCollision(testYard), true, 60000, 1, undefined, {
     wounds: false,
-    map: industrialMap,
+    map: testYard,
     teamSize: 6,
     humanPlayerIds: humans,
     ambientArtillery: false,

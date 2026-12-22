@@ -202,7 +202,7 @@ const settings: Record<string, Setting> = {
       },
     },
   },
-  industrial: {
+  "test-yard": {
     place: "Training ground",
     sides: {
       trainingBlue: { division: "Training Reserve", units: [{ name: "Training Reserve", formation: "Cannock Chase Camp" }] },
@@ -221,8 +221,8 @@ const fallback: Record<FactionId, () => Side> = {
   french: () => settings["fort-vaux"].sides.french!,
   anzac: () => settings.gallipoli.sides.anzac!,
   ottoman: () => settings.gallipoli.sides.ottoman!,
-  trainingBlue: () => settings.industrial.sides.trainingBlue!,
-  trainingRed: () => settings.industrial.sides.trainingRed!,
+  trainingBlue: () => settings["test-yard"].sides.trainingBlue!,
+  trainingRed: () => settings["test-yard"].sides.trainingRed!,
 };
 type Ranks = { private: string; others: string[] };
 const ranks: Record<FactionId, Ranks> = {

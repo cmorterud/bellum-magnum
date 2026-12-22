@@ -4,7 +4,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
-import { groundHeight, baseGroundHeight, industrialMap, moveOnMap, walkSegment, type MapDefinition } from "./map";
+import { groundHeight, baseGroundHeight, testYard, moveOnMap, walkSegment, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { deformExplosion, grenadeExplosionProfile as grenade, runtimeMap } from "./destruction";
@@ -13,7 +13,7 @@ import { terrainGeometry } from "./terrain-geometry";
 import { PlaytestLog } from "./playtest";
 
 const empty: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [],
   spawn: { blue: { x: -10, z: 0 }, red: { x: 10, z: 0 } },
 };

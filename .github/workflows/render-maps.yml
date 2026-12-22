@@ -42,10 +42,10 @@ jobs:
           name: production-build
           path: dist
       - name: Install locked tools for the Armory check
-        if: contains(matrix.maps, 'industrial')
+        if: contains(matrix.maps, 'railhead')
         run: npm ci
       - name: Prepare gameplay stats for the Armory check
-        if: contains(matrix.maps, 'industrial')
+        if: contains(matrix.maps, 'railhead')
         run: |
           mkdir -p playtest-artifacts
           node_modules/.bin/esbuild tools/armory-expectations.ts --bundle --platform=node --format=esm --outfile=playtest-artifacts/armory-expectations.mjs
@@ -53,7 +53,7 @@ jobs:
       # Each entry is a map (both scenarios) or `<map>:overview` / `<map>:ground`
       # (one scenario: long maps run their halves in parallel jobs).
       # Every entry runs even if an earlier one fails; the step fails if any did.
-      # Only Industrial opens the Armory, so only its run gets the stats.
+      # Only Railhead opens the Armory, so only its run gets the stats.
       - name: Render maps and check browser errors
         env:
           MAPS: ${{ matrix.maps }}
@@ -63,7 +63,7 @@ jobs:
           for map in $MAPS; do
             echo "::group::$map"
             stats=""
-            if [ "$map" = industrial ]; then stats=playtest-artifacts/armory-expectations.json; fi
+            if [ "$map" = railhead ]; then stats=playtest-artifacts/armory-expectations.json; fi
             started=$SECONDS
             REVIEW_ARMORY_STATS="$stats" node tools/render-review.mjs "$map" || failed="$failed $map"
             echo "::endgroup::"

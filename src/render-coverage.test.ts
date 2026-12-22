@@ -11,7 +11,7 @@ type Matrix = { include: { maps: string }[] };
 // `<map>:views` or `<map>:views-K-of-N` (the ground view's detail viewpoints,
 // which `<map>:ground` leaves out). CI splits them into jobs by measured time.
 const entries = Object.keys(timings);
-const ids = [...battlefields.map((map) => map.id), "industrial"];
+const ids = battlefields.map((map) => map.id);
 
 /** Each map's scenarios and viewpoints, as the listed entries render them. */
 function rendered(list: string[]) {
@@ -29,7 +29,7 @@ function rendered(list: string[]) {
 }
 const expected = ids.flatMap((id) => [`${id}:overview`, `${id}:ground`, ...(reviewViews[id] ?? []).map((view) => `${id}@${view}`)]).sort();
 
-it("renders both scenarios and every detail viewpoint of every battlefield and the URL-only industrial map exactly once", () => {
+it("renders both scenarios and every detail viewpoint of every battlefield exactly once", () => {
   expect(rendered(entries)).toEqual(expected);
 });
 
@@ -42,8 +42,8 @@ it("splits a map's viewpoints into whole shares only (views, or views-1-of-N to 
   }
 });
 
-it("keeps the Armory check's Industrial map in one job, where its overview opens the briefing", () => {
-  expect(entries.filter((entry) => entry.startsWith("industrial"))).toEqual(["industrial"]);
+it("keeps the combat and Armory checks' map in one job, where its overview opens the briefing", () => {
+  expect(entries.filter((entry) => entry.startsWith("railhead"))).toEqual(["railhead"]);
 });
 
 it("schedules every entry in exactly one render job, whatever the measured times", () => {

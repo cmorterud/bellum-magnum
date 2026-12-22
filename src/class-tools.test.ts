@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, groundHeight, inWire, type MapDefinition } from "./map";
+import { testYard, groundHeight, inWire, type MapDefinition } from "./map";
 import { equipLoadout, type Loadout } from "./loadouts";
 import { ammoBoxRules } from "./ammo-box";
 import { chargeExplosionProfile, sapperBotCommand, sapperRules } from "./sapper";
@@ -15,7 +15,7 @@ import type { Event } from "./sim-types";
 import { explodeGrenade } from "./sim/explosives";
 
 const map: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   scoring: "eliminations",
   boxes: [],
   spawn: { blue: { x: 0, z: 0 }, red: { x: 300, z: 300 } },

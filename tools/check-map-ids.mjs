@@ -9,7 +9,7 @@ import { join, relative } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const ids = [
-  "industrial",
+  "test-yard",
   "trenches",
   "night-raid",
   "village",
@@ -36,8 +36,8 @@ const content = new Set([
   "src/app/review-hooks.ts",
 ]);
 // Files left for later refactor items, with how many checks they hold now.
-// loadouts.ts: a URL shorthand and the "industrial" kit, which share names with battlefields.
-const ratchet = { "src/main.ts": 2, "src/map-editor-page.ts": 1, "src/loadouts.ts": 2 };
+// loadouts.ts: a URL shorthand that shares its name with a battlefield.
+const ratchet = { "src/main.ts": 2, "src/map-editor-page.ts": 1, "src/loadouts.ts": 1 };
 
 const quoted = `"(?:${ids.join("|")})"`;
 const check = new RegExp(`(?:[!=]==\\s*${quoted})|(?:${quoted}\\s*[!=]==)|(?:case\\s+${quoted})`, "g");

@@ -132,12 +132,12 @@ export function rosterLoadout(index: number, size: number, kind: WeaponKind, tan
   // A machine-gun slot without the gun (a human's, say) carries a rifle.
   return role === "support" ? "rifleman" : role;
 }
-// What a map issues its riflemen: the service rifle, Industrial's semi-automatic
-// trainer, or a carbine for fighting inside a fort.
+// What a map issues its riflemen: the service rifle, the Training Grounds'
+// semi-automatic trainer, or a carbine for fighting inside a fort.
 // "1914": the service rifle, but no light machine gun (MapDefinition.era).
-export type Kit = "service" | "industrial" | "carbine" | "1914";
+export type Kit = "service" | "trainer" | "carbine" | "1914";
 export const kitFor = (map: { id: string; fort?: unknown; sky?: unknown; era?: 1914 }): Kit =>
-  mapTraits(map).testRange ? "industrial" : map.fort || map.sky ? "carbine" : map.era === 1914 ? "1914" : "service";
+  mapTraits(map).testRange ? "trainer" : map.fort || map.sky ? "carbine" : map.era === 1914 ? "1914" : "service";
 // In August 1914 neither army had a light machine gun: the Lewis gun and the
 // MG 08/15 came in 1915-16. Machine guns were Maxims, two to a battalion.
 export const lightMachineGuns = (map: { era?: 1914 }, faction: FactionId) => map.era !== 1914 && !!factions[faction].support;
@@ -149,7 +149,7 @@ export function emplacedGunName(faction: FactionId | undefined, era?: 1914) {
 }
 export const riflemanWeapon = (faction: FactionId, kit: Kit) => (kit === "carbine" && factions[faction].carbine) || factions[faction].rifle;
 export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service") {
-  const industrial = kit === "industrial";
+  const trainer = kit === "trainer";
   p.loadout = loadout;
   p.pendingLoadout = loadout;
   p.equippedSlot = "primary";
@@ -168,7 +168,7 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
   const gunner = loadout === "support" && !!f.support && kit !== "1914";
   p.inventory = {
     primary: make(
-      gunner ? "machineGun" : industrial && loadout === "rifleman" ? "rifle" : "serviceRifle",
+      gunner ? "machineGun" : trainer && loadout === "rifleman" ? "rifle" : "serviceRifle",
       gunner ? f.support! : loadout === "marksman" ? f.scoped : (periscope ?? antiTank ?? riflemanWeapon(p.faction ?? "british", kit)),
     ),
     sidearm: make("pistol", f.pistol),
