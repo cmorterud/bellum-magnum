@@ -84,7 +84,16 @@ import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ct
 import { crewGuns } from "./hold-men";
 import { build } from "./hold-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
-import { advanceMission, beginMission, carryPlayer, createMission, playScripted, riseAlone, workGoal } from "./missions/director";
+import {
+  advanceMission,
+  beginMission,
+  carryPlayer,
+  createMission,
+  playScripted,
+  rideAlong,
+  riseAlone,
+  workGoal,
+} from "./missions/director";
 import { goalInReach } from "./missions/crew";
 import type { MissionState } from "./missions/types";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -665,6 +674,8 @@ export class Game {
         p.pitch = input.pitch;
         continue;
       }
+      // In an aeroplane he goes along with it; his gun and bombs wait for the whole tick.
+      if (this.mission && rideAlong(this, p)) this.halfStepped.add(id);
       // Busy hands (a dressing, the wire, a mission's work) and a half-buried man are the whole tick's.
       if (
         !afoot(p) ||

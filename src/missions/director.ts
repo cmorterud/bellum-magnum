@@ -103,6 +103,15 @@ export function workGoal(g: Game, p: Soldier, c: Command): boolean {
   scripts[m.id].done(g, m, goal, p);
   return true;
 }
+/** Between two whole ticks whoever is up in an aeroplane goes half a tick on with it, or his view would jerk along. */
+export function rideAlong(g: Game, p: Soldier) {
+  const own = p.aloft && p.hp > 0 && g.mission?.planes?.find((q) => q.side === "ours");
+  if (!own) return false;
+  p.x += own.vx / 2;
+  p.y += own.vy / 2;
+  p.z += own.vz / 2;
+  return true;
+}
 /** A player the script moves itself (under a parachute, in an aeroplane): his tick is done. */
 export function carryPlayer(g: Game, p: Soldier, c: Command): boolean {
   const m = g.mission!;
