@@ -29,10 +29,13 @@ on:
         type: boolean
         default: false
 
-# The most any job in the pipeline needs; each job in ci.yml narrows it.
+# The most any job in the pipeline needs; each job in ci.yml narrows it. A
+# permission missing here stops the whole run from starting, even for a job it
+# would skip (tools/workflow-permissions.test.mjs).
 permissions:
   contents: write
   actions: read
+  pull-requests: read
 
 jobs:
   pipeline:
