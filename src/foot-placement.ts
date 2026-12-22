@@ -2,6 +2,8 @@ import { supportHeight, type MapDefinition } from "./map";
 import { groundGaitRules } from "./ground-gait";
 
 export const footRules = {
+  // The hip joints, this far out from the middle.
+  hip: 0.145,
   thigh: 0.42,
   calf: 0.4,
   sole: 0.1125,
@@ -170,7 +172,11 @@ export type FootInput = {
   // wade 0..1, mud 0..1 (a fresh plant slips back up to groundGaitRules.mudSlip).
   wade?: number;
   mud?: number;
+  // Where this boot belongs when he stands still (src/stance.ts); square under the hip if not given.
+  home?: FootHome;
 };
+/** A standing boot's place in the frame the hips face: metres to the right and ahead, toe turned out (degrees to the right), heel up (degrees) and the ankle's rise that goes with it. */
+export type FootHome = { side: number; ahead: number; toe: number; heel: number; raise: number };
 // map null: flat ground at rootY, for soldiers past terrain-IK range.
 export function updateFootContact(previous: FootContact | undefined, input: FootInput, map: MapDefinition | null) {
   const dt = Math.max(0, input.dt ?? 1 / 60),
@@ -183,8 +189,15 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     dz = (-c * input.forward + s * input.sideways) / length;
   const fc = Math.cos(facing),
     fs = Math.sin(facing);
-  const baseX = input.x + fc * input.side * 0.145,
-    baseZ = input.z + fs * input.side * 0.145;
+  const baseX = input.x + fc * input.side * footRules.hip,
+    baseZ = input.z + fs * input.side * footRules.hip;
+  const home = input.home,
+    toe = home ? (home.toe * Math.PI) / 180 : 0,
+    out = home ? home.side : input.side * footRules.hip,
+    front = home ? home.ahead : 0;
+  // Where the boot stands with the hips facing `yaw`.
+  const homeX = (yaw: number) => input.x + Math.cos(yaw) * out + Math.sin(yaw) * front,
+    homeZ = (yaw: number) => input.z + Math.sin(yaw) * out - Math.cos(yaw) * front;
   const old = previous && previous.revision === input.revision ? previous : undefined;
   const goal = input.turnTo ?? facing,
     moving = input.motion >= 0.06 && !input.still,
@@ -236,9 +249,8 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     (old.step !== undefined ||
       !old.stance ||
       (input.mayStep !== false &&
-        (Math.hypot(old.x - input.x - Math.cos(goal) * input.side * 0.145, old.z - input.z - Math.sin(goal) * input.side * 0.145) >
-          footRules.settleDistance ||
-          Math.abs(wrap(goal - old.yaw)) > footRules.settleYaw)))
+        (Math.hypot(old.x - homeX(goal), old.z - homeZ(goal)) > footRules.settleDistance ||
+          Math.abs(wrap(goal + toe - old.yaw)) > footRules.settleYaw)))
   ) {
     // Standing: a boot caught mid-stride, left behind on stopping, or turned
     // out by a standing turn takes one short step to where it belongs.
@@ -250,13 +262,13 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     } else step = old.step;
     step = Math.min(1, step + dt / footRules.stepSeconds);
     // One step turns the boot at most stepYaw; a bigger turn takes more steps.
-    let want = wrap(goal - fromYaw!);
+    let want = wrap(goal + toe - fromYaw!);
     if (input.turnSign && Math.abs(want) > 2 && Math.sign(want) !== input.turnSign) want += input.turnSign * Math.PI * 2;
     const t = smooth(step),
       turn = clamp(want, -footRules.stepYaw, footRules.stepYaw),
       toYaw = fromYaw! + turn;
-    const toX = input.x + Math.cos(toYaw) * input.side * 0.145,
-      toZ = input.z + Math.sin(toYaw) * input.side * 0.145;
+    const toX = homeX(toYaw - toe),
+      toZ = homeZ(toYaw - toe);
     x = fromX! + (toX - fromX!) * t;
     z = fromZ! + (toZ - fromZ!) * t;
     yaw = fromYaw! + turn * t;
@@ -270,9 +282,9 @@ export function updateFootContact(previous: FootContact | undefined, input: Foot
     yaw = old.yaw;
     stance = true;
   } else {
-    x = baseX;
-    z = baseZ;
-    yaw = facing;
+    x = homeX(facing);
+    z = homeZ(facing);
+    yaw = facing + toe;
     stance = true;
   }
   let support = map ? footSupport(map, x, z, yaw, input.rootY) : flatSupport(input.rootY);

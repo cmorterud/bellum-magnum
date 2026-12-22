@@ -3,8 +3,8 @@
 // character-geometry.ts (x, y, z in -0.5..0.5, -z is the front), so a part's
 // size still scales it, and each may carry a per-vertex shade (0..1, baked
 // crease and socket darkening) that the merged torso mesh multiplies into its
-// vertex colour.
-export type FigureMesh = { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; shade?: number[] };
+// vertex colour, and the share of each point that is hair, not skin.
+export type FigureMesh = { positions: number[]; normals: number[]; indices: number[]; uvs: number[]; shade?: number[]; hair?: number[] };
 type Point = [number, number, number];
 
 const smooth = (a: number, b: number, x: number) => {
@@ -102,7 +102,7 @@ export function smoothNormals(positions: number[], indices: number[]) {
 export function sculptedHead(detail: "near" | "far"): FigureMesh {
   const cols = detail === "near" ? 22 : 10,
     rows = detail === "near" ? 16 : 8;
-  const surface = (u: number, v: number): { p: Point; shade: number } => {
+  const surface = (u: number, v: number): { p: Point; shade: number; hair: number } => {
     const a = u * Math.PI * 2,
       lat = (v - 0.5) * Math.PI;
     let x = Math.cos(lat) * Math.cos(a),
@@ -112,8 +112,9 @@ export function sculptedHead(detail: "near" | "far"): FigureMesh {
       side = Math.abs(x);
     // Jaw and chin: the lower face narrows and squares; the chin leads a little.
     const low = smooth(0.05, -0.75, y);
-    x *= 1 - 0.13 * low * (0.5 + 0.5 * front);
-    z *= 1 - 0.08 * low * (z > 0 ? 1.6 : 0.4);
+    x *= 1 - 0.17 * low * (0.4 + 0.6 * front);
+    // The nape tucks in under the back of the skull; the jaw stays forward of it.
+    z *= 1 - (z > 0 ? 0.34 * smooth(0.1, -0.7, y) : 0.03 * low);
     // The back of the skull is fuller and the crown a little longer.
     if (z > 0) z *= 1 + 0.08 * smooth(-0.3, 0.5, y);
     // The face is flatter than the skull.
@@ -127,22 +128,30 @@ export function sculptedHead(detail: "near" | "far"): FigureMesh {
     const mouth = bump((y + 0.44) ** 2 * 3 + x * x * 0.6, 0.1) * front;
     const chin = bump((y + 0.72) ** 2 + x * x * 0.8, 0.17) * front;
     const temple = bump((y - 0.2) ** 2 + (side - 0.78) ** 2, 0.14);
-    const lift = 0.06 * brow - 0.1 * sockets + 0.045 * cheek - 0.025 * mouth + 0.05 * chin - 0.03 * temple;
+    // The corner of the jaw, and the hollow under the cheekbone that it leaves.
+    const jaw = bump((y + 0.52) ** 2 + (side - 0.62) ** 2 * 0.8, 0.16) * smooth(0.55, -0.1, z);
+    const hollow = bump((y + 0.32) ** 2 + (side - 0.56) ** 2, 0.13) * front;
+    const lift = 0.085 * brow - 0.115 * sockets + 0.075 * cheek - 0.045 * hollow + 0.05 * jaw - 0.03 * mouth + 0.075 * chin - 0.04 * temple;
     const len = Math.hypot(x, y, z) || 1;
     x += (x / len) * lift;
     y += (y / len) * lift;
     z += (z / len) * lift;
-    shade -= 0.55 * sockets + 0.12 * mouth + 0.1 * smooth(-0.4, -0.95, y) * (1 - front * 0.6);
+    shade -= 0.55 * sockets + 0.12 * mouth + 0.16 * hollow + 0.1 * smooth(-0.4, -0.95, y) * (1 - front * 0.6);
     // Under the chin and jaw line, out of the light.
     shade -= 0.14 * smooth(-0.55, -1, y) * Math.max(0, -fz + 0.2);
-    return { p: [x * 0.5, y * 0.5, z * 0.5], shade };
+    // Cropped hair: down to the nape behind, short in front of the ears.
+    const line = z > 0.12 ? -0.5 - 0.12 * Math.min(1, z) : 0.02 + 0.75 * smooth(-0.1, -0.5, z);
+    return { p: [x * 0.5, y * 0.5, z * 0.5], shade, hair: smooth(line - 0.05, line + 0.12, y) * smooth(-0.62, -0.42, z) };
   };
-  return gridMesh(
+  const mesh = gridMesh(
     cols,
     rows,
     (u, v) => surface(u, v).p,
     (u, v) => surface(u, v).shade,
   );
+  mesh.hair = [];
+  for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) mesh.hair.push(surface(c / cols, r / rows).hair);
+  return mesh;
 }
 
 // A lathe whose profile depends on the heading: profile(θ) lists points
@@ -188,7 +197,7 @@ export function stahlhelmShell(detail: "near" | "far"): FigureMesh {
   const profile = (fb: number, side: number) => {
     const back = Math.max(0, -fb),
       front = Math.max(0, fb);
-    const depth = 0.12 + 0.27 * side + 0.31 * back - 0.02 * front;
+    const depth = 0.12 + 0.27 * side + 0.31 * back + 0.15 * front;
     const flare = 0.045 + 0.02 * side + 0.055 * back + 0.06 * Math.pow(front, 3);
     const dome = domeArc(0.405, 0.5, 0.5, steps);
     const skirt: [number, number][] = [0.3, 0.6, 0.85, 1].map(
@@ -239,13 +248,15 @@ export function ankleBoot(detail: "near" | "far"): FigureMesh {
   const cols = detail === "near" ? 14 : 8;
   // Rings bottom to top: y, half width, half length, centre z.
   const rings: [number, number, number, number][] = [
-    [-0.5, 0.44, 0.48, 0],
-    [-0.4, 0.47, 0.5, 0],
-    [-0.36, 0.45, 0.49, 0],
-    [-0.22, 0.42, 0.46, 0.02],
-    [-0.02, 0.36, 0.36, 0.1],
-    [0.18, 0.33, 0.28, 0.18],
-    [0.5, 0.32, 0.26, 0.2],
+    // The sole stands proud of the upper as a welt; the toe is full and the
+    // instep climbs to a top that is loose round the ankle.
+    [-0.5, 0.46, 0.485, 0],
+    [-0.34, 0.5, 0.5, 0],
+    [-0.31, 0.42, 0.46, 0.01],
+    [-0.12, 0.43, 0.45, 0.03],
+    [0.08, 0.36, 0.34, 0.13],
+    [0.3, 0.34, 0.26, 0.2],
+    [0.5, 0.37, 0.27, 0.2],
   ];
   const at = (u: number, v: number): Point => {
     const [y, rx, rz, cz] = rings[Math.round(v * (rings.length - 1))],
@@ -258,7 +269,7 @@ export function ankleBoot(detail: "near" | "far"): FigureMesh {
       sz = Math.sign(s) * Math.abs(s) ** k;
     return [rx * sx, y, cz + rz * sz];
   };
-  const mesh = gridMesh(cols, rings.length - 1, at, (_, v) => (v < 0.2 ? 0.55 : v < 0.34 ? 0.78 : 1));
+  const mesh = gridMesh(cols, rings.length - 1, at, (_, v) => (v < 0.3 ? 0.55 : v < 0.4 ? 0.7 : 1));
   return closeEnds(mesh, cols, rings.length - 1);
 }
 // Caps the bottom and top rings of a grid mesh with fans.
@@ -334,8 +345,9 @@ export function putteeWrap(detail: "near" | "far"): FigureMesh {
   const at = (u: number, v: number): Point => {
     const a = u * Math.PI * 2,
       y = v - 0.5;
-    // Tapers from the calf down to the ankle.
-    const taper = 0.4 + 0.1 * smooth(-0.5, 0.25, y) - 0.03 * smooth(0.3, 0.5, y);
+    // Narrow at the ankle, the calf's muscle standing out behind, high up, and in again under the knee.
+    const calf = Math.exp(-(((y - 0.17) / 0.24) ** 2)),
+      taper = 0.37 + 0.06 * smooth(-0.5, 0.1, y) + 0.04 * calf + 0.085 * calf * Math.max(0, Math.sin(a));
     // A smooth helical rise, not a sawtooth: the silhouette stays clean.
     const ridge =
       detail === "near" ? 0.018 * (0.5 + 0.5 * Math.sin((v * bands + u) * Math.PI * 2)) * smooth(0, 0.1, v) * smooth(1, 0.9, v) : 0;
@@ -343,6 +355,23 @@ export function putteeWrap(detail: "near" | "far"): FigureMesh {
     return [r * Math.cos(a), y, r * Math.sin(a) * 1.08];
   };
   return closeEnds(gridMesh(cols, rows, at), cols, rows);
+}
+
+// A webbing or leather strap lying on the chest: flat, its top bent back over
+// the shoulder and its lower end drawn in round the ribs or under the belt.
+export function strapBand(detail: "near" | "far"): FigureMesh {
+  const rows = detail === "near" ? 9 : 4,
+    thick = 0.11;
+  const at = (u: number, v: number): Point => {
+    // Eased towards the top, where the bend is.
+    const t = 1 - (1 - v) ** 1.35,
+      y = t - 0.5,
+      over = Math.max(0, (y - 0.02) / 0.48) ** 2.2,
+      under = 0.42 * Math.max(0, (-0.1 - y) / 0.4) ** 1.6,
+      corner = Math.round(u * 4) % 4;
+    return [corner === 0 || corner === 3 ? 0.5 : -0.5, y, -0.5 + Math.max(over, under) * (1 - thick) + (corner < 2 ? thick : 0)];
+  };
+  return gridMesh(4, rows, at);
 }
 
 // Shapes whose meshes carry a baked shade; only these are merged into the

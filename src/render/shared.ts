@@ -6,6 +6,8 @@ import type { SpareWeapon } from "./soldier-build";
 import type { ViewWeight } from "../view-weight";
 import type { MovementWeight } from "../movement-weight";
 import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
+import type { Stance } from "../stance";
+import type { HeadState } from "../head-turn";
 import type { Carry } from "../locomotion-pose";
 import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
@@ -206,6 +208,8 @@ export type SoldierRig = {
   still?: boolean;
   // Rifle carried at the low ready or the port while moving (src/locomotion-pose.ts).
   carry?: Carry;
+  // Braced, kneeling or at ease (src/stance.ts).
+  stance?: Stance;
   // The ground under the boots (src/ground-gait.ts): last sample and where it
   // was taken, and the eased wade/mud/slope shape the gait is using.
   ground?: GroundGait & { x: number; z: number };
@@ -226,6 +230,10 @@ export type SoldierRig = {
   // Steel plate, while an iron trooper wears it (src/render/iron-plate.ts).
   ironPlate?: pc.Entity[];
   maskShown?: number;
+  // The mask has been turned with the head since it was put on.
+  maskTurned?: boolean;
+  // Where the head is turned on the neck (src/render/head.ts).
+  head?: HeadState;
   body: pc.Entity;
   hips: pc.Entity;
   upper: pc.Entity;

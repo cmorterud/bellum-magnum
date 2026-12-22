@@ -112,8 +112,8 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     const shaped: Record<string, CharacterShape> = {
       torso: "coat",
       "upper arm": "sleeve",
-      forearm: "sleeve",
-      thigh: "trouser",
+      forearm: "foresleeve",
+      thigh: "breech",
       shin: "trouser",
       boot: "ankleBoot",
       puttee: "puttee",
@@ -183,7 +183,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     part(
       "helmet",
       0,
-      refined ? 0.845 : 0.83,
+      refined ? (p.faction === "french" ? 0.803 : 0.83) : 0.83,
       0,
       refined ? 0.41 : 0.375,
       refined ? 0.28 : 0.2,
@@ -206,7 +206,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       "disc",
     );
   if (!refined) part("helmet band", 0, 0.77, 0, 0.378, 0.028, 0.398, leather, upper, "disc");
-  if (p.faction === "french") part("Adrian helmet crest", 0, 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
+  if (p.faction === "french") part("Adrian helmet crest", 0, refined ? 0.868 : 0.91, 0, 0.04, 0.08, 0.33, helmetTint, upper);
   if (refined) {
     for (const side of [-1, 1]) {
       // (No chin straps: most men wore them up over the brim, and hanging
@@ -225,11 +225,11 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     part(
       "coat hem",
       0,
-      0.015,
+      0.008,
       0,
-      0.51,
-      p.faction === "french" ? 0.18 : p.faction === "british" ? 0.12 : 0.14,
-      0.34,
+      0.53,
+      p.faction === "french" ? 0.194 : p.faction === "british" ? 0.165 : 0.18,
+      0.36,
       shirt,
       hips,
       "coatHem",
@@ -266,10 +266,10 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       if (kit.small) e.tags.add("far-omit");
     }
   }
-  part("team recognition band", 0.278, 0.25, 0, 0.018, 0.09, 0.29, self.shownTeam(p) === "blue" ? "#5c9bb5" : "#b47c6c", upper);
   part("web belt", 0, 0.025, 0, 0.56, 0.075, 0.38, equipment, upper, "disc");
   for (const side of [-1, 1]) {
-    part("webbing strap", side * 0.16, 0.28, -0.169, 0.038, 0.41, 0.027, "#8b8061", upper, "limb");
+    if (refined) part("webbing strap", side * 0.15, 0.275, -0.105, 0.04, 0.42, 0.14, "#8b8061", upper, "strap");
+    else part("webbing strap", side * 0.16, 0.28, -0.169, 0.038, 0.41, 0.027, "#8b8061", upper, "limb");
     if (!refined) part("ammunition pouch", side * 0.2, 0.07, -0.205, 0.12, 0.16, 0.1, "#817152", upper, "tunic");
   }
   if (!refined && !self.cloaksOn) {
@@ -293,7 +293,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     part(
       "puttee",
       0,
-      refined ? -0.245 : -0.23,
+      refined ? -0.235 : -0.23,
       0,
       ...fit.puttee,
       refined ? putteeTint(p.faction as KitFaction, trousers) : "#77715a",
@@ -301,7 +301,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
       "limb",
     );
     const ankle = self.joint("ankle", knee, 0, -0.4);
-    part("boot", 0, refined ? -0.02 : -0.04, refined ? -0.05 : -0.065, ...fit.boot, leather, ankle);
+    part("boot", 0, refined ? -0.025 : -0.04, refined ? -0.06 : -0.065, ...fit.boot, leather, ankle);
     if (mud) {
       // Shin: boot top to knee. Thigh: its lower half (kneeling, wading).
       for (const [parent, bottom, height, w, d, thigh] of [
@@ -320,7 +320,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
   const arms = [-1, 1].map((side) => {
     const support = side < 0;
     const shoulder = self.joint("shoulder", upper, support ? -0.27 : 0.29, 0.41, support ? -0.12 : 0);
-    part("shoulder cap", 0, refined ? 0.01 : 0, 0, ...fit.shoulder, shirt, shoulder);
+    part("shoulder cap", refined ? side * -0.02 : 0, refined ? 0.005 : 0, 0, ...fit.shoulder, shirt, shoulder);
     part("upper arm", 0, -armLengths.upper / 2, 0, fit.upperArm[0], armLengths.upper + 0.045, fit.upperArm[1], shirt, shoulder, "limb");
     part("team armband", 0, -0.12, 0, ...fit.armband, self.shownTeam(p) === "blue" ? "#428fae" : "#b45e4c", shoulder, "disc");
     const elbow = self.joint("elbow", shoulder, 0, -armLengths.upper);
@@ -330,10 +330,10 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     part(
       "forearm",
       0,
-      -armLengths.forearm / 2,
+      -armLengths.forearm / 2 + (refined ? 0.02 : 0),
       0,
       fit.forearm[0] * (anzac ? 0.88 : 1),
-      armLengths.forearm + 0.04,
+      armLengths.forearm + (refined ? 0 : 0.04),
       fit.forearm[1] * (anzac ? 0.88 : 1),
       anzac ? skin : shirt,
       elbow,
@@ -343,7 +343,7 @@ export function createSoldier(self: Renderer, p: Soldier, worn = classOf(p)) {
     else if (!support && !refined) part("hand", 0, -armLengths.forearm, 0, 0.115, 0.15, 0.145, skin, elbow);
     if (!p.unarmed && !support && refined) self.gripHand("hand", elbow, "right").setLocalPosition(0, -armLengths.forearm, 0);
     if (refined && !anzac)
-      part("sleeve cuff", 0, -armLengths.forearm + 0.03, 0, fit.forearm[0] * 1.08, 0.065, fit.forearm[1] * 1.08, shirt, elbow, "pouch");
+      part("sleeve cuff", 0, -armLengths.forearm + 0.062, 0, fit.forearm[0] * 0.95, 0.06, fit.forearm[1] * 0.95, shirt, elbow, "pouch");
     return { shoulder, elbow };
   });
   const heldGrenade = self.joint("held grenade", arms[1].elbow, 0, -armLengths.forearm - 0.055, -0.025);
@@ -1335,6 +1335,9 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
   const key = `${p.team}-${p.faction}-${worn}-${p.weapon}-${p.weaponId}${look === undefined ? "" : `-look${look}`}${personalKitSig(p) ? `-${personalKitSig(p)}` : ""}`;
   const textured = isKitFaction(p.faction);
   const parts = upper.children.filter((e) => (e as pc.Entity).render) as pc.Entity[];
+  const looks = looksFor(p.faction),
+    hair = look === undefined ? undefined : new pc.Color().fromString(looks[look % looks.length].hair),
+    cloth = new pc.Color();
   for (const detail of (textured ? ["near", "far"] : ["near"]) as ("near" | "far")[]) {
     const meshKey = `${key}-${detail}`;
     if (self.kitMeshes.has(meshKey)) continue;
@@ -1375,7 +1378,8 @@ export function mergeSoldierKit(self: Renderer, upper: pc.Entity, p: Soldier, lo
           // Baked light: the shape's own creases times where other kit
           // crowds it (under pouches, the collar, the helmet's brim).
           const shade = (baked[(i / 3) * 4] ?? 1) * (occluders ? kitShade(occluders, index, v.x, v.y, v.z, n.x, n.y, n.z) : 1);
-          colors.push(tint.r ** 2.2 * shade, tint.g ** 2.2 * shade, tint.b ** 2.2 * shade, wet);
+          const c = hair && baked[(i / 3) * 4 + 3] < 0.999 ? cloth.lerp(tint, hair, 1 - baked[(i / 3) * 4 + 3]) : tint;
+          colors.push(c.r ** 2.2 * shade, c.g ** 2.2 * shade, c.b ** 2.2 * shade, wet);
           uvs.push(sourceUV[(i / 3) * 2] ?? modelUV(0.5, 0.5, "solid")[0], sourceUV[(i / 3) * 2 + 1] ?? modelUV(0.5, 0.5, "solid")[1]);
         }
         indices.push(...is.map((i) => i + base));
@@ -1440,7 +1444,7 @@ export function castTorsos(self: Renderer) {
       rig.castsTorso = true;
     }
     if (rig.castsTorso && render.enabled && rig.upper.enabled)
-      for (const torso of render.meshInstances) shadows.add(torso, torsoShape(self, rig, torso.mesh!));
+      for (const torso of render.meshInstances) shadows.add(torso, torsoShape(self, rig, torso.mesh!), rig.head?.turn);
   }
   shadows.flush();
 }

@@ -159,6 +159,7 @@ a method on one renderer (tests do) still catches every call:
 | `materials.ts` | materials, textures, shared meshes |
 | `soldier-build.ts` | soldier rigs and their weapons |
 | `soldier-pose.ts` | per-frame soldier posing, feet, grips |
+| `stance-pose.ts`, `head.ts` | how he stands, kneels and braces (`src/stance.ts`) and where he looks (`src/head-turn.ts`; the head turns in the shader, as it is part of the torso mesh) |
 | `first-person.ts` | the first-person rig and death camera |
 | `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
 | `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts` |

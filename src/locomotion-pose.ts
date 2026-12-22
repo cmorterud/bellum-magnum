@@ -26,7 +26,7 @@ export const locomotionRules = {
   // body forward or back (degrees per m/s² of travel change, capped).
   leanRun: 8,
   leanSprint: 21,
-  leanCrouch: 9,
+  leanCrouch: 19,
   accelLean: 1.1,
   accelCap: 15,
   // Heel strike, roll over and toe off.
@@ -41,7 +41,7 @@ export const locomotionRules = {
   kneeDrive: 0.08,
   // Rifle carry blend speeds (1/s).
   carryRate: 7,
-  standLow: 0.7,
+  standLow: 0.94,
 };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -94,6 +94,17 @@ export function gaitBody(phase: number, motion: number, sprint: number, crouch: 
   };
 }
 
+// How much of a stride's hip drop is taken at this point of the cycle. A runner
+// stays down in his knees; a walker comes up over a straight leg at mid-stance
+// and only drops between steps, when the rear heel is up and the front one down.
+export function strideDrop(phase: number, motion: number, sprint: number, crouch: number, cadence = 1) {
+  if (motion < 0.06) return 1;
+  const { duty } = footCycle(phase, motion, sprint, crouch, cadence),
+    walk = (1 - smooth((motion - 0.45) / 0.4)) * smooth((motion - 0.06) / 0.12) * (1 - crouch),
+    between = 0.5 - 0.5 * Math.cos(2 * (phase - Math.PI * duty));
+  return 1 - walk * (0.9 - 0.45 * between);
+}
+
 // Forward lean (negative = forward) from the gait plus a start or stop: the
 // body pitches into acceleration and is thrown back by braking.
 export function gaitLean(forward: number, motion: number, sprint: number, crouch: number, acceleration: number) {
@@ -140,32 +151,59 @@ export function footRoll(phase: number, motion: number, sprint: number, crouch: 
   return { pitch: pitch * amount, raise: raise * amount, back: back * amount };
 }
 
-// How the rifle is carried when it isn't up: at the low ready on the move, at
-// the port (across the chest, muzzle up by the left shoulder) at a sprint.
-// Offsets from the shouldered pose, in the upper body's frame.
+// How the rifle is carried when it isn't up: down off the shoulder while he
+// stands or moves, at the port (across the chest, muzzle up by the left
+// shoulder) at a sprint. Offsets from the shouldered pose, in the upper
+// body's frame.
 export type Carry = { low: number; port: number };
-export function advanceCarry(carry: Carry, ready: boolean, motion: number, sprint: number, longGun: boolean, dt: number) {
+export function advanceCarry(
+  carry: Carry,
+  ready: boolean,
+  motion: number,
+  sprint: number,
+  longGun: boolean,
+  dt: number,
+  most = longGun ? 1 : 0.6,
+) {
   const r = locomotionRules;
   const portTarget = !ready && longGun ? smooth((sprint - 0.25) / 0.5) : 0;
   // Standing at ease the muzzle still rests low, a little higher than on the move.
-  const lowTarget = !ready ? (r.standLow + (1 - r.standLow) * Math.min(1, motion * 2.2)) * (1 - portTarget) * (longGun ? 1 : 0.6) : 0;
+  const lowTarget = !ready ? (r.standLow + (1 - r.standLow) * Math.min(1, motion * 2.2)) * (1 - portTarget) * most : 0;
   // Raising to the shoulder is quicker than lowering.
   const k = 1 - Math.exp(-locomotionRules.carryRate * (ready ? 1.8 : 1) * dt);
   carry.low += (lowTarget - carry.low) * k;
   carry.port += (portTarget - carry.port) * k;
   return carry;
 }
-// Rotations are applied in the rifle's own frame after the aim: yaw (muzzle
-// to the left), then pitch (muzzle up), then roll about the barrel.
-export function carryOffset(carry: Carry, phase: number, motion: number, crouch: number) {
-  const { low, port } = carry;
+// Men carry a rifle their own way: muzzle down with the butt still in the
+// shoulder, level across the belt with both arms let down, or up across the
+// chest. Position from the shouldered rifle's, then turns in the rifle's own
+// frame after the aim: yaw (muzzle to the left), pitch (muzzle up), and roll
+// about the barrel.
+export type Hold = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number };
+export const carryHolds = {
+  ready: { x: -0.055, y: -0.16, z: 0.05, pitch: -30, yaw: 22, roll: -8 },
+  belt: { x: -0.1, y: -0.35, z: 0.2, pitch: 7, yaw: 60, roll: -14 },
+  chest: { x: -0.13, y: -0.2, z: 0.18, pitch: 34, yaw: 44, roll: 12 },
+  port: { x: -0.19, y: -0.1, z: 0.19, pitch: 46, yaw: 54, roll: 22 },
+} satisfies Record<string, Hold>;
+export type CarryHold = "ready" | "belt" | "chest";
+/** How this man carries his weapon: a gun too heavy to shoulder always hangs level at the belt, a pistol points at the ground. */
+export const holdFor = (id: number, longGun: boolean, heavy: boolean): CarryHold =>
+  heavy ? "belt" : !longGun ? "ready" : (["ready", "belt", "ready", "chest", "belt"] as const)[(id * 7 + (id >> 2)) % 5];
+export function carryOffset(carry: Carry, phase: number, motion: number, crouch: number, hold: CarryHold = "ready"): Hold {
+  const { low, port } = carry,
+    a = carryHolds[hold],
+    b = carryHolds.port;
   const pump = Math.sin(phase) * motion;
+  // On his knees or bent low, the muzzle clears the ground and a level rifle lies over the raised thigh.
+  const lifted = crouch * low;
   return {
-    x: -0.03 * low - 0.21 * port,
-    y: -0.09 * low - 0.03 * port + 0.025 * Math.abs(Math.cos(phase)) * port * motion,
-    z: 0.07 * low + 0.17 * port,
-    pitch: -28 * low - 10 * crouch * low + 50 * port + pump * 2.5 * low,
-    yaw: 12 * low + 58 * port + pump * (3 * low + 10 * port),
-    roll: -5 * low + 25 * port,
+    x: a.x * low + b.x * port,
+    y: a.y * low + b.y * port + (hold === "belt" ? 0.13 : 0.02) * lifted + 0.025 * Math.abs(Math.cos(phase)) * port * motion,
+    z: a.z * low + b.z * port,
+    pitch: a.pitch * low + b.pitch * port + (hold === "ready" ? 24 : 4) * lifted + pump * 2.5 * low,
+    yaw: a.yaw * low + b.yaw * port + pump * (3 * low + 10 * port),
+    roll: a.roll * low + b.roll * port,
   };
 }
