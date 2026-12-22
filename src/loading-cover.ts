@@ -43,7 +43,7 @@ export function raiseCover(card: CoverCard, doc: Document = document) {
     cover = doc.createElement("div");
     cover.className = "loading-cover";
     cover.setAttribute("role", "status");
-    cover.innerHTML = `<div class="cover-picture" data-cover="picture" aria-hidden="true"></div>
+    cover.innerHTML = `<div class="cover-frame" aria-hidden="true"><div class="cover-picture" data-cover="picture"></div></div>
       <div class="cover-body">
         <div class="cover-eyebrow" data-cover="eyebrow"></div>
         <div class="cover-name" data-cover="name"></div>
