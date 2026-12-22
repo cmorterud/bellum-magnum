@@ -101,6 +101,8 @@ export interface SoldierWeapons {
   away?: boolean;
   // When a wave's man came up (src/hold-line.ts).
   upAt?: number;
+  // The tick he jumped with a parachute (src/missions/).
+  chute?: number;
   // Steel plate left on an iron trooper (src/iron-rules.ts).
   plate?: number;
   commandInteractHeld?: boolean;
@@ -634,6 +636,7 @@ export type Event = { id: number; tick: number } & (
   | import("./offensive").OffensiveEvent
   | import("./hold-line").HoldEvent
   | import("./hold-works").WorkEvent
+  | import("./missions/types").MissionEvent
   | import("./zero-hour").ZeroHourEvent
   | { type: "periscope"; phase: "broken"; owner: number; actor: number; at: V3 }
   | { type: "emplacement"; actor: number; phase: "deploy" | "mount" | "dismount" | "reload" | "pack" | "destroy"; owner: number }

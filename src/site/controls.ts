@@ -17,6 +17,8 @@ import {
   hasRain,
   hasTanks,
   roleOf,
+  modeOf,
+  sideIn,
   sizeName,
   type Side,
 } from "./catalogue";
@@ -97,15 +99,17 @@ export function sideTiles(choices: ChoiceStore, stops: Stops, name = "side") {
     label: "Side",
     className: "side-tiles",
     options: () =>
-      (["blue", "red"] as const).map((side) => {
-        const { field, mode } = choices.now;
-        const role = roleOf(field, mode, side);
-        return {
-          value: side,
-          markup: `<i class="cloth" style="background:${armyCloth(field, side)}"></i><b>${escapeHTML(armyName(field, side))}</b>${role ? `<small>${role}</small>` : ""}`,
-        };
-      }),
-    chosen: () => choices.now.side,
+      (["blue", "red"] as const)
+        .filter((side) => side === sideIn(choices.now.field, choices.now.mode, side))
+        .map((side) => {
+          const { field, mode } = choices.now;
+          const role = roleOf(field, mode, side);
+          return {
+            value: side,
+            markup: `<i class="cloth" style="background:${armyCloth(field, side)}"></i><b>${escapeHTML(armyName(field, side))}</b>${role ? `<small>${role}</small>` : ""}`,
+          };
+        }),
+    chosen: () => sideIn(choices.now.field, choices.now.mode, choices.now.side),
     pick: (side) => choices.set({ side }),
   });
   stops.add(choices.listen((changed) => any(changed, "field", "mode", "side") && t.paint()));
@@ -117,15 +121,18 @@ export function sizeTiles(choices: ChoiceStore, stops: Stops) {
     name: "size",
     label: "Battle size",
     className: "size-tiles",
-    options: () =>
-      choices.now.field.sizes.map((size) => ({
+    options: () => {
+      const { mission } = modeOf(choices.now.field, choices.now.mode);
+      if (mission) return [{ value: "mission", markup: `<b>Alone</b><small>or raise a squad: ${mission.players}</small>` }];
+      return choices.now.field.sizes.map((size) => ({
         value: String(size),
         markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(choices.now.field, size)}</small>`,
-      })),
-    chosen: () => String(choices.now.size),
-    pick: (size) => choices.set({ size: Number(size) }),
+      }));
+    },
+    chosen: () => (modeOf(choices.now.field, choices.now.mode).mission ? "mission" : String(choices.now.size)),
+    pick: (size) => size !== "mission" && choices.set({ size: Number(size) }),
   });
-  stops.add(choices.listen((changed) => any(changed, "field", "size") && t.paint()));
+  stops.add(choices.listen((changed) => any(changed, "field", "mode", "size") && t.paint()));
   return t.element;
 }
 

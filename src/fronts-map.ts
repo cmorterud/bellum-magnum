@@ -217,10 +217,10 @@ export interface FrontEntry {
 // the page while a pin was only hovered. fronts-map.test.ts checks them.
 export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = {
   "fort-vaux": ["Domination"],
-  zeppelin: ["Domination"],
+  zeppelin: ["Domination", "Burn the Airship"],
   training: ["Basic training", "Timed course", "Free practice"],
   trenches: ["Attack and defend", "Domination", "Capture the flag"],
-  "night-raid": ["Domination", "Capture the flag"],
+  "night-raid": ["Domination", "Capture the flag", "Lights Out"],
   village: ["Attack and defend", "Domination", "Capture the flag"],
   verdun: ["Attack and defend", "Domination", "Capture the flag"],
   "spring-offensive": ["Attack and defend", "Domination", "Capture the flag"],

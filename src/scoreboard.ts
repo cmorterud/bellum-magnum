@@ -30,7 +30,7 @@ export function scoreboardTable(game: Game) {
   // Your own side first, in blue.
   const rosters = ownThenEnemy(game)
     .map((team) => {
-      const players = game.players.filter((p) => p.team === team);
+      const players = game.players.filter((p) => p.team === team && !(p.away && !p.deaths));
       if (!players.length) return "";
       const ranked = players.map((p) => ({ p, total: score(p) })).sort((a, b) => b.total - a.total || a.p.id - b.p.id);
       const title = factions[factionFor(game.map, team)].name;

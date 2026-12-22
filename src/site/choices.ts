@@ -111,7 +111,7 @@ export class ChoiceStore {
 export function deployQuery(c: Choices, extra?: URLSearchParams) {
   const query = new URLSearchParams({ map: c.field.id });
   if (c.mode !== "default") query.set("mode", c.mode);
-  if (c.size !== c.field.size) query.set("teamSize", String(c.size));
+  if (c.size !== c.field.size && c.mode !== "mission") query.set("teamSize", String(c.size));
   // Settings an address can carry through the website to the battle.
   for (const key of ["quality", "view", "tanks", "rain", "gpu"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   query.set("play", "1");

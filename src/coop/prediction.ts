@@ -21,7 +21,14 @@ export type Movement = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainS
  * the soldier back a round trip at every jump.
  */
 export const walkingFreely = (p: Soldier) =>
-  p.hp > 0 && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined && !p.downed && !p.tending;
+  p.hp > 0 &&
+  !p.melee &&
+  p.mountedGun === undefined &&
+  p.tank === undefined &&
+  p.sidecar === undefined &&
+  !p.downed &&
+  !p.tending &&
+  p.chute === undefined;
 
 /**
  * One input's step, as the server's tick takes it: the stance first (crouch

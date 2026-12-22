@@ -1,0 +1,90 @@
+// A mission's words and its record: the name and orders the briefing shows,
+// and the stars and best times kept in this browser. Free of the simulation,
+// so the website can read it too.
+import { saveKeys, saveStore } from "../save-store";
+import type { MissionId } from "./types";
+
+export interface MissionBrief {
+  name: string;
+  /** One line for the menus. */
+  line: string;
+  /** Read before setting out: what, how, and what the hardest level adds. */
+  intention: string;
+  method: string;
+  veteran: string;
+  players: string;
+  won: string;
+}
+export const missionBriefs: Record<MissionId, MissionBrief> = {
+  airship: {
+    name: "Burn the Airship",
+    line: "Board a Zeppelin, set three charges and jump before she burns.",
+    intention:
+      "You have come down on the stern of a German naval airship. Set a charge at her aft engines, her bomb bay and her forward engines, in any order you like, then get off her.",
+    method:
+      "Each charge has to be guarded until its clockwork catches: leave it alone with the crew and they pull it out. The last one sets her alight from the far end. Run ahead of the fire to the end of the top walk and jump.",
+    veteran: "On Veteran, every shot you fire among the gas cells lets gas out, and she burns faster for it.",
+    players: "1 to 4 players",
+    won: "The crews who saw it from the ground counted the parachutes.",
+  },
+  "lights-out": {
+    name: "Lights Out",
+    line: "Cross no man's land in the dark, steal the plans and be gone before anyone knows.",
+    intention:
+      "It is night at Ypres. Go over from your sap, get through the German wire, cut their telephone line and take the plans from the dugout off the support trench, in either order, then bring them home. With the line dead, help comes slowly.",
+    method:
+      "Sentries see badly in the dark and hear well. Stay low, stay out of the lamplight, and cut the wire where nobody is looking: every man carries cutters. From behind, the knife makes no noise. A shot, or a body found, wakes them all.",
+    veteran: "On Veteran, the alarm ends it: nobody may ever raise it.",
+    players: "1 to 4 players",
+    won: "The plans were at headquarters before breakfast.",
+  },
+};
+
+export type Level = "recruit" | "regular" | "veteran";
+export const levels: readonly Level[] = ["recruit", "regular", "veteran"];
+export const levelNames: Record<Level, string> = { recruit: "Recruit", regular: "Regular", veteran: "Veteran" };
+/** The best time at each level, in seconds; a level never beaten has none. */
+export type MissionRecord = Partial<Record<Level, number>>;
+type Store = Pick<typeof saveStore, "getItem" | "setItem">;
+
+export function missionRecords(store: Store = saveStore): Partial<Record<MissionId, MissionRecord>> {
+  try {
+    const all = JSON.parse(store.getItem(saveKeys.missions) ?? "{}") as Record<string, Record<string, unknown>>;
+    const read: Partial<Record<MissionId, MissionRecord>> = {};
+    for (const id of Object.keys(missionBriefs) as MissionId[])
+      for (const level of levels) {
+        const time = all?.[id]?.[level];
+        if (typeof time === "number" && time > 0 && Number.isFinite(time)) (read[id] ??= {})[level] = time;
+      }
+    return read;
+  } catch {
+    return {};
+  }
+}
+/** Writes a win into the record. */
+export function recordMission(id: MissionId, level: Level, seconds: number, store: Store = saveStore) {
+  const all = missionRecords(store),
+    before = all[id]?.[level];
+  const best = before === undefined || seconds < before;
+  if (best) {
+    all[id] = { ...all[id], [level]: Math.round(seconds * 10) / 10 };
+    store.setItem(saveKeys.missions, JSON.stringify(all));
+  }
+  return { star: before === undefined, best, before };
+}
+export const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+/** Three stars, one for each level beaten, with the times under them. */
+export function starsHTML(record: MissionRecord | undefined, now?: Level) {
+  return `<div class="mission-stars" role="list" aria-label="Stars">${levels
+    .map((level) => {
+      const time = record?.[level];
+      return `<span role="listitem" class="${time === undefined ? "" : "won"}${now === level ? " now" : ""}"><b aria-hidden="true">${time === undefined ? "☆" : "★"}</b><strong>${levelNames[level]}</strong><small>${time === undefined ? "not beaten" : `best ${clockText(time)}`}</small></span>`;
+    })
+    .join("")}</div>`;
+}
+/** The orders in the briefing. */
+export const missionOrders = (id: MissionId) => {
+  const b = missionBriefs[id];
+  return `<p>${b.intention}</p><p>${b.method}</p><p>Nobody comes up behind you: a downed player waits for a friend to bandage them, and anyone who bleeds out is back once the next job is done. With nobody left standing you can drag yourself up, a few times in a mission; after that, everyone down means starting again. ${b.veteran}</p>`;
+};
