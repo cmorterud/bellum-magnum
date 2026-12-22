@@ -2510,8 +2510,6 @@ function handle(e: Event) {
       gasAudio.gong(0.5);
     }
   }
-  if (e.type === "reload" && e.actor === game.localPlayerId && !["serviceRifle", "shotgun"].includes(game.localPlayer.weapon))
-    sound(240, 0.15);
   if (e.type === "capture") sound(740, 0.35);
   if (e.type === "flag") {
     ctfAnnouncer.event(game, e);

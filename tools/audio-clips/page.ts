@@ -76,6 +76,38 @@ function scene(name: string): { seconds: number; space: string; enclosed?: numbe
       own(9.6, "Tankgewehr M1918", "serviceRifle", false);
       return { seconds: 13, space: "open", weapons: ["Webley Mk VI", "P08 Luger", "Mauser C96", "Ruby", "Tankgewehr M1918"], steps };
     }
+    case "handling": {
+      // Everything the hands do: the trench gun fired, pumped and loaded shell
+      // by shell, an empty trigger, an MP 18, then a Vickers and a field gun
+      // being reloaded.
+      const work = (t: number, weaponId: string, action: string, volume = 0.17) =>
+        cue(t, { kind: "bolt", at: ear, volume, local: true, weaponId, action });
+      for (const t of [0.3, 1.5]) {
+        cue(t, { kind: "rifle", at: ear, volume: 0.5, local: true, weaponId: "Trench gun" });
+        work(t + 0.2, "Trench gun", "pumpBack");
+        work(t + 0.55, "Trench gun", "pumpHome");
+      }
+      for (let i = 0; i < 3; i++) work(2.9 + i * 0.5, "Trench gun", "shell");
+      work(4.7, "Trench gun", "dry", 0.15);
+      burst(5.3, "MP 18", 9, 0.133, "rifle");
+      for (const [t, action] of [
+        [7.4, "coverOpen"],
+        [7.9, "magazineOut"],
+        [8.9, "belt"],
+        [9.7, "coverClose"],
+        [10.1, "crank"],
+        [10.5, "crank"],
+      ] as const)
+        work(t, "Vickers", action, 0.2);
+      for (const [t, action] of [
+        [11.4, "breechOpen"],
+        [11.8, "shellCase"],
+        [13, "shellIn"],
+        [13.7, "breechClose"],
+      ] as const)
+        work(t, "FK 96 n.A.", action, 0.2);
+      return { seconds: 15, space: "open", weapons: ["Trench gun", "MP 18", "Vickers"], steps };
+    }
     case "distance": {
       // The same rifle from 8 m out to 400 m, alternating sides, then a
       // machine gun 300 m off.
