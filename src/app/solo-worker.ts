@@ -1,0 +1,127 @@
+// A solo battle run in a worker, with this page's copy fed from it.
+import { isCoopMap, coopMapRevision } from "../coop/protocol";
+import { battlePerformance } from "../engine/battle-performance";
+import { coopMode, params, renderReview, autoplay, bots, duration } from "./params";
+import { map, training, editorPatches, pageCoopMode, teamSize } from "./page-map";
+import {
+  simWorker,
+  setSimWorker,
+  setSimWorkerReady,
+  simWorkerBroken,
+  game,
+  setSimWorkerBroken,
+  started,
+  simWorkerReady,
+  renderer,
+  setSimWorkerSpan,
+} from "./battle-state";
+import { playerSide } from "./soldier";
+import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
+import { fieldReports } from "./reports";
+import { page } from "./page";
+
+// A solo battle's simulation runs in a worker and this page draws a copy fed
+// from it, as a co-op page draws the server's (src/sim-worker/): on the T4
+// profile it took Spring Offensive from 17 to 27 FPS (PR 578). ?simworker=0
+// keeps it on the page. Training, the map editor's drafts, recordings, render
+// reviews and the bot debugger reach into the battle itself, so they do too.
+const simWorkers =
+  !coopMode &&
+  params.get("simworker") !== "0" &&
+  typeof Worker === "function" &&
+  isCoopMap(map.id) &&
+  !training &&
+  !editorPatches &&
+  !renderReview &&
+  !params.has("playtest") &&
+  params.get("botdebug") !== "1"
+    ? await import("../sim-worker/client")
+    : undefined;
+// Solo battles step by half ticks too, for 60 a second as online (?solohz=30: whole ticks). An
+// autoplaying soldier is a bot, and bots act on whole ticks.
+const soloStepTicks = params.get("solohz") === "30" || autoplay ? 1 : 0.5;
+// Ticks sent ahead of the last the page has drawn: past this the battle waits for the worker.
+export const simWorkerAhead = 4;
+// The battle just built on the page, built again in the worker that will run it.
+export function startSimWorker() {
+  simWorker?.dispose();
+  setSimWorker(undefined);
+  setSimWorkerReady(false);
+  if (!simWorkers || simWorkerBroken || !isCoopMap(map.id)) return;
+  let client: import("../sim-worker/client").SimWorkerClient;
+  try {
+    client = new simWorkers.SimWorkerClient();
+  } catch (error) {
+    console.warn("No simulation worker; the battle runs on the page", error);
+    return;
+  }
+  const battle = game;
+  setSimWorker(client);
+  void client
+    .start({
+      map: map.id,
+      mode: pageCoopMode,
+      revision: coopMapRevision(map),
+      bots,
+      durationTicks: Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
+      seed: 12345,
+      botSettings: { difficulty },
+      teamSize,
+      humanPlayerIds: autoplay && !map.mission ? [] : [0],
+      humanTeam: playerSide(),
+      tanks: tanksOn,
+      rain: rainOn,
+      zeroHour: params.get("zerohour") !== "0",
+      standTo: game.standTo,
+      loadout: chosenLoadout,
+      tank: params.get("tank") === "1" && !autoplay,
+      navigationMs: navigationFrameMs,
+      stepTicks: soloStepTicks,
+    })
+    .then((ready) => {
+      if (simWorker !== client || game !== battle) return;
+      if (typeof ready === "string") {
+        console.warn(`The simulation worker can't run this battle (${ready}); it runs on the page`);
+        client.dispose();
+        setSimWorker(undefined);
+        return;
+      }
+      simWorkers.applySimResult(game, ready);
+      setSimWorkerReady(true);
+    });
+}
+// A worker that failed or went quiet would hold the battle frozen for good
+// (Safari, 2026-12-19: the countdown stuck at 3). The battle starts again,
+// run on this page, and a field report says why.
+function checkSimWorker(now: number) {
+  const trouble = simWorker?.trouble(now);
+  if (!trouble || !simWorker) return;
+  console.error(`Simulation worker gave out (${trouble}); the battle starts again on the page`);
+  fieldReports.error(Error(`Simulation worker: ${trouble}`.slice(0, 300)), "sim-worker");
+  setSimWorkerBroken(true);
+  simWorker.dispose();
+  setSimWorker(undefined);
+  setSimWorkerReady(false);
+  // After this frame, which still holds the old battle's soldiers.
+  queueMicrotask(() => {
+    if (started && game.phase === "playing") page.start();
+  });
+}
+// The worker's batches the screen has come to, applied to this page's copy as a tick of its own is.
+export function applySimWorker(dt: number) {
+  checkSimWorker(performance.now());
+  if (!simWorker || !simWorkerReady || !simWorkers) return;
+  simWorker.playout.advance(dt);
+  for (let result = simWorker.next(game.tick); result; result = simWorker.next(game.tick)) {
+    renderer.remember(game);
+    setSimWorkerSpan(result.tick - game.tick);
+    const simStart = battlePerformance.begin();
+    simWorkers.applySimResult(game, result);
+    battlePerformance.end("simulation", simStart);
+    page.settleTick();
+  }
+}
+// At most this many simulation ticks run in one frame, and navigation
+// rebuilds after explosions get this many milliseconds of each frame.
+export const maxCatchUpTicks = 2,
+  navigationFrameMs = 3;

@@ -298,7 +298,7 @@ try {
       quality: process.env.REVIEW_QUALITY ?? (fast ? "low" : "high"),
     });
     if (mode === "overview") query.set("overview", "");
-    // The first-visit default (src/main.ts chosenMap) loads with no map named.
+    // The first-visit default (src/app/page-map.ts chosenMap) loads with no map named.
     if (map === "spring-offensive" && mode === "overview" && !visualOnly && !process.env.REVIEW_BASE_URL) query.delete("map");
     // Pages caches a page for up to ten minutes. Like the manifest request, ask
     // for a URL unique to this revision so an earlier deployment's HTML cannot answer.

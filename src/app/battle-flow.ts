@@ -1,0 +1,375 @@
+// Starting, pausing and resuming a battle, and capturing the mouse for it.
+import type { ArtilleryBanner } from "../artillery-prompt";
+import { buttons } from "./buttons";
+import { closePause, pausePage } from "./pause-page";
+import { pads } from "../pads";
+import type { TrainingArrival } from "../training";
+import { saveStore, saveKeys } from "../save-store";
+import { settleOpenBattle, saveRecord } from "../career";
+import { battlePerformance } from "../engine/battle-performance";
+import { Game } from "../simulation";
+import { ListenedCollision } from "../collision-world";
+import { standToSeconds } from "../match-intro";
+import { bestSplits } from "../training-trial";
+import { TallyReporter } from "../war-tally";
+import { soldierIdentity } from "../soldier-record";
+import { prepareNavigation } from "../navigation";
+import { warmTankRoutes } from "../tanks";
+import { rainIntensity } from "../weather";
+import { mapSpace } from "../gun-voices";
+import { shotVoice } from "../weapon-sound";
+import { factionFor } from "../loadouts";
+import { PlaytestRecorder } from "../playtest";
+import { liftCover } from "../loading-cover";
+import { coopState } from "./coop-state";
+import { idle } from "../command";
+import { el, combatFeedback, tankHits, ctfAnnouncer, reinforcementNotices, offensiveNotices, valourView } from "./page-shell";
+import { demo, coopMode, browserStorage, bots, duration, autoplay, params, renderReview } from "./params";
+import { training, map, trainingPack, teamSize, headquarters } from "./page-map";
+import {
+  keys,
+  sprintInput,
+  renderer,
+  setPaused,
+  setLast,
+  setAccumulator,
+  setMouseCapturePending,
+  trainingDebriefOpen,
+  mouseCaptureNeeded,
+  paused,
+  mouseCapturePending,
+  trainingReset,
+  started,
+  setTrainingReset,
+  openAudio,
+  audioVolume,
+  settings,
+  setMouseCaptureNeeded,
+  setTrainingDebriefOpen,
+  recording,
+  setRecording,
+  setGame,
+  game,
+  setSeated,
+  chuteView,
+  setPreferredFirstPerson,
+  setChuteView,
+  setIdentityNoticeUntil,
+  simWorker,
+  roundLedger,
+  setOnlineHonours,
+  setTankHit,
+  setDisplayedScoreboard,
+  setYaw,
+  setPitch,
+  setStarted,
+  setHitUntil,
+  setDamageUntil,
+  setArtilleryNotice,
+  setArtilleryNoticeUntil,
+  artilleryWatch,
+  setCallout,
+  setCalloutUntil,
+  crouchInput,
+  escapePause,
+  audio,
+  yaw,
+  pitch,
+  preferredFirstPerson,
+} from "./battle-state";
+import { battlefield, scored, sound } from "./sounds";
+import { tacticalMap, controlsPanel } from "./controls";
+import {
+  serviceCounts,
+  career,
+  setCareer,
+  playerSide,
+  setLives,
+  recordSeed,
+  setMatchSerial,
+  matchSerial,
+  careerRank,
+  ownName,
+  setWoundedThisMatch,
+  setTeamworkThisMatch,
+  wearEarnedKit,
+  setBattleStartTick,
+  setOpenBattleNoted,
+} from "./soldier";
+import { difficulty, tanksOn, rainOn, chosenLoadout } from "./kit-choice";
+import { tallyReporter, setTallyReporter, tallyReports, warOffice, setTallyAdded, countStart, fieldReports } from "./reports";
+import { introWanted, introShort, beginIntro } from "./intro";
+import { startSimWorker } from "./solo-worker";
+import { page } from "./page";
+
+export let nextChargeBreath = 0;
+export const setNextChargeBreath = (value: typeof nextChargeBreath) => (nextChargeBreath = value);
+let shownBannerKey = "";
+export function showArtilleryBanner(banner: ArtilleryBanner | null) {
+  const key = banner ? `${banner.tone}|${banner.title}|${banner.detail}` : "";
+  if (key === shownBannerKey) return;
+  const box = el("artillery-banner");
+  // Restart the entrance only when a new kind of banner goes up.
+  const fresh = !shownBannerKey || shownBannerKey.split("|")[0] !== banner?.tone;
+  shownBannerKey = key;
+  box.hidden = !banner;
+  if (!banner) return;
+  box.className = `banner-${banner.tone}`;
+  if (fresh) {
+    box.style.animation = "none";
+    void box.offsetWidth;
+    box.style.animation = "";
+  }
+  const title = document.createElement("strong"),
+    detail = document.createElement("small");
+  title.textContent = banner.title;
+  detail.textContent = banner.detail;
+  box.replaceChildren(title, detail);
+}
+export function clear() {
+  keys.clear();
+  sprintInput.reset();
+  tacticalMap.close();
+  buttons.fire = false;
+  buttons.triggerDown = false;
+  buttons.aim = false;
+  buttons.reload = false;
+  buttons.mantle = false;
+  buttons.grenade = false;
+  buttons.smoke = false;
+  buttons.melee = false;
+  buttons.whistle = buttons.order = buttons.kick = false;
+  buttons.pendingArtillery = buttons.pendingGas = undefined;
+  buttons.pendingMask = false;
+  buttons.pendingEquip = undefined;
+  buttons.kitCommand = undefined;
+  buttons.placingGun = buttons.markingStrafe = buttons.pendingInteract = false;
+  buttons.building = undefined;
+  buttons.pendingRedeploy = false;
+  buttons.pendingSalute = false;
+  buttons.pendingRally = false;
+  if (renderer) renderer.artilleryPreview = null;
+}
+export function unpause() {
+  controlsPanel.close();
+  closePause();
+  setPaused(false);
+  setLast(performance.now());
+  setAccumulator(0);
+  el("menu").classList.add("hidden");
+}
+// Phones and some embedded browsers have no Pointer Lock API at all.
+const pointerLockSupported = "requestPointerLock" in Element.prototype;
+export function mouseCaptureFailed() {
+  setMouseCapturePending(false);
+  if (trainingDebriefOpen) return;
+  // Escape resumes immediately. A denied recapture must not pause it again;
+  // wait for another fresh gameplay key/click instead of retrying on a timer.
+  if (mouseCaptureNeeded && !paused) return;
+  pause();
+  const note = el("menu").querySelector("p")!;
+  note.classList.add("trouble");
+  note.textContent = pointerLockSupported
+    ? "Mouse capture was denied. Click Resume to retry."
+    : "This browser can't capture the mouse, so Bellum Magnum can't be played here. Open it in a desktop browser with a keyboard and mouse.";
+}
+export function captureMouse() {
+  if (mouseCapturePending) return;
+  setMouseCapturePending(true);
+  try {
+    const request = renderer.canvas.requestPointerLock();
+    if (request) void request.catch(mouseCaptureFailed);
+  } catch {
+    mouseCaptureFailed();
+  }
+}
+export function resume(fromEscape = false) {
+  if (trainingReset && started) {
+    setTrainingReset(false);
+    start();
+    return;
+  }
+  const mixer = openAudio();
+  mixer.volume(audioVolume);
+  mixer.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
+  mixer.resume();
+  // A controller plays without the mouse; a click on the battlefield still takes it.
+  if (demo || fromEscape || pads.active) {
+    setMouseCaptureNeeded(!demo && !(pads.active && document.pointerLockElement === renderer.canvas));
+    unpause();
+    return;
+  }
+  setMouseCaptureNeeded(false);
+  if (document.pointerLockElement === renderer.canvas) unpause();
+  else captureMouse();
+}
+export function start(arrival?: TrainingArrival) {
+  if (coopMode) {
+    page.joinCoop();
+    return;
+  }
+  if (!training && !coopMode && !demo)
+    try {
+      saveStore.setItem(saveKeys.lastMap, map.id);
+    } catch {
+      /* the next visit opens the default */
+    }
+  // Redeploying mid-battle leaves that battle: it goes on the record first.
+  if (serviceCounts) {
+    const settled = settleOpenBattle(career, browserStorage);
+    if (settled !== career) {
+      setCareer(settled);
+      saveRecord(career, browserStorage);
+    }
+  }
+  const operationStart = battlePerformance.begin();
+  // Walking input stays held as the next exercise is set up at the entrance.
+  const walkingKeys = arrival
+    ? [
+        settings.bindings.forward,
+        settings.bindings.backward,
+        settings.bindings.left,
+        settings.bindings.right,
+        settings.bindings.sprint,
+      ].filter((key) => keys.has(key))
+    : [];
+  setTrainingReset(false);
+  setTrainingDebriefOpen(false);
+  recording?.dispose();
+  setRecording(undefined);
+  setGame(
+    new Game(
+      new ListenedCollision(map, [renderer]),
+      training ? true : bots,
+      Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
+      12345,
+      training?.basic ? { difficulty: "recruit" } : training ? undefined : { difficulty },
+      {
+        map,
+        teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
+        humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
+        humanTeam: playerSide(),
+        ambientArtillery: training ? false : undefined,
+        tanks: training ? training.id === "tank" : tanksOn,
+        rain: !training && rainOn,
+        zeroHour: params.get("zerohour") !== "0",
+        standTo: introWanted() ? standToSeconds(map, introShort()) * 30 : 0,
+        // Scripted reviews assert deaths; the wounded/stretcher hooks set downs by hand.
+        wounds: renderReview ? false : undefined,
+      },
+    ),
+  );
+  game.selectLoadout(game.localPlayer, chosenLoadout);
+  startSimWorker();
+  if (training) training.bestSplits = bestSplits(browserStorage);
+  training?.begin(game, arrival);
+  tallyReporter?.flush(performance.now());
+  setTallyReporter(tallyReports ? new TallyReporter((batch) => warOffice.send(batch), performance.now()) : undefined);
+  setTallyAdded(undefined);
+  countStart();
+  presentMatch(operationStart, walkingKeys);
+}
+export function presentMatch(operationStart: number | undefined, walkingKeys: readonly string[]) {
+  setLives(
+    training
+      ? []
+      : [soldierIdentity(map, game.localPlayer.team, recordSeed + (setMatchSerial(matchSerial + 1) - 1), 0, careerRank(), ownName())],
+  );
+  setSeated(-1);
+  if (chuteView) setPreferredFirstPerson(settings.firstPerson);
+  setChuteView(false);
+  beginIntro();
+  setWoundedThisMatch(false);
+  setTeamworkThisMatch({ revives: 0, dressings: 0 });
+  wearEarnedKit(game.localPlayerId);
+  setBattleStartTick(game.tick);
+  setOpenBattleNoted(-Infinity);
+  setIdentityNoticeUntil(game.tick + 150);
+  if (!coopMode && !simWorker && (bots || training)) {
+    prepareNavigation(game.map);
+    warmTankRoutes(game);
+  }
+  renderer.reset(game);
+  battlefield.reset(game);
+  combatFeedback.reset();
+  roundLedger.reset();
+  setOnlineHonours(undefined);
+  tankHits.reset();
+  setTankHit(undefined);
+  ctfAnnouncer.reset();
+  reinforcementNotices.reset();
+  offensiveNotices.reset();
+  setDisplayedScoreboard("");
+  el("scoreboard").replaceChildren();
+  const mixer = openAudio();
+  mixer.reset();
+  mixer.volume(audioVolume);
+  mixer.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
+  mixer.rain(game.rain, rainIntensity(0));
+  // The weapon sound bank renders in a worker: the battle's own guns first.
+  {
+    const own = game.localPlayer.weaponId,
+      ids = [own, ...game.players.map((q) => q.weaponId)];
+    void mixer.prepare(
+      mapSpace(game.map),
+      [...new Set(ids)],
+      [...new Set(ids.map((id) => Number(shotVoice(id).toFixed(2))))],
+      scored() ? factionFor(game.map, game.localPlayer.team) : undefined,
+    );
+  }
+  if (!coopMode && params.has("playtest"))
+    setRecording(
+      new PlaytestRecorder(
+        renderer.canvas,
+        // The render review ends its own recording with finish(). A wall-clock limit
+        // there would publish the log early whenever a slow renderer took its time.
+        renderReview ? Infinity : Math.max(5, Math.min(120, Number(params.get("clip") ?? 60) || 60)),
+        params.get("video") !== "0",
+        mixer.capture.stream,
+      ),
+    );
+  setYaw(game.localPlayer.yaw);
+  setPitch(game.localPlayer.pitch);
+  battlePerformance.reset(operationStart);
+  setStarted(true);
+  fieldReports.beginBattle();
+  setHitUntil(setDamageUntil(0));
+  setArtilleryNotice("");
+  setArtilleryNoticeUntil(0);
+  artilleryWatch.reset();
+  valourView.reset();
+  showArtilleryBanner(null);
+  setCallout("");
+  setCalloutUntil(0);
+  crouchInput.reset();
+  clear();
+  for (const key of walkingKeys) keys.add(key);
+  resume(coopMode);
+  sound(500, 0.3);
+  liftCover();
+}
+export function pause() {
+  if (trainingDebriefOpen) return;
+  escapePause.paused(performance.now());
+  setMouseCaptureNeeded(setMouseCapturePending(false));
+  setPaused(true);
+  audio?.pause();
+  clear();
+  setAccumulator(0);
+  if (!started || game.phase !== "playing") return;
+  if (coopMode) {
+    coopState.client?.input({
+      ...idle(),
+      yaw,
+      pitch,
+      crouch: game.localPlayer.crouched,
+      prone: game.localPlayer.prone,
+      firstPerson: preferredFirstPerson,
+    });
+  }
+  pausePage(page.pauseHost());
+}
+export const headquartersLink = () =>
+  `<a class="secondary headquarters-link" id="headquarters" href="${headquarters()}">Back to headquarters</a>`;
+
+Object.assign(page, { clear, start });
