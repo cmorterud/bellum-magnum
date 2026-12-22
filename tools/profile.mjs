@@ -768,7 +768,13 @@ async function run(s) {
   const gpuPasses = passes ? passStats(playIndex.map((i) => passes[i])) : null;
   if (passes) await writeFile(join(dir, "gpu-passes.json"), JSON.stringify(playIndex.map((i) => passes[i])));
   const stalls = play
-    .map((r) => ({ atSecond: r1((r[c.t] - t0) / 1000), tick: r[c.tick], frameMs: r1(r[c.intervalMs]) }))
+    .map((r, i) => ({
+      atSecond: r1((r[c.t] - t0) / 1000),
+      tick: r[c.tick],
+      frameMs: r1(r[c.intervalMs]),
+      // What a garbage collection gave back in or right after this frame.
+      heapFreedMB: Math.max(0, Math.round((play[i - 1] ?? r)[c.heapMB] - Math.min(...play.slice(i, i + 3).map((n) => n[c.heapMB])))),
+    }))
     .sort((a, b) => b.frameMs - a.frameMs)
     .slice(0, 8);
   // What the game's own code spent each of them on. The rest of a long frame
@@ -974,7 +980,7 @@ function markdown(results, before) {
             Object.entries(o)
               .map(([k, v]) => `${k} ${v}`)
               .join(", ");
-          return `- ${f.frameMs} ms at ${f.atSecond} s, game CPU ms: ${list(f.phases) || "under 3 each"}${Object.keys(f.counts).length ? ` (${list(f.counts)})` : ""}`;
+          return `- ${f.frameMs} ms at ${f.atSecond} s, game CPU ms: ${list(f.phases) || "under 3 each"}${Object.keys(f.counts).length ? ` (${list(f.counts)})` : ""}${f.heapFreedMB >= 20 ? `; ${f.heapFreedMB} MB of JS heap freed` : ""}`;
         }),
       `Load: Begin ready after ${(r.load.beginReadyMs / 1000).toFixed(1)} s${r.load.warmUpDoneMs ? `, warm-up done at ${(r.load.warmUpDoneMs / 1000).toFixed(1)} s` : rush ? " (--rush: Begin clicked before the warm-up)" : ""} with ${r.load.longTasks} long tasks (${r.load.longTaskMs} ms total, longest ${r.load.longestTaskMs} ms); Begin to first tick ${fmt(r.load.clickToFirstTickMs)} ms.`,
       `Shaders linked during play: ${r.shaderPrograms.linkedDuringPlay} (${r.shaderPrograms.compileMs} ms)${
