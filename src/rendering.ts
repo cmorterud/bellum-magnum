@@ -4,6 +4,7 @@ import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
+import { installKeptBatches } from "./engine/render/kept-batches";
 import type { GroundWorker } from "./ground-worker/client";
 import type { SoldierClass } from "./soldier-classes";
 import type { RememberedPose } from "./soldier-look";
@@ -718,6 +719,9 @@ export class Renderer {
     // Trunks and limbs share a batch though limbs cast only near the eye
     // (src/engine/render/cascade-merge.ts); ?cascademerge=0 keeps them apart.
     if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);
+    // A static batch none of whose parts changed is not made again
+    // (src/engine/render/kept-batches.ts); ?keptbatches=0 makes them all.
+    if (onUnlessOff("keptbatches")) installKeptBatches(this.app.batcher!);
     timeBatchRebuilds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
