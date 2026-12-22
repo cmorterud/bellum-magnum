@@ -1,5 +1,6 @@
 import { recordTerrainChange } from "./terrain-changes";
 import { nearestBoxPoint } from "./box-geometry";
+import { shapedBox } from "./box-shape";
 import { settleBuildings } from "./building-destruction";
 import { collapsedStructureParts, isStructure } from "./landmarks";
 import { fallenTreeParts, timberSupport } from "./vegetation";
@@ -268,10 +269,11 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
     // carried over to the next match (rubble a tier higher at the rematch) and
     // to every battlefield sharing the house (Ypres and Ypres at night).
     buildings: source.buildings?.map((b) => (b.kit ? { ...b, kit: { ...b.kit, fallen: {} } } : b)),
-    boxes: source.boxes.map((box, i) => ({
-      ...box,
-      id: box.id ?? `cover-${i}`,
-    })),
+    boxes: source.boxes.map((box, i) => {
+      const own = shapedBox(box);
+      own.id ??= `cover-${i}`;
+      return own;
+    }),
     destruction: {
       revision: 0,
       terrainRevision: 0,
@@ -306,7 +308,7 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
     const hp = Math.min(maxHp, original.startHp ?? maxHp);
     addDestructible(map.destruction!, {
       id,
-      original: { ...original },
+      original: shapedBox(original),
       hp,
       maxHp,
       stage: hp <= maxHp / 2 ? 1 : 0,
@@ -317,7 +319,7 @@ export function runtimeMap(source: MapDefinition): MapDefinition {
     if (["sandbag", "wood", "tree", "brush", "log", "stump", "masonry", "concrete", "gun", "rubble"].includes(box.kind)) add(box);
   for (const b of map.vegetation ?? []) {
     add(b);
-    if (b.kind === "tree" && !map.boxes.some((q) => q.id === b.id)) map.boxes.push({ ...b });
+    if (b.kind === "tree" && !map.boxes.some((q) => q.id === b.id)) map.boxes.push(shapedBox(b));
   }
   for (const [i, wall] of (source.terrain?.lining ?? []).entries()) {
     const segments = Math.ceil(wall.d);
@@ -929,13 +931,13 @@ function applyCoverChanges(
         const hp = 110;
         addDestructible(state, {
           id: part.id!,
-          original: part,
+          original: shapedBox(part),
           hp,
           maxHp: hp,
           stage: 0,
           lining: false,
         });
-        map.boxes.push({ ...part });
+        map.boxes.push(shapedBox(part));
         changes.push({ id: part.id!, hp, stage: 0 });
       }
     }
@@ -944,13 +946,13 @@ function applyCoverChanges(
         const hp = part.kind === "log" ? 90 : 60;
         addDestructible(state, {
           id: part.id!,
-          original: part,
+          original: shapedBox(part),
           hp,
           maxHp: hp,
           stage: 0,
           lining: false,
         });
-        map.boxes.push({ ...part });
+        map.boxes.push(shapedBox(part));
         changes.push({ id: part.id!, hp, stage: 0 });
       }
     }
