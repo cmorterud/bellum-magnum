@@ -258,8 +258,8 @@ export function draw(
       drawFigureTarget(self, p, self.drawTick(g, alpha));
       continue;
     }
-    // Training reserves inactive actors for other stations.
-    if (mapTraits(g.map).practice && p.id !== self.localPlayerId && p.hp <= 0 && p.deaths === 0) {
+    // Training reserves inactive actors for other stations, and a wave's men wait to come up (src/hold-line.ts).
+    if (p.away || (mapTraits(g.map).practice && p.id !== self.localPlayerId && p.hp <= 0 && p.deaths === 0)) {
       self.people[p.id].setLocalScale(pc.Vec3.ZERO);
       continue;
     }

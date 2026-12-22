@@ -55,10 +55,10 @@ export interface BriefingHost {
     mapId: string,
     side: "blue" | "red",
     message: string,
-    mode?: "map" | "domination" | "ctf",
+    mode?: import("../coop/protocol").CoopMode,
     versus?: boolean,
   ) => void;
-  readonly pageCoopMode: "map" | "domination" | "ctf";
+  readonly pageCoopMode: import("../coop/protocol").CoopMode;
   pageVersus: boolean;
   readonly params: URLSearchParams;
   readonly playerSide: () => "blue" | "red";

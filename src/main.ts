@@ -186,6 +186,7 @@ import { CtfAnnouncer, ctfBrief, modeChoice, type GameMode } from "./ctf-hud";
 import { gasAgent, gasMap, gasStrikeReason, masked } from "./gas";
 import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
 import { reinforcementsLeft } from "./reinforcements";
+import { holdMap, holdSide, supportsHold } from "./hold-line";
 import { dominationMap, redeployTicks } from "./offensive";
 import { OffensiveNotices, offensiveBrief, offensiveEndReason, offensiveSummary } from "./offensive-hud";
 import { ReinforcementNotices, reinforcementEndReason } from "./reinforcement-hud";
@@ -745,9 +746,16 @@ await prepareMap(
 // (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
 // plans one, else domination.
 const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
-const laidOut = ctfMode ? ctfMap(chosenMap) : params.get("mode") === "domination" ? dominationMap(chosenMap) : chosenMap;
+const holdMode = params.get("mode") === "hold" && supportsHold(chosenMap);
+const laidOut = ctfMode
+  ? ctfMap(chosenMap)
+  : holdMode
+    ? holdMap(withLayoutPatch(chosenMap))
+    : params.get("mode") === "domination"
+      ? dominationMap(chosenMap)
+      : chosenMap;
 // The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
-const pageCoopMode: CoopMode = ctfMode ? "ctf" : laidOut !== chosenMap ? "domination" : "map";
+const pageCoopMode: CoopMode = ctfMode ? "ctf" : holdMode ? "hold" : laidOut !== chosenMap ? "domination" : "map";
 // With the battlefield's committed layout patch on top (src/map-layout-patch.ts),
 // or with ?draft the map editor's draft kept in this browser (its Playtest):
 // never in co-op, and never on the record.
@@ -772,7 +780,7 @@ if (editorPatches) {
 }
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
-const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
+const gameMode: GameMode = ctfMode ? "ctf" : holdMode ? "hold" : map.offensive ? "offensive" : "domination";
 const training = mapTraits(map).practice ? new TrainingSession() : undefined;
 training?.startBasic();
 // A solo battle's simulation runs in a worker and this page draws a copy fed
@@ -883,7 +891,7 @@ let chosenSide: "blue" | "red" = (() => {
     return "blue";
   }
 })();
-const playerSide = (): "blue" | "red" => (sideChoosable() ? chosenSide : "blue");
+const playerSide = (): "blue" | "red" => holdSide(map) ?? (sideChoosable() ? chosenSide : "blue");
 // A split squad (CoopSetup.versus): Players 2 and 4 fight the other side.
 // The invite link carries it (?versus=1) like the side.
 let pageVersus = battleMode || (coopMode && params.get("versus") === "1");

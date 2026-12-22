@@ -418,6 +418,8 @@ export interface MapDefinition {
   // phase, to an attacker with a limited pool and a clock. Flag capture works
   // as in domination; ?mode=domination plays the map without it.
   offensive?: OffensivePlan;
+  // Hold the Line (src/hold-line.ts): waves against one flag of each phase.
+  hold?: import("./hold-line").HoldPlan;
   spawn: Record<"blue" | "red", Vec>;
   // Hidden ways across the map, for a bot bringing a flag home (src/covered-ways.ts).
   coveredWays?: Vec[][];

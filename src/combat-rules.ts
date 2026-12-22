@@ -106,6 +106,7 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   return positions!.filter(intact).sort((a, b) => dist(a, original) - dist(b, original))[0] ?? original;
 }
 export function resolveTeamSize(map: MapDefinition, requested?: number) {
+  if (map.hold) return map.hold.attackers;
   const traits = mapTraits(map),
     fallback = map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
   return clamp(Number.isFinite(requested) ? Math.round(requested!) : fallback, 1, map.maxTeamSize ?? 50);

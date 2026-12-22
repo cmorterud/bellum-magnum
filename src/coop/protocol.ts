@@ -133,8 +133,8 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // client from before it was offered sends none and gets Regular.
 // mode: "map" plays the battlefield's own mode (attack and defend where it
 // plans one), "domination" plain domination, "ctf" capture the flag where the
-// map lays it out; the Worker settles a mode the map can't play to "map".
-export const coopModes = ["map", "domination", "ctf"] as const;
+// map lays it out, "hold" Hold the Line where it plans an attack; the Worker settles a mode the map can't play to "map".
+export const coopModes = ["map", "domination", "ctf", "hold"] as const;
 export type CoopMode = (typeof coopModes)[number];
 export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
 // versus: the squad splits, friends fighting each other: Players 2 and 4
@@ -312,6 +312,7 @@ export type Snapshot = Pick<
   | "sections"
   | "fires"
   | "offensive"
+  | "hold"
   | "rainSince"
   | "standTo"
   | "ctf"

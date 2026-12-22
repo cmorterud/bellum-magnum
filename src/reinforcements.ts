@@ -1,4 +1,5 @@
 import type { Game } from "./simulation";
+import { holdReturn } from "./hold-line";
 import type { Soldier, Team } from "./sim-types";
 // Limited reinforcements in the final phase of a domination or capture the
 // flag match. Until then
@@ -63,7 +64,7 @@ export function createReinforcements(g: Game): ReinforcementState {
       defender = attacker === "blue" ? "red" : "blue";
     const pool = { [attacker]: Math.max(1, Math.round(size[attacker] * plan.pool.perSoldier)), [defender]: 0 } as Record<Team, number>;
     return {
-      enabled: size.blue > 0 && size.red > 0,
+      enabled: size.blue > 0 && size.red > 0 && !g.hold,
       clockAt: 0,
       finalAt: 0,
       trigger: null,
@@ -111,6 +112,7 @@ export const lowThreshold = (g: Game, team: Team) => {
 // Called when a dead soldier's respawn comes due: spends one if the final
 // phase is on, and refuses when the pool is empty.
 export function takeReinforcement(g: Game, p: Soldier): boolean {
+  if (g.hold) return holdReturn(g, p);
   const r = g.reinforcements;
   if (!limited(g, p.team)) return true;
   if (r.remaining[p.team] <= 0) return false;

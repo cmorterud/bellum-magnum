@@ -97,6 +97,8 @@ export interface SoldierWeapons {
   shove?: Shove;
   // The name he brought from a player's last battle (src/section.ts), in place of the one the rolls give him.
   name?: string;
+  // Off the field and not drawn: a wave's man who has not come up yet, or has run (src/hold-line.ts).
+  away?: boolean;
   // Steel plate left on an iron trooper (src/iron-rules.ts).
   plate?: number;
   commandInteractHeld?: boolean;
@@ -628,6 +630,7 @@ export type Event = { id: number; tick: number } & (
   | { type: "end"; winner: Team | "draw" }
   | import("./reinforcements").ReinforcementEvent
   | import("./offensive").OffensiveEvent
+  | import("./hold-line").HoldEvent
   | import("./zero-hour").ZeroHourEvent
   | { type: "periscope"; phase: "broken"; owner: number; actor: number; at: V3 }
   | { type: "emplacement"; actor: number; phase: "deploy" | "mount" | "dismount" | "reload" | "pack" | "destroy"; owner: number }
