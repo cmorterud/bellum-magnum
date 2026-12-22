@@ -29,6 +29,7 @@ const keyActions: Record<ControlAction, string> = {
   scoreboard: "Scoreboard",
   primary: "Primary",
   sidearm: "Sidearm",
+  valour: "Spend valour",
   interact: "Interact",
   emplace: "Set up kit",
   whistle: "Whistle",
@@ -221,6 +222,7 @@ export class ControlsPanel {
         <article><h4>Artillery</h4><p>${key("tactical")} opens the tactical map. Left-click an eligible sector to call a barrage. <kbd>${keyboardKey(mapCallKey)}</kbd> cycles available missions, including gas or night flares. Right-click closes the map.</p></article>
         <article><h4>Squad whistle</h4><p>Aim where you want the charge to go and press ${key("whistle")} to send nearby friendly riflemen. The team shares a 50-second cooldown.</p></article>
         <article><h4>Bayonet charge</h4><p>Sprint forward with a service rifle and press ${key("melee")} when the charge prompt appears. Keep sprinting to carry the charge through.</p></article>
+        <article><h4>Valour</h4><p>Kills, captured ground, defence and rescues fill the valour bar beside your health. ${key("valour")} spends it: a trench gun, or save for a fighter that rakes the line you mark. It survives death and starts empty each battle.</p></article>
         <article><h4>Gas mask</h4><p>Press ${key("mask")} to put on or take off the mask. It reduces gas damage and blocks aiming down sights.</p></article>
       </div>`;
     return guide;

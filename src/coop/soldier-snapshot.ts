@@ -170,6 +170,8 @@ const local = [
   "nextMantle",
   "nextHop",
   "nextDash",
+  // What he has earned and not yet spent (src/valour.ts).
+  "valour",
 ] as const satisfies readonly (keyof Soldier)[];
 export type LocalSoldierSnapshot = Pick<Soldier, (typeof local)[number]>;
 

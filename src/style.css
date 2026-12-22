@@ -1821,3 +1821,42 @@ b.behind, span.behind { color: #e0907e; }
 .sound-cue::before { content: "▲"; position: absolute; transform: translate(-50%, -38px); color: #f4e6b8; font-size: 14px; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 .sound-cue.shell span { color: #ffd27a; }
 .sound-cue.nearMiss span { color: #f4f4f4; }
+
+/* Valour (src/app/valour-view.ts): the meter, the points as they come in, and
+   the line laid for a strafing run. */
+#health .valour-line { display: block; margin-top: 6px; white-space: nowrap; }
+#health .valour-line.ready { color: #f3d16a; font-weight: 700; }
+#health .valour-bar { position: relative; }
+#health .valour-bar i { background: #d9a441; }
+#health .valour-bar u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #fff1b7; }
+.valour-pop {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  color: #f3d16a;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.valour-pop[hidden], .strafe-tip[hidden] { display: none; }
+.strafe-tip {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  background: #1b2412d9;
+  color: #fff1b7;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.strafe-lane { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.strafe-lane polygon { fill: #f3d16a33; stroke: #f3d16a; stroke-width: 2; stroke-dasharray: 8 5; }
+.strafe-lane.refused polygon { fill: #c8613a2e; stroke: #e98d7b; }
+.strafe-lane.called polygon { fill: #f3d16a1c; stroke: #f3d16a99; }

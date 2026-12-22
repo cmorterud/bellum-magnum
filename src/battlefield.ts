@@ -1,3 +1,4 @@
+import { strafePlane, strafeTicks } from "./strafe-path";
 import { BatteryPlan, batteryGuns, type BatteryShot } from "./artillery-battery";
 import { distantFlashes } from "./backdrop";
 import { fortThumps } from "./fort-siege";
@@ -434,6 +435,16 @@ export class BattlefieldFeedback {
           { delay: 0.32 + (round % 5) * 0.045 + (e.weapon === "pistol" ? -0.08 : 0), soft: softGround(footSurface(p, g.map, this.boards)) },
         );
       if (Math.hypot(p.x - e.from.x, p.z - e.from.z) > 35) this.stats.distantRifles++;
+    }
+    // A fighter's two guns down the whole of its line, from where it is by then.
+    if (e.type === "strafe" && e.phase === "fire") {
+      const run = g.strafes.find((s) => s.id === e.run);
+      for (let i = 0; i < strafeTicks; i += 2) {
+        const at = (run && strafePlane(run, run.start + i)) ?? e.at,
+          range = Math.hypot(at.x - p.x, at.z - p.z);
+        if (range < 260)
+          this.cue(g, "machineGun", at, range < 90 ? 0.42 : 0.28, false, false, e.id + i / 100, undefined, { delay: i / 30 });
+      }
     }
     if (e.type === "melee" && (e.phase === "start" || (e.phase === "strike" && e.target !== null))) {
       const actor = g.players.find((q) => q.id === e.actor);

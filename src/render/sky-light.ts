@@ -4,6 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { strafeAircraft } from "../strafe-planes";
 import type { RenderScene } from "./scene";
 import { everywhereMask } from "../zeppelin-light";
 import { qualityProfiles, type Quality } from "../graphics-quality";
@@ -701,7 +702,14 @@ export function drawSkyLife(self: Renderer, g: RenderScene, alpha: number, dt: n
     soldiers.length = 0;
     for (const p of g.players) if (p.hp > 0) soldiers.push(p);
     const eye = self.camera.getPosition();
-    view.draw(dt, self.skyLifeTime ?? (self.drawTick(g, alpha) + 1) / 30, { x: eye.x, y: eye.y, z: eye.z }, soldiers);
+    const tick = self.drawTick(g, alpha) + 1;
+    view.draw(
+      dt,
+      self.skyLifeTime ?? tick / 30,
+      { x: eye.x, y: eye.y, z: eye.z },
+      soldiers,
+      strafeAircraft(g.strafes, tick, g.map, self.strafePlanes),
+    );
   }
   battlePerformance.end("skyLife", start);
   battlePerformance.gauge("skyLife", view.stats.boxes);

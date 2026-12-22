@@ -87,6 +87,7 @@ import type { GroundScatterView } from "./scatter-render";
 import type { DroppedWeapon } from "./weapon-drops";
 import type { ForestShape } from "./forest-geometry";
 import { SkyLifeView } from "./sky-life-view";
+import type { Aircraft } from "./sky-life";
 import { flagDroop, mapWind, type SwayKind, type Wind } from "./wind";
 import { testYard, groundHeight, moveOnMap, type MapDefinition, type Box, type CanalCrossing } from "./map";
 import type { Mantle, Event, Soldier, Team } from "./sim-types";
@@ -386,6 +387,7 @@ export class Renderer {
   skyLifeKey = "";
   skyLifeSoldiers: { x: number; y: number; z: number }[] = [];
   skyLifeOn = true;
+  strafePlanes: Aircraft[] = [];
   // Room light through breaches (polish D8): each kit piece's baked-light
   // model key, meshes of superseded bakes (freed after the next batch
   // flush), buildings waiting to be baked again and when, and the pieces

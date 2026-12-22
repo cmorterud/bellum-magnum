@@ -8,6 +8,8 @@ import type { Wound, DeathReport, DamageDetails } from "./combat-history";
 import type { CombatReaction, CombatCover } from "./combat-reaction";
 import type { Command } from "./command";
 import type { CtfEvent } from "./ctf";
+import type { ValourEvent } from "./valour";
+import type { StrafeEvent } from "./strafing-run";
 import type { DestructionChange } from "./destruction";
 import type { Downed, DownedEvent, DownedFate, Tending } from "./downed";
 import type { Vec, V3 } from "./engine/vec";
@@ -83,6 +85,8 @@ export interface SoldierWeapons {
   scavenged?: boolean;
   // Carries a trench club, swung with the melee key (src/close-quarters.ts).
   club?: boolean;
+  // Players only: valour earned this battle and not yet spent (src/valour.ts).
+  valour?: number;
   commandInteractHeld?: boolean;
   aimMotion?: { tick: number; from: number; to: number; duration: number };
   aimSince?: number;
@@ -644,6 +648,8 @@ export type Event = { id: number; tick: number } & (
     }
   | SidecarEvent
   | CtfEvent
+  | ValourEvent
+  | StrafeEvent
   | ChargeEvent
 );
 export interface Projectile extends V3 {

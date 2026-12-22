@@ -80,7 +80,7 @@ export function foldInputs(older: Input, newer: Input): Input {
   const command: Command = { ...newer.command };
   for (const key of pressKeys) if (older.command[key]) command[key] = true;
   command.equip = newer.command.equip ?? older.command.equip;
-  for (const key of ["artillery", "flare", "gasStrike", "loadout"] as const)
+  for (const key of ["artillery", "flare", "gasStrike", "loadout", "valour"] as const)
     if (!command[key] && older.command[key]) Object.assign(command, { [key]: older.command[key] });
   if (older.command.gasMask) command.gasMask = true;
   if (!command.shell && older.command.shell) command.shell = older.command.shell;
@@ -115,7 +115,7 @@ export function activeInput({ command: c, salute, rally, spot }: Input, view: { 
     rally ||
     spot ||
     activePresses.some((key) => c[key]) ||
-    !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.drive?.throttle || c.drive?.turn) ||
+    !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.valour || c.drive?.throttle || c.drive?.turn) ||
     Math.abs(c.yaw - view.yaw) > 0.002 ||
     Math.abs(c.pitch - view.pitch) > 0.002
   );
@@ -543,6 +543,7 @@ export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes
     stretchers: g.stretchers,
     emplacements: [...g.emplacements],
     flares: g.flares,
+    strafes: g.strafes,
     fires: g.fires,
     offensive: g.offensive,
     rainSince: g.rainSince,

@@ -349,6 +349,7 @@ it("passes the tactical map's calls, the gas mask, tank driving and a kit change
     flare: { x: 1, z: 2 },
     gasStrike: { x: -3, z: 9 },
     gasMask: true,
+    valour: { kind: "strafe", x: 4, z: -9, yaw: 1.2 },
     drive: { throttle: 1, turn: -0.5 },
     loadout: "antiTank",
   };
@@ -359,6 +360,8 @@ it("passes the tactical map's calls, the gas mask, tank driving and a kit change
     { artillery: { x: 1, z: 0, shell: "mustard" } },
     { flare: { x: 1e6, z: 0 } },
     { gasMask: 1 },
+    { valour: { kind: "nuke" } },
+    { valour: { kind: "strafe", x: 4 } },
     { drive: { throttle: 3, turn: 0 } },
     { drive: null },
   ])
