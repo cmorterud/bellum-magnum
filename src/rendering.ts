@@ -1604,6 +1604,8 @@ export class Renderer {
   // (shadowCascadeCovers): on High the second cascade starts only 17 m out,
   // where a stale map flickered on walls as the player turned.
   cascadeViews: (CascadeSphere | undefined)[] = [];
+  // Seconds a frame takes, smoothed: how often the far cascades are redrawn.
+  smoothFrameDt = 1 / 60;
   scheduleShadowCascades() {
     return scheduleShadowCascades(this);
   }
@@ -2215,6 +2217,7 @@ export {
   fortLightLift,
   impactRules,
   shadowCascadeDue,
+  shadowCascadeEvery,
   shadowCascadeReuse,
   shadowCascadeCovers,
   cornerSphere,

@@ -50,6 +50,7 @@ import {
   cornerSphere,
   shadowCascadeCovers,
   shadowCascadeDue,
+  shadowCascadeEvery,
   shadowCascadeReuse,
   rifleShown,
   showRifle,
@@ -1291,8 +1292,11 @@ export function scheduleShadowCascades(self: Renderer) {
   const engineLight = (light as unknown as { _light?: { _shadowCascadeDistances?: number[] } })._light;
   const distances = engineLight?._shadowCascadeDistances;
   const world = self.camera.getWorldTransform();
+  // Paused frames and hitches say nothing about the rate.
+  if (self.frameDt > 0 && self.frameDt < 0.1) self.smoothFrameDt += (self.frameDt - self.smoothFrameDt) * 0.05;
+  const every = shadowCascadeEvery(self.smoothFrameDt);
   for (let cascade = 0; cascade < light.numCascades; cascade++) {
-    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount);
+    let due = cascade === 0 || !distances || shadowCascadeDue(cascade, self.drawCount, every);
     let sphere: ReturnType<typeof cornerSphere> | undefined;
     if (cascade > 0 && distances) {
       // The slice as the engine will fit it this frame, unwidened.

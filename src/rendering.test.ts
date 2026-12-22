@@ -2,7 +2,7 @@ import { armLengths, boltMotion, weaponProfiles, weaponProfile } from "./weapons
 import { meleeRules } from "./melee";
 import { it, expect, vi } from "vitest";
 import { Entity, Vec3, NullGraphicsDevice, type StandardMaterial, TEXTURELOCK_READ } from "playcanvas";
-import { Renderer, shadowCascadeDue, soldierCadence } from "./rendering";
+import { Renderer, shadowCascadeDue, shadowCascadeEvery, soldierCadence } from "./rendering";
 import { soldierStyle, reloadMotion } from "./soldier-presentation";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -796,6 +796,22 @@ it("redraws the near shadow cascade every frame and never all three in one frame
   // The second cascade every other frame, the third one frame in four.
   expect(frames.filter((due) => due.includes(1))).toHaveLength(8);
   expect(frames.filter((due) => due.includes(2))).toHaveLength(4);
+});
+
+it("redraws the far shadow cascades 24 to 30 times a second at any frame rate, and never two of them at once", () => {
+  for (const [fps, every] of [
+    [30, 2],
+    [48, 2],
+    [60, 2],
+    [70, 3],
+    [72, 3],
+    [120, 5],
+    [144, 6],
+  ]) {
+    expect(shadowCascadeEvery(1 / fps), `${fps} fps`).toBe(every);
+    for (let frame = 0; frame < every * 8; frame++)
+      expect([1, 2, 3].filter((cascade) => shadowCascadeDue(cascade, frame, every)).length).toBeLessThanOrEqual(1);
+  }
 });
 
 // Switching a soldier's weapon off and on (downed, dead, on a mounted gun)
