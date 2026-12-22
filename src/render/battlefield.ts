@@ -54,6 +54,7 @@ import { clothSway, flagDroop } from "../wind";
 import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
+import { FlightView } from "../flight/view";
 import type { Renderer } from "../rendering";
 import { swingOpenAngle, color, actorKit, standInKit, type SoldierRig, windSemantic } from "./shared";
 
@@ -204,6 +205,13 @@ export function* buildMapSteps(self: Renderer): Work {
   if (railheadDressed(map)) {
     self.buildRailheadYard();
     yield "yard";
+  }
+  if (mapTraits(map).flight && self.app.graphicsDevice) {
+    self.flightView = new FlightView(self.app, self.mapRoot, self.quality, {
+      top: color(self.look.sky.cloud),
+      shade: color(self.look.sky.zenith).lerp(color(self.look.sky.zenith), color(self.look.sky.horizon), 0.55),
+    });
+    yield* self.flightView.build();
   }
   if (self.look.atmosphere) {
     self.buildAtmosphere();
@@ -430,6 +438,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.heatView = undefined;
   self.zeppelinRaid?.destroy();
   self.zeppelinRaid = undefined;
+  self.flightView?.destroy();
+  self.flightView = undefined;
   self.zeppelinProps = [];
   self.zeppelinInsets = undefined;
   self.groundScatter?.destroy();

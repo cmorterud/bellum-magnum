@@ -1978,3 +1978,46 @@ b.behind, span.behind { color: #e0907e; }
 .mission-stars .won b { color: #efd07b; }
 .mission-stars .now { background: #efd07b22; }
 .mission-return { margin-bottom: 12px; }
+
+/* In an aeroplane (src/flight/hud.ts): the crew has its own marks and dials. */
+.flying #reticle, .flying #spread-ring, .flying footer, .flying .battle-sidebar, .flying #capture, .flying #artillery-status, .flying #labels, .flying #hit { display: none !important; }
+#flight-hud { position: absolute; inset: 0; pointer-events: none; color: #ede5c8; text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; }
+#flight-hud [hidden] { display: none !important; }
+#flight-hud > .fl-aim, .fl-nose, .fl-bomb, .fl-lead, .fl-pin { position: absolute; left: 0; top: 0; will-change: transform; }
+.fl-aim::before { content: ""; position: absolute; left: -15px; top: -15px; width: 28px; height: 28px; border: 1.5px solid #ede5c8; border-radius: 50%; opacity: 0.9; }
+.fl-aim::after { content: ""; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; background: #ede5c8; border-radius: 50%; }
+.fl-aim.gunner::before { left: -23px; top: -23px; width: 44px; height: 44px; border-width: 1px; opacity: 0.55; }
+.fl-nose::before { content: ""; position: absolute; left: -11px; top: -1px; width: 22px; height: 2px; background: #efd07b; box-shadow: 0 0 3px #000; }
+.fl-nose::after { content: ""; position: absolute; left: -1px; top: -11px; width: 2px; height: 22px; background: #efd07b; box-shadow: 0 0 3px #000; }
+.fl-lead::before { content: ""; position: absolute; left: -9px; top: -9px; width: 14px; height: 14px; border: 2px solid #e8654c; border-radius: 50%; box-shadow: 0 0 4px #000a; }
+.fl-bomb::before { content: ""; position: absolute; left: -20px; top: -11px; width: 38px; height: 20px; border: 2px dashed #efd07b; border-radius: 50%; }
+.fl-bomb::after { content: ""; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; background: #efd07b; border-radius: 50%; }
+.fl-pin b, .fl-pin small { position: absolute; left: 0; padding: 1px 6px; background: #101a1a99; transform: translateX(-50%); white-space: nowrap; font-size: 11px; letter-spacing: 0.8px; }
+.fl-pin b { top: -42px; }
+.fl-pin small { top: -26px; font-size: 10px; }
+.fl-pin i { position: absolute; left: -6px; top: -8px; border: 6px solid transparent; border-top: 8px solid currentColor; border-bottom: 0; }
+.fl-pin.away i { left: -9px; top: -11px; border: 9px solid transparent; border-bottom: 15px solid currentColor; border-top: 0; }
+.fl-pin.close b, .fl-pin.close small { display: none; }
+.fl-pin.job { color: #efd07b; }
+.fl-pin.enemy { color: #f0806a; }
+.fl-pin.own { color: #8fd0e2; }
+.fl-dials { position: absolute; left: 24px; bottom: 22px; display: grid; grid-template-columns: auto auto; gap: 8px 22px; padding: 12px 16px; background: #101a1ab8; }
+.fl-dials small, .fl-guns small { display: block; font-size: 10px; font-weight: 700; letter-spacing: 1px; opacity: 0.8; }
+.fl-dials strong { font-size: 26px; line-height: 1; }
+.fl-dials em { margin-left: 4px; font-size: 11px; font-style: normal; opacity: 0.75; }
+.fl-bar i { display: block; width: 104px; height: 7px; margin-top: 5px; background: #ede5c82e; }
+.fl-bar u { display: block; height: 100%; background: #ede5c8; }
+.fl-bar.state u { background: #8fd0e2; }
+.fl-dials .bad { color: #f0806a; }
+.fl-bar.bad u { background: #f0806a; }
+.fl-guns { position: absolute; right: 24px; bottom: 22px; display: flex; gap: 24px; padding: 12px 16px; background: #101a1ab8; text-align: right; }
+.fl-guns strong { font-size: 30px; line-height: 1; }
+.fl-guns em { font-size: 14px; font-style: normal; opacity: 0.75; }
+.fl-prompt { position: absolute; left: 50%; top: 158px; padding: 9px 18px; background: #101a1ad9; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 14px; letter-spacing: 0.6px; }
+.fl-prompt.urgent { background: #7a2417e6; }
+.fl-prompt i { display: block; height: 5px; margin-top: 7px; background: #ede5c82e; }
+.fl-prompt u { display: block; height: 100%; background: #efd07b; }
+.fl-hints { position: absolute; left: 50%; bottom: 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; max-width: 46%; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.5px; }
+.fl-hints b { color: #efd07b; }
+.fl-hurt { position: absolute; inset: 0; box-shadow: inset 0 0 160px 30px #a0261acc; opacity: 0; }
+@media (max-width: 1000px) { .fl-hints { display: none; } }

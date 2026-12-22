@@ -40,6 +40,10 @@ const places: Record<string, (flags: string) => Place> = {
     story:
       "Bapaume, March 1918. Britain and Imperial Germany fight over a walled railway goods yard, 44 meters across. Hold the shell dump, the gates at either end and your own siding. You come back at whichever corner of your end is furthest from the enemy.",
   }),
+  "flanders-sky": () => ({
+    story:
+      "First light over the Lys, April 1918. The German armies are pushing for the Channel ports, and their balloons see every road behind our lines. One Bristol Fighter goes over to put that right.",
+  }),
   zeppelin: () => ({
     story:
       "French boarders hold the stern of a German airship adrift above the clouds; its crew holds the bow. Fight along the keel, the gallery through the gas cells and the walk along the top for both engine stations, the gun platforms and the bomb bay.",

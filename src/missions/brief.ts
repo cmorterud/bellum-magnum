@@ -49,6 +49,17 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     players: "1 to 4 players",
     won: "Both were back in the air by the summer.",
   },
+  "dawn-patrol": {
+    name: "Dawn Patrol",
+    line: "Two of you in one Bristol Fighter: a pilot, and a gunner in the back. Burn three balloons, bomb a train and get home.",
+    intention:
+      "Take off at first light and cross the lines. Three balloons are watching for the enemy's guns: burn them. Then bomb the ammunition train at the railhead, and bring the machine home to the aerodrome.",
+    method:
+      "The pilot flies where he looks, opens the throttle with W and shuts it with S, and has a gun that fires straight ahead. The gunner stands behind him with a Lewis gun: he keeps the scouts off the tail, drops the bombs and plugs the petrol tank when it is hit. Aim ahead of a machine that is crossing you. Alone, you fly and a gunner of ours sits behind you, and you can change seats with him: 1 is the stick, 2 is the rear gun.",
+    veteran: "On Veteran there are more scouts, and one spare machine.",
+    players: "1 or 2 players",
+    won: "The balloons were not up again for a week.",
+  },
 };
 
 export type Level = "recruit" | "regular" | "veteran";

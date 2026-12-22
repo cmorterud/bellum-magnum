@@ -4,10 +4,11 @@
 // player's screen (Game.mission) and a script (src/missions/scripts.ts).
 import type { V3 } from "../engine/vec";
 import type { Command } from "../command";
+import type { AeroplaneKind } from "../flight/model";
 import type { Game } from "../simulation";
 import type { Soldier, Team } from "../sim-types";
 
-export type MissionId = "airship" | "lights-out" | "eye-in-the-sky";
+export type MissionId = "airship" | "lights-out" | "eye-in-the-sky" | "dawn-patrol";
 
 /** A place to stand, and the way to look from it. */
 export interface Post extends V3 {
@@ -43,6 +44,49 @@ export interface Plane extends V3 {
   vz: number;
   turn: number;
   at: number;
+  /** How fast the nose comes up and she rolls, in a tick, for one that is really flown (src/flight/model.ts). */
+  nod?: number;
+  lean?: number;
+  kind?: AeroplaneKind;
+  /** What is left of her out of 100, and the tick she was shot down. */
+  hp?: number;
+  down?: number;
+}
+/** A kite balloon on its cable. */
+export interface Balloon extends V3 {
+  id: number;
+  hp: number;
+  /** The tick she caught fire. */
+  burnt?: number;
+}
+/** What the Dawn Patrol (src/missions/dawn-patrol.ts) keeps of the machine the players fly. */
+export interface AirState {
+  /** The soldiers in the two seats. */
+  pilot: number;
+  gunner: number;
+  hp: number;
+  speed: number;
+  throttle: number;
+  ground: boolean;
+  /** Rounds for the pilot's gun, bombs in the racks, and machines left if this one is lost. */
+  rounds: number;
+  bombs: number;
+  spares: number;
+  firedAt: number;
+  /** The petrol tank is holed; and how far the gunner has got with plugging it. */
+  leak?: number;
+  mending: number;
+  /** Where the pilot is asking her to go. */
+  aim: { yaw: number; pitch: number };
+  balloons: Balloon[];
+  /** Ammunition wagons and the engine: what each has left. */
+  train: number[];
+  /** Machine guns on the ground, by src/flight/land.ts airGuns. */
+  guns: number[];
+  /** Bombs on their way down. */
+  falling: (V3 & { id: number; vx: number; vy: number; vz: number })[];
+  /** Who has asked to change seats, and when. */
+  swap?: { by: number; at: number };
 }
 /** Something to do somewhere: hold Interact there until it is done. */
 export interface MissionGoal extends V3 {
@@ -100,6 +144,8 @@ export interface MissionState {
   attempt?: number;
   /** Aeroplanes the mission flies, and one that will not fly again. */
   planes?: Plane[];
+  /** The machine the players fly themselves, and what they fly at. */
+  air?: AirState;
   /** What the enemy's men are doing; stays with the simulation. */
   roles: Record<number, CrewRole>;
 }
@@ -125,6 +171,8 @@ export type MissionEvent =
   | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
   | { type: "mission"; phase: "stage"; stage: string }
   | { type: "mission"; phase: "scout" | "downedScout" }
+  | { type: "mission"; phase: "burst"; kind: "archie" | "hit" | "bomb" | "wagon" | "crash" | "balloon" | "plane"; at: V3 }
+  | { type: "mission"; phase: "air"; news: "scouts" | "ace" | "aceDown" | "leak" | "plugged" | "lost" | "seats" | "back"; count?: number }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
   | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "alarm"; actor: number };
 

@@ -726,7 +726,8 @@ export class Game {
    */
   private thinkAhead(playerIds: readonly number[]) {
     this.rebuildRoutes();
-    if (this.commandOverride) return;
+    // A field with no flags on it is a mission's alone (src/missions/): its script says what everyone does.
+    if (this.commandOverride || !this.map.sectors.length) return;
     const half = this.tick;
     this.tick = half + 0.5;
     this.scheduler.begin(this.tick);

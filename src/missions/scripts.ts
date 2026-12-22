@@ -1,11 +1,17 @@
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
 import { airship } from "./airship";
+import { dawnPatrol } from "./dawn-patrol";
 import { eyeInTheSky } from "./eye-in-the-sky";
 import { lightsOut } from "./lights-out";
 import type { MissionId, MissionScript } from "./types";
 
-export const scripts: Record<MissionId, MissionScript> = { airship, "lights-out": lightsOut, "eye-in-the-sky": eyeInTheSky };
+export const scripts: Record<MissionId, MissionScript> = {
+  airship,
+  "lights-out": lightsOut,
+  "eye-in-the-sky": eyeInTheSky,
+  "dawn-patrol": dawnPatrol,
+};
 
 export const missionOf = (map: Pick<MapDefinition, "id">): MissionId | undefined => mapTraits(map).mission;
 export const supportsMission = (map: Pick<MapDefinition, "id">) => !!missionOf(map);

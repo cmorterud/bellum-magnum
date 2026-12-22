@@ -60,6 +60,12 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     description:
       "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle, and a hide and a sunken lane under each ridge. Eight a side.",
   },
+  "flanders-sky": {
+    setting: "Flanders · April 1918",
+    factions: "Britain · Imperial Germany",
+    description:
+      "Two of you in one Bristol Fighter at first light: one flies, one mans the gun in the back. Cross the lines, burn three balloons, bomb an ammunition train and bring her home. A mission for one or two.",
+  },
   village: {
     setting: "Nimy, Mons · August 1914",
     factions: "Britain · Imperial Germany",
@@ -84,11 +90,12 @@ export const battlefieldTeamSize: Record<string, number> = {
   village: 50,
   sawmill: 8,
   railhead: 6,
+  "flanders-sky": 2,
 };
 /** "50 a side. " for a battlefield's card, or nothing where a count means nothing. */
 export function teamSizeLine(map: Pick<MapDefinition, "id">) {
   const size = battlefieldTeamSize[map.id];
-  if (mapTraits(map).practice || !size) return "";
+  if (mapTraits(map).practice || mapTraits(map).missionOnly || !size) return "";
   if (map.id === "fort-vaux") return `Indoor ${size}v${size}. `;
   if (map.id === "zeppelin") return `Airship ${size}v${size}. `;
   if (map.id === "railhead") return `Close quarters ${size}v${size}. `;

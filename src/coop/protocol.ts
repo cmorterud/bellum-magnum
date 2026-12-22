@@ -24,6 +24,7 @@ import { difficulties, type Event, type Difficulty, type Team } from "../sim-typ
 import { idle, type Command } from "../command";
 import type { V3 } from "../engine/vec";
 import { type StepTicks, ticksPerSecond } from "../engine/tick";
+import { mapTraits } from "../map-traits";
 import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
@@ -97,7 +98,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // craters in millimetres.
 // 54: Eye in the Sky (src/missions/eye-in-the-sky.ts): MissionState.planes and
 // partner, and Soldier.aloft.
-export const coopProtocol = 54;
+// 55: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
+// MissionState.air, the shapes of its planes, and "burst" and "air" events.
+export const coopProtocol = 55;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -142,6 +145,7 @@ export const coopMapNames = {
   gallipoli: "Gallipoli",
   sawmill: "Sawmill Valley",
   railhead: "Railhead",
+  "flanders-sky": "The air over Flanders",
 } as const;
 export type CoopMapId = keyof typeof coopMapNames;
 export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
@@ -192,6 +196,7 @@ export function coopSetup(
 ): CoopSetup {
   // Always together and on one side, whatever was asked for: the side that
   // holds in Hold the Line, and the side the map calls blue in a mission.
+  if (mapTraits({ id: map }).missionOnly) mode = "mission";
   const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,
@@ -226,8 +231,13 @@ export function nextBattle(last: Pick<CoopSetup, "map" | "side">): CoopSetup {
   return battleSetup(battleRotation[(at + 1) % battleRotation.length], last.side);
 }
 /** How many players a room seats: a squad's four, or a public battle's, at most every soldier on the field. */
-export const roomSeats = (setup: Pick<CoopSetup, "public">, teamSize: number) =>
-  setup.public ? Math.min(coopBattleSeats, 2 * teamSize) : coopSquadSeats;
+export const roomSeats = (setup: Pick<CoopSetup, "public"> & { map?: CoopMapId }, teamSize: number) =>
+  setup.public
+    ? Math.min(coopBattleSeats, 2 * teamSize)
+    : // A two-seater takes two.
+      setup.map && mapTraits({ id: setup.map }).flight
+      ? 2
+      : coopSquadSeats;
 /** The side a seat fights on: the leader's, or the other one for Players 2 and 4 in a split squad. */
 export const seatSide = (setup: Pick<CoopSetup, "side" | "versus">, seat: number): Team =>
   setup.versus && seat % 2 === 1 ? (setup.side === "blue" ? "red" : "blue") : setup.side;

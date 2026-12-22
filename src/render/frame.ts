@@ -576,6 +576,10 @@ export function draw(
   const pos = new pc.Vec3(pivot.x + (desired.x - pivot.x) * f, pivot.y + (desired.y - pivot.y) * f, pivot.z + (desired.z - pivot.z) * f);
   self.camera.setPosition(pos);
   self.camera.lookAt(pos.x + dir.x * 20, pos.y + dir.y * 20, pos.z + dir.z * 20);
+  // In an aeroplane: from his seat in her, wherever she has carried it by now.
+  const flight = overview ? undefined : self.flightView,
+    gaze = flight?.mouse ? { yaw: flight.mouse.yaw + p.recoilYaw, pitch: flight.mouse.pitch + p.recoilPitch } : view,
+    seated = !!flight?.look(self.camera, g.mission, p.id, gaze, self.drawTick(g, alpha), battleFxSettings.shake);
   // Lying wounded, the view lists to one side.
   if (lying && firstPerson && !watched) self.camera.rotateLocal(0, 0, -7 * Math.min(1, (g.tick - lying.since) / 14));
   // The player's own death, from the eye (src/death-sequence.ts).
@@ -674,7 +678,7 @@ export function draw(
   self.drawFirstPerson(visualWeapon(p, self.drawTick(g, alpha)), self.drawTick(g, alpha), dt, gestureFor(p, self.drawTick(g, alpha)));
   if (self.firstPersonRig && ((scoped(p) && sighted(p, g.tick, true)) || periscopeRaised(p))) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && (overview || gun || crewed)) self.firstPersonRig.root.enabled = false;
-  if (self.firstPersonRig && self.glasses > 0.5) self.firstPersonRig.root.enabled = false;
+  if (self.firstPersonRig && (self.glasses > 0.5 || seated)) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
   self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);
   const film = overview ? null : self.filmCamera;
@@ -687,7 +691,26 @@ export function draw(
     if (self.firstPersonRig) self.firstPersonRig.root.enabled = false;
   }
   if (firstPerson) self.people[self.localPlayerId].setLocalScale(pc.Vec3.ZERO);
-  self.drawProjectiles(g, alpha);
+  if (flight) {
+    for (const q of g.players) if (q.aloft) self.people[q.id].setLocalScale(pc.Vec3.ZERO);
+    const man = g.players[g.mission?.air?.gunner ?? -1];
+    if (man) {
+      flight.gunnerLook = man.id === p.id ? gaze : { yaw: man.yaw, pitch: man.pitch };
+      flight.gunnerFired = man.lastShotAt;
+    }
+    flight.draw({
+      mission: g.mission,
+      projectiles: g.projectiles,
+      camera: self.camera,
+      core: self.battle().core,
+      tick: self.drawTick(g, alpha),
+      dt,
+      local: p.id,
+      look: gaze,
+      shake: battleFxSettings.shake,
+    });
+    self.camera.camera!.nearClip = 0.08;
+  } else self.drawProjectiles(g, alpha);
   drawScopeGlints(self, g, alpha);
   self.drawGrenades(g, alpha);
   self.drawArtillery(g, alpha);
@@ -701,7 +724,7 @@ export function draw(
   }
   self.drawBackdrop(g, alpha);
   self.drawCampSmoke(g, alpha);
-  self.drawSkyLife(g, alpha, dt, overview);
+  if (!flight) self.drawSkyLife(g, alpha, dt, overview);
   self.drawAtmosphere(g, alpha);
   if (self.raining && self.rainView && !overview) {
     const rainStart = battlePerformance.begin(),
