@@ -43,6 +43,7 @@ import { heatRules, type BarrelHeat } from "./weapon-heat";
 const heatGauge = (b: BarrelHeat) =>
   `<div class="barrel-heat${b.overheated ? " overheated" : b.heat > 0.8 ? " hot" : ""}" aria-label="Barrel heat" title="Barrel heat · jams at full, fires again below ${Math.round(heatRules.resumeAt * 100)}%"><i style="width:${Math.round(b.heat * 100)}%"></i></div>`;
 import { frameSeconds } from "./engine/frame-timing";
+import { FramePacer, pacingEnabled } from "./engine/frame-pacing";
 import { CombatFeedback } from "./combat-feedback";
 import { deathScreen, deathSequenceEnabled } from "./death-sequence";
 import { personalPoints, scoreboardTable } from "./scoreboard";
@@ -3040,20 +3041,29 @@ function updateTrainingMarker() {
   trainingMarker?.update(renderer, game, cue);
 }
 
-// An error thrown anywhere in a frame must not end the loop: the picture kept
-// drawing (the engine has its own loop) while the battle stood still for good.
-// The next frame is asked for first; the error is still reported.
+// An error thrown anywhere in a frame must not end the loop, or the battle
+// would stand still for good. The next frame is asked for first; the error is
+// still reported.
 let frameErrors = 0;
+// Holds frames to an even pace on fast displays.
+const pacer = new FramePacer();
+const measuringQuality = () => qualityChoice === "auto" && !autoQualityStored;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  pacer.free = !pacingEnabled() || renderReview || coopSmoke || measuringQuality();
+  if (!pacer.due(now)) return;
+  const begun = performance.now();
+  renderer?.frameBegin();
   try {
     runFrame(now);
-    renderer?.frameQueued();
   } catch (error) {
     if (frameErrors++ < 5) console.error("Frame failed", error);
     fieldReports.error(error, "frame");
     last = Math.max(last, now);
   }
+  renderer?.drawFrame(now);
+  const battle = started ? !paused : !!showcase?.running;
+  pacer.ran(now, performance.now() - begun, battle, renderer?.dynamicResolution?.room ?? { less: false, more: false });
 }
 // The rifle's wander in the sights, added to the look as the mouse's moves are.
 function steadyScope(dt: number, now: number) {
@@ -3212,9 +3222,10 @@ function runFrame(now: number) {
   renderer?.eyeFrame(rawFrameMs, (started ? !paused : !!showcase?.running) && !renderReview);
   renderer?.resolutionFrame(
     rawFrameMs,
-    (started ? !paused : !!showcase?.running) && !renderReview && !(qualityChoice === "auto" && !autoQualityStored),
+    (started ? !paused : !!showcase?.running) && !renderReview && !measuringQuality(),
+    pacer.intervalMs,
   );
-  if (started && !paused && !renderReview && qualityChoice === "auto" && !autoQualityStored) {
+  if (started && !paused && !renderReview && measuringQuality()) {
     const next = autoQuality.frame(rawFrameMs);
     if (next) renderer.setQuality(next);
     if (autoQuality.done) {
@@ -4279,6 +4290,7 @@ try {
     }
   });
   armPrimary();
+  renderer.drive();
   requestAnimationFrame(frame);
   // Build the bot navigation graph while the briefing is read rather than in
   // the Begin click; every match on this map then copies it.
@@ -4314,11 +4326,11 @@ try {
     warmedUp = true;
     // The warm-up hides its stand-ins at the end of the next frame; the live
     // battle starts after that, taking them over.
-    requestAnimationFrame(() =>
+    renderer.app.once("frameend", () => {
       requestAnimationFrame(() => {
         if (!briefingOver()) startShowcase();
-      }),
-    );
+      });
+    });
   };
   const runWarmUp = () => {
     if (briefingOver()) return;

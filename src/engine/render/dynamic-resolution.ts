@@ -32,6 +32,8 @@ export const dynamicResolutionRules = {
   window: 45,
   // Mean interval over the refresh interval that counts as missing frames.
   missAt: 1.12,
+  // The same for frames held to an even pace (src/engine/frame-pacing.ts), which are exact.
+  pacedMissAt: 1.06,
   // ... and that drops two steps at once.
   bigMissAt: 1.6,
   // Mean interval under which frames are keeping pace (vsync jitter).
@@ -43,12 +45,12 @@ export const dynamicResolutionRules = {
   maxBarMs: 120000,
 };
 
-const rates = [240, 165, 144, 120, 100, 90, 75, 60, 50, 30];
+export const displayRates = [240, 165, 144, 120, 100, 90, 75, 60, 50, 30];
 
 // The display's refresh interval nearest to a frame interval.
 export function snapRefresh(ms: number) {
   let best = 1000 / 60;
-  for (const hz of rates) if (Math.abs(1000 / hz - ms) < Math.abs(best - ms)) best = 1000 / hz;
+  for (const hz of displayRates) if (Math.abs(1000 / hz - ms) < Math.abs(best - ms)) best = 1000 / hz;
   return best;
 }
 
@@ -80,12 +82,17 @@ export class DynamicResolution {
   get pixelRatio() {
     return this.scale * this.maxRatio;
   }
+  // Whether the picture could still be coarser or sharper.
+  get room() {
+    return { less: this.level > 0, more: this.floor < 1 && this.level < this.rules.steps };
+  }
   get refresh() {
     return this.refreshMs;
   }
   // One frame's interval. Returns the new scale when it changes. Frames while
-  // inactive (menus, pause, review) only teach the refresh interval.
-  frame(ms: number, active: boolean): number | undefined {
+  // inactive (menus, pause, review) only teach the refresh interval. `pacedMs`
+  // is the interval frames are held to, if they are.
+  frame(ms: number, active: boolean, pacedMs?: number): number | undefined {
     if (!(ms > 0) || ms > 250) return undefined;
     this.clock += ms;
     this.samples.push(ms);
@@ -101,9 +108,10 @@ export class DynamicResolution {
       this.kept = 0;
       return undefined;
     }
-    const budget = Math.max(this.refreshMs, 1000 / this.rules.targetFps),
+    const budget = pacedMs ?? Math.max(this.refreshMs, 1000 / this.rules.targetFps),
+      missAt = pacedMs ? this.rules.pacedMissAt : this.rules.missAt,
       before = this.level;
-    if (mean > budget * this.rules.missAt && this.level > 0) {
+    if (mean > budget * missAt && this.level > 0) {
       const drop = mean > budget * this.rules.bigMissAt ? 2 : 1;
       this.barredUntil.set(this.level, this.clock + this.barMs);
       this.barMs = Math.min(this.rules.maxBarMs, this.barMs * 2);

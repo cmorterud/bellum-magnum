@@ -661,8 +661,8 @@ export function setQuality(self: Renderer, quality: Quality) {
   frame.update();
 }
 
-export function resolutionFrame(self: Renderer, ms: number, active: boolean) {
-  if (self.dynamicResolution?.frame(ms, active) === undefined) return;
+export function resolutionFrame(self: Renderer, ms: number, active: boolean, pacedMs?: number) {
+  if (self.dynamicResolution?.frame(ms, active, pacedMs) === undefined) return;
   // Resizing the canvas waits for everything queued before it, and clears a
   // frame already drawn: do it at the start of a quiet frame.
   const resize = () => self.dynamicResolution && self.setPixelRatio(self.dynamicResolution.pixelRatio);

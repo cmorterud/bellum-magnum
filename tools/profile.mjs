@@ -645,6 +645,8 @@ function frameStats(rows, col) {
     frames: rows.length,
     fps: r1(rows.length / (ms / 1000)),
     frameMs: spread(iv),
+    // Frames over 4 ms longer or shorter than the one before: what looks like stutter.
+    uneven: r1((100 * iv.filter((x, i) => i && Math.abs(x - iv[i - 1]) > 4).length) / iv.length),
     over16_7ms: r1((100 * iv.filter((x) => x > 1000 / 60).length) / iv.length),
     over33_3ms: r1((100 * iv.filter((x) => x > 1000 / 30).length) / iv.length),
     gpuMs: spread(rows.map((r) => r[c.gpuMs]).filter((x) => x >= 0)),
@@ -837,13 +839,13 @@ function markdown(results, before) {
     `${system.when.slice(0, 16).replace("T", " ")} UTC · ${system.chrome} · ${system.os} · ${system.cpu} (${system.cores} cores, ${system.memoryGB} GB)${commit ? ` · commit ${commit.slice(0, 7)}` : ""}`,
     `GPU: ${results[0]?.webgl.renderer ?? "?"} · timer queries: ${results[0]?.webgl.gpuTimerQueries ? "yes" : "no (GPU ms unavailable; see trace)"} · canvas ${results[0]?.webgl.canvas?.join("×")} at DPR ${results[0]?.webgl.devicePixelRatio} · quality ${quality}${uncapped ? " · vsync off" : ""}${headless ? " · HEADLESS SOFTWARE GPU: numbers are not real" : ""}`,
     ``,
-    `| Scenario | FPS | Frame ms p50 / p95 / p99 / max | >16.7 ms | >33 ms | GPU ms p50 / p95 | Draw calls avg (max) | Triangles avg | Load to Begin | Limiter |`,
-    `|---|---|---|---|---|---|---|---|---|---|`,
+    `| Scenario | FPS | Frame ms p50 / p95 / p99 / max | Uneven | >16.7 ms | >33 ms | GPU ms p50 / p95 | Draw calls avg (max) | Triangles avg | Load to Begin | Limiter |`,
+    `|---|---|---|---|---|---|---|---|---|---|---|`,
   ];
   for (const r of results) {
     const a = r.all ?? {};
     L.push(
-      `| ${r.key} | ${fmt(a.fps)} | ${d(a.frameMs)} | ${fmt(a.over16_7ms)}% | ${fmt(a.over33_3ms)}% | ${a.gpuMs ? `${a.gpuMs.p50} / ${a.gpuMs.p95}` : "–"} | ${fmt(a.drawCalls?.mean)} (${fmt(a.drawCalls?.max)}) | ${a.triangles ? Math.round(a.triangles.mean / 1000) + "k" : "–"} | ${(r.load.beginReadyMs / 1000).toFixed(1)} s | ${r.limiter} |`,
+      `| ${r.key} | ${fmt(a.fps)} | ${d(a.frameMs)} | ${fmt(a.uneven)}% | ${fmt(a.over16_7ms)}% | ${fmt(a.over33_3ms)}% | ${a.gpuMs ? `${a.gpuMs.p50} / ${a.gpuMs.p95}` : "–"} | ${fmt(a.drawCalls?.mean)} (${fmt(a.drawCalls?.max)}) | ${a.triangles ? Math.round(a.triangles.mean / 1000) + "k" : "–"} | ${(r.load.beginReadyMs / 1000).toFixed(1)} s | ${r.limiter} |`,
     );
   }
   if (before) {
