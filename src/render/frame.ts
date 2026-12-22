@@ -39,6 +39,7 @@ import { heatAndSeaOn } from "../heat-and-sea";
 import { standInDue, advanceGait } from "../soldier-standins";
 import { floodAt, rainIntensity } from "../weather";
 import { slideLean } from "../dash-pose";
+import { downedFallDrop, downedFallRules } from "../downed-pose";
 import { downedDrop, crouchRules, proneAmount, proneRules } from "../crouch";
 import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
@@ -56,7 +57,7 @@ import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
-import type { buildCasualty } from "./casualties";
+import { jointPose, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { warmGuns } from "./emplacements";
 import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
@@ -285,11 +286,12 @@ export function draw(
       self.swapWeapon(visible);
       if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
     } else if (previousKit !== undefined && previousKit !== kit && p.hp > 0) {
-      const old = self.people[p.id];
+      const old = self.people[p.id],
+        { downedFrom, lowPose } = self.soldiers[p.id];
       self.batchGroup = self.actorBatchFor(p.id);
       self.createSoldier(visible);
       self.people[p.id] = self.people.pop()!;
-      self.soldiers[p.id] = self.soldiers.pop()!;
+      self.soldiers[p.id] = Object.assign(self.soldiers.pop()!, { downedFrom, lowPose });
       old.destroy();
       self.batchGroup = -1;
       self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
@@ -433,6 +435,21 @@ export function draw(
       rig.downAtRange = false;
       rig.settled = false;
       rig.deathStyle = undefined;
+      rig.deathFrom = undefined;
+      // Just put down: he falls from the shape he was last drawn in.
+      const downed = visible.downed;
+      if (!downed) rig.downedFrom = undefined;
+      else if (!rig.downedFrom && tick - downed.since < downedFallRules.ticks / 2)
+        rig.downedFrom = { ...jointPose(rig), since: downed.since, prone: rig.lowPose === "front" };
+      rig.lowPose = downed
+        ? tick - downed.since >= downedFallRules.ticks / 2
+          ? "back"
+          : rig.downedFrom?.prone
+            ? "front"
+            : undefined
+        : proneAmount(visible, tick) > 0.5
+          ? "front"
+          : undefined;
       self.visualWork.delete(`casualty:${p.id}`);
       self.pendingCasualties.delete(p.id);
       self.animateSoldier(visible, x, z, owed, tick, gesture);
@@ -548,8 +565,18 @@ export function draw(
   // Down and bleeding (src/downed.ts), the eye is near the ground.
   const lying = (watched ?? p).downed;
   const flat = proneAmount(watched ?? p, self.drawTick(g, alpha) + 1);
+  // It goes down with the body, from wherever it was when he was hit.
+  const eyeTick = self.drawTick(g, alpha),
+    living = !watched && self.livingEye;
+  if (!lying) self.downedEye = undefined;
+  else if (self.downedEye?.since !== lying.since)
+    self.downedEye = {
+      since: lying.since,
+      drop: living ? Math.max(0, Math.min(proneRules.drop, 1.65 - (living.y - living.ground))) : 0,
+    };
+  const downed = lying ? downedFallDrop(eyeTick - lying.since) : 0;
   const cameraDrop = lying
-    ? downedDrop
+    ? self.downedEye!.drop + (downedDrop - self.downedEye!.drop) * downed
     : flat > 0
       ? crouchRules.drop + (proneRules.drop - crouchRules.drop) * flat
       : crouchRules.drop *
@@ -578,8 +605,10 @@ export function draw(
   const pos = new pc.Vec3(pivot.x + (desired.x - pivot.x) * f, pivot.y + (desired.y - pivot.y) * f, pivot.z + (desired.z - pivot.z) * f);
   self.camera.setPosition(pos);
   self.camera.lookAt(pos.x + dir.x * 20, pos.y + dir.y * 20, pos.z + dir.z * 20);
-  // Lying wounded, the view lists to one side.
-  if (lying && firstPerson && !watched) self.camera.rotateLocal(0, 0, -7 * Math.min(1, (g.tick - lying.since) / 14));
+  // Lying wounded, the view lists to one side; going down, it nods to the
+  // ground as the knees give and tips back as he lands.
+  const list = lying && firstPerson && !watched ? -7 * downed : 0;
+  if (list) self.camera.rotateLocal(battleFxSettings.shake ? -9 * Math.sin(downed * Math.PI * 2) * (1 - downed * 0.4) : 0, 0, list);
   // The player's own death, from the eye (src/death-sequence.ts).
   const dying = !overview && !watched && !self.reviewCamera && !self.filmCamera ? self.deathCamera(g, p, visual, alpha) : false;
   if (!dying) {
@@ -587,7 +616,8 @@ export function draw(
     if (self.localCorpse && self.casualties.includes(self.localCorpse)) self.localCorpse.entity.enabled = true;
   }
   if (!watched) self.watchedLook = undefined;
-  if (p.hp > 0 && !overview) self.livingEye = { x: pivot.x, y: pivot.y, z: pivot.z, yaw: view.yaw, pitch: view.pitch, ground: visual.y };
+  if (p.hp > 0 && !overview)
+    self.livingEye = { x: pivot.x, y: pivot.y, z: pivot.z, yaw: view.yaw, pitch: view.pitch, roll: list, ground: visual.y };
   // Render review only: a fixed camera anywhere, for overviews of the map.
   if (self.reviewCamera) {
     const { eye, target } = self.reviewCamera;
