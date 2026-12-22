@@ -290,11 +290,7 @@ export class CoopRoom {
     // A climb keeps the clock, not the inputs: a folded tick doesn't hurry
     // it, and a jump press carries into the newer input for the tick to start.
     return (
-      walkingFreely(player) &&
-      !player.mantle &&
-      !command.mantle &&
-      !!command.crouch === player.crouched &&
-      !!command.prone === player.prone
+      walkingFreely(player) && !player.mantle && !command.mantle && !!command.crouch === player.crouched && !!command.prone === player.prone
     );
   }
 

@@ -651,7 +651,8 @@ export class CoopClient {
     }
     const yaw = Math.atan2(Math.sin(command.yaw), Math.cos(command.yaw));
     const message: RoundInput = { type: "input", round: this.round, sequence: ++this.sequence, command: { ...command, yaw } };
-    if (this.latencyMs !== undefined && this.sequence % (pingEveryTicks / this.stepTicks) === 0) message.ping = Math.min(9999, Math.round(this.latencyMs));
+    if (this.latencyMs !== undefined && this.sequence % (pingEveryTicks / this.stepTicks) === 0)
+      message.ping = Math.min(9999, Math.round(this.latencyMs));
     if (signals?.salute) message.salute = true;
     if (signals?.rally) message.rally = true;
     if (signals?.spot) message.spot = true;

@@ -127,21 +127,25 @@ async function watch(stepTicks: StepTicks) {
   return { clocks, tank };
 }
 
-it.each(rates)("animates the co-op scene on an even clock and drives tanks without a jump at each snapshot (step %s)", async (rate) => {
-  const { clocks, tank } = await watch(rate);
-  // 30 ticks a second over 120 frames: a quarter tick a frame. Before, the
-  // clock ran at an eighth of a tick a frame and jumped 1.1 ticks at every
-  // snapshot, so every animation stuttered 15 times a second.
-  const steps = clocks.slice(1).map((c, i) => c - clocks[i]);
-  expect(Math.max(...steps)).toBeLessThan(0.3);
-  expect(Math.min(...steps)).toBeGreaterThan(0.2);
-  const moves = tank.slice(1).flatMap((p, i) => (p.id >= 0 && p.id === tank[i].id ? [Math.hypot(p.x - tank[i].x, p.z - tank[i].z)] : []));
-  expect(moves.length).toBeGreaterThan(300);
-  const sorted = [...moves].sort((a, b) => a - b),
-    median = sorted[sorted.length >> 1];
-  // Before, the hull crept 5 mm a frame and leapt 42 mm at each snapshot.
-  expect(sorted[Math.floor(sorted.length * 0.99)]).toBeLessThan(median * 1.6);
-}, 60_000);
+it.each(rates)(
+  "animates the co-op scene on an even clock and drives tanks without a jump at each snapshot (step %s)",
+  async (rate) => {
+    const { clocks, tank } = await watch(rate);
+    // 30 ticks a second over 120 frames: a quarter tick a frame. Before, the
+    // clock ran at an eighth of a tick a frame and jumped 1.1 ticks at every
+    // snapshot, so every animation stuttered 15 times a second.
+    const steps = clocks.slice(1).map((c, i) => c - clocks[i]);
+    expect(Math.max(...steps)).toBeLessThan(0.3);
+    expect(Math.min(...steps)).toBeGreaterThan(0.2);
+    const moves = tank.slice(1).flatMap((p, i) => (p.id >= 0 && p.id === tank[i].id ? [Math.hypot(p.x - tank[i].x, p.z - tank[i].z)] : []));
+    expect(moves.length).toBeGreaterThan(300);
+    const sorted = [...moves].sort((a, b) => a - b),
+      median = sorted[sorted.length >> 1];
+    // Before, the hull crept 5 mm a frame and leapt 42 mm at each snapshot.
+    expect(sorted[Math.floor(sorted.length * 0.99)]).toBeLessThan(median * 1.6);
+  },
+  60_000,
+);
 
 it("turns a remote soldier the short way between snapshots and snaps after a respawn", () => {
   const p = { x: 0, y: 0, z: 0, yaw: -3, pitch: 0.2, hp: 100 } as Parameters<typeof blendLook>[1];

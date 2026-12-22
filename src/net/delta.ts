@@ -122,7 +122,10 @@ export function applyPatch(base: unknown, patch: unknown): unknown {
 export class SentTree {
   private readonly sent = new Map<string, { json: string; value: unknown }>();
   /** partial: rest holds only some of the keys, and one it leaves out is not gone. */
-  change(rest: Record<string, unknown>, partial = false): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
+  change(
+    rest: Record<string, unknown>,
+    partial = false,
+  ): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
     const changed: Record<string, unknown> = {},
       patch: Record<string, Patch> = {},
       gone: string[] = [];

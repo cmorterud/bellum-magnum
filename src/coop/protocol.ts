@@ -604,15 +604,7 @@ export class ReceivedCopies {
       for (const id of this.hot.keys()) this.hotTicks.set(id, at);
       this.rest = { ...copies.rest };
     }
-    const {
-      players: hot,
-      count,
-      cards,
-      gone,
-      patch,
-      weaponDrops,
-      ...changed
-    } = wire;
+    const { players: hot, count, cards, gone, patch, weaponDrops, ...changed } = wire;
     // A first snapshot carries every key; after it, the last copy of each fills in.
     // Kept copies are cloned out: a screen may change what it is handed
     // (as it could each freshly parsed snapshot), never the copy itself.

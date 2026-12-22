@@ -145,22 +145,30 @@ async function shoot(stepTicks: StepTicks, kit: "rifleman" | "support", hold: nu
   return { shown, unshown, serverShots, pressedAt, client };
 }
 
-it.each(rates)("shows a rifleman's shots at the trigger and never twice, through a reload (step %s)", async (rate) => {
-  const { shown, unshown, serverShots, pressedAt, client } = await shoot(rate, "rifleman", 2, 45);
-  expect(serverShots).toBeGreaterThan(5);
-  // Every server shot was foreseen, or at most one was shown late; none twice.
-  expect(shown.length + unshown.length).toBeGreaterThanOrEqual(serverShots - 1);
-  expect(shown.length).toBeLessThanOrEqual(serverShots + 1);
-  expect(unshown.length).toBeLessThanOrEqual(1);
-  // Shown on the frame the trigger went down, not a round trip later.
-  const delays = shown.map((at) => at - Math.max(...pressedAt.filter((p) => p <= at)));
-  expect(Math.max(...delays)).toBeLessThan(40);
-  expect(client.fire.unconfirmed).toBeLessThanOrEqual(1);
-}, 60_000);
+it.each(rates)(
+  "shows a rifleman's shots at the trigger and never twice, through a reload (step %s)",
+  async (rate) => {
+    const { shown, unshown, serverShots, pressedAt, client } = await shoot(rate, "rifleman", 2, 45);
+    expect(serverShots).toBeGreaterThan(5);
+    // Every server shot was foreseen, or at most one was shown late; none twice.
+    expect(shown.length + unshown.length).toBeGreaterThanOrEqual(serverShots - 1);
+    expect(shown.length).toBeLessThanOrEqual(serverShots + 1);
+    expect(unshown.length).toBeLessThanOrEqual(1);
+    // Shown on the frame the trigger went down, not a round trip later.
+    const delays = shown.map((at) => at - Math.max(...pressedAt.filter((p) => p <= at)));
+    expect(Math.max(...delays)).toBeLessThan(40);
+    expect(client.fire.unconfirmed).toBeLessThanOrEqual(1);
+  },
+  60_000,
+);
 
-it.each(rates)("keeps a held machine gun's bursts in step with the server's (step %s)", async (rate) => {
-  const { shown, unshown, serverShots } = await shoot(rate, "support", 20, 40);
-  expect(serverShots).toBeGreaterThan(4);
-  expect(Math.abs(shown.length - serverShots)).toBeLessThanOrEqual(3);
-  expect(unshown.length).toBeLessThanOrEqual(3);
-}, 60_000);
+it.each(rates)(
+  "keeps a held machine gun's bursts in step with the server's (step %s)",
+  async (rate) => {
+    const { shown, unshown, serverShots } = await shoot(rate, "support", 20, 40);
+    expect(serverShots).toBeGreaterThan(4);
+    expect(Math.abs(shown.length - serverShots)).toBeLessThanOrEqual(3);
+    expect(unshown.length).toBeLessThanOrEqual(3);
+  },
+  60_000,
+);

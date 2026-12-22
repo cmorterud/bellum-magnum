@@ -965,8 +965,7 @@ export class Game {
         from: this.attackOrigin(source),
       }),
     );
-    for (const p of this.players)
-      if (this.readyToFire(p)) this.fire(p, undefined, playerIds.includes(p.id));
+    for (const p of this.players) if (this.readyToFire(p)) this.fire(p, undefined, playerIds.includes(p.id));
     for (const gun of this.emplacements.values()) {
       if (gun.operator === undefined || gun.mortar) continue;
       const p = this.players[gun.operator];

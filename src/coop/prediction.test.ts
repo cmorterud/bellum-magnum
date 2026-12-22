@@ -117,11 +117,15 @@ const summary = (c: number[]) => {
   return { max: sorted[sorted.length - 1], p95: sorted[Math.floor(sorted.length * 0.95)], over5cm: c.filter((d) => d > 0.05).length };
 };
 
-it.each(rates)("keeps the page's walk and the server's in step on a steady connection (step %s)", async (rate) => {
-  const c = await corrections(rate, { jitterMs: 5, stallEveryMs: Infinity, stallMs: 0, serverBurstEveryMs: Infinity });
-  const s = summary(c);
-  expect(s.max).toBeLessThan(0.01);
-}, 15_000);
+it.each(rates)(
+  "keeps the page's walk and the server's in step on a steady connection (step %s)",
+  async (rate) => {
+    const c = await corrections(rate, { jitterMs: 5, stallEveryMs: Infinity, stallMs: 0, serverBurstEveryMs: Infinity });
+    const s = summary(c);
+    expect(s.max).toBeLessThan(0.01);
+  },
+  15_000,
+);
 
 // Before the room held a late input's step and walked folded inputs, this
 // run had 53 corrections over 5 cm in ten seconds, p95 0.44 m.
