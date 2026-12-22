@@ -1,5 +1,14 @@
 import { readVeterans } from "../section-veterans";
-import { applyPatch, compactJson, SentFields as NetSentFields, type Patch, type SentCopies, type SentTree } from "../net/delta";
+import {
+  applyPatch,
+  cloneJson,
+  compactJson,
+  shaped,
+  SentFields as NetSentFields,
+  type Patch,
+  type SentCopies,
+  type SentTree,
+} from "../net/delta";
 export { applyPatch, compactNumber, isPatch, patchOf, SentCopies, SentObject, SentTree, type Patch } from "../net/delta";
 import { shellKinds, type ShellKind } from "../shell-kinds";
 import { arrivingPosition, heldPosition } from "../lag-compensation";
@@ -342,6 +351,9 @@ export type Snapshot = Pick<
   // Per seat.
   salutes: readonly number[];
   rallies: readonly (RallyPoint | null)[];
+  // On a page, between whole ticks: the soldiers this snapshot says nothing
+  // new of. Only where they stand has changed, carried on by half a tick.
+  held?: ReadonlySet<number>;
   // Each seat's spot while it shows (src/spotting.ts); every screen shows only its squad's.
   spots?: readonly (SpotMark | null)[];
 };
@@ -411,7 +423,7 @@ export const cardKeys = [
   "woundMarks",
   "weaponDropped",
 ] as const;
-const onCard: ReadonlySet<string> = new Set(cardKeys);
+const blankCard = shaped(cardKeys);
 type CardKey = (typeof cardKeys)[number];
 export type SoldierCard = Pick<SoldierSnapshot, CardKey>;
 export type WireSoldier = Omit<SoldierSnapshot, CardKey>;
@@ -445,12 +457,10 @@ export type Copies = { cards: [number, SoldierCard][]; drops: WireDrop[]; hot?: 
 /** The hot fields of each soldier a room last sent (src/net/delta.ts). */
 export class SentFields extends NetSentFields<WireSoldier> {}
 function splitSoldier(pose: SoldierSnapshot): [WireSoldier, SoldierCard] {
-  const hot: Record<string, unknown> = {},
-    card: Record<string, unknown> = {};
-  for (const key in pose) {
-    const value = (pose as Record<string, unknown>)[key];
-    if (value !== undefined) (onCard.has(key) ? card : hot)[key] = value;
-  }
+  const card: Record<string, unknown> = { ...blankCard };
+  for (const key of cardKeys) card[key] = pose[key];
+  // The card's keys stay behind on the soldier, undefined, which nothing sends.
+  const hot: Record<string, unknown> = { ...pose, ...blankCard };
   return [hot as WireSoldier, card as SoldierCard];
 }
 /** Takes each snapshot's soldiers to send to each player apart (src/coop/soldier-relay.ts). */
@@ -630,7 +640,14 @@ export class ReceivedCopies {
     // Each soldier's hot fields: the last copy with this snapshot's changes.
     const changes = new Map(hot.map((change) => [change.id, change]));
     const tick = (rest.tick as number | undefined) ?? this.tick;
-    const poses: Record<string, unknown>[] = [];
+    // The snapshot this one adds to, when it was sent between whole ticks.
+    const last = half ? this.out : undefined,
+      carded = new Set((cards ?? []).map(([id]) => id)),
+      heldOn = new Set<number>();
+    const players: SoldierSnapshot[] = [];
+    // Copies are cloned out: a screen may change what it is handed.
+    const show = (id: number, pose: Record<string, unknown>) =>
+      players.push({ ...this.cards.get(id)!, ...cloneJson(pose) } as unknown as SoldierSnapshot);
     // An older room's snapshot sends every soldier; a relayed one says how many there are.
     const ids = count === undefined ? hot.map((change) => change.id) : Array.from({ length: count }, (_, id) => id);
     for (const id of ids) {
@@ -642,7 +659,13 @@ export class ReceivedCopies {
         if (!pose || !this.cards.has(id)) return;
         const at = this.hotTicks.get(id) ?? tick,
           before = tick - at === 0.5 ? this.before.get(id) : undefined;
-        poses.push(carriedOn(pose, tick - at, before?.tick === at - 1 ? before.pose : undefined));
+        const on = carriedOn(pose, tick - at, before?.tick === at - 1 ? before.pose : undefined),
+          shown = last?.players[id];
+        if (shown && !carded.has(id)) {
+          const { x, y, z, yaw } = on as HeldPose;
+          heldOn.add(id);
+          players.push({ ...shown, x, y, z, yaw });
+        } else show(id, on);
         continue;
       }
       // A soldier never seen whole: a copy went missing, so rejoin for all of them.
@@ -650,16 +673,17 @@ export class ReceivedCopies {
       const at = this.hotTicks.get(id) ?? tick;
       if (pose) this.before.set(id, { pose: pose as HeldPose, tick: at });
       const held = pose && rest.stepTicks === 0.5 && tick - at > 1 ? (pose as HeldPose) : undefined;
-      pose = pose && !change["="] ? { ...pose } : {};
-      for (const key in change) if (key !== "-" && key !== "=") pose[key] = change[key];
-      for (const key of (change["-"] as string[] | undefined) ?? []) delete pose[key];
+      const { "=": whole, "-": over, ...fields } = change;
+      pose = pose && !whole ? Object.assign({ ...pose }, fields) : fields;
+      // Undefined, not deleted: a deletion makes a hash table of the object.
+      for (const key of (over as string[] | undefined) ?? []) pose[key] = undefined;
       this.hot.set(id, pose);
       this.hotTicks.set(id, tick);
       const now = pose as HeldPose;
       if (held && held.hp > 0 && now.hp > 0) {
         const { x, z } = arrivingPosition(now, held, (tick - at) / coopTickRate);
-        poses.push({ ...pose, x, z });
-      } else poses.push(pose);
+        show(id, { ...pose, x, z });
+      } else show(id, pose);
     }
     const kept = new Set(ids);
     for (const id of this.hot.keys())
@@ -669,17 +693,19 @@ export class ReceivedCopies {
       }
     this.tick = tick;
     // Between whole ticks the drops, and every key that wasn't sent, are the ones last handed out.
-    const last = half ? this.out : undefined;
     const shared = last ? pick(rest, [...Object.keys(changed), ...Object.keys(patch ?? {})]) : rest;
     const list = last?.weaponDrops ?? {
-      list: [...structuredClone(drops.list), ...this.drops.values()].sort((a, b) => a.id - b.id),
+      list: [...cloneJson(drops.list), ...this.drops.values()].sort((a, b) => a.id - b.id),
       sequence: drops.sequence,
     };
-    const players = poses.map(
-      (pose) => ({ ...this.cards.get(pose.id as number)!, ...structuredClone(pose) }) as unknown as SoldierSnapshot,
-    );
     const { drops: _drops, ...fresh } = shared;
-    return (this.out = { ...last, ...structuredClone(fresh), players, weaponDrops: list } as unknown as Snapshot);
+    return (this.out = {
+      ...last,
+      ...cloneJson(fresh),
+      players,
+      weaponDrops: list,
+      held: half ? heldOn : undefined,
+    } as unknown as Snapshot);
   }
 }
 

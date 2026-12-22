@@ -25,6 +25,26 @@ export function compactCopy(value: unknown, round = true): unknown {
   }
   return out;
 }
+/** A deep copy of something parsed from JSON: structuredClone, many times quicker. */
+export function cloneJson<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(cloneJson) as T;
+  // Spread keeps the shape of what it copies; a copy built key by key ends up
+  // as a hash table past a dozen keys, and slow to read ever after.
+  const out = { ...value };
+  for (const key in out) if (typeof out[key] === "object") out[key] = cloneJson(out[key]);
+  return out;
+}
+/**
+ * An object with these keys, all undefined, that is quick to spread into new
+ * ones: V8 keeps what JSON.parse makes as a fixed shape, while an object
+ * given dozens of keys one by one becomes a hash table.
+ */
+export function shaped(keys: Iterable<string>): Record<string, unknown> {
+  const out = JSON.parse(JSON.stringify(Object.fromEntries([...keys].map((key) => [key, null])))) as Record<string, unknown>;
+  for (const key in out) out[key] = undefined;
+  return out;
+}
 /** Compact JSON: numbers to 3 decimals. */
 export const compactJson = (value: unknown) => JSON.stringify(compactCopy(value));
 // Whether a compactCopy made earlier still says what the value does now.

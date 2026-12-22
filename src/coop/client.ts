@@ -25,6 +25,7 @@ import {
   readChange,
   readDrop,
 } from "./protocol";
+import { cloneJson } from "../net/delta";
 import type { MapDefinition } from "../map";
 import { FirePrediction } from "./fire-prediction";
 import { MeleePrediction } from "./melee-prediction";
@@ -61,7 +62,7 @@ const poseOf = <T extends Pose6>(p: T) => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw,
  */
 function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
   const { emplacements: _e, players, salutes: _s, rallies: _r, setup: _u, teamSize: _t, world: _w, ...state } = snapshot;
-  const { tanks: _tanks, sidecars: _bikes, artillery: _artillery, weaponDrops: _drops, ...rest } = state;
+  const { tanks: _tanks, sidecars: _bikes, artillery: _artillery, weaponDrops: _drops, held, ...rest } = state;
   Object.assign(game, rest);
   const tanks = new Map<number, Pose6 | undefined>(),
     bikes = new Map<number, Pose6 | undefined>();
@@ -89,7 +90,11 @@ function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapsh
     drop.points.forEach(carryHalf);
   }
   game.players = players.map((pose) => {
-    const p = decodeSoldier(pose, pose.id === game.localPlayerId ? local : undefined);
+    const own = pose.id === game.localPlayerId,
+      kept = !own && held?.has(pose.id) ? game.players[pose.id] : undefined;
+    // Nothing new of him but where he stands.
+    if (kept) Object.assign(kept, { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw });
+    const p = kept ?? decodeSoldier(pose, own ? local : undefined);
     const ride = p.tank !== undefined ? tanks.get(p.tank) : p.sidecar !== undefined ? bikes.get(p.sidecar) : undefined;
     if (ride && p.hp > 0) {
       p.x += ride.x;
@@ -102,7 +107,21 @@ function applyHalfTick(game: Game, snapshot: Snapshot, local: LocalSoldierSnapsh
 
 export function applyCoopSnapshot(game: Game, snapshot: Snapshot, local: LocalSoldierSnapshot) {
   if (!Number.isInteger(snapshot.tick)) return applyHalfTick(game, snapshot, local);
-  const { emplacements, players, salutes, rallies, setup, teamSize, tanks, sidecars, artillery, world, weaponDrops, ...state } = snapshot;
+  const {
+    emplacements,
+    players,
+    salutes,
+    rallies,
+    setup,
+    teamSize,
+    tanks,
+    sidecars,
+    artillery,
+    world,
+    weaponDrops,
+    held: _h,
+    ...state
+  } = snapshot;
   // Tanks, their shells and falling weapons carry where they were a tick ago
   // for a solo game's frames between ticks. Co-op frames draw between two
   // snapshots, half a tick apart or several, so they start from this page's
@@ -439,7 +458,7 @@ export class CoopClient {
     this.connected = rest.connected ?? this.connected;
     this.pings = rest.pings ?? this.pings;
     // Cloned out, as the soldiers are (ReceivedCopies.read): the copy is what the next change applies to.
-    const packet: StatePacket = { ...rest, state, local: structuredClone(own), connected: this.connected, pings: this.pings };
+    const packet: StatePacket = { ...rest, state, local: cloneJson(own), connected: this.connected, pings: this.pings };
     const newRound = packet.round > this.round;
     if (newRound) {
       this.probe?.mark(`round ${packet.round}`);
