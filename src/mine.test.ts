@@ -37,7 +37,7 @@ describe("the Ypres mine", () => {
     const phases: [string, number][] = [];
     let bytes = 0,
       opened = 0;
-    run(g, m.at + mineTiles(g.map, m).length + 5, (events) => {
+    run(g, m.at + mineTiles(g.map, m).length * mineRules.ticksPerTile + 5, (events) => {
       for (const e of events) {
         if (e.type === "mine") phases.push([e.phase, g.tick]);
         if (e.type !== "destruction") continue;
@@ -53,7 +53,7 @@ describe("the Ypres mine", () => {
       ["warning", 5],
       ["blow", m.at],
     ]);
-    // A patch a tick, never all at once, and next to nothing on the wire.
+    // A patch at a time, never all at once, and next to nothing on the wire.
     expect(opened).toBeGreaterThan(25);
     expect(opened).toBeLessThanOrEqual(mineTiles(g.map, m).length);
     expect(bytes).toBeLessThan(20_000);

@@ -6,7 +6,7 @@
 //
 // Whoever is still on the ground above it dies, whichever side he is on; a
 // man further out is thrown down and shaken. The crater (src/mine-shape.ts)
-// opens a patch a tick from the middle outward, behind the column
+// opens a patch every other tick from the middle outward, behind the column
 // of earth: dug in one tick it would stall the battle.
 import { pathfind } from "./navigation";
 import { openMineTile, type ExplosionProfile } from "./destruction";
@@ -37,7 +37,7 @@ export const mineRules = {
   // And shaken out to here.
   shake: 60,
   // Patches of ground opened each tick.
-  tilesPerTick: 1,
+  ticksPerTile: 2, // 8 m patches of the crater open one at a time; the routes round each are redone too
   // Bots start clearing the ground above it this long before, and won't walk onto it.
   clearing: 14 * 30,
   clearance: 5,
@@ -72,11 +72,10 @@ export function advanceMine(g: Game) {
   if (g.tick < m.at) return;
   if (g.tick === m.at) blow(g, m);
   const tiles = mineTiles(g.map, m);
-  for (let i = 0; i < mineRules.tilesPerTick && m.opened < tiles.length; i++) {
-    const first = m.opened === 0,
-      change = openMineTile(g.map, tiles[m.opened++], { x: m.x, y: mineShape.floor, z: m.z }, first);
-    if (change) g.applyDestruction(-1, change);
-  }
+  if (m.opened >= tiles.length || (g.tick - m.at) % mineRules.ticksPerTile) return;
+  const first = m.opened === 0,
+    change = openMineTile(g.map, tiles[m.opened++], { x: m.x, y: mineShape.floor, z: m.z }, first);
+  if (change) g.applyDestruction(-1, change);
 }
 
 function blow(g: Game, m: MineState) {
