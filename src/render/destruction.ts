@@ -904,7 +904,7 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
   }
   invalidateTerrainNormals(self.map, change);
   self.terrainGeometryCache?.invalidate(change);
-  if (change.wire?.length) self.buildWireBelts(change.at);
+  if (change.wire?.length || change.laid?.length) self.buildWireBelts(change.at);
   // Overlapping blasts share one rebuild per patch; see flushTerrainWork.
   for (const key of change.patches) self.terrainWork.add(key);
   self.groundScatter?.invalidate(change.patches);

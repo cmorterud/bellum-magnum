@@ -633,6 +633,7 @@ export type Event = { id: number; tick: number } & (
   | import("./reinforcements").ReinforcementEvent
   | import("./offensive").OffensiveEvent
   | import("./hold-line").HoldEvent
+  | import("./hold-works").WorkEvent
   | import("./zero-hour").ZeroHourEvent
   | { type: "periscope"; phase: "broken"; owner: number; actor: number; at: V3 }
   | { type: "emplacement"; actor: number; phase: "deploy" | "mount" | "dismount" | "reload" | "pack" | "destroy"; owner: number }

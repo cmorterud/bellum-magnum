@@ -81,7 +81,9 @@ import { automaticWeapon, equippedStats, serviceRifleAction, rosterWeapon, weapo
 import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
-import { advanceHold, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
+import { crewGuns } from "./hold-men";
+import { build } from "./hold-works";
+import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
 import type { HitHistory } from "./lag-compensation";
@@ -679,12 +681,14 @@ export class Game {
     advanceCharges(this);
     advanceSections(this);
     advanceIron(this);
+    crewGuns(this);
     for (const p of this.players) {
       const playerControlled = playerIds.includes(p.id);
       const input = playerControlled ? commandFor(p.id) : undefined;
       // A kit change counts dead, downed or alive: it waits for the next life
       // (a co-op player picks theirs on the pause menu while they wait).
       if (input?.loadout) this.selectLoadout(p, input.loadout);
+      if (input?.callWave) callWave(this, p);
       if (p.hp <= 0) {
         if (this.tick >= p.respawnAt && takeReinforcement(this, p)) {
           const held = p.triggerHeld;
@@ -819,6 +823,7 @@ export class Game {
       if (changingStance(p, this.tick)) p.triggerPressed = false;
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
+      if (c.build && playerControlled) build(this, p, c.build);
       if (c.veterans) callVeterans(this, p, c.veterans);
       if (c.order) giveOrder(this, p);
       if (c.kick) startKick(this, p);

@@ -48,6 +48,9 @@ export interface Command {
   kick?: boolean;
   /** The men who lived through his last battle (src/section-veterans.ts), until his section forms. */
   veterans?: Veteran[];
+  // Hold the Line: put this up here (src/hold-works.ts), and call for the next wave early.
+  build?: import("./hold-works").WorkOrder;
+  callWave?: boolean;
   // Where to deploy after death: a home flag's point (its sector id), a
   // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
   deploy?: string;

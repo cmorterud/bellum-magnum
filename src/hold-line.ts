@@ -15,6 +15,7 @@ import type { MapDefinition, OffensivePlan } from "./map";
 import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
+import { abandonGuns, advanceWorks, aidPostStands, bringStores, refitWorks, storesShare, workRules, type Work } from "./hold-works";
 import { clearSpawnSpot } from "./spawn-front";
 
 export interface HoldPlan {
@@ -71,6 +72,11 @@ export interface HoldState {
   groupAt: number;
   // Players who have called for the wave early.
   ready: number[];
+  // What each player has to build with, the works standing (src/hold-works.ts)
+  // and how many have been built in all, for their ids.
+  stores: Record<number, number>;
+  works: Work[];
+  built: number;
   // Down to the last few since this tick.
   fewSince?: number;
 }
@@ -131,6 +137,9 @@ export function createHold(map: MapDefinition): HoldState | undefined {
     toCome: 0,
     groupAt: 0,
     ready: [],
+    stores: {},
+    works: [],
+    built: 0,
   };
 }
 
@@ -210,11 +219,26 @@ function beginWave(g: Game, h: HoldState) {
   g.emit({ type: "hold", phase: "wave", wave: h.wave, men: h.men });
 }
 
+/** A player calls for the wave early, or takes it back. */
+export function callWave(g: Game, p: Soldier) {
+  const h = g.hold;
+  if (h?.phase !== "build") return;
+  h.ready = h.ready.includes(p.id) ? h.ready.filter((id) => id !== p.id) : [...h.ready, p.id];
+}
+
 /** Runs once a tick; returns the winner when the last wave is beaten. */
 export function advanceHold(g: Game): Team | undefined {
   const h = g.hold,
     o = g.offensive;
   if (!h || !o || g.phase !== "playing") return undefined;
+  // A player's first stores, whenever he joins.
+  for (const id of g.humanPlayerIds) h.stores[id] ??= storesShare(workRules.start, g.humanPlayerIds.length);
+  if (o.phase > 0 && o.since === g.tick) abandonGuns(g, o.phase - 1);
+  advanceWorks(g);
+  if (aidPostStands(g))
+    for (const p of g.players)
+      if (p.hp <= 0 && p.team === o.defender && p.lastDeath?.tick === g.tick)
+        p.respawnAt = g.tick + Math.round(holdRules.respawnSeconds * 30 * workRules.aidRespawn);
   if (h.phase === "build") {
     const players = g.humanPlayerIds.length;
     if (g.tick >= h.until || (players > 0 && g.humanPlayerIds.every((id) => h.ready.includes(id)))) beginWave(g, h);
@@ -239,6 +263,8 @@ export function advanceHold(g: Game): Team | undefined {
   if (h.wave >= h.waves) return o.defender;
   h.wave++;
   restore(g);
+  refitWorks(g);
+  bringStores(g, workRules.perWave);
   beginBuild(g, h);
   return undefined;
 }
