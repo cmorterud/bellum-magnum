@@ -6,8 +6,9 @@ import { weaponProfile } from "./weapons";
 import { availableCraterCover, craterDepth } from "./crater-cover";
 import { hillHeight, dist, mantleLanding, walkSegment } from "./map";
 import type { Vec } from "./engine/vec";
-import { artilleryRules, artilleryThreat, barrageOffsets, type FireMission } from "./artillery";
+import { artilleryRules, artilleryThreat, barrageOffsets, launchShell, type FireMission } from "./artillery";
 import { lobSmoke, botSmokeAvailable, smokeDensity } from "./smoke";
+import { activeBarrage } from "./zero-hour";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
@@ -37,11 +38,25 @@ export interface AssaultState {
   missions: Assault[];
   // Domination: when each side's preparatory bombardment lifts and its push goes over.
   prep?: Partial<Record<Team, number>>;
+  // Attack and defend: the smoke screen the next wave goes over behind (assaultScreen).
+  screen?: { team: Team; objective: string; target: Vec; startedAt: number; fired: number };
+  screenedAt?: number;
+  screened?: string;
 }
 // The attacker's waves in attack and defend: this many missions out at
 // once, up to this many men past the front trench, this many men a wave,
 // and long enough to cross behind a creeping barrage.
-export const assaultWaves = { missions: 10, attackers: 60, members: 8, seconds: 100 };
+// Men gather along the trench until `muster` are ready, so a wave is not a
+// string of parties of three.
+export const assaultWaves = { missions: 10, attackers: 80, members: 8, seconds: 100, muster: 16 };
+// Once the opening barrages are spent, each wave goes over behind a smoke
+// screen its batteries lay in front of the flag it is making for: `shells` of
+// them across `width` metres, `short` metres on the attacker's side of the
+// flag, at most once every `everySeconds`. Without one a wave crossed 90 m of
+// Ypres in plain sight and died in the last forty (map review, 2026-12-22).
+// It is the attack's own plan, not the side's called strike (src/artillery.ts),
+// which stays with whoever calls it.
+export const assaultScreen = { shells: 8, width: 44, short: 14, spreadTicks: 60, goTicks: 75, holdTicks: 540, everySeconds: 20 };
 // Domination on trench ground goes over in waves too (2026-12-09): every
 // ready launch point at once, all for one flag, up to `share` of the side
 // past its front trench, then a lull of `gapSeconds` before the next. Bot
@@ -87,6 +102,7 @@ export function advanceAssaults(g: Game) {
     });
     return false;
   });
+  layScreen(g);
   if (g.tick % 30) return;
   const cover = availableCraterCover(g.map);
   for (const team of ["blue", "red"] as const) {
@@ -150,6 +166,7 @@ export function advanceAssaults(g: Game) {
     // A domination wave goes for one flag: the nearest to its own front line.
     const frontAt = { x: front.sections.reduce((a, q) => a + q.x, 0) / front.sections.length, z: 0 };
     const surgeFlag = surge ? flags.slice().sort((a, b) => dist(a, frontAt) - dist(b, frontAt))[0] : undefined;
+    const screen = g.assaults.screen?.team === team ? g.assaults.screen : undefined;
     const pushNow = push && (g.assaults.prep?.[team] ?? g.tick) <= g.tick;
     const candidates = front.sections
       .map((section, index) => {
@@ -173,8 +190,9 @@ export function advanceAssaults(g: Game) {
             !sectionOf(g, p.id) &&
             !artilleryThreat(g, p) &&
             // A push forms up from the whole trench around each point as
-            // its bombardment lifts; other launches take the men on the step.
-            (pushNow
+            // its bombardment lifts, and so does an attack's wave; other
+            // launches take the men on the step.
+            (pushNow || (wave && !push)
               ? dist(p, launch) < dominationWaves.formUp && Math.abs(p.z - launch.z) < 12
               : p.y > 0.65 && p.y < 1.5 && dist(p, launch) < 4),
         );
@@ -182,6 +200,7 @@ export function advanceAssaults(g: Game) {
         const last = far.slice().sort((a, b) => dist(first, a) - a.depth * 2 - (dist(first, b) - b.depth * 2))[0];
         const flag =
           surgeFlag ??
+          flags.find((f) => f.id === screen?.objective) ??
           flags
             .slice()
             .sort(
@@ -218,6 +237,35 @@ export function advanceAssaults(g: Game) {
     // A wave waits until it can go over from more than one point.
     // ...and with enough men on the steps to go over together: one at a
     // time, parties of three were cut down before the enemy wire.
+    if (wave && !push) {
+      const ready = (list: typeof candidates) => list.reduce((n, c) => n + Math.min(c.members.length, assaultWaves.members), 0);
+      if (screen) {
+        // Over the top as the screen thickens, and whoever is ready after
+        // them while it stands.
+        if (g.tick < screen.startedAt + assaultScreen.goTicks) continue;
+        if (g.tick >= screen.startedAt + assaultScreen.holdTicks) g.assaults.screen = undefined;
+      } else if (ready(candidates) < assaultWaves.muster || candidates.length < 2) continue;
+      else if (!activeBarrage(g)) {
+        if (g.assaults.screenedAt !== undefined && g.tick < g.assaults.screenedAt + assaultScreen.everySeconds * 30) continue;
+        // The flag most of the wave would make for.
+        const flag = flags
+          .map((f) => ({ f, men: ready(candidates.filter((c) => c.objective === f.id)) }))
+          // Turn about, so every flag that must fall is pressed at once.
+          .sort((a, b) => Number(a.f.id === g.assaults.screened) - Number(b.f.id === g.assaults.screened) || b.men - a.men)[0]?.f;
+        if (flag) {
+          g.assaults.screen = {
+            team,
+            objective: flag.id,
+            target: { x: flag.x + side * assaultScreen.short, z: flag.z },
+            startedAt: g.tick,
+            fired: 0,
+          };
+          g.assaults.screenedAt = g.tick;
+          g.assaults.screened = flag.id;
+          continue;
+        }
+      }
+    }
     const prep = (g.assaults.prep ??= {});
     if (surge) {
       const ready = candidates.reduce((n, c) => n + Math.min(c.members.length, push ? assaultWaves.members : dominationWaves.members), 0);
@@ -299,6 +347,18 @@ export function advanceAssaults(g: Game) {
       g.assaults.readyAt[team] = g.tick + dominationWaves.gapSeconds * 30;
       prep[team] = undefined;
     }
+  }
+}
+
+// Hands the screen's smoke shells over one after another, from its middle out.
+function layScreen(g: Game) {
+  const s = g.assaults.screen;
+  if (!s) return;
+  const every = assaultScreen.spreadTicks / assaultScreen.shells;
+  while (s.fired < assaultScreen.shells && g.tick >= s.startedAt + s.fired * every) {
+    const k = s.fired++,
+      step = ((k % 2 ? 1 : -1) * Math.ceil(k / 2) * assaultScreen.width) / assaultScreen.shells;
+    launchShell(g, { x: s.target.x, z: s.target.z + step }, -1, -1, s.team, false, false, undefined, "creep", "smoke");
   }
 }
 

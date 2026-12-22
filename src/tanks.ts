@@ -236,6 +236,10 @@ export interface TankState {
 // Spring Offensive (March 1918) fields the Mark IV and the A7V.
 export const supportsTanks = (map: Pick<MapDefinition, "id">) => !!mapTraits(map).tanks;
 
+/** Whether a side brings tanks up on a map that has them (OffensivePlan.defenderTanks). */
+export const fieldsTanks = (map: Pick<MapDefinition, "id" | "offensive">, team: Team) =>
+  supportsTanks(map) && !(map.offensive?.defenderTanks === false && team !== map.offensive.attacker);
+
 const models: Record<FactionId, { model: TankModel; name: string }> = {
   british: { model: "mark-iv", name: "Mark IV" },
   german: { model: "a7v", name: "A7V" },
@@ -1762,7 +1766,7 @@ export function advanceTanks(g: Game) {
   if (!state?.enabled) return;
   // In Hold the Line one comes with the waves that have one (src/hold-waves.ts).
   for (const team of ["blue", "red"] as const)
-    if (!mapTraits(g.map).practice && !g.hold && !activeTank(g, team)) {
+    if (!mapTraits(g.map).practice && !g.hold && fieldsTanks(g.map, team) && !activeTank(g, team)) {
       if (g.tick >= state.nextSpawn[team]) {
         state.nextSpawn[team] = g.tick + 150;
         spawnTank(g, team);

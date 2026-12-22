@@ -9,6 +9,7 @@ import {
   crewTank,
   machineGunMounts,
   nearbyTank,
+  fieldsTanks,
   supportsTanks,
   tankGun,
   tankLabel,
@@ -140,12 +141,11 @@ export function tankNotice(g: Game, e: Event, p: Soldier): string | undefined {
 }
 
 // The briefing's switch, on the maps that have tanks.
-export function tankChoice(map: Pick<MapDefinition, "id">, on: boolean) {
+export function tankChoice(map: Pick<MapDefinition, "id" | "offensive">, on: boolean) {
   if (!supportsTanks(map)) return "";
-  const names = (["blue", "red"] as const)
-    .map((team) => `${factions[factionFor(map, team)].name}: ${tankModelFor(map, team).name}`)
-    .join(" · ");
-  return `<label class="tank-choice"><input id="tanks" type="checkbox" ${on ? "checked" : ""}> Tanks<small>One a side, crewed by bots until you climb in · ${names}</small></label>`;
+  const sides = (["blue", "red"] as const).filter((team) => fieldsTanks(map, team));
+  const names = sides.map((team) => `${factions[factionFor(map, team)].name}: ${tankModelFor(map, team).name}`).join(" · ");
+  return `<label class="tank-choice"><input id="tanks" type="checkbox" ${on ? "checked" : ""}> Tanks<small>${sides.length > 1 ? "One a side" : "One at a time for the attack"}, crewed by bots until you climb in · ${names}</small></label>`;
 }
 
 export const tankBrief = (interact: string) =>
