@@ -1,4 +1,4 @@
-import{A as e,C as t,I as n,O as r,_ as i,a,g as o,h as s,i as c,m as l,n as u,o as d,r as f,s as p,t as m,v as h,x as g,y as _,z as v}from"./map-guide-data-Dy9kdxP0.js";var y={reach:100,from:60,step:50,per:1},b={walk:4.5,sprint:7},x=document.getElementById(`map-guide`);v();var S=e=>String(e??``).replace(/[&<>"']/g,e=>({"&":`&amp;`,"<":`&lt;`,">":`&gt;`,'"':`&quot;`,"'":`&#39;`})[e]),C=e=>o[e.id],w=(e,t)=>{let n=C(e).factions.split(` · `);return t===`blue`?n[0]:n[1]??`Red`},T=e=>e===`blue`?`var(--blue)`:e===`red`?`var(--red)`:`var(--grey)`,E=e=>`${Math.round(e/60*10)/10} min`,D=new Map,O=new Map,k=Promise.all(_.map(async e=>{let t=async e=>{try{let t=await fetch(h(e));return t.ok?await t.json():void 0}catch{}},[n,r]=await Promise.all([t(`map-guide/overheads/${e.id}.json`),t(`map-guide/heat/${e.id}.json`)]);n&&D.set(e.id,n),r&&O.set(e.id,r)}));function A(e){for(let t of D.values())for(let n of t.images)if(n.ground===e)return{src:h(`map-guide/overheads/${n.file}`),commit:t.commit,rendered:t.rendered}}var j=e=>D.get(e)?.images.length?D.get(e):void 0;x.innerHTML=`
+import{A as e,C as t,I as n,O as r,_ as i,a,g as o,h as s,i as c,m as l,n as u,o as d,r as f,s as p,t as m,v as h,x as g,y as _,z as v}from"./map-guide-data-P0tGFlE2.js";var y={reach:100,from:60,step:50,per:1},b={walk:4.5,sprint:7},x=document.getElementById(`map-guide`);v();var S=e=>String(e??``).replace(/[&<>"']/g,e=>({"&":`&amp;`,"<":`&lt;`,">":`&gt;`,'"':`&quot;`,"'":`&#39;`})[e]),C=e=>o[e.id],w=(e,t)=>{let n=C(e).factions.split(` · `);return t===`blue`?n[0]:n[1]??`Red`},T=e=>e===`blue`?`var(--blue)`:e===`red`?`var(--red)`:`var(--grey)`,E=e=>`${Math.round(e/60*10)/10} min`,D=new Map,O=new Map,k=Promise.all(_.map(async e=>{let t=async e=>{try{let t=await fetch(h(e));return t.ok?await t.json():void 0}catch{}},[n,r]=await Promise.all([t(`map-guide/overheads/${e.id}.json`),t(`map-guide/heat/${e.id}.json`)]);n&&D.set(e.id,n),r&&O.set(e.id,r)}));function A(e){for(let t of D.values())for(let n of t.images)if(n.ground===e)return{src:h(`map-guide/overheads/${n.file}`),commit:t.commit,rendered:t.rendered}}var j=e=>D.get(e)?.images.length?D.get(e):void 0;x.innerHTML=`
 <header class="mg-head">
   <a class="back" href="${h(``)}">← Back to the game</a>
   <h1>Map guide</h1>
@@ -116,14 +116,10 @@ export const quarryMap = lazyMap({ id: "quarry", name: "Chalk Quarry" }, build);
     <div>
       <h3>Adding a new map</h3>
       <ol>
-        <li>Add the id to the <code>MapDefinition["id"]</code> union in <code>src/map.ts</code> and the map to <code>battlefields</code> in <code>src/battlefields.ts</code> (the bot progress tests and this guide pick it up from there).</li>
-        <li>Card text and team size in <code>src/battlefield-info.ts</code>.</li>
-        <li>Look in <code>src/map-look.ts</code>, wind in <code>src/wind.ts</code>, ground scatter in <code>src/ground-scatter.ts</code>, aircraft and rats in <code>src/sky-life.ts</code>.</li>
-        <li>Career insignia, the fronts map and the website (<code>src/career.ts</code>, <code>src/fronts-map.ts</code>, <code>src/site/catalogue.ts</code>).</li>
-        <li>Co-op: the protocol's map names, the Worker's map loader and the co-op simulation list.</li>
-        <li>Render review maps and <code>tools/render-timings.json</code>; the picker card (<code>tools/map-preview-shots.mjs</code>, <code>public/previews/</code>); a survey pose in <code>src/main.ts</code>.</li>
-        <li>This guide's picture: <code>node tools/map-overheads.mjs dist public/map-guide/overheads &lt;id&gt;</code> after a build, and optionally its bot heatmap with <code>node tools/map-guide-heat.mjs &lt;id&gt;</code>.</li>
-        <li>The about list in <code>index.html</code>.</li>
+        <li>Lay the ground out in <code>src/&lt;id&gt;-map.ts</code>, and give it a line in <code>src/battlefields.ts</code> and in the Worker's loader, <code>src/coop/maps.ts</code>.</li>
+        <li>Make its folder, <code>src/maps/&lt;id&gt;/</code>. <code>traits.ts</code> holds its armies and what it turns on. <code>card.ts</code> holds what is said about it before it loads: names, sizes and modes, its pin on the map of the fronts and its ribbon. <code>scene.ts</code> holds how it looks: light, wind, what lies about, and the briefing.</li>
+        <li>Add them to <code>src/maps/traits.ts</code>, <code>cards.ts</code> and <code>scenes.ts</code>. The briefing, the website, co-op, the bot tests and the render checks pick it up from there.</li>
+        <li>Run <code>npx vitest run src/maps</code>. It names every file still missing: the layout file, the picker card, this guide's picture, its render timing.</li>
       </ol>
     </div>
     <div>
