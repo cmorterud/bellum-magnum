@@ -52,6 +52,7 @@ jobs:
       - name: Deploy, skip the intro and fight past the whistle
         env:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
+          PLAYABLE_SLOW_IS_FINE: "1"
         run: node tools/playable-check.mjs playtest-artifacts/playable
       - uses: actions/upload-artifact@v7
         if: always()

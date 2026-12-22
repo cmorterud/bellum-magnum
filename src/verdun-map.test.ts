@@ -212,7 +212,7 @@ test("keeps a full 100-soldier forest battle moving, fighting and capturing afte
   expect(g.players).toHaveLength(100);
   expect(g.players.every((p) => Number.isFinite(p.x + p.y + p.z + p.hp))).toBe(true);
   // Squad bots fight from cover with far fewer close scrums than the
-  // individual bots this floor was first set for (docs/AI_PROPOSAL.md).
+  // individual bots this floor was first set for (docs/archive/AI_PROPOSAL.md).
   expect(shots).toBeGreaterThan(200);
   expect(lateShots).toBeGreaterThan(50);
   expect(captures).toBeGreaterThan(0);

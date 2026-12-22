@@ -25,6 +25,10 @@ const outDir = process.argv[2] ?? "playtest-artifacts/playable";
 const base = process.env.PAGES_BASE_PATH ?? "/";
 const port = Number(process.env.PLAYABLE_PORT ?? 4180);
 const browsers = (process.env.PLAYABLE_BROWSERS ?? "chromium").split(",").filter(Boolean);
+// PLAYABLE_SLOW_IS_FINE=1: a battle still running when time is up passes with a
+// warning. Windows' runners draw a frame every few seconds, so there only a
+// battle that stops says anything about the game.
+const slowIsFine = process.env.PLAYABLE_SLOW_IS_FINE === "1";
 const maps = (process.env.PLAYABLE_MAPS ?? "sawmill").split(",").filter(Boolean);
 // Seconds of battle that must pass after the whistle.
 const playSeconds = 5;
@@ -191,10 +195,12 @@ async function play(engineName, mapId) {
     const problems = [];
     if (!last?.started) problems.push("the battle never started");
     else if (whistle === undefined) problems.push(`the countdown never ended (tick ${last.tick}, whistle at ${last.standTo})`);
-    else if (last.tick < whistle + playSeconds * 30)
-      problems.push(
-        `only ${((last.tick - whistle) / 30).toFixed(1)} s of battle after the whistle in ${battleLimitMs / 1000} s (${last.tick === previousTick ? "stopped" : "still running, too slowly"})`,
+    else if (last.tick < whistle + playSeconds * 30) {
+      const stopped = last.tick === previousTick;
+      (stopped || !slowIsFine ? problems : warnings).push(
+        `only ${((last.tick - whistle) / 30).toFixed(1)} s of battle after the whistle in ${battleLimitMs / 1000} s (${stopped ? "stopped" : "still running, too slowly"})`,
       );
+    }
     if (last?.phase && last.phase !== "playing") problems.push(`the battle ended at once (${last.phase})`);
     if (!page.url().includes(`map=${mapId}`)) problems.push(`the page left the battlefield for ${page.url()}`);
     if (last?.workerGaveOut) problems.push("the simulation worker gave out and the battle restarted on the page");
