@@ -7,6 +7,7 @@ import { craterShape, craterSampler, type CraterShape } from "./crater-shape";
 import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall-holes";
 import {
   hillHeight,
+  invalidateCoverLookup,
   updateTerrainCutGrid,
   canalDepthInto,
   baseGroundHeight,
@@ -849,7 +850,10 @@ export function setCoverDamage(map: MapDefinition, object: Destructible, change:
   object.hp = change.hp;
   object.stage = change.stage as 0 | 1 | 2;
   const box = map.boxes.find((b) => b.id === object.id);
-  if (box && object.stage === 1 && !box.architecture) box.h = object.original.h * 0.6;
+  if (box && object.stage === 1 && !box.architecture) {
+    box.h = object.original.h * 0.6;
+    invalidateCoverLookup(map);
+  }
   if (object.stage === 2) map.boxes = map.boxes.filter((b) => b.id !== object.id);
 }
 
@@ -970,6 +974,7 @@ function applyCoverChanges(
         b.baseY = verdict;
         const box = map.boxes.find((q) => q.id === b.id);
         if (box) box.baseY = verdict;
+        invalidateCoverLookup(map);
         if (!changes.some((q) => q.id === b.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
       }
       if (!isStructure(b)) continue;
@@ -996,6 +1001,7 @@ function applyCoverChanges(
           b.baseY = Math.min(...levels) - 0.03;
           const box = map.boxes.find((q) => q.id === b.id);
           if (box) box.baseY = b.baseY;
+          invalidateCoverLookup(map);
           if (!changes.some((q) => q.id === b.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
         }
       }
@@ -1031,6 +1037,7 @@ function applyCoverChanges(
       b.baseY = ground;
       const box = map.boxes.find((q) => q.id === object.id);
       if (box) box.baseY = ground;
+      invalidateCoverLookup(map);
       if (!changes.some((c) => c.id === object.id)) changes.push({ id: object.id, hp: object.hp, stage: object.stage });
     }
   }

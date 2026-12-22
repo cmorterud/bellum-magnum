@@ -123,8 +123,19 @@ export function cancelNavigationRebuild(world: NavWorld) {
 // drops them all.
 export const nodeSampleReach = 3;
 // `node` is the candidate's node key, `${x},${z}` or `${x},${z},${y}`.
-type NodeSample = NodeTest & { x: number; z: number; probe: number | undefined; node: string };
-const nodeSamples = new WeakMap<NavWorld, { revision: number; samples: Map<string, NodeSample> }>();
+// and `id` a small number that stands for that key.
+type NodeSample = NodeTest & { x: number; z: number; node: string; id: number };
+type NodeSamples = {
+  revision: number;
+  // The samples of the world's fixed candidates by their place in that list,
+  // so a rebuild finds the thousands no change touched without hashing keys;
+  // those of the extra candidates by key.
+  fixed: readonly NodeCandidate[];
+  known: (NodeSample | undefined)[];
+  samples: Map<string, NodeSample>;
+  ids: Map<string, number>;
+};
+const nodeSamples = new WeakMap<NavWorld, NodeSamples>();
 function forgetNodeSamples(world: NavWorld, revision: number, bounds: NavigationBounds | undefined) {
   const memo = nodeSamples.get(world);
   if (!memo) return;
@@ -134,8 +145,13 @@ function forgetNodeSamples(world: NavWorld, revision: number, bounds: Navigation
   }
   memo.revision = revision;
   const r = nodeSampleReach;
-  for (const [key, s] of memo.samples)
-    if (s.x >= bounds.minX - r && s.x <= bounds.maxX + r && s.z >= bounds.minZ - r && s.z <= bounds.maxZ + r) memo.samples.delete(key);
+  const inside = (s: NodeSample) => s.x >= bounds.minX - r && s.x <= bounds.maxX + r && s.z >= bounds.minZ - r && s.z <= bounds.maxZ + r;
+  const known = memo.known;
+  for (let i = 0; i < known.length; i++) {
+    const s = known[i];
+    if (s && inside(s)) known[i] = undefined;
+  }
+  for (const [key, s] of memo.samples) if (inside(s)) memo.samples.delete(key);
 }
 export function carryNodeSamples(world: NavWorld, revision: number) {
   const memo = nodeSamples.get(world);
@@ -145,10 +161,10 @@ function nodeSampleMemo(world: NavWorld) {
   const revision = world.revision;
   let memo = nodeSamples.get(world);
   if (!memo || memo.revision !== revision) {
-    memo = { revision, samples: new Map() };
+    memo = { revision, fixed: [], known: [], samples: new Map(), ids: new Map() };
     nodeSamples.set(world, memo);
   }
-  return memo.samples;
+  return memo;
 }
 const countedStep = (world: NavWorld) => (a: Vec, b: Vec) => {
   battlePerformance.count("navigationChecks");
@@ -220,29 +236,44 @@ export function navigationNodes(world: NavWorld) {
 export function* navigationNodeWork(world: NavWorld): Generator<boolean, { nodes: Vec[]; nodeKeys: string[] }> {
   const nodes: Vec[] = [],
     nodeKeys: string[] = [];
-  const unique = new Set<string>();
-  const samples = nodeSampleMemo(world);
-  // The tests for one candidate, as they come out on the world as it is now.
-  const sample = ({ x, z, probe, key }: NodeCandidate): NodeSample => {
-    let found = samples.get(key);
-    if (found) return found;
-    const { y, open } = world.testNode(x, z, probe);
-    found = { x, z, y, open, probe, node: `${x},${z}${y === undefined ? "" : "," + y}` };
-    samples.set(key, found);
-    return found;
-  };
-  const evaluate = (c: NodeCandidate) => {
-    const { x, z, y, open, node } = sample(c);
-    if (world.keepsNode && !world.keepsNode(y)) return;
-    if (open && !unique.has(node)) {
-      unique.add(node);
-      nodes.push(y === undefined ? { x, z } : { x, z, y });
-      nodeKeys.push(node);
-    }
-  };
+  const memo = nodeSampleMemo(world);
   const { fixed, extra } = world.nodeCandidates();
+  if (memo.fixed !== fixed) {
+    memo.fixed = fixed;
+    memo.known = new Array(fixed.length).fill(undefined);
+  }
+  const { known, samples, ids } = memo;
+  // The tests for one candidate, as they come out on the world as it is now.
+  const test = ({ x, z, probe }: NodeCandidate): NodeSample => {
+    const { y, open } = world.testNode(x, z, probe);
+    const node = `${x},${z}${y === undefined ? "" : "," + y}`;
+    let id = ids.get(node);
+    if (id === undefined) ids.set(node, (id = ids.size));
+    return { x, z, y, open, node, id };
+  };
+  // The node ids this pass has listed.
+  let listed = new Uint8Array(ids.size + 1024);
+  const evaluate = (s: NodeSample) => {
+    if (!s.open || (world.keepsNode && !world.keepsNode(s.y))) return;
+    if (s.id >= listed.length) {
+      const more = new Uint8Array(s.id * 2);
+      more.set(listed);
+      listed = more;
+    }
+    if (listed[s.id]) return;
+    listed[s.id] = 1;
+    // A new point each pass: walkers tell a new graph's nodes from the last one's.
+    nodes.push(s.y === undefined ? { x: s.x, z: s.z } : { x: s.x, z: s.z, y: s.y });
+    nodeKeys.push(s.node);
+  };
   for (let i = 0, total = fixed.length + extra.length; i < total; i++) {
-    evaluate(i < fixed.length ? fixed[i] : extra[i - fixed.length]);
+    if (i < fixed.length) evaluate((known[i] ??= test(fixed[i])));
+    else {
+      const c = extra[i - fixed.length];
+      let found = samples.get(c.key);
+      if (!found) samples.set(c.key, (found = test(c)));
+      evaluate(found);
+    }
     if (i % 16 === 15) yield false;
   }
   return { nodes, nodeKeys };
@@ -501,6 +532,13 @@ export function routesJoin(a: Vec, goals: readonly Vec[], world: NavWorld): bool
     const to = rememberedClosest(available, world, b);
     return to !== undefined && component[to] === component[from];
   });
+}
+// Whether the node routes from `a` start at can be walked to from `a` itself,
+// rather than only from a clear spot beside it (closestNode's later stages).
+export function leavesFrom(a: Vec, world: NavWorld): boolean {
+  const available = finishedGraph(world);
+  const start = available && rememberedClosest(available, world, a);
+  return start !== undefined && world.walk(a, available!.nodes[start]);
 }
 export const routeTrimReach = 30;
 export function pathfind(

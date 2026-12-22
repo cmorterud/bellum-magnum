@@ -58,4 +58,18 @@ export function monotoneCubic(ts: number[], vs: number[], startSlope: number, en
 export type Vec = { x: number; z: number; y?: number };
 export type V3 = Vec & { y: number };
 // Distance across the ground, ignoring height.
-export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
+export const dist = (a: Vec, b: Vec) => length2(a.x - b.x, a.z - b.z);
+// Math.hypot(x, y) to the last bit (V8's own steps written out: scale by the
+// larger, sum the squares, root), at about a fifth of its cost. The built-in
+// is a call that boxes its numbers, and bots measure distances some ten
+// thousand times a tick. src/bot-cost-exact.test.ts holds the two together.
+export function length2(x: number, y: number) {
+  const ax = Math.abs(x),
+    ay = Math.abs(y),
+    most = ax > ay ? ax : ay;
+  // Zero, infinite and not-a-number keep the built-in's rules.
+  if (!(most > 0 && most < Infinity)) return Math.hypot(x, y);
+  const u = ax / most,
+    v = ay / most;
+  return Math.sqrt(u * u + v * v) * most;
+}

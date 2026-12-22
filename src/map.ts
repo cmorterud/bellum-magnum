@@ -172,6 +172,12 @@ export interface TerrainRelief {
     values: Float32Array;
     /** 1 where `cuts` holds a sample at all (even a zero one); runtime grids only. */
     present?: Uint8Array;
+    /**
+     * Once a bank slumps, blocks of `raisedBlock` samples: 1 where the ground
+     * may stand above the authored ground (a negative cut, the earth that
+     * fell into a trench). Unset while none does; runtime grids only.
+     */
+    raised?: Uint8Array;
   };
   cuts: Record<string, number>;
   patches: Record<string, true>;
@@ -520,11 +526,14 @@ export const rampAlong = (ramp: Ramp, x: number, z: number) => (ramp.axis === "z
 function authoredMapHeight(x: number, z: number, map: MapDefinition = testYard): number {
   const terrain = map.terrain;
   if (!terrain) return 0;
-  for (const ramp of rampsNear(terrain.ramps, x, z))
+  const near = rampsNear(terrain.ramps, x, z);
+  for (let i = 0; i < near.length; i++) {
+    const ramp = near[i];
     if (Math.abs(x - ramp.x) <= ramp.w / 2 && Math.abs(z - ramp.z) < ramp.d / 2) {
       const t = Math.max(0, Math.min(1, 0.5 + rampAlong(ramp, x, z) * ramp.direction));
       return ramp.low + (ramp.high - ramp.low) * t;
     }
+  }
   const gx = (x + map.width / 2) / terrain.cellSize,
     gz = (z + map.depth / 2) / terrain.cellSize,
     col = Math.floor(gx),
@@ -551,9 +560,100 @@ function authoredMapHeight(x: number, z: number, map: MapDefinition = testYard):
       : 0)
   );
 }
+// Which terrain cells need none of the ramp, bank and authored-crater tables:
+// 0, unsure (ask them all); plainFloor, its flat height as it is (a trench
+// floor, or open ground on a map without rolling ground); plainOpen, that plus
+// the rolling ground. Kept per terrain; one edited in place (ramps added, as
+// tests do) starts afresh.
+const plainFloor = 1,
+  plainOpen = 2;
+type Terrain = NonNullable<MapDefinition["terrain"]>;
+interface PlainCells {
+  width: number;
+  depth: number;
+  ramps: number;
+  heights: unknown;
+  elevation: unknown;
+  banks: unknown;
+  relief: unknown;
+  kinds: Uint8Array;
+}
+const plainTerrains = new WeakMap<Terrain, PlainCells>();
+let lastPlainTerrain: Terrain | undefined, lastPlain: PlainCells | undefined;
+// Off, every query asks all the tables (tests compare the two).
+export const plainGround = { on: true };
+function plainCells(map: MapDefinition, terrain: Terrain): Uint8Array {
+  let plain = terrain === lastPlainTerrain ? lastPlain : plainTerrains.get(terrain);
+  if (
+    !plain ||
+    plain.width !== map.width ||
+    plain.depth !== map.depth ||
+    plain.ramps !== terrain.ramps.length ||
+    plain.heights !== terrain.heights ||
+    plain.elevation !== terrain.elevation ||
+    plain.banks !== terrain.banks ||
+    plain.relief !== terrain.relief
+  )
+    plainTerrains.set(terrain, (plain = findPlainCells(map, terrain)));
+  lastPlainTerrain = terrain;
+  lastPlain = plain;
+  return plain.kinds;
+}
+function findPlainCells(map: MapDefinition, terrain: Terrain): PlainCells {
+  const { columns, rows, cellSize, heights, banks, elevation, relief } = terrain,
+    kinds = new Uint8Array(columns * rows),
+    x0 = -map.width / 2,
+    z0 = -map.depth / 2,
+    margin = 0.001;
+  const grid = relief?.grid;
+  // Cuts kept only as a sparse table are not worth looking through here.
+  if (!relief || grid) {
+    const rolling = elevation && elevation.spacing === cellSize;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++) {
+        const at = row * columns + col,
+          low = heights[at] < terrain.bankHeight - 0.01;
+        if (!low && ((elevation && !rolling) || banks?.cells[Math.floor(row / 2) * banks.cellColumns + Math.floor(col / 2)])) continue;
+        // An authored cut anywhere in the cell or on its edges.
+        if (grid) {
+          const c0 = Math.max(0, Math.floor((x0 + col * cellSize - margin) / terrainResolution) - grid.originX),
+            c1 = Math.min(grid.columns - 1, Math.ceil((x0 + (col + 1) * cellSize + margin) / terrainResolution) - grid.originX),
+            r0 = Math.max(0, Math.floor((z0 + row * cellSize - margin) / terrainResolution) - grid.originZ),
+            r1 = Math.min(grid.rows - 1, Math.ceil((z0 + (row + 1) * cellSize + margin) / terrainResolution) - grid.originZ);
+          let cut = false;
+          for (let r = r0; r <= r1 && !cut; r++) for (let c = c0; c <= c1 && !cut; c++) cut = grid.values[r * grid.columns + c] !== 0;
+          if (cut) continue;
+        }
+        kinds[at] = low || !elevation ? plainFloor : plainOpen;
+      }
+    for (const ramp of terrain.ramps) {
+      const c1 = Math.min(columns - 1, Math.floor((ramp.x + ramp.w / 2 + margin - x0) / cellSize)),
+        r1 = Math.min(rows - 1, Math.floor((ramp.z + ramp.d / 2 + margin - z0) / cellSize));
+      for (let r = Math.max(0, Math.floor((ramp.z - ramp.d / 2 - margin - z0) / cellSize)); r <= r1; r++)
+        for (let c = Math.max(0, Math.floor((ramp.x - ramp.w / 2 - margin - x0) / cellSize)); c <= c1; c++) kinds[r * columns + c] = 0;
+    }
+  }
+  return { width: map.width, depth: map.depth, ramps: terrain.ramps.length, heights, elevation, banks, relief, kinds };
+}
 // The authored ground before blasts, measured from the hillside under it
 // (`terrain.hill`): what a flat map's ground height has always been.
 function localBaseHeight(x: number, z: number, map: MapDefinition): number {
+  const terrain = map.terrain;
+  if (!terrain) return 0;
+  // Most ground is plain: no ramp, rounded bank or authored crater touches its
+  // cell. Two lookups give its height, where the full answer goes through
+  // every one of those tables.
+  const cells = plainCells(map, terrain),
+    gx = (x + map.width / 2) / terrain.cellSize,
+    gz = (z + map.depth / 2) / terrain.cellSize,
+    col = Math.floor(gx),
+    row = Math.floor(gz);
+  if (plainGround.on && col >= 0 && row >= 0 && col < terrain.columns && row < terrain.rows) {
+    const at = row * terrain.columns + col,
+      kind = cells[at];
+    if (kind === plainFloor) return terrain.heights[at];
+    if (kind === plainOpen) return terrain.heights[at] + elevationCell(terrain.elevation!, col, row, gx - col, gz - row);
+  }
   return authoredMapHeight(x, z, map) - authoredTerrainCut(x, z, map);
 }
 // localBaseHeight at a cut-grid vertex (ix, iz: quarter metres), remembered.
@@ -631,6 +731,8 @@ export function groundHeight(x: number, z: number, map: MapDefinition = testYard
 // Numeric lookup keeps repeated movement/ray queries cheap after large barrages.
 // Sparse, serializable cuts remain authoritative; the cache expires per revision.
 const runtimeCutGrids = new WeakMap<DestructionState, { revision: number; relief: TerrainRelief }>();
+// The last one asked for: nearly every query of a tick is about one map.
+let lastCutState: DestructionState | undefined, lastCutGrid: { revision: number; relief: TerrainRelief } | undefined;
 // Official explosion edits can patch the existing numeric grid. Rebuilding it
 // from every accumulated sparse sample for each shell grows with match age.
 export function updateTerrainCutGrid(map: MapDefinition, previous: number, edits: Map<string, number>) {
@@ -645,9 +747,30 @@ export function updateTerrainCutGrid(map: MapDefinition, previous: number, edits
     if (col >= 0 && row >= 0 && col < grid.columns && row < grid.rows) {
       grid.values[row * grid.columns + col] = depth;
       if (grid.present) grid.present[row * grid.columns + col] = 1;
+      if (depth < 0) markRaised(grid, col, row);
     }
   }
   cached.revision = state.terrainRevision ?? state.revision;
+}
+type CutGrid = NonNullable<TerrainRelief["grid"]>;
+const raisedBlock = 8;
+const raisedColumns = (grid: CutGrid) => Math.ceil(grid.columns / raisedBlock);
+// A sample shapes the four cells around it.
+function markRaised(grid: CutGrid, col: number, row: number) {
+  const columns = raisedColumns(grid);
+  grid.raised ??= new Uint8Array(columns * Math.ceil(grid.rows / raisedBlock));
+  for (const c of [Math.max(0, col - 1), col])
+    for (const r of [Math.max(0, row - 1), row]) grid.raised[Math.floor(r / raisedBlock) * columns + Math.floor(c / raisedBlock)] = 1;
+}
+/** Whether slumped earth may stand above the authored ground at a point. */
+export function raisedGround(x: number, z: number, map: MapDefinition): boolean {
+  const grid = runtimeCutRelief(map)?.grid,
+    raised = grid?.raised;
+  if (!raised) return false;
+  const col = Math.floor(x / terrainResolution) - grid.originX,
+    row = Math.floor(z / terrainResolution) - grid.originZ;
+  if (col < 0 || row < 0 || col >= grid.columns || row >= grid.rows) return false;
+  return raised[Math.floor(row / raisedBlock) * raisedColumns(grid) + Math.floor(col / raisedBlock)] === 1;
 }
 export function terrainCut(x: number, z: number, map: MapDefinition): number {
   const relief = runtimeCutRelief(map);
@@ -660,7 +783,7 @@ export function runtimeCutRelief(map: MapDefinition): TerrainRelief | undefined 
   const state = map.destruction;
   const revision = state?.terrainRevision ?? state?.revision ?? 0;
   if (!state || !revision) return undefined;
-  let cached = runtimeCutGrids.get(state);
+  let cached = state === lastCutState ? lastCutGrid : runtimeCutGrids.get(state);
   if (!cached || cached.revision !== revision) {
     const originX = Math.floor(-map.width / 2 / terrainResolution) - 1;
     const originZ = Math.floor(-map.depth / 2 / terrainResolution) - 1;
@@ -668,6 +791,7 @@ export function runtimeCutRelief(map: MapDefinition): TerrainRelief | undefined 
     const rows = Math.ceil(map.depth / terrainResolution) + 3;
     const values = new Float32Array(columns * rows),
       present = new Uint8Array(columns * rows);
+    const grid: CutGrid = { originX, originZ, columns, rows, values, present };
     for (const [key, depth] of Object.entries(state.cuts)) {
       const [ix, iz] = key.split(",").map(Number);
       const col = ix - originX,
@@ -675,6 +799,7 @@ export function runtimeCutRelief(map: MapDefinition): TerrainRelief | undefined 
       if (col >= 0 && col < columns && row >= 0 && row < rows) {
         values[row * columns + col] = depth;
         present[row * columns + col] = 1;
+        if (depth < 0) markRaised(grid, col, row);
       }
     }
     cached = {
@@ -682,11 +807,13 @@ export function runtimeCutRelief(map: MapDefinition): TerrainRelief | undefined 
       relief: {
         cuts: state.cuts,
         patches: state.patches,
-        grid: { originX, originZ, columns, rows, values, present },
+        grid,
       },
     };
     runtimeCutGrids.set(state, cached);
   }
+  lastCutState = state;
+  lastCutGrid = cached;
   return cached.relief;
 }
 function sampleTerrainCuts(x: number, z: number, state?: TerrainRelief, runtimeMap?: MapDefinition): number {
@@ -764,33 +891,122 @@ function interpolateCell(tx: number, tz: number, a: number, b: number, c: number
 function cliffSide(x: number, z: number, base: number, cut: number, map: MapDefinition) {
   return Math.max(-0.9, Math.min(localBaseHeight(x, z, map), base - cut));
 }
-const coverLookup = new WeakMap<MapDefinition, { boxes: Box[]; length: number; revision: number; cells: Map<number, Box[]> }>();
+interface CoverLookup {
+  boxes: Box[];
+  length: number;
+  revision: number;
+  c0: number;
+  r0: number;
+  columns: number;
+  rows: number;
+  // Boxes by cell, dense over the cells they cover, in the map's order: the
+  // boxes themselves, and their places in the arrays below.
+  cells: (Box[] | undefined)[];
+  places: (number[] | undefined)[];
+  // Each box's own numbers side by side. The map's boxes have some twenty
+  // shapes (each builder adds its own fields), so reading them field by field
+  // was the dearest part of a walk check. Whatever moves or resizes a box in
+  // place calls invalidateCoverLookup.
+  x: Float64Array;
+  z: Float64Array;
+  halfW: Float64Array;
+  halfD: Float64Array;
+  base: Float64Array;
+  top: Float64Array;
+  flags: Uint8Array;
+}
+const coverCellSize = 4;
+const coverStands = 1, // supportHeight counts its top
+  coverWalkable = 2,
+  coverRests = 4; // it rests on others (`supports`)
+const coverLookup = new WeakMap<MapDefinition, CoverLookup>();
+let lastCoverMap: MapDefinition | undefined, lastCover: CoverLookup | undefined;
 const noCover: Box[] = [];
+const noPlaces: number[] = [];
 export function invalidateCoverLookup(map: MapDefinition): void {
   coverLookup.delete(map);
+  if (map === lastCoverMap) lastCoverMap = lastCover = undefined;
+}
+function buildCoverLookup(map: MapDefinition, revision: number): CoverLookup {
+  const reach = 0.75,
+    n = map.boxes.length,
+    // Each box's cells: first and last column, first and last row. (Built
+    // again after every shell, so no array per box.)
+    span = new Int32Array(n * 4);
+  // No boxes: one empty cell.
+  let c0 = n ? Infinity : 0,
+    c1 = n ? -Infinity : 0,
+    r0 = c0,
+    r1 = c1;
+  for (let k = 0; k < n; k++) {
+    const b = map.boxes[k];
+    c0 = Math.min(c0, (span[k * 4] = Math.floor((b.x - b.w / 2 - reach) / coverCellSize)));
+    c1 = Math.max(c1, (span[k * 4 + 1] = Math.floor((b.x + b.w / 2 + reach) / coverCellSize)));
+    r0 = Math.min(r0, (span[k * 4 + 2] = Math.floor((b.z - b.d / 2 - reach) / coverCellSize)));
+    r1 = Math.max(r1, (span[k * 4 + 3] = Math.floor((b.z + b.d / 2 + reach) / coverCellSize)));
+  }
+  const columns = c1 - c0 + 1,
+    rows = r1 - r0 + 1,
+    cells: (Box[] | undefined)[] = new Array(columns * rows),
+    places: (number[] | undefined)[] = new Array(columns * rows);
+  const x = new Float64Array(n),
+    z = new Float64Array(n),
+    halfW = new Float64Array(n),
+    halfD = new Float64Array(n),
+    base = new Float64Array(n),
+    top = new Float64Array(n),
+    flags = new Uint8Array(n);
+  map.boxes.forEach((b, k) => {
+    x[k] = b.x;
+    z[k] = b.z;
+    halfW[k] = b.w / 2;
+    halfD[k] = b.d / 2;
+    base[k] = b.baseY ?? 0;
+    top[k] = (b.baseY ?? 0) + b.h;
+    flags[k] =
+      (b.walkable || (solidTopKinds.has(b.kind) && b.architecture?.part !== "roof") ? coverStands : 0) |
+      (b.walkable ? coverWalkable : 0) |
+      (b.supports ? coverRests : 0);
+    for (let c = span[k * 4]; c <= span[k * 4 + 1]; c++)
+      for (let r = span[k * 4 + 2]; r <= span[k * 4 + 3]; r++) {
+        const at = (r - r0) * columns + (c - c0),
+          bucket = cells[at];
+        if (bucket) {
+          bucket.push(b);
+          places[at]!.push(k);
+        } else {
+          cells[at] = [b];
+          places[at] = [k];
+        }
+      }
+  });
+  return { boxes: map.boxes, length: n, revision, c0, r0, columns, rows, cells, places, x, z, halfW, halfD, base, top, flags };
 }
 // Broad phase only. Expand cell membership by the largest ordinary movement
 // radius so a point query needs no temporary set or neighboring-cell scans.
 // Every candidate still goes through the original exact collision predicates.
 function nearbyCover(x: number, z: number, radius: number, map: MapDefinition): Box[] {
   if (radius > 0.75 || map.boxes.length < 32) return map.boxes;
+  const lookup = currentCover(map),
+    at = coverCell(lookup, Math.floor(x / coverCellSize), Math.floor(z / coverCellSize));
+  return (at < 0 ? undefined : lookup.cells[at]) ?? noCover;
+}
+function currentCover(map: MapDefinition): CoverLookup {
   const revision = map.destruction?.revision ?? 0;
-  let lookup = coverLookup.get(map);
-  if (!lookup || lookup.boxes !== map.boxes || lookup.length !== map.boxes.length || lookup.revision !== revision) {
-    const cells = new Map<number, Box[]>();
-    for (const b of map.boxes)
-      for (let ix = Math.floor((b.x - b.w / 2 - 0.75) / 8); ix <= Math.floor((b.x + b.w / 2 + 0.75) / 8); ix++)
-        for (let iz = Math.floor((b.z - b.d / 2 - 0.75) / 8); iz <= Math.floor((b.z + b.d / 2 + 0.75) / 8); iz++) {
-          const key = rampKey(ix, iz),
-            bucket = cells.get(key);
-          if (bucket) bucket.push(b);
-          else cells.set(key, [b]);
-        }
-    lookup = { boxes: map.boxes, length: map.boxes.length, revision, cells };
-    coverLookup.set(map, lookup);
-  }
-  // Numeric cell keys: no string built per query.
-  return lookup.cells.get(rampKey(Math.floor(x / 8), Math.floor(z / 8))) ?? noCover;
+  // A bare yard (tests move its few boxes about in place) is read afresh.
+  if (map.boxes.length < 32) return buildCoverLookup(map, revision);
+  let lookup = map === lastCoverMap ? lastCover : coverLookup.get(map);
+  if (!lookup || lookup.boxes !== map.boxes || lookup.length !== map.boxes.length || lookup.revision !== revision)
+    coverLookup.set(map, (lookup = buildCoverLookup(map, revision)));
+  lastCoverMap = map;
+  lastCover = lookup;
+  return lookup;
+}
+// Where a cell lies in the lookup's `cells`, or -1 past every box.
+function coverCell(lookup: CoverLookup, cellX: number, cellZ: number): number {
+  const col = cellX - lookup.c0,
+    row = cellZ - lookup.r0;
+  return col >= 0 && row >= 0 && col < lookup.columns && row < lookup.rows ? row * lookup.columns + col : -1;
 }
 // Floors and stair treads are explicit solids, separate from the height field.
 // Select only support reachable from the actor's current height: the same x/z
@@ -1000,14 +1216,19 @@ export function bodyBlocker(
   ignore?: ReadonlySet<unknown>,
 ): Box | "bounds" | undefined {
   if (outOfBounds(x, z, 1 + r, map)) return "bounds";
-  return nearbyCover(x, z, r, map).find(
-    (b) =>
+  const cover = nearbyCover(x, z, r, map);
+  for (let i = 0; i < cover.length; i++) {
+    const b = cover[i];
+    if (
       Math.abs(x - b.x) < b.w / 2 + r &&
       Math.abs(z - b.z) < b.d / 2 + r &&
       (b.baseY ?? 0) + b.h > feet + (b.walkable ? 0.23 : 0.025) &&
       (b.baseY ?? 0) < feet + bodyHeight - 0.025 &&
-      !ignore?.has(b),
-  );
+      !ignore?.has(b)
+    )
+      return b;
+  }
+  return undefined;
 }
 /** The box whose top makes supportHeight's answer at a point (undefined: the ground). */
 export function supportBox(x: number, z: number, map: MapDefinition, top: number, radius = 0): Box | undefined {
@@ -1020,15 +1241,21 @@ export function supportBox(x: number, z: number, map: MapDefinition, top: number
 }
 export function blocked(x: number, z: number, r = 0.5, map: MapDefinition = testYard): boolean {
   if (map.buildings) return bodyBlocked(x, z, groundHeight(x, z, map), r, map);
-  return (
-    outOfBounds(x, z, 1 + r, map) ||
-    nearbyCover(x, z, r, map).some(
-      (b) =>
-        Math.abs(x - b.x) < b.w / 2 + r &&
-        Math.abs(z - b.z) < b.d / 2 + r &&
-        (!b.supports || (b.baseY ?? 0) <= groundHeight(x, z, map) + 1.8),
+  return outOfBounds(x, z, 1 + r, map) || flatCoverBlocks(nearbyCover(x, z, r, map), x, z, r, map);
+}
+// Plain loops, no closures: walk checks run these for every sample, and the
+// closures' captured numbers were a third of all the garbage bots made.
+function flatCoverBlocks(cover: Box[], x: number, z: number, r: number, map: MapDefinition): boolean {
+  for (let i = 0; i < cover.length; i++) {
+    const b = cover[i];
+    if (
+      Math.abs(x - b.x) < b.w / 2 + r &&
+      Math.abs(z - b.z) < b.d / 2 + r &&
+      (!b.supports || (b.baseY ?? 0) <= groundHeight(x, z, map) + 1.8)
     )
-  );
+      return true;
+  }
+  return false;
 }
 // Keep the actor's actual vertical position when a tread/floor ends. Only
 // small grounded steps can adjust it immediately; larger drops enter gravity.
@@ -1149,7 +1376,7 @@ export function moveOnMap(
 // planning read it before and after (src/village-tactics.ts).
 export const walkWork = { samples: 0 };
 export function walkSegment(a: Vec, b: Vec, map: MapDefinition = testYard): boolean {
-  const n = Math.max(1, Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.25));
+  const n = Math.max(1, Math.ceil(dist(a, b) / 0.25));
   // Each 0.25 m sample may climb or drop at most 0.23 m, so a larger height
   // difference can never pass (for example, between floors of a building).
   if (map.buildings && a.y !== undefined && b.y !== undefined && Math.abs(b.y - a.y) >= 0.23 * (n + 2)) return false;
@@ -1159,12 +1386,54 @@ export function walkSegment(a: Vec, b: Vec, map: MapDefinition = testYard): bool
   let px = a.x,
     pz = a.z,
     steep = false;
+  // Each sample is supportHeight (0.45 m footprint) and bodyBlocked (0.6 m)
+  // where buildings stand, or groundHeight and blocked on open maps, written
+  // out here: bots take some ten thousand samples a tick, and the calls cost
+  // more than the sums. src/bot-cost-exact.test.ts holds them to the functions.
+  const buildings = !!map.buildings,
+    lookup = currentCover(map),
+    { x: boxX, z: boxZ, halfW, halfD, base, top, flags } = lookup,
+    edgeX = map.width / 2 - 1.6,
+    edgeZ = map.depth / 2 - 1.6;
+  let cover = noPlaces,
+    cellX = NaN,
+    cellZ = NaN;
   for (let i = 0; i <= n; i++) {
     walkWork.samples++;
     const x = a.x + ((b.x - a.x) * i) / n,
       z = a.z + ((b.z - a.z) * i) / n;
-    const next = supportHeight(x, z, map, height + 0.23, map.buildings ? 0.45 : 0);
-    if ((map.buildings ? bodyBlocked(x, z, next, 0.6, map) : blocked(x, z, 0.6, map)) || Math.abs(next - height) > 0.23) return false;
+    const cx = Math.floor(x / coverCellSize),
+      cz = Math.floor(z / coverCellSize);
+    if (cx !== cellX || cz !== cellZ) {
+      const at = coverCell(lookup, (cellX = cx), (cellZ = cz));
+      cover = (at < 0 ? undefined : lookup.places[at]) ?? noPlaces;
+    }
+    const ground = groundHeight(x, z, map);
+    let next = ground;
+    if (buildings)
+      for (let k = 0; k < cover.length; k++) {
+        const box = cover[k];
+        if (
+          flags[box] & coverStands &&
+          top[box] <= height + 0.23 + 0.001 &&
+          top[box] > next &&
+          Math.abs(x - boxX[box]) <= halfW[box] + 0.45 + 0.001 &&
+          Math.abs(z - boxZ[box]) <= halfD[box] + 0.45 + 0.001
+        )
+          next = top[box];
+      }
+    if (Math.abs(next - height) > 0.23) return false;
+    if (Math.abs(x) > edgeX || Math.abs(z) > edgeZ || (map.coast && coastDistance(x, z, map) < 1.6)) return false;
+    for (let k = 0; k < cover.length; k++) {
+      const box = cover[k];
+      if (Math.abs(x - boxX[box]) >= halfW[box] + 0.6 || Math.abs(z - boxZ[box]) >= halfD[box] + 0.6) continue;
+      if (
+        buildings
+          ? top[box] > next + (flags[box] & coverWalkable ? 0.23 : 0.025) && base[box] < next + 1.8 - 0.025
+          : !(flags[box] & coverRests) || base[box] <= ground + 1.8
+      )
+        return false;
+    }
     // moveOnMap moves along x and z separately and refuses either step where
     // a rounded bank rises more than 0.23 m within 15 cm on that axis. A long
     // slanting segment can pass the check above while climbing such a face a
@@ -1228,18 +1497,21 @@ function coverVaultRoute(p: Vec, direction: Vec, map: MapDefinition): { landing:
     dz = direction.z / length,
     from = p.y ?? groundHeight(p.x, p.z, map);
   const hits: { b: Box; near: number; far: number }[] = [];
-  for (const b of nearbyCover(p.x + dx, p.z + dz, 2.8, map)) {
+  const { x: boxX, z: boxZ, halfW, halfD } = currentCover(map);
+  for (let k = 0; k < boxX.length; k++) {
     // A hit needs an entry point within 1.5 m of p (near <= 1.5 below), so a
     // box farther than that on either axis can never count: skip it before
-    // the slab test. The query radius returns every box on the map.
-    if (Math.abs(p.x - b.x) > b.w / 2 + 1.6 || Math.abs(p.z - b.z) > b.d / 2 + 1.6) continue;
+    // the slab test. This looks at every box on the map.
+    if (Math.abs(p.x - boxX[k]) > halfW[k] + 1.6 || Math.abs(p.z - boxZ[k]) > halfD[k] + 1.6) continue;
+    const b = map.boxes[k];
     if (vaultIgnoredKinds.has(b.kind) || (b.baseY ?? 0) > from + 1.8 || (b.baseY ?? 0) + b.h < from + 0.26) continue;
     let near = -Infinity,
       far = Infinity;
-    for (const [a, c, half, v] of [
-      [p.x, b.x, b.w / 2, dx],
-      [p.z, b.z, b.d / 2, dz],
-    ]) {
+    for (let axis = 0; axis < 2; axis++) {
+      const a = axis ? p.z : p.x,
+        c = axis ? b.z : b.x,
+        half = axis ? b.d / 2 : b.w / 2,
+        v = axis ? dz : dx;
       if (Math.abs(v) < 0.0001) {
         if (Math.abs(a - c) > half) {
           near = Infinity;

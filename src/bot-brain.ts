@@ -250,6 +250,14 @@ function sightClear(g: Game, p: Soldier, q: Soldier): boolean {
     to = { x: q.x, y: q.y + exposedAimHeight(g.map, q), z: q.z };
   return !smokeBlocks(g, from, to) && g.collision.ray(from, to) > 0.99;
 }
+// A soldier by id: his place in the roster, where he nearly always stands.
+// Looking through all of it several times a decision (all 128 for a bot with
+// no target) cost more than the decision's own sums.
+function soldierById(g: Game, id: number): Soldier | undefined {
+  if (id < 0) return undefined;
+  const q = g.players[id];
+  return q?.id === id ? q : g.players.find((other) => other.id === id);
+}
 // Distant men (past the close reach) a look sweeps.
 export const farLookRules = { perLook: 1 };
 export function chooseBotCommand(g: Game, p: Soldier): Command {
@@ -374,7 +382,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       if (d > botEngagementCap && q.id !== p.target && ++farLooks > farLookRules.perLook) return false;
       return sightClear(g, p, q);
     };
-    const existing = g.players.find((q) => q.id === p.target);
+    const existing = soldierById(g, p.target);
     // Each enemy's distance once, not again at every comparison of the sort.
     const ranged: { q: Soldier; d: number }[] = [];
     for (const q of g.players) {
@@ -402,7 +410,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
       reportSighting(g, p, target);
     } else listen(g, p);
   }
-  let target = g.players.find((q) => q.id === p.target && targetable(g, q));
+  const aimed = soldierById(g, p.target);
+  let target = aimed && targetable(g, aimed) ? aimed : undefined;
   if (target && p.focusUntil === 0 && g.botSettings.focusMaxTicks > 0) beginBotFocus(g, p);
   if (
     target &&
@@ -495,8 +504,8 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
     }
   // A short lapse of attention mid-fight is not a cue to set off along the
   // route again: the enemy is still there, so keep the same footing on him.
-  const lapsed =
-    !target && !station && g.tick < p.distractedUntil ? g.players.find((q) => q.id === p.distractedFrom && q.hp > 0) : undefined;
+  const lost = !target && !station && g.tick < p.distractedUntil ? soldierById(g, p.distractedFrom) : undefined,
+    lapsed = lost && lost.hp > 0 ? lost : undefined;
   let holding = false;
   if (lapsed) {
     if (!p.villagePlan) {

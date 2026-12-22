@@ -14,7 +14,7 @@ import type { Vec } from "./engine/vec";
 import { dominationRules } from "./domination";
 import { teamSpawn } from "./offensive";
 import type { Game } from "./simulation";
-import { pathfind, routesJoin } from "./navigation";
+import { leavesFrom, pathfind, routesJoin } from "./navigation";
 import type { Soldier, Team } from "./sim-types";
 import { mapTraits } from "./map-traits";
 // Spawning along the front. On the open battlefields a side does not appear in
@@ -169,6 +169,18 @@ export function spawnLineDistance(map: MapDefinition, team: Team, at: Vec, spawn
 // when a blast has just changed the ground: that rebuild cost 40-70 ms on a
 // respawn tick, and a spawn line far from the fighting rarely changes.
 const routes = new WeakMap<MapDefinition, { revision: number; known: Map<string, boolean> }>();
+// Whether a soldier at `at` can set out for the side's spawn. The graph's
+// parts answer it without finding the route itself, which respawns used to
+// search out in full, only to look at its first leg: a tenth of a big
+// battle's cost, since every shell makes every spot ask again.
+export function joinsSpawn(map: MapDefinition, at: Vec, spawn: Vec): boolean {
+  if (dist(at, spawn) < 1 || walkSegment(at, spawn, map)) return true;
+  if (!routesJoin(at, [spawn], map)) return false;
+  // The first leg must leave from the spot itself, not a step beside it.
+  if (leavesFrom(at, map)) return true;
+  const path = pathfind(at, spawn, map, true);
+  return path.length > 0 && walkSegment(at, path[0], map);
+}
 function routed(map: MapDefinition, team: Team, x: number, z: number, front?: readonly Vec[]) {
   const revision = map.destruction?.revision ?? 0;
   let memo = routes.get(map);
@@ -176,12 +188,7 @@ function routed(map: MapDefinition, team: Team, x: number, z: number, front?: re
   const key = team + x.toFixed(2) + "," + z.toFixed(2) + (front ? "f" : "");
   let ok = memo.known.get(key);
   if (ok === undefined) {
-    const path = dist({ x, z }, map.spawn[team]) < 1 ? [map.spawn[team]] : pathfind({ x, z }, map.spawn[team], map, true);
-    // The first leg must leave from the spot itself, not a step beside it.
-    memo.known.set(
-      key,
-      (ok = path.length > 0 && walkSegment({ x, z }, path[0], map) && (!front || routesJoin({ x, z }, front, map) !== false)),
-    );
+    memo.known.set(key, (ok = joinsSpawn(map, { x, z }, map.spawn[team]) && (!front || routesJoin({ x, z }, front, map) !== false)));
   }
   return ok;
 }

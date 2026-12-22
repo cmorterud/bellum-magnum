@@ -84,7 +84,11 @@ it("refreshes movement clearance after direct world edits, array replacement, in
 function fullScan(map: MapDefinition) {
   const collision = new WorldCollision(map);
   Object.defineProperty(collision, "rayBoxes", {
-    value: () => collision.map.boxes,
+    value: (index: { found: Uint32Array }) => {
+      const count = collision.map.boxes.length;
+      for (let k = 0; k < count; k++) index.found[k] = k;
+      return count;
+    },
   });
   return collision;
 }
