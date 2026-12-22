@@ -56,8 +56,8 @@ export const workRules = {
   // everything is filled again after each wave.
   belts: 2,
   mortarBombs: 14,
-  // The ground under a wall may rise or fall this much.
-  slope: 0.45,
+  // The ground under it may rise or fall this much; bags are packed up to level.
+  slope: 0.9,
   most: 60,
 };
 export type WorkEvent = { type: "work"; actor: number; kind: WorkKind; at: V3 };
@@ -81,7 +81,7 @@ export function bringStores(g: Game, total: number) {
   for (const id of g.humanPlayerIds) h.stores[id] = (h.stores[id] ?? 0) + storesShare(total, g.humanPlayerIds.length);
 }
 
-export type WorkSite = V3 & { kind: WorkKind; yaw: number; pose?: EmplacementPose; w: number; d: number; reason?: string };
+export type WorkSite = V3 & { kind: WorkKind; yaw: number; pose?: EmplacementPose; w: number; d: number; packed?: number; reason?: string };
 /** Where a work would stand, square to the map where it is cover, and why it can't. */
 export function workSite(g: Game, p: Soldier, order: WorkOrder): WorkSite {
   const { kind } = order;
@@ -143,8 +143,9 @@ export function workSite(g: Game, p: Soldier, order: WorkOrder): WorkSite {
     [-1, 1].map((b) => ({ x: x + (w > d ? a : b) * (w / 2 - 0.1), z: z + (w > d ? b : a) * (d / 2 - 0.1) })),
   );
   const heights = spots.map((q) => groundHeight(q.x, q.z, g.map));
-  if (Math.max(...heights) - Math.min(...heights) > workRules.slope || Math.abs(heights[0] - y) > 0.6) return no("Find level ground");
+  if (Math.max(...heights) - Math.min(...heights) > workRules.slope || Math.abs(heights[0] - y) > 0.9) return no("Find level ground");
   site.y = Math.min(...heights) - 0.02;
+  site.packed = (Math.max(...heights) - Math.min(...heights)) * 0.7;
   if (spots.some((q) => bodyBlocked(q.x, q.z, y, 0.12, g.map, 0.8))) return no("Something is in the way");
   return site;
 }
@@ -222,7 +223,7 @@ export function build(g: Game, p: Soldier, order: WorkOrder): boolean {
       z,
       w,
       d,
-      h: kind === "aidPost" ? aid.h : wall.height,
+      h: (kind === "aidPost" ? aid.h : wall.height) + (site.packed ?? 0),
       baseY: y,
     };
     g.applyDestruction(p.id, layCover(g, work, box, kind === "aidPost" ? aid.hp : wall.hp));

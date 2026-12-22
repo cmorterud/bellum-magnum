@@ -237,8 +237,8 @@ export function advanceHold(g: Game): Team | undefined {
   advanceWorks(g);
   if (aidPostStands(g))
     for (const p of g.players)
-      if (p.hp <= 0 && p.team === o.defender && p.lastDeath?.tick === g.tick)
-        p.respawnAt = g.tick + Math.round(holdRules.respawnSeconds * 30 * workRules.aidRespawn);
+      if (p.hp <= 0 && p.team === o.defender && p.lastDeath)
+        p.respawnAt = Math.min(p.respawnAt, p.lastDeath.tick + Math.round(holdRules.respawnSeconds * 30 * workRules.aidRespawn));
   if (h.phase === "build") {
     const players = g.humanPlayerIds.length;
     if (g.tick >= h.until || (players > 0 && g.humanPlayerIds.every((id) => h.ready.includes(id)))) beginWave(g, h);
