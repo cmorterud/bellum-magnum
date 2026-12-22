@@ -1,5 +1,7 @@
 import { backdropHeight, backdropRules, continuingFront, type BackdropBox } from "./backdrop";
 import { beyondPlayArea, playArea, type Box, type MapDefinition } from "./map";
+import { souvilleGate } from "./maps/verdun/gate";
+import { monumentClear } from "./monuments";
 import { woodlandDensity } from "./verdun-forest";
 
 // Presentation only: Verdun's woods carried on past the boundary wire and out
@@ -59,6 +61,7 @@ export function verdunDeadZoneTrees(map: MapDefinition): DeadZoneTree[] {
       const x = gx + cell / 2 + (hash(k) - 0.5) * cell * 0.8,
         z = gz + cell / 2 + (hash(k * 1.9) - 0.5) * cell * 0.8;
       if (beyondPlayArea(x, z, map) < clear || Math.abs(x) > hx - 0.8 || Math.abs(z) > hz - 0.8) continue;
+      if (monumentClear(souvilleGate, x, z)) continue;
       const carried = carriedDensity(map, x, z);
       if (hash(k * 3.7) > 0.07 + 0.4 * carried) continue;
       const style = treeStyle(hash(k * 5.3), carried);
@@ -96,8 +99,9 @@ export function verdunFrontEnds(map: MapDefinition) {
     );
 }
 
-// A ruined village behind the French line and a fort on the ridge behind the
-// German one, both authored stand-ins rather than reconstructions.
+// A ruined village behind the French line and the ridge behind the German one
+// that Fort Douaumont stands on (src/skylines.ts), both authored stand-ins
+// rather than reconstructions.
 export const verdunLandmarks = {
   village: { x: -234, z: 46 },
   fort: { x: 270, z: -46 },
@@ -139,6 +143,7 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
         z = gz + (hash(k * 1.3) - 0.5) * cell * 0.9,
         d = beyond(x, z);
       if (d < 2) continue;
+      if (monumentClear(souvilleGate, x, z)) continue;
       if (Math.hypot(x - village.x, z - village.z) < 34 || Math.hypot(x - fort.x, (z - fort.z) * 1.4) < 48) continue;
       if (Math.abs(x) > hx && Math.abs(Math.abs(z) - road) < 4) continue;
       const front = Math.abs(z) > hz ? Math.min(...verdunFrontEnds(map).map((e) => Math.abs(x - e.x))) : Infinity;
@@ -243,23 +248,17 @@ export function verdunBackdropScenery(map: MapDefinition): { boxes: BackdropBox[
     { x: village.x + 3.4, y: towerY + 8.5, z: village.z - 16.5, w: 1.3, h: 2.2, d: 1.5, color: "#5a564e" },
   );
   stone(village.x + 4, village.z - 22, 12, 6, 5.5, 0, 211);
-  // The fort: a long earth glacis on the ridge, its concrete front and two turret domes.
-  const fy = ground(fort.x, fort.z);
-  for (let i = 0; i < 4; i++)
-    boxes.push({
-      x: fort.x + i * 2.2,
-      y: fy - 0.5,
-      z: fort.z,
-      w: 30 - i * 6,
-      h: 2.4 + i * 1.3,
-      d: 54 - i * 9,
-      color: i < 3 ? "#5b5446" : "#605a4c",
-    });
-  boxes.push(
-    { x: fort.x - 4, y: fy + 3, z: fort.z, w: 1.6, h: 4.4, d: 30, color: "#77746b" },
-    { x: fort.x + 4, y: fy + 6.4, z: fort.z - 8, w: 4, h: 1.3, d: 4, shape: "crown", color: "#4c4c48" },
-    { x: fort.x + 4, y: fy + 6.4, z: fort.z + 9, w: 4, h: 1.3, d: 4, shape: "crown", color: "#4c4c48" },
-  );
+  // Fort Souville's gate and the earth over it (src/monuments.ts), as ground
+  // the guns behind keep off: sunk out of sight under what is drawn there.
+  boxes.push({
+    x: souvilleGate.x - 8,
+    y: ground(souvilleGate.x, souvilleGate.z) - 2,
+    z: souvilleGate.z,
+    w: 10,
+    h: 1,
+    d: 60,
+    color: "#5b5446",
+  });
   // Telegraph poles along both rear roads.
   for (const side of [-1, 1]) {
     let previous: number[] | null = null;

@@ -1,5 +1,6 @@
 import { tuft, stones, splinters, fragments, brass, tins } from "../../scatter-kinds";
 import type { MapScene } from "../map-scene";
+import { souvilleGate } from "./gate";
 
 export const verdunScene: MapScene = {
   // Dawn, 23 June 1916 (proposal item 5, 2026-12-09): the attack goes in at
@@ -35,6 +36,9 @@ export const verdunScene: MapScene = {
     brass(),
     tins("#6c6a60", "#7a5a3c"),
   ],
+  skyline: "douaumont",
+  // Souville itself: what the attack has been going for since Thiaumont.
+  monuments: [{ kind: "fort-gate", ...souvilleGate }],
   briefing: (flags) => ({
     story:
       "Verdun, 23 June 1916. Under a phosgene barrage, Imperial Germany pushes west through the shattered woods from Fort Douaumont toward Fort Souville.",

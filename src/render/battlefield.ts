@@ -36,6 +36,7 @@ import type { Work } from "../engine/sliced-work";
 import { groundPuddles, groundRubble } from "../ground-surface";
 import { gallipoliDressingParts } from "../gallipoli-dressing";
 import { yardKit } from "./yard-kits";
+import { buildSetPieces } from "./set-pieces";
 import { strawDummyParts, strawDummyRules, strawDummySwing } from "../straw-dummy";
 import { SoldierStandIns } from "../soldier-standins";
 import { duckboards, intactBoard } from "../battlefield";
@@ -105,8 +106,8 @@ export function* buildMapSteps(self: Renderer): Work {
       if (b.id?.startsWith("fort-roof-") || b.id?.startsWith("fort-vault-")) obstacle.render!.enabled = false;
       else self.fortStone(obstacle, b.w, b.h, b.d, b.walkable ? "#939081" : "#858073");
     } else if (map.zeppelin) self.zeppelinSurface(obstacle, b);
-    // A derelict tank's collider: the charred hull is drawn in its place.
-    if (b.id?.startsWith("derelict-")) obstacle.render!.enabled = false;
+    // The colliders of a derelict tank and a siege gun: each is drawn in its place.
+    if (/^(derelict|siege-gun)-/.test(b.id ?? "")) obstacle.render!.enabled = false;
     // A laid-out yard's mesh draws its own wagons, stores and walls (src/render/yard-kits.ts).
     const yardDrawn = !!yard?.drawsBox?.(b);
     if (yardDrawn) obstacle.render!.enabled = false;
@@ -186,6 +187,8 @@ export function* buildMapSteps(self: Renderer): Work {
       self.buildNoMansLand();
       yield "no man's land";
     }
+    buildSetPieces(self);
+    yield "set pieces";
     for (const d of map.derelicts ?? []) {
       // A wreck never moves: its hundred-odd parts join the static map batch.
       const wreck = self.tanks().placeDerelict(d, self.mapRoot);

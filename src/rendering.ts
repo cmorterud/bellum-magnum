@@ -81,6 +81,7 @@ import { type SoldierStandIns, standInRules } from "./soldier-standins";
 import type { WeaponFx } from "./weapon-fx";
 import { BattleFx, earthTint, type BlastKind } from "./battle-fx";
 import type { BatteryView } from "./battery-render";
+import type { SetPieces } from "./render/set-pieces";
 import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
@@ -1901,6 +1902,7 @@ export class Renderer {
   tankView?: TankView;
   sidecarView?: SidecarView;
   batteryView?: BatteryView;
+  setPieces?: SetPieces;
   gunGhostValid?: boolean;
   previewMaterials = new Map<boolean, pc.StandardMaterial>();
 

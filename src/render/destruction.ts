@@ -481,7 +481,7 @@ export function liftDestructible(self: Renderer, id: string) {
   return root;
 }
 
-function architectureMaterial(self: Renderer, surface: ArchitectureSurface) {
+export function architectureMaterial(self: Renderer, surface: ArchitectureSurface) {
   const key = "architecture-" + surface;
   if (!self.materials.has(key)) {
     const material = self.surfaceMaterial(surface, "#ffffff").clone();

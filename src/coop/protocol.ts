@@ -104,7 +104,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 56: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
 // MissionState.air, the shapes of its planes, and "burst" and "air" events.
 // 57: Soldier.scavenged.
-export const coopProtocol = 57;
+// 58: the big maps' set pieces: solid siege guns at Verdun and the Spring
+// Offensive, Ypres' reared tank and church gable, and the shell hole behind the tank.
+export const coopProtocol = 58;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

@@ -27,6 +27,7 @@ import { pads } from "../pads";
 import { frameSeconds } from "../engine/frame-timing";
 import { keyLabel } from "../controls";
 import { situation } from "../music-situation";
+import { siegeReports } from "../siege-guns";
 import { mineLine, mineTremble, mineHeard } from "../mine-view";
 import { enclosure } from "../gun-voices";
 import { fortAcoustics } from "../fort-acoustics";
@@ -458,6 +459,8 @@ function runFrame(now: number) {
         // Felt the same all along both lines.
         renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
       }
+      if (audio && game.phase === "playing" && game.artillery.enabled)
+        for (const { delay, level } of siegeReports(game.map.siegeGuns, wholeTick, p)) audio.siegeGun(delay, level);
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));
