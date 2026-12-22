@@ -60,7 +60,8 @@ import type { Renderer } from "../rendering";
 import { jointPose, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { warmGuns } from "./emplacements";
-import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
+import { soldierCadence, beaconColors, showRifle, standInKit } from "./shared";
+import { refitSoldier } from "./soldier-build";
 
 // Where the comrade on screen looks, following his turns smoothly.
 function watchedLook(self: Renderer, q: Soldier, dt: number) {
@@ -276,33 +277,7 @@ export function draw(
       continue;
     }
     const visible = visualWeapon(p, self.drawTick(g, alpha));
-    const kit = actorKit(visible);
-    const previousKit = self.actorKits.get(p.id);
-    if (
-      previousKit !== undefined &&
-      previousKit !== kit &&
-      p.hp > 0 &&
-      previousKit.endsWith("-unarmed") === !!visible.unarmed &&
-      actorBody(previousKit) === actorBody(kit) &&
-      self.weaponBatches?.length
-    ) {
-      self.swapWeapon(visible);
-      if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
-    } else if (previousKit !== undefined && previousKit !== kit && p.hp > 0) {
-      const old = self.people[p.id],
-        { downedFrom, lowPose } = self.soldiers[p.id];
-      self.batchGroup = self.actorBatchFor(p.id);
-      self.createSoldier(visible);
-      self.people[p.id] = self.people.pop()!;
-      self.soldiers[p.id] = Object.assign(self.soldiers.pop()!, { downedFrom, lowPose });
-      old.destroy();
-      self.batchGroup = -1;
-      self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);
-      self.boundSoldiers(p.id);
-      if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
-    }
-    // Dead actors keep the kit actually rendered at death while setup waits.
-    if (p.hp > 0) self.actorKits.set(p.id, kit);
+    refitSoldier(self, p, visible);
     // A tank's crew are out of sight inside it.
     if (p.tank !== undefined && p.hp > 0) {
       self.people[p.id].setLocalScale(pc.Vec3.ZERO);
@@ -346,7 +321,7 @@ export function draw(
     rig.bounds?.center.set(x, y + 1, z);
     // Far enough away, a living soldier is drawn as a stand-in and its
     // jointed model is hidden and left alone (src/soldier-standins.ts).
-    const standKey = `${p.team}|${kit}`;
+    const standKey = `${p.team}|${self.actorKits.get(p.id)}`;
     if (
       !gesture &&
       self.distantSoldiers &&

@@ -9,7 +9,7 @@ import type { updateFootContact, FootContact, StandTurn } from "../foot-placemen
 import type { Carry } from "../locomotion-pose";
 import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
-import { classOf } from "../soldier-classes";
+import { classOf, type SoldierClass } from "../soldier-classes";
 import type { DeathStyle } from "../death-style";
 import type { LowPose } from "../downed-pose";
 import type { GaitShape, GroundGait } from "../ground-gait";
@@ -156,8 +156,13 @@ export const actorBatchGroups = 1,
   weaponBatchGroups = 4;
 // Faction and class lead (the class decides the worn kit, src/class-kit-look.ts); the weapon follows.
 // The player's own earned kit (src/personal-kit.ts) is part of his model too.
-export const actorKit = (p: Soldier) =>
-  `${p.faction}-${classOf(p)}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
+export const actorKit = (p: Soldier, worn = classOf(p)) =>
+  `${p.faction}-${worn}-${p.weapon}-${p.weaponId}${personalKitSig(p) ? `~${personalKitSig(p)}` : ""}${p.unarmed ? "-unarmed" : ""}`;
+/** The class whose kit he wears. Taking up a fallen man's weapon changes his
+ * class (src/weapon-drops.ts) but not what he has on: dressing him again made
+ * every soldier's batch again, 0.15 to 0.25 s in one frame. */
+export const wornClass = (p: Soldier, builtKit: string | undefined) =>
+  (p.scavenged && (builtKit?.split("-", 2)[1] as SoldierClass | undefined)) || classOf(p);
 /** The part of an actorKit that a weapon swap leaves as it is. */
 export const actorBody = (kit: string) => `${kit.split("-", 2).join("-")}${kit.match(/~[^~]*?(?=-unarmed$|$)/)?.[0] ?? ""}`;
 export const standInKit = (p: Soldier) =>
