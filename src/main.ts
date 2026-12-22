@@ -154,6 +154,7 @@ import { SoundCues } from "./sound-cues";
 import { whistleNotice } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { playBladeHit, playThrust } from "./melee-audio";
+import { blunt } from "./melee";
 import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
@@ -2217,12 +2218,12 @@ function handle(e: Event) {
     const heard = own && e.phase === "start" && !!coopState.client?.melee.claims(e.kind);
     if (!heard && dist(listener, e.phase === "start" ? from : e.at) < 24) {
       if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
-      else if (e.phase === "start") playThrust(audio, own ? null : from, e.kind === "butt");
+      else if (e.phase === "start") playThrust(audio, own ? null : from, blunt(e.kind));
       else
         playBladeHit(
           audio,
           own || struck ? null : e.at,
-          e.kind === "butt",
+          blunt(e.kind),
           !!e.killed,
           undefined,
           !!game.players.find((q) => q.id === e.target)?.strawDummy,
@@ -2260,8 +2261,9 @@ function handle(e: Event) {
     }
   }
   if (e.type === "impact" && e.hit && e.actor === game.localPlayerId && !coopEarlyHits.delete(e.id)) {
+    // A shotgun's pellets land together: one tick of the marker, not nine.
+    if (hitUntil < performance.now() + 145) sound(700, 0.035, 0.02);
     hitUntil = performance.now() + 150;
-    sound(700, 0.035, 0.02);
   }
   if (e.type === "damage" && e.actor === game.localPlayerId) {
     damageUntil = performance.now() + 250;
@@ -2288,7 +2290,8 @@ function handle(e: Event) {
       gasAudio.gong(0.5);
     }
   }
-  if (e.type === "reload" && e.actor === game.localPlayerId && game.localPlayer.weapon !== "serviceRifle") sound(240, 0.15);
+  if (e.type === "reload" && e.actor === game.localPlayerId && !["serviceRifle", "shotgun"].includes(game.localPlayer.weapon))
+    sound(240, 0.15);
   if (e.type === "capture") sound(740, 0.35);
   if (e.type === "flag") {
     ctfAnnouncer.event(game, e);
@@ -2780,7 +2783,7 @@ function stepSimulation() {
     const lunged = coopState.client?.melee.take();
     if (lunged && audio) {
       if (lunged.kind === "charge") playChargeYell(audio, null, 1, 0.045);
-      else playThrust(audio, null, lunged.kind === "butt");
+      else playThrust(audio, null, blunt(lunged.kind));
     }
     buttons.pendingSalute = buttons.pendingRally = buttons.pendingSpot = false;
     // The shot is seen and heard at the trigger; the server's round follows.

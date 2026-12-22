@@ -23,7 +23,18 @@ export const tankImmobilizedBelow = 0.35;
 export const infantryMuzzleVelocity = 288;
 export const bulletSpeedScale = infantryMuzzleVelocity / 744;
 
-export type WeaponRole = "rifle" | "carbine" | "scoped" | "periscope" | "pistol" | "machineGun" | "emplaced" | "antiTank";
+export type WeaponRole =
+  | "rifle"
+  | "carbine"
+  | "scoped"
+  | "periscope"
+  | "pistol"
+  | "machineGun"
+  | "emplaced"
+  | "antiTank"
+  // Found on the field, never issued (src/close-quarters.ts).
+  | "shotgun"
+  | "submachineGun";
 export const roleLabels: Record<WeaponRole, string> = {
   rifle: "Bolt-action rifle",
   carbine: "Bolt-action carbine",
@@ -33,6 +44,8 @@ export const roleLabels: Record<WeaponRole, string> = {
   machineGun: "Light machine gun",
   emplaced: "Emplaced machine gun",
   antiTank: "Anti-tank",
+  shotgun: "Pump-action shotgun",
+  submachineGun: "Submachine gun",
 };
 
 export interface WeaponStats {
@@ -55,6 +68,13 @@ export interface WeaponStats {
   };
   // Rounds fired per minute in play.
   roundsPerMinute: number;
+  // Pellets thrown by one shot, each doing `damage`, and the half-angle of the
+  // cone they spread through (radians).
+  pellets?: number;
+  spread?: number;
+  // Loaded a round at a time: `reloadSeconds` is for one, and the trigger
+  // breaks off the loading.
+  shellByShell?: boolean;
   // Rounds loaded by one reload, and carried spare.
   magazine: number;
   reserve: number;
@@ -80,8 +100,53 @@ const carbineFalloff = { start: 25, end: 60, minimum: 0.7 };
 // Carbines are issued for close quarters (Fort Vaux): the same round and
 // magazine as the rifle, worked faster, from a shorter weapon.
 const carbineRoundsPerMinute = 70;
+const everyArmy: FactionId[] = ["german", "french", "anzac", "ottoman"];
 
 export const weaponStats: WeaponStats[] = [
+  // Close-quarters weapons, found in the trenches and on the dead by either
+  // side on every front, whatever the year (Cody, 2026-12-22: fun first).
+  {
+    id: "trench-gun",
+    name: "Trench gun",
+    faction: "british",
+    alsoIssuedTo: everyArmy,
+    role: "shotgun",
+    round: "12-gauge buckshot",
+    historical: {
+      muzzleVelocity: 380,
+      note: "The Winchester M1897 cut down for the trenches: six shells, a slotted heat shield, and a shot for every stroke of the pump while the trigger is held.",
+    },
+    roundsPerMinute: 82,
+    pellets: 9,
+    spread: 0.042,
+    shellByShell: true,
+    magazine: 6,
+    reserve: 24,
+    reloadSeconds: 0.5,
+    damage: { head: 26, chest: 18, stomach: 16, arms: 9, legs: 10 },
+    falloff: { start: 9, end: 28, minimum: 0.2 },
+    summary: "Nine pellets a shot. Clears a trench bay; useless across open ground. Hold the trigger and work the pump.",
+  },
+  {
+    id: "mp18",
+    name: "MP 18",
+    faction: "german",
+    alsoIssuedTo: ["british", "french", "anzac", "ottoman"],
+    role: "submachineGun",
+    round: "9×19 mm",
+    historical: {
+      muzzleVelocity: 380,
+      rate: [350, 450],
+      note: "The first submachine gun to see real service, fed from a 32-round snail drum on its left side.",
+    },
+    roundsPerMinute: 450,
+    magazine: 32,
+    reserve: 128,
+    reloadSeconds: 2.2,
+    damage: { head: 46, chest: 26, stomach: 23, arms: 15, legs: 16 },
+    falloff: { start: 14, end: 40, minimum: 0.4 },
+    summary: "Thirty-two rounds as fast as you can hold them down, and handy from the hip. Fades past fifteen metres.",
+  },
   {
     id: "smle",
     name: "SMLE Mk III",
@@ -537,7 +602,8 @@ export function damageAt(w: WeaponStats, zone: HitZone, distance = 0) {
 
 // Times begin with the first hit; reloads are included if the magazine runs dry.
 export function shotsToKill(w: WeaponStats, zone: HitZone, distance = 0) {
-  return Math.ceil(soldierHealth / damageAt(w, zone, distance));
+  // A shotgun counted with its whole load on the mark.
+  return Math.ceil(soldierHealth / (damageAt(w, zone, distance) * (w.pellets ?? 1)));
 }
 export function timeToKill(w: WeaponStats, zone: HitZone, distance = 0) {
   const intervals = shotsToKill(w, zone, distance) - 1;

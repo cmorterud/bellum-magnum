@@ -21,11 +21,14 @@ export const hipFireRules = {
     periscope: 0.08,
     pistol: 0.03,
     machineGun: 0.05,
+    // Made for the hip: the pellets spread by themselves (WeaponStats.spread).
+    shotgun: 0.012,
+    submachineGun: 0.03,
     // A long, heavy rifle (or a service rifle loaded for tanks) from the hip.
     antiTank: 0.07,
   } satisfies Partial<Record<WeaponRole, number>>,
   // The generic weapons outside the faction armory.
-  generic: { rifle: 0.045, serviceRifle: 0.06, pistol: 0.03, machineGun: 0.05 },
+  generic: { rifle: 0.045, serviceRifle: 0.06, pistol: 0.03, machineGun: 0.05, shotgun: 0.012, smg: 0.03, club: 0 },
   // A light machine gun walks off target while its gunner moves, raised or
   // not, and wanders even with the sights up unless it is braced
   // (src/lmg-handling.ts).

@@ -1,3 +1,4 @@
+import { closeQuartersRules, isFoundWeapon } from "./close-quarters";
 import { playArea, type MapDefinition } from "./map";
 import type { Vec } from "./engine/vec";
 import type { Game } from "./simulation";
@@ -252,6 +253,27 @@ export class Minimap {
         ctx.fillStyle = "#efd07b";
         ctx.fill();
       }
+    // Close-quarters weapons lying near: small white diamonds.
+    for (const drop of g.weaponDrops.list) {
+      if (!isFoundWeapon(drop.weapon)) continue;
+      const dx = drop.points[0].x - this.centre.x,
+        dz = drop.points[0].z - this.centre.z;
+      if (Math.hypot(dx, dz) > Math.min(reach, closeQuartersRules.shown)) continue;
+      const x = mid + dx * scale,
+        y = mid + dz * scale,
+        r = this.frameSize < 150 ? 3 : 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#0d1a1c";
+      ctx.stroke();
+      ctx.fillStyle = "#f4f1e6";
+      ctx.fill();
+    }
     for (const a of allyMarks(g)) {
       let dx = a.x - this.centre.x,
         dz = a.z - this.centre.z;

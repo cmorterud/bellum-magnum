@@ -3,7 +3,7 @@ import type { WeaponKind } from "./weapons";
 import type { ClipLoading } from "./rifle-reload";
 
 type V = [number, number, number];
-export type ReloadStyle = "clip" | "tube" | "pan" | "belt" | "crescent" | "box" | "revolver";
+export type ReloadStyle = "clip" | "tube" | "pan" | "belt" | "crescent" | "box" | "revolver" | "shells";
 export interface WeaponDesign {
   family: string;
   kind: WeaponKind;
@@ -473,7 +473,129 @@ function periscopeRifle(): WeaponDesign {
     ],
   };
 }
+// The Winchester M1897 cut down for the trenches: a slotted heat shield over
+// the barrel, the tube magazine beneath it and the ribbed wooden slide the
+// left hand works for every shot.
+function trenchGun(): WeaponDesign {
+  const parts: RiflePart[] = [
+    part("wooden stock", "stock", [0, -0.05, 0.3], [0.085, 0.46, 0.165], "walnut", [90, 0, 0]),
+    box("receiver", [0, 0.018, 0.02], [0.052, 0.118, 0.25]),
+    box("ejection port", [0.024, 0.04, 0.0], [0.008, 0.03, 0.085], "dark"),
+    part("exposed hammer", "steel", [0, 0.072, 0.15], [0.014, 0.05, 0.018], "edge", [-35, 0, 0]),
+    guard(),
+    round("barrel", [0, 0.03, -0.37], [0.032, 0.6, 0.032]),
+    round("heat shield", [0, 0.036, -0.4], [0.05, 0.36, 0.05]),
+    round("magazine cap", [0, -0.018, -0.6], [0.042, 0.04, 0.042], "edge"),
+    round("barrel band", [0, 0.008, -0.56], [0.052, 0.024, 0.09]),
+    box("bayonet lug", [0, -0.035, -0.62], [0.018, 0.02, 0.05]),
+    part("buttplate", "buttplate", [0, -0.09, 0.53], [0.08, 0.015, 0.16], "steel", [90, 0, 0]),
+  ];
+  for (let i = 0; i < 6; i++)
+    for (const side of [-1, 1]) parts.push(box("heat shield slot", [side * 0.018, 0.05, -0.27 - i * 0.052], [0.012, 0.012, 0.03], "dark"));
+  return {
+    family: "trenchGun",
+    kind: "shotgun",
+    parts,
+    actionParts: [
+      round("pump slide", [0, 0, 0], [0.058, 0.17, 0.058], "walnut"),
+      ...[-0.06, -0.03, 0, 0.03, 0.06].map((z) => round("pump groove", [0, 0, z], [0.0605, 0.007, 0.0605], "dark")),
+      box("action bar", [-0.024, 0.012, 0.14], [0.005, 0.012, 0.14]),
+    ],
+    magazine: round("weapon magazine", [0, -0.018, -0.35], [0.034, 0.5, 0.034]),
+    reload: "shells",
+    muzzle: -0.67,
+    front: -0.63,
+    rear: 0.08,
+    feed: [0, -0.07, 0.03],
+    grip: [-0.02, -0.045, -0.3],
+    actionOrigin: [0, -0.018, -0.3],
+    boltGrip: [0, 0, 0],
+    lift: 0,
+    travel: 0.11,
+    soundPitch: 0.74,
+  };
+}
+// Bergmann's MP 18: a tube receiver in a short wooden stock, a perforated
+// jacket over the barrel and the snail drum standing out to the left.
+function mp18(): WeaponDesign {
+  const parts: RiflePart[] = [
+    part("wooden stock", "stock", [0, -0.045, 0.17], [0.09, 0.66, 0.16], "walnut", [90, 0, 0]),
+    round("receiver", [0, 0.035, 0.05], [0.052, 0.36, 0.052]),
+    round("receiver cap", [0, 0.035, 0.24], [0.056, 0.03, 0.056], "edge"),
+    round("barrel jacket", [0, 0.035, -0.3], [0.046, 0.34, 0.046]),
+    round("jacket mouth", [0, 0.035, -0.48], [0.034, 0.03, 0.034], "edge"),
+    guard(),
+    box("magazine housing", [-0.05, 0.03, -0.06], [0.07, 0.036, 0.05]),
+    box("drum neck", [-0.115, 0.02, -0.06], [0.08, 0.028, 0.034], "dark"),
+    part("buttplate", "buttplate", [0, -0.085, 0.5], [0.085, 0.015, 0.155], "steel", [90, 0, 0]),
+  ];
+  for (let i = 0; i < 6; i++)
+    for (const side of [-1, 0, 1])
+      parts.push(
+        box(
+          "jacket hole",
+          [side * 0.02, side ? 0.035 : 0.056, -0.17 - i * 0.05],
+          [side ? 0.009 : 0.018, side ? 0.018 : 0.006, 0.024],
+          "dark",
+        ),
+      );
+  return {
+    family: "mp18",
+    kind: "smg",
+    parts,
+    actionParts: [part("charging handle", "steel", [0.02, 0, 0], [0.012, 0.05, 0.012], "edge", [0, 0, -90])],
+    magazine: part("weapon magazine", "band", [-0.2, -0.005, -0.06], [0.12, 0.05, 0.12], "steel", [90, 0, 0]),
+    reload: "box",
+    muzzle: -0.5,
+    front: -0.44,
+    rear: -0.02,
+    feed: [-0.16, -0.06, -0.06],
+    grip: [-0.02, -0.055, -0.13],
+    actionOrigin: [0.03, 0.04, 0.02],
+    boltGrip: [0.045, 0, 0],
+    lift: 0,
+    travel: 0.09,
+    soundPitch: 1.22,
+  };
+}
+// A trench club: a turned handle, an iron-bound head and rows of hobnails.
+// The fist closes at z 0.2, the head points down -z.
+function club(): WeaponDesign {
+  const parts: RiflePart[] = [
+    round("club handle", [0, 0, 0.1], [0.034, 0.42, 0.034], "walnut"),
+    round("club pommel", [0, 0, 0.31], [0.05, 0.035, 0.05], "walnut"),
+    round("club head", [0, 0, -0.15], [0.078, 0.18, 0.078], "walnut"),
+    round("club band", [0, 0, -0.075], [0.084, 0.022, 0.084]),
+    round("club band", [0, 0, -0.225], [0.084, 0.022, 0.084]),
+  ];
+  for (let row = 0; row < 3; row++)
+    for (let i = 0; i < 7; i++) {
+      const a = ((i + (row % 2) / 2) / 7) * Math.PI * 2;
+      parts.push(part("club stud", "knob", [Math.cos(a) * 0.041, Math.sin(a) * 0.041, -0.112 - row * 0.038], [0.02, 0.02, 0.02], "edge"));
+    }
+  return {
+    family: "club",
+    kind: "club",
+    parts,
+    actionParts: [],
+    magazine: round("club cord", [0, 0, 0.285], [0.04, 0.012, 0.04], "dark"),
+    reload: "box",
+    muzzle: -0.25,
+    front: -0.2,
+    rear: 0.2,
+    feed: [0, 0, 0],
+    grip: [0, 0, 0.2],
+    actionOrigin: [0, 0, 0],
+    boltGrip: [0, 0, 0],
+    lift: 0,
+    travel: 0,
+    soundPitch: 1,
+  };
+}
 const designs = {
+  trenchGun: trenchGun(),
+  mp18: mp18(),
+  club: club(),
   smle: rifle("smle"),
   periscope: periscopeRifle(),
   gewehr: rifle("gewehr"),
@@ -511,6 +633,9 @@ const ids: Record<string, keyof typeof designs> = {
   "SMLE Mk III · AP": "smle",
   "Berthier Mle 1916 · AP": "berthier",
   "Tankgewehr M1918": "tankgewehr",
+  "Trench gun": "trenchGun",
+  "MP 18": "mp18",
+  "Trench club": "club",
   P08: "luger",
   "P08 Luger": "luger",
   Ruby: "ruby",

@@ -1,6 +1,9 @@
 import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats, type WeaponStats } from "./weapon-stats";
 
-export type WeaponKind = "rifle" | "serviceRifle" | "machineGun" | "pistol" | "flamethrower";
+export type WeaponKind = "rifle" | "serviceRifle" | "machineGun" | "pistol" | "flamethrower" | "shotgun" | "smg" | "club";
+// Fires on while the trigger is held. (The trench gun has no disconnector:
+// held down, it goes off with every stroke of the pump.)
+export const automaticWeapon = (weapon: WeaponKind) => weapon === "machineGun" || weapon === "smg" || weapon === "shotgun";
 export const weaponProfiles = {
   pistol: { magazine: 8, reserve: 40, shotTicks: 6, reloadTicks: 36, damage: 25, projectileSpeed: 288, muzzle: 0.7, label: "PISTOL" },
   flamethrower: {
@@ -43,12 +46,35 @@ export const weaponProfiles = {
     muzzle: 1.27,
     label: "LIGHT MACHINE GUN",
   },
+  shotgun: { magazine: 6, reserve: 24, shotTicks: 22, reloadTicks: 15, damage: 18, projectileSpeed: 288, muzzle: 0.9, label: "SHOTGUN" },
+  smg: {
+    magazine: 32,
+    reserve: 128,
+    shotTicks: 4,
+    reloadTicks: 66,
+    damage: 26,
+    projectileSpeed: 288,
+    muzzle: 0.8,
+    label: "SUBMACHINE GUN",
+  },
+  // Lies on the ground as a weapon does, but hangs from the belt once taken
+  // up (Soldier.club) and is swung with the melee key; never held as a weapon.
+  club: { magazine: 0, reserve: 0, shotTicks: 1, reloadTicks: 1, damage: 0, projectileSpeed: 1, muzzle: 0, label: "TRENCH CLUB" },
 };
 
+const kindOf = (role: WeaponStats["role"]): WeaponKind =>
+  role === "pistol"
+    ? "pistol"
+    : role === "machineGun" || role === "emplaced"
+      ? "machineGun"
+      : role === "shotgun"
+        ? "shotgun"
+        : role === "submachineGun"
+          ? "smg"
+          : "serviceRifle";
 const factionProfiles = new Map(
   weaponStats.map((stats) => {
-    const kind: WeaponKind =
-      stats.role === "pistol" ? "pistol" : stats.role === "machineGun" || stats.role === "emplaced" ? "machineGun" : "serviceRifle";
+    const kind = kindOf(stats.role);
     return [
       stats.name,
       {
@@ -91,7 +117,7 @@ export function rosterWeapon(index: number, teamSize: number, human: boolean, tr
 export const weaponMount = { x: 0.18, y: 0.36, z: -0.5 };
 export const armLengths = { upper: 0.34, forearm: 0.36 };
 export function boltMotion(p: { weapon: WeaponKind; weaponId?: string; lastShotAt: number; reloadAt: number; hp: number }, tick: number) {
-  if (p.weapon !== "serviceRifle" || p.reloadAt || p.hp <= 0) return null;
+  if ((p.weapon !== "serviceRifle" && p.weapon !== "shotgun") || p.reloadAt || p.hp <= 0) return null;
   // Keep the original pose curve, scaled to the current mechanical cycle.
   const age = ((tick - p.lastShotAt) / weaponProfile(p).shotTicks) * 36;
   if (age < 5 || age >= 33) return null;
@@ -99,10 +125,13 @@ export function boltMotion(p: { weapon: WeaponKind; weaponId?: string; lastShotA
     const t = Math.max(0, Math.min(1, (age - a) / (b - a)));
     return t * t * (3 - 2 * t);
   };
+  // A pump is worked by the hand already on it, back and forward.
+  if (p.weapon === "shotgun") return { lift: 0, pull: ease(6, 15) * (1 - ease(17, 27)), reach: 0, pump: true };
   return {
     lift: ease(5, 9) * (1 - ease(27, 32)),
     pull: ease(9, 17) * (1 - ease(20, 27)),
     reach: ease(5, 9) * (1 - ease(28, 33)),
+    pump: false,
   };
 }
 
@@ -111,8 +140,10 @@ export function serviceRifleAction(
   p: { weapon: WeaponKind; weaponId?: string; lastShotAt: number; reloadAt: number; hp: number },
   tick: number,
 ) {
-  if (p.weapon !== "serviceRifle" || p.hp <= 0) return null;
+  if ((p.weapon !== "serviceRifle" && p.weapon !== "shotgun") || p.hp <= 0) return null;
   const profile = weaponProfile(p);
+  // Shells pushed into the tube have a cue of their own (weapon-handling.ts).
+  if (p.weapon === "shotgun" && p.reloadAt) return null;
   if (p.reloadAt) {
     const remaining = p.reloadAt - tick;
     return remaining === Math.round((profile.reloadTicks * 90) / 96)

@@ -1,0 +1,58 @@
+// The trench club in the hand: where the fist goes and which way the head
+// points through one swing, over the shoulder, across and down, and back.
+// Presentation only; who it hits and when is src/melee.ts. Points are metres
+// from the eye for the player's own view, or from the chest for a figure.
+import type { MeleeAttack } from "./melee";
+import type { V3 } from "./engine/vec";
+
+type Path = { rest: V3; raised: V3; struck: V3 };
+export const clubPaths: Record<"view" | "figure", Path> = {
+  view: { rest: { x: 0.3, y: -0.5, z: -0.3 }, raised: { x: 0.31, y: 0.03, z: -0.38 }, struck: { x: -0.1, y: -0.2, z: -0.52 } },
+  figure: { rest: { x: 0.3, y: 0, z: -0.15 }, raised: { x: 0.46, y: 0.72, z: 0.02 }, struck: { x: -0.05, y: 0.22, z: -0.5 } },
+};
+const pointing = { rest: { x: 0.1, y: 0.6, z: -0.8 }, raised: { x: 0.3, y: 0.9, z: 0.3 }, over: { x: 0, y: 0.6, z: -0.8 } };
+const struckPointing = { x: -0.75, y: -0.15, z: -0.65 };
+
+const ease = (v: number) => {
+  v = Math.max(0, Math.min(1, v));
+  return v * v * (3 - 2 * v);
+};
+const mix = (a: V3, b: V3, t: number): V3 => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+
+export interface ClubSwing {
+  hand: V3;
+  // Unit vector from the fist to the club's head.
+  toward: V3;
+  // 0 to 1: how far the gun has given way to the club.
+  ready: number;
+  // 0 to 1 through the blow itself, and the jolt of one that lands.
+  sweep: number;
+  jolt: number;
+}
+
+export function clubSwing(a: MeleeAttack, tick: number, view: keyof typeof clubPaths): ClubSwing | null {
+  if (a.kind !== "club") return null;
+  const age = tick - a.startTick,
+    hit = a.strikeTick - a.startTick,
+    end = a.endTick - a.startTick;
+  if (age < 0 || age > end) return null;
+  const path = clubPaths[view];
+  const raise = ease(age / Math.max(1, hit - 2)),
+    // The head is level with the man at the strike and carries on through him.
+    sweep = ease((age - (hit - 2.5)) / 5),
+    back = ease((age - hit - 5) / Math.max(1, end - hit - 5));
+  const hand = mix(mix(mix(path.rest, path.raised, raise), path.struck, sweep), path.rest, back);
+  // Out and round rather than straight through the chest.
+  hand.z -= Math.sin(Math.PI * sweep) * 0.1 * (1 - back);
+  const up = mix(pointing.rest, pointing.raised, raise);
+  const down = sweep < 0.5 ? mix(up, pointing.over, sweep * 2) : mix(pointing.over, struckPointing, sweep * 2 - 1);
+  const toward = mix(down, pointing.rest, back),
+    n = Math.hypot(toward.x, toward.y, toward.z) || 1;
+  return {
+    hand,
+    toward: { x: toward.x / n, y: toward.y / n, z: toward.z / n },
+    ready: ease(age / 3) * (1 - back),
+    sweep: sweep * (1 - back),
+    jolt: a.landed && tick >= a.strikeTick ? Math.exp(-(tick - a.strikeTick) / 3) : 0,
+  };
+}

@@ -16,7 +16,17 @@ export const heatRules = {
   // Heat added by one round. A mounted gun (a round every 3 ticks) overheats
   // after about 9 s of unbroken fire, a light machine gun (every 4 ticks)
   // after about 11 s; rifles and pistols warm up for the look of it but never seize.
-  perShot: { emplaced: 0.0211, machineGun: 0.0255, serviceRifle: 0.03, rifle: 0.02, pistol: 0.015, flamethrower: 0 },
+  perShot: {
+    emplaced: 0.0211,
+    machineGun: 0.0255,
+    serviceRifle: 0.03,
+    rifle: 0.02,
+    pistol: 0.015,
+    flamethrower: 0,
+    shotgun: 0.05,
+    smg: 0.012,
+    club: 0,
+  },
 };
 export { ticksPerSecond } from "./engine/tick";
 import { ticksPerSecond } from "./engine/tick";

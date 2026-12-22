@@ -12,6 +12,8 @@ function field(map: MapDefinition = { ...testYard, id: "trenches", boxes: [] }) 
   const g = new Game(new WorldCollision(map), true, 10000, 5, undefined, { map, teamSize: 2, ambientArtillery: false });
   g.commandOverride = () => idle();
   g.step(idle());
+  // Only what falls here: the weapons lying by the flags are cleared away.
+  g.weaponDrops.list = [];
   const [p, ally, enemy, other] = g.players;
   Object.assign(p, { x: 0, y: groundHeight(0, 0, g.map), z: 0, yaw: 0, protectedUntil: 0 });
   Object.assign(ally, { x: 20, z: 20, protectedUntil: 0 });

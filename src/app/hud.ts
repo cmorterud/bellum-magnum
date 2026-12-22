@@ -340,7 +340,7 @@ export function hud(host: HudHost, now: number) {
   staged.health = `<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
-  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LOOPHOLE PLATE · LIE BEHIND IT AND FIRE THROUGH THE SLIT"}</small>` : ""}`;
+  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : p.weapon === "shotgun" ? "PUMP ACTION · HOLD TO KEEP FIRING" : p.weapon === "smg" ? "AUTO · HOLD TO FIRE" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LOOPHOLE PLATE · LIE BEHIND IT AND FIRE THROUGH THE SLIT"}</small>` : ""}`;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
@@ -386,7 +386,7 @@ export function hud(host: HudHost, now: number) {
           : p.melee?.kind === "charge" && !p.melee.struck
             ? `<small class="charge-prompt">BAYONET CHARGE · KEEP SPRINTING</small><div class="bar"><i style="width:${Math.round(chargeBreath * 100)}%"></i></div>`
             : meleeTarget && !chargePromptReady(host.game, p)
-              ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · ${meleeTarget.kind === "bayonet" ? "BAYONET" : "RIFLE BUTT"}</small>`
+              ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · ${meleeTarget.kind === "bayonet" ? "BAYONET" : meleeTarget.kind === "club" ? "TRENCH CLUB" : "RIFLE BUTT"}</small>`
               : chargePromptReady(host.game, p)
                 ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · BAYONET CHARGE</small>`
                 : sector
@@ -476,7 +476,10 @@ export function hud(host: HudHost, now: number) {
   if (ground) {
     const carried = p.inventory?.primary.id ?? p.weaponId ?? "";
     const rounds = ground.weapon.ammo + ground.weapon.reserve;
-    staged.capture = `<small><b>${keyLabel(host.settings.bindings.interact)} · TAKE ${ground.weapon.id.toUpperCase()}</b> · ${rounds ? `${ground.weapon.ammo} + ${ground.weapon.reserve} ROUNDS` : "EMPTY"} · DROPS YOUR ${carried.toUpperCase()}</small>`;
+    if (ground.weapon.kind === "club")
+      staged.capture = `<small><b>${keyLabel(host.settings.bindings.interact)} · TAKE TRENCH CLUB</b> · ${keyLabel(host.settings.bindings.melee)} SWINGS IT</small>`;
+    else
+      staged.capture = `<small><b>${keyLabel(host.settings.bindings.interact)} · TAKE ${ground.weapon.id.toUpperCase()}</b> · ${rounds ? `${ground.weapon.ammo} + ${ground.weapon.reserve} ROUNDS` : "EMPTY"} · DROPS YOUR ${carried.toUpperCase()}</small>`;
   }
   if (!gun && p.weapon === "machineGun" && p.hp > 0) {
     staged.ammo = staged.ammo.replace(

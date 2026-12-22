@@ -1,6 +1,8 @@
 import { weaponDesign } from "./weapon-design";
 const designFor = (id?: string) =>
-  (["serviceRifle", "machineGun", "pistol"] as const).map((weapon) => weaponDesign({ weapon, weaponId: id })).find(Boolean);
+  (["serviceRifle", "machineGun", "pistol", "shotgun", "smg"] as const)
+    .map((weapon) => weaponDesign({ weapon, weaponId: id }))
+    .find(Boolean);
 // Mounted guns have no handheld design: the Vickers barks, the MG 08 is the
 // deepest, and the Hotchkiss's slower air-cooled action sounds sharper.
 const mountedPitch: Record<string, number> = {

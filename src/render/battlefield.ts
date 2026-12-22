@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
 import { viewHandMesh, viewHandMeshes } from "./view-arms";
 import { publicAsset } from "../public-assets";
@@ -1406,7 +1407,13 @@ export function drawStrawDummy(self: Renderer, p: Soldier, tick: number) {
   // -z faces the lane, the way the stand-in looks.
   dummy.root.setEulerAngles(0, -p.yaw * pc.math.RAD_TO_DEG, 0);
   const blow = p.recentDamage?.at(-1);
-  const kind = !blow ? undefined : blow.weapon === "Bayonet charge" ? "charge" : blow.weapon === "Rifle butt" ? "butt" : "bayonet";
+  const kind = !blow
+    ? undefined
+    : blow.weapon === "Bayonet charge"
+      ? "charge"
+      : blow.weapon === "Rifle butt" || blow.weapon === trenchClub
+        ? "butt"
+        : "bayonet";
   const { swing, twist } = strawDummySwing(blow ? tick - blow.tick : -1, kind);
   // Positive swing carries the sack's foot toward the frame's back (+z).
   dummy.sack.setLocalEulerAngles(-swing * pc.math.RAD_TO_DEG, twist * pc.math.RAD_TO_DEG, 0);

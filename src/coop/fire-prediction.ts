@@ -5,7 +5,7 @@ import type { Event, Soldier } from "../sim-types";
 import type { Command } from "../command";
 import { barrelReady, canOverheat } from "../weapon-heat";
 import { switchPose } from "../weapon-handling";
-import { weaponProfile } from "../weapons";
+import { automaticWeapon, weaponProfile } from "../weapons";
 import type { Brace } from "../lmg-rules";
 
 type Recoil = Pick<Soldier, "recoilPitch" | "recoilYaw" | "recoilShots">;
@@ -53,7 +53,7 @@ export class FirePrediction {
    * tick on screen; brace: a light machine gun set down (src/lmg-handling.ts). Returns true when this input fires a shot to show now.
    */
   input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number, brace?: Brace) {
-    const pressed = command.fire && (!this.held || p.weapon === "machineGun");
+    const pressed = command.fire && (!this.held || automaticWeapon(p.weapon));
     this.held = command.fire;
     recoverRecoil(this.recoil as Soldier);
     if (p.hp <= 0) {

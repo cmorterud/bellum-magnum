@@ -47,6 +47,8 @@ export function reloadMotion(p: Pick<Soldier, "reloadAt" | "weapon" | "weaponId"
     style = design?.reload;
   // Bolt-action rifles follow their own clip plan (two SMLE chargers, a
   // stripper clip, a Berthier packet, one Tankgewehr round).
+  // Shell by shell: the gun stays down and canted until the last one is in.
+  if (style === "shells") return { progress, lower: 0.8, plan: undefined, clip: undefined, carrying: progress < 0.7, removed: false };
   const plan = design?.clip ? clipPlan(design.clip, profile.magazine - (p.ammo ?? 0)) : undefined;
   const clip = plan ? clipState(plan, progress) : undefined;
   return {

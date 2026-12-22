@@ -35,6 +35,9 @@ const profiles: Record<WeaponKind | "emplaced", MuzzleProfile> = {
   serviceRifle: { flash: 0.55, jet: 0.62, smoke: 3, smokeSize: 0.7, flashLife: 0.06, dust: 1, brass: 0.075, light: 2.8, lightRange: 10 },
   rifle: { flash: 0.42, jet: 0.45, smoke: 2, smokeSize: 0.55, flashLife: 0.05, dust: 0, brass: 0.06, light: 2.2, lightRange: 8 },
   pistol: { flash: 0.24, jet: 0.22, smoke: 1, smokeSize: 0.35, flashLife: 0.04, dust: 0, brass: 0.022, light: 1.4, lightRange: 6 },
+  shotgun: { flash: 0.72, jet: 0.8, smoke: 4, smokeSize: 0.95, flashLife: 0.065, dust: 2, brass: 0.065, light: 3.2, lightRange: 11 },
+  smg: { flash: 0.3, jet: 0.28, smoke: 1, smokeSize: 0.4, flashLife: 0.035, dust: 0, brass: 0.022, light: 1.7, lightRange: 7 },
+  club: { flash: 0, jet: 0, smoke: 0, smokeSize: 0, flashLife: 0, dust: 0, brass: 0, light: 0, lightRange: 0 },
   flamethrower: { flash: 0, jet: 0, smoke: 0, smokeSize: 0, flashLife: 0, dust: 0, brass: 0, light: 0, lightRange: 0 },
 };
 

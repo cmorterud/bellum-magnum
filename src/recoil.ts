@@ -33,7 +33,7 @@ export function kickRecoil(p: Soldier, tick: number, rest?: Brace) {
     (p.command.aim ? 0.8 : 1) *
     // Prone, the elbows on the ground take most of the kick.
     (p.prone ? 0.6 : p.crouched ? 0.85 : 1) *
-    (p.weapon === "serviceRifle" ? 1.8 : 1) *
+    (p.weapon === "serviceRifle" ? 1.8 : p.weapon === "shotgun" ? 2.6 : p.weapon === "smg" ? 0.6 : 1) *
     (heavyRecoil(p) ? 2.4 : 1);
   p.recoilPitch = Math.min(recoilRules.maxPitch, p.recoilPitch + recoilRules.pitchKick * brace);
   const sideways = Math.sin(++p.recoilShots * 2.4 + p.id * 0.7);
@@ -68,6 +68,8 @@ export const recoilFeel: Record<string, RecoilFeel> = {
   // A mounted gun's sight picture: the whole gun shudders on its mount.
   emplaced: { push: 0.045, rise: 0, roll: 0.45, jolt: 0.012, shoulder: 0, buzz: 1 },
   flamethrower: { push: 0, rise: 0, roll: 0, jolt: 0, shoulder: 0, buzz: 0 },
+  shotgun: { push: 0.12, rise: 11, roll: 3, jolt: 0.036, shoulder: 2.3, buzz: 0 },
+  smg: { push: 0.03, rise: 1.8, roll: 0.7, jolt: 0.007, shoulder: 0.7, buzz: 1 },
   // The Tankgewehr's 13.2 mm round: a shove that rocks the whole body back.
   antiTankRifle: { push: 0.16, rise: 13, roll: 3.6, jolt: 0.05, shoulder: 3.2, buzz: 0 },
 };
