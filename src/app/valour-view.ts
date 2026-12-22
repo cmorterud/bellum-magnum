@@ -3,6 +3,7 @@
 // lays on the ground for a strafing run.
 import type { ArtilleryBanner } from "../artillery-prompt";
 import type { Vec, V3 } from "../engine/vec";
+import type { HudColumns } from "../hud-layout";
 import { dist, groundHeight } from "../map";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
@@ -54,7 +55,7 @@ export class ValourView {
   private readonly tally = new Map<ValourDeed, number>();
   private popUntil = 0;
   private bannerUntil = 0;
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, columns: Pick<HudColumns, "feedback" | "prompts">) {
     this.pop.className = "valour-pop";
     this.tip.className = "strafe-tip";
     this.svg.classList.add("strafe-lane");
@@ -62,7 +63,9 @@ export class ValourView {
     this.svg.append(this.lane);
     this.pop.hidden = this.tip.hidden = true;
     this.svg.style.display = "none";
-    parent.append(this.svg, this.tip, this.pop);
+    parent.append(this.svg);
+    columns.feedback.append(this.pop);
+    columns.prompts.append(this.tip);
   }
   reset() {
     this.tally.clear();

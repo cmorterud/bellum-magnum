@@ -58,7 +58,7 @@ import { type CtfAnnouncer, ctfDeployLine, ctfLabels, ctfPrompt, ctfStrip } from
 import { gasMap } from "../gas";
 import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui";
 import { flagStatus } from "../offensive";
-import { bearingTo, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
+import { bearingTo, clearOfOthers, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
 import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
 import type { Spectator } from "../spectate";
@@ -364,7 +364,7 @@ export function hud(host: HudHost, now: number) {
   staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}${valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
-  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : p.weapon === "shotgun" ? "PUMP ACTION · HOLD TO KEEP FIRING" : p.weapon === "smg" ? "AUTO · HOLD TO FIRE" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LOOPHOLE PLATE · LIE BEHIND IT AND FIRE THROUGH THE SLIT"}</small>` : ""}`;
+  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : p.weapon === "shotgun" ? "PUMP ACTION · HOLD TO KEEP FIRING" : p.weapon === "smg" ? "AUTO · HOLD TO FIRE" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LAY LOOPHOLE PLATE"}</small>` : ""}`;
   // Training holds the guns back with a date that never comes: no countdown to show.
   const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
@@ -590,7 +590,6 @@ export function hud(host: HudHost, now: number) {
                   ? "placed"
                   : "carry",
             mortar: p.loadout === "mortar",
-            pickup: ground ? ground.weapon.id : undefined,
             artillery: artilleryReady,
           },
   );
@@ -644,7 +643,8 @@ export function hud(host: HudHost, now: number) {
 // Floating flag labels. On attack and defend the open phase's flags are the
 // objectives: a large marker with what to do there, pinned to the screen edge
 // with an arrow when off screen; locked and taken flags stay small and faint.
-const edgeInset = { top: 232, right: 70, bottom: 200, left: 70 };
+// The right edge stops short of the minimap and the kill feed.
+const edgeInset = { top: 232, right: 280, bottom: 200, left: 70 };
 function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
   const g = host.game,
     width = innerWidth,
@@ -652,6 +652,7 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
   const camera = host.renderer.camera,
     eye = camera.getPosition(),
     forward = camera.forward;
+  const pinned: { x: number; y: number }[] = [];
   return g.sectors
     .map((s) => {
       const v = host.renderer.project({ x: s.x, y: (s.y ?? groundHeight(s.x, s.z, g.map)) + 4, z: s.z });
@@ -661,7 +662,9 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
         tone = s.contested ? "contested" : s.owner ? hue(g, s.owner) : "";
       const verb = objectiveVerb(g, s);
       if (verb) {
-        const edge = offScreen(v, width, height, edgeInset) ? edgePoint(bearingTo(eye, forward, s), width, height, edgeInset) : undefined;
+        const edge = offScreen(v, width, height, edgeInset)
+          ? clearOfOthers(edgePoint(bearingTo(eye, forward, s), width, height, edgeInset), pinned, width, edgeInset)
+          : undefined;
         const at = edge ?? v;
         return `<div class="objective active ${verb.toLowerCase()} ${tone}${edge ? " edge" : ""}" aria-label="${verb} ${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px${edge ? `;--bearing:${edge.angle.toFixed(3)}rad` : ""}">${edge ? '<i class="pointer"></i>' : ""}<b class="verb">${verb}</b><span class="pin">${s.id}</span><small>${s.contested ? "CONTESTED · " : ""}${range}m</small></div>`;
       }

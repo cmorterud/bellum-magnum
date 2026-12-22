@@ -18,9 +18,6 @@ describe("control hints", () => {
     expect(bold(controlHints(settings, { kind: "foot", antiTank: true }))).toEqual(["LMB FIRE AP ROUND"]);
     expect(controlHints(settings, { kind: "foot", scoped: true }).map((h) => h.text)).not.toContain("RMB AIM");
   });
-  it("leads with taking up a weapon on the ground within reach", () => {
-    expect(bold(controlHints(settings, { kind: "foot", pickup: "Gewehr 98", gas: true }))).toEqual(["E TAKE GEWEHR 98", "M GAS MASK"]);
-  });
   it("shows the gas mask key only in gas", () => {
     expect(controlHints(settings).map((h) => h.text)).not.toContain("M GAS MASK");
     expect(bold(controlHints(settings, { kind: "foot", gas: true }))).toEqual(["M GAS MASK"]);

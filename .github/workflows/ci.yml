@@ -478,6 +478,13 @@ jobs:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
         run: node tools/browser-units.mjs
+      # No part of the HUD may cover another, the crosshair or the screen's edge,
+      # at three window sizes and three text sizes: tools/hud-overlap.mjs.
+      - name: HUD overlap check
+        if: matrix.browser == 'chromium'
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node tools/hud-overlap.mjs playtest-artifacts/playable/hud
       - name: Deploy, skip the intro and fight past the whistle
         # Report without gating:
         # - Linux WebKit (WPE) is not Safari: on 2026-12-19 it refused the
