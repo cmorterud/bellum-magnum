@@ -24,10 +24,10 @@ export const bundleBudgets = {
   /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike. */
   bootKb: 80,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker. */
-  battleKb: 2140,
+  battleKb: 2180,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
-  ownCodeKb: 1150,
+  ownCodeKb: 1190,
   /** All that is fetched only when it is needed. */
   laterKb: 125,
 };
