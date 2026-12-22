@@ -21,7 +21,7 @@ it("is a tiny 6v6 Britain v Germany domination yard, 16 a side at most", () => {
   const g = scene(true);
   expect(g.players).toHaveLength(12);
   expect(g.scoring).toBe("domination");
-  expect(g.sectors.map((s) => s.id)).toEqual(["A", "B", "C"]);
+  expect(g.sectors.map((s) => s.id)).toEqual(["A", "B", "C", "D", "E"]);
   expect(new Set(g.players.map((p) => p.faction))).toEqual(new Set(["british", "german"]));
   expect(railheadMap.maxTeamSize).toBe(16);
   expect(railheadMap.playArea).toEqual({ width: 44, depth: 44 });
@@ -53,8 +53,13 @@ it("is point-symmetric: every piece has its twin turned half round", () => {
   }
   const [blue, red] = [railheadMap.spawn.blue, railheadMap.spawn.red];
   expect([red.x, red.z]).toEqual([-blue.x, -blue.z]);
-  const [a, , c] = railheadMap.sectors;
-  expect([c.x, c.z]).toEqual([-a.x, -a.z]);
+  const flags = railheadMap.sectors;
+  flags.forEach((f, i) => {
+    const twin = flags[flags.length - 1 - i];
+    expect([twin.x + 0, twin.z + 0]).toEqual([0 - f.x, 0 - f.z]);
+  });
+  const spots = railheadMap.respawnSpots!;
+  expect(spots.red).toEqual(spots.blue.map(({ x, z }) => ({ x: -x, z: -z })));
 });
 
 it("walks from both spawns to every flag", () => {

@@ -10,8 +10,10 @@ import { streamChannel } from "./streams";
 
 // Sawmill Valley: a small capture-the-flag valley in the Vosges, summer 1915.
 // Two blockhouses face each other across an open valley floor, each on a low
-// knoll with its one flag, its spawn in the dead ground behind and a shed for
-// its patrol car. A ruined sawmill stands either side of the millstream in
+// knoll with its one flag and a shed for its patrol car. Each side comes up on
+// its own flank, not behind its flag, so a raider who takes the flag has a
+// head start. A sunken lane runs along the foot of each ridge: the slow,
+// covered way across, where the road is the fast, open one. A ruined sawmill stands either side of the millstream in
 // the middle, and a hide on each side's own ridge looks down on the middle
 // and the far half of the road.
 //
@@ -47,7 +49,10 @@ const turned = (p: Vec): Vec => ({ x: -p.x, z: -p.z });
 const base = { x: -141, z: 0 };
 const atBase = (dx: number, dz: number): Vec => ({ x: base.x + dx, z: base.z + dz });
 export const sawmillPlaces = {
-  spawn: atBase(-16, 0),
+  // In the dead ground on the flank, 47 m from the flag. Behind the
+  // blockhouse the whole side came back on top of every carrier: no flag got
+  // home in 12 bot matches (map review, 2026-12-22).
+  spawn: atBase(25, -40),
   knoll: atBase(3, 0),
   blockhouse: atBase(0, 0),
   // The flag stands inside the blockhouse.
@@ -96,6 +101,23 @@ const streamNorth: Vec[] = [
 export const sawmillStream: Vec[] = [...streamNorth, ...streamNorth.slice(0, -1).map(turned).reverse()];
 // The track up each side's ridge to its hide, on foot.
 const perchTrack: Vec[] = [spread(-70, -15), spread(-60, -26), spread(-66, -34), spread(-54, -42), spread(-46, -47)];
+// The sunken lane along the foot of the north ridge, from the west spawn to the
+// east base's far flank; its twin runs under the south ridge. Deep enough to
+// hide a standing man from the valley floor.
+export const sawmillLane: Vec[] = [
+  { x: -104, z: -39 },
+  { x: -86, z: -43 },
+  { x: -60, z: -47 },
+  { x: -30, z: -46 },
+  { x: 4, z: -47 },
+  { x: 24, z: -45 },
+  { x: 40, z: -43 },
+  { x: 56, z: -43 },
+  { x: 72, z: -44 },
+  { x: 92, z: -45 },
+  { x: 112, z: -40 },
+];
+const laneRules = { depth: 1.9, floor: 1.6, bank: 5.5, run: 9 };
 // The mill bridge carries the road over the stream: no water within this of the centre.
 export const bridgeHalf = 5;
 
@@ -153,6 +175,19 @@ function shapeRidgeOnly(x: number, z: number) {
 }
 const streams = [{ points: sawmillStream, gap: bridgeHalf }];
 const channel = (x: number, z: number) => streamChannel(x, z, streams);
+// How deep the sunken lanes are cut here. They run out to nothing at both ends
+// and where the stream crosses, which soldiers wade at its own level.
+function laneCut(x: number, z: number) {
+  let cut = 0;
+  for (const p of [{ x, z }, turned({ x, z })]) {
+    const d = segmentDistance(p, sawmillLane);
+    if (d >= laneRules.bank) continue;
+    const ends = Math.min(...[sawmillLane[0], sawmillLane[sawmillLane.length - 1]].map((e) => Math.hypot(p.x - e.x, p.z - e.z)));
+    const fade = smooth(0, laneRules.run, ends) * smooth(3, 8, segmentDistance(p, sawmillStream));
+    cut = Math.max(cut, laneRules.depth * fade * (1 - smooth(laneRules.floor, laneRules.bank, d)));
+  }
+  return cut;
+}
 
 // Laid out on first use (src/lazy-map.ts).
 const sawmill = onceWork(function* () {
@@ -164,7 +199,7 @@ const sawmill = onceWork(function* () {
     for (let col = 0; col < hillColumns; col++) {
       const x = col * spacing - width / 2,
         z = row * spacing - depth / 2;
-      hillValues[row * hillColumns + col] = shape(x, z) - channel(x, z);
+      hillValues[row * hillColumns + col] = shape(x, z) - channel(x, z) - laneCut(x, z);
     }
     if (row % 32 === 0) yield "map";
   }
@@ -201,13 +236,13 @@ const sawmill = onceWork(function* () {
     // Each hide holds its own side's scoped rifle, back 30 s after it is taken;
     // the nest on the mill bridge has a machine gun either side can man.
     weaponPickups: [
-      { id: "west-hide", team: "blue", kind: "scoped", yaw: Math.PI / 2, x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 },
+      { id: "west-hide", team: "blue", kind: "scoped", yaw: Math.PI / 2, x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 0.8 },
       {
         id: "east-hide",
         team: "red",
         kind: "scoped",
         yaw: -Math.PI / 2,
-        ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 1.1 }),
+        ...turned({ x: sawmillPlaces.perch.x, z: sawmillPlaces.perch.z + 0.8 }),
       },
     ],
     nests: [
@@ -220,6 +255,7 @@ const sawmill = onceWork(function* () {
       { team: "red", yaw: -Math.PI / 2, ...turned(sawmillPlaces.vehicle) },
     ],
     streams,
+    coveredWays: [sawmillLane, sawmillLane.map(turned)],
     streets: [{ width: 5, points: sawmillRoad }],
     spawn: { blue: { ...sawmillPlaces.spawn }, red: { ...turned(sawmillPlaces.spawn) } },
     sectors: flags.map(({ id, name, x, z, team }) => ({ id, name, x, z, home: team })),
@@ -274,6 +310,25 @@ const sawmill = onceWork(function* () {
   const both = (id: string, x: number, z: number, w: number, d: number, h: number, kind: Box["kind"], extra: Partial<Box> = {}) => {
     add("w-" + id, x, z, w, d, h, kind, extra);
     add("e-" + id, -x, -z, w, d, h, kind, extra);
+  };
+  // The same for a piece of something built level: `lift` metres above the
+  // ground at `at` on its own side. The turf's fine relief is not point
+  // symmetric, so the east's stand can lie most of a metre above the west's:
+  // measured from the west alone, the east hide's roof hung at chest height.
+  const bothLevel = (
+    at: Vec,
+    lift: number,
+    id: string,
+    x: number,
+    z: number,
+    w: number,
+    d: number,
+    h: number,
+    kind: Box["kind"],
+    extra: Partial<Box> = {},
+  ) => {
+    add("w-" + id, x, z, w, d, h, kind, { ...extra, baseY: ground(at.x, at.z) - 0.05 + lift });
+    add("e-" + id, -x, -z, w, d, h, kind, { ...extra, baseY: ground(-at.x, -at.z) - 0.05 + lift });
   };
 
   // --- Blockhouses: a concrete box on the knoll with the flag inside, a wide
@@ -386,24 +441,22 @@ const sawmill = onceWork(function* () {
 
   // --- The car shed: three timber walls and a roof, open to the road.
   {
-    const s = sawmillPlaces.shed,
-      y = ground(s.x, s.z) - 0.05;
-    both("shed-back", s.x, s.z + 2.6, 6.4, 0.25, 2.3, "wood", { baseY: y });
-    both("shed-w", s.x - 3.1, s.z + 0.4, 0.25, 4.4, 2.3, "wood", { baseY: y });
-    both("shed-e", s.x + 3.1, s.z + 0.4, 0.25, 4.4, 2.3, "wood", { baseY: y });
-    both("shed-roof", s.x, s.z + 0.4, 6.8, 5, 0.18, "wood", { baseY: y + 2.3 });
-    both("shed-fuel", s.x - 2.2, s.z + 1.8, 1.2, 0.8, 0.9, "wood", { baseY: y, farmProp: "barrels" });
+    const s = sawmillPlaces.shed;
+    bothLevel(s, 0, "shed-back", s.x, s.z + 2.6, 6.4, 0.25, 2.3, "wood");
+    bothLevel(s, 0, "shed-w", s.x - 3.1, s.z + 0.4, 0.25, 4.4, 2.3, "wood");
+    bothLevel(s, 0, "shed-e", s.x + 3.1, s.z + 0.4, 0.25, 4.4, 2.3, "wood");
+    bothLevel(s, 2.3, "shed-roof", s.x, s.z + 0.4, 6.8, 5, 0.18, "wood");
+    bothLevel(s, 0, "shed-fuel", s.x - 2.2, s.z + 1.8, 1.2, 0.8, 0.9, "wood", { farmProp: "barrels" });
   }
 
   // --- The hides on the ridges: a timber and sandbag nest on the shoulder.
   {
-    const p = sawmillPlaces.perch,
-      y = ground(p.x, p.z) - 0.05;
-    both("hide-front", p.x, p.z + 2, 4.2, 0.9, 1.0, "sandbag", { baseY: y });
-    both("hide-w", p.x - 2.3, p.z + 0.6, 0.9, 2.2, 1.0, "sandbag", { baseY: y });
-    both("hide-e", p.x + 2.3, p.z + 0.6, 0.9, 2.2, 1.0, "sandbag", { baseY: y });
-    both("hide-roof", p.x, p.z + 0.2, 5, 3.6, 0.15, "wood", { baseY: y + 2.1 });
-    for (const dx of [-2.2, 2.2]) both(`hide-post-${dx}`, p.x + dx, p.z - 1.4, 0.2, 0.2, 2.1, "wood", { baseY: y });
+    const p = sawmillPlaces.perch;
+    bothLevel(p, 0, "hide-front", p.x, p.z + 2, 4.2, 0.9, 1.0, "sandbag");
+    bothLevel(p, 0, "hide-w", p.x - 2.3, p.z + 0.6, 0.9, 2.2, 1.0, "sandbag");
+    bothLevel(p, 0, "hide-e", p.x + 2.3, p.z + 0.6, 0.9, 2.2, 1.0, "sandbag");
+    bothLevel(p, 2.1, "hide-roof", p.x, p.z + 0.2, 5, 3.6, 0.15, "wood");
+    for (const dx of [-2.2, 2.2]) bothLevel(p, 0, `hide-post-${dx}`, p.x + dx, p.z - 1.4, 0.2, 0.2, 2.1, "wood");
   }
 
   // --- The sawmill: a ruined timber mill shed either side of the stream, and
@@ -466,7 +519,7 @@ const sawmill = onceWork(function* () {
     [-18, 22, 6, 1.1],
     [-46, -26, 6, 1.1],
     [-95, 6, 6.5, 1.1],
-    [-70, 32, 1.1, 7],
+    [-70, 23, 1.1, 7],
     [-12, 40, 6, 1.1],
     [-88, -34, 6, 1.1],
   ];
@@ -481,11 +534,11 @@ const sawmill = onceWork(function* () {
     [-16, -26, 2.4],
     [-58, 2, 1.8],
     [-44, 19.5, 2],
-    [-24, 30, 2.6],
+    [-24, 25, 2.6],
     [-80, -20, 2.4],
     [-100, -12, 2.4],
-    [-64, -30, 2.8],
-    [-40, 36, 2.4],
+    [-64, -24, 2.8],
+    [-40, 41, 2.4],
   ];
   for (const [i, [x, z, s]] of rocks.entries()) {
     const at = spread(x, z);
@@ -508,7 +561,7 @@ const sawmill = onceWork(function* () {
       [-50, -18],
       [-36, -30],
       [-22, 18],
-      [-60, 34],
+      [-60, 40],
       [-92, 14],
     ] as const
   ).entries()) {
@@ -542,6 +595,7 @@ const sawmill = onceWork(function* () {
     segmentDistance({ x, z }, sawmillStream) > 3.5 &&
     segmentDistance({ x, z }, sawmillRoad) > 4 &&
     segmentDistance({ x, z }, perchTrack) > 2.5 &&
+    [{ x, z }, turned({ x, z })].every((p) => segmentDistance(p, sawmillLane) > 4) &&
     [sawmillPlaces.perch, turned(sawmillPlaces.perch)].every((p) => Math.hypot(x - p.x, z - p.z) > 9) &&
     Math.abs(x) < width / 2 - 2 &&
     Math.abs(z) < depth / 2 - 2;
@@ -574,10 +628,10 @@ const sawmill = onceWork(function* () {
     placed++;
   }
 
-  // Waypoints along the road, the stream crossings, the tracks and round each base.
+  // Waypoints along the road, the stream crossings, the tracks, the lanes and round each base.
   const nav = map.navigationPoints!;
   for (const p of sawmillRoad) nav.push({ ...p });
-  for (const p of [...perchTrack, ...perchTrack.map(turned)]) nav.push({ ...p });
+  for (const p of [...perchTrack, ...perchTrack.map(turned), ...sawmillLane, ...sawmillLane.map(turned)]) nav.push({ ...p });
   // Round the hide's west wall to its open back, and in to the rifle.
   {
     const h = sawmillPlaces.perch;
@@ -585,7 +639,12 @@ const sawmill = onceWork(function* () {
       [-4.5, 1],
       [-4, -2],
       [0, -2.8],
+      [0, -1.4],
+      [0, -0.7],
+      [-0.8, -0.3],
+      [0.8, -0.3],
       [0, 0],
+      [0, 0.5],
     ])
       for (const p of [{ x: h.x + dx, z: h.z + dz }]) nav.push(p, turned(p));
   }

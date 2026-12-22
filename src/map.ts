@@ -420,6 +420,11 @@ export interface MapDefinition {
   // as in domination; ?mode=domination plays the map without it.
   offensive?: OffensivePlan;
   spawn: Record<"blue" | "red", Vec>;
+  // Hidden ways across the map, for a bot bringing a flag home (src/covered-ways.ts).
+  coveredWays?: Vec[][];
+  // Places a side may come back at instead of its one spawn: the one furthest
+  // from the enemy is used (src/respawn-spots.ts).
+  respawnSpots?: Record<"blue" | "red", Vec[]>;
   // Observation posts named by hand (src/observation-posts.ts finds them otherwise).
   observationPosts?: (Vec & { team: "blue" | "red"; name?: string })[];
   landmarks?: Landmark[];

@@ -17,12 +17,14 @@ export interface FortLayout {
   passages: FortRect[];
   yard: FortRect;
   yardPassage: { z: number; width: number };
+  // The short way from the Cistern's south wall into the yard, along z.
+  yardLink: { x: number; width: number };
   water: FortRect;
   waterHeight: number;
   ceilings: Box[];
   // serviceEntry is where each team's stores room opens onto the service
   // passage, so a flanker walks its length instead of cutting through the Cistern.
-  approach: { service: Vec; serviceEntry: Record<"blue" | "red", Vec>; yard: Vec };
+  approach: { center: Vec; service: Vec; serviceEntry: Record<"blue" | "red", Vec>; yard: Vec };
 }
 
 const rooms: FortRoom[] = [
@@ -36,6 +38,7 @@ const rooms: FortRoom[] = [
 ];
 const yard: FortRect = { x0: -8, x1: 8, z0: 14, z1: 25 };
 const yardPassage = { z: 19, width: 3.5 };
+const yardLink = { x: 0, width: 3.6 };
 const serviceRoute: [number, number][] = [
   [-25, -19],
   [-18, -19],
@@ -108,6 +111,16 @@ const routes: { points: [number, number][]; width: number }[] = [
       [0, -6],
     ],
     width: 3.6,
+  },
+  // The Cistern opens on both flanks: north to the service passage, south to
+  // the yard. With the north link alone the red side, whose gallery door is
+  // the north one, was always a step nearer the service passage.
+  {
+    points: [
+      [yardLink.x, 6],
+      [yardLink.x, yard.z0 + 1],
+    ],
+    width: yardLink.width,
   },
   {
     points: [
@@ -284,10 +297,14 @@ const cisternPiers = [
     top = fortVaultHeight((z - room.z0) / (room.z1 - room.z0));
   return box(`fort-pier-${i}`, { x0: x - 0.5, x1: x + 0.5, z0: z - 0.5, z1: z + 0.5 }, 0, top + 0.1);
 });
+// One flag on every way through the fort. With all three on the galleries,
+// nine deaths in ten fell in that one corridor and nobody saw the rest.
 const flags = [
   { id: "A", name: "Barracks", x: -29.5, z: 0, home: "blue" },
-  { id: "B", name: "Cistern", x: 0, z: 0 },
-  { id: "C", name: "East Casemate", x: 29.5, z: 0, home: "red" },
+  { id: "B", name: "Service gallery", x: 0, z: -16 },
+  { id: "C", name: "Cistern", x: 0, z: 0 },
+  { id: "D", name: "Breached court", x: 0, z: 19.5 },
+  { id: "E", name: "East Casemate", x: 29.5, z: 0, home: "red" },
 ] satisfies MapDefinition["sectors"];
 
 export const fortVauxMap: MapDefinition = {
@@ -304,10 +321,12 @@ export const fortVauxMap: MapDefinition = {
     passages,
     yard,
     yardPassage,
+    yardLink,
     water,
     waterHeight: 0.13,
     ceilings,
     approach: {
+      center: { x: 0, z: 0 },
       service: { x: 0, z: -16 },
       serviceEntry: {
         blue: { x: serviceRoute[0][0], z: serviceRoute[0][1] },

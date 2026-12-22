@@ -36,10 +36,19 @@ const width = 48,
 
 // Spawns stand behind each side's ration store, at its home end.
 const spawn = { blue: { x: -18.6, z: -5 }, red: { x: 18.6, z: 5 } };
+// After the first muster a side comes back at whichever of these is furthest
+// from the enemy: its spawn, or either corner of its home end. With one fixed
+// spawn, half of all deaths in the yard were soldiers shot beside it.
+const westSpots = [spawn.blue, { x: -20, z: -17 }, { x: -20, z: 19 }];
+const respawnSpots = { blue: westSpots, red: westSpots.map(({ x, z }) => ({ x: -x, z: -z })) };
+// Five flags, one in every corner the yard has: each side's home flag, the
+// shell dump, and a gate at either end of the middle band.
 const sectors: MapDefinition["sectors"] = [
   { id: "A", name: "Coal stage", x: -15, z: 12, home: "blue" },
-  { id: "B", name: "Shell dump", x: 0, z: 0 },
-  { id: "C", name: "Goods platform", x: 15, z: -12, home: "red" },
+  { id: "B", name: "North gate", x: 0, z: -17 },
+  { id: "C", name: "Shell dump", x: 0, z: 0 },
+  { id: "D", name: "South gate", x: 0, z: 17 },
+  { id: "E", name: "Goods platform", x: 15, z: -12, home: "red" },
 ];
 
 type Piece = {
@@ -149,6 +158,7 @@ const railhead = onceWork(function* () {
     flamethrower: false,
     playArea: { width: railheadRules.yard, depth: railheadRules.yard },
     spawn,
+    respawnSpots,
     sectors,
     ctfLayout,
     // Fine waypoints through every wagon gap and round each stack.

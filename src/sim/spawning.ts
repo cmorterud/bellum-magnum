@@ -6,6 +6,7 @@
 import { forwardDeployment } from "../deployment";
 import { squadDeployment } from "../player-squads";
 import { frontSpawn } from "../spawn-front";
+import { respawnPlace } from "../respawn-spots";
 import { dismount } from "../emplacements";
 import { soldierHealth } from "../weapon-stats";
 import type { DownedFate } from "../downed";
@@ -87,6 +88,11 @@ export function respawn(g: Game, p: Soldier) {
   if (deployment) {
     p.x = deployment.x;
     p.z = deployment.z;
+  }
+  const spot = respawnPlace(g, p);
+  if (spot) {
+    p.x = spot.x;
+    p.z = spot.z;
   }
   const forward = (g.humanPlayerIds.includes(p.id) ? squadDeployment(g, p) : null) ?? forwardDeployment(g, p);
   if (forward) {

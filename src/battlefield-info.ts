@@ -5,7 +5,7 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
   "fort-vaux": {
     setting: "Verdun · 1916",
     factions: "France · Imperial Germany",
-    description: "Fight through flooded chambers and vaulted galleries for three flags. No artillery.",
+    description: "Fight through flooded chambers, vaulted galleries and a breached court for five flags. No artillery.",
   },
   zeppelin: {
     setting: "Western Front · 1917",
@@ -22,17 +22,19 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
   verdun: {
     setting: "Verdun · June 1916",
     factions: "France · Imperial Germany",
-    description: "Fleury and Thiaumont under a phosgene barrage: cratered woods, five flags and the Thiaumont crossroads at the center.",
+    description:
+      "Fleury and Thiaumont under a phosgene barrage: cratered woods, seven flags and the Thiaumont crossroads at the center. Germany attacks in three phases.",
   },
   trenches: {
     setting: "Ypres salient · August 1917",
     factions: "Britain · Imperial Germany",
-    description: "Frezenberg, east of Ypres: flooded farmland, farm pillboxes and exposed trench crossings. Four flags.",
+    description:
+      "Frezenberg, east of Ypres: flooded farmland, farm pillboxes and exposed trench crossings. Britain attacks in three phases; domination fights for seven flags.",
   },
   "night-raid": {
     setting: "Ypres salient · 1917",
     factions: "Britain · Imperial Germany",
-    description: "Ypres after dark. You see fifteen meters; lamps, flares and shell bursts show the rest. Four flags.",
+    description: "Ypres after dark. You see fifteen meters; lamps, flares and shell bursts show the rest. Seven flags.",
   },
   headland: {
     setting: "Atlantic coast · 1917",
@@ -55,13 +57,13 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     setting: "Bapaume · March 1918",
     factions: "Britain · Imperial Germany",
     description:
-      "A walled railway goods yard: two sidings of wagons and a shell dump in a 44 m square. Constant close-quarters fighting for three flags. No artillery.",
+      "A walled railway goods yard: two sidings of wagons and a shell dump in a 44 m square. Constant close-quarters fighting for five flags. No artillery.",
   },
   sawmill: {
     setting: "Vosges · 1915",
     factions: "France · Imperial Germany",
     description:
-      "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle and a hide on each ridge. Eight a side.",
+      "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle, and a hide and a sunken lane under each ridge. Eight a side.",
   },
   village: {
     setting: "Nimy, Mons · August 1914",

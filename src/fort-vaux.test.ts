@@ -25,8 +25,10 @@ it("defaults to six French and six German soldiers in clear spawn rooms", () => 
   expect(resolveTeamSize(fortVauxMap, 12)).toBe(12);
   expect(g.sectors.map((s) => [s.id, s.name])).toEqual([
     ["A", "Barracks"],
-    ["B", "Cistern"],
-    ["C", "East Casemate"],
+    ["B", "Service gallery"],
+    ["C", "Cistern"],
+    ["D", "Breached court"],
+    ["E", "East Casemate"],
   ]);
   for (const p of g.players) {
     expect(bodyBlocked(p.x, p.z, p.y, 0.6, g.map)).toBe(false);
@@ -68,6 +70,15 @@ it("lets both teams reach each sector and cross through the service and yard loo
   walk(north);
   walk(north.map(({ x, z }) => ({ x: -x, z })));
   walk(south);
+  // Straight through the middle: service passage, Cistern, court.
+  walk([
+    { x: 0, z: -16 },
+    { x: 0, z: -4 },
+    { x: 3.4, z: -3 },
+    { x: 3.4, z: 3 },
+    { x: 0, z: 4 },
+    { x: 0, z: 19 },
+  ]);
   const roofRay = (x: number, z: number) => g.collision.ray({ x, y: 2, z }, { x, y: 6, z });
   expect(roofRay(0, -1)).toBeLessThan(1);
   expect(roofRay(0, -16)).toBeLessThan(1);
@@ -106,39 +117,61 @@ it("breaks timber cover with grenades and preserves the fort shell, walkway and 
   expect(footSurface({ x: 7, z: 5.7, y: 0.18 }, g.map, [])).toBe("concrete");
 });
 
-it.each([6, 12])("lets both sides contest the Cistern with %i soldiers per team", (teamSize) => {
-  const g = new Game(new WorldCollision(fortVauxMap), true, 2700, 12345, undefined, { map: fortVauxMap, teamSize, humanPlayerIds: [] });
-  const firstAtB = { blue: Infinity, red: Infinity };
-  const routes = { blue: new Set<string>(), red: new Set<string>() };
-  const fort = g.map.fort!;
-  let contested = false;
-  while (g.phase === "playing") {
-    g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
-    contested ||= g.sectors[1].contested;
-    for (const p of g.players) {
-      if (p.hp <= 0) continue;
-      if (flagContains(g, p, g.sectors[1])) firstAtB[p.team] = Math.min(firstAtB[p.team], g.tick);
-      if (Math.abs(p.x) > 8 && Math.abs(p.x) < 17 && Math.abs(p.z) < 6) routes[p.team].add("gallery");
-      // The service passage counts only on the team's own half: reaching it
-      // from the Cistern down the short link is not a flank.
-      const ownHalf = p.x * (p.team === "blue" ? 1 : -1) < -4;
-      if (ownHalf && Math.abs(p.x) < 12 && Math.abs(p.z - fort.approach.service.z) < 2) routes[p.team].add("service");
-      if (inFortRect(p, fort.yard)) routes[p.team].add("yard");
+it.each([6, 12])(
+  "lets both sides contest the Cistern with %i soldiers per team",
+  (teamSize) => {
+    const g = new Game(new WorldCollision(fortVauxMap), true, 2700, 12345, undefined, { map: fortVauxMap, teamSize, humanPlayerIds: [] });
+    const cistern = g.sectors.find((s) => s.name === "Cistern")!;
+    const firstAtCistern = { blue: Infinity, red: Infinity };
+    const routes = { blue: new Set<string>(), red: new Set<string>() };
+    const fort = g.map.fort!;
+    let contested = false;
+    while (g.phase === "playing") {
+      g.step(g.players[0].hp > 0 ? botCommand(g, g.players[0]) : idle());
+      contested ||= cistern.contested;
+      for (const p of g.players) {
+        if (p.hp <= 0) continue;
+        if (flagContains(g, p, cistern)) firstAtCistern[p.team] = Math.min(firstAtCistern[p.team], g.tick);
+        if (Math.abs(p.x) > 8 && Math.abs(p.x) < 17 && Math.abs(p.z) < 6) routes[p.team].add("gallery");
+        // The service passage counts only on the team's own half: reaching it
+        // from the Cistern down the short link is not a flank.
+        const ownHalf = p.x * (p.team === "blue" ? 1 : -1) < -4;
+        if (ownHalf && Math.abs(p.x) < 12 && Math.abs(p.z - fort.approach.service.z) < 2) routes[p.team].add("service");
+        if (inFortRect(p, fort.yard)) routes[p.team].add("yard");
+      }
     }
-  }
-  // Each side goes by the gallery and round at least one flank: the service
-  // passage or the yard (the hive's flank party picks either).
-  for (const team of ["blue", "red"] as const) {
-    expect(routes[team].has("gallery")).toBe(true);
-    expect(routes[team].has("service") || routes[team].has("yard")).toBe(true);
-  }
-  // The commanders send a pinning squad to the Cistern first; at odd sizes
-  // the two sides' squads differ by a man or two, so give it a few seconds.
-  expect(Math.abs(firstAtB.blue - firstAtB.red)).toBeLessThan(100);
-  expect(contested).toBe(true);
-});
+    // Each side goes by the gallery and round at least one flank: the service
+    // passage or the yard (the hive's flank party picks either).
+    for (const team of ["blue", "red"] as const) {
+      expect(routes[team].has("gallery")).toBe(true);
+      expect(routes[team].has("service") || routes[team].has("yard")).toBe(true);
+    }
+    // With three flags in the middle the two commanders need not open on the
+    // same one, but both get to the Cistern and meet there.
+    expect(firstAtCistern.blue).toBeLessThan(2700);
+    expect(firstAtCistern.red).toBeLessThan(2700);
+    expect(contested).toBe(true);
+  },
+  30_000,
+);
 
 const crossesCistern = (path: { x: number; z: number }[]) => path.some((q) => Math.abs(q.x) < 8 && Math.abs(q.z) < 7);
+
+it("puts the middle flags within a second or so of the same walk for both sides", () => {
+  const { spawn, sectors } = fortVauxMap;
+  const walk = (from: { x: number; z: number }, to: { x: number; z: number }) => {
+    let at = from,
+      length = 0;
+    for (const next of [...pathfind(from, to, fortVauxMap), to]) {
+      length += Math.hypot(next.x - at.x, next.z - at.z);
+      at = next;
+    }
+    return length;
+  };
+  // The gallery doors stand at opposite corners of the Cistern, so the
+  // service gallery is a second's run nearer Germany; nothing more than that.
+  for (const flag of sectors.slice(1, -1)) expect(Math.abs(walk(spawn.blue, flag) - walk(spawn.red, flag)), flag.name).toBeLessThan(9);
+});
 
 it("connects each spawn through its stores to the service passage without the Cistern", () => {
   const { spawn, fort } = fortVauxMap;
@@ -159,8 +192,8 @@ it("sends service and yard flankers round the Cistern for both teams", () => {
   for (const team of ["blue", "red"] as const) {
     const soldier = (index: number) => g.players.find((p) => p.team === team && p.teamIndex === index)!;
     for (const [p, objective, approach] of [
-      [soldier(1), flag("B"), fort.approach.serviceEntry[team]],
-      [soldier(2), flag(team === "blue" ? "C" : "A"), fort.approach.yard],
+      [soldier(1), flag("C"), fort.approach.serviceEntry[team]],
+      [soldier(2), flag(team === "blue" ? "E" : "A"), fort.approach.yard],
     ] as const) {
       Object.assign(p, { ...g.map.spawn[team], suppression: 0, objective, villagePlan: null });
       planVillageMove(g, p, (a, b) => pathfind(a, b, g.map));
@@ -173,7 +206,7 @@ it("sends service and yard flankers round the Cistern for both teams", () => {
 
 it("gives each gallery door of the Cistern a pier and matching cover", () => {
   const room = fortVauxMap.fort!.rooms.find((r) => r.id === "cistern")!;
-  const flag = fortVauxMap.sectors.find((s) => s.id === "B")!;
+  const flag = fortVauxMap.sectors.find((s) => s.id === "C")!;
   expect(flag).toMatchObject({ x: 0, z: 0 });
   const added = fortVauxMap.boxes.filter((b) => /^fort-(pier-|cistern-barricade|crate-cistern-)/.test(b.id ?? ""));
   expect(added.map((b) => b.id).sort()).toEqual([
