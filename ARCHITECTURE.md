@@ -161,6 +161,7 @@ a method on one renderer (tests do) still catches every call:
 | `soldier-pose.ts` | per-frame soldier posing, feet, grips |
 | `first-person.ts` | the first-person rig and death camera |
 | `casualties.ts` | ragdolls, settled bodies, stretcher bearers |
+| `cloaks.ts` | every soldier's trench cloak, instanced by army; cuts and colours in `src/cloak-look.ts` |
 | `emplacements.ts` | mortars, field guns, emplacements, dropped weapons |
 | `effects.ts` | grenades, smoke, artillery, tracers, impacts, muzzle flash |
 | `frame.ts` | `draw()`, the per-frame loop, and shader warm-up |

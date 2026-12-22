@@ -36,7 +36,7 @@ import { flakBursts } from "../flak";
 import { fortSiegeOn, thumpShake } from "../fort-siege";
 import { HeatSeaView } from "../heat-sea-view";
 import { heatAndSeaOn } from "../heat-and-sea";
-import { standInDue, advanceGait } from "../soldier-standins";
+import { standInDue, standInRules, advanceGait } from "../soldier-standins";
 import { floodAt, rainIntensity } from "../weather";
 import { slideLean } from "../dash-pose";
 import { downedFallDrop, downedFallRules } from "../downed-pose";
@@ -169,6 +169,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
       ._batchList)
       if (self.isActorBatch(batch.batchGroupId) && batch.meshInstance) hidden.push(batch.meshInstance);
     for (const instance of hidden) instance.visible = false;
+    self.cloaks?.hide();
     self.standIns = { game: g, map: self.map.id, kits: g.players.map(standInKit), hidden };
   });
 }
@@ -356,6 +357,17 @@ export function draw(
       }
       const swing = advanceGait(rig.gait!, x, z, p.crouched, dt);
       self.distantSoldiers.add(standKey, x, y, z, yaw, swing, rig.gait!.crouch, crouchRules.drop);
+      self.cloaks?.standIn(
+        p.id,
+        standKey,
+        x,
+        y,
+        z,
+        yaw,
+        rig.gait!.amplitude * standInRules.runSpeed,
+        swing,
+        crouchRules.drop * rig.gait!.crouch,
+      );
       continue;
     }
     let woke = false;
@@ -815,6 +827,9 @@ export function draw(
   }
   battlePerformance.end("weaponEffects", effectStart);
   if (!self.map.sky && self.blobsOn) self.drawContactBlobs(g);
+  const cloakStart = battlePerformance.begin();
+  self.cloaks?.frame(dt);
+  battlePerformance.end("cloaks", cloakStart);
 }
 
 export function drawGroundScatter(self: Renderer, overview: boolean) {

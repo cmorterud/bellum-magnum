@@ -171,6 +171,7 @@ export function settleCasualty(self: Renderer, c: (typeof self.casualties)[numbe
   if (self.distantSoldiers?.has(s.key)) {
     const pieces = settledPieces(pelvis, bone(s.torso), groundHeight(at.x, at.z, self.map), 0.08 + (s.seed % 7) * 0.03);
     (self.settled ??= []).push({ key: s.key, ...pieces });
+    if (c.cloak) self.cloaks?.lay(c.cloak, pieces.torso, settledRules.max);
     if (self.settled.length > settledRules.max) self.settled.shift();
     self.soldierStats.settled++;
     const kit = droppedKitFor(s.seed, at, s.helmet);
@@ -535,8 +536,10 @@ export function buildCasualty(self: Renderer, p: Soldier, impulse: pc.Vec3) {
     helmet: factions[p.faction ?? (p.team === "blue" ? "trainingBlue" : "trainingRed")].helmet,
     pelvis: part("pelvis"),
     torso: part("torso"),
+    // His cloak lies over them.
+    legs: [part("left thigh"), part("left calf"), part("right thigh"), part("right calf")],
   };
-  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, settle };
+  const corpse = { entity, mesh, skin, bones, ragdoll, x: p.x, z: p.z, age: 0, settle, cloak: self.cloaks?.take(p.id) };
   self.casualties.push(corpse);
   if (p.id === self.localPlayerId) self.localCorpse = corpse;
   self.soldierStats.remnants++;
