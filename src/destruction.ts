@@ -7,6 +7,7 @@ import { fallenTreeParts, timberSupport } from "./vegetation";
 import { craterShape, craterSampler, type CraterShape } from "./crater-shape";
 import { breakWalls, orphanFragments, wallBreakAt, type WallBreak } from "./wall-holes";
 import {
+  cutCells,
   hillHeight,
   invalidateCoverLookup,
   neverCut,
@@ -20,6 +21,7 @@ import {
   terrainPatchSize,
   type Box,
   type MapDefinition,
+  type WireSegment,
 } from "./map";
 import type { Vec } from "./engine/vec";
 
@@ -231,6 +233,8 @@ export interface DestructionChange {
   patches: string[];
   // Wire belt segments this explosion cut.
   wire?: string[];
+  // Wire a soldier laid (src/hold-works.ts).
+  laid?: WireSegment[];
   // Canal swing spans this change swung shut.
   swings?: string[];
   // The round hole this blast broke through walls (src/wall-holes.ts).
@@ -917,6 +921,8 @@ function applyCoverChanges(
   changes: DestructionChange["objects"],
   at: Point,
   bounds?: [number, number, number, number],
+  // Filled with the pieces a collapse or a felled tree left.
+  raised: string[] = [],
 ) {
   const state = map.destruction!;
   const collapses: string[] = [];
@@ -939,6 +945,7 @@ function applyCoverChanges(
         });
         map.boxes.push(shapedBox(part));
         changes.push({ id: part.id!, hp, stage: 0 });
+        raised.push(part.id!);
       }
     }
     if (object.original.kind === "tree" && was !== 2 && object.stage === 2) {
@@ -954,6 +961,7 @@ function applyCoverChanges(
         });
         map.boxes.push(shapedBox(part));
         changes.push({ id: part.id!, hp, stage: 0 });
+        raised.push(part.id!);
       }
     }
   };
@@ -1136,6 +1144,11 @@ export function crushWire(map: MapDefinition, ids: string[], at: Point, kind: "t
   };
 }
 
+/** New wire on the ground. Slows whoever crosses it and changes no collision. */
+export function layWire(map: MapDefinition, laid: WireSegment[]) {
+  map.wireBelts = [...(map.wireBelts ?? []), ...laid];
+}
+
 export function damageVegetation(map: MapDefinition, at: Point, damage = 4): DestructionChange | null {
   const state = map.destruction;
   if (!state) return null;
@@ -1223,16 +1236,12 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
   if (!state || change.revision <= state.revision) return false;
   if (tick !== undefined) state.tick = tick;
   if (change.terrain.length) {
-    const cells: number[] = [];
+    const cells = cutCells(change.terrain);
     const bounds: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
-    for (const { key, depth } of change.terrain) {
+    for (const [i, { key, depth }] of change.terrain.entries()) {
       state.cuts[key] = depth;
-      const comma = key.indexOf(","),
-        ix = Number(key.slice(0, comma)),
-        iz = Number(key.slice(comma + 1)),
-        x = ix * terrainResolution,
-        z = iz * terrainResolution;
-      cells.push(ix, iz, depth);
+      const x = cells[i * 3] * terrainResolution,
+        z = cells[i * 3 + 1] * terrainResolution;
       bounds[0] = Math.min(bounds[0], x);
       bounds[1] = Math.max(bounds[1], x);
       bounds[2] = Math.min(bounds[2], z);
@@ -1244,6 +1253,7 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
     updateTerrainCutGrid(map, previous, cells);
     replayCover(map, change, bounds);
   } else if (change.objects.length) replayCover(map, change);
+  if (change.laid) layWire(map, change.laid);
   for (const id of change.wire ?? []) (state.wire ??= {})[id] = true;
   for (const id of change.swings ?? []) (state.swings ??= {})[id] = true;
   if (change.crater && !state.craters.some((c) => c.id === change.crater!.id)) state.craters.push({ ...change.crater });
@@ -1257,12 +1267,22 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
 function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [number, number, number, number]) {
   const objects = map.destruction!.objects;
   const known = change.objects.filter((o) => objects[o.id]);
+  const raised: string[] = [];
   applyCoverChanges(
     map,
     known.map((o) => ({ ...o })),
     change.at,
     bounds,
+    raised,
   );
+  // A heap the server's rules didn't raise, on a slope just too steep to hold one.
+  const extra = raised.filter((id) => !change.objects.some((o) => o.id === id));
+  if (extra.length) {
+    for (const id of extra) delete objects[id];
+    map.boxes = map.boxes.filter((b) => !b.id || !extra.includes(b.id));
+    destructibleLists.delete(objects);
+    invalidateCoverLookup(map);
+  }
   if (change.breaks) breakWalls(map, change.breaks, []);
   for (const o of change.objects) {
     const object = objects[o.id];

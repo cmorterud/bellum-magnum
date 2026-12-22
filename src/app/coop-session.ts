@@ -84,10 +84,10 @@ export interface CoopSessionHost {
     mapId: string,
     side: "blue" | "red",
     message: string,
-    mode?: "ctf" | "map" | "domination",
+    mode?: import("../coop/protocol").CoopMode,
     versus?: boolean,
   ) => void;
-  readonly pageCoopMode: "ctf" | "map" | "domination";
+  readonly pageCoopMode: import("../coop/protocol").CoopMode;
   readonly pageCoopSetup: () => CoopSetup;
   readonly pageVersus: boolean;
   readonly params: URLSearchParams;

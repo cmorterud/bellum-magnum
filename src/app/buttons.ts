@@ -3,6 +3,7 @@
 // tick's Command is built from them). One object instead of module variables
 // in main.ts, so the page's parts can share it without a host passing each.
 import type { Command } from "../command";
+import type { WorkKind } from "../hold-works";
 import type { WeaponSlot } from "../loadouts";
 
 export const buttons = {
@@ -23,6 +24,11 @@ export const buttons = {
   // Pressed, waiting for the next command.
   pendingEquip: undefined as WeaponSlot | undefined,
   placingGun: false,
+  // Hold the Line: what he is about to build (src/app/hold-view.ts), and
+  // the order and the call for the wave on their way.
+  building: undefined as WorkKind | undefined,
+  pendingBuild: undefined as Command["build"],
+  pendingCallWave: false,
   // Laying the line for a strafing run (src/app/valour-view.ts).
   markingStrafe: false,
   pendingValour: undefined as Command["valour"],

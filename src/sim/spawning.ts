@@ -22,6 +22,7 @@ import { freshAwareness } from "../awareness";
 import { smokeRules } from "../smoke";
 import { groundHeight, supportHeight } from "../map";
 import { weaponProfile } from "../weapons";
+import { holdSpawn } from "../hold-line";
 import { teamSpawn } from "../offensive";
 import { reinforcementsLeft } from "../reinforcements";
 import { clamp } from "../engine/vec";
@@ -79,7 +80,8 @@ export function respawn(g: Game, p: Soldier) {
     p.x = s.x + ((p.teamIndex % columns) - (columns - 1) / 2) * 1.8;
     p.z = s.z + (Math.floor(p.teamIndex / columns) - (rows - 1) / 2) * 1.8;
   }
-  const line = frontSpawn(g, p);
+  p.away = undefined;
+  const line = holdSpawn(g, p) ?? frontSpawn(g, p);
   if (line) {
     p.x = line.x;
     p.z = line.z;

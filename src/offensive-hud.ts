@@ -2,7 +2,8 @@
 // score, flag labels, the clock, announcer banners and the end of match line.
 // Strings only, so it reads game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
-import { flagStatus, type OffensiveState } from "./offensive";
+import { holdClock, holdCountdown, holdNotice, holdStrip, holdSummary } from "./hold-hud";
+import { flagStatus } from "./offensive";
 import { objectiveOrder } from "./objective-markers";
 import { activeBarrage, attackSign, zeroHourRules } from "./zero-hour";
 import type { MapDefinition } from "./map";
@@ -30,7 +31,7 @@ const minutes = (seconds: number) =>
 export const padlock = `<svg class="padlock" viewBox="0 0 10 12" aria-hidden="true"><path d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="5" width="8" height="6.5" rx="1" fill="currentColor"/></svg>`;
 
 // The time the attack has left.
-export const offensiveClock = (g: Game) => clock(g.offensive!.deadline - g.tick);
+export const offensiveClock = (g: Game) => (g.hold ? holdClock(g) : clock(g.offensive!.deadline - g.tick));
 
 // Briefing paragraph for a map that plays attack and defend.
 export function offensiveBrief(map: MapDefinition) {
@@ -50,6 +51,7 @@ export function offensiveBrief(map: MapDefinition) {
 
 // The strip under the score: the phase, the attacker's pool and each flag.
 export function offensiveStrip(g: Game) {
+  if (g.hold) return holdStrip(g);
   const o = g.offensive!,
     r = g.reinforcements;
   const attacker = name(g.map, o.attacker).toUpperCase();
@@ -75,7 +77,7 @@ export function offensiveFlagNote(g: Game, s: Sector) {
 
 export function offensiveEndReason(g: Game) {
   const o = g.offensive;
-  if (!o) return "";
+  if (!o || g.hold) return "";
   const attacker = name(g.map, o.attacker);
   if (o.result === "taken") return `${attacker} took every phase`;
   if (o.result === "time") return `${attacker} ran out of time in phase ${o.phase + 1}`;
@@ -83,8 +85,10 @@ export function offensiveEndReason(g: Game) {
 }
 
 // The end of match line's mode and score: phases taken, not points.
-export const offensiveSummary = (o: OffensiveState) =>
-  `Attack and defend · ${Math.min(o.phase, o.phases.length)} of ${o.phases.length} phases taken`;
+export const offensiveSummary = (g: Game) => {
+  const o = g.offensive!;
+  return g.hold ? holdSummary(g) : `Attack and defend · ${Math.min(o.phase, o.phases.length)} of ${o.phases.length} phases taken`;
+};
 
 // Banners for a phase falling and for the clock, worded from the player's side.
 export class OffensiveNotices {
@@ -96,6 +100,11 @@ export class OffensiveNotices {
   }
   event(g: Game, e: Event, now: number) {
     const o = g.offensive;
+    if (g.hold) {
+      const told = holdNotice(g, e);
+      if (told) this.notice = { text: told.text, until: now + told.ms, urgent: told.urgent };
+      return;
+    }
     if (e.type === "zeroHour" && e.phase === "whistle" && o) {
       const attacking = g.players[0].team === o.attacker;
       this.notice = {
@@ -168,6 +177,11 @@ export class OffensiveNotices {
   tick(g: Game, now: number) {
     const o = g.offensive;
     if (!o || g.phase !== "playing") return;
+    if (g.hold) {
+      const text = holdCountdown(g);
+      if (text) this.notice = { text, until: now + 200, urgent: true };
+      return;
+    }
     // A phase falling or the whistle keeps its banner up for its time.
     if (now >= this.notice.until && this.zeroHour(g, now)) return;
     const left = Math.ceil((o.deadline - g.tick) / 30);

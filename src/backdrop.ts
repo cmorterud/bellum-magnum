@@ -1,5 +1,4 @@
-import { soilColor } from "./battlefield-look";
-import { exposedEarth } from "./environment-surface";
+import { exposedEarth, soilColor } from "./battlefield-look";
 import { hillHeight, type MapDefinition } from "./map";
 import { coastalRules } from "./coastal-scenery";
 import { dressed } from "./map-traits";

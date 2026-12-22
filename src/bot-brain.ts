@@ -28,6 +28,7 @@ import { botFlareTarget } from "./flares";
 import { escapeGas, botGasTarget } from "./gas";
 import { columnBotCommand } from "./grey-columns";
 import { armoured } from "./iron-rules";
+import { holdBotCommand, holdPart } from "./hold-men";
 import { ironBotCommand, ironPart } from "./iron-trooper";
 import { sectionBotCommand, sectionPart, sectionRouted, sectionUnroutable } from "./section";
 import { sectionOf } from "./section-roster";
@@ -189,7 +190,7 @@ export function pickBotCommand(g: Game, p: Soldier): Command {
     unstick(
       g,
       p,
-      (sectionOf(g, p.id) ? sectionBotCommand : columnBotCommand)(
+      (sectionOf(g, p.id) ? sectionBotCommand : g.hold ? holdBotCommand : columnBotCommand)(
         g,
         p,
         zeroHourBotCommand(
@@ -309,7 +310,7 @@ export function chooseBotCommand(g: Game, p: Soldier): Command {
   // A capture-the-flag order, or for the anti-tank kit an enemy tank to hunt
   // down (src/anti-tank.ts), outranks the firing step or the flag.
   // A player's section goes where he sends it (src/section.ts).
-  const part = ironPart(g, p) ?? sectionPart(g, p);
+  const part = ironPart(g, p) ?? holdPart(g, p) ?? sectionPart(g, p);
   // Sent somewhere, he drops whatever position he had picked for himself.
   if (part) p.villagePlan = null;
   const ctfRaid = part ? undefined : ctfGoal(g, p),

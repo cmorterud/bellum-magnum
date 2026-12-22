@@ -145,7 +145,9 @@ export function ctfMap(map: MapDefinition): MapDefinition {
   if (!layout) return map;
   // Capture the flag is played on the battlefield's even layout, where it has one.
   if (map.offensive?.even) return ctfMap(map.offensive.even());
-  const { offensive: _, ...rest } = map;
+  // Forward deployment follows domination's flags: here a side's flags stand
+  // elsewhere, under the same letters.
+  const { offensive: _, deployments: __, ...rest } = map;
   return {
     ...rest,
     spawn: layout.spawn ?? rest.spawn,

@@ -92,6 +92,7 @@ const activePresses = [
   "whistle",
   "order",
   "kick",
+  "callWave",
 ] as const;
 export function activeInput({ command: c, salute, rally, spot }: Input, view: { yaw: number; pitch: number }) {
   return (
@@ -101,7 +102,7 @@ export function activeInput({ command: c, salute, rally, spot }: Input, view: { 
     rally ||
     spot ||
     activePresses.some((key) => c[key]) ||
-    !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.valour || c.drive?.throttle || c.drive?.turn) ||
+    !!(c.equip || c.loadout || c.artillery || c.flare || c.gasStrike || c.valour || c.build || c.drive?.throttle || c.drive?.turn) ||
     Math.abs(c.yaw - view.yaw) > 0.002 ||
     Math.abs(c.pitch - view.pitch) > 0.002
   );
@@ -608,6 +609,7 @@ export function battleSnapshot(
     sections: g.sections,
     fires: g.fires,
     offensive: g.offensive,
+    ...(g.hold ? { hold: g.hold } : {}),
     rainSince: g.rainSince,
     standTo: g.standTo,
     // Capture the flag's flags; the bots' orders stay on the server.

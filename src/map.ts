@@ -240,6 +240,8 @@ export interface OffensivePlan {
   clock: { start: number; perPhase: number };
   // Seconds the defender waits to redeploy; 5 (everyone's usual) when unset.
   defenderRespawn?: number;
+  // False where only the attack has tanks (Ypres: Germany had none in 1917).
+  defenderTanks?: false;
   // Flags behind the attacker's own start line: the attacker holds them from
   // the start and they stay locked, so the whole attack is fought for the rest.
   held?: string[];
@@ -418,6 +420,8 @@ export interface MapDefinition {
   // phase, to an attacker with a limited pool and a clock. Flag capture works
   // as in domination; ?mode=domination plays the map without it.
   offensive?: OffensivePlan;
+  // Hold the Line (src/hold-line.ts): waves against one flag of each phase.
+  hold?: import("./hold-line").HoldPlan;
   spawn: Record<"blue" | "red", Vec>;
   // Hidden ways across the map, for a bot bringing a flag home (src/covered-ways.ts).
   coveredWays?: Vec[][];
@@ -732,6 +736,15 @@ export function groundHeight(x: number, z: number, map: MapDefinition = testYard
   if (map.canal && swingDeck(x, z, map)) return map.terrain!.bankHeight;
   return Math.max(-0.9, localBaseHeight(x, z, map) - terrainCut(x, z, map)) + hillHeight(x, z, map);
 }
+/** A change's cuts as updateTerrainCutGrid takes them: x, z, depth, x, z, depth... */
+export function cutCells(terrain: readonly { key: string; depth: number }[]): number[] {
+  const cells: number[] = [];
+  for (const { key, depth } of terrain) {
+    const comma = key.indexOf(",");
+    cells.push(Number(key.slice(0, comma)), Number(key.slice(comma + 1)), depth);
+  }
+  return cells;
+}
 // Numeric lookup keeps repeated movement/ray queries cheap after large barrages.
 // Sparse, serializable cuts remain authoritative; the cache expires per revision.
 const runtimeCutGrids = new WeakMap<DestructionState, { revision: number; relief: TerrainRelief }>();
@@ -739,7 +752,6 @@ const runtimeCutGrids = new WeakMap<DestructionState, { revision: number; relief
 let lastCutState: DestructionState | undefined, lastCutGrid: { revision: number; relief: TerrainRelief } | undefined;
 // Official explosion edits can patch the existing numeric grid. Rebuilding it
 // from every accumulated sparse sample for each shell grows with match age.
-// `cells` runs x, z, depth, x, z, depth...
 export function updateTerrainCutGrid(map: MapDefinition, previous: number, cells: readonly number[]) {
   const state = map.destruction;
   const cached = state && runtimeCutGrids.get(state);

@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { isAidPost } from "../hold-works";
 import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
@@ -22,7 +23,9 @@ import { TerrainBlocks } from "../engine/render/terrain-blocks";
 import { farmPropParts } from "../farm-props";
 import { battlePerformance } from "../engine/battle-performance";
 import { factionFor } from "../loadouts";
-import { terrainNormals, invalidateTerrainNormals } from "../terrain-shading";
+import { forgetTerrainNormals, invalidateTerrainNormals } from "../terrain-shading";
+import { lightGround } from "../ground-work";
+import { GroundWorker } from "../ground-worker/client";
 import { treeFallPose, maxFallingTrees, maxDebris, type DebrisKind } from "../environment-effects";
 import { debrisRules } from "../debris-field";
 import { DebrisView } from "../debris-view";
@@ -32,7 +35,7 @@ import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "..
 import { intactBoard } from "../battlefield";
 import * as pc from "playcanvas";
 import type { Destructible, DestructionChange } from "../destruction";
-import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch, paintCraterMarks } from "../crater-marks";
+import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch } from "../crater-marks";
 import { TerrainGeometryCache, type TerrainGeometry } from "../terrain-geometry";
 import { crownLevel, treeHasCrown } from "../vegetation";
 import { forestVariant } from "../forest-geometry";
@@ -51,6 +54,13 @@ export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = f
   const data = self.terrainGeometryCache.build(key);
   battlePerformance.end("terrainGeometry", geometryStart);
   if (!data.indices.length) return;
+  collideTerrainPatch(self, key, data);
+  if (deferVisual) {
+    self.visualWork.set(`terrain:${key}`, { kind: "terrain", run: () => self.uploadTerrainPatch(key, data) });
+  } else self.uploadTerrainPatch(key, data);
+}
+
+function collideTerrainPatch(self: Renderer, key: string, data: { positions: ArrayLike<number>; indices: ArrayLike<number> }) {
   // Reuse the entity and mesh. Native collision still changes synchronously.
   let patch = self.terrainPatches.get(key);
   if (!patch) {
@@ -61,9 +71,6 @@ export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = f
   if (!self.terrainPhysics.setPatch(key, data, patch.entity)) battlePerformance.count("terrainCollisionFull");
   battlePerformance.end("terrainCollision", physicsStart);
   battlePerformance.count("terrainPatches");
-  if (deferVisual) {
-    self.visualWork.set(`terrain:${key}`, { kind: "terrain", run: () => self.uploadTerrainPatch(key, data) });
-  } else self.uploadTerrainPatch(key, data);
 }
 
 // Rebuilds queued terrain patches, nearest the camera first, while the frame's
@@ -73,19 +80,19 @@ export function rebuildTerrainPatch(self: Renderer, key: string, deferVisual = f
 // that. Whole patches took 6 ms a frame on an M3, and up to 13 (2026-12-22).
 // Debris and bodies meet the old ground until then. Returns the patches worked
 // on, finished or not.
+// With a ground worker live, it does all of that but the collider.
 export function flushTerrainWork(self: Renderer, budgetMs = 4, now = () => performance.now()) {
-  if (!self.terrainWork.size) return 0;
-  const start = now(),
-    eye = self.camera?.getPosition();
-  const keys = [...self.terrainWork];
-  if (eye) {
-    const away = (key: string) => {
-      const [x, z] = key.split(",").map(Number);
-      return Math.hypot((x + 0.5) * terrainPatchSize - eye.x, (z + 0.5) * terrainPatchSize - eye.z);
-    };
-    const distance = new Map(keys.map((k) => [k, away(k)]));
-    keys.sort((a, b) => distance.get(a)! - distance.get(b)!);
+  const worker = self.groundWorker;
+  worker?.check();
+  if (worker?.live) return takeWorkedGround(self, worker, budgetMs, now);
+  if (worker?.repaint.size) {
+    // The worker is gone, and with it the shapes it was to repaint.
+    for (const key of worker.repaint) self.terrainWork.add(key);
+    worker.repaint.clear();
   }
+  if (!self.terrainWork.size) return 0;
+  const start = now();
+  const keys = nearestFirst(self, [...self.terrainWork]);
   let done = 0;
   const rebuilt: string[] = [];
   for (const key of keys) {
@@ -108,6 +115,66 @@ export function flushTerrainWork(self: Renderer, budgetMs = 4, now = () => perfo
   // Props on the rebuilt ground settle with it, in the same frame.
   self.settleProps(rebuilt);
   return done;
+}
+
+function nearestFirst(self: Renderer, keys: string[]) {
+  const eye = self.camera?.getPosition();
+  if (!eye || keys.length < 2) return keys;
+  const away = (key: string) => {
+    const [x, z] = key.split(",").map(Number);
+    return Math.hypot((x + 0.5) * terrainPatchSize - eye.x, (z + 0.5) * terrainPatchSize - eye.z);
+  };
+  const distance = new Map(keys.map((k) => [k, away(k)]));
+  return keys.sort((a, b) => distance.get(a)! - distance.get(b)!);
+}
+
+// Puts the ground worker's finished patches in place, at least one a frame,
+// and asks for the next: reshaped ground first, then patches that only have a
+// crater's thrown earth to show. Returns the patches put in place.
+function takeWorkedGround(self: Renderer, worker: GroundWorker, budgetMs: number, now: () => number) {
+  // What the page kept to reshape the ground itself, a cache per ground point.
+  if (self.terrainGeometryCache) {
+    self.terrainGeometryCache = undefined;
+    forgetTerrainNormals(self.map);
+  }
+  const start = now(),
+    reshaped: string[] = [];
+  let done = 0;
+  while (!done || now() - start < budgetMs) {
+    const patch = worker.take();
+    if (!patch) break;
+    done++;
+    const { key } = patch;
+    worker.repaint.delete(key);
+    if (self.terrainWork.delete(key) && patch.indices.length) {
+      collideTerrainPatch(self, key, patch);
+      reshaped.push(key);
+    }
+    if (!patch.indices.length) continue;
+    // A mesh the page still had waiting shows older ground.
+    self.visualWork.delete(`terrain:${key}`);
+    self.terrainPatches.get(key)!.data = undefined;
+    groundBlocks(self).set(key, { ...patch, positions: patch.drawn });
+  }
+  for (const queue of [self.terrainWork, worker.repaint]) {
+    if (worker.free <= 0) break;
+    for (const key of nearestFirst(
+      self,
+      [...queue].filter((k) => !worker.asking(k)),
+    )) {
+      if (worker.free <= 0) break;
+      worker.ask(key, self.map, self.craterMarks?.near(key));
+    }
+  }
+  self.settleProps(reshaped);
+  return done;
+}
+
+/** From here on a worker reshapes the ground after a shell (src/ground-worker), once it is ready. */
+export function startGroundWorker(self: Renderer) {
+  if (self.map.sky) return;
+  self.groundWorker ??= new GroundWorker();
+  self.groundWorker.begin(self.map, craterSoil(groundMaterial(self.map)));
 }
 
 export function settleProps(self: Renderer, patches: string[]) {
@@ -170,9 +237,15 @@ export function settleProps(self: Renderer, patches: string[]) {
 
 export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeometry) {
   const start = battlePerformance.begin();
-  const normals = terrainNormals(self.map, data, pc.calculateNormals(data.positions, data.indices));
-  const tangents = self.map.terrain ? pc.calculateTangents(data.positions, normals, data.uvs, data.indices) : undefined;
-  self.terrainBlocks ??= new TerrainBlocks(
+  const { normals, tangents, colors } = lightGround(self.map, data, self.craterMarks?.near(key), craterSoil(groundMaterial(self.map)));
+  const patch = self.terrainPatches.get(key);
+  if (patch) patch.data = data;
+  groundBlocks(self).set(key, { positions: data.positions, normals, uvs: data.uvs, tangents, colors, indices: data.indices });
+  battlePerformance.end("terrainMesh", start);
+}
+
+function groundBlocks(self: Renderer) {
+  return (self.terrainBlocks ??= new TerrainBlocks(
     self.app.graphicsDevice,
     (name) => self.joint(name, self.mapRoot),
     () => {
@@ -181,18 +254,7 @@ export function uploadTerrainPatch(self: Renderer, key: string, data: TerrainGeo
       material.update();
       return material;
     },
-  );
-  const patch = self.terrainPatches.get(key);
-  if (patch) patch.data = data;
-  const colors = paintCraterMarks(
-    data.positions,
-    data.colors,
-    self.craterMarks?.near(key),
-    craterSoil(groundMaterial(self.map)),
-    !!self.map.terrain,
-  );
-  self.terrainBlocks.set(key, { positions: data.positions, normals, uvs: data.uvs, tangents, colors, indices: data.indices });
-  battlePerformance.end("terrainMesh", start);
+  ));
 }
 
 export function clearEnvironmentEffects(self: Renderer) {
@@ -778,6 +840,47 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     self.batchGroup = previousBatch;
     return true;
   }
+  if (isAidPost(b)) {
+    // An aid post (src/hold-works.ts): dressing crates under a white sheet with
+    // a red cross on every side, and its flag up where the wounded can see it.
+    const top = base + h;
+    self.cube("aid crates", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#5b4a34" : "#7d6a4a", true, root);
+    self.cube("aid sheet", b.x, top + 0.01, b.z, b.w + 0.04, 0.03, b.d + 0.04, "#e6e0d0", false, root);
+    self.cube("aid cross", b.x, top + 0.03, b.z, 0.62, 0.02, 0.2, "#b3261e", false, root);
+    self.cube("aid cross", b.x, top + 0.031, b.z, 0.2, 0.02, 0.62, "#b3261e", false, root);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const face = (out: number, along: number, up: number, tint: string) =>
+        self.cube(
+          tint === "#b3261e" ? "aid cross" : "aid sheet",
+          b.x + dx * (b.w / 2 + out),
+          base + h * 0.55,
+          b.z + dz * (b.d / 2 + out),
+          dx ? 0.02 : along,
+          up,
+          dz ? 0.02 : along,
+          tint,
+          false,
+          root,
+        );
+      face(0.01, 0.6, 0.6, "#e6e0d0");
+      face(0.02, 0.44, 0.14, "#b3261e");
+      face(0.021, 0.14, 0.44, "#b3261e");
+    }
+    const px = b.x + b.w / 2 - 0.08,
+      pz = b.z + b.d / 2 - 0.08;
+    self.cube("aid flag pole", px, top + 0.85, pz, 0.05, 1.7, 0.05, "#5d4a33", false, root);
+    self.cube("aid flag", px - 0.38, top + 1.42, pz, 0.72, 0.5, 0.02, "#e6e0d0", false, root);
+    self.cube("aid cross", px - 0.38, top + 1.42, pz, 0.36, 0.11, 0.03, "#b3261e", false, root);
+    self.cube("aid cross", px - 0.38, top + 1.42, pz, 0.11, 0.36, 0.031, "#b3261e", false, root);
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
   if (isPlate(b)) {
     // A sniper's loophole plate (src/loophole-plate.ts): blackened steel,
     // rust-scarred once knocked about.
@@ -904,9 +1007,13 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
   }
   invalidateTerrainNormals(self.map, change);
   self.terrainGeometryCache?.invalidate(change);
-  if (change.wire?.length) self.buildWireBelts(change.at);
+  self.groundWorker?.change(change);
+  if (change.wire?.length || change.laid?.length) self.buildWireBelts(change.at);
   // Overlapping blasts share one rebuild per patch; see flushTerrainWork.
-  for (const key of change.patches) self.terrainWork.add(key);
+  for (const key of change.patches) {
+    self.terrainWork.add(key);
+    self.groundWorker?.forget(key);
+  }
   self.groundScatter?.invalidate(change.patches);
   // Pieces a structural collapse let go fall in view; anything else that
   // changes a moving piece (a shell, more damage) stops it moving.
@@ -986,8 +1093,21 @@ export function markCrater(self: Renderer, change: DestructionChange) {
   // (Tests build a bare renderer without field initialisers.)
   self.craterMarks ??= new CraterMarkIndex();
   self.freshCraters ??= [];
+  const worker = self.groundWorker;
   for (const key of self.craterMarks.add(crater)) {
-    if (cut.has(key) || self.terrainWork.has(key) || !self.terrainPatches.get(key)?.data) continue;
+    // Asked for before this crater, it would come back without its marks.
+    worker?.forget(key);
+    const patch = self.terrainPatches.get(key);
+    if (cut.has(key) || self.terrainWork.has(key) || !patch) continue;
+    if (worker?.live) {
+      worker.repaint.add(key);
+      continue;
+    }
+    if (!patch.data) {
+      // Its mesh is still to come, or a worker since lost made it.
+      if (worker && !self.visualWork.has(`terrain:${key}`)) self.terrainWork.add(key);
+      continue;
+    }
     self.visualWork.set(`terrain:${key}`, {
       kind: "terrain",
       run: () => {

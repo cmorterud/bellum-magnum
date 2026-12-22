@@ -1,7 +1,15 @@
-import { exposedEarth } from "./environment-surface";
-import { soilColor } from "./battlefield-look";
-import { groundHeight, coastDistance, terrainCut, authoredTerrainCut, runtimeCutRelief, type MapDefinition } from "./map";
-import { type DestructionChange, terrainPatchSize, terrainResolution } from "./destruction";
+import { exposedEarth, soilColor } from "./battlefield-look";
+import {
+  groundHeight,
+  coastDistance,
+  terrainCut,
+  authoredTerrainCut,
+  runtimeCutRelief,
+  terrainPatchSize,
+  terrainResolution,
+  type MapDefinition,
+} from "./map";
+import type { DestructionChange } from "./destruction";
 
 export interface TerrainGeometry {
   positions: number[];

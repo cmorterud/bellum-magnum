@@ -48,6 +48,9 @@ export interface Command {
   kick?: boolean;
   /** The men who lived through his last battle (src/section-veterans.ts), until his section forms. */
   veterans?: Veteran[];
+  // Hold the Line: put this up here (src/hold-works.ts), and call for the next wave early.
+  build?: import("./hold-works").WorkOrder;
+  callWave?: boolean;
   // Where to deploy after death: a home flag's point (its sector id), a
   // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
   deploy?: string;
@@ -96,6 +99,8 @@ export const idle = (): Command => ({
   order: undefined,
   kick: undefined,
   veterans: undefined,
+  build: undefined,
+  callWave: undefined,
   deploy: undefined,
   drive: undefined,
   mortarRange: undefined,
@@ -117,8 +122,9 @@ const pressKeys = [
   "whistle",
   "order",
   "kick",
+  "callWave",
 ] as const;
-const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "valour", "veterans"] as const;
+const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "valour", "veterans", "build"] as const;
 /** Two commands in one: how the player stands and looks now, and everything either pressed. */
 export function foldCommands(older: Command, newer: Command): Command {
   const command: Command = { ...newer };

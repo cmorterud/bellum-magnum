@@ -117,6 +117,7 @@ const wounds = {
   // A sniper's mark (src/soldier-classes.ts), only while it shows.
   plate: ifSet("plate", () => undefined),
   name: ifSet("name", () => undefined),
+  away: ifSet("away", () => undefined),
   marked: { send: (p, tick) => (p.marked && tick - p.marked.tick < markRules.ticks ? p.marked : undefined), missing: () => null },
 } satisfies SharedFields;
 const stance = {
