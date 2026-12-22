@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { printEdgeGLSL } from "./print-look";
 import { deviceChunks } from "./shader-chunks";
 
 // Temporal anti-aliasing on Medium and High, in place of 2x multisampling
@@ -25,6 +26,9 @@ import { deviceChunks } from "./shader-chunks";
 //   stays sharp, holding still converges to the smoothest edges.
 // - Luma-weighted blend so a muzzle flash or shell burst (HDR, many times
 //   brighter than the scene) cannot leave a bright trail or flicker.
+// - The alpha channel carries the keylines of a printed scene (print-look.ts),
+//   found from the same jittered depth and settled the same way. Where no edge
+//   is near, what a passing soldier left behind fades within a few frames.
 // - A fresh start (no history) on the frame after dynamic resolution resizes
 //   the target, whose history textures then hold nothing.
 //
@@ -62,9 +66,12 @@ const f = (n: number) => n.toFixed(4);
 // The resolve shader (GLSL, WebGL2). The uniforms are the ones the engine's
 // RenderPassTAA sets each frame, plus taaFresh.
 export function temporalAaSource(t = temporalAa) {
+  // The edges come before the uniform named textureSize, which hides the
+  // GLSL function they call.
   return `
 #include "sampleCatmullRomPS"
 #include "screenDepthPS"
+${printEdgeGLSL}
 uniform sampler2D sourceTexture;
 uniform sampler2D historyTexture;
 uniform mat4 matrix_viewProjectionPrevious;
@@ -72,6 +79,7 @@ uniform mat4 matrix_viewProjectionInverse;
 uniform vec4 jitters;
 uniform vec2 textureSize;
 uniform float taaFresh;
+uniform vec4 bmPrint;
 varying vec2 uv0;
 
 vec2 reproject(vec2 uv, float depth) {
@@ -120,12 +128,15 @@ void main() {
   bool viewModel = linearDepth < ${f(t.viewModelDepth)};
   vec2 historyUv = viewModel ? uv0 : reproject(uv0, delinearizeDepth(linearDepth));
   bool outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
+  bool broken = false;
+  float edge = bmPrint.x > 0.5 ? bmPrintEdge(uv0, broken) : 0.0;
   if (outside || taaFresh > 0.5) {
-    gl_FragColor = source;
+    gl_FragColor = vec4(source.rgb, edge);
     return;
   }
 
-  vec3 history = toYCoCg(max(SampleTextureCatmullRom(TEXTURE_PASS(historyTexture), historyUv, textureSize).rgb, vec3(0.0)));
+  vec4 before = SampleTextureCatmullRom(TEXTURE_PASS(historyTexture), historyUv, textureSize);
+  vec3 history = toYCoCg(max(before.rgb, vec3(0.0)));
   history = clipToBox(mean - ${f(t.clipSigma)} * sigma, mean + ${f(t.clipSigma)} * sigma, history);
 
   float pixels = length((uv0 - historyUv) * textureSize);
@@ -133,7 +144,7 @@ void main() {
   float wCurrent = blend / (1.0 + current.x);
   float wHistory = (1.0 - blend) / (1.0 + history.x);
   vec3 resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
-  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), source.a);
+  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), clamp(mix(before.a, edge, broken ? blend : 0.4), -1.0, 1.0));
 }
 `;
 }
@@ -142,7 +153,37 @@ type Utils = {
   addScreenDepthChunkDefines(params: unknown, defines: Map<string, string>): string;
   createShader(device: pc.GraphicsDevice, options: object): pc.Shader;
 };
-type TaaPass = { shader: pc.Shader; sourceTexture: pc.Texture; before(): void };
+export type TaaPass = {
+  shader: pc.Shader;
+  sourceTexture: pc.Texture;
+  historyTexture: pc.Texture;
+  historyTextures: pc.Texture[];
+  historyRenderTargets: pc.RenderTarget[];
+  init(target: pc.RenderTarget, options: { resizeSource: pc.Texture }): void;
+  before(): void;
+};
+
+// The engine keeps the history in the scene's own format, which has no alpha.
+function keepAlpha(pass: TaaPass, device: pc.GraphicsDevice) {
+  pass.historyTextures.forEach((old, i) => {
+    pass.historyRenderTargets[i].destroy();
+    old.destroy();
+    const colorBuffer = (pass.historyTextures[i] = new pc.Texture(device, {
+      name: `TAA history with edges ${i}`,
+      width: 4,
+      height: 4,
+      format: pc.PIXELFORMAT_RGBA16F,
+      mipmaps: false,
+      minFilter: pc.FILTER_LINEAR,
+      magFilter: pc.FILTER_LINEAR,
+      addressU: pc.ADDRESS_CLAMP_TO_EDGE,
+      addressV: pc.ADDRESS_CLAMP_TO_EDGE,
+    }));
+    pass.historyRenderTargets[i] = new pc.RenderTarget({ colorBuffer, depth: false });
+  });
+  pass.historyTexture = pass.historyTextures[0];
+  pass.init(pass.historyRenderTargets[0], { resizeSource: pass.sourceTexture });
+}
 
 // Swaps the engine TAA pass's resolve shader for temporalAaSource and adds
 // the fresh start after a resize. Returns whether it did;
@@ -162,6 +203,7 @@ export function tuneTaaPass(pass: TaaPass | null | undefined, device: pc.Graphic
     fragmentChunk: "bmTaaResolvePS",
     fragmentDefines: defines,
   });
+  if (pass.historyTextures.length) keepAlpha(pass, device);
   const fresh = device.scope.resolve("taaFresh"),
     engineBefore = pass.before.bind(pass);
   let width = 0,

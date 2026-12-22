@@ -1,7 +1,7 @@
 import * as pc from "playcanvas";
 import { eyeAdaptationEnabled, EyePass, eyePassSupported } from "./engine/render/eye-adaptation";
 import { fadeSsaoPass } from "./engine/render/ssao-fade";
-import { tuneTaaPass } from "./engine/render/temporal-aa";
+import { type TaaPass, tuneTaaPass } from "./engine/render/temporal-aa";
 
 // Ambient occlusion reads the scene's depth. With multisampling on (Medium
 // and High), PlayCanvas's CameraFrame cannot write that depth alongside the
@@ -38,7 +38,7 @@ type Hooks = {
   setupTaaPass(options: FrameOptions): pc.Texture;
   setupVolumetricFogPass(options: FrameOptions): void;
   rtSceneColor?: pc.RenderTarget | null;
-  taaPass?: { shader: pc.Shader; sourceTexture: pc.Texture; before(): void } | null;
+  taaPass?: TaaPass | null;
   ssaoPass?: { shader: pc.Shader } | null;
   setupScenePass(options: FrameOptions): unknown;
   frameUpdate(): void;
@@ -139,9 +139,10 @@ export class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   }
   // Temporal anti-aliasing with the game's own resolve (src/engine/render/temporal-aa.ts).
   setupTaaPass(options: FrameOptions) {
-    const texture = super.setupTaaPass(options) as pc.Texture;
-    tuneTaaPass(this.hooks.taaPass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
-    return texture;
+    const texture = super.setupTaaPass(options) as pc.Texture,
+      pass = this.hooks.taaPass;
+    tuneTaaPass(pass, this.app.graphicsDevice as pc.GraphicsDevice, this.cameraComponent);
+    return pass?.historyTexture ?? texture;
   }
   frameUpdate() {
     super.frameUpdate();
