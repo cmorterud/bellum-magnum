@@ -13,8 +13,8 @@ run-name: >-
       format('Manual run · {0}', github.ref_name) }}
 
 on:
-  # "labeled": adding render-maps starts a run with the renders. Any other
-  # label also starts a fresh run of the build and tests.
+  # "labeled": adding render-maps starts a run with the renders. For any other
+  # label every job skips itself (see "prior") and the run in progress goes on.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   # Checks a branch on demand. Deploys nothing; production is "Production deploy".
@@ -38,9 +38,12 @@ on:
 # A PR update replaces the previous run. Main and manual runs stay
 # independent; a main run that a newer push supersedes skips itself instead
 # (see "prior"). A shared group would drop waiting runs as "cancelled", which
-# the README badge shows as failing.
+# the README badge shows as failing. A label that changes no check gets a group
+# of its own, so it doesn't cancel the PR's real run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+        (github.event.action != 'labeled' || github.event.label.name == 'render-maps') && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -69,6 +72,8 @@ jobs:
   # same files counts. Build, deploy and live tests always run.
   prior:
     name: Find passed checks of this exact source
+    # Skipped for a label that changes no check; every other job then skips too.
+    if: github.event.action != 'labeled' || github.event.label.name == 'render-maps'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -151,7 +156,7 @@ jobs:
     needs: prior
     # A failed lookup leaves no output, so the build runs. It always runs:
     # publish deploys this run's own build.
-    if: ${{ !cancelled() && needs.prior.outputs.superseded != 'true' }}
+    if: ${{ !cancelled() && needs.prior.result != 'skipped' && needs.prior.outputs.superseded != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -282,7 +287,7 @@ jobs:
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "skip tests" ticked builds and deploys only.
     if: >-
-      ${{ !cancelled() && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
+      ${{ !cancelled() && needs.prior.result != 'skipped' && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     permissions:
@@ -523,7 +528,7 @@ jobs:
   speed:
     name: Simulation speed against main
     needs: prior
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
+    if: ${{ !cancelled() && needs.prior.result != 'skipped' && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -571,7 +576,10 @@ jobs:
       base-path: /${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
 
   checks-passed:
-    if: always()
+    # A skipped job counts as passed for the merge rule, which asks for this name.
+    # So a run that checked nothing reports under another one.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'render-maps' && 'label-only' || 'checks-passed' }}
+    if: ${{ always() && needs.prior.result != 'skipped' }}
     needs: [prior, build, tests, test-timings, coop-browser, playable, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 2
