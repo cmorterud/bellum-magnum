@@ -72,7 +72,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // and the "takedown" melee.
 // 49: men who carry over between battles (src/section-veterans.ts):
 // Command.veterans, Soldier.name, SectionMan.battles and Section.reserve.
-export const coopProtocol = 49;
+// 50: Hold the Line (src/hold-line.ts): the "hold" mode, Snapshot.hold,
+// Soldier.away and sides of different sizes.
+export const coopProtocol = 50;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

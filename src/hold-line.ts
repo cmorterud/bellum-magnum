@@ -52,8 +52,8 @@ export const holdRules = {
   // The last few of a wave are marked for both sides after this long, and after
   // this long again they have run.
   stragglers: 4,
-  markTicks: 25 * 30,
-  fleeTicks: 90 * 30,
+  markTicks: 15 * 30,
+  fleeTicks: 50 * 30,
 };
 
 export interface HoldState {
@@ -150,6 +150,7 @@ export function holdReturn(g: Game, p: Soldier): boolean {
   if (p.team !== g.offensive!.attacker) return true;
   if (h.phase !== "wave" || h.toCome <= 0 || g.tick < h.groupAt) return false;
   h.toCome--;
+  p.upAt = g.tick;
   return true;
 }
 

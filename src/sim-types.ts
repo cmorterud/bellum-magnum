@@ -99,6 +99,8 @@ export interface SoldierWeapons {
   name?: string;
   // Off the field and not drawn: a wave's man who has not come up yet, or has run (src/hold-line.ts).
   away?: boolean;
+  // When a wave's man came up (src/hold-line.ts).
+  upAt?: number;
   // Steel plate left on an iron trooper (src/iron-rules.ts).
   plate?: number;
   commandInteractHeld?: boolean;
