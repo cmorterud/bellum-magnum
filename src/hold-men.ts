@@ -5,8 +5,8 @@
 import { crossOpenGround } from "./assault";
 import { setsUpKit, type Emplacement } from "./emplacements";
 import { holdLeft, holdRules } from "./hold-line";
-import { isWorkGun } from "./hold-works";
-import { dist, groundHeight } from "./map";
+import { isWorkGun, workStands } from "./hold-works";
+import { bodyBlocked, dist, groundHeight } from "./map";
 import { routesJoin } from "./navigation";
 import { crossingTo } from "./over-the-top";
 import { sectionOf } from "./section-roster";
@@ -26,8 +26,10 @@ export const holdMenRules = {
 };
 export type HoldPart = { goal: Vec; press: true; over: boolean; gun?: Emplacement };
 
-// Which bot each built gun has called to it, by the gun's owner key.
+// Which bot each built gun has called to it, by the gun's owner key, and the
+// wall each of the others fights behind, by his id.
 const crews = new WeakMap<Game, Map<number, number>>();
+const walls = new WeakMap<Game, Map<number, Vec>>();
 const fit = (p: Soldier) => p.hp > 0 && !p.downed && p.tank === undefined;
 /** Runs twice a second: a bot for each gun of this line that has rounds and nobody at it. */
 export function crewGuns(g: Game) {
@@ -38,7 +40,12 @@ export function crewGuns(g: Game) {
   if (!crew) crews.set(g, (crew = new Map()));
   const free = g.players.filter(
     (p) =>
-      p.team === o.defender && fit(p) && p.mountedGun === undefined && !g.humanPlayerIds.includes(p.id) && !sectionOf(g, p.id) && !setsUpKit(p),
+      p.team === o.defender &&
+      fit(p) &&
+      p.mountedGun === undefined &&
+      !g.humanPlayerIds.includes(p.id) &&
+      !sectionOf(g, p.id) &&
+      !setsUpKit(p),
   );
   const called = new Set<number>();
   const guns = [...g.emplacements.values()].filter(isWorkGun);
@@ -56,7 +63,35 @@ export function crewGuns(g: Game) {
       } else crew.delete(gun.owner);
     }
   }
+  manWalls(
+    g,
+    free.filter((p) => !called.has(p.id)),
+  );
 }
+// The men left over fight behind what has been built: one to each wall of
+// sandbags on this line, the nearest first, on the side away from the enemy.
+function manWalls(g: Game, free: Soldier[]) {
+  const o = g.offensive!,
+    back = Math.sign(g.map.spawn[o.defender].x - g.map.spawn[o.attacker].x) || 1;
+  const held = new Map<number, Vec>(),
+    left = [...free];
+  for (const w of g.hold!.works) {
+    if (!left.length) break;
+    if (w.kind !== "sandbags" || w.line !== o.phase || !workStands(g, w)) continue;
+    const at = { x: w.x + back * 0.95, z: w.z };
+    if (bodyBlocked(at.x, at.z, w.y, 0.3, g.map)) continue;
+    // Whoever has it keeps it.
+    const before = walls.get(g);
+    const man = left.sort(
+      (a, b) =>
+        Number(sameSpot(before?.get(b.id), at)) - Number(sameSpot(before?.get(a.id), at)) || dist(a, at) - dist(b, at) || a.id - b.id,
+    )[0];
+    left.splice(left.indexOf(man), 1);
+    held.set(man.id, { ...at, y: groundHeight(at.x, at.z, g.map) } as Vec);
+  }
+  walls.set(g, held);
+}
+const sameSpot = (a: Vec | undefined, b: Vec) => !!a && a.x === b.x && a.z === b.z;
 const calledTo = (g: Game, p: Soldier) => {
   for (const [owner, id] of crews.get(g) ?? []) if (id === p.id) return g.emplacements.get(owner);
 };
@@ -68,7 +103,9 @@ export function holdPart(g: Game, p: Soldier): HoldPart | undefined {
   if (!h || !o || p.downed || p.tank !== undefined || p.mountedGun !== undefined) return undefined;
   if (p.team !== o.attacker) {
     const gun = calledTo(g, p);
-    return gun && { goal: { ...gun.seat }, press: true, over: false, gun };
+    if (gun) return { goal: { ...gun.seat }, press: true, over: false, gun };
+    const wall = walls.get(g)?.get(p.id);
+    return wall && { goal: wall, press: true, over: false };
   }
   if (g.tick - (p.upAt ?? 0) < holdMenRules.pressTicks && holdLeft(g) > holdRules.stragglers) return undefined;
   const flag = g.sectors[o.phases[o.phase]?.[0]];

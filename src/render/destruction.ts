@@ -5,6 +5,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { isAidPost } from "../hold-works";
 import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
@@ -774,6 +775,47 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
         batchGroupId: self.batchGroup,
       });
     }
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (isAidPost(b)) {
+    // An aid post (src/hold-works.ts): dressing crates under a white sheet with
+    // a red cross on every side, and its flag up where the wounded can see it.
+    const top = base + h;
+    self.cube("aid crates", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#5b4a34" : "#7d6a4a", true, root);
+    self.cube("aid sheet", b.x, top + 0.01, b.z, b.w + 0.04, 0.03, b.d + 0.04, "#e6e0d0", false, root);
+    self.cube("aid cross", b.x, top + 0.03, b.z, 0.62, 0.02, 0.2, "#b3261e", false, root);
+    self.cube("aid cross", b.x, top + 0.031, b.z, 0.2, 0.02, 0.62, "#b3261e", false, root);
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const face = (out: number, along: number, up: number, tint: string) =>
+        self.cube(
+          tint === "#b3261e" ? "aid cross" : "aid sheet",
+          b.x + dx * (b.w / 2 + out),
+          base + h * 0.55,
+          b.z + dz * (b.d / 2 + out),
+          dx ? 0.02 : along,
+          up,
+          dz ? 0.02 : along,
+          tint,
+          false,
+          root,
+        );
+      face(0.01, 0.6, 0.6, "#e6e0d0");
+      face(0.02, 0.44, 0.14, "#b3261e");
+      face(0.021, 0.14, 0.44, "#b3261e");
+    }
+    const px = b.x + b.w / 2 - 0.08,
+      pz = b.z + b.d / 2 - 0.08;
+    self.cube("aid flag pole", px, top + 0.85, pz, 0.05, 1.7, 0.05, "#5d4a33", false, root);
+    self.cube("aid flag", px - 0.38, top + 1.42, pz, 0.72, 0.5, 0.02, "#e6e0d0", false, root);
+    self.cube("aid cross", px - 0.38, top + 1.42, pz, 0.36, 0.11, 0.03, "#b3261e", false, root);
+    self.cube("aid cross", px - 0.38, top + 1.42, pz, 0.11, 0.36, 0.031, "#b3261e", false, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;

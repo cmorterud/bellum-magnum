@@ -1868,6 +1868,41 @@ b.behind, span.behind { color: #e0907e; }
 .strafe-lane.refused polygon { fill: #c8613a2e; stroke: #e98d7b; }
 .strafe-lane.called polygon { fill: #f3d16a1c; stroke: #f3d16a99; }
 
+/* Hold the Line (src/app/hold-view.ts): the stores between waves, and where a
+   work would stand. */
+.hold-build {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  color: #fff1b7;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hold-build[hidden] { display: none; }
+.hold-build p { display: flex; gap: 16px; align-items: baseline; margin: 0; padding: 5px 14px; background: #1b2412d9; }
+.hold-build b { color: #f3d16a; }
+.hold-build .stores { color: #f3d16a; font-weight: 700; }
+.hold-build .refused { color: #e98d7b; }
+.hold-build .works { gap: 4px; padding: 0; background: none; }
+.hold-build .work { padding: 7px 12px; background: #1b2412d9; border-bottom: 2px solid transparent; }
+.hold-build .work small { margin-left: 7px; color: #cfd8c0; font-size: 12px; }
+.hold-build .work.chosen { background: #4a5626; border-color: #f3d16a; }
+.hold-build .work.dear, .hold-build .work.dear b, .hold-build .work.dear small { color: #8b9694; }
+.build-shape { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.build-shape path { fill: #7fc4b32e; stroke: #a6e3d3; stroke-width: 2; stroke-linejoin: round; }
+.build-shape.refused path { fill: #c8613a2e; stroke: #e98d7b; }
+.hold-lines small { display: flex; gap: 3px; margin-top: 4px; }
+.hold-lines i { width: 16px; height: 4px; background: #dff1f255; }
+.hold-lines i.now { background: #8fd0ea; }
+.hold-lines i.lost { background: #b0503e; }
+
 /* The player's section (src/app/section-view.ts). */
 .section-roster { margin-bottom: 8px; }
 .section-roster small { display: block; white-space: nowrap; }
