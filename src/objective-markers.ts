@@ -56,6 +56,27 @@ export function edgePoint(bearing: number, width: number, height: number, inset:
   return { x: cx + dx * k, y: cy + dy * k, angle: bearing };
 }
 
+// Markers pinned to the edge in nearly the same direction would stand on each
+// other: each later one is moved along until it has `gap` pixels to itself,
+// across the screen when it is pinned to the top or bottom, down it at a side.
+export function clearOfOthers<P extends { x: number; y: number }>(
+  at: P,
+  taken: { x: number; y: number }[],
+  width: number,
+  inset: Inset,
+  gap = 72,
+): P {
+  const side = at.x <= inset.left + 1 || at.x >= width - inset.right - 1;
+  const free = (x: number, y: number) => !taken.some((o) => Math.hypot(o.x - x, o.y - y) < gap);
+  let place = { x: at.x, y: at.y };
+  for (let step = 1; step <= 2 * taken.length + 1 && !free(place.x, place.y); step++) {
+    const move = Math.ceil(step / 2) * gap * (step % 2 ? 1 : -1);
+    place = side ? { x: at.x, y: at.y + move } : { x: Math.max(inset.left, Math.min(width - inset.right, at.x + move)), y: at.y };
+  }
+  taken.push(place);
+  return { ...at, ...place };
+}
+
 // The bearing of a point from a camera at `eye` looking along `forward` (only
 // its ground direction counts), clockwise positive.
 export function bearingTo(eye: { x: number; z: number }, forward: { x: number; z: number }, point: { x: number; z: number }) {

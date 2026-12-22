@@ -1,3 +1,4 @@
+import type { HudColumns } from "../hud-layout";
 import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
@@ -69,7 +70,7 @@ export class CoopHud {
   // Squadmates' spots (src/spotting.ts), made as needed.
   private spotMarkers: MateMarker[] = [];
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, columns: Pick<HudColumns, "news" | "prompts">) {
     this.root = root;
     this.rally.id = "coop-rally";
     this.rally.hidden = true;
@@ -92,7 +93,10 @@ export class CoopHud {
     this.voting.className = "coop-notice";
     this.voting.hidden = true;
     this.voting.setAttribute("role", "status");
-    root.append(this.rally, this.link, this.salute, this.ping, this.rec, this.voting);
+    root.append(this.rally, this.ping, this.rec);
+    // Behind a boundary or gas warning, ahead of the news of the battle.
+    columns.news.children[1].after(this.link, this.voting);
+    columns.prompts.append(this.salute);
   }
 
   private markerAt(i: number): MateMarker {
