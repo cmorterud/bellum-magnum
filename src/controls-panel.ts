@@ -336,6 +336,7 @@ export class ControlsPanel {
     for (const [key, label] of [
       ["battleVolume", "Battle sounds"],
       ["ambienceVolume", "Ambience (weather, wind, the distant front)"],
+      ["musicVolume", "Music"],
     ] as const) {
       const level = document.createElement("label");
       level.className = "look-speed";

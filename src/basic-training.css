@@ -11,7 +11,8 @@
 #ui.basic-training:not(.basic-map) .battle-sidebar { visibility: hidden; }
 /* The guns and the whistle are not his to use until he reaches them. */
 #ui.basic-training:not(.basic-map) #ammo small:nth-of-type(n + 4) { display: none; }
-#ui.basic-training #capture { bottom: 250px; }
+/* The sergeant's prompt stands in the foot of the screen. */
+#ui.basic-training .hud-under { bottom: 250px; }
 #ui.basic-early #capture { display: none; }
 #ui.basic-training.basic-ammo #ammo,
 #ui.basic-training.basic-health #health,
@@ -52,7 +53,7 @@
 
 .basic-prompt {
   position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
-  width: max-content; max-width: min(620px, 54vw); text-align: center;
+  width: max-content; max-width: min(620px, calc(100vw / var(--hud-scale, 1) - 520px)); text-align: center;
   zoom: var(--hud-scale, 1);
 }
 .basic-card { padding: 13px 24px 14px; background: linear-gradient(#17242298, #142120ee 30%); color: #f5eedb; }

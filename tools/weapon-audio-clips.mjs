@@ -2,6 +2,7 @@
 // own mixer (tools/audio-clips/page.ts) in headless Chromium.
 //
 //   node tools/weapon-audio-clips.mjs [--out dir] [--root checkout] [--old] [scene ...]
+// The score is music[:army], or music-battle[:army] with a fight under it.
 //
 // --root renders another checkout (for a before/after); --old renders it as
 // the mixer before the sound bank, leaving out what it never voiced.
@@ -47,7 +48,8 @@ try {
   for (const name of scenes) {
     const started = Date.now();
     const clip = await page.evaluate(([n, o]) => window.renderScene(n, o), [name, old]);
-    const n = clip.channels[0].length,
+    const samples = Buffer.from(clip.pcm, "base64"),
+      n = samples.length / 4,
       data = Buffer.alloc(44 + n * 4);
     data.write("RIFF", 0);
     data.writeUInt32LE(36 + n * 4, 4);
@@ -61,13 +63,10 @@ try {
     data.writeUInt16LE(16, 34);
     data.write("data", 36);
     data.writeUInt32LE(n * 4, 40);
-    for (let i = 0; i < n; i++) {
-      data.writeInt16LE(clip.channels[0][i], 44 + i * 4);
-      data.writeInt16LE(clip.channels[1][i], 46 + i * 4);
-    }
-    writeFileSync(join(out, `${name}.wav`), data);
+    samples.copy(data, 44);
+    writeFileSync(join(out, `${name.replace(":", "-")}.wav`), data);
     console.log(
-      `${name}: ${((Date.now() - started) / 1000).toFixed(1)} s, played ${clip.stats.played}, dropped ${clip.stats.dropped}, peak voices ${clip.stats.peakVoices}`,
+      `${name}: ${((Date.now() - started) / 1000).toFixed(1)} s, played ${clip.stats.played}, dropped ${clip.stats.dropped}, peak voices ${clip.stats.peakVoices}${clip.music ? `, music ${JSON.stringify(clip.music)}, bank ${JSON.stringify(clip.bank)}` : ""}`,
     );
   }
 } finally {

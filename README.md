@@ -130,7 +130,7 @@ Open `?map=training`, or **New here? Basic training** on the home page. **Basic 
 
 ## Controls
 
-All keys can be remapped from **Controls** in the briefing or pause menu. The strip along the bottom of the HUD lists them; controls that only work with your current kit, a mounted gun, a tank or in gas lead it in bold gold, and in a tank or on a mounted gun it lists only those controls.
+All keys can be remapped from **Controls** in the briefing or pause menu. The strip along the bottom of the HUD lists them for the first 45 seconds of a battle, then keeps only those of the moment; controls that only work with your current kit, a mounted gun, a tank or in gas lead it in bold gold, and in a tank or on a mounted gun it lists only those controls.
 
 | Action | Default |
 | --- | --- |

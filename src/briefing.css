@@ -53,6 +53,13 @@
 
 /* Always in reach: what you are about to deploy as, and the button. */
 .deploy-bar { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 18px; margin-top: 18px; padding: 12px 36px; background: #101d1df5; border-top: 1px solid #c8ba8a66; box-shadow: 0 -12px 30px #0008; backdrop-filter: blur(6px); }
+/* The music, where nobody has to look for it. */
+.music-setting { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 1px solid #c8ba8a88; background: #c8ba8a18; }
+.music-setting b { font-size: 14px; letter-spacing: .06em; color: #f0e6c4; }
+.music-setting .music-switch { display: flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.music-setting input { accent-color: #74b3b7; }
+.music-setting input[type="range"] { width: 110px; }
+.music-setting output { min-width: 34px; color: #f0e6c4; font-variant-numeric: tabular-nums; }
 .deploy-summary { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
 .deploy-summary img { width: 110px; height: auto; filter: drop-shadow(0 2px 3px #000a); }
 .deploy-summary span { min-width: 0; }
@@ -67,6 +74,9 @@
   .briefing-hero { padding: 24px 16px 20px; }
   .hero-links { position: static; margin-top: 14px; }
   .deploy-bar { padding: 10px 16px; flex-wrap: wrap; }
+  .deploy-summary { flex: 1 1 100%; }
+  .music-setting { flex: 1 1 100%; }
+  .music-setting input[type="range"] { flex: 1; min-width: 60px; }
   .deploy-bar #primary { min-width: 0; width: 100%; }
 }
 /* The training camp keeps its own menu: folded sections styled as cards. */

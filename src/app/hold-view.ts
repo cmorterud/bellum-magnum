@@ -40,14 +40,18 @@ export class HoldView {
   private readonly bar = document.createElement("div");
   private readonly svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   private readonly shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  constructor(private readonly parent: HTMLElement) {
+  constructor(
+    private readonly parent: HTMLElement,
+    foot: HTMLElement,
+  ) {
     this.bar.className = "hold-build";
     this.bar.hidden = true;
     this.svg.classList.add("build-shape");
     this.svg.setAttribute("aria-hidden", "true");
     this.svg.append(this.shape);
     this.svg.style.display = "none";
-    parent.append(this.svg, this.bar);
+    parent.append(this.svg);
+    foot.append(this.bar);
   }
   /** `kind`: what he is about to build, while he is. Returns the gun to draw where it would stand. */
   draw(

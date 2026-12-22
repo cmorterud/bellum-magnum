@@ -112,7 +112,8 @@ function latheMesh(profile: Ring[], sides: number, caps = true, refined = true):
       normals.push(length ? nx / length : 0, length ? ny / length : ring ? 1 : -1, length ? nz / length : 0);
       // On a flat end v runs on toward the middle: held still it leaves the
       // surface no direction for its normal map, and the end lights wrong.
-      uvs.push(side / sides, Math.abs(y) < 0.4999 ? y + 0.5 : y < 0 ? rx - 0.5 : 1.5 - rx);
+      // The length takes 0.05 to 0.95 and the two ends the rest.
+      uvs.push(side / sides, Math.abs(y) < 0.4999 ? 0.5 + y * 0.9 : y < 0 ? rx * 0.1 : 1 - rx * 0.1);
       if (ring && side < sides) {
         const a = (ring - 1) * (sides + 1) + side,
           d = ring * (sides + 1) + side;

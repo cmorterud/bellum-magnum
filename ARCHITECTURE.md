@@ -209,7 +209,7 @@ against the game's.
 | Module | Holds |
 | --- | --- |
 | `review-hooks.ts` | `window.sectorRenderReview` / `sectorCoopReview`, the bridge CI's render review, README filming and co-op checks drive |
-| `hud.ts` | the in-match HUD redrawn each frame |
+| `hud.ts` | the in-match HUD redrawn each frame; passing messages stand in the columns of `src/hud-layout.ts`, checked by `npm run test:hud` |
 | `coop-session.ts` | joining a co-op room, the squad muster, rematch, following the squad |
 | `briefing.ts` | the briefing and pause menus: side, kit, match settings, co-op room |
 

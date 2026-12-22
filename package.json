@@ -30,6 +30,7 @@
     "test:pages": "node --test tools/old-address.test.mjs tools/seo-plugin.test.mjs tools/pages-preview.test.mjs tools/visual-comparison.test.mjs tools/coverage-badge.test.mjs tools/build-env.test.mjs tools/net-profile-summary.test.mjs tools/prior-checks.test.mjs tools/test-timings.test.mjs tools/despatches.test.mjs tools/coop-sim-report.test.mjs tools/bot-scorecard-report.test.mjs tools/gpu-runner/guard.test.mjs tools/gpu-runner/quota.test.mjs tools/gpu-runner/cleanup.test.mjs",
     "coverage": "vitest run --coverage",
     "test:coop-browser": "node tools/coop-browser.mjs",
+    "test:hud": "node tools/hud-overlap.mjs",
     "test:browsers": "node tools/browser-units.mjs && node tools/playable-check.mjs",
     "media": "node tools/readme-media.mjs",
     "audio:clips": "node tools/weapon-audio-clips.mjs",
