@@ -28,7 +28,6 @@ import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
 import type { ResolvedDepthCameraFrame } from "./camera-frame-depth";
-import { EyeAdaptation } from "./engine/render/eye-adaptation";
 import type { DynamicResolution } from "./engine/render/dynamic-resolution";
 import { type TerrainBlocks, boxesGeometry } from "./engine/render/terrain-blocks";
 import type { ModelSurface } from "./model-surfaces";
@@ -510,8 +509,6 @@ export class Renderer {
   look!: MapLook;
   sun!: pc.Entity;
   frame?: ResolvedDepthCameraFrame;
-  // Eye adaptation's exposure (src/engine/render/eye-adaptation.ts).
-  readonly eye = new EyeAdaptation();
   quality: Quality = "medium";
   blastSequence = 0;
   previous: RememberedPose[] = [];

@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { restEye } from "./eye-adaptation";
 
 // One colour pipeline on every graphics level (visual upgrades idea 1).
 //
@@ -34,7 +35,10 @@ export const defaultToneCurve: ToneCurve = "neutral";
 
 export const toneMapChunk = `
 uniform float bmGradeOn;
-uniform float bmAdapt;
+// Eye adaptation's exposure (eye-adaptation.ts). Only the compose shader sets
+// it, from a one-pixel texture; no other shader reads that texture.
+float bmAdapt = 1.0;
+uniform highp sampler2D bmEyeState;
 uniform float bmToneCurve;
 uniform vec3 bmGrade;
 uniform vec3 bmTint;
@@ -99,6 +103,8 @@ export function installToneCurve(device: pc.GraphicsDevice) {
   const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks;
   if (!chunks || !device.isWebGL2) return false;
   chunks.get(device, pc.SHADERLANGUAGE_GLSL).set("tonemappingNeutralPS", toneMapChunk);
+  chunks.get(device, pc.SHADERLANGUAGE_GLSL).set("composeMainStartPS", "bmAdapt = texelFetch(bmEyeState, ivec2(0), 0).g;");
+  restEye(device);
   return true;
 }
 
@@ -108,8 +114,6 @@ export interface ToneState {
   grade: { brightness: number; contrast: number; saturation: number; tint: [number, number, number] };
   vignette: number;
   viewport: [number, number];
-  // Eye adaptation's exposure (src/engine/render/eye-adaptation.ts); 1 when off.
-  adapt?: number;
 }
 
 // Sets the chunk's uniforms (global scope values, so they reach every shader).
@@ -121,6 +125,5 @@ export function applyToneState(device: pc.GraphicsDevice, s: ToneState) {
   scope.resolve("bmTint").setValue(s.grade.tint);
   // Same shape as the CameraFrame vignette set in setQuality: inner 0.55, outer 1.35, curvature 0.6.
   scope.resolve("bmVignette").setValue([s.vignette, 0.55, 1.35, 0.6]);
-  scope.resolve("bmAdapt").setValue(s.adapt ?? 1);
   scope.resolve("bmViewport").setValue([Math.max(1, s.viewport[0]), Math.max(1, s.viewport[1])]);
 }

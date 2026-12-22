@@ -18,7 +18,6 @@ import { backdropBoxMesh, backdropHeight, backdropLife, distantFlares, distantFl
 import { ResolvedDepthCameraFrame } from "../camera-frame-depth";
 import { applyPostFinish, postFinishEnabled, postFinishFor } from "../engine/render/post-finish";
 import { DynamicResolution, dynamicResolutionEnabled, pixelRatioFor } from "../engine/render/dynamic-resolution";
-import { eyeRules } from "../engine/render/eye-adaptation";
 import { temporalAa, temporalAaEnabled } from "../engine/render/temporal-aa";
 import { lightShaftsEnabled, lightShaftsFor, shaftAir } from "../light-shafts";
 import { battlePerformance } from "../engine/battle-performance";
@@ -500,7 +499,6 @@ export function applyTone(self: Renderer) {
     },
     vignette: look.vignette,
     viewport: [device.width, device.height],
-    adapt: self.frame ? self.eye.exposure : 1,
   });
 }
 
@@ -605,7 +603,6 @@ export function setQuality(self: Renderer, quality: Quality) {
   self.setPixelRatio(pixels ? pixels / 100 : (self.dynamicResolution?.pixelRatio ?? 1));
   if (!profile.postProcessing) {
     self.frame?.destroy();
-    self.eye.reset();
     self.frame = undefined;
     self.camera.camera!.toneMapping = pc.TONEMAP_NEUTRAL;
     return;
@@ -673,15 +670,11 @@ export function resolutionFrame(self: Renderer, ms: number, active: boolean) {
   else resize();
 }
 
-// Eye adaptation (src/engine/render/eye-adaptation.ts): reads the scene's brightness every
-// few frames and eases the exposure. Held still in menus, pause and reviews,
-// so renders stay repeatable.
+// Eye adaptation (src/engine/render/eye-adaptation.ts) moves on by the time
+// played. Held still in menus, pause and reviews, so renders stay repeatable.
 export function eyeFrame(self: Renderer, ms: number, active: boolean) {
-  const dt = Math.min(ms, 250) / 1000,
-    pass = self.frame?.luminancePass;
-  if (!pass || !active) return;
-  pass.poll((luminance) => self.eye.measure(luminance, eyeRules.readEvery * dt));
-  self.eye.advance(dt);
+  const pass = self.frame?.eyePass;
+  if (pass && active) pass.elapsed += Math.min(ms, 250) / 1000;
 }
 
 export function setPixelRatio(self: Renderer, ratio: number) {
