@@ -425,7 +425,9 @@ export class Renderer {
   // Off with `?deathcam=0` or Reduce motion and flashes (main.ts sets it).
   deathSequenceOn = deathSequenceEnabled();
   // Where the living eye last was, for the fall to start from.
-  livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; ground: number };
+  livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number; ground: number };
+  // Where the eye was when he was put down (Soldier.downed.since), as a drop from standing.
+  downedEye?: { since: number; drop: number };
   deathAgeSeen = 0;
   // The player's own body, hidden while the eye is in its head.
   localCorpse?: (typeof this.casualties)[number];
