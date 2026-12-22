@@ -138,7 +138,10 @@ const parts = (list: Sample[]) => ({
   deflate: +mean((s) => s.deflate, list).toFixed(2),
   total: +mean((s) => s.total, list).toFixed(2),
 });
-const stages = battlePerformance.summary().stages as Record<string, { totalMs: number }>;
+const { stages, counters } = battlePerformance.summary() as {
+  stages: Record<string, { totalMs: number }>;
+  counters: Record<string, number>;
+};
 console.log(
   JSON.stringify(
     {
@@ -167,6 +170,8 @@ console.log(
           (s) =>
             `${s.whole ? "whole" : "half "} ${[s.total, s.step, s.publish, s.send, s.deflate].map((n) => n.toFixed(1)).join(" ")} ${s.stages}`,
         ),
+      // How much work was done, whatever the machine (tools/speed-compare.mjs).
+      counters,
       kills: g.players.reduce((a, p) => a + p.kills, 0),
     },
     null,
