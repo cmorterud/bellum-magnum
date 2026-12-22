@@ -101,18 +101,22 @@ test("nobody shown draws nothing, from a buffer the device was given, and it rec
   expect(sent.mock.contexts).toContain(f.batches()[0].meshInstance.mesh!.indexBuffer[0]);
   sent.mockRestore();
   expect(f.batches()[0].meshInstance.mesh!.primitive[0].count).toBe(0);
+  const everywhere = { frustum: { containsAabb: () => true } } as unknown as pc.Camera,
+    seen = () => (f.batches()[0].meshInstance as unknown as { _isVisible(c: pc.Camera): boolean })._isVisible(everywhere);
+  expect(seen()).toBe(false);
   show(f.soldiers[2]);
   f.batcher.updateAll();
   expect(f.drawn()).toEqual({ "soldier-2": 1 });
+  expect(seen()).toBe(true);
 });
 
 test("long lists with 32-bit numbers work the same, and other groups are left alone", () => {
   const f = field(6, 2, 40);
   f.make(20, f.other);
-  hide(f.soldiers[0]);
+  for (const i of [0, 3]) hide(f.soldiers[i]);
   f.batcher.updateAll();
   const [soldiers, scenery] = [f.group, f.other].map((g) => f.batches().find((b) => b.batchGroupId === g)!);
   expect((soldiers.meshInstance.mesh!.indexBuffer[0] as pc.IndexBuffer).getFormat()).toBe(pc.INDEXFORMAT_UINT32);
-  expect(Object.keys(f.drawn(soldiers))).toHaveLength(5);
+  expect(Object.keys(f.drawn(soldiers))).toHaveLength(4);
   expect(scenery.meshInstance.mesh!.primitive[0].count).toBe(f.each * f.parts);
 });
