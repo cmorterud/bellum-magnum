@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { battleModes } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { ctfLayout } from "./ctf";
 import {
   addItem,

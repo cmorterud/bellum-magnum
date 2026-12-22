@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { battlefields, battleModes } from "../battlefields";
+import { battlefields } from "../battlefields";
+import { battleModes } from "../battle-modes";
 import { resolveTeamSize } from "../combat-rules";
 import { battleRotation, coopMapIds, coopMaxTeamSize, coopSquadSeats, roomSeats } from "../coop/protocol";
 import { ctfOnly } from "../ctf";

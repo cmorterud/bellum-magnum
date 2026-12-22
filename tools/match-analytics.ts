@@ -6,7 +6,7 @@
 //   npx esbuild tools/match-analytics.ts --bundle --platform=node --format=esm --outfile=/tmp/match-analytics.mjs
 //   node /tmp/match-analytics.mjs <map> <mode> <seed> [teamSize] [--out dir]
 // map: a battlefield id (spring-offensive, trenches, gallipoli, ...);
-// mode: default|domination|ctf (src/battlefields.ts battleModes).
+// mode: default|domination|ctf (src/battle-modes.ts).
 // tools/match-analytics-batch.mjs runs many of these in parallel.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +15,8 @@ import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
 import { idle } from "../src/command";
-import { battlefields, battleModes } from "../src/battlefields";
+import { battlefields } from "../src/battlefields";
+import { battleModes } from "../src/battle-modes";
 import { dominationRules } from "../src/domination";
 import { dist, groundHeight } from "../src/map";
 import { supportsTanks } from "../src/tanks";

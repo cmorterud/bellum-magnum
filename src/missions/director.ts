@@ -5,7 +5,7 @@ import type { Game } from "../simulation";
 import type { Soldier, Team } from "../sim-types";
 import { canStandAgain, enemies, goalInReach, isPlayer, never, off, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
 import { finish } from "./flow";
-import { scripts } from "./scripts";
+import { missionScript } from "./scripts";
 import type { MissionState } from "./types";
 
 export const missionRules = {
@@ -44,7 +44,7 @@ export function beginMission(g: Game) {
     if (isPlayer(g, p)) placeAt(g, p, startOf(g, p));
     else sendAway(p);
   m.winds = onDifficulty(g, missionRules.winds);
-  scripts[m.id].begin(g, m);
+  missionScript(m.id).begin(g, m);
 }
 const startOf = (g: Game, p: Soldier) => g.map.mission!.start[p.teamIndex % g.map.mission!.start.length];
 
@@ -100,7 +100,7 @@ export function workGoal(g: Game, p: Soldier, c: Command): boolean {
   if (++goal.progress < goal.ticks) return true;
   goal.done = true;
   g.emit({ type: "mission", phase: "goal", goal: goal.id, label: goal.label, actor: p.id });
-  scripts[m.id].done(g, m, goal, p);
+  missionScript(m.id).done(g, m, goal, p);
   return true;
 }
 /** Between two whole ticks whoever is up in an aeroplane goes half a tick on with it, or his view would jerk along. */
@@ -115,7 +115,7 @@ export function rideAlong(g: Game, p: Soldier) {
 /** A player the script moves itself (under a parachute, in an aeroplane): his tick is done. */
 export function carryPlayer(g: Game, p: Soldier, c: Command): boolean {
   const m = g.mission!;
-  if (!isPlayer(g, p) || !scripts[m.id].carry?.(g, m, p, c)) return false;
+  if (!isPlayer(g, p) || !missionScript(m.id).carry?.(g, m, p, c)) return false;
   p.yaw = c.yaw;
   p.pitch = Math.max(-1.1, Math.min(1.1, c.pitch));
   if (!p.aloft) p.triggerPressed = p.triggerHeld = false;
@@ -127,7 +127,7 @@ export function carryPlayer(g: Game, p: Soldier, c: Command): boolean {
 /** The command for a man no player drives, where the script plays him itself. */
 export const playScripted = (g: Game, p: Soldier): Command | undefined => {
   const m = g.mission!;
-  return scripts[m.id].play?.(g, m, p);
+  return missionScript(m.id).play?.(g, m, p);
 };
 
 /** Once a tick, after everyone has moved: the winner once the last scene is over. */
@@ -137,7 +137,7 @@ export function advanceMission(g: Game): Team | undefined {
   if (!m || !plan || g.phase !== "playing") return undefined;
   m.began ||= g.tick;
   if (!m.result) seats(g);
-  scripts[m.id].tick(g, m);
+  missionScript(m.id).tick(g, m);
   if (!m.result) judge(g, m, plan.seconds);
   if (!m.result || g.tick < m.curtain!) return undefined;
   return m.result === "won" ? plan.team : plan.team === "blue" ? "red" : "blue";

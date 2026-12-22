@@ -1,9 +1,9 @@
 // A plan of a battlefield drawn from its map data (ground height shaded,
 // water, solid boxes by kind, trees), in the overhead frame the rendered
-// pictures use (src/map-guide-data.ts overheadFrame). The map guide shows it
+// pictures use (src/map-overhead.ts). The map guide shows it
 // when no current picture exists; the map editor draws it under its edits.
 import { groundHeight, type MapDefinition } from "./map";
-import { overheadFrame } from "./map-guide-data";
+import { overheadFrame } from "./map-overhead";
 import { yieldToBrowser } from "./engine/sliced-work";
 
 // A plan from the map data: ground height shaded, water, solid boxes by kind, trees.

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { battlefields, battleModes } from "../battlefields";
+import { battlefields } from "../battlefields";
+import { battleModes } from "../battle-modes";
 import { rememberTarget, scoredTarget, targetCost, targetRules } from "./targets";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";

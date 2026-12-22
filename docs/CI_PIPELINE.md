@@ -50,9 +50,11 @@ Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.m
 
 Every `vite build` (local and CI) prints the gzipped size of what a visit
 downloads and fails past the budgets in `tools/bundle-budget-plugin.ts`:
-the website, the whole game, and the game's own code (everything
-but PlayCanvas and the physics engine). The build job's run page shows the
-sizes and the biggest chunks. PlayCanvas and the physics engine are chunks
+the website; a battle, with the workers it starts; the game's own code in that
+(everything but PlayCanvas and the physics engine); and what is fetched only
+when it is needed. Training, the co-op missions and the review hooks are in the
+last group (`src/loads-later.test.ts` keeps them there). The build job's run
+page shows the sizes and the biggest chunks. PlayCanvas and the physics engine are chunks
 of their own, named by content, so after a deploy returning players fetch
 only the game's own code again (assets are cached a year, `worker/_headers`).
 To raise a budget, change it in the same PR and say why; `BUNDLE_BUDGET=off`

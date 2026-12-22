@@ -262,8 +262,8 @@ jobs:
           [ -f playtest-artifacts/bundle-size.json ] || exit 0
           node -e '
             const r = require("./playtest-artifacts/bundle-size.json"), b = r.budgets;
-            const rows = r.chunks.slice(0, 8).map((c) => `| ${c.file} | ${c.kb} | ${c.gzipKb} |`).join("\n");
-            console.log(`### Game download (gzip)\n\nLanding boot ${r.bootKb}/${b.bootKb} KB · whole game ${r.gameKb}/${b.gameKb} KB · own code ${r.ownCodeKb}/${b.ownCodeKb} KB\n\n| Chunk | KB | gzip KB |\n| --- | ---: | ---: |\n${rows}`);
+            const rows = r.chunks.slice(0, 12).map((c) => `| ${c.file}${c.later ? " (later)" : ""} | ${c.kb} | ${c.gzipKb} |`).join("\n");
+            console.log(`### Game download (gzip)\n\nWebsite ${r.bootKb}/${b.bootKb} KB · a battle ${r.battleKb}/${b.battleKb} KB · its own code ${r.ownCodeKb}/${b.ownCodeKb} KB · fetched later ${r.laterKb}/${b.laterKb} KB\n\n| Chunk | KB | gzip KB |\n| --- | ---: | ---: |\n${rows}`);
           ' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record tested revision and asset hashes

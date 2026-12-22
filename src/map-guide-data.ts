@@ -3,7 +3,7 @@
 // guide can't drift from the game. Also the stamps that tell the guide
 // whether a rendered overhead or bot heatmap still shows today's layout
 // (tools/map-overheads.mjs, tools/map-guide-heat.mjs write them).
-import { battleModes } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { ctfLayout, ctfRules } from "./ctf";
 import { dominationScoreLimit } from "./domination";
 import { groundHeight, playArea, type MapDefinition } from "./map";
@@ -119,16 +119,6 @@ export const guideFeatures = (map: MapDefinition): [string, boolean][] => [
   ["Night", !!map.night],
   ["1914 rules", map.era === 1914],
 ];
-
-// The overview camera (src/rendering.ts, ?overview) looks straight down,
-// orthographic, `depth / 2 + 5` m either side of the centre. An overhead
-// render framed to the map's aspect shows exactly this rectangle.
-export const overheadFrame = (map: Pick<MapDefinition, "width" | "depth">) => ({
-  x0: -map.width / 2,
-  z0: -(map.depth + 10) / 2,
-  width: map.width,
-  height: map.depth + 10,
-});
 
 function fnv(text: string) {
   let h = 0x811c9dc5;

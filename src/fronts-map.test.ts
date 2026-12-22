@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { missionBriefs } from "./missions/brief";
 import { mapTraits } from "./map-traits";
 import type { MapDefinition } from "./map";

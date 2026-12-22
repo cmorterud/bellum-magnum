@@ -7,7 +7,6 @@ import { KillerPin } from "./app/killer-pin";
 import { roundHonours, RoundLedger, type RoundHonours } from "./round-honours";
 import { honoursHTML } from "./round-honours-ui";
 import { isSniper, platePlacement } from "./loophole-plate";
-import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
 import { mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
@@ -72,19 +71,13 @@ import { boardName, isNameSeed, playerNameLine } from "./soldier-name";
 import { viewInsignia } from "./career-insignia";
 import { personalKit } from "./personal-kit";
 import { toggleKit, wornKit } from "./kit-unlocks";
-import { TrainingSession, type TrainingArrival } from "./training";
+import type { TrainingArrival, TrainingSession } from "./training";
 import type { BasicTraining } from "./basic-training";
-import { trainingCue } from "./training-ui";
 import type { BasicKey } from "./basic-beats";
-import { TrainingMarker } from "./training-markers";
-import { basicTeamSize, sergeantId } from "./basic-rules";
-import { BasicTrainingView } from "./basic-training-view";
-import { basicReportHTML, recommendKit } from "./basic-report";
 import { trainingStations } from "./training-map";
 import { markTrainingDone, shownHints, trainingDone } from "./onboarding";
 import { bestSplits, medalFor, recordTrialTime } from "./training-trial";
-import { onlineBoardHTML, trialResultHTML } from "./training-debrief";
-import { LeaderboardClient, leaderboardPlayer, trainingCourseRevision, type BoardReply } from "./training-leaderboard";
+import type { BoardReply } from "./training-leaderboard";
 import { resolveTeamSize } from "./combat-rules";
 import { prepareNavigationWork, prepareNavigation } from "./navigation";
 import { runSliced, WorkCancelled } from "./engine/sliced-work";
@@ -190,7 +183,7 @@ import { gasAgent, gasMap, gasStrikeReason, masked } from "./gas";
 import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
 import { reinforcementsLeft } from "./reinforcements";
 import { holdMap, holdSide, supportsHold, wavesBeaten } from "./hold-line";
-import { missionMap, missionOf, supportsMission } from "./missions/scripts";
+import { loadMission, missionMap, missionOf, supportsMission } from "./missions/scripts";
 import { missionBriefs, missionOrders, missionRecords, starsHTML } from "./missions/brief";
 import { missionNotice, missionReturn } from "./app/mission-view";
 import { dominationMap, redeployTicks } from "./offensive";
@@ -640,9 +633,7 @@ const localCoopReview = loopback && params.has("coop") && params.has("coopReview
 const coopEndpoint = localCoopReview
   ? `http://${location.hostname}:8787`
   : import.meta.env.VITE_COOP_URL || (loopback ? `http://${location.hostname}:8787` : undefined);
-// The shared Training Grounds board lives on the co-op Worker.
-const leaderboard = new LeaderboardClient(coopEndpoint);
-// So does the War Office tally of the whole war (src/war-tally.ts).
+// The War Office tally of the whole war (src/war-tally.ts) lives on the co-op Worker.
 const warOffice = new TallyClient(coopEndpoint);
 const coopReview = coopMode && loopback && params.has("coopReview");
 const coopSmoke = coopReview && params.get("coopReview") === "smoke";
@@ -770,6 +761,7 @@ await prepareMap(
 const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
 const holdMode = params.get("mode") === "hold" && supportsHold(chosenMap);
 const missionMode = params.get("mode") === "mission" && supportsMission(chosenMap);
+if (missionMode) await loadMission(missionOf(chosenMap)!);
 const laidOut = ctfMode
   ? ctfMap(chosenMap)
   : missionMode
@@ -836,7 +828,8 @@ if (editorPatches) {
 // The handshake's map revision, taken before the briefing's game touches the map.
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : holdMode ? "hold" : missionMode ? "mission" : map.offensive ? "offensive" : "domination";
-const training = mapTraits(map).practice ? new TrainingSession() : undefined;
+const trainingPack = mapTraits(map).practice ? await import("./training-pack") : undefined;
+const training = trainingPack && new trainingPack.TrainingSession();
 training?.startBasic();
 // A solo battle's simulation runs in a worker and this page draws a copy fed
 // from it, as a co-op page draws the server's (src/sim-worker/): on the T4
@@ -1052,8 +1045,8 @@ if (training) {
   root.append(trainingOverlay);
   columns.foot.prepend(trainingAction);
 }
-const trainingMarker = training ? new TrainingMarker(root) : undefined;
-const basicView = training ? new BasicTrainingView(root) : undefined;
+const trainingMarker = trainingPack && new trainingPack.TrainingMarker(root);
+const basicView = trainingPack && new trainingPack.BasicTrainingView(root);
 // The mouse turned the view this recently: the prompt's mouse lights up.
 let lookedAt = 0;
 // Tanks on the maps that have them: ?tanks=1 or 0 wins, then the briefing's last choice.
@@ -1315,7 +1308,7 @@ function start(arrival?: TrainingArrival) {
     training?.basic ? { difficulty: "recruit" } : training ? undefined : { difficulty },
     {
       map,
-      teamSize: training?.basic ? basicTeamSize : training ? 4 : teamSize,
+      teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
       humanPlayerIds: autoplay && !training && !map.mission ? [] : [0],
       humanTeam: playerSide(),
       ambientArtillery: training ? false : undefined,
@@ -1872,6 +1865,7 @@ function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, se
 }
 // Basic training is over: the report card, and a posting to a first battle.
 function showBasicReport(session: TrainingSession, basic: BasicTraining) {
+  const { basicReportHTML, recommendKit } = trainingPack!;
   trainingDebriefOpen = paused = true;
   mouseCaptureNeeded = mouseCapturePending = false;
   clear();
@@ -1915,10 +1909,13 @@ function playBasicSounds(basic: BasicTraining) {
     else if (cue === "tock") sound(620, 0.03, 0.03);
     else if (cue === "whistle") audio && playWhistle(audio, null);
     else if (cue === "alarm") gasAudio.gong(1);
-    else battlefield.coopVoice(game, sergeantId, "on-me");
+    else battlefield.coopVoice(game, trainingPack!.sergeantId, "on-me");
   }
 }
 function showTrainingDebrief(session: TrainingSession) {
+  const { LeaderboardClient, leaderboardPlayer, onlineBoardHTML, trainingCourseRevision, trialResultHTML } = trainingPack!;
+  // The shared Training Grounds board lives on the co-op Worker.
+  const leaderboard = new LeaderboardClient(coopEndpoint);
   trainingDebriefOpen = paused = true;
   mouseCaptureNeeded = mouseCapturePending = false;
   audio?.pause();
@@ -3329,6 +3326,7 @@ const coopCatchUpTicks = 6;
 function sergeantCalls() {
   if (!training?.basic) return undefined;
   const calls: RallyPoint[] = [],
+    { sergeantId } = trainingPack!,
     at = game.players[sergeantId];
   calls[sergeantId] = { at: { x: at.x, y: at.y, z: at.z }, tick: training.basic.beckonAt, beckon: true };
   return calls;
@@ -3362,7 +3360,7 @@ function updateTrainingMarker() {
     !params.has("overview") &&
     !(scoped(p) && sighted(p, game.tick, true)) &&
     !periscopeRaised(p)
-      ? trainingCue(training, game)
+      ? trainingPack!.trainingCue(training, game)
       : undefined;
   trainingMarker?.update(renderer, game, cue);
 }
@@ -4082,6 +4080,7 @@ const hudHost: HudHost = {
   get training() {
     return training;
   },
+  trainingPack,
   get trainingAction() {
     return trainingAction;
   },
@@ -4484,6 +4483,7 @@ const briefingHost: BriefingHost = {
   get training() {
     return training;
   },
+  trainingPack,
   get trainingReset() {
     return trainingReset;
   },
@@ -4505,7 +4505,8 @@ const briefingHost: BriefingHost = {
 };
 
 try {
-  installReviewHooks({
+  const reviewHooks = renderReview || coopReview ? await import("./app/review-hooks") : undefined;
+  reviewHooks?.installReviewHooks({
     renderReview,
     map,
     get reviewFrames() {
@@ -4723,7 +4724,7 @@ try {
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
-      teamSize: training?.basic ? basicTeamSize : training ? 4 : teamSize,
+      teamSize: training?.basic ? trainingPack!.basicTeamSize : training ? 4 : teamSize,
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,

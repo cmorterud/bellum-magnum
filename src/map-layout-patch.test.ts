@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { createCtf, ctfLayout, ctfMap } from "./ctf";
 import { beyondPlayArea, type MapDefinition } from "./map";
 import { applyModePatch, layoutPatches, patchMode, withLayoutPatch, type LayoutPatch, type ModePatch } from "./map-layout-patch";

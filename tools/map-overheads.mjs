@@ -1,7 +1,7 @@
 // Renders the map guide's top-down pictures (map-guide/index.html) from the
 // game itself: each battlefield opens with ?overview, the orthographic camera
 // straight down over the whole map (src/rendering.ts), in a window shaped to
-// the map so the picture spans exactly overheadFrame (src/map-guide-data.ts).
+// the map so the picture spans exactly overheadFrame (src/map-overhead.ts).
 //   npx vite build
 //   node tools/map-overheads.mjs [dist] [out] [map...]
 // Writes <out>/<map>.json, naming each picture with the ground stamp it

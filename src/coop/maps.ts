@@ -43,8 +43,12 @@ async function laidOut(id: CoopMapId, mode: CoopMode): Promise<{ map: MapDefinit
     return { map: holdMap(withLayoutPatch(base)), mode };
   }
   if (mode === "mission") {
-    const { missionMap, supportsMission } = await import("../missions/scripts");
-    if (supportsMission(base)) return { map: missionMap(base), mode };
+    const { loadMission, missionMap, missionOf } = await import("../missions/scripts"),
+      mission = missionOf(base);
+    if (mission) {
+      await loadMission(mission);
+      return { map: missionMap(base), mode };
+    }
   }
   if (mode === "domination" && base.offensive) {
     const { dominationMap } = await import("../offensive");

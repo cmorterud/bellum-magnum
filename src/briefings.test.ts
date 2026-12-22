@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { mapBriefing } from "./briefings";
 import { battlefieldInfo } from "./battlefield-info";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 
 const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
