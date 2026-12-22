@@ -108,7 +108,7 @@ Free, no install, no sign-in.</p>
 
 | Map | Size | Objective |
 | --- | --- | --- |
-| Training grounds | Guided practice | Nine repeatable exercises covering movement, weapons, gas, artillery, destruction and squad combat |
+| Training grounds | Basic training, timed course, free practice | A seven-minute first run with a sergeant, then ten stations covering movement, weapons, gas, artillery, destruction, tanks and squad combat |
 | Ypres | 50v50 | Frezenberg, August 1917. Britain attacks across no man's land: the German front trench, the pillboxes behind it, then Frezenberg ridge. Also plays as seven-flag domination and capture the flag with three flags a side |
 | Ypres at night | 50v50 | Ypres after dark. You see about 15 m. Call flares from the tactical map (**F** switches it) to light the field; lamps mark the trenches and white tape the lanes through the wire. Also plays as capture the flag |
 | Verdun sector | 50v50 | Fleury and Thiaumont, June 1916. Germany attacks through shell-stripped woods, craters and communication trenches in three phases. Also plays as seven-flag domination and capture the flag with three flags a side |
@@ -125,7 +125,7 @@ Ypres, Ypres at night and Verdun sector also offer **capture the flag** (choose 
 
 ## Training grounds
 
-Choose **Start training** above the map selector to follow ten guided exercises. Gold markers show where to go or aim, and the next action appears near the center of the screen. After completing a station, follow the marked camp road to the next exercise. It starts when you arrive. Escape opens station selection, resupply and Free practice with your choice of equipment. See [TRAINING_GROUNDS.md](docs/TRAINING_GROUNDS.md).
+Open `?map=training`, or **New here? Basic training** on the home page. **Basic training** takes about seven minutes in one unbroken run: Sergeant Hobbs walks the camp with you, shows each move and beckons you after him. You slide, climb and crawl, shoot pop-up figures and a thirty-second mad minute, throw a grenade, charge with your section, call the guns down on a house, bandage a wounded man, and go over the top to take a flag. The keys to press stand at the bottom of the screen and light up as you press them, a mistake gets a word about that mistake, and the battle HUD appears a piece at a time. A report card at the end picks your kit and posts you to a first battle. The **timed course** of ten stations and **free practice** are the other two choices at the camp. [Training grounds](docs/TRAINING_GROUNDS.md) has the details.
 
 ## Controls
 

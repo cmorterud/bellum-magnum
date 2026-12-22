@@ -77,13 +77,13 @@ describe("map of the fronts", () => {
   it("names the modes each battlefield is played in", () => {
     const spring = battlefields.find((map) => map.id === "spring-offensive")!;
     expect(modeNames(spring)).toEqual(expect.arrayContaining(["Attack and defend", "Domination"]));
-    expect(modeNames(battlefields.find((map) => map.id === "training")!)).toContain("Ten guided exercises");
+    expect(modeNames(battlefields.find((map) => map.id === "training")!)).toContain("Basic training");
   });
 });
 
 /** The modes worked out from the map itself, which lays it out. */
 function modeNamesOf(map: MapDefinition) {
-  if (mapTraits(map).practice) return ["Ten guided exercises", "Free practice"];
+  if (mapTraits(map).practice) return ["Basic training", "Timed course", "Free practice"];
   return battleModes(map).map(({ id, map: m }) => {
     if (id === "ctf" || m.scoring === "ctf") return "Capture the flag";
     if (id === "domination") return "Domination";

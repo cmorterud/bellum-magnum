@@ -15,6 +15,7 @@ import { vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
 import { mantleGlance } from "../view-weight";
 import { coopGesture } from "../coop/salute";
+import { drawFigureTarget, hidePracticeTargets } from "./practice-figures";
 import type { Snapshot } from "../coop/protocol";
 import { fireLook } from "../timber-fire";
 import { inFortRect } from "../fort-vaux-map";
@@ -250,6 +251,13 @@ export function draw(
     // Co-op snapshots come 15 times a second: other soldiers turn and look
     // between them too, instead of stepping round in 15 Hz jerks.
     if (self.tickSpan > 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
+    if (self.strawDummies.size || self.figureTargets.size) hidePracticeTargets(self, p);
+    // A pop-up figure is drawn up or down: its stand-in is dead while it lies flat.
+    if (p.figureTarget) {
+      self.people[p.id].setLocalScale(pc.Vec3.ZERO);
+      drawFigureTarget(self, p, self.drawTick(g, alpha));
+      continue;
+    }
     // Training reserves inactive actors for other stations.
     if (mapTraits(g.map).practice && p.id !== self.localPlayerId && p.hp <= 0 && p.deaths === 0) {
       self.people[p.id].setLocalScale(pc.Vec3.ZERO);
@@ -261,7 +269,6 @@ export function draw(
       self.drawStrawDummy(p, self.drawTick(g, alpha));
       continue;
     }
-    self.strawDummies.get(p.id)?.root.setLocalScale(pc.Vec3.ZERO);
     const visible = visualWeapon(p, self.drawTick(g, alpha));
     const kit = actorKit(visible);
     const previousKit = self.actorKits.get(p.id);

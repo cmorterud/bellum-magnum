@@ -106,6 +106,24 @@ export const demolitionMarks = {
   tree: { x: -22.5, z: -7.5 },
   crater: { x: -39, z: 13 },
 };
+// Basic training (src/basic-training.ts) runs over the same camp in one go.
+// Its own obstacles: a beam only a man sliding or stooping passes under, a
+// second run of low wire that leads back to the camp road, a row of sacks for
+// the section's charge, and the jump-off trench of the last assault.
+export const basicMarks = {
+  start: { x: -47.5, z: 80 },
+  muster: { x: -44.6, z: 72.5 },
+  beam: { x: -42.2, z: 63.5, w: 3.2, clear: 1.3 },
+  wall: { x: -46.2, z: 56 },
+  wire: { x: -38.5, z: 56.6, w: 2.2, d: 4.4 },
+  range: { x: 0, z: 73 },
+  grenades: { x: 48, z: 64 },
+  chargeLine: { x: 48.2, z: 24.8 },
+  sacks: [44.6, 46.4, 48.2, 50, 51.8].map((x) => ({ x, z: 4 })),
+  observer: { x: 27, z: 20 },
+  casualty: { x: 29, z: -8 },
+  trench: { x: 41, z: -32.3, w: 14, d: 2.4, step: -34.1 },
+} as const;
 const boxes: Box[] = [],
   width = 180,
   depth = 210;
@@ -278,6 +296,25 @@ trainingMap.terrain!.ramps.push({ x: -39, z: 48, w: 6, d: 3, low: -1.45, high: 0
     const board = add(`bayonet-${id}-board`, x + (id === "thrust" ? -2.2 : 2.2), 20.5, 1.6, 0.15, 1.2);
     board.architecture = { building: "range-board", part: "wall", level: 0, tint: "#6d755c", signBothSides: true, sign: label };
   }
+}
+{
+  const { beam, wire, trench } = basicMarks;
+  add("slide-beam", beam.x, beam.z, beam.w, 0.3, 0.3, "wood", beam.clear);
+  for (const side of [-1, 1]) add(`slide-post-${side}`, beam.x + side * (beam.w / 2 + 0.1), beam.z, 0.2, 0.3, beam.clear + 0.3);
+  add("basic-wire", wire.x, wire.z, wire.w, wire.d, 0.3, "wire", trainingWire.baseY);
+  // The jump-off trench: a floor, a firing step on the enemy's side and a
+  // sloped way in from the camp road.
+  dig(trench.x, trench.z, trench.w, trench.d, -1.45);
+  dig(trench.x, trench.step, trench.w, 1.2, -0.5);
+  trainingMap.terrain!.ramps.push({
+    x: trench.x - trench.w / 2 - 3,
+    z: trench.z,
+    w: 6,
+    d: 2,
+    low: -1.45,
+    high: 0,
+    direction: -1,
+  });
 }
 for (const z of [62, 58]) add("hop-rail-" + z, -56, z, 3, 0.25, 0.35);
 const hopSign = add("hop-sign", -52.5, 66, 2, 0.15, 1.2);

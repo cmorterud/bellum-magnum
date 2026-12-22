@@ -3,6 +3,9 @@
 // simulation keeps a stand-in soldier where each sack hangs (its hit spheres
 // take the thrust); the renderer hides him and draws this instead.
 
+/** A straw dummy's hit points, and a pop-up figure's: enough that no blow ever fells it. */
+export const strawDummyHp = 1e6;
+
 export type DummyPart = {
   name: string;
   shape: "box" | "cylinder";

@@ -332,7 +332,14 @@ export function hud(host: HudHost, now: number) {
                 `<span class="sector flag-sector ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
             )
             .join("");
-  if (host.training) {
+  if (host.training?.basic) {
+    // The last assault counts men still on their feet; the flag strip is a battle's own.
+    const left = (team: Soldier["team"]) => String(host.game.players.filter((q) => q.team === team && q.hp > 0).length);
+    host.el("blue").textContent = left("blue");
+    host.el("red").textContent = left("red");
+    host.el("clock").textContent = "MEN LEFT";
+    host.trainingOverlay.hidden = host.trainingAction.hidden = true;
+  } else if (host.training) {
     host.el("blue").textContent = String(host.training.completed);
     host.el("red").textContent = String(trainingStations.length);
     staged.sectors = host.training.trial
@@ -347,6 +354,8 @@ export function hud(host: HudHost, now: number) {
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
   staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : p.weapon === "shotgun" ? "PUMP ACTION · HOLD TO KEEP FIRING" : p.weapon === "smg" ? "AUTO · HOLD TO FIRE" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LOOPHOLE PLATE · LIE BEHIND IT AND FIRE THROUGH THE SLIT"}</small>` : ""}`;
+  // Training holds the guns back with a date that never comes: no countdown to show.
+  const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
   const flareIn = Math.max(0, Math.ceil((host.game.flares.readyAt[p.team] - host.game.tick) / 30));
   const whistleIn = Math.ceil(whistleReadyIn(host.game, p.team) / 30);
@@ -355,7 +364,7 @@ export function hud(host: HudHost, now: number) {
   staged.ammo += `<small${battery.ready ? ' class="artillery-ready"' : ""}>${keyLabel(host.settings.bindings.tactical)} · ${
     host.game.map.artillery === false
       ? "FLOOR PLAN"
-      : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
+      : `${battery.ready ? "CALL ARTILLERY · READY" : `ARTILLERY ${gunsHeld ? "NOT READY" : readyIn ? readyIn + "s" : "FIRING"}`}${host.game.map.night ? ` · FLARE ${flareIn ? flareIn + "s" : "READY"}` : ""}`
   }</small>`;
   if (!host.paused && host.artilleryWatch.update(host.game, p, now, !!host.training)) host.audio?.fieldTelephone("ready");
   // Opening the map answers the prompt; it does not come back on closing.

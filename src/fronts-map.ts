@@ -218,7 +218,7 @@ export interface FrontEntry {
 export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = {
   "fort-vaux": ["Domination"],
   zeppelin: ["Domination"],
-  training: ["Ten guided exercises", "Free practice"],
+  training: ["Basic training", "Timed course", "Free practice"],
   trenches: ["Attack and defend", "Domination", "Capture the flag"],
   "night-raid": ["Domination", "Capture the flag"],
   village: ["Attack and defend", "Domination", "Capture the flag"],

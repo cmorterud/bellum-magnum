@@ -17,7 +17,7 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     setting: "Field training camp",
     factions: "British, French & German equipment",
     description:
-      "Ten guided exercises, including gas and first aid, tank handling, and a final squad exercise. Free practice and resettable stations.",
+      "Basic training with Sergeant Hobbs, from your first step to your first assault in about seven minutes. Then a timed course of ten stations, and free practice with every weapon.",
   },
   verdun: {
     setting: "Verdun · June 1916",

@@ -45,6 +45,9 @@ export interface SoldierIdentity {
   // A Training Grounds straw sack on its frame (src/training.ts): drawn as a
   // dummy, never killed, never moved.
   strawDummy?: boolean;
+  // A pop-up plywood figure on Basic training's ranges: up to be shot at, or
+  // lying back, since this tick (src/figure-target.ts).
+  figureTarget?: { up: boolean; at: number };
   // The forward deployment point (a home flag id) this player chose, if any.
   deployAt?: string;
 }

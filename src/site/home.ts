@@ -34,7 +34,7 @@ function hero(site: Site, stops: Stops) {
       <h1 class="hero-wordmark"><img src="${wordmarkURL}" alt="Bellum Magnum" width="1413" height="234"></h1>
       <p class="hero-pitch">${pitch}</p>
       <div class="hero-go"><button type="button" class="s-button deploy" id="hero-deploy"><b></b><small></small></button>
-        <a class="s-text" href="${base}?map=training">${trained ? "Training Grounds" : "New here? Learn the ropes in ten minutes"}</a></div>
+        <a class="s-text" href="${base}?map=training">${trained ? "Training Grounds" : "New here? Basic training, seven minutes"}</a></div>
     </div>
     <div class="doors" role="group" aria-label="Three ways to play">
       <a class="door solo-door" href="#solo"><span class="door-picture" style="background-image:url('${publicAsset("previews/spring-offensive.jpg")}')"></span><span class="door-words"><small>You and the bots</small><b>Solo</b><span>Lead from the front in battles of up to 64 a side. Set it up your way.</span><i>Set up a battle</i></span></a>

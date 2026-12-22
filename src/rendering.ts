@@ -1313,6 +1313,7 @@ export class Renderer {
     return faceCamera(this, entity, roll);
   }
   strawDummies = new Map<number, { root: pc.Entity; sack: pc.Entity }>();
+  figureTargets = new Map<number, { root: pc.Entity; board: pc.Entity }>();
   drawStrawDummy(p: Soldier, tick: number) {
     return drawStrawDummy(this, p, tick);
   }
