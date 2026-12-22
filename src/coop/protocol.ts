@@ -61,7 +61,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 43: slides and dives (src/dash.ts): Soldier.dash and nextDash, and the dash event.
 // 44: close-quarters weapons (src/close-quarters.ts): the shotgun, smg and club
 // weapon kinds, Soldier.club and the "club" melee.
-export const coopProtocol = 44;
+// 45: valour (src/valour.ts): Command.valour, Soldier.valour in the local
+// snapshot, the snapshot's strafes, and the valour and strafe events.
+export const coopProtocol = 45;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -299,6 +301,7 @@ export type Snapshot = Pick<
   | "reinforcements"
   | "stretchers"
   | "flares"
+  | "strafes"
   | "fires"
   | "offensive"
   | "rainSince"
@@ -846,6 +849,15 @@ export function readClientMessage(
   if (source.deploy !== undefined) {
     if (typeof source.deploy !== "string" || !/^(mate:\d{1,2}|[A-Za-z0-9]{1,3})?$/.test(source.deploy)) return;
     command.deploy = source.deploy;
+  }
+  if (source.valour !== undefined) {
+    const order = source.valour;
+    if (!record(order) || (order.kind !== "trenchGun" && order.kind !== "strafe")) return;
+    command.valour = { kind: order.kind };
+    if (order.kind === "strafe") {
+      if (!numberWithin(order.x, -2000, 2000) || !numberWithin(order.z, -2000, 2000) || !numberWithin(order.yaw, -100, 100)) return;
+      Object.assign(command.valour, { x: order.x, z: order.z, yaw: order.yaw });
+    }
   }
   if (source.gasMask !== undefined) {
     if (typeof source.gasMask !== "boolean") return;

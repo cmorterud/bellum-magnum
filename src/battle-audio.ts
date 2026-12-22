@@ -211,7 +211,7 @@ export class BattleAudio {
       this.engineBed = { oscillators: [...oscillators, noise as unknown as OscillatorNode], gain, wash };
     }
     const bed = this.engineBed;
-    bed.gain.gain.setTargetAtTime(Math.min(1, level) * 0.11, t, 0.4);
+    bed.gain.gain.setTargetAtTime(Math.min(2.4, level) * 0.11, t, level > 1 ? 0.12 : 0.4);
     [74, 37, 111.5].forEach((f, i) => bed.oscillators[i].frequency.setTargetAtTime(f * pitch, t, 0.3));
   }
   // Start building the sound bank for a battle: the core sounds, the space

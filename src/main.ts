@@ -159,6 +159,10 @@ import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
+import { strafeAircraft, strafeRoar } from "./strafe-planes";
+import { strafeRules } from "./strafe-path";
+import { valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
+import { strafeNotice, ValourView } from "./app/valour-view";
 import { BattlefieldFeedback } from "./battlefield";
 import { weaponAim, recoilPulse } from "./recoil";
 import { CrouchToggle, eyeHeightOf } from "./crouch";
@@ -289,6 +293,7 @@ const spectator = new Spectator();
 let spectateStep = 0;
 // Where the round that killed you came from.
 const killerPin = new KillerPin(el("hud"));
+const valourView = new ValourView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
 let onlineHonours: RoundHonours | undefined;
@@ -1023,7 +1028,7 @@ function clear() {
   buttons.pendingMask = false;
   buttons.pendingEquip = undefined;
   buttons.kitCommand = undefined;
-  buttons.placingGun = buttons.pendingInteract = false;
+  buttons.placingGun = buttons.markingStrafe = buttons.pendingInteract = false;
   buttons.pendingRedeploy = false;
   buttons.pendingSalute = false;
   buttons.pendingRally = false;
@@ -1371,6 +1376,7 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   artilleryNotice = "";
   artilleryNoticeUntil = 0;
   artilleryWatch.reset();
+  valourView.reset();
   showArtilleryBanner(null);
   callout = "";
   calloutUntil = 0;
@@ -2176,6 +2182,12 @@ function handle(e: Event) {
     callout = armour;
     calloutUntil = performance.now() + 3000;
   }
+  if (valourView.event(game, e, performance.now())) audio?.fieldTelephone("confirm", 0.05);
+  const raked = strafeNotice(game, e, listener);
+  if (raked) {
+    callout = raked;
+    calloutUntil = performance.now() + 3000;
+  }
   const whistled = whistleNotice(game, e, listener);
   if (whistled) {
     callout = whistled;
@@ -2438,6 +2450,7 @@ function command(): Command {
   c.sprint = settings.toggleSprint ? sprintInput.active : held("sprint");
   c.fire =
     !buttons.placingGun &&
+    !buttons.markingStrafe &&
     (buttons.fire ||
       (buttons.triggerDown &&
         (game.localPlayer.mountedGun !== undefined ||
@@ -2480,6 +2493,8 @@ function command(): Command {
   c.smoke = buttons.smoke;
   c.melee = buttons.melee;
   c.whistle = buttons.whistle && !tacticalMap.open;
+  c.valour = buttons.pendingValour;
+  buttons.pendingValour = undefined;
   buttons.melee = buttons.whistle = false;
   buttons.reload = false;
   buttons.mantle = false;
@@ -2577,7 +2592,15 @@ window.addEventListener("keydown", (e) => {
   if (isKey("crouch", e.code) && game.localPlayer.hp > 0) crouchInput.press(e.repeat);
   if (isKey("prone", e.code) && game.localPlayer.hp > 0) crouchInput.pressProne(e.repeat);
   if (isKey("tactical", e.code) && !e.repeat && game.localPlayer.mountedGun === undefined) {
-    buttons.fire = buttons.aim = buttons.grenade = buttons.smoke = buttons.mantle = buttons.melee = buttons.placingGun = false;
+    buttons.fire =
+      buttons.aim =
+      buttons.grenade =
+      buttons.smoke =
+      buttons.mantle =
+      buttons.melee =
+      buttons.placingGun =
+      buttons.markingStrafe =
+        false;
     // The map key only ever opens and closes the map; the glasses have their own key.
     if (glasses) lowerGlasses();
     tacticalMap.toggle();
@@ -2586,7 +2609,15 @@ window.addEventListener("keydown", (e) => {
   if (isKey("glasses", e.code) && !e.repeat) {
     if (glasses) lowerGlasses();
     else if (canRaiseGlasses()) {
-      buttons.fire = buttons.aim = buttons.grenade = buttons.smoke = buttons.mantle = buttons.melee = buttons.placingGun = false;
+      buttons.fire =
+        buttons.aim =
+        buttons.grenade =
+        buttons.smoke =
+        buttons.mantle =
+        buttons.melee =
+        buttons.placingGun =
+        buttons.markingStrafe =
+          false;
       tacticalMap.close();
       glasses = true;
       if (!glassesCalls(game.map).includes(glassesKind)) glassesKind = "shell";
@@ -2634,6 +2665,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (isKey("primary", e.code) && !e.repeat) buttons.pendingEquip = "primary";
   if (isKey("sidearm", e.code) && !e.repeat) buttons.pendingEquip = "sidearm";
+  if (isKey("valour", e.code) && !e.repeat) pressValour();
   if (isKey("reload", e.code)) {
     buttons.reload = true;
     buttons.ammoPeekUntil = performance.now() + frontLineRules.ammoPeekMs;
@@ -2694,6 +2726,11 @@ window.addEventListener("mousedown", (e) => {
   // Waiting to come back, the buttons choose which comrade you watch.
   if (!training && spectator.ready(game)) {
     if (e.button === 0 || e.button === 2) spectateStep = e.button === 0 ? 1 : -1;
+    return;
+  }
+  if (buttons.markingStrafe) {
+    if (e.button === 0) spendValourOn(strafeOrder());
+    if (e.button === 2) buttons.markingStrafe = false;
     return;
   }
   if (buttons.placingGun) {
@@ -2842,7 +2879,7 @@ function settleTick() {
   if (player.mountedGun !== undefined) yaw = player.yaw;
   else if (player.mantle) yaw = mantleLook(player.mantle, yaw);
   if (player.mountedGun !== undefined) pitch = player.pitch;
-  if (player.hp <= 0) buttons.placingGun = false;
+  if (player.hp <= 0 || player.downed) buttons.placingGun = buttons.markingStrafe = false;
   const eventStart = battlePerformance.begin();
   if (tallyReporter) {
     tallyReporter.observe(game.events);
@@ -3024,6 +3061,47 @@ function steadyScope(dt: number, now: number) {
 function glassesTarget() {
   const p = game.localPlayer;
   return glassesMark(game.map, (a, b) => game.collision.ray(a, b), p, yaw, pitch, artilleryReach(game, p, {}));
+}
+// Valour (src/valour.ts): its key takes the trench gun, or lays the line for a
+// fighter once that is paid for; pressed again, it takes the gun instead.
+function pressValour() {
+  const p = game.localPlayer;
+  if (p.hp <= 0 || p.downed || mapTraits(game.map).practice) return;
+  const ready = valourReady(game, p);
+  if (ready?.kind !== "strafe" || buttons.markingStrafe) return spendValourOn({ kind: valourTiers(game)[0].kind });
+  buttons.fire = buttons.aim = buttons.placingGun = false;
+  buttons.markingStrafe = true;
+}
+function strafeOrder(): ValourOrder {
+  const at = glassesMark(game.map, (a, b) => game.collision.ray(a, b), game.localPlayer, yaw, pitch, strafeRules.range);
+  return { kind: "strafe", ...(at ? { x: at.x, z: at.z } : {}), yaw };
+}
+function spendValourOn(order: ValourOrder) {
+  const reason = valourReason(game, game.localPlayer, order);
+  if (!reason) {
+    buttons.pendingValour = order;
+    buttons.markingStrafe = false;
+    buttons.fire = buttons.triggerDown = false;
+    return;
+  }
+  audio?.fieldTelephone("ready", 0.02);
+  artilleryNotice = reason.toUpperCase();
+  artilleryNoticeUntil = performance.now() + 1800;
+}
+function drawValour(now: number) {
+  const marking = buttons.markingStrafe && !paused && !tacticalMap.open && !glasses;
+  const order = marking ? strafeOrder() : undefined;
+  valourView.draw(
+    renderer,
+    game,
+    now,
+    order && {
+      at: order.x === undefined ? null : { x: order.x, z: order.z! },
+      yaw,
+      reason: valourReason(game, game.localPlayer, order),
+      key: keyLabel(settings.bindings.valour),
+    },
+  );
 }
 function glassesReason(ranging: boolean): string | null {
   const p = game.localPlayer;
@@ -3243,7 +3321,10 @@ function runFrame(now: number) {
       }
       if (game.tick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
-        audio?.aircraft(drone.level, drone.pitch);
+        const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
+          called = strafeAircraft(game.strafes, game.tick, game.map);
+        const dive = called.length ? aircraftDrone(called, ear) : undefined;
+        audio?.aircraft(drone.level + (dive ? dive.level + strafeRoar(called, ear) : 0), dive?.pitch ?? drone.pitch);
       }
       gasAudio.volume(audioVolume);
       gasAudio.update(game.localPlayer.hp > 0 && masked(game.localPlayer, game.tick), gasScreen.breath, gasScreen.kind);
@@ -3310,6 +3391,7 @@ function runFrame(now: number) {
     updateTrainingMarker();
     updateDeathScreen(now);
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
+    drawValour(now);
     updateSoundCues(now);
     introOverlay(drawTick);
     // The minimap turns with the view every frame, not at the HUD's 20 Hz.
@@ -3395,6 +3477,9 @@ const hudHost: HudHost = {
   },
   get artilleryWatch() {
     return artilleryWatch;
+  },
+  get valourView() {
+    return valourView;
   },
   get audio() {
     return audio;

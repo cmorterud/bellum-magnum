@@ -99,6 +99,15 @@ Three weapons are found on the field and never issued: the **trench gun**, the *
 
 The rules are in `src/close-quarters.ts`; the spots are worked out from the ground, so a new map needs nothing.
 
+### Valour
+
+What you do in a battle earns **valour**, shown as a gold bar under your health: 50 for a kill, 25 more if you or he stood at a flag your side holds, 20 for an assist, 150 for taking ground or bringing home a flag, 100 for saving a comrade. It survives death, starts empty in every battle and has nothing to do with rank. Only players earn it. Press **3** (remappable as *Spend valour*) to spend it, or save for the next reward:
+
+- **Trench gun, 300**: the pump shotgun with a full belt (6 + 30), for the rest of that life.
+- **Strafing run, 650**: **3** lays a 54 m line on the ground where you look, up to 120 m off, running away from you. Click to call it, right-click to cancel, **3** again to take a trench gun instead. Three seconds later a fighter of your side comes over your shoulder and rakes it. Its rounds are ordinary rounds, so roofs and walls stop them and it never hurts your own side. Enemies near the line are warned. A side has one in the air at a time, and none can be called on the enemy's spawn. There is none inside Fort Vaux or on the Zeppelin, where the bar stops at the trench gun.
+
+The rules are in `src/valour.ts` and `src/strafing-run.ts`.
+
 ### Bayonet charges and going over the top
 
 While you sprint forward with a bayoneted service rifle and could charge, the HUD shows **V · BAYONET CHARGE** (with your melee key) under the reticle; during the charge it reads **BAYONET CHARGE · KEEP SPRINTING**. The prompt uses the same test as the charge itself: service rifle, sprint held, moving forward at 5.5 m/s or more, not aiming, crouched, reloading, throwing, airborne, staggered or recovering. The key strip lists the charge and the whistle.

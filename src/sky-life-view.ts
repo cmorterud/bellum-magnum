@@ -313,17 +313,18 @@ export class SkyLifeView {
     entity.addComponent("render", { meshInstances: [instance], castShadows: false, receiveShadows: false });
     this.root.addChild(entity);
   }
-  draw(dt: number, seconds: number, eye: V3, soldiers: readonly V3[]) {
+  // `called`: fighters on a strafing run, drawn before the passers-by.
+  draw(dt: number, seconds: number, eye: V3, soldiers: readonly V3[], called: readonly Aircraft[] = []) {
     const w = this.writer;
     w.begin();
     // Aircraft.
     const planes = aircraftAt(this.map, seconds, this.planes);
-    for (const p of planes.slice(0, skyLifeCaps.aircraft)) {
+    for (const p of [...called, ...planes].slice(0, skyLifeCaps.aircraft)) {
       let parts = this.airframes.get(p.type);
       if (!parts) this.airframes.set(p.type, (parts = airframeParts(p.type)));
       w.model(parts, p, basisFor(p.yaw, p.pitch, p.roll), 1, p.prop);
     }
-    this.stats.aircraft = planes.length;
+    this.stats.aircraft = called.length + planes.length;
     // Rats.
     this.rats.update(dt, seconds, eye, soldiers);
     for (const rat of this.rats.rats) {

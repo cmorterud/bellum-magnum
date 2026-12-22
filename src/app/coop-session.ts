@@ -221,7 +221,7 @@ export function joinCoop(host: CoopSessionHost) {
         if (gun?.field) client.keepLay(gun);
         if (gun) ({ yaw: host.yaw, pitch: host.pitch } = gunAim(gun, host.yaw, host.pitch));
         else if (p.mantle) host.yaw = mantleLook(p.mantle, host.yaw);
-        if (p.hp <= 0) buttons.placingGun = false;
+        if (p.hp <= 0) buttons.placingGun = buttons.markingStrafe = false;
         // The debrief opens on the end event, so its honours come first.
         if (honours) host.onlineHonours = honours;
         host.game.events = events;

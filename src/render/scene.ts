@@ -55,6 +55,7 @@ export type RenderScene = Pick<
   | "smokeClouds"
   | "gas"
   | "flares"
+  | "strafes"
   | "flames"
   | "fires"
   | "emplacements"

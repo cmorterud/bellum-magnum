@@ -128,6 +128,7 @@ export function carryCommand(c: Command, keepMoving = true): Command {
     redeploy: _r,
     gasMask: _m,
     whistle: _w,
+    valour: _v,
     equip: _e,
     loadout: _l,
     throwSpeed: _t,

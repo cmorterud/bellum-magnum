@@ -21,6 +21,9 @@ export const buttons = {
   // Pressed, waiting for the next command.
   pendingEquip: undefined as WeaponSlot | undefined,
   placingGun: false,
+  // Laying the line for a strafing run (src/app/valour-view.ts).
+  markingStrafe: false,
+  pendingValour: undefined as Command["valour"],
   kitCommand: undefined as "deploy" | "pack" | undefined,
   // Co-op: inputs still to carry a kit change to the room (chooseKit).
   coopKitSends: 0,

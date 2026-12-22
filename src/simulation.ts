@@ -49,6 +49,9 @@ import { changingStance, updateCrouch } from "./crouch";
 import { updateDash } from "./dash";
 import { smokeRules, type SmokeCloud } from "./smoke";
 import type { Burst } from "./night";
+import type { Strafe } from "./strafe-path";
+import { advanceStrafes } from "./strafing-run";
+import { earnValour, observeValour, spendValour } from "./valour";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
 import { recoverRecoil } from "./recoil";
 import { barrelReady, canOverheat, coolBarrel } from "./weapon-heat";
@@ -175,6 +178,9 @@ export class Game {
   grenades: Grenade[] = [];
   artillery = createArtilleryState();
   flares = createFlareState();
+  // Fighters called with valour (src/strafing-run.ts).
+  strafes: Strafe[] = [];
+  strafeSequence = 0;
   bursts: Burst[] = [];
   assaults = createAssaultState();
   charges: ChargeState = createChargeState();
@@ -496,6 +502,7 @@ export class Game {
       grenadeSequence: this.grenadeSequence,
       artillery: this.artillery,
       flareState: this.flares,
+      strafes: this.strafes,
       bursts: this.bursts,
       flames: this.flames,
       weaponDrops: this.weaponDrops,
@@ -571,9 +578,11 @@ export class Game {
     observePicture(this, this.events);
     observeMorale(this, this.events);
     observeCharges(this, this.events);
+    const heard = this.events;
     this.events = [];
     if (this.phase !== "playing") return;
     this.tick++;
+    observeValour(this, heard);
     this.scheduler.begin(this.tick);
     // Last tick's craters settle (src/destruction.ts deformExplosion).
     if (this.settling.length) {
@@ -790,6 +799,7 @@ export class Game {
       // Going down or getting up, the rifle can't be brought to bear.
       if (changingStance(p, this.tick)) p.triggerPressed = false;
       if (c.whistle) blowWhistle(this, p, c);
+      if (c.valour) spendValour(this, p, c.valour);
       if (c.melee && !p.meleeHeld) startMelee(this, p, c);
       p.meleeHeld = !!c.melee;
       const meleeSpeed = meleeMovement(this, p, c);
@@ -977,6 +987,7 @@ export class Game {
     advanceOpeningShelling(this);
     advanceArtillery(this);
     advanceFlares(this);
+    advanceStrafes(this);
     advanceCtf(this);
     for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.
@@ -1009,7 +1020,11 @@ export class Game {
         });
       if (s.contested && !was) this.emit({ type: "contested", sector: s.id });
       if (team) {
-        for (const p of occupants) if (p.team === team) p.captures++;
+        for (const p of occupants)
+          if (p.team === team) {
+            p.captures++;
+            earnValour(this, p.id, "capture");
+          }
         this.emit({ type: "capture", sector: s.id, team });
       }
     }
