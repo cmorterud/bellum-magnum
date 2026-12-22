@@ -64,7 +64,8 @@ export function prefetchGame() {
     link.rel = "prefetch";
     link.as = file.endsWith(".css") ? "style" : "script";
     link.crossOrigin = "";
-    link.href = import.meta.env.BASE_URL + file;
+    // Only ever a file of our own assets folder, whatever the page's list says.
+    link.href = `${import.meta.env.BASE_URL}assets/${encodeURIComponent(file.replace(/^assets\//, ""))}`;
     document.head.append(link);
   }
 }
