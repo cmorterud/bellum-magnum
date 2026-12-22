@@ -155,7 +155,11 @@ it("sends only the owning seat's detail and restores remote poses after skipped 
   const { state, local } = apply();
   expect(state.players.every((p: object) => !("inventory" in p) && !("awareness" in p) && !("villagePlan" in p))).toBe(true);
   expect(local.inventory).toEqual(guest.inventory);
-  expect(client.localPlayer).toMatchObject({ vx: guest.vx, staggerUntil: guest.staggerUntil, command: JSON.parse(JSON.stringify(guest.command)) });
+  expect(client.localPlayer).toMatchObject({
+    vx: guest.vx,
+    staggerUntil: guest.staggerUntil,
+    command: JSON.parse(JSON.stringify(guest.command)),
+  });
   expect(client.players[0].kills).toBe(2);
   expect(reloadMotion(client.players[0], 20)).toEqual(reloadMotion(host, 20));
   expect(weaponAim(client.players[0])).toEqual(weaponAim(host));
