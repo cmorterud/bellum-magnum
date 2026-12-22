@@ -35,12 +35,19 @@ test("cut wire is laid again in its own place, exactly as if all the wire had be
       before = vertices(belts);
     g.explode({ x: target.x, y: groundHeight(target.x, target.z, g.map) + 0.05, z: target.z }, -1, null, grenadeExplosionProfile);
     expect(g.map.destruction!.wire?.[target.id]).toBe(true);
-    const sent = vi.spyOn(pc.VertexBuffer.prototype, "unlock");
+    // What the graphics card holds: only what is sent to it changes.
+    const card = meshes(belts).map((m) => new Uint8Array((m.vertexBuffer!.lock() as ArrayBuffer).slice(0)));
+    let bytes = 0;
+    const sent = vi.spyOn(pc.VertexBuffer.prototype, "unlock").mockImplementation(function (this: pc.VertexBuffer, from = 0, length) {
+      const data = new Uint8Array(this.lock() as ArrayBuffer).subarray(from, from + (length ?? Infinity));
+      card[meshes(belts).findIndex((m) => m.vertexBuffer === this)].set(data, from);
+      bytes += data.length;
+    });
     expect(belts.relay(g.map, target)).toBe(true);
-    const bytes = sent.mock.calls.reduce((n, [, length]) => n + (length ?? Infinity), 0);
     sent.mockRestore();
     const after = vertices(belts);
     expect(after).not.toEqual(before);
+    expect(card.map((bytes) => [...new Float32Array(bytes.buffer)])).toEqual(after);
     // Only a small part of the wire goes to the graphics card again.
     expect(bytes).toBeLessThan(meshes(belts).reduce((n, m) => n + m.vertexBuffer!.lock().byteLength, 0) / 4);
     // Every triangle and strand that covers anything is the one a full build

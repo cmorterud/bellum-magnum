@@ -95,8 +95,10 @@ export class WireBelts {
         [this.posts, slot.posts],
         [this.strands, slot.strands],
       ] as const) {
-        const size = mesh.vertexBuffer!.format.size;
-        mesh.vertexBuffer!.unlock(first * size, room * size);
+        // The buffer holds all positions, then all normals, then all colours:
+        // a segment has a stretch of its own in each.
+        const buffer = mesh.vertexBuffer!;
+        for (const { offset, stride } of buffer.format.elements) buffer.unlock(offset + first * stride, room * stride);
       }
     }
     return true;
