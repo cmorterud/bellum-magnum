@@ -62,8 +62,9 @@ export class TintFolding {
   }
 
   // Swaps material and mesh on every instance whose family shows two or more
-  // colours in this list. Returns how many instances it changed.
-  fold(instances: pc.MeshInstance[]) {
+  // colours in this list (`always`: every registered one, as the shader warm-up
+  // wants). Returns how many instances it changed.
+  fold(instances: pc.MeshInstance[], always = false) {
     const colours = new Map<string, Set<string>>();
     for (const mi of instances) {
       const t = mi.material && this.tints.get(mi.material);
@@ -75,7 +76,7 @@ export class TintFolding {
     let n = 0;
     for (const mi of instances) {
       const t = mi.material && this.tints.get(mi.material);
-      if (!t || (colours.get(t.family)?.size ?? 0) < 2 || !foldable(mi)) continue;
+      if (!t || (!always && (colours.get(t.family)?.size ?? 0) < 2) || !foldable(mi)) continue;
       const had = (mi.material as pc.StandardMaterial).diffuseVertexColor;
       const mesh = this.coloured(mi.mesh!, t, had);
       if (!mesh) continue;
