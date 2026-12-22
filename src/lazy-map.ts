@@ -58,6 +58,8 @@ const fields: Record<keyof MapDefinition, 0> = {
   scoring: 0,
   offensive: 0,
   spawn: 0,
+  respawnSpots: 0,
+  coveredWays: 0,
   observationPosts: 0,
   landmarks: 0,
   farmland: 0,

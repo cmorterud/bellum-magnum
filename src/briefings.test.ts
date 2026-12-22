@@ -1,0 +1,31 @@
+import { expect, it } from "vitest";
+import { mapBriefing } from "./briefings";
+import { battlefieldInfo } from "./battlefield-info";
+import { battlefields, battleModes } from "./battlefields";
+
+const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+it("says how many flags each battlefield has, as its own modes count them", () => {
+  for (const field of battlefields) {
+    const counts = battleModes(field).map((m) => m.map.sectors.length);
+    const card = battlefieldInfo[field.id].description.toLowerCase();
+    for (const [, said] of card.matchAll(/\b(one|two|three|four|five|six|seven|eight|nine|ten) flags\b/g))
+      expect(counts, `${field.id}'s card says ${said} flags`).toContain(words.indexOf(said) + 1);
+  }
+});
+
+it("briefs every battlefield with its own story and its own rules", () => {
+  const stories = new Set<string>();
+  for (const field of battlefields) {
+    if (field.id === "training") continue;
+    for (const { map } of battleModes(field)) {
+      const text = mapBriefing(map, 6);
+      expect(text, field.id).not.toMatch(/undefined|NaN|null/);
+      if (map.offensive) expect(text, field.id).toMatch(/attacks against the clock/);
+      else if (map.scoring !== "ctf") expect(text, field.id).toContain(`${words[map.sectors.length - 1]}-flag domination`);
+    }
+    stories.add(mapBriefing(field, 6).split(".")[0]);
+  }
+  // Railhead's start card once told the player about Ypres.
+  expect(stories.size).toBe(battlefields.filter((f) => f.id !== "training").length);
+});

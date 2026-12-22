@@ -9,6 +9,7 @@ import { sectionOf } from "./section-roster";
 import { dueOn } from "./ai/scheduler";
 import { widenBy, widenedBy } from "./ypres-layout";
 import { dist, groundHeight, mantleLanding, playArea, type MapDefinition } from "./map";
+import { coveredWayHome } from "./covered-ways";
 import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
@@ -703,10 +704,11 @@ export function ctfGoalUnroutable(g: Game, p: Soldier) {
   if (role?.kind === "guard" && role.flag) guardAtPoint.set(p, role.flag);
 }
 // A spot up on a roof is reached by its steps: the route goes to their foot
-// and the bot climbs from there (src/bot-nest.ts).
-function upTo(g: Game, p: Soldier, at: Vec & { y: number }): Vec {
+// and the bot climbs from there (src/bot-nest.ts). A spot under a roof keeps
+// its own height, or the route is planned to the roof over it.
+function upTo(g: Game, p: Soldier, at: Vec & { y: number }): Vec & { y?: number } {
   const climb = climbFor(g.map, at);
-  return climb && p.y < at.y - 1 ? { x: climb.points[0].x, z: climb.points[0].z } : { x: at.x, z: at.z };
+  return climb && p.y < at.y - 1 ? { x: climb.points[0].x, z: climb.points[0].z } : { x: at.x, z: at.z, y: at.y };
 }
 // Where a bot's CTF order sends it; undefined leaves it to its usual post.
 export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
@@ -729,7 +731,8 @@ export function ctfGoal(g: Game, p: Soldier): Vec | undefined {
       );
       if (lift) return seatAt(lift, lift.seats.pillion === undefined ? "pillion" : "gunner");
     }
-    return ctf.drops[p.team];
+    const home = ctf.drops[p.team];
+    return (p.sidecar === undefined && coveredWayHome(g.map, p.team, p, home)) || home;
   }
   if (role.kind === "ride") {
     const b = g.sidecars.list.find((o) => o.id === role.bike && o.state === "ready");

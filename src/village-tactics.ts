@@ -419,7 +419,7 @@ export function planVillageMove(g: Game, p: Soldier, route: (a: Vec, b: Vec) => 
       // center or opposite flag use a side route, then resume ordinary cover play.
       const entry = g.map.fort.approach.serviceEntry[p.team];
       const flank =
-        flag.id === "B" && p.teamIndex % 4 === 1
+        !flag.home && dist(flag, g.map.fort.approach.center) < 1 && p.teamIndex % 4 === 1
           ? entry
           : flag.home && flag.home !== p.team && p.teamIndex % 4 === 2
             ? g.map.fort.approach.yard

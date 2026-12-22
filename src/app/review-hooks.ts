@@ -1307,6 +1307,8 @@ export function installReviewHooks(host: ReviewHost) {
             fortDetails["barracks-junction"] = [-29, 1.7, -29, 7.04];
             fortDetails["service-junction"] = [-5.5, -16, 0, -15.5];
             fortDetails["service-cistern"] = [0, -11.5, 0, -7];
+            fortDetails["cistern-court"] = [3.4, -3, 0, 7];
+            fortDetails["court-cistern"] = [2, 22, 0, 14];
           }
           // Across the boundary wire behind Blue's spawn, and up Blue's front line to its trench block.
           // "no-mans-land" looks from the centre over a crater pond to Blue's wire belt.
@@ -1395,6 +1397,8 @@ export function installReviewHooks(host: ReviewHost) {
             stream: [22, -41, -4, 18],
             east: [111, 5, -30, -8],
             shed: [-129, 8, -140, 14],
+            lane: [-74, -45, -40, -46],
+            "east-hide": [66, 75, 60, 60],
           };
           const view = detail
             ? host.map.id === "sawmill"

@@ -428,7 +428,7 @@ export function buildFort(self: Renderer) {
     slab("concrete overhead", rect, b.baseY! + b.h, b.h, "#777a71", roof, "fort-concrete");
   }
   self.batchGroup = self.mapBatch;
-  const { yard, yardPassage } = fort;
+  const { yard, yardPassage, yardLink } = fort;
   const mouthStart = yardPassage.z - yardPassage.width / 2;
   const mouthEnd = yardPassage.z + yardPassage.width / 2;
   const drainX = (yard.x0 + yard.x1) / 2;
@@ -472,6 +472,18 @@ export function buildFort(self: Renderer) {
       slab("yard portal jamb", jamb, 2.85, 2.85, "#b0a18c", self.mapRoot);
     }
     slab("yard threshold", { x0: x - 0.46, x1: x + 0.46, z0: mouthStart, z1: mouthEnd }, 0.054, 0.065, "#a9a79a", self.mapRoot);
+  }
+  {
+    // The same frame round the way in from the Cistern, in the north wall.
+    const z = yard.z0,
+      x0 = yardLink.x - yardLink.width / 2,
+      x1 = yardLink.x + yardLink.width / 2,
+      portal = { x0: x0 - 0.37, x1: x1 + 0.37, z0: z - 0.45, z1: z + 0.45 };
+    slab("yard portal lintel", portal, 3.42, 0.585, "#b0a18c", self.mapRoot);
+    slab("yard portal cornice", { ...portal, z0: z - 0.52, z1: z + 0.52 }, 4.5, 0.27, "#a8a699", self.mapRoot);
+    slab("yard portal jamb", { ...portal, x1: x0 + 0.22 }, 2.85, 2.85, "#b0a18c", self.mapRoot);
+    slab("yard portal jamb", { ...portal, x0: x1 - 0.22 }, 2.85, 2.85, "#b0a18c", self.mapRoot);
+    slab("yard threshold", { x0, x1, z0: z - 0.46, z1: z + 0.46 }, 0.054, 0.065, "#a9a79a", self.mapRoot);
   }
   self.fortYardBanks(yard, mouthStart, mouthEnd);
   for (const room of fort.rooms.filter((r) => r.vault)) {
@@ -631,6 +643,10 @@ export function buildFort(self: Renderer) {
   self.fortPortal(-7.86, 3, 90, 1.86);
   self.fortPortal(7.86, -3, -90, 1.86);
   self.fortPortal(0, -6.88, 0, 1.65);
+  self.fortPortal(yardLink.x, 6.88, 180, 1.65);
+  fortLight("yard doorway daylight", yardLink.x, 2.5, yard.z0 - 0.85, "#d8e7ef", 1.35, 5.4);
+  self.fortSign("COUR", yardLink.x, 2.98, 6.25, 180, "SUNKEN YARD");
+  self.fortSign("CITERNE", yardLink.x, 3.14, yard.z0 + 0.5, 0, "CISTERN");
   self.fortSign("CASEMATE", 7.85, 3.22, -3, -90);
   self.fortSign("STORES", 0, 2.98, -6.25, 0);
   self.fortSign("BARRACKS", -7.85, 3.25, 3, 90);

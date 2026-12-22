@@ -156,7 +156,7 @@ export class ArtilleryMap {
           : "ARTILLERY · CHOOSE A SECTOR";
     this.exerciseIntro = false;
     this.intro.textContent = !artillery
-      ? "Barracks, cistern and east casemate. Battle continues."
+      ? "Barracks, service gallery, cistern, breached court and east casemate. Battle continues."
       : flare
         ? `Lights about ${flareRules.radius} m of ground for ${flareRules.burnTicks / 30} seconds. Its own cooldown. Battle continues.`
         : gas
