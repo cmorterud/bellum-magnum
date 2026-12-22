@@ -70,7 +70,9 @@ export function skyShade(height: (x: number, z: number) => number, x0: number, x
     return Math.max(floor, 1 - (strength * hidden) / directions);
   };
 }
-function buildTerrainGeometry(map: MapDefinition, key: string, cells?: Map<string, TerrainGeometry>): TerrainGeometry {
+// Pauses after each two-metre cell it has to shape anew, so a caller can spread
+// a patch over several frames (TerrainGeometryCache.prepare).
+function* shapeTerrain(map: MapDefinition, key: string, cells?: Map<string, TerrainGeometry>): Generator<void, TerrainGeometry, void> {
   const [ix, iz] = key.split(",").map(Number);
   const x0 = Math.max(-map.width / 2, ix * terrainPatchSize),
     x1 = Math.min(map.width / 2, (ix + 1) * terrainPatchSize);
@@ -227,8 +229,17 @@ function buildTerrainGeometry(map: MapDefinition, key: string, cells?: Map<strin
         uvs: uvs.slice(startVertex * 2),
         indices: indices.slice(startIndex).map((i) => i - startVertex),
       });
+      yield;
     }
   return { positions, indices, colors, uvs };
+}
+
+function buildTerrainGeometry(map: MapDefinition, key: string, cells?: Map<string, TerrainGeometry>): TerrainGeometry {
+  const work = shapeTerrain(map, key, cells);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
 }
 
 export function terrainGeometry(map: MapDefinition, key: string): TerrainGeometry {
@@ -240,6 +251,8 @@ export function terrainGeometry(map: MapDefinition, key: string): TerrainGeometr
 export class TerrainGeometryCache {
   private patches = new Map<string, Map<string, TerrainGeometry>>();
   private revision: number;
+  // The patch being shaped a few cells at a time, or shaped and not yet taken.
+  private started?: { key: string; revision: number; work: Generator<void, TerrainGeometry, void>; data?: TerrainGeometry };
   constructor(
     private map: MapDefinition,
     private capacity = 64,
@@ -276,7 +289,7 @@ export class TerrainGeometryCache {
     }
     this.revision = revision;
   }
-  build(key: string) {
+  private cellsOf(key: string) {
     if (this.currentRevision() !== this.revision) {
       this.patches.clear();
       this.revision = this.currentRevision();
@@ -285,6 +298,31 @@ export class TerrainGeometryCache {
     this.patches.delete(key);
     this.patches.set(key, cells);
     if (this.patches.size > this.capacity) this.patches.delete(this.patches.keys().next().value!);
+    return cells;
+  }
+  // Shapes the patch until `stop` says so, at least one cell a call; true once
+  // build(key) has nothing left to shape. A blast part way starts it over,
+  // keeping every finished cell the blast cannot reach.
+  prepare(key: string, stop: () => boolean): boolean {
+    let started = this.started;
+    if (started?.key !== key || started.revision !== this.currentRevision()) {
+      const cells = this.cellsOf(key);
+      started = this.started = { key, revision: this.revision, work: shapeTerrain(this.map, key, cells) };
+    }
+    while (!started.data) {
+      const step = started.work.next();
+      if (step.done) started.data = step.value;
+      else if (stop()) return false;
+    }
+    return true;
+  }
+  build(key: string) {
+    const cells = this.cellsOf(key),
+      started = this.started;
+    if (started?.key === key) {
+      this.started = undefined;
+      if (started.data && started.revision === this.revision) return started.data;
+    }
     return buildTerrainGeometry(this.map, key, cells);
   }
 }
