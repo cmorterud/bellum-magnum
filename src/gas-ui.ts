@@ -159,7 +159,9 @@ export class GasScreen {
     const sinceSeal = sealed ? (g!.tick - m.since - (1 - m.from) * gasRules.donTicks) / 30 : Infinity;
     const seal = sealed ? 0.8 * Math.exp(-sinceSeal / 0.8) : 0;
     const mist = sealed ? (reducedMotion() ? 0.4 : this.breath.mist()) * s.breathFog * (0.65 + 0.7 * this.breath.effort) : 0;
-    this.layers.fog.style.opacity = Math.min(0.92, Math.max(seal, mist) + (sealed ? 0.06 : 0)).toFixed(3);
+    // The longer it stays on, the less the glass clears between breaths.
+    const stale = sealed ? 0.06 + 0.14 * wet * s.droplets : 0;
+    this.layers.fog.style.opacity = Math.min(0.92, Math.max(seal, mist) + stale).toFixed(3);
     this.layers.drops.style.opacity = (wet * Math.min(1, 0.4 + s.droplets)).toFixed(3);
     const cloud = sealed ? cloudExposure(g!, p!, 1) : undefined;
     const film = cloud ? Math.min(0.85, 0.25 + cloud.strength * 0.7) : 0;
