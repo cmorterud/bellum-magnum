@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { battlefields } from "./battlefields";
+import { battlefields, battleModes } from "./battlefields";
+import { mapTraits } from "./map-traits";
+import type { MapDefinition } from "./map";
 import { eastLand, eastSheet, westLand, westSheet } from "./fronts-geography";
-import { battlefieldModeNames, frontPins, frontsSheetSVG, inset, modeNames, modeNamesOf, pinPoint, project } from "./fronts-map";
+import { battlefieldModeNames, frontPins, frontsSheetSVG, inset, modeNames, pinPoint, project } from "./fronts-map";
 
 const rings = (path: string) =>
   path
@@ -78,6 +80,16 @@ describe("map of the fronts", () => {
     expect(modeNames(battlefields.find((map) => map.id === "training")!)).toContain("Ten guided exercises");
   });
 });
+
+/** The modes worked out from the map itself, which lays it out. */
+function modeNamesOf(map: MapDefinition) {
+  if (mapTraits(map).practice) return ["Ten guided exercises", "Free practice"];
+  return battleModes(map).map(({ id, map: m }) => {
+    if (id === "ctf" || m.scoring === "ctf") return "Capture the flag";
+    if (id === "domination") return "Domination";
+    return m.offensive ? "Attack and defend" : m.scoring === "domination" ? "Domination" : m.scoring;
+  });
+}
 
 it("the written-out mode list matches every battlefield's modes", () => {
   for (const map of battlefields) expect(battlefieldModeNames[map.id], map.id).toEqual(modeNamesOf(map));

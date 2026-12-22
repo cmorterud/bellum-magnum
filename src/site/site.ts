@@ -1,0 +1,234 @@
+// The website: home, the co-op page and the PvP page, each at an address of
+// its own (/, /co-op/, /pvp/) and each a real document for a first visit.
+// Between them, and for every choice on them, nothing reloads: pages are
+// swapped in place and the choices are shared (src/site/choices.ts). No
+// battlefield is built and no game code runs until Deploy (src/site/launch.ts).
+import "./site.css";
+import { publicAsset } from "../public-assets";
+import { inertOthers, wrapTab } from "../engine/ui/focus-trap";
+import { bindPhoneNotice, phoneNoticeHTML, touchVisit } from "../device-gate";
+import { LandingSoundscape } from "../landing-sound";
+import { countPage } from "../analytics";
+import { loadRecord, nameIsStored, saveRecord, settleOpenBattle, type ServiceRecord } from "../career";
+import { saveKeys, saveStore } from "../save-store";
+import type { CoverCard } from "../loading-cover";
+import { sitePage, sitePath, type SitePage } from "../visit";
+import { ChoiceStore, deployQuery } from "./choices";
+import { calmMotion, html, type Page, whenIdle } from "./dom";
+import { coverCard } from "./card";
+import { launch, prefetchGame } from "./launch";
+import { loadKitScreen } from "./controls";
+import { OnlineFront } from "./online";
+import { homePage } from "./home";
+import { coopPage } from "./coop-page";
+import { pvpPage } from "./pvp-page";
+
+/** What the pages share. */
+export interface Site {
+  readonly choices: ChoiceStore;
+  readonly online: OnlineFront;
+  readonly params: URLSearchParams;
+  record: ServiceRecord;
+  /** Fought here before, or chosen a kit. */
+  readonly returning: boolean;
+  /** The solo battle picked, at once. */
+  deploy(): void;
+  /** Any battle, with its loading cover; a phone hears that it needs a computer first. */
+  play(query: URLSearchParams, card: CoverCard): void;
+  go(page: SitePage, hash?: string): void;
+}
+
+const base = import.meta.env.BASE_URL;
+const titles: Record<SitePage, string> = {
+  home: "Bellum Magnum: WW1 trench shooter in your browser",
+  "co-op": "Co-op for up to four players · Bellum Magnum",
+  pvp: "PvP multiplayer for up to 32 players · Bellum Magnum",
+};
+const pages: Record<SitePage, (site: Site) => Page> = { home: homePage, "co-op": coopPage, pvp: pvpPage };
+
+export function startSite(params: URLSearchParams) {
+  const scroller = document.documentElement;
+  scroller.classList.add("site-open");
+  // The address's choices are taken once; a battlefield picked later is not in it.
+  const choices = new ChoiceStore(params),
+    online = new OnlineFront();
+  let record = loadRecord(saveStore);
+  // A new soldier gets his drawn name kept now, and a battle left unfinished goes on the record.
+  if (!nameIsStored(saveStore)) saveRecord(record, saveStore);
+  const settled = settleOpenBattle(record, saveStore);
+  if (settled !== record) saveRecord((record = settled), saveStore);
+
+  const root = html(`<div class="site landing-page" id="site">
+    <a class="skip-link" href="#site-main">Skip to the page</a>
+    <div class="site-nav" role="navigation" aria-label="Site">
+      <a class="nav-mark" data-page="home" href="${sitePath("home", base)}"><img src="${publicAsset("favicon.svg")}" alt="" width="34" height="34"><span>Bellum Magnum</span></a>
+      <div class="nav-links">
+        <a data-page="home" data-hash="solo" href="${sitePath("home", base)}#solo">Solo</a>
+        <a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a>
+        <a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
+        <a class="nav-extra" href="${base}?map=training">Training</a>
+        <a class="nav-extra armory-link" href="${base}armory/" target="_blank" rel="noopener">Armory</a>
+      </div>
+      <button type="button" class="s-button nav-play"></button>
+    </div>
+    <main id="site-main" tabindex="-1"></main>
+    <div class="site-footer" role="contentinfo">
+      <img src="${publicAsset("favicon.svg")}" alt="" width="40" height="40"><span>Bellum Magnum · a First World War shooter in your browser, free and open source</span>
+      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
+      <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Armory</a>
+      <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
+    </div>
+  </div>`);
+  const main = root.querySelector<HTMLElement>("main")!,
+    nav = root.querySelector<HTMLElement>(".site-nav")!,
+    play = root.querySelector<HTMLButtonElement>(".nav-play")!;
+  const sound = new LandingSoundscape(!navigator.webdriver);
+  play.before(sound.button("nav-sound"));
+  sound.listen(root);
+
+  let page: Page | undefined, here: SitePage | undefined;
+
+  const putAway = () => {
+    page?.stop();
+    page = undefined;
+    sound.leave();
+    root.remove();
+    scroller.classList.remove("site-open");
+    removeEventListener("popstate", travelled);
+    removeEventListener("scroll", scrolled);
+    scrollTo(0, 0);
+  };
+  const site: Site = {
+    choices,
+    online,
+    params,
+    get record() {
+      return record;
+    },
+    set record(next) {
+      record = next;
+      saveRecord(record, saveStore);
+    },
+    returning: record.battles > 0 || saveStore.get(saveKeys.loadout) !== null,
+    deploy() {
+      const c = choices.now;
+      site.play(deployQuery(c, params), coverCard("Deploying to", c.field, c.mode, c.side, c.size));
+    },
+    play(query, card) {
+      if (touchVisit.notice) {
+        // The link it offers to send opens this battlefield on the computer.
+        const map = query.get("map"),
+          mode = query.get("mode");
+        if (query.has("play") && map)
+          history.replaceState(history.state, "", `${base}?${new URLSearchParams({ map, ...(mode ? { mode } : {}) })}`);
+        return phoneDialog(root, () => {
+          touchVisit.notice = false;
+          launch(query, card, putAway);
+        });
+      }
+      launch(query, card, putAway);
+    },
+    go(to, hash) {
+      history.pushState(null, "", sitePath(to, base) + (hash ? `#${hash}` : ""));
+      turnTo(to, hash);
+    },
+  };
+
+  const toHash = (hash: string | undefined, smooth: boolean) => {
+    const target = hash ? document.getElementById(hash) : null;
+    if (target) target.scrollIntoView({ behavior: smooth && !calmMotion() ? "smooth" : "auto", block: "start" });
+    else if (!hash) scrollTo({ top: 0, behavior: smooth && !calmMotion() ? "smooth" : "instant" });
+  };
+  const draw = (to: SitePage) => {
+    page?.stop();
+    here = to;
+    page = pages[to](site);
+    main.replaceChildren(page.element);
+    root.dataset.page = to;
+    document.title = titles[to];
+    for (const link of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[data-page]")))
+      if (link.dataset.page === to && (to !== "home" || link.dataset.hash)) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    play.textContent = to === "co-op" ? "Raise a squad" : to === "pvp" ? "Quick match" : "Deploy";
+    scrolled();
+  };
+  /** Swaps the page in place, with the browser's own cross-fade where it has one. */
+  function turnTo(to: SitePage, hash?: string) {
+    if (to === here) return toHash(hash, true);
+    const swap = () => {
+      draw(to);
+      toHash(hash, false);
+    };
+    const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void> } };
+    if (doc.startViewTransition && !calmMotion()) void doc.startViewTransition(swap).finished.catch(() => {});
+    else swap();
+    main.focus({ preventScroll: true });
+    countPage(sitePath(to, base), titles[to]);
+  }
+  const travelled = () => turnTo(sitePage(location.pathname, base), location.hash.slice(1));
+  const scrolled = () => nav.classList.toggle("solid", scrollY > 40);
+  addEventListener("popstate", travelled);
+  addEventListener("scroll", scrolled, { passive: true });
+
+  root.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const link = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+    if (!link || link.target === "_blank") return;
+    const to = link.dataset.page as SitePage | undefined;
+    if (to) {
+      e.preventDefault();
+      const hash = link.dataset.hash;
+      if (to === here) {
+        toHash(hash, true);
+        history.replaceState(null, "", sitePath(to, base) + (hash ? `#${hash}` : ""));
+      } else site.go(to, hash);
+    } else if (link.getAttribute("href")!.startsWith("#")) {
+      e.preventDefault();
+      toHash(link.getAttribute("href")!.slice(1), true);
+    }
+  });
+  play.onclick = () =>
+    here === "home" ? site.deploy() : root.querySelector<HTMLButtonElement>(here === "pvp" ? "#quick-match" : "#raise-squad")?.click();
+
+  // The lobby and the old invite links open on the co-op page, whatever address they came by.
+  const first = params.has("coop") || location.hash === "#coop" ? "co-op" : sitePage(location.pathname, base);
+  // The co-op and PvP pages carry their facts as plain text for readers without scripts.
+  document.querySelector(".static-article")?.remove();
+  document.body.append(root);
+  draw(first);
+  if (location.hash.length > 1) requestAnimationFrame(() => toHash(location.hash.slice(1), false));
+  // Then, in quiet moments: the kit screen's code, and the game's files for Deploy.
+  const later = () =>
+    whenIdle(
+      () =>
+        void loadKitScreen()
+          .catch(() => {})
+          .then(() => !touchVisit.notice && whenIdle(prefetchGame, 4000)),
+      2500,
+    );
+  if (document.readyState === "complete") later();
+  else addEventListener("load", later, { once: true });
+  if (import.meta.env.DEV || navigator.webdriver) Object.assign(window, { __site: { choices } });
+  return site;
+}
+
+/** A phone's Deploy: this needs a computer, with the link to take there. */
+function phoneDialog(root: HTMLElement, anyway: () => void) {
+  const dialog = html(`<div class="site-dialog" role="dialog" aria-modal="true" aria-label="Play on a computer">
+    <div class="dialog-scrim" data-close></div><div class="dialog-card">${phoneNoticeHTML(typeof navigator.share === "function")}<button type="button" class="s-text" data-close>Keep looking around</button></div></div>`);
+  root.append(dialog);
+  const restore = inertOthers(root, dialog);
+  const before = document.activeElement as HTMLElement | null;
+  const close = () => {
+    restore();
+    dialog.remove();
+    before?.focus?.({ preventScroll: true });
+  };
+  dialog.addEventListener("click", (e) => (e.target as Element).closest("[data-close]") && close());
+  dialog.addEventListener("keydown", (e) => (e.key === "Escape" ? close() : wrapTab(dialog, e)));
+  void bindPhoneNotice(dialog).then(() => {
+    close();
+    anyway();
+  });
+  dialog.querySelector<HTMLElement>("#phone-notice-link")!.focus({ preventScroll: true });
+}

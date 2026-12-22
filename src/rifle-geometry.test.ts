@@ -110,3 +110,14 @@ it("keeps every reduced world/distant weapon surface finite and smaller than the
       for (let i = 0; i < mesh.normals.length; i += 3) expect(Math.hypot(...mesh.normals.slice(i, i + 3))).toBeCloseTo(1);
     }
 });
+
+it("its own unit box is PlayCanvas's, vertex for vertex", async () => {
+  const { BoxGeometry } = await import("playcanvas");
+  const { unitBox } = await import("./rifle-geometry");
+  const engine = new BoxGeometry(),
+    own = unitBox();
+  expect(own.positions).toEqual(engine.positions);
+  expect(own.normals).toEqual(engine.normals);
+  expect(own.uvs).toEqual(engine.uvs);
+  expect(own.indices).toEqual(engine.indices);
+});

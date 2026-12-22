@@ -37,7 +37,7 @@ import { countEvent } from "../analytics";
 import { battlePerformance } from "../engine/battle-performance";
 import { factions, factionFor, type Loadout } from "../loadouts";
 import { type LoadoutPicker, kitDetail } from "../loadout-picker";
-import type { LandingSoundscape } from "../landing-sound";
+import { coverProgress, liftCover } from "../loading-cover";
 import type { Renderer } from "../rendering";
 import { Game } from "../simulation";
 import { ListenedCollision } from "../collision-world";
@@ -69,7 +69,8 @@ export interface CoopSessionHost {
   game: Game;
   readonly handle: (e: Event) => void;
   hitUntil: number;
-  readonly landingSound: LandingSoundscape | undefined;
+  readonly headquarters: () => string;
+  readonly leaveFor: (query: URLSearchParams, eyebrow: string, replace?: boolean) => void;
   loadoutPicker: LoadoutPicker | undefined;
   readonly map: MapDefinition;
   readonly menu: (title: string, subtitle: string, button: string, action: () => void, extra?: string) => void;
@@ -111,6 +112,7 @@ export function joinCoop(host: CoopSessionHost) {
   const primary = host.el("primary") as HTMLButtonElement;
   const kit = host.loadoutPicker!;
   if (!host.coopEndpoint || !host.coopRoom || !roomPattern.test(host.coopRoom)) {
+    liftCover();
     status.textContent = "Open a configured co-op room.";
     return;
   }
@@ -118,7 +120,7 @@ export function joinCoop(host: CoopSessionHost) {
   kit.disabled = true;
   countEvent("coop/join");
   status.textContent = "Connecting to your squad…";
-  host.landingSound?.leave();
+  coverProgress(1, "Reporting to the front");
   host.audio ??= new BattleAudio();
   void host.audio.prepareCoopVoices();
   host.audio.resume();
@@ -128,6 +130,7 @@ export function joinCoop(host: CoopSessionHost) {
   } catch {
     primary.disabled = false;
     kit.disabled = false;
+    liftCover();
     status.textContent = "The co-op server address is invalid.";
     return;
   }
@@ -305,7 +308,10 @@ export function joinCoop(host: CoopSessionHost) {
           rematch.textContent = "Connection lost · Rejoining your seat…";
           (host.el("primary") as HTMLButtonElement).disabled = true;
         } else if (host.started) host.coopHud?.status("Connection lost · Rejoining your seat…");
-        else status.textContent = "Rejoining your seat…";
+        else {
+          status.textContent = "Rejoining your seat…";
+          coverProgress(1, "Connection lost, trying again");
+        }
       },
       // The server was updated or reset under the squad: everyone lands in a
       // fresh round of the same battle instead of a "room closed" screen.
@@ -328,15 +334,16 @@ export function joinCoop(host: CoopSessionHost) {
           host.openCoopSetup(room.map, room.side, message, readCoopMode(room.mode), room.versus === true);
           return;
         }
+        liftCover();
         host.coopHud?.status("");
         const rematch = document.getElementById("coop-rematch-status");
         if (rematch) {
           rematch.textContent = message;
           if (host.loadoutPicker) host.loadoutPicker.disabled = true;
           const button = host.el("primary") as HTMLButtonElement;
-          button.textContent = "Return to briefing";
+          button.textContent = "Back to headquarters";
           button.disabled = false;
-          button.onclick = () => location.reload();
+          button.onclick = () => location.assign(host.headquarters());
           return;
         }
         if (!host.started) {
@@ -353,8 +360,8 @@ export function joinCoop(host: CoopSessionHost) {
         host.menu(
           message.startsWith("You were idle") ? "Moved out for being idle" : "Co-op room closed",
           "Reload the invite link to join a new round.",
-          "Return to briefing",
-          () => location.reload(),
+          "Back to headquarters",
+          () => location.assign(host.headquarters()),
         );
         host.el("menu").querySelector("p")!.textContent = message;
       },
@@ -395,6 +402,8 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
   // A public battle moves on by itself: this page is back, so it is ready
   // with its kit, and the round starts when the break ends.
   if (packet.setup.public) {
+    // Between battles the briefing shows, with the kit still to choose.
+    liftCover();
     const status = document.getElementById("coop-rematch-status") ?? document.getElementById("coop-status");
     if (status) status.textContent = `Next battle: ${coopMapNames[packet.setup.map]} · starting shortly`;
     if (!packet.ready[seat]) coopState.client?.rematch(packet.kit ?? host.chosenLoadout);
@@ -454,6 +463,7 @@ export function updateCoopRematch(host: CoopSessionHost, packet: Extract<RoomMes
 // first round), and on a page the squad moved to between rounds (the last
 // round was fought elsewhere, so there is nothing of it to show).
 export function showBriefingMuster(host: CoopSessionHost, phase: "muster" | "rematch") {
+  liftCover();
   if (document.getElementById("coop-muster")) return true;
   const status = document.getElementById("coop-status"),
     hero = host.el("menu").querySelector(".briefing-hero");
@@ -590,5 +600,5 @@ export function followSquad(host: CoopSessionHost, setup: CoopSetup) {
   else next.set("mode", setup.mode);
   next.delete("join");
   next.set("squadNext", "1");
-  location.replace(`?${next}${location.hash}`);
+  host.leaveFor(next, "Moving up to", true);
 }

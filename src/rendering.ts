@@ -318,7 +318,6 @@ import {
   color,
   actorBatchGroups,
   weaponBatchGroups,
-  standInKit,
   type SoldierRig,
   type FallingTree,
   type FirstPersonRig,
@@ -1741,13 +1740,6 @@ export class Renderer {
   // Stop it (generator return) before deploying a real match.
   warmShadersWork(g: RenderScene) {
     return warmShadersWork(this, g);
-  }
-  // The landing page's live battle (src/showcase.ts) hands its soldiers on, as
-  // the shader warm-up's stand-ins do: the match deployed next keeps each one
-  // whose kit it deploys again instead of building it afresh.
-  keepAsStandIns(g: RenderScene) {
-    if (this.activeGame !== g) return;
-    this.standIns = { game: g, map: this.map.id, kits: g.players.map(standInKit), hidden: [] };
   }
   // The dye currently on each flag's cloth, for the render review.
   flagDyes() {

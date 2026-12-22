@@ -13,7 +13,8 @@ bring its own maps, weapons and art. The plan and its order:
 | Bot AI library: shared picture, commander, sections, storms, morale, targets, work budget | `src/ai/` | engine |
 | Netcode: playout clock, rewind for shooter-favoured hits, delta snapshots, input and room limits | `src/net/` | `src/net/`, engine |
 | Rendering (PlayCanvas): the `Renderer` in `src/rendering.ts` and its systems | `src/render/` | game (not yet a reusable layer) |
-| Game: maps, kits, weapons, HUD, landing, co-op rules | `src/` root | everything |
+| Website: home, co-op and PvP pages | `src/site/` | light game data; the game itself only by `import()` |
+| Game: maps, kits, weapons, HUD, co-op rules | `src/` root | everything |
 
 Files still in the `src/` root are game code until they move into a layer.
 
@@ -177,9 +178,30 @@ it stands; its hooks come from `src/render-hooks.ts` (`game.drawRules`).
 rendering is not yet a reusable layer; the PlayCanvas techniques that are
 live in `src/engine/render/`.
 
-## The page
+## The website and the game
 
-`src/main.ts` is the browser page: it owns the page's state (the running
+`src/boot.ts` starts every visit and `src/visit.ts` decides what it is for.
+The **website** (`src/site/`) is the home page, `/co-op/` and `/pvp/`: real
+HTML pages for search engines and shared links, one small script that moves
+between them without a page load. It never builds a battlefield and never
+imports PlayCanvas, the physics engine or `src/main.ts` statically, so nothing
+clicked there can freeze or reload the page. Every choice (battlefield, mode,
+side, size, kit, bots) is plain state in `src/site/choices.ts`.
+
+Only Deploy, Raise squad, Join and Quick match start the **game**:
+`src/site/launch.ts` raises the loading cover (`src/loading-cover.ts`), takes
+the mouse with the click, puts the website away, changes the address to the
+battle's (`?map=…&play=1`, or `?coop=…&join=1`) and imports `src/main.ts`,
+which builds the battlefield, warms its shaders and starts the battle before
+the cover lifts. A refreshed battle link does the same from `src/boot.ts` and
+asks for one click. `?map=verdun` alone opens the website with it picked.
+What `src/site/` imports from the game must stay light: `src/site/catalogue.ts`
+keeps its own small table of battlefields and kits, and its test checks it
+against the game's.
+
+## The game's page
+
+`src/main.ts` runs a battle: it owns the page's state (the running
 `Game`, the `Renderer`, settings) as module variables, runs the frame loop and handles input. Larger parts live in
 `src/app/` as functions that take a host object:
 
@@ -188,10 +210,10 @@ live in `src/engine/render/`.
 | `review-hooks.ts` | `window.sectorRenderReview` / `sectorCoopReview`, the bridge CI's render review, README filming and co-op checks drive |
 | `hud.ts` | the in-match HUD redrawn each frame |
 | `coop-session.ts` | joining a co-op room, the squad muster, rematch, following the squad |
-| `landing.ts` | the landing page, menus, co-op hub and battlefield hero |
+| `briefing.ts` | the briefing and pause menus: side, kit, match settings, co-op room |
 
 Each declares the page state it reads and writes as an interface
-(`HudHost`, `LandingHost`, ...); `src/main.ts` builds that host from its
+(`HudHost`, `BriefingHost`, ...); `src/main.ts` builds that host from its
 variables with getters (and setters for what the module writes). State that
 several parts share lives in small state modules instead, which the parts
 import directly: `src/app/buttons.ts` (`buttons`: held buttons and one-shot

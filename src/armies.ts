@@ -2,10 +2,9 @@
 // round (tools/readme-set-pieces.mjs, army-*), with the kit it carries and
 // where it fights. Drag the soldier to turn him; he turns slowly by himself
 // while on screen. Static markup from the game's own tables.
-import { battlefields } from "./battlefields";
+import { fields } from "./site/catalogue";
 import { factions, factionFor, type FactionId } from "./loadouts";
 import { publicAsset } from "./public-assets";
-import { mapTraits } from "./map-traits";
 
 export type ArmyId = "british" | "french" | "german" | "anzac" | "ottoman";
 export const armyIds: readonly ArmyId[] = ["british", "french", "german", "anzac", "ottoman"];
@@ -28,7 +27,7 @@ export const armyPoster = (army: ArmyId) => publicAsset(`clips/army-${army}.jpg`
 
 /** The offered battlefields an army fights on. */
 export function armyFields(army: ArmyId) {
-  return battlefields.filter((map) => !mapTraits(map).practice && (factionFor(map, "blue") === army || factionFor(map, "red") === army));
+  return fields.filter((field) => factionFor(field, "blue") === army || factionFor(field, "red") === army);
 }
 
 /** Each kit line of an army, from the game's own tables. */
