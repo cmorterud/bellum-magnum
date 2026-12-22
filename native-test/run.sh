@@ -1,6 +1,20 @@
 #!/bin/bash
 # Runs the whole comparison on this Mac: about 7 minutes. Leave the windows alone meanwhile.
 cd "$(dirname "$0")" || exit 1
+# The program may have come as a download of its own, beside this folder.
+if [ ! -f verdun-native ]; then
+  if [ -f ../program/verdun-native ]; then
+    cp ../program/verdun-native .
+  elif [ -f ../verdun-native ]; then
+    cp ../verdun-native .
+  elif [ -f ../program.zip ]; then
+    unzip -oq ../program.zip verdun-native
+  fi
+fi
+if [ ! -f verdun-native ]; then
+  echo "The program is missing. Put program.zip next to this folder, then run this again."
+  exit 1
+fi
 # A download is held back by macOS until told otherwise; this is our own program.
 xattr -dr com.apple.quarantine . 2>/dev/null
 chmod +x verdun-native
