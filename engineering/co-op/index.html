@@ -52,7 +52,7 @@
 
         <pre><code>return env.COOP_ROOMS.getByName(room).fetch(request);</code></pre>
 
-        <p>That one line is the whole matchmaking and routing layer. Every player who opens the same invite link reaches the same object, wherever Cloudflare placed it, and the object is the only thing that knows the room exists. Rooms opened from the landing page are named <code>sq-</code> plus 12 random letters and digits, about 60 bits, so the name doubles as the invitation.</p>
+        <p>That one line is the whole matchmaking and routing layer. Every player who opens the same invite link reaches the same object, wherever Cloudflare placed it, and the object is the only thing that knows the room exists. Rooms opened from the co-op page are named <code>sq-</code> plus 12 random letters and digits, about 60 bits, so the name doubles as the invitation.</p>
 
         <p>The object, <code>FortVauxRoom</code> in <code>worker/coop.ts</code> (named after the first map it served), owns:</p>
         <ul>
@@ -403,7 +403,7 @@ if (Math.hypot(gap.x + correction.x, gap.z + correction.z) &lt; maxCorrection) {
         <p><b>Free-plan limits.</b> Each player's 30 inputs a second count as one Durable Object request per 20 messages, so an eight-minute four-player round uses roughly 2,900 requests and 60 GB-s. The free plan's 100,000 requests a day covers about 30 such rounds; after that, Cloudflare refuses co-op connections until the daily reset. The $5 Workers Paid plan raises that to millions.</p>
 
         <footer>
-          <p>The code is in <a href="https://github.com/cmorterud/bellum-magnum">cmorterud/bellum-magnum</a>: the room in <code>worker/coop.ts</code> and <code>src/coop/room.ts</code>, the wire format in <code>src/coop/protocol.ts</code>, rewind in <code>src/lag-compensation.ts</code>, and the client in <code>src/coop/client.ts</code> and <code>src/coop/playout.ts</code>. <a href="../../">Play Bellum Magnum</a> and raise a co-op squad from the landing page.</p>
+          <p>The code is in <a href="https://github.com/cmorterud/bellum-magnum">cmorterud/bellum-magnum</a>: the room in <code>worker/coop.ts</code> and <code>src/coop/room.ts</code>, the wire format in <code>src/coop/protocol.ts</code>, rewind in <code>src/lag-compensation.ts</code>, and the client in <code>src/coop/client.ts</code> and <code>src/coop/playout.ts</code>. <a href="../../">Play Bellum Magnum</a> and raise a squad on its co-op page.</p>
         </footer>
       </article>
     </main>

@@ -7,7 +7,7 @@
     <title>Bellum Magnum: WW1 trench shooter in your browser</title>
     <meta name="description" content="A free First World War shooter in your browser. Go over the top at Verdun, Ypres and Gallipoli in big battles with artillery, gas, tanks and stretcher bearers." />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://bellummagnum.com/#website","name":"Bellum Magnum","url":"https://bellummagnum.com/","inLanguage":"en","about":{"@id":"https://bellummagnum.com/#game"}},{"@type":"VideoGame","@id":"https://bellummagnum.com/#game","name":"Bellum Magnum","url":"https://bellummagnum.com/","description":"A free First World War shooter in your browser. Go over the top at Verdun, Ypres and Gallipoli in big battles with artillery, gas, tanks and stretcher bearers.","image":"https://bellummagnum.com/social-preview.png","screenshot":["https://bellummagnum.com/previews/spring-offensive.jpg","https://bellummagnum.com/previews/verdun.jpg","https://bellummagnum.com/previews/trenches.jpg","https://bellummagnum.com/previews/gallipoli.jpg","https://bellummagnum.com/previews/fort-vaux.jpg"],"genre":["First-person shooter","Third-person shooter","War game","Historical"],"keywords":"WW1 game, First World War, trench warfare, browser shooter, Verdun, Ypres, Gallipoli, free online game","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any (desktop browser with WebGL 2)","playMode":["SinglePlayer","CoOp"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock","url":"https://bellummagnum.com/"},"gameLocation":[{"@type":"Place","name":"Verdun"},{"@type":"Place","name":"Ypres"},{"@type":"Place","name":"Gallipoli"},{"@type":"Place","name":"St. Quentin"},{"@type":"Place","name":"Fort Vaux"}],"temporalCoverage":"1915/1918","codeRepository":"https://github.com/cmorterud/bellum-magnum","license":"https://www.gnu.org/licenses/gpl-3.0.html"}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://bellummagnum.com/#website","name":"Bellum Magnum","url":"https://bellummagnum.com/","inLanguage":"en","about":{"@id":"https://bellummagnum.com/#game"}},{"@type":"VideoGame","@id":"https://bellummagnum.com/#game","name":"Bellum Magnum","url":"https://bellummagnum.com/","description":"A free First World War shooter in your browser. Go over the top at Verdun, Ypres and Gallipoli in big battles with artillery, gas, tanks and stretcher bearers.","image":"https://bellummagnum.com/social-preview.png","screenshot":["https://bellummagnum.com/previews/spring-offensive.jpg","https://bellummagnum.com/previews/verdun.jpg","https://bellummagnum.com/previews/trenches.jpg","https://bellummagnum.com/previews/gallipoli.jpg","https://bellummagnum.com/previews/fort-vaux.jpg"],"genre":["First-person shooter","Third-person shooter","War game","Historical"],"keywords":"WW1 game, First World War, trench warfare, browser shooter, Verdun, Ypres, Gallipoli, free online game","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any (desktop browser with WebGL 2)","playMode":["SinglePlayer","CoOp","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":32},"inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock","url":"https://bellummagnum.com/"},"gameLocation":[{"@type":"Place","name":"Verdun"},{"@type":"Place","name":"Ypres"},{"@type":"Place","name":"Gallipoli"},{"@type":"Place","name":"St. Quentin"},{"@type":"Place","name":"Fort Vaux"}],"temporalCoverage":"1915/1918","codeRepository":"https://github.com/cmorterud/bellum-magnum","license":"https://www.gnu.org/licenses/gpl-3.0.html"}]}</script>
     <meta name="theme-color" content="#202c2c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
@@ -30,19 +30,19 @@
     <meta name="twitter:description" content="A free First World War shooter in your browser. Go over the top at Verdun, Ypres and Gallipoli in big battles with artillery, gas, tanks and stretcher bearers." />
     <meta name="twitter:image" content="https://bellummagnum.com/social-preview.png" />
     <meta name="twitter:image:alt" content="Bellum Magnum: storm troops waiting for zero hour under the barrage, with Verdun, Ypres, Gallipoli and stretcher bearers below" />
-    <script type="module" crossorigin src="/assets/main-DlRGB2sP.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/build-version-BXEkw-Tu.js">
-    <link rel="modulepreload" crossorigin href="/assets/preload-helper-BXl3LOEh.js">
-    <link rel="modulepreload" crossorigin href="/assets/map-traits-qJZshyJi.js">
-    <link rel="modulepreload" crossorigin href="/assets/sliced-work-CXmh6_3n.js">
+    <script type="module" crossorigin src="/assets/build-version-DaZ48x7v.js"></script>
+    <script type="module" crossorigin src="/assets/preload-helper-BXl3LOEh.js"></script>
+    <script type="module" crossorigin src="/assets/tick-S65D-CpI.js"></script>
+    <script type="module" crossorigin src="/assets/loadouts-P-1IkwYt.js"></script>
+    <script type="module" crossorigin src="/assets/boot-CnQ8cb9b.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/build-version-C9TPHX3o.css">
-    <link rel="stylesheet" crossorigin href="/assets/main-D0ZPphTL.css">
+    <link rel="stylesheet" crossorigin href="/assets/boot-C5sc_BHD.css">
   </head>
   <body>
     <canvas id="game" aria-label="Bellum Magnum battlefield"></canvas>
     <div id="ui"><div class="boot-loading" role="status"><b>Bellum Magnum</b><span>Loading battlefield…</span><i aria-hidden="true"></i></div></div>
     <!-- Readable without scripts, for search engines and link readers. Once the
-         game starts, the briefing shows it as "About this game" (src/about-game.ts). -->
+         website opens, it shows it as its About section (src/about-game.ts). -->
     <article id="about-game" class="about-game">
       <h1>Bellum Magnum: a First World War trench shooter in your browser</h1>
       <p>Bellum Magnum is a free WW1 shooter that runs in a desktop browser, with no download and no sign-in. Fight in first or third person beside dozens of soldiers on each side, from the Western Front to Gallipoli. Wait out the zero hour bombardment, follow the creeping barrage across no man's land, call in artillery, put on your gas mask, and drag wounded comrades back to the stretcher bearers.</p>
@@ -67,10 +67,11 @@
         <li>Rifles with period clip reloads, bayonets, pistols, machine guns that overheat, grenades, trench mortars, flamethrowers and anti-tank rifles, each with its own kit. The <a href="armory/">Armory</a> lists every weapon's damage, rate of fire and muzzle velocity.</li>
         <li>Capture, domination, attack and defend, and capture the flag, against bots in battles of up to 64 soldiers a side.</li>
         <li>Buildings lean and collapse, shells leave craters that fill with rain, and every soldier has a name, a battalion and a service record.</li>
-        <li>Play alone, or invite a friend to fight side by side in co-op on any battlefield. <a href="engineering/co-op/">How co-op works</a> describes the server behind it.</li>
+        <li>Play alone, raise a squad of up to four in <a href="co-op/">co-op</a> on any battlefield, or join up to 32 players in <a href="pvp/">PvP battles</a>. <a href="engineering/co-op/">How co-op works</a> describes the server behind it.</li>
       </ul>
       <h2>What you need</h2>
       <p>A desktop or laptop browser with WebGL 2, a keyboard and a mouse. Headphones help: you hear shells coming before they land. Bellum Magnum is open source under the GPL; the <a href="https://github.com/cmorterud/bellum-magnum">code is on GitHub</a>.</p>
     </article>
+    <script type="application/json" id="game-files">["assets/main-JQNO6ve3.js","assets/main-mUUblYup.css","assets/physics-engine-D_YCglD1.js","assets/build-version-DaZ48x7v.js","assets/build-version-C9TPHX3o.css","assets/mortar-stats-CMjbvlDX.js","assets/tick-S65D-CpI.js","assets/loadout-picker-D2gHV9sz.js","assets/loadout-picker-tfJROBf2.css","assets/melee-o-TzX6mZ.js","assets/loadouts-P-1IkwYt.js","assets/boot-CnQ8cb9b.js","assets/boot-C5sc_BHD.css","assets/preload-helper-BXl3LOEh.js","assets/client-COQVqjcD.js","assets/playcanvas-PRWoeG6p.js"]</script>
   </body>
 </html>
