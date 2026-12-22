@@ -15,6 +15,7 @@ function batched(p: Soldier) {
   r.app._batcher = batcher;
   r.actorBatches = [batcher.addGroup("soldiers", true, 200).id];
   r.weaponBatches = [batcher.addGroup("weapons", true, 200).id];
+  r.takenBatches = [batcher.addGroup("taken", true, 200).id];
   let made: (number[] | undefined)[] = [];
   const dirty = (batcher as unknown as { _dirtyGroups: number[] })._dirtyGroups;
   batcher.generate = (groups) => {
@@ -88,7 +89,7 @@ test("the player changes weapon without any soldier batch being made again, and 
 test("a rifleman who takes up a machine gun keeps the kit he wears until his next life", () => {
   const rifleman = { ...modelScene("french").p, loadout: "rifleman" as const, scavenged: false } as Soldier,
     gunner = { ...rifleman, loadout: "support" as const, weapon: "machineGun" as const, weaponId: factions.french.support! },
-    { r, made, destroy } = batched(rifleman),
+    { r, made, dirty, destroy } = batched(rifleman),
     all = [r.actorBatches[0], r.weaponBatches[0]],
     model = r.people[0];
   const worn = () => r.soldiers[0].upper.tags.list().find((t: string) => t.startsWith("model-near:"));
@@ -100,7 +101,15 @@ test("a rifleman who takes up a machine gun keeps the kit he wears until his nex
     expect(r.soldiers[0].weaponKey).toContain("machineGun");
     expect(r.people[0]).toBe(model);
     expect(worn()).toBe(kit);
-    expect(made()).toEqual([r.weaponBatches]);
+    expect(made()).toEqual([r.takenBatches]);
+    // Back to his own weapon and to the gun again: both were set aside.
+    for (const p of [rifleman, { ...gunner, scavenged: true }]) refitSoldier(r, p, p);
+    // Others he takes push out only the guns he took before.
+    for (const weaponId of [factions.british.support!, factions.german.support!, factions.british.support!])
+      refitSoldier(r, { ...gunner, weaponId, scavenged: true }, { ...gunner, weaponId, scavenged: true });
+    expect(new Set(made().flat())).toEqual(new Set(r.takenBatches));
+    expect(dirty).not.toContain(r.weaponBatches[0]);
+    expect(r.soldiers[0].spareWeapons.size).toBe(3);
     // Sent out as a gunner, he is dressed as one.
     refitSoldier(r, gunner, gunner);
     expect(r.people[0]).not.toBe(model);

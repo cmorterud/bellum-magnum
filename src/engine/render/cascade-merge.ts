@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import type { TrimmedBatch } from "./kept-batches";
 import { mergeableCaster } from "./shadow-proxies";
 
 // The batcher keeps meshes that cast into different shadow cascades apart, so
@@ -13,7 +14,7 @@ import { mergeableCaster } from "./shadow-proxies";
 // Only for casters the shadow proxies (shadow-proxies.ts) leave alone, such as
 // plants that sway: plain ones already share a depth mesh.
 
-type Batch = pc.Batch & {
+type Batch = TrimmedBatch & {
   meshInstance: pc.MeshInstance | null;
   addToLayers(scene: pc.Scene, layers: number[]): void;
   removeFromLayers(scene: pc.Scene, layers: number[]): void;
@@ -101,7 +102,12 @@ function addFarCaster(device: pc.GraphicsDevice, batch: Batch, split: Split) {
   const mesh = new pc.Mesh(device);
   mesh.vertexBuffer = source.vertexBuffer;
   mesh.indexBuffer[0] = source.indexBuffer[0];
-  mesh.primitive[0] = { ...source.primitive[0], base: 0, count: wide.reduce((n, mi) => n + mi.mesh!.primitive[0].count, 0) };
+  const indices = (parts: pc.MeshInstance[]) => parts.reduce((n, mi) => n + mi.mesh!.primitive[0].count, 0);
+  mesh.primitive[0] = { ...source.primitive[0], base: 0, count: indices(wide) };
+  // The wide parts stay first in the list.
+  batch.trimmed = (kept) => {
+    mesh.primitive[0].count = indices(wide.filter((mi) => kept.has(mi)));
+  };
   mesh.aabb = source.aabb;
   const far = new pc.MeshInstance(mesh, whole.material!, new pc.GraphNode("far shadows"));
   (far as unknown as { _shaderDefs: number })._shaderDefs = definesOf(whole);
