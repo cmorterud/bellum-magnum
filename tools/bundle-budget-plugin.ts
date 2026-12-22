@@ -41,9 +41,9 @@ export const bundleBudgets = {
    * the page did not fit. 905 since Hold the Line, a mode of its own (waves,
    * building between them, special waves), and the whole game by 25. 925 since the co-op missions
    * (three scripts, their screens and the sentries, 2026-12-22) and half ticks
-   * reached 909, and the whole game by 20. 945 since the battle score, the Ypres
-   * mine, the new reloads and the HUD columns (2026-12-22), each inside the budget
-   * alone, reached 934 together, and the whole game by 20. */
+   * reached 909, and the whole game by 20. 945 since the Ypres mine, the reloads and
+   * the battle score merged the same day (2026-12-22): each fitted alone, but main then
+   * stood at 934 and could not deploy; and the whole game by 20. */
   ownCodeKb: 945,
 };
 
