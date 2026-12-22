@@ -316,9 +316,10 @@ export function startTreeFall(self: Renderer, object: Destructible) {
 
 // A tree or a wall on its way down is drawn apart from its batch, and a felled
 // tree's log and stump are in no intact wood: put one of each of the map's tree
-// styles and building parts down for the shader warm-up (frame.ts). Returns
-// what takes them away again.
-export function warmBreakage(self: Renderer) {
+// styles and building parts down for the shader warm-up (frame.ts), at `at`
+// where they cast shadows into the near cascades. Returns what takes them away
+// again.
+export function warmBreakage(self: Renderer, at: pc.Vec3) {
   const samples = new Map<string, Destructible>();
   for (const object of Object.values(self.map.destruction?.objects ?? {})) {
     const b = object.original;
@@ -327,17 +328,24 @@ export function warmBreakage(self: Renderer) {
     if (!samples.has(sample)) samples.set(sample, object);
   }
   const ids: string[] = [];
+  const put = (id: string, object: Destructible) => {
+    buildDestructible(self, { ...object, id }, -1);
+    ids.push(id);
+    const root = self.objectVisuals.get(id),
+      { x, z, baseY } = object.original;
+    for (const body of root?.findComponents("rigidbody") ?? []) body.entity.destroy();
+    root?.translate(at.x - x, at.y - (baseY ?? 0), at.z - z);
+    return ((root?.findComponents("render") ?? []) as pc.RenderComponent[]).flatMap((r) => r.meshInstances);
+  };
   for (const object of samples.values()) {
     const { kind, x, z, w, h, d, baseY } = object.original;
     const pieces: Box[] = [object.original];
     // The shape does not matter here, so these need no clear ground.
     if (kind === "tree") pieces.push({ kind: "log", x, z, w: h / 2, h: w, d, baseY }, { kind: "stump", x, z, w, h: 1.15, d, baseY });
-    for (const original of pieces) {
-      const id = `warm-up-${original.kind}-${object.id}`;
-      buildDestructible(self, { ...object, id, original }, -1);
-      ids.push(id);
-      for (const body of self.objectVisuals.get(id)?.findComponents("rigidbody") ?? []) body.entity.destroy();
-    }
+    for (const original of pieces) put(`warm-up-${original.kind}-${object.id}`, { ...object, original });
+    // What stood in a batch with other tints keeps its folded material when it
+    // leaves (tint-folding.ts): another shader than the piece built alone.
+    self.tintFolding?.fold(put(`warm-up-folded-${object.id}`, object), true);
   }
   return () => {
     for (const id of ids) {

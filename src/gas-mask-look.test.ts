@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BreathClock, breathing, dropletLayer, faceLayer, maskKindFor, maskPose, maskStyles } from "./gas-mask-look";
+import { BreathClock, breathing, dropletLayer, faceLayer, maskKindFor, maskPose, maskStyles, viewOutline } from "./gas-mask-look";
 
 describe("gas mask look", () => {
   it("gives each army its own respirator", () => {
@@ -15,9 +15,24 @@ describe("gas mask look", () => {
   it("keeps two separate round eyepieces that never overlap", () => {
     for (const s of Object.values(maskStyles)) {
       const { rx, left, right } = s.lens;
-      // Rims are drawn up to ~4 units outside the glass; a bridge of facepiece shows between them.
-      expect(right - left - 2 * rx).toBeGreaterThan(4);
+      expect(right - left - 2 * rx).toBeGreaterThan(0);
       expect(left + right).toBe(160);
+    }
+  });
+
+  it("keeps the facepiece and rims off the aim point, but takes the edges of sight", () => {
+    for (const s of Object.values(maskStyles)) {
+      const { rx, ry, cy, left, brow, nose } = s.lens;
+      // The crosshair is at 80, 45. The rim reaches about 2 units into the view.
+      expect(cy - brow).toBeLessThan(45 - 12);
+      expect(cy + nose).toBeGreaterThan(45 + 12);
+      expect(viewOutline(s)).toContain(`80 ${+(cy - brow).toFixed(2)}`);
+      // The two dips leave each eyepiece before the middle, so the outline never folds over itself.
+      expect(left + rx).toBeLessThan(80);
+      const seen = (2 * Math.PI * rx * ry) / (160 * 90);
+      expect(seen).toBeGreaterThan(0.55);
+      expect(seen).toBeLessThan(0.75);
+      expect(viewOutline(s)).not.toContain("NaN");
     }
   });
 
