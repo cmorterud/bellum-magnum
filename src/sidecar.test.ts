@@ -3,6 +3,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { sawmillMap } from "./sawmill-map";
+import { projectileRange } from "./combat-rules";
 import { board, seatAt, sidecarPose, sidecarRules, rideOf, toWorld, type Sidecar } from "./sidecar";
 import { groundHeight, type Box } from "./map";
 import { sidecarBotCommand } from "./bot-sidecar";
@@ -318,4 +319,73 @@ test("driven at a rock from open ground the car stops against it and doesn't pas
     step(g, { drive: { throttle: 1, turn: 0 } });
     expect(toWorld(bike, sidecarRules.front, 0).x).toBeLessThan(rock.x - rock.w / 2 + 0.3);
   }
+});
+
+// How far a rider's shot passes from what his crosshair rests on, in metres,
+// with the wander taken out, and how far off that mark is.
+function crosshairMiss(view: { firstPerson: boolean }, seat: "gunner" | "pillion", yaw: number, pitch: number) {
+  const { g, p, bike } = valley();
+  const at = toWorld({ ...bike, x: 0, z: 0 }, 0, 0);
+  Object.assign(bike, { ...at, ...sidecarPose(g.map, at.x, at.z, bike.yaw), speed: 0 });
+  board(g, bike, p, seat);
+  // A driver sits beside and ahead of the shooter: his own crew is never the mark.
+  board(g, bike, g.players.find((q) => q !== p && q.team === p.team)!, "driver");
+  if (seat === "pillion") Object.assign(p, { ammo: 10, nextShot: 0 });
+  // The middle of the gun's spread and of the rifle's hip-fire ring.
+  g.random = () => (seat === "gunner" ? 0.5 : 0);
+  step(g, { yaw, pitch, ...view }, 40);
+  const camera = g.playerCamera(p, yaw, pitch);
+  const dir = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) };
+  const mark = g.sightsRestOn(p, camera, dir, projectileRange);
+  step(g, { yaw, pitch, fire: true, ...view });
+  const shot = g.events.find((e) => e.type === "fire" && e.actor === p.id);
+  if (shot?.type !== "fire") throw new Error("no shot");
+  const line = { x: shot.to.x - shot.from.x, y: shot.to.y - shot.from.y, z: shot.to.z - shot.from.z },
+    n = Math.hypot(line.x, line.y, line.z);
+  const range = Math.hypot(mark.x - camera.x, mark.y - camera.y, mark.z - camera.z);
+  const along = ((mark.x - shot.from.x) * line.x + (mark.y - shot.from.y) * line.y + (mark.z - shot.from.z) * line.z) / n;
+  const off = Math.hypot(
+    shot.from.x + (line.x / n) * along - mark.x,
+    shot.from.y + (line.y / n) * along - mark.y,
+    shot.from.z + (line.z / n) * along - mark.z,
+  );
+  return { range, off, along };
+}
+
+for (const seat of ["gunner", "pillion"] as const)
+  for (const [name, view] of [
+    ["third person", { firstPerson: false }],
+    ["first person", { firstPerson: true }],
+  ] as const)
+    test(`the ${seat}'s rounds go where the crosshair rests, near and far, in ${name}`, () => {
+      const ranges: number[] = [];
+      for (const yaw of [0.4, 1.57, 2.8, -1.2])
+        for (const pitch of [-0.3, -0.12, -0.05, 0, 0.1]) {
+          const { range, off, along } = crosshairMiss(view, seat, yaw, pitch);
+          ranges.push(range);
+          expect(along, `ahead of the muzzle at yaw ${yaw} pitch ${pitch}`).toBeGreaterThan(0);
+          expect(off, `${range.toFixed(0)} m off at yaw ${yaw} pitch ${pitch}`).toBeLessThan(0.15);
+        }
+      expect(Math.min(...ranges)).toBeLessThan(15);
+      expect(Math.max(...ranges)).toBeGreaterThan(80);
+    });
+
+test("the passenger's round flies on past the driver beside them", () => {
+  const { g, p, bike } = valley();
+  Object.assign(bike, { x: 0, z: 0, yaw: 0, ...sidecarPose(g.map, 0, 0, 0), speed: 0 });
+  board(g, bike, p, "pillion");
+  board(g, bike, g.players.find((q) => q !== p && q.team === p.team)!, "driver");
+  Object.assign(p, { ammo: 10, nextShot: 0 });
+  // Looking left, straight across the driver.
+  const look = { yaw: -Math.PI / 2, pitch: -0.06, firstPerson: false };
+  step(g, look, 40);
+  step(g, { ...look, fire: true });
+  const struck = () => g.events.find((e) => e.type === "impact");
+  let hit = struck();
+  for (let i = 0; i < 30 && !hit; i++) {
+    step(g, look);
+    hit = struck();
+  }
+  if (hit?.type !== "impact") throw new Error("no impact");
+  expect(Math.hypot(hit.at.x - bike.x, hit.at.z - bike.z)).toBeGreaterThan(20);
 });

@@ -115,7 +115,7 @@ import { mapTraits } from "./map-traits";
 import type { AiHooks } from "./ai/world";
 import { gameAiHooks } from "./ai-hooks";
 import { selectLoadout, respawn, redeploy, finishDowned, evacuate } from "./sim/spawning";
-import { fire, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
+import { fire, playerCamera, sightsRestOn, advanceProjectiles, attackOrigin, damage, projectileDamage, impact } from "./sim/gunfire";
 import { markSniperHit } from "./sniper-marks";
 import { launchRifleGrenade, rifleGrenadeReady } from "./rifle-grenade";
 import { grenadeSweep, throwGrenade, advanceGrenades, explodeGrenade, explode } from "./sim/explosives";
@@ -1319,6 +1319,12 @@ export class Game {
   }
   fire(p: Soldier, gun?: Emplacement, playerControlled = p.id === 0 || this.humanPlayerIds.includes(p.id)) {
     return fire(this, p, gun, playerControlled);
+  }
+  playerCamera(p: Soldier, yaw: number, pitch: number) {
+    return playerCamera(this, p, yaw, pitch);
+  }
+  sightsRestOn(p: Soldier, from: V3, dir: V3, reach: number) {
+    return sightsRestOn(this, p, from, dir, reach);
   }
   advanceProjectiles() {
     return advanceProjectiles(this);

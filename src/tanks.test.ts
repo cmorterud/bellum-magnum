@@ -7,6 +7,7 @@ import { groundHeight } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";
+import { springOffensiveMap } from "./spring-offensive-map";
 import { villageMap } from "./village-map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { ctfMap } from "./ctf";
@@ -19,6 +20,7 @@ import {
   mountAt,
   rayHull,
   supportsTanks,
+  tankCamera,
   tankPose,
   tankRules,
   toLocal,
@@ -59,6 +61,19 @@ function command(g: Game) {
   return t;
 }
 const east = Math.PI / 2;
+// What the commander's crosshair rests on, the field empty of men.
+function markOf(g: Game, t: Tank, yaw: number, pitch: number) {
+  const { pivot, desired, dir } = tankCamera(t, yaw, pitch);
+  const back = g.collision.ray(pivot, desired) * 0.95;
+  const eye = {
+    x: pivot.x + (desired.x - pivot.x) * back,
+    y: pivot.y + (desired.y - pivot.y) * back,
+    z: pivot.z + (desired.z - pivot.z) * back,
+  };
+  const far = { x: eye.x + dir.x * 450, y: eye.y + dir.y * 450, z: eye.z + dir.z * 450 };
+  const f = g.collision.ray(eye, far);
+  return { x: eye.x + (far.x - eye.x) * f, y: eye.y + (far.y - eye.y) * f, z: eye.z + (far.z - eye.z) * f };
+}
 
 describe("tanks", () => {
   it("only spawn when switched on, and only on Ypres", () => {
@@ -304,6 +319,26 @@ describe("tanks", () => {
     expect(g.tanks.shells).toHaveLength(0);
     const burst = flight.find((e) => e.type === "grenadeExplosion");
     expect(burst).toBeDefined();
+  });
+
+  it("meet the crosshair on ground far down the field as well as close by", () => {
+    const g = scene(springOffensiveMap);
+    const t = command(g);
+    const ranges: number[] = [];
+    g.random = () => 0.5;
+    for (const pitch of [-0.2, -0.06, -0.03, 0, 0.03]) {
+      const mark = markOf(g, t, east, pitch);
+      const shot = run(g, 20, { yaw: east, pitch, fire: true }).find((e) => e.type === "fire" && e.actor === 0);
+      if (shot?.type !== "fire") throw new Error("no shot");
+      const line = { x: shot.to.x - shot.from.x, y: shot.to.y - shot.from.y, z: shot.to.z - shot.from.z },
+        k =
+          ((mark.x - shot.from.x) * line.x + (mark.y - shot.from.y) * line.y + (mark.z - shot.from.z) * line.z) /
+          (line.x ** 2 + line.y ** 2 + line.z ** 2);
+      const off = Math.hypot(shot.from.x + line.x * k - mark.x, shot.from.y + line.y * k - mark.y, shot.from.z + line.z * k - mark.z);
+      ranges.push(Math.hypot(mark.x - t.x, mark.z - t.z));
+      expect(off, `${ranges.at(-1)!.toFixed(0)} m off at pitch ${pitch}`).toBeLessThan(0.3);
+    }
+    expect(Math.max(...ranges)).toBeGreaterThan(120);
   });
 
   it("fire the machine gun that can swing onto the crosshair", () => {
