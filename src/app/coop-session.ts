@@ -549,13 +549,13 @@ export function bindMatch(host: CoopSessionHost) {
   };
   const offer = () => {
     const next = chosen();
-    // Hold the Line is played by the whole squad, from the side that holds.
-    const holds = next?.mode === "hold";
-    if (holds) {
+    // Hold the Line and missions are played by the whole squad, from one side.
+    const only = next?.mode === "hold" || next?.mode === "mission";
+    if (only) {
       sidePick.value = next.side;
       splitPick.value = "together";
     }
-    sidePick.disabled = splitPick.disabled = holds;
+    sidePick.disabled = splitPick.disabled = only;
     host.el("coop-next-size").textContent = musterSize(modePick.value, host.musterMaps().find((m) => m.id === mapPick.value)!.size);
     go.hidden = !next || JSON.stringify(next) === JSON.stringify(host.musterLast!.setup);
     go.disabled = false;

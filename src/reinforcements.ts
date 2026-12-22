@@ -113,6 +113,8 @@ export const lowThreshold = (g: Game, team: Team) => {
 // phase is on, and refuses when the pool is empty.
 export function takeReinforcement(g: Game, p: Soldier): boolean {
   if (g.hold) return holdReturn(g, p);
+  // A mission brings men on itself (src/missions/).
+  if (g.mission) return false;
   const r = g.reinforcements;
   if (!limited(g, p.team)) return true;
   if (r.remaining[p.team] <= 0) return false;

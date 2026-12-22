@@ -42,6 +42,8 @@ export const saveKeys = {
   careerOpen: "sector-control-career-open",
   // The most waves beaten in Hold the Line, by battlefield.
   holdBest: "bellum-magnum.hold-best",
+  // The best time at each level of each co-op mission.
+  missions: "bellum-magnum.missions",
   trainingDone: "sector-control-training-done",
   trainingTimes: "sector-control-training-times",
   // Bookkeeping.

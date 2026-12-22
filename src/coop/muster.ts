@@ -94,6 +94,8 @@ export const musterSize = (mode: string, size: number) => (mode === "hold" ? "10
 export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean) {
   const map = maps.find((m) => m.id === v.setup.map) ?? maps[0];
   const mode = map.modes.find((m) => m.id === v.setup.mode) ?? map.modes[0];
+  // Modes the whole squad plays from one side.
+  const only = mode.id === "hold" || mode.id === "mission";
   const leader = Number(musterLeader(v) ?? v.localSeat) || 0;
   const options = <T extends { id: string; label: string }>(list: T[], chosen: string) =>
     list.map((o) => `<option value="${esc(o.id)}"${o.id === chosen ? " selected" : ""}>${esc(o.label)}</option>`).join("");
@@ -124,12 +126,12 @@ export function musterMatchHTML(v: MusterView, maps: MusterMap[], leads: boolean
     field(
       v.setup.versus ? "Player 1's army" : "Your army",
       v.setup.side === "red" ? map.sides.red : map.sides.blue,
-      `<select id="coop-next-side"${mode.id === "hold" ? " disabled" : ""}>${options(sides, v.setup.side)}</select>`,
+      `<select id="coop-next-side"${only ? " disabled" : ""}>${options(sides, v.setup.side)}</select>`,
     ) +
     field(
       "Squad",
       v.setup.versus ? "Split: Players 2 and 4 on the other side" : "Together",
-      `<select id="coop-next-split"${mode.id === "hold" ? " disabled" : ""}>${options(
+      `<select id="coop-next-split"${only ? " disabled" : ""}>${options(
         [
           { id: "together", label: "Together" },
           { id: "split", label: "Split: Players 2 and 4 on the other side" },

@@ -5,7 +5,7 @@ import { pathfind } from "./navigation";
 import { blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefinition } from "./map";
 import { trenchMap } from "./trench-map";
 import { nightRaidMap } from "./night-map";
-import { villageMap } from "./village-map";
+import { villageMap, villageOffensiveMap } from "./village-map";
 import { verdunMap, verdunOffensiveMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { fortVauxMap } from "./fort-vaux-map";
@@ -121,30 +121,37 @@ it("spreads forward deployment across the flag's sector and never onto a flag", 
   }
 }, 60000);
 
-it("lets each side come back behind the forward flags it holds in domination, on Verdun", () => {
-  const g = game(verdunMap);
-  for (const p of g.players) expect(Math.abs(p.x), "starts at the rear").toBeGreaterThan(90);
-  for (const s of g.sectors) if (s.home) s.owner = s.home;
-  const centre = g.sectors.findIndex((s) => s.id === "D");
-  const back = (team: "blue" | "red") => {
-    const men = g.players.filter((p) => p.team === team);
-    for (const p of men) Object.assign(p, { hp: 0, objective: centre });
-    for (const p of men) g.respawn(p);
-    return men;
-  };
-  for (const team of ["blue", "red"] as const)
-    for (const p of back(team)) {
-      expect(Math.abs(p.x)).toBeLessThan(75);
-      expect(blocked(p.x, p.z, 0.5, g.map)).toBe(false);
-      for (const s of g.sectors) expect(dist(p, s)).toBeGreaterThanOrEqual(spawnFrontRules.flagClearance);
-    }
-  // Both lost: back to the rear.
-  for (const s of g.sectors) if (s.id === "B" || s.id === "C") s.owner = "red";
-  for (const p of back("blue")) expect(p.x).toBeLessThan(-90);
-  // Neither the attack nor capture the flag uses them.
-  expect(verdunOffensiveMap.deployments).toBeUndefined();
-  expect(ctfMap(verdunMap).deployments).toBeUndefined();
-}, 60000);
+it.each([
+  { name: "Verdun", map: verdunMap, attack: verdunOffensiveMap, lost: ["B", "C"], reach: 75 },
+  { name: "Nimy", map: villageMap, attack: villageOffensiveMap, lost: ["C"], reach: 70 },
+])(
+  "lets each side come back behind the forward flags it holds in domination, on $name",
+  ({ map, attack, lost, reach }) => {
+    const g = game(map);
+    for (const p of g.players) expect(Math.abs(p.x), "starts at the rear").toBeGreaterThan(90);
+    for (const s of g.sectors) if (s.home) s.owner = s.home;
+    const centre = g.sectors.findIndex((s) => s.id === "D");
+    const back = (team: "blue" | "red") => {
+      const men = g.players.filter((p) => p.team === team);
+      for (const p of men) Object.assign(p, { hp: 0, objective: centre });
+      for (const p of men) g.respawn(p);
+      return men;
+    };
+    for (const team of ["blue", "red"] as const)
+      for (const p of back(team)) {
+        expect(Math.abs(p.x)).toBeLessThan(reach);
+        expect(blocked(p.x, p.z, 0.5, g.map)).toBe(false);
+        for (const s of g.sectors) expect(dist(p, s)).toBeGreaterThanOrEqual(spawnFrontRules.flagClearance);
+      }
+    // Those flags lost: back to the rear.
+    for (const s of g.sectors) if (lost.includes(s.id)) s.owner = "red";
+    for (const p of back("blue")) expect(p.x).toBeLessThan(-90);
+    // Neither the attack nor capture the flag uses them.
+    expect(attack.deployments).toBeUndefined();
+    expect(ctfMap(map).deployments).toBeUndefined();
+  },
+  60000,
+);
 
 it("keeps stray heavy shells and gas off the whole spawn line", () => {
   // Ypres spawns along its reserve trench, so the line follows that trench's bends.

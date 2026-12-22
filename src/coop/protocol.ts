@@ -78,7 +78,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // Soldier.away and sides of different sizes.
 // 51: what players build in it (src/hold-works.ts): Command.build and
 // callWave, HoldState's stores and works, DestructionChange.laid and "work" events.
-export const coopProtocol = 51;
+// 52: co-op missions (src/missions/): the "mission" mode, Snapshot.mission,
+// Soldier.chute and "mission" events.
+export const coopProtocol = 52;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -140,7 +142,7 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // mode: "map" plays the battlefield's own mode (attack and defend where it
 // plans one), "domination" plain domination, "ctf" capture the flag where the
 // map lays it out, "hold" Hold the Line where it plans an attack; the Worker settles a mode the map can't play to "map".
-export const coopModes = ["map", "domination", "ctf", "hold"] as const;
+export const coopModes = ["map", "domination", "ctf", "hold", "mission"] as const;
 export type CoopMode = (typeof coopModes)[number];
 export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
 // versus: the squad splits, friends fighting each other: Players 2 and 4
@@ -168,16 +170,17 @@ export function coopSetup(
   mode: CoopMode = "map",
   versus = false,
 ): CoopSetup {
-  // Hold the Line puts the whole squad on the side that holds it, whatever was asked for.
-  const holds = readCoopMode(mode) === "hold" ? holdSides[map] : undefined;
+  // Always together and on one side, whatever was asked for: the side that
+  // holds in Hold the Line, and the side the map calls blue in a mission.
+  const only = mode === "mission" ? "blue" : mode === "hold" ? holdSides[map] : undefined;
   return {
     map,
     tanks: tanks && supportsTanks({ id: map }),
     rain: rain && supportsRain({ id: map }),
-    side: holds ?? side,
+    side: only ?? side,
     difficulty: readDifficulty(difficulty),
     mode: readCoopMode(mode),
-    ...(versus && !holds ? { versus: true as const } : {}),
+    ...(versus && !only ? { versus: true as const } : {}),
   };
 }
 /** A public battle on this battlefield: both sides split between strangers, bots in every empty seat. */
@@ -321,6 +324,7 @@ export type Snapshot = Pick<
   | "fires"
   | "offensive"
   | "hold"
+  | "mission"
   | "rainSince"
   | "standTo"
   | "ctf"

@@ -17,8 +17,9 @@ import {
   fields,
   hasRain,
   hasTanks,
-  onlySide,
   roleOf,
+  modeOf,
+  sideIn,
   sizeName,
   type Side,
 } from "./catalogue";
@@ -99,19 +100,17 @@ export function sideTiles(choices: ChoiceStore, stops: Stops, name = "side") {
     label: "Side",
     className: "side-tiles",
     options: () =>
-      (["blue", "red"] as const).flatMap((side) => {
-        const { field, mode } = choices.now,
-          only = onlySide(field, mode);
-        if (only && only !== side) return [];
-        const role = roleOf(field, mode, side);
-        return [
-          {
+      (["blue", "red"] as const)
+        .filter((side) => side === sideIn(choices.now.field, choices.now.mode, side))
+        .map((side) => {
+          const { field, mode } = choices.now;
+          const role = roleOf(field, mode, side);
+          return {
             value: side,
             markup: `<i class="cloth" style="background:${armyCloth(field, side)}"></i><b>${escapeHTML(armyName(field, side))}</b>${role ? `<small>${role}</small>` : ""}`,
-          },
-        ];
-      }),
-    chosen: () => choices.now.side,
+          };
+        }),
+    chosen: () => sideIn(choices.now.field, choices.now.mode, choices.now.side),
     pick: (side) => choices.set({ side }),
   });
   stops.add(choices.listen((changed) => any(changed, "field", "mode", "side") && t.paint()));
@@ -123,17 +122,27 @@ export function sizeTiles(choices: ChoiceStore, stops: Stops) {
     name: "size",
     label: "Battle size",
     className: "size-tiles",
-    options: () =>
+    options: () => {
+      const { field, mode, size: own } = choices.now,
+        { mission } = modeOf(field, mode);
+      if (mission) return [{ value: "mission", markup: `<b>Alone</b><small>or raise a squad: ${mission.players}</small>` }];
       // Hold the Line sets its own.
-      (choices.now.mode === "hold" ? [choices.now.size] : choices.now.field.sizes).map((size) => ({
+      if (mode === "hold") {
+        const best = holdBest(field.id);
+        return [
+          {
+            value: String(own),
+            markup: `<b>10 <em>v</em> ten waves</b><small>${best ? `Your best here: ${best} beaten` : "From 9 men to 50"}</small>`,
+          },
+        ];
+      }
+      return field.sizes.map((size) => ({
         value: String(size),
-        markup:
-          choices.now.mode === "hold"
-            ? `<b>10 <em>v</em> ten waves</b><small>${holdBest(choices.now.field.id) ? `Your best here: ${holdBest(choices.now.field.id)} beaten` : "From 9 men to 50"}</small>`
-            : `<b>${size} <em>v</em> ${size}</b><small>${sizeName(choices.now.field, size)}</small>`,
-      })),
-    chosen: () => String(choices.now.size),
-    pick: (size) => choices.set({ size: Number(size) }),
+        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(field, size)}</small>`,
+      }));
+    },
+    chosen: () => (modeOf(choices.now.field, choices.now.mode).mission ? "mission" : String(choices.now.size)),
+    pick: (size) => size !== "mission" && choices.set({ size: Number(size) }),
   });
   stops.add(choices.listen((changed) => any(changed, "field", "mode", "size") && t.paint()));
   return t.element;

@@ -6,6 +6,7 @@
 import { applyDusk } from "./sky-light";
 import { armoured } from "../iron-rules";
 import { poseIronPlate } from "./iron-plate";
+import { drawParachute } from "./parachute";
 import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
@@ -329,6 +330,8 @@ export function draw(
       ({ x, y, z } = self.easeLocalHandover(predicted ? "predicted" : "server", { x, y, z }, teleported || p.hp <= 0, dt));
     const rig = self.soldiers[p.id],
       tick = self.drawTick(g, alpha);
+    if (p.chute !== undefined || self.parachutes.has(p.id))
+      drawParachute(self, p.id, p.chute !== undefined && p.hp > 0 ? { x, y, z } : undefined, tick - (p.chute ?? 0));
     let gameYaw = p.mantle ? mantleBodyYaw(p.mantle, p.yaw, tick) : p.yaw;
     // Into or out of a patrol car: a short step instead of a jump cut.
     const carFrame = self.carStep(g, p, rig, { x, y, z, yaw: gameYaw }, tick);

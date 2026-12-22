@@ -7,15 +7,19 @@ import { factionFor, factions, type FactionId, type Loadout } from "../loadouts"
 import { holdSides } from "../hold-sides";
 import { mapTraits } from "../map-traits";
 import type { MapDefinition } from "../map";
+import { missionBriefs } from "../missions/brief";
+import type { MissionId } from "../missions/types";
 import { publicAsset } from "../public-assets";
 
 export type Side = "blue" | "red";
-export type ModeId = "default" | "domination" | "ctf" | "hold";
+export type ModeId = "default" | "domination" | "ctf" | "hold" | "mission";
 export interface FieldMode {
   id: ModeId;
   name: string;
   /** One line on how it is won. */
   brief: string;
+  /** A co-op mission: a squad on this side against whoever is there, so there is no side or size to pick. */
+  mission?: { side: Side; players: string };
 }
 export interface Field {
   id: MapDefinition["id"];
@@ -54,6 +58,12 @@ const waves: FieldMode = {
   name: "Hold the Line",
   brief: "You, up to three friends and a few comrades against ten growing waves. Build between them.",
 };
+const mission = (id: MissionId): FieldMode => ({
+  id: "mission",
+  name: missionBriefs[id].name,
+  brief: missionBriefs[id].line,
+  mission: { side: "blue", players: missionBriefs[id].players },
+});
 const offensive = [attack, waves, hold("domination"), flags("ctf")];
 
 // In the order the map of the fronts and the thumbnails show them: the big
@@ -81,11 +91,17 @@ export const fields: readonly Field[] = [
     gas: false,
     era: 1914,
   },
-  { id: "night-raid", name: "Ypres at night", modes: [hold("default"), flags("ctf")], size: 50, sizes: [12, 25, 50] },
+  {
+    id: "night-raid",
+    name: "Ypres at night",
+    modes: [hold("default"), flags("ctf"), mission("lights-out")],
+    size: 50,
+    sizes: [12, 25, 50],
+  },
   { id: "sawmill", name: "Sawmill Valley", modes: [flags("default")], size: 8, sizes: [8, 12, 16], artillery: false },
   { id: "railhead", name: "Railhead", modes: [hold("default"), flags("ctf")], size: 6, sizes: [6, 10], artillery: false },
   { id: "fort-vaux", name: "Fort Vaux", modes: [hold("default")], size: 6, sizes: [4, 6], artillery: false, gas: false, fort: true },
-  { id: "zeppelin", name: "Zeppelin", modes: [hold("default")], size: 8, sizes: [5, 8], artillery: false, sky: true },
+  { id: "zeppelin", name: "Zeppelin", modes: [hold("default"), mission("airship")], size: 8, sizes: [5, 8], artillery: false, sky: true },
 ];
 
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
@@ -103,10 +119,9 @@ export const modeOf = (field: Field, id: string | undefined) => field.modes.find
 /** "Attacking" or "Defending" in a planned attack; nothing in the other modes. */
 export const roleOf = (field: Field, mode: ModeId, side: Side) =>
   (mode === "default" || mode === "hold") && field.attacker ? (field.attacker === side ? "Attacking" : "Defending") : "";
-/** The one side a mode is played from, where it has only one. */
-export const onlySide = (field: Field, mode: ModeId): Side | undefined => (mode === "hold" ? holdSides[field.id] : undefined);
-/** Who fights whom: soldiers a side, or a handful against the waves. */
-export const sizeLine = (mode: ModeId, size: number) => (mode === "hold" ? "10 men v ten waves" : `${size} v ${size}`);
+/** The one side a mode is played from, where it has only one: whoever holds the line, or flies the mission. */
+export const onlySide = (field: Field, mode: ModeId): Side | undefined =>
+  mode === "hold" ? holdSides[field.id] : modeOf(field, mode).mission?.side;
 
 /** What each size is called, by where it stands among the battlefield's sizes. */
 export function sizeName(field: Field, size: number) {
@@ -118,6 +133,11 @@ export function sizeName(field: Field, size: number) {
 /** Co-op fights with at most this many a side (src/coop/protocol.ts coopMaxTeamSize). */
 export const coopLargest = 32;
 export const coopSize = (field: Field) => Math.min(coopLargest, field.size);
+/** "32 v 32", a handful against the waves, or how many a mission takes. */
+export const forces = (mode: FieldMode, size: number) =>
+  mode.id === "hold" ? "10 men v ten waves" : (mode.mission?.players ?? `${size} v ${size}`);
+/** The side the visitor fights on: his choice, where there is one. */
+export const sideIn = (field: Field, mode: ModeId, side: Side): Side => onlySide(field, mode) ?? side;
 /** Co-op's and the invite link's name for a mode: the battlefield's own is "map". */
 export const coopMode = (id: ModeId) => (id === "default" ? "map" : id);
 

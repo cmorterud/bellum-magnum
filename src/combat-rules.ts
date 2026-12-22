@@ -113,6 +113,7 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
 }
 export function resolveTeamSize(map: MapDefinition, requested?: number) {
   if (map.hold) return map.hold.attackers;
+  if (map.mission) return map.mission.crew;
   const traits = mapTraits(map),
     fallback = map.defaultTeamSize ?? (traits.practice ? 4 : traits.testRange ? 5 : 50);
   return clamp(Number.isFinite(requested) ? Math.round(requested!) : fallback, 1, map.maxTeamSize ?? 50);

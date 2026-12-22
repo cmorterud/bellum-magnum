@@ -84,6 +84,8 @@ import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ct
 import { crewGuns } from "./hold-men";
 import { build } from "./hold-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
+import { advanceMission, beginMission, carryPlayer, createMission, playEnemy, riseAlone, workGoal } from "./missions/director";
+import type { MissionState } from "./missions/types";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
 import type { HitHistory } from "./lag-compensation";
@@ -229,6 +231,8 @@ export class Game {
   offensive?: OffensiveState;
   // Hold the Line's waves (src/hold-line.ts).
   hold?: HoldState;
+  // A co-op mission's goals, clock and outcome (src/missions/).
+  mission?: MissionState;
   wounds: boolean;
   // Stretcher parties out fetching casualties (src/stretcher.ts).
   stretchers: StretcherState = createStretchers();
@@ -335,6 +339,7 @@ export class Game {
     }));
     this.offensive = createOffensive(this.map, this.sectors);
     this.hold = createHold(this.map);
+    this.mission = createMission(this.map);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
       const zero = createZeroHour(this, this.offensive.attacker);
@@ -354,7 +359,9 @@ export class Game {
             offensiveDuration(this.map.offensive) + 1 + (this.offensive?.zeroHour?.at ?? 0),
             options.capDuration ? duration : Infinity,
           )
-        : duration;
+        : this.map.mission
+          ? (this.map.mission.seconds + 60) * 30
+          : duration;
     const first: Team = options.humanTeam ?? "blue",
       second: Team = first === "blue" ? "red" : "blue";
     const fixedSides = options.humanSides ?? {},
@@ -457,6 +464,7 @@ export class Game {
       this.respawn(this.players[i]);
     }
     if (this.hold) clearAttack(this);
+    if (this.mission) beginMission(this);
     this.tactics = createTactics(this);
     this.picture = createPicture(this);
     this.reinforcements = createReinforcements(this);
@@ -539,6 +547,7 @@ export class Game {
       reinforcements: this.reinforcements,
       offensive: this.offensive,
       ...(this.hold ? { hold: this.hold } : {}),
+      ...(this.mission ? { mission: this.mission } : {}),
       world: this.map.destruction,
     });
   }
@@ -723,6 +732,7 @@ export class Game {
         };
       }
       // An override that returns nothing leaves that soldier to its bot.
+      else if (this.mission && (override = playEnemy(this, p))) p.command = override;
       else if (this.commandOverride && (override = this.commandOverride(this, p))) p.command = override;
       else if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id))
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.
@@ -735,6 +745,7 @@ export class Game {
         this.scheduler.thoughtOn(this.tick, p.id);
       }
       const c = p.command;
+      if (this.mission && carryPlayer(this, p, c)) continue;
       // No sights to the eye through a gas mask's eyepieces. A tank's main
       // gun is laid from inside the hull and fired by the right button, so a
       // masked commander can still fire it.
@@ -756,6 +767,7 @@ export class Game {
       // Half-buried by a close burst: dig with Interact; a mate's Interact pulls him out.
       if (!p.downed && restrainBuried(this, p, c, interactPressed)) rescuing = true;
       else if (!p.downed && interactPressed && digOutMate(this, p)) rescuing = true;
+      if (this.mission && p.downed) riseAlone(this, p, c);
       if (p.downed) {
         if (restrainDowned(this, p, c)) {
           this.finishDowned(p, "gaveUp");
@@ -773,6 +785,7 @@ export class Game {
         }
         rescuing = true;
       } else if (updateTending(this, p, c)) rescuing = true;
+      else if (this.mission && workGoal(this, p, c)) rescuing = true;
       // Dropping the empty kit consumes this press, even beside another interactable.
       const droppedFlame = interactPressed && !rescuing && canDropEmptyFlame(this, p);
       if (droppedFlame) dropFlame(this, p);
@@ -1078,7 +1091,7 @@ export class Game {
         }
       this.emit({ type: "score", points: { ...this.scores }, held });
     }
-    const decided = advanceOffensive(this) ?? advanceHold(this) ?? advanceReinforcements(this);
+    const decided = advanceOffensive(this) ?? advanceHold(this) ?? advanceMission(this) ?? advanceReinforcements(this);
     if (
       decided ||
       this.tick >= this.duration ||

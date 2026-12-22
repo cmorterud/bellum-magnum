@@ -17,6 +17,7 @@ import type { V3, Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
 import { introRules, standToSeconds } from "./stand-to";
+import { missionBriefs } from "./missions/brief";
 import { mapTraits } from "./map-traits";
 
 export { introRules, standToSeconds, flightSeconds } from "./stand-to";
@@ -98,15 +99,17 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const other = (team: Team): Team => (team === "blue" ? "red" : "blue");
 
 const modeName = (g: Pick<Game, "map" | "offensive" | "scoring">, team: Team) =>
-  g.offensive
-    ? g.offensive.attacker === team
-      ? "ATTACK"
-      : "DEFEND"
-    : g.scoring === "ctf"
-      ? "CAPTURE THE FLAG"
-      : g.scoring === "domination"
-        ? "DOMINATION"
-        : "CAPTURE";
+  g.map.mission
+    ? missionBriefs[g.map.mission.id].name.toUpperCase()
+    : g.offensive
+      ? g.offensive.attacker === team
+        ? "ATTACK"
+        : "DEFEND"
+      : g.scoring === "ctf"
+        ? "CAPTURE THE FLAG"
+        : g.scoring === "domination"
+          ? "DOMINATION"
+          : "CAPTURE";
 
 const flagName = (s: { id: string; name?: string }) => s.name ?? `flag ${s.id}`;
 function list(names: string[]) {
@@ -120,7 +123,8 @@ function list(names: string[]) {
 }
 
 /** The one line of orders under the flight. */
-export function introOrders(g: Pick<Game, "map" | "offensive" | "scoring" | "sectors">, team: Team) {
+export function introOrders(g: Pick<Game, "map" | "offensive" | "scoring" | "sectors" | "mission">, team: Team) {
+  if (g.mission) return `${g.mission.orders}.`;
   const o = g.offensive;
   if (o) {
     const first = o.phases[o.phase] ?? o.phases[0] ?? [];
@@ -142,7 +146,7 @@ export function introOrders(g: Pick<Game, "map" | "offensive" | "scoring" | "sec
 // zero hour's flight runs the bombardment's own length whatever it passes,
 // so there it names every objective (Cody, 2026-12-08: same length, show
 // each objective).
-function objectives(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf">, team: Team): IntroStop[] {
+function objectives(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf" | "mission">, team: Team): IntroStop[] {
   const home = phaseSpawn(g.map, g.offensive?.phase ?? 0, team),
     away = phaseSpawn(g.map, g.offensive?.phase ?? 0, other(team));
   const ax = away.x - home.x,
@@ -150,7 +154,16 @@ function objectives(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf">, team
     n = Math.hypot(ax, az) || 1;
   const along = (p: Vec) => ((p.x - home.x) * ax + (p.z - home.z) * az) / n;
   let stops: IntroStop[];
-  if (g.ctf) {
+  if (g.mission) {
+    stops = g.mission.goals.map((q) => ({
+      x: q.x,
+      y: q.y,
+      z: q.z,
+      label: q.label.toUpperCase(),
+      side: "theirs",
+      note: q.place ? "GO HERE" : q.verb,
+    }));
+  } else if (g.ctf) {
     stops = g.ctf.flags.map((f) => ({
       x: f.home.x,
       y: f.home.y,
@@ -238,7 +251,7 @@ export function introSignature(map: MapDefinition): IntroSignature {
 }
 
 export function planIntro(
-  g: Pick<Game, "map" | "offensive" | "sectors" | "ctf" | "scoring">,
+  g: Pick<Game, "map" | "offensive" | "sectors" | "ctf" | "scoring" | "mission">,
   team: Team,
   options: { short?: boolean } = {},
 ): IntroPlan {
@@ -283,7 +296,7 @@ export function planIntro(
  * Which way the soldier faces when the intro hands over: towards the nearest
  * objective his side doesn't hold, or else the enemy's lines, never a wall.
  */
-export function facingYaw(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf">, team: Team, at: Vec) {
+export function facingYaw(g: Pick<Game, "map" | "offensive" | "sectors" | "ctf" | "mission">, team: Team, at: Vec) {
   const wanted =
     objectives(g, team)
       .filter((s) => s.side !== "ours")

@@ -31,6 +31,7 @@ import { deploymentPoints } from "../deployment";
 import { mateDeploy, playerSquad, squadSpawnRules } from "../player-squads";
 import { weaponProfiles } from "../weapons";
 import { sectionRoster } from "./section-view";
+import { missionClock, missionLabels, missionPrompt, missionStrip } from "./mission-view";
 import { plateBar } from "./iron-view";
 import { valourMeter, type ValourView } from "./valour-view";
 import type { ArtilleryMap } from "../artillery-map";
@@ -233,7 +234,7 @@ export function hud(host: HudHost, now: number) {
     ? host.combatFeedback.parts(
         host.game,
         host.renderer.deathView?.yaw ?? weaponAim(p).yaw,
-        p.hp <= 0 ? deploymentChoice(host, p) + nextKitLine(host, p) : "",
+        p.hp <= 0 && !host.game.mission ? deploymentChoice(host, p) + nextKitLine(host, p) : "",
         p.hp <= 0 && host.lives.length ? casualtyNote(host.lives.at(-1)!, host.game.map) : "",
       )
     : { view: "", countdown: "", notices: "" };
@@ -323,21 +324,25 @@ export function hud(host: HudHost, now: number) {
     host.el("blue").textContent = String(host.game.hold.wave - 1);
     host.el("red").textContent = String(holdLeft(host.game));
   }
-  staged.sectors = host.game.ctf
-    ? ctfStrip(host.game)
-    : host.game.offensive
-      ? offensiveStrip(host.game)
-      : host.game.scoring === "eliminations"
-        ? '<span class="sector">TRENCH DUEL · ELIMINATIONS</span>'
-        : (host.game.scoring === "domination"
-            ? `<span class="mode-tag">DOMINATION<small>FIRST TO ${host.game.scoreLimit}</small></span>`
-            : "") +
-          host.game.sectors
-            .map(
-              (s) =>
-                `<span class="sector flag-sector ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
-            )
-            .join("");
+  if (host.game.mission) host.el("clock").textContent = missionClock(host.game);
+  host.root.classList.toggle("on-mission", !!host.game.mission);
+  staged.sectors = host.game.mission
+    ? missionStrip(host.game)
+    : host.game.ctf
+      ? ctfStrip(host.game)
+      : host.game.offensive
+        ? offensiveStrip(host.game)
+        : host.game.scoring === "eliminations"
+          ? '<span class="sector">TRENCH DUEL · ELIMINATIONS</span>'
+          : (host.game.scoring === "domination"
+              ? `<span class="mode-tag">DOMINATION<small>FIRST TO ${host.game.scoreLimit}</small></span>`
+              : "") +
+            host.game.sectors
+              .map(
+                (s) =>
+                  `<span class="sector flag-sector ${s.contested ? "contested" : s.owner ? hue(host.game, s.owner) : ""}" title="${s.id}${s.name ? " · " + s.name : ""} · ${s.contested ? "Contested · scoring paused" : s.owner ? (s.owner === ownSide ? "Held by your side" : "Held by the enemy") : "Neutral"}">${s.id}<div class="bar"><i class="${enemyAhead(s.control, ownSide) ? "redbar" : ""}" style="width:${Math.abs(s.control) * 100}%"></i></div></span>`,
+              )
+              .join("");
   if (host.training?.basic) {
     // The last assault counts men still on their feet; the flag strip is a battle's own.
     const left = (team: Soldier["team"]) => String(host.game.players.filter((q) => q.team === team && q.hp > 0).length);
@@ -544,6 +549,8 @@ export function hud(host: HudHost, now: number) {
   // Wounded: down and bleeding, tending a comrade, or dressing your own.
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;
+  const mission = host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey) : "";
+  if (mission) staged.capture = mission;
   staged.health += dressingHint(p, useKey);
   host.root.classList.toggle("downed", !!p.downed);
   host.root.classList.toggle(
@@ -604,12 +611,22 @@ export function hud(host: HudHost, now: number) {
     }
   }
   host.el("labels").classList.toggle("aiming", buttons.aim);
-  staged.labels = host.game.ctf
-    ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
-    : host.game.scoring === "eliminations" ||
-        (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
-      ? ""
-      : objectiveLabels(host, p, frontLine);
+  staged.labels = host.game.mission
+    ? missionLabels(
+        host.game,
+        p,
+        (v) => host.renderer.project(v),
+        host.renderer.camera.getPosition(),
+        host.renderer.camera.forward,
+        innerWidth,
+        innerHeight,
+      )
+    : host.game.ctf
+      ? ctfLabels(host.game, (v) => host.renderer.project(v), p)
+      : host.game.scoring === "eliminations" ||
+          (host.training && (!host.training.combat || (!host.training.free && host.training.nextGoal === "capture")))
+        ? ""
+        : objectiveLabels(host, p, frontLine);
   for (const key of Object.keys(staged) as (keyof typeof host.hudTargets)[]) {
     const markup = staged[key]!;
     if (host.displayedHud[key] !== markup) host.hudTargets[key]().innerHTML = host.displayedHud[key] = markup;

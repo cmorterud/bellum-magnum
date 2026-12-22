@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { battlefields, battleModes } from "./battlefields";
+import { missionBriefs } from "./missions/brief";
 import { mapTraits } from "./map-traits";
 import type { MapDefinition } from "./map";
 import { eastLand, eastSheet, westLand, westSheet } from "./fronts-geography";
@@ -85,6 +86,7 @@ describe("map of the fronts", () => {
 function modeNamesOf(map: MapDefinition) {
   if (mapTraits(map).practice) return ["Basic training", "Timed course", "Free practice"];
   return battleModes(map).map(({ id, map: m }) => {
+    if (id === "mission") return missionBriefs[m.mission!.id].name;
     if (id === "ctf" || m.scoring === "ctf") return "Capture the flag";
     if (id === "domination") return "Domination";
     if (id === "hold") return "Hold the Line";

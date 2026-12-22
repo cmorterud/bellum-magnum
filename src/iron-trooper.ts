@@ -71,7 +71,7 @@ const nextFor = new WeakMap<Game, number>();
 /** The side with no player on it, when every player is on the other. */
 function facing(g: Game): Team | undefined {
   const traits = mapTraits(g.map);
-  if (!g.bots || traits.practice || traits.testRange) return undefined;
+  if (!g.bots || g.map.mission || traits.practice || traits.testRange) return undefined;
   const sides = new Set(g.humanPlayerIds.map((id) => g.players[id]?.team).filter(Boolean));
   return sides.size === 1 ? (sides.has("blue") ? "red" : "blue") : undefined;
 }

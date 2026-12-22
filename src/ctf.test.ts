@@ -12,6 +12,7 @@ import { nightRaidMap } from "./night-map";
 import { classicNightRaidMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap, villageOffensiveMap } from "./village-map";
+import { fortVauxMap } from "./fort-vaux-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { carriedFlag, ctfLayout, ctfMap, ctfRules, supportsCtf, touching } from "./ctf";
 import { CtfAnnouncer, ctfLabels, ctfPrompt, ctfStrip, modeChoice } from "./ctf-hud";
@@ -438,7 +439,9 @@ describe("capture the flag presentation", () => {
     expect(domination).toContain('href="?map=trenches&view=third&mode=ctf"');
     expect(domination).toMatch(/<span aria-current="page"><strong>Domination/);
     expect(modeChoice(trenchMap, "ctf", new URLSearchParams("map=trenches&mode=ctf"))).toContain('href="?map=trenches"');
-    expect(modeChoice(zeppelinMap, "domination", query)).toBe("");
+    expect(modeChoice(fortVauxMap, "domination", query)).toBe("");
+    // A battlefield with a co-op mission offers it beside its battle.
+    expect(modeChoice(zeppelinMap, "domination", query)).toMatch(/mode=mission"><strong>Mission: Burn the Airship/);
   });
 });
 

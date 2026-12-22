@@ -3,7 +3,7 @@
 import { publicAsset } from "../public-assets";
 import { isSquadRoom, newSquadRoom, squadCode } from "../coop/squads";
 import { squadInvite } from "../visit";
-import { armyName, coopSize, fieldById, fields, kitNames, modeOf, sizeLine, squadPlaces } from "./catalogue";
+import { armyName, coopSize, forces, sideIn, fieldById, fields, kitNames, modeOf, squadPlaces } from "./catalogue";
 import { difficultyTiles, fieldRail, kitScreen, modeTiles, sideTiles, step } from "./controls";
 import { escapeHTML, html, type Page, Stops } from "./dom";
 import { filmReel } from "./film";
@@ -117,7 +117,7 @@ function raiseCard(site: Site, stops: Stops) {
     listed.checked = c.open;
     box.querySelector('[data-strip="field"]')!.textContent = c.field.name;
     box.querySelector('[data-strip="how"]')!.textContent =
-      `${modeOf(c.field, c.mode).name} · ${armyName(c.field, c.side)} · ${sizeLine(c.mode, coopSize(c.field))}`;
+      `${modeOf(c.field, c.mode).name} · ${armyName(c.field, sideIn(c.field, c.mode, c.side))} · ${forces(modeOf(c.field, c.mode), coopSize(c.field))}`;
   };
   say();
   stops.add(choices.listen(say));
@@ -125,7 +125,10 @@ function raiseCard(site: Site, stops: Stops) {
   go.onclick = () => {
     const c = choices.now;
     site.play(
-      squadQuery({ room: newSquadRoom(), field: c.field, side: c.side, mode: c.mode, difficulty: c.difficulty }, site.params),
+      squadQuery(
+        { room: newSquadRoom(), field: c.field, side: sideIn(c.field, c.mode, c.side), mode: c.mode, difficulty: c.difficulty },
+        site.params,
+      ),
       coverCard("Raising your squad at", c.field, c.mode, c.side, coopSize(c.field)),
     );
   };

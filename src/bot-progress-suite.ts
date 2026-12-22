@@ -67,10 +67,11 @@ export const botProgressRules = {
 // The tutorial range runs scripted lessons rather than a battle.
 export const botProgressCases = battlefields
   .filter((map) => !mapTraits(map).practice)
-  // Hold the Line is waves, not a battle for ground: src/hold-progress.test.ts plays those.
   .flatMap((field) =>
     battleModes(field)
-      .filter((mode) => !mode.map.hold)
+      // Hold the Line is waves, not a battle for ground (src/hold-progress.test.ts plays those), and a
+      // mission has no two sides to make progress: its sentries and crew keep their posts (src/missions/missions.test.ts).
+      .filter((mode) => !mode.map.hold && mode.id !== "mission")
       .map((mode) => ({ name: `${field.id} ${mode.id}`, map: mode.map, mode: mode.id })),
   );
 

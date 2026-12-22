@@ -55,7 +55,7 @@ export const valourReady = (g: Pick<Game, "map">, p: Pick<Soldier, "valour">) =>
 
 export function earnValour(g: Game, id: number, deed: ValourDeed) {
   const p = g.players[id];
-  if (!p || !g.humanPlayerIds.includes(id)) return;
+  if (!p || g.mission || !g.humanPlayerIds.includes(id)) return;
   const before = valourOf(p),
     total = Math.min(valourCap(g), before + valourRules[deed]);
   if (total === before) return;

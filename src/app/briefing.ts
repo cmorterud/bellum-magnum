@@ -1,3 +1,4 @@
+import { missionBriefs } from "../missions/brief";
 import { coopState } from "./coop-state";
 import type { MapDefinition } from "../map";
 import { difficultyHints, difficultyNames, isSquadRoom } from "../coop/squads";
@@ -93,7 +94,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
   const info = (battlefieldInfo as Record<string, { setting: string; factions: string } | undefined>)[host.map.id];
   const facts =
     info && !host.coopMode
-      ? `<ul class="hero-facts"><li>${info.setting}</li><li>${info.factions}</li>${!host.training && host.bots ? `<li>${host.map.hold ? "10 men v ten waves" : `${host.teamSize} v ${host.teamSize}`}</li>` : ""}</ul>`
+      ? `<ul class="hero-facts"><li>${info.setting}</li><li>${info.factions}</li>${!host.training && host.bots ? `<li>${host.map.mission ? missionBriefs[host.map.mission.id].players : host.map.hold ? "10 men v ten waves" : `${host.teamSize} v ${host.teamSize}`}</li>` : ""}</ul>`
       : "";
   const beginButton =
     host.renderer || action !== host.start
