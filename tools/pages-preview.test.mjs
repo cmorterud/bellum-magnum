@@ -19,6 +19,7 @@ import {
   awaitPublishedManifest,
   resolveContext,
   stageSite,
+  writeRef,
   reportPreview,
   reportBatch,
   readyPreviews,
@@ -285,6 +286,27 @@ test("a completed browser replay cannot report after a newer publication at the 
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
   }
+});
+
+test("a ref write waits for GitHub to see the new commit, and only for that", async () => {
+  const unseen = Error('GitHub PATCH git/refs/heads/pages-content: 422 {"message":"Object does not exist"}');
+  const run = async (errors) => {
+    const waited = [];
+    let calls = 0;
+    const call = async () => {
+      const error = errors[calls++];
+      if (error) throw error;
+      return "written";
+    };
+    const result = await writeRef("git/refs/heads/pages-content", {}, { call, wait: async (ms) => waited.push(ms), waits: [1, 2] }).catch(
+      (error) => error,
+    );
+    return { result, waited, calls };
+  };
+  assert.deepEqual(await run([unseen]), { result: "written", waited: [1], calls: 2 });
+  assert.deepEqual(await run([unseen, unseen, unseen]), { result: unseen, waited: [1, 2], calls: 3 });
+  const moved = Error('GitHub PATCH git/refs/heads/pages-content: 422 {"message":"Update is not a fast forward"}');
+  assert.deepEqual(await run([moved]), { result: moved, waited: [], calls: 1 });
 });
 
 test("trusted publisher carries production and siblings through a PR update, prunes closed PRs, and uses non-forced writes", async () => {

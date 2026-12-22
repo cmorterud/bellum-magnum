@@ -200,6 +200,21 @@ async function api(path, { method = "GET", body, missing = false } = {}) {
   return response.status === 204 ? null : response.json();
 }
 
+// GitHub can answer a ref write with 422 "Object does not exist" for a commit
+// it created a moment before (production run 50967908860). It passes, so wait
+// and send the same write again; any other refusal fails at once.
+export async function writeRef(path, options, { call = api, wait = delay, waits = [2000, 5000, 10000, 20000] } = {}) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await call(path, options);
+    } catch (error) {
+      if (attempt >= waits.length || !/: 422 .*Object does not exist/.test(error.message)) throw error;
+      console.log(`GitHub does not see the new commit yet; trying again in ${waits[attempt] / 1000} s`);
+      await wait(waits[attempt]);
+    }
+  }
+}
+
 async function eventData() {
   return JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8"));
 }
@@ -517,8 +532,8 @@ export async function stageSite({ download = downloadBuild, previews = true } = 
       parents: previous.parent ? [previous.parent] : [],
     },
   });
-  if (previous.parent) await api(`git/refs/heads/${stateBranch}`, { method: "PATCH", body: { sha: commit.sha, force: false } });
-  else await api("git/refs", { method: "POST", body: { ref: `refs/heads/${stateBranch}`, sha: commit.sha } });
+  if (previous.parent) await writeRef(`git/refs/heads/${stateBranch}`, { method: "PATCH", body: { sha: commit.sha, force: false } });
+  else await writeRef("git/refs", { method: "POST", body: { ref: `refs/heads/${stateBranch}`, sha: commit.sha } });
   // Their own queued publications see this and leave them to this run's checks.
   for (const entry of batch)
     await status(entry.head, "pending", `Published with ${context.pr ? `PR #${context.pr}` : "production"}; playtesting the preview`);
