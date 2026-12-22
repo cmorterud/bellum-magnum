@@ -168,26 +168,6 @@ const settings: Record<string, Setting> = {
       },
     },
   },
-  headland: {
-    place: "Flanders coast",
-    date: "1915",
-    sides: {
-      french: {
-        division: "Brigade de fusiliers marins",
-        units: [
-          { name: "1er régiment de fusiliers marins", formation: "Brigade de fusiliers marins", private: "Matelot" },
-          { name: "2e régiment de fusiliers marins", formation: "Brigade de fusiliers marins", private: "Matelot" },
-        ],
-      },
-      german: {
-        division: "Marinekorps Flandern",
-        units: [
-          { name: "Matrosen-Regiment Nr. 1", formation: "1. Marine-Division", private: "Matrose" },
-          { name: "Matrosen-Regiment Nr. 2", formation: "1. Marine-Division", private: "Matrose" },
-        ],
-      },
-    },
-  },
   zeppelin: {
     place: "Above the clouds",
     date: "October 1917",

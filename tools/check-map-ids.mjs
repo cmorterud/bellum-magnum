@@ -14,7 +14,6 @@ const ids = [
   "night-raid",
   "village",
   "verdun",
-  "headland",
   "training",
   "fort-vaux",
   "zeppelin",

@@ -1289,7 +1289,6 @@ export function installReviewHooks(host: ReviewHost) {
             "spring-offensive": [-30, -4, 0, 0],
             gallipoli: [-80, 0, -40, 8],
             village: [-40, -30, 10, -10],
-            headland: [-35, -4, 5, -9],
             sawmill: [-74, -4, 20, 6],
             railhead: [-20.5, -20.5, 4, 4],
             "fort-vaux": [-6.4, 5.6, 5, -3],

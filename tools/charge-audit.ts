@@ -2,18 +2,17 @@
 // much of the dying is done with the bayonet), how often lone and squad
 // charges start and how often they land. Bundle with esbuild for Node:
 //   esbuild tools/charge-audit.ts --bundle --platform=node --format=esm --outfile=charge-audit.mjs
-//   node charge-audit.mjs [trenches|village|headland|verdun|fort-vaux] [seconds] [seed,seed,...]
+//   node charge-audit.mjs [trenches|village|verdun|fort-vaux] [seconds] [seed,seed,...]
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { idle } from "../src/command";
 import { trenchMap } from "../src/trench-map";
 import { villageMap } from "../src/village-map";
-import { headlandMap } from "../src/headland-map";
 import { verdunMap } from "../src/verdun-map";
 import { fortVauxMap } from "../src/fort-vaux-map";
 
-const maps = { trenches: trenchMap, village: villageMap, headland: headlandMap, verdun: verdunMap, "fort-vaux": fortVauxMap };
+const maps = { trenches: trenchMap, village: villageMap, verdun: verdunMap, "fort-vaux": fortVauxMap };
 const [name = "trenches", seconds = "120", seeds = "12345,777,4242"] = process.argv.slice(2);
 const map = maps[name as keyof typeof maps];
 if (!map) throw Error("Unknown map " + name);

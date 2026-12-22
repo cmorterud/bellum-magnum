@@ -7,13 +7,12 @@ import type { Soldier } from "./sim-types";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { fortVauxMap } from "./fort-vaux-map";
-import { headlandMap } from "./headland-map";
 import { zeppelinMap } from "./zeppelin-map";
 
 // The briefing's shader warm-up deploys a stand-in match (src/main.ts), and
 // Begin keeps each of its soldiers whose kit the real match deploys again.
 it("deploys the same soldier kits in the warm-up stand-in as in the match", () => {
-  for (const map of [trenchMap, verdunMap, fortVauxMap, headlandMap, zeppelinMap]) {
+  for (const map of [trenchMap, verdunMap, fortVauxMap, zeppelinMap]) {
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, { map, humanPlayerIds: [0], ambientArtillery: false });
     standIn.selectLoadout(standIn.players[0], "rifleman");
     for (const [settings, humans] of [

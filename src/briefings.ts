@@ -36,10 +36,6 @@ const places: Record<string, (flags: string) => Place> = {
     story:
       "The Vosges, 1915. French chasseurs and German mountain troops hold a blockhouse at each end of a narrow valley. Take the enemy's flag from their blockhouse and bring it home to your own. The road over the bridge is the quick way across; the sunken lane under each ridge is the hidden one.",
   }),
-  headland: () => ({
-    story:
-      "France pushes out along the headland from the mainland road; Imperial Germany holds the lighthouse on the tip. Take the park, the fountain square and the walled green. Low garden walls and street cover break up the approaches; shellfire clears a path through them.",
-  }),
   railhead: () => ({
     story:
       "Bapaume, March 1918. Britain and Imperial Germany fight over a walled railway goods yard, 44 meters across. Hold the shell dump, the gates at either end and your own siding. You come back at whichever corner of your end is furthest from the enemy.",

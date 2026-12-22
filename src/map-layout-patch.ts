@@ -28,7 +28,6 @@ import village from "./layouts/village.json";
 import verdun from "./layouts/verdun.json";
 import springOffensive from "./layouts/spring-offensive.json";
 import gallipoli from "./layouts/gallipoli.json";
-import headland from "./layouts/headland.json";
 import sawmill from "./layouts/sawmill.json";
 import railhead from "./layouts/railhead.json";
 
@@ -131,9 +130,10 @@ const flagId = /^[A-Z][A-Z0-9]{0,2}$/;
 // empty), so the editor's upload only ever replaces one. A new battlefield's
 // file is imported here too (map-layout-patch.test.ts checks).
 export const layoutPatches: Partial<Record<MapDefinition["id"], LayoutPatch>> = Object.fromEntries(
-  [fortVaux, zeppelin, training, trenches, nightRaid, village, verdun, springOffensive, gallipoli, headland, sawmill, railhead].map(
-    (file) => [file.map, file as LayoutPatch],
-  ),
+  [fortVaux, zeppelin, training, trenches, nightRaid, village, verdun, springOffensive, gallipoli, sawmill, railhead].map((file) => [
+    file.map,
+    file as LayoutPatch,
+  ]),
 );
 
 // The mode a laid-out map plays, as a patch names it.

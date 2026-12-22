@@ -38,7 +38,6 @@ const maps = [
   "verdun",
   "spring-offensive",
   "gallipoli",
-  "headland",
   "sawmill",
   "railhead",
 ];

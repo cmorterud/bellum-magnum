@@ -114,7 +114,7 @@ export type Box = Vec & {
   walkable?: boolean;
   // A loaded exterior model drawn in place of the plain box, which remains
   // the collision shape. Position defaults to the box center.
-  model?: { name: "lighthouse" | "church" | "tenement"; yaw?: number; x?: number; z?: number };
+  model?: { name: "church"; yaw?: number; x?: number; z?: number };
   treeStyle?: "bare" | "snapped" | "sparse" | "pine";
 };
 export const sectors = [
@@ -288,7 +288,6 @@ export interface MapDefinition {
     | "night-raid"
     | "village"
     | "verdun"
-    | "headland"
     | "training"
     | "fort-vaux"
     | "zeppelin"

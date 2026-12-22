@@ -11,7 +11,6 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
-import { headlandMap } from "./headland-map";
 
 vi.setConfig({ testTimeout: 120000 });
 
@@ -46,7 +45,7 @@ it("cannot reach the dead ground behind the crest or down the gully, but reaches
   for (const s of gallipoliMap.sectors) expect(deadGround(gallipoliMap, "blue", s), s.id).toBe(false);
   // Only the fleet has dead ground; land guns fire high and drop anywhere.
   for (const c of dead) expect(deadGround(gallipoliMap, "red", c)).toBe(false);
-  for (const map of [trenchMap, headlandMap]) expect(artillerySectors(map).some((c) => deadGround(map, "blue", c))).toBe(false);
+  expect(artillerySectors(trenchMap).some((c) => deadGround(trenchMap, "blue", c))).toBe(false);
 });
 
 it("refuses a fire mission into dead ground and fires one onto the ridge from the ships", () => {

@@ -3,7 +3,6 @@ import { sawmillMap } from "./sawmill-map";
 import { dominationMap } from "./offensive";
 import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
-import { headlandMap } from "./headland-map";
 import type { MapDefinition } from "./map";
 import { layoutPatches, withLayoutPatch } from "./map-layout-patch";
 import { nightRaidMap } from "./night-map";
@@ -27,7 +26,6 @@ export const battlefields: readonly MapDefinition[] = [
   verdunOffensiveMap,
   springOffensiveMap,
   gallipoliMap,
-  headlandMap,
   sawmillMap,
   railheadMap,
 ];

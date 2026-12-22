@@ -9,7 +9,7 @@ import { trenchClub } from "../close-quarters";
 import type { RenderScene } from "./scene";
 import { viewHandMesh, viewHandMeshes } from "./view-arms";
 import { publicAsset } from "../public-assets";
-import { coastalGeometry, coastalGrass, coastalWaterNormals, coastalRules } from "../coastal-scenery";
+import { coastalFoam, coastalWaterNormals, coastalRules } from "../coastal-scenery";
 import { boundaryWireGeometry } from "../boundary-wire";
 import { brazierSites } from "../atmosphere";
 import { dressingShare, fieldDressing, kits } from "../field-dressing";
@@ -1238,15 +1238,7 @@ export function buildCanal(self: Renderer) {
 
 export function buildCoast(self: Renderer) {
   const map = self.map,
-    previous = self.batchGroup,
-    meshes = coastalGeometry(map);
-  if (!self.materials.has("coastal rock")) {
-    const material = self.surfaceMaterial("stone", "#ffffff").clone();
-    material.diffuseVertexColor = true;
-    material.gloss = 0.12;
-    material.update();
-    self.materials.set("coastal rock", material);
-  }
+    wash = coastalFoam(map);
   if (!self.materials.has("coastal water")) {
     const water = new pc.StandardMaterial();
     water.diffuse = color("#3d626c");
@@ -1276,31 +1268,16 @@ export function buildCoast(self: Renderer) {
   const ocean = self.cube("sea", 0, coastalRules.seaLevel - 0.05, 0, map.width + 600, 0.1, map.depth + 600, "#33586a");
   ocean.render!.material = water;
   ocean.render!.castShadows = false;
-  for (const [name, data, material] of [
-    ["rock", meshes.rock, self.materials.get("coastal rock")!],
-    ["foam", meshes.foam, foam],
-  ] as const) {
-    // A coast that is all beach (Gallipoli) has no rock to draw.
-    if (!data.indices.length) continue;
-    const e = self.cube("coastal " + name, 0, 0, 0, 1, 1, 1, "#ffffff", false, self.mapRoot);
-    e.render!.meshInstances = [
-      new pc.MeshInstance(
-        self.modelMesh("coast-" + map.id + "-" + name, () => data),
-        material,
-        e,
-      ),
-    ];
-    e.render!.castShadows = false;
-  }
-  for (const [i, prop] of coastalGrass(map).entries()) {
-    self.batchGroup = self.worldBatch(self.boardBatch, prop.x, prop.z);
-    const root = self.joint("wind-shaped coastal grass", self.mapRoot, prop.x, prop.y, prop.z);
-    root.setLocalEulerAngles(0, prop.yaw, 0);
-    const e = self.forestPart("coastal grass", "grass", i % 4, 0, 0, 0, ...prop.scale, prop.tint, root);
-    e.render!.castShadows = false;
-    self.groundDecor.push({ root, x: prop.x, z: prop.z, radius: 0.6, batched: true });
-  }
-  self.batchGroup = previous;
+  if (!wash.indices.length) return;
+  const e = self.cube("coastal foam", 0, 0, 0, 1, 1, 1, "#ffffff", false, self.mapRoot);
+  e.render!.meshInstances = [
+    new pc.MeshInstance(
+      self.modelMesh("coast-" + map.id + "-foam", () => wash),
+      foam,
+      e,
+    ),
+  ];
+  e.render!.castShadows = false;
 }
 
 // Felled timber: not one smooth drum but a stack of real logs. Each has its

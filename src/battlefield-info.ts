@@ -36,11 +36,6 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     factions: "Britain · Imperial Germany",
     description: "Ypres after dark. You see fifteen meters; lamps, flares and shell bursts show the rest. Seven flags.",
   },
-  headland: {
-    setting: "Atlantic coast · 1917",
-    factions: "France · Imperial Germany",
-    description: "Graybox preview. A lighthouse headland with a town square between cliff-top parks. Three flags.",
-  },
   "spring-offensive": {
     setting: "St. Quentin · March 1918",
     factions: "Britain · Imperial Germany",
@@ -84,7 +79,6 @@ export const battlefieldTeamSize: Record<string, number> = {
   verdun: 50,
   trenches: 50,
   "night-raid": 50,
-  headland: 25,
   "spring-offensive": 64,
   gallipoli: 50,
   village: 50,

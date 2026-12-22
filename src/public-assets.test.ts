@@ -3,13 +3,12 @@ import { existsSync } from "node:fs";
 import { battlefieldCard, battlefieldInfo } from "./battlefield-info";
 import { railheadMap } from "./railhead-map";
 import { villageMap } from "./village-map";
-import { headlandMap } from "./headland-map";
 
 afterEach(() => vi.unstubAllEnvs());
 
 it.each(["/", "/sector-control/"])("keeps map previews under the deployment base %s", (base) => {
   vi.stubEnv("BASE_URL", base);
-  for (const map of [railheadMap, villageMap, headlandMap]) {
+  for (const map of [railheadMap, villageMap]) {
     const card = battlefieldCard(map, `?map=${map.id}`);
     const src = card.match(/<img src="([^"]+)"/)![1];
     expect(src.startsWith(base + "previews/")).toBe(true);

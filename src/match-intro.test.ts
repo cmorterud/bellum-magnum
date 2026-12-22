@@ -18,7 +18,6 @@ import {
   standToSeconds,
   type IntroHome,
 } from "./match-intro";
-import { headlandMap } from "./headland-map";
 import { villageMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { nightRaidMap } from "./night-map";
@@ -120,7 +119,6 @@ it("flies the objectives from the enemy's end to the player's, then drops into h
     [springOffensiveMap, "red"],
     [gallipoliMap, "blue"],
     [gallipoliMap, "red"],
-    [headlandMap, "blue"],
     [villageMap, "red"],
     [zeppelinMap, "blue"],
     [nightRaidMap, "blue"],
@@ -185,8 +183,6 @@ it("hands over facing the nearest objective the player's side doesn't hold", () 
 });
 
 it("frames each battlefield's landmark on the way, the fleet from the shore", () => {
-  const lighthouse = setUp(headlandMap).plan.stops.find((s) => s.note);
-  expect(lighthouse?.label).toBe("THE LIGHTHOUSE");
   expect(setUp(villageMap).plan.stops.some((s) => s.label === "NIMY CHURCH")).toBe(true);
   const fleet = setUp(gallipoliMap, "red").plan.stops.find((s) => s.note)!;
   expect(fleet.label).toBe("THE FLEET");

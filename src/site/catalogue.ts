@@ -76,7 +76,6 @@ export const fields: readonly Field[] = [
     era: 1914,
   },
   { id: "night-raid", name: "Ypres at night", modes: [hold("default"), flags("ctf")], size: 50, sizes: [12, 25, 50] },
-  { id: "headland", name: "Lighthouse point", modes: [hold("default")], size: 25, sizes: [12, 25] },
   { id: "sawmill", name: "Sawmill Valley", modes: [flags("default")], size: 8, sizes: [8, 12, 16], artillery: false },
   { id: "railhead", name: "Railhead", modes: [hold("default"), flags("ctf")], size: 6, sizes: [6, 10], artillery: false },
   { id: "fort-vaux", name: "Fort Vaux", modes: [hold("default")], size: 6, sizes: [4, 6], artillery: false, gas: false, fort: true },
@@ -121,7 +120,6 @@ export const publicRotation: readonly Field["id"][] = [
   "village",
   "night-raid",
   "sawmill",
-  "headland",
   "railhead",
 ];
 /** The most players one public battle seats. */
