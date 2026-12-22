@@ -2,6 +2,39 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+// A page opened in the seconds after a deploy can name a file that Cloudflare doesn't have everywhere yet. Wait for it, then load again.
+(() => {
+  const failed = (event) => {
+    const { nodeName, src, href } = event.target;
+    const tries = history.state?.bootRetry ?? 0;
+    if (!/^(SCRIPT|LINK)$/.test(nodeName) || !(src || href)?.includes("/assets/") || tries > 2) return;
+    removeEventListener("error", failed, true);
+    const giveUp = Date.now() + 60000;
+    const look = async () => {
+      const files = [...document.querySelectorAll("script[src],link[rel=modulepreload],link[rel=stylesheet]")]
+        .map((e) => e.src || e.href)
+        .filter((url) => url.includes("/assets/"));
+      const there = await Promise.all(
+        files.map((url) =>
+          fetch(url, { cache: "reload" }).then(
+            (r) => r.ok,
+            () => false,
+          ),
+        ),
+      );
+      if (there.every(Boolean)) {
+        history.replaceState({ ...history.state, bootRetry: tries + 1 }, "");
+        location.reload();
+      } else if (Date.now() < giveUp) setTimeout(look, 2000);
+    };
+    setTimeout(look, 1000);
+  };
+  addEventListener("error", failed, true);
+  // Later on, a file that fails is the game's to handle: never reload a battle.
+  addEventListener("load", () => removeEventListener("error", failed, true));
+})();
+</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Bellum Magnum Armory: WW1 weapon statistics</title>
     <meta name="description" content="Every First World War weapon in Bellum Magnum: rifles, machine guns, pistols and trench mortars, with damage by body part, rate of fire, muzzle velocity and reloads." />
@@ -17,9 +50,9 @@
     <meta name="theme-color" content="#202c2c" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
-    <script type="module" crossorigin src="/assets/armory-B_i9t1y_.js"></script>
+    <script type="module" crossorigin src="/assets/armory-UsX5y2MA.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/modulepreload-polyfill-BonPLR5H.js">
-    <link rel="modulepreload" crossorigin href="/assets/build-version-h8u5LD3T.js">
+    <link rel="modulepreload" crossorigin href="/assets/build-version-UWlnYSL0.js">
     <link rel="modulepreload" crossorigin href="/assets/loadouts-BxIT_Dzn.js">
     <link rel="modulepreload" crossorigin href="/assets/mortar-stats-BeuU1hCc.js">
     <link rel="stylesheet" crossorigin href="/assets/build-version-CJxQHCjm.css">
