@@ -32,7 +32,7 @@ import { DebrisView } from "../debris-view";
 import { groundMaterial, impactDebris } from "../impact-surface";
 import { gallipoliDressed, hollyOakMesh, hollyOakParts } from "../gallipoli-dressing";
 import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
-import { intactBoard } from "../battlefield";
+import { boardOffsets, intactBoard } from "../battlefield";
 import * as pc from "playcanvas";
 import type { Destructible, DestructionChange } from "../destruction";
 import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch } from "../crater-marks";
@@ -1055,12 +1055,17 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
     };
   }
   if (change.crater) self.markCrater(change);
-  if (change.crater) {
+  if (change.patches.length) {
+    // Only boards on ground that changed: asking after every board on the map
+    // took 6 ms a crater.
+    const patches = new Set(change.patches),
+      moved = (x: number, z: number) => patches.has(`${Math.floor(x / terrainPatchSize)},${Math.floor(z / terrainPatchSize)}`);
     for (const board of self.boardVisuals) {
+      if (!boardOffsets.some(([dx, dz]) => moved(board.x + dx, board.z + dz))) continue;
       const enabled = intactBoard(board, self.map);
       if (
         board.root.enabled !== enabled ||
-        (!enabled && Math.hypot(board.x - change.at.x, board.z - change.at.z) < change.crater.radius + 1.5)
+        (!enabled && change.crater && Math.hypot(board.x - change.at.x, board.z - change.at.z) < change.crater.radius + 1.5)
       ) {
         board.root.enabled = enabled;
         // A blown board lies broken on the ground that's left (D3 PR 1).

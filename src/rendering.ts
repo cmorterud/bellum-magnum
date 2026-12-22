@@ -29,7 +29,7 @@ import type { clothGeometry, MistBank } from "./atmosphere";
 // How bright a fresh flare's light is; tuned on a real GPU.
 import type { BillboardBuffer } from "./engine/render/billboards";
 import type { GasView } from "./gas-view";
-import type { WireCache } from "./no-mans-land";
+import type { WireBelts } from "./render/wire-belts";
 import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
@@ -505,8 +505,7 @@ export class Renderer {
   coastalSea?: { water: pc.StandardMaterial; foam: pc.StandardMaterial; time: number; pending: number };
   swingSpans: { crossing: CanalCrossing; pivot: pc.Entity; angle: number }[] = [];
   // Intact and cut no-man's-land wire, rebuilt when a blast cuts a segment.
-  wireBelts?: pc.Entity;
-  wireCache: WireCache = new Map();
+  wireBelts?: WireBelts;
   // Ground mist, brazier and crater smoke, and cloth on the wire.
   atmosphere?: {
     root: pc.Entity;

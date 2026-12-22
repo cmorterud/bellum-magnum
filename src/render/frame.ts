@@ -108,6 +108,9 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   // One of the stand-ins near the camera as a body on the ground.
   let corpse: ReturnType<typeof buildCasualty>;
   for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty(p))) break;
+  // Let it fall a moment: a body's first steps run physics code nothing else
+  // has, and cost 25 ms where later ones take 4.
+  for (let i = 0; i < 4; i++) self.ragdollPhysics?.step(1 / 60);
   const device = self.app.graphicsDevice;
   const color = new pc.Texture(device, { width: 4, height: 4, format: pc.PIXELFORMAT_RGBA8, mipmaps: false });
   const target = new pc.RenderTarget({ colorBuffer: color, depth: true });
