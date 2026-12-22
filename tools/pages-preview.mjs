@@ -713,6 +713,26 @@ async function verifyWithRetry() {
   }
 }
 
+// After a failed live test: did a newer run deploy while it played? Deploys take
+// turns but the live tests after them don't, so in a burst of merges the site can
+// change under a test. The newer run plays its own tests on what is live now.
+export async function overtakenBy(base, run, fetcher = fetch) {
+  const manifest = await readPublishedManifest(base, {}, (url, options) => {
+    url.searchParams.set("now", String(Date.now()));
+    return fetcher(url, options);
+  });
+  return manifest.run > run ? manifest : null;
+}
+
+async function reportOvertaken() {
+  const newer = await overtakenBy(process.env.REVIEW_BASE_URL, expectedCI().run);
+  if (!newer) throw Error("The live test failed on this run's own build");
+  console.log(
+    `::notice title=A newer deploy took over::Run ${newer.run} put ${newer.head.slice(0, 7)} live during this test and tests it itself.`,
+  );
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "overtaken=true\n");
+}
+
 async function verifyCleanup() {
   const root = siteURL(repositoryName(), 0),
     preview = process.env.REVIEW_BASE_URL;
@@ -824,10 +844,13 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     "stage-production": () => stageSite({ previews: false }),
     verify: verifyWithRetry,
     "verify-cleanup": verifyCleanup,
+    overtaken: reportOvertaken,
     report: () => reportPreview(),
     "report-batch": () => reportBatch(),
   };
   if (!commands[command])
-    throw Error("Expected stamp, resolve, resolve-current, stage, stage-production, verify, verify-cleanup, report or report-batch");
+    throw Error(
+      "Expected stamp, resolve, resolve-current, stage, stage-production, verify, verify-cleanup, overtaken, report or report-batch",
+    );
   await commands[command]();
 }

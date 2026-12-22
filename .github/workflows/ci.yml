@@ -823,6 +823,9 @@ jobs:
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      # A newer deploy went live during the test: neither passed nor failed.
+      overtaken: ${{ steps.verify.outputs.overtaken || steps.play.outputs.overtaken }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -831,20 +834,23 @@ jobs:
         with:
           node-version: "26"
       - name: Verify the published revision and every asset
+        id: verify
         env:
           REVIEW_BASE_URL: ${{ needs.publish.outputs.url }}
           EXPECTED_HEAD_SHA: ${{ needs.publish.outputs.head }}
           EXPECTED_PR_NUMBER: ""
           EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
           EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
-        run: node tools/pages-preview.mjs verify
+        run: node tools/pages-preview.mjs verify || node tools/pages-preview.mjs overtaken
       - name: Play the deployed build in Chrome
+        id: play
+        if: steps.verify.outputs.overtaken != 'true'
         env:
           REVIEW_BASE_URL: ${{ needs.publish.outputs.url }}
           EXPECTED_HEAD_SHA: ${{ needs.publish.outputs.head }}
           EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
           EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
-        run: node tools/render-review.mjs railhead dist playtest-artifacts/deployed-browser
+        run: node tools/render-review.mjs railhead dist playtest-artifacts/deployed-browser || node tools/pages-preview.mjs overtaken
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -861,6 +867,8 @@ jobs:
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    outputs:
+      overtaken: ${{ steps.play.outputs.overtaken }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -871,15 +879,18 @@ jobs:
       # The host raises an invite-only squad from the landing page and the
       # guest joins by its invite link, exactly as players do.
       - name: Two players raise and join a live co-op squad
+        id: play
         env:
           REVIEW_BASE_URL: ${{ needs.publish.outputs.url }}
+          EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
           COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
         run: |
           if [ "$(printf '%s' "$COOP_SQUADS" | tr -d ' ' | tr 'A-Z' 'a-z')" = off ]; then
             echo "::notice title=Live co-op skipped::COOP_SQUADS is off, so nobody can raise a squad; the live co-op test needs open squads."
             exit 0
           fi
-          node tools/coop-live.mjs playtest-artifacts/coop-live
+          node tools/coop-live.mjs playtest-artifacts/coop-live || node tools/pages-preview.mjs overtaken
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -895,7 +906,9 @@ jobs:
     name: Stamp release
     needs: [publish, live-check, live-coop]
     # Waits for both live tests.
-    if: ${{ !cancelled() && needs.live-check.result == 'success' && needs.live-coop.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.live-check.result == 'success' && needs.live-coop.result == 'success' &&
+          needs.live-check.outputs.overtaken != 'true' && needs.live-coop.outputs.overtaken != 'true' }}
     runs-on: ubuntu-latest
     # Room for the waits between refused attempts (15+30+...+90 s).
     timeout-minutes: 8
@@ -929,11 +942,17 @@ jobs:
               -F generate_release_notes=true -F draft=false -F prerelease=false \
               -f body="Deployed to $URL from \`${HEAD:0:7}\` (the version in the game's corner). [Pipeline run]($RUN_URL)." 2>&1
           }
-          # GitHub now and then answers 403 "Resource not accessible by
-          # integration" to a token that has contents: write (seen on
-          # 4c01ff7, 3acc31a and e13cd63; the next deploy released fine).
-          # It passes, so wait and try the same number again. Only a 422
-          # (the tag name is taken) moves on to the next number.
+          # GitHub answers 403 "Resource not accessible by integration" when the
+          # tag would bring workflow files that main no longer has and no tag
+          # has yet: this token may not write workflows. That is a run that a
+          # later merge to .github/workflows overtook (a17001c, d48fe98, ba1cad0).
+          # The next deploy's release covers its changes, so leave it at that.
+          workflows() {
+            gh api "repos/$GITHUB_REPOSITORY/contents/.github?ref=$1" --jq '.[] | select(.name == "workflows").sha'
+          }
+          # Any other 403 has passed by itself (4c01ff7, 3acc31a, e13cd63), so
+          # wait and try the same number again. Only a 422 (the tag name is
+          # taken) moves on to the next number.
           tag="$day.$((n + 1))"
           for attempt in 1 2 3 4 5 6; do
             ref=""
@@ -956,6 +975,10 @@ jobs:
               echo "Releasing from the new tag $tag failed: $out"
             else
               echo "Creating tag $tag failed: $ref"
+            fi
+            if printf '%s' "$out" | grep -q 'HTTP 403' && [ "$(workflows "$HEAD")" != "$(workflows main)" ]; then
+              echo "::notice title=No release stamped::Newer workflow files are on main, so GitHub refuses a tag here. The next deploy's release covers \`${HEAD:0:7}\`."
+              exit 0
             fi
             if printf '%s' "$out" | grep -q 'HTTP 422'; then
               tag="$day.$((${tag##*.} + 1))"
