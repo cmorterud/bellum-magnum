@@ -49,7 +49,6 @@ export async function makePackets(seconds = 6): Promise<string[]> {
   for (let tick = 0; tick < seconds * 30; tick++) {
     now += 1000 / 30;
     room.step(now);
-    if (!room.updateDue()) continue;
     room.takeEvents();
     const { wire } = room.publishSnapshot();
     packets.push(encodeState(room.wireFor(wire, 0, everyTick)));

@@ -64,6 +64,8 @@ export interface Command {
   // At a field gun: load this round next (src/field-guns.ts).
   shell?: import("./field-gun-stats").FieldGunShell;
 }
+// Every field is there from the start, so that all commands have one shape and
+// the bots' loops over them stay quick (src/sim/soldier-shape.ts).
 export const idle = (): Command => ({
   x: 0,
   z: 0,
@@ -75,4 +77,61 @@ export const idle = (): Command => ({
   reload: false,
   mantle: false,
   grenade: false,
+  artillery: undefined,
+  flare: undefined,
+  smoke: undefined,
+  melee: undefined,
+  crouch: undefined,
+  prone: undefined,
+  firstPerson: undefined,
+  observing: undefined,
+  equip: undefined,
+  loadout: undefined,
+  interact: undefined,
+  deployGun: undefined,
+  packGun: undefined,
+  redeploy: undefined,
+  gasMask: undefined,
+  gasStrike: undefined,
+  throwSpeed: undefined,
+  whistle: undefined,
+  valour: undefined,
+  order: undefined,
+  kick: undefined,
+  veterans: undefined,
+  build: undefined,
+  callWave: undefined,
+  deploy: undefined,
+  drive: undefined,
+  mortarRange: undefined,
+  shell: undefined,
 });
+
+// One-shot presses survive a fold; held state comes from the newer command.
+const pressKeys = [
+  "fire",
+  "reload",
+  "mantle",
+  "grenade",
+  "smoke",
+  "melee",
+  "interact",
+  "deployGun",
+  "packGun",
+  "redeploy",
+  "whistle",
+  "order",
+  "kick",
+  "callWave",
+] as const;
+const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "valour", "veterans", "build"] as const;
+/** Two commands in one: how the player stands and looks now, and everything either pressed. */
+export function foldCommands(older: Command, newer: Command): Command {
+  const command: Command = { ...newer };
+  for (const key of pressKeys) if (older[key]) command[key] = true;
+  command.equip = newer.equip ?? older.equip;
+  for (const key of orderKeys) if (!command[key] && older[key]) Object.assign(command, { [key]: older[key] });
+  if (older.gasMask) command.gasMask = true;
+  if (!command.shell && older.shell) command.shell = older.shell;
+  return command;
+}

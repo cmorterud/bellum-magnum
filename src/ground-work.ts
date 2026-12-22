@@ -6,7 +6,7 @@
 import { paintCraterMarks, type CraterSoil } from "./crater-marks";
 import type { Crater, DestructionChange, DestructionState } from "./destruction";
 import { vertexNormals, vertexTangents } from "./engine/render/mesh-math";
-import { updateTerrainCutGrid, type MapDefinition } from "./map";
+import { cutCells, updateTerrainCutGrid, type MapDefinition } from "./map";
 import { TerrainGeometryCache, type TerrainGeometry } from "./terrain-geometry";
 import { invalidateTerrainNormals, terrainNormals } from "./terrain-shading";
 
@@ -82,14 +82,10 @@ export class GroundShaper {
     for (const id of swings ?? []) (state.swings ??= {})[id] = true;
     for (const key of patches) state.patches[key] = true;
     if (!terrain.length) return;
-    const edits = new Map<string, number>();
-    for (const { key, depth } of terrain) {
-      edits.set(key, depth);
-      state.cuts[key] = depth;
-    }
+    for (const { key, depth } of terrain) state.cuts[key] = depth;
     const previous = groundRevision(this.map);
     state.terrainRevision = previous + 1;
-    updateTerrainCutGrid(this.map, previous, edits);
+    updateTerrainCutGrid(this.map, previous, cutCells(terrain));
     invalidateTerrainNormals(this.map, { terrain });
     this.cache.invalidate({ terrain });
   }

@@ -122,27 +122,32 @@ export const largeBattleTeamSize = 48;
 // A bot's order carried into a tick it doesn't think on: keep moving, aiming,
 // holding the trigger and stance, but don't repeat one-shot presses.
 export function carryCommand(c: Command, keepMoving = true): Command {
-  const {
-    artillery: _a,
-    flare: _f,
-    gasStrike: _g,
-    grenade: _gr,
-    smoke: _s,
-    interact: _i,
-    deployGun: _d,
-    packGun: _p,
-    redeploy: _r,
-    gasMask: _m,
-    whistle: _w,
-    valour: _v,
-    order: _o,
-    equip: _e,
-    loadout: _l,
-    throwSpeed: _t,
-    ...kept
-  } = c;
+  // Undefined rather than left out: every command keeps one shape (idle).
+  const kept: Command = {
+    ...c,
+    artillery: undefined,
+    flare: undefined,
+    gasStrike: undefined,
+    grenade: false,
+    smoke: undefined,
+    interact: undefined,
+    deployGun: undefined,
+    packGun: undefined,
+    redeploy: undefined,
+    gasMask: undefined,
+    whistle: undefined,
+    valour: undefined,
+    order: undefined,
+    equip: undefined,
+    loadout: undefined,
+    throwSpeed: undefined,
+  };
   // Arriving at the last point of its route, stand rather than step past it.
-  return keepMoving ? { ...kept, grenade: false } : { ...kept, grenade: false, x: 0, z: 0, sprint: false };
+  if (!keepMoving) {
+    kept.x = kept.z = 0;
+    kept.sprint = false;
+  }
+  return kept;
 }
 export function botCommand(g: Game, p: Soldier): Command {
   // Whole counts are taken apart before they are turned into units: the

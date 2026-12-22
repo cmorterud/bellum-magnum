@@ -24,6 +24,9 @@ export const nearestPlayer = (g: Game, at: V3) =>
     .filter((p) => standing(p) && p.chute === undefined)
     .sort((a, b) => apart(a, at) - apart(b, at))[0] as Soldier | undefined;
 
+/** Whether he has fired since the last whole tick: at 60 Hz a player's round may go on the half step before it. */
+export const firedSince = (g: Pick<Game, "tick">, p: Pick<Soldier, "lastShotAt">) => g.tick - (p.lastShotAt ?? -Infinity) < 1;
+
 /** A handful of men against a whole crew take fewer of the hits that would drop a soldier in a battle. */
 export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
 export const missionHurt = (g: Game, victim: Soldier, source: number) =>

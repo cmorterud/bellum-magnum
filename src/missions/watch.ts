@@ -12,7 +12,7 @@ import { sightLimit } from "../night";
 import { smokeBlocks } from "../smoke";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
-import { enemies, onDifficulty, players } from "./crew";
+import { enemies, firedSince, onDifficulty, players } from "./crew";
 import type { MissionState, Post, Sentry } from "./types";
 
 export const watchRules = {
@@ -84,8 +84,8 @@ function sure(g: Game, s: Sentry, at: V3) {
 /** Every sentry's senses for this tick. Returns the man who has just raised the alarm, if one has. */
 export function keepWatch(g: Game, m: MissionState, lost: Set<number>): Soldier | undefined {
   const party = players(g).filter((q) => q.hp > 0 && !q.away);
-  const bangs: V3[] = party.filter((q) => q.lastShotAt === g.tick);
-  for (const e of g.events) if (e.type === "grenadeExplosion") bangs.push(e.at);
+  const bangs: V3[] = party.filter((q) => firedSince(g, q));
+  for (const e of [...g.earlier, ...g.events]) if (e.type === "grenadeExplosion") bangs.push(e.at);
   const bodies = enemies(g).filter((p) => p.hp <= 0 && !p.away && p.lastDeath && !lost.has(p.id));
   const sharp = onDifficulty(g, watchRules.sharp);
   let alarm: Soldier | undefined;

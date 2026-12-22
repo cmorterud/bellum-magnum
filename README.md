@@ -194,7 +194,7 @@ The workflow builds with `/sector-control/` as Vite's production base (`/sector-
 
 TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collision queries, Vite and Vitest. There is no UI framework; menus and the HUD are plain HTML and CSS.
 
-- `src/simulation.ts` runs the game at a fixed 30 Hz on plain serializable state. It has no dependency on PlayCanvas or the DOM, so whole matches run headless in tests.
+- `src/simulation.ts` runs the game on plain serializable state at 30 ticks a second; online rooms step it by half ticks, so players, rounds and grenades move 60 times a second. It has no dependency on PlayCanvas or the DOM, so whole matches run headless in tests.
 - `src/map.ts` and the per-map files define geometry, objectives and navigation.
 - `src/rendering.ts` adapts simulation state to PlayCanvas and builds the procedural models.
 - `src/main.ts` owns input, menus, audio and the frame loop.

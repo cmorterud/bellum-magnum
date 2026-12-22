@@ -250,9 +250,9 @@ export function draw(
     let p = soldier.id === g.localPlayerId ? (predicted ?? soldier) : soldier;
     // A predicted soldier is drawn where it will be, climbing too.
     const blend = p === predicted ? 1 : alpha;
-    // Co-op snapshots come 15 times a second: other soldiers turn and look
-    // between them too, instead of stepping round in 15 Hz jerks.
-    if (self.tickSpan > 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
+    // Co-op snapshots further apart or closer than a tick: other soldiers turn
+    // and look between them too, instead of stepping round in jerks.
+    if (self.tickSpan !== 1 && p.id !== g.localPlayerId && p.hp > 0 && blend < 1) p = blendLook(self.previous[p.id], p, blend);
     if (self.strawDummies.size || self.figureTargets.size) hidePracticeTargets(self, p);
     // A pop-up figure is drawn up or down: its stand-in is dead while it lies flat.
     if (p.figureTarget) {

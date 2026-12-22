@@ -4,15 +4,78 @@
 
 export const compactNumber = (_key: string, value: unknown) =>
   typeof value === "number" && !Number.isInteger(value) && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : value;
+const rounded = (value: number) => (Number.isInteger(value) ? value : Number.isFinite(value) ? Math.round(value * 1000) / 1000 : null);
+/**
+ * A value as the other end will read it: what JSON.parse(JSON.stringify(value,
+ * compactNumber)) gives, several times quicker. (Stringify calls a replacer
+ * for every key.) round: false keeps numbers exact.
+ */
+export function compactCopy(value: unknown, round = true): unknown {
+  if (typeof value === "number") return round ? rounded(value) : Number.isFinite(value) ? value : null;
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    for (let i = 0; i < value.length; i++) out.push(value[i] === undefined ? null : compactCopy(value[i], round));
+    return out;
+  }
+  const out: Record<string, unknown> = {};
+  for (const key in value) {
+    const inner = (value as Record<string, unknown>)[key];
+    if (inner !== undefined) out[key] = compactCopy(inner, round);
+  }
+  return out;
+}
+/** A deep copy of something parsed from JSON: structuredClone, many times quicker. */
+export function cloneJson<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(cloneJson) as T;
+  // Spread keeps the shape of what it copies; a copy built key by key ends up
+  // as a hash table past a dozen keys, and slow to read ever after.
+  const out = { ...value };
+  for (const key in out) if (typeof out[key] === "object") out[key] = cloneJson(out[key]);
+  return out;
+}
+/**
+ * An object with these keys, all undefined, that is quick to spread into new
+ * ones: V8 keeps what JSON.parse makes as a fixed shape, while an object
+ * given dozens of keys one by one becomes a hash table.
+ */
+export function shaped(keys: Iterable<string>): Record<string, unknown> {
+  const out = JSON.parse(JSON.stringify(Object.fromEntries([...keys].map((key) => [key, null])))) as Record<string, unknown>;
+  for (const key in out) out[key] = undefined;
+  return out;
+}
+/** Compact JSON: numbers to 3 decimals. */
+export const compactJson = (value: unknown) => JSON.stringify(compactCopy(value));
+// Whether a compactCopy made earlier still says what the value does now.
+function unchanged(copy: unknown, value: unknown, round: boolean): boolean {
+  if (typeof value === "number") return copy === (round ? rounded(value) : Number.isFinite(value) ? value : null);
+  if (value === null || typeof value !== "object") return copy === value;
+  if (copy === null || typeof copy !== "object") return false;
+  if (Array.isArray(value)) {
+    if (!Array.isArray(copy) || copy.length !== value.length) return false;
+    for (let i = 0; i < value.length; i++) if (!unchanged(copy[i], value[i] === undefined ? null : value[i], round)) return false;
+    return true;
+  }
+  if (Array.isArray(copy)) return false;
+  let keys = 0;
+  for (const key in value) {
+    const inner = (value as Record<string, unknown>)[key];
+    if (inner === undefined) continue;
+    if (!(key in copy) || !unchanged((copy as Record<string, unknown>)[key], inner, round)) return false;
+    keys++;
+  }
+  for (const _key in copy) keys--;
+  return keys === 0;
+}
 /** One record's changed fields; "-" lists fields now gone. */
 export type FieldChange = { id: number } & { [key: string]: unknown };
-/** The last copy of each card or still weapon a room sent, as JSON. */
+/** The last copy of each card or still weapon a room sent. */
 export class SentCopies {
-  private readonly sent = new Map<number, string>();
+  private readonly sent = new Map<number, unknown>();
   changed(id: number, value: unknown) {
-    const json = JSON.stringify(value, compactNumber);
-    if (this.sent.get(id) === json) return false;
-    this.sent.set(id, json);
+    if (this.sent.has(id) && unchanged(this.sent.get(id), value, true)) return false;
+    this.sent.set(id, compactCopy(value));
     return true;
   }
   keepOnly(ids: Set<number>) {
@@ -20,11 +83,7 @@ export class SentCopies {
   }
 }
 const compactValue = (value: unknown) =>
-  typeof value === "number"
-    ? compactNumber("", value)
-    : value !== null && typeof value === "object"
-      ? JSON.stringify(value, compactNumber)
-      : value;
+  typeof value === "number" ? compactNumber("", value) : value !== null && typeof value === "object" ? compactJson(value) : value;
 /**
  * The fields of each record (by id) a server last sent, so the next
  * snapshot carries only those that changed, and "-" lists the ones now gone.
@@ -120,28 +179,60 @@ export function applyPatch(base: unknown, patch: unknown): unknown {
  * moving changes a few of its numbers, and its guns, crew and orders stay put.
  */
 export class SentTree {
-  private readonly sent = new Map<string, { json: string; value: unknown }>();
-  change(rest: Record<string, unknown>): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
+  private readonly sent = new Map<string, unknown>();
+  /** partial: rest holds only some of the keys, and one it leaves out is not gone. */
+  change(
+    rest: Record<string, unknown>,
+    partial = false,
+  ): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
     const changed: Record<string, unknown> = {},
       patch: Record<string, Patch> = {},
       gone: string[] = [];
     for (const key in rest) {
       const value = rest[key];
       if (value === undefined) continue;
-      const json = JSON.stringify(value, compactNumber),
-        last = this.sent.get(key);
-      if (last?.json === json) continue;
-      const parsed = isObject(value) ? (JSON.parse(json) as unknown) : value;
-      this.sent.set(key, { json, value: parsed });
-      const inner = last && isObject(parsed) ? patchOf(last.value, parsed) : undefined;
-      if (isPatch(inner) && JSON.stringify(inner).length < json.length) patch[key] = inner;
-      else changed[key] = value;
+      const last = this.sent.get(key);
+      if (this.sent.has(key) && unchanged(last, value, true)) continue;
+      const copy = compactCopy(value);
+      this.sent.set(key, copy);
+      const inner = isObject(last) && isObject(copy) ? patchOf(last, copy) : undefined;
+      if (isPatch(inner) && JSON.stringify(inner).length < JSON.stringify(copy).length) patch[key] = inner;
+      else changed[key] = copy;
     }
+    if (partial) return { changed, patch, gone };
     for (const key of this.sent.keys())
       if (rest[key] === undefined) {
         gone.push(key);
         this.sent.delete(key);
       }
     return { changed, patch, gone };
+  }
+}
+/**
+ * One object as last sent to one page, such as a player's own soldier: whole
+ * the first time, and from then on a Patch of what changed. Numbers go exact.
+ */
+export class SentObject {
+  private copy?: Record<string, unknown>;
+  change(value: object): unknown {
+    const last = this.copy,
+      now = value as Record<string, unknown>;
+    if (!last) return (this.copy = compactCopy(value, false) as Record<string, unknown>);
+    const patch: Patch = { $: -1 };
+    for (const key in now) {
+      const next = now[key];
+      if (next === undefined || (key in last && unchanged(last[key], next, false))) continue;
+      const copy = compactCopy(next, false);
+      patch[key] = key in last ? patchOf(last[key], copy) : copy;
+      last[key] = copy;
+    }
+    const gone: string[] = [];
+    for (const key in last)
+      if (now[key] === undefined) {
+        gone.push(key);
+        delete last[key];
+      }
+    if (gone.length) patch["-"] = gone;
+    return patch;
   }
 }

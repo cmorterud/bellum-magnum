@@ -154,15 +154,33 @@ export function sightLine(collision: Pick<CollisionWorld, "ray">, eye: V3, muzzl
   const k = reach / sight;
   return { x: eye.x + (aim.x - eye.x) * k, y: eye.y + (aim.y - eye.y) * k, z: eye.z + (aim.z - eye.z) * k };
 }
+/**
+ * Whether a soldier goes on his own feet with nothing in hand but his weapon:
+ * a player like this moves, turns and fires on half steps too (Game.halfStep).
+ * Riding, at a mounted gun, down, tending a comrade, under a parachute or lunging, he waits for
+ * the whole tick.
+ */
+export const afoot = (p: Soldier) =>
+  p.hp > 0 &&
+  !p.melee &&
+  p.mountedGun === undefined &&
+  p.tank === undefined &&
+  p.sidecar === undefined &&
+  !p.downed &&
+  !p.tending &&
+  p.chute === undefined;
 // Metres a second on foot, standing (the map guide quotes these).
 export const strideRules = { walk: 4.5, sprint: 7 };
+/** Share of the way a soldier's pace closes on the one his legs want, each tick. */
+const paceGain = 0.24;
 export function advanceSoldierStride(
-  g: Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince">,
+  g: Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> & { dt?: number },
   p: Soldier,
   c: Command,
   meleeSpeed?: number,
 ) {
-  const len = Math.max(1, Math.hypot(c.x, c.z));
+  const len = Math.max(1, Math.hypot(c.x, c.z)),
+    dt = g.dt ?? 1;
   const stride = p.downed
     ? downedRules.crawlSpeed
     : p.tending?.dragging
@@ -192,11 +210,12 @@ export function advanceSoldierStride(
     p.vx = thrown.x;
     p.vz = thrown.z;
   } else {
-    p.vx += ((c.x / len) * speed - p.vx) * 0.24;
-    p.vz += ((c.z / len) * speed - p.vz) * 0.24;
+    const gain = dt === 1 ? paceGain : 1 - (1 - paceGain) ** dt;
+    p.vx += ((c.x / len) * speed - p.vx) * gain;
+    p.vz += ((c.z / len) * speed - p.vz) * gain;
   }
-  const pos = g.collision.move(p, { x: p.vx / 30, z: p.vz / 30 });
-  if (thrown) dashBlocked(g, p, Math.hypot(pos.x - p.x, pos.z - p.z), Math.hypot(p.vx, p.vz) / 30);
+  const pos = g.collision.move(p, { x: (p.vx / 30) * dt, z: (p.vz / 30) * dt });
+  if (thrown) dashBlocked(g, p, Math.hypot(pos.x - p.x, pos.z - p.z), (Math.hypot(p.vx, p.vz) / 30) * dt);
   p.x = pos.x;
   p.z = pos.z;
   if (pos.y !== undefined && !p.hop && !p.fall) p.y = pos.y;
@@ -206,10 +225,11 @@ export function advanceSoldierStride(
  * overhead. Returns true on the tick it lands. Shared by the game and a
  * co-op page's prediction (src/coop/prediction.ts), so both fly the same arc.
  */
-export function hopStep(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier) {
-  const h = p.hop!;
-  const next = p.y + h.velocity / 30 - hopGravity / (2 * 30 * 30);
-  h.velocity -= hopGravity / 30;
+export function hopStep(g: Pick<Game, "tick" | "map" | "collision"> & { dt?: number }, p: Soldier) {
+  const h = p.hop!,
+    dt = g.dt ?? 1;
+  const next = p.y + (h.velocity / 30) * dt - (hopGravity / (2 * 30 * 30)) * dt * dt;
+  h.velocity -= (hopGravity / 30) * dt;
   const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, 0.45);
   let height = Math.max(ground, next);
   if (height > p.y) {
@@ -233,11 +253,12 @@ export function hopStep(g: Pick<Game, "tick" | "map" | "collision">, p: Soldier)
   return false;
 }
 /** One tick of a fall under way; true on the tick it lands. Shared as hopStep is. */
-export function fallStep(g: Pick<Game, "tick" | "map">, p: Soldier) {
-  const fall = p.fall!;
+export function fallStep(g: Pick<Game, "tick" | "map"> & { dt?: number }, p: Soldier) {
+  const fall = p.fall!,
+    dt = g.dt ?? 1;
   const ground = supportHeight(p.x, p.z, g.map, p.y + 0.23, 0.45);
-  p.y += fall.velocity / 30 - hopGravity / (2 * 30 * 30);
-  fall.velocity -= hopGravity / 30;
+  p.y += (fall.velocity / 30) * dt - (hopGravity / (2 * 30 * 30)) * dt * dt;
+  fall.velocity -= (hopGravity / 30) * dt;
   p.mode = "Falling";
   if (p.y <= ground) {
     p.y = ground;
@@ -351,14 +372,15 @@ export function startClimb(g: Pick<Game, "tick" | "map" | "collision">, p: Soldi
  * One tick of a climb under way, on the climb's own clock. Returns true on
  * the tick it lands (the climb is then over and its pace carried on).
  */
-export function mantleStep(g: Pick<Game, "tick">, p: Soldier, c: Command) {
+export function mantleStep(g: Pick<Game, "tick"> & { dt?: number }, p: Soldier, c: Command) {
   const m = p.mantle!;
   // The eye stays the player's own: free look within reach of the heading.
   p.yaw = mantleLook(m, c.yaw);
   const before = { x: p.x, z: p.z };
   Object.assign(p, mantlePosition(m, g.tick));
-  p.vx = (p.x - before.x) * 30;
-  p.vz = (p.z - before.z) * 30;
+  const perSecond = 30 / (g.dt ?? 1);
+  p.vx = (p.x - before.x) * perSecond;
+  p.vz = (p.z - before.z) * perSecond;
   p.mode = "Mantle";
   if (g.tick < m.endTick) return false;
   const moving = Math.hypot(c.x, c.z) > 0.1;

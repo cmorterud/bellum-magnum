@@ -101,7 +101,7 @@ it("tells a field set to null from a field that is gone", () => {
     phase: "playing",
     players,
     cards: [[1, {}]],
-    weaponDrops: { list: [], sequence: 0, resting: [] },
+    drops: { list: [], sequence: 0, resting: [] },
   });
   expect(copies.read(pose([first]) as never)?.players[0]).toEqual({ id: 1, x: 1, lastHit: null, mantle: { t: 0.5 } });
   expect(copies.read(pose([next]) as never)?.players[0]).toEqual({ id: 1, x: 1, lastHit: null });

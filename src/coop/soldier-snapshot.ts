@@ -1,6 +1,7 @@
 import { freshAwareness } from "../awareness";
 import type { Soldier } from "../sim-types";
 import { idle, type Command } from "../command";
+import { cloneJson, shaped } from "../net/delta";
 import { markRules } from "../soldier-classes";
 
 // What of a soldier goes over the co-op wire, declared once per field.
@@ -221,14 +222,18 @@ const clientOnly = (): Partial<Soldier> => ({
   artilleryEvade: null,
 });
 
-const write = (out: Record<string, unknown>, fields: SharedFields, p: Soldier, tick: number) => {
-  for (const [key, field] of Object.entries(fields) as [keyof Soldier, SharedField<keyof Soldier>][])
-    out[key] = field.send ? field.send(p, tick) : p[key];
+type FieldList = [keyof Soldier, SharedField<keyof Soldier>][];
+const steadyList = Object.entries(steady) as FieldList,
+  passingList = Object.entries(passing) as FieldList;
+const write = (out: Record<string, unknown>, fields: FieldList, p: Soldier, tick: number) => {
+  for (const [key, field] of fields) out[key] = field.send ? field.send(p, tick) : p[key];
 };
 
+const blankSnapshot = shaped([...Object.keys(steady), "command", ...Object.keys(passing)]),
+  blankLocal = shaped(local);
 export function soldierSnapshot(p: Soldier, tick: number): SoldierSnapshot {
-  const out: Record<string, unknown> = {};
-  write(out, steady, p, tick);
+  const out: Record<string, unknown> = { ...blankSnapshot };
+  write(out, steadyList, p, tick);
   const { aim, fire, sprint, firstPerson, observing } = p.command;
   out.command =
     aim || fire || sprint || firstPerson || observing
@@ -240,20 +245,36 @@ export function soldierSnapshot(p: Soldier, tick: number): SoldierSnapshot {
           observing: observing || undefined,
         }
       : undefined;
-  write(out, passing, p, tick);
+  write(out, passingList, p, tick);
   return out as SoldierSnapshot;
 }
 
 export function localSoldierSnapshot(p: Soldier): LocalSoldierSnapshot {
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = { ...blankLocal };
   for (const key of local) out[key] = p[key];
   return out as LocalSoldierSnapshot;
 }
 
+// Every field a decoded soldier has, at what it is when nothing says
+// otherwise. Each soldier starts as a copy, so all of them have one shape:
+// quick to make 64 of at 60 a second, and quick for the renderer to read.
+const blank = shaped(["command", ...Object.keys(steady), ...local, ...Object.keys(clientOnly()), ...Object.keys(passing)]);
+// The defaults that are objects, which every soldier needs his own of.
+const ownDefaults: [string, () => unknown][] = [];
+Object.assign(blank, clientOnly());
+for (const [key, field] of passingList) if (field.missing) blank[key] = field.missing();
+const passingKeys = passingList.map(([key]) => key);
+for (const key in blank) {
+  const value = blank[key];
+  if (value && typeof value === "object") ownDefaults.push([key, () => cloneJson(value)]);
+}
+
 export function decodeSoldier(pose: SoldierSnapshot, local?: LocalSoldierSnapshot): Soldier {
-  const soldier: Record<string, unknown> = { ...clientOnly(), ...pose, ...local };
-  for (const [key, field] of Object.entries(passing) as [keyof Soldier, SharedField<keyof Soldier>][])
-    if (field.missing) soldier[key] = (pose as Partial<Soldier>)[key] ?? field.missing();
+  const soldier: Record<string, unknown> = { ...blank };
+  Object.assign(soldier, pose, local);
+  // A field left off, or null, is not happening.
+  for (const key of passingKeys) soldier[key] ??= blank[key];
+  for (const [key, make] of ownDefaults) if (soldier[key] === blank[key]) soldier[key] = make();
   soldier.command = local?.command ?? { ...idle(), ...pose.command };
   return soldier as unknown as Soldier;
 }

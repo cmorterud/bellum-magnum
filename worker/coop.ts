@@ -26,7 +26,7 @@ import {
   coopIdleWarnMs,
   coopSeats,
   coopTickRate,
-  snapshotTicks,
+  coopStepTicks,
   readClientMessage,
   reconnectMs,
   roomPattern,
@@ -45,6 +45,7 @@ import {
   type Seat,
 } from "../src/coop/protocol";
 import type { Loadout } from "../src/loadouts";
+import { stepsPerSecond } from "../src/engine/tick";
 import {
   addressKey,
   fairPlayFlagLabels,
@@ -71,6 +72,8 @@ import { isBattleRoom, isSquadRoom, squadHeartbeatMs, type BattleListing, type S
 interface Env extends BoardEnv, WarOfficeEnv, AccessEnv, LobbyEnv, FieldReportsEnv {
   COOP_ROOMS: DurableObjectNamespace<FortVauxRoom>;
   COOP_TEST_SECONDS?: string;
+  // "30" runs rounds at 30 steps a second instead of 60 (src/engine/tick.ts StepTicks).
+  COOP_TICK_RATE?: string;
   // Local test rooms only: how long a dropped seat is held (default 30 s).
   COOP_TEST_RETURN_SECONDS?: string;
   // Local test rooms only: seconds of doing nothing before a bot takes over
@@ -136,7 +139,13 @@ type PlayerSession = {
   // The soldiers' copies this page holds of relayRoom's round (src/coop/soldier-relay.ts).
   relay?: RelayView;
   relayRoom?: CoopRoom;
+  // Who is in and their pings, as last sent to this page, and when.
+  connected?: string;
+  pings?: string;
+  pingsAt?: number;
 };
+// Pings wander all the time and are only shown: a page hears them this often.
+const pingsEveryMs = 500;
 // A recording client says so every half second; a stopped one soon gets plain snapshots again.
 const profileHoldMs = 3_000;
 // The stats endpoint keeps five minutes of one-second windows; the log gets a line a minute.
@@ -160,6 +169,8 @@ const maxBattlePending = 6;
 const battleIntermissionMs = 45_000;
 // State messages sent on each socket, numbered so a client can tell one never came.
 const stateCount = new WeakMap<WebSocket, number>();
+// The most ticks one timer call catches up after a stall.
+const maxCatchUpTicks = 4;
 const maxQueuedBytes = 512 * 1024;
 // Snapshots go out every tick (30 a second), and each one makes the last
 // stale. A player whose socket still holds this much (a couple of snapshots)
@@ -724,6 +735,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         return;
       }
       const snapshot = room.snapshot();
+      // Sent apart from the snapshots that follow, which then start from whole copies again.
+      session.relayRoom = undefined;
       this.send(socket, {
         type: "state",
         round: this.round,
@@ -780,6 +793,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     if (room.game.phase === "ended") {
       session.history = false;
       const snapshot = room.snapshot();
+      session.relayRoom = undefined;
       if (!this.moved())
         this.send(socket, {
           type: "state",
@@ -1125,7 +1139,9 @@ export class FortVauxRoom extends DurableObject<Env> {
       setup,
       map,
       shortLocalRound ? 0 : standToSeconds(map) * coopTickRate,
+      this.env.COOP_TICK_RATE === "30" ? 1 : coopStepTicks,
     );
+    const rate = stepsPerSecond(room.stepTicks);
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;
     this.nextSetup = undefined;
@@ -1135,7 +1151,7 @@ export class FortVauxRoom extends DurableObject<Env> {
     this.room = room;
     this.startedAt = Date.now();
     for (const player of this.players()) this.room.markActive(player.claim.seat, this.startedAt);
-    this.stats = new RoomStatsWindow(this.startedAt, room.seats.length);
+    this.stats = new RoomStatsWindow(this.startedAt, room.seats.length, room.stepTicks);
     this.publish(this.room);
     this.timer = setInterval(() => {
       try {
@@ -1144,15 +1160,18 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.releaseExpired(now);
         if (this.room === room) this.releaseIdle(room, now);
         if (this.room !== room) return;
-        const due = Math.floor(((now - this.startedAt) * coopTickRate) / 1000) - room.game.tick;
-        const steps = Math.max(0, Math.min(4, due));
+        const due = Math.floor(((now - this.startedAt) * rate) / 1000) - room.game.tick / room.stepTicks;
+        let steps = Math.max(0, Math.min(maxCatchUpTicks / room.stepTicks, due));
+        // Catching up ends on a whole tick: the half tick after one goes out as
+        // what moved since that tick's own snapshot (CoopRoom.publishHalf).
+        if (steps > 1 && !Number.isInteger(room.game.tick + steps * room.stepTicks)) steps--;
         this.stats.timer(now, steps, Math.max(0, due - steps));
-        // Catching up several ticks, the snapshot goes out once, after the last.
+        // Catching up several steps, the snapshot goes out once, after the last.
         let publishDue = false;
         for (let i = 0; i < steps; i++) {
           room.step(now);
           if (room.game.phase === "ended") this.publish(room);
-          else if (room.updateDue(snapshotTicks)) publishDue = true;
+          else publishDue = true;
           if (room.game.tick % ((runRenewMs / 1000) * coopTickRate) === 0) this.renewRun();
           if (room.game.tick % coopTickRate === 0) {
             this.reportListing(now);
@@ -1168,7 +1187,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.countError("tick", error);
         this.stop("The battle was interrupted.");
       }
-    }, 1000 / coopTickRate);
+    }, 1000 / rate);
   }
 
   // The round is over: the timer stops and the squad's lobby opens, or a
@@ -1199,7 +1218,8 @@ export class FortVauxRoom extends DurableObject<Env> {
         socket.close(1013, "Connection fell behind");
       }
     }
-    const { snapshot: state, wire } = room.publishSnapshot();
+    // Between whole ticks only what moved goes out, with no whole snapshot to copy from.
+    const { snapshot: state, wire } = room.publish();
     const events = room.takeEvents();
     try {
       for (const e of events) tallyEvent(this.tally, e);
@@ -1207,16 +1227,15 @@ export class FortVauxRoom extends DurableObject<Env> {
       /* The tally never stops a match. */
     }
     if (Date.now() - this.tallySentAt >= reportEveryMs) this.sendTally();
-    const connected = this.connected();
-    const pings = this.pings();
+    const connected = JSON.stringify(this.connected()),
+      pings = JSON.stringify(this.pings());
     // Serialize the common presentation state once. Only the owner receives
     // their private movement and HUD details and input acknowledgement.
     const stateJson = encodeState(wire),
       eventsWire = wireEvents(events);
-    const rest = ',"connected":' + JSON.stringify(connected) + ',"pings":' + JSON.stringify(pings);
     // Each page's own soldiers go into the room's snapshot (near ones every tick, far ones less often).
     const head = '{"type":"state","round":' + this.round + ',"state":',
-      tail = ',"events":' + JSON.stringify(eventsWire) + rest;
+      tail = ',"events":' + JSON.stringify(eventsWire);
     const now = Date.now();
     // Once a second, the room's stats ride along to players recording a profile.
     let stats = "";
@@ -1224,8 +1243,8 @@ export class FortVauxRoom extends DurableObject<Env> {
       const window = this.stats.take(
         now,
         [...room.seats.map((seat) => room.inputCounts(seat))],
-        state.players.length,
-        state.projectiles.length,
+        room.game.players.length,
+        room.game.projectiles.length,
       );
       this.keep(window, now);
       if (sessions.some((session) => (session.profileUntil ?? 0) > now)) stats = ',"server":' + JSON.stringify(window);
@@ -1244,12 +1263,14 @@ export class FortVauxRoom extends DurableObject<Env> {
         this.stats.buffered(seat, socket.bufferedAmount);
         // A rejoin's history may leave its own size queued for a while.
         if (socket.bufferedAmount <= skipQueuedBytes) session.slack = 0;
-        if (!session.history && socket.bufferedAmount > skipQueuedBytes + (session.slack ?? 0)) {
+        // A page owed every copy waits for the next whole tick's.
+        if (!state && session.history) continue;
+        if (!session.history && (socket.bufferedAmount > skipQueuedBytes + (session.slack ?? 0) || (!state && session.missed))) {
           // Still sending older snapshots: keep only what this one adds that
           // a later snapshot cannot (its events).
           const missed = (session.missed ??= []);
           missed.push(...eventsWire);
-          this.totals.skipped++;
+          if (state) this.totals.skipped++;
           if (missed.length > maxMissedEvents) {
             this.drop(session);
             this.totals.fellBehind++;
@@ -1263,8 +1284,9 @@ export class FortVauxRoom extends DurableObject<Env> {
           session.relayRoom = room;
         }
         const view = session.relay!;
+        const all = !!(session.missed || session.history);
         // A page sent every copy holds every soldier as of this snapshot.
-        if (session.missed || session.history) room.holdsAll(view);
+        if (all) room.holdsAll(view);
         let lead = head + withSoldiers(stateJson, room.soldiersFor(seat, view)) + tail;
         bytes = Math.max(bytes, lead.length);
         if (session.missed) {
@@ -1273,19 +1295,23 @@ export class FortVauxRoom extends DurableObject<Env> {
             withSoldiers(stateJson, "") +
             ',"events":' +
             JSON.stringify([...session.missed, ...eventsWire]) +
-            rest +
             ',"copies":' +
-            encodeState(allCopies(state));
+            encodeState(allCopies(state!));
           session.missed = undefined;
         }
         let history = "";
         if (session.history) {
-          history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(state));
+          history = ',"history":' + room.historyJson() + ',"copies":' + encodeState(allCopies(state!));
           session.history = false;
           session.slack = history.length;
           historyBytes += history.length;
         }
         let extra = (session.profileUntil ?? 0) > now ? stats : "";
+        if (all || session.connected !== connected) extra += ',"connected":' + (session.connected = connected);
+        if (all || (session.pings !== pings && now - (session.pingsAt ?? 0) >= pingsEveryMs)) {
+          extra += ',"pings":' + (session.pings = pings);
+          session.pingsAt = now;
+        }
         // Only an idle player hears how long they have left.
         const idle = room.game.phase === "playing" ? room.idleMs(seat, now) : 0,
           limits = this.idleLimits();
@@ -1298,7 +1324,7 @@ export class FortVauxRoom extends DurableObject<Env> {
             history +
             extra +
             ',"local":' +
-            JSON.stringify(room.localSnapshot(seat)) +
+            room.localFor(seat, view) +
             ',"ack":' +
             room.ack(seat) +
             ',"n":' +

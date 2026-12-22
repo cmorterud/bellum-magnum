@@ -155,8 +155,10 @@ export function throwGrenade(g: Game, p: Soldier, smoke = false, botSpeed?: numb
   });
 }
 
+const grenadeSubsteps = 4;
 export function advanceGrenades(g: Game) {
-  const active: Grenade[] = [];
+  const active: Grenade[] = [],
+    substeps = grenadeSubsteps * g.stepTicks;
   for (const grenade of g.grenades) {
     if (
       g.tick >= grenade.explodeAt &&
@@ -168,7 +170,7 @@ export function advanceGrenades(g: Game) {
     if (grenade.bornAt < g.tick) {
       let bounced = false;
       // Short, axis-separated sweeps give banks/walls a deterministic bounce.
-      for (let substep = 0; substep < 4; substep++) {
+      for (let substep = 0; substep < substeps; substep++) {
         const dt = 1 / 120;
         grenade.vy -= grenadeGravity * dt;
         for (const [axis, velocity] of [

@@ -3,6 +3,7 @@ import { periscopeRaised } from "../periscope";
 import { kickRecoil, recoverRecoil, weaponAim } from "../recoil";
 import type { Event, Soldier } from "../sim-types";
 import type { Command } from "../command";
+import type { StepTicks } from "../engine/tick";
 import { barrelReady, canOverheat } from "../weapon-heat";
 import { switchPose } from "../weapon-handling";
 import { automaticWeapon, weaponProfile } from "../weapons";
@@ -29,6 +30,8 @@ export class FirePrediction {
   private held = false;
   private lastSequence = -Infinity;
   private shotTicks = 1;
+  /** Ticks an input stands for: the room's step (Snapshot.stepTicks). */
+  stepTicks: StepTicks = 1;
   /** The view's climb as this page fired it (src/recoil.ts). */
   readonly recoil: Recoil = { recoilPitch: 0, recoilYaw: 0, recoilShots: 0 };
   /** The screen tick (CoopClient.viewTick) of the last shot shown, for the weapon's kick. */
@@ -55,7 +58,7 @@ export class FirePrediction {
   input(p: Soldier, command: Command, sequence: number, serverTick: number, viewTick: number, brace?: Brace) {
     const pressed = command.fire && (!this.held || automaticWeapon(p.weapon));
     this.held = command.fire;
-    recoverRecoil(this.recoil as Soldier);
+    recoverRecoil(this.recoil as Soldier, this.stepTicks);
     if (p.hp <= 0) {
       this.reset();
       return false;
@@ -99,7 +102,7 @@ export class FirePrediction {
     if (changingStance(p, serverTick) || switchPose(p, serverTick).active) return false;
     if (canOverheat(p.weapon) && !barrelReady(p.barrel)) return false;
     if (p.ammo - this.shots.length <= 0) return false;
-    return sequence - this.lastSequence >= Math.max(this.shotTicks, weaponProfile(p).shotTicks);
+    return (sequence - this.lastSequence) * this.stepTicks >= Math.max(this.shotTicks, weaponProfile(p).shotTicks);
   }
 
   /**

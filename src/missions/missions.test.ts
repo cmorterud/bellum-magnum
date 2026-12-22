@@ -3,6 +3,7 @@ import { battlefields } from "../battlefields";
 import { WorldCollision } from "../collision-world";
 import { idle, type Command } from "../command";
 import { coopSetup } from "../coop/protocol";
+import type { StepTicks } from "../engine/tick";
 import type { Difficulty, Event } from "../sim-types";
 import { Game } from "../simulation";
 import { airshipRules } from "./airship";
@@ -16,14 +17,14 @@ import type { MissionId } from "./types";
 
 const field = (id: MissionId) => battlefields.find((m) => supportsMission(m) && missionOf(m) === id)!;
 const airship = missionMap(field("airship"));
-function run(map = airship, humans = [0], difficulty: Difficulty = "regular", still = true) {
+function run(map = airship, humans = [0], difficulty: Difficulty = "regular", still = true, stepTicks: StepTicks = 1) {
   const g = new Game(
     new WorldCollision(map),
     true,
     14400,
     7,
     { difficulty },
-    { map, humanPlayerIds: humans, humanTeam: map.mission!.team },
+    { map, humanPlayerIds: humans, humanTeam: map.mission!.team, stepTicks },
   );
   if (still) g.commandOverride = () => idle();
   return g;
@@ -82,9 +83,9 @@ describe("missions", () => {
 const raid = missionMap(field("lights-out"));
 describe("Lights Out", () => {
   // One sentry awake and the rest gone, so a test looks at him alone.
-  const alone = (difficulty: Difficulty = "regular") => {
-    const g = run(raid, [0], difficulty, false);
-    step(g, 1);
+  const alone = (difficulty: Difficulty = "regular", stepTicks: StepTicks = 1) => {
+    const g = run(raid, [0], difficulty, false, stepTicks);
+    step(g, 1 / stepTicks);
     const [man, ...others] = enemies(g).filter((p) => p.hp > 0);
     for (const p of others) sendAway(p);
     const post = { x: 45, y: 0, z: -10, yaw: Math.PI };
@@ -151,6 +152,19 @@ describe("Lights Out", () => {
     step(shot.g, 400);
     expect(shot.g.flares.sequence).toBeGreaterThan(0);
     expect(enemies(shot.g).filter((p) => p.hp > 0).length).toBeGreaterThan(1);
+  });
+
+  it("hears a round at 60 Hz whichever step it goes on", () => {
+    for (const wait of [0, 1]) {
+      const { g } = alone("regular", 0.5);
+      near(g, -25);
+      step(g, wait);
+      // Over his head: only the bang can wake him.
+      const shots = step(g, 1, { fire: true, pitch: 1 }).filter((e) => e.type === "fire");
+      expect(shots.map((e) => e.tick % 1)).toEqual([wait ? 0 : 0.5]);
+      step(g, 200, { prone: true });
+      expect(alarm(g)).toBe(true);
+    }
   });
 
   it("is over at the first alarm on Veteran", () => {
@@ -223,6 +237,17 @@ describe("Burn the Airship", () => {
     expect(g.players[0].y).toBeLessThan(y - 10);
     expect(g.players[0].hp).toBeGreaterThan(0);
     expect(end.some((e) => e.type === "end" && e.winner === "blue")).toBe(true);
+  });
+
+  it("holds a man to his work at 60 Hz, and takes as long over it", () => {
+    const g = run(airship, [0], "regular", true, 0.5);
+    step(g, 4);
+    stand(g, "aft");
+    const { x, z } = g.players[0],
+      from = g.tick;
+    while (!goal(g, "aft").done && g.tick < 400) step(g, 1, { interact: true, z: -1 }, () => clear(g));
+    expect(g.tick - from).toBeCloseTo(airshipRules.plantTicks, -0.5);
+    expect(Math.hypot(g.players[0].x - x, g.players[0].z - z)).toBeLessThan(0.3);
   });
 
   it("lets the crew pull out a charge nobody guards", () => {
