@@ -19,6 +19,7 @@ export const buttons = {
   melee: false,
   whistle: false,
   order: false,
+  kick: false,
   // Pressed, waiting for the next command.
   pendingEquip: undefined as WeaponSlot | undefined,
   placingGun: false,

@@ -154,7 +154,8 @@ import { SoundCues } from "./sound-cues";
 import { whistleNotice } from "./charge";
 import { playChargeYell, playStandToRattle, playWhistle } from "./charge-audio";
 import { playBladeHit, playThrust } from "./melee-audio";
-import { blunt } from "./melee";
+import { kickTarget } from "./kick";
+import { blunt, takedownTarget } from "./melee";
 import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
@@ -166,7 +167,7 @@ import { strafeNotice, ValourView } from "./app/valour-view";
 import { ironNotice, IronView } from "./app/iron-view";
 import { playPlate } from "./iron-audio";
 import { sectionNotice, SectionView } from "./app/section-view";
-import { BattlefieldFeedback } from "./battlefield";
+import { BattlefieldFeedback, takedownHeard } from "./battlefield";
 import { weaponAim, recoilPulse } from "./recoil";
 import { CrouchToggle, eyeHeightOf } from "./crouch";
 import { periscopeRaised } from "./periscope";
@@ -1028,7 +1029,7 @@ function clear() {
   buttons.grenade = false;
   buttons.smoke = false;
   buttons.melee = false;
-  buttons.whistle = buttons.order = false;
+  buttons.whistle = buttons.order = buttons.kick = false;
   buttons.pendingArtillery = buttons.pendingGas = undefined;
   buttons.pendingMask = false;
   buttons.pendingEquip = undefined;
@@ -2247,7 +2248,9 @@ function handle(e: Event) {
     const from = actor ? { x: actor.x, y: actor.y + 1.4, z: actor.z } : e.at;
     // A co-op thrust of our own was already heard at the key press.
     const heard = own && e.phase === "start" && !!coopState.client?.melee.claims(e.kind);
-    if (!heard && dist(listener, e.phase === "start" ? from : e.at) < 24) {
+    // A takedown is quiet: only a few steps away does anyone hear it.
+    const carries = e.kind === "takedown" ? takedownHeard : 24;
+    if (!heard && dist(listener, e.phase === "start" ? from : e.at) < carries) {
       if (e.phase === "start" && e.kind === "charge") playChargeYell(audio, own ? null : from, 1, own ? 0.045 : 0.05);
       else if (e.phase === "start") playThrust(audio, own ? null : from, blunt(e.kind));
       else
@@ -2260,6 +2263,11 @@ function handle(e: Event) {
           !!game.players.find((q) => q.id === e.target)?.strawDummy,
         );
     }
+  }
+  if (e.type === "kick" && audio && dist(listener, e.at) < 24) {
+    const near = e.actor === game.localPlayerId || e.target === game.localPlayerId;
+    if (e.phase === "start") playThrust(audio, near ? null : e.at, true);
+    else playBladeHit(audio, near ? null : e.at, true, false);
   }
   if (e.type === "callout" && listener.hp > 0 && e.actor !== game.localPlayerId) {
     const speaker = game.players.find((q) => q.id === e.actor);
@@ -2515,7 +2523,8 @@ function command(): Command {
   c.valour = buttons.pendingValour;
   buttons.pendingValour = undefined;
   c.order = buttons.order && !tacticalMap.open;
-  buttons.melee = buttons.whistle = buttons.order = false;
+  c.kick = buttons.kick && !tacticalMap.open;
+  buttons.melee = buttons.whistle = buttons.order = buttons.kick = false;
   buttons.reload = false;
   buttons.mantle = false;
   buttons.grenade = false;
@@ -2698,7 +2707,8 @@ window.addEventListener("keydown", (e) => {
       // Out of a slide, straight into a hop or a climb.
       crouchInput.rise();
       buttons.mantle = true;
-    } else buttons.mantle = true;
+    } else if (!keys.has(settings.bindings.backward) && kickTarget(game, game.localPlayer)) buttons.kick = true;
+    else buttons.mantle = true;
   }
   if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
   if (isKey("smoke", e.code) && !e.repeat) buttons.smoke = true;
@@ -2833,6 +2843,7 @@ function stepSimulation() {
         salute: buttons.pendingSalute,
         rally: buttons.pendingRally,
         spot: buttons.pendingSpot,
+        back: !!input.melee && !!takedownTarget(game, game.localPlayer),
         watch: spectator.current ?? undefined,
       },
       game.localPlayer,

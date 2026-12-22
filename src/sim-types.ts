@@ -89,6 +89,9 @@ export interface SoldierWeapons {
   club?: boolean;
   // Players only: valour earned this battle and not yet spent (src/valour.ts).
   valour?: number;
+  // A kick under way, and a man thrown back by one (src/kick.ts).
+  kick?: Kick;
+  shove?: Shove;
   // Steel plate left on an iron trooper (src/iron-rules.ts).
   plate?: number;
   commandInteractHeld?: boolean;
@@ -654,6 +657,7 @@ export type Event = { id: number; tick: number } & (
   | CtfEvent
   | ValourEvent
   | IronEvent
+  | { type: "kick"; phase: "start" | "strike"; actor: number; target: number | null; at: V3 }
   | StrafeEvent
   | SectionEvent
   | ChargeEvent
@@ -718,6 +722,15 @@ export interface Dash {
   startTick: number;
   // A slide's last tick; a dive's, once it has landed (-1 until then).
   until: number;
+  x: number;
+  z: number;
+}
+export interface Kick {
+  startTick: number;
+  struck: boolean;
+}
+export interface Shove {
+  startTick: number;
   x: number;
   z: number;
 }

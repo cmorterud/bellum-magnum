@@ -58,6 +58,7 @@ import { advanceFlares, createFlareState, requestFlare } from "./flares";
 import { recoverRecoil } from "./recoil";
 import { barrelReady, canOverheat, coolBarrel } from "./weapon-heat";
 import { maskBlocksAim } from "./hip-fire";
+import { advanceKicks, startKick } from "./kick";
 import { armoured, ironCommand } from "./iron-rules";
 import { advanceIron } from "./iron-trooper";
 import { suppressionRules } from "./suppression";
@@ -811,6 +812,7 @@ export class Game {
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
       if (c.order) giveOrder(this, p);
+      if (c.kick) startKick(this, p);
       if (c.melee && !p.meleeHeld) startMelee(this, p, c);
       p.meleeHeld = !!c.melee;
       const meleeSpeed = meleeMovement(this, p, c);
@@ -937,10 +939,20 @@ export class Game {
       if (action) this.emit({ type: "weaponAction", actor: p.id, action, weaponId: p.weaponId });
     }
     for (const p of this.players) advancePeriscope(this, p);
+    advanceKicks(this);
     advanceMelee(this, (target, amount, source, team, kind) =>
       this.damage(target, amount, source, team, {
         kind: "melee",
-        weapon: kind === "charge" ? "Bayonet charge" : kind === "bayonet" ? "Bayonet" : kind === "club" ? trenchClub : "Rifle butt",
+        weapon:
+          kind === "charge"
+            ? "Bayonet charge"
+            : kind === "takedown"
+              ? "Trench knife"
+              : kind === "bayonet"
+                ? "Bayonet"
+                : kind === "club"
+                  ? trenchClub
+                  : "Rifle butt",
         from: this.attackOrigin(source),
       }),
     );

@@ -76,6 +76,7 @@ const pressKeys = [
   "redeploy",
   "whistle",
   "order",
+  "kick",
 ] as const;
 export function foldInputs(older: Input, newer: Input): Input {
   const command: Command = { ...newer.command };
@@ -108,6 +109,7 @@ const activePresses = [
   "redeploy",
   "whistle",
   "order",
+  "kick",
 ] as const;
 export function activeInput({ command: c, salute, rally, spot }: Input, view: { yaw: number; pitch: number }) {
   return (

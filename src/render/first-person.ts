@@ -5,6 +5,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { clubSwing } from "../club-swing";
+import { poseViewBoot } from "./boot";
 import { clubTurn, poseViewClub, workPump } from "./club";
 import type { RenderScene } from "./scene";
 import { cuffRankParts, insigniaParts, viewInsignia } from "../career-insignia";
@@ -651,6 +652,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     if (club) rig.hands?.[1].frame.setRotation(rig.root.getRotation().clone().mul(clubTurn(club)));
   });
   poseViewClub(self, rig, club, right);
+  poseViewBoot(self, rig, p, tick);
 }
 
 // Mud climbs a living soldier's legs; a fresh life starts clean.

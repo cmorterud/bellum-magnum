@@ -5,6 +5,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import { clubSwing } from "../club-swing";
+import { poseKickingLeg } from "./boot";
 import { poseClub, workPump } from "./club";
 import type { RenderScene } from "./scene";
 import { handlingPath, handlingWrist } from "../handling-pose";
@@ -902,6 +903,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     }
   }
   poseClub(self, rig, p, tick);
+  poseKickingLeg(rig, p, tick);
   // Struck in melee: rocked back from the blow, rifle knocked across the chest.
   const parry = p.hp > 0 && !p.mantle ? parryFlinch(tick - p.staggerAt) : null;
   if (parry) {

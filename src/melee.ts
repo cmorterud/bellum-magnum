@@ -3,8 +3,9 @@ import type { Soldier } from "./sim-types";
 import type { Command } from "./command";
 import { eyeHeightOf, hitCentres } from "./crouch";
 import { angleDelta, turnToward } from "./awareness";
+import { behind } from "./iron-rules";
 
-export type MeleeKind = "bayonet" | "charge" | "butt" | "club";
+export type MeleeKind = "bayonet" | "charge" | "butt" | "club" | "takedown";
 export interface MeleeAttack {
   kind: MeleeKind;
   startTick: number;
@@ -32,6 +33,21 @@ export const meleeRules = {
   // so it finds up to `targets` enemies inside a wide `halfAngle` and never
   // stops on a comrade.
   club: { reach: 1.95, damage: 100, limbDamage: 100, windup: 5, duration: 18, rest: 3, halfAngle: 1.1, targets: 3 },
+  // A player at an enemy's back: a hand over the mouth and the knife. Quick,
+  // sure, and heard by nobody more than a few steps away. The man is held from
+  // the first moment, so he can't turn out of it.
+  takedown: {
+    reach: 2.1,
+    damage: 300,
+    limbDamage: 300,
+    windup: 8,
+    duration: 24,
+    rest: 4,
+    range: 1.9,
+    halfAngle: 0.7,
+    back: 1.05,
+    stop: 0.75,
+  },
   halfAngle: 0.48,
   staggerTicks: 9,
   // A rifle butt knocks a survivor off balance for longer.
@@ -96,6 +112,8 @@ export const chargeStance = (p: Soldier, c: Command, speed = meleeRules.chargeSp
 // What V would do now and whether it would land: the HUD's reach cue. An
 // enemy in the strike cone and within reach, judged as the strike will be.
 export function meleeReach(g: Game, p: Soldier) {
+  const held = p.melee ? undefined : takedownTarget(g, p);
+  if (held) return { kind: "takedown" as MeleeKind, target: held };
   const kind: MeleeKind = p.club ? "club" : p.weapon === "serviceRifle" ? "bayonet" : "butt";
   const yaw = p.melee?.yaw ?? p.yaw;
   const near = p.hp <= 0 ? undefined : kind === "club" ? clubbed(g, p)[0] : reachable(g, p, yaw, meleeRules[kind].reach, location(p));
@@ -105,12 +123,13 @@ export function meleeReach(g: Game, p: Soldier) {
 }
 
 /** What the melee key does now: a sprinting rifleman charges, a man with a club swings it. */
-export const meleeKind = (p: Soldier, c: Command): MeleeKind =>
-  chargeStance(p, c) ? "charge" : p.club ? "club" : p.weapon === "serviceRifle" ? "bayonet" : "butt";
+export const meleeKind = (p: Soldier, c: Command, back = false): MeleeKind =>
+  chargeStance(p, c) ? "charge" : back ? "takedown" : p.club ? "club" : p.weapon === "serviceRifle" ? "bayonet" : "butt";
 
 export function startMelee(g: Game, p: Soldier, c: Command) {
   if (!meleeReady(g, p)) return;
-  const kind = meleeKind(p, c);
+  const held = takedownTarget(g, p),
+    kind = meleeKind(p, c, !!held);
   const rule = meleeRules[kind];
   p.melee = {
     kind,
@@ -121,8 +140,13 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
     struck: false,
   };
   if (kind !== "charge") {
-    const lock = lungeTarget(g, p);
+    const lock = kind === "takedown" ? held : lungeTarget(g, p);
     if (lock) p.melee.lock = lock.id;
+    if (lock && kind === "takedown") {
+      cancelMelee(g, lock);
+      lock.staggerAt = g.tick;
+      lock.staggerUntil = Math.max(lock.staggerUntil, g.tick + rule.windup + 2);
+    }
   }
   p.nextMelee = g.tick + rule.duration + rule.rest;
   p.protectedUntil = 0;
@@ -135,6 +159,20 @@ export function startMelee(g: Game, p: Soldier, c: Command) {
     target: null,
     at: location(p),
   });
+}
+
+/** The enemy whose back is to this player at arm's length, if any: V takes him with the knife. Bots don't. */
+export function takedownTarget(g: Game, p: Soldier) {
+  const rule = meleeRules.takedown;
+  if (!g.humanPlayerIds.includes(p.id) || p.hp <= 0 || p.downed) return undefined;
+  const q = enemyWithin(g, p, rule.range, rule.halfAngle);
+  if (!q || q.downed || q.prone || q.mantle) return undefined;
+  const at = seenBy(g, p)(q) ?? q;
+  return behind(at, p, rule.back) ? q : undefined;
+}
+/** The nearest enemy in front of him this near, in clear reach, as he sees them. */
+export function enemyWithin(g: Game, p: Soldier, reach: number, halfAngle: number) {
+  return reachable(g, p, p.yaw, reach, location(p), halfAngle, (q) => q.team === p.team || q.downed != null || g.tick < q.protectedUntil);
 }
 
 const bearingTo = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.atan2(q.x - p.x, p.z - q.z);
@@ -237,7 +275,10 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
       c.yaw = a.yaw;
       const d = Math.hypot(at.x - p.x, at.z - p.z);
       const left = Math.max(1, a.strikeTick - g.tick);
-      const speed = Math.max(0, Math.min(rules.maxSpeed, ((d - rules.stop) / left) * 30 * 1.3));
+      const speed = Math.max(
+        0,
+        Math.min(rules.maxSpeed, ((d - (a.kind === "takedown" ? meleeRules.takedown.stop : rules.stop)) / left) * 30 * 1.3),
+      );
       const toward = bearingTo(p, at);
       c.x = Math.sin(toward);
       c.z = -Math.cos(toward);

@@ -86,6 +86,8 @@ const actions = {
   hop: orNull("hop"),
   fall: orNull("fall"),
   dash: orNothing("dash"),
+  kick: orNothing("kick"),
+  shove: orNothing("shove"),
   // Keep a margin for interpolation behind the authoritative tick.
   combatReaction: {
     send: (p, tick) => (p.combatReaction && tick - p.combatReaction.tick < 20 ? p.combatReaction : undefined),

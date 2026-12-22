@@ -42,6 +42,7 @@ import type { Renderer } from "../rendering";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { chargePromptReady, whistleReadyIn } from "../charge";
+import { kickTarget } from "../kick";
 import { meleeReach, meleeReady, meleeRules } from "../melee";
 import { playBreath } from "../melee-audio";
 import type { BattleAudio } from "../battle-audio";
@@ -391,7 +392,7 @@ export function hud(host: HudHost, now: number) {
           : p.melee?.kind === "charge" && !p.melee.struck
             ? `<small class="charge-prompt">BAYONET CHARGE · KEEP SPRINTING</small><div class="bar"><i style="width:${Math.round(chargeBreath * 100)}%"></i></div>`
             : meleeTarget && !chargePromptReady(host.game, p)
-              ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · ${meleeTarget.kind === "bayonet" ? "BAYONET" : meleeTarget.kind === "club" ? "TRENCH CLUB" : "RIFLE BUTT"}</small>`
+              ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · ${meleeTarget.kind === "takedown" ? "TAKE HIM DOWN" : meleeTarget.kind === "bayonet" ? "BAYONET" : meleeTarget.kind === "club" ? "TRENCH CLUB" : "RIFLE BUTT"}${meleeTarget.kind !== "takedown" && kickTarget(host.game, p) ? ` · ${keyLabel(host.settings.bindings.mantle).toUpperCase()} · KICK` : ""}</small>`
               : chargePromptReady(host.game, p)
                 ? `<small class="charge-prompt">${keyLabel(host.settings.bindings.melee)} · BAYONET CHARGE</small>`
                 : sector

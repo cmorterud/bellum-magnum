@@ -67,7 +67,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // sections and the section event.
 // 47: the iron trooper (src/iron-trooper.ts): Soldier.plate, the "iron" valour
 // order and the iron event.
-export const coopProtocol = 47;
+// 48: kicks (src/kick.ts: Command.kick, Soldier.kick and shove, the kick event)
+// and the "takedown" melee.
+export const coopProtocol = 48;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -722,6 +724,7 @@ const booleanKeys = [
   "redeploy",
   "whistle",
   "order",
+  "kick",
 ] as const;
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

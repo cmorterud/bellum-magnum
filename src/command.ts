@@ -43,6 +43,8 @@ export interface Command {
   valour?: import("./valour").ValourOrder;
   // An order to his section, by what he looks at (src/section.ts).
   order?: boolean;
+  // The boot, at an enemy at arm's length (src/kick.ts).
+  kick?: boolean;
   // Where to deploy after death: a home flag's point (its sector id), a
   // squadmate ("mate:<id>", src/player-squads.ts) or "" for the rear lines.
   deploy?: string;

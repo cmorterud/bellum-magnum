@@ -560,7 +560,7 @@ export class CoopClient {
    * with it, returns true when the input fires a shot the page should show
    * now (src/coop/fire-prediction.ts).
    */
-  input(command: Command, signals?: { salute: boolean; rally: boolean; spot?: boolean; watch?: number }, local?: Soldier) {
+  input(command: Command, signals?: { salute: boolean; rally: boolean; spot?: boolean; watch?: number; back?: boolean }, local?: Soldier) {
     if (!this.ready || this.socket?.readyState !== WebSocket.OPEN || this.closed || this.ended) return false;
     if (this.socket.bufferedAmount > 8192) {
       this.probe?.input(performance.now(), 0, this.socket.bufferedAmount);
@@ -589,7 +589,7 @@ export class CoopClient {
     // ticks after the shown snapshot as it is inputs after that one's last.
     const serverTick = this.shownTick + (message.sequence - this.shownAck),
       viewTick = this.viewTick ?? this.shownTick;
-    this.melee.input(local, command, message.sequence, serverTick, viewTick);
+    this.melee.input(local, command, message.sequence, serverTick, viewTick, signals?.back);
     const brace = local.weapon === "machineGun" ? lmgBrace(local, this.map) : undefined;
     return this.fire.input(local, command, message.sequence, serverTick, viewTick, brace);
   }
