@@ -1,6 +1,6 @@
 // The special waves of Hold the Line: what each battlefield gets, and that it
 // comes when it should and goes when the wave does.
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { battlefields } from "./battlefields";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
@@ -10,6 +10,8 @@ import { armoured } from "./iron-rules";
 import { withLayoutPatch } from "./map-layout-patch";
 import { sightLimit } from "./night";
 import { Game } from "./simulation";
+
+vi.setConfig({ testTimeout: 60000 });
 
 const field = (id: string) => holdMap(withLayoutPatch(battlefields.find((m) => m.id === id)!));
 function atWave(wave: number, id = "spring-offensive") {

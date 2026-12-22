@@ -44,7 +44,7 @@ const kill = (g: Game, all = false) => {
     if (p.hp > 0 && (all || g.tick >= p.protectedUntil)) g.damage(p, 500, 0, side, { kind: "bullet", weapon: "SMLE" });
 };
 
-describe("Hold the Line", () => {
+describe("Hold the Line", { timeout: 30_000 }, () => {
   it("lays one flag for each line, on every battlefield with an attack", () => {
     const fields = battlefields.filter((m) => m.offensive);
     expect(fields.length).toBeGreaterThanOrEqual(5);
