@@ -125,8 +125,6 @@
   "src/ground-surface.test.ts": 4.6,
   "src/gun-synth.test.ts": 1.9,
   "src/handling-pose.test.ts": 2.1,
-  "src/headland-map.test.ts": 9.3,
-  "src/headland-streets.test.ts": 1.6,
   "src/heat-and-sea.test.ts": 0.0,
   "src/hillside-crater.test.ts": 0.4,
   "src/hip-fire.test.ts": 0.9,

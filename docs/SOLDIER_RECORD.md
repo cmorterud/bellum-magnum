@@ -22,8 +22,6 @@ Where a unit is marked *checked*, a source names it in that action. *Era* units 
 | | German | Füsilier-Regiment Nr. 73; IR 76; IR 164 (111. Division) | era: attacked on 21 March 1918, further north (Jünger's regiment); the attackers at Manchester Hill were not named in the sources read |
 | Village (invented, Aug 1914) | British | 4th Royal Fusiliers; 1st Royal Scots Fusiliers | era: Mons, 1914 |
 | | German | Grenadier-Regiment Nr. 12; Infanterie-Regiment Nr. 84 | era: Mons, 1914 |
-| Headland (invented) | French | 1er and 2e régiments de fusiliers marins | era: Flanders coast, 1914–15 |
-| | German | Matrosen-Regimenter 1 and 2 (Marinekorps Flandern) | era: Flanders coast |
 | Airship (invented) | French | 1er régiment de fusiliers marins | era |
 | | German | crew of L 49, Marine-Luftschiff-Abteilung | era: the naval Zeppelin brought down intact in France, October 1917 |
 | Training | both | Training Reserve, Cannock Chase; Rekrutendepot, Döberitz | era: real training camps |

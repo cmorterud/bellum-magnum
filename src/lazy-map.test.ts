@@ -115,7 +115,7 @@ describe("the briefing", () => {
       teamSizeLine(map);
       modeNames(map);
     }
-    const heavy = ["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli", "headland"];
+    const heavy = ["trenches", "night-raid", "village", "verdun", "spring-offensive", "gallipoli"];
     expect(battlefields.filter((m) => heavy.includes(m.id) && !mapPending(m)).map((m) => m.id)).toEqual([]);
   });
 });

@@ -29,7 +29,7 @@ describe("map wind", () => {
     expect(fort.strength + fort.gust).toBe(0);
     for (let t = 0; t < 60; t += 3.7) expect(windStrength(fort, t, 10, -4)).toBe(0);
     expect(mapWind({ id: "trenches" }).strength).toBeLessThan(mapWind({ id: "verdun" }).strength);
-    expect(mapWind({ id: "headland" }).strength).toBeGreaterThan(mapWind({ id: "verdun" }).strength);
+    expect(mapWind({ id: "gallipoli" }).strength).toBeGreaterThan(mapWind({ id: "verdun" }).strength);
   });
   it("is the same every match: a pure function of the map", () => {
     expect(mapWind({ id: "gallipoli" })).toEqual(mapWind({ id: "gallipoli" }));
@@ -70,7 +70,7 @@ describe("map wind", () => {
     expect(driftSpeed(0)).toBeGreaterThan(0);
   });
   it("flies a flag out in a breeze and lets it hang in calm air", () => {
-    expect(flagDroop(mapWind({ id: "headland" }))).toBeLessThan(flagDroop(mapWind({ id: "trenches" })));
+    expect(flagDroop(mapWind({ id: "gallipoli" }))).toBeLessThan(flagDroop(mapWind({ id: "trenches" })));
     expect(flagDroop({ dir: { x: 1, z: 0 }, strength: 0, gust: 0 })).toBe(34);
   });
 });

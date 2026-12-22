@@ -37,7 +37,6 @@ export const frontPins: Record<string, FrontPin> = {
   zeppelin: { sheet: "west", lon: 4.2, lat: 49.62, dx: 52, dy: -84, label: "right", place: "Above the Western Front" },
   verdun: { sheet: "west", lon: 5.43, lat: 49.19, dx: -58, dy: 56, label: "below", place: "Fleury, before Verdun" },
   "fort-vaux": { sheet: "west", lon: 5.47, lat: 49.2, dx: 62, dy: 34, label: "right", place: "Fort Vaux, Verdun" },
-  headland: { sheet: "west", lon: -1.86, lat: 49.68, dx: 44, dy: -56, label: "right", place: "The Channel coast" },
   sawmill: { sheet: "west", lon: 7.07, lat: 48.01, dx: 40, dy: 44, label: "above", place: "The Vosges" },
   railhead: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
   gallipoli: { sheet: "east", lon: 26.28, lat: 40.24, dx: -52, dy: -36, label: "above", place: "Anzac Cove" },
@@ -226,7 +225,6 @@ export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly 
   verdun: ["Attack and defend", "Domination", "Capture the flag"],
   "spring-offensive": ["Attack and defend", "Domination", "Capture the flag"],
   gallipoli: ["Attack and defend", "Domination"],
-  headland: ["Domination"],
   sawmill: ["Capture the flag"],
   railhead: ["Domination", "Capture the flag"],
 };

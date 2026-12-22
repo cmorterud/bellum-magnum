@@ -10,7 +10,6 @@ import { trenchMap } from "../src/trench-map";
 import { nightRaidMap } from "../src/night-map";
 import { verdunMap } from "../src/verdun-map";
 import { villageMap } from "../src/village-map";
-import { headlandMap } from "../src/headland-map";
 import { fortVauxMap } from "../src/fort-vaux-map";
 import { zeppelinMap } from "../src/zeppelin-map";
 const maps = {
@@ -18,7 +17,6 @@ const maps = {
   "night-raid": nightRaidMap,
   verdun: verdunMap,
   village: villageMap,
-  headland: headlandMap,
   "fort-vaux": fortVauxMap,
   zeppelin: zeppelinMap,
 };

@@ -10,7 +10,6 @@ const groups = {
   maps: [
     ["village-routes", "village-outdoor-audit"],
     ["village-destruction", "village-audit"],
-    ["lighthouse", "headland-audit"],
     ["railhead", "railhead-audit"],
     ["verdun-relay", "verdun-relay-audit"],
   ],

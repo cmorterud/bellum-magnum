@@ -158,16 +158,6 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     // High summer: thick meadow going to seed, granite setts in the streets.
     ground: { cover: 0.92, green: "#5f7a38", straw: "#a89d58", setts: "#8f8c86" },
   },
-  // Bright coastal light and clear distance.
-  headland: {
-    sun: { color: "#fff4e2", intensity: 1.85, elevation: 50, azimuth: -45, shadowStrength: 0.66 },
-    sky: { zenith: "#5b8cc2", horizon: "#c8d7de", ground: "#7a857b", clouds: 0.25, cloud: "#f4f6f4", glow: "#fff6e3" },
-    fog: { start: 70, end: 195 },
-    grade: { brightness: 0, contrast: 1, saturation: 1.06, tint: "#f6fbff" },
-    vignette: 0.18,
-    exposure: 1.03,
-    ambient: 2,
-  },
   // A clear Vosges morning: low sun over the eastern ridge, cool shade in the
   // pines, haze filling the far end of the valley.
   sawmill: {

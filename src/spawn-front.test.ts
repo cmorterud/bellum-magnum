@@ -8,7 +8,6 @@ import { nightRaidMap } from "./night-map";
 import { villageMap } from "./village-map";
 import { verdunMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
-import { headlandMap } from "./headland-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { deploymentRules } from "./deployment";
@@ -19,7 +18,7 @@ import { ambientArtilleryRules } from "./artillery";
 const game = (map: MapDefinition, humanPlayerIds: number[] = []) =>
   new Game(new WorldCollision(map), true, 1800, 12345, undefined, { map, humanPlayerIds, ambientArtillery: false });
 
-const outdoor = [trenchMap, nightRaidMap, villageMap, verdunMap, springOffensiveMap, headlandMap];
+const outdoor = [trenchMap, nightRaidMap, villageMap, verdunMap, springOffensiveMap];
 
 it("starts every side on the outdoor maps in a line along its whole front, not one clump", () => {
   for (const map of outdoor) {

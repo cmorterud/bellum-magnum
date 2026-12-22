@@ -9,8 +9,8 @@ import { idle } from "./command";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
+import { gallipoliMap } from "./gallipoli-map";
 import { villageMap } from "./village-map";
-import { headlandMap } from "./headland-map";
 
 const scene = (map = trenchMap, ambient = false) =>
   new Game(new WorldCollision(map), true, 480 * 30, 5, undefined, { map, ambientArtillery: ambient, teamSize: 3 });
@@ -59,11 +59,12 @@ it("parks each side's battery behind its spawn, on the far ground, clear of its 
 
 it("fires from out of sight where the sea closes in the map", () => {
   for (const gun of batteryGuns(villageMap)) expect(gun.hidden).toBe(false);
-  for (const map of [headlandMap])
-    for (const gun of batteryGuns(map)) {
-      expect(gun.hidden).toBe(true);
-      expect(Math.abs(gun.x)).toBeGreaterThan(map.width / 2 + 60);
-    }
+  // Gallipoli's shore with no fleet off it.
+  const map = { ...gallipoliMap, navalGunfire: undefined };
+  for (const gun of batteryGuns(map)) {
+    expect(gun.hidden).toBe(true);
+    expect(Math.abs(gun.x)).toBeGreaterThan(map.width / 2 + 60);
+  }
 });
 
 it("fires every fire-mission shell from its own side's guns, arriving exactly where and when the shell takes over", () => {

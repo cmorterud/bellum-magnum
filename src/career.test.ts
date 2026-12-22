@@ -209,7 +209,7 @@ describe("service record", () => {
     let r = freshRecord();
     r = enterBattle(r, battle({ map: "gallipoli" })).record;
     expect(insigniaFor(r).serviceChevrons).toBe(1);
-    r = enterBattle(r, battle({ map: "headland" })).record;
+    r = enterBattle(r, battle({ map: "sawmill" })).record;
     expect(insigniaFor(r).serviceChevrons).toBe(1);
     const e = enterBattle(r, battle({ map: "verdun" }));
     expect(e.newUnlocks).toContain("serviceChevrons");

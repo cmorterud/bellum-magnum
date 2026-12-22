@@ -13,7 +13,7 @@ const sweep = (id: string, from: number, to: number, step = 1) => {
 
 describe("aircraft", () => {
   test("every daylight front gets passes, the Zeppelin French scouts; night and the fort get none", () => {
-    for (const id of ["trenches", "spring-offensive", "verdun", "gallipoli", "village", "headland", "training", "zeppelin"])
+    for (const id of ["trenches", "spring-offensive", "verdun", "gallipoli", "village", "training", "zeppelin"])
       expect(sweep(id, 0, 600).length, id).toBeGreaterThan(20);
     expect(new Set(sweep("zeppelin", 0, 600).map((a) => a.type.marking))).toEqual(new Set(["cocarde"]));
     for (const id of ["night-raid", "fort-vaux", "zeppelin"]) {
@@ -87,7 +87,7 @@ describe("rats", () => {
     expect(rat.z).toBeGreaterThan(z);
   });
   test("none on maps without trenches", () => {
-    for (const id of ["fort-vaux", "zeppelin", "headland"]) {
+    for (const id of ["fort-vaux", "zeppelin"]) {
       const pack = new RatPack(map(id), 8);
       pack.update(1 / 30, 0, { x: 0, y: 0, z: 0 }, []);
       expect(pack.rats).toEqual([]);

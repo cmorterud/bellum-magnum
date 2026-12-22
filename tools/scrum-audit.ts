@@ -3,7 +3,7 @@
 // deadly the battle is, and what the bots cost per tick. Seeded and headless.
 //   npx esbuild tools/scrum-audit.ts --bundle --platform=node --format=esm --outfile=/tmp/scrum-audit.mjs
 //   node /tmp/scrum-audit.mjs <map> <mode> <seconds> <teamSize> [seed] [--coop]
-// map: spring-offensive|verdun|trenches|gallipoli|village|headland|...;
+// map: spring-offensive|verdun|trenches|gallipoli|village|...;
 // mode: default|domination|ctf. --coop runs the battle in a co-op room
 // (src/coop/room.ts) with no players seated, as the Worker does.
 import { createHash } from "node:crypto";

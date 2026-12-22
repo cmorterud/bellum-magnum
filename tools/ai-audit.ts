@@ -1,20 +1,19 @@
 // Squad AI audit: one headless 100-soldier battle with and without squad
 // tactics (BotSettings.squads), on the same seed. Bundle with esbuild for Node:
 //   esbuild tools/ai-audit.ts --bundle --platform=node --format=esm --outfile=ai-audit.mjs
-//   node ai-audit.mjs [village|headland|verdun] [seconds] [seed] [recruit|regular|veteran]
+//   node ai-audit.mjs [village|verdun] [seconds] [seed] [recruit|regular|veteran]
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import type { Difficulty } from "../src/sim-types";
 import { idle } from "../src/command";
 import { villageMap } from "../src/village-map";
-import { headlandMap } from "../src/headland-map";
 import { verdunMap } from "../src/verdun-map";
 import { dist, groundHeight } from "../src/map";
 import { villageCover } from "../src/village-tactics";
 import { kitBuildingAt, squadFeatures } from "../src/squads";
 
-const maps = { village: villageMap, headland: headlandMap, verdun: verdunMap };
+const maps = { village: villageMap, verdun: verdunMap };
 const [name = "village", seconds = "120", seed = "12345", difficulty = "regular"] = process.argv
   .slice(2)
   .filter((a) => !a.startsWith("--"));

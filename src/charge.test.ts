@@ -5,7 +5,7 @@ import { WorldCollision } from "./collision-world";
 import type { Event, Soldier } from "./sim-types";
 import { idle } from "./command";
 import { testYard, dist, type MapDefinition } from "./map";
-import { headlandMap } from "./headland-map";
+import { trenchMap } from "./trench-map";
 import {
   advanceCharges,
   blowWhistle,
@@ -385,19 +385,10 @@ describe("period balance", () => {
   }, 60000);
 });
 
-it("plays a seeded headland battle in which bayonets do not dominate the killing", () => {
-  // Seed 4: with bots fighting on the approach (src/bot-contact.ts), seed
-  // 4242's squads never got the chance to whistle. Since bots fire a loaded
-  // rifle and brace against charges (bayonet plan PR 6), seeds 1-3 don't
-  // either; seed 4 did. Since hive soldiers commit to their posts (PR 518),
-  // seed 4 is the one of 1-8 with no whistle; seed 5 whistles and charges.
-  // Since bots trade fire across open ground (2026-12-19), seeds 4 and 5
-  // don't whistle; seed 3 whistles twice and charges 15 times. Since called
-  // shells fly 7 s (2026-12-20) seed 3 doesn't whistle; seed 2 whistles and
-  // charges 7 times. Since bots throw frags by eye from a side-wide
-  // allowance (2026-12-21) seed 2 doesn't whistle; seeds 1 and 4-9 do, seed 1
-  // three times with 16 charges.
-  const g = new Game(new WorldCollision(headlandMap), true, 120 * 30, 1, undefined, { map: headlandMap, humanPlayerIds: [] });
+it("plays a seeded Ypres battle in which bayonets do not dominate the killing", () => {
+  // Of seeds 1-4 (2026-12-22) every one whistles at least twice and charges
+  // 8 to 17 times; seed 4 the most.
+  const g = new Game(new WorldCollision(trenchMap), true, 120 * 30, 4, undefined, { map: trenchMap, humanPlayerIds: [] });
   let deaths = 0,
     melee = 0,
     charges = 0,
@@ -419,4 +410,4 @@ it("plays a seeded headland battle in which bayonets do not dominate the killing
   // Bots did charge: squads whistled and bayonets were levelled.
   expect(whistled).toBeGreaterThan(0);
   expect(charges).toBeGreaterThan(0);
-}, 90000);
+}, 120000);

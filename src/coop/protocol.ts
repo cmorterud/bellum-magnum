@@ -107,7 +107,6 @@ export const coopMapNames = {
   verdun: "Verdun sector",
   "spring-offensive": "Spring Offensive",
   gallipoli: "Gallipoli",
-  headland: "Lighthouse point",
   sawmill: "Sawmill Valley",
   railhead: "Railhead",
 } as const;
@@ -183,7 +182,6 @@ export const battleRotation: readonly CoopMapId[] = [
   "village",
   "night-raid",
   "sawmill",
-  "headland",
   "railhead",
 ];
 /** Where a public battle fights after this one. */

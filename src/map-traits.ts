@@ -129,13 +129,6 @@ const traits: Record<string, MapTraits> = {
     landmark: { boxes: "village-church-tower", label: "NIMY CHURCH" },
     dressing: ["village-outdoors"],
   },
-  headland: {
-    armies: { blue: "french", red: "german" },
-    mortars: false,
-    front: true,
-    coverPosts: true,
-    landmark: { boxes: "headland-lighthouse", label: "THE LIGHTHOUSE" },
-  },
   sawmill: {
     armies: { blue: "french", red: "german" },
     mortars: false,

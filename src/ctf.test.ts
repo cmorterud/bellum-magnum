@@ -12,7 +12,7 @@ import { nightRaidMap } from "./night-map";
 import { classicNightRaidMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap, villageOffensiveMap } from "./village-map";
-import { headlandMap } from "./headland-map";
+import { zeppelinMap } from "./zeppelin-map";
 import { carriedFlag, ctfLayout, ctfMap, ctfRules, supportsCtf, touching } from "./ctf";
 import { CtfAnnouncer, ctfLabels, ctfPrompt, ctfStrip, modeChoice } from "./ctf-hud";
 import { soldierName } from "./soldier-names";
@@ -54,8 +54,8 @@ function carrying(g = scene()) {
 describe("capture the flag layout", () => {
   it("is offered on the trench maps and leaves their domination maps untouched", () => {
     expect([trenchMap, nightRaidMap, verdunMap, villageMap, villageOffensiveMap].every(supportsCtf)).toBe(true);
-    expect(supportsCtf(headlandMap)).toBe(false);
-    expect(ctfMap(headlandMap)).toBe(headlandMap);
+    expect(supportsCtf(zeppelinMap)).toBe(false);
+    expect(ctfMap(zeppelinMap)).toBe(zeppelinMap);
     // Mons plays capture the flag on its even layout, a side's flags in its depth.
     const mons = ctfMap(villageOffensiveMap);
     expect(mons.offensive).toBeUndefined();
@@ -438,7 +438,7 @@ describe("capture the flag presentation", () => {
     expect(domination).toContain('href="?map=trenches&view=third&mode=ctf"');
     expect(domination).toMatch(/<span aria-current="page"><strong>Domination/);
     expect(modeChoice(trenchMap, "ctf", new URLSearchParams("map=trenches&mode=ctf"))).toContain('href="?map=trenches"');
-    expect(modeChoice(headlandMap, "domination", query)).toBe("");
+    expect(modeChoice(zeppelinMap, "domination", query)).toBe("");
   });
 });
 

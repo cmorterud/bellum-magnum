@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { ArtilleryMap } from "./artillery-map";
-import { headlandMap } from "./headland-map";
 import { villageMap } from "./village-map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
@@ -33,7 +32,7 @@ class Element {
 }
 afterEach(() => vi.unstubAllGlobals());
 
-it.each([headlandMap, villageMap])("draws $id streets as unfilled strokes over the terrain", (map) => {
+it.each([villageMap])("draws $id streets as unfilled strokes over the terrain", (map) => {
   const ui = new Element("div");
   vi.stubGlobal("document", {
     createElement: (tag: string) => new Element(tag),

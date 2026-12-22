@@ -254,8 +254,6 @@ export function scatterKindsFor(map: Pick<MapDefinition, "id" | "sky">): Scatter
         brass(0.05),
         fragments(0.03),
       ];
-    case "headland":
-      return [tuft("#5a6e45", "#97a96e", 1.6), stones("#9a978c", "#77746c"), bricks(0.08), brass(0.04), tins(), fragments(0.025)];
     // The Vosges valley: thick summer turf, granite stones, sawdust and chips by the mill.
     case "sawmill":
       return [
