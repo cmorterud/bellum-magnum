@@ -108,6 +108,16 @@ export const fields: readonly Field[] = [
   { id: "sawmill", name: "Sawmill Valley", modes: [flags("default")], size: 8, sizes: [8, 12, 16], artillery: false },
   { id: "railhead", name: "Railhead", modes: [hold("default"), flags("ctf")], size: 6, sizes: [6, 10], artillery: false },
   { id: "fort-vaux", name: "Fort Vaux", modes: [hold("default")], size: 6, sizes: [4, 6], artillery: false, gas: false, fort: true },
+  {
+    id: "flanders-sky",
+    name: "The air over Flanders",
+    modes: [mission("dawn-patrol")],
+    size: 2,
+    sizes: [2],
+    artillery: false,
+    gas: false,
+    sky: true,
+  },
   { id: "zeppelin", name: "Zeppelin", modes: [hold("default"), mission("airship")], size: 8, sizes: [5, 8], artillery: false, sky: true },
 ];
 

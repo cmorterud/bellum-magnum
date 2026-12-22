@@ -126,7 +126,7 @@ import { springOffensiveMap } from "./spring-offensive-map";
 import { fortAcoustics } from "./fort-acoustics";
 import { withLayoutPatch } from "./map-layout-patch";
 import { editorDraft } from "./map-editor-model";
-import { battlefields } from "./battlefields";
+import { everyField } from "./battlefields";
 import "./style.css";
 import "./briefing.css";
 import "./pause-page.css";
@@ -221,6 +221,9 @@ import { FrameProfile } from "./engine/render/frame-profile";
 import { takeAboutGame } from "./about-game";
 import { tankBrief, tankNotice, tankStorageKey } from "./tank-hud";
 import { mapTraits } from "./map-traits";
+import { crewBySelf } from "./missions/dawn-patrol";
+import { FlightHud } from "./flight/hud";
+import { burstSounds, engineNote, flightSounds } from "./flight/sound";
 import { mapBriefing } from "./briefings";
 import {
   hud as hudView,
@@ -322,6 +325,7 @@ const killerPin = new KillerPin(el("hud"));
 const valourView = new ValourView(el("hud"), columns);
 const sectionView = new SectionView(el("hud"));
 const holdView = new HoldView(el("hud"), columns.foot);
+const flightHud = new FlightHud(el("hud"), columns);
 const ironView = new IronView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
@@ -751,13 +755,13 @@ const duration = Number(params.get("duration") ?? 480);
 const lastMap = saveStore.get(saveKeys.lastMap);
 const requestedMap = params.get("map") ?? (params.has("mode") ? null : lastMap);
 // Co-op fights on any battlefield but training; the room's first player picks it.
-const coopMapFor = (id: unknown) => (isCoopMap(id) ? battlefields.find((battlefield) => battlefield.id === id) : undefined);
+const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((battlefield) => battlefield.id === id) : undefined);
 const defaultCoopMap = fortVauxMap;
 // A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
 // battle, with the zero hour barrage and the match intro over it.
 const chosenMap = coopMode
   ? (coopMapFor(requestedMap) ?? defaultCoopMap)
-  : (battlefields.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
+  : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
 // Lay the battlefield out in short slices before anything reads it, so the
 // loading cover boot.ts or the website raised stays live meanwhile.
 coverProgress(0.12, "Reading the map");
@@ -771,7 +775,7 @@ await prepareMap(
 // plans one, else domination.
 const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
 const holdMode = params.get("mode") === "hold" && supportsHold(chosenMap);
-const missionMode = params.get("mode") === "mission" && supportsMission(chosenMap);
+const missionMode = (params.get("mode") === "mission" || !!mapTraits(chosenMap).missionOnly) && supportsMission(chosenMap);
 const laidOut = ctfMode
   ? ctfMap(chosenMap)
   : missionMode
@@ -796,6 +800,19 @@ function turnToWatch(p: Soldier, dt: number) {
     }
     const own = game.mission?.planes?.find((q) => q.side === "ours");
     if (!own) return;
+    const crew = game.mission?.air;
+    if (crew) {
+      // The pilot looks where he wants her to go, and leans on the rudder; the other man's seat comes round with her.
+      const flies = p.id === crew.pilot,
+        seat = p.id * 2 + Number(flies);
+      if (seated !== seat) {
+        yaw = own.yaw + (flies ? 0 : Math.PI);
+        pitch = flies ? 0 : 0.05;
+      } else if (flies) yaw += (Number(held("right")) - Number(held("left"))) * 0.9 * dt;
+      else yaw += own.turn * 30 * dt;
+      seated = seat;
+      return;
+    }
     if (seated !== p.id) {
       // He takes his seat looking down over the side at his own men.
       const man = game.players.find((q) => !q.aloft && q.team === p.team && q.hp > 0);
@@ -1069,7 +1086,7 @@ updateControlHints();
 tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
 const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize);
 function battlefieldChoices() {
-  const choices = battlefields.map((battlefield) => {
+  const choices = everyField.map((battlefield) => {
     if (battlefield.id === map.id) return battlefieldCard(battlefield);
     const query = new URLSearchParams({ map: battlefield.id, view: preferredFirstPerson ? "first" : "third" });
     // A co-op room's briefing offers every battlefield co-op plays, in the same room.
@@ -1109,6 +1126,47 @@ function updateBriefControls() {
     );
   }
 }
+// In an aeroplane: the crew's marks and dials (src/flight/hud.ts), and the guns that answer to no soldier's shot.
+let heardTick = -1;
+function drawFlight(tick: number, dt: number) {
+  const m = game.mission,
+    p = game.localPlayer,
+    up = !!m?.air && started;
+  root.classList.toggle("flying", up);
+  if (!m || !up) return flightHud.rest();
+  if (game.tick !== heardTick) {
+    const from = game.tick - heardTick > 10 ? game.tick - 1 : heardTick;
+    heardTick = game.tick;
+    if (audio && !paused) for (const cue of flightSounds(game, from, p)) audio.play(cue);
+  }
+  const key = keyOf;
+  flightHud.draw({
+    mission: m,
+    id: p.id,
+    tick,
+    dt,
+    project: (v) => renderer.project(v),
+    eye: renderer.camera.getPosition(),
+    forward: renderer.camera.forward,
+    show: !paused && !intro,
+    ammo: p.ammo,
+    reserve: p.reserve,
+    reloading: !!p.reloadAt,
+    keys: {
+      forward: key("forward"),
+      backward: key("backward"),
+      left: key("left"),
+      right: key("right"),
+      grenade: key("grenade"),
+      interact: key("interact"),
+      reload: key("reload"),
+      view: key("view"),
+      primary: key("primary"),
+      sidearm: key("sidearm"),
+    },
+  });
+}
+const keyOf = (action: keyof typeof settings.bindings) => keyLabel(settings.bindings[action]);
 function sound(freq: number, length = 0.08, volume = 0.04) {
   audio?.tone(freq, length, volume);
 }
@@ -2322,6 +2380,7 @@ function handle(e: Event) {
     preferredFirstPerson = false;
     chuteView = true;
   }
+  if (e.type === "mission" && e.phase === "burst" && audio) for (const cue of burstSounds(e, listener)) audio.play(cue);
   const mission = missionNotice(game, e);
   if (mission) {
     callout = mission.text;
@@ -2903,7 +2962,8 @@ window.addEventListener("keydown", (e) => {
   // A sniper props up his loophole plate in front of him (src/loophole-plate.ts).
   if (isKey("emplace", e.code) && !e.repeat && isSniper(player) && !player.plateLaid && platePlacement(game, player).valid)
     buttons.kitCommand = "deploy";
-  if (isKey("view", e.code) && !e.repeat) {
+  if (isKey("view", e.code) && !e.repeat && renderer.flightView) renderer.flightView.chase = !renderer.flightView.chase;
+  else if (isKey("view", e.code) && !e.repeat) {
     preferredFirstPerson = !preferredFirstPerson;
     settings.firstPerson = preferredFirstPerson;
     try {
@@ -3052,7 +3112,7 @@ const stepSeconds = () => (coopState.client?.stepTicks ?? simWorker?.stepTicks ?
 function stepSimulation() {
   const botDriven = autoplay && !reviewManual && game.localPlayer.hp > 0;
   // A worker's bot decides there, where the battle is.
-  const input = botDriven && !simWorker ? botCommand(game, game.localPlayer) : command();
+  const input = botDriven && !simWorker ? (crewBySelf(game, game.localPlayer) ?? botCommand(game, game.localPlayer)) : command();
   input.firstPerson = preferredFirstPerson;
   // Through the glasses he is an observer at work: his lenses glint to the enemy.
   if (glasses && renderer.glasses > 0.5) input.observing = true;
@@ -3668,7 +3728,10 @@ function runFrame(now: number) {
             started && game.phase === "playing" && !paused,
           );
       }
-      if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
+      if (wholeTick % 3 === 0 && game.mission?.air) {
+        const note = engineNote(game.mission);
+        audio?.aircraft(note.level, note.pitch);
+      } else if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
         const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
           called = missionAircraft(
@@ -3729,6 +3792,7 @@ function runFrame(now: number) {
     const drawStart = battlePerformance.begin();
     renderer.deathView = combatFeedback.camera(game, drawTick, weaponAim(game.localPlayer));
     introCamera(drawTick);
+    if (renderer.flightView) renderer.flightView.mouse = autoplay && !reviewManual ? undefined : { yaw, pitch };
     renderer.draw(
       game,
       alpha,
@@ -3750,6 +3814,7 @@ function runFrame(now: number) {
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
     drawHold();
+    drawFlight(drawTick, dt);
     ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     updateSoundCues(now);

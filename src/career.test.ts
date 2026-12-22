@@ -21,7 +21,7 @@ import {
 } from "./career";
 import { recordCard } from "./career-ui";
 import { insigniaParts } from "./career-insignia";
-import { battlefields } from "./battlefields";
+import { everyField } from "./battlefields";
 import { soldierIdentity } from "./soldier-record";
 
 const memory = () => {
@@ -198,7 +198,7 @@ describe("service record", () => {
   });
 
   it("every front ribbon names a real battlefield and a year of the war", () => {
-    const ids = battlefields.map((b) => b.id);
+    const ids = everyField.map((b) => b.id);
     for (const f of fronts) {
       expect(ids).toContain(f.map);
       expect(f.name).toMatch(/\b191[4-8]\b/);

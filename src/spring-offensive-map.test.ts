@@ -14,8 +14,8 @@ import { ctfLayout, ctfMap } from "./ctf";
 import { supportsTanks } from "./tanks";
 const springOffensiveCtf = ctf();
 
-// Most of these play domination (?mode=domination) on the same ground and
-// flags as attack and defend, the default, which has its own tests at the end.
+// Most of these play domination (?mode=domination) on the same ground as
+// attack and defend, the default, which has its own tests at the end.
 const map = dominationMap(springOffensiveMap);
 
 // Building the navigation graph for a field this size takes a few seconds on a busy machine.
@@ -24,7 +24,7 @@ vi.setConfig({ testTimeout: 60000 });
 const scene = (bots = true, teamSize?: number, humanPlayerIds: number[] = [], seed = 2103) =>
   new Game(new WorldCollision(map), bots, 3600, seed, undefined, { map, humanPlayerIds, ambientArtillery: false, teamSize });
 
-it("is a larger trench front than Verdun with British and German rosters and nine reachable flags", () => {
+it("is a larger trench front than Verdun with British and German rosters and ten reachable flags", () => {
   const g = scene(true);
   expect(g.map.playArea).toEqual({ width: 288, depth: 176 });
   expect([g.map.width, g.map.depth]).toEqual([320, 208]);
@@ -33,14 +33,20 @@ it("is a larger trench front than Verdun with British and German rosters and nin
   expect(g.players).toHaveLength(128);
   expect(g.players[0].faction).toBe("british");
   expect(g.players[64].faction).toBe("german");
-  expect(g.sectors.map((s) => s.id)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H", "I"]);
-  expect(g.sectors.filter((s) => s.home === "blue").map((s) => s.id)).toEqual(["A", "B", "C"]);
-  expect(g.sectors.filter((s) => s.home === "red").map((s) => s.id)).toEqual(["G", "H", "I"]);
-  // Domination uses the whole depth: its flags span the field from the British rear zone to the forward redoubts.
-  expect(Math.max(...g.sectors.map((s) => s.x)) - Math.min(...g.sectors.map((s) => s.x))).toBeGreaterThan(120);
-  // The same map as attack and defend, not a different one.
+  expect(g.sectors.map((s) => s.id).join("")).toBe("ABCDEFGHIJ");
+  expect(g.sectors.filter((s) => s.home === "blue").map((s) => s.id)).toEqual(["A", "B"]);
+  expect(g.sectors.filter((s) => s.home === "red").map((s) => s.id)).toEqual(["I", "J"]);
+  // Domination uses the whole depth: home flags in either side's rear, and
+  // three to win in the eastern third besides Germany's own.
+  const xs = g.sectors.map((s) => s.x);
+  expect(Math.min(...xs)).toBeLessThan(-80);
+  expect(Math.max(...xs)).toBeGreaterThan(100);
+  expect(g.sectors.filter((s) => s.x > 35 && !s.home)).toHaveLength(3);
+  // The same ground as attack and defend, not a different map, and one object
+  // however often it is asked for: what is built for a map is kept by it.
   expect(g.map.terrain).toBe(springOffensiveMap.terrain);
-  expect(g.map.sectors).toBe(springOffensiveMap.sectors);
+  expect(map.boxes).toBe(springOffensiveMap.boxes);
+  expect(dominationMap(springOffensiveMap)).toBe(map);
   for (const flag of g.sectors) {
     expect(blocked(flag.x, flag.z, 0.4, g.map), flag.id).toBe(false);
     for (const team of ["blue", "red"] as const)
@@ -194,7 +200,7 @@ it("brings the Mark IV and the A7V up the tank lane, and they drive through the 
 
 it("never routes soldiers up the railway cutting's walls, and the cutting has ways out", () => {
   const g = scene(false);
-  const b = g.sectors.find((s) => s.id === "C")!;
+  const b = g.sectors.find((s) => s.name === "Railhead")!;
   // A long slant from the cutting floor to the bank top passes a 0.25 m
   // height check sample by sample, but the bank stops a soldier moving that
   // way: two British bots ran along the wall at the spawn all battle.
@@ -259,7 +265,7 @@ it("plays attack and defend by default: Germany storms the forward zone, the bat
         const flag = attack.sectors.find((s) => s.id === id)!;
         expect(pathfind(at, flag, attack, true).length, `${team} ${JSON.stringify(at)} to ${id}`).toBeGreaterThan(0);
       }
-  // ?mode=domination plays the same nine flags, all neutral at the start.
+  // ?mode=domination plays ten flags on the same ground, all neutral at the start.
   const plain = new Game(new WorldCollision(map), true, 3600, 2103, undefined, {
     map,
     humanPlayerIds: [],
@@ -267,7 +273,7 @@ it("plays attack and defend by default: Germany storms the forward zone, the bat
     teamSize: 16,
   });
   expect(plain.offensive).toBeUndefined();
-  expect(plain.sectors.map((s) => s.id)).toEqual(["A", "B", "C", "D", "E", "F", "G", "H", "I"]);
+  expect(plain.sectors).toHaveLength(10);
   expect(plain.sectors.filter((s) => s.owner).map((s) => s.id)).toEqual([]);
 });
 

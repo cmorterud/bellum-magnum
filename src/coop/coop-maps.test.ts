@@ -19,16 +19,22 @@ import {
   wireEvents,
   wireSnapshot,
 } from "./protocol";
-import { battlefields } from "../battlefields";
+import { everyField } from "../battlefields";
+import type { MapDefinition } from "../map";
+import { mapTraits } from "../map-traits";
+import { missionMap } from "../missions/scripts";
 import { loadCoopMap } from "./maps";
 import { CoopRoom } from "./room";
+
+// The battle a field is fought as: a field with nothing but a mission on it plays that.
+const played = (map: MapDefinition) => (mapTraits(map).missionOnly ? missionMap(map) : map);
 
 // A client's copy of the battlefield, built the way the browser builds it.
 function clientGame(room: CoopRoom, seat: 0 | 1) {
   // A player joining again: the snapshot as sent plus every copy.
   const full = room.snapshot();
   const snapshot = new ReceivedCopies().read(JSON.parse(encodeState(wireSnapshot(full))), JSON.parse(encodeState(allCopies(full))))!;
-  const map = battlefields.find((b) => b.id === snapshot.setup.map)!;
+  const map = played(everyField.find((b) => b.id === snapshot.setup.map)!);
   const game = new Game(new WorldCollision(map), true, snapshot.duration, 12345, undefined, {
     map,
     humanPlayerIds: coopSeats,
@@ -58,14 +64,15 @@ function world(game: Game) {
 }
 
 it("offers every battlefield but training, under its own name", () => {
-  expect(coopMapIds).toEqual(battlefields.filter((map) => map.id !== "training").map((map) => map.id));
-  for (const map of battlefields) if (map.id !== "training") expect(coopMapNames[map.id as keyof typeof coopMapNames]).toBe(map.name);
+  expect(coopMapIds).toEqual(everyField.filter((map) => map.id !== "training").map((map) => map.id));
+  for (const map of everyField) if (map.id !== "training") expect(coopMapNames[map.id as keyof typeof coopMapNames]).toBe(map.name);
 });
 
 describe.each(coopMapIds)("co-op on %s", (id) => {
   it("runs the battle on the server and rebuilds it on both screens", async () => {
-    const map = await loadCoopMap(id);
-    expect(map).toBe(battlefields.find((b) => b.id === id));
+    const field = await loadCoopMap(id);
+    expect(field).toBe(everyField.find((b) => b.id === id));
+    const map = played(field);
     const setup = coopSetup(id, true, true);
     const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map, 0, coopStepTicks);
     const g = room.game;

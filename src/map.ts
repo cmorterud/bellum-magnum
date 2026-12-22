@@ -296,7 +296,8 @@ export interface MapDefinition {
     | "spring-offensive"
     | "gallipoli"
     | "sawmill"
-    | "railhead";
+    | "railhead"
+    | "flanders-sky";
   // A night map (src/night.ts): an unlit soldier is seen only within `sight`
   // metres. Light from lamps, flares and bursts restores the usual range.
   night?: { sight: number };

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { battlefields } from "../battlefields";
+import { everyField } from "../battlefields";
 import { WorldCollision } from "../collision-world";
 import { freshControls } from "../controls";
 import { Game } from "../simulation";
@@ -15,7 +15,7 @@ import {
   squadHTML,
 } from "./pause-page";
 
-const field = (id: string) => battlefields.find((map) => map.id === id)!;
+const field = (id: string) => everyField.find((map) => map.id === id)!;
 const battle = (id: string) =>
   new Game(new WorldCollision(field(id)), true, 14400, 12345, undefined, { map: field(id), teamSize: 6, ambientArtillery: false });
 
@@ -70,6 +70,9 @@ it("lists the squad's seats, and the open ones", () => {
   expect(html.match(/data-open=/g)).toHaveLength(2);
   expect(html).toMatch(/Player 1<\/b><span class="tag">squad leader<\/span><small>[^<]*Reconnecting/);
   expect(html).toMatch(/Player 2<\/b><span class="tag">you/);
+  // A two-seater has two places.
+  const aloft = squadHTML(battle("flanders-sky"), 0, [0], { connected: [true, false], pings: [] });
+  expect(aloft.match(/data-(seat|open)=/g)).toHaveLength(2);
 });
 
 it("offers to report everyone in a public battle but yourself, once each", () => {
