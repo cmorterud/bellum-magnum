@@ -1,5 +1,5 @@
 import * as pc from "playcanvas";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { installShownParts, shownPartsRules } from "./shown-parts";
 
 // Soldiers are entities under the scene's root, each with parts on a joint.
@@ -93,10 +93,13 @@ test("a soldier who appears is drawn in that very frame, however they come and g
   }
 });
 
-test("nobody shown draws nothing, and it recovers", () => {
+test("nobody shown draws nothing, from a buffer the device was given, and it recovers", () => {
   const f = field(3);
   for (const s of f.soldiers) hide(s);
+  const sent = vi.spyOn(pc.IndexBuffer.prototype, "unlock");
   f.batcher.updateAll();
+  expect(sent.mock.contexts).toContain(f.batches()[0].meshInstance.mesh!.indexBuffer[0]);
+  sent.mockRestore();
   expect(f.batches()[0].meshInstance.mesh!.primitive[0].count).toBe(0);
   show(f.soldiers[2]);
   f.batcher.updateAll();

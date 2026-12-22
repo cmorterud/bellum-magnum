@@ -117,6 +117,8 @@ export class ShownList {
       this.buffer = new pc.IndexBuffer(old.device, old.getFormat(), size, pc.BUFFER_DYNAMIC);
       this.mesh.indexBuffer[0] = this.buffer;
       old.destroy();
+      // Sent once whole: WebGPU can't draw even nothing from a buffer it was never given.
+      this.buffer.unlock();
     }
     this.used = 0;
     for (const o of this.owned) if (isShown(o.owner)) this.copy(o);
