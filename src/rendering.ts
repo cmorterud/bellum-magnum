@@ -3,6 +3,7 @@ import type { RenderScene } from "./render/scene";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
+import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
 import type { GroundWorker } from "./ground-worker/client";
@@ -714,6 +715,7 @@ export class Renderer {
       { length: takenBatchGroups },
       (_, i) => this.app.batcher!.addGroup(`taken weapons ${i + 1}`, true, 200).id,
     );
+    installBatchIds(this.app.batcher!);
     installLazyBatchBounds(this.app.batcher!);
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
@@ -850,6 +852,8 @@ export class Renderer {
     yield* collectBakedWeapons(this);
     this.surfaceBaker?.dispose();
     this.surfaceBaker = undefined;
+    // The map's batches are all made by now (src/render/battlefield.ts).
+    skipFirstBatch(this.app);
     this.app.start();
   }
   // Builds a renderer made with deferBuild in short slices, so the page keeps
