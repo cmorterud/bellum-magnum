@@ -8,7 +8,8 @@ import type { RenderScene } from "./scene";
 import { nearCascades } from "../detail-budget";
 import { emplacementRules, emplacementView, type Emplacement } from "../emplacements";
 import { mortarSpread, tubeElevation } from "../mortar";
-import { isMortarWeapon } from "../mortar-stats";
+import { isMortarWeapon, mortarFor } from "../mortar-stats";
+import { emplacedGunName, factionFor } from "../loadouts";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "../field-gun-geometry";
 import { fieldGunModelOf, fieldGunRules, type FieldGunModel } from "../field-gun-stats";
 import { weaponDesign } from "../weapon-design";
@@ -192,9 +193,29 @@ export function fieldGunPaintMaterial(self: Renderer, tint: string) {
 }
 
 export function buildEmplacement(self: Renderer, name: string): EmplacementMesh {
-  if (isMortarWeapon(name) || name === "Mortar preview") return self.buildMortar(name);
   const fieldModel = fieldGunModelOf(name);
-  if (fieldModel) return self.buildFieldGun(name, fieldModel);
+  // A field gun is already one mesh per material on each joint.
+  return fieldModel ? self.buildFieldGun(name, fieldModel) : mergeGunParts(self, emplacementParts(self, name));
+}
+
+// Both armies' machine guns and mortars for the shader warm-up (frame.ts), so
+// the first one set up in battle neither bakes its meshes nor compiles.
+export function warmGuns(self: Renderer, at: pc.Vec3) {
+  const names = new Set<string>();
+  for (const team of ["blue", "red"] as const) {
+    const faction = factionFor(self.map, team);
+    names.add(emplacedGunName(faction, self.map.era)).add(mortarFor(faction).name);
+  }
+  const roots = [...names].map((name) => buildEmplacement(self, name).root);
+  for (const root of roots) root.setPosition(at);
+  return () => {
+    for (const root of roots) root.destroy();
+  };
+}
+
+// A crewed machine gun or mortar as its separate parts.
+export function emplacementParts(self: Renderer, name: string): EmplacementMesh {
+  if (isMortarWeapon(name) || name === "Mortar preview") return self.buildMortar(name);
   const root = self.joint(name, self.app.root);
   const steel = "#343d3a",
     plate = "#51584e",
@@ -572,7 +593,7 @@ export function drawMortarRing(self: Renderer, g: RenderScene) {
 // weapon's own frame. Transforms are chained from `source` down, so a hidden
 // (zero-scaled) soldier still bakes correctly.
 export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.GraphNode>) {
-  const groups = new Map<pc.Material, { positions: number[]; normals: number[]; uvs: number[]; indices: number[] }>();
+  const groups = new Map<pc.Material, { positions: number[]; normals: number[]; uvs: number[]; colors: number[]; indices: number[] }>();
   const v = new pc.Vec3();
   const visit = (node: pc.GraphNode, parent: pc.Mat4) => {
     if (skip.has(node)) return;
@@ -585,7 +606,7 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
     for (const instance of entity.render?.enabled !== false ? (entity.render?.meshInstances ?? []) : []) {
       if (!instance.mesh || !instance.material) continue;
       let group = groups.get(instance.material);
-      if (!group) groups.set(instance.material, (group = { positions: [], normals: [], uvs: [], indices: [] }));
+      if (!group) groups.set(instance.material, (group = { positions: [], normals: [], uvs: [], colors: [], indices: [] }));
       const points: number[] = [],
         ns: number[] = [],
         is: number[] = [],
@@ -594,6 +615,9 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
       instance.mesh.getNormals(ns);
       instance.mesh.getIndices(is);
       instance.mesh.getUvs(0, uv);
+      const tint: number[] = [],
+        tinted = !!(instance.material as pc.StandardMaterial).diffuseVertexColor;
+      if (tinted) instance.mesh.getColors(tint);
       const base = group.positions.length / 3;
       for (let i = 0; i < points.length; i += 3) {
         local.transformPoint(v.set(points[i], points[i + 1], points[i + 2]), v);
@@ -601,6 +625,7 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
         normalMatrix.transformVector(v.set(ns[i] ?? 0, ns[i + 1] ?? 1, ns[i + 2] ?? 0), v).normalize();
         group.normals.push(v.x, v.y, v.z);
         group.uvs.push(uv[(i / 3) * 2] ?? 0.5, uv[(i / 3) * 2 + 1] ?? 0.5);
+        if (tinted) for (let c = 0; c < 4; c++) group.colors.push(tint[(i / 3) * 4 + c] ?? 1);
       }
       for (const index of is) group.indices.push(index + base);
     }
@@ -614,6 +639,7 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
     mesh.setPositions(d.positions);
     mesh.setNormals(d.normals);
     mesh.setUvs(0, d.uvs);
+    if (d.colors.length) mesh.setColors(d.colors);
     mesh.setIndices(d.indices);
     mesh.setVertexStream(
       pc.SEMANTIC_TANGENT,
@@ -625,6 +651,39 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
     out.push({ mesh, material });
   }
   return out;
+}
+
+// A crewed gun is built of some 45 small parts, each its own draw in the view
+// and in every shadow cascade: 125 to 390 draws a frame on Verdun and Spring
+// Offensive (M3 profiles, 2026-12-22). Only its joints move, so the parts that
+// ride on one joint become one mesh per material there, with the flat colours
+// folded into vertex colours (src/engine/render/tint-folding.ts).
+export function mergeGunParts(self: Renderer, gun: EmplacementMesh) {
+  if (!self.app.graphicsDevice) return gun;
+  const joints = [gun.root, gun.yaw, gun.barrel, gun.slide],
+    apart = new Set<pc.GraphNode>(gun.glow ? [...joints, gun.glow] : joints);
+  for (const [i, joint] of joints.entries()) {
+    const parts = joint.children.filter((c) => !apart.has(c)) as pc.Entity[];
+    if (!parts.length) continue;
+    const key = `gun|${gun.name}|${i}`;
+    let template = self.weaponTemplates.get(key);
+    if (!template) {
+      self.tintFolding?.fold(parts.flatMap((p) => (p.findComponents("render") as pc.RenderComponent[]).flatMap((r) => r.meshInstances)));
+      const skip = new Set(apart);
+      skip.delete(joint);
+      template = self.bakeWeapon(joint, skip);
+      self.weaponTemplates.set(key, template);
+    }
+    for (const part of parts) part.destroy();
+    const merged = new pc.Entity(`${joint.name} parts`);
+    merged.addComponent("render", {
+      meshInstances: template.map((t) => new pc.MeshInstance(t.mesh, t.material, merged)),
+      castShadows: true,
+      receiveShadows: true,
+    });
+    joint.addChild(merged);
+  }
+  return gun;
 }
 
 // The template for a dropped weapon: from the carrier's own model while it

@@ -55,6 +55,7 @@ import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
 import type { buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
+import { warmGuns } from "./emplacements";
 import { soldierCadence, beaconColors, showRifle, actorKit, actorBody, standInKit } from "./shared";
 
 // Where the comrade on screen looks, following his turns smoothly.
@@ -100,6 +101,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   }
   debrisView(self)?.warm();
   const clearBreakage = warmBreakage(self);
+  const clearGuns = warmGuns(self, self.camera.getPosition());
   // One of the stand-ins near the camera as a body on the ground.
   let corpse: ReturnType<typeof buildCasualty>;
   for (const p of g.players) if (p.id !== self.localPlayerId && (corpse = self.retainCasualty(p))) break;
@@ -141,6 +143,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     target.destroy();
     color.destroy();
     clearBreakage();
+    clearGuns();
     if (corpse && self.casualties.includes(corpse)) {
       self.casualties.splice(self.casualties.indexOf(corpse), 1);
       self.releaseCasualty(corpse);
