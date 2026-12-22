@@ -22,8 +22,10 @@ const side = mapId === "fort-vaux" ? "blue" : "red";
 // a big one), so the round must outlast that reload and the room holds the
 // guest's seat longer than the live 30 s (local test rooms only). On Fort
 // Vaux the rematch round also has to hold a third and fourth player joining.
-const roundSeconds = mapId === "fort-vaux" ? 105 : 90;
-const returnSeconds = mapId === "fort-vaux" ? 60 : 75;
+// On Ypres the reload starts about 40 s in and passed 50 s on slow runners
+// (2026-12-22, two branches): a 90 s round was over before the guest was back.
+const roundSeconds = mapId === "fort-vaux" ? 105 : 150;
+const returnSeconds = mapId === "fort-vaux" ? 60 : 100;
 const match = new URL(base, frontend);
 match.search = new URLSearchParams({ coop: room, map: mapId, coopReview: "smoke", quality: "low" });
 match.hash = "briefing";
@@ -549,6 +551,7 @@ try {
 
   // A reload rebuilds the whole battlefield, as the first load does, while the
   // host's round keeps running, so it gets the first load's time.
+  const reloadedAt = Date.now();
   await second.send("Page.reload");
   await waitFor(
     "the refreshed briefing during the round",
@@ -565,6 +568,7 @@ try {
     briefingLoad,
   );
   assert.equal(afterReload.players[1].loadout, "marksman");
+  console.log(`The guest's tab reload took ${((Date.now() - reloadedAt) / 1000).toFixed(1)} s of the ${roundSeconds} s round.`);
 
   const results = await waitFor(
     "both players to finish the round",

@@ -27,7 +27,6 @@ import type { Soldier, Team } from "../sim-types";
 import type { Game } from "../simulation";
 import { hue, ownThenEnemy, viewerOf } from "../team-colors";
 import type { TrainingSession } from "../training";
-import { bindTrainingMenu, trainingMenu } from "../training-ui";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const list = (items: readonly string[]) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? ""));
@@ -351,7 +350,7 @@ export function pausePage(host: PauseHost) {
         action("headquarters", "Leave battle", "Leave now? Press again");
   const panels: Partial<Record<PauseTab, () => string>> = {
     battle: () => `<div data-live="battle">${battleHTML(g, host.table())}</div>`,
-    camp: () => trainingMenu(training!, true),
+    camp: () => briefing.trainingPack!.trainingMenu(training!, true),
     squad: () =>
       `${inviteHTML(host, "Your squad", "Send the link to a friend. They drop straight into this battle in an open place.")}<div data-live="squad"></div>`,
     players: () =>
@@ -400,7 +399,7 @@ export function pausePage(host: PauseHost) {
   bindSettings(briefing);
   bindOwnSettings(page, host);
   if (training) {
-    bindTrainingMenu(page, training, {
+    briefing.trainingPack!.bindTrainingMenu(page, training, {
       changed: () => {
         briefing.trainingReset = true;
         page.querySelector("#primary b")!.textContent = "Start";

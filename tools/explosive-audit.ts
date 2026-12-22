@@ -7,7 +7,8 @@ import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";
 import { prepareNavigation } from "../src/navigation";
-import { battlefields, battleModes } from "../src/battlefields";
+import { battlefields } from "../src/battlefields";
+import { battleModes } from "../src/battle-modes";
 import { supportsTanks } from "../src/tanks";
 
 const [mapId = "verdun", modeId = "default", seedText = "1", sizeText = "", secondsText = "480"] = process.argv.slice(2);

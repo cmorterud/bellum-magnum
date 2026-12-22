@@ -46,8 +46,7 @@ export function modelWear(map: Pick<MapDefinition, "id">): ModelWear {
  * follows the vertex normal (world space, so a soldier lying down loses it
  * from his back and gains it on his side), broken up by the texture's own shade.
  */
-export const modelWearDiffusePS = {
-  glsl: `
+export const modelWearDiffusePS = `
 uniform vec3 material_diffuse;
 uniform vec3 wearSoil;
 uniform vec3 wearDust;
@@ -70,30 +69,4 @@ void getAlbedo() {
   float up = smoothstep(0.7, 1.0, dVertexNormalW.y) * wearAmount.y;
   dAlbedo = mix(dAlbedo, wearDust * (0.7 + 0.4 * grain), up * smoothstep(0.55, 0.85, grain + 0.1));
 }
-`,
-  wgsl: `
-uniform material_diffuse: vec3f;
-uniform wearSoil: vec3f;
-uniform wearDust: vec3f;
-uniform wearAmount: vec2f;
-@diagnostic(off, derivative_uniformity)
-fn getAlbedo() {
-  dAlbedo = uniform.material_diffuse.rgb;
-  var grime = 0.0;
-  var grain = 1.0;
-  #ifdef STD_DIFFUSE_TEXTURE
-    let texel = textureSampleBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_NAME}Sampler, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS});
-    let albedoTexture = {STD_DIFFUSE_TEXTURE_DECODE}(texel).rgb;
-    dAlbedo *= albedoTexture;
-    grime = (1.0 - texel.a) * uniform.wearAmount.x;
-    grain = albedoTexture.r;
-  #endif
-  #ifdef STD_DIFFUSE_VERTEX
-    dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
-  #endif
-  dAlbedo = mix(dAlbedo, uniform.wearSoil * (0.55 + 0.6 * grain), grime);
-  let up = smoothstep(0.7, 1.0, dVertexNormalW.y) * uniform.wearAmount.y;
-  dAlbedo = mix(dAlbedo, uniform.wearDust * (0.7 + 0.4 * grain), up * smoothstep(0.55, 0.85, grain + 0.1));
-}
-`,
-};
+`;

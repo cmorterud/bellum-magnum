@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
-import { groundStamp, guideMarks, guideModes, layoutStamp, overheadFrame } from "./map-guide-data";
+import { groundStamp, guideMarks, guideModes, layoutStamp } from "./map-guide-data";
+import { overheadFrame } from "./map-overhead";
 import { nightRaidMap } from "./night-map";
 import { railheadMap } from "./railhead-map";
 import { sawmillMap } from "./sawmill-map";

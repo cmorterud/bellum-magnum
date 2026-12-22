@@ -22,6 +22,7 @@ import {
 import { everyField } from "../battlefields";
 import type { MapDefinition } from "../map";
 import { mapTraits } from "../map-traits";
+import "../missions/all";
 import { missionMap } from "../missions/scripts";
 import { loadCoopMap } from "./maps";
 import { CoopRoom } from "./room";

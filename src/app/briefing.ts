@@ -6,7 +6,7 @@ import { readDifficulty, readCoopMode, roomPattern } from "../coop/protocol";
 import type { TallyClient, TallyCounts } from "../war-tally";
 import { runWarOffice, warOfficeHTML } from "../war-office-board";
 import type { TrainingSession, TrainingArrival } from "../training";
-import { bindTrainingMenu, trainingMenu } from "../training-ui";
+import type { TrainingPack } from "../training-pack";
 import { factions, factionFor, type Loadout } from "../loadouts";
 import { battlefieldInfo } from "../battlefield-info";
 import type { LoadoutPicker } from "../loadout-picker";
@@ -84,6 +84,7 @@ export interface BriefingHost {
   readonly teamSize: number;
   readonly trained: boolean;
   readonly training: TrainingSession | undefined;
+  readonly trainingPack: TrainingPack | undefined;
   trainingReset: boolean;
   readonly updateBriefControls: () => void;
   readonly updateDeploySummary: () => void;
@@ -105,7 +106,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
       ? `<button id="primary">${button} <span>→</span></button>`
       : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
   host.el("menu").innerHTML =
-    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label>${graphicsHTML(host)}</div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${host.training ? "" : musicHTML}${beginButton}</div></section>`;
+    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? host.trainingPack!.trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label>${graphicsHTML(host)}</div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${host.training ? "" : musicHTML}${beginButton}</div></section>`;
   if (!host.training && host.warOfficeBoard) runWarOffice(document, host.warOffice);
   // The orders follow the choices.
   const orders = host.el("menu").querySelector(".panel > .brief");
@@ -143,7 +144,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
   }
   const training = host.training;
   if (training) {
-    bindTrainingMenu(host.el("menu"), training, {
+    host.trainingPack!.bindTrainingMenu(host.el("menu"), training, {
       changed: () => {
         host.trainingReset = true;
       },

@@ -7,6 +7,7 @@ import { flandersSkyMap } from "../flight-map";
 import type { Difficulty } from "../sim-types";
 import { Game } from "../simulation";
 import { bombFall, crewBySelf } from "./dawn-patrol";
+import "./all";
 import { missionMap } from "./scripts";
 
 const field = missionMap(flandersSkyMap);

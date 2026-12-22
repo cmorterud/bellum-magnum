@@ -142,7 +142,7 @@ float windStrength(vec2 p) {
   return wind_state.w * swell + wind_gust.x * front * season;
 }`;
 
-const windTransformGLSL = `
+export const windTransformVS = `
 #ifdef PIXELSNAP
 uniform vec4 screen_size;
 #endif
@@ -200,9 +200,6 @@ vec4 getPosition() {
   vec4 screenPos;
   #ifdef UV1LAYOUT
     screenPos = vec4(vertex_texCoord1.xy * 2.0 - 1.0, 0.5, 1);
-    #ifdef WEBGPU
-      screenPos.y *= -1.0;
-    #endif
   #else
     #ifdef SCREENSPACE
       screenPos = posW;
@@ -224,52 +221,3 @@ vec3 getWorldPosition() {
   return dPositionW;
 }
 `;
-
-// The same for WebGPU: the engine's own transform chunk, less the 2D screen
-// and nine-slice cases no plant uses.
-const windTransformWGSL = `
-attribute wind_sway: vec4f;
-uniform wind_state: vec4f;
-uniform wind_gust: vec4f;
-uniform wind_amp: vec3f;
-fn windStrength(p: vec2f) -> f32 {
-  let along = dot(p, uniform.wind_state.xy);
-  let t = uniform.wind_state.z;
-  let swell = 0.78 + 0.22 * sin(t * 0.53 - along * 0.07);
-  let front = pow(0.5 + 0.5 * sin(t * 0.31 - along * 0.045), 4.0);
-  let season = 0.6 + 0.4 * sin(t * 0.13 + 1.7);
-  return uniform.wind_state.w * swell + uniform.wind_gust.x * front * season;
-}
-fn windOffset(posW: vec3f, modelMatrix: mat4x4f) -> vec3f {
-  let s = windStrength(posW.xz);
-  let t = uniform.wind_state.z;
-  let dir = uniform.wind_state.xy;
-  let sway = sin(t * (1.9 - 0.6 * wind_sway.x) + wind_sway.z * 0.35 + dot(posW.xz, vec2f(0.21, 0.17)));
-  let flutter = sin(t * 7.3 + wind_sway.z) * wind_sway.y;
-  if (uniform.wind_amp.z > 0.5) {
-    let face = normalize(modelMatrix[2].xyz);
-    let wave = sin(t * (3.0 + 4.0 * s) - wind_sway.z + 0.4 * sway);
-    return face * wind_sway.x * uniform.wind_amp.x * (0.35 + s) * wave + vec3f(0.0, flutter * uniform.wind_amp.y * s, 0.0);
-  }
-  let bend = wind_sway.x * uniform.wind_amp.x * s * (0.75 + 0.35 * sway);
-  var offset = vec3f(dir.x, 0.0, dir.y) * bend;
-  offset += vec3f(-dir.y, 0.6, dir.x) * flutter * uniform.wind_amp.y * (0.25 + s);
-  offset.y -= bend * bend * 0.6 * wind_sway.x;
-  return offset;
-}
-fn evalWorldPosition(vertexPosition: vec3f, modelMatrix: mat4x4f) -> vec4f {
-  let posW = modelMatrix * vec4f(getLocalPosition(vertexPosition), 1.0);
-  return vec4f(posW.xyz + windOffset(posW.xyz, modelMatrix), posW.w);
-}
-fn getPosition() -> vec4f {
-  dModelMatrix = getModelMatrix();
-  let posW = evalWorldPosition(vertex_position.xyz, dModelMatrix);
-  dPositionW = posW.xyz;
-  return uniform.matrix_viewProjection * posW;
-}
-fn getWorldPosition() -> vec3f {
-  return dPositionW;
-}
-`;
-
-export const windTransformVS = { glsl: windTransformGLSL, wgsl: windTransformWGSL };

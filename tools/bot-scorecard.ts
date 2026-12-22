@@ -10,7 +10,8 @@
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { createScorecard } from "../src/bot-scorecard";
-import { battlefields, battleModes } from "../src/battlefields";
+import { battlefields } from "../src/battlefields";
+import { battleModes } from "../src/battle-modes";
 import { battlePerformance } from "../src/engine/battle-performance";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";

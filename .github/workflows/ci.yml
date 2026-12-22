@@ -262,8 +262,8 @@ jobs:
           [ -f playtest-artifacts/bundle-size.json ] || exit 0
           node -e '
             const r = require("./playtest-artifacts/bundle-size.json"), b = r.budgets;
-            const rows = r.chunks.slice(0, 8).map((c) => `| ${c.file} | ${c.kb} | ${c.gzipKb} |`).join("\n");
-            console.log(`### Game download (gzip)\n\nLanding boot ${r.bootKb}/${b.bootKb} KB · whole game ${r.gameKb}/${b.gameKb} KB · own code ${r.ownCodeKb}/${b.ownCodeKb} KB\n\n| Chunk | KB | gzip KB |\n| --- | ---: | ---: |\n${rows}`);
+            const rows = r.chunks.slice(0, 12).map((c) => `| ${c.file}${c.later ? " (later)" : ""} | ${c.kb} | ${c.gzipKb} |`).join("\n");
+            console.log(`### Game download (gzip)\n\nWebsite ${r.bootKb}/${b.bootKb} KB · a battle ${r.battleKb}/${b.battleKb} KB · its own code ${r.ownCodeKb}/${b.ownCodeKb} KB · fetched later ${r.laterKb}/${b.laterKb} KB\n\n| Chunk | KB | gzip KB |\n| --- | ---: | ---: |\n${rows}`);
           ' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record tested revision and asset hashes
@@ -516,6 +516,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Times the simulation against the code the PR goes into, both on this one
+  # machine at the same moment (tools/speed-compare.mjs), so a slowdown shows
+  # before it merges. About three minutes; nothing to do when a PR leaves the
+  # simulation's code alone.
+  speed:
+    name: Simulation speed against main
+    needs: prior
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The merge commit GitHub tests, and its first parent: main as it is without this PR.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Lay out main beside it
+        run: |
+          git worktree add "$RUNNER_TEMP/base" HEAD^1
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/base/node_modules"
+      - name: Play the same battles on both
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # As it reads now, so a reason added after a failure counts on a re-run.
+          PR_DESCRIPTION=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""')
+          export PR_DESCRIPTION
+          node tools/speed-compare.mjs "$RUNNER_TEMP/base"
+
   # Full-size map renders are about 70% of a PR run's runner time, so they run
   # on main (before anything publishes) and on PRs only with the `render-maps`
   # label. Every other PR runs the same checks fast, on few pixels: from
@@ -534,11 +572,11 @@ jobs:
 
   checks-passed:
     if: always()
-    needs: [prior, build, tests, test-timings, coop-browser, playable, render]
+    needs: [prior, build, tests, test-timings, coop-browser, playable, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require the build, the playable check, every test shard, the co-op rounds and every map check
+      - name: Require the build, the playable check, every test shard, the co-op rounds, every map check and the speed check
         env:
           SUPERSEDED: ${{ needs.prior.outputs.superseded }}
           PRIOR_RUN: ${{ needs.prior.outputs.run }}
@@ -549,6 +587,7 @@ jobs:
           TEST_RESULT: ${{ needs.tests.result }}
           TIMINGS_RESULT: ${{ needs.test-timings.result }}
           RENDER_RESULT: ${{ needs.render.result }}
+          SPEED_RESULT: ${{ needs.speed.result }}
           DEPLOY_NOW: ${{ inputs.deploy_now }}
           SKIP_TESTS: ${{ inputs.deploy_now && inputs.skip_tests && inputs.confirm }}
         run: |
@@ -570,6 +609,9 @@ jobs:
           else
             test "$RENDER_RESULT" = success
           fi
+          # Simulation speed: PRs only, and not for a source tree already checked.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$PRIOR_RUN" ]; then test "$SPEED_RESULT" = success
+          else test "$SPEED_RESULT" = skipped; fi
 
       # Lets a later run of the same source tree (the merge to main, a re-run,
       # a label change) skip what passed here (see "prior").

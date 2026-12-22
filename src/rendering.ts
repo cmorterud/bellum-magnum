@@ -1,6 +1,5 @@
 import { nightField } from "./night";
 import type { RenderScene } from "./render/scene";
-import { installClampedDepth } from "./engine/render/gpu-api";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
@@ -671,13 +670,11 @@ export class Renderer {
     public map: MapDefinition = testYard,
     quality: Quality = "medium",
     // Leave the battlefield unbuilt; buildGradually builds it in slices.
-    options: { deferBuild?: boolean; device?: pc.GraphicsDevice } = {},
+    options: { deferBuild?: boolean } = {},
   ) {
     map = this.map = runtimeMap(map);
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
-      // A WebGPU device, made beforehand (src/engine/render/gpu-api.ts); else WebGL 2.
-      ...(options.device ? { graphicsDevice: options.device } : {}),
       graphicsDeviceOptions: {
         deviceTypes: [pc.DEVICETYPE_WEBGL2],
         antialias: true,
@@ -707,7 +704,6 @@ export class Renderer {
       // (src/engine/render/moving-casters.ts); ?movingcasters=0 for one draw a batch.
       if (onUnlessOff("movingcasters")) installMovingCasters(this.app, soldiers, lists);
     }
-    installClampedDepth(this.app.graphicsDevice);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
@@ -739,7 +735,7 @@ export class Renderer {
     // Waiting programs, and canvas resizes, are finished at the start of a
     // frame that finds the browser's command queue empty, where asking the
     // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
-    // ?quiet=0 finishes them wherever they come up. WebGPU never holds the page.
+    // ?quiet=0 finishes them wherever they come up.
     if (onUnlessOff("quiet") && this.app.graphicsDevice.isWebGL2) {
       this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice));
       this.app.on("frameupdate", () => !this.driven && this.quiet!.frameStart());

@@ -12,6 +12,7 @@ import { eyeRules } from "./eye-in-the-sky";
 import { dist, groundHeight } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { sentry } from "./watch";
+import "./all";
 import { missionMap, missionOf, supportsMission } from "./scripts";
 import { missionObserver, missionPlayers } from "./stand-in";
 import type { MissionId } from "./types";

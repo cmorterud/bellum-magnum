@@ -21,7 +21,7 @@ import { tuneTaaPass } from "./engine/render/temporal-aa";
 // depth buffer, which costs nothing extra: no resolve, no second target.
 //
 // `?depthPrepass` keeps the engine's own prepass, for before/after profiles.
-// Anything this does not cover (no multisampling, stencil, WebGPU, an engine
+// Anything this does not cover (no multisampling, stencil, an engine
 // without the expected hooks) also falls back to the engine's own path.
 
 type FrameOptions = { samples: number; stencil: boolean; prepassEnabled: boolean; sceneTextureDepth: boolean; ssaoType: string };
@@ -51,7 +51,7 @@ export function resolvedDepthSupported(device: pc.GraphicsDevice) {
   const proto = pc.FramePassCameraFrame?.prototype as unknown as Partial<Hooks> | undefined;
   return (
     !enginePrepass &&
-    (device.isWebGL2 || device.isWebGPU) &&
+    device.isWebGL2 &&
     !!proto &&
     ["createRenderTarget", "setupScenePrepass", "setupScenePass", "setupSsaoPass", "sanitizeOptions", "frameUpdate", "reset"].every(
       (k) => typeof proto[k as keyof Hooks] === "function",
@@ -71,8 +71,6 @@ export class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   }
   private wantsResolvedDepth() {
     const o = this.hooks.options;
-    // WebGPU can't resolve a multisampled depth texture: the engine's prepass there.
-    if (this.app.graphicsDevice.isWebGPU && o?.samples > 1) return false;
     return !!o && o.prepassEnabled && !o.stencil && o.ssaoType !== pc.SSAOTYPE_LIGHTING;
   }
   // Without multisampling the engine picks a linear-depth colour target over

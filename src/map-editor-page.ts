@@ -9,7 +9,8 @@
 // file straight into the checkout instead.
 import "./map-editor.css";
 import { showBuildVersion } from "./build-version";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { battlefieldInfo } from "./battlefield-info";
 import { dominationRules } from "./domination";
 import { mapWork, prepareMap } from "./lazy-map";
@@ -31,7 +32,8 @@ import {
   type EditorItem,
   type Team,
 } from "./map-editor-model";
-import { groundStamp, overheadFrame } from "./map-guide-data";
+import { groundStamp } from "./map-guide-data";
+import { overheadFrame } from "./map-overhead";
 import { layoutPatches, patchMode, type ModePatch, type PatchMode } from "./map-layout-patch";
 import { drawPlan } from "./map-plan";
 import { layoutChecks, routeChecks, submittable, type RuleResult } from "./map-rules";

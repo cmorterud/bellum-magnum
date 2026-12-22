@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetReport, vendorChunk, type ChunkInfo } from "./bundle-budget-plugin";
+import { budgetReport, vendorChunk, workerImports, type ChunkInfo } from "./bundle-budget-plugin";
 
 const chunk = (fileName: string, gzipKb: number, extra: Partial<ChunkInfo> = {}): ChunkInfo => ({
   fileName,
@@ -17,26 +17,47 @@ describe("bundle budget", () => {
   const chunks = [
     chunk("boot-a.js", 4, { isEntry: true, facadeModuleId: "/repo/index.html", imports: ["traits-b.js"], dynamicImports: ["main-c.js"] }),
     chunk("traits-b.js", 1),
-    chunk("main-c.js", 700, { imports: ["playcanvas-d.js", "physics-engine-e.js", "traits-b.js"], dynamicImports: ["late-f.js"] }),
+    chunk("main-c.js", 700, {
+      facadeModuleId: "/repo/src/main.ts",
+      imports: ["playcanvas-d.js", "physics-engine-e.js", "traits-b.js"],
+      dynamicImports: ["training-f.js", "client-h.js"],
+    }),
     chunk("playcanvas-d.js", 540),
     chunk("physics-engine-e.js", 420),
-    chunk("late-f.js", 10),
+    chunk("training-f.js", 10),
     chunk("armory-g.js", 50, { isEntry: true, facadeModuleId: "/repo/armory/index.html" }),
+    chunk("client-h.js", 2, { facadeModuleId: "/repo/src/sim-worker/client.ts", workers: ["worker-i.js"] }),
+    chunk("worker-i.js", 230, { dynamicImports: ["village-j.js"] }),
+    chunk("village-j.js", 7),
   ];
+  const roomy = { bootKb: 10, battleKb: 2000, ownCodeKb: 1000, laterKb: 20 };
 
-  it("counts the website, the whole game and the game's own code", () => {
-    const r = budgetReport(chunks, "/repo/index.html", { bootKb: 10, gameKb: 2000, ownCodeKb: 800 });
+  it("counts the website, a battle with its workers, and what is fetched later", () => {
+    const r = budgetReport(chunks, "/repo/index.html", roomy);
     expect(r.bootKb).toBe(5);
-    expect(r.gameKb).toBe(1675);
-    expect(r.ownCodeKb).toBe(715);
+    expect(r.battleKb).toBe(1897);
+    expect(r.ownCodeKb).toBe(937);
+    expect(r.laterKb).toBe(17);
     expect(r.over).toEqual([]);
     expect(r.chunks.map((c) => c.file)).not.toContain("armory-g.js");
+    expect(r.chunks.filter((c) => c.later).map((c) => c.file)).toEqual(["training-f.js", "village-j.js"]);
   });
 
   it("names what went over", () => {
-    const r = budgetReport(chunks, "/repo/index.html", { bootKb: 4, gameKb: 1000, ownCodeKb: 800 });
+    const r = budgetReport(chunks, "/repo/index.html", { ...roomy, bootKb: 4, battleKb: 1000 });
     expect(r.over).toHaveLength(2);
     expect(r.over[0]).toMatch(/website/);
+  });
+
+  it("notices when a battle's module is no longer a chunk of its own", () => {
+    expect(() => budgetReport(chunks, "/repo/index.html", roomy, ["src/gone.ts"])).toThrow(/src\/gone\.ts/);
+  });
+
+  it("reads a built worker's imports", () => {
+    expect(workerImports("assets/w-a.js", 'import{a as b}from"./x-1.js";import"./y-2.js";const c=()=>import("./z-3.js");')).toEqual({
+      imports: ["assets/x-1.js", "assets/y-2.js"],
+      dynamicImports: ["assets/z-3.js"],
+    });
   });
 
   it("keeps the vendors and Vite's helper in chunks of their own", () => {

@@ -1,13 +1,16 @@
 // The game's download, measured on every build, and a ceiling on it.
 //
 // A visit downloads the website (src/boot.ts and what it imports) and, on
-// Deploy, the game: everything reachable from src/boot.ts, its dynamic import
-// of main.ts included. Portal players leave while that loads, so neither may
-// creep up unnoticed. The build fails when a total passes its budget below.
+// Deploy, a battle: src/main.ts, the solo battle's client, all they import and
+// the workers they start. Portal players leave while that loads, so neither may
+// creep up unnoticed. What is fetched only when someone asks for it (training,
+// missions, a battlefield in the worker) is counted apart. The build fails when
+// a total passes its budget below.
 //
 // Raising a budget is fine when the extra weight is worth it: change the
 // number here in the same PR, and say in the PR why. BUNDLE_BUDGET=off skips
-// the check (the report still prints).
+// the check (the report still prints). First see whether the new code can be
+// fetched when it is needed instead (src/training-pack.ts, src/missions/scripts.ts).
 //
 // PlayCanvas and the physics engine get chunks of their own (vendorChunk) so
 // their file names only change when those packages do: a returning player
@@ -16,41 +19,21 @@ import { gzipSync } from "node:zlib";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-/** Gzipped kilobytes (1024 bytes). Set 2026-12-18 about 5% over the build then (boot 5.5, game 1681, own code 722). */
+/** Gzipped kilobytes (1024 bytes). Set 2026-12-22, when the workers were first counted, about 3% over the build then. */
 export const bundleBudgets = {
-  /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike.
-   * 80 since the website stands on its own (2026-12-22, 71 KB then). It was 12 when boot painted
-   * one screen and the page behind it needed the whole game. */
-  bootKb: 80,
-  /** Every chunk a visit to the game can load (boot + game + vendors).
-   * The WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the engine's
-   * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
-   * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
-   * battlefield polish, 20 more like the own code below. */
-  gameKb: 1975,
-  /** The game's own code (all of the above but PlayCanvas and the physics engine).
-   * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
-   * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
-   * adaptation (PRs 609, 610: two GLSL resolves shipped as strings) reached
-   * 780 with the day's other merges. 820 since the first-person hands and
-   * sleeves (PR 632: meshes generated in code, no model download) reached 802.
-   * 850 since the website's co-op and PvP pages (2026-12-22), which raised the
-   * whole game by the same 30. 870 since the battlefield polish (2026-12-22: turf,
-   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). 890
-   * since the ground worker (2026-12-22): main stood at 869.8, so its 2 KB on
-   * the page did not fit. 905 since Hold the Line, a mode of its own (waves,
-   * building between them, special waves), and the whole game by 25. 925 since the co-op missions
-   * (three scripts, their screens and the sentries, 2026-12-22) and half ticks
-   * reached 909, and the whole game by 20. 945 since the Ypres mine, the reloads and
-   * the battle score merged the same day (2026-12-22): each fitted alone, but main then
-   * stood at 934 and could not deploy; and the whole game by 20. 975 since Dawn Patrol
-   * (2026-12-22): a country seen from the air, three aeroplanes, their flying and the
-   * crew's screen, all made in code with no model or picture to download (30 KB, 967
-   * in all), and the whole game by 30. 990 since game controllers (2026-12-22: play, menus,
-   * button names on screen and their settings, 9 KB; the pause page beside it takes 5 more),
-   * and the whole game by 10. */
-  ownCodeKb: 990,
+  /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike. */
+  bootKb: 83,
+  /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker. */
+  battleKb: 2225,
+  /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
+   * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
+  ownCodeKb: 1235,
+  /** All that is fetched only when it is needed. */
+  laterKb: 130,
 };
+
+/** What Deploy fetches beyond the boot entry, by the end of the module's path. */
+export const battleModules = ["src/main.ts", "src/sim-worker/client.ts"];
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */
 export function vendorChunk(id: string): string | undefined {
@@ -70,54 +53,84 @@ export interface ChunkInfo {
   facadeModuleId: string | null;
   imports: string[];
   dynamicImports: string[];
+  /** Workers this chunk starts. */
+  workers?: string[];
   bytes: number;
   gzipBytes: number;
 }
 
 export interface BudgetReport {
   bootKb: number;
-  gameKb: number;
+  battleKb: number;
   ownCodeKb: number;
-  chunks: { file: string; kb: number; gzipKb: number }[];
+  laterKb: number;
+  chunks: { file: string; kb: number; gzipKb: number; later?: true }[];
   over: string[];
 }
 
 const kb = (bytes: number) => Math.round(bytes / 102.4) / 10;
+const slashes = (path: string) => path.replace(/\\/g, "/");
 
 /** Sizes of what the entry (its module path, or the end of it) loads, checked against budgets. */
-export function budgetReport(chunks: ChunkInfo[], entrySuffix: string, budgets = bundleBudgets): BudgetReport {
+export function budgetReport(chunks: ChunkInfo[], entrySuffix: string, budgets = bundleBudgets, battle = battleModules): BudgetReport {
   const byFile = new Map(chunks.map((c) => [c.fileName, c]));
-  const entry = chunks.find((c) => c.isEntry && c.facadeModuleId?.replace(/\\/g, "/").endsWith(entrySuffix.replace(/\\/g, "/")));
-  if (!entry) throw new Error(`Bundle budget: no entry chunk for ${entrySuffix}`);
-  const walk = (start: ChunkInfo, dynamic: boolean) => {
-    const seen = new Set<string>();
-    const stack = [start.fileName];
+  const from = (suffix: string) => chunks.find((c) => c.facadeModuleId && slashes(c.facadeModuleId).endsWith(slashes(suffix)));
+  const entry = from(entrySuffix);
+  if (!entry?.isEntry) throw new Error(`Bundle budget: no entry chunk for ${entrySuffix}`);
+  // A module that stops being a chunk of its own would quietly leave the count.
+  const deployed = battle.map((suffix) => {
+    const c = from(suffix);
+    if (!c) throw new Error(`Bundle budget: no chunk for ${suffix}`);
+    return c;
+  });
+  const walk = (starts: ChunkInfo[], next: (c: ChunkInfo) => string[]) => {
+    const seen = new Set<ChunkInfo>();
+    const stack = [...starts];
     while (stack.length) {
-      const file = stack.pop()!;
-      if (seen.has(file)) continue;
-      seen.add(file);
-      const c = byFile.get(file);
-      if (!c) continue;
-      stack.push(...c.imports, ...(dynamic ? c.dynamicImports : []));
+      const c = stack.pop()!;
+      if (seen.has(c)) continue;
+      seen.add(c);
+      stack.push(...next(c).flatMap((file) => byFile.get(file) ?? []));
     }
-    return [...seen].map((f) => byFile.get(f)).filter((c): c is ChunkInfo => !!c);
+    return seen;
   };
-  const sum = (list: ChunkInfo[]) => list.reduce((s, c) => s + c.gzipBytes, 0);
-  const boot = walk(entry, false);
-  const game = walk(entry, true);
+  const sum = (list: Iterable<ChunkInfo>) => [...list].reduce((s, c) => s + c.gzipBytes, 0);
+  const boot = walk([entry], (c) => c.imports);
+  const now = walk([entry, ...deployed], (c) => [...c.imports, ...(c.workers ?? [])]);
+  const all = walk([entry, ...deployed], (c) => [...c.imports, ...c.dynamicImports, ...(c.workers ?? [])]);
   const vendors = new Set(["playcanvas", "physics-engine"]);
-  const own = game.filter((c) => !vendors.has(c.name));
   const report: BudgetReport = {
     bootKb: kb(sum(boot)),
-    gameKb: kb(sum(game)),
-    ownCodeKb: kb(sum(own)),
-    chunks: game.sort((a, b) => b.gzipBytes - a.gzipBytes).map((c) => ({ file: c.fileName, kb: kb(c.bytes), gzipKb: kb(c.gzipBytes) })),
+    battleKb: kb(sum(now)),
+    ownCodeKb: kb(sum([...now].filter((c) => !vendors.has(c.name)))),
+    laterKb: kb(sum([...all].filter((c) => !now.has(c)))),
+    chunks: [...all]
+      .sort((a, b) => b.gzipBytes - a.gzipBytes)
+      .map((c) => ({ file: c.fileName, kb: kb(c.bytes), gzipKb: kb(c.gzipBytes), ...(now.has(c) ? {} : { later: true as const }) })),
     over: [],
   };
-  if (report.bootKb > budgets.bootKb) report.over.push(`website ${report.bootKb} KB > ${budgets.bootKb} KB`);
-  if (report.gameKb > budgets.gameKb) report.over.push(`whole game ${report.gameKb} KB > ${budgets.gameKb} KB`);
-  if (report.ownCodeKb > budgets.ownCodeKb) report.over.push(`game's own code ${report.ownCodeKb} KB > ${budgets.ownCodeKb} KB`);
+  const check = (what: string, size: number, budget: number) => {
+    if (size > budget) report.over.push(`${what} ${size} KB > ${budget} KB`);
+  };
+  check("website", report.bootKb, budgets.bootKb);
+  check("a battle", report.battleKb, budgets.battleKb);
+  check("its own code", report.ownCodeKb, budgets.ownCodeKb);
+  check("fetched later", report.laterKb, budgets.laterKb);
   return report;
+}
+
+/**
+ * The files a worker's built code imports, straight away and on demand. Vite
+ * builds workers apart and hands them over as finished files, so their imports
+ * are read from the code.
+ */
+export function workerImports(fileName: string, code: string) {
+  const folder = fileName.slice(0, fileName.lastIndexOf("/") + 1);
+  const files = (pattern: RegExp) => [...new Set([...code.matchAll(pattern)].map((m) => folder + m[1]))];
+  return {
+    imports: files(/(?:\bfrom|\bimport)\s*["']\.\/([\w.-]+\.js)["']/g),
+    dynamicImports: files(/\bimport\(\s*["'`]\.\/([\w.-]+\.js)["'`]/g),
+  };
 }
 
 interface RollupChunkLike {
@@ -129,39 +142,74 @@ interface RollupChunkLike {
   imports?: string[];
   dynamicImports?: string[];
   code?: string;
+  source?: string | Uint8Array;
+}
+
+function chunkInfos(bundle: Record<string, RollupChunkLike>): ChunkInfo[] {
+  const files = Object.values(bundle).flatMap((c) => {
+    const code = c.type === "chunk" ? (c.code ?? "") : c.fileName.endsWith(".js") && c.source ? String(c.source) : undefined;
+    return code === undefined ? [] : [{ c, code }];
+  });
+  const base = (file: string) => file.slice(file.lastIndexOf("/") + 1);
+  const pages = files.filter(({ c }) => c.type === "chunk");
+  // The scripts pages start as workers, among all the files Vite built for workers.
+  const started = files
+    .filter(({ c }) => c.type === "asset" && pages.some(({ code }) => code.includes(base(c.fileName))))
+    .map(({ c }) => c.fileName);
+  return files.map(({ c, code }) => {
+    const links =
+      c.type === "asset" ? workerImports(c.fileName, code) : { imports: c.imports ?? [], dynamicImports: c.dynamicImports ?? [] };
+    // A started script fetches the rest of its worker at once (src/sim-worker/sim.worker.ts says why it is apart).
+    if (started.includes(c.fileName)) links.imports.push(...links.dynamicImports.splice(0));
+    return {
+      fileName: c.fileName,
+      name: c.name ?? "",
+      isEntry: !!c.isEntry,
+      facadeModuleId: c.facadeModuleId ?? null,
+      ...links,
+      workers: c.type === "asset" ? [] : started.filter((file) => code.includes(base(file))),
+      bytes: Buffer.byteLength(code),
+      gzipBytes: gzipSync(code, { level: 9 }).length,
+    };
+  });
 }
 
 /** Vite plugin: reports the game's gzipped download after each build and fails it over budget. */
 export function bundleBudgetPlugin(options: { entry: string; reportFile?: string; enforce?: boolean }) {
-  return {
-    name: "bundle-budget",
-    apply: "build" as const,
-    generateBundle(_: unknown, bundle: Record<string, RollupChunkLike>) {
-      const chunks: ChunkInfo[] = Object.values(bundle)
-        .filter((c) => c.type === "chunk")
-        .map((c) => ({
-          fileName: c.fileName,
-          name: c.name ?? "",
-          isEntry: !!c.isEntry,
-          facadeModuleId: c.facadeModuleId ?? null,
-          imports: c.imports ?? [],
-          dynamicImports: c.dynamicImports ?? [],
-          bytes: Buffer.byteLength(c.code ?? ""),
-          gzipBytes: gzipSync(c.code ?? "", { level: 9 }).length,
-        }));
-      const report = budgetReport(chunks, options.entry);
-      const b = bundleBudgets;
-      console.log(
-        `\nGame download (gzip): website ${report.bootKb}/${b.bootKb} KB, whole game ${report.gameKb}/${b.gameKb} KB, own code ${report.ownCodeKb}/${b.ownCodeKb} KB`,
+  const report = (r: BudgetReport) => {
+    const b = bundleBudgets;
+    console.log(
+      `\nDownload (gzip): website ${r.bootKb}/${b.bootKb} KB, a battle ${r.battleKb}/${b.battleKb} KB, its own code ${r.ownCodeKb}/${b.ownCodeKb} KB, fetched later ${r.laterKb}/${b.laterKb} KB`,
+    );
+    if (options.reportFile) {
+      mkdirSync(dirname(options.reportFile), { recursive: true });
+      writeFileSync(options.reportFile, JSON.stringify({ budgets: b, ...r }, null, 1));
+    }
+    if (r.over.length && options.enforce !== false)
+      throw new Error(
+        `Bundle budget exceeded: ${r.over.join("; ")}. Make the download smaller, fetch the new code when it is needed, or raise the budget in tools/bundle-budget-plugin.ts and say why in the PR (BUNDLE_BUDGET=off skips this check).`,
       );
-      if (options.reportFile) {
-        mkdirSync(dirname(options.reportFile), { recursive: true });
-        writeFileSync(options.reportFile, JSON.stringify({ budgets: b, ...report }, null, 1));
-      }
-      if (report.over.length && options.enforce !== false)
-        throw new Error(
-          `Bundle budget exceeded: ${report.over.join("; ")}. Make the download smaller, or raise the budget in tools/bundle-budget-plugin.ts and say why in the PR (BUNDLE_BUDGET=off skips this check).`,
-        );
-    },
   };
+  // Vite drops the HTML entry's own chunk before it hands over the workers'
+  // files, so the chunks are kept from before and the files read after.
+  let written: Record<string, RollupChunkLike> = {};
+  return [
+    {
+      name: "bundle-budget:chunks",
+      apply: "build" as const,
+      generateBundle(_: unknown, bundle: Record<string, RollupChunkLike>) {
+        written = Object.fromEntries(Object.entries(bundle).map(([file, c]) => [file, { ...c }]));
+      },
+    },
+    {
+      name: "bundle-budget",
+      apply: "build" as const,
+      generateBundle: {
+        order: "post" as const,
+        handler(_: unknown, bundle: Record<string, RollupChunkLike>) {
+          report(budgetReport(chunkInfos({ ...written, ...bundle }), options.entry));
+        },
+      },
+    },
+  ];
 }

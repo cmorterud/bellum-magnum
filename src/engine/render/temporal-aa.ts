@@ -138,87 +138,6 @@ void main() {
 `;
 }
 
-// The same resolve for WebGPU, whose images start at the top row and whose
-// clip space runs 0 to 1 in depth.
-export function temporalAaWGSL(t = temporalAa) {
-  return `
-#include "sampleCatmullRomPS"
-#include "screenDepthPS"
-var sourceTexture: texture_2d<f32>;
-var sourceTextureSampler: sampler;
-var historyTexture: texture_2d<f32>;
-var historyTextureSampler: sampler;
-uniform matrix_viewProjectionPrevious: mat4x4f;
-uniform matrix_viewProjectionInverse: mat4x4f;
-uniform jitters: vec4f;
-uniform textureSize: vec2f;
-uniform taaFresh: f32;
-varying uv0: vec2f;
-
-fn reproject(uv: vec2f, depth: f32) -> vec2f {
-  let ndc = vec4f(vec2f(uv.x, 1.0 - uv.y) * 2.0 - 1.0 - uniform.jitters.xy, depth, 1.0);
-  var world = uniform.matrix_viewProjectionInverse * ndc;
-  world /= world.w;
-  let previous = uniform.matrix_viewProjectionPrevious * world;
-  let at = (previous.xy / previous.w) * 0.5 + 0.5;
-  return vec2f(at.x, 1.0 - at.y);
-}
-fn toYCoCg(c: vec3f) -> vec3f {
-  return vec3f(dot(c, vec3f(0.25, 0.5, 0.25)), dot(c, vec3f(0.5, 0.0, -0.5)), dot(c, vec3f(-0.25, 0.5, -0.25)));
-}
-fn fromYCoCg(c: vec3f) -> vec3f {
-  return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
-}
-fn clipToBox(lo: vec3f, hi: vec3f, q: vec3f) -> vec3f {
-  let centre = 0.5 * (hi + lo);
-  let extent = 0.5 * (hi - lo) + 1e-5;
-  let offset = q - centre;
-  let units = abs(offset / extent);
-  let furthest = max(units.x, max(units.y, units.z));
-  return select(q, centre + offset / furthest, furthest > 1.0);
-}
-
-@fragment
-fn fragmentMain(input: FragmentInput) -> FragmentOutput {
-  var output: FragmentOutput;
-  let source = textureSampleLevel(sourceTexture, sourceTextureSampler, uv0, 0.0);
-  let current = toYCoCg(source.rgb);
-  var m1 = vec3f(0.0);
-  var m2 = vec3f(0.0);
-  for (var x = -1; x <= 1; x++) {
-    for (var y = -1; y <= 1; y++) {
-      let s = toYCoCg(textureSampleLevel(sourceTexture, sourceTextureSampler, uv0 + vec2f(f32(x), f32(y)) / uniform.textureSize, 0.0).rgb);
-      m1 += s;
-      m2 += s * s;
-    }
-  }
-  let mean = m1 / 9.0;
-  let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3f(0.0)));
-
-  let linearDepth = getLinearScreenDepth(uv0);
-  let viewModel = linearDepth < ${f(t.viewModelDepth)};
-  var historyUv = uv0;
-  if (!viewModel) { historyUv = reproject(uv0, delinearizeDepth(linearDepth)); }
-  let outside = historyUv.x < 0.0 || historyUv.x > 1.0 || historyUv.y < 0.0 || historyUv.y > 1.0;
-  if (outside || uniform.taaFresh > 0.5) {
-    output.color = source;
-    return output;
-  }
-
-  var history = toYCoCg(max(SampleTextureCatmullRom(historyTexture, historyTextureSampler, historyUv, uniform.textureSize).rgb, vec3f(0.0)));
-  history = clipToBox(mean - ${f(t.clipSigma)} * sigma, mean + ${f(t.clipSigma)} * sigma, history);
-
-  let pixels = length((uv0 - historyUv) * uniform.textureSize);
-  let blend = mix(${f(t.stillBlend)}, ${f(t.movingBlend)}, clamp(pixels / ${f(t.fastPixels)}, 0.0, 1.0));
-  let wCurrent = blend / (1.0 + current.x);
-  let wHistory = (1.0 - blend) / (1.0 + history.x);
-  let resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
-  output.color = vec4f(max(fromYCoCg(resolved), vec3f(0.0)), source.a);
-  return output;
-}
-`;
-}
-
 type Utils = {
   addScreenDepthChunkDefines(params: unknown, defines: Map<string, string>): string;
   createShader(device: pc.GraphicsDevice, options: object): pc.Shader;
@@ -232,9 +151,8 @@ export function tuneTaaPass(pass: TaaPass | null | undefined, device: pc.Graphic
   const chunks = deviceChunks(device),
     utils = (pc as unknown as { ShaderUtils?: Utils }).ShaderUtils;
   if (!pass || !chunks || !utils || typeof pass.before !== "function") return false;
-  const { map, language } = chunks;
-  if (!map.get("sampleCatmullRomPS") || !map.get("screenDepthPS")) return false;
-  map.set("bmTaaResolvePS", language === "wgsl" ? temporalAaWGSL() : temporalAaSource());
+  if (!chunks.get("sampleCatmullRomPS") || !chunks.get("screenDepthPS")) return false;
+  chunks.set("bmTaaResolvePS", temporalAaSource());
   const defines = new Map<string, string>();
   const depthKey = utils.addScreenDepthChunkDefines(camera.shaderParams, defines);
   pass.shader = utils.createShader(device, {

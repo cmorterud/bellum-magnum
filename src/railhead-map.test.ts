@@ -4,7 +4,7 @@ import { railheadDrawsBox, railheadYard } from "./railhead-yard";
 import { railheadBackdrop, railheadSmokeColumns } from "./railhead-backdrop";
 import { blocked, groundHeight } from "./map";
 import { ctfMap, supportsCtf } from "./ctf";
-import { battleModes } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { coopMapIds } from "./coop/protocol";
 import { loadCoopBattle } from "./coop/maps";
 import { Game } from "./simulation";

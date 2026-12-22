@@ -22,10 +22,10 @@ import {
   guideMarks,
   guideModes,
   layoutStamp,
-  overheadFrame,
   type GuideMode,
   type Team,
 } from "./map-guide-data";
+import { overheadFrame } from "./map-overhead";
 import { publicAsset } from "./public-assets";
 import { artilleryRules } from "./artillery";
 import { projectileRange } from "./combat-rules";

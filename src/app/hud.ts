@@ -14,7 +14,7 @@ import { ventSeconds, type BarrelHeat } from "../weapon-heat";
 import type { CombatFeedback } from "../combat-feedback";
 import { enemyAhead, hue, ownThenEnemy } from "../team-colors";
 import type { TrainingSession } from "../training";
-import { trainingHUD, trainingPrompt } from "../training-ui";
+import type { TrainingPack } from "../training-pack";
 import { trainingStations } from "../training-map";
 import { captureSpeed } from "../combat-rules";
 import { canDropEmptyFlame, flameRules, nearestFlame } from "../flamethrower";
@@ -186,6 +186,7 @@ export interface HudHost {
   readonly tacticalMap: ArtilleryMap;
   readonly tankHit: { kind: string; text: string; until: number } | undefined;
   readonly training: TrainingSession | undefined;
+  readonly trainingPack: TrainingPack | undefined;
   readonly trainingAction: HTMLElement;
   readonly trainingOverlay: HTMLElement;
   readonly updateControlHints: (situation?: HintSituation) => void;
@@ -364,8 +365,8 @@ export function hud(host: HudHost, now: number) {
       : '<span class="mode-tag">FIELD EXERCISES<small>NO TIME LIMIT</small></span>';
     host.trainingOverlay.hidden = !clearHUD;
     host.trainingAction.hidden = !clearHUD || p.hp <= 0 || host.training.free || host.params.has("overview");
-    if (!host.trainingOverlay.hidden) staged.training = trainingHUD(host.training, host.game);
-    if (!host.trainingAction.hidden) staged.trainingAction = trainingPrompt(host.training, host.game, host.settings);
+    if (!host.trainingOverlay.hidden) staged.training = host.trainingPack!.trainingHUD(host.training, host.game);
+    if (!host.trainingAction.hidden) staged.trainingAction = host.trainingPack!.trainingPrompt(host.training, host.game, host.settings);
   }
   staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}${valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);

@@ -10,7 +10,7 @@ import { issuedKits } from "./issued-kits";
 import { factions } from "./loadouts";
 import { mountedGun } from "./emplacements";
 import { sawmillMap, sawmillPlaces } from "./sawmill-map";
-import { battleModes } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { applyModePatch } from "./map-layout-patch";
 
 const armed: MapDefinition = {

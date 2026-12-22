@@ -3,7 +3,8 @@
 // chosen bot: mode, target, post, squad mission and his last decisions.
 //   npx esbuild tools/bot-decisions.ts --bundle --platform=node --format=esm --outfile=/tmp/bot-decisions.mjs
 //   node /tmp/bot-decisions.mjs <map> <mode> <seconds> [seed] [--bots 3,40] [--every 30] [--level regular]
-import { battlefields, battleModes } from "../src/battlefields";
+import { battlefields } from "../src/battlefields";
+import { battleModes } from "../src/battle-modes";
 import { BotDecisionLog, botCard, flagMissions } from "../src/bot-debug";
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";

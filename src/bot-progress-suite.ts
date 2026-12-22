@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { battlefields, battleModes } from "./battlefields";
+import { battlefields } from "./battlefields";
+import { battleModes } from "./battle-modes";
 import { fieldGunPost } from "./bot-field-gun";
 import { flagPosition } from "./ctf";
 import { dist } from "./map";
