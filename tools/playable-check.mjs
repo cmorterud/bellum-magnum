@@ -32,14 +32,15 @@ const slowIsFine = process.env.PLAYABLE_SLOW_IS_FINE === "1";
 const maps = (process.env.PLAYABLE_MAPS ?? "sawmill").split(",").filter(Boolean);
 // Seconds of battle that must pass after the whistle.
 const playSeconds = 5;
-// A CI runner's software renderer draws a few frames a second; the battle
-// still runs a few ticks a frame, so this is far more than a healthy page needs.
-const battleLimitMs = 480_000;
+// How long the battle may take to get there, as patience with the machine, not
+// a speed test: a battle that stops still fails. Firefox on a GPU-less Linux
+// runner takes about 4 s a frame, spent on triangles in Mesa's one drawing
+// thread, and needed 465 to 493 s of an earlier 480 s limit.
+const battleLimitMs = 720_000;
 const loadLimitMs = 150_000;
-// The window once the battle is up. What these machines spend their time on is
-// pixels, and the check reads the battle's clock, not its picture: a quarter of
-// them took a frame from 1.03 s to 0.6 s in Chrome's software renderer. At full
-// size Firefox on Linux needed 465 to 493 of its 480 s, and stopped deploys.
+// The window once the battle is up. The check reads the battle's clock, not its
+// picture, and a quarter of the pixels took a frame from 1.03 s to 0.6 s in
+// Chrome's software renderer. It does little for Firefox.
 const battleWindow = { width: 320, height: 200 };
 
 const preview = spawn(
