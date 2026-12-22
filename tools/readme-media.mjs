@@ -295,18 +295,22 @@ async function film(piece) {
         if (bytes < 880_000 || crf >= 35) break;
         console.log(JSON.stringify({ piece: piece.name, clip: `${bytes} bytes at CRF ${crf}, over 880 KB; trying ${crf + 1}` }));
       }
-      execFileSync("ffmpeg", [
-        "-y",
-        "-loglevel",
-        "error",
-        "-i",
-        join(dir, `f${String(piece.poster ?? 0).padStart(4, "0")}.png`),
-        "-vf",
-        `scale=${w}:-2:flags=lanczos`,
-        "-q:v",
-        "4",
-        poster,
-      ]);
+      // Its test caps a poster at 120 KB, which the print's grain can pass.
+      for (let q = 4; q <= 12; q++) {
+        execFileSync("ffmpeg", [
+          "-y",
+          "-loglevel",
+          "error",
+          "-i",
+          join(dir, `f${String(piece.poster ?? 0).padStart(4, "0")}.png`),
+          "-vf",
+          `scale=${w}:-2:flags=lanczos,format=yuvj420p`,
+          "-q:v",
+          String(q),
+          poster,
+        ]);
+        if ((await stat(poster)).size < 115_000) break;
+      }
       console.log(JSON.stringify({ piece: piece.name, clip, kilobytes: Math.round((await stat(clip)).size / 1024) }));
     }
   } else
