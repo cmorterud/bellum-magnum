@@ -108,6 +108,19 @@ What you do in a battle earns **valour**, shown as a gold bar under your health:
 
 The rules are in `src/valour.ts` and `src/strafing-run.ts`.
 
+### Your section
+
+Once you move off, up to five bots of your side fall in behind you: five on the big fields, three when it is six a side, shared out when several players are on one side (none at all when that leaves fewer than two each). Their names stand over your health, and over their heads within 20 m; on the maps they are the larger dots with a white rim. Press **4** (remappable as *Order your section*) to give the one order that fits what you are looking at, shown above their names before you press:
+
+- **A flag you don't hold**: they storm it, moving while they fight, and stay to hold it once it is yours.
+- **A flag you hold, or a spot of ground up to 70 m off**: they go there and hold. A wall or a wagon means the ground in front of it.
+- **An empty machine gun or field gun**: the nearest man goes to serve it and the rest cover him.
+- **The same thing again, or the sky**: they form on you.
+
+You blow a short whistle and the nearest man raises a hand. They are ordinary bots with ordinary aim: they fight, take cover and dodge shells as the rest do. When you are pinned one of them puts smoke between you and whoever is firing, and when you go down the nearest comes to drag you out at once. Where no path leads to you, as across no man's land at Ypres, they file to a step and go over the top.
+
+A man who dies is gone, and a stranger takes his place after 12 seconds. One who lives earns a stripe every 90 seconds, up to three. If you die, stand idle for 20 seconds or get more than 90 m away, they fight for the flags on their own until you are back. There is no section on the training grounds. The rules are in `src/section.ts`.
+
 ### Bayonet charges and going over the top
 
 While you sprint forward with a bayoneted service rifle and could charge, the HUD shows **V · BAYONET CHARGE** (with your melee key) under the reticle; during the charge it reads **BAYONET CHARGE · KEEP SPRINTING**. The prompt uses the same test as the charge itself: service rifle, sprint held, moving forward at 5.5 m/s or more, not aiming, crouched, reloading, throwing, airborne, staggered or recovering. The key strip lists the charge and the whistle.

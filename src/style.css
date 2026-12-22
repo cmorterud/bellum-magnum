@@ -1860,3 +1860,27 @@ b.behind, span.behind { color: #e0907e; }
 .strafe-lane polygon { fill: #f3d16a33; stroke: #f3d16a; stroke-width: 2; stroke-dasharray: 8 5; }
 .strafe-lane.refused polygon { fill: #c8613a2e; stroke: #e98d7b; }
 .strafe-lane.called polygon { fill: #f3d16a1c; stroke: #f3d16a99; }
+
+/* The player's section (src/app/section-view.ts). */
+.section-roster { margin-bottom: 8px; }
+.section-roster small { display: block; white-space: nowrap; }
+.section-roster small.order { color: #f3d16a; font-weight: 700; }
+.section-roster div { display: flex; flex-wrap: wrap; gap: 2px 10px; width: 250px; font-size: 12px; color: #dff1f2; }
+.section-roster b, .section-name b { color: #f3d16a; }
+.section-roster .hurt { color: #f3b27b; }
+.section-roster .down { color: #e98d7b; text-decoration: underline; }
+.section-roster .gone { color: #8b9694; text-decoration: line-through; }
+.section-name, .section-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #bfe8f5;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.section-mark { padding-bottom: 3px; border-bottom: 2px solid #64bdd6; color: #fff; }
+.section-name[hidden], .section-mark[hidden] { display: none; }

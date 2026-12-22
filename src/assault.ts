@@ -1,12 +1,13 @@
+import { sectionOf } from "./section-roster";
 import { dueOn } from "./ai/scheduler";
 import { objectiveOpen } from "./offensive";
 import { dominationRules } from "./domination";
 import { weaponProfile } from "./weapons";
 import { availableCraterCover, craterDepth } from "./crater-cover";
-import { hillHeight, groundHeight, dist, mantleLanding, walkSegment } from "./map";
+import { hillHeight, dist, mantleLanding, walkSegment } from "./map";
 import type { Vec } from "./engine/vec";
 import { artilleryRules, artilleryThreat, barrageOffsets, type FireMission } from "./artillery";
-import { botSmokeAvailable, smokeDensity } from "./smoke";
+import { lobSmoke, botSmokeAvailable, smokeDensity } from "./smoke";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import type { Command } from "./command";
@@ -169,6 +170,7 @@ export function advanceAssaults(g: Game) {
             !p.duckUntil &&
             !p.forwardPost &&
             p.assaultId === null &&
+            !sectionOf(g, p.id) &&
             !artilleryThreat(g, p) &&
             // A push forms up from the whole trench around each point as
             // its bombardment lifts; other launches take the men on the step.
@@ -397,17 +399,11 @@ export function assaultCommand(g: Game, p: Soldier, c: Command): Command {
       x: p.x + (desired.x - p.x) * fraction,
       z: p.z + (desired.z - p.z) * fraction,
     };
-    const range = Math.max(1, dist(p, target)),
-      speed2 = 13 * 13;
-    const dy = groundHeight(target.x, target.z, g.map) + 0.15 - (p.y + 1.95);
-    const discriminant = speed2 * speed2 - 10 * (10 * range * range + 2 * dy * speed2);
-    const elevation = discriminant >= 0 ? Math.atan((speed2 - Math.sqrt(discriminant)) / (10 * range)) : 0.65;
     c.x = c.z = 0;
     c.fire = false;
     c.aim = false;
     c.smoke = true;
-    c.yaw = Math.atan2(target.x - p.x, -(target.z - p.z));
-    c.pitch = Math.max(0.15, elevation) - 0.65;
+    Object.assign(c, lobSmoke(g.map, p, target));
     p.mode = "Screening the advance";
     return c;
   }
@@ -450,18 +446,26 @@ export function assaultCommand(g: Game, p: Soldier, c: Command): Command {
     c.x = c.z = 0;
     return c;
   }
-  // Route directly across the walkable field; mantle only at a terrain edge.
   // Regrouping in each bowl supplies pauses between the exposed sprints.
   // In domination the last leg runs into the defenders' trench: men who
   // can see a foe fight their way in at a walk instead of sprinting past
   // with their rifles shouldered.
-  const fighting = !g.offensive && stage === 2 && c.fire;
-  c.x = (destination.x - p.x) / Math.max(0.7, distance);
-  c.z = (destination.z - p.z) / Math.max(0.7, distance);
-  if (fighting) {
+  if (!g.offensive && stage === 2 && c.fire) {
+    c.x = (destination.x - p.x) / Math.max(0.7, distance);
+    c.z = (destination.z - p.z) / Math.max(0.7, distance);
     p.mode = "Fighting into trench";
     return c;
   }
+  crossOpenGround(g, p, c, destination);
+  p.mode = "Advancing with squad";
+  return c;
+}
+
+/** Runs straight at a place no walking route reaches, climbing out of and into trenches on the way. */
+export function crossOpenGround(g: Game, p: Soldier, c: Command, destination: Vec) {
+  const distance = dist(p, destination);
+  c.x = (destination.x - p.x) / Math.max(0.7, distance);
+  c.z = (destination.z - p.z) / Math.max(0.7, distance);
   c.yaw = Math.atan2(c.x, -c.z);
   c.pitch = 0;
   c.sprint = true;
@@ -487,6 +491,4 @@ export function assaultCommand(g: Game, p: Soldier, c: Command): Command {
       }
     }
   }
-  p.mode = "Advancing with squad";
-  return c;
 }

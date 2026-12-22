@@ -282,7 +282,7 @@ export class Minimap {
         dx *= rim / distance;
         dz *= rim / distance;
       } else if (distance > reach) continue;
-      drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1);
+      drawAllyDot(ctx, mid + dx * scale, mid + dz * scale, a.human, this.frameSize < 150 ? 0.85 : 1, a.section);
     }
   }
 }

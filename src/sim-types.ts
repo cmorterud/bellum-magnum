@@ -10,6 +10,7 @@ import type { Command } from "./command";
 import type { CtfEvent } from "./ctf";
 import type { ValourEvent } from "./valour";
 import type { StrafeEvent } from "./strafing-run";
+import type { SectionEvent } from "./section-roster";
 import type { DestructionChange } from "./destruction";
 import type { Downed, DownedEvent, DownedFate, Tending } from "./downed";
 import type { Vec, V3 } from "./engine/vec";
@@ -650,6 +651,7 @@ export type Event = { id: number; tick: number } & (
   | CtfEvent
   | ValourEvent
   | StrafeEvent
+  | SectionEvent
   | ChargeEvent
 );
 export interface Projectile extends V3 {

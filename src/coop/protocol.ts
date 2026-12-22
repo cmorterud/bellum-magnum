@@ -63,7 +63,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // weapon kinds, Soldier.club and the "club" melee.
 // 45: valour (src/valour.ts): Command.valour, Soldier.valour in the local
 // snapshot, the snapshot's strafes, and the valour and strafe events.
-export const coopProtocol = 45;
+// 46: a player's section (src/section.ts): Command.order, the snapshot's
+// sections and the section event.
+export const coopProtocol = 46;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -302,6 +304,7 @@ export type Snapshot = Pick<
   | "stretchers"
   | "flares"
   | "strafes"
+  | "sections"
   | "fires"
   | "offensive"
   | "rainSince"
@@ -716,6 +719,7 @@ const booleanKeys = [
   "packGun",
   "redeploy",
   "whistle",
+  "order",
 ] as const;
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
