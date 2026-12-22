@@ -18,4 +18,6 @@ export const previewShots = {
   // From the west knoll down the valley to the sawmill and the far blockhouse.
   sawmill: { view: "third", ticks: 300, survey: true },
   village: { view: "third", ticks: 540, survey: "street" },
+  // The mission of an empty sky: this field has no other mode, so the picture is of that, from the cockpit.
+  "flanders-sky": { view: "first", ticks: 480 },
 };

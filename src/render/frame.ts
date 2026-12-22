@@ -705,7 +705,8 @@ export function draw(
       core: self.battle().core,
       tick: self.drawTick(g, alpha),
       dt,
-      local: p.id,
+      // From outside, both of them are in their seats.
+      local: self.reviewCamera || self.filmCamera ? -1 : p.id,
       look: gaze,
       shake: battleFxSettings.shake,
     });
