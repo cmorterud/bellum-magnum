@@ -325,9 +325,15 @@ export function draw(
       !p.carrying &&
       !p.prone &&
       !carriers.has(p.id) &&
-      standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance)
+      standInDue(Math.hypot(x - eye.x, y + 1 - eye.y, z - eye.z), !!rig.standIn, zoomed, self.standInDistance) &&
+      // One kit's stand-in is baked a frame (each takes some 5 ms); soldiers
+      // of the other kits stay fully modelled until their turn.
+      (self.distantSoldiers.has(standKey) || self.standInBaked !== self.drawCount)
     ) {
-      if (!self.distantSoldiers.has(standKey)) self.bakeStandIn(p, standKey);
+      if (!self.distantSoldiers.has(standKey)) {
+        self.standInBaked = self.drawCount;
+        self.bakeStandIn(p, standKey);
+      }
       if (!rig.standIn) {
         rig.standIn = true;
         rig.gait = { phase: rig.phase, x, z, crouch: rig.crouch, amplitude: Math.min(1, rig.motion) };

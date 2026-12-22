@@ -6,6 +6,7 @@
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
 import type { RenderScene } from "./scene";
+import { viewHandMesh, viewHandMeshes } from "./view-arms";
 import { publicAsset } from "../public-assets";
 import { coastalGeometry, coastalGrass, coastalWaterNormals, coastalRules } from "../coastal-scenery";
 import { boundaryWireGeometry } from "../boundary-wire";
@@ -1532,6 +1533,12 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
   // Stand-ins left over or rebuilt change the batch; otherwise it is current.
   if (built || kept.size < standInCount || !standIns) self.app.batcher!.generate([...self.actorBatches, ...self.weaponBatches]);
   self.boundSoldiers();
+  // The player's own hands, a pose at a time so the page stays live.
+  for (const [side, pose] of viewHandMeshes) {
+    const key = self.kitMeshes?.size;
+    viewHandMesh(self, side, pose);
+    if (self.kitMeshes?.size !== key) yield "soldiers";
+  }
   self.createFirstPersonRig(g.localPlayer?.faction);
   for (const rig of self.soldiers) rig.reloadMagazine.setLocalScale(0, 0, 0);
   self.soldiers.forEach((rig, i) => {

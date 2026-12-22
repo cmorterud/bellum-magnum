@@ -247,3 +247,24 @@ test("the Ottoman Mausers and the C96 have their own models", () => {
   // ANZAC shares the British models.
   expect(weaponDesign({ weapon: "serviceRifle", weaponId: "SMLE Mk III" })?.family).toBe("smle");
 });
+
+test("every bolt handle runs from the bolt body into its knob with no gap", () => {
+  for (const id of ["SMLE Mk III", "Gewehr 98", "Berthier Mle 1916", "Scoped Lebel", "Mauser 1903", "Tankgewehr M1918"]) {
+    const design = weaponDesign({ weapon: "serviceRifle", weaponId: id });
+    if (!design) throw Error(id);
+    const find = (name: string) => design.actionParts.find((p) => p.name === name);
+    const knob = find("bolt knob")!,
+      body = find("bolt body")!,
+      arm = find("bolt handle bend") ?? find("bolt handle")!;
+    // The ends of a part laid along its own y, turned about z.
+    const ends = (p: typeof arm) => {
+      const a = ((p.rotation?.[2] ?? 0) * Math.PI) / 180,
+        h = p.size[1] / 2;
+      return [-1, 1].map((s) => [p.at[0] - Math.sin(a) * h * s, p.at[1] + Math.cos(a) * h * s]);
+    };
+    const reach = Math.min(...ends(arm).map(([x, y]) => Math.hypot(x - knob.at[0], y - knob.at[1])));
+    expect(reach, id).toBeLessThan(knob.size[0] / 2);
+    const root = Math.min(...ends(find("bolt handle")!).map(([x]) => x));
+    expect(root, id).toBeLessThan(body.at[0] + body.size[0] / 2 + 0.002);
+  }
+});

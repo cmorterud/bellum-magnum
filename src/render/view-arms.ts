@@ -1,0 +1,141 @@
+// The player's own arms in first person: the close-up hands and sleeves
+// (src/view-hand.ts, src/view-sleeve.ts) put on the cloned rig, and the arm
+// posed so the wrist sits behind the grip instead of inside it.
+import * as pc from "playcanvas";
+import type { ModelSurface } from "../model-surfaces";
+import { modelUV } from "../model-surfaces";
+import { armLengths } from "../weapons";
+import { viewGripFrame, viewHandGeometry, type HandSide, type ViewGripFrame, type ViewHandPose, type ViewMesh } from "../view-hand";
+import { sleeveGeometry, type SleeveCut } from "../view-sleeve";
+import type { Renderer } from "../rendering";
+import type { FirstPersonRig } from "./shared";
+
+export interface ViewHand {
+  side: HandSide;
+  /** What the hand holds: the weapon's own frame at the grip. The skin is its child. */
+  frame: pc.Entity;
+  skin: pc.Entity;
+  pose: ViewHandPose;
+  /** The wrist in the grip's frame, and the hand's turn there, easing between poses. */
+  wrist: pc.Vec3;
+  turn: pc.Quat;
+}
+
+/** Every pose either hand takes, so none is first built in a battle. */
+export const viewHandMeshes: readonly (readonly [HandSide, ViewHandPose])[] = [
+  ...(["cradle", "grip", "fist", "plant"] as const).map((pose) => ["left", pose] as const),
+  ...(["trigger", "grip", "pinch", "press", "grenade", "beckon", "fist", "plant"] as const).map((pose) => ["right", pose] as const),
+];
+// Skin reads as one material in shade and sun; the atlas only adds pores.
+const onSurface = (mesh: ViewMesh, surface: ModelSurface) => ({
+  ...mesh,
+  uvs: mesh.uvs.flatMap((_, i, a) => (i % 2 ? [] : modelUV(a[i], a[i + 1], surface))),
+});
+export const viewHandMesh = (self: Renderer, side: HandSide, pose: ViewHandPose) =>
+  self.modelMesh(`view-hand-${side}-${pose}`, () => onSurface(viewHandGeometry(side, pose), "skin"));
+
+const grips = new Map<string, { wrist: pc.Vec3; turn: pc.Quat }>();
+function gripOf(side: HandSide, pose: ViewHandPose) {
+  const key = side + pose;
+  let grip = grips.get(key);
+  if (!grip) {
+    const { x, y, z, wrist }: ViewGripFrame = viewGripFrame(side, pose);
+    const turn = new pc.Mat4();
+    turn.data.set([...x, 0, ...y, 0, ...z, 0, 0, 0, 0, 1]);
+    grips.set(key, (grip = { wrist: new pc.Vec3(...wrist), turn: new pc.Quat().setFromMat4(turn) }));
+  }
+  return grip;
+}
+
+/** Dresses the cloned arms; undefined for plain figures without modelled hands. */
+export function fitViewArms(
+  self: Renderer,
+  arms: FirstPersonRig["arms"],
+  supportHand: pc.Entity,
+  cut: SleeveCut,
+  shirt: string,
+  skin: string,
+): [ViewHand, ViewHand] | undefined {
+  const right = arms[1].elbow.findByName("hand") as pc.Entity | null,
+    left = supportHand.findByName("left hand") as pc.Entity | null;
+  if (!right?.tags.has("hand-side:right") || !left?.tags.has("hand-side:left")) return undefined;
+  const flesh = self.modelMaterial(skin, false, true);
+  for (const { shoulder, elbow } of arms) {
+    const sleeve = elbow.findByName("forearm") as pc.Entity;
+    sleeve.tags.clear();
+    sleeve.setLocalPosition(0, 0, 0);
+    sleeve.setLocalScale(1, 1, 1);
+    sleeve.render!.meshInstances = [
+      new pc.MeshInstance(
+        self.modelMesh(`view-sleeve-${cut}`, () => onSurface(sleeveGeometry(cut, armLengths.forearm), cut === "anzac" ? "skin" : "cloth")),
+        cut === "anzac" ? flesh : self.modelMaterial(shirt, false, true),
+        sleeve,
+      ),
+    ];
+    // The figure's own cuff is sized to be read across a field.
+    elbow.findByName("sleeve cuff")?.destroy();
+    void shoulder;
+  }
+  const hand = (side: HandSide, old: pc.Entity, frame: pc.Entity, pose: ViewHandPose): ViewHand => {
+    old.removeComponent("render");
+    const e = new pc.Entity(`${side} hand skin`);
+    e.addComponent("render", { meshInstances: [new pc.MeshInstance(viewHandMesh(self, side, pose), flesh, e)] });
+    frame.addChild(e);
+    const grip = gripOf(side, pose);
+    return { side, frame, skin: e, pose, wrist: grip.wrist.clone(), turn: grip.turn.clone() };
+  };
+  return [hand("left", left, supportHand, "cradle"), hand("right", right, right, "trigger")];
+}
+
+/**
+ * Moves a hand to a pose: the fingers at once, the wrist gliding over a few
+ * frames. `unroll` turns the hand back (degrees about the bore) against a grip
+ * frame that rolls: a lifted bolt turns in the fingers, not the whole arm.
+ */
+export function setViewHand(self: Renderer, hand: ViewHand, pose: ViewHandPose, dt: number, unroll = 0) {
+  if (pose !== hand.pose) {
+    hand.pose = pose;
+    hand.skin.render!.meshInstances[0].mesh = viewHandMesh(self, hand.side, pose);
+  }
+  const grip = { ...gripOf(hand.side, pose) },
+    k = 1 - Math.exp(-26 * dt);
+  if (unroll) {
+    const back = new pc.Quat().setFromEulerAngles(0, 0, -unroll);
+    grip.wrist = back.transformVector(grip.wrist);
+    grip.turn = back.mul(grip.turn);
+  }
+  if (hand.wrist.distance(grip.wrist) < 5e-4) {
+    hand.wrist.copy(grip.wrist);
+    hand.turn.copy(grip.turn);
+  } else {
+    hand.wrist.lerp(hand.wrist, grip.wrist, k);
+    hand.turn.slerp(hand.turn, grip.turn, k);
+  }
+  hand.skin.setLocalPosition(hand.wrist);
+  hand.skin.setLocalRotation(hand.turn);
+}
+
+const turned = new pc.Quat(),
+  behind = new pc.Vec3(),
+  wristEnd = new pc.Vec3(0, -armLengths.forearm, 0);
+/**
+ * Reaches an arm so the hand's grip is on `target` (in the rig root's frame).
+ * `orient` turns the hand's grip frame; it runs after each solve because a
+ * gesture turns the hand with the forearm.
+ */
+export function reachViewArm(self: Renderer, rig: FirstPersonRig, index: 0 | 1, target: pc.Vec3, orient?: () => void) {
+  const hand = rig.hands?.[index];
+  self.poseArm(rig, index, target, armLengths.upper, armLengths.forearm);
+  orient?.();
+  if (!hand) return;
+  turned.copy(rig.root.getRotation()).invert().mul(hand.frame.getRotation());
+  turned.transformVector(hand.wrist, behind);
+  self.poseArm(rig, index, behind.add(target), armLengths.upper, armLengths.forearm);
+  orient?.();
+  // The right hand hangs from the forearm: slide its grip back off the wrist.
+  // (The left is built on the weapon and stays where it holds.)
+  if (index === 1) {
+    const wrist = rig.arms[1].elbow.getWorldTransform().transformPoint(wristEnd);
+    hand.frame.setPosition(wrist.sub(hand.frame.getRotation().transformVector(hand.wrist)));
+  }
+}

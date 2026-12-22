@@ -637,7 +637,6 @@ a.headquarters-link:hover { background: #3f5856; }
 }
 .battle-sidebar[hidden], #minimap [hidden], .kill-notice:empty, #kill-feed:empty { display: none; }
 #minimap {
-  --heading: 0rad;
   position: relative;
   width: min(100%, 168px);
   aspect-ratio: 1;
@@ -657,13 +656,15 @@ a.headquarters-link:hover { background: #3f5856; }
 }
 /* Heading-up (src/minimap.ts): the rotor turns against the view around the
    middle, the plane is the whole battlefield inside it, and labels turn back
-   so they stay upright. */
+   so they stay upright. The turn is written on each of them (rotate): a
+   custom property on the frame restyled every road and trench line in it, 0.9
+   ms a frame on an M3 (2026-12-22). */
 /* No will-change: a composited, rotated layer over the 3D view (square frame)
    stops Chrome on macOS handing the game canvas to the display as its own
    layer, and every frame waited ~13 ms for the GPU. Repainting this 168 px
    map each frame is far cheaper (A/B on an M3, 2026-12-13: wait 13 -> ~1 ms
    with the minimap hidden or round). ?minimap=layer puts it back for profiling. */
-.minimap-rotor { position: absolute; inset: 0; transform: rotate(calc(var(--heading) * -1)); }
+.minimap-rotor { position: absolute; inset: 0; }
 .profile-layer-minimap .minimap-rotor { will-change: transform; }
 .minimap-plane { position: absolute; }
 .minimap-plane canvas, .minimap-routes { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -672,7 +673,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .minimap-allies { position: absolute; left: -21%; top: -21%; width: 142%; height: 142%; pointer-events: none; }
 #minimap .minimap-north {
   position: absolute;
-  transform: translate(-50%, -50%) rotate(var(--heading));
+  translate: -50% -50%;
   padding: 0 3px;
   border-radius: 2px;
   background: #142323e6;
@@ -684,7 +685,7 @@ a.headquarters-link:hover { background: #3f5856; }
 }
 .minimap-flag {
   position: absolute;
-  transform: translate(-50%, -50%) rotate(var(--heading));
+  translate: -50% -50%;
   display: grid;
   place-items: center;
   width: 13px;
@@ -700,7 +701,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .minimap-flag[data-state="red"] { background: #e38e77; }
 .minimap-flag[data-state="contested"] { background: #efd07b; }
 /* Attack and defend: flags outside the open phase are greyed and padlocked. */
-.minimap-flag:is([data-status="locked"], [data-status="taken"]) { filter: grayscale(0.75) brightness(0.8); opacity: 0.6; transform: translate(-50%, -50%) rotate(var(--heading)) scale(0.85); }
+.minimap-flag:is([data-status="locked"], [data-status="taken"]) { filter: grayscale(0.75) brightness(0.8); opacity: 0.6; scale: 0.85; }
 .minimap-flag .padlock { position: absolute; right: -5px; top: -5px; width: 7px; height: 8px; color: #ede5c8; filter: drop-shadow(0 0 1px #000); }
 .padlock { width: 0.7em; height: 0.85em; margin-left: 3px; vertical-align: -1px; }
 .flag-sector:is(.locked, .taken) { opacity: 0.4; filter: grayscale(0.8); transform: scale(0.88); }
@@ -1392,7 +1393,7 @@ a.headquarters-link:hover { background: #3f5856; }
 .minimap-flag[data-state="empty"] { background: #142323cc; color: #d0c7a3; border-color: #d0c7a3aa; }
 .minimap-drop, .minimap-loose {
   position: absolute;
-  transform: translate(-50%, -50%) rotate(var(--heading));
+  translate: -50% -50%;
   font-size: 11px;
   line-height: 1;
   text-shadow: 0 0 2px #091516, 0 1px 1px #091516;

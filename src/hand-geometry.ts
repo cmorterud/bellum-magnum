@@ -1,39 +1,12 @@
 import { characterGeometry } from "./character-geometry";
 import { modelUV } from "./model-surfaces";
-// How far each finger (index to little) and the thumb open from the full grip:
-// 0 wraps the rifle's wrist, 1 lies straight. The first-person right hand
-// swaps between these as it fires, works the bolt, thumbs a clip home or holds a grenade.
-// "press" is the clip press: fingers loosely curled, thumb straight down on the rounds.
-export const handPoses = {
-  grip: { fingers: [0, 0, 0, 0], thumb: 0 },
-  trigger: { fingers: [0.55, 0, 0, 0], thumb: 0.1 },
-  pinch: { fingers: [0.4, 0.12, 0.05, 0], thumb: 0.55 },
-  press: { fingers: [0.15, 0.1, 0.08, 0.05], thumb: 1 },
-  beckon: { fingers: [0.78, 0.72, 0.66, 0.6], thumb: 0.42 },
-  grenade: { fingers: [0.28, 0.25, 0.22, 0.2], thumb: 0.3 },
-  // Palm flat on a ledge, fingers nearly straight, taking the weight of a climb.
-  plant: { fingers: [0.92, 0.9, 0.88, 0.86], thumb: 0.75 },
-} as const;
-export type HandPose = keyof typeof handPoses;
-// A point path bent `open` of the way toward the straight line its first
-// segment points along, keeping each segment's length.
-function opened(points: number[][], open: number) {
-  if (!open) return points;
-  const d = points[1].map((v, i) => v - points[0][i]),
-    length = Math.hypot(...d);
-  let along = 0;
-  return points.map((p, i) => {
-    if (i) along += Math.hypot(...p.map((v, k) => v - points[i - 1][k]));
-    return p.map((v, k) => v + (points[0][k] + (d[k] / length) * along - v) * open);
-  });
-}
 // A grip pose with separate thumb and four curled fingers, merged into one
-// shared mesh. Wrist anchors remain owned by the existing two-bone arm solver.
-export function gripHandGeometry(side: "left" | "right", detail: "world" | "view" | "far" = "world", pose: HandPose = "grip") {
-  const shape = handPoses[pose];
+// shared mesh, for figures seen from outside (the player's own hands are
+// src/view-hand.ts). Wrist anchors remain owned by the existing two-bone arm solver.
+export function gripHandGeometry(side: "left" | "right", detail: "world" | "far" = "world") {
   const result = { positions: [] as number[], normals: [] as number[], indices: [] as number[], uvs: [] as number[] };
   const sign = side === "left" ? 1 : -1,
-    sides = detail === "view" ? 14 : detail === "far" ? 5 : 8;
+    sides = detail === "far" ? 5 : 8;
   const palm = characterGeometry("palm", sides);
   for (let i = 0; i < palm.positions.length; i += 3) {
     result.positions.push((palm.positions[i] * 0.075 - 0.025) * sign, palm.positions[i + 1] * 0.09 - 0.012, palm.positions[i + 2] * 0.075);
@@ -70,29 +43,23 @@ export function gripHandGeometry(side: "left" | "right", detail: "world" | "view
     // n=3 lies beside the thumb: the index finger.
     const z = (n - 1.5) * 0.019;
     finger(
-      opened(
-        [
-          [-0.037, -0.035, z],
-          [-0.008, -0.055, z],
-          [0.026, -0.049, z],
-          [0.046, -0.025, z],
-          [0.04, 0.001, z],
-        ],
-        shape.fingers[3 - n],
-      ),
+      [
+        [-0.037, -0.035, z],
+        [-0.008, -0.055, z],
+        [0.026, -0.049, z],
+        [0.046, -0.025, z],
+        [0.04, 0.001, z],
+      ],
       0.0095 - (n === 3 ? 0.001 : 0),
     );
   }
   finger(
-    opened(
-      [
-        [-0.045, 0.014, 0.035],
-        [-0.031, 0.035, 0.025],
-        [0.003, 0.042, 0.015],
-        [0.021, 0.028, 0.005],
-      ],
-      shape.thumb,
-    ),
+    [
+      [-0.045, 0.014, 0.035],
+      [-0.031, 0.035, 0.025],
+      [0.003, 0.042, 0.015],
+      [0.021, 0.028, 0.005],
+    ],
     0.012,
   );
   return result;

@@ -23,14 +23,16 @@ export const bundleBudgets = {
    * one screen and the page behind it needed the whole game. */
   bootKb: 80,
   /** Every chunk a visit to the game can load (boot + game + vendors). */
-  gameKb: 1790,
+  gameKb: 1810,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
    * adaptation (PRs 609, 610: two GLSL resolves shipped as strings) reached
-   * 780 with the day's other merges. 830 since the website's co-op and PvP
-   * pages (2026-12-22), which raised the whole by the same 30. */
-  ownCodeKb: 830,
+   * 780 with the day's other merges. 820 since the first-person hands and
+   * sleeves (PR 632: meshes generated in code, no model download) reached 802.
+   * 850 since the website's co-op and PvP pages (2026-12-22), which raised the
+   * whole game by the same 30. */
+  ownCodeKb: 850,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

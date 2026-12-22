@@ -99,7 +99,13 @@ export class Minimap {
   turn(yaw: number) {
     if (!Number.isFinite(yaw) || Math.abs(yaw - this.heading) < 0.002) return;
     this.heading = yaw;
-    this.frame.style.setProperty("--heading", `${yaw.toFixed(4)}rad`);
+    this.rotor.style.rotate = `${(-yaw).toFixed(4)}rad`;
+    this.turnLabels();
+  }
+  // Labels turn back against the rotor and stay upright.
+  private turnLabels() {
+    const turn = `${(this.heading || 0).toFixed(4)}rad`;
+    for (const label of [this.north, ...this.flags, ...this.drops, ...this.loose]) label.style.rotate = turn;
   }
 
   update(g: Game, showFlags: boolean) {
@@ -134,6 +140,7 @@ export class Minimap {
       this.plane.replaceChildren(this.canvas, routes, ...gas, this.barrage);
       this.rotor.replaceChildren(this.plane, this.allies, this.north, ...this.flags, ...this.drops, ...this.loose);
       this.frame.replaceChildren(this.rotor, this.player);
+      this.turnLabels();
       this.frameSize = 0;
     }
     const revision = map.destruction?.revision ?? 0;

@@ -4,7 +4,7 @@ import type { ViewWeight } from "../view-weight";
 import type { MovementWeight } from "../movement-weight";
 import type { updateFootContact, FootContact, StandTurn } from "../foot-placement";
 import type { Carry } from "../locomotion-pose";
-import type { HandPose } from "../hand-geometry";
+import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
 import { classOf } from "../soldier-classes";
 import type { DeathStyle } from "../death-style";
@@ -282,8 +282,8 @@ export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" |
   pullback: number;
   ads?: number;
   heatGlow: pc.Entity;
-  rightHand?: pc.Entity;
-  handPose?: HandPose;
+  // The close-up hands, left then right (src/render/view-arms.ts).
+  hands?: [ViewHand, ViewHand];
   carriedClip?: ClipParts;
   seatedClip?: ClipParts & { root: pc.Entity; at: pc.Vec3 };
   weight?: ViewWeight;
@@ -298,8 +298,9 @@ export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" |
 };
 // Where a clip reload holds the rifle in the first-person view, as offsets
 // from the hip position (metres) and angles (degrees) while the hands work.
-// Degrees the planted hands tip down from the line of sight.
-export const mantleHandTilt = 30;
+// Degrees the planted hands tip up from the line of sight, so the backs of
+// both hands show over the cuffs.
+export const mantleHandTilt = 12;
 export const viewClipPose = { x: -0.01, y: 0.03, z: 0, pitch: 6, yaw: -3, roll: 10 };
 // A clip's pieces in the first-person view, with the scales they were built at.
 export type ClipParts = { bridge: pc.Entity; brass: pc.Entity[]; bridgeScale: pc.Vec3; brassScale: pc.Vec3[]; brassAt: pc.Vec3[] };

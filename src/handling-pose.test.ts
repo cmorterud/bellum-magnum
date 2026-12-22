@@ -40,10 +40,9 @@ test.each(["french", "german"] as const)(
         const tick = 100 + progress * weaponProfiles.serviceRifle.reloadTicks;
         r.animateSoldier(p, 0, 0, 1 / 60, tick);
         r.drawFirstPerson(p, tick, 1 / 60);
-        const wrist = view.arms[1].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
-        expect(view.reloadMagazine.getPosition().distance(wrist)).toBeLessThan(0.035);
+        expect(view.reloadMagazine.getPosition().distance(view.hands[1].frame.getPosition())).toBeLessThan(0.035);
         expect(
-          view.supportHand
+          view.hands[0].skin
             .getPosition()
             .distance(view.arms[0].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0))),
         ).toBeLessThan(0.001);
