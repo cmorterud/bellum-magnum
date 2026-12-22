@@ -182,6 +182,20 @@ const settings: Record<string, Setting> = {
       },
     },
   },
+  "flanders-sky": {
+    place: "Over the Lys",
+    date: "April 1918",
+    sides: {
+      british: {
+        division: "Royal Air Force",
+        units: [{ name: "No. 22 Squadron", formation: "Royal Air Force", private: "Observer" }],
+      },
+      german: {
+        division: "Jagdgeschwader I",
+        units: [{ name: "Jagdstaffel 11", formation: "Jagdgeschwader I", private: "Flieger" }],
+      },
+    },
+  },
   "test-yard": {
     place: "Training ground",
     sides: {

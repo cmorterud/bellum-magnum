@@ -1,4 +1,5 @@
 import { sawmillMap } from "./sawmill-map";
+import { flandersSkyMap } from "./flight-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { gallipoliMap } from "./gallipoli-map";
 import type { MapDefinition } from "./map";
@@ -26,3 +27,8 @@ export const battlefields: readonly MapDefinition[] = [
   sawmillMap,
   railheadMap,
 ];
+
+// Fields with nothing but a mission on them: offered like the others, but no battle is fought there.
+export const missionFields: readonly MapDefinition[] = [flandersSkyMap];
+/** Everything a player can pick. */
+export const everyField: readonly MapDefinition[] = [...battlefields, ...missionFields];

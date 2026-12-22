@@ -34,6 +34,7 @@ const settings: Record<MapDefinition["id"], { strength: number; gust: number; to
   "test-yard": { strength: 0.32, gust: 0.26, toward: 135 },
   training: { strength: 0.36, gust: 0.24, toward: 70 },
   // On an airship's deck high above the cloud.
+  "flanders-sky": { strength: 0.5, gust: 0.3, toward: 80 },
   zeppelin: { strength: 0.85, gust: 0.4, toward: 90 },
   // A walled yard: the wind comes over the sheds in fits.
   railhead: { strength: 0.28, gust: 0.3, toward: 100 },

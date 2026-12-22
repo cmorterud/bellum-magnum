@@ -21,6 +21,7 @@ const ids = [
   "gallipoli",
   "sawmill",
   "railhead",
+  "flanders-sky",
 ];
 const content = new Set([
   "src/map-traits.ts",

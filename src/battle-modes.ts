@@ -2,6 +2,7 @@ import { ctfMap, ctfOnly, supportsCtf } from "./ctf";
 import { dominationMap } from "./offensive";
 import { holdMap, supportsHold } from "./hold-line";
 import type { MapDefinition } from "./map";
+import { mapTraits } from "./map-traits";
 import "./missions/all";
 import { missionMap, supportsMission } from "./missions/scripts";
 import { layoutPatches, withLayoutPatch } from "./map-layout-patch";
@@ -16,6 +17,7 @@ export interface BattleMode {
 // Each is laid out with its committed layout patch (src/map-layout-patch.ts);
 // the map editor passes no patches to get the code's own layout.
 export function battleModes(map: MapDefinition, patches = layoutPatches): BattleMode[] {
+  if (mapTraits(map).missionOnly) return [{ id: "mission", map: missionMap(map) }];
   return [
     { id: "default", map: withLayoutPatch(map, patches) },
     // A map that plans an attack (src/offensive.ts) is also held against waves of it

@@ -9,6 +9,7 @@ const loaders: Record<MissionId, () => Promise<MissionScript>> = {
   airship: async () => (await import("./airship")).airship,
   "lights-out": async () => (await import("./lights-out")).lightsOut,
   "eye-in-the-sky": async () => (await import("./eye-in-the-sky")).eyeInTheSky,
+  "dawn-patrol": async () => (await import("./dawn-patrol")).dawnPatrol,
 };
 const loaded = new Map<MissionId, MissionScript>();
 export const addMission = (id: MissionId, script: MissionScript) => void loaded.set(id, script);

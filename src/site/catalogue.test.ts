@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { battlefields } from "../battlefields";
+import { everyField } from "../battlefields";
 import { battleModes } from "../battle-modes";
 import { resolveTeamSize } from "../combat-rules";
 import { battleRotation, coopMapIds, coopMaxTeamSize, coopSquadSeats, roomSeats } from "../coop/protocol";
@@ -29,11 +29,11 @@ import {
   squadPlaces,
 } from "./catalogue";
 
-const real = (id: string) => battlefields.find((m) => m.id === id)!;
+const real = (id: string) => everyField.find((m) => m.id === id)!;
 describe("the website's battlefields", () => {
   it("offers every battlefield but the training camp, each under its own name", () => {
     expect(fields.map((f) => f.id).sort()).toEqual(
-      battlefields
+      everyField
         .filter((m) => !mapTraits(m).practice)
         .map((m) => m.id)
         .sort(),

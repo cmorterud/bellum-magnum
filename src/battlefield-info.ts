@@ -40,7 +40,7 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     setting: "St. Quentin · March 1918",
     factions: "Britain · Imperial Germany",
     description:
-      "Britain's defence in depth in morning fog: forward-zone redoubts, a battle zone round a ruined village and brickworks, a rear zone at the railhead, and a tank lane. Germany storms all three zones; domination fights for all nine flags.",
+      "Britain's defence in depth in morning fog: forward-zone redoubts, a battle zone round a ruined village and brickworks, a rear zone at the railhead, and a tank lane. Germany storms all three zones; domination fights for ten flags from the railhead to the German support line.",
   },
   gallipoli: {
     setting: "Anzac · August 1915",
@@ -59,6 +59,12 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     factions: "France · Imperial Germany",
     description:
       "A small mountain valley for capture the flag: one flag in each blockhouse, a ruined sawmill in the middle, and a hide and a sunken lane under each ridge. Eight a side.",
+  },
+  "flanders-sky": {
+    setting: "Flanders · April 1918",
+    factions: "Britain · Imperial Germany",
+    description:
+      "Two of you in one Bristol Fighter at first light: one flies, one mans the gun in the back. Cross the lines, burn three balloons, bomb an ammunition train and bring her home. A mission for one or two.",
   },
   village: {
     setting: "Nimy, Mons · August 1914",
@@ -84,11 +90,12 @@ export const battlefieldTeamSize: Record<string, number> = {
   village: 50,
   sawmill: 8,
   railhead: 6,
+  "flanders-sky": 2,
 };
 /** "50 a side. " for a battlefield's card, or nothing where a count means nothing. */
 export function teamSizeLine(map: Pick<MapDefinition, "id">) {
   const size = battlefieldTeamSize[map.id];
-  if (mapTraits(map).practice || !size) return "";
+  if (mapTraits(map).practice || mapTraits(map).missionOnly || !size) return "";
   if (map.id === "fort-vaux") return `Indoor ${size}v${size}. `;
   if (map.id === "zeppelin") return `Airship ${size}v${size}. `;
   if (map.id === "railhead") return `Close quarters ${size}v${size}. `;

@@ -6,6 +6,7 @@ import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-marker
 import { canStandAgain, goalInReach, players } from "../missions/crew";
 import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
+import { balloonsUp, wagonsLeft } from "../missions/dawn-patrol";
 import type { MissionGoal } from "../missions/types";
 import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
@@ -28,7 +29,15 @@ export function missionStrip(g: Game) {
     .filter((q) => !q.place && q.id !== "jump")
     .map((q) => {
       const state = q.until !== undefined ? "ticking" : q.done ? "done" : q.open ? "" : "shut";
-      const note = q.until !== undefined ? `${left(g, q.until)}s` : q.done ? "✓" : "";
+      const air =
+        m.air && !q.done && q.open
+          ? q.id === "balloons"
+            ? `${balloonsUp(m.air).length} UP`
+            : q.id === "train"
+              ? `${wagonsLeft(m.air)} LEFT`
+              : ""
+          : "";
+      const note = air || (q.until !== undefined ? `${left(g, q.until)}s` : q.done ? "✓" : "");
       return `<span class="mission-job ${state}">${escape(q.label)}${note ? ` <b>${note}</b>` : ""}</span>`;
     })
     .join("");
@@ -100,6 +109,7 @@ export function missionLabels(
 ) {
   const m = g.mission!;
   if (m.result || p.chute !== undefined) return "";
+  if (m.air) return "";
   if (p.aloft) return airMarks(g, p, project, width, height);
   // A sentry growing doubtful has it over his head, fuller as he grows surer.
   const doubts = (m.wary ?? []).map(([id, doubt]) => {
@@ -137,6 +147,8 @@ export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G"): 
   const m = g.mission!;
   if (m.result) return "";
   if (p.chute !== undefined) return "<small>YOU ARE AWAY</small>";
+  // In a two-seater the crew has its own marks (src/flight/hud.ts).
+  if (m.air) return "";
   if (p.aloft)
     return m.tally.bombs > 0
       ? `<small><b>${bombKey} · DROP A BOMB</b> · ${m.tally.bombs} LEFT</small>`
@@ -161,6 +173,24 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
     const said = g.mission?.goals.find((q) => q.id === e.goal)?.said;
     return said ? { text: said, good: true } : undefined;
   }
+  if (e.phase === "air") {
+    const n = e.count ?? 0;
+    const lines: Record<typeof e.news, { text: string; good: boolean }> = {
+      scouts: { text: n > 1 ? `${n} GERMAN SCOUTS COMING DOWN BEHIND YOU` : "A GERMAN SCOUT COMING DOWN BEHIND YOU", good: false },
+      ace: { text: "RED TRIPLANE ON YOUR TAIL · GET HER HOME", good: false },
+      aceDown: { text: "THE RED TRIPLANE IS GOING DOWN", good: true },
+      leak: { text: "THE PETROL TANK IS HOLED", good: false },
+      plugged: { text: "TANK PLUGGED", good: true },
+      lost: { text: "SHE IS HIT AND GOING DOWN", good: false },
+      seats: { text: g.mission?.air?.pilot === g.localPlayerId ? "YOU HAVE THE STICK" : "YOU HAVE THE REAR GUN", good: true },
+      back: { text: n ? `ANOTHER MACHINE IS UP · ${n} LEFT` : "THE LAST MACHINE IS UP", good: false },
+    };
+    return lines[e.news];
+  }
+  if (e.phase === "burst")
+    return e.kind === "balloon" && g.mission?.air?.balloons.some((b) => b.burnt === undefined)
+      ? { text: "BALLOON BURNING", good: true }
+      : undefined;
   if (e.phase === "spotted") return { text: "A SENTRY HAS SEEN YOU · STOP HIM", good: false };
   if (e.phase === "alarm") return { text: "THE ALARM IS UP", good: false };
   if (e.phase === "scout") return { text: "GERMAN SCOUT COMING IN · SHOOT HIM DOWN", good: false };

@@ -15,6 +15,7 @@ import type { CoopGesture } from "./coop/salute";
 import type { Snapshot } from "./coop/protocol";
 import type { ArchitectureSurface } from "./architecture-geometry";
 import type { ZeppelinRaidView } from "./zeppelin-raid-view";
+import type { FlightView } from "./flight/view";
 import type { sisterFireSites, RaidRound } from "./zeppelin-raid";
 import type { FaceInsets } from "./zeppelin-light";
 import type { Quality } from "./graphics-quality";
@@ -386,6 +387,8 @@ export class Renderer {
   zeppelinExhausts: { x: number; y: number; z: number }[] = [];
   exhaustAt = 0;
   zeppelinRaid?: ZeppelinRaidView;
+  // The country and the machines of a mission flown in aeroplanes (src/flight/).
+  flightView?: FlightView;
   raidRoundsBuffer: RaidRound[] = [];
   raidFlakSeen = -1;
   raidBurstShown = false;
