@@ -618,7 +618,9 @@ try {
    // Heading-up: the arrow stays in the middle and the battlefield slides under it.
    const radius=area.width/(2*parseFloat(plane.style.width)/100);
    const expectedLeft=50+(-area.width/2-player.x)/(2*radius)*100;
-   if(!map.offsetWidth||!canvas.width||marker.hidden||!map.style.getPropertyValue('--heading')||
+   // The rotor turns the map and the labels turn back by the same angle.
+   const turned=parseFloat(map.querySelector('.minimap-rotor').style.rotate), label=parseFloat(map.querySelector('.minimap-north').style.rotate);
+   if(!map.offsetWidth||!canvas.width||marker.hidden||!(Math.abs(turned+label)<0.001)||
       Math.abs(parseFloat(plane.style.left)-expectedLeft)>0.01||!Number.isFinite(parseFloat(plane.style.top)))throw Error('The minimap did not track the player');
   })()`);
     await screenshot("combat-kill-hud");
