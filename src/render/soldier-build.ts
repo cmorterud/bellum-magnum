@@ -493,8 +493,11 @@ export type SpareWeapon = ReturnType<Renderer["buildWeapon"]> & {
   // Local transforms of the moving parts as built, put back on reuse.
   fresh: { node: pc.GraphNode; position: pc.Vec3; rotation: pc.Quat; scale: pc.Vec3 }[];
 };
-// Spares kept per soldier besides the weapon in his hands.
-const sparesPerSoldier = 1;
+// Weapons built during the battle that a soldier keeps set aside. Those he
+// came with always stay: dropping one makes its large batch again.
+const takenSpares = 1;
+const isTaken = (self: Renderer, spare: SpareWeapon) =>
+  (spare.rifle.findComponents("render") as pc.RenderComponent[]).some((r) => self.takenBatches?.includes(r.batchGroupId));
 export const spareTag = "spare-weapon";
 // True for a node under a weapon set aside (casualty and stand-in bakes skip it).
 export const isSpareWeapon = (node: pc.GraphNode) => (node as pc.Entity).tags?.has(spareTag) ?? false;
@@ -615,9 +618,9 @@ export function swapWeapon(self: Renderer, p: Soldier) {
       reloadMagazineScale: rig.reloadMagazineScale,
       fresh: rig.heldFresh,
     });
-    // The oldest spare goes once there are too many (Map keeps insertion order).
-    while (spares.size > sparesPerSoldier) {
-      const [key, spare] = spares.entries().next().value!;
+    // The oldest goes once there are too many (Map keeps insertion order).
+    const taken = [...spares].filter(([, spare]) => isTaken(self, spare));
+    for (const [key, spare] of taken.slice(0, Math.max(0, taken.length - takenSpares))) {
       spares.delete(key);
       spare.rifle.destroy();
       spare.reloadMagazine.destroy();
@@ -637,7 +640,7 @@ export function swapWeapon(self: Renderer, p: Soldier) {
     built = spare;
   } else {
     const previousGroup = self.batchGroup;
-    self.batchGroup = self.weaponBatchFor(p.id);
+    self.batchGroup = self.takenBatchFor(p.id);
     let made: ReturnType<Renderer["buildWeapon"]>;
     try {
       made = self.buildWeapon(p, rig.upper, rig.arms, part, refined, skin);
@@ -672,7 +675,7 @@ export function swapWeapon(self: Renderer, p: Soldier) {
       new Set<pc.GraphNode>([built.rifle, built.supportHand, built.bolt, built.magazine, built.reloadMagazine]),
     );
   settleSoldierShadows(built.rifle);
-  self.app.batcher!.generate([self.weaponBatchFor(p.id)]);
+  self.app.batcher!.generate([self.takenBatchFor(p.id)]);
   self.boundSoldiers(p.id);
 }
 

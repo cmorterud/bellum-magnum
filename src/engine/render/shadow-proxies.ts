@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { drawIndices, indicesOf } from "./kept-batches";
 
 // Static scenery is batched by material: one draw per material per 32 m cell
 // (src/engine/render/scenery-batches.ts), so a cell of trench revetments, posts, sandbags,
@@ -35,7 +36,9 @@ interface Batcher {
   generate(groupIds?: number[]): void;
   removeGroup(id: number): void;
 }
-type Proxy = { instance: pc.MeshInstance; layers: number[] };
+// A source, where its vertices start in the proxy, and how many indices it had.
+type Source = { mi: pc.MeshInstance; vertex: number; count: number };
+type Proxy = { instance: pc.MeshInstance; layers: number[]; mask: number; sources: Source[] };
 
 export const shadowProxyRules = {
   // A group with fewer mergeable batches than this keeps its own casters.
@@ -94,18 +97,43 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
   material.update();
   const stats = { groups: 0, proxies: 0 };
 
+  const destroyProxy = (p: Proxy) => {
+    for (const layerId of p.layers) app.scene.layers.getLayerById(layerId)?.removeShadowCasters([p.instance]);
+    p.instance.mesh?.destroy();
+  };
   const dropProxy = (id: number) => {
-    for (const p of proxies.get(id) ?? []) {
-      for (const layerId of p.layers) app.scene.layers.getLayerById(layerId)?.removeShadowCasters([p.instance]);
-      p.instance.mesh?.destroy();
-    }
+    for (const p of proxies.get(id) ?? []) destroyProxy(p);
     proxies.delete(id);
   };
 
+  // A proxy whose batches are all still there (kept-batches.ts) is still
+  // right, but for the triangles they have since given up.
+  const refresh = (proxy: Proxy, sources: pc.MeshInstance[]) => {
+    if (sources.length !== proxy.sources.length || proxy.sources.some((s) => !sources.includes(s.mi))) return false;
+    if (proxy.sources.every((s) => s.count === s.mi.mesh!.primitive[0].count)) return true;
+    const mesh = proxy.instance.mesh!,
+      list = indicesOf(mesh)!;
+    let k = 0;
+    for (const s of proxy.sources) {
+      const { base, count } = s.mi.mesh!.primitive[0],
+        from = indicesOf(s.mi.mesh!)!;
+      for (let n = 0; n < count; n++) list[k++] = from[base + n] + s.vertex;
+      s.count = count;
+    }
+    drawIndices(mesh, list, k);
+    return true;
+  };
+
   const rebuild = (id: number) => {
-    dropProxy(id);
+    const old = proxies.get(id) ?? [];
+    // Batches kept from before cast for themselves again unless merged below.
+    for (const p of old) for (const { mi } of p.sources) mi.castShadow = true;
+    proxies.delete(id);
     const group = internals._batchGroups[id];
-    if (!group || group.dynamic) return;
+    if (!group || group.dynamic) {
+      for (const p of old) destroyProxy(p);
+      return;
+    }
     const buckets = new Map<number, pc.MeshInstance[]>();
     for (const b of internals._batchList) {
       const mi = b.meshInstance;
@@ -117,6 +145,12 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
     const made: Proxy[] = [];
     for (const [mask, sources] of buckets) {
       if (sources.length < rules.minBatches) continue;
+      const at = old.findIndex((p) => p.mask === mask);
+      if (at >= 0 && refresh(old[at], sources)) {
+        for (const mi of sources) mi.castShadow = false;
+        made.push(...old.splice(at, 1));
+        continue;
+      }
       const parts = sources.map((mi) => ({ mi, t: mi.mesh ? trianglesOf(mi.mesh) : null }));
       if (parts.some((p) => !p.t)) continue;
       let vertices = 0,
@@ -130,7 +164,9 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
       let v = 0,
         k = 0;
       const box = new pc.BoundingBox();
+      const merged: Source[] = [];
       parts.forEach(({ mi, t }, i) => {
+        merged.push({ mi, vertex: v, count: t!.indices.length });
         positions.set(t!.positions, v * 3);
         for (let n = 0; n < t!.indices.length; n++) indices[k++] = t!.indices[n] + v;
         v += t!.positions.length / 3;
@@ -149,26 +185,25 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
       (instance as unknown as { _updateAabb: boolean })._updateAabb = false;
       for (const layerId of group.layers) app.scene.layers.getLayerById(layerId)?.addShadowCasters([instance]);
       for (const { mi } of parts) mi.castShadow = false;
-      made.push({ instance, layers: [...group.layers] });
+      made.push({ instance, layers: [...group.layers], mask, sources: merged });
     }
+    for (const p of old) destroyProxy(p);
     if (made.length) proxies.set(id, made);
   };
 
   // A generate only marks its groups; the proxies are made once a frame,
   // after the batcher's own per-frame update, within a time budget (a map's
   // build and a barrage regenerate the same groups many times over). A group
-  // not yet done keeps its batches casting, so shadows never go missing.
+  // not yet done keeps its batches or its last proxy casting, so shadows never
+  // go missing (one of something just destroyed may last a few frames).
   const dirty = new Set<number>();
   const generate = internals.generate;
   internals.generate = function (groupIds?: number[]) {
     // Copied first: the engine empties its own dirty list in place.
     const ids = (groupIds ? [...groupIds] : Object.keys(this._batchGroups)).map(Number);
     generate.call(this, groupIds);
-    for (const id of ids) {
-      // The new batches cast until their proxy is made.
-      dropProxy(id);
-      dirty.add(id);
-    }
+    // New batches cast until their proxy is made; the last proxy stays until then.
+    for (const id of ids) dirty.add(id);
   };
   const updateAll = (internals as unknown as { updateAll(): void }).updateAll;
   (internals as unknown as { updateAll(): void }).updateAll = function () {

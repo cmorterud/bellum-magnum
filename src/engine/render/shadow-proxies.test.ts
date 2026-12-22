@@ -62,12 +62,15 @@ test("a static group's opaque batches cast through one merged depth mesh, built 
   expect(Math.max(...xs)).toBeCloseTo(5.5);
   expect(Math.min(...zs)).toBeCloseTo(2.5);
   expect(proxy.aabb.getMax().x).toBeCloseTo(5.5);
-  // Regenerating drops the proxy at once; the new batches cast until the next update.
+  // Made again, the new batches cast until the next update, and so does the
+  // last proxy: a batch kept from before (kept-batches.ts) has no other shadow.
   w.batcher.generate([w.group]);
-  expect(casters(w.layer).some((m) => m === proxy)).toBe(false);
+  expect(casters(w.layer)).toContain(proxy);
   expect(batches(w.batcher, w.group).every((b) => b.meshInstance.castShadow)).toBe(true);
   w.batcher.updateAll();
-  expect(casters(w.layer).filter((m) => m.node?.name === "shadow proxy")).toHaveLength(1);
+  const renewed = casters(w.layer).filter((m) => m.node?.name === "shadow proxy");
+  expect(renewed).toHaveLength(1);
+  expect(renewed[0]).not.toBe(proxy);
   w.batcher.removeGroup(w.group);
   expect(casters(w.layer).filter((m) => m.node?.name === "shadow proxy")).toHaveLength(0);
 });
