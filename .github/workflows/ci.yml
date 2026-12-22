@@ -13,10 +13,11 @@ run-name: >-
       format('Manual run · {0}', github.ref_name) }}
 
 on:
-  # "labeled": adding render-maps starts a run with the renders. For any other
-  # label every job skips itself (see "prior") and the run in progress goes on.
+  # Not "labeled": a label's run, even an empty one, hides the checks-passed of
+  # the run before it, and the PR stays blocked although everything passed
+  # (712 and 726, 2026-12-22). render-maps-label.yml restarts this run instead.
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   # Checks a branch on demand. Deploys nothing; production is "Production deploy".
   workflow_dispatch:
   workflow_call:
@@ -38,12 +39,10 @@ on:
 # A PR update replaces the previous run. Main and manual runs stay
 # independent; a main run that a newer push supersedes skips itself instead
 # (see "prior"). A shared group would drop waiting runs as "cancelled", which
-# the README badge shows as failing. A label that changes no check gets a group
-# of its own, so it doesn't cancel the PR's real run.
+# the README badge shows as failing.
 concurrency:
   group: >-
-    ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
-        (github.event.action != 'labeled' || github.event.label.name == 'render-maps') && github.ref || github.run_id }}
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -72,14 +71,15 @@ jobs:
   # same files counts. Build, deploy and live tests always run.
   prior:
     name: Find passed checks of this exact source
-    # Skipped for a label that changes no check; every other job then skips too.
-    if: github.event.action != 'labeled' || github.event.label.name == 'render-maps'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
+      # "true" to check the maps fast: a PR without the render-maps label.
+      fast: ${{ steps.labels.outputs.fast }}
       run: ${{ steps.find.outputs.run }}
       render-run: ${{ steps.find.outputs.render-run }}
       superseded: ${{ steps.newest.outputs.superseded }}
@@ -88,6 +88,16 @@ jobs:
       # The newest run that measured seconds per map render (render-timings).
       render-timings-run: ${{ steps.find.outputs.render-timings-run }}
     steps:
+      # As they are now: a restarted run still carries the labels of its first start.
+      - name: Read the PR's labels
+        id: labels
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          fast=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq 'any(.labels[]; .name == "render-maps") | not')
+          echo "fast=$fast" >> "$GITHUB_OUTPUT"
       - name: Skip if a newer push to main supersedes this one
         id: newest
         if: github.event_name == 'push'
@@ -156,7 +166,7 @@ jobs:
     needs: prior
     # A failed lookup leaves no output, so the build runs. It always runs:
     # publish deploys this run's own build.
-    if: ${{ !cancelled() && needs.prior.result != 'skipped' && needs.prior.outputs.superseded != 'true' }}
+    if: ${{ !cancelled() && needs.prior.outputs.superseded != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -201,7 +211,7 @@ jobs:
         id: groups
         env:
           # A PR without the label gets the fast map checks (see "render").
-          FAST: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'render-maps') && '--fast' || '' }}
+          FAST: ${{ needs.prior.outputs.fast == 'true' && '--fast' || '' }}
         run: |
           used=playtest-artifacts/render-timings-in/render-timings.json
           if [ ! -f "$used" ]; then mkdir -p "$(dirname "$used")"; cp tools/render-timings.json "$used"; fi
@@ -290,7 +300,7 @@ jobs:
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "skip tests" ticked builds and deploys only.
     if: >-
-      ${{ !cancelled() && needs.prior.result != 'skipped' && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
+      ${{ !cancelled() && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     permissions:
@@ -531,7 +541,7 @@ jobs:
   speed:
     name: Simulation speed against main
     needs: prior
-    if: ${{ !cancelled() && needs.prior.result != 'skipped' && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -573,16 +583,13 @@ jobs:
       ${{ !cancelled() && needs.build.result == 'success' && !inputs.deploy_now && needs.prior.outputs.render-run == '' }}
     uses: ./.github/workflows/render-maps.yml
     with:
-      fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'render-maps') }}
+      fast: ${{ needs.prior.outputs.fast == 'true' }}
       groups: ${{ needs.build.outputs.render-groups }}
       # Same as PAGES_BASE_PATH (a called workflow's inputs can't read env).
       base-path: /${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
 
   checks-passed:
-    # A skipped job counts as passed for the merge rule, which asks for this name.
-    # So a run that checked nothing reports under another one.
-    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'render-maps' && 'label-only' || 'checks-passed' }}
-    if: ${{ always() && needs.prior.result != 'skipped' }}
+    if: always()
     needs: [prior, build, tests, test-timings, coop-browser, playable, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -647,7 +654,7 @@ jobs:
       - name: Record that every map render passed on this source tree
         if: >-
           ${{ steps.tree.outcome == 'success' && needs.render.result == 'success' &&
-              (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'render-maps')) }}
+              needs.prior.outputs.fast != 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: rendered-tree-${{ steps.tree.outputs.tree }}
