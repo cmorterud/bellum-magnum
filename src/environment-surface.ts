@@ -72,10 +72,6 @@ export function* earthPixelsWork(size = 512, chalk = false): Work<{ diffuse: Uin
   return { diffuse, normal, gloss };
 }
 
-// Vertex alpha is an excavation mask, not opacity. Any meaningful runtime cut
-// fully replaces the old grass/paving; existing vertical earth is soil too.
-export const exposedEarth = (cut: number, wall = false) => (wall ? 1 : Math.max(0, Math.min(1, cut * 20)));
-
 // Past `earthDiffuseFar.x` metres the triplanar earth (three reads, three
 // more for chalk) blends to one top-down read, reached by `.y`. At that range
 // a texel is smaller than a pixel, so nothing shows, and most of the screen's

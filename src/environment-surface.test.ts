@@ -5,7 +5,8 @@ import { shaderChunksGLSL } from "../node_modules/playcanvas/build/playcanvas/sr
 import { Preprocessor } from "../node_modules/playcanvas/build/playcanvas/src/core/preprocessor.js";
 import { expect, it } from "vitest";
 import * as pc from "playcanvas";
-import { earthPixels, exposedEarth, earthDiffusePS, earthNormalPS, earthGlossPS, earthDetailRange } from "./environment-surface";
+import { exposedEarth } from "./battlefield-look";
+import { earthPixels, earthDiffusePS, earthNormalPS, earthGlossPS, earthDetailRange } from "./environment-surface";
 import { trenchRoots } from "./battlefield-dressing";
 import { trenchMap } from "./trench-map";
 import { villageMap } from "./village-map";

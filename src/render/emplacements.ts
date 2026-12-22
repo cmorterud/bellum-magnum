@@ -8,6 +8,7 @@ import type { RenderScene } from "./scene";
 import { nearCascades } from "../detail-budget";
 import { emplacementRules, emplacementView, type Emplacement } from "../emplacements";
 import { mortarSpread, tubeElevation } from "../mortar";
+import { castAs, castingShape } from "../engine/render/shape-caster";
 import { isMortarWeapon, mortarFor } from "../mortar-stats";
 import { emplacedGunName, factionFor } from "../loadouts";
 import { fieldGunMeshes, fieldGunPaint, gunShapes } from "../field-gun-geometry";
@@ -731,6 +732,14 @@ export function weaponTemplate(self: Renderer, drop: DroppedWeapon) {
   return template;
 }
 
+// One shape for the shadow of every dropped weapon of a kind: a rifle is five or
+// so materials, and some 60 shadow draws a frame on Verdun were these (M3
+// profiles, 2026-12-22).
+function droppedShape(self: Renderer, key: string, template: { mesh: pc.Mesh; material: pc.Material }[]) {
+  if (!self.droppedShapes.has(key)) self.droppedShapes.set(key, castingShape(self.app.graphicsDevice, template));
+  return self.droppedShapes.get(key);
+}
+
 export function drawDroppedWeapons(self: Renderer, g: RenderScene, alpha: number) {
   const list = g.weaponDrops?.list ?? [];
   if (!list.length && !self.droppedWeapons.size) return;
@@ -759,11 +768,14 @@ export function drawDroppedWeapons(self: Renderer, g: RenderScene, alpha: number
       // cascade (texels ~15 cm) drew each one again for nothing (src/detail-budget.ts).
       for (const mi of entity.render!.meshInstances) mi.shadowCascadeMask = nearCascades;
       self.app.root.addChild(entity);
+      const shape = droppedShape(self, `${drop.weapon.kind}|${drop.weapon.id}`, template);
+      if (shape) self.droppedCasters.set(entity, castAs(self.app, entity, shape, self.material("#ffffff"), nearCascades));
       self.droppedWeapons.set(drop.id, entity);
     }
     const c = drop.points[0];
     const near = Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z) < 90;
     entity.enabled = near;
+    self.droppedCasters.get(entity)?.(near);
     if (!near) continue;
     const t = drop.resting ? 1 : alpha;
     for (let i = 0; i < 3; i++) {

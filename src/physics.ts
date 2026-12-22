@@ -38,7 +38,7 @@ export class TerrainPhysics {
   refused = 0;
   budget = terrainTriangleBudget();
   /** False when the patch kept its last shape because the heap has no room for the new one. */
-  setPatch(key: string, data: TerrainGeometry, entity: Entity): boolean {
+  setPatch(key: string, data: TerrainGeometry | { positions: ArrayLike<number>; indices: ArrayLike<number> }, entity: Entity): boolean {
     const old = this.patches.get(key),
       count = data.indices.length / 3;
     if (this.triangles - (old?.count ?? 0) + count > this.budget && count > (old?.count ?? 0)) {
@@ -87,7 +87,7 @@ export class TerrainPhysics {
         else firstAt.set(hash, v);
       }
       triangles.getIndexedMeshArray().at(0).m_numTriangles = data.indices.length / 3;
-      for (const index of data.indices) triangles.addIndex(indices[index]);
+      for (let i = 0; i < data.indices.length; i++) triangles.addIndex(indices[data.indices[i]]);
     } finally {
       Ammo.destroy(point);
     }

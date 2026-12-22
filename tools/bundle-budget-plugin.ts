@@ -26,8 +26,8 @@ export const bundleBudgets = {
    * The WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the engine's
    * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
    * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
-   * battlefield polish, 20 more like the own code below. 1880, 10 more like the own code. */
-  gameKb: 1880,
+   * battlefield polish, 20 more like the own code below. */
+  gameKb: 1870,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
@@ -36,10 +36,10 @@ export const bundleBudgets = {
    * sleeves (PR 632: meshes generated in code, no model download) reached 802.
    * 850 since the website's co-op and PvP pages (2026-12-22), which raised the
    * whole game by the same 30. 870 since the battlefield polish (2026-12-22: turf,
-   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB).
-   * 880 since the day's gameplay merges (Valour, sections, brawling, Basic training)
-   * brought main up to it, and the Ypres attack waves (PR 661) reached 870.6. */
-  ownCodeKb: 880,
+   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). 890
+   * since the ground worker (2026-12-22): main stood at 869.8, so its 2 KB on
+   * the page did not fit. The whole game stays within its own budget. */
+  ownCodeKb: 890,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */
