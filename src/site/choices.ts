@@ -113,7 +113,7 @@ export function deployQuery(c: Choices, extra?: URLSearchParams) {
   if (c.mode !== "default") query.set("mode", c.mode);
   if (c.size !== c.field.size) query.set("teamSize", String(c.size));
   // Settings an address can carry through the website to the battle.
-  for (const key of ["quality", "view", "tanks", "rain"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  for (const key of ["quality", "view", "tanks", "rain", "gpu"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   query.set("play", "1");
   return query;
 }

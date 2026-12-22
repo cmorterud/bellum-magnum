@@ -111,8 +111,8 @@ describe("shader", () => {
       "attribute vec4 wind_sway",
       "uniform vec3 wind_amp",
     ])
-      expect(windTransformVS).toContain(name);
-    expect(windTransformVS).toContain(windStrengthGLSL);
+      expect(windTransformVS.glsl).toContain(name);
+    expect(windTransformVS.glsl).toContain(windStrengthGLSL);
   });
   it("mirrors the CPU wind's numbers so smoke and leaves agree", () => {
     for (const k of ["0.78", "0.22", "0.53", "0.07", "0.31", "0.045", "0.13", "1.7"]) expect(windStrengthGLSL).toContain(k);

@@ -1,6 +1,7 @@
 import { visualSwitch } from "./visual-switches";
 import * as pc from "playcanvas";
 import type { MapLook } from "./map-look";
+import { deviceChunks, type ChunkPair } from "./engine/render/shader-chunks";
 
 // Height fog with sun in-scatter (visual upgrades idea 2), on every level.
 //
@@ -43,7 +44,7 @@ export function heightFogFor(look: MapLook, night: boolean, enabled = heightFogE
 
 export const heightFogEnabled = () => visualSwitch("heightfog");
 
-export const fogChunk = `
+const fogGLSL = `
 float dBlendModeFogFactor = 1.0;
 #if (FOG != NONE)
 	uniform vec3 fog_color;
@@ -126,12 +127,92 @@ float dBlendModeFogFactor = 1.0;
 #endif
 `;
 
-type Chunks = { get(device: pc.GraphicsDevice, language: string): Map<string, string> };
+const fogWGSL = `
+#include "fogMathPS"
+var<private> dBlendModeFogFactor : f32 = 1.0;
+#if (FOG != NONE)
+	uniform fog_color : vec3f;
+	#if (FOG == LINEAR)
+		uniform fog_start : f32;
+		uniform fog_end : f32;
+	#else
+		uniform fog_density : f32;
+	#endif
+#endif
+#ifdef VERTEXSHADER
+	fn getFogFactor(depth: f32) -> f32 {
+		#if (FOG == LINEAR)
+			return evaluateFogFactorLinear(depth, uniform.fog_start, uniform.fog_end);
+		#elif (FOG == EXP)
+			return evaluateFogFactorExp(depth, uniform.fog_density);
+		#elif (FOG == EXP2)
+			return evaluateFogFactorExp2(depth, uniform.fog_density);
+		#else
+			return 1.0;
+		#endif
+	}
+	fn addFog(color: vec3f, depth: f32) -> vec3f {
+		#if (FOG != NONE)
+			return mix(uniform.fog_color * dBlendModeFogFactor, color, getFogFactor(depth));
+		#else
+			return color;
+		#endif
+	}
+#else
+	#if (FOG != NONE)
+		uniform bmFog: vec4f;
+		uniform bmFogSun: vec3f;
+		uniform bmFogGlow: vec3f;
+		uniform bmFogEye: vec3f;
+		uniform bmFogViewport: vec2f;
+		uniform bmFogInvViewProj: mat4x4f;
+		// The top row of the picture comes first here, the bottom one in GLSL.
+		fn bmFogWorld() -> vec3f {
+			let at = pcPosition.xy / uniform.bmFogViewport;
+			let w = uniform.bmFogInvViewProj * vec4f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, pcPosition.z * 2.0 - 1.0, 1.0);
+			return w.xyz / w.w;
+		}
+		fn getFogFactor() -> f32 {
+			var depth = pcPosition.z / pcPosition.w;
+			#if (FOG == LINEAR)
+				if (uniform.bmFog.x > 0.5) {
+					let p = bmFogWorld();
+					let above = 0.5 * (p.y + uniform.bmFogEye.y) - uniform.bmFog.z;
+					let thin = clamp(exp(-uniform.bmFog.y * above), 0.0, 1.6);
+					depth *= mix(thin, 1.0, smoothstep(0.6 * uniform.fog_end, uniform.fog_end, depth));
+				}
+				return evaluateFogFactorLinear(depth, uniform.fog_start, uniform.fog_end);
+			#elif (FOG == EXP)
+				return evaluateFogFactorExp(depth, uniform.fog_density);
+			#else
+				return evaluateFogFactorExp2(depth, uniform.fog_density);
+			#endif
+		}
+		fn bmFogColor() -> vec3f {
+			if (uniform.bmFog.x > 0.5 && uniform.bmFog.w > 0.0) {
+				let view = normalize(bmFogWorld() - uniform.bmFogEye);
+				let sun = pow(max(dot(view, uniform.bmFogSun), 0.0), 6.0);
+				return mix(uniform.fog_color, uniform.bmFogGlow, sun * uniform.bmFog.w);
+			}
+			return uniform.fog_color;
+		}
+	#endif
+	fn addFog(color: vec3f) -> vec3f {
+		#if (FOG != NONE)
+			return mix(bmFogColor() * dBlendModeFogFactor, color, getFogFactor());
+		#else
+			return color;
+		#endif
+	}
+#endif
+`;
+
+export const fogChunk: ChunkPair = { glsl: fogGLSL, wgsl: fogWGSL };
 
 export function installHeightFog(device: pc.GraphicsDevice) {
-  const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks;
-  if (!chunks || !device.isWebGL2) return false;
-  chunks.get(device, pc.SHADERLANGUAGE_GLSL).set("fogPS", fogChunk);
+  const chunks = deviceChunks(device);
+  if (!chunks) return false;
+  chunks.map.set("fogPS", fogChunk[chunks.language]);
   return true;
 }
 

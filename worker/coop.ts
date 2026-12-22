@@ -735,6 +735,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         pings: this.pings(),
         events: [],
         history: room.history.map(wireChange),
+        honours: room.honours(),
         n: this.count(socket),
       });
       this.readyForRematch(seat, { type: "rematch", round: this.round, kit: this.nextKits[seat] }, now);
@@ -791,6 +792,7 @@ export class FortVauxRoom extends DurableObject<Env> {
           pings: this.pings(),
           events: [],
           history: room.history.map(wireChange),
+          honours: room.honours(),
           n: this.count(socket),
         });
       if (this.rematchUntil) {
@@ -1228,6 +1230,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       this.keep(window, now);
       if (sessions.some((session) => (session.profileUntil ?? 0) > now)) stats = ',"server":' + JSON.stringify(window);
     }
+    const honours = room.game.phase === "ended" ? ',"honours":' + JSON.stringify(room.honours()) : "";
     const voters = room.setup.public && this.votes.running !== undefined ? this.voters() : undefined;
     let historyBytes = 0,
       // The biggest snapshot a page got: they differ by the soldiers near each.
@@ -1289,6 +1292,7 @@ export class FortVauxRoom extends DurableObject<Env> {
         if (idle >= limits.warn) extra += ',"idle":' + Math.max(0, Math.ceil((limits.kick - idle) / 1000));
         const vote = voters && this.votes.view(seat, voters, now);
         if (vote) extra += ',"vote":' + JSON.stringify(vote);
+        if (honours) extra += honours;
         socket.send(
           lead +
             history +

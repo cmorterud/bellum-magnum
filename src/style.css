@@ -609,7 +609,8 @@ a.headquarters-link:hover { background: #3f5856; }
 #combat-feedback { position:absolute;inset:0;pointer-events:none;z-index:8; }
 .damage-bearing { position:absolute;left:calc(50% - 100px);top:calc(50% - 100px);width:200px;height:200px;overflow:visible; }
 .damage-bearing path { fill:none;stroke:#f27460;stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 1px 2px #260a08); }
-.death-card { position:absolute;left:50%;bottom:108px;transform:translateX(-50%);width:min(430px,calc(100vw - 40px));box-sizing:border-box;background:#142323ed;border-left:3px solid #e39a80;padding:17px 22px;color:#eee8d7;box-shadow:0 5px 24px #0004; }
+/* On the left, so the middle is free for where the round came from. */
+.death-card { position:absolute;left:32px;bottom:130px;width:min(380px,calc(100vw - 40px));box-sizing:border-box;background:#142323ed;border-left:3px solid #e39a80;padding:17px 22px;color:#eee8d7;box-shadow:0 5px 24px #0004; }
 .death-card h2 { margin:7px 0;font-size:23px;letter-spacing:.015em; }
 .death-card p { margin:5px 0;font-size:13px; }
 .death-card .deploy-choice { display:flex;flex-wrap:wrap;gap:6px;margin-top:8px; }
@@ -622,6 +623,14 @@ a.headquarters-link:hover { background: #3f5856; }
 .deploy-option.closed { opacity:.55; }
 .death-card small { display:block;font-size:11px;letter-spacing:.12em;color:#c2c6b8; }
 .death-damage { font-size:12px;color:#c9cdbf; }
+.death-recap { margin:8px 0 0;padding:7px 0 0;border-top:1px solid #c2c6b833;list-style:none;font-size:12px;line-height:1.6;color:#d3d6ca; }
+.death-recap b { color:#fff3e4; }
+/* Where the killing round came from (src/app/killer-pin.ts). */
+.killer-pin { position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:6;color:#fff3e4;font-size:11px;font-weight:650;letter-spacing:.03em; }
+.killer-pin[hidden] { display:none; }
+.killer-pin span { order:-1;padding:3px 8px;background:#142323d9;border-bottom:2px solid #e39a80;white-space:nowrap; }
+.killer-pin i { width:0;height:0;border:6px solid transparent;border-top:9px solid #e39a80;border-bottom:0; }
+.killer-pin.edge i { border-top:0;border-bottom:11px solid #e39a80; }
 .death-countdown { margin:13px 0 8px;color:#e2c78a;font-size:13px; }
 .combat-notices { position:absolute;right:32px;bottom:max(138px,25vh);max-width:280px;text-align:right; }
 .assist-notice { margin:5px 0;padding:8px 11px;background:#142323da;border-right:2px solid #dfcb8e;font-size:11px;letter-spacing:.035em;color:#eee2ba; }
@@ -1450,6 +1459,9 @@ a.headquarters-link:hover { background: #3f5856; }
   letter-spacing: .08em;
 }
 .spectate-label:empty { display: none; }
+.spectate-label { display: grid; justify-items: center; gap: 2px; top: auto; bottom: 56px; padding: 8px 16px; white-space: nowrap; }
+.spectate-label span { font-size: 11px; font-weight: 500; color: #d3d6ca; }
+.spectate-label small { font-size: 10px; color: #aabbb5; }
 
 /* A picked map card shows at once while its page loads. */
 .map-choice.switching > :not(.loading) { opacity: .45; transition: opacity .12s; }
@@ -1595,6 +1607,24 @@ b.behind, span.behind { color: #e0907e; }
 .battle-ending small {display:block; font-size:10px; letter-spacing:2px; color:#c8ba8a; font-weight:700;}
 .battle-ending strong {display:block; margin:4px 0; font-size:17px; color:#f1e8cf;}
 .battle-ending p {margin:0; font-size:13px; line-height:1.55;}
+/* The honours of the battle (src/round-honours-ui.ts). */
+.round-honours {margin:0 0 16px; color:#e2dccb; text-align:left;}
+.round-honours h2 {margin:0 0 8px; font-size:15px; letter-spacing:.03em; color:#f1e8cf;}
+.round-honours ol, .round-honours ul {margin:0; padding:0; list-style:none; display:grid; gap:8px;}
+.round-honours .podium {grid-template-columns:repeat(3, minmax(0, 1fr));}
+.round-honours .deeds {grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); margin-top:8px;}
+.round-honours li {display:grid; gap:2px; align-content:start; padding:9px 12px; background:#1d1a14cc; border-top:2px solid #c8ba8a55; font-size:12px;}
+.round-honours .podium li {padding:12px 14px;}
+.round-honours .podium li:first-child {border-top-color:#d9b864;}
+.round-honours li > b {font-size:14px; overflow-wrap:anywhere;}
+.round-honours .podium li > b {font-size:17px;}
+.round-honours small {font-size:11px; color:#c8ba8a;}
+.round-honours b.blue {color:#8fd3f5;}
+.round-honours b.red {color:#f0a08c;}
+.round-honours li.mine, .round-honours .best-squad.mine {background:#4a3c17; box-shadow:inset 0 0 0 1px #d9b864;}
+.round-honours p {margin:8px 0 0 !important; padding:8px 12px; font-size:13px !important; color:#e2dccb !important; background:#1d1a14cc;}
+.round-honours .own-place {background:none; padding:0;}
+@media (max-width: 560px) { .round-honours .podium {grid-template-columns:1fr;} }
 .service-entry ul {margin:6px 0; padding:0; list-style:none; font-size:13px; line-height:1.9;}
 .service-entry ul .ribbon {margin-right:6px;}
 .service-entry .promotion b {color:#f3d49a; font-size:15px;}

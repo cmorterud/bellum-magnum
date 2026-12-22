@@ -1,7 +1,7 @@
 import { bandageProgress, bleedLeft, casualtyInReach, downedRules } from "./downed";
 import { isMedic, medicRules, patientInReach } from "./medic";
 import { sapperRules, wireInReach } from "./sapper";
-import { soldierName } from "./soldier-names";
+import { shownName } from "./soldier-names";
 import { partyOf } from "./stretcher";
 import { dist } from "./map";
 import type { Game } from "./simulation";
@@ -21,10 +21,10 @@ export function careHud(g: Game, p: Soldier, use: string): string {
     const tending = helper?.tending?.target === p.id ? helper : undefined;
     const help = tending
       ? tending.tending!.dragging
-        ? `${soldierName(tending, g.map).toUpperCase()} IS DRAGGING YOU INTO COVER`
-        : `${soldierName(tending, g.map).toUpperCase()} IS BANDAGING YOU${bar(bandageProgress(tending))}`
+        ? `${shownName(g, tending).toUpperCase()} IS DRAGGING YOU INTO COVER`
+        : `${shownName(g, tending).toUpperCase()} IS BANDAGING YOU${bar(bandageProgress(tending))}`
       : helper
-        ? `${soldierName(helper, g.map).toUpperCase()} IS COMING FOR YOU`
+        ? `${shownName(g, helper).toUpperCase()} IS COMING FOR YOU`
         : "CRAWL TO COVER · PISTOL ONLY";
     const giving = p.downed.giveUp / downedRules.giveUpTicks;
     const party = partyOf(g, p);
@@ -43,17 +43,17 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   }
   if (p.tending) {
     const q = g.players[p.tending.target];
-    const name = q ? soldierName(q, g.map).toUpperCase() : "";
+    const name = q ? shownName(g, q).toUpperCase() : "";
     return p.tending.dragging
       ? `<small>DRAGGING ${name} · STOP MOVING TO BANDAGE</small>`
       : `<small>BANDAGING ${name} · KEEP HOLDING ${use}</small>${bar(bandageProgress(p))}`;
   }
   const casualty = casualtyInReach(g, p);
   if (casualty)
-    return `<small class="care-prompt">HOLD ${use} · BANDAGE ${soldierName(casualty, g.map).toUpperCase()} · MOVE WHILE HOLDING TO DRAG</small>`;
+    return `<small class="care-prompt">HOLD ${use} · BANDAGE ${shownName(g, casualty).toUpperCase()} · MOVE WHILE HOLDING TO DRAG</small>`;
   if (p.dressing && p.dressingOf !== undefined) {
     const q = g.players[p.dressingOf];
-    return `<small>DRESSING ${q ? soldierName(q, g.map).toUpperCase() : ""}'S WOUNDS · KEEP HOLDING ${use}</small>${bar(p.dressing / medicRules.dressTicks)}`;
+    return `<small>DRESSING ${q ? shownName(g, q).toUpperCase() : ""}'S WOUNDS · KEEP HOLDING ${use}</small>${bar(p.dressing / medicRules.dressTicks)}`;
   }
   if (p.dressing)
     return `<small>DRESSING YOUR WOUND</small>${bar(p.dressing / (isMedic(p) ? medicRules.dressTicks : downedRules.dressTicks))}`;
@@ -62,7 +62,7 @@ export function careHud(g: Game, p: Soldier, use: string): string {
   if (wireInReach(g, p)) return `<small class="care-prompt">HOLD ${use} · CUT WIRE</small>`;
   // A stretcher bearer beside a hurt comrade on his feet.
   const patient = patientInReach(g, p);
-  if (patient) return `<small class="care-prompt">HOLD ${use} · DRESS ${soldierName(patient, g.map).toUpperCase()}'S WOUNDS</small>`;
+  if (patient) return `<small class="care-prompt">HOLD ${use} · DRESS ${shownName(g, patient).toUpperCase()}'S WOUNDS</small>`;
   return "";
 }
 

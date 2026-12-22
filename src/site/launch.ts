@@ -14,7 +14,7 @@ export const squadQuery = (
   const query = new URL(squadLink("/", o.room, o.field.id, o.side, o.difficulty, coopMode(o.mode), true), "https://x.invalid").searchParams;
   if (o.versus) query.set("versus", "1");
   if (extra?.has("quality")) query.set("quality", extra.get("quality")!);
-  for (const key of ["netprofile", "render"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  for (const key of ["netprofile", "render", "gpu"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
   return query;
 };
 

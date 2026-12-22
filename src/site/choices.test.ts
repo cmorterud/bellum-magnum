@@ -61,8 +61,8 @@ describe("what the visitor picks", () => {
     const choices = open("map=verdun");
     expect(deployQuery(choices.now).toString()).toBe("map=verdun&play=1");
     choices.set({ mode: "ctf", size: 25 });
-    expect(deployQuery(choices.now, new URLSearchParams("quality=low&bots=0")).toString()).toBe(
-      "map=verdun&mode=ctf&teamSize=25&quality=low&play=1",
+    expect(deployQuery(choices.now, new URLSearchParams("quality=low&gpu=webgpu&bots=0")).toString()).toBe(
+      "map=verdun&mode=ctf&teamSize=25&quality=low&gpu=webgpu&play=1",
     );
   });
 });

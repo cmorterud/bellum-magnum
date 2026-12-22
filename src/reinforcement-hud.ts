@@ -40,17 +40,6 @@ export function reinforcementCountdown(g: Game, p: Soldier, seconds: number): st
   return `Redeploying in ${Math.max(0, seconds).toFixed(1)}s · ${left} ${left === 1 ? "reinforcement" : "reinforcements"} left`;
 }
 
-// The teammate to watch while out: keep the current one while they live,
-// else (or when asked for the next) the next living teammate by roster order.
-// The usual five-second death report and killer view come first.
-export function spectateTarget(g: Game, current: number | null, next = false): number | null {
-  const p = g.localPlayer;
-  if (!outOfReinforcements(g, p) || g.tick < p.respawnAt) return null;
-  const mates = g.players.filter((q) => q.team === p.team && q.id !== p.id && q.hp > 0);
-  if (!next && mates.some((q) => q.id === current)) return current;
-  return (mates.find((q) => q.id > (current ?? -1)) ?? mates[0])?.id ?? null;
-}
-
 export function reinforcementEndReason(g: Game, names: Names): string {
   const out = g.reinforcements.eliminated;
   if (!out.length) return "";

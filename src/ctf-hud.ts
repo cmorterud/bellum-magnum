@@ -3,7 +3,7 @@
 // prompt, announcer lines and kill-feed entries. Strings only, so it reads
 // game state without touching the DOM.
 import { factionFor, factions } from "./loadouts";
-import { soldierName } from "./soldier-names";
+import { shownName } from "./soldier-names";
 import { carriedFlag, ctfLayout, ctfOnly, ctfRules, flagPosition, supportsCtf, type CtfEvent, type CtfFlag } from "./ctf";
 import { dist, type MapDefinition } from "./map";
 import type { Game } from "./simulation";
@@ -189,7 +189,7 @@ export class CtfAnnouncer {
     this.lines = this.lines.slice(-5);
   }
   private describe(g: Game, e: CtfEvent & { tick: number }) {
-    const who = e.actor === undefined ? "" : e.actor === 0 ? "You" : soldierName(g.players[e.actor], g.map);
+    const who = e.actor === undefined ? "" : e.actor === g.localPlayerId ? "You" : shownName(g, g.players[e.actor]);
     switch (e.action) {
       case "take":
         return `${who} took the flag at ${e.flag}`;

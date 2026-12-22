@@ -16,6 +16,7 @@ import { supportsRain } from "../weather";
 import { dropShape, type DroppedWeapon } from "../weapon-drops";
 import type { LocalSoldierSnapshot, SoldierSnapshot } from "./soldier-snapshot";
 import type { SpotMark } from "../spotting";
+import type { RoundHonours } from "../round-honours";
 import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 
 // 20: bayonet lunge, one-thrust kills and rewound melee contact (src/melee.ts).
@@ -54,7 +55,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 41: observers (src/observation-posts.ts): Command.observing in input and the
 // pose command; fire plans (src/fire-plans.ts): Command.artillery.plan, the
 // snapshot's artillery.plans and the firePlan event.
-export const coopProtocol = 41;
+// 42: a dead player's input names the comrade on their screen (Input.watch), so
+// the soldiers round him come every snapshot; the final state carries the
+// round's honours (src/round-honours.ts).
+export const coopProtocol = 42;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -232,6 +236,7 @@ export type Join = {
 // profile: the sender is recording a profile (src/coop/net-profile.ts), so the
 // room adds its own numbers to that player's snapshots once a second.
 // spot: the Spot key, pressed this tick (src/spotting.ts).
+// watch: while dead, the soldier the sender is watching (src/spectate.ts).
 export type Input = {
   type: "input";
   sequence: number;
@@ -239,6 +244,7 @@ export type Input = {
   salute?: true;
   rally?: true;
   spot?: true;
+  watch?: number;
   ping?: number;
   view?: number;
   profile?: true;
@@ -608,6 +614,8 @@ export type RoomMessage =
       server?: RoomStats;
       // A public battle's vote on removing a player, while one runs (src/coop/fair-play.ts).
       vote?: VoteView;
+      // Once the round is over: its honours.
+      honours?: RoundHonours;
     }
   // seated: the seats with a player in the room, connected or not.
   // setup: where the next round fights, as the squad leader last chose it.
@@ -854,6 +862,7 @@ export function readClientMessage(
   if (value.salute === true) input.salute = true;
   if (value.rally === true) input.rally = true;
   if (value.spot === true) input.spot = true;
+  if (Number.isSafeInteger(value.watch) && numberWithin(value.watch, 0, 2 * coopMaxTeamSize)) input.watch = value.watch as number;
   // A malformed report is ignored rather than ejecting the player.
   if (Number.isSafeInteger(value.ping) && numberWithin(value.ping, 0, maxReportedPing)) input.ping = value.ping as number;
   if (numberWithin(value.view, 0, 1e9)) input.view = value.view;

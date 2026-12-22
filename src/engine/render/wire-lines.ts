@@ -34,11 +34,21 @@ export function wireCoverage(distance: number, fovDegrees: number, heightPx: num
 
 // Fragment chunk replacing the standard opacity: the same sum as wireCoverage.
 // wire_view = (eye x, y, z, thickness in pixels at one metre).
-export const wireOpacityPS = /* glsl */ `
+export const wireOpacityPS = {
+  glsl: `
 uniform float material_opacity;
 uniform vec4 wire_view;
 void getOpacity() {
   float pixels = wire_view.w / max(distance(vPositionW, wire_view.xyz), 0.001);
   dAlpha = material_opacity * clamp(pixels, ${wireRules.floor.toFixed(3)}, 1.0);
 }
-`;
+`,
+  wgsl: `
+uniform material_opacity: f32;
+uniform wire_view: vec4f;
+fn getOpacity() {
+  let pixels = uniform.wire_view.w / max(distance(vPositionW, uniform.wire_view.xyz), 0.001);
+  dAlpha = uniform.material_opacity * clamp(pixels, ${wireRules.floor.toFixed(3)}, 1.0);
+}
+`,
+};

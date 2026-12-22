@@ -262,6 +262,12 @@ export class BattlefieldFeedback {
     for (const key of Object.keys(this.stats) as (keyof typeof this.stats)[]) this.stats[key] = 0;
     this.recent = [];
   }
+  /** The comrade on screen while the player waits to come back (src/spectate.ts): the battle is heard from there. */
+  watching: number | null = null;
+  private ear(g: Game) {
+    const watched = this.watching === null || g.localPlayer.hp > 0 ? undefined : g.players[this.watching];
+    return watched && watched.hp > 0 ? watched : g.localPlayer;
+  }
   private cue(
     g: Game,
     kind: SoundKind,
@@ -278,7 +284,7 @@ export class BattlefieldFeedback {
       >
     >,
   ) {
-    const p = g.localPlayer;
+    const p = this.ear(g);
     const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
     const distance = Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z);
     const occluded = !local && occlusion && distance > 3 && g.collision.ray(ear, at) < 0.98;
@@ -322,7 +328,7 @@ export class BattlefieldFeedback {
     );
   }
   event(g: Game, e: Event) {
-    const p = g.localPlayer;
+    const p = this.ear(g);
     if (e.type === "respawn" && e.actor === g.localPlayerId) {
       this.shock = { tick: -1000, strength: 0 };
       this.nextCrack = 0;
@@ -586,7 +592,7 @@ export class BattlefieldFeedback {
       this.shock = { tick: -1000, strength: 0 };
       this.lastLife = g.localPlayer.deaths;
     }
-    const listener = g.localPlayer;
+    const listener = this.ear(g);
     if (this.planned(g)) {
       this.batteryReports(g);
       if (listener.hp > 0) this.overhead(g);
@@ -706,7 +712,7 @@ export class BattlefieldFeedback {
   // the rounds stripping down, the empty clip flicked out, a Berthier packet
   // going home, one Tankgewehr round.
   private clipReloads(g: Game, nearby: Game["players"]) {
-    const listener = g.localPlayer;
+    const listener = this.ear(g);
     for (const p of nearby) {
       const design = p.reloadAt ? weaponDesign(p) : undefined;
       if (!design?.clip || Math.hypot(p.x - listener.x, p.z - listener.z) > 10) {
@@ -731,7 +737,7 @@ export class BattlefieldFeedback {
   }
   // Each distant burst on the horizon is heard when its sound would arrive.
   private backdropRumble(g: Game) {
-    const p = g.localPlayer;
+    const p = this.ear(g);
     for (const flash of distantFlashes(g.map, g.tick - 36, g.tick + 1)) {
       const delay = Math.round((Math.hypot(flash.x - p.x, flash.z - p.z) / 343) * 30);
       if (flash.tick + delay === g.tick)
@@ -741,7 +747,7 @@ export class BattlefieldFeedback {
   // Wind keening through the boundary wire (louder near it), a machine gun
   // far up or down the line.
   private trenchAmbience(g: Game) {
-    const p = g.localPlayer,
+    const p = this.ear(g),
       n = Math.abs(Math.sin(g.tick * 2.113 + 0.7)),
       bank = g.map.terrain?.bankHeight ?? 0;
     if (g.tick >= this.nextWireWind) {
@@ -761,7 +767,7 @@ export class BattlefieldFeedback {
     }
   }
   private campAmbience(g: Game) {
-    const p = g.localPlayer,
+    const p = this.ear(g),
       n = Math.abs(Math.sin(g.tick * 1.731));
     if (g.tick >= this.nextWind) {
       this.nextWind = g.tick + 165 + Math.floor(n * 120);
@@ -769,7 +775,7 @@ export class BattlefieldFeedback {
     }
   }
   private forestAmbience(g: Game) {
-    const p = g.localPlayer,
+    const p = this.ear(g),
       n = Math.abs(Math.sin(g.tick * 1.731 + g.map.width));
     if (g.tick >= this.nextWind) {
       this.nextWind = g.tick + 165 + Math.floor(n * 120);
@@ -814,7 +820,7 @@ export class BattlefieldFeedback {
     this.cue(g, "churchBell", at, bellRules.volume, false, false, bell);
   }
   private batteryReports(g: Game) {
-    const p = g.localPlayer,
+    const p = this.ear(g),
       ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
       guns = batteryGuns(g.map);
     const shots = this.battery.update(g);
@@ -855,7 +861,7 @@ export class BattlefieldFeedback {
     if (g.tick < this.nextOverhead) return;
     const n = Math.abs(Math.sin(g.tick * 1.913 + g.map.width * 0.37)) % 1;
     this.nextOverhead = g.tick + 750 + Math.floor(n * 900);
-    const p = g.localPlayer,
+    const p = this.ear(g),
       path = overheadPass({ x: p.x, y: p.y, z: p.z }, n);
     this.incoming(g, "overhead", path, g.tick, 1.4);
     const far = path.at(-1)!.at;
@@ -875,7 +881,7 @@ export class BattlefieldFeedback {
   }
   // A shell or bomb on its way in, heard if its path comes close enough.
   private incoming(g: Game, shell: ShellSound, path: PathPoint[], seed: number, volume = 1) {
-    const p = g.localPlayer,
+    const p = this.ear(g),
       ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z };
     const voice = shellVoices[shell];
     if (path.length < 2 || closestApproach(path, ear) > voice.reach) return;

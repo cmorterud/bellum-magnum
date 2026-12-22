@@ -54,8 +54,9 @@ import { type GasOverlay, type GasScreen, gasNotice, gasStatus } from "../gas-ui
 import { flagStatus } from "../offensive";
 import { bearingTo, edgePoint, objectiveVerb, offScreen } from "../objective-markers";
 import { type OffensiveNotices, offensiveClock, offensiveFlagNote, offensiveStrip, padlock } from "../offensive-hud";
-import { type ReinforcementNotices, outOfReinforcements, reinforcementTally, spectateTarget } from "../reinforcement-hud";
-import { soldierName } from "../soldier-names";
+import { type ReinforcementNotices, outOfReinforcements, reinforcementTally } from "../reinforcement-hud";
+import type { Spectator } from "../spectate";
+import { shownName } from "../soldier-names";
 import { casualtyNote, deployNotice, type SoldierIdentity } from "../soldier-record";
 import { crewTank } from "../tanks";
 import { tankPanel, tankPrompt } from "../tank-hud";
@@ -155,7 +156,8 @@ export interface HudHost {
   readonly settings: ControlSettings;
   readonly showArtilleryBanner: (banner: ArtilleryBanner | null) => void;
   readonly spectateLabel: HTMLDivElement;
-  spectateNext: boolean;
+  readonly spectator: Spectator;
+  spectateStep: number;
   readonly table: () => string;
   readonly tacticalMap: ArtilleryMap;
   readonly tankHit: { kind: string; text: string; until: number } | undefined;
@@ -276,11 +278,11 @@ export function hud(host: HudHost, now: number) {
     "urgent",
     attackNotice ? host.offensiveNotices.urgent(now) : host.reinforcementNotices.urgent(now),
   );
-  host.renderer.spectating = spectateTarget(host.game, host.renderer.spectating, host.spectateNext);
-  host.spectateNext = false;
+  host.renderer.spectating = host.spectator.update(host.game, host.paused ? 0 : host.spectateStep);
+  host.spectateStep = 0;
   const watched = host.renderer.spectating === null ? undefined : host.game.players[host.renderer.spectating];
-  const watching = watched && !host.paused ? `WATCHING ${soldierName(watched, host.game.map)} · LMB NEXT` : "";
-  if (host.spectateLabel.textContent !== watching) host.spectateLabel.textContent = watching;
+  const watching = watched && !host.paused ? watchLine(host.game, watched) : "";
+  if (host.spectateLabel.innerHTML !== watching) host.spectateLabel.innerHTML = watching;
   host.el("reticle").classList.toggle("hidden", sighted(p, host.game.tick, true) && !scoped(p) && !periscopeView);
   host.el("reticle").classList.toggle("melee-reach", !!meleeTarget);
   const ring = host.el("spread-ring"),
@@ -620,6 +622,12 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
       return `<div class="objective ${tone} ${status}" aria-label="${s.id}${s.name ? " · " + s.name : ""}${s.contested ? " · Contested" : ""}${status === "open" ? "" : " · Locked"}" style="left:${v.x}px;top:${v.y}px">${s.id}${status === "open" ? "" : padlock}${s.contested ? " · !" : ""}${status === "open" ? `<small>${range}m</small>` : ""}</div>`;
     })
     .join("");
+}
+
+// Who is on screen while you wait: name, kit, health and his battle so far.
+export function watchLine(g: Game, q: Soldier) {
+  const tally = `${q.kills} ${q.kills === 1 ? "KILL" : "KILLS"}${q.captures && g.scoring !== "eliminations" ? ` · ${q.captures} ${q.captures === 1 ? "CAPTURE" : "CAPTURES"}` : ""}`;
+  return `<b>WATCHING ${shownName(g, q).toUpperCase()}</b><span>${q.loadout ? `${kitName(q.loadout).toUpperCase()} · ` : ""}${Math.ceil(q.hp)} HEALTH · ${tally}</span><small>LMB NEXT · RMB BACK</small>`;
 }
 
 // The deploy choice shown while down: the main spawn and every open forward point.

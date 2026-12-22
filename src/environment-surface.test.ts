@@ -94,9 +94,9 @@ it("uploads and shares the actual earth material maps and all three engine shade
   expect(peak).toBeLessThan(0.1);
   expect(r.textures.get("earth-diffuse")!.srgb).toBe(true);
   expect(r.textures.get("earth-normal")!.srgb).toBe(false);
-  expect(m.getShaderChunks().get("diffusePS")).toBe(earthDiffusePS);
-  expect(m.getShaderChunks().get("normalMapPS")).toBe(earthNormalPS);
-  expect(m.getShaderChunks().get("glossPS")).toBe(earthGlossPS);
+  expect(m.getShaderChunks().get("diffusePS")).toBe(earthDiffusePS.glsl);
+  expect(m.getShaderChunks().get("normalMapPS")).toBe(earthNormalPS.glsl);
+  expect(m.getShaderChunks().get("glossPS")).toBe(earthGlossPS.glsl);
   for (const name of ["earth-diffuse", "earth-normal"]) {
     const t = r.textures.get(name)!;
     const pixels = t.lock({ mode: pc.TEXTURELOCK_READ }) as Uint8Array;
@@ -167,8 +167,8 @@ it("hands far ground to one top-down read by a uniform range, sooner on Low", ()
     expect(end).toBeGreaterThan(start);
   }
   expect(earthDetailRange("low")[0]).toBeLessThan(earthDetailRange("high")[0]);
-  expect(earthDiffusePS).toContain("uniform vec2 earthDiffuseFar;");
-  expect(earthDiffusePS).toContain("if (far >= 1.0) return top;");
-  expect(earthNormalPS).toContain("uniform vec2 earthNormalFar;");
-  expect(earthNormalPS).toContain("if (far >= 1.0) {");
+  expect(earthDiffusePS.glsl).toContain("uniform vec2 earthDiffuseFar;");
+  expect(earthDiffusePS.glsl).toContain("if (far >= 1.0) return top;");
+  expect(earthNormalPS.glsl).toContain("uniform vec2 earthNormalFar;");
+  expect(earthNormalPS.glsl).toContain("if (far >= 1.0) {");
 });

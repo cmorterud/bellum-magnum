@@ -45,6 +45,7 @@ import { mantleLook } from "../movement";
 import type { Event, Difficulty } from "../sim-types";
 import { BattleAudio } from "../battle-audio";
 import type { BattlefieldFeedback } from "../battlefield";
+import type { RoundHonours } from "../round-honours";
 
 // What these read and write of the page's state (src/main.ts).
 export interface CoopSessionHost {
@@ -97,6 +98,7 @@ export interface CoopSessionHost {
   readonly rainOn: boolean;
   readonly renderer: Renderer;
   readonly saveNetProfile: (reason: string) => void;
+  onlineHonours: RoundHonours | undefined;
   readonly showCoopDebrief: () => void;
   readonly sound: (freq: number, length?: number, volume?: number) => void;
   readonly squadOpen: () => boolean;
@@ -146,7 +148,7 @@ export function joinCoop(host: CoopSessionHost) {
         status.textContent = `Player ${seat + 1} · Waiting for squadmates. Send the invite link, or press Ready to start alone.`;
         showBriefingMuster(host, "muster");
       },
-      state: ({ state: snapshot, local, events, connected, pings, history, idle, vote }, newRound) => {
+      state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
         host.coopHud?.vote(coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`));
         host.coopRoomSetup = snapshot.setup;
@@ -220,6 +222,8 @@ export function joinCoop(host: CoopSessionHost) {
         if (gun) ({ yaw: host.yaw, pitch: host.pitch } = gunAim(gun, host.yaw, host.pitch));
         else if (p.mantle) host.yaw = mantleLook(p.mantle, host.yaw);
         if (p.hp <= 0) buttons.placingGun = false;
+        // The debrief opens on the end event, so its honours come first.
+        if (honours) host.onlineHonours = honours;
         host.game.events = events;
         for (const event of events) host.handle(event);
         if (snapshot.phase === "ended" && !document.getElementById("coop-rematch-status")) host.showCoopDebrief();

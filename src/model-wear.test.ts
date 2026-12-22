@@ -38,6 +38,6 @@ describe("soldier wear", () => {
   });
   it("keeps the engine's diffuse hooks the chunk replaces", () => {
     for (const hook of ["{STD_DIFFUSE_TEXTURE_DECODE}", "{STD_DIFFUSE_TEXTURE_NAME}", "STD_DIFFUSE_VERTEX", "void getAlbedo()"])
-      expect(modelWearDiffusePS).toContain(hook);
+      expect(modelWearDiffusePS.glsl).toContain(hook);
   });
 });
