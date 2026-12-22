@@ -40,9 +40,15 @@ export const impactRules = { puffs: 90, chips: 45 };
 
 export const color = (hex: string) => new pc.Color().fromString(hex);
 // Whether a shadow cascade is redrawn on a given frame: the first always, the
-// second on odd frames, the third on every fourth, later ones every eighth.
-export const shadowCascadeDue = (cascade: number, frame: number) =>
-  cascade === 0 || (cascade === 1 ? frame % 2 === 1 : cascade === 2 ? frame % 4 === 0 : frame % 8 === 2);
+// second once in `every` frames, the third half as often, later ones half as
+// often again.
+export const shadowCascadeDue = (cascade: number, frame: number, every = 2) =>
+  cascade === 0 || (cascade === 1 ? frame % every === 1 : cascade === 2 ? frame % (every * 2) === 0 : frame % (every * 4) === 2);
+// `every` for a frame rate: a faster game redraws the far shadows about as many
+// times a second as a slower one (24 to 30), not more. At 48 and 60 fps that is
+// every other frame; at 72 every third, some 65 draws a frame fewer on Verdun.
+// The small allowance keeps a 72 that wavers on one side.
+export const shadowCascadeEvery = (frameSeconds: number) => Math.max(2, Math.floor(1 / (24 * frameSeconds) + 0.15));
 // The engine fits each cascade to a sphere around the slice of the view it
 // covers, so a cascade left over from an earlier frame covers where the
 // camera looked then. Where the view's slice now pokes out of that sphere,
