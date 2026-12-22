@@ -164,7 +164,9 @@ impl Player {
         p.recording.setup = setup;
         progress("Filling them");
         p.fill(false);
-        for _ in 0..IN_FLIGHT + 1 {
+        // Some cards, virtual ones among them, cannot time their work: those runs go without.
+        let timers = if p.device.features().contains(Features::TIMESTAMP_QUERY) { IN_FLIGHT + 1 } else { 0 };
+        for _ in 0..timers {
             let size = 8 * 2 * 64;
             let at = |usage| p.device.create_buffer(&BufferDescriptor { label: None, size, usage, mapped_at_creation: false });
             p.timers_free.push(p.timers.len());

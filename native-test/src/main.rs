@@ -350,7 +350,9 @@ impl App {
         let whole: Vec<f64> = gpu.iter().filter_map(|g| Some((g.spans.last()?.2.saturating_sub(g.spans.first()?.1)) as f64 / 1e6)).collect();
         let mut summary = frames.summary(1000.0 / GOAL);
         summary["label"] = run.label.into();
-        summary["gpuMs"] = spread(&whole);
+        if !whole.is_empty() {
+            summary["gpuMs"] = spread(&whole);
+        }
         summary["handOverMs"] = spread(&s.encode[first.min(s.encode.len())..]);
         summary["waitForScreenMs"] = spread(&s.wait[first.min(s.wait.len())..]);
         summary["screensMissed"] = s.missed.into();
