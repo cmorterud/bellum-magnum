@@ -40,7 +40,7 @@ export const battlefieldInfo: Record<string, { setting: string; factions: string
     setting: "St. Quentin · March 1918",
     factions: "Britain · Imperial Germany",
     description:
-      "Britain's defence in depth in morning fog: forward-zone redoubts, a battle zone round a ruined village and brickworks, a rear zone at the railhead, and a tank lane. Germany storms all three zones; domination fights for all nine flags.",
+      "Britain's defence in depth in morning fog: forward-zone redoubts, a battle zone round a ruined village and brickworks, a rear zone at the railhead, and a tank lane. Germany storms all three zones; domination fights for ten flags from the railhead to the German support line.",
   },
   gallipoli: {
     setting: "Anzac · August 1915",
