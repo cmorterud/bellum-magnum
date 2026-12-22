@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import * as pc from "playcanvas";
 import { villageMap } from "./village-map";
 import { villageYards, villageYardSurface, villageStreetClearance, villageGardenProps, yardPaths } from "./village-outdoors";
-import { groundHeight, industrialMap, walkSegment } from "./map";
+import { groundHeight, testYard, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
@@ -155,7 +155,7 @@ it("breaches outdoor cover under a direct blast and removes its movement collisi
 });
 
 it("bakes distinct yard surfaces, connects them to the real doors and exposes dirt after excavation", () => {
-  expect(villageYardSurface(industrialMap, 0, 0)).toEqual({ paving: 0, gravel: 0, garden: 0, path: 0 });
+  expect(villageYardSurface(testYard, 0, 0)).toEqual({ paving: 0, gravel: 0, garden: 0, path: 0 });
   const yard = (id: string) => villageYards.find((y) => y.id === id)!;
   const paved = yard("manor"),
     gravel = yard("stable"),
@@ -199,7 +199,7 @@ it("keeps small garden planting bounded and removes planting from fresh craters"
   expect(plants.length).toBeGreaterThan(40);
   expect(plants.length).toBeLessThanOrEqual(150);
   expect(plants).toEqual(villageGardenProps(g.map));
-  expect(villageGardenProps(industrialMap)).toEqual([]);
+  expect(villageGardenProps(testYard)).toEqual([]);
   for (const yard of villageYards.filter((y) => y.surface === "garden"))
     expect(
       plants.some((p) => Math.abs(p.x - yard.x) < yard.w / 2 && Math.abs(p.z - yard.z) < yard.d / 2),

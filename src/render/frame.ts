@@ -33,6 +33,7 @@ import { HeatSeaView } from "../heat-sea-view";
 import { heatAndSeaOn } from "../heat-and-sea";
 import { standInDue, advanceGait } from "../soldier-standins";
 import { floodAt, rainIntensity } from "../weather";
+import { slideLean } from "../dash-pose";
 import { downedDrop, crouchRules, proneAmount, proneRules } from "../crouch";
 import { weaponAim, recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { battleFxSettings } from "../battle-fx";
@@ -418,7 +419,7 @@ export function draw(
       self.pendingCasualties.delete(p.id);
       self.animateSoldier(visible, x, z, owed, tick, gesture);
       const grounded =
-        visible.downed || visible.tending || visible.carrying || proneAmount(visible, tick) > 0
+        visible.downed || visible.tending || visible.carrying || visible.dash || proneAmount(visible, tick) > 0
           ? self.poseCasualtyCare(g, visible, rig, tick, owed)
           : false;
       showRifle(rig, p.mountedGun === undefined && !grounded);
@@ -534,7 +535,9 @@ export function draw(
       ? crouchRules.drop + (proneRules.drop - crouchRules.drop) * flat
       : crouchRules.drop *
         (firstPerson
-          ? (self.soldiers[g.localPlayerId].carFrame?.seated ?? Number(p.crouched))
+          ? (self.soldiers[g.localPlayerId].carFrame?.seated ??
+            // Going down into a slide, the eye sinks rather than drops.
+            Number(p.crouched) * (p.dash ? Math.min(1, (self.drawTick(g, alpha) + 1 - p.dash.startTick) / 5) : 1))
           : self.soldiers[watched?.id ?? g.localPlayerId].crouch);
   // A tank commander looks on from behind and above the hull.
   // The eye rides with the hull: it trails a moment behind as the tank
@@ -574,6 +577,9 @@ export function draw(
   // comes back up as the body goes over (no aim is possible mid-climb).
   if (firstPerson && p.mantle && p.hp > 0 && !self.reviewCamera)
     self.camera.rotateLocal(-mantleGlance(p.mantle, self.drawTick(g, alpha)), 0, 0);
+  // Sliding, the view leans back onto the hip (a roll about the aim, so shots are true).
+  if (firstPerson && p.hp > 0 && p.dash && !self.reviewCamera && battleFxSettings.shake)
+    self.camera.rotateLocal(0, 0, 6 * slideLean(p, self.drawTick(g, alpha) + 1));
   // Recoil is authoritative in weaponAim. Cosmetic blast angles cannot move
   // the first-person sight away from the direction used by the simulation.
   if (!overview && !firstPerson && !deathView && !dying) self.camera.rotateLocal(0, 0, self.cameraReaction.roll);

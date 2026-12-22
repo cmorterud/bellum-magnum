@@ -68,6 +68,7 @@ const weapons = {
   sidecar: sendAsIs,
   gasMask: orNothing("gasMask"),
   periscope: sendAsIs,
+  club: orNothing("club"),
 } satisfies SharedFields;
 const score = {
   kills: sendAsIs,
@@ -84,6 +85,7 @@ const actions = {
   mantle: orNull("mantle"),
   hop: orNull("hop"),
   fall: orNull("fall"),
+  dash: orNothing("dash"),
   // Keep a margin for interpolation behind the authoritative tick.
   combatReaction: {
     send: (p, tick) => (p.combatReaction && tick - p.combatReaction.tick < 20 ? p.combatReaction : undefined),
@@ -167,6 +169,7 @@ const local = [
   // When the next jump may start, so the page starts it at the press as the server will.
   "nextMantle",
   "nextHop",
+  "nextDash",
 ] as const satisfies readonly (keyof Soldier)[];
 export type LocalSoldierSnapshot = Pick<Soldier, (typeof local)[number]>;
 

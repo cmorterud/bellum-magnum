@@ -277,7 +277,7 @@ export interface OffensivePlan {
 
 export interface MapDefinition {
   id:
-    | "industrial"
+    | "test-yard"
     | "trenches"
     | "night-raid"
     | "village"
@@ -451,9 +451,11 @@ export interface MapDefinition {
     relief?: TerrainRelief;
   };
 }
-export const industrialMap: MapDefinition = {
-  id: "industrial",
-  name: "Industrial district",
+// A plain yard for unit tests and the default for calls that name no map. It
+// is not a battlefield: nothing in the game or its URLs opens it.
+export const testYard: MapDefinition = {
+  id: "test-yard",
+  name: "Test yard",
   width: 100,
   depth: 100,
   navSpacing: 5,
@@ -515,7 +517,7 @@ export function rampsNear(ramps: Ramp[], x: number, z: number): Ramp[] {
   return grid.cells[row * grid.columns + col] ?? noRamps;
 }
 export const rampAlong = (ramp: Ramp, x: number, z: number) => (ramp.axis === "z" ? (z - ramp.z) / ramp.d : (x - ramp.x) / ramp.w);
-function authoredMapHeight(x: number, z: number, map: MapDefinition = industrialMap): number {
+function authoredMapHeight(x: number, z: number, map: MapDefinition = testYard): number {
   const terrain = map.terrain;
   if (!terrain) return 0;
   for (const ramp of rampsNear(terrain.ramps, x, z))
@@ -578,7 +580,7 @@ export function vertexBaseHeight(ix: number, iz: number, map: MapDefinition): nu
   if (value !== value) block[at] = value = localBaseHeight(ix * terrainResolution, iz * terrainResolution, map);
   return value;
 }
-export function baseGroundHeight(x: number, z: number, map: MapDefinition = industrialMap): number {
+export function baseGroundHeight(x: number, z: number, map: MapDefinition = testYard): number {
   if (map.sky) return map.sky.floor;
   return localBaseHeight(x, z, map) + hillHeight(x, z, map);
 }
@@ -621,7 +623,7 @@ function elevationCell(field: TerrainElevation, ix: number, iz: number, tx: numb
 export function authoredTerrainCut(x: number, z: number, map: MapDefinition): number {
   return sampleTerrainCuts(x, z, map.terrain?.relief);
 }
-export function groundHeight(x: number, z: number, map: MapDefinition = industrialMap): number {
+export function groundHeight(x: number, z: number, map: MapDefinition = testYard): number {
   if (map.sky) return map.sky.floor;
   if (map.canal && swingDeck(x, z, map)) return map.terrain!.bankHeight;
   return Math.max(-0.9, localBaseHeight(x, z, map) - terrainCut(x, z, map)) + hillHeight(x, z, map);
@@ -1016,7 +1018,7 @@ export function supportBox(x: number, z: number, map: MapDefinition, top: number
       Math.abs(z - b.z) <= b.d / 2 + radius + 0.001,
   );
 }
-export function blocked(x: number, z: number, r = 0.5, map: MapDefinition = industrialMap): boolean {
+export function blocked(x: number, z: number, r = 0.5, map: MapDefinition = testYard): boolean {
   if (map.buildings) return bodyBlocked(x, z, groundHeight(x, z, map), r, map);
   return (
     outOfBounds(x, z, 1 + r, map) ||
@@ -1086,7 +1088,7 @@ function moveAcrossSupports(
 export function moveOnMap(
   p: Vec & { y?: number; fall?: unknown; hop?: { velocity: number } | null; crouched?: boolean; prone?: boolean },
   d: Vec,
-  map: MapDefinition = industrialMap,
+  map: MapDefinition = testYard,
 ): Vec {
   if (map.buildings) return moveAcrossSupports(p, d, map);
   const steps = Math.max(1, Math.ceil(Math.hypot(d.x, d.z) / 0.15));
@@ -1146,7 +1148,7 @@ export function moveOnMap(
 // Ground samples every walk check has taken, ever: per-tick budgets of route
 // planning read it before and after (src/village-tactics.ts).
 export const walkWork = { samples: 0 };
-export function walkSegment(a: Vec, b: Vec, map: MapDefinition = industrialMap): boolean {
+export function walkSegment(a: Vec, b: Vec, map: MapDefinition = testYard): boolean {
   const n = Math.max(1, Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.25));
   // Each 0.25 m sample may climb or drop at most 0.23 m, so a larger height
   // difference can never pass (for example, between floors of a building).

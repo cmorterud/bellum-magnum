@@ -78,6 +78,8 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
     plain(`${key("smoke")} SMOKE`),
     plain(`${key("crouch")} CROUCH`),
     plain(`${key("prone")} PRONE`),
+    plain(`${key("sprint")} + ${key("crouch")} SLIDE`),
+    plain(`${key("sprint")} + ${key("prone")} DIVE`),
     plain(`${key("mantle")} HOP / MANTLE`),
     plain(`${key("view")} CHANGE VIEW`),
     plain(`${key("primary")} / ${key("sidearm")} WEAPONS`),

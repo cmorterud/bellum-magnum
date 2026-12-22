@@ -5,7 +5,7 @@ import { soilColor } from "./battlefield-look";
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { verdunMap } from "./verdun-map";
 import { villageMap } from "./village-map";
-import { groundHeight, industrialMap } from "./map";
+import { groundHeight, testYard } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { grenadeExplosionProfile } from "./destruction";
@@ -42,7 +42,7 @@ it("churns no-man's land and the trench sides to bare wet mud, keeping grass on 
   // Beside a rear trench the ground is trodden; 20 m behind it, it is not.
   expect(trenchChurn(trenchMap, -44.5, 13)).toBeGreaterThan(0.5);
   expect(trenchChurn(trenchMap, -70, 13)).toBe(0);
-  expect(trenchChurn(industrialMap, 0, 0)).toBe(0);
+  expect(trenchChurn(testYard, 0, 0)).toBe(0);
   // Dead grass bakes as straw: no greener than it is red.
   const size = 96,
     pixels = groundSurfacePixels(trenchMap, size).diffuse;
@@ -109,7 +109,7 @@ it("bakes a reproducible map-wide surface without a repeated three-meter color/n
 it("keeps cobble relief independent of the soil footpaths beneath a fully paved surface", () => {
   const map = {
     ...trenchMap,
-    id: "industrial" as const,
+    id: "test-yard" as const,
     width: 12,
     depth: 12,
     buildings: [],
@@ -166,8 +166,8 @@ it("places shallow level puddles inside authored hollows and low rubble near wor
   const rubble = groundRubble(trenchMap);
   expect(rubble).toHaveLength(30);
   expect(rubble.every((p) => p.h <= 0.1 && Math.abs(p.y - groundHeight(p.x, p.z, trenchMap)) < 0.001)).toBe(true);
-  expect(groundPuddles(industrialMap)).toEqual([]);
-  expect(groundRubble(industrialMap)).toEqual([]);
+  expect(groundPuddles(testYard)).toEqual([]);
+  expect(groundRubble(testYard)).toEqual([]);
 });
 
 it("gives fresh runtime cuts warmer exposed soil without changing geometry, old scars or baked material registration", () => {

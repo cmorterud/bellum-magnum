@@ -34,7 +34,7 @@ export interface FlameState {
   kits: FlameKit[];
 }
 export function createFlames(map: Game["map"]): FlameState {
-  // No flame kits on Industrial, aboard a hydrogen airship, or where a map leaves them out.
+  // No flame kits on the test yard, aboard a hydrogen airship, or where a map leaves them out.
   if (mapTraits(map).testRange || map.sky || map.flamethrower === false) return { kits: [] };
   return {
     kits: (["blue", "red"] as const).map((team, id) => {

@@ -4,14 +4,14 @@ import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, walkSegment, dist } from "./map";
+import { testYard, walkSegment, dist } from "./map";
 import { reactToThreat, reactionCoverCommand, braceCommand, combatReactionPose } from "./combat-reaction";
 import { suppressNearMiss } from "./suppression";
 import { artilleryExplosionProfile } from "./destruction";
 import { PlaytestLog } from "./playtest";
 
 function scene(withCover = false) {
-  const map = { ...industrialMap, boxes: withCover ? [{ x: 2, z: 2, w: 0.4, d: 2, h: 2, kind: "wood" as const }] : [] };
+  const map = { ...testYard, boxes: withCover ? [{ x: 2, z: 2, w: 0.4, d: 2, h: 2, kind: "wood" as const }] : [] };
   const g = new Game(new WorldCollision(map), true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false, ambientArtillery: false });
   g.artillery.enabled = false;
   const p = g.players[1];

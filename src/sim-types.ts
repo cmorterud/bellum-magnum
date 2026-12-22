@@ -62,6 +62,9 @@ export interface SoldierBody extends Vec {
   mantle: Mantle | null;
   hop: Hop | null;
   fall: Fall | null;
+  // Sliding or diving (src/dash.ts), and when he may again.
+  dash?: Dash;
+  nextDash?: number;
   nextHop: number;
   landedAt: number;
   nextMantle: number;
@@ -78,6 +81,8 @@ export interface SoldierWeapons {
   weaponDropped?: boolean;
   // Carrying a weapon taken from the ground; the next life brings the chosen kit's own.
   scavenged?: boolean;
+  // Carries a trench club, swung with the melee key (src/close-quarters.ts).
+  club?: boolean;
   commandInteractHeld?: boolean;
   aimMotion?: { tick: number; from: number; to: number; duration: number };
   aimSince?: number;
@@ -590,6 +595,7 @@ export type Event = { id: number; tick: number } & (
   | { type: "assist"; actor: number; target: number; damage: number }
   | { type: "respawn" | "reload"; actor: number }
   | { type: "hop"; actor: number; phase: "start" | "land"; at: V3 }
+  | { type: "dash"; actor: number; kind: Dash["kind"]; at: V3 }
   | { type: "boundary"; actor: number; phase: "warning" | "clear" | "salvo"; deadline?: number }
   | GasEvent
   | { type: "mantle"; actor: number; phase: "start" | "end"; from: V3; to: V3 }
@@ -693,6 +699,15 @@ export interface Hop {
   height: number;
   velocity: number;
   originY: number;
+}
+// A slide on the hip or a dive onto the belly (src/dash.ts), along (x, z).
+export interface Dash {
+  kind: "slide" | "dive";
+  startTick: number;
+  // A slide's last tick; a dive's, once it has landed (-1 until then).
+  until: number;
+  x: number;
+  z: number;
 }
 export interface Fall {
   startTick: number;

@@ -1,0 +1,253 @@
+// The website's pickers. Each is built once, follows the choices
+// (src/site/choices.ts) and changes in place: a click repaints a few tiles in
+// the same frame and does nothing else.
+import type { LoadoutPicker as Picker } from "../loadout-picker";
+import type { Loadout } from "../loadouts";
+import { difficultyHints, difficultyNames } from "../coop/squads";
+import type { Difficulty } from "../sim-types";
+import type { Changed, ChoiceStore } from "./choices";
+import {
+  armyCloth,
+  armyName,
+  armyOf,
+  asKitMap,
+  fieldInfo,
+  fieldPreview,
+  fields,
+  hasRain,
+  hasTanks,
+  roleOf,
+  sizeName,
+  type Side,
+} from "./catalogue";
+import { escapeHTML, html, type Stops, whenIdle } from "./dom";
+
+const any = (changed: ReadonlySet<Changed>, ...keys: Changed[]) => keys.some((key) => changed.has(key));
+
+/** One choice among a few, as a row of tiles: a radio group, so the keyboard works it as one. */
+export function tiles<T extends string>(o: {
+  name: string;
+  label: string;
+  className?: string;
+  options: () => { value: T; markup: string }[];
+  chosen: () => T;
+  pick: (value: T) => void;
+}) {
+  const group = html(`<div class="tiles ${o.className ?? ""}" role="radiogroup" aria-label="${escapeHTML(o.label)}"></div>`);
+  let shown = "";
+  const paint = () => {
+    const options = o.options(),
+      chosen = o.chosen();
+    const markup = options
+      .map(
+        ({ value, markup: inside }) =>
+          `<label class="tile" data-value="${escapeHTML(value)}"><input type="radio" name="${o.name}" value="${escapeHTML(value)}"><span class="tile-body">${inside}</span></label>`,
+      )
+      .join("");
+    // Rebuilt only when the options themselves differ, so a click never loses focus.
+    if (markup !== shown) group.innerHTML = shown = markup;
+    for (const input of Array.from(group.querySelectorAll("input"))) {
+      input.checked = input.value === chosen;
+      input.parentElement!.classList.toggle("selected", input.checked);
+    }
+  };
+  group.addEventListener("change", (e) => {
+    const input = e.target as HTMLInputElement;
+    if (input.checked) o.pick(input.value as T);
+  });
+  paint();
+  return { element: group, paint };
+}
+
+/** Every battlefield as a small picture. */
+export function fieldRail(choices: ChoiceStore, stops: Stops, name = "field") {
+  const rail = tiles({
+    name,
+    label: "Battlefield",
+    className: "field-rail",
+    options: () =>
+      fields.map((f) => ({
+        value: f.id as string,
+        markup: `<img src="${fieldPreview(f)}" alt="" width="320" height="180" loading="lazy" decoding="async">${hasTanks(f) ? `<i class="rail-tanks">Tanks</i>` : ""}<b>${escapeHTML(f.name)}</b><small>${escapeHTML(fieldInfo(f).setting)}</small>`,
+      })),
+    chosen: () => choices.now.field.id as string,
+    pick: (field) => choices.set({ field }),
+  });
+  rail.element.classList.add("map-choice-site");
+  stops.add(choices.listen((changed) => any(changed, "field") && rail.paint()));
+  return rail.element;
+}
+
+export function modeTiles(choices: ChoiceStore, stops: Stops, name = "mode") {
+  const t = tiles({
+    name,
+    label: "Battle",
+    className: "mode-tiles",
+    options: () => choices.now.field.modes.map((m) => ({ value: m.id, markup: `<b>${m.name}</b><small>${m.brief}</small>` })),
+    chosen: () => choices.now.mode,
+    pick: (mode) => choices.set({ mode }),
+  });
+  stops.add(choices.listen((changed) => any(changed, "field", "mode") && t.paint()));
+  return t.element;
+}
+
+export function sideTiles(choices: ChoiceStore, stops: Stops, name = "side") {
+  const t = tiles<Side>({
+    name,
+    label: "Side",
+    className: "side-tiles",
+    options: () =>
+      (["blue", "red"] as const).map((side) => {
+        const { field, mode } = choices.now;
+        const role = roleOf(field, mode, side);
+        return {
+          value: side,
+          markup: `<i class="cloth" style="background:${armyCloth(field, side)}"></i><b>${escapeHTML(armyName(field, side))}</b>${role ? `<small>${role}</small>` : ""}`,
+        };
+      }),
+    chosen: () => choices.now.side,
+    pick: (side) => choices.set({ side }),
+  });
+  stops.add(choices.listen((changed) => any(changed, "field", "mode", "side") && t.paint()));
+  return t.element;
+}
+
+export function sizeTiles(choices: ChoiceStore, stops: Stops) {
+  const t = tiles({
+    name: "size",
+    label: "Battle size",
+    className: "size-tiles",
+    options: () =>
+      choices.now.field.sizes.map((size) => ({
+        value: String(size),
+        markup: `<b>${size} <em>v</em> ${size}</b><small>${sizeName(choices.now.field, size)}</small>`,
+      })),
+    chosen: () => String(choices.now.size),
+    pick: (size) => choices.set({ size: Number(size) }),
+  });
+  stops.add(choices.listen((changed) => any(changed, "field", "size") && t.paint()));
+  return t.element;
+}
+
+const levels: readonly Difficulty[] = ["recruit", "regular", "veteran"];
+export function difficultyTiles(choices: ChoiceStore, stops: Stops, name = "difficulty") {
+  const t = tiles<Difficulty>({
+    name,
+    label: "Bot difficulty",
+    className: "difficulty-tiles",
+    options: () =>
+      levels.map((d) => ({ value: d, markup: `<b>${difficultyNames[d]}</b><small>${difficultyHints[d] || "a fair fight"}</small>` })),
+    chosen: () => choices.now.difficulty,
+    pick: (difficulty) => choices.set({ difficulty }),
+  });
+  stops.add(choices.listen((changed) => any(changed, "difficulty") && t.paint()));
+  return t.element;
+}
+
+/** Tanks and rain, where the battlefield has them. */
+export function conditionSwitches(choices: ChoiceStore, stops: Stops) {
+  const box = html(`<div class="switches">
+    <label class="switch" data-switch="tanks"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Tanks</b><small>One a side, crewed by bots until you climb in</small></span></label>
+    <label class="switch" data-switch="rain"><input type="checkbox"><span class="switch-track" aria-hidden="true"></span><span><b>Rain</b><small>The trenches flood and the mud drags at you</small></span></label>
+  </div>`);
+  const paint = () => {
+    const { field, tanks, rain } = choices.now;
+    for (const [key, has, on] of [
+      ["tanks", hasTanks(field), tanks],
+      ["rain", hasRain(field), rain],
+    ] as const) {
+      const row = box.querySelector<HTMLElement>(`[data-switch="${key}"]`)!;
+      row.hidden = !has;
+      row.querySelector("input")!.checked = on;
+    }
+    box.hidden = !hasTanks(field) && !hasRain(field);
+  };
+  box.addEventListener("change", (e) => {
+    const input = e.target as HTMLInputElement;
+    choices.set({ [input.closest<HTMLElement>("[data-switch]")!.dataset.switch as "tanks" | "rain"]: input.checked });
+  });
+  paint();
+  stops.add(choices.listen((changed) => any(changed, "field", "tanks", "rain") && paint()));
+  return box;
+}
+
+/** A labelled part of a form. */
+export function step(label: string, ...content: HTMLElement[]) {
+  const box = html(`<section class="step-box"><h3 class="step-label">${escapeHTML(label)}</h3></section>`);
+  box.append(...content);
+  return box;
+}
+
+let kitCode: Promise<typeof import("../loadout-picker")> | undefined;
+/** The kit screen's code: it draws every weapon from its game model, so it comes after the page. */
+export const loadKitScreen = () =>
+  (kitCode ??= import("../loadout-picker").catch((error) => ((kitCode = undefined), Promise.reject(error))));
+
+/**
+ * The kit screen for the army picked. Another battlefield or side re-issues
+ * the kits in a quiet moment, so the click itself paints first.
+ */
+export function kitScreen(choices: ChoiceStore, stops: Stops) {
+  const slot = html(`<div class="kit-slot" id="kit-slot"><p class="kit-wait">Laying out your kit…</p></div>`);
+  let picker: Picker | undefined,
+    issued = "",
+    waiting: (() => void) | undefined,
+    gone = false;
+  const issue = async () => {
+    waiting = undefined;
+    const { LoadoutPicker } = await loadKitScreen();
+    if (gone) return;
+    const { field, side, kit, tanks } = choices.now,
+      key = `${field.id}/${armyOf(field, side)}`;
+    if (key === issued && picker) return;
+    issued = key;
+    picker = new LoadoutPicker({
+      map: asKitMap(field),
+      chosen: kit,
+      caption: "Change it any time, even between lives",
+      tanksOn: tanks,
+      faction: armyOf(field, side),
+      heading: "Your kit",
+    });
+    const mine = picker;
+    picker.onchange = () => mine === picker && choices.set({ kit: mine.value });
+    slot.replaceChildren(picker.element);
+  };
+  const soon = () => {
+    waiting?.();
+    waiting = whenIdle(
+      () =>
+        void issue().catch(
+          () => (slot.innerHTML = `<p class="kit-wait">The kit screen didn't load. You still deploy with your last kit.</p>`),
+        ),
+      300,
+    );
+  };
+  stops.add(
+    choices.listen((changed) => {
+      if (any(changed, "field", "side")) soon();
+      if (any(changed, "tanks")) picker?.setTanks(choices.now.tanks);
+      if (any(changed, "kit") && picker && picker.value !== choices.now.kit) picker.value = choices.now.kit;
+    }),
+  );
+  stops.add(() => {
+    gone = true;
+    waiting?.();
+  });
+  soon();
+  return slot;
+}
+
+/** The kits as plain chips, for a page that doesn't know the army yet. */
+export function kitChips(choices: ChoiceStore, stops: Stops, kits: readonly { id: Loadout; name: string; tagline: string }[]) {
+  const t = tiles({
+    name: "kit-chip",
+    label: "Kit",
+    className: "kit-chips",
+    options: () => kits.map((k) => ({ value: k.id, markup: `<b>${escapeHTML(k.name)}</b><small>${escapeHTML(k.tagline)}</small>` })),
+    chosen: () => (kits.some((k) => k.id === choices.now.kit) ? choices.now.kit : "rifleman"),
+    pick: (kit) => choices.set({ kit }),
+  });
+  stops.add(choices.listen((changed) => any(changed, "kit") && t.paint()));
+  return t.element;
+}

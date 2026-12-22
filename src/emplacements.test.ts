@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { emplacementRules, emplacementView, mountedGun, placementFor } from "./emplacements";
 import { grenadeExplosionProfile } from "./destruction";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle, type Command } from "./command";
 import { gameMuzzleVelocity, reloadDuration, shotInterval, weaponStats } from "./weapon-stats";
 
 function field(blocked = false, id: MapDefinition["id"] = "village") {
-  const map = { ...industrialMap, id, boxes: blocked ? [{ x: 0, z: 2.65, w: 2, d: 0.35, h: 1.8, kind: "wood" as const }] : [] };
+  const map = { ...testYard, id, boxes: blocked ? [{ x: 0, z: 2.65, w: 2, d: 0.35, h: 1.8, kind: "wood" as const }] : [] };
   const game = new Game(new WorldCollision(map), true, 3000, 42, undefined, { map, teamSize: 2, ambientArtillery: false });
   game.commandOverride = () => idle();
   const [player, teammate, target] = game.players;
@@ -27,7 +27,7 @@ function field(blocked = false, id: MapDefinition["id"] = "village") {
   return { game, player, teammate, target, step, setup };
 }
 
-it.each(["industrial", "trenches", "verdun", "village", "headland", "training", "fort-vaux"] as const)(
+it.each(["test-yard", "trenches", "verdun", "village", "headland", "training", "fort-vaux"] as const)(
   "offers the kit and accepts a clear placement on %s",
   (id) => {
     const { game, player, step } = field(false, id);

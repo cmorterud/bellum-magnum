@@ -3,7 +3,7 @@ import { calculateNormals } from "playcanvas";
 import { terrainGeometry } from "./terrain-geometry";
 import { terrainNormals, invalidateTerrainNormals } from "./terrain-shading";
 import { trenchMap } from "./trench-map";
-import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { testYard, groundHeight, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { artilleryExplosionProfile } from "./destruction";
@@ -50,10 +50,10 @@ it("updates normals around an excavated patch boundary while keeping them finite
   const result = inspect(g.map, ["-5,-7", "-4,-7", "-5,-6", "-4,-6"]);
   expect(result.duplicates).toBeGreaterThan(100);
 });
-it("retains the industrial flat-shaded material and normals", () => {
-  const data = terrainGeometry(industrialMap, "0,0");
+it("retains the test yard's flat-shaded material and normals", () => {
+  const data = terrainGeometry(testYard, "0,0");
   const flat = calculateNormals(data.positions, data.indices);
-  expect(terrainNormals(industrialMap, data, flat)).toBe(flat);
+  expect(terrainNormals(testYard, data, flat)).toBe(flat);
 });
 
 it("retains exact cold-cache lighting after overlapping local cuts and across neighboring patch seams", () => {

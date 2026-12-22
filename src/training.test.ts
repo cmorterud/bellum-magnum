@@ -256,7 +256,7 @@ describe("training grounds", () => {
     normal.step(idle());
     expect(normal.phase).toBe("ended");
   });
-  it("also teaches the Industrial map's actual AR-01 semiautomatic rifle", () => {
+  it("also teaches the AR-01 semiautomatic rifle", () => {
     const session = freePractice();
     session.faction = "trainingBlue";
     const { p, fireAt, done } = exercise(1, session);

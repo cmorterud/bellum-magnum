@@ -4,12 +4,12 @@ import { footCycle, updateFootContact } from "./foot-placement";
 import { modelScene } from "../tools/model-scene";
 import { trenchMap } from "./trench-map";
 import { gallipoliMap } from "./gallipoli-map";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { duckboards, intactBoard } from "./battlefield";
 import { floodStrips, rainPonds } from "./weather";
 import { idle } from "./command";
 
-const flat: MapDefinition = { ...industrialMap, boxes: [], width: 40, depth: 40 };
+const flat: MapDefinition = { ...testYard, boxes: [], width: 40, depth: 40 };
 const at = (map: MapDefinition, x: number, z: number) => ({ x, z, y: groundHeight(x, z, map) });
 
 test("Ypres in the rain: shell holes are a wade that deepens with the flood, trench floors drag, duckboards are firm", () => {

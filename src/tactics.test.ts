@@ -10,13 +10,13 @@ import { smokeBlocks, smokeDensity, smokeRules, type SmokeCloud } from "./smoke"
 import { suppressionCommand, suppressNearMiss, suppressionRules } from "./suppression";
 import { advanceAssaults, assaultCommand } from "./assault";
 import { requestArtillery } from "./artillery";
-import { industrialMap, groundHeight, dist, type MapDefinition } from "./map";
+import { testYard, groundHeight, dist, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { PlaytestLog } from "./playtest";
 import { grenadesFor } from "./soldier-classes";
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [],
   spawn: { blue: { x: 0, z: 0 }, red: { x: 20, z: 0 } },
 };
@@ -443,7 +443,7 @@ describe("covered squad advances", () => {
     expect(wave.launch).toEqual({ x: other.x + 2, z: -43 });
     expect(wave.route[0]).toEqual({ x: -4, z: -53 });
   });
-  it("keeps assault behavior disabled for industrial combat and resets squad membership on respawn", () => {
+  it("keeps assault behavior disabled on the test yard and resets squad membership on respawn", () => {
     const g = scene();
     expect(g.assaults.enabled).toBe(false);
     const p = g.players[0];

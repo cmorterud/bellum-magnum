@@ -13,15 +13,21 @@ import { factions, factionFor } from "./loadouts";
 import { phaseSpawn } from "./offensive";
 import { setting } from "./soldier-record";
 import type { MapDefinition } from "./map";
-import type { Vec } from "./engine/vec";
+import type { V3, Vec } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Team } from "./sim-types";
-import type { FilmShot, V3 } from "./showcase-director";
 import { introRules, standToSeconds } from "./stand-to";
 import { mapTraits } from "./map-traits";
 
 export { introRules, standToSeconds, flightSeconds } from "./stand-to";
 
+/** A camera at a point, looking at another. */
+export interface FilmShot extends V3 {
+  tx: number;
+  ty: number;
+  tz: number;
+  fov: number;
+}
 export type IntroSide = "ours" | "theirs" | "open";
 export interface IntroStop extends Vec {
   y?: number;

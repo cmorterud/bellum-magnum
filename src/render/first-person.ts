@@ -4,6 +4,8 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { clubSwing } from "../club-swing";
+import { clubTurn, poseViewClub, workPump } from "./club";
 import type { RenderScene } from "./scene";
 import { cuffRankParts, insigniaParts, viewInsignia } from "../career-insignia";
 import { personalKit } from "../personal-kit";
@@ -387,18 +389,28 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   // A clip reload keeps the rifle at the hip, lifted a little and canted so
   // the open bolt and the guides face the eye, instead of dropping it below
   // the frame where the clip work can't be seen.
-  const present = loading?.plan ? loading.lower : 0;
-  const lower = (loading?.lower ?? 0) - present;
-  const melee = p.melee ? meleePose(p.melee, heldTick(p.melee, tick)) : null;
+  const shells = !!loading && weaponDesign(p)?.reload === "shells";
+  rig.shellLower = presentToward(rig.shellLower ?? 0, shells ? loading.lower : 0, dt);
+  const present = loading?.plan ? loading.lower : rig.shellLower;
+  const lower = loading?.plan || shells ? 0 : (loading?.lower ?? 0);
+  const club = p.melee ? clubSwing(p.melee, heldTick(p.melee, tick), "view") : null;
+  const melee = p.melee && !club ? meleePose(p.melee, heldTick(p.melee, tick)) : null;
   // The bayonet comes into view when a lunge would find a man, or a thrust starts.
   const game = self.activeGame;
   const bladeWanted =
     p.weapon === "serviceRifle" &&
     p.hp > 0 &&
-    ((!!p.melee && p.melee.kind !== "charge") ||
-      (!p.melee && !p.command.aim && !p.reloadAt && !throwing && !!game && game.humanPlayerIds.includes(p.id) && game.drawRules.lunges(p)));
+    ((!!p.melee && !club && p.melee.kind !== "charge") ||
+      (!p.melee &&
+        !p.command.aim &&
+        !p.reloadAt &&
+        !throwing &&
+        !p.club &&
+        !!game &&
+        game.humanPlayerIds.includes(p.id) &&
+        game.drawRules.lunges(p)));
   rig.blade = presentToward(rig.blade ?? 0, bladeWanted ? 1 : 0, dt);
-  const blade = bladeView(p.melee, tick, (rig.blade ?? 0) * (1 - rig.ads), melee?.thrust ?? 0);
+  const blade = bladeView(club ? null : p.melee, tick, (rig.blade ?? 0) * (1 - rig.ads), melee?.thrust ?? 0);
   const throwLower = throwing?.lower ?? 0;
   const sway = (1 - rig.ads) * Math.sin(source.phase) * source.motion * 0.008;
   // The weapon's own kick: driven back, muzzle up, rolled, and for automatic
@@ -465,6 +477,14 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     rig.rifle.setLocalPosition(at.x + blade.x, at.y + blade.y, at.z + blade.z);
     rig.rifle.rotateLocal(blade.pitch, blade.yaw, blade.roll);
   }
+  if (club) {
+    // The gun drops away in the left hand and the eye turns with the blow.
+    const at = rig.rifle.getLocalPosition();
+    rig.rifle.setLocalPosition(at.x - 0.17 * club.ready, at.y - 0.13 * club.ready, at.z + 0.05 * club.ready);
+    rig.rifle.rotateLocal(-14 * club.ready, 16 * club.ready, 24 * club.ready);
+    self.camera.translateLocal(0, 0, -0.1 * club.sweep);
+    self.camera.rotateLocal(-1.5 * club.sweep - 2 * club.jolt, 2.5 * club.sweep, 2.2 * club.sweep + 3 * club.jolt);
+  }
   if (blade.eyePush) self.camera.translateLocal(0, 0, -blade.eyePush);
   if (blade.eyePitch || blade.eyeRoll) self.camera.rotateLocal(blade.eyePitch, 0, blade.eyeRoll);
   // A charge: the eye pounds with each stride and rolls with the run.
@@ -528,6 +548,8 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   rig.rifle.setLocalPosition(weapon.x, weapon.y, weapon.z + rig.pullback);
   rig.bolt.setLocalPosition(source.bolt.getLocalPosition());
   rig.bolt.setLocalRotation(source.bolt.getLocalRotation());
+  const pumped = boltMotion(p, tick);
+  if (pumped?.pump) workPump(rig, pumped.pull * (weaponDesign(p)?.travel ?? 0));
   rig.magazine.setLocalScale(source.magazine.getLocalScale());
   rig.magazine.setLocalRotation(source.magazine.getLocalRotation());
   const toggle = rig.bolt.findByName("Luger toggle front link") as pc.Entity;
@@ -545,7 +567,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     source.motion < 0.05 &&
     !loading &&
     !throwing &&
-    !melee &&
+    !p.melee &&
     !charge.ready &&
     !change.active &&
     !lift &&
@@ -563,7 +585,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
     .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
   if (grip) right.add(rig.rifle.getLocalRotation().transformVector(new pc.Vec3(0, -grip.drop, grip.drop * 0.6)));
   const trigger = right.clone();
-  if (loading || boltMotion(p, tick)) {
+  if (loading || (pumped && !pumped.pump)) {
     // Reuse the actual clip/bolt hand path in the new weapon's coordinate space.
     const hand = source.arms[1].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
     const local = source.rifle.getWorldTransform().clone().invert().transformPoint(hand);
@@ -584,6 +606,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   } else if (gesture) {
     right.lerp(right, new pc.Vec3(0.24, 0.07 + 0.04 * gesture.punch, -0.45 - 0.08 * gesture.punch), lift);
   }
+  if (club) right.lerp(right, new pc.Vec3(club.hand.x, club.hand.y, club.hand.z), club.ready);
   rig.grenade.enabled = !!throwing?.held;
   rig.explosive.enabled = !p.throwAction?.smoke;
   rig.smoke.enabled = !!p.throwAction?.smoke;
@@ -609,7 +632,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
             ? gesture.kind === "beckon"
               ? "beckon"
               : "fist"
-            : cycling && !gesture
+            : cycling && !cycling.pump && !gesture
               ? "pinch"
               : gesture || sprint > 0.5 || change.active || p.melee
                 ? "grip"
@@ -625,7 +648,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   reachViewArm(self, rig, 1, right, () => {
     self.alignGripHand(rig, p, tick);
     if (gesture) self.poseGestureWrist(rig, gesture);
+    if (club) rig.hands?.[1].frame.setRotation(rig.root.getRotation().clone().mul(clubTurn(club)));
   });
+  poseViewClub(self, rig, club, right);
 }
 
 // Mud climbs a living soldier's legs; a fresh life starts clean.

@@ -1,4 +1,3 @@
-import type { CoopHubMap } from "./squad-board";
 import { squadSeats, squadLeader as firstSeat, type CoopSetup, type Presence } from "./protocol";
 
 // The squad's muster: one screen, before the first round and between rounds,
@@ -8,7 +7,17 @@ import { squadSeats, squadLeader as firstSeat, type CoopSetup, type Presence } f
 // rain), the squad's code and listing, and what to do next.
 
 /** A battlefield as the muster offers it. */
-export type MusterMap = CoopHubMap & { size: number; tanks: boolean; rain: boolean };
+/** A battlefield the leader can pick: its armies, its co-op modes (its own first) and what it fields. */
+export interface MusterMap {
+  id: string;
+  name: string;
+  sides: { blue: string; red: string };
+  preview: string;
+  modes: { id: string; label: string }[];
+  size: number;
+  tanks: boolean;
+  rain: boolean;
+}
 export type MusterView = {
   phase: "muster" | "rematch";
   localSeat: number;

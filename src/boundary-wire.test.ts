@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { boundaryWireGeometry, boundaryWireLayout } from "./boundary-wire";
-import { beyondPlayArea, groundHeight, industrialMap, playArea } from "./map";
+import { beyondPlayArea, groundHeight, testYard, playArea } from "./map";
 import { trenchMap } from "./trench-map";
 
 const wire = boundaryWireGeometry(trenchMap);
 
 it("builds no wire on a map without a boundary", () => {
-  const none = boundaryWireGeometry(industrialMap);
+  const none = boundaryWireGeometry(testYard);
   expect(none.lines.length + none.pickets.positions.length).toBe(0);
 });
 

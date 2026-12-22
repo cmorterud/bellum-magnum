@@ -67,7 +67,7 @@ export type Dressing =
   | "training-camp";
 
 const traits: Record<string, MapTraits> = {
-  industrial: {
+  "test-yard": {
     testRange: true,
     armies: { blue: "trainingBlue", red: "trainingRed" },
     mortars: false,

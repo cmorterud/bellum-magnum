@@ -123,6 +123,9 @@ export const shotVoices = {
       [0.05, 3600, 0.35],
     ],
   }),
+  // A big charge behind slow buckshot: all boom, no crack.
+  trenchGun: rifle({ weight: 1.55, crack: 0, body: 300, thump: 82, bright: 0.6, decay: 0.02, tail: 0.95, gain: 1 }),
+  mp18: mg({ weight: 0.6, crack: 0, body: 820, thump: 165, bright: 0.55, decay: 0.006, tail: 0.24, gain: 0.8, mech: [[0.03, 1700, 0.6]] }),
   pistol: pistol({}),
   webley: pistol({ weight: 0.65, body: 430, thump: 110, bright: 0.3, decay: 0.009, tail: 0.38, gain: 0.85 }),
   luger: pistol({
@@ -171,13 +174,25 @@ const weaponIds: Record<string, ShotKey> = {
   P08: "luger",
   "P08 Luger": "luger",
   "Mauser C96": "c96",
+  "Trench gun": "trenchGun",
+  "MP 18": "mp18",
   Ruby: "ruby",
 };
 // The voice for a shot: its own weapon's if known, else its kind's.
 export function shotKey(kind: string, weaponId?: string): ShotKey {
   const own = weaponId ? weaponIds[weaponId] : undefined;
   if (own) return own;
-  return kind === "heavyGun" ? "heavyGun" : kind === "machineGun" ? "machineGun" : kind === "pistol" ? "pistol" : "rifle";
+  return kind === "heavyGun"
+    ? "heavyGun"
+    : kind === "machineGun"
+      ? "machineGun"
+      : kind === "pistol"
+        ? "pistol"
+        : kind === "smg"
+          ? "mp18"
+          : kind === "shotgun"
+            ? "trenchGun"
+            : "rifle";
 }
 // Far off every gun of a class sounds alike, so the far voices are shared.
 export function farKey(key: ShotKey): ShotKey {

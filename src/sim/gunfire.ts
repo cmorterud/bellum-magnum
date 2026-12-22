@@ -202,18 +202,37 @@ export function fire(g: Game, p: Soldier, gun?: Emplacement, playerControlled = 
           muzzleVictim = q;
         }
       }
+  // A shotgun's other pellets leave with the first, each its own way in the cone.
+  const load = gun ? undefined : equippedStats(p),
+    volley = [shot];
+  if (load?.pellets) {
+    const scatter = load.spread ?? 0,
+      flat = { ...shot };
+    for (let i = 0; i < load.pellets; i++) {
+      const pellet = i ? { ...flat, origin: { ...from }, id: ++g.projectileSequence } : shot;
+      const turn = g.random() * Math.PI * 2,
+        out = Math.sqrt(g.random()) * scatter,
+        heading = Math.atan2(flat.vx, -flat.vz) + Math.cos(turn) * out,
+        rise = Math.asin(flat.vy / speed) + Math.sin(turn) * out;
+      pellet.vx = Math.sin(heading) * Math.cos(rise) * speed;
+      pellet.vy = Math.sin(rise) * speed;
+      pellet.vz = -Math.cos(heading) * Math.cos(rise) * speed;
+      if (i) volley.push(pellet);
+    }
+  }
   if (obstruction < 1) {
     // Do not spawn beyond cover or a soldier intersecting the barrel.
-    g.impact(
-      shot,
-      {
-        x: pivot.x + (from.x - pivot.x) * obstruction,
-        y: pivot.y + (from.y - pivot.y) * obstruction,
-        z: pivot.z + (from.z - pivot.z) * obstruction,
-      },
-      muzzleVictim,
-    );
-  } else g.projectiles.push(shot);
+    for (const round of volley)
+      g.impact(
+        round,
+        {
+          x: pivot.x + (from.x - pivot.x) * obstruction,
+          y: pivot.y + (from.y - pivot.y) * obstruction,
+          z: pivot.z + (from.z - pivot.z) * obstruction,
+        },
+        muzzleVictim,
+      );
+  } else g.projectiles.push(...volley);
   if (!gun) kickRecoil(p, g.tick, brace);
 }
 
@@ -487,6 +506,7 @@ export function damage(g: Game, victim: Soldier, amount: number, source: number,
     victim.combatReaction = victim.combatCover = null;
     victim.hop = null;
     victim.fall = null;
+    victim.dash = undefined;
     g.emit({ type: "death", actor: victim.id, report, ...(killer === undefined ? {} : { killer }), ...(fate ? { fate } : {}) });
   }
 }

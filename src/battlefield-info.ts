@@ -1,8 +1,7 @@
 import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
-import { supportsTanks } from "./tanks";
 import { mapTraits } from "./map-traits";
-export const battlefieldInfo = {
+export const battlefieldInfo: Record<string, { setting: string; factions: string; description: string }> = {
   "fort-vaux": {
     setting: "Verdun · 1916",
     factions: "France · Imperial Germany",
@@ -24,11 +23,6 @@ export const battlefieldInfo = {
     setting: "Verdun · June 1916",
     factions: "France · Imperial Germany",
     description: "Fleury and Thiaumont under a phosgene barrage: cratered woods, five flags and the Thiaumont crossroads at the center.",
-  },
-  industrial: {
-    setting: "Industrial skirmish",
-    factions: "Training teams",
-    description: "Close lanes and industrial cover. Three control points.",
   },
   trenches: {
     setting: "Ypres salient · August 1917",
@@ -81,12 +75,11 @@ export const battlefieldInfo = {
 // (src/lazy-map.ts), which froze the landing while a card or pin only showed,
 // and most maps leave it unset (the simulation falls back to 50), which wrote
 // "undefined a side". battlefield-info.test.ts keeps this in step.
-export const battlefieldTeamSize: Record<MapDefinition["id"], number> = {
+export const battlefieldTeamSize: Record<string, number> = {
   "fort-vaux": 6,
   zeppelin: 8,
   training: 4,
   verdun: 50,
-  industrial: 5,
   trenches: 50,
   "night-raid": 50,
   headland: 25,
@@ -109,7 +102,7 @@ export function battlefieldCard(map: MapDefinition, href?: string) {
   const info = battlefieldInfo[map.id];
   const roster = map.id === "fort-vaux" || map.id === "zeppelin" || map.id === "railhead" ? teamSizeLine(map) : "";
   // Maps that field tanks say so on their card, over the preview image.
-  const tanks = supportsTanks(map) ? `<em class="tank-badge">TANKS</em>` : "";
+  const tanks = mapTraits(map).tanks ? `<em class="tank-badge">TANKS</em>` : "";
   const content = `${tanks}<img src="${publicAsset(`previews/${map.id}.jpg`)}" alt="${map.name} battlefield" width="320" height="180" loading="lazy"><strong>${map.name}</strong><small>${info.setting} · ${info.factions}</small><p>${roster}${info.description}</p>`;
   return href
     ? `<a data-battlefield="${map.id}" href="${href}">${content}</a>`

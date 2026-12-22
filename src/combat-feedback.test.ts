@@ -6,14 +6,14 @@ import { scoreboardTable } from "./scoreboard";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { trenchMap } from "./trench-map";
 import { fortVauxMap } from "./fort-vaux-map";
 
 const scene = () =>
-  new Game(new WorldCollision(industrialMap), true, 6000, 1, undefined, {
+  new Game(new WorldCollision(testYard), true, 6000, 1, undefined, {
     wounds: false,
-    map: industrialMap,
+    map: testYard,
     teamSize: 5,
     ambientArtillery: false,
   });
@@ -169,7 +169,7 @@ it("confirms only credited player kills and keeps a short team-colored feed", ()
   expect(f.killFeed(g)).toBe("");
 });
 it("ranks each roster by personal points and shows K/D in every mode", () => {
-  for (const map of [industrialMap, trenchMap, { ...industrialMap, scoring: "eliminations" as const }]) {
+  for (const map of [testYard, trenchMap, { ...testYard, scoring: "eliminations" as const }]) {
     const g = new Game(new WorldCollision(map), true, 6000, 1, undefined, { wounds: false, map, ambientArtillery: false });
     Object.assign(g.players[0], { kills: 3, assists: 2, deaths: 4, captures: 1 });
     Object.assign(g.players[1], { kills: 1, captures: 3 });

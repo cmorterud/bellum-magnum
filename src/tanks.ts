@@ -619,6 +619,7 @@ function board(g: Game, t: Tank, p: Soldier) {
   p.mantle = null;
   p.hop = null;
   p.fall = null;
+  p.dash = undefined;
   p.crouched = p.prone = false;
   p.reloadAt = 0;
   p.throwAction = null;

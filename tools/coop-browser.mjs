@@ -446,21 +446,57 @@ try {
     );
   }
   const [beforeSalute, watchingSalute] = await Promise.all([state(first), state(second)]);
+  // The gesture lasts 0.7 s and can't be repeated for 4 s, so looking from here
+  // a few times a second could miss its peak on a slow runner. Each page keeps
+  // the most it drew in any frame instead.
+  const watchHands = (browser) =>
+    browser.evaluate(`(() => {
+      const most = (window.mostGesture = { firstPerson: -99, teammate: -99, marker: false, frames: 0 });
+      const look = () => {
+        if (window.mostGesture !== most) return;
+        const hands = window.sectorCoopReview().gestureHands;
+        most.firstPerson = Math.max(most.firstPerson, hands.firstPerson);
+        most.teammate = Math.max(most.teammate, hands.teammate);
+        most.marker ||= !!document.querySelector("#coop-teammate[data-saluting]");
+        most.frames++;
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    })()`);
+  await Promise.all([watchHands(first), watchHands(second)]);
   await press(first, "KeyH");
-  // Each sign counts once seen in the window: the gesture is brief, and on a
-  // slow runner the two screens' polls rarely catch its peak in the same round.
-  const fist = { marker: false, host: false, guest: false };
-  await waitFor(
-    "the raised fist in first person and on the teammate, with a pulsing marker",
-    async () => {
-      const [host, guest, marker] = await Promise.all([state(first), state(second), text(second, "#coop-teammate[data-saluting]")]);
-      fist.marker ||= !!marker;
-      fist.host ||= host.gestureHands.firstPerson - beforeSalute.gestureHands.firstPerson > 0.22;
-      fist.guest ||= guest.gestureHands.teammate - watchingSalute.gestureHands.teammate > 0.25;
-      return fist.marker && fist.host && fist.guest;
-    },
-    3_000,
-  );
+  let drawn;
+  try {
+    await waitFor(
+      "the raised fist in first person and on the teammate, with a pulsing marker",
+      async () => {
+        const [host, guest] = await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture")));
+        drawn = { host, guest };
+        return (
+          guest.marker &&
+          host.firstPerson - beforeSalute.gestureHands.firstPerson > 0.22 &&
+          guest.teammate - watchingSalute.gestureHands.teammate > 0.25
+        );
+      },
+      3_000,
+    );
+  } catch (error) {
+    const { salutes, tick, players } = await state(first);
+    console.error(
+      "Salute",
+      JSON.stringify({
+        drawn,
+        before: beforeSalute.gestureHands,
+        watching: watchingSalute.gestureHands,
+        salutes,
+        tick,
+        player: players[0],
+      }),
+    );
+    throw error;
+  } finally {
+    await Promise.all([first, second].map((browser) => browser.evaluate("window.mostGesture = undefined")));
+  }
   assert.equal(await text(second, "#coop-salute"), "Teammate · Hold the line!");
   await waitFor(
     "the callout to play once in both seats",

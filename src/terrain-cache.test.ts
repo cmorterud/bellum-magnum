@@ -4,7 +4,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { trenchMap } from "./trench-map";
 import { verdunMap } from "./verdun-map";
-import { groundHeight, industrialMap } from "./map";
+import { groundHeight, testYard } from "./map";
 import { runtimeMap, artilleryExplosionProfile } from "./destruction";
 import { Renderer } from "./rendering";
 for (const map of [trenchMap, verdunMap])
@@ -28,8 +28,8 @@ for (const map of [trenchMap, verdunMap])
   });
 
 test("same-map fresh starts discard the previous runtime geometry cache", () => {
-  const map = runtimeMap(industrialMap),
-    fresh = runtimeMap(industrialMap);
+  const map = runtimeMap(testYard),
+    fresh = runtimeMap(testYard);
   const r = Object.assign(Object.create(Renderer.prototype), { map, terrainGeometryCache: new TerrainGeometryCache(map) });
   r.setMap(fresh);
   expect(r.map).toBe(fresh);

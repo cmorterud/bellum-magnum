@@ -213,7 +213,7 @@ export const quarryMap = lazyMap({ id: "quarry", name: "Chalk Quarry" }, build);
         <li>Add the id to the <code>MapDefinition["id"]</code> union in <code>src/map.ts</code> and the map to <code>battlefields</code> in <code>src/battlefields.ts</code> (the bot progress tests and this guide pick it up from there).</li>
         <li>Card text and team size in <code>src/battlefield-info.ts</code>.</li>
         <li>Look in <code>src/map-look.ts</code>, wind in <code>src/wind.ts</code>, ground scatter in <code>src/ground-scatter.ts</code>, aircraft and rats in <code>src/sky-life.ts</code>.</li>
-        <li>Career insignia, the fronts map and the landing (<code>src/career.ts</code>, <code>src/fronts-map.ts</code>, <code>src/landing-shell.ts</code>).</li>
+        <li>Career insignia, the fronts map and the website (<code>src/career.ts</code>, <code>src/fronts-map.ts</code>, <code>src/site/catalogue.ts</code>).</li>
         <li>Co-op: the protocol's map names, the Worker's map loader and the co-op simulation list.</li>
         <li>Render review maps and <code>tools/render-timings.json</code>; the picker card (<code>tools/map-preview-shots.mjs</code>, <code>public/previews/</code>); a survey pose in <code>src/main.ts</code>.</li>
         <li>This guide's picture: <code>node tools/map-overheads.mjs dist public/map-guide/overheads &lt;id&gt;</code> after a build, and optionally its bot heatmap with <code>node tools/map-guide-heat.mjs &lt;id&gt;</code>.</li>

@@ -1,19 +1,19 @@
 import { expect, it } from "vitest";
 import { hipSpread } from "./hip-fire";
 import { lmgBrace, lmgRules, lmgStride } from "./lmg-handling";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { raiseSights } from "./test-sights";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { duel } from "../tools/lmg-duel";
 import { weaponStats } from "./weapon-stats";
 
-const sandbags = (h: number): MapDefinition => ({ ...industrialMap, boxes: [{ x: 0, z: -0.6, w: 2, d: 0.4, h, kind: "sandbag" }] });
+const sandbags = (h: number): MapDefinition => ({ ...testYard, boxes: [{ x: 0, z: -0.6, w: 2, d: 0.4, h, kind: "sandbag" }] });
 const gunner = (extra: object = {}) => ({ x: 0, y: 0, z: 0, yaw: 0, ...extra });
 
 it("braces a light machine gun lying down, or on cover at chest height standing and waist height crouched", () => {
-  expect(lmgBrace(gunner({ prone: true }), industrialMap)).toBe("prone");
-  expect(lmgBrace(gunner(), { ...industrialMap, boxes: [] })).toBeUndefined();
+  expect(lmgBrace(gunner({ prone: true }), testYard)).toBe("prone");
+  expect(lmgBrace(gunner(), { ...testYard, boxes: [] })).toBeUndefined();
   expect(lmgBrace(gunner(), sandbags(1.25))).toBe("rested");
   // Too low to rest on standing, right for a crouched gunner.
   expect(lmgBrace(gunner(), sandbags(0.7))).toBeUndefined();
@@ -26,7 +26,7 @@ it("braces a light machine gun lying down, or on cover at chest height standing 
 });
 
 it("keeps an aimed light machine gun wandering until it is braced, while an aimed rifle stays true", () => {
-  const g = new Game(new WorldCollision(industrialMap), true, 1000, 3, undefined, { map: industrialMap });
+  const g = new Game(new WorldCollision(testYard), true, 1000, 3, undefined, { map: testYard });
   const [rifleman, gunnerSoldier] = [g.players[1], g.players[2]];
   gunnerSoldier.weapon = "machineGun";
   gunnerSoldier.weaponId = "MG 08/15";

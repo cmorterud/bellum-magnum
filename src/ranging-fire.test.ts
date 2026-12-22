@@ -3,13 +3,13 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryRules, artilleryTargetReason, layUncertainty, rangedOn, rangingLeft, rangingRules, requestArtillery } from "./artillery";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { requestGasStrike } from "./gas";
 
 // Ranging fire through field glasses (src/field-glasses.ts): single rounds
 // that show the battery's error, corrections, then fire for effect.
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   width: 320,
   boxes: [],
   spawn: { blue: { x: -120, z: 0 }, red: { x: 120, z: 0 } },

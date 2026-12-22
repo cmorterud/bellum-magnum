@@ -261,3 +261,5 @@ body.intro-on #ui > :not(#intro, #menu, #scoreboard) { visibility: hidden; }
   .intro-plan rect { animation: none; stroke-dashoffset: 0; }
   .intro-plan .plan-room, .intro-plan .plan-flag { animation: none; opacity: 1; }
 }
+/* A pause during the intro: the menu alone, not the title over it. */
+#ui:has(> #menu:not(.hidden)) > #intro { visibility: hidden; }

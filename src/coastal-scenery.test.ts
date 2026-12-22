@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import * as pc from "playcanvas";
 import { coastalGeometry, coastalGrass, coastalRules, coastalWaterNormals } from "./coastal-scenery";
 import { headlandMap } from "./headland-map";
-import { coastDistance, groundHeight, industrialMap } from "./map";
+import { coastDistance, groundHeight, testYard } from "./map";
 import { Renderer } from "./rendering";
 import { runtimeMap } from "./destruction";
 import { DebrisField } from "./debris-field";
@@ -29,7 +29,7 @@ it("builds deterministic finite low sea cliffs and feathered wash outside the pl
   expect(new Set(geometry.foam.colors.filter((_, i) => i % 4 === 3))).toEqual(new Set([0.75, 0]));
   expect(geometry.foam.positions.filter((_, i) => i % 3 === 1).every((y) => y === coastalRules.seaLevel + 0.018)).toBe(true);
   expect(JSON.stringify(headlandMap.boxes)).toBe(before);
-  expect(coastalGeometry(industrialMap).rock.indices).toEqual([]);
+  expect(coastalGeometry(testYard).rock.indices).toEqual([]);
 });
 
 it("keeps coastal grass low, bounded, on land and away from entrances, roads and flags", () => {
@@ -47,7 +47,7 @@ it("keeps coastal grass low, bounded, on land and away from entrances, roads and
     expect(map.sectors.every((s) => Math.hypot(p.x - s.x, p.z - s.z) >= 6)).toBe(true);
   }
   expect(JSON.stringify(map.destruction)).toBe(before);
-  expect(coastalGrass(industrialMap)).toEqual([]);
+  expect(coastalGrass(testYard)).toEqual([]);
   const normal = coastalWaterNormals(64);
   expect(normal).toEqual(coastalWaterNormals(64));
   expect(normal).toHaveLength(64 * 64 * 4);

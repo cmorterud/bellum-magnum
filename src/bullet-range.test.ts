@@ -3,7 +3,7 @@ import { BattleFxCore, battleFxLimits, earthTint, roundRules } from "./battle-fx
 import { battlefields } from "./battlefields";
 import { FxQuads } from "./engine/render/fx-quads";
 import { equipLoadout, switchWeapon } from "./loadouts";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { Game } from "./simulation";
 import { spentRound, projectileRange } from "./combat-rules";
 import { botSettingsFor, botLongRange, botReach, botEngagementCap } from "./bot-settings";
@@ -19,7 +19,7 @@ it("carries every round past the longest shot on any battlefield", () => {
 });
 
 function range() {
-  const map = { ...industrialMap, width: 700, depth: 700, boxes: [] };
+  const map = { ...testYard, width: 700, depth: 700, boxes: [] };
   const g = new Game(new WorldCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
   g.commandOverride = () => idle();
   const [shooter, target] = g.players;

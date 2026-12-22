@@ -14,6 +14,7 @@ import type { Vec, V3 } from "./engine/vec";
 import type { Game } from "./simulation";
 import type { Soldier, Team } from "./sim-types";
 import { roofClimb, type RoofClimb } from "./roof-climb";
+import { closeQuartersRules, foundSpots, foundWeapon, type FoundSpot } from "./close-quarters";
 import { layWeapon } from "./weapon-drops";
 import { weaponProfile } from "./weapons";
 
@@ -60,7 +61,20 @@ export interface ArmouryState {
 }
 export const createArmoury = (): ArmouryState => ({ pickups: {}, nests: {} });
 
-function layPickup(g: Game, spot: MapPickup) {
+// Every waiting weapon of a match: those the map places, and the
+// close-quarters weapons by its flags (src/close-quarters.ts).
+type Waiting = MapPickup | FoundSpot;
+const waiting = (map: MapDefinition): Waiting[] => [...(map.weaponPickups ?? []), ...foundSpots(map)];
+const returnSeconds = (spot: Waiting) => (spot.kind === "scoped" ? armouryRules.pickupSeconds : closeQuartersRules.returnSeconds);
+
+function layPickup(g: Game, spot: Waiting) {
+  if (spot.kind !== "scoped") {
+    const at: V3 = { x: spot.x, y: spot.y, z: spot.z };
+    const found = layWeapon(g, foundWeapon(spot.kind), at, spot.yaw, { team: "blue" });
+    found.pickup = spot.id;
+    g.armoury.pickups[spot.id] = { drop: found.id };
+    return;
+  }
   const f = factions[factionFor(g.map, spot.team)];
   const id = f.scoped,
     profile = weaponProfile({ weapon: "serviceRifle", weaponId: id });
@@ -108,19 +122,19 @@ function setNest(g: Game, nest: MapNest, index: number) {
 
 /** Lays out every pickup and nest the map has, at the start of a match. */
 export function layOutArmoury(g: Game) {
-  for (const spot of g.map.weaponPickups ?? []) layPickup(g, spot);
+  for (const spot of waiting(g.map)) layPickup(g, spot);
   (g.map.nests ?? []).forEach((nest, i) => setNest(g, nest, i));
 }
 
 export function advanceArmoury(g: Game) {
   const map = g.map;
-  for (const spot of map.weaponPickups ?? []) {
+  for (const spot of waiting(map)) {
     const state = (g.armoury.pickups[spot.id] ??= {});
     if (state.drop !== undefined && !g.weaponDrops.list.some((d) => d.id === state.drop)) {
       state.drop = undefined;
       state.takenAt = g.tick;
     }
-    if (state.drop === undefined && g.tick - (state.takenAt ?? -Infinity) >= armouryRules.pickupSeconds * 30) layPickup(g, spot);
+    if (state.drop === undefined && g.tick - (state.takenAt ?? -Infinity) >= returnSeconds(spot) * 30) layPickup(g, spot);
   }
   (map.nests ?? []).forEach((nest, i) => {
     const state = (g.armoury.nests[nest.id] ??= {});

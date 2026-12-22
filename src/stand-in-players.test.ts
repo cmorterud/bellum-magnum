@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dist, industrialMap, playArea } from "./map";
+import { dist, testYard, playArea } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
@@ -9,8 +9,8 @@ import { standInKinds, standInPlayers, standInRules, type StandInKind } from "./
 // The stand-in takes the player's seat; every other soldier stands idle, so
 // only the habit is on show.
 function seat(kind: StandInKind, teamSize = 2) {
-  const g = new Game(new WorldCollision(industrialMap), true, 6000, 12345, undefined, {
-    map: industrialMap,
+  const g = new Game(new WorldCollision(testYard), true, 6000, 12345, undefined, {
+    map: testYard,
     teamSize,
     humanPlayerIds: [0],
     ambientArtillery: false,
@@ -58,7 +58,7 @@ describe("stand-in players", () => {
       tick();
       wide = Math.max(wide, Math.abs((flag.x - start.x) * (start.z - p.z) - (start.x - p.x) * (flag.z - start.z)) / line);
     }
-    expect(wide).toBeGreaterThan(playArea(industrialMap).depth * 0.1);
+    expect(wide).toBeGreaterThan(playArea(testYard).depth * 0.1);
     expect(dist(p, flag)).toBeLessThanOrEqual(2.5);
   });
 

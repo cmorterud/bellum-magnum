@@ -18,10 +18,12 @@ import {
   weaponTicksPerSecond,
 } from "./weapon-stats";
 
+import { armWith } from "./weapon-drops";
+import { foundWeapon } from "./close-quarters";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { weaponProfiles } from "./weapons";
 
 it("gives every Armory faction a rifle, scoped rifle, pistol, both machine-gun variants and an anti-tank kit", () => {
@@ -31,9 +33,12 @@ it("gives every Armory faction a rifle, scoped rifle, pistol, both machine-gun v
     // Gallipoli armies (1915) had no light machine gun and met no tanks.
     const carbine = f === "french" || f === "german" ? ["carbine"] : [];
     const gallipoli = f === "anzac" || f === "ottoman";
+    // Found on every field by either side, never issued.
+    const found = ["shotgun", "submachineGun"];
+    for (const role of found) expect(weaponStats.some((w) => issuedTo(w, f) && w.role === role)).toBe(true);
     expect(
       weaponStats
-        .filter((w) => issuedTo(w, f))
+        .filter((w) => issuedTo(w, f) && !found.includes(w.role))
         .map((w) => w.role)
         .sort(),
     ).toEqual(
@@ -76,9 +81,9 @@ it("issues ANZAC the British rifles and pistol, and the Ottomans their own Mause
 });
 
 it("sends Support out with a rifle in an army without a light machine gun", () => {
-  const g = new Game(new WorldCollision(industrialMap), true, 1000, 3, undefined, {
+  const g = new Game(new WorldCollision(testYard), true, 1000, 3, undefined, {
     wounds: false,
-    map: industrialMap,
+    map: testYard,
     ambientArtillery: false,
     teamSize: 2,
   });
@@ -119,6 +124,11 @@ it("follows the damage design rules", () => {
       expect(shotsToKill(w, "head")).toBe(1);
       expect(shotsToKill(w, "chest")).toBe(1);
       expect(shotsToKill(w, "stomach")).toBe(2);
+    } else if (w.role === "shotgun") {
+      // The whole load in a man's chest or stomach kills him up close, and nowhere near it across open ground.
+      expect(shotsToKill(w, "chest")).toBe(1);
+      expect(shotsToKill(w, "stomach")).toBe(1);
+      expect(shotsToKill(w, "chest", 40)).toBeGreaterThan(2);
     } else {
       expect(shotsToKill(w, "chest")).toBeGreaterThanOrEqual(3);
       expect(shotsToKill(w, "chest")).toBeLessThanOrEqual(4);
@@ -140,7 +150,9 @@ it("derives hits and time to kill, and game velocity, from the stats", () => {
 
 it("gives every infantry-carried weapon one muzzle velocity, with slower pistols", () => {
   const carried = weaponStats.filter((w) => w.role !== "pistol" && w.role !== "emplaced");
-  expect(new Set(carried.map((w) => w.role))).toEqual(new Set(["rifle", "carbine", "scoped", "periscope", "machineGun", "antiTank"]));
+  expect(new Set(carried.map((w) => w.role))).toEqual(
+    new Set(["rifle", "carbine", "scoped", "periscope", "machineGun", "antiTank", "shotgun", "submachineGun"]),
+  );
   for (const w of carried) expect(gameMuzzleVelocity(w)).toBe(infantryMuzzleVelocity);
   for (const w of weaponStats.filter((w) => w.role === "pistol")) expect(gameMuzzleVelocity(w)).toBeLessThan(infantryMuzzleVelocity);
   for (const kind of ["rifle", "serviceRifle", "machineGun"] as const)
@@ -148,7 +160,7 @@ it("gives every infantry-carried weapon one muzzle velocity, with slower pistols
 });
 
 function weaponRange() {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), true, 3000, 42, undefined, { wounds: false, map, ambientArtillery: false, teamSize: 1 });
   g.commandOverride = () => idle();
   const [shooter, target] = g.players;
@@ -173,6 +185,11 @@ it.each(weaponStats.filter((w) => w.role !== "emplaced"))("uses the $name Armory
             : "rifleman",
     w.role === "carbine" ? "carbine" : "service",
   );
+  // The close-quarters weapons are found, not issued.
+  if (w.role === "shotgun" || w.role === "submachineGun") {
+    armWith(g, shooter, foundWeapon(w.role === "shotgun" ? "shotgun" : "smg"));
+    for (let i = 0; i < 20; i++) g.step(idle());
+  }
   if (w.role === "pistol") {
     expect(switchWeapon(shooter, "sidearm", g.tick)).toBe(true);
     for (let i = 0; i < 10; i++) g.step(idle());
@@ -312,7 +329,7 @@ it("makes each carbine its rifle worked faster, with the same hit up close and l
 it("issues carbines to riflemen in Fort Vaux and rifles everywhere else", () => {
   expect(kitFor(fortVauxMap)).toBe("carbine");
   expect(kitFor(trenchMap)).toBe("service");
-  expect(kitFor(industrialMap)).toBe("industrial");
+  expect(kitFor(testYard)).toBe("trainer");
   expect(riflemanWeapon("french", "carbine")).toBe("Berthier Mle 1892 M16");
   expect(riflemanWeapon("german", "carbine")).toBe("Karabiner 98AZ");
   // An army without a carbine keeps its rifle.

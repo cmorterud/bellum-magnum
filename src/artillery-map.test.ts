@@ -4,7 +4,7 @@ import { headlandMap } from "./headland-map";
 import { villageMap } from "./village-map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 vi.mock(import("./tactical-terrain"), async (importOriginal) => ({
   ...(await importOriginal()),
   drawTacticalTerrain: vi.fn(),
@@ -64,7 +64,7 @@ it("positions the player's death marker in map coordinates and hides it when its
     createElementNS: (ns: string, tag: string) => new Element(tag, ns),
     getElementById: () => ui,
   });
-  const g = new Game(new WorldCollision(industrialMap), false, 6000, 1, undefined, { map: industrialMap });
+  const g = new Game(new WorldCollision(testYard), false, 6000, 1, undefined, { map: testYard });
   let location: { x: number; z: number } | undefined = { x: 10, z: -8 };
   const overlay = new ArtilleryMap(
     () => g,

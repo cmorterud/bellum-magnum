@@ -21,6 +21,7 @@ import { armLengths, weaponMount } from "../weapons";
 import { deathFall, casualtyRules } from "../soldier-presentation";
 import type { BakePart } from "../soldier-standins";
 import { pronePose } from "../prone-pose";
+import { dashPose } from "../dash-pose";
 import * as pc from "playcanvas";
 import { groundHeight } from "../map";
 import type { Event, Soldier } from "../sim-types";
@@ -245,7 +246,7 @@ export function poseCasualtyCare(self: Renderer, g: RenderScene, p: Soldier, rig
       ? bearerPose(party.front === p.id)
       : p.tending
         ? rescuerPose(p, tick)
-        : pronePose(p, tick, rig.crawl);
+        : (dashPose(p, tick) ?? pronePose(p, tick, rig.crawl));
   if (!pose) return false;
   rig.feetActive = false;
   rig.feet = undefined;

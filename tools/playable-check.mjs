@@ -1,7 +1,8 @@
 // Playable check: the gate before anything deploys. It opens the production
 // build (dist/) the way a player does, in each browser engine we ship to (Chrome, Firefox, WebKit):
-// the landing page, Deploy, Begin operation, a key to skip the intro, and
-// then the battle must actually run: the clock past the whistle and still
+// the home page, Deploy, the loading screen (and its one button, if the browser
+// didn't hand over the mouse at the click), a key to skip the intro, and then
+// the battle must actually run: the clock past the whistle and still
 // ticking, with no script errors. It plays the default path, so a solo
 // battle on a battlefield the simulation worker runs must run in that worker.
 //
@@ -121,8 +122,9 @@ async function play(engineName, mapId) {
     for (let attempt = 0; ; attempt++) {
       await page.waitForSelector("#hero-deploy:not([disabled])", { timeout: loadLimitMs });
       await page.click("#hero-deploy");
-      await page.getByRole("button", { name: /Begin operation/i }).click({ timeout: loadLimitMs });
-      if ((await onBattlefield("Deploy or Begin")) || attempt >= 2) break;
+      // The loading screen goes up with the click, and the battle's address follows.
+      await page.waitForFunction(() => new URLSearchParams(location.search).has("play"), undefined, { timeout: 15_000 }).catch(() => {});
+      if ((await onBattlefield("Deploy")) || attempt >= 2) break;
     }
     // Wait for the battle, then skip the intro as most players do.
     // A navigation mid-poll (the page reloading itself) is noted and polled through, not thrown.
@@ -149,18 +151,19 @@ async function play(engineName, mapId) {
           log.push(
             `page ${await page
               .evaluate(() => {
-                const b = document.getElementById("primary");
-                return `${location.pathname}${location.search}${location.hash} · menu hidden ${document.getElementById("menu")?.classList.contains("hidden")} · #primary ${b ? `"${b.textContent?.trim()}" disabled=${b.disabled} shown=${!!b.offsetParent}` : "none"}`;
+                const cover = document.querySelector(".loading-cover");
+                return `${location.pathname}${location.search}${location.hash} · menu hidden ${document.getElementById("menu")?.classList.contains("hidden")} · loading screen ${cover ? `"${cover.querySelector('[data-cover="stage"]')?.textContent}" ${cover.dataset.done}` : "gone"}`;
               })
               .catch((e) => String(e))}`,
           );
       }
-      // Begin still on screen half a minute after the click: a player clicks again. Noted, not failed.
-      if (!last?.started && polls % 30 === 0) {
-        const begin = page.getByRole("button", { name: /Begin operation/i });
-        if (await begin.isEnabled({ timeout: 1000 }).catch(() => false)) {
-          warnings.push(`Begin operation needed another click after ${polls} s`);
-          await begin.click({ timeout: 5000 }).catch(() => {});
+      // A browser that kept the mouse at the click (Safari, a page without focus)
+      // gets one button on the loading screen once the battle is ready.
+      if (!last?.started) {
+        const go = page.getByRole("button", { name: /Go over the top/i });
+        if (await go.isEnabled({ timeout: 1000 }).catch(() => false)) {
+          log.push("clicked Go over the top");
+          await go.click({ timeout: 5000 }).catch(() => {});
         }
       }
       // A page that lost focus pauses, as for a player who clicks away; they
@@ -205,7 +208,9 @@ async function play(engineName, mapId) {
     // Whatever the page said before the step failed is the clue.
     await mkdir(outDir, { recursive: true });
     await page?.screenshot({ path: join(outDir, `${engineName}-${mapId}-failed.png`) }).catch(() => {});
-    const hero = await page?.evaluate(() => document.querySelector("#hero")?.outerHTML.slice(0, 600) ?? "no #hero").catch(() => "");
+    const hero = await page
+      ?.evaluate(() => document.querySelector(".s-hero, .loading-cover")?.outerHTML.slice(0, 600) ?? "no hero")
+      .catch(() => "");
     const problems = [`check failed: ${error instanceof Error ? error.message.split("\n")[0] : error}`, ...errors];
     problems.push(`hero: ${hero}`, `last page messages:\n       ${log.slice(-25).join("\n       ")}`);
     return { label, problems, log };

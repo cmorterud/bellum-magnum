@@ -4,12 +4,12 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import type { V3 } from "./engine/vec";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
 import { firstPersonView, sighted, viewDirection, viewToWorld, weaponPullback } from "./player-view";
 
-const map: MapDefinition = { ...industrialMap, boxes: [] };
+const map: MapDefinition = { ...testYard, boxes: [] };
 function scene() {
   const g = new Game(new WorldCollision(map), false, 600, 12345, undefined, { map });
   g.players.splice(1);

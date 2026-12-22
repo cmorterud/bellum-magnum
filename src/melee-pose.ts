@@ -49,6 +49,11 @@ export function meleeBody(a: MeleeAttack, tick: number): MeleeBody {
       riflePitch: 0,
       rifleLift: 0,
     };
+  // A club: the whole body winds up behind it and turns through the blow.
+  if (a.kind === "club") {
+    const swing = ease((age - (hit - 3)) / 5) * (1 - ease((age - hit - 5) / Math.max(1, end - hit - 5)));
+    return { ...still, ahead: 0.2 * drive, drop: 0.06 * drive, lean: -4 * gather + 13 * drive, twist: -24 * gather + 34 * swing };
+  }
   // Butt-stroke: wind right, drive through, follow through left, recover.
   const through = ease((age - (hit - 3)) / 5) * (1 - ease((age - hit - 4) / Math.max(1, end - hit - 4)));
   return {

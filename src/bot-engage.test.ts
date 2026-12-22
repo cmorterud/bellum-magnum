@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { respectTarget } from "./ai/engage";
 import { boundMover } from "./bot-contact";
 
@@ -12,7 +12,7 @@ const raiseSights = (p: { aimMotion?: unknown }) => {
 // A bot walking a route east with an enemy (or none) somewhere else.
 function scene(enemyAt: { x: number; z: number } | null) {
   const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 1800, 12345, undefined, {
-    map: { ...industrialMap, boxes: [] },
+    map: { ...testYard, boxes: [] },
     teamSize: 1,
     assaults: false,
   });

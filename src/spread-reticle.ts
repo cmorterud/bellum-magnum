@@ -6,6 +6,7 @@ import { maskProgress } from "./gas";
 import { hipSpread, maskBlocksAim } from "./hip-fire";
 import { firstPersonView, sighted } from "./player-view";
 import type { Soldier } from "./sim-types";
+import { equippedStats } from "./weapons";
 import type { Brace } from "./lmg-rules";
 
 // Below this radius in pixels the ring would sit inside the crosshair glyph.
@@ -28,7 +29,8 @@ export function spreadRingRadius(
   playerControlled = p.id === 0,
   brace?: Brace,
 ) {
-  const lmg = p.weapon === "machineGun";
+  // A shotgun's ring stays too: it shows where the pellets spread.
+  const lmg = p.weapon === "machineGun" || p.weapon === "shotgun";
   if (
     !firstPersonView(p, playerControlled) ||
     (!lmg && sighted(p, tick, playerControlled)) ||
@@ -36,6 +38,6 @@ export function spreadRingRadius(
     maskProgress(p, tick) > 0
   )
     return 0;
-  const radius = coneRadius(hipSpread(p, tick, brace), fovDegrees, viewHeight);
+  const radius = coneRadius(hipSpread(p, tick, brace) + (equippedStats(p)?.spread ?? 0), fovDegrees, viewHeight);
   return radius >= ringMinRadius ? radius : 0;
 }

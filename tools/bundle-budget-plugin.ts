@@ -1,9 +1,9 @@
 // The game's download, measured on every build, and a ceiling on it.
 //
-// A first visit downloads the landing page's boot code, then the game:
-// everything reachable from src/boot.ts, its dynamic import of main.ts
-// included. Portal players leave while that loads, so it must not creep up
-// unnoticed. The build fails when a total passes its budget below.
+// A visit downloads the website (src/boot.ts and what it imports) and, on
+// Deploy, the game: everything reachable from src/boot.ts, its dynamic import
+// of main.ts included. Portal players leave while that loads, so neither may
+// creep up unnoticed. The build fails when a total passes its budget below.
 //
 // Raising a budget is fine when the extra weight is worth it: change the
 // number here in the same PR, and say in the PR why. BUNDLE_BUDGET=off skips
@@ -18,29 +18,32 @@ import { dirname } from "node:path";
 
 /** Gzipped kilobytes (1024 bytes). Set 2026-12-18 about 5% over the build then (boot 5.5, game 1681, own code 722). */
 export const bundleBudgets = {
-  /** The boot entry and what it imports statically: the landing's first screen. */
-  bootKb: 12,
+  /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike.
+   * 80 since the website stands on its own (2026-12-22, 71 KB then). It was 12 when boot painted
+   * one screen and the page behind it needed the whole game. */
+  bootKb: 80,
   /** Every chunk a visit to the game can load (boot + game + vendors).
-   * 1780 with the own-code raise for the first-person hands below. */
-  // 1820 since the WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the
-  // engine's WebGPU shaders (24 KB) and the twins of ours (6 KB).
-  // 1840 with the own-code raise for the battlefield polish below.
-  gameKb: 1840,
+   * The WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the engine's
+   * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
+   * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
+   * battlefield polish, 20 more like the own code below. */
+  gameKb: 1870,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
    * adaptation (PRs 609, 610: two GLSL resolves shipped as strings) reached
    * 780 with the day's other merges. 820 since the first-person hands and
    * sleeves (PR 632: meshes generated in code, no model download) reached 802.
-   * 840 since the battlefield polish of 2026-12-22 (turf, leaf crowns, walls
-   * and landmark shapes, all generated in code) reached 824. */
-  ownCodeKb: 840,
+   * 850 since the website's co-op and PvP pages (2026-12-22), which raised the
+   * whole game by the same 30. 870 since the battlefield polish (2026-12-22: turf,
+   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). */
+  ownCodeKb: 870,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */
 export function vendorChunk(id: string): string | undefined {
   // Vite's dynamic-import helper: PlayCanvas uses it too, and left alone it
-  // lands in the PlayCanvas chunk, which the landing's boot code then has to
+  // lands in the PlayCanvas chunk, which the website then has to
   // load before anything else (2 MB for a 1 KB helper).
   if (id.includes("vite/preload-helper")) return "preload-helper";
   if (/[\\/]node_modules[\\/]playcanvas[\\/]/.test(id)) return "playcanvas";
@@ -99,7 +102,7 @@ export function budgetReport(chunks: ChunkInfo[], entrySuffix: string, budgets =
     chunks: game.sort((a, b) => b.gzipBytes - a.gzipBytes).map((c) => ({ file: c.fileName, kb: kb(c.bytes), gzipKb: kb(c.gzipBytes) })),
     over: [],
   };
-  if (report.bootKb > budgets.bootKb) report.over.push(`landing boot ${report.bootKb} KB > ${budgets.bootKb} KB`);
+  if (report.bootKb > budgets.bootKb) report.over.push(`website ${report.bootKb} KB > ${budgets.bootKb} KB`);
   if (report.gameKb > budgets.gameKb) report.over.push(`whole game ${report.gameKb} KB > ${budgets.gameKb} KB`);
   if (report.ownCodeKb > budgets.ownCodeKb) report.over.push(`game's own code ${report.ownCodeKb} KB > ${budgets.ownCodeKb} KB`);
   return report;
@@ -137,7 +140,7 @@ export function bundleBudgetPlugin(options: { entry: string; reportFile?: string
       const report = budgetReport(chunks, options.entry);
       const b = bundleBudgets;
       console.log(
-        `\nGame download (gzip): landing boot ${report.bootKb}/${b.bootKb} KB, whole game ${report.gameKb}/${b.gameKb} KB, own code ${report.ownCodeKb}/${b.ownCodeKb} KB`,
+        `\nGame download (gzip): website ${report.bootKb}/${b.bootKb} KB, whole game ${report.gameKb}/${b.gameKb} KB, own code ${report.ownCodeKb}/${b.ownCodeKb} KB`,
       );
       if (options.reportFile) {
         mkdirSync(dirname(options.reportFile), { recursive: true });

@@ -100,6 +100,11 @@ export function countVisit(): void {
   send(location.pathname, { title: document.title, referrer, event: false });
 }
 
+/** A page of the website turned to without a page load (src/site/site.ts). */
+export function countPage(path: string, title: string): void {
+  send(path, { title, event: false });
+}
+
 /** A custom event such as match/verdun/offensive. */
 export function countEvent(path: string, title?: string): void {
   send(path, { title: title ?? path, event: true });

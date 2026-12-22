@@ -3,16 +3,16 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { grenadeExplosionProfile, ambientArtilleryExplosionProfile } from "./destruction";
 import { combatRules, type DamageDetails } from "./combat-history";
 import { switchWeapon, equipLoadout } from "./loadouts";
 import { pickupFlame } from "./flamethrower";
 
 const scene = () => {
-  const g = new Game(new WorldCollision(industrialMap), true, 6000, 1, undefined, {
+  const g = new Game(new WorldCollision(testYard), true, 6000, 1, undefined, {
     wounds: false,
-    map: industrialMap,
+    map: testYard,
     teamSize: 5,
     ambientArtillery: false,
   });
@@ -70,7 +70,7 @@ it.each([299, 300, 301])("applies the ten-second assist window at %i ticks", (ti
   expect(g.players[0].assists).toBe(ticks <= 300 ? 1 : 0);
 });
 it("awards only the finishing kill's team point in elimination mode", () => {
-  const map = { ...industrialMap, scoring: "eliminations" as const };
+  const map = { ...testYard, scoring: "eliminations" as const };
   const g = new Game(new WorldCollision(map), true, 6000, 1, undefined, { wounds: false, map, teamSize: 5, ambientArtillery: false });
   g.events = [];
   hurt(g, g.players[5], 25, 0);

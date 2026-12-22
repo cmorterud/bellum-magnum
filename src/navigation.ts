@@ -16,7 +16,7 @@ import {
   bodyBlocked,
   canalDepthInto,
   groundHeight,
-  industrialMap,
+  testYard,
   navigationStep,
   playArea,
   supportHeight,
@@ -257,7 +257,7 @@ export const routesJoin = (a: Vec, goals: readonly Vec[], map: MapDefinition) =>
 export function pathfind(
   a: Vec,
   b: Vec,
-  map: MapDefinition = industrialMap,
+  map: MapDefinition = testYard,
   deferred = false,
   extra?: (a: Vec, b: Vec) => number,
   limit = Infinity,

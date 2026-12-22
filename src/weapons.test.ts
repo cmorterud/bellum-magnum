@@ -4,13 +4,13 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { trenchMap } from "./trench-map";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { rosterWeapon } from "./weapons";
 import { semiAutoIntent } from "./awareness";
 import { weaponStats } from "./weapon-stats";
 
 it("cycles a five-round service rifle between individual clicks, preserves traveling shot damage and reloads from reserve", () => {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), false, 3000, 12345, undefined, {
     map,
   });
@@ -53,7 +53,7 @@ it("cycles a five-round service rifle between individual clicks, preserves trave
 });
 
 it("retains a traveling service round's damage after the shooter changes weapon or dies", () => {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game({ ray: () => 1, move: (p) => p }, true, 3000, 12345, undefined, { map, teamSize: 1, assaults: false });
   g.artillery.enabled = false;
   g.botSettings.engagementRange = 0;
@@ -131,7 +131,7 @@ it("emits rapid four-to-six-round bursts separated by long pauses, with suppress
 });
 
 it("uses the gunner's actual magazine, reload time, rate, events and respawn inventory", () => {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), false, 1000, 12345, undefined, {
     map,
   });
@@ -165,7 +165,7 @@ it("uses the gunner's actual magazine, reload time, rate, events and respawn inv
 it("requires awareness and stops gunner bursts immediately when sight is lost", () => {
   let visible = true;
   const g = new Game({ ray: () => (visible ? 1 : 0), move: (p) => ({ x: p.x, z: p.z }) }, true, 5000, 12345, undefined, {
-    map: { ...industrialMap, boxes: [] },
+    map: { ...testYard, boxes: [] },
     teamSize: 1,
     assaults: false,
   });
@@ -213,7 +213,7 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
     ["machineGun", 288],
     ["pistol", 288],
   ] as const) {
-    const g = new Game(new WorldCollision({ ...industrialMap, boxes: [] }), false),
+    const g = new Game(new WorldCollision({ ...testYard, boxes: [] }), false),
       p = g.players[0];
     p.weapon = weapon;
     g.respawn(p);
@@ -228,7 +228,7 @@ it("fires infantry rounds at one speed, and keeps in-flight speed after a weapon
 });
 
 it("aligns the faster bolt and clip sound events with the shortened mechanical cycle", () => {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const g = new Game(new WorldCollision(map), false, 3000, 12345, undefined, {
       map,
     }),

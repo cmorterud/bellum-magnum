@@ -2,14 +2,14 @@ import { it, expect } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
-import { industrialMap, groundHeight, blocked, walkSegment } from "./map";
+import { testYard, groundHeight, blocked, walkSegment } from "./map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { requestArtillery, perceivedArtillery, evadeArtillery } from "./artillery";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { terrainRayCeiling } from "./terrain-ray-bounds";
 import { Renderer } from "./rendering";
-const flat = { ...industrialMap, boxes: [] };
+const flat = { ...testYard, boxes: [] };
 const scene = () => {
   const g = new Game(new WorldCollision(flat), false, 5000, 12345, undefined, { wounds: false, map: flat });
   Object.assign(g.players[0], { x: -25, z: 0, y: 0, protectedUntil: 0 });

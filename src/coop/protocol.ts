@@ -58,7 +58,10 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // 42: a dead player's input names the comrade on their screen (Input.watch), so
 // the soldiers round him come every snapshot; the final state carries the
 // round's honours (src/round-honours.ts).
-export const coopProtocol = 42;
+// 43: slides and dives (src/dash.ts): Soldier.dash and nextDash, and the dash event.
+// 44: close-quarters weapons (src/close-quarters.ts): the shotgun, smg and club
+// weapon kinds, Soldier.club and the "club" melee.
+export const coopProtocol = 44;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

@@ -27,7 +27,7 @@ Builds without the variable (local dev and PR previews), `localhost`, automated 
 
 ## War Office tally
 
-The landing briefing shows a running tally of the whole war across every
+The home page shows a running tally of the whole war across every
 player: shells landed, rounds fired, soldiers fallen, wounded carried back and
 positions taken (bots count too). It is separate from GoatCounter and holds no
 personal data: only five numbers.

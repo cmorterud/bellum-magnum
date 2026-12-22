@@ -88,7 +88,7 @@ import type { DroppedWeapon } from "./weapon-drops";
 import type { ForestShape } from "./forest-geometry";
 import { SkyLifeView } from "./sky-life-view";
 import { flagDroop, mapWind, type SwayKind, type Wind } from "./wind";
-import { industrialMap, groundHeight, moveOnMap, type MapDefinition, type Box, type CanalCrossing } from "./map";
+import { testYard, groundHeight, moveOnMap, type MapDefinition, type Box, type CanalCrossing } from "./map";
 import type { Mantle, Event, Soldier, Team } from "./sim-types";
 import type { Vec, V3 } from "./engine/vec";
 import { mapTraits } from "./map-traits";
@@ -320,7 +320,6 @@ import {
   color,
   actorBatchGroups,
   weaponBatchGroups,
-  standInKit,
   type SoldierRig,
   type FallingTree,
   type FirstPersonRig,
@@ -644,7 +643,7 @@ export class Renderer {
   }[] = [];
   constructor(
     public canvas: HTMLCanvasElement,
-    public map: MapDefinition = industrialMap,
+    public map: MapDefinition = testYard,
     quality: Quality = "medium",
     // Leave the battlefield unbuilt; buildGradually builds it in slices.
     options: { deferBuild?: boolean; device?: pc.GraphicsDevice } = {},
@@ -1769,13 +1768,6 @@ export class Renderer {
   // Stop it (generator return) before deploying a real match.
   warmShadersWork(g: RenderScene) {
     return warmShadersWork(this, g);
-  }
-  // The landing page's live battle (src/showcase.ts) hands its soldiers on, as
-  // the shader warm-up's stand-ins do: the match deployed next keeps each one
-  // whose kit it deploys again instead of building it afresh.
-  keepAsStandIns(g: RenderScene) {
-    if (this.activeGame !== g) return;
-    this.standIns = { game: g, map: this.map.id, kits: g.players.map(standInKit), hidden: [] };
   }
   // The dye currently on each flag's cloth, for the render review.
   flagDyes() {

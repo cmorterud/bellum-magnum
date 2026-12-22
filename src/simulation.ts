@@ -46,6 +46,7 @@ import { observeMorale } from "./ai/morale";
 import { startMelee, cancelMelee, meleeMovement, advanceMelee } from "./melee";
 import { freshAwareness } from "./awareness";
 import { changingStance, updateCrouch } from "./crouch";
+import { updateDash } from "./dash";
 import { smokeRules, type SmokeCloud } from "./smoke";
 import type { Burst } from "./night";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
@@ -59,7 +60,7 @@ import { digOutMate, recoverShock, restrainBuried } from "./shell-shock";
 import { advanceZeroHour, createZeroHour } from "./zero-hour";
 import { advanceFirePlans, requestFirePlan } from "./fire-plans";
 import { advanceOpeningShelling, createOpeningShelling } from "./opening-shelling";
-import { dist, industrialMap, supportHeight, type MapDefinition, trenchGround } from "./map";
+import { dist, testYard, supportHeight, type MapDefinition, trenchGround } from "./map";
 import {
   runtimeMap,
   deformExplosion,
@@ -68,7 +69,8 @@ import {
   type DestructionChange,
   type ExplosionProfile,
 } from "./destruction";
-import { serviceRifleAction, rosterWeapon, weaponProfile } from "./weapons";
+import { automaticWeapon, equippedStats, serviceRifleAction, rosterWeapon, weaponProfile } from "./weapons";
+import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -257,9 +259,9 @@ export class Game {
     } = {},
   ) {
     this.wounds = options.wounds ?? true;
-    this.rain = !!options.rain && supportsRain(options.map ?? industrialMap);
+    this.rain = !!options.rain && supportsRain(options.map ?? testYard);
     this.humanPlayerIds = [...(options.humanPlayerIds ?? [0])];
-    this.map = runtimeMap(options.map ?? industrialMap);
+    this.map = runtimeMap(options.map ?? testYard);
     this.tanks = createTanks(
       this,
       !!options.tanks,
@@ -776,10 +778,14 @@ export class Game {
         !droppedFlame &&
         !switched &&
         c.fire &&
-        (!p.triggerHeld || (p.weapon === "machineGun" && playerControlled) || p.weapon === "flamethrower");
+        (!p.triggerHeld || (automaticWeapon(p.weapon) && playerControlled) || p.weapon === "flamethrower");
       p.triggerHeld = c.fire;
       recoverRecoil(p);
       if (p.melee) c.crouch = p.crouched;
+      if (playerControlled) {
+        const dash = updateDash(this, p, c);
+        if (dash) this.emit({ type: "dash", actor: p.id, kind: dash, at: { x: p.x, y: p.y, z: p.z } });
+      }
       updateCrouch(this, p, c);
       // Going down or getting up, the rifle can't be brought to bear.
       if (changingStance(p, this.tick)) p.triggerPressed = false;
@@ -866,11 +872,14 @@ export class Game {
         if (this.map.sky && p.y < this.map.sky.fallLimit) this.damage(p, p.hp, -1, null, { kind: "fall", weapon: "Fell from the airship" });
       }
       const profile = weaponProfile(p);
+      const oneByOne = !!equippedStats(p)?.shellByShell;
+      // The trigger breaks off a shell-by-shell reload.
+      if (oneByOne && p.reloadAt && p.triggerPressed && p.ammo > 0) p.reloadAt = 0;
       if (p.reloadAt && this.tick >= p.reloadAt) {
-        const n = Math.min(profile.magazine - p.ammo, p.reserve);
+        const n = Math.min(oneByOne ? 1 : Infinity, profile.magazine - p.ammo, p.reserve);
         p.ammo += n;
         p.reserve -= n;
-        p.reloadAt = 0;
+        p.reloadAt = oneByOne && p.ammo < profile.magazine && p.reserve > 0 ? this.tick + profile.reloadTicks : 0;
       }
       if (
         (c.reload || (p.triggerPressed && p.ammo === 0)) &&
@@ -888,7 +897,7 @@ export class Game {
           (switchPose(p, this.tick).active ? Math.max(0, p.weaponChange!.tick + switchRules.readyTicks - this.tick) : 0);
         this.emit({ type: "reload", actor: p.id });
       }
-      if (p.weapon === "serviceRifle" && !p.melee) {
+      if (!p.melee) {
         const action = serviceRifleAction(p, this.tick);
         if (action)
           this.emit({
@@ -910,7 +919,7 @@ export class Game {
     advanceMelee(this, (target, amount, source, team, kind) =>
       this.damage(target, amount, source, team, {
         kind: "melee",
-        weapon: kind === "charge" ? "Bayonet charge" : kind === "bayonet" ? "Bayonet" : "Rifle butt",
+        weapon: kind === "charge" ? "Bayonet charge" : kind === "bayonet" ? "Bayonet" : kind === "club" ? trenchClub : "Rifle butt",
         from: this.attackOrigin(source),
       }),
     );

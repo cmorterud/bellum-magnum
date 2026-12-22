@@ -1,17 +1,14 @@
 // The landing page's map of the fronts: an engraved map of the Western Front
 // with the Dardanelles inset, one pin per battlefield, and a dossier beside it
-// that shows the battlefield under the pointer. Picking a pin loads that
-// battlefield, so the live front at the top of the page becomes that battle.
+// that describes the battlefield picked. Picking a pin only tells the page
+// (src/site/solo.ts): nothing is loaded or built until Deploy.
 //
 // The geography is generated (tools/fronts-geography.mjs); everything here is
-// static data, so the drawing is built as markup and only the links taken
-// from the page's battlefield cards are set as attributes.
+// static data, so the drawing is built as markup.
 import { battlefieldInfo, teamSizeLine } from "./battlefield-info";
-import { battleModes } from "./battlefields";
 import { eastLand, eastSheet, westBorders, westLand, westRivers, westSheet, type FrontsSheet } from "./fronts-geography";
 import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
-import { supportsTanks } from "./tanks";
 import "./fronts-map.css";
 import { mapTraits } from "./map-traits";
 
@@ -41,9 +38,8 @@ export const frontPins: Record<string, FrontPin> = {
   verdun: { sheet: "west", lon: 5.43, lat: 49.19, dx: -58, dy: 56, label: "below", place: "Fleury, before Verdun" },
   "fort-vaux": { sheet: "west", lon: 5.47, lat: 49.2, dx: 62, dy: 34, label: "right", place: "Fort Vaux, Verdun" },
   headland: { sheet: "west", lon: -1.86, lat: 49.68, dx: 44, dy: -56, label: "right", place: "The Channel coast" },
-  sawmill: { sheet: "west", lon: 7.07, lat: 48.01, dx: 46, dy: 44, label: "right", place: "The Vosges" },
+  sawmill: { sheet: "west", lon: 7.07, lat: 48.01, dx: 40, dy: 44, label: "above", place: "The Vosges" },
   railhead: { sheet: "west", lon: 2.85, lat: 50.1, dx: 52, dy: 18, label: "right", place: "Bapaume" },
-  industrial: { sheet: "west", lon: 3.06, lat: 50.63, dx: 40, dy: 30, label: "right", place: "Lille" },
   gallipoli: { sheet: "east", lon: 26.28, lat: 40.24, dx: -52, dy: -36, label: "above", place: "Anzac Cove" },
 };
 
@@ -211,35 +207,15 @@ export function frontsSheetSVG() {
   </g>`;
 }
 
+/** A battlefield on the map: the website's catalogue (src/site/catalogue.ts) has them. */
 export interface FrontEntry {
-  map: MapDefinition;
-  /** The page to load for this battlefield; none for the one already loaded. */
-  href?: string;
-  current: boolean;
+  id: string;
+  name: string;
 }
 
-/** The order modes, said plainly, for the dossier, worked out from the map itself. */
-export function modeNamesOf(map: MapDefinition) {
-  if (mapTraits(map).practice) return ["Ten guided exercises", "Free practice"];
-  return battleModes(map).map(({ id, map: m }) =>
-    id === "ctf"
-      ? "Capture the flag"
-      : id === "domination"
-        ? "Domination"
-        : m.offensive
-          ? "Attack and defend"
-          : m.scoring === "ctf"
-            ? "Capture the flag"
-            : m.scoring === "domination"
-              ? "Domination"
-              : m.scoring === "eliminations"
-                ? "Hold the line"
-                : "Capture",
-  );
-}
-// The same, written out: working them out reads the whole map, which lays a
-// battlefield out (src/lazy-map.ts) and froze the page while a pin was only
-// hovered. fronts-map.test.ts keeps this in step with modeNamesOf.
+// The order modes, said plainly, for the dossier. Written out: working them out
+// reads the whole map, which lays a battlefield out (src/lazy-map.ts) and froze
+// the page while a pin was only hovered. fronts-map.test.ts checks them.
 export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly string[]>> = {
   "fort-vaux": ["Domination"],
   zeppelin: ["Domination"],
@@ -254,7 +230,7 @@ export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly 
   sawmill: ["Capture the flag"],
   railhead: ["Domination", "Capture the flag"],
 };
-export const modeNames = (map: MapDefinition): readonly string[] => battlefieldModeNames[map.id] ?? modeNamesOf(map);
+export const modeNames = (map: { id: string }): readonly string[] => battlefieldModeNames[map.id as MapDefinition["id"]] ?? [];
 
 const medallion = 15;
 function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {
@@ -262,7 +238,7 @@ function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {
   const length = Math.hypot(mx - x, my - y),
     ux = (mx - x) / length,
     uy = (my - y) / length;
-  const name = escape(entry.map.name);
+  const name = escape(entry.name);
   const [lx, ly] =
     pin.label === "above"
       ? [mx, my - medallion - 8]
@@ -276,88 +252,67 @@ function pinSVG(id: string, pin: FrontPin, entry: FrontEntry, index: number) {
     id === "zeppelin"
       ? `<path class="fm-pin-glyph" d="M-8 0C-8-3.4-3-4.6 1-4.6S8-2.6 9 0C8 2.6 5 4.6 1 4.6S-8 3.4-8 0ZM-8 0L-11-3.5V3.5Z"/>`
       : `<text class="fm-pin-number" y="4.5" text-anchor="middle">${["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"][index] ?? index + 1}</text>`;
-  return `<a class="fm-pin${entry.current ? " current" : ""}" data-front="${id}" aria-label="${name}, ${escape(pin.place)}${entry.current ? ", the battlefield shown now" : ""}" style="--i:${index}">
+  return `<g class="fm-pin" data-front="${id}" role="radio" tabindex="-1" aria-checked="false" aria-label="${name}, ${escape(pin.place)}" style="--i:${index}">
+    <circle class="fm-reach" cx="${n(mx)}" cy="${n(my)}" r="24"/>
     <path class="fm-leader" d="M${n(x)} ${n(y)}L${n(mx - ux * medallion)} ${n(my - uy * medallion)}"/>
     <circle class="fm-spot" cx="${n(x)}" cy="${n(y)}" r="3.2"/>
     <g class="fm-medal" transform="translate(${n(mx)} ${n(my)})"><circle class="fm-pulse" r="${medallion}"/><circle class="fm-ring" r="${medallion}"/><circle class="fm-face" r="${medallion - 3}"/>${glyph}</g>
     <text class="fm-pin-name" x="${n(lx)}" y="${n(ly)}" text-anchor="${anchor}">${name}</text>
-  </a>`;
+  </g>`;
 }
 
-/** Builds the map and dossier; `deploy` opens the deploy sheet for the battlefield already loaded. */
-export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
-  const shown = entries.filter((entry) => frontPins[entry.map.id]);
+/** The map and dossier; `pick` hears every battlefield picked, and `show` marks one without telling anyone. */
+export function mountFrontsMap(entries: readonly FrontEntry[], picked: string, pick: (id: string) => void) {
+  const shown = entries.filter((entry) => frontPins[entry.id]);
   const figure = document.createElement("div");
   figure.className = "fronts";
-  const width = westSheet.width,
-    height = westSheet.height;
-  figure.innerHTML = `<div class="fronts-sheet"><svg class="fronts-svg" viewBox="0 0 ${width} ${height}" role="group" aria-label="Map of the fronts: pick a battlefield">
+  figure.innerHTML = `<div class="fronts-sheet"><svg class="fronts-svg" viewBox="0 0 ${westSheet.width} ${westSheet.height}" role="radiogroup" aria-label="Map of the fronts: pick a battlefield">
       ${frontsSheetSVG()}
-      <g class="fm-pins">${shown.map((entry, i) => pinSVG(entry.map.id, frontPins[entry.map.id], entry, i)).join("")}</g>
+      <g class="fm-pins">${shown.map((entry, i) => pinSVG(entry.id, frontPins[entry.id], entry, i)).join("")}</g>
     </svg></div>
     <aside class="fronts-dossier" aria-live="polite">
-      <div class="fronts-dossier-picture"><img alt="" width="320" height="180"><em class="tank-badge" hidden>TANKS</em></div>
+      <div class="fronts-dossier-picture"><img alt="" width="640" height="360"><em class="tank-badge" hidden>TANKS</em></div>
       <div class="fronts-dossier-body">
         <div class="eyebrow fronts-dossier-place"></div>
         <h3 class="fronts-dossier-name"></h3>
         <div class="fronts-dossier-setting"></div>
         <ul class="fronts-dossier-modes"></ul>
         <p class="fronts-dossier-text"></p>
-        <a class="fronts-dossier-go"></a>
       </div>
     </aside>`;
-  const byId = new Map<string, FrontEntry>(shown.map((entry) => [entry.map.id, entry]));
-  const pins = new Map<string, SVGAElement>();
-  for (const a of Array.from(figure.querySelectorAll<SVGAElement>(".fm-pin"))) {
-    const entry = byId.get(a.dataset.front!)!;
-    pins.set(entry.map.id, a);
-    // SVG links: the page's own card link, or the deploy sheet for this one.
-    if (entry.href) a.setAttribute("href", entry.href);
-    else {
-      a.setAttribute("href", "#deploy-sheet");
-      a.setAttribute("role", "button");
-    }
-  }
+  const byId = new Map(shown.map((entry) => [entry.id, entry]));
+  const pins = new Map(
+    Array.from(figure.querySelectorAll<SVGGElement>(".fm-pin"), (pin) => [pin.dataset.front!, pin] as [string, SVGGElement]),
+  );
   const dossier = figure.querySelector<HTMLElement>(".fronts-dossier")!;
-  const go = dossier.querySelector<HTMLAnchorElement>(".fronts-dossier-go")!;
   let showing = "";
   const show = (id: string) => {
     const entry = byId.get(id);
     if (!entry || id === showing) return;
     showing = id;
     const info = (battlefieldInfo as Record<string, { setting: string; factions: string; description: string } | undefined>)[id];
-    const map = entry.map;
-    for (const [pid, pin] of pins) pin.classList.toggle("shown", pid === id);
+    for (const [pid, pin] of pins) {
+      pin.classList.toggle("current", pid === id);
+      pin.setAttribute("aria-checked", String(pid === id));
+      pin.setAttribute("tabindex", pid === id ? "0" : "-1");
+    }
     dossier.classList.remove("swap");
     void dossier.offsetWidth;
     dossier.classList.add("swap");
-    dossier.querySelector<HTMLImageElement>("img")!.src = publicAsset(`previews/${id}.jpg`);
-    dossier.querySelector<HTMLImageElement>("img")!.alt = `${map.name} battlefield`;
-    dossier.querySelector<HTMLElement>(".tank-badge")!.hidden = !supportsTanks(map);
+    const picture = dossier.querySelector<HTMLImageElement>("img")!;
+    picture.src = publicAsset(`previews/${id}.jpg`);
+    picture.alt = `${entry.name} battlefield`;
+    dossier.querySelector<HTMLElement>(".tank-badge")!.hidden = !mapTraits(entry).tanks;
     dossier.querySelector(".fronts-dossier-place")!.textContent = info?.setting ?? frontPins[id].place;
-    dossier.querySelector(".fronts-dossier-name")!.textContent = map.name;
+    dossier.querySelector(".fronts-dossier-name")!.textContent = entry.name;
     dossier.querySelector(".fronts-dossier-setting")!.textContent = info?.factions ?? "";
-    const modes = dossier.querySelector(".fronts-dossier-modes")!;
-    modes.replaceChildren(...modeNames(map).map((name) => Object.assign(document.createElement("li"), { textContent: name })));
-    dossier.querySelector(".fronts-dossier-text")!.textContent = `${teamSizeLine(map)}${info?.description ?? ""}`;
-    dossier.classList.toggle("current", entry.current);
-    if (entry.href) {
-      go.href = entry.href;
-      go.textContent = "Fight here →";
-      go.removeAttribute("role");
-    } else {
-      go.href = "#deploy-sheet";
-      go.textContent = "Deploy →";
-      go.setAttribute("role", "button");
-    }
+    dossier
+      .querySelector(".fronts-dossier-modes")!
+      .replaceChildren(...modeNames(entry).map((name) => Object.assign(document.createElement("li"), { textContent: name })));
+    dossier.querySelector(".fronts-dossier-text")!.textContent =
+      `${teamSizeLine(entry as { id: MapDefinition["id"] })}${info?.description ?? ""}`;
   };
-  const leave = (id: string, link: Element) => {
-    figure.classList.add("leaving");
-    pins.get(id)?.classList.add("loading");
-    if (link === go || pins.get(id) === link) go.textContent = `Moving up to ${byId.get(id)!.map.name}…`;
-  };
-  const current = shown.find((entry) => entry.current) ?? shown[0];
-  if (current) show(current.map.id);
+  show(byId.has(picked) ? picked : shown[0].id);
   // The pins drop in the first time the sheet scrolls into view; a phone,
   // which scrolls the sheet sideways, starts it on the line.
   if (typeof IntersectionObserver === "function") {
@@ -374,43 +329,25 @@ export function mountFrontsMap(entries: FrontEntry[], deploy: () => void) {
     );
     watch.observe(figure);
   }
-
-  figure.addEventListener("pointerover", (e) => {
-    const pin = (e.target as Element).closest?.<SVGAElement>(".fm-pin");
-    if (pin && (e as PointerEvent).pointerType === "mouse") show(pin.dataset.front!);
-  });
-  figure.addEventListener("focusin", (e) => {
-    const pin = (e.target as Element).closest?.<SVGAElement>(".fm-pin");
-    if (pin) show(pin.dataset.front!);
-  });
-  figure.addEventListener("click", (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const pin = (e.target as Element).closest?.<SVGAElement>(".fm-pin");
-    const link = pin ?? (e.target as Element).closest?.(".fronts-dossier-go");
-    if (!link) return;
-    const id = pin ? pin.dataset.front! : showing;
-    // A tap first shows the battlefield; the next tap, or the dossier, goes there.
-    if (pin && id !== showing) {
-      e.preventDefault();
-      show(id);
-      return;
-    }
-    const entry = byId.get(id)!;
-    if (!entry.href) {
-      e.preventDefault();
-      deploy();
-      return;
-    }
-    leave(id, link);
-  });
-  // Back from history: the page shows as it was left.
-  window.addEventListener("pageshow", (e) => {
-    if (!e.persisted) return;
-    figure.classList.remove("leaving");
-    for (const pin of pins.values()) pin.classList.remove("loading");
-    const id = showing;
-    showing = "";
+  const choose = (id: string) => {
     show(id);
+    pick(id);
+  };
+  figure.addEventListener("click", (e) => {
+    const pin = (e.target as Element).closest?.<SVGGElement>(".fm-pin");
+    if (pin) choose(pin.dataset.front!);
   });
-  return figure;
+  // A radio group: the arrow keys walk the pins in the order they are numbered.
+  figure.addEventListener("keydown", (e) => {
+    const pin = (e.target as Element).closest?.<SVGGElement>(".fm-pin");
+    if (!pin) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step && e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    const at = shown.findIndex((entry) => entry.id === pin.dataset.front);
+    const next = shown[(at + (step ?? 0) + shown.length) % shown.length];
+    choose(next.id);
+    pins.get(next.id)!.focus();
+  });
+  return { element: figure, show };
 }

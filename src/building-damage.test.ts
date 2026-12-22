@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { timberPassage, timberPassDamage } from "./combat-rules";
 import { WorldCollision } from "./collision-world";
@@ -18,7 +18,7 @@ import { narrowTownhouse } from "./house-kit-plans";
 
 // One stone wall, one timber roof panel and a sandbag, well apart.
 const map = (): MapDefinition => ({
-  ...industrialMap,
+  ...testYard,
   width: 60,
   depth: 60,
   spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
@@ -93,7 +93,7 @@ it("keeps stray shells' wide reach off buildings but not off field cover", () =>
 
 const townhouse = () => {
   const m: MapDefinition = {
-    ...industrialMap,
+    ...testYard,
     width: 60,
     depth: 60,
     boxes: [],

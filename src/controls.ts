@@ -74,7 +74,7 @@ export const controlLabels: Record<ControlAction, string> = {
   left: "Move left",
   right: "Move right",
   sprint: "Sprint",
-  crouch: "Toggle crouch",
+  crouch: "Toggle crouch (while sprinting: slide)",
   reload: "Reload",
   melee: "Bayonet / rifle butt (while sprinting: bayonet charge)",
   grenade: "Grenade",
@@ -92,7 +92,7 @@ export const controlLabels: Record<ControlAction, string> = {
   salute: "Co-op salute",
   rally: "Co-op regroup (On me)",
   spot: "Spot an enemy or mark a place for your squad",
-  prone: "Go prone / get up",
+  prone: "Go prone / get up (while sprinting: dive)",
   glasses: "Field glasses: call artillery on what you see",
 };
 export function freshControls(): ControlSettings {

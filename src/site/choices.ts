@@ -1,0 +1,120 @@
+// What the visitor has picked: battlefield, battle type, side, size, kit and
+// conditions. Plain state in the page. Changing any of it repaints the few
+// controls that show it and nothing else: no page load, no battlefield built.
+// Everything the game remembers between visits is kept under the game's own
+// keys (src/save-store.ts), so the two always agree.
+import { loadoutIds, type Loadout } from "../loadouts";
+import { saveKeys, saveStore } from "../save-store";
+import type { Difficulty } from "../sim-types";
+import { fieldById, fields, firstVisitField, modeOf, type Field, type ModeId, type Side } from "./catalogue";
+
+export interface Choices {
+  field: Field;
+  mode: ModeId;
+  side: Side;
+  size: number;
+  kit: Loadout;
+  difficulty: Difficulty;
+  tanks: boolean;
+  rain: boolean;
+  /** A raised squad shows on the open squads list. */
+  open: boolean;
+}
+export type Changed = keyof Choices;
+const difficulties: readonly Difficulty[] = ["recruit", "regular", "veteran"];
+const stored = <T extends string>(value: string | null | undefined, known: readonly T[], fallback: T): T =>
+  known.includes(value as T) ? (value as T) : fallback;
+
+type Store = Pick<typeof saveStore, "get" | "set" | "flag">;
+const sides = (store: Store): Record<string, string> => {
+  try {
+    const all = JSON.parse(store.get(saveKeys.side) ?? "{}") as unknown;
+    return all && typeof all === "object" ? (all as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+};
+
+export class ChoiceStore {
+  readonly now: Choices;
+  private listeners = new Set<(changed: ReadonlySet<Changed>) => void>();
+  /** Battle type and size picked this visit, by battlefield: going back to one finds them again. */
+  private picked = new Map<string, { mode?: ModeId; size?: number }>();
+
+  constructor(
+    params = new URLSearchParams(),
+    private store: Store = saveStore,
+  ) {
+    const field = fieldById(params.get("map") ?? (params.has("mode") ? null : store.get(saveKeys.lastMap))) ?? fieldById(firstVisitField)!;
+    const side = params.get("side");
+    this.now = {
+      field,
+      mode: modeOf(field, params.get("mode") ?? undefined).id,
+      side: side === "red" || side === "blue" ? side : this.sideAt(field),
+      size: field.size,
+      kit: stored(store.get(saveKeys.loadout), loadoutIds as Loadout[], "rifleman"),
+      difficulty: stored(params.get("difficulty") ?? store.get(saveKeys.difficulty), difficulties, "regular"),
+      tanks: params.has("tanks") ? params.get("tanks") !== "0" : store.flag(saveKeys.tanks, true),
+      rain: params.has("rain") ? params.get("rain") !== "0" : store.flag(saveKeys.rain, true),
+      open: store.get(saveKeys.squadOpen) !== "0",
+    };
+  }
+
+  /** Hears every change until the returned function is called. */
+  listen(heard: (changed: ReadonlySet<Changed>) => void) {
+    this.listeners.add(heard);
+    return () => void this.listeners.delete(heard);
+  }
+
+  set(next: Partial<Omit<Choices, "field">> & { field?: string }) {
+    const before = { ...this.now },
+      { field: id, ...rest } = next;
+    const field = id === undefined ? undefined : fieldById(id);
+    if (field && field !== before.field) {
+      const again = this.picked.get(field.id);
+      this.now.field = field;
+      this.now.mode = again?.mode ?? field.modes[0].id;
+      this.now.size = again?.size ?? field.size;
+      this.now.side = this.sideAt(field);
+    }
+    Object.assign(this.now, rest);
+    const now = this.now;
+    now.mode = modeOf(now.field, now.mode).id;
+    if (!now.field.sizes.includes(now.size)) now.size = now.field.size;
+    if (rest.mode || rest.size) this.picked.set(now.field.id, { mode: now.mode, size: now.size });
+    this.remember(rest);
+    const changed = new Set((Object.keys(now) as Changed[]).filter((key) => now[key] !== before[key]));
+    if (changed.size) for (const heard of [...this.listeners]) heard(changed);
+  }
+
+  private sideAt(field: Field): Side {
+    return sides(this.store)[field.id] === "red" ? "red" : "blue";
+  }
+
+  private remember(rest: Partial<Choices>) {
+    const { store, now } = this;
+    if (rest.kit) store.set(saveKeys.loadout, rest.kit);
+    if (rest.difficulty) store.set(saveKeys.difficulty, rest.difficulty);
+    if (rest.tanks !== undefined) store.set(saveKeys.tanks, rest.tanks ? "1" : "0");
+    if (rest.rain !== undefined) store.set(saveKeys.rain, rest.rain ? "1" : "0");
+    if (rest.open !== undefined) store.set(saveKeys.squadOpen, rest.open ? "1" : "0");
+    if (rest.side) {
+      const all = sides(store);
+      if (rest.side === "blue") delete all[now.field.id];
+      else all[now.field.id] = rest.side;
+      store.set(saveKeys.side, JSON.stringify(all));
+    }
+  }
+}
+
+/** The address that deploys to a solo battle with these choices. */
+export function deployQuery(c: Choices, extra?: URLSearchParams) {
+  const query = new URLSearchParams({ map: c.field.id });
+  if (c.mode !== "default") query.set("mode", c.mode);
+  if (c.size !== c.field.size) query.set("teamSize", String(c.size));
+  // Settings an address can carry through the website to the battle.
+  for (const key of ["quality", "view", "tanks", "rain", "gpu"]) if (extra?.has(key)) query.set(key, extra.get(key)!);
+  query.set("play", "1");
+  return query;
+}
+export const fieldIds = fields.map((f) => f.id as string);

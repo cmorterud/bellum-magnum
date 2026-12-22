@@ -1,16 +1,23 @@
-// Entry point. Checks for a keyboard-and-mouse device before loading the game:
-// phones get the briefing with a notice, and no battle is built behind it.
+// Entry point of every page. A visit is either to the website (src/site/),
+// which opens at once and never builds a battlefield, or straight to a battle
+// (a refreshed or shared deploy link, a co-op invite, Training, a scripted
+// run), which downloads the game (src/visit.ts decides).
 import "./style.css";
-// The landing hero's look, so the first screen is drawn before the game's code loads.
 import "./briefing.css";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
-import { heroPictureLoaded, paintLandingShell } from "./landing-shell";
 import { countVisit } from "./analytics";
 import { showBuildVersion } from "./build-version";
 import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate";
-import { watchMapBuilds } from "./lazy-map";
+import { coverFailed, raiseCover } from "./loading-cover";
+import { isBattleRoom } from "./coop/squads";
+import { mapTraits } from "./map-traits";
+import { publicAsset } from "./public-assets";
 import { migrateSave } from "./save-store";
+import { fieldById, modeOf } from "./site/catalogue";
+import { coverCard } from "./site/card";
+import { startSite } from "./site/site";
+import { deploysItself, isGameVisit } from "./visit";
 
 // Before anything reads the browser's storage: bring older entries up to date.
 migrateSave();
@@ -18,14 +25,36 @@ showBuildVersion();
 countVisit();
 
 const params = new URLSearchParams(location.search);
+// A battle lives at the site's root, whichever page its link was made from.
+if (isGameVisit(params) && location.pathname !== import.meta.env.BASE_URL)
+  history.replaceState(history.state, "", import.meta.env.BASE_URL + location.search);
 touchVisit.notice = needsDesktopNotice(readInputSupport(), params);
-// ?loadTrace names each battlefield as it is laid out, and who asked for it.
-if (params.has("loadTrace")) watchMapBuilds((id, ms) => console.info(`Battlefield built: ${id} ${ms.toFixed(0)} ms`, new Error().stack));
-// The game's code is large and takes a moment to download and start. A visit
-// that opens on the landing page sees the landing hero at once
-// (src/landing-shell.ts), and main swaps the live briefing in over it. Other
-// visits (co-op lobbies, scripted runs) keep index.html's loading card, which
-// only shows if the wait passes half a second. The hero's picture is fetched
-// before the game's code, so it is never stuck behind it on a slow connection.
-const shellMap = paintLandingShell(document.querySelector<HTMLElement>("#ui")!, params);
-void (shellMap ? heroPictureLoaded(shellMap) : Promise.resolve()).then(() => import("./main"));
+// A phone sent a battle's address looks around the website instead: it can't
+// play, and building a battlefield can exhaust its memory.
+if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
+  const field = fieldById(params.get("map"));
+  if (deploysItself(params) && field) {
+    const mode = modeOf(field, params.get("mode") ?? undefined).id,
+      room = params.get("coop");
+    raiseCover(
+      room
+        ? coverCard(isBattleRoom(room) ? "Joining the battle at" : "Joining your squad at", field)
+        : coverCard("Deploying to", field, mode),
+    );
+  }
+  // Training has a briefing of its own; the cover hides only the loading.
+  if (mapTraits({ id: params.get("map") ?? "" }).practice && !params.has("playtest") && !touchVisit.notice)
+    raiseCover({
+      eyebrow: "Reporting to",
+      name: "Training Grounds",
+      facts: ["Étaples, behind the lines"],
+      picture: publicAsset("previews/training.jpg"),
+    });
+  import("./main").catch((error: unknown) => {
+    console.error(error);
+    coverFailed("The game's files didn't arrive. Check your connection and try again.");
+  });
+} else {
+  document.querySelector("#ui .boot-loading")?.remove();
+  startSite(params);
+}

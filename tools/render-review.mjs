@@ -41,10 +41,7 @@ const maps = [
   "headland",
   "sawmill",
   "railhead",
-  "industrial",
 ];
-// Industrial still renders for CI checks but is not offered in the briefing.
-const pickerMaps = maps.filter((id) => id !== "industrial");
 if (!maps.includes(map)) throw Error("Unknown map");
 if (onlyMode !== undefined && !viewsPart && !["overview", "ground"].includes(onlyMode)) throw Error("Unknown scenario " + onlyMode);
 const onlyScenario = viewsPart ? "ground" : onlyMode;
@@ -346,7 +343,7 @@ try {
       await delay(5000);
     }
     if (!visualOnly && !process.env.REVIEW_BASE_URL && (mode === "overview" || gallipoliSmoke)) {
-      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(pickerMaps)},${!!published})`);
+      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(maps)},${!!published})`);
       if (map === "fort-vaux")
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
@@ -544,7 +541,7 @@ try {
       await screenshot("detail-" + side, true);
     }
   }
-  if (!visualOnly && ground && map === "industrial") {
+  if (!visualOnly && ground && map === "railhead") {
     await client.evaluate(
       `(()=>{const s=document.createElement('style');s.textContent='.playtest{visibility:hidden!important}';document.head.append(s);})()`,
     );

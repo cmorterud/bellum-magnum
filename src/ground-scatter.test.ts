@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { battlefields } from "./battlefields";
-import { coastDistance, groundHeight, industrialMap, terrainCut } from "./map";
+import { coastDistance, groundHeight, terrainCut } from "./map";
 import { artilleryExplosionProfile, runtimeMap, terrainPatchSize } from "./destruction";
 import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
@@ -11,11 +11,9 @@ import { gallipoliMap } from "./gallipoli-map";
 import { villageMap } from "./village-map";
 import { ScatterField, ScatterRing, scatterKindsFor, scatterMesh, scatterRules } from "./ground-scatter";
 
-const allMaps = [...battlefields, industrialMap];
-
 describe("ground scatter kinds", () => {
   it("gives every map with ground between four and six kinds, and the airship none", () => {
-    for (const map of allMaps) {
+    for (const map of battlefields) {
       const kinds = scatterKindsFor(map);
       if (map.sky) expect(kinds).toHaveLength(0);
       else {
@@ -26,7 +24,7 @@ describe("ground scatter kinds", () => {
     }
   });
   it("builds a small, well-formed mesh for every kind", () => {
-    for (const map of allMaps)
+    for (const map of battlefields)
       for (const kind of scatterKindsFor(map)) {
         const mesh = scatterMesh(kind),
           vertices = mesh.positions.length / 3;

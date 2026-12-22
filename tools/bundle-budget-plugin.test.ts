@@ -24,7 +24,7 @@ describe("bundle budget", () => {
     chunk("armory-g.js", 50, { isEntry: true, facadeModuleId: "/repo/armory/index.html" }),
   ];
 
-  it("counts the landing boot, the whole game and the game's own code", () => {
+  it("counts the website, the whole game and the game's own code", () => {
     const r = budgetReport(chunks, "/repo/index.html", { bootKb: 10, gameKb: 2000, ownCodeKb: 800 });
     expect(r.bootKb).toBe(5);
     expect(r.gameKb).toBe(1675);
@@ -36,7 +36,7 @@ describe("bundle budget", () => {
   it("names what went over", () => {
     const r = budgetReport(chunks, "/repo/index.html", { bootKb: 4, gameKb: 1000, ownCodeKb: 800 });
     expect(r.over).toHaveLength(2);
-    expect(r.over[0]).toMatch(/landing boot/);
+    expect(r.over[0]).toMatch(/website/);
   });
 
   it("keeps the vendors and Vite's helper in chunks of their own", () => {

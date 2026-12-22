@@ -3,13 +3,13 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Event } from "./sim-types";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { meleeRules, botMeleeIntent, meleePose } from "./melee";
 import { PlaytestLog } from "./playtest";
 import { grenadesFor } from "./soldier-classes";
 
 function duel() {
-  const map = { ...industrialMap, boxes: [] };
+  const map = { ...testYard, boxes: [] };
   const world = new WorldCollision(map);
   const g = new Game(world, true, 3000, 12345, undefined, {
     map,
@@ -255,7 +255,7 @@ it("lets a real bot recognize a nearby enemy, pause, wind up and strike instead 
   expect(start).toBeDefined();
   expect(strike).toBeDefined();
   expect(start.tick - acquired.tick).toBeGreaterThanOrEqual(18);
-  expect(strike.tick - start.tick).toBe(8); // Industrial rifle uses its butt.
+  expect(strike.tick - start.tick).toBe(8); // The training rifle uses its butt.
   expect(events.some((e) => e.type === "fire")).toBe(false);
   expect(p.hp).toBeLessThan(10000);
 });

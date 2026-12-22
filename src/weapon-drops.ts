@@ -9,6 +9,8 @@
 // every client and every replay, and the pickup reach is measured from where
 // it is drawn. The toss is seeded from the soldier and the tick rather than
 // the game's random stream, so dropping weapons changes no seeded battle.
+import { foundWeapon, slungWeapon } from "./close-quarters";
+import { mapTraits } from "./map-traits";
 import { beginWeaponChange } from "./weapon-handling";
 import { bodyBlocked, supportHeight, type MapDefinition } from "./map";
 import { weaponDesign } from "./weapon-design";
@@ -112,6 +114,8 @@ export function dropShape(kind: WeaponKind, weaponId: string): DropPoints {
       bottom = Math.min(bottom, part.at[1] - height / 2);
     }
   }
+  // Too straight a stick to be three points of a solid body.
+  if (kind === "club") bottom = -0.1;
   const shape: DropPoints = [v(0, 0.02, front), v(0, -0.06, back), v(0, bottom, (front + back) * 0.15 + back * 0.2)];
   localCache.set(key, shape);
   return shape;
@@ -254,6 +258,13 @@ function spawn(g: Game, p: Soldier, weapon: WeaponState, toss: Toss, gentle: boo
 // rifle it replaced.
 export function dropOnDeath(g: Game, p: Soldier, toss: Toss = {}) {
   p.weaponDropped = false;
+  const club = p.club;
+  p.club = undefined;
+  if (club) spawn(g, p, foundWeapon("club"), toss, false);
+  else if (p.id !== 0 && !g.humanPlayerIds.includes(p.id) && !mapTraits(g.map).practice && !mapTraits(g.map).testRange) {
+    const slung = slungWeapon(p.id, g.tick);
+    if (slung) spawn(g, p, foundWeapon(slung), toss, false);
+  }
   if (!p.inventory || p.unarmed || p.tank !== undefined) return;
   if (p.loadout === "emplacement" || p.loadout === "mortar") return;
   const inHand = p.equippedSlot !== "sidearm";
@@ -390,6 +401,8 @@ export function nearestDrop(g: Game, p: Soldier) {
   let best: DroppedWeapon | undefined,
     bestDistance = weaponDropRules.reach;
   for (const d of g.weaponDrops.list) {
+    // A club hangs from the belt: one is enough.
+    if (d.weapon.kind === "club" && p.club) continue;
     if (d.weapon.id === carried && d.weapon.ammo + d.weapon.reserve === 0) continue;
     const c = dropCenter(d),
       distance = Math.hypot(c.x - p.x, c.z - p.z);
@@ -408,20 +421,35 @@ export function nearestDrop(g: Game, p: Soldier) {
 export function pickUpWeapon(g: Game, p: Soldier) {
   const drop = nearestDrop(g, p);
   if (!drop || !p.inventory) return false;
+  if (drop.weapon.kind === "club") {
+    g.weaponDrops.list.splice(g.weaponDrops.list.indexOf(drop), 1);
+    p.club = true;
+    g.emit({ type: "weaponPickup", actor: p.id, weaponId: drop.weapon.id, ammo: 0, reserve: 0, owner: drop.owner });
+    return true;
+  }
+  g.weaponDrops.list.splice(g.weaponDrops.list.indexOf(drop), 1);
+  armWith(g, p, drop.weapon);
+  const { id, ammo, reserve } = drop.weapon;
+  g.emit({ type: "weaponPickup", actor: p.id, weaponId: id, ammo, reserve, owner: drop.owner });
+  return true;
+}
+
+/** Puts a weapon in a soldier's hands in place of his primary, which is laid down where he stands. */
+export function armWith(g: Game, p: Soldier, weapon: WeaponState) {
+  if (!p.inventory) return;
   beginWeaponChange(p, g.tick);
   g.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponId });
   const inHand = p.equippedSlot !== "sidearm";
   const old: WeaponState = inHand
     ? { kind: p.weapon, id: p.weaponId ?? p.weapon, ammo: p.ammo, reserve: p.reserve, nextShot: p.nextShot, lastShotAt: p.lastShotAt }
     : { ...p.inventory.primary };
-  g.weaponDrops.list.splice(g.weaponDrops.list.indexOf(drop), 1);
   if (old.kind !== "pistol" && old.kind !== "flamethrower") {
     const laid = spawn(g, p, old, {}, true);
     laid.team = p.team;
     laid.faction = p.faction;
     g.emit({ type: "weaponDrop", actor: p.id, weaponId: old.id });
   }
-  const next: WeaponState = { ...drop.weapon, nextShot: g.tick + 15, lastShotAt: -1000 };
+  const next: WeaponState = { ...weapon, nextShot: g.tick + 15, lastShotAt: -1000 };
   p.inventory.primary = next;
   p.equippedSlot = "primary";
   p.weapon = next.kind;
@@ -438,8 +466,6 @@ export function pickUpWeapon(g: Game, p: Soldier) {
   p.recoilPitch = p.recoilYaw = p.recoilShots = 0;
   p.loadout = loadoutForWeapon(next.kind, next.id);
   p.scavenged = true;
-  g.emit({ type: "weaponPickup", actor: p.id, weaponId: next.id, ammo: next.ammo, reserve: next.reserve, owner: drop.owner });
-  return true;
 }
 
 // Lay a weapon at rest on a surface, as on a range table: on its side, muzzle

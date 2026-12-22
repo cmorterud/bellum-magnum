@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { canNotice } from "./awareness";
 import { classKitLook } from "./class-kit-look";
 import { classOf, classRules, grenadesFor, markRules, markedFor, soldierClassIds } from "./soldier-classes";
@@ -10,7 +10,7 @@ import { weaponStats } from "./weapon-stats";
 import { soldierSnapshot, decodeSoldier } from "./coop/soldier-snapshot";
 
 const map: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   scoring: "eliminations",
   boxes: [],
   spawn: { blue: { x: 0, z: 0 }, red: { x: 60, z: 0 } },

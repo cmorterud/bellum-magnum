@@ -5,11 +5,11 @@ import { Game } from "./simulation";
 import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { freshAwareness } from "./awareness";
 function scene(settings = {}) {
   const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 5000, 12345, settings, {
-    map: { ...industrialMap, boxes: [] },
+    map: { ...testYard, boxes: [] },
     teamSize: 1,
     assaults: false,
   });

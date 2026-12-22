@@ -4,7 +4,7 @@ import { grenadeBlastRadius, grenadeFuseTicks } from "./combat-rules";
 import { WorldCollision } from "./collision-world";
 import type { Grenade, Event } from "./sim-types";
 import { idle, type Command } from "./command";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { PlaytestLog, eventTimeline } from "./playtest";
@@ -13,7 +13,7 @@ import { grenadesFor } from "./soldier-classes";
 const full = grenadesFor("rifleman");
 
 const map: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   scoring: "eliminations",
   boxes: [],
   spawn: { blue: { x: 0, z: 0 }, red: { x: 20, z: 0 } },

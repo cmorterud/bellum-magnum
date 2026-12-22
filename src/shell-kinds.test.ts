@@ -3,13 +3,13 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryRules, rangingRules, requestArtillery } from "./artillery";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { navalShrapnelRules, shrapnelCone, shrapnelRules, shrapnelWeight, smokeShellRules } from "./shell-kinds";
 import { mapCalls } from "./artillery-map";
 
 // Shrapnel airbursts and smoke shells (src/shell-kinds.ts).
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   width: 320,
   boxes: [],
   spawn: { blue: { x: -120, z: 0 }, red: { x: 120, z: 0 } },

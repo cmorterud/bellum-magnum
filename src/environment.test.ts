@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { industrialMap, groundHeight, moveOnMap, type MapDefinition } from "./map";
+import { testYard, groundHeight, moveOnMap, type MapDefinition } from "./map";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { damageVegetation, grenadeExplosionProfile, artilleryExplosionProfile, runtimeMap } from "./destruction";
@@ -11,7 +11,7 @@ import { availableCraterCover } from "./crater-cover";
 import { advanceAssaults, assaultCommand } from "./assault";
 import { PlaytestLog } from "./playtest";
 const source: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [],
   vegetation: [
     { id: "tree-test", kind: "tree", x: 0, z: 0, w: 1, d: 1, h: 6, baseY: 0 },
