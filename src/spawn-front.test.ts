@@ -6,11 +6,12 @@ import { blocked, dist, groundElevation, groundHeight, walkSegment, type MapDefi
 import { trenchMap } from "./trench-map";
 import { nightRaidMap } from "./night-map";
 import { villageMap } from "./village-map";
-import { verdunMap } from "./verdun-map";
+import { verdunMap, verdunOffensiveMap } from "./verdun-map";
 import { springOffensiveMap } from "./spring-offensive-map";
 import { fortVauxMap } from "./fort-vaux-map";
 import { zeppelinMap } from "./zeppelin-map";
 import { deploymentRules } from "./deployment";
+import { ctfMap } from "./ctf";
 import { dominationMap, teamSpawn } from "./offensive";
 import { frontSlot, spawnFront, spawnFrontRules, spawnLineDistance, spreadsAlongFront, trenchStandX } from "./spawn-front";
 import { ambientArtilleryRules } from "./artillery";
@@ -96,7 +97,7 @@ it("keeps indoor, airborne and small arenas on their own spawns", () => {
 });
 
 it("spreads forward deployment across the flag's sector and never onto a flag", () => {
-  // No battlefield has forward points today: try them behind the Spring
+  // Try points behind the Spring
   // Offensive's quarry and sunken lane, for Germany.
   const g = game({
     ...dominationMap(springOffensiveMap),
@@ -118,6 +119,31 @@ it("spreads forward deployment across the flag's sector and never onto a flag", 
     expect(blocked(p.x, p.z, 0.5, g.map)).toBe(false);
     for (const s of g.sectors) expect(dist(p, s)).toBeGreaterThanOrEqual(spawnFrontRules.flagClearance);
   }
+}, 60000);
+
+it("lets each side come back behind the forward flags it holds in domination, on Verdun", () => {
+  const g = game(verdunMap);
+  for (const p of g.players) expect(Math.abs(p.x), "starts at the rear").toBeGreaterThan(90);
+  for (const s of g.sectors) if (s.home) s.owner = s.home;
+  const centre = g.sectors.findIndex((s) => s.id === "D");
+  const back = (team: "blue" | "red") => {
+    const men = g.players.filter((p) => p.team === team);
+    for (const p of men) Object.assign(p, { hp: 0, objective: centre });
+    for (const p of men) g.respawn(p);
+    return men;
+  };
+  for (const team of ["blue", "red"] as const)
+    for (const p of back(team)) {
+      expect(Math.abs(p.x)).toBeLessThan(75);
+      expect(blocked(p.x, p.z, 0.5, g.map)).toBe(false);
+      for (const s of g.sectors) expect(dist(p, s)).toBeGreaterThanOrEqual(spawnFrontRules.flagClearance);
+    }
+  // Both lost: back to the rear.
+  for (const s of g.sectors) if (s.id === "B" || s.id === "C") s.owner = "red";
+  for (const p of back("blue")) expect(p.x).toBeLessThan(-90);
+  // Neither the attack nor capture the flag uses them.
+  expect(verdunOffensiveMap.deployments).toBeUndefined();
+  expect(ctfMap(verdunMap).deployments).toBeUndefined();
 }, 60000);
 
 it("keeps stray heavy shells and gas off the whole spawn line", () => {

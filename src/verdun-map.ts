@@ -249,6 +249,15 @@ const verdun = onceWork(function* () {
       flag("hardaumont", "F", "red"),
       flag("caillette", "G", "red"),
     ],
+    // Soldiers come back 17 m behind each forward flag their side still holds.
+    // From the rear alone they walked about 230 m between lives, 50 s before
+    // they met anyone (map review, 2026-12-22).
+    deployments: [
+      { sector: "B", x: -62, z: 25 },
+      { sector: "C", x: -60, z: -31 },
+      { sector: "E", x: 62, z: -17 },
+      { sector: "F", x: 66, z: 29 },
+    ],
     landmarks: allSites.map((l) => ({ ...l })),
   };
   const add = (id: string, x: number, z: number, w: number, d: number, h: number, kind: Box["kind"] = "masonry") => {
@@ -607,6 +616,8 @@ export const verdunOffensiveMap: MapDefinition = lazyMap({ id: "verdun", name: "
   yield* mapWork(verdunMap);
   return {
     ...verdunMap,
+    // The attack moves the spawns with the front instead.
+    deployments: undefined,
     sectors: [
       flag("thiaumont", "A", "blue"),
       flag("cheminees", "B", "blue"),
