@@ -11,6 +11,7 @@ import { showBuildVersion } from "./build-version";
 import { needsDesktopNotice, readInputSupport, touchVisit } from "./device-gate";
 import { coverFailed, raiseCover } from "./loading-cover";
 import { isBattleRoom } from "./coop/squads";
+import { mapTraits } from "./map-traits";
 import { publicAsset } from "./public-assets";
 import { migrateSave } from "./save-store";
 import { fieldById, modeOf } from "./site/catalogue";
@@ -42,7 +43,7 @@ if (isGameVisit(params) && !(touchVisit.notice && params.has("play"))) {
     );
   }
   // Training has a briefing of its own; the cover hides only the loading.
-  if (params.get("map") === "training" && !params.has("playtest") && !touchVisit.notice)
+  if (mapTraits({ id: params.get("map") ?? "" }).practice && !params.has("playtest") && !touchVisit.notice)
     raiseCover({
       eyebrow: "Reporting to",
       name: "Training Grounds",
