@@ -19,7 +19,8 @@ import {
   trainingTank,
   trainingFinale,
 } from "./training-map";
-import { TrainingSession, benchDrills, strawDummyHp, mortarDrill, trainingLessons } from "./training";
+import { strawDummyHp } from "./straw-dummy";
+import { TrainingSession, benchDrills, mortarDrill, trainingLessons } from "./training";
 import { mortarRules } from "./mortar-stats";
 import { mortarSpread } from "./mortar";
 import { blocked, dist, mantleLanding, groundHeight } from "./map";

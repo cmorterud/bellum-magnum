@@ -602,6 +602,34 @@ export function installReviewHooks(host: ReviewHost) {
           host.start();
           return host.training.id;
         },
+        // Basic training at one of its steps, `ticks` into it, the recruit standing where the step finds him.
+        basicTraining: (id: string, ticks = 0, look?: { yaw?: number; pitch?: number; x?: number; z?: number }) => {
+          if (!host.training) throw Error("Not a training operation");
+          host.training.startBasic();
+          host.start();
+          const basic = host.training.basic!,
+            g = host.game,
+            p = g.localPlayer;
+          // "report": the last step already won, for the card that follows it.
+          basic.jump(g, id === "report" ? "assault" : id);
+          if (id === "report") {
+            Object.assign(g.sectors[0], { owner: "blue", control: 1 });
+            Object.assign(p, { x: g.sectors[0].x, z: g.sectors[0].z + 2 });
+            Object.assign(basic.report, { ticks: 11600, shots: 31, hits: 19, madHits: 13, bombs: 2, bombMiss: 2.1, deaths: 0, skipped: 0 });
+            basic.report.assaultTicks = g.tick - 1240;
+          }
+          if (look?.x !== undefined) p.x = look.x;
+          if (look?.z !== undefined) p.z = look.z;
+          p.y = groundHeight(p.x, p.z, host.map);
+          for (let i = 0; i < ticks; i++) {
+            const input = { ...idle(), yaw: look?.yaw ?? p.yaw, pitch: look?.pitch ?? 0, firstPerson: host.preferredFirstPerson };
+            g.step(input);
+            basic.observe(g, input);
+          }
+          host.yaw = look?.yaw ?? p.yaw;
+          host.pitch = look?.pitch ?? 0;
+          return { step: basic.beat.id, x: p.x, z: p.z, yaw: host.yaw };
+        },
         trainingRoute: () => ({ point: host.training && trainingCue(host.training, host.game)?.at, yaw: host.yaw }),
         // Open the course debrief as if a timed run had just finished in `ticks`.
         trainingDebrief: (result?: { ticks: number; splits: number[] }) => {

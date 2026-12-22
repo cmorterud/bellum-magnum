@@ -1,6 +1,34 @@
 # Training grounds
 
-Open `?map=training` from the map selector or the published game URL. This is a separate field-training camp with ten numbered stations, no match time limit and no random artillery. It uses the real weapons, projectiles, AI, collision, damage, terrain deformation and building-collapse systems.
+Open `?map=training` from the map selector or the published game URL. This is a separate field-training camp with no match time limit and no random artillery. It uses the real weapons, projectiles, AI, collision, damage, terrain deformation and building-collapse systems. The briefing offers three ways to use it: **Basic training** (picked for you), the **timed course** of ten stations, and **free practice**.
+
+## Basic training
+
+One unbroken run of about seven minutes, led by Sergeant Hobbs. He walks the camp with the recruit, shows each move before he asks for it, waits at the far end and beckons. No clock runs and the game never restarts between parts.
+
+![Six parts of Basic training: the wall, the rifle range, the bayonet charge, the guns, a wounded man and the last assault](media/basic-training.jpg)
+
+| Part | What the recruit does |
+| --- | --- |
+| Obstacle course | Look, walk, sprint and slide under a beam, climb a wall, crawl under wire |
+| Rifle range | Aim, drop three pop-up figures at 15, 25 and 35 m, reload, then a thirty-second mad minute with a grade |
+| Grenade bay | Land one grenade among three figures |
+| Bayonet lane | Charge a row of sacks with the whole section on the whistle |
+| The guns | Raise the field glasses, call one ranging round on a house, then fire for effect and watch it come down |
+| Man down | Run to a wounded man on the road and bandage him |
+| Over the top | Mask on for a gas alarm, wait out the bombardment to zero hour, climb out with the section and take the flag from live enemies |
+
+- **The prompt** stands where the controls strip was: one short line from the sergeant, the player's own keys as keycaps that light when pressed, and a bar where a step has progress.
+- **Coaching** answers the actual mistake: a shot from the hip, wide left, over his head, a grenade 8 m short, a stab at the air.
+- **Nobody gets stuck.** After ten seconds a plainer hint appears; after 25 seconds Enter moves on. A recruit who falls in the assault comes back in the jump-off trench.
+- **The HUD arrives as it is taught**: ammunition at the range, the minimap at the guns, health with the wounded man, the flag strip in the assault.
+- **The report card** gives the mad-minute grade, accuracy, grenades used, assault time and falls, picks a kit, and opens a first battle at Railhead against Recruit bots. Finishing marks this browser as trained.
+
+`src/basic-beats.ts` is the script (each step's line, keys, demonstration and test for done), `src/basic-training.ts` runs it, moves the sergeant, the section and the figures, and never touches the page, `src/basic-training-view.ts` draws the prompt and hands over the HUD, and `src/basic-report.ts` writes the report card. To add a step, add a beat. `sectorRenderReview.basicTraining("charge", 120)` opens any step in a render review, that many ticks in; `"report"` opens the report card. `src/basic-training.test.ts` plays the whole course with real commands and skips through it end to end.
+
+## The ten stations
+
+The timed course runs all ten in order; the Training menu opens any one of them.
 
 | Station | Required actions |
 | --- | --- |
@@ -17,7 +45,7 @@ Open `?map=training` from the map selector or the published game URL. This is a 
 
 The British recruit depot has a training sergeant at the muster yard. The signed camp road separates the weapon range from the grenade bay, follows the rear of the ranges, and links the fire-support lanes to the gas, tank, squad, and final exercises. The rifle range and grenade bay face into their own earth banks.
 
-Guided training starts at Movement & cover. A gold circle marks the current ground checkpoint, and a label points out the target, equipment or obstacle. The top-left panel shows the station, its progress and the direction and distance to the marker. The lower-center prompt names the current action and uses the player's bindings. The fire-support lesson gives a grid reference for the player to locate. The other tactical-map drills highlight their target sectors. The weapon range issues each kit when its drill comes up.
+The course starts at Movement & cover. A gold circle marks the current ground checkpoint, and a label points out the target, equipment or obstacle. The top-left panel shows the station, its progress and the direction and distance to the marker. The lower-center prompt names the current action and uses the player's bindings. The fire-support lesson gives a grid reference for the player to locate. The other tactical-map drills highlight their target sectors. The weapon range issues each kit when its drill comes up.
 
 When a station is complete, the marker moves to the camp road. Follow the bends or reach the next entrance directly to start the exercise. The movement station marks the trench ramp on the way out. Escape opens direct station selection, service rifle/marksman/support kits, faction equipment, Free practice, resupply and replay. Free practice lets players bring a chosen kit and use any numbered board to move between stations. Replay clears the selected station's progress and restores the authored terrain and structures. Course progress lasts for the current page session. Restarting a partially finished Gas drill begins with a fresh strike.
 

@@ -86,6 +86,7 @@ export interface TrainingCue {
 }
 
 export function trainingCue(session: TrainingSession, g: Game): TrainingCue | undefined {
+  if (session.basic) return session.basic.marker(g);
   if (session.free) return;
   const route = session.routePoint;
   if (route && session.nextStation !== null) {
@@ -532,8 +533,23 @@ export function bindTrainingMenu(
   const station = root.querySelector<HTMLSelectElement>("#training-station")!;
   const faction = root.querySelector<HTMLSelectElement>("#training-faction")!;
   const free = root.querySelector<HTMLInputElement>("#training-free")!;
+  const modes = Array.from(root.querySelectorAll<HTMLInputElement>('input[name="camp-mode"]'));
+  const show = () => {
+    for (const mode of modes) mode.checked = mode.value === campMode(session);
+    free.checked = session.free;
+    station.value = String(session.lesson);
+  };
+  for (const mode of modes)
+    mode.onchange = () => {
+      if (mode.value === "basic") session.startBasic();
+      else if (mode.value === "course") session.restartCourse();
+      else session.practice = true;
+      show();
+      actions.changed();
+    };
   station.onchange = () => {
     session.select(Number(station.value));
+    show();
     actions.changed();
   };
   // The same loadout screen as the battle briefing, for the kits the camp lends,
@@ -564,6 +580,7 @@ export function bindTrainingMenu(
   };
   free.onchange = () => {
     session.practice = free.checked;
+    show();
     actions.changed();
   };
   root.querySelector("#training-refill")?.addEventListener("click", actions.refill);
@@ -573,8 +590,22 @@ export function bindTrainingMenu(
   });
 }
 
+type CampMode = "basic" | "course" | "free";
+const campMode = (session: TrainingSession): CampMode => (session.basic ? "basic" : session.free ? "free" : "course");
+const campModes: [CampMode, string, string][] = [
+  ["basic", "Basic training", "About seven minutes. A sergeant shows you every move, then takes you over the top."],
+  ["course", "Timed course", "Ten stations against the clock, for a medal and a place on the board."],
+  ["free", "Free practice", "The whole camp, every weapon, no orders."],
+];
 export function trainingMenu(session: TrainingSession, started: boolean) {
-  return `<details class="training-settings" ${started ? "open" : ""}><summary>Training menu · exercises & armory</summary><fieldset class="training-menu"><legend>Training setup</legend>
+  return `<fieldset class="camp-choices" aria-label="What to do at the camp">${campModes
+    .map(
+      ([id, name, about]) =>
+        `<label><input type="radio" name="camp-mode" value="${id}" ${id === campMode(session) ? "checked" : ""}><b>${name}</b><span>${about}</span></label>`,
+    )
+    .join(
+      "",
+    )}</fieldset><details class="training-settings" ${started && !session.basic ? "open" : ""}><summary>One exercise at a time, and the armory</summary><fieldset class="training-menu"><legend>Training setup</legend>
     <label><input id="training-free" type="checkbox" ${session.free ? "checked" : ""}> Free practice</label>
     <label>Exercise <select id="training-station">${trainingStations.map((s, i) => `<option value="${i}" ${i === session.lesson ? "selected" : ""}>${i + 1}. ${escape(s.name)}</option>`).join("")}</select></label>
     <label>Faction equipment <select id="training-faction">${[

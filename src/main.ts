@@ -73,8 +73,13 @@ import { viewInsignia } from "./career-insignia";
 import { personalKit } from "./personal-kit";
 import { toggleKit, wornKit } from "./kit-unlocks";
 import { TrainingSession, type TrainingArrival } from "./training";
+import type { BasicTraining } from "./basic-training";
 import { trainingCue } from "./training-ui";
+import type { BasicKey } from "./basic-beats";
 import { TrainingMarker } from "./training-markers";
+import { basicTeamSize, sergeantId } from "./basic-rules";
+import { BasicTrainingView } from "./basic-training-view";
+import { basicReportHTML, recommendKit } from "./basic-report";
 import { trainingStations } from "./training-map";
 import { markTrainingDone, shownHints, trainingDone } from "./onboarding";
 import { bestSplits, medalFor, recordTrialTime } from "./training-trial";
@@ -446,8 +451,9 @@ function canRaiseGlasses() {
   return (
     started &&
     (!autoplay || reviewManual) &&
-    // The guided training stations teach the map; free play has the glasses too.
-    (!training || training.free) &&
+    // The guided training stations teach the map; free play has the glasses too,
+    // and Basic training hands them over at the guns.
+    (!training || training.free || !!training.basic?.glasses) &&
     p.hp > 0 &&
     !p.downed &&
     p.tank === undefined &&
@@ -756,6 +762,7 @@ if (editorPatches) {
 if (coopMode) coopMapRevision(map);
 const gameMode: GameMode = ctfMode ? "ctf" : map.offensive ? "offensive" : "domination";
 const training = mapTraits(map).practice ? new TrainingSession() : undefined;
+training?.startBasic();
 // A solo battle's simulation runs in a worker and this page draws a copy fed
 // from it, as a co-op page draws the server's (src/sim-worker/): on the T4
 // profile it took Spring Offensive from 17 to 27 FPS (PR 578). ?simworker=0
@@ -963,6 +970,9 @@ trainingAction.hidden = true;
 trainingAction.setAttribute("aria-live", "polite");
 if (training) root.append(trainingOverlay, trainingAction);
 const trainingMarker = training ? new TrainingMarker(root) : undefined;
+const basicView = training ? new BasicTrainingView(root) : undefined;
+// The mouse turned the view this recently: the prompt's mouse lights up.
+let lookedAt = 0;
 // Tanks on the maps that have them: ?tanks=1 or 0 wins, then the briefing's last choice.
 let tanksOn = params.has("tanks") ? params.get("tanks") !== "0" : params.get("tank") === "1" ? true : saveStore.flag(tankStorageKey, true);
 // Rain on the maps that have weather: ?rain=1 or 0 wins, then the briefing's
@@ -1217,10 +1227,10 @@ function start(arrival?: TrainingArrival) {
     training ? true : bots,
     Math.round((Number.isFinite(duration) && duration > 0 ? duration : 480) * 30),
     12345,
-    training ? undefined : { difficulty },
+    training?.basic ? { difficulty: "recruit" } : training ? undefined : { difficulty },
     {
       map,
-      teamSize: training ? 4 : teamSize,
+      teamSize: training?.basic ? basicTeamSize : training ? 4 : teamSize,
       humanPlayerIds: autoplay && !training ? [] : [0],
       humanTeam: playerSide(),
       ambientArtillery: training ? false : undefined,
@@ -1323,8 +1333,9 @@ function applySimWorker() {
 const countedLessons = new Set<string>();
 function countStart() {
   if (training) {
-    if (!countedLessons.has(training.id)) countEvent(eventName("training", training.id));
-    countedLessons.add(training.id);
+    const lesson = training.basic ? "basic" : training.id;
+    if (!countedLessons.has(lesson)) countEvent(eventName("training", lesson));
+    countedLessons.add(lesson);
   } else countEvent(eventName("match", map.id, gameMode));
 }
 function presentMatch(operationStart: number | undefined, walkingKeys: readonly string[]) {
@@ -1759,6 +1770,54 @@ function followSquad(setup: CoopSetup) {
 function updateCoopRematch(packet: Extract<RoomMessage, { type: "rematch" }>, seat: number) {
   return updateCoopRematchView(coopSessionHost, packet, seat);
 }
+// Basic training is over: the report card, and a posting to a first battle.
+function showBasicReport(session: TrainingSession, basic: BasicTraining) {
+  trainingDebriefOpen = paused = true;
+  mouseCaptureNeeded = mouseCapturePending = false;
+  clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  markTrainingDone(browserStorage);
+  trained = true;
+  countEvent(eventName("training", "basic-passed"));
+  const overlay = el("menu");
+  overlay.innerHTML = basicReportHTML(basic.report, battlefieldChoices());
+  overlay.classList.remove("hidden");
+  el("basic-report-title").focus();
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => sound(f, 0.18, 0.05), 250 + i * 150));
+  // The battle opens with the kit the sergeant picked.
+  el("basic-report-go").onclick = () => {
+    try {
+      saveStore.setItem(loadoutStorageKey, recommendKit(basic.report).kit);
+    } catch {
+      /* the default kit */
+    }
+  };
+  const again = (id: string, choose: () => void) => {
+    el(id).onclick = () => {
+      choose();
+      start();
+    };
+  };
+  again("basic-report-again", () => session.startBasic());
+  again("basic-report-trial", () => session.restartCourse());
+  again("basic-report-practice", () => {
+    session.practice = true;
+    session.lesson = 0;
+  });
+}
+// The noises Basic training asked for this tick.
+function playBasicSounds(basic: BasicTraining) {
+  for (const cue of basic.sounds.splice(0)) {
+    if (cue === "step") sound(988, 0.1, 0.045);
+    else if (cue === "act") [659, 880].forEach((f, i) => setTimeout(() => sound(f, 0.14, 0.045), i * 130));
+    else if (cue === "raise") sound(210, 0.05, 0.05);
+    else if (cue === "fell") [340, 170].forEach((f, i) => setTimeout(() => sound(f, 0.05, 0.07), i * 55));
+    else if (cue === "tock") sound(620, 0.03, 0.03);
+    else if (cue === "whistle") audio && playWhistle(audio, null);
+    else if (cue === "alarm") gasAudio.gong(1);
+    else battlefield.coopVoice(game, sergeantId, "on-me");
+  }
+}
 function showTrainingDebrief(session: TrainingSession) {
   trainingDebriefOpen = paused = true;
   mouseCaptureNeeded = mouseCapturePending = false;
@@ -1896,7 +1955,9 @@ function pause() {
   menu(
     "Operation paused",
     training
-      ? "Resume your exercise, change gear, resupply or choose another station below."
+      ? training.basic
+        ? "Resume to carry on where you left off, or choose something else to do at the camp."
+        : "Resume your exercise, change gear, resupply or choose another station below."
       : reinforcementsLeft(game, game.localPlayer.team)
         ? "Press Escape or click Resume to continue. Redeploy ends this life and respawns you in three seconds."
         : "Press Escape or click Resume to continue. Your side has no reinforcements left, so there is no redeploy.",
@@ -1904,7 +1965,7 @@ function pause() {
     () => resume(),
     `<div class="pause-actions">
       <button class="secondary" id="redeploy" ${game.localPlayer.hp <= 0 || !reinforcementsLeft(game, game.localPlayer.team) ? "disabled" : ""} title="Die now and redeploy at your team spawn in three seconds">Redeploy</button>
-      <button class="secondary" id="restart">${training ? "Restart exercise" : "Restart match"}</button>
+      <button class="secondary" id="restart">${training?.basic ? "Start again" : training ? "Restart exercise" : "Restart match"}</button>
       ${training ? `<button class="secondary" id="restart-trial">${training.trial ? "Restart timed course" : "Run the timed course"}</button>` : ""}
       <button class="secondary" id="select-map" aria-expanded="false" aria-controls="pause-map-picker">Select map</button>
       ${headquartersLink()}
@@ -1919,7 +1980,8 @@ function pause() {
     resume(true);
   };
   el("restart").onclick = () => {
-    if (training) training.select(training.lesson, true);
+    if (training?.basic) training.startBasic();
+    else if (training) training.select(training.lesson, true);
     start();
   };
   if (training)
@@ -2626,6 +2688,10 @@ window.addEventListener("keydown", (e) => {
     tacticalMap.toggle();
     return;
   }
+  if (e.code === "Enter" && !e.repeat && training?.basic) {
+    training.basic.skip(game);
+    return;
+  }
   if (isKey("glasses", e.code) && !e.repeat) {
     if (glasses) lowerGlasses();
     else if (canRaiseGlasses()) {
@@ -2721,6 +2787,7 @@ window.addEventListener("mousemove", (e) => {
   const sensitivity =
     (glasses ? glassesRules.sensitivity : buttons.aim ? (scoped(game.localPlayer) ? 0.0005 : 0.0013) : 0.002) * settings.lookSpeed;
   yaw += e.movementX * sensitivity;
+  if (training?.basic && e.movementX) lookedAt = performance.now();
   pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * sensitivity * (settings.invertY ? -1 : 1)));
 });
 window.addEventListener("mousedown", (e) => {
@@ -2863,6 +2930,17 @@ function stepSimulation() {
   const finaleWasPassed = training?.finalePassed,
     clockWasRunning = training?.trial?.started;
   training?.observe(game, input);
+  const basic = training?.basic;
+  if (basic) {
+    playBasicSounds(basic);
+    // A skipped step may have stood him up somewhere else.
+    if (basic.released) {
+      basic.released = false;
+      crouchInput.reset();
+      ({ yaw, pitch } = game.localPlayer);
+    }
+    if (basic.done && !trainingDebriefOpen) showBasicReport(training, basic);
+  }
   // A start beep when the clock first runs, a click for each station split.
   if (training?.trial?.started && !clockWasRunning) sound(880, 0.12, 0.05);
   if (training?.splitAt !== undefined && training.nextStation !== null) sound(1175, 0.07, 0.04);
@@ -3018,8 +3096,34 @@ const maxCatchUpTicks = 2,
 // dropping them would leave the server's soldier ahead of the page's.
 const coopCatchUpInputs = 6;
 
+// The sergeant's beckon, drawn as a co-op player's regroup call is.
+function sergeantCalls() {
+  if (!training?.basic) return undefined;
+  const calls: RallyPoint[] = [],
+    at = game.players[sergeantId];
+  calls[sergeantId] = { at: { x: at.x, y: at.y, z: at.z }, tick: training.basic.beckonAt, beckon: true };
+  return calls;
+}
+const basicKeyDown = (key: BasicKey["key"]) =>
+  key === "look"
+    ? performance.now() - lookedAt < 160
+    : key === "aim"
+      ? buttons.aim
+      : key === "fire"
+        ? buttons.triggerDown
+        : key === "crouch"
+          ? held("crouch") || crouchInput.active
+          : held(key);
 function updateTrainingMarker() {
   if (!training) return;
+  basicView?.update(
+    training.basic,
+    game,
+    settings,
+    started && !paused && !tacticalMap.open && !held("scoreboard") && !params.has("overview"),
+    renderer.glasses > 0.5,
+    basicKeyDown,
+  );
   const p = game.localPlayer;
   const cue =
     !paused &&
@@ -3406,7 +3510,7 @@ function runFrame(now: number) {
       !coopMode && params.has("overview"),
       !paused ? coopState.client?.predict(game, yaw, pitch, preferredFirstPerson, accumulator * 30, now) : undefined,
       coopMode ? coopState.salutes : undefined,
-      coopMode ? coopState.rallies : undefined,
+      coopMode ? coopState.rallies : sergeantCalls(),
     );
     drawScope(drawTick, now);
     drawGlasses(dt);
@@ -4199,11 +4303,11 @@ try {
         ? `Two to four players fight side by side, each from their own desktop browser; more can join while a round runs. See Controls for “Hold the line!” and “On me.” `
         : "") +
       (training
-        ? "Meet the training sergeant and follow the gold markers through ten field exercises. Walk the camp road between stations. Choose Free practice in the Training menu to explore the camp with your own kit."
+        ? "Sergeant Hobbs takes you from your first step to your first assault: move, shoot, throw, charge, call the guns, save a man, go over the top."
         : ctfMode && !ctfOnly(map)
           ? `Capture the flag across the trench lines. Raid any of the enemy's three flags, carry it back to your support trench and defend your own. ${teamSize} soldiers per team · first to ${ctfRules.captureLimit} captures or eight minutes.${map.night ? " After dark you see about fifteen meters." : ""}`
           : mapBriefing(map, teamSize)),
-    coopMode ? "Join squad" : "Begin operation",
+    coopMode ? "Join squad" : training ? "Fall in" : "Begin operation",
     start,
     battleMode
       ? `<p id="coop-status" role="status">Public battle at ${map.name}: other players on both sides, bots in every empty place. You join the side that needs soldiers. Choose your kit; you deploy as soon as the battlefield is ready.</p>`
@@ -4211,7 +4315,7 @@ try {
         ? `${coopRoom && squadCode(coopRoom) ? `<p class="squad-code-line">Squad <b class="squad-code">${squadCode(coopRoom)}</b> · everyone in this squad sees the same name</p>` : ""}<p id="coop-status" role="status">${coopRoom && isSquadRoom(coopRoom) ? "Choose your kit, then press Join squad. Until someone joins, the squad isn't listed and nobody can find it." : "Choose your kit before joining."}</p><details class="training-settings coop-battlefields"><summary>Choose the battlefield · your teammate joins you there</summary>${battlefieldChoices()}</details>${modeChoice(chosenMap, gameMode, params)}`
         : training
           ? `<details class="training-settings"><summary>Choose another battlefield</summary>${battlefieldChoices()}</details>`
-          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Training teaches every control in about ten minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.glasses)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about ${artilleryRules.warning / 30} seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
+          : `${careerCounts ? recordCard(career, factionFor(map, "blue"), preferredFirstPerson, ownName() ?? recordSeed) : ""}<h2 class="step-head" id="battlefields"><span class="step" aria-hidden="true"></span> Choose a battlefield</h2>${battlefieldChoices()}${modeChoice(chosenMap, gameMode, params)}${nameControlHTML(soldierTitle(firstSoldier()))}<div class="brief"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Read your orders</h2>${operationOrderHead(firstSoldier(), map, recordSeed)}<b>${orderHeadings.intention} / ${ctfMode ? "CAPTURE THE FLAG" : map.offensive ? "ATTACK AND DEFEND" : map.scoring === "domination" ? "DOMINATION" : map.scoring === "eliminations" ? "HOLD THE LINE" : "CAPTURE"}</b><p>${ctfMode ? ctfBrief({ map }) : map.offensive ? offensiveBrief(map) : map.scoring === "domination" ? `Capture flags ${map.sectors[0].id}–${map.sectors.at(-1)!.id}. Each uncontested flag earns one point every three seconds. Neutral flags take 15 seconds to capture alone; each extra soldier on the flag speeds it up, to twice as fast with five. Enemy flags must first be neutralized. Stay near the flag with a clear path to it. First to 300 points wins, or the higher score after eight minutes. Kills do not award team points.` : map.scoring === "eliminations" ? "Eliminate exposed enemies from the firing step. The trench floor hides you from opposing trenches. Near misses can drive bots into cover, opening a chance to advance." : "Hold sectors A, B, and C to earn points."}</p><b>${orderHeadings.method} / ENGAGE</b><p>${trained ? "You know the drill from training." : "New to the front? Basic training teaches you the lot in about seven minutes."} Controls lists every key.${map.terrain ? (map.id === "trenches" ? " Shoot and throw over the trench lip from the raised firing steps." : " Use ruined walls and sunken approaches for cover.") : ""}</p><b>${orderHeadings.administration} / SURVIVE</b><p>${map.sky ? "Press Q to open the floor plan. Stair towers at each end and amidships climb to the gallery and the top walk; the engine stations' stairs reach the gallery. Rails keep you aboard, and grenades break only crates." : map.artillery === false ? "Press Q to open the floor plan. Use the service passage or sunken yard to go around a blocked gallery. Grenades can break timber cover." : `Artillery: when the gold ARTILLERY READY banner shows, press ${keyLabel(settings.bindings.glasses)} to raise your field glasses. Left-click sends a ranging round onto the ground under the cross; watch where it bursts, mark the target again and right-click to fire for effect, about ${artilleryRules.warning / 30} seconds later. Anything you can see is in reach. ${keyLabel(settings.bindings.tactical)} opens the map for a blind call on a sector 15–70 m away. Ready 10 seconds in, then once a minute, shared with your side. Press F to switch to shrapnel (air bursts over men in the open) or smoke shells (a screen)${gasMap(map) ? `, or ${gasAgent(map).shells.toLowerCase()}` : ""}.`}${map.navalGunfire ? ` ${factions[factionFor(map, map.navalGunfire.team)].name}'s guns are the warships offshore. They fire flat and cannot reach dead ground behind the ridges or down the gullies; those sectors are dimmed on the map.` : ""} Badly wounded, you go down and bleed: crawl, fire your pistol and wait for a comrade to bandage you, or hold ${keyLabel(settings.bindings.interact)} to give up. Hold it beside a downed comrade to save them. You redeploy three seconds after death.</p>${supportsTanks(map) ? `<b>${orderHeadings.tanks}</b><p>${tankBrief(keyLabel(settings.bindings.interact))}</p>` : ""}</div>`,
   );
 
   // A visit that starts by itself keeps the loading cover up; any other reads
@@ -4321,7 +4425,7 @@ try {
     if (renderReview || coopSmoke) return;
     const standIn = new Game(new WorldCollision(map), true, 30, 12345, undefined, {
       map,
-      teamSize: training ? 4 : teamSize,
+      teamSize: training?.basic ? basicTeamSize : training ? 4 : teamSize,
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,

@@ -1,3 +1,4 @@
+import { BasicTraining } from "./basic-training";
 import { cloudExposure, masked } from "./gas";
 import { artillerySector } from "./artillery-sectors";
 import { crewTank, deployTank, tankRules } from "./tanks";
@@ -15,6 +16,7 @@ import { weaponProfile } from "./weapons";
 import { soldierHealth } from "./weapon-stats";
 import { flagOccupant } from "./domination";
 import { smokeRules } from "./smoke";
+import { strawDummyHp } from "./straw-dummy";
 import {
   trainingStations,
   trainingForwardZ,
@@ -72,11 +74,11 @@ export type BenchGoal = keyof typeof benchDrills;
 const benchTop = 0.55;
 export const isBenchGoal = (goal?: TrainingGoal): goal is BenchGoal => !!goal && goal in benchDrills;
 
-/** A straw dummy's hit points: enough that no blow ever fells it. */
-export const strawDummyHp = 1e6;
 /** Metres each way the strafe drill asks for: a deliberate step, not a twitch. */
 export const strafeDistance = 1.5;
 export class TrainingSession {
+  /** Basic training while it runs (src/basic-training.ts); the ten stations and free practice wait. */
+  basic?: BasicTraining;
   lesson = 0;
   free = false;
   loadout: Loadout = "rifleman";
@@ -120,13 +122,14 @@ export class TrainingSession {
     return trainingLessons[this.lesson];
   }
   get combat() {
+    if (this.basic) return this.basic.live;
     return this.id === "squad" || this.id === "finale";
   }
   get passed() {
     return this.goals.every((goal) => this.progress[this.lesson].has(goal));
   }
   get finalePassed() {
-    return this.id === "finale" && !this.free && this.passed;
+    return !this.basic && this.id === "finale" && !this.free && this.passed;
   }
   get completed() {
     return trainingLessons.filter((goals, i) => goals.every((goal) => this.progress[i].has(goal))).length;
@@ -156,18 +159,28 @@ export class TrainingSession {
     if (!Number.isInteger(index) || index < 0 || index >= trainingStations.length) throw Error("Unknown training station");
     // Jumping to another exercise leaves the timed course; retrying the current one keeps the clock running.
     if (!viaRoute && index !== this.lesson) this.trial = undefined;
+    this.basic = undefined;
     this.lesson = index;
     if (replay) this.progress[index].clear();
   }
   /** Clears every exercise and starts the guided course, and its time trial, from the first station. */
   restartCourse() {
+    this.basic = undefined;
     for (const done of this.progress) done.clear();
     this.free = false;
     this.lesson = 0;
     this.trial = undefined;
     this.trialResult = undefined;
   }
+  /** Opens Basic training, from its first step, at the next deployment. */
+  startBasic() {
+    this.basic = new BasicTraining();
+    this.free = false;
+    this.lesson = 0;
+    this.trial = undefined;
+  }
   set practice(free: boolean) {
+    this.basic = undefined;
     this.free = free;
     if (free) this.trial = undefined;
   }
@@ -224,6 +237,7 @@ export class TrainingSession {
     equipLoadout(p, loadout, faction === "trainingBlue" ? "trainer" : "service");
   }
   artilleryTarget() {
+    if (this.basic) return undefined;
     if (this.free) return this.station.target;
     if (this.route) return undefined;
     if ((this.id === "gas" && this.nextGoal === "gasCall") || (this.id === "finale" && this.nextGoal === "prepareAssault"))
@@ -265,6 +279,11 @@ export class TrainingSession {
     });
   }
   begin(g: Game, arrival?: TrainingArrival) {
+    if (this.basic) {
+      this.startBasic();
+      this.basic.begin(g);
+      return;
+    }
     this.active.clear();
     this.shots.clear();
     this.previous = undefined;
@@ -403,6 +422,7 @@ export class TrainingSession {
     return null;
   }
   advanceRoute(g: Game): number | null {
+    if (this.basic) return null;
     const next = this.nextStation,
       p = g.players[0];
     if (this.free || !this.passed || next === null || p.hp <= 0) return null;
@@ -418,6 +438,10 @@ export class TrainingSession {
     return null;
   }
   observe(g: Game, input: Command, events: readonly Event[] = g.events) {
+    if (this.basic) {
+      this.basic.observe(g, input, events);
+      return;
+    }
     const p = g.players[0],
       done = this.progress[this.lesson],
       goal = this.nextGoal;
