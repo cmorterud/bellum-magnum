@@ -6,11 +6,11 @@ import { decodeSoldier, localSoldierSnapshot, soldierSnapshot } from "./coop/sol
 import { walkStep } from "./coop/prediction";
 import { dashRules } from "./dash";
 import { dashPose, slideLean } from "./dash-pose";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import type { Event } from "./sim-types";
 
-const open: MapDefinition = { ...industrialMap, boxes: [] };
+const open: MapDefinition = { ...testYard, boxes: [] };
 function scene(map = open, at = { x: 0, z: 0 }) {
   const g = new Game(new WorldCollision(map), false, 5000, 12345, undefined, { map, assaults: false, humanPlayerIds: [0] });
   Object.assign(g.players[0], { ...at, y: groundHeight(at.x, at.z, map), protectedUntil: 0 });
