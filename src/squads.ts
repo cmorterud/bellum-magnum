@@ -270,6 +270,14 @@ export function advanceTactics(g: Game) {
   }
   if (g.tick >= t.nextCommand) {
     t.nextCommand = g.tick + squadRules.commandTicks;
+    // Squads on a trench map come under command once the attack is past the
+    // front trench and nobody holds its steps any more (firingPosition). Each
+    // man choosing his own flag, the attack never held two at once.
+    if (g.offensive && g.offensive.phase > 0 && g.map.terrain?.firingPositions && !g.hold)
+      for (const team of ["blue", "red"] as const) {
+        const own = t.squads.filter((s) => s.team === team);
+        if (own.length >= 3) for (const s of own) s.commanded = true;
+      }
     for (const team of ["blue", "red"] as const) {
       // Each side plans from its shared picture (src/ai/commander.ts).
       // Capture the flag keeps the older plan: its raids are not flags to hold.
