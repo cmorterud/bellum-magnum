@@ -73,3 +73,31 @@ export const idle = (): Command => ({
   mantle: false,
   grenade: false,
 });
+
+// One-shot presses survive a fold; held state comes from the newer command.
+const pressKeys = [
+  "fire",
+  "reload",
+  "mantle",
+  "grenade",
+  "smoke",
+  "melee",
+  "interact",
+  "deployGun",
+  "packGun",
+  "redeploy",
+  "whistle",
+  "order",
+  "kick",
+] as const;
+const orderKeys = ["artillery", "flare", "gasStrike", "loadout", "valour", "veterans"] as const;
+/** Two commands in one: how the player stands and looks now, and everything either pressed. */
+export function foldCommands(older: Command, newer: Command): Command {
+  const command: Command = { ...newer };
+  for (const key of pressKeys) if (older[key]) command[key] = true;
+  command.equip = newer.equip ?? older.equip;
+  for (const key of orderKeys) if (!command[key] && older[key]) Object.assign(command, { [key]: older[key] });
+  if (older.gasMask) command.gasMask = true;
+  if (!command.shell && older.shell) command.shell = older.shell;
+  return command;
+}

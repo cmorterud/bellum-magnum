@@ -87,9 +87,10 @@ import type { HitHistory } from "./lag-compensation";
 import { advanceTactics, createTactics, observeTactics, type Tactics } from "./squads";
 import { advanceCharges, createChargeState, observeCharges, blowWhistle, type ChargeState } from "./charge";
 import { clamp, type V3 } from "./engine/vec";
-import { type Command, idle } from "./command";
+import { type Command, foldCommands, idle } from "./command";
+import type { StepTicks } from "./engine/tick";
 import type { BotSettings, CollisionWorld, Difficulty, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
-import { advanceSoldierStride, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
+import { advanceSoldierStride, afoot, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
 import { advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
@@ -142,6 +143,19 @@ export class Game {
   // The tick the water began rising from (the render review moves it back).
   rainSince = 0;
   tick = 0;
+  // How far each step carries the clock. At half a tick (60 steps a second)
+  // players on foot, rounds and grenades move on every step; bots, vehicles,
+  // artillery and every other rule keep to the whole ticks between
+  // (halfStep), which is where nearly all of a tick's cost is.
+  stepTicks: StepTicks = 1;
+  // How much of a tick the soldier now being stepped moves through.
+  dt: StepTicks = 1;
+  // Players who took their half step, so the whole tick owes them only the other half.
+  private readonly halfStepped = new Set<number>();
+  // What players pressed on a half step that only a whole tick answers.
+  private readonly pressed = new Map<number, Command>();
+  // The last whole tick's events, kept over the half step for the observers that open the next.
+  private halfEvents: Event[] = [];
   // A performance.now() time after which this frame's navigation rebuild
   // work stops. The browser sets it once per frame; headless games leave it
   // unlimited so their results don't depend on the machine.
@@ -269,8 +283,11 @@ export class Game {
       // matches of tools/difficulty-ladder.ts. Reaction, aim, grenades, squad
       // memory, overwatch and hearing follow the side; the rest stay shared.
       sideDifficulty?: Partial<Record<Team, Difficulty>>;
+      // Half a tick: players, rounds and grenades step at 60 Hz (halfStep).
+      stepTicks?: StepTicks;
     } = {},
   ) {
+    this.stepTicks = options.stepTicks ?? 1;
     this.wounds = options.wounds ?? true;
     this.rain = !!options.rain && supportsRain(options.map ?? testYard);
     this.humanPlayerIds = [...(options.humanPlayerIds ?? [0])];
@@ -576,20 +593,86 @@ export class Game {
   advance(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
     this.stepping = true;
     try {
-      this.advanceTick(playerIds, commandFor);
+      if (this.stepTicks === 0.5 && Number.isInteger(this.tick)) this.halfStep(playerIds, commandFor);
+      else if (this.pressed.size) {
+        const pressed = new Map(this.pressed);
+        this.pressed.clear();
+        this.advanceTick(playerIds, (id) => {
+          const command = commandFor(id),
+            before = pressed.get(id);
+          return command && before ? foldCommands(before, command) : command;
+        });
+      } else this.advanceTick(playerIds, commandFor);
     } finally {
       this.stepping = false;
     }
   }
-  advanceTick(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
-    observeTactics(this, this.events);
-    observePicture(this, this.events);
-    observeMorale(this, this.events);
-    observeCharges(this, this.events);
-    const heard = this.events;
+  /**
+   * The step between two whole ticks. Players on foot take half a tick's
+   * walk and look, raise their sights and fire; rounds and grenades fly on.
+   * Everything else waits for the whole tick, along with any press it takes
+   * a whole tick to answer.
+   */
+  private halfStep(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
+    this.halfEvents = this.events;
     this.events = [];
     if (this.phase !== "playing") return;
-    this.tick++;
+    this.tick += 0.5;
+    this.halfStepped.clear();
+    const firing: Soldier[] = [];
+    this.dt = 0.5;
+    for (const id of playerIds) {
+      const p = this.players[id],
+        input = commandFor(id);
+      if (!p || !input) continue;
+      if (this.tick <= this.standTo) {
+        if (p.hp <= 0) continue;
+        p.yaw = input.yaw;
+        p.pitch = input.pitch;
+        continue;
+      }
+      // Busy hands (a dressing, the wire) and a half-buried man are the whole tick's.
+      if (!afoot(p) || p.carrying || p.dressing || p.wireCut || this.tick < (p.buriedUntil ?? 0)) {
+        this.pressed.set(id, input);
+        continue;
+      }
+      // His trigger, jump and reload are answered here; the rest are kept.
+      this.pressed.set(id, { ...input, fire: false, mantle: false, reload: false });
+      this.halfStepped.add(id);
+      const c: Command = { ...input, grenade: false, smoke: false, melee: false, interact: false };
+      if (maskBlocksAim(p)) c.aim = false;
+      ironCommand(p, c);
+      ctfCommand(this, p, c);
+      if (swimming(this.map, p)) c.fire = c.aim = c.sprint = c.crouch = c.prone = c.mantle = c.reload = false;
+      p.command = c;
+      this.weaponStep(p, c, true);
+      if (p.triggerPressed && p.weapon !== "flamethrower") firing.push(p);
+      this.lookStep(p, c);
+      this.bodyStep(p, c);
+      this.magazineStep(p, c);
+    }
+    this.dt = 1;
+    if (this.tick <= this.standTo) return;
+    for (const id of playerIds) {
+      const p = this.players[id],
+        action = p && reloadCue(p, this.tick);
+      if (action) this.emit({ type: "weaponAction", actor: id, action, weaponId: p.weaponId });
+    }
+    for (const p of firing) if (this.readyToFire(p)) this.fire(p, undefined, true);
+    this.advanceProjectiles();
+    this.advanceGrenades();
+  }
+  advanceTick(playerIds: readonly number[], commandFor: (id: number) => Command | undefined) {
+    // What has happened since the last whole tick: its own events, then the half step's.
+    const heard = this.halfEvents.length ? [...this.halfEvents, ...this.events] : this.events;
+    this.halfEvents = [];
+    observeTactics(this, heard);
+    observePicture(this, heard);
+    observeMorale(this, heard);
+    observeCharges(this, heard);
+    this.events = [];
+    if (this.phase !== "playing") return;
+    this.tick += this.stepTicks;
     observeValour(this, heard);
     this.scheduler.begin(this.tick);
     // Last tick's craters settle (src/destruction.ts deformExplosion).
@@ -793,22 +876,8 @@ export class Game {
       if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
       if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)
         this.emit({ type: "weaponAction", actor: p.id, action: "draw", weaponId: p.weaponId });
-      updateAimMotion(p, this.tick);
-      p.triggerPressed =
-        !droppedFlame &&
-        !switched &&
-        c.fire &&
-        (!p.triggerHeld || (automaticWeapon(p.weapon) && playerControlled) || p.weapon === "flamethrower");
-      p.triggerHeld = c.fire;
-      recoverRecoil(p);
-      if (p.melee) c.crouch = p.crouched;
-      if (playerControlled) {
-        const dash = updateDash(this, p, c);
-        if (dash) this.emit({ type: "dash", actor: p.id, kind: dash, at: { x: p.x, y: p.y, z: p.z } });
-      }
-      updateCrouch(this, p, c);
-      // Going down or getting up, the rifle can't be brought to bear.
-      if (changingStance(p, this.tick)) p.triggerPressed = false;
+      this.dt = this.halfStepped.has(p.id) ? 0.5 : 1;
+      this.weaponStep(p, c, playerControlled, !droppedFlame && !switched);
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
       if (c.veterans) callVeterans(this, p, c.veterans);
@@ -821,9 +890,7 @@ export class Game {
       else if (c.artillery) requestArtillery(this, p, c.artillery);
       else if (c.gasStrike) requestGasStrike(this, p, c.gasStrike);
       if (c.flare) requestFlare(this, p, c.flare);
-      if (!c.fire || p.reloadAt || p.mantle || p.ammo <= 0 || this.tick < p.throwUntil) p.aimBloom = Math.max(0, p.aimBloom - 1 / 18);
-      p.yaw = c.yaw;
-      p.pitch = clamp(c.pitch, -1.1, 1.1);
+      this.lookStep(p, c);
       if (p.throwAction && this.tick >= p.throwUntil) p.throwAction = null;
       if (p.throwAction && !p.throwAction.released && this.tick >= p.throwAction.releaseTick) {
         const action = p.throwAction;
@@ -863,75 +930,12 @@ export class Game {
           p.protectedUntil = 0;
         } else this.throwGrenade(p, !!c.smoke, c.throwSpeed);
       }
-      if (!ride && canJump(this, p, c)) {
-        if (!this.startMantle(p, c) && !armoured(p)) this.startHop(p);
-      }
-      if (ride) {
-        // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).
-      } else if (p.mantle) {
-        const m = p.mantle;
-        if (mantleStep(this, p, c)) {
-          this.emit({
-            type: "mantle",
-            actor: p.id,
-            phase: "end",
-            from: m.from,
-            to: m.to,
-          });
-        }
-      } else {
-        if (!this.walkHeld.has(p.id)) {
-          advanceSoldierStride(this, p, c, meleeSpeed);
-          keepClearOfTanks(this, p);
-          keepClearOfSidecars(this, p);
-        }
-        const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, 0.45);
-        if (p.hop) this.advanceHop(p);
-        else {
-          if (!p.fall && p.y - ground > 0.23) this.startFall(p);
-          if (p.fall) this.advanceFall(p);
-          else p.y = ground;
-        }
-        // Under an airship's decks there is only sky.
-        if (this.map.sky && p.y < this.map.sky.fallLimit) this.damage(p, p.hp, -1, null, { kind: "fall", weapon: "Fell from the airship" });
-      }
-      const profile = weaponProfile(p);
-      const oneByOne = !!equippedStats(p)?.shellByShell;
-      // The trigger breaks off a shell-by-shell reload.
-      if (oneByOne && p.reloadAt && p.triggerPressed && p.ammo > 0) p.reloadAt = 0;
-      if (p.reloadAt && this.tick >= p.reloadAt) {
-        const n = Math.min(oneByOne ? 1 : Infinity, profile.magazine - p.ammo, p.reserve);
-        p.ammo += n;
-        p.reserve -= n;
-        p.reloadAt = oneByOne && p.ammo < profile.magazine && p.reserve > 0 ? this.tick + profile.reloadTicks : 0;
-      }
-      if (
-        (c.reload || (p.triggerPressed && p.ammo === 0)) &&
-        this.tick >= p.throwUntil &&
-        !p.melee &&
-        this.tick >= p.staggerUntil &&
-        !p.mantle &&
-        !p.reloadAt &&
-        p.ammo < profile.magazine &&
-        p.reserve > 0
-      ) {
-        p.reloadAt =
-          this.tick +
-          profile.reloadTicks +
-          (switchPose(p, this.tick).active ? Math.max(0, p.weaponChange!.tick + switchRules.readyTicks - this.tick) : 0);
-        this.emit({ type: "reload", actor: p.id });
-      }
-      if (!p.melee) {
-        const action = serviceRifleAction(p, this.tick);
-        if (action)
-          this.emit({
-            type: "weaponAction",
-            actor: p.id,
-            action: action === "clip" && weaponDesign(p)?.reload === "tube" ? "cartridges" : action,
-            weaponId: p.weaponId,
-          });
-      }
+      // The pillion's feet stay on the machine (src/sidecar.ts seats him each tick).
+      if (!ride) this.bodyStep(p, c, meleeSpeed);
+      this.magazineStep(p, c);
     }
+    this.halfStepped.clear();
+    this.dt = 1;
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));
     updateAmmoBoxes(this);
@@ -958,19 +962,7 @@ export class Game {
       }),
     );
     for (const p of this.players)
-      if (
-        p.hp > 0 &&
-        !p.melee &&
-        this.tick >= p.staggerUntil &&
-        !p.mantle &&
-        this.tick >= p.throwUntil &&
-        p.triggerPressed &&
-        !p.reloadAt &&
-        p.ammo > 0 &&
-        this.tick >= p.nextShot &&
-        (!canOverheat(p.weapon) || barrelReady(p.barrel))
-      )
-        this.fire(p, undefined, playerIds.includes(p.id));
+      if (this.readyToFire(p)) this.fire(p, undefined, playerIds.includes(p.id));
     for (const gun of this.emplacements.values()) {
       if (gun.operator === undefined || gun.mortar) continue;
       const p = this.players[gun.operator];
@@ -1087,6 +1079,113 @@ export class Game {
       this.winner = decided ?? (this.scores.blue === this.scores.red ? "draw" : this.scores.blue > this.scores.red ? "blue" : "red");
       this.emit({ type: "end", winner: this.winner });
     }
+  }
+  // Sights, trigger, recoil and stance: the first part of a soldier's step.
+  private weaponStep(p: Soldier, c: Command, playerControlled: boolean, trigger = true) {
+    updateAimMotion(p, this.tick);
+    p.triggerPressed =
+      trigger && c.fire && (!p.triggerHeld || (automaticWeapon(p.weapon) && playerControlled) || p.weapon === "flamethrower");
+    p.triggerHeld = c.fire;
+    recoverRecoil(p, this.dt);
+    if (p.melee) c.crouch = p.crouched;
+    if (playerControlled) {
+      const dash = updateDash(this, p, c);
+      if (dash) this.emit({ type: "dash", actor: p.id, kind: dash, at: { x: p.x, y: p.y, z: p.z } });
+    }
+    updateCrouch(this, p, c);
+    // Going down or getting up, the rifle can't be brought to bear.
+    if (changingStance(p, this.tick)) p.triggerPressed = false;
+  }
+  private lookStep(p: Soldier, c: Command) {
+    if (!c.fire || p.reloadAt || p.mantle || p.ammo <= 0 || this.tick < p.throwUntil) p.aimBloom = Math.max(0, p.aimBloom - this.dt / 18);
+    p.yaw = c.yaw;
+    p.pitch = clamp(c.pitch, -1.1, 1.1);
+  }
+  // Jumps, climbs, the stride and the ground under it.
+  private bodyStep(p: Soldier, c: Command, meleeSpeed?: number) {
+    if (canJump(this, p, c)) {
+      if (!this.startMantle(p, c) && !armoured(p)) this.startHop(p);
+    }
+    if (p.mantle) {
+      const m = p.mantle;
+      if (mantleStep(this, p, c)) {
+        this.emit({
+          type: "mantle",
+          actor: p.id,
+          phase: "end",
+          from: m.from,
+          to: m.to,
+        });
+      }
+      return;
+    }
+    if (!this.walkHeld.has(p.id)) {
+      advanceSoldierStride(this, p, c, meleeSpeed);
+      keepClearOfTanks(this, p);
+      keepClearOfSidecars(this, p);
+    }
+    const ground = supportHeight(p.x, p.z, this.map, p.y + 0.23, 0.45);
+    if (p.hop) this.advanceHop(p);
+    else {
+      if (!p.fall && p.y - ground > 0.23) this.startFall(p);
+      if (p.fall) this.advanceFall(p);
+      else p.y = ground;
+    }
+    // Under an airship's decks there is only sky.
+    if (this.map.sky && p.y < this.map.sky.fallLimit) this.damage(p, p.hp, -1, null, { kind: "fall", weapon: "Fell from the airship" });
+  }
+  // Reloads finished and begun, and the sounds of the bolt.
+  private magazineStep(p: Soldier, c: Command) {
+    const profile = weaponProfile(p);
+    const oneByOne = !!equippedStats(p)?.shellByShell;
+    // The trigger breaks off a shell-by-shell reload.
+    if (oneByOne && p.reloadAt && p.triggerPressed && p.ammo > 0) p.reloadAt = 0;
+    if (p.reloadAt && this.tick >= p.reloadAt) {
+      const n = Math.min(oneByOne ? 1 : Infinity, profile.magazine - p.ammo, p.reserve);
+      p.ammo += n;
+      p.reserve -= n;
+      p.reloadAt = oneByOne && p.ammo < profile.magazine && p.reserve > 0 ? this.tick + profile.reloadTicks : 0;
+    }
+    if (
+      (c.reload || (p.triggerPressed && p.ammo === 0)) &&
+      this.tick >= p.throwUntil &&
+      !p.melee &&
+      this.tick >= p.staggerUntil &&
+      !p.mantle &&
+      !p.reloadAt &&
+      p.ammo < profile.magazine &&
+      p.reserve > 0
+    ) {
+      p.reloadAt =
+        this.tick +
+        profile.reloadTicks +
+        (switchPose(p, this.tick).active ? Math.max(0, p.weaponChange!.tick + switchRules.readyTicks - this.tick) : 0);
+      this.emit({ type: "reload", actor: p.id });
+    }
+    if (!p.melee) {
+      const action = serviceRifleAction(p, this.tick);
+      if (action)
+        this.emit({
+          type: "weaponAction",
+          actor: p.id,
+          action: action === "clip" && weaponDesign(p)?.reload === "tube" ? "cartridges" : action,
+          weaponId: p.weaponId,
+        });
+    }
+  }
+  private readyToFire(p: Soldier) {
+    return (
+      p.hp > 0 &&
+      !p.melee &&
+      this.tick >= p.staggerUntil &&
+      !p.mantle &&
+      this.tick >= p.throwUntil &&
+      p.triggerPressed &&
+      !p.reloadAt &&
+      p.ammo > 0 &&
+      this.tick >= p.nextShot &&
+      (!canOverheat(p.weapon) || barrelReady(p.barrel))
+    );
   }
   startHop(p: Soldier) {
     if (!startHop(this, p)) return;

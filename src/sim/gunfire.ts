@@ -250,6 +250,8 @@ export function advanceProjectiles(g: Game) {
       if (list) list.push(p);
       else cells.set(key, [p]);
     }
+  // The whole tick of a game stepping by halves carries a round half a tick, too.
+  const ticks = g.stepTicks;
   const mirrors = g.players.filter((p) => p.periscope && !p.periscope.broken && p.periscope.lift > 0.05);
   const shields = g.tanks.enabled && g.emplacements.size > 0 && [...g.emplacements.values()].some(isFieldGun);
   g.hitHistory?.record(g.tick, g.players);
@@ -261,7 +263,7 @@ export function advanceProjectiles(g: Game) {
     }
     const speed = Math.hypot(shot.vx, shot.vy, shot.vz);
     if (speed < 1e-6 || !Number.isFinite(speed)) continue;
-    const travel = Math.min(speed / 30, shot.remaining);
+    const travel = Math.min((speed / 30) * ticks, shot.remaining);
     const from = { x: shot.x, y: shot.y, z: shot.z };
     const to = {
       x: from.x + (shot.vx / speed) * travel,

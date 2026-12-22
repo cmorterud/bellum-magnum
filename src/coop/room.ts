@@ -6,7 +6,7 @@ import { HitHistory, rewindTicks } from "../lag-compensation";
 import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
 import type { Event } from "../sim-types";
-import { idle, type Command } from "../command";
+import { foldCommands, idle, type Command } from "../command";
 import {
   coopSeats,
   coopTeamSize,
@@ -62,30 +62,8 @@ const standingTicks = 15;
 // stalled page drops what it can't send), and the soldier stood, as the page
 // predicted.
 const owedTicks = 8;
-// One-shot presses survive a fold; held state comes from the newer input.
-const pressKeys = [
-  "fire",
-  "reload",
-  "mantle",
-  "grenade",
-  "smoke",
-  "melee",
-  "interact",
-  "deployGun",
-  "packGun",
-  "redeploy",
-  "whistle",
-  "order",
-  "kick",
-] as const;
 export function foldInputs(older: Input, newer: Input): Input {
-  const command: Command = { ...newer.command };
-  for (const key of pressKeys) if (older.command[key]) command[key] = true;
-  command.equip = newer.command.equip ?? older.command.equip;
-  for (const key of ["artillery", "flare", "gasStrike", "loadout", "valour", "veterans"] as const)
-    if (!command[key] && older.command[key]) Object.assign(command, { [key]: older.command[key] });
-  if (older.command.gasMask) command.gasMask = true;
-  if (!command.shell && older.command.shell) command.shell = older.command.shell;
+  const command = foldCommands(older.command, newer.command);
   const input: Input = { ...newer, command };
   if (older.salute) input.salute = true;
   if (older.rally) input.rally = true;

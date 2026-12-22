@@ -38,7 +38,7 @@ export const dashRules = {
 // Dash.until of a dive that has not landed yet.
 const airborneDive = -1;
 
-type Ground = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince">;
+type Ground = Pick<Game, "tick" | "map" | "collision" | "rain" | "rainSince"> & { dt?: number };
 
 /** Whether this tick's stance press, at this pace, throws him into a slide or a dive. */
 export function dashWanted(g: Ground, p: Soldier, c: Command): Dash["kind"] | null {
@@ -106,7 +106,8 @@ export function dashVelocity(g: Ground, p: Soldier, c: Command): { x: number; z:
     speed = dashRules.slideSpeed + (dashRules.slideEnd - dashRules.slideSpeed) * t * t;
     if (Math.hypot(c.x, c.z) > 0.1) {
       const turn = Math.atan2(d.x * c.z - d.z * c.x, d.x * c.x + d.z * c.z);
-      const a = Math.max(-dashRules.steer, Math.min(dashRules.steer, turn));
+      const most = dashRules.steer * (g.dt ?? 1),
+        a = Math.max(-most, Math.min(most, turn));
       d = p.dash = { ...d, x: d.x * Math.cos(a) - d.z * Math.sin(a), z: d.x * Math.sin(a) + d.z * Math.cos(a) };
     }
   } else {
