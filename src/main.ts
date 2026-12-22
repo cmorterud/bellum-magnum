@@ -11,7 +11,7 @@ import { installReviewHooks } from "./app/review-hooks";
 import { battleEnding, type BattleEnding } from "./battle-endings";
 import "./carry-over-start";
 import { mountedGun, nearbyGun, placementFor, setsUpKit } from "./emplacements";
-import { isReportReason, reportListHTML } from "./coop/fair-play";
+import { isReportReason } from "./coop/fair-play";
 import { predictedFire } from "./coop/fire-prediction";
 import { CoopHud, mates } from "./coop/hud";
 import { isBattleRoom, isSquadRoom, squadCode } from "./coop/squads";
@@ -23,7 +23,6 @@ import {
   coopMapIds,
   coopMapRevision,
   coopProtocol,
-  coopSeats,
   coopSetup,
   type CoopMode,
   coopTeamSize,
@@ -33,7 +32,6 @@ import {
   type RallyPoint,
   type RoomMessage,
 } from "./coop/protocol";
-import { squadRosterHTML } from "./coop/squad-roster";
 import { musterHTML, type MusterMap, type MusterView } from "./coop/muster";
 import { downloadNetProfile, maxNetProfileMs, NetProfileRecorder } from "./coop/net-profile";
 import { buildVersionLabel } from "./build-version";
@@ -111,9 +109,12 @@ import {
 import { prepareMap } from "./lazy-map";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
-import { calmMotion, loadControls, saveControls, keyLabel, SprintInput, type ControlAction } from "./controls";
+import { calmMotion, loadControls, saveControls, keyLabel, moveLabel, SprintInput, type ControlAction } from "./controls";
 import { ControlsPanel } from "./controls-panel";
 import { controlHints, type HintSituation } from "./control-hints";
+import { pauseName } from "./input-names";
+import { pads } from "./pads";
+import { PadPlay } from "./app/pad-play";
 import { forwardMenuWheel } from "./menu-wheel";
 import { EscapePause } from "./escape-pause";
 import { sighted, firstPersonView } from "./player-view";
@@ -131,8 +132,9 @@ import { editorDraft } from "./map-editor-model";
 import { everyField } from "./battlefields";
 import "./style.css";
 import "./briefing.css";
+import "./pause-page.css";
 import "./match-intro.css";
-import { ArtilleryMap, mapCallKey, type MapCall } from "./artillery-map";
+import { ArtilleryMap, callName, mapCallKey, type MapCall } from "./artillery-map";
 import { FieldGlassesView } from "./app/field-glasses-view";
 import { ShellShockView, type ShockFrame } from "./app/shell-shock-view";
 import { shellKindLabel, type ShellKind } from "./shell-kinds";
@@ -188,7 +190,6 @@ import { ctfMap, ctfOnly, ctfRules, supportsCtf } from "./ctf";
 import { CtfAnnouncer, ctfBrief, modeChoice, type GameMode } from "./ctf-hud";
 import { gasAgent, gasMap, gasStrikeReason, masked } from "./gas";
 import { GasAudio, GasOverlay, GasScreen } from "./gas-ui";
-import { reinforcementsLeft } from "./reinforcements";
 import { holdMap, holdSide, supportsHold, wavesBeaten } from "./hold-line";
 import { missionMap, missionOf, supportsMission } from "./missions/scripts";
 import { missionBriefs, missionOrders, missionRecords, starsHTML } from "./missions/brief";
@@ -256,6 +257,7 @@ import {
   showMusic,
   type BriefingHost,
 } from "./app/briefing";
+import { closePause, pausePage, syncPauseSettings, type PauseHost } from "./app/pause-page";
 import { coverProgress, coverReady, coverUp, liftCover, raiseCover } from "./loading-cover";
 import { coverCard } from "./site/card";
 import { fieldById } from "./site/catalogue";
@@ -415,24 +417,38 @@ function applyAccessibility() {
   root.style.setProperty("--hud-scale", scale.toFixed(3));
   root.classList.toggle("hud-compact", compactHud(innerWidth, innerHeight, scale));
   root.classList.toggle("hud-large", settings.hudScale > 1);
+  root.classList.toggle("team-shapes", settings.teamShapes);
   soundCues.enabled = settings.soundCues;
   audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   if (!soundCues.enabled) soundCues.reset();
 }
+let savedFirstPerson = settings.firstPerson;
 function persistSettings() {
-  preferredFirstPerson = settings.firstPerson;
+  // Any other setting leaves the view the player switched to in the battle alone.
+  if (settings.firstPerson !== savedFirstPerson) preferredFirstPerson = savedFirstPerson = settings.firstPerson;
   applyAccessibility();
   sprintInput.reset();
   saveControls(settings, saveStore);
   updateControlHints();
   updateBriefControls();
+  syncPauseSettings();
   tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
+  padPlay?.nameButtons();
 }
+let padPlay: PadPlay | undefined;
 const controlsPanel = new ControlsPanel(settings, persistSettings);
 forwardMenuWheel(el("menu"));
 const isKey = (action: ControlAction, code: string) =>
   settings.bindings[action] === code || (settings.bindings[action] === "ShiftLeft" && code === "ShiftRight");
 const held = (action: ControlAction) => [...keys].some((code) => isKey(action, code));
+// Walking, or steering: the keys and the controller's stick together, -1 to 1.
+const steer = () => {
+  const within = (v: number) => Math.max(-1, Math.min(1, v));
+  return {
+    x: within(Number(held("right")) - Number(held("left")) + (padPlay?.move.x ?? 0)),
+    z: within(Number(held("forward")) - Number(held("backward")) + (padPlay?.move.z ?? 0)),
+  };
+};
 let hintSituation: HintSituation = { kind: "foot" },
   shownHintsKey = "";
 function updateControlHints(situation = hintSituation) {
@@ -453,7 +469,7 @@ function updateControlHints(situation = hintSituation) {
       return span;
     }),
   );
-  document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCOREBOARD<br>ESC · PAUSE`;
+  document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCOREBOARD<br>${pauseName()} · PAUSE`;
 }
 
 // The last kit picked comes back on the next briefing: picking a map reloads the page.
@@ -806,7 +822,7 @@ function turnToWatch(p: Soldier, dt: number) {
       if (seated !== seat) {
         yaw = own.yaw + (flies ? 0 : Math.PI);
         pitch = flies ? 0 : 0.05;
-      } else if (flies) yaw += (Number(held("right")) - Number(held("left"))) * 0.9 * dt;
+      } else if (flies) yaw += steer().x * 0.9 * dt;
       else yaw += own.turn * 30 * dt;
       seated = seat;
       return;
@@ -1118,9 +1134,7 @@ function updateBriefControls() {
     const original = (paragraph as HTMLElement).dataset.original ?? paragraph.textContent!;
     (paragraph as HTMLElement).dataset.original = original;
     paragraph.textContent = original.replace(/\b(WASD|Shift|T|R|V|G|C|F|Space|Q|Z)\b/g, (token: string) =>
-      token === "WASD"
-        ? ["forward", "left", "backward", "right"].map((a) => keyLabel(settings.bindings[a as ControlAction])).join("")
-        : keyLabel(settings.bindings[menuKeys[token]]),
+      token === "WASD" ? moveLabel(settings) : keyLabel(settings.bindings[menuKeys[token]]),
     );
   }
 }
@@ -1250,40 +1264,13 @@ function chooseKit(kit: Loadout) {
       loadout: kit,
     });
 }
-// The co-op pause menu's kit screen: the same picker as the briefing, for this
-// army and the room's tank setting.
-function addCoopKitChoice() {
-  const picker = addLoadoutChoice(chosenLoadout, "Changes apply on your next spawn");
-  picker.setTanks(game.tanks.enabled);
-  picker.onchange = () => chooseKit(picker.value);
-}
-// Public battles: the pause menu lists the other players to report (src/coop/fair-play.ts).
-function reportList(seat: number) {
-  const mine = game.players[seat]?.team;
-  return reportListHTML(
-    coopState.humans
-      .filter((id) => id !== seat && game.players[id])
-      .map((id) => ({ seat: id, name: `Player ${id + 1}`, side: game.players[id].team === mine ? "ally" : "enemy" })),
-    coopReported,
-  );
-}
-function bindReportList() {
-  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".report-button")))
-    button.onclick = () => {
-      const seat = Number(button.dataset.seat),
-        reason = button.dataset.reason;
-      if (!isReportReason(reason) || !coopState.client?.report(seat, reason)) return;
-      coopReported.add(seat);
-      const row = button.closest("li");
-      for (const b of Array.from(row?.querySelectorAll(".report-button") ?? [])) b.remove();
-      row?.insertAdjacentHTML("beforeend", '<span class="report-done">Reported · thank you</span>');
-    };
-}
 function menu(title: string, subtitle: string, button: string, action: () => void, extra = "") {
+  closePause();
   return menuView(briefingHost, title, subtitle, button, action, extra);
 }
 function unpause() {
   controlsPanel.close();
+  closePause();
   paused = false;
   last = performance.now();
   accumulator = 0;
@@ -1298,7 +1285,9 @@ function mouseCaptureFailed() {
   // wait for another fresh gameplay key/click instead of retrying on a timer.
   if (mouseCaptureNeeded && !paused) return;
   pause();
-  el("menu").querySelector("p")!.textContent = pointerLockSupported
+  const note = el("menu").querySelector("p")!;
+  note.classList.add("trouble");
+  note.textContent = pointerLockSupported
     ? "Mouse capture was denied. Click Resume to retry."
     : "This browser can't capture the mouse, so Bellum Magnum can't be played here. Open it in a desktop browser with a keyboard and mouse.";
 }
@@ -1322,8 +1311,9 @@ function resume(fromEscape = false) {
   audio.volume(audioVolume);
   audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   audio.resume();
-  if (demo || fromEscape) {
-    mouseCaptureNeeded = !demo;
+  // A controller plays without the mouse; a click on the battlefield still takes it.
+  if (demo || fromEscape || pads.active) {
+    mouseCaptureNeeded = !demo && !(pads.active && document.pointerLockElement === renderer.canvas);
     unpause();
     return;
   }
@@ -1836,6 +1826,20 @@ function showCoopDebrief() {
 function showBriefingMuster(phase: "muster" | "rematch") {
   return showBriefingMusterView(coopSessionHost, phase);
 }
+// The invite brings a friend to this squad or battle: its battlefield, side and mode.
+function inviteLink(setup: CoopSetup | undefined) {
+  const invite = new URL(location.origin);
+  invite.pathname = location.pathname;
+  invite.searchParams.set("coop", coopRoom!);
+  invite.searchParams.set("map", setup?.map ?? map.id);
+  invite.searchParams.set("side", setup?.side ?? playerSide());
+  if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
+  if (setup?.versus) invite.searchParams.set("versus", "1");
+  // A squad's invite opens the co-op page, which says who is asking and lets
+  // the friend pick a kit; other rooms are joined on the spot.
+  if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
+  return invite.href;
+}
 function bindMuster() {
   const leave = document.createElement("button");
   leave.className = "secondary";
@@ -1846,26 +1850,11 @@ function bindMuster() {
     coopState.client?.leave();
     location.assign(headquarters());
   };
-  // The invite brings a friend to this squad, battlefield, side and mode.
-  const link = () => {
-    const invite = new URL(location.origin);
-    invite.pathname = location.pathname;
-    invite.searchParams.set("coop", coopRoom!);
-    const setup = musterLast?.setup;
-    invite.searchParams.set("map", setup?.map ?? map.id);
-    invite.searchParams.set("side", setup?.side ?? playerSide());
-    if (setup && setup.mode !== "map") invite.searchParams.set("mode", setup.mode);
-    if (setup?.versus) invite.searchParams.set("versus", "1");
-    // A squad's invite opens the co-op page, which says who is asking and lets
-    // the friend pick a kit; other rooms are joined on the spot.
-    if (!isSquadRoom(coopRoom!)) invite.searchParams.set("join", "1");
-    return invite.href;
-  };
   const copy = el("muster-invite") as HTMLButtonElement,
     field = el("muster-invite-url") as HTMLInputElement,
     said = el("muster-invite-status");
   copy.onclick = async () => {
-    field.value = link();
+    field.value = inviteLink(musterLast?.setup);
     try {
       await navigator.clipboard.writeText(field.value);
       field.hidden = true;
@@ -2088,72 +2077,48 @@ function pause() {
       prone: game.localPlayer.prone,
       firstPerson: preferredFirstPerson,
     });
-    const seat = coopState.client?.seat ?? game.localPlayerId;
-    menu(
-      "Operation menu",
-      "The online match is still running.",
-      "Resume operation",
-      () => resume(),
-      squadRosterHTML(
-        seat,
-        coopSeats.map((id) => coopState.humans.includes(id)),
-        coopSeats.map((id) => id === seat || coopState.connected[id]),
-        undefined,
-        squadCode(coopRoom!),
-        map.id as CoopMapId,
-      ) +
-        (battleMode ? reportList(seat) : "") +
-        '<button class="secondary" id="leave-room">Leave squad</button>',
-    );
-    addCoopKitChoice();
-    bindReportList();
-    el("leave-room").onclick = () => {
+  }
+  pausePage(pauseHost());
+}
+// What the pause page (src/app/pause-page.ts) shows and does in this battle.
+function pauseHost(): PauseHost {
+  return {
+    kind: battleMode ? "battle" : coopMode ? "squad" : training ? "training" : "solo",
+    briefing: briefingHost,
+    settings,
+    saveSettings: persistSettings,
+    game,
+    training,
+    seat: coopState.client?.seat ?? game.localPlayerId,
+    room: coopRoom,
+    reported: coopReported,
+    report: (seat, reason) => {
+      if (!isReportReason(reason) || !coopState.client?.report(seat, reason)) return false;
+      coopReported.add(seat);
+      return true;
+    },
+    invite: () => inviteLink(coopRoomSetup),
+    table,
+    battlefields: battlefieldChoices,
+    kitCaption: "Changes apply on your next spawn",
+    resume: () => resume(),
+    redeploy: () => {
+      buttons.pendingRedeploy = true;
+      resume(true);
+    },
+    restart: () => {
+      if (training?.basic) training.startBasic();
+      else if (training) training.select(training.lesson, true);
+      start();
+    },
+    restartCourse: () => {
+      training?.restartCourse();
+      start();
+    },
+    leave: () => {
       coopState.client?.leave();
       location.assign(headquarters());
-    };
-    return;
-  }
-  menu(
-    "Operation paused",
-    training
-      ? training.basic
-        ? "Resume to carry on where you left off, or choose something else to do at the camp."
-        : "Resume your exercise, change gear, resupply or choose another station below."
-      : reinforcementsLeft(game, game.localPlayer.team)
-        ? "Press Escape or click Resume to continue. Redeploy ends this life and respawns you in three seconds."
-        : "Press Escape or click Resume to continue. Your side has no reinforcements left, so there is no redeploy.",
-    "Resume operation",
-    () => resume(),
-    `<div class="pause-actions">
-      <button class="secondary" id="redeploy" ${game.localPlayer.hp <= 0 || !reinforcementsLeft(game, game.localPlayer.team) ? "disabled" : ""} title="Die now and redeploy at your team spawn in three seconds">Redeploy</button>
-      <button class="secondary" id="restart">${training?.basic ? "Start again" : training ? "Restart exercise" : "Restart match"}</button>
-      ${training ? `<button class="secondary" id="restart-trial">${training.trial ? "Restart timed course" : "Run the timed course"}</button>` : ""}
-      <button class="secondary" id="select-map" aria-expanded="false" aria-controls="pause-map-picker">Select map</button>
-      ${headquartersLink()}
-    </div>
-    <div id="pause-map-picker" class="pause-map-picker hidden">
-      <p>Choosing a different battlefield ends this match.</p>
-      ${battlefieldChoices()}
-    </div>`,
-  );
-  el("redeploy").onclick = () => {
-    buttons.pendingRedeploy = true;
-    resume(true);
-  };
-  el("restart").onclick = () => {
-    if (training?.basic) training.startBasic();
-    else if (training) training.select(training.lesson, true);
-    start();
-  };
-  if (training)
-    el("restart-trial").onclick = () => {
-      training.restartCourse();
-      start();
-    };
-  const selectMap = el("select-map");
-  selectMap.onclick = () => {
-    const expanded = !el("pause-map-picker").classList.toggle("hidden");
-    selectMap.setAttribute("aria-expanded", String(expanded));
+    },
   };
 }
 const headquartersLink = () => `<a class="secondary headquarters-link" id="headquarters" href="${headquarters()}">Back to headquarters</a>`;
@@ -2260,7 +2225,7 @@ async function goOver() {
     coverProgress(1, "Ready");
     start();
   };
-  if (document.pointerLockElement === renderer.canvas) begin();
+  if (document.pointerLockElement === renderer.canvas || pads.active) begin();
   else coverReady("Go over the top", begin);
 }
 // Enable the briefing's Begin button once the renderer is built.
@@ -2308,6 +2273,7 @@ window.addEventListener("pageshow", (e) => {
 });
 function handle(e: Event) {
   combatFeedback.event(game, e);
+  padPlay?.event(e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.
@@ -2758,8 +2724,7 @@ function hud(now: number) {
 }
 function command(): Command {
   const c = idle();
-  const x = Number(held("right")) - Number(held("left")),
-    z = Number(held("forward")) - Number(held("backward"));
+  const { x, z } = steer();
   // toward: a patrol car goes where the camera looks (src/sidecar.ts driveToward).
   c.drive = { throttle: z, turn: x, toward: yaw };
   c.x = x * Math.cos(yaw) + z * Math.sin(yaw);
@@ -2768,7 +2733,7 @@ function command(): Command {
   c.pitch = pitch;
   c.crouch = crouchInput.active || crouchInput.prone;
   c.prone = crouchInput.prone;
-  c.sprint = settings.toggleSprint ? sprintInput.active : held("sprint");
+  c.sprint = (settings.toggleSprint ? sprintInput.active : held("sprint")) || !!padPlay?.sprinting;
   c.fire =
     !buttons.placingGun &&
     !buttons.markingStrafe &&
@@ -2915,7 +2880,7 @@ window.addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (mouseCaptureNeeded && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
+  if (mouseCaptureNeeded && e.isTrusted && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
   keys.add(e.code);
   // In the sights the same key holds the breath (src/scope-steady.ts), not sprint.
   if (isKey("sprint", e.code) && !inScope) sprintInput.press(e.repeat, settings.toggleSprint);
@@ -3035,7 +3000,7 @@ window.addEventListener("keydown", (e) => {
       // Out of a slide, straight into a hop or a climb.
       crouchInput.rise();
       buttons.mantle = true;
-    } else if (!keys.has(settings.bindings.backward) && kickTarget(game, game.localPlayer)) buttons.kick = true;
+    } else if (steer().z > -0.4 && kickTarget(game, game.localPlayer)) buttons.kick = true;
     else buttons.mantle = true;
   }
   if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
@@ -3052,6 +3017,8 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("mousemove", (e) => {
   if (paused) return;
+  // Played with a controller, the loose mouse on the desk turns nothing.
+  if (pads.active && document.pointerLockElement !== renderer.canvas) return;
   if (tacticalMap.open) {
     tacticalMap.move(e, document.pointerLockElement === renderer.canvas);
     return;
@@ -3065,7 +3032,7 @@ window.addEventListener("mousemove", (e) => {
 });
 window.addEventListener("mousedown", (e) => {
   if (paused) return;
-  if (mouseCaptureNeeded && !tacticalMap.open && e.target === renderer.canvas) {
+  if (mouseCaptureNeeded && e.isTrusted && !tacticalMap.open && e.target === renderer.canvas) {
     captureMouse();
     return;
   }
@@ -3401,7 +3368,13 @@ const basicKeyDown = (key: BasicKey["key"]) =>
         ? buttons.triggerDown
         : key === "crouch"
           ? held("crouch") || crouchInput.active
-          : held(key);
+          : key === "forward" || key === "backward"
+            ? steer().z * (key === "forward" ? 1 : -1) > 0.4
+            : key === "left" || key === "right"
+              ? steer().x * (key === "right" ? 1 : -1) > 0.4
+              : key === "sprint"
+                ? held("sprint") || !!padPlay?.sprinting
+                : held(key);
 function updateTrainingMarker() {
   if (!training) return;
   basicView?.update(
@@ -3634,7 +3607,7 @@ function drawGlasses(dt: number) {
               ? `${post.name} · SEE ${opRules.spotRange} m · TIGHTER LAY`
               : undefined,
       fall: spotting?.burst ? fallOfShot(p, spotting.aim, spotting.burst) : undefined,
-      keys: `${glassesCalls(game.map).length > 1 ? `${keyLabel(mapCallKey)} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} LOWER  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
+      keys: `${glassesCalls(game.map).length > 1 ? `${callName()} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} LOWER  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
     },
     window.innerWidth,
     window.innerHeight,
@@ -3671,6 +3644,7 @@ function drawScope(drawTick: number, now: number) {
 function runFrame(now: number) {
   battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
   rawFrameMs = now - last;
+  pads.poll(now);
   if (renderer) fieldReports.pageReady(now);
   fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
@@ -3941,6 +3915,68 @@ function runFrame(now: number) {
     }
   }
 }
+padPlay = new PadPlay({
+  settings,
+  get game() {
+    return game;
+  },
+  get canvas() {
+    return renderer.canvas;
+  },
+  get playing() {
+    return started && !paused && !trainingDebriefOpen && game.phase === "playing";
+  },
+  get look() {
+    return { yaw, pitch };
+  },
+  get glasses() {
+    return glasses;
+  },
+  get inScope() {
+    return inScope;
+  },
+  get scoped() {
+    return scoped(game.localPlayer);
+  },
+  map: tacticalMap,
+  callKey: mapCallKey,
+  get voting() {
+    return !!coopState.client && coopState.vote?.mine === null;
+  },
+  deployStep(by) {
+    if (game.localPlayer.hp > 0) return false;
+    const options = deployOptions(hudHost, game.localPlayer);
+    if (options.length < 2) return false;
+    const at = options.findIndex((o) => o.id === deployPick.choice);
+    deployPick.choice = options[(Math.max(0, at) + by + options.length) % options.length].id;
+    return true;
+  },
+  get works() {
+    return buildChoices(game).length;
+  },
+  get next() {
+    return !!training?.basic || game.hold?.phase === "build";
+  },
+  get other() {
+    const p = game.localPlayer,
+      crew = game.mission?.air;
+    if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
+    return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
+  },
+  turn(across, up) {
+    chuteLook = performance.now();
+    if (training?.basic && across) lookedAt = performance.now();
+    yaw += across;
+    pitch = Math.max(-1.1, Math.min(1.1, pitch + up));
+  },
+  pause,
+  wake: () => audio?.wake(),
+  handsChanged() {
+    updateControlHints();
+    updateBriefControls();
+    tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
+  },
+});
 const hudHost: HudHost = {
   get artilleryNotice() {
     return artilleryNotice;

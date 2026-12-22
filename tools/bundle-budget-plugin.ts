@@ -27,7 +27,7 @@ export const bundleBudgets = {
    * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
    * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
    * battlefield polish, 20 more like the own code below. */
-  gameKb: 1965,
+  gameKb: 1975,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
@@ -46,8 +46,10 @@ export const bundleBudgets = {
    * stood at 934 and could not deploy; and the whole game by 20. 975 since Dawn Patrol
    * (2026-12-22): a country seen from the air, three aeroplanes, their flying and the
    * crew's screen, all made in code with no model or picture to download (30 KB, 967
-   * in all), and the whole game by 30. */
-  ownCodeKb: 975,
+   * in all), and the whole game by 30. 990 since game controllers (2026-12-22: play, menus,
+   * button names on screen and their settings, 9 KB; the pause page beside it takes 5 more),
+   * and the whole game by 10. */
+  ownCodeKb: 990,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

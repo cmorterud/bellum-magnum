@@ -10,6 +10,7 @@ import type { V3 } from "../engine/vec";
 import { aerodrome, airspace, landHeight, railhead } from "./land";
 import { handling, heading } from "./model";
 import { poseAt } from "./view";
+import { fireName, lookName } from "../input-names";
 
 export interface FlightKeys {
   forward: string;
@@ -79,17 +80,17 @@ export function flightPrompt(o: Seen): { text: string; share?: number; urgent?: 
 export function flightHints(flies: boolean, k: FlightKeys) {
   const keys: [string, string][] = flies
     ? [
-        ["MOUSE", "FLY"],
+        [lookName(), "FLY"],
         [`${k.forward} ${k.backward}`, "THROTTLE"],
         [`${k.left} ${k.right}`, "RUDDER"],
-        ["LMB", "GUN"],
+        [fireName(), "GUN"],
         [k.grenade, "BOMB"],
         [k.view, "VIEW"],
         [k.sidearm, "REAR GUN"],
       ]
     : [
-        ["MOUSE", "SWING THE GUN"],
-        ["LMB", "FIRE"],
+        [lookName(), "SWING THE GUN"],
+        [fireName(), "FIRE"],
         [k.reload, "NEW DRUM"],
         [k.grenade, "BOMB"],
         [k.interact, "MEND"],

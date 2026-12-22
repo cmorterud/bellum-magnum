@@ -7,6 +7,7 @@
 // builds from its own variables, so this file holds no state of its own.
 import { build, workSite, type WorkKind } from "../hold-works";
 import { dist } from "../engine/vec";
+import { putDown } from "../downed";
 import { putOnPlate } from "../iron-trooper";
 import { coopState } from "./coop-state";
 import { buttons } from "./buttons";
@@ -597,7 +598,7 @@ export function installReviewHooks(host: ReviewHost) {
             const q = host.game.players[id];
             if (!q || q.hp <= 0) continue;
             const amount = q.hp;
-            Object.assign(q, { hp: 0, mode: "Respawn", respawnAt: host.game.tick + 100000 });
+            Object.assign(q, { hp: 0, downed: null, mode: "Respawn", respawnAt: host.game.tick + 100000 });
             const weapon = host.game.localPlayer.weapon;
             if (automatic) host.game.localPlayer.weapon = "machineGun";
             host.handle({
@@ -612,6 +613,18 @@ export function installReviewHooks(host: ReviewHost) {
             });
             host.game.localPlayer.weapon = weapon;
             host.handle({ id: -1, tick: host.game.tick, type: "death", actor: id });
+          }
+          return host.advanceReview(1);
+        },
+        // Put soldiers down wounded where they stand, hit from the player's
+        // side, to film the fall (src/downed-pose.ts); `deaths` then finishes them.
+        putDown: (ids: number[]) => {
+          host.reviewManual = true;
+          const g = host.game;
+          for (const id of ids) {
+            const q = g.players[id];
+            host.handle({ id: -1, tick: g.tick, type: "damage", actor: id, source: id ? 0 : 1, amount: 80, kind: "bullet", zone: "chest" });
+            putDown(g, q, { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, null);
           }
           return host.advanceReview(1);
         },

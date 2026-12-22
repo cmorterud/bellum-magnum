@@ -18,6 +18,31 @@ Artillery destruction reuses unchanged terrain cells and existing mesh buffers. 
 
 **Controls** in the briefing and pause menu remaps actions, switches hold/toggle sprint (hold Shift by default), and saves camera and keyboard preferences locally. Escape always pauses/resumes. Reset restores defaults. Browser modifier shortcuts and duplicate bindings are rejected; browser-owned shortcuts can still close a tab.
 
+**Controllers** work on every page: press any button and the prompts change to that controller's own names (Xbox, PlayStation or Nintendo); touch the mouse or keyboard and they change back. In menus the D-pad or left stick moves, A chooses, B goes back, LB and RB turn tabs and the right stick scrolls. In battle:
+
+| Button (Xbox names) | Press | Hold |
+| --- | --- | --- |
+| Left stick / right stick | Walk / look | |
+| LT / RT | Aim / fire | |
+| A | Hop, mantle, kick | |
+| B | Crouch | Prone |
+| X | Reload | Interact |
+| Y | Change weapon | Set up kit |
+| LB | Grenade | Smoke |
+| RB | Spot (online) | Order section |
+| Left stick click | Sprint; in the scope, hold for breath | |
+| Right stick click | Bayonet | |
+| View | Tactical map | Scoreboard |
+| Menu | Pause | |
+| D-pad up | Field glasses | Change view |
+| D-pad down | Whistle | |
+| D-pad left | Gas mask | Co-op salute |
+| D-pad right | Spend valour | Co-op regroup |
+
+On the tactical map a stick moves the cursor, A or RT calls the guns, Y changes the shell and B closes it. Y changes the shell in the field glasses too. Between waves in Hold the Line, LB and RB choose what to build and D-pad down calls the wave. While you wait to come back, D-pad left and right choose where. **Controls** moves any action to any button (press or hold it when asked) and sets the look speed, dead zone, inverted look, swapped sticks and vibration. With a controller the aim slows near an enemy in plain sight within 70 m; it never turns the aim itself, and never slows for a man behind cover or smoke. Controls can turn that off.
+
+**Mark flags by shape as well as colour** (Controls) makes enemy flags square with a dark bar and contested flags dashed, on the map, in the world and along the top.
+
 Choose **Rifleman**, **Marksman** or **Support** before deployment. Changes during a match apply on respawn. Press **1** for the primary and **2** for the pistol, or use your remapped keys. Trying to fire an empty weapon starts its normal reload when reserve ammo remains; R still reloads manually. Ammo and bolt cooldown belong to each weapon; switching cancels a reload without adding ammo. Support weapons fire automatically while held and become less accurate while moving. Marksmen have a fixed 4× scope, half-second sight settling and reduced peripheral vision. Pistols deal 25 damage and have a 25 m effective range.
 
 Western Front maps use British and Imperial German uniforms and equipment; **Verdun sector** uses France and Imperial Germany. The procedural models are stylized faction variants with shared role statistics: SMLE / Gewehr 98 / Berthier rifles, Lewis / MG 08/15 / Chauchat support weapons, and Webley / P08 / Ruby sidearms. French marksmen carry a scoped Lebel-inspired rifle. These are gameplay archetypes, not exact museum replicas. Their new models have separate furniture, sights and actions: full-stock SMLE, long-barrel Gewehr, slender Berthier and tubular Lebel; Lewis cooling shroud/pan, MG water jacket/belt and Chauchat crescent magazine; opening-frame Webley, toggle-action P08 and compact Ruby slide.
@@ -55,9 +80,17 @@ On Ypres (by day and at night), Verdun sector, Spring Offensive and Village fron
 
 On Ypres (day and night) and Verdun sector that line runs along the side's own reserve trench instead of the open ground behind it, so soldiers come up out of cover. Each soldier stands on the trench floor, in its rear half and clear of any firing step, about 1.6 m apart along the dug stretches; a side too big for one trench fills the next one forward. The rule (`spawnsInTrenches`, `src/spawn-front.ts`) takes the rearmost of the side's own trench lines within 32 m of its spawn point. The village front's line already stands just behind its short trench stretches among the houses, and the Spring Offensive keeps its forward deployment points, so both keep their open-ground lines.
 
-Use **Redeploy** in the pause menu to die at your current position and return to your team spawn after the normal five-second delay. It adds one death without awarding a kill or changing domination team scores. In a domination match's final phase it spends a reinforcement like any other respawn, and it is unavailable once your team has none left.
+**Escape** opens the pause page. **Resume** (or Escape again), the music and the ways out stay on the left; the tabs are:
 
-Use **Select map** in the pause menu to leave the current match and open another battlefield’s start screen. The results screen also offers map choices. Your selected camera view carries over.
+- **Battle**: the score, your side's orders, every flag, your own figures and both sides' scoreboard.
+- **Squad** (co-op) or **Players** (public battle): who is in and how they are doing, an invite link that brings a friend into the running battle, and in a public battle a way to report a player.
+- **Kit**: the kit for your next life.
+- **Settings**: sound, mouse, picture and the keys as you have them. *Change keys and more settings* opens the full Controls panel.
+- **Change battle** (solo): bot difficulty, tanks and rain for this battlefield, and the other battlefields. Picking one ends this battle.
+
+A solo battle stands still while the page is open. An online battle goes on: the page keeps itself up to date and turns red when your soldier is being hit.
+
+**Redeploy** (solo) makes you die at your current position and return to your team spawn after a few seconds. It adds one death without awarding a kill or changing domination team scores. In a domination match's final phase it spends a reinforcement like any other respawn, and it is unavailable once your team has none left. **Restart battle** and **Leave** ask you to press again before they end anything.
 
 GitHub Actions runs `npm ci`, `npm run check -- --maxWorkers=1` (TypeScript and tests), and `npm run build` on every push to `main`. The [Build and test workflow](../.github/workflows/ci.yml) uses Node.js 26 on Ubuntu with npm caching. It can also be started manually from the repository's Actions tab.
 

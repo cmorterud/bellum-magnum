@@ -30,6 +30,7 @@ export function mapCallName(map: MapDefinition, call: MapCall) {
               : "HIGH EXPLOSIVE";
 }
 export const mapCallKey = "KeyF";
+export const callName = () => inputNames.pad?.call ?? mapCallKey.slice(3);
 import { firePlanReason, firePlanRules, type FirePlanKind } from "./fire-plans";
 import type { Game } from "./simulation";
 import { playArea } from "./map";
@@ -38,6 +39,7 @@ import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import { allyMarks, drawAllyDot, fitCanvas, teammateColour } from "./ally-marks";
 import { mapTraits } from "./map-traits";
+import { aimName, clickName, inputNames } from "./input-names";
 
 export class ArtilleryMap {
   open = false;
@@ -99,7 +101,7 @@ export class ArtilleryMap {
   }
   setShortcut(key: string) {
     this.shortcut = key;
-    this.closeButton.textContent = `${key} / RIGHT CLICK · ${this.targeting ? "CANCEL" : "CLOSE"}`;
+    this.closeButton.textContent = `${key} / ${inputNames.pad ? aimName() : "RIGHT CLICK"} · ${this.targeting ? "CANCEL" : "CLOSE"}`;
     if (this.open) this.describeKeys();
   }
   // The three things you can do with the map open, spelled out in key caps.
@@ -119,10 +121,10 @@ export class ArtilleryMap {
     const verb =
       this.mode === "flare" ? "SEND A FLARE" : this.mode === "shell" ? "FIRE" : `FIRE ${mapCallName(this.game().map, this.mode)}`;
     // Cancel has its own button below; this row says how to fire.
-    const parts: Node[] = [cap("CLICK"), text(` A SECTOR TO ${verb}`)];
+    const parts: Node[] = [cap(clickName()), text(` A SECTOR TO ${verb}`)];
     const modes = this.modes(),
       next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
-    if (modes.length > 1) parts.push(text("   "), cap("F"), text(` ${mapCallName(this.game().map, next)} INSTEAD`));
+    if (modes.length > 1) parts.push(text("   "), cap(callName()), text(` ${mapCallName(this.game().map, next)} INSTEAD`));
     this.keys.replaceChildren(...parts);
   }
   close() {
@@ -173,7 +175,7 @@ export class ArtilleryMap {
     const modes = this.modes(),
       next = modes[(modes.indexOf(this.mode) + 1) % modes.length];
     this.modeButton.hidden = modes.length < 2;
-    this.modeButton.textContent = `F · SWITCH TO ${next === "shell" ? "HIGH EXPLOSIVE" : mapCallName(g.map, next)}`;
+    this.modeButton.textContent = `${callName()} · SWITCH TO ${next === "shell" ? "HIGH EXPLOSIVE" : mapCallName(g.map, next)}`;
     this.modeButton.setAttribute("aria-pressed", String(this.mode !== "shell"));
     this.describeKeys();
   }
@@ -282,6 +284,13 @@ export class ArtilleryMap {
     }
     this.cursor.x = Math.max(0, Math.min(0.999, this.cursor.x));
     this.cursor.z = Math.max(0, Math.min(0.999, this.cursor.z));
+    this.update();
+  }
+  /** A stick pushes the cursor by shares of the map. */
+  steer(x: number, z: number) {
+    if (this.game().map.artillery === false) return;
+    this.cursor.x = Math.max(0, Math.min(0.999, this.cursor.x + x));
+    this.cursor.z = Math.max(0, Math.min(0.999, this.cursor.z + z));
     this.update();
   }
   select(target?: Vec) {

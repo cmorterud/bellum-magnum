@@ -333,27 +333,14 @@ export function voteLine(view: VoteView, name: string, keys = { yes: "F1", no: "
   return `${what} · You voted ${view.mine ? "yes" : "no"} · ${count}`;
 }
 
-/**
- * The pause menu's report list in a public battle: every other player, each
- * with a button per reason. players: seat and how this page names them.
- */
-export function reportListHTML(players: readonly { seat: number; name: string; side: "ally" | "enemy" }[], reported: ReadonlySet<number>) {
-  if (!players.length) return "";
-  const rows = players
+/** The pause page's way to report one player in a public battle: a button per reason, or that it is done. */
+export function reportControlsHTML(seat: number, name: string, reported: boolean) {
+  if (reported) return '<span class="report-done">Reported · thank you</span>';
+  return `<details class="report-player"><summary aria-label="Report ${escapeHtml(name)}">Report</summary><div>${reportReasons
     .map(
-      ({ seat, name, side }) =>
-        `<li data-seat="${seat}"><span class="report-name">${escapeHtml(name)} <small>${side === "ally" ? "your side" : "enemy"}</small></span>${
-          reported.has(seat)
-            ? '<span class="report-done">Reported</span>'
-            : reportReasons
-                .map(
-                  (reason) =>
-                    `<button type="button" class="secondary report-button" data-seat="${seat}" data-reason="${reason}">${reportReasonLabels[reason]}</button>`,
-                )
-                .join("")
-        }</li>`,
+      (reason) =>
+        `<button type="button" class="secondary report-button" data-seat="${seat}" data-reason="${reason}">${reportReasonLabels[reason]}</button>`,
     )
-    .join("");
-  return `<details class="report-players"><summary>Report a player</summary><p>A report asks everyone in the battle to vote. If enough say yes, that player is removed from this battle.</p><ul>${rows}</ul></details>`;
+    .join("")}</div></details>`;
 }
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

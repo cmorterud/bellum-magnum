@@ -548,11 +548,12 @@ export function refitSoldier(self: Renderer, p: Soldier, visible: Soldier) {
   if (previousKit.endsWith("-unarmed") === !!visible.unarmed && actorBody(previousKit) === actorBody(kit) && self.weaponBatches?.length)
     self.swapWeapon(visible);
   else {
-    const old = self.people[p.id];
+    const old = self.people[p.id],
+      { downedFrom, lowPose } = self.soldiers[p.id];
     self.batchGroup = self.actorBatchFor(p.id);
     self.createSoldier(visible, worn);
     self.people[p.id] = self.people.pop()!;
-    self.soldiers[p.id] = self.soldiers.pop()!;
+    self.soldiers[p.id] = Object.assign(self.soldiers.pop()!, { downedFrom, lowPose });
     old.destroy();
     self.batchGroup = -1;
     self.app.batcher!.generate([self.actorBatchFor(p.id), self.weaponBatchFor(p.id)]);

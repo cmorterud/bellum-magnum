@@ -11,6 +11,7 @@ import type { ViewHand } from "./view-arms";
 import { soldierLookFor } from "../soldier-kit";
 import { classOf, type SoldierClass } from "../soldier-classes";
 import type { DeathStyle } from "../death-style";
+import type { LowPose } from "../downed-pose";
 import type { GaitShape, GroundGait } from "../ground-gait";
 import type { weaponDesign } from "../weapon-design";
 import type { FlagState } from "../flag";
@@ -166,6 +167,13 @@ export const wornClass = (p: Soldier, builtKit: string | undefined) =>
 export const actorBody = (kit: string) => `${kit.split("-", 2).join("-")}${kit.match(/~[^~]*?(?=-unarmed$|$)/)?.[0] ?? ""}`;
 export const standInKit = (p: Soldier) =>
   `${p.team}|${p.faction}|${classOf(p)}|${p.weapon}|${p.weaponId}${p.faction === "anzac" ? `|${soldierLookFor(p.id)}` : ""}${p.unarmed ? "|unarmed" : ""}`;
+// A soldier's joints at one moment (jointPose, casualties.ts).
+export type JointPose = {
+  at: pc.Vec3;
+  rifleAt: pc.Vec3;
+  // body, hips, upper, rifle, then the legs and the arms from the top down.
+  turns: pc.Quat[];
+};
 export type SoldierRig = {
   // One world-space box for all of this soldier's batched parts (boundSoldiers).
   bounds?: pc.BoundingBox;
@@ -254,6 +262,12 @@ export type SoldierRig = {
   // Died beyond ragdoll range: the rig itself falls and lies there.
   downAtRange?: boolean;
   settled?: boolean;
+  // The joints as they were when he was put down or killed: a fall starts
+  // from the shape he was in, not from standing to attention.
+  downedFrom?: JointPose & { since: number; prone: boolean };
+  deathFrom?: JointPose;
+  // How he lay when last drawn alive, if he was on the ground.
+  lowPose?: LowPose;
   // How this soldier goes down (src/death-style.ts), picked at death.
   deathStyle?: DeathStyle;
   // Idle life (src/idle-life.ts): when the soldier last stopped being at ease,

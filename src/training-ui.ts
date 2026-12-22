@@ -23,10 +23,19 @@ import { activeTank, crewTank } from "./tanks";
 import { weaponProfile } from "./weapons";
 import { dominationRules, flagOccupant } from "./domination";
 import type { Game } from "./simulation";
+import { aimName, fireName, inputNames, pauseName } from "./input-names";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+// The lessons are written for the mouse; a controller's triggers stand in for it.
+const mouseWords = (text: string) =>
+  inputNames.pad
+    ? text
+        .replace(/\b[Cc]lick LMB/g, (at) => `${at[0] === "C" ? "Press" : "press"} LMB`)
+        .replace(/LMB/g, fireName())
+        .replace(/RMB/g, aimName())
+    : text;
 const controlsIn = (text: string, settings: ControlSettings) =>
-  escape(text).replace(/\{(\w+)\}/g, (_, action: ControlAction) => `<kbd>${escape(keyLabel(settings.bindings[action]))}</kbd>`);
+  escape(mouseWords(text)).replace(/\{(\w+)\}/g, (_, action: ControlAction) => `<kbd>${escape(keyLabel(settings.bindings[action]))}</kbd>`);
 
 // What the training sergeant says: why you are here, then a word as each
 // exercise opens and a push toward the next one when it is done. Text only;
@@ -221,7 +230,7 @@ export function trainingHUD(session: TrainingSession, g: Game) {
     ${session.free ? "" : `<div class="training-progress" aria-label="Exercise progress">${session.goals.map((id) => `<i class="${done.has(id) ? "passed" : ""}"></i>`).join("")}</div>`}
     ${cue ? `<small class="training-direction"><span class="training-bearing" style="transform:rotate(${bearing}rad)">↑</span> ${escape(cue.label)} · ${Math.round(dist(p, cue.at))} m</small>` : ""}
     ${trialClock(session)}
-    <small>ESC · TRAINING MENU</small>`;
+    <small>${pauseName()} · TRAINING MENU</small>`;
 }
 
 export function trialClock(session: TrainingSession) {
@@ -255,7 +264,7 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
     const next = session.nextStation;
     const action =
       next === null
-        ? "Press Escape to replay an exercise or choose a battlefield."
+        ? `Press ${inputNames.pad?.pause ?? "Escape"} to replay an exercise or choose a battlefield.`
         : session.routePoint?.trench
           ? `Take the marked ramp out of the trench, then follow the road to ${trainingStations[next].name}.`
           : `Follow the marked route to ${trainingStations[next].name}. The exercise starts when you arrive.`;
@@ -482,7 +491,7 @@ export function trainingPrompt(session: TrainingSession, g: Game, settings: Cont
       if (!tank)
         instruction = activeTank(g, p.team)
           ? "Approach the marked tank and press {interact} to take command."
-          : "Open the Training menu with Escape and reset the exercise to replace the tank.";
+          : `Open the Training menu with ${inputNames.pad?.pause ?? "Escape"} and reset the exercise to replace the tank.`;
       else if (goal === "tankSteer") instruction = "Use {forward}/{backward} to drive and {left}/{right} to steer through the marked gate.";
       else if (goal === "tankDrive") instruction = "Follow the marked track to the firing bay. Stay on level ground to avoid ditching.";
       else if (goal === "tankFire") instruction = "Aim to the side at the marked target and hold RMB to fire the Mark IV’s main gun.";
