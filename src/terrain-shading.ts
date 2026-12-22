@@ -21,6 +21,8 @@ function normalCache(map: MapDefinition) {
   }
   return cache;
 }
+/** Drops the kept normals: once a worker lights the ground the page has no use for them. */
+export const forgetTerrainNormals = (map: MapDefinition) => void normalCaches.delete(map);
 // Official changes retain normals outside the cut's sampling footprint. A caller
 // that changes revision without this notification safely gets a cold cache.
 export function invalidateTerrainNormals(map: MapDefinition, change: Pick<DestructionChange, "terrain">) {

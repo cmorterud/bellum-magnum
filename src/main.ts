@@ -244,6 +244,7 @@ import { coverProgress, coverReady, coverUp, liftCover, raiseCover } from "./loa
 import { coverCard } from "./site/card";
 import { fieldById } from "./site/catalogue";
 import { saveKeys, saveStore } from "./save-store";
+import { onUnlessOff } from "./visual-switches";
 
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
@@ -4374,6 +4375,9 @@ try {
   renderer = building;
   // Render review frames must be whole: draws wait for their shaders in battle.
   if (renderReview || coopSmoke) renderer.patientInBattle = false;
+  // The review steps its own frames and looks at the ground they leave.
+  // ?groundworker=0 reshapes shelled ground on the page, to compare the two.
+  else if (onUnlessOff("groundworker")) renderer.startGroundWorker();
   // Graphics changed while it was building.
   if (activeQuality() !== builtQuality) renderer.setQuality(activeQuality());
   // ?scatter=0 leaves out the near-camera ground scatter, for before/after looks and frame times.

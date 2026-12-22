@@ -440,6 +440,7 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.sceneryBatches = map.terrain ? new SceneryBatches(self.app.batcher!) : undefined;
   self.terrainPhysics = new TerrainPhysics();
   self.buildMap();
+  if (self.groundWorker) self.startGroundWorker();
 }
 
 export function worldBatch(self: Renderer, base: number, x: number, z: number, cell?: number) {

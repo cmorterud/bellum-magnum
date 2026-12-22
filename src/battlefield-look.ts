@@ -121,3 +121,6 @@ export function soilColor(x: number, y: number, z: number, dark: boolean, cut: n
   const soil = [0.65 - fresh * 0.07, 0.59 - fresh * 0.15, 0.48 - fresh * 0.19];
   return soil.map((v) => (v * shade * strata) ** 2.2);
 }
+// Vertex alpha is an excavation mask, not opacity. Any meaningful runtime cut
+// fully replaces the old grass/paving; existing vertical earth is soil too.
+export const exposedEarth = (cut: number, wall = false) => (wall ? 1 : Math.max(0, Math.min(1, cut * 20)));
