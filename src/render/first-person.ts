@@ -41,6 +41,7 @@ import { recoilFeel, feelFor, recoilBuzz } from "../recoil";
 import { actionRock, viewKick } from "../view-kick";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
+import { rehang } from "../engine/render/batched-part";
 import { supportHeight } from "../map";
 import { mantleProgress } from "../movement";
 import type { Soldier } from "../sim-types";
@@ -954,7 +955,7 @@ export function showWounds(self: Renderer, p: Soldier, rig: SoldierRig) {
     }
     const place = markPlacement(mark);
     const parent = place.joint === "leg" ? rig.legs[mark.side < 0 ? 0 : 1].hip : rig.upper;
-    if (patch.part.parent !== parent) patch.part.reparent(parent);
+    rehang(patch.part, parent);
     patch.part.setLocalPosition(place.x, place.y, place.z);
     patch.part.setLocalEulerAngles(0, 0, place.roll);
     patch.part.setLocalScale(patch.scale);

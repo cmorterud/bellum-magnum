@@ -38,6 +38,7 @@ import { armLengths, weaponMount } from "../weapons";
 import { soldierStyle } from "../soldier-presentation";
 import { sightHeight } from "../player-view";
 import * as pc from "playcanvas";
+import { rehang } from "../engine/render/batched-part";
 import { underCloak } from "../cloak-geometry";
 import type { Soldier } from "../sim-types";
 import type { V3 } from "../engine/vec";
@@ -1106,7 +1107,7 @@ export function reuseSoldier(self: Renderer, p: Soldier, root: pc.Entity, rig: S
   rig.magazine.setLocalScale(rig.magazineScale);
   showRifle(rig, true);
   for (const patch of rig.woundPatches ?? []) {
-    patch.part.reparent(rig.upper);
+    rehang(patch.part, rig.upper);
     patch.part.setLocalScale(0, 0, 0);
   }
   for (const patch of rig.mudPatches ?? []) patch.part.setLocalScale(0, 0, 0);
