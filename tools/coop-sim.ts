@@ -1,6 +1,6 @@
 // Simulated online co-op match: the CPU side of a real co-op round, headless.
 //
-// One CoopRoom plays the Worker (same 30 Hz timer, at most 4 catch-up steps,
+// One CoopRoom plays the Worker (same 60 Hz timer, at most 4 catch-up ticks,
 // the same per-seat snapshot strings), and up to four real CoopClients play
 // the pages, each over its own lagged, jittery, in-order link. The players'
 // hands are bot brains: each page's input is botCommand for its soldier,
@@ -827,7 +827,7 @@ writeFileSync(join(out, `${mapId}.json`), JSON.stringify(result, null, 2));
 const s = result.server;
 console.log(
   `${mapId}: ${result.seconds} s in ${result.wallSeconds} s · tick mean ${s.tickMs.mean} p95 ${s.tickMs.p95} p99 ${s.tickMs.p99} max ${s.tickMs.max} ms · ` +
-    `${s.ticksOverBudget} over 33 ms · load ${(s.load * 100).toFixed(0)}% · snapshot ${(s.snapshotBytes.mean / 1024).toFixed(1)} KB · ` +
+    `${s.ticksOverBudget} over budget · load ${(s.load * 100).toFixed(0)}% · snapshot ${(s.snapshotBytes.mean / 1024).toFixed(1)} KB · ` +
     `latency ${result.pages.map((p) => p.latencyMs.p50).join("/")} ms`,
 );
 

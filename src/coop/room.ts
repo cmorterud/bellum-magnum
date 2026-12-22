@@ -202,7 +202,7 @@ export class CoopRoom {
       const kit = kits[seat];
       if (kit) this.game.selectLoadout(this.game.players[seat], kit);
     }
-    // One Worker runs the whole battle on a 33 ms tick. Measured on Spring
+    // One Worker runs the whole battle on one thread. Measured on Spring
     // Offensive at 32 a side (2026-12-06), rebuilding the route graph after
     // shellfire took 37% of the server's time in slices of up to 73 ms, and
     // these spikes held back both players' snapshots. A quarter of the rebuild

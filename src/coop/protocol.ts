@@ -143,7 +143,7 @@ export const coopMapIds = Object.keys(coopMapNames) as CoopMapId[];
 export const defaultCoopMapId: CoopMapId = "fort-vaux";
 export const isCoopMap = (id: unknown): id is CoopMapId => coopMapIds.includes(id as CoopMapId);
 // The Worker runs the whole battle for every player, and every soldier goes
-// to every screen 30 times a second. Full snapshots at 32 a side sent ~550
+// to every screen. Full snapshots 30 times a second at 32 a side sent ~550
 // KB/s to each player and one link backed up to 500 KB (2026-12-13); with
 // only changed fields on the wire (protocol 24) a 16-a-side Spring room ran
 // ~200-260 KB/s with nothing queued, and a backed-up socket now skips stale
