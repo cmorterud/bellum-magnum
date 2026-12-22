@@ -1980,7 +1980,7 @@ b.behind, span.behind { color: #e0907e; }
 .mission-return { margin-bottom: 12px; }
 
 /* In an aeroplane (src/flight/hud.ts): the crew has its own marks and dials. */
-.flying #reticle, .flying #spread-ring, .flying footer, .flying .battle-sidebar, .flying #capture, .flying #artillery-status, .flying #labels, .flying #hit { display: none !important; }
+.flying #reticle, .flying #spread-ring, .flying footer, .flying .battle-sidebar, .flying #capture, .flying #artillery-status, .flying #labels, .flying #hit, .flying .coop-mate { display: none !important; }
 #flight-hud { position: absolute; inset: 0; pointer-events: none; color: #ede5c8; text-shadow: 0 1px 3px #000c; font-variant-numeric: tabular-nums; }
 #flight-hud [hidden] { display: none !important; }
 #flight-hud > .fl-aim, .fl-nose, .fl-bomb, .fl-lead, .fl-pin { position: absolute; left: 0; top: 0; will-change: transform; }

@@ -19,7 +19,7 @@ export interface FieldMode {
   /** One line on how it is won. */
   brief: string;
   /** A co-op mission: a squad on this side against whoever is there, so there is no side or size to pick. */
-  mission?: { side: Side; players: string };
+  mission?: { id: MissionId; side: Side; players: string };
 }
 export interface Field {
   id: MapDefinition["id"];
@@ -62,7 +62,7 @@ const mission = (id: MissionId): FieldMode => ({
   id: "mission",
   name: missionBriefs[id].name,
   brief: missionBriefs[id].line,
-  mission: { side: "blue", players: missionBriefs[id].players },
+  mission: { id, side: "blue", players: missionBriefs[id].players },
 });
 const offensive = [attack, waves, hold("domination"), flags("ctf")];
 
@@ -120,6 +120,13 @@ export const fields: readonly Field[] = [
   },
   { id: "zeppelin", name: "Zeppelin", modes: [hold("default"), mission("airship")], size: 8, sizes: [5, 8], artillery: false, sky: true },
 ];
+
+/** Every co-op mission, with the battlefield it is laid over: what the missions page shows. */
+export type Mission = { id: MissionId; field: Field; mode: FieldMode & { mission: NonNullable<FieldMode["mission"]> } };
+export const missions: readonly Mission[] = fields.flatMap((field) =>
+  field.modes.flatMap((mode) => (mode.mission ? [{ id: mode.mission.id, field, mode: { ...mode, mission: mode.mission } }] : [])),
+);
+export const missionPicture = (id: MissionId) => publicAsset(`previews/mission-${id}.jpg`);
 
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
 export const firstVisitField = "spring-offensive";

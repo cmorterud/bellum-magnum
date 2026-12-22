@@ -37,12 +37,13 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .site-nav a { text-decoration: none; }
 .nav-mark { display: flex; align-items: center; gap: 12px; font-family: Cinzel, Georgia, serif; font-size: 16px; font-weight: 700; letter-spacing: .06em; color: var(--bone); white-space: nowrap; }
 .nav-links { display: flex; align-items: stretch; gap: clamp(14px, 2.2vw, 32px); flex: 1; height: 100%; }
-.site .nav-links a { position: relative; display: flex; align-items: center; margin: 0; padding: 0; background: none; font-size: 14px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: #d8d2c1; }
+.site .nav-links a { position: relative; display: flex; align-items: center; margin: 0; padding: 0; background: none; white-space: nowrap; font-size: 14px; font-weight: 600; letter-spacing: .02em; text-transform: none; color: #d8d2c1; }
 .site .nav-links a:hover { color: #fff; }
 .nav-links a[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 14px; height: 2px; background: var(--red); }
-.site[data-page="co-op"] .nav-links a[aria-current]::after { background: var(--brass); }
+.site:is([data-page="co-op"], [data-page="missions"]) .nav-links a[aria-current]::after { background: var(--brass); }
 .site[data-page="pvp"] .nav-links a[aria-current]::after { background: linear-gradient(90deg, var(--blue) 50%, var(--foe) 50%); }
-.site[data-page="co-op"] .nav-play { background: var(--brass); color: #1b1509 !important; }
+.site:is([data-page="co-op"], [data-page="missions"]) .nav-play { background: var(--brass); color: #1b1509 !important; }
+.nav-play[hidden] { display: none; }
 .nav-play { min-width: 138px; padding: 12px 18px; font-size: 12px; }
 
 /* The first screen of each page. */
@@ -152,6 +153,37 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
 .muster-places .open { background: repeating-linear-gradient(135deg, #0d1717b0 0 10px, #142222b0 10px 20px); }
 .muster-places .open b { color: #b9c4bd; }
 
+/* Missions: a picture, its orders and a way straight in. */
+.missions-head { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 28px clamp(28px, 5vw, 80px); align-items: end; padding-top: 118px; }
+.missions-head .eyebrow { font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--brass); }
+.missions-head h1 { margin: 10px 0 0; font-family: Cinzel, Georgia, serif; font-size: clamp(36px, 5vw, 68px); font-weight: 700; letter-spacing: -.01em; line-height: 1.05; color: #fbf3e2; }
+.missions-head .hero-pitch { margin-top: 16px; }
+.missions-setup .switch { margin-top: 14px; }
+.mission-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 22px; padding-top: 34px; }
+.mission-card { display: flex; flex-direction: column; background: #1b2c2c; border-top: 3px solid var(--brass); scroll-margin-top: 84px; }
+.mission-card:target { box-shadow: 0 0 0 2px var(--brass); }
+.mission-picture { overflow: hidden; background: #0d1717; }
+.mission-picture img, .mission-link img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.mission-words { display: flex; flex-direction: column; flex: 1; padding: 18px 22px 22px; }
+.mission-words > small { font-size: 13px; color: #a7b5ae; }
+.mission-words h2 { margin: 4px 0 8px; font-family: Cinzel, Georgia, serif; font-size: clamp(24px, 2.1vw, 32px); font-weight: 700; line-height: 1.12; color: #fbf3e2; }
+.mission-words > p { margin: 0; color: #d8d2c1; }
+.mission-words .mission-stars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 6px; }
+.mission-words .mission-stars > span { padding: 6px 8px; }
+.mission-words .mission-stars b { font-size: 20px; }
+.mission-words .mission-stars strong { font-size: 13px; }
+.mission-words .mission-stars small { font-size: 12px; }
+.mission-words summary { padding: 8px 0; font-weight: 600; color: var(--bone); cursor: pointer; }
+.mission-words details p { margin: 0 0 12px; font-size: 14px; color: #c9d0c8; }
+.mission-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin-top: auto; padding-top: 14px; }
+.mission-go .s-button { flex: 1 1 190px; min-height: 52px; }
+.missions-more { margin: 34px 0 0; }
+.mission-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px; }
+.mission-link { display: block; background: #1b2c2c; text-decoration: none; transition: background .14s; }
+.mission-link:hover { background: #233939; }
+.mission-link b { display: block; padding: 14px 18px 4px; font-family: Cinzel, Georgia, serif; font-size: 21px; line-height: 1.2; color: #fbf3e2; }
+.mission-link span { display: block; padding: 0 18px 18px; font-size: 14px; line-height: 1.5; color: #c9d0c8; }
+
 /* Lists of what is going on now. */
 .live-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .live-list:empty { display: none; }
@@ -240,6 +272,8 @@ html.site-open :is(#game, #ui) { visibility: hidden; position: fixed; inset: 0; 
   .nav-extra, .site .nav-links .nav-extra { display: none; }
 }
 @media (max-width: 900px) {
+  .site-nav .landing-sound { display: none; }
+  .missions-head { grid-template-columns: minmax(0, 1fr); padding-top: 96px; }
   .deeds, .steps { grid-template-columns: 1fr; }
   .doors { grid-template-columns: 1fr; }
   .door { min-height: 150px; }

@@ -33,6 +33,7 @@ import { Playout, bridgeTicks } from "./playout";
 import { walkStep, walkingFreely, type Movement } from "./prediction";
 import type { NetProbe } from "./net-profile";
 import { decodeSoldier, type LocalSoldierSnapshot, type SoldierSnapshot } from "./soldier-snapshot";
+import { riderPitch } from "../sidecar";
 import { lmgBrace } from "../lmg-handling";
 
 // Half a tick's move of each machine and falling weapon, from the server's last
@@ -821,7 +822,7 @@ export class CoopClient {
     // eye and the gun follow the mouse at once.
     if (base.hp > 0 && base.sidecar !== undefined && !base.downed) {
       this.predicted = undefined;
-      return { ...base, yaw, pitch: Math.max(-0.6, Math.min(0.6, pitch)), command: { ...base.command, firstPerson } };
+      return { ...base, yaw, pitch: riderPitch(pitch), command: { ...base.command, firstPerson } };
     }
     if (base.hp > 0 && base.tank !== undefined && !base.downed) {
       this.predicted = undefined;

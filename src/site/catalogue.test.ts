@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { battleModes, everyField } from "../battlefields";
 import { resolveTeamSize } from "../combat-rules";
@@ -7,6 +8,8 @@ import { gasMap } from "../gas";
 import { issuedKits } from "../issued-kits";
 import { factionFor, kitFor } from "../loadouts";
 import { battlefieldModeNames } from "../fronts-map";
+import { missionBriefs } from "../missions/brief";
+import { missionOf } from "../missions/scripts";
 import { mapTraits } from "../map-traits";
 import { supportsTanks } from "../tanks";
 import { supportsRain } from "../weather";
@@ -19,6 +22,7 @@ import {
   hasRain,
   hasTanks,
   kitNames,
+  missions,
   publicRotation,
   publicSeats,
   squadPlaces,
@@ -80,6 +84,14 @@ describe("the website's battlefields", () => {
     for (const [id, { name, tagline }] of Object.entries(kitNames)) {
       const kit = kitDetail(real("trenches"), id as keyof typeof kitNames);
       expect([kit.name, kit.tagline]).toEqual([name, tagline]);
+    }
+  });
+
+  it("shows every mission, each with a picture", () => {
+    expect(missions.map((m) => m.id).sort()).toEqual(Object.keys(missionBriefs).sort());
+    for (const { id, field } of missions) {
+      expect(missionOf(real(field.id))).toBe(id);
+      expect(existsSync(new URL(`../../public/previews/mission-${id}.jpg`, import.meta.url)), id).toBe(true);
     }
   });
 

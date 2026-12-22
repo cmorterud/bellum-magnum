@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Names, addresses and structured data come from tools/site.mjs (tools/seo-plugin.mjs fills them in). -->
+    <title>Co-op missions for one to four players · {{site.name}}</title>
+    <meta name="description" content="Free co-op missions for one to four players in your browser: burn a Zeppelin, raid a trench by night, or fly cover for a rescue between the lines." />
+    <!--seo:head-->
+    <meta name="theme-color" content="#202c2c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="{{site.url}}missions/" />
+    <!-- Link previews need absolute URLs; these point at the public site. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="{{site.name}}" />
+    <meta property="og:title" content="Co-op missions for one to four players · {{site.name}}" />
+    <meta property="og:description" content="Free co-op missions for one to four players in your browser: burn a Zeppelin, raid a trench by night, or fly cover for a rescue between the lines." />
+    <meta property="og:url" content="{{site.url}}missions/" />
+    <meta property="og:image" content="{{site.image}}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="{{site.imageAlt}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Co-op missions for one to four players · {{site.name}}" />
+    <meta name="twitter:description" content="Free co-op missions for one to four players in your browser: burn a Zeppelin, raid a trench by night, or fly cover for a rescue between the lines." />
+    <meta name="twitter:image" content="{{site.image}}" />
+    <meta name="twitter:image:alt" content="{{site.imageAlt}}" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="{{site.name}} battlefield"></canvas>
+    <div id="ui"><div class="boot-loading" role="status"><b>{{site.name}}</b><span>Loading battlefield…</span><i aria-hidden="true"></i></div></div>
+    <!-- Readable without scripts, for search engines and link readers. The page
+         itself (src/site/) replaces it with the same facts. -->
+    <article class="static-article">
+      <h1>Co-op missions of the First World War</h1>
+      <p>{{site.name}} has free co-op missions for one to four players in a desktop browser. Each is one job for one squad, over in a few minutes when it goes well, with a star to earn at each of three levels.</p>
+      <h2>The missions</h2>
+      <ul>
+        <li><b>Burn the Airship</b>: board a Zeppelin, set three charges and jump before she burns.</li>
+        <li><b>Lights Out</b>: cross no man's land at Ypres in the dark, steal the plans and be gone before anyone knows.</li>
+        <li><b>Eye in the Sky</b>: one of you flies with a machine gun and bombs while the rest fetch two downed airmen from between the lines.</li>
+        <li><b>Dawn Patrol</b>: two of you in one aeroplane over Flanders, a pilot and a rear gunner, after balloons and an ammunition train.</li>
+      </ul>
+      <p>Raise a squad from any mission and send your friends its link. They need no account and no download. For full battles together, see <a href="../co-op/">co-op</a>, or go <a href="../">back to {{site.name}}</a>.</p>
+    </article>
+    <script type="module" src="/src/boot.ts"></script>
+  </body>
+</html>
