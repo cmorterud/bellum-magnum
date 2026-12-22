@@ -4746,7 +4746,7 @@ try {
   if (document.pointerLockElement) document.exitPointerLock();
   menu(
     "Unable to initialize",
-    "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + String(error),
+    "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + escapeText(String(error)),
     "Reload",
     () => location.reload(),
   );
