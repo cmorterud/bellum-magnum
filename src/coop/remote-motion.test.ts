@@ -8,6 +8,7 @@ import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";
 import { allCopies, coopSeats, coopSetup, encodeState, wireEvents } from "./protocol";
 import { CoopRoom } from "./room";
+import { type StepTicks, stepsPerSecond } from "../engine/tick";
 
 class FakeSocket {
   static OPEN = 1;
@@ -35,18 +36,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Rooms stepping by whole ticks (30 Hz) and by halves (60 Hz).
+const rates: StepTicks[] = [1, 0.5];
+
 /**
  * Spring Offensive with tanks, watched for 10 s through the real CoopClient
  * at 120 frames a second over a 50 ms link. Each frame records the clock the
  * scene animates by (as the renderer works it out) and where a moving tank
  * is drawn, from the tank's previous pose as the page holds it.
  */
-async function watch() {
+async function watch(stepTicks: StepTicks) {
+  const stepMs = 1000 / stepsPerSecond(stepTicks);
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.stubGlobal("WebSocket", FakeSocket);
   const setup = coopSetup("spring-offensive", true, false);
-  const room = new CoopRoom(["rifleman"], 480, setup, await loadCoopMap(setup.map));
+  const room = new CoopRoom(["rifleman"], 480, setup, await loadCoopMap(setup.map), 0, stepTicks);
   const map = battlefields.find((b) => b.id === setup.map)!;
   const game = new Game(new WorldCollision(map), true, room.game.duration, 12345, undefined, {
     map,
@@ -77,7 +82,7 @@ async function watch() {
   const toPage: { at: number; data: string }[] = [];
   let first = true;
   const publish = () => {
-    const { snapshot, wire } = room.publishSnapshot();
+    const { snapshot, wire } = room.publish();
     toPage.push({
       at: clock + 50,
       data: JSON.stringify({
@@ -89,7 +94,7 @@ async function watch() {
         pings: [null, null, null, null],
         local: room.localSnapshot(0),
         ack: room.ack(0),
-        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot))), history: [] } : {}),
+        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot!))), history: [] } : {}),
       }),
     });
     first = false;
@@ -102,17 +107,17 @@ async function watch() {
   for (let frame = 0; frame < 120 * 10; frame++) {
     clock += frameMs;
     serverDue += frameMs;
-    while (serverDue >= 1000 / 30) {
-      serverDue -= 1000 / 30;
+    while (serverDue >= stepMs) {
+      serverDue -= stepMs;
       room.step(clock);
-      if (room.updateDue()) publish();
+      publish();
     }
     while (toPage.length && toPage[0].at <= clock) socket.emit("message", toPage.shift()!.data);
     client.input({ ...idle() });
     const alpha = client.alpha(clock);
     if (frame < 120) continue;
     clocks.push(game.tick - client.span * (1 - alpha));
-    const t = game.tanks.list.find((t) => t.state !== "wreck" && Math.hypot(t.x - t.previous.x, t.z - t.previous.z) > 0.02);
+    const t = game.tanks.list.find((t) => t.state !== "wreck" && Math.hypot(t.x - t.previous.x, t.z - t.previous.z) > 0.02 * stepTicks);
     tank.push(
       t
         ? { id: t.id, x: t.previous.x + (t.x - t.previous.x) * alpha, z: t.previous.z + (t.z - t.previous.z) * alpha }
@@ -122,8 +127,8 @@ async function watch() {
   return { clocks, tank };
 }
 
-it("animates the co-op scene on an even clock and drives tanks without a jump at each snapshot", async () => {
-  const { clocks, tank } = await watch();
+it.each(rates)("animates the co-op scene on an even clock and drives tanks without a jump at each snapshot (step %s)", async (rate) => {
+  const { clocks, tank } = await watch(rate);
   // 30 ticks a second over 120 frames: a quarter tick a frame. Before, the
   // clock ran at an eighth of a tick a frame and jumped 1.1 ticks at every
   // snapshot, so every animation stuttered 15 times a second.

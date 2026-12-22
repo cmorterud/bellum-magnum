@@ -31,10 +31,10 @@ function hits(eye: V3, at: V3, pose: HitPose | undefined) {
   return hitCentres(pose).some((centre) => raySphere(eye, far, centre, hitRadius(pose)) < 1);
 }
 
-it("judges shots at jinking far soldiers where the shooter's page drew them", async () => {
+it.each([1, 0.5] as const)("judges shots at jinking far soldiers where the shooter's page drew them (step %s)", async (stepTicks) => {
   const setup = battleSetup("spring-offensive");
   const { map } = await loadCoopBattle(setup.map, setup.mode);
-  const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map);
+  const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map, 0, stepTicks);
   const g = room.game;
   g.commandOverride = () => idle();
   const me = g.players[0];
@@ -54,20 +54,23 @@ it("judges shots at jinking far soldiers where the shooter's page drew them", as
   const tally = { mid: { shots: 0, old: 0, now: 0 }, far: { shots: 0, old: 0, now: 0 } };
   let worstGap = 0,
     worstHeld = 0;
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 300 / stepTicks; i++) {
+    // They run on the whole ticks, as bots do.
+    const running = Number.isInteger(g.tick + stepTicks);
     // Each runs across the shooter's view, turning back every 0.3 s.
-    const sign = Math.floor(i / jinkTicks) % 2 ? -1 : 1;
+    const sign = Math.floor(g.tick / jinkTicks) % 2 ? -1 : 1;
     for (const { p, across } of runners) {
       Object.assign(p, { vx: across.x * runSpeed * sign, vz: across.z * runSpeed * sign, hp: 100, protectedUntil: g.tick + 100 });
+      if (!running) continue;
       p.x += p.vx / 30;
       p.z += p.vz / 30;
     }
     me.hp = 100;
-    room.step(i * 33);
+    room.step(i * 33 * stepTicks);
     room.takeEvents();
-    const { snapshot, wire } = room.publishSnapshot();
+    const { snapshot, wire } = room.publish();
     if (i === 0) room.holdsAll(view);
-    const got = page.read(roundTrip(room.wireFor(wire, 0, view)), i === 0 ? roundTrip(allCopies(snapshot)) : undefined);
+    const got = page.read(roundTrip(room.wireFor(wire, 0, view)), i === 0 ? roundTrip(allCopies(snapshot!)) : undefined);
     expect(got).toBeTruthy();
     drawn.set(g.tick, got!.players);
     const shotAt = g.tick - viewLag,

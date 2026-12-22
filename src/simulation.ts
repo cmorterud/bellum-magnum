@@ -150,8 +150,10 @@ export class Game {
   stepTicks: StepTicks = 1;
   // How much of a tick the soldier now being stepped moves through.
   dt: StepTicks = 1;
-  // Players who took their half step, so the whole tick owes them only the other half.
-  private readonly halfStepped = new Set<number>();
+  // Players who moved on the last half step.
+  readonly halfStepped = new Set<number>();
+  // Players the last half step left waiting, whom the whole tick owes all of itself.
+  private readonly waited = new Set<number>();
   // What players pressed on a half step that only a whole tick answers.
   private readonly pressed = new Map<number, Command>();
   // The last whole tick's events, kept over the half step for the observers that open the next.
@@ -619,6 +621,7 @@ export class Game {
     if (this.phase !== "playing") return;
     this.tick += 0.5;
     this.halfStepped.clear();
+    this.waited.clear();
     const firing: Soldier[] = [];
     this.dt = 0.5;
     for (const id of playerIds) {
@@ -634,6 +637,7 @@ export class Game {
       // Busy hands (a dressing, the wire) and a half-buried man are the whole tick's.
       if (!afoot(p) || p.carrying || p.dressing || p.wireCut || this.tick < (p.buriedUntil ?? 0)) {
         this.pressed.set(id, input);
+        this.waited.add(id);
         continue;
       }
       // His trigger, jump and reload are answered here; the rest are kept.
@@ -876,7 +880,8 @@ export class Game {
       if (switched) this.emit({ type: "weaponAction", actor: p.id, action: "holster", weaponId: p.weaponChange?.fromId });
       if (p.weaponChange && this.tick === p.weaponChange.tick + switchRules.lowerTicks)
         this.emit({ type: "weaponAction", actor: p.id, action: "draw", weaponId: p.weaponId });
-      this.dt = this.halfStepped.has(p.id) ? 0.5 : 1;
+      // One whose page sent nothing for the half step didn't walk it, there or here.
+      this.dt = this.stepTicks === 0.5 && playerControlled && !this.waited.has(p.id) ? 0.5 : 1;
       this.weaponStep(p, c, playerControlled, !droppedFlame && !switched);
       if (c.whistle) blowWhistle(this, p, c);
       if (c.valour) spendValour(this, p, c.valour);
@@ -934,7 +939,6 @@ export class Game {
       if (!ride) this.bodyStep(p, c, meleeSpeed);
       this.magazineStep(p, c);
     }
-    this.halfStepped.clear();
     this.dt = 1;
     advanceStretchers(this, (p) => this.evacuate(p));
     advanceDowned(this, (p, fate) => this.finishDowned(p, fate));

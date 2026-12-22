@@ -7,3 +7,5 @@ export const ticksPerSecond = 30;
  * ticks. A half is exact in floating point, so clocks still compare exactly.
  */
 export type StepTicks = 1 | 0.5;
+/** Steps a second of a host that steps this far. */
+export const stepsPerSecond = (stepTicks: StepTicks) => ticksPerSecond / stepTicks;

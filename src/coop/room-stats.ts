@@ -1,10 +1,10 @@
 // The co-op room's own numbers for a profile (src/coop/net-profile.ts):
-// collected each tick on the Worker for little more than a few additions,
+// collected each step on the Worker for little more than a few additions,
 // and sent once a second only to a player who is recording.
-import { coopSeats, coopSquadSeats, coopTickRate, type RoomStats, type Seat } from "./protocol";
+import { coopSeats, coopSquadSeats, type RoomStats, type Seat } from "./protocol";
+import { type StepTicks, stepsPerSecond } from "../engine/tick";
 
 export const roomStatsWindowMs = 1000;
-const dueMs = 1000 / coopTickRate;
 
 type Counts = { arrived: number; folded: number; backlogMax: number };
 
@@ -25,8 +25,11 @@ export class RoomStatsWindow {
   private counted: Counts[];
   private readonly seats: readonly Seat[];
 
-  // seats: how many the room has (a squad's four by default).
-  constructor(now: number, seats = coopSquadSeats) {
+  private readonly dueMs: number;
+
+  // seats: how many the room has (a squad's four by default); stepTicks: how far it steps.
+  constructor(now: number, seats = coopSquadSeats, stepTicks: StepTicks = 1) {
+    this.dueMs = 1000 / stepsPerSecond(stepTicks);
     this.from = now;
     this.seats = coopSeats.slice(0, seats);
     this.bufferedMax = this.seats.map(() => 0);
@@ -38,7 +41,7 @@ export class RoomStatsWindow {
     if (this.lastTimer !== undefined) {
       const gap = now - this.lastTimer;
       this.timerGapMaxMs = Math.max(this.timerGapMaxMs, gap);
-      if (gap > dueMs * 2) this.lateTimers++;
+      if (gap > this.dueMs * 2) this.lateTimers++;
     }
     this.lastTimer = now;
     this.ticks += steps;

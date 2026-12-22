@@ -178,7 +178,6 @@ it("keeps sampled Fort Vaux packets under a 12.5 KB average per seat", () => {
   let samples = 0;
   for (let tick = 1; tick <= 900; tick++) {
     room.step((tick * 1000) / 30);
-    if (!room.updateDue()) continue;
     const state = room.snapshot(),
       events = room.takeEvents();
     for (const seat of squadSeats) {

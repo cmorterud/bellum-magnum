@@ -7,6 +7,7 @@ import { CoopClient, applyCoopSnapshot } from "./client";
 import { loadCoopMap } from "./maps";
 import { allCopies, coopSeats, coopSetup, encodeState, readClientMessage, wireEvents, type Input } from "./protocol";
 import { CoopRoom } from "./room";
+import { type StepTicks, stepsPerSecond } from "../engine/tick";
 
 class FakeSocket {
   static OPEN = 1;
@@ -37,18 +38,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Rooms stepping by whole ticks (30 Hz) and by halves (60 Hz).
+const rates: StepTicks[] = [1, 0.5];
+
 /**
  * A guest on a 60 ms each-way link stands and works the trigger of `kit`
  * (pressed for `hold` ticks of every `every`) for 12 s, through a magazine
  * and its reload. Returns when the page showed each shot and when the
  * server's shots reached the screen unshown.
  */
-async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
+async function shoot(stepTicks: StepTicks, kit: "rifleman" | "support", hold: number, every: number) {
+  const stepMs = 1000 / stepsPerSecond(stepTicks);
   let clock = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.stubGlobal("WebSocket", FakeSocket);
   const setup = coopSetup("fort-vaux", false, false);
-  const room = new CoopRoom([kit], 480, setup, await loadCoopMap(setup.map));
+  const room = new CoopRoom([kit], 480, setup, await loadCoopMap(setup.map), 0, stepTicks);
   const server = room.game,
     me = server.players[0];
   // Everyone else stays out of the way and holds fire.
@@ -91,7 +96,7 @@ async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
     tick = 0;
   const view = { sent: new Map<number, number>() };
   const publish = () => {
-    const { snapshot, wire: shared } = room.publishSnapshot();
+    const { snapshot, wire: shared } = room.publish();
     if (first) room.holdsAll(view);
     const wire = room.wireFor(shared, 0, view);
     const events = room.takeEvents();
@@ -107,7 +112,7 @@ async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
         pings: [null, null, null, null],
         local: room.localSnapshot(0),
         ack: room.ack(0),
-        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot))), history: [] } : {}),
+        ...(first ? { copies: JSON.parse(encodeState(allCopies(snapshot!))), history: [] } : {}),
       }),
     });
     first = false;
@@ -119,18 +124,18 @@ async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
     clock += 1000 / 120;
     while (toServer.length && toServer[0].at <= clock) room.input(0, toServer.shift()!.input, clock);
     serverDue += 1000 / 120;
-    while (serverDue >= 1000 / 30) {
-      serverDue -= 1000 / 30;
+    while (serverDue >= stepMs) {
+      serverDue -= stepMs;
       room.step(clock);
-      if (room.updateDue()) publish();
+      publish();
     }
     while (toPage.length && toPage[0].at <= clock) socket.emit("message", toPage.shift()!.data);
     accumulator += 1 / 120;
-    while (accumulator >= 1 / 30) {
-      accumulator -= 1 / 30;
+    while (accumulator >= stepMs / 1000) {
+      accumulator -= stepMs / 1000;
       const fire = tick > 30 && tick % every < hold;
       if (fire && tick % every === 0) pressedAt.push(clock);
-      tick++;
+      tick += stepTicks;
       const command: Command = { ...idle(), fire, reload: !fire && game.localPlayer.ammo === 0, yaw: Math.PI, pitch: 0.3 };
       if (client.input(command, undefined, game.localPlayer)) shown.push(clock);
     }
@@ -140,8 +145,8 @@ async function shoot(kit: "rifleman" | "support", hold: number, every: number) {
   return { shown, unshown, serverShots, pressedAt, client };
 }
 
-it("shows a rifleman's shots at the trigger and never twice, through a reload", async () => {
-  const { shown, unshown, serverShots, pressedAt, client } = await shoot("rifleman", 2, 45);
+it.each(rates)("shows a rifleman's shots at the trigger and never twice, through a reload (step %s)", async (rate) => {
+  const { shown, unshown, serverShots, pressedAt, client } = await shoot(rate, "rifleman", 2, 45);
   expect(serverShots).toBeGreaterThan(5);
   // Every server shot was foreseen, or at most one was shown late; none twice.
   expect(shown.length + unshown.length).toBeGreaterThanOrEqual(serverShots - 1);
@@ -153,8 +158,8 @@ it("shows a rifleman's shots at the trigger and never twice, through a reload", 
   expect(client.fire.unconfirmed).toBeLessThanOrEqual(1);
 }, 60_000);
 
-it("keeps a held machine gun's bursts in step with the server's", async () => {
-  const { shown, unshown, serverShots } = await shoot("support", 20, 40);
+it.each(rates)("keeps a held machine gun's bursts in step with the server's (step %s)", async (rate) => {
+  const { shown, unshown, serverShots } = await shoot(rate, "support", 20, 40);
   expect(serverShots).toBeGreaterThan(4);
   expect(Math.abs(shown.length - serverShots)).toBeLessThanOrEqual(3);
   expect(unshown.length).toBeLessThanOrEqual(3);

@@ -7,6 +7,7 @@ import { Game } from "../simulation";
 import { WorldCollision } from "../collision-world";
 import type { Event } from "../sim-types";
 import { foldCommands, idle, type Command } from "../command";
+import type { StepTicks } from "../engine/tick";
 import {
   coopSeats,
   coopTeamSize,
@@ -16,11 +17,11 @@ import {
   rallyVisibleTicks,
   saluteCooldownTicks,
   seatSides,
-  snapshotTicks,
   SentCopies,
   SentTree,
   wireChange,
   wireDrop,
+  wireHalfTick,
   wireSnapshot,
   type CoopSetup,
   type Input,
@@ -36,15 +37,17 @@ import { SoldierRelay, type RelayView } from "./soldier-relay";
 import { spotFrom, spotRules, spotShowing, type SpotMark } from "../spotting";
 import { warmTankRoutes, type Tank } from "../tanks";
 import { roundHonours, RoundLedger, type RoundHonours } from "../round-honours";
-import { allowedRewind, FairPlayStats, StepBudget } from "./fair-play";
+import { allowedRewind, FairPlayStats, fairPlayRules, StepBudget } from "./fair-play";
 
 const inputExpiresMs = 500;
 export const coopNavigationChecks = 64;
 export const coopNavigationSteps = 64;
+// Ticks of inputs kept waiting; the room counts it, like steadyPendingInputs,
+// in steps, of which there are two to a tick at 60 Hz.
 const maxPendingInputs = 8;
-// Inputs arrive at the tick rate and one is used per tick, so a backlog left
+// Inputs arrive at the step rate and one is used per step, so a backlog left
 // by a lag spike would otherwise stay for the rest of the match as added
-// input delay. Above this depth the two oldest are folded together each tick,
+// input delay. Above this depth (in ticks) the two oldest are folded together each step,
 // the older one's walking step taken as well so the soldier ends up where the
 // player's own page walked it (src/coop/prediction.ts).
 const steadyPendingInputs = 3;
@@ -102,7 +105,7 @@ export function activeInput({ command: c, salute, rally, spot }: Input, view: { 
     Math.abs(c.pitch - view.pitch) > 0.002
   );
 }
-const inputState = () => ({
+const inputState = (stepTicks: StepTicks) => ({
   pending: [] as Input[],
   received: 0,
   applied: 0,
@@ -126,7 +129,7 @@ const inputState = () => ({
   standingSince: 0,
   // Fair play (src/coop/fair-play.ts): steps in hand for folded inputs, the
   // page's last measured round trip, and what this player did with the seat.
-  steps: new StepBudget(),
+  steps: new StepBudget(fairPlayRules.stepBurstTicks / stepTicks),
   ping: undefined as number | undefined,
   fair: new FairPlayStats(),
 });
@@ -145,8 +148,8 @@ export class CoopRoom {
   readonly history: DestructionChange[] = [];
   // The same changes as sent, each serialized once (see historyJson).
   private readonly historyWire: string[] = [];
-  private readonly relay = new SoldierRelay();
-  private readonly sent = { cards: new SentCopies(), drops: new SentCopies(), rest: new SentTree(), relay: this.relay };
+  private readonly relay: SoldierRelay;
+  private readonly sent: { cards: SentCopies; drops: SentCopies; rest: SentTree; relay: SoldierRelay };
   readonly setup: CoopSetup;
   private readonly ledger = new RoundLedger();
   private ended?: RoundHonours;
@@ -156,17 +159,21 @@ export class CoopRoom {
   // (missing or null) is a bot until someone joins it.
   // standTo: ticks the round holds at the start for the match intro (src/match-intro.ts).
   // seconds: a short test round's length; it also cuts attack and defend short.
+  // stepTicks: how far each step carries the clock (src/engine/tick.ts): half a tick runs the room at 60 Hz.
   constructor(
     kits: readonly (Loadout | null | undefined)[],
     seconds?: number,
     setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular", mode: "map" },
     map: MapDefinition = fortVauxMap,
     standTo = 0,
+    readonly stepTicks: StepTicks = 1,
   ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
     this.seats = coopSeats.slice(0, roomSeats(setup, coopTeamSize(map)));
-    this.inputs = this.seats.map(inputState);
+    this.relay = new SoldierRelay(stepTicks);
+    this.sent = { cards: new SentCopies(), drops: new SentCopies(), rest: new SentTree(), relay: this.relay };
+    this.inputs = this.seats.map(() => inputState(stepTicks));
     this.salutes = this.seats.map(() => -saluteCooldownTicks);
     this.rallies = this.seats.map(() => null);
     this.spots = this.seats.map(() => null);
@@ -185,6 +192,7 @@ export class CoopRoom {
         humanTeam: setup.side,
         humanSides: seatSides(setup),
         standTo,
+        stepTicks,
         capDuration: seconds !== undefined,
       },
     );
@@ -217,7 +225,7 @@ export class CoopRoom {
       p = this.game.players[seat];
     if (!ids.includes(seat)) ids.push(seat);
     // A newcomer's inputs count from one again.
-    this.inputs[seat] = inputState();
+    this.inputs[seat] = inputState(this.stepTicks);
     this.rallies[seat] = null;
     this.game.selectLoadout(p, kit);
     // Change kit on the spot unless the soldier is busy with a gun, tank or
@@ -262,7 +270,7 @@ export class CoopRoom {
     if (input.ping !== undefined) state.ping = input.ping;
     state.watch = input.watch;
     state.backlogMax = Math.max(state.backlogMax, state.pending.length);
-    if (state.pending.length > maxPendingInputs) this.walkFolded(seat, this.fold(state).command);
+    if (state.pending.length > maxPendingInputs / this.stepTicks) this.walkFolded(seat, this.fold(state).command);
   }
 
   private fold(state: ReturnType<typeof inputState>) {
@@ -273,6 +281,23 @@ export class CoopRoom {
     return older;
   }
 
+  /** Whether folding the oldest input away costs the soldier nothing: its step can be walked, or it has none. */
+  private foldsWhole(seat: Seat) {
+    return !walkingFreely(this.game.players[seat]) || this.walksFolded(seat, this.inputs[seat].pending[0].command);
+  }
+  private walksFolded(seat: Seat, command: Command) {
+    const player = this.game.players[seat];
+    // A climb keeps the clock, not the inputs: a folded tick doesn't hurry
+    // it, and a jump press carries into the newer input for the tick to start.
+    return (
+      walkingFreely(player) &&
+      !player.mantle &&
+      !command.mantle &&
+      !!command.crouch === player.crouched &&
+      !!command.prone === player.prone
+    );
+  }
+
   /**
    * The walking step of an input folded into the next, so the tick moves the
    * soldier through both as the player's page did. Only a plain walk in the
@@ -280,20 +305,14 @@ export class CoopRoom {
    */
   private walkFolded(seat: Seat, command: Command) {
     const player = this.game.players[seat];
-    // A climb keeps the clock, not the inputs: a folded tick doesn't hurry
-    // it, and a jump press carries into the newer input for the tick to start.
-    if (
-      !walkingFreely(player) ||
-      player.mantle ||
-      command.mantle ||
-      !!command.crouch !== player.crouched ||
-      !!command.prone !== player.prone ||
-      // Paid for by a tick that took no step: a page can't walk faster by sending more.
-      !this.inputs[seat].steps.take()
-    )
-      return;
+    // Paid for by a step that took no input: a page can't walk faster by sending more.
+    if (!this.walksFolded(seat, command) || !this.inputs[seat].steps.take()) return;
     const g = this.game;
-    walkStep({ tick: g.tick, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince, tanks: g.tanks }, player, command);
+    walkStep(
+      { tick: g.tick, dt: g.stepTicks, map: g.map, collision: g.collision, rain: g.rain, rainSince: g.rainSince, tanks: g.tanks },
+      player,
+      command,
+    );
   }
 
   /** Whether a backlog of two or more has stood for standingTicks; restarts the watch when it has. */
@@ -317,7 +336,7 @@ export class CoopRoom {
   /** What the player in a seat has done with it, for src/coop/fair-play.ts. */
   fairPlay(seat: Seat) {
     const state = this.inputs[seat];
-    return { stats: state.fair, refusedSteps: state.steps.refused };
+    return { stats: state.fair, refusedSteps: state.steps.refused * this.stepTicks };
   }
 
   /** Inputs waiting for a tick; more than a couple means added delay. */
@@ -350,19 +369,23 @@ export class CoopRoom {
         player = this.game.players[seat];
       while (state.owed.length && tick - state.owed[0] > owedTicks) state.owed.shift();
       // A late input catches up the step its tick didn't take.
-      if (state.owed.length && state.pending.length > 1) {
+      // Not one whose step can't be walked (it crouches, jumps): that one gets
+      // a step of its own, and the next is folded.
+      const late = state.owed.length > 0 && state.pending.length > 1,
+        deep = state.pending.length > steadyPendingInputs / this.stepTicks;
+      const folds = late || deep || this.standing(state, tick);
+      if (folds && (this.foldsWhole(seat) || state.pending.length > maxPendingInputs / 2 / this.stepTicks)) {
         this.walkFolded(seat, this.fold(state).command);
-        state.owed.shift();
-      } else if (state.pending.length > steadyPendingInputs) this.walkFolded(seat, this.fold(state).command);
-      else if (this.standing(state, tick)) this.walkFolded(seat, this.fold(state).command);
+        if (late) state.owed.shift();
+      }
       const entry = state.pending.shift();
       let command: Command;
       if (entry) {
         state.applied = entry.sequence;
         command = entry.command;
-        // Shots this tick are fired at tick + 1, judged no further back than
+        // Shots this step are fired at its end, judged no further back than
         // this page's own round trip allows.
-        const claimed = rewindTicks(tick + 1, entry.view),
+        const claimed = rewindTicks(tick + this.stepTicks, entry.view, this.stepTicks),
           allowed = allowedRewind(state.ping, coopTickRate);
         if (claimed > allowed) state.fair.rewindClamped++;
         state.lag = Math.min(claimed, allowed);
@@ -413,6 +436,7 @@ export class CoopRoom {
     this.game.stepPlayers(commands);
     this.events.push(...this.game.events);
     for (const e of this.game.events) this.ledger.event(this.game, e);
+    for (const e of this.game.events) this.name(e);
     const teamOf = (id: number) => this.game.players[id]?.team;
     for (const seat of this.game.humanPlayerIds) this.inputs[seat]?.fair.count(seat, this.game.events, teamOf);
     for (const e of this.game.events)
@@ -433,9 +457,9 @@ export class CoopRoom {
   historyJson() {
     return "[" + this.historyWire.join(",") + "]";
   }
-  /** every: ticks between snapshots (the Worker doubles it while a player's link backs up). */
-  updateDue(every = snapshotTicks) {
-    return this.game.tick % every === 0 || this.game.phase === "ended";
+  /** Whether the last step ended a whole tick, when everything has moved, not just the players. */
+  get whole() {
+    return Number.isInteger(this.game.tick);
   }
   ack(seat: Seat) {
     return this.inputs[seat].applied;
@@ -453,8 +477,53 @@ export class CoopRoom {
    * apart (soldiersFor, withSoldiers in src/coop/protocol.ts).
    */
   publishSnapshot(): { snapshot: Snapshot; wire: WireSnapshot } {
+    this.published = true;
+    this.named.clear();
     const snapshot = this.snapshot();
     return { snapshot, wire: wireSnapshot(snapshot, this.sent) };
+  }
+  private published = false;
+  /** The next snapshot after any step, as sent; whole only after a whole tick, when a page can be given every copy of it. */
+  publish(): { snapshot?: Snapshot; wire: WireSnapshot } {
+    return this.whole || !this.published ? this.publishSnapshot() : { wire: this.publishHalf() };
+  }
+  // Soldiers in the events since the last snapshot.
+  private readonly named = new Set<number>();
+  private name(e: Event) {
+    for (const key of ["actor", "target", "killer"] as const) {
+      const id = (e as { [key: string]: unknown })[key];
+      if (typeof id === "number" && this.game.players[id]) this.named.add(id);
+    }
+  }
+  /**
+   * After a half tick, straight after a whole tick's snapshot: what moved on
+   * it. The players who stepped, anyone something happened to, rounds and
+   * grenades; the rest comes with the whole tick 17 ms later.
+   */
+  publishHalf(): WireSnapshot {
+    const g = this.game;
+    for (const id of g.halfStepped) this.named.add(id);
+    const poses = [...this.named].sort((a, b) => a - b).map((id) => this.pose(id));
+    this.named.clear();
+    return wireHalfTick(
+      { tick: g.tick, world: g.map.destruction!.revision, projectiles: g.projectiles, grenades: g.grenades },
+      poses,
+      g.players.length,
+      this.sent,
+    );
+  }
+  // A soldier as sent, going as fast as he really is (HitPose.vx): the pages
+  // carry him on by it, and the room judges their rounds by the same sum.
+  private pose(id: number) {
+    const g = this.game,
+      p = g.players[id],
+      pose = soldierSnapshot(p, g.tick),
+      kept = g.hitHistory?.at(g.tick)?.[id];
+    if (kept?.alive && kept.x === p.x && kept.z === p.z) {
+      pose.vx = kept.vx;
+      pose.vz = kept.vz;
+    }
+    return pose;
   }
   /** The soldiers of the last published snapshot due to a seat's page, as the inside of a JSON list. */
   soldiersFor(seat: Seat, view: RelayView): string {
@@ -485,12 +554,16 @@ export class CoopRoom {
   snapshot(): Snapshot {
     const g = this.game;
     const visible = (point: RallyPoint | null) => (point && g.tick - point.tick < rallyVisibleTicks ? point : null);
-    return battleSnapshot(g, {
-      setup: this.setup,
-      salutes: [...this.salutes],
-      rallies: this.rallies.map(visible),
-      spots: this.spots.map((mark) => (spotShowing(mark, g.tick) ? mark : null)),
-    });
+    return battleSnapshot(
+      g,
+      {
+        setup: this.setup,
+        salutes: [...this.salutes],
+        rallies: this.rallies.map(visible),
+        spots: this.spots.map((mark) => (spotShowing(mark, g.tick) ? mark : null)),
+      },
+      (id) => this.pose(id),
+    );
   }
 }
 
@@ -499,7 +572,11 @@ export class CoopRoom {
  * squad's own marks, which the caller adds. The co-op room sends it to its
  * players; a solo battle run in a worker (src/sim-worker/) posts it to its page.
  */
-export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes" | "rallies" | "spots">): Snapshot {
+export function battleSnapshot(
+  g: Game,
+  squad: Pick<Snapshot, "setup" | "salutes" | "rallies" | "spots">,
+  pose = (id: number) => soldierSnapshot(g.players[id], g.tick),
+): Snapshot {
   const { readyAt, missions, shells, reports, boundary } = g.artillery;
   const spotting = g.artillery.spotting ?? {},
     plans = g.artillery.plans ?? [];
@@ -507,11 +584,12 @@ export function battleSnapshot(g: Game, squad: Pick<Snapshot, "setup" | "salutes
     setup: squad.setup,
     teamSize: g.teamSize,
     tick: g.tick,
+    stepTicks: g.stepTicks,
     duration: g.duration,
     phase: g.phase,
     winner: g.winner,
     scores: g.scores,
-    players: g.players.map((p) => soldierSnapshot(p, g.tick)),
+    players: g.players.map((p) => pose(p.id)),
     sectors: g.sectors,
     projectiles: g.projectiles,
     grenades: g.grenades,

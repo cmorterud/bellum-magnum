@@ -254,7 +254,7 @@ export function advanceProjectiles(g: Game) {
   const ticks = g.stepTicks;
   const mirrors = g.players.filter((p) => p.periscope && !p.periscope.broken && p.periscope.lift > 0.05);
   const shields = g.tanks.enabled && g.emplacements.size > 0 && [...g.emplacements.values()].some(isFieldGun);
-  g.hitHistory?.record(g.tick, g.players);
+  g.hitHistory?.record(g.tick, g.players, g.humanPlayerIds);
   for (const shot of g.projectiles) {
     // A newly fired round starts at the muzzle at this tick's boundary.
     if (shot.bornAt === g.tick) {

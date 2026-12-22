@@ -1,6 +1,6 @@
 // Which server tick a client draws, for any game's snapshots.
-// About four seconds of snapshots decide the network's fastest path and jitter.
-const window = 60;
+// The last two seconds of snapshots decide the network's fastest path and jitter.
+const windowSeconds = 2;
 const marginMs = 5;
 export const maxPlayoutDelayMs = 250;
 // The playout clock slows down or catches up by at most these fractions to
@@ -24,6 +24,7 @@ export const bridgeTicks = 2;
 export class Playout {
   private readonly tickMs: number;
   private readonly snapshotMs: number;
+  private readonly window: number;
   private offsets: number[] = [];
   private clock?: number;
   private at = 0;
@@ -35,6 +36,7 @@ export class Playout {
   constructor(tickRate: number, snapshotTicks: number) {
     this.tickMs = 1000 / tickRate;
     this.snapshotMs = snapshotTicks * this.tickMs;
+    this.window = Math.round((windowSeconds * tickRate) / snapshotTicks);
     this.delayMs = this.snapshotMs + marginMs;
   }
 
@@ -49,7 +51,7 @@ export class Playout {
   arrive(tick: number, now: number) {
     this.newest = Math.max(this.newest, tick);
     this.offsets.push(now - tick * this.tickMs);
-    if (this.offsets.length > window) this.offsets.shift();
+    if (this.offsets.length > this.window) this.offsets.shift();
     const base = Math.min(...this.offsets);
     const late = this.offsets.map((offset) => offset - base).sort((a, b) => a - b);
     this.jitterMs = late[Math.min(late.length - 1, Math.floor(late.length * 0.9))];

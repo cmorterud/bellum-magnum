@@ -9,7 +9,7 @@
 // what it hits. Far bodies may reach a page less often; between copies the
 // page carries a held one on along its last velocity (heldPosition), and the
 // server notes which copy each page held (`pageHeld`) to judge against that.
-import { ticksPerSecond } from "../engine/tick";
+import { type StepTicks, ticksPerSecond } from "../engine/tick";
 
 /** The least a recorded body carries: where it stood, its motion and whether it can be hit. */
 export type RewindPose = { x: number; z: number; vx?: number; vz?: number; alive: boolean };
@@ -22,6 +22,9 @@ export const maxRewindTicks = 15;
 // draws (a far body's relay gap, with a skipped snapshot or two).
 export const maxHeldTicks = 10;
 const keptTicks = maxRewindTicks + maxHeldTicks + 2;
+// A server stepping by half ticks records those too: a slot for each half.
+const slots = keptTicks * 2;
+const slotOf = (tick: number) => (tick * 2) % slots;
 
 // The longest a page carries a held body on.
 export const maxCarrySeconds = 0.25;
@@ -41,6 +44,23 @@ export function heldPosition(
   return { x: copy.x + vx * t, z: copy.z + vz * t };
 }
 
+// Metres between where a held body was carried on to and where it is that a page eases over.
+const easedMiss = 1.5;
+/**
+ * Where a page drawing half ticks puts a body whose copy comes after a hold of
+ * more than a tick: half way from where it had carried the last copy on to,
+ * the rest with the next half tick, so a wrong guess doesn't show as a jump.
+ */
+export function arrivingPosition(
+  now: { x: number; z: number },
+  held: { x: number; z: number; vx?: number; vz?: number },
+  seconds: number,
+): { x: number; z: number } {
+  if (!held.vx && !held.vz) return now;
+  const guess = heldPosition(held, true, seconds);
+  return Math.hypot(now.x - guess.x, now.z - guess.z) < easedMiss ? { x: (now.x + guess.x) / 2, z: (now.z + guess.z) / 2 } : now;
+}
+
 /** Recorded poses by tick (indexed by body id), and each page's held copies. */
 export class RewindHistory<P extends RewindPose> {
   private readonly ticks: number[] = [];
@@ -52,7 +72,7 @@ export class RewindHistory<P extends RewindPose> {
 
   /** Where every body stood at the end of `tick`, by id. */
   keep(tick: number, poses: P[]) {
-    const slot = tick % keptTicks;
+    const slot = slotOf(tick);
     this.ticks[slot] = tick;
     this.poses[slot] = poses;
     this.seen.clear();
@@ -60,7 +80,7 @@ export class RewindHistory<P extends RewindPose> {
 
   /** The bodies as they stood at the end of that tick, if it is still kept. */
   at(tick: number): P[] | undefined {
-    const slot = tick % keptTicks;
+    const slot = slotOf(tick);
     return this.ticks[slot] === tick ? this.poses[slot] : undefined;
   }
 
@@ -71,10 +91,10 @@ export class RewindHistory<P extends RewindPose> {
   pageHeld(seat: number, tick: number, held: ArrayLike<number>) {
     let page = this.pages.get(seat);
     if (!page) this.pages.set(seat, (page = { ticks: [], held: [] }));
-    const slot = tick % keptTicks;
+    const slot = slotOf(tick);
     page.ticks[slot] = tick;
     page.held[slot] = held;
-    this.seen.delete(seat * keptTicks + slot);
+    this.seen.delete(seat * slots + slot);
   }
 
   /**
@@ -85,11 +105,14 @@ export class RewindHistory<P extends RewindPose> {
   seenBy(seat: number, tick: number): P[] | undefined {
     const truth = this.at(tick);
     const page = this.pages.get(seat),
-      slot = tick % keptTicks;
+      slot = slotOf(tick);
     if (!truth || !page || page.ticks[slot] !== tick) return truth;
-    const key = seat * keptTicks + slot;
+    const key = seat * slots + slot;
     const cached = this.seen.get(key);
     if (cached) return cached;
+    // Half ticks: what the page held just before, for the copies this one brought.
+    const lastSlot = slotOf(tick - 0.5 + keptTicks),
+      last = page.ticks[lastSlot] === tick - 0.5 ? page.held[lastSlot] : undefined;
     const held = page.held[slot],
       seen: P[] = [];
     for (let id = 0; id < truth.length; id++) {
@@ -98,7 +121,9 @@ export class RewindHistory<P extends RewindPose> {
       const from = held[id] ?? -1;
       const copy = from >= 0 && from < tick ? this.at(from)?.[id] : undefined;
       if (!copy) {
-        seen[id] = now;
+        const was = from === tick ? (last?.[id] ?? -1) : -1,
+          old = was >= 0 && tick - was > 1 ? this.at(was)?.[id] : undefined;
+        seen[id] = old?.alive && now.alive ? { ...now, ...arrivingPosition(now, old, (tick - was) / ticksPerSecond) } : now;
         continue;
       }
       // The page drew its old copy carried on; whether it can be hit is the
@@ -113,9 +138,10 @@ export class RewindHistory<P extends RewindPose> {
 /**
  * Ticks to rewind a shot fired at tick `tick` by a player whose screen was
  * drawing server tick `view`. A view ahead of the server or missing counts
- * as none; one further back than the limit is held at the limit.
+ * as none; one further back than the limit is held at the limit. `step`: the
+ * ticks between recorded poses (half a tick on a server stepping by halves).
  */
-export function rewindTicks(tick: number, view: number | undefined) {
+export function rewindTicks(tick: number, view: number | undefined, step: StepTicks = 1) {
   if (view === undefined || !Number.isFinite(view)) return 0;
-  return Math.max(0, Math.min(maxRewindTicks, Math.round(tick - view)));
+  return Math.max(0, Math.min(maxRewindTicks, Math.round((tick - view) / step) * step));
 }

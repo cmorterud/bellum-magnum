@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { connectionText, linkQuality, mates } from "./hud";
 import { bridgeTicks, maxPlayoutDelayMs, Playout } from "./playout";
-import { readClientMessage, snapshotTicks } from "./protocol";
+import { readClientMessage } from "./protocol";
 
 const tickMs = 1000 / 30;
-const snapshotMs = snapshotTicks * tickMs;
+// A room stepping by whole ticks: one snapshot a tick.
+const snapshotTicks = 1,
+  snapshotMs = snapshotTicks * tickMs;
 
 // Deterministic jitter, so the test doesn't depend on Math.random.
 function noise(i: number) {

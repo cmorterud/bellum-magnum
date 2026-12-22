@@ -24,14 +24,14 @@ const socket = (): FakeSocket => ({
   },
 });
 
-it("skips a backed-up player's stale snapshots, then resumes with every copy and the events missed", async () => {
+it.each([1, 0.5] as const)("skips a backed-up player's stale snapshots, then resumes with every copy and the events missed (step %s)", async (stepTicks) => {
   const { FortVauxRoom } = await import("./coop");
   const { CoopRoom } = await import("../src/coop/room");
   const { loadCoopMap } = await import("../src/coop/maps");
   const { coopSetup, ReceivedCopies } = await import("../src/coop/protocol");
   const { InputRate } = await import("../src/net/input-rate");
   const setup = coopSetup("fort-vaux", true, false);
-  const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map));
+  const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, await loadCoopMap(setup.map), 0, stepTicks);
   const host = socket(),
     guest = socket();
   const ctx = { id: { toString: () => "test" }, getWebSockets: () => [], storage: {} };
@@ -59,17 +59,25 @@ it("skips a backed-up player's stale snapshots, then resumes with every copy and
   guest.bufferedAmount = 200 * 1024;
   const before = guest.sent.length,
     events: number[] = [];
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 90 / stepTicks; i++) {
     tick();
     events.push(...JSON.parse(host.sent.at(-1)!).events.map((e: { id: number }) => e.id));
   }
   expect(events.length).toBeGreaterThan(0);
   expect(guest.sent.length).toBe(before);
-  expect(host.sent.length).toBe(91);
+  expect(host.sent.length).toBe(1 + 90 / stepTicks);
+  // Counted by whole snapshots.
   expect((object.totals as { skipped: number }).skipped).toBe(90);
 
   // Drained: the next snapshot carries every copy (cards changed meanwhile) and every missed event.
   guest.bufferedAmount = 0;
+  if (stepTicks < 1) {
+    // Every copy comes with a whole tick's snapshot, so between two the guest waits.
+    if (!Number.isInteger(room.game.tick)) tick();
+    const waiting = guest.sent.length;
+    tick();
+    expect(guest.sent.length).toBe(waiting);
+  }
   tick();
   const resumed = read(guest.sent.at(-1)!);
   expect(resumed.message.copies).toBeTruthy();
@@ -84,7 +92,7 @@ it("skips a backed-up player's stale snapshots, then resumes with every copy and
   expect(guest.closed).toBeUndefined();
 }, 60_000);
 
-it("sends each page its own soldiers, far ones less often, and every soldier whole in a new round", async () => {
+it.each([1, 0.5] as const)("sends each page its own soldiers, far ones less often, and every soldier whole in a new round (step %s)", async (stepTicks) => {
   const { FortVauxRoom } = await import("./coop");
   const { CoopRoom } = await import("../src/coop/room");
   const { loadCoopBattle } = await import("../src/coop/maps");
@@ -97,11 +105,11 @@ it("sends each page its own soldiers, far ones less often, and every soldier who
   const object = new FortVauxRoom(ctx as never, {} as never) as unknown as Record<string, unknown> & { publish(room: unknown): void };
   const claim = (seat: number) => ({ seat, kit: "rifleman", lobbyUntil: 0, token: `t${seat}`, setup });
   const round = (n: number) => {
-    const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map);
+    const room = new CoopRoom(["rifleman", "rifleman"], 480, setup, map, 0, stepTicks);
     Object.assign(object, { room, round: n });
     const copies = pages.map(() => new ReceivedCopies());
     for (let i = 0; i < 60; i++) {
-      room.step(i * 33);
+      room.step(i * 33 * stepTicks);
       object.publish(room);
       for (const [seat, page] of pages.entries()) expect(copies[seat].read(JSON.parse(page.sent.at(-1)!).state)).toBeTruthy();
     }

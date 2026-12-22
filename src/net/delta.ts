@@ -121,7 +121,8 @@ export function applyPatch(base: unknown, patch: unknown): unknown {
  */
 export class SentTree {
   private readonly sent = new Map<string, { json: string; value: unknown }>();
-  change(rest: Record<string, unknown>): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
+  /** partial: rest holds only some of the keys, and one it leaves out is not gone. */
+  change(rest: Record<string, unknown>, partial = false): { changed: Record<string, unknown>; patch: Record<string, Patch>; gone: string[] } {
     const changed: Record<string, unknown> = {},
       patch: Record<string, Patch> = {},
       gone: string[] = [];
@@ -137,6 +138,7 @@ export class SentTree {
       if (isPatch(inner) && JSON.stringify(inner).length < json.length) patch[key] = inner;
       else changed[key] = value;
     }
+    if (partial) return { changed, patch, gone };
     for (const key of this.sent.keys())
       if (rest[key] === undefined) {
         gone.push(key);
