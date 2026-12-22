@@ -1,16 +1,12 @@
-// Runs a mission inside the battle's own tick (src/simulation.ts): who is on
-// the field, the work at its goals, men down and getting up, and when it is
-// over. What happens is the script's (src/missions/scripts.ts).
-import { dist } from "../map";
 import type { MapDefinition } from "../map";
 import type { Command } from "../command";
 import { switchWeapon } from "../loadouts";
 import type { Game } from "../simulation";
 import type { Soldier, Team } from "../sim-types";
-import { enemies, isPlayer, never, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
+import { canStandAgain, enemies, goalInReach, isPlayer, never, off, onDifficulty, placeAt, players, sendAway, standing } from "./crew";
 import { finish } from "./flow";
 import { scripts } from "./scripts";
-import type { MissionGoal, MissionState } from "./types";
+import type { MissionState } from "./types";
 
 export const missionRules = {
   // How often a man with nobody left standing to help him gets himself up again, and how long it takes him.
@@ -19,7 +15,7 @@ export const missionRules = {
   riseHp: 45,
 };
 
-export function createMission(map: MapDefinition): MissionState | undefined {
+export function createMission(map: MapDefinition, attempt?: number): MissionState | undefined {
   const plan = map.mission;
   if (!plan) return undefined;
   return {
@@ -34,6 +30,7 @@ export function createMission(map: MapDefinition): MissionState | undefined {
     out: {},
     tally: {},
     roles: {},
+    ...(attempt ? { attempt } : {}),
   };
 }
 const own = (g: Game) => g.players.filter((p) => p.team === g.map.mission!.team);
@@ -57,24 +54,22 @@ function seats(g: Game) {
   for (const p of own(g)) {
     if (isPlayer(g, p)) {
       if (p.away) {
-        const mate = players(g).find((q) => q !== p && standing(q) && q.chute === undefined);
+        const mate = players(g).find((q) => q !== p && standing(q) && !off(q));
         placeAt(g, p, mate ? { x: mate.x, y: mate.y, z: mate.z, yaw: mate.yaw } : startOf(g, p));
       }
       // He may be put down, patched up and put down again.
       p.downedThisLife = p.dressed = false;
-    } else if (!p.away) sendAway(p);
+      // A man of ours the script has put out there stays.
+    } else if (!p.away && p.id !== g.mission!.tally.casualty) sendAway(p);
   }
   for (const p of g.players) if (p.hp <= 0) p.respawnAt = never;
 }
 
-/** Whether nobody is left to help him, and he may still get up by himself. */
-export const canRise = (g: Game, p: Soldier) =>
-  !!g.mission && g.mission.winds > 0 && !!p.downed && !players(g).some((q) => q !== p && standing(q) && q.chute === undefined);
 /** The last man down: holding Interact gets him up again instead of giving up. */
 export function riseAlone(g: Game, p: Soldier, c: Command) {
   const m = g.mission!;
   if (!isPlayer(g, p) || !p.downed) return;
-  if (!canRise(g, p)) {
+  if (!canStandAgain(g, p)) {
     delete m.rising[p.id];
     // With friends about there is nothing to give up for.
     c.interact = false;
@@ -93,12 +88,6 @@ export function riseAlone(g: Game, p: Soldier, c: Command) {
   g.emit({ type: "mission", phase: "up", actor: p.id });
 }
 
-/** The goal this man could work at from where he stands. */
-export function goalInReach(g: Pick<Game, "mission">, p: Soldier): MissionGoal | undefined {
-  return g.mission?.goals
-    .filter((q) => q.open && !q.done && !q.place && dist(q, p) <= q.reach && Math.abs(q.y - p.y) < 1.3)
-    .sort((a, b) => dist(a, p) - dist(b, p))[0];
-}
 /** Holding Interact at a goal: he stands to it until it is done. Returns true while he does. */
 export function workGoal(g: Game, p: Soldier, c: Command): boolean {
   if (!c.interact || !isPlayer(g, p) || p.mantle || p.melee || p.mountedGun !== undefined) return false;
@@ -114,21 +103,22 @@ export function workGoal(g: Game, p: Soldier, c: Command): boolean {
   scripts[m.id].done(g, m, goal, p);
   return true;
 }
-/** A player the script moves itself (under a parachute): his tick is done. */
+/** A player the script moves itself (under a parachute, in an aeroplane): his tick is done. */
 export function carryPlayer(g: Game, p: Soldier, c: Command): boolean {
   const m = g.mission!;
   if (!isPlayer(g, p) || !scripts[m.id].carry?.(g, m, p, c)) return false;
   p.yaw = c.yaw;
   p.pitch = Math.max(-1.1, Math.min(1.1, c.pitch));
-  p.triggerPressed = p.triggerHeld = false;
+  if (!p.aloft) p.triggerPressed = p.triggerHeld = false;
   c.x = c.z = 0;
   c.fire = c.aim = c.sprint = false;
   return true;
 }
 
-export const playEnemy = (g: Game, p: Soldier): Command | undefined => {
+/** The command for a man no player drives, where the script plays him itself. */
+export const playScripted = (g: Game, p: Soldier): Command | undefined => {
   const m = g.mission!;
-  return p.team === g.map.mission!.team ? undefined : scripts[m.id].play?.(g, m, p);
+  return scripts[m.id].play?.(g, m, p);
 };
 
 /** Once a tick, after everyone has moved: the winner once the last scene is over. */
@@ -148,7 +138,7 @@ function judge(g: Game, m: MissionState, seconds: number) {
   if (!party.length) return;
   if (g.tick - m.began >= seconds * 30) return finish(g, m, "failed", "You ran out of time");
   const aboard = party.filter((p) => p.hp > 0 && m.out[p.id] === undefined);
-  if (aboard.some((p) => standing(p) || canRise(g, p))) return;
+  if (aboard.some((p) => standing(p) || canStandAgain(g, p))) return;
   // Those who got away wait for nobody who can't be reached any more.
   if (Object.keys(m.out).length) finish(g, m, "won", "Not everyone came back");
   else finish(g, m, "failed", party.length > 1 ? "Everyone is down" : "You were killed");

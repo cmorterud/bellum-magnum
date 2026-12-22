@@ -27,7 +27,7 @@ export const bundleBudgets = {
    * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
    * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
    * battlefield polish, 20 more like the own code below. */
-  gameKb: 1895,
+  gameKb: 1915,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
@@ -39,8 +39,10 @@ export const bundleBudgets = {
    * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). 890
    * since the ground worker (2026-12-22): main stood at 869.8, so its 2 KB on
    * the page did not fit. 905 since Hold the Line, a mode of its own (waves,
-   * building between them, special waves), and the whole game by 25. */
-  ownCodeKb: 905,
+   * building between them, special waves), and the whole game by 25. 925 since the co-op missions
+   * (three scripts, their screens and the sentries, 2026-12-22) and half ticks
+   * reached 909, and the whole game by 20. */
+  ownCodeKb: 925,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

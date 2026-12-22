@@ -99,6 +99,7 @@ const traits: Record<string, MapTraits> = {
     armies: { blue: "british", red: "german" },
     ground: "chalk",
     brick: true,
+    mission: "eye-in-the-sky",
     tanks: true,
     front: true,
     coverPosts: true,

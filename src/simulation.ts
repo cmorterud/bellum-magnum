@@ -84,7 +84,8 @@ import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ct
 import { crewGuns } from "./hold-men";
 import { build } from "./hold-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
-import { advanceMission, beginMission, carryPlayer, createMission, goalInReach, playEnemy, riseAlone, workGoal } from "./missions/director";
+import { advanceMission, beginMission, carryPlayer, createMission, playScripted, riseAlone, workGoal } from "./missions/director";
+import { goalInReach } from "./missions/crew";
 import type { MissionState } from "./missions/types";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
@@ -95,7 +96,7 @@ import { clamp, type V3 } from "./engine/vec";
 import { type Command, foldCommands, idle } from "./command";
 import type { StepTicks } from "./engine/tick";
 import type { BotSettings, CollisionWorld, Difficulty, Event, Grenade, Projectile, Sector, Soldier, Team } from "./sim-types";
-import { advanceSoldierStride, afoot, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
+import { advanceSoldierStride, afoot, burdenedCommand, canJump, fallStep, hopStep, mantleStep, startClimb, startHop } from "./movement";
 import { advanceNavigation, navigationChecksPerTick } from "./navigation";
 import { WorldCollision } from "./collision-world";
 import { botCommand, carryCommand, largeBattleTeamSize } from "./bot-brain";
@@ -292,6 +293,8 @@ export class Game {
       // Ticks the match holds at the start, everyone in place, while the match
       // intro plays (src/match-intro.ts). A zero hour opening holds anyway.
       standTo?: number;
+      // How often this squad has played before, so a mission's jobs change hands (src/missions/).
+      attempt?: number;
       // End at the given duration even in attack and defend, whose own clock
       // normally sets the match length: the short rounds of local co-op tests.
       capDuration?: boolean;
@@ -310,7 +313,8 @@ export class Game {
     this.map = runtimeMap(options.map ?? testYard);
     this.tanks = createTanks(
       this,
-      !!options.tanks,
+      // A mission has no use for them, and their crews would drive off with its men.
+      !!options.tanks && !this.map.mission,
       (p, n, source, team, details) => this.damage(p, n, source, team, details),
       (actor, change) => this.applyDestruction(actor, change),
     );
@@ -363,7 +367,7 @@ export class Game {
     }));
     this.offensive = createOffensive(this.map, this.sectors);
     this.hold = createHold(this.map);
-    this.mission = createMission(this.map);
+    this.mission = createMission(this.map, options.attempt);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
       const zero = createZeroHour(this, this.offensive.attacker);
@@ -680,6 +684,7 @@ export class Game {
       const c: Command = { ...input, grenade: false, smoke: false, melee: false, interact: false };
       if (maskBlocksAim(p)) c.aim = false;
       ironCommand(p, c);
+      burdenedCommand(p, c);
       ctfCommand(this, p, c);
       if (swimming(this.map, p)) c.fire = c.aim = c.sprint = c.crouch = c.prone = c.mantle = c.reload = false;
       p.command = c;
@@ -865,7 +870,7 @@ export class Game {
         };
       }
       // An override that returns nothing leaves that soldier to its bot.
-      else if (this.mission && (override = playEnemy(this, p))) p.command = override;
+      else if (this.mission && (override = playScripted(this, p))) p.command = override;
       else if (this.commandOverride && (override = this.commandOverride(this, p))) p.command = override;
       else if ((override = this.decided.get(p.id))) p.command = override;
       else if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id))
@@ -885,6 +890,7 @@ export class Game {
       // masked commander can still fire it.
       if (maskBlocksAim(p) && p.tank === undefined) c.aim = false;
       ironCommand(p, c);
+      burdenedCommand(p, c);
       ctfCommand(this, p, c);
       // Swimming the canal: no weapon up, no stance but upright, no sprint.
       if (swimming(this.map, p)) {

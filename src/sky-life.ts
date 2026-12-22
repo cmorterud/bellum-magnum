@@ -39,7 +39,7 @@ export type AircraftType = {
   pair?: boolean;
 };
 
-const re8: AircraftType = {
+export const re8: AircraftType = {
   name: "R.E.8",
   kind: "twoSeater",
   marking: "roundel",

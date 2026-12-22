@@ -223,7 +223,7 @@ export const battlefieldModeNames: Partial<Record<MapDefinition["id"], readonly 
   "night-raid": ["Domination", "Capture the flag", "Lights Out"],
   village: ["Attack and defend", "Hold the Line", "Domination", "Capture the flag"],
   verdun: ["Attack and defend", "Hold the Line", "Domination", "Capture the flag"],
-  "spring-offensive": ["Attack and defend", "Hold the Line", "Domination", "Capture the flag"],
+  "spring-offensive": ["Attack and defend", "Hold the Line", "Domination", "Capture the flag", "Eye in the Sky"],
   gallipoli: ["Attack and defend", "Hold the Line", "Domination"],
   sawmill: ["Capture the flag"],
   railhead: ["Domination", "Capture the flag"],

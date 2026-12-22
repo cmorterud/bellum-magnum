@@ -119,6 +119,8 @@ const wounds = {
   name: ifSet("name", () => undefined),
   away: ifSet("away", () => undefined),
   chute: orNothing("chute"),
+  aloft: orNothing("aloft"),
+  burdened: orNothing("burdened"),
   marked: { send: (p, tick) => (p.marked && tick - p.marked.tick < markRules.ticks ? p.marked : undefined), missing: () => null },
 } satisfies SharedFields;
 const stance = {

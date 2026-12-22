@@ -103,6 +103,10 @@ export interface SoldierWeapons {
   upAt?: number;
   // The tick he jumped with a parachute (src/missions/).
   chute?: number;
+  // Up in an aeroplane, or otherwise out of reach of the fight (src/missions/).
+  aloft?: true;
+  // Has a wounded man across his shoulders.
+  burdened?: true;
   // Steel plate left on an iron trooper (src/iron-rules.ts).
   plate?: number;
   commandInteractHeld?: boolean;

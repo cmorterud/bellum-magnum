@@ -10,6 +10,7 @@ interface Gunner {
   y: number;
   z: number;
   yaw: number;
+  aloft?: true;
   prone?: boolean;
   crouched?: boolean;
   mantle?: unknown;
@@ -20,6 +21,8 @@ interface Gunner {
 // Whether a gunner has his light machine gun set down: lying on its bipod,
 // or rested on whatever stands in front of him at the right height.
 export function lmgBrace(p: Gunner, map: MapDefinition): Brace {
+  // On the ring of an aeroplane's rear seat.
+  if (p.aloft) return "rested";
   if (p.prone) return "prone";
   if (p.mantle || p.hop || p.fall) return undefined;
   const [low, high] = p.crouched ? lmgRules.crouchedRest : lmgRules.standingRest;

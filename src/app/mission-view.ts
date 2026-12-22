@@ -3,7 +3,8 @@
 // done, and the page at the end. Strings only.
 import { dist } from "../map";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
-import { goalInReach, canRise, missionRules } from "../missions/director";
+import { canStandAgain, goalInReach, players } from "../missions/crew";
+import { missionRules } from "../missions/director";
 import { clockText, levelNames, missionBriefs, missionRecords, recordMission, starsHTML, type Level } from "../missions/brief";
 import type { MissionGoal } from "../missions/types";
 import type { Event, Soldier } from "../sim-types";
@@ -45,7 +46,45 @@ export function missionStrip(g: Game) {
         : `<b class="mission-watch${doubt >= 1 ? " sure" : doubt > 0.12 ? " wary" : ""}">${doubt >= 1 ? "SEEN" : doubt > 0.12 ? "SOMEONE IS LISTENING" : "UNSEEN"}</b>`
       : "";
   const leaks = m.tally.leaks ? `<b class="mission-leaks">${m.tally.leaks} ${m.tally.leaks === 1 ? "LEAK" : "LEAKS"}</b>` : "";
-  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${jobs}${racing}${leaks}${watch}</div></div>`;
+  const plane =
+    m.tally.plane !== undefined && !m.result
+      ? `<b class="mission-watch${m.tally.plane < 30 ? " sure" : m.tally.plane < 60 ? " wary" : ""}">AEROPLANE ${Math.max(1, Math.round(m.tally.plane))}%</b>`
+      : "";
+  return `<div class="mission-strip"><p>${escape(orders)}</p>${m.reason ? `<small>${escape(m.reason)}</small>` : ""}<div>${jobs}${racing}${leaks}${watch}${plane}</div></div>`;
+}
+
+// What the man in the aeroplane has to tell apart from up there: his own men, whoever is closing
+// on them, and the machine guns that are shooting at him.
+const airReach = 30;
+function airMarks(
+  g: Game,
+  p: Soldier,
+  project: (v: { x: number; y: number; z: number }) => { x: number; y: number; z: number },
+  width: number,
+  height: number,
+) {
+  const m = g.mission!,
+    men = players(g).filter((q) => q !== p && !q.aloft && q.hp > 0);
+  const near = (q: Soldier) => Math.min(...men.map((o) => dist(o, q)));
+  const edge: Inset = { top: 200, right: 40, bottom: 150, left: 40 };
+  const pin = (q: Soldier, kind: string, text: string) => {
+    const v = project({ x: q.x, y: q.y + 2.1, z: q.z });
+    if (offScreen(v, width, height, edge)) return "";
+    return `<div class="air-mark ${kind}" style="left:${v.x.toFixed(0)}px;top:${v.y.toFixed(0)}px">${text ? `<b>${text}</b>` : ""}<i></i></div>`;
+  };
+  return [
+    ...g.players
+      .filter((q) => q.team !== p.team && q.hp > 0)
+      .map((q) => (m.roles[q.id]?.kind === "flak" ? pin(q, "enemy", "GUN") : near(q) < airReach ? pin(q, "enemy", "") : "")),
+    ...men.map((q) => {
+      const v = project({ x: q.x, y: q.y + 2.1, z: q.z }),
+        text = `${escape(q.id === m.partner ? "YOUR MAN" : shownName(g, q))}${q.downed ? " · DOWN" : m.tally.pilot === q.id ? " · CARRYING" : ""}`;
+      if (!offScreen(v, width, height, edge)) return pin(q, "own", text);
+      // Out of view he is pointed to from the edge, so the gun can come back round to him.
+      const at = edgePoint(bearingTo(p, { x: Math.sin(p.yaw), z: -Math.cos(p.yaw) }, q), width, height, edge);
+      return `<div class="air-mark own away" style="left:${at.x.toFixed(0)}px;top:${at.y.toFixed(0)}px"><b>${text}</b></div>`;
+    }),
+  ].join("");
 }
 
 const inset: Inset = { top: 200, right: 70, bottom: 200, left: 70 };
@@ -61,6 +100,7 @@ export function missionLabels(
 ) {
   const m = g.mission!;
   if (m.result || p.chute !== undefined) return "";
+  if (p.aloft) return airMarks(g, p, project, width, height);
   // A sentry growing doubtful has it over his head, fuller as he grows surer.
   const doubts = (m.wary ?? []).map(([id, doubt]) => {
     const man = g.players[id],
@@ -93,13 +133,17 @@ export function missionLabels(
 }
 
 /** What Interact would do here, or is doing. */
-export function missionPrompt(g: Game, p: Soldier, key: string): string {
+export function missionPrompt(g: Game, p: Soldier, key: string, bombKey = "G"): string {
   const m = g.mission!;
   if (m.result) return "";
   if (p.chute !== undefined) return "<small>YOU ARE AWAY</small>";
+  if (p.aloft)
+    return m.tally.bombs > 0
+      ? `<small><b>${bombKey} · DROP A BOMB</b> · ${m.tally.bombs} LEFT</small>`
+      : "<small>NO BOMBS LEFT · KEEP THEM OFF HIM WITH THE GUN</small>";
   if (p.hp <= 0)
     return `<h2>YOU ARE OUT OF IT</h2><p>${m.goals.some((q) => q.open && !q.done && q.id !== "jump") ? "Back beside a friend when the next job is done" : "Your friends go on without you"}</p>`;
-  if (p.downed && canRise(g, p)) {
+  if (p.downed && canStandAgain(g, p)) {
     const held = m.rising[p.id] ?? 0;
     return `<h2 class="downed-title">WOUNDED</h2><p>Bleeding out in ${left(g, p.downed.bleedUntil)}s</p><small><b>HOLD ${key} · GET BACK UP</b> · ${m.winds === 1 ? "THE LAST TIME YOU CAN" : `${m.winds} LEFT`}</small>${held ? bar(held / missionRules.riseTicks) : ""}`;
   }
@@ -119,6 +163,9 @@ export function missionNotice(g: Game, e: Event): { text: string; good: boolean 
   }
   if (e.phase === "spotted") return { text: "A SENTRY HAS SEEN YOU · STOP HIM", good: false };
   if (e.phase === "alarm") return { text: "THE ALARM IS UP", good: false };
+  if (e.phase === "scout") return { text: "GERMAN SCOUT COMING IN · SHOOT HIM DOWN", good: false };
+  if (e.phase === "downedScout") return { text: "THE SCOUT IS GOING DOWN", good: true };
+  if (e.phase === "stage" && e.stage === "again") return { text: "ONE IN · GO BACK FOR HIS OBSERVER", good: true };
   if (e.phase === "caught") return { text: `CLOCKWORK CAUGHT · ${e.label.toUpperCase()}`, good: true };
   if (e.phase === "lost") return { text: `THEY PULLED THE CHARGE · ${e.label.toUpperCase()}`, good: false };
   if (e.phase === "stage" && e.stage === "burning") return { text: "SHE IS ALIGHT · GET OFF HER", good: false };

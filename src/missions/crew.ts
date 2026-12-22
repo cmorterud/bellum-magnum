@@ -6,22 +6,40 @@ import type { Command } from "../command";
 import type { V3 } from "../engine/vec";
 import type { Game } from "../simulation";
 import type { Difficulty, Soldier } from "../sim-types";
-import type { CrewRole, MissionState, Post } from "./types";
+import type { CrewRole, MissionGoal, MissionState, Post } from "./types";
 
 export const standing = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p.downed;
 export const never = Number.MAX_SAFE_INTEGER;
 /** Where a man off the field is kept, out of sight and reach of everyone. */
 export const nowhere = -500;
 
-export const isPlayer = (g: Pick<Game, "humanPlayerIds">, p: Pick<Soldier, "id">) => g.humanPlayerIds.includes(p.id);
-export const players = (g: Game) => g.humanPlayerIds.map((id) => g.players[id]).filter((p): p is Soldier => !!p);
+/** One of the party: a player, or the man who fills in for a player who isn't there (MissionState.partner). */
+export const isPlayer = (g: Pick<Game, "humanPlayerIds" | "mission">, p: Pick<Soldier, "id">) =>
+  g.humanPlayerIds.includes(p.id) || g.mission?.partner === p.id;
+export const players = (g: Pick<Game, "humanPlayerIds" | "mission" | "players">) => {
+  const partner = g.mission?.partner;
+  const ids = partner === undefined ? g.humanPlayerIds : [...g.humanPlayerIds, partner];
+  return ids.map((id) => g.players[id]).filter((p): p is Soldier => !!p);
+};
+/** Off the ground and out of reach: under a parachute or in an aeroplane. */
+export const off = (p: Pick<Soldier, "chute" | "aloft">) => p.chute !== undefined || !!p.aloft;
+/** Whether nobody is left standing to help him, and he may still get up by himself. */
+export const canStandAgain = (g: Game, p: Soldier) =>
+  !!g.mission && g.mission.winds > 0 && !!p.downed && !players(g).some((q) => q !== p && standing(q) && !off(q));
+/** The goal this man could work at from where he stands. */
+export function goalInReach(g: Pick<Game, "mission">, p: Soldier): MissionGoal | undefined {
+  if (p.aloft) return undefined;
+  return g.mission?.goals
+    .filter((q) => q.open && !q.done && !q.place && dist(q, p) <= q.reach && Math.abs(q.y - p.y) < 1.3)
+    .sort((a, b) => dist(a, p) - dist(b, p))[0];
+}
 export const enemies = (g: Game) => g.players.filter((p) => p.team !== g.map.mission!.team);
 export const onDifficulty = <T>(g: Game, by: Record<Difficulty, T>) => by[g.botSettings.difficulty] ?? by.regular;
 
 export const apart = (a: V3, b: V3) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.6, a.z - b.z);
 export const nearestPlayer = (g: Game, at: V3) =>
   players(g)
-    .filter((p) => standing(p) && p.chute === undefined)
+    .filter((p) => standing(p) && !off(p))
     .sort((a, b) => apart(a, at) - apart(b, at))[0] as Soldier | undefined;
 
 /** Whether he has fired since the last whole tick: at 60 Hz a player's round may go on the half step before it. */
@@ -29,8 +47,18 @@ export const firedSince = (g: Pick<Game, "tick">, p: Pick<Soldier, "lastShotAt">
 
 /** A handful of men against a whole crew take fewer of the hits that would drop a soldier in a battle. */
 export const hurt = { recruit: 0.3, regular: 0.4, veteran: 0.42 };
-export const missionHurt = (g: Game, victim: Soldier, source: number) =>
-  isPlayer(g, victim) && g.players[source] && g.players[source].team !== victim.team ? onDifficulty(g, hurt) : 1;
+/** The man who fills in is nobody's to steer, so he is given more rope still. */
+const partnerHurt = 0.55;
+// A man who has just gone down is let be for as long as getting up by himself takes.
+const mercy = 4.5 * 30;
+export function missionHurt(g: Game, victim: Soldier, source: number) {
+  // Whoever is up in an aeroplane is not hit: the aeroplane is.
+  if (victim.aloft) return 0;
+  const by = g.players[source];
+  if (!isPlayer(g, victim) || !by || by.team === victim.team) return 1;
+  if (victim.downed && g.tick - victim.downed.since < mercy) return 0;
+  return onDifficulty(g, hurt) * (g.mission?.partner === victim.id ? partnerHurt : 1);
+}
 
 /** Takes a man off the field without a death. */
 export function sendAway(p: Soldier) {

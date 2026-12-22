@@ -75,9 +75,16 @@ export type DownedEvent =
 
 const rejected = new Set(["gas", "burn", "flame", "fall", "redeploy", "melee"]);
 // Whether a hit that would kill leaves the soldier down instead.
-export function woundsInstead(g: Pick<Game, "map" | "wounds" | "humanPlayerIds">, p: Soldier, amount: number, kind: string, zone?: string) {
+export function woundsInstead(
+  g: Pick<Game, "map" | "wounds" | "humanPlayerIds" | "mission">,
+  p: Soldier,
+  amount: number,
+  kind: string,
+  zone?: string,
+) {
   // In a mission a player goes down whatever hits him, for a friend to pick up; the enemy just falls.
-  if (g.map.mission) return g.humanPlayerIds.includes(p.id) && !p.downed && kind !== "fall" && kind !== "redeploy";
+  if (g.map.mission)
+    return (g.humanPlayerIds.includes(p.id) || g.mission?.partner === p.id) && !p.downed && kind !== "fall" && kind !== "redeploy";
   return (
     g.wounds &&
     !mapTraits(g.map).practice &&
@@ -93,7 +100,7 @@ export function woundsInstead(g: Pick<Game, "map" | "wounds" | "humanPlayerIds">
 
 // Can be shot at: on their feet, or down but firing.
 export const targetable = (g: Pick<Game, "tick">, q: Soldier) =>
-  q.hp > 0 && q.chute === undefined && (!q.downed || g.tick - q.lastShotAt < downedRules.shotExposureTicks);
+  q.hp > 0 && q.chute === undefined && !q.aloft && (!q.downed || g.tick - q.lastShotAt < downedRules.shotExposureTicks);
 export const standing = (q: Soldier) => q.hp > 0 && !q.downed;
 // A stretcher bearer bandages faster and comes from further off (src/medic.ts).
 export const bandageTicksOf = (p: { loadout?: string }) => (isMedic(p) ? medicRules.bandageTicks : downedRules.bandageTicks);

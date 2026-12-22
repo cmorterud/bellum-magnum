@@ -95,7 +95,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // between whole ticks carry only what moved (wireHalfTick). A page's own
 // soldier, fallen weapons, presence and pings go only when they change, and
 // craters in millimetres.
-export const coopProtocol = 53;
+// 54: Eye in the Sky (src/missions/eye-in-the-sky.ts): MissionState.planes and
+// partner, and Soldier.aloft.
+export const coopProtocol = 54;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps

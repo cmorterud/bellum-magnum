@@ -169,6 +169,7 @@ export class CoopRoom {
     map: MapDefinition = fortVauxMap,
     standTo = 0,
     readonly stepTicks: StepTicks = 1,
+    attempt = 0,
   ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
@@ -195,6 +196,7 @@ export class CoopRoom {
         humanSides: seatSides(setup),
         standTo,
         stepTicks,
+        attempt,
         capDuration: seconds !== undefined,
       },
     );

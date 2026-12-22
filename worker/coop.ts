@@ -1140,6 +1140,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       map,
       shortLocalRound ? 0 : standToSeconds(map) * coopTickRate,
       this.env.COOP_TICK_RATE === "30" ? 1 : coopStepTicks,
+      this.round,
     );
     const rate = stepsPerSecond(room.stepTicks);
     clearTimeout(this.rematchTimer);

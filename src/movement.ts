@@ -168,9 +168,16 @@ export const afoot = (p: Soldier) =>
   p.sidecar === undefined &&
   !p.downed &&
   !p.tending &&
-  p.chute === undefined;
+  p.chute === undefined &&
+  !p.aloft;
 // Metres a second on foot, standing (the map guide quotes these).
 export const strideRules = { walk: 4.5, sprint: 7 };
+/** How much slower a man goes with another on his back (src/missions/eye-in-the-sky.ts). */
+export const burdenedPace = 0.68;
+/** With a man on his back he walks upright and has one hand for a pistol: no running, crawling, throwing or lunging. */
+export function burdenedCommand(p: Soldier, c: Command) {
+  if (p.burdened) c.sprint = c.prone = c.grenade = c.smoke = c.melee = false;
+}
 /** Share of the way a soldier's pace closes on the one his legs want, each tick. */
 const paceGain = 0.24;
 export function advanceSoldierStride(
@@ -204,7 +211,8 @@ export function advanceSoldierStride(
   const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const afoot = armoured(p) ? Math.min(wired, ironRules.walk) : wired;
-  const speed = swimming(g.map, p) ? Math.min(afoot, swimRules.speed) : afoot;
+  const loaded = p.burdened ? afoot * burdenedPace : afoot;
+  const speed = swimming(g.map, p) ? Math.min(loaded, swimRules.speed) : loaded;
   const thrown = shoveVelocity(g, p) ?? (meleeSpeed === undefined ? dashVelocity(g, p, c) : null);
   if (thrown) {
     p.vx = thrown.x;

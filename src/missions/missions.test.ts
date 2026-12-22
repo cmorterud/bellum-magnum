@@ -8,11 +8,12 @@ import type { Difficulty, Event } from "../sim-types";
 import { Game } from "../simulation";
 import { airshipRules } from "./airship";
 import { levels, missionBriefs, missionRecords, recordMission } from "./brief";
-import { groundHeight } from "../map";
+import { eyeRules } from "./eye-in-the-sky";
+import { dist, groundHeight } from "../map";
 import { enemies, players, sendAway } from "./crew";
 import { sentry } from "./watch";
 import { missionMap, missionOf, supportsMission } from "./scripts";
-import { missionPlayers } from "./stand-in";
+import { missionObserver, missionPlayers } from "./stand-in";
 import type { MissionId } from "./types";
 
 const field = (id: MissionId) => battlefields.find((m) => supportsMission(m) && missionOf(m) === id)!;
@@ -316,4 +317,128 @@ describe("Burn the Airship", () => {
     });
     expect(won).toBe(true);
   }, 60000);
+});
+
+describe("Eye in the Sky", () => {
+  const spring = missionMap(field("eye-in-the-sky"));
+  const own = (g: Game) => g.mission!.planes!.find((q) => q.side === "ours")!;
+
+  it("puts a player alone at the gun and sends one of ours on foot, and a second player takes his place", () => {
+    const g = run(spring);
+    step(g, 5);
+    const [gunner, man] = players(g);
+    expect(gunner).toMatchObject({ id: 0, aloft: true, loadout: "support" });
+    expect(man.id).toBe(g.mission!.partner);
+    expect(man.aloft).toBeUndefined();
+    const pair = run(spring, [0, 1]);
+    step(pair, 5);
+    expect(pair.mission!.partner).toBeUndefined();
+    expect(pair.humanPlayerIds.map((id) => !!pair.players[id].aloft)).toEqual([true, false]);
+  });
+
+  it("leaves the tanks behind, whose crews would be its men", () => {
+    const g = new Game(
+      new WorldCollision(spring),
+      true,
+      14400,
+      7,
+      {},
+      { map: spring, humanPlayerIds: [0], humanTeam: "blue", tanks: true },
+    );
+    step(g, 60);
+    expect(g.tanks.list).toHaveLength(0);
+    expect(dist(g.players[g.mission!.tally.casualty], goal(g, "pilot"))).toBeLessThan(0.5);
+  });
+
+  it("gives the seat to the other one the next time they go", () => {
+    const g = new Game(
+      new WorldCollision(spring),
+      true,
+      14400,
+      7,
+      {},
+      { map: spring, humanPlayerIds: [0, 1], humanTeam: "blue", attempt: 1 },
+    );
+    // Whatever kit he came with, he has the Lewis gun up there.
+    g.selectLoadout(g.players[1], "rifleman");
+    step(g, 5);
+    expect([0, 1].map((id) => !!g.players[id].aloft)).toEqual([false, true]);
+    expect(g.players[1].loadout).toBe("support");
+  });
+
+  it("carries the gunner round with the aeroplane, where nothing hits him but the aeroplane can be shot down", () => {
+    const g = run(spring);
+    step(g, 30);
+    const p = g.players[0],
+      before = { x: p.x, z: p.z };
+    g.damage(p, 500, enemies(g)[0].id, "red");
+    step(g, 30);
+    expect(p.hp).toBe(100);
+    expect(dist(p, before)).toBeGreaterThan(10);
+    expect(Math.hypot(p.x - own(g).x, p.z - own(g).z)).toBeLessThan(2.5);
+    g.mission!.tally.plane = 0;
+    step(g, 2);
+    expect(g.mission).toMatchObject({ result: "failed", reason: "They shot the aeroplane down" });
+  });
+
+  it("drops its bombs one at a time until they are gone", () => {
+    const g = run(spring);
+    const thrown = step(g, eyeRules.bombEvery * (eyeRules.bombs + 3), { grenade: true }).filter(
+      (e) => e.type === "grenadeThrow" && e.actor === 0,
+    );
+    expect(thrown).toHaveLength(eyeRules.bombs);
+    expect(g.mission!.tally.bombs).toBe(0);
+  });
+
+  it("is won with both airmen carried in, each by a man who has only his pistol to hand", () => {
+    const g = run(spring, [0, 1]),
+      man = g.players[1];
+    for (const ticks of [eyeRules.cutTicks, eyeRules.bindTicks]) {
+      expect(g.mission!.result).toBeUndefined();
+      stand(g, "pilot", 1);
+      step(g, ticks + 4, { interact: true }, () => clear(g));
+      expect(g.mission!.tally.pilot).toBe(1);
+      step(g, 40, {}, () => clear(g));
+      expect(man.equippedSlot).toBe("sidearm");
+      expect(dist(g.players[g.mission!.tally.casualty], man)).toBeLessThan(1);
+      expect(g.players[g.mission!.tally.casualty].y - man.y).toBeGreaterThan(1);
+      // Set down at his own line, as if he had walked there.
+      stand(g, "home", 1);
+      Object.assign(g.mission!.tally, { atX: man.x, atZ: man.z });
+      step(g, 3);
+    }
+    expect(g.mission).toMatchObject({ result: "won", reason: "Both of them are in" });
+  });
+
+  it("leaves the pilot where his bearer is lost, to be taken up again", () => {
+    const g = run(spring, [0, 1, 2]),
+      man = g.players[1];
+    stand(g, "pilot", 1);
+    step(g, eyeRules.cutTicks + 4, { interact: true }, () => clear(g));
+    expect(g.mission!.tally.pilot).toBe(1);
+    const fell = { x: man.x, z: man.z };
+    sendAway(man);
+    step(g, 2);
+    expect(g.mission!.tally.pilot).toBeUndefined();
+    const lies = goal(g, "pilot");
+    expect(lies).toMatchObject({ open: true, done: false, ticks: eyeRules.liftTicks });
+    expect(dist(lies, fell)).toBeLessThan(1);
+  });
+
+  it("meets a German scout on Veteran, who can be shot down", () => {
+    const g = run(spring, [0], "veteran");
+    g.mission!.tally.scoutAt = 10;
+    expect(step(g, 200, {}, () => clear(g)).some((e) => e.type === "mission" && e.phase === "scout")).toBe(true);
+    g.mission!.tally.scoutHp = 0;
+    step(g, 200, {}, () => clear(g));
+    expect(g.mission!.planes!.some((q) => q.side === "theirs")).toBe(false);
+  });
+
+  it("can be won by a scripted gunner and the man he covers", { timeout: 60_000 }, () => {
+    const g = run(spring, [0], "recruit", false),
+      gunner = missionObserver();
+    while (g.phase === "playing" && !g.mission!.result && g.tick < 12000) g.stepPlayers(new Map([[0, gunner(g, g.players[0])]]));
+    expect(g.mission!.result).toBe("won");
+    expect(g.players[0].kills).toBeGreaterThan(0);
+  });
 });

@@ -5,7 +5,7 @@ import { armoured, ironCommand } from "../iron-rules";
 import { swimming } from "../swimming";
 import { keepClearOfTanks } from "../tanks";
 import type { Game } from "../simulation";
-import { afoot, mantleStep, startClimb, startHop, canJump, fallStep, hopStep, advanceSoldierStride } from "../movement";
+import { afoot, burdenedCommand, mantleStep, startClimb, startHop, canJump, fallStep, hopStep, advanceSoldierStride } from "../movement";
 import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
 
@@ -38,6 +38,7 @@ export function walkStep(movement: Movement, p: Soldier, command: Command) {
   if (command.melee) return false;
   movement.tick += movement.dt ?? 1;
   ironCommand(p, command);
+  burdenedCommand(p, command);
   updateDash(movement, p, command);
   updateCrouch({ tick: movement.tick, map: movement.map, collision: movement.collision, emit() {} } as unknown as Game, p, command);
   // The server takes no jump in the canal (src/simulation.ts step).

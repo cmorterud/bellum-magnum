@@ -38,6 +38,17 @@ export const missionBriefs: Record<MissionId, MissionBrief> = {
     players: "1 to 4 players",
     won: "The plans were at headquarters before breakfast.",
   },
+  "eye-in-the-sky": {
+    name: "Eye in the Sky",
+    line: "One of you flies with a machine gun and bombs. The rest fetch two downed airmen from between the lines.",
+    intention:
+      "Two of our airmen are down between the lines, one of them stuck in his machine. One of you goes up in the observer's seat of a two-seater with a Lewis gun and eight bombs. The others go out on foot, cut him loose, carry him in and go back for the other.",
+    method:
+      "Whoever has a man on his back is slow and has only a pistol, so he lives by the gun overhead. Up there, watch for machine guns shooting at you, and mind where you drop your bombs: they don't know friend from enemy. The seats change hands each time you go. Alone, you fly and one of our men makes the run.",
+    veteran: "On Veteran, a German scout comes for the aeroplane.",
+    players: "1 to 4 players",
+    won: "Both were back in the air by the summer.",
+  },
 };
 
 export type Level = "recruit" | "regular" | "veteran";

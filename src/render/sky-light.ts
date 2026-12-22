@@ -4,7 +4,7 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
-import { strafeAircraft } from "../strafe-planes";
+import { missionAircraft, strafeAircraft } from "../strafe-planes";
 import type { RenderScene } from "./scene";
 import { everywhereMask } from "../zeppelin-light";
 import { qualityProfiles, type Quality } from "../graphics-quality";
@@ -432,7 +432,9 @@ export function applyMatchLight(self: Renderer, g: RenderScene, alpha: number) {
     sun.shadowIntensity = light.shadowStrength;
   }
   const lift = look.fogLift;
-  const film = self.filmCamera,
+  // From an aeroplane, as from the film camera, it is looked down through.
+  const flying = g.players[g.localPlayerId]?.aloft && g.players[g.localPlayerId];
+  const film = self.filmCamera ?? (flying || undefined),
     filmHeight = film && !self.map.sky ? film.y - groundHeight(film.x, film.z, self.map) : undefined;
   const k = !lift || (self.reviewCamera && self.matchLightTime === undefined) ? 1 : fogLiftProgress(lift, seconds, filmHeight);
   self.app.scene.fog.start = lift ? lift.start + (light.fogStart - lift.start) * k : light.fogStart;
@@ -745,7 +747,7 @@ export function drawSkyLife(self: Renderer, g: RenderScene, alpha: number, dt: n
       self.skyLifeTime ?? tick / 30,
       { x: eye.x, y: eye.y, z: eye.z },
       soldiers,
-      strafeAircraft(g.strafes, tick, g.map, self.strafePlanes),
+      missionAircraft(g.mission?.planes, tick - 1, strafeAircraft(g.strafes, tick, g.map, self.strafePlanes)),
     );
   }
   battlePerformance.end("skyLife", start);

@@ -271,6 +271,12 @@ A night raid at Ypres (`?map=night-raid&mode=mission`). The party cuts the telep
 
 Sentries (`src/missions/watch.ts`) walk their beats and don't know anyone is there. A crouching man is made out at about six tenths of the distance the light allows, a man lying down at four tenths; runners are heard at 15 m and walkers at 6.5 m, and a man bent low is not. Doubt fills a mark over a sentry's head. Half sure, he goes to look; quite sure, he shouts, and the alarm is up two seconds later unless he is stopped. A shot or a body found makes a sentry sure at once, and the knife from behind makes no sound. After the alarm the nearest men come for the party, flares go up over it and help keeps arriving, at half the pace when the line has been cut. On Veteran the alarm ends the mission.
 
+### Eye in the Sky
+
+Two airmen are down between the lines on the Spring Offensive (`?map=spring-offensive&mode=mission`). One player has the observer's seat of a two-seater circling overhead, with a Lewis gun and eight small bombs; the others go out on foot, cut the pilot out of the wreck, carry him in, and go back for his observer, who crawled into a hollow. A player alone has the gun, and one of ours makes the run (`src/missions/stand-in.ts`). With more players the seat goes to the next one each time the squad plays again.
+
+A man carrying another is slow and has only his pistol. Nothing hits the gunner himself, but machine guns on the ground wear the aeroplane down until somebody silences them, and on Veteran a German scout comes for it. Bombs hurt friends within 6.5 m. The mission is lost when the aeroplane is shot down, the fuel runs out (7, 6 or 5½ minutes) or nobody on foot can go on.
+
 ## Village front prototype
 
 Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). It keeps the trench map's 50v50 roster, service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules. The slag heap, Mons station and the brewery are the British flags; Nimy church, the pottery works and both bridges are the German ones. All start in nobody's hands. The British come back well behind the brewery, and the Germans behind the church, the pottery works or either bridge, while their side holds it (see **Forward deployment** under Verdun).

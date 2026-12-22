@@ -1,7 +1,8 @@
-// The fighters of the strafing runs in the air (src/strafing-run.ts), as the
-// sky draws and sounds them (src/sky-life-view.ts). Presentation only.
+// The aeroplanes a battle itself flies: the fighters of the strafing runs in the air (src/strafing-run.ts)
+// and those of a mission (src/missions/eye-in-the-sky.ts), as the sky draws and sounds them (src/sky-life-view.ts). Presentation only.
 import { factionFor } from "./loadouts";
-import { fighters, type Aircraft } from "./sky-life";
+import type { Plane } from "./missions/types";
+import { fighters, re8, type Aircraft } from "./sky-life";
 import { strafePlane, type Strafe } from "./strafe-path";
 
 export function strafeAircraft(runs: readonly Strafe[], tick: number, map: { id: string }, out: Aircraft[] = []): Aircraft[] {
@@ -18,6 +19,28 @@ export function strafeAircraft(runs: readonly Strafe[], tick: number, map: { id:
       prop: tick * 4,
       type: army === "german" || army === "ottoman" ? fighters.cross : army === "french" ? fighters.cocarde : fighters.roundel,
       id: 1000 + run.id,
+    });
+  }
+  return out;
+}
+
+/** A mission's aeroplanes, carried on from the tick they were last flown at; one that is down lies where it is. */
+export function missionAircraft(planes: readonly Plane[] | undefined, tick: number, out: Aircraft[] = []): Aircraft[] {
+  for (const p of planes ?? []) {
+    const late = p.side === "wreck" ? 0 : Math.max(-1, Math.min(6, tick - p.at));
+    out.push({
+      x: p.x + p.vx * late,
+      y: p.y + p.vy * late,
+      z: p.z + p.vz * late,
+      yaw: p.yaw + p.turn * late,
+      roll: p.roll,
+      pitch: p.pitch,
+      vx: p.vx * 30,
+      vy: p.vy * 30,
+      vz: p.vz * 30,
+      prop: p.side === "wreck" ? 0.6 : tick * 4,
+      type: p.side === "theirs" ? fighters.cross : re8,
+      id: 2000 + p.id,
     });
   }
   return out;

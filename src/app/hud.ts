@@ -549,9 +549,15 @@ export function hud(host: HudHost, now: number) {
   // Wounded: down and bleeding, tending a comrade, or dressing your own.
   const care = careHud(host.game, p, useKey);
   if (care) staged.capture = care;
-  const mission = host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey) : "";
+  const mission =
+    host.game.mission && (!care || p.downed) ? missionPrompt(host.game, p, useKey, keyLabel(host.settings.bindings.grenade)) : "";
   if (mission) staged.capture = mission;
   staged.health += dressingHint(p, useKey);
+  // In the observer's seat there is the gun, the bombs and the aeroplane, and nothing to be hit but her.
+  if (p.aloft) {
+    staged.health = "";
+    staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${p.ammo}<em> / ${p.reserve}</em></strong><small>${p.reloadAt ? `CHANGING THE DRUM · ${((p.reloadAt - host.game.tick) / 30).toFixed(1)}s` : "HOLD TO FIRE"}</small>`;
+  }
   host.root.classList.toggle("downed", !!p.downed);
   host.root.classList.toggle(
     "ammo-hidden",

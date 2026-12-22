@@ -1,7 +1,7 @@
 // How a mission moves from chapter to chapter and ends.
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
-import { placeAt, players, standing } from "./crew";
+import { off, placeAt, players, standing } from "./crew";
 import type { MissionState } from "./types";
 
 /** Seconds the last scene plays before the debrief. */
@@ -34,9 +34,9 @@ export const breath = {
 // Everyone draws breath and shares out what there is; anyone lost is back beside a friend.
 export function hearten(g: Game) {
   for (const p of players(g)) {
-    if (p.chute !== undefined) continue;
+    if (off(p)) continue;
     if (p.hp <= 0) {
-      const mate = players(g).find((q) => standing(q) && q.chute === undefined);
+      const mate = players(g).find((q) => standing(q) && !off(q));
       if (!mate) continue;
       placeAt(g, p, { x: mate.x, y: mate.y, z: mate.z, yaw: mate.yaw });
       g.emit({ type: "mission", phase: "back", actor: p.id });

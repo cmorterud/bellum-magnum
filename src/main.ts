@@ -166,7 +166,7 @@ import { BattleAudio } from "./battle-audio";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
-import { strafeAircraft, strafeRoar } from "./strafe-planes";
+import { missionAircraft, strafeAircraft, strafeRoar } from "./strafe-planes";
 import { strafeRules } from "./strafe-path";
 import { valourOf, valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
 import { strafeNotice, ValourView } from "./app/valour-view";
@@ -771,8 +771,28 @@ const laidOut = ctfMode
 // The co-op room's mode this page plays (src/coop/protocol.ts CoopMode).
 // A man under his parachute is turned to look back at what he has left, unless he looks elsewhere himself.
 let chuteLook = 0,
-  chuteView = false;
+  chuteView = false,
+  seated = -1;
 function turnToWatch(p: Soldier, dt: number) {
+  // In an aeroplane his seat comes round with it, and he sees out of it with his own eyes.
+  if (p.aloft) {
+    if (intro) return;
+    if (!preferredFirstPerson) {
+      preferredFirstPerson = true;
+      chuteView = true;
+    }
+    const own = game.mission?.planes?.find((q) => q.side === "ours");
+    if (!own) return;
+    if (seated !== p.id) {
+      // He takes his seat looking down over the side at his own men.
+      const man = game.players.find((q) => !q.aloft && q.team === p.team && q.hp > 0);
+      yaw = man ? Math.atan2(man.x - p.x, p.z - man.z) : own.yaw + Math.PI / 2;
+      pitch = -0.4;
+    } else yaw += own.turn * 30 * dt;
+    seated = p.id;
+    return;
+  }
+  seated = -1;
   const hung = p.chute === undefined ? -1 : (game.tick - p.chute) / 30;
   if (hung < 1 || hung > 3.2 || performance.now() - chuteLook < 1500) return;
   const ease = 1 - Math.exp(-dt * 3);
@@ -1393,6 +1413,7 @@ function countStart() {
 }
 function presentMatch(operationStart: number | undefined, walkingKeys: readonly string[]) {
   lives = training ? [] : [soldierIdentity(map, game.localPlayer.team, recordSeed + matchSerial++, 0, careerRank(), ownName())];
+  seated = -1;
   if (chuteView) preferredFirstPerson = settings.firstPerson;
   chuteView = false;
   beginIntro();
@@ -3644,7 +3665,11 @@ function runFrame(now: number) {
       if (wholeTick % 3 === 0 && renderer.skyLifeOn) {
         const drone = aircraftDrone(aircraftAt(game.map, game.tick / 30, skyPlanes), { x: p.x, y: p.y + eyeHeightOf(p), z: p.z });
         const ear = { x: p.x, y: p.y + eyeHeightOf(p), z: p.z },
-          called = strafeAircraft(game.strafes, game.tick, game.map);
+          called = missionAircraft(
+            game.mission?.planes?.filter((q) => q.side !== "wreck"),
+            game.tick,
+            strafeAircraft(game.strafes, game.tick, game.map),
+          );
         const dive = called.length ? aircraftDrone(called, ear) : undefined;
         audio?.aircraft(drone.level + (dive ? dive.level + strafeRoar(called, ear) : 0), dive?.pitch ?? drone.pitch);
       }

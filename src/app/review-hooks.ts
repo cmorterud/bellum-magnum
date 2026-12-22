@@ -138,7 +138,10 @@ export function installReviewHooks(host: ReviewHost) {
         // The live local soldier, to stage a pose (a reload, a weapon) for a capture.
         local: () => host.game.localPlayer,
         // The co-op mission under way (src/missions/), to look at any stage of one.
-        mission: () => host.game.mission,
+        mission: (look?: { yaw: number; pitch: number }) => {
+          if (look) Object.assign(host, look);
+          return host.game.mission;
+        },
         // Seat the player (and teammates in the other seats) on their side's
         // motorcycle (src/sidecar.ts); returns the machine. seat null leaves the
         // player off it, to film bots riding.

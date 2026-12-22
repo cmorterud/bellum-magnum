@@ -14,6 +14,7 @@ const bar = (share: number) =>
 // comrade, tending one, or with a light wound of your own to dress. Empty
 // when none applies. `use` is the Interact key's label.
 export function careHud(g: Game, p: Soldier, use: string): string {
+  if (p.aloft) return "";
   if (p.hp <= 0) return "";
   if (p.downed) {
     const seconds = Math.ceil(bleedLeft(g, p));
