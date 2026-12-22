@@ -16,7 +16,6 @@ export type HintSituation =
       emplacement?: "carry" | "placed" | "preview";
       mortar?: boolean;
       gas?: boolean;
-      pickup?: string;
       artillery?: boolean;
     }
   | { kind: "tank"; artillery?: boolean }
@@ -53,7 +52,6 @@ export function controlHints(settings: Pick<ControlSettings, "bindings">, s: Hin
     ];
   if (s.kind === "gun") return [special("LMB FIRE"), special(`${key("reload")} RELOAD`), special(`${key("interact")} DISMOUNT`)];
   const context: ControlHint[] = [];
-  if (s.pickup) context.push(special(`${key("interact")} TAKE ${s.pickup.toUpperCase()}`));
   if (s.gas) context.push(special(`${key("mask")} GAS MASK`));
   // The battery has reloaded: the glasses and map keys lead the bar until used.
   if (s.artillery) context.push(special(`${key("glasses")} FIELD GLASSES`), special(`${key("tactical")} ARTILLERY MAP`));

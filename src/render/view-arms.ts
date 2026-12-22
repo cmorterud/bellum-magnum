@@ -115,6 +115,16 @@ export function setViewHand(self: Renderer, hand: ViewHand, pose: ViewHandPose, 
   hand.skin.setLocalRotation(hand.turn);
 }
 
+/** Brings a shoulder (out of sight) near enough for its hand to get to `target`: the body leans after it. */
+export function leanToReach(rig: FirstPersonRig, index: 0 | 1, target: pc.Vec3) {
+  const { shoulder } = rig.arms[index],
+    from = shoulder.getLocalPosition(),
+    far = target.distance(from),
+    // The wrist is up to a hand's length nearer or farther than the grip.
+    reach = armLengths.upper + armLengths.forearm - 0.09;
+  if (far > reach) shoulder.setLocalPosition(new pc.Vec3().lerp(from, target, 1 - reach / far));
+}
+
 const turned = new pc.Quat(),
   behind = new pc.Vec3(),
   wristEnd = new pc.Vec3(0, -armLengths.forearm, 0);

@@ -647,6 +647,8 @@ const ypres = onceWork(function* () {
   ];
   // Each side starts holding its own three.
   trenchMap.homesHeld = true;
+  // Dug under the Hanebeek culvert: the middle flag becomes the crater.
+  trenchMap.mine = { x: 8.5, z: -4, seconds: 180 };
   // The field's stumps and old wire were laid round the front-trench flags:
   // clear them from the new flags' rings.
   const ringClear = (b: { id?: string; x: number; z: number }) =>
@@ -683,6 +685,9 @@ export const ypresMap: MapDefinition = lazyMap({ id: "trenches", name: "Ypres" }
     // down to 1.5 a ten minutes under either brain), and so does capture the flag.
     // The attack sets its own owners and raids (src/offensive.ts).
     homesHeld: false,
+    // Short of the German wire, between the lanes to Potsdam and Vampir: its lip
+    // is cover for the next wave as much as for whoever gets to it first.
+    mine: { x: 20, z: 1, seconds: 120 },
     sectors: [...frontFlags.filter((s) => s.home === "red"), flagAt("E", "E", "red"), flagAt("F", "F", "red"), flagAt("G", "G", "red")],
     offensive: {
       attacker: "blue",

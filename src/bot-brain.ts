@@ -1,4 +1,5 @@
 import { antiTankHunt, blockAntiTankHunt, antiTankBotAim } from "./anti-tank";
+import { evadeMine } from "./mine";
 import { evadeArtillery, botArtilleryTarget } from "./artillery";
 import { assaultCommand } from "./assault";
 import { angleDelta, awarenessSample, canNotice, freshAwareness, observeTarget, semiAutoIntent, turnToward } from "./awareness";
@@ -279,6 +280,8 @@ export const farLookRules = { perLook: 1 };
 export function chooseBotCommand(g: Game, p: Soldier): Command {
   const swim = swimBotCommand(g, p);
   if (swim) return swim;
+  const clear = evadeMine(g, p);
+  if (clear) return clear;
   const evasion = evadeArtillery(g, p);
   if (evasion) return evasion;
   const gasEscape = escapeGas(g, p);

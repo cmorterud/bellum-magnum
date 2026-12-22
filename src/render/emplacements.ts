@@ -6,7 +6,10 @@
 // a renderer still sees every call go through it.
 import type { RenderScene } from "./scene";
 import { nearCascades } from "../detail-budget";
-import { emplacementRules, emplacementView, type Emplacement } from "../emplacements";
+import { emplacementRules, emplacementView, gunReloadProgress, type Emplacement } from "../emplacements";
+import { fieldGunReloadTicks } from "../field-gun-stats";
+import { fieldGunLoading } from "../view-reload";
+import { poseMounted, type MountedParts } from "./mounted-gun";
 import { mortarSpread, tubeElevation } from "../mortar";
 import { castAs, castingShape } from "../engine/render/shape-caster";
 import { isMortarWeapon, mortarFor } from "../mortar-stats";
@@ -144,8 +147,36 @@ export function buildFieldGun(self: Renderer, name: string, model: FieldGunModel
   part("sight and handwheel", "sight", steel, barrel);
   part("barrel", "barrel", paint, slide);
   part("breech", "breech", steel, slide);
+  // The block closes the ring's rear face and swings open like a door, hung
+  // on the layer's side.
+  const { barrel: turned, breech } = gunShapes[model],
+    mouth = turned.at(-1)![0] + breech.length - 0.02,
+    half = breech.size * 0.42;
+  const door = self.joint("breech door", slide, -half, 0, mouth);
+  self.riflePart("breech block", half, 0, 0.03, half * 2, half * 2, 0.06, "edge", door, "slot");
+  self
+    .riflePart("breech lever", half * 1.7, -half * 0.8, 0.07, 0.022, half * 1.3, 0.022, "steel", door, "slot")
+    .setLocalEulerAngles(0, 0, 30);
+  self.riflePart("chamber", 0, 0, mouth - 0.012, 0.11, 0.03, 0.11, "dark", slide, "shroud").setLocalEulerAngles(90, 0, 0);
+  const round = self.joint("loading round", slide);
+  self.riflePart("shell case", 0, 0, 0, 0.09, 0.3, 0.09, "brass", round, "shroud").setLocalEulerAngles(90, 0, 0);
+  self.riflePart("shell rim", 0, 0, 0.147, 0.1, 0.008, 0.1, "brass", round, "shroud").setLocalEulerAngles(90, 0, 0);
+  const shell = self.riflePart("shell nose", 0, 0, -0.22, 0.08, 0.19, 0.08, "edge", round, "pin");
+  shell.setLocalEulerAngles(-90, 0, 0);
+  const shellScale = shell.getLocalScale().clone();
+  round.setLocalScale(0, 0, 0);
   part("bore", "bore", dark, slide);
-  return { root, yaw, barrel, slide, name, tilt, trail: gunShapes[model].trailLength, track: gunShapes[model].track };
+  return {
+    root,
+    yaw,
+    barrel,
+    slide,
+    name,
+    tilt,
+    trail: gunShapes[model].trailLength,
+    track: gunShapes[model].track,
+    loading: { door, round, shell, shellScale, mouth },
+  };
 }
 
 // Seen from the layer's seat the backs of the shield and carriage face
@@ -271,7 +302,12 @@ export function emplacementParts(self: Renderer, name: string): EmplacementMesh 
     part.setLocalScale(diameter, length, diameter);
     return part;
   };
-  let glow: pc.Entity;
+  let glow: pc.Entity, mounted: MountedParts;
+  const feedAt = hotchkiss ? new pc.Vec3(-0.06, 0.025, 0.03) : new pc.Vec3(0.08, 0.03, 0.02);
+  const feed = self.joint("feed", slide, feedAt.x, feedAt.y, feedAt.z);
+  // The handle on the right side that cocks it: an arm and its knob.
+  const crankAt = hotchkiss ? new pc.Vec3(0.055, -0.02, 0.02) : new pc.Vec3(mg08 ? 0.095 : 0.085, 0.0, 0.17);
+  const crank = self.joint("crank", slide, crankAt.x, crankAt.y, crankAt.z);
   if (hotchkiss) {
     self.riflePart("receiver", 0, -0.01, 0.1, 0.11, 0.13, 0.46, "steel", slide, "buttplate");
     self.riflePart("receiver top", 0, 0.06, 0.06, 0.1, 0.03, 0.3, "edge", slide, "buttplate");
@@ -282,15 +318,33 @@ export function emplacementParts(self: Renderer, name: string): EmplacementMesh 
     tube("muzzle", -0.86, 0.06, 0.04, plate);
     tube("muzzle opening", -0.882, 0.034, 0.012, "#181e1d");
     // A 30-round strip entering from the left, its rounds showing.
-    self.cube("feed strip", -0.2, 0.025, 0.03, 0.3, 0.008, 0.05, "#6e705f", false, slide);
-    for (let i = 0; i < 8; i++) self.cube("strip cartridge", -0.08 - i * 0.034, 0.04, 0.03, 0.012, 0.018, 0.075, brass, false, slide);
+    self.cube("feed strip", -0.14, 0, 0, 0.3, 0.008, 0.05, "#6e705f", false, feed);
+    for (let i = 0; i < 8; i++) self.cube("strip cartridge", -0.02 - i * 0.034, 0.015, 0, 0.012, 0.018, 0.075, brass, false, feed);
+    self.riflePart("cocking arm", 0.02, 0, 0, 0.05, 0.016, 0.02, "edge", crank, "slot");
+    self.riflePart("cocking knob", 0.05, 0, 0, 0.026, 0.028, 0.028, "edge", crank, "knob");
+    mounted = {
+      style: "strip",
+      frame: slide,
+      feed,
+      feedAt,
+      crank: { joint: crank, at: crankAt, knob: [0.05, 0, 0], turn: 0, draw: 0.12 },
+      grips: [
+        [-0.035, -0.05, 0.42],
+        [0, -0.09, 0.25],
+      ],
+      upright: false,
+    };
     self.riflePart("pistol grip", 0, -0.11, 0.25, 0.05, 0.13, 0.06, "walnut", slide, "knob");
     self.riflePart("butt", 0, -0.02, 0.4, 0.07, 0.1, 0.14, "walnut", slide, "buttplate");
     self.cube("sight post", 0, 0.06, -0.8, 0.012, 0.045, 0.02, steel, false, slide);
     glow = self.heatGlow(slide, -0.55, 0.062, 0.62);
   } else {
     self.riflePart("receiver", 0, -0.014, 0.07, mg08 ? 0.17 : 0.15, mg08 ? 0.17 : 0.15, mg08 ? 0.44 : 0.4, "steel", slide, "buttplate");
-    self.riflePart("receiver cover", 0, mg08 ? 0.066 : 0.058, 0.046, mg08 ? 0.18 : 0.16, 0.034, 0.34, "steel", slide, "buttplate");
+    // The feed cover swings up on the hinge at its front; the belt's rounds lie under it.
+    const cover = self.joint("feed cover", slide, 0, mg08 ? 0.066 : 0.058, -0.1);
+    self.riflePart("receiver cover", 0, 0, 0.16, mg08 ? 0.18 : 0.16, 0.034, 0.32, "steel", cover, "slot");
+    self.riflePart("cover latch", 0, 0.016, 0.3, 0.05, 0.016, 0.03, "steel", cover, "slot");
+    self.cube("feed way", 0, mg08 ? 0.07 : 0.062, 0.02, 0.13, 0.004, 0.09, "#23282a", false, slide);
     self.riflePart("hinge", 0, 0.071, -0.093, 0.148, 0.043, 0.038, "edge", slide, "buttplate");
     tube("water jacket", -0.41, mg08 ? 0.16 : 0.145, 0.65, steel);
     tube("jacket rear cap", -0.09, mg08 ? 0.172 : 0.158, 0.03, plate);
@@ -319,9 +373,26 @@ export function emplacementParts(self: Renderer, name: string): EmplacementMesh 
     }
     self.cube("sight post", 0, 0.085, -0.73, 0.015, 0.05, 0.027, steel, false, slide);
     // The cloth belt feeds in from the right and hangs to the box.
-    self.cube("ammunition belt", 0.14, -0.02, 0.02, 0.12, 0.012, 0.06, canvas, false, slide).setLocalEulerAngles(0, 0, -35);
-    for (let i = 0; i < 4; i++)
-      self.cube("belt cartridge", 0.1 + i * 0.027, -0.004 - i * 0.019, 0.02, 0.014, 0.014, 0.07, brass, false, slide);
+    self.cube("ammunition belt", 0.075, -0.05, 0, 0.15, 0.012, 0.06, canvas, false, feed).setLocalEulerAngles(0, 0, -48);
+    for (let i = 0; i < 6; i++)
+      self.cube("belt cartridge", 0.024 + i * 0.019, 0.012 - i * 0.021, 0, 0.014, 0.014, 0.075, brass, false, feed);
+    for (let i = 0; i < 5; i++)
+      self.cube("belt cartridge in the feed way", 0 - i * 0.026, 0.034, 0, 0.014, 0.012, 0.075, brass, false, feed);
+    self.riflePart("crank arm", 0.012, 0.03, 0.035, 0.014, 0.022, 0.1, "edge", crank, "slot").setLocalEulerAngles(-35, 0, 0);
+    self.riflePart("crank knob", 0.03, 0.058, 0.074, 0.034, 0.03, 0.03, "edge", crank, "knob");
+    mounted = {
+      style: "belt",
+      frame: slide,
+      feed,
+      feedAt,
+      cover: { hinge: cover, length: 0.31, open: 68 },
+      crank: { joint: crank, at: crankAt, knob: [0.03, 0.058, 0.074], turn: 75, draw: 0 },
+      grips: [
+        [-0.11, -0.046, 0.29],
+        [0.11, -0.046, 0.29],
+      ],
+      upright: true,
+    };
     glow = self.heatGlow(slide, -0.81, mg08 ? 0.1 : 0.09, mg08 ? 0.15 : 0.17);
   }
   self.cube("ammunition box", 0.27, 0.145, 0.16, 0.3, 0.28, 0.42, "#505743", false, root);
@@ -334,7 +405,7 @@ export function emplacementParts(self: Renderer, name: string): EmplacementMesh 
     can.setLocalScale(0.18, 0.32, 0.18);
     beam("condenser hose", new pc.Vec3(-0.34, 0.33, -0.27), new pc.Vec3(-0.08, 0.86, -0.55), 0.03, root, "#2a2a24");
   }
-  return { root, yaw, barrel, slide, glow, name };
+  return { root, yaw, barrel, slide, glow, name, mounted };
 }
 
 // The barrel runs back a long way on its recoil and is eased home by the
@@ -365,6 +436,20 @@ export function drawFieldGun(self: Renderer, gun: Emplacement, mesh: Emplacement
   mesh.tilt?.setLocalEulerAngles(pitch * pc.math.RAD_TO_DEG, 0, roll * pc.math.RAD_TO_DEG);
   mesh.barrel.setLocalEulerAngles(((down ? -0.12 : gun.pitch) - pitch) * pc.math.RAD_TO_DEG, 0, 0);
   mesh.slide.setLocalPosition(0, 0, run * 0.42);
+  if (mesh.loading) loadFieldGun(gun, mesh.loading, tick);
+}
+
+function loadFieldGun(gun: Emplacement, parts: NonNullable<EmplacementMesh["loading"]>, tick: number) {
+  const { door, round, shell, shellScale, mouth } = parts;
+  if (!gun.reloadAt && !parts.working) return;
+  parts.working = !!gun.reloadAt;
+  const ticks = fieldGunReloadTicks(gun.field!.model, !!gun.field!.assisted);
+  const { open, round: pose, shown, spent } = fieldGunLoading(parts.working ? Math.max(0, 1 - (gun.reloadAt - tick) / ticks) : 1);
+  door.setLocalEulerAngles(0, -125 * open, 0);
+  round.setLocalScale(parts.working && shown ? pc.Vec3.ONE : pc.Vec3.ZERO);
+  round.setLocalPosition(pose.at[0], pose.at[1], pose.at[2] + mouth);
+  round.setLocalEulerAngles(...pose.turn);
+  shell.setLocalScale(spent ? pc.Vec3.ZERO : shellScale);
 }
 
 export function drawEmplacements(self: Renderer, g: RenderScene, alpha = 1) {
@@ -405,6 +490,7 @@ export function drawEmplacements(self: Renderer, g: RenderScene, alpha = 1) {
     mesh.barrel.setLocalEulerAngles(gun.pitch * pc.math.RAD_TO_DEG, 0, 0);
     mesh.slide.setLocalPosition(0, kick * 0.004, kick * recoilFeel.emplaced.push);
     mesh.slide.setLocalEulerAngles(shake * 0.9, 0, 0);
+    if (mesh.mounted) poseMounted(mesh.mounted, gun.reloadAt ? gunReloadProgress(gun, tick) : undefined);
     self.showHeat(mesh.glow, gun.barrel.heat, tick);
     if (gun.barrel.heat > 0.18) {
       const view = emplacementView(gun);
@@ -661,7 +747,8 @@ export function bakeWeapon(self: Renderer, source: pc.Entity, skip: Set<pc.Graph
 // folded into vertex colours (src/engine/render/tint-folding.ts).
 export function mergeGunParts(self: Renderer, gun: EmplacementMesh) {
   if (!self.app.graphicsDevice) return gun;
-  const joints = [gun.root, gun.yaw, gun.barrel, gun.slide],
+  const moving = [gun.mounted?.feed, gun.mounted?.cover?.hinge, gun.mounted?.crank?.joint].filter((e) => !!e),
+    joints = [gun.root, gun.yaw, gun.barrel, gun.slide, ...moving],
     apart = new Set<pc.GraphNode>(gun.glow ? [...joints, gun.glow] : joints);
   for (const [i, joint] of joints.entries()) {
     const parts = joint.children.filter((c) => !apart.has(c)) as pc.Entity[];

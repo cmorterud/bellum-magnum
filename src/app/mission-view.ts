@@ -96,7 +96,7 @@ function airMarks(
   ].join("");
 }
 
-const inset: Inset = { top: 200, right: 70, bottom: 200, left: 70 };
+const inset: Inset = { top: 200, right: 280, bottom: 200, left: 70 };
 /** A mark on every open job, pinned to the edge of the screen when it is out of view. */
 export function missionLabels(
   g: Game,

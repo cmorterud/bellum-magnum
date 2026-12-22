@@ -135,6 +135,12 @@ export function installReviewHooks(host: ReviewHost) {
         manual: () => {
           host.reviewManual = true;
         },
+        // The match itself, and events told to the page as if they had just
+        // happened in it, to bring up any part of the HUD (tools/hud-overlap.mjs).
+        game: () => host.game,
+        tell: (...events: Record<string, unknown>[]) => {
+          for (const e of events) host.handle({ id: -1, tick: host.game.tick, ...e } as Event);
+        },
         // The live local soldier, to stage a pose (a reload, a weapon) for a capture.
         local: () => host.game.localPlayer,
         // The co-op mission under way (src/missions/), to look at any stage of one.
@@ -1185,6 +1191,11 @@ export function installReviewHooks(host: ReviewHost) {
           );
           host.advanceReview(2);
           return host.game.map.destruction?.craters.at(-1) ?? null;
+        },
+        // Send the mine up `seconds` from now (src/mine.ts).
+        mine: (seconds = 0) => {
+          if (host.game.mine) host.game.mine.at = Math.floor(host.game.tick) + 1 + Math.round(seconds * 30);
+          return host.game.mine ?? null;
         },
         // Kit buildings' solid exterior wall panels (no window or door), to aim
         // blast() at; out is the side the street is on (+1/-1 along the thin axis).

@@ -502,10 +502,26 @@ export function effect(self: Renderer, e: Event) {
       burst.light.light!.range = burst.radius * 1.25;
     }
   }
+  if (e.type === "mine" && e.phase === "blow") {
+    const eye = self.camera.getPosition();
+    self.battle().core.mine(e.at, e.radius, 7.31);
+    self.blastCasualties({ ...e, type: "artilleryImpact", actor: -1, mission: -1, shell: 0 });
+    // Its earth comes down on everyone within a long way of it.
+    const rain = 1 - Math.hypot(e.at.x - eye.x, e.at.z - eye.z) / 75;
+    if (rain > 0) self.battle().core.earthRain(e.at, eye, Math.min(1, rain * 1.6), 19.7);
+    const light = self.burstLights?.[0];
+    if (light) {
+      light.bornAt = e.tick;
+      light.radius = burstRadius(60);
+      light.light.setPosition(e.at.x, e.at.y + 12, e.at.z);
+      light.light.light!.range = light.radius * 1.5;
+    }
+    return;
+  }
   if (e.type === "destruction") {
     // Holes go with the walls that held them.
     if (self.battleFxView && e.change.kind !== "settle" && e.change.kind !== "cut") {
-      self.battleFxView.core.clearHoles(e.change.at, e.change.kind === "rifle" ? 0.6 : 4);
+      self.battleFxView.core.clearHoles(e.change.at, e.change.kind === "rifle" ? 0.6 : e.change.kind === "mine" ? 16 : 4);
       for (const id of e.change.collapses ?? []) {
         const b = self.map.destruction?.objects[id]?.original;
         if (b) self.battleFxView.core.clearHoles({ x: b.x, y: 0, z: b.z }, Math.max(b.w, b.d) / 2 + 0.5);
@@ -534,9 +550,9 @@ export function effect(self: Renderer, e: Event) {
     }
     if (e.change.kind === "rifle") {
       self.spawnDebris(e.change.at, "wood", 2, e.id, true);
-    } else if (e.change.kind === "settle" || e.change.kind === "cut") {
+    } else if (e.change.kind === "settle" || e.change.kind === "cut" || e.change.kind === "mine") {
       // A crater's slopes settling a tick after the blast, or wire cut by
-      // hand (src/sapper.ts): no new burst.
+      // hand (src/sapper.ts), or a mine's crater opening: no new burst.
     } else if (e.change.kind === "collapse") {
       self.spawnDebris(
         e.change.at,

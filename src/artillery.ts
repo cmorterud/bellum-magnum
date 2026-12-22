@@ -834,7 +834,7 @@ export function botArtilleryTarget(g: Game, p: Soldier): (Vec & { shell?: ShellK
 // that walk was the 7,000-node search.
 export const evadePlanRules = { unitsPerTick: 2500, detour: 3 };
 const evadePlans = new WeakMap<Soldier, { mission: number; tried: number; since: number }>();
-const evadeWork = () => searchWork.expanded + walkWork.samples / botWorkRules.samplesPerUnit;
+export const evadeWork = () => searchWork.expanded + walkWork.samples / botWorkRules.samplesPerUnit;
 export function evadeArtillery(g: Game, p: Soldier): Command | null {
   const threat = perceivedArtillery(g, p, p.team);
   if (!p.artilleryEvade && !threat) return null;

@@ -210,6 +210,14 @@ Bots: every half second each team's orders are redrawn from public flag state (w
 
 `tools/ctf-audit.ts` plays seeded full matches (bundle it with esbuild for Node; see its header). `src/ctf.test.ts` covers the rules, and a short seeded battle in which both teams capture.
 
+## The Ypres mine
+
+Partway through every battle at Ypres, by day or night, a mine goes up under no man's land: two minutes after the whistle in attack and defend, short of the German wire between Potsdam and Vampir, and three minutes in in domination and capture the flag, under the Hanebeek Culvert. Both sides are told 20 seconds before. The minimap circles the ground above it, and for the last six seconds the earth trembles.
+
+Everyone still on that ground when it goes up dies, whichever side he is on. Men within another 14 m are hurt, less so behind earth, and those further out are knocked about and deafened. What is left is a crater about 25 m from lip to lip and over 4 m deep, with a raised rim and a skirt of thrown earth. It stays for the rest of the match: you can walk in and out of it on every side and fire over its lip, and in domination flag D now stands at the bottom of it. Bots clear the ground in time and won't walk onto it. There is no mine in Hold the Line or the co-op missions.
+
+The rules are in `src/mine.ts`, the crater's shape in `src/mine-shape.ts`, and a map's own mine in `MapDefinition.mine`. The crater opens one 8 m patch of ground a tick, and co-op pages work out its earth for themselves, so it costs about 8 KB on the wire.
+
 ## Ypres at night
 
 Choose **Ypres at night** in the start menu or open `?map=night-raid`. It is Ypres's ground after dark, 208 by 160 m with 50 soldiers a side as by day: the same trenches, wire and four flags, so knowing the day map is knowing this one.

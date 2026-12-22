@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeObjective, bearingTo, edgePoint, objectiveOrder, objectiveVerb, offScreen } from "./objective-markers";
+import { activeObjective, bearingTo, clearOfOthers, edgePoint, objectiveOrder, objectiveVerb, offScreen } from "./objective-markers";
 import type { OffensiveState } from "./offensive";
 import type { Sector, Team } from "./sim-types";
 
@@ -67,5 +67,27 @@ describe("off-screen objective arrows", () => {
     expect(offScreen({ x: 500, y: 400, z: -30 }, 1000, 800, inset)).toBe(true);
     expect(offScreen({ x: 20, y: 400, z: 30 }, 1000, 800, inset)).toBe(true);
     expect(offScreen({ x: 500, y: 60, z: 30 }, 1000, 800, inset)).toBe(true);
+  });
+});
+
+describe("markers pinned to the edge in the same direction", () => {
+  const inset = { top: 100, right: 50, bottom: 100, left: 50 };
+  const apart = (bearings: number[]) => {
+    const taken: { x: number; y: number }[] = [];
+    return bearings.map((b) => clearOfOthers(edgePoint(b, 1000, 800, inset), taken, 1000, inset));
+  };
+  it("stand side by side instead of on each other", () => {
+    for (const bearings of [
+      [0, 0.02, -0.02],
+      [Math.PI / 2, Math.PI / 2 + 0.05, Math.PI / 2 - 0.05],
+    ]) {
+      const at = apart(bearings);
+      at.forEach((a, i) => at.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(72)));
+    }
+  });
+  it("keep their place and their arrow when nothing is near", () => {
+    const [a, b] = apart([0, Math.PI]);
+    expect(a).toMatchObject({ x: 500, y: 100, angle: 0 });
+    expect(b).toMatchObject({ y: 700, angle: Math.PI });
   });
 });

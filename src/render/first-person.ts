@@ -7,15 +7,17 @@
 import { clubSwing } from "../club-swing";
 import { poseViewBoot } from "./boot";
 import { clubTurn, poseViewClub, workPump } from "./club";
+import { drawReload, reloadFrame, reloadLoader, reloadView } from "./view-reload";
 import type { RenderScene } from "./scene";
 import { cuffRankParts, insigniaParts, viewInsignia } from "../career-insignia";
 import { personalKit } from "../personal-kit";
 import { carStepFrame, startCarStep, type CarStepFrame } from "../car-boarding";
 import { stepViewWeight, viewWeight } from "../view-weight";
 import type { CoopGesture } from "../coop/salute";
+import { viewReloadPlan } from "../view-reload";
 import { gatherMud, mudCover } from "../uniform-mud";
 import type { ViewHandPose } from "../view-hand";
-import { fitViewArms, reachViewArm, setViewHand } from "./view-arms";
+import { fitViewArms, leanToReach, reachViewArm, setViewHand } from "./view-arms";
 import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
 import type { DeathStyle } from "../death-style";
@@ -180,6 +182,8 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     seated.setLocalRotation(seatedClipRotation);
     seated.setLocalScale(0, 0, 0);
   }
+  const reloading = viewReloadPlan(source.design, self.activeGame?.localPlayer?.weapon),
+    loader = reloadLoader(source, rifle, reloading);
   const arms = source.arms.map((arm) => {
     const shoulder = arm.shoulder.clone();
     root.addChild(shoulder);
@@ -297,7 +301,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   }
   // One mesh per material for everything that never moves on the weapon.
   const keepView = new Set<pc.GraphNode>(
-    [rifle.findByName("left hand grip"), rifle.findByName("bolt"), rifle.findByName("weapon magazine"), seated].filter(
+    [rifle.findByName("left hand grip"), rifle.findByName("bolt"), rifle.findByName("weapon magazine"), seated, loader].filter(
       (n): n is pc.GraphNode => !!n,
     ),
   );
@@ -319,6 +323,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
     reloadMagazine: arms[1].shoulder.findByName(source.reloadMagazine.name) as pc.Entity,
     ...(hands && { hands }),
   };
+  self.firstPersonRig.reload = reloadView(self.firstPersonRig, source, loader, reloading);
   const carriedClip = clipParts(self.firstPersonRig.reloadMagazine),
     seatedParts = seated && clipParts(seated);
   if (carriedClip) self.firstPersonRig.carriedClip = carriedClip;
@@ -390,10 +395,9 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   // A clip reload keeps the rifle at the hip, lifted a little and canted so
   // the open bolt and the guides face the eye, instead of dropping it below
   // the frame where the clip work can't be seen.
-  const shells = !!loading && weaponDesign(p)?.reload === "shells";
-  rig.shellLower = presentToward(rig.shellLower ?? 0, shells ? loading.lower : 0, dt);
-  const present = loading?.plan ? loading.lower : rig.shellLower;
-  const lower = loading?.plan || shells ? 0 : (loading?.lower ?? 0);
+  const reload = reloadFrame(rig, p, tick, dt);
+  const present = loading?.plan ? loading.lower : 0;
+  const lower = loading?.plan || reload ? 0 : (loading?.lower ?? 0);
   const club = p.melee ? clubSwing(p.melee, heldTick(p.melee, tick), "view") : null;
   const melee = p.melee && !club ? meleePose(p.melee, heldTick(p.melee, tick)) : null;
   // The bayonet comes into view when a lunge would find a man, or a thrust starts.
@@ -473,6 +477,12 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       charge.side * 1.2 +
       kick * feel.roll * buzz,
   );
+  if (reload) {
+    // Up and canted, its working side to the eye (src/view-reload.ts).
+    const at = rig.rifle.getLocalPosition();
+    rig.rifle.setLocalPosition(at.x + reload.at[0], at.y + reload.at[1], at.z + reload.at[2]);
+    rig.rifle.rotateLocal(...reload.turn);
+  }
   if (blade.x || blade.y || blade.z || blade.pitch || blade.roll) {
     const at = rig.rifle.getLocalPosition();
     rig.rifle.setLocalPosition(at.x + blade.x, at.y + blade.y, at.z + blade.z);
@@ -557,6 +567,11 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (toggle) toggle.setLocalRotation((source.bolt.findByName("Luger toggle front link") as pc.Entity).getLocalRotation());
   rig.reloadMagazine.setLocalScale(source.reloadMagazine.getLocalScale());
   self.showViewClips(rig, source, loading);
+  const working = drawReload(rig, source, reload);
+  if (working?.left.away) {
+    rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
+    rig.supportHand.setLocalPosition(working.left.at);
+  }
   // A thrust drives the shoulders forward with the rifle (the body lunges),
   // so both hands stay on it at full stretch.
   const lunge = blade.shoulders;
@@ -579,14 +594,16 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const grip = gripShift(p.id, (tick - rig.gripSince) / 30, rig.ads > 0.5);
   if (grip) self.shiftGrip(rig, grip);
   const left = rig.rifle.getLocalTransform().transformPoint(rig.supportHand.getLocalPosition());
-  if (rig.hands) setViewHand(self, rig.hands[0], p.weapon === "flamethrower" ? "grip" : "cradle", dt);
+  if (rig.hands) setViewHand(self, rig.hands[0], working?.left.pose ?? (p.weapon === "flamethrower" ? "grip" : "cradle"), dt);
+  if (working) leanToReach(rig, 0, left);
   reachViewArm(self, rig, 0, left);
   let right = rig.rifle
     .getLocalTransform()
     .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
   if (grip) right.add(rig.rifle.getLocalRotation().transformVector(new pc.Vec3(0, -grip.drop, grip.drop * 0.6)));
   const trigger = right.clone();
-  if (loading || (pumped && !pumped.pump)) {
+  if (working) right = rig.rifle.getLocalTransform().transformPoint(working.right.at);
+  else if (loading || (pumped && !pumped.pump)) {
     // Reuse the actual clip/bolt hand path in the new weapon's coordinate space.
     const hand = source.arms[1].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
     const local = source.rifle.getWorldTransform().clone().invert().transformPoint(hand);
@@ -623,21 +640,23 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
         ? loading.clip.pressing
           ? "press"
           : "pinch"
-        : loading
-          ? service && loading.progress > 0.46 && loading.progress < 0.68
-            ? "press"
-            : service
-              ? "pinch"
-              : "grip"
-          : gesture && lift > 0.35
-            ? gesture.kind === "beckon"
-              ? "beckon"
-              : "fist"
-            : cycling && !cycling.pump && !gesture
-              ? "pinch"
-              : gesture || sprint > 0.5 || change.active || p.melee
-                ? "grip"
-                : "trigger";
+        : working?.right.away
+          ? (working.right.pose ?? "grip")
+          : loading && !working
+            ? service && loading.progress > 0.46 && loading.progress < 0.68
+              ? "press"
+              : service
+                ? "pinch"
+                : "grip"
+            : gesture && lift > 0.35
+              ? gesture.kind === "beckon"
+                ? "beckon"
+                : "fist"
+              : cycling && !cycling.pump && !gesture
+                ? "pinch"
+                : gesture || sprint > 0.5 || change.active || p.melee
+                  ? "grip"
+                  : "trigger";
     setViewHand(
       self,
       rig.hands[1],
@@ -646,6 +665,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       wanted === "pinch" ? rig.bolt.getLocalEulerAngles().z * handlingWrist(p, tick).bolt * 0.8 : 0,
     );
   }
+  if (working) leanToReach(rig, 1, right);
   reachViewArm(self, rig, 1, right, () => {
     self.alignGripHand(rig, p, tick);
     if (gesture) self.poseGestureWrist(rig, gesture);

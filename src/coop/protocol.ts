@@ -98,9 +98,11 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // craters in millimetres.
 // 54: Eye in the Sky (src/missions/eye-in-the-sky.ts): MissionState.planes and
 // partner, and Soldier.aloft.
-// 55: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
+// 55: the Ypres mine (src/mine.ts): Snapshot.mine, the mine event, and "mine"
+// destruction changes, whose ground each page works out from DestructionChange.mine.
+// 56: Dawn Patrol (src/missions/dawn-patrol.ts): the flanders-sky field,
 // MissionState.air, the shapes of its planes, and "burst" and "air" events.
-export const coopProtocol = 55;
+export const coopProtocol = 56;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -355,6 +357,7 @@ export type Snapshot = Pick<
   | "stretchers"
   | "flares"
   | "strafes"
+  | "mine"
   | "sections"
   | "fires"
   | "offensive"
@@ -812,6 +815,7 @@ export const encodeState = (state: WireSnapshot | Copies | Snapshot) => compactJ
 export type WireChange = DestructionChange & { cells?: number[] };
 const millimetres = 1e3;
 export function wireChange(change: DestructionChange): WireChange {
+  if (change.mine) return { ...change, terrain: [] };
   if (!change.terrain.length) return change;
   const cells: number[] = [];
   let rowX = NaN,

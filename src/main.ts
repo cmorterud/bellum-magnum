@@ -167,6 +167,7 @@ import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
 import { missionAircraft, strafeAircraft, strafeRoar } from "./strafe-planes";
+import { mineHeard, mineLine, mineTremble } from "./mine-view";
 import { strafeRules } from "./strafe-path";
 import { valourOf, valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
 import { strafeNotice, ValourView } from "./app/valour-view";
@@ -258,12 +259,14 @@ import { coverCard } from "./site/card";
 import { fieldById } from "./site/catalogue";
 import { saveKeys, saveStore } from "./save-store";
 import { onUnlessOff } from "./visual-switches";
+import { compactHud, hudColumns, hudLayoutRules } from "./hud-layout";
 
 const root = document.querySelector<HTMLDivElement>("#ui")!;
 // The static about article leaves the page before the HUD replaces the loading card.
 takeAboutGame();
-root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div id="tank-hit"></div><div id="capture"></div><div id="artillery-banner" hidden></div><div id="artillery-status"></div><footer><div id="health"></div><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div><div id="ammo"></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
+root.innerHTML = `<div id="hud"><header><div class="brand">BM <span>BELLUM MAGNUM</span></div><div class="match"><div><b class="blue" id="blue">0</b><span id="clock">08:00</span><b class="red" id="red">0</b></div><nav id="sectors"></nav><section class="hud-news"></section></div><div class="hint">TAB · SCOREBOARD<br>ESC · PAUSE</div></header><div id="labels"></div><div id="reticle">＋</div><div id="spread-ring" class="hidden"></div><div id="hit">×</div><div class="hud-under"><div class="hud-feedback"><div id="tank-hit"></div></div><div class="hud-prompts"><div id="capture"></div></div></div><footer><div id="health"></div><div class="hud-foot"><div class="controls">WASD MOVE　 SHIFT SPRINT　 RMB AIM　 LMB FIRE　 R RELOAD　 V BAYONET</div></div><div class="hud-corner"><div id="ammo"></div></div></footer><div id="suppression"></div><div id="charge-vignette"></div><div id="death-veil"></div><div id="damage"></div></div><div id="intro" class="intro" hidden></div><div id="menu" class="overlay"></div><div id="scoreboard" class="overlay hidden"></div>`;
 const el = (id: string) => document.getElementById(id)!;
+const columns = hudColumns(el("hud"));
 const tankHits = new TankHitFeedback();
 let tankHit: { kind: string; text: string; until: number } | undefined;
 const combatFeedback = new CombatFeedback(),
@@ -274,7 +277,7 @@ el("hud").append(combatOverlay);
 const combatNotices = document.createElement("div");
 combatNotices.className = "combat-notices";
 combatNotices.setAttribute("role", "status");
-el("hud").append(combatNotices);
+columns.corner.prepend(combatNotices);
 const battleSidebar = document.createElement("aside");
 battleSidebar.className = "battle-sidebar";
 battleSidebar.hidden = true;
@@ -309,6 +312,7 @@ const reinforcementNotice = document.createElement("div");
 reinforcementNotice.className = "reinforcement-notice";
 reinforcementNotice.setAttribute("role", "status");
 const reinforcementTallyBox = document.createElement("section");
+reinforcementTallyBox.className = "reinforcement-box";
 const spectateLabel = document.createElement("div");
 spectateLabel.className = "spectate-label";
 spectateLabel.setAttribute("role", "status");
@@ -317,10 +321,10 @@ const spectator = new Spectator();
 let spectateStep = 0;
 // Where the round that killed you came from.
 const killerPin = new KillerPin(el("hud"));
-const valourView = new ValourView(el("hud"));
+const valourView = new ValourView(el("hud"), columns);
 const sectionView = new SectionView(el("hud"));
-const holdView = new HoldView(el("hud"));
-const flightHud = new FlightHud(el("hud"));
+const holdView = new HoldView(el("hud"), columns.foot);
+const flightHud = new FlightHud(el("hud"), columns);
 const ironView = new IronView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
@@ -335,15 +339,12 @@ function keepSection() {
   return sectionReturn(men);
 }
 let onlineHonours: RoundHonours | undefined;
-const fieldNotices = document.createElement("div");
-fieldNotices.className = "field-notices";
 const gasWarning = document.createElement("div");
 gasWarning.className = "field-notice gas-warning";
 gasWarning.setAttribute("role", "status");
 const emptyFlameNotice = document.createElement("div");
 emptyFlameNotice.className = "field-notice flame-warning";
 emptyFlameNotice.setAttribute("role", "status");
-fieldNotices.append(gasWarning, emptyFlameNotice);
 // The periscope rifle's mirror shot away.
 const periscopeNotice = document.createElement("div");
 periscopeNotice.className = "periscope-notice";
@@ -358,22 +359,23 @@ identityNotice.className = "identity-notice";
 identityNotice.setAttribute("role", "status");
 let identityNoticeUntil = 0,
   displayedIdentity = "";
-el("hud").append(
-  battleSidebar,
-  killNotice,
-  boundaryNotice,
-  flagNotice,
-  reinforcementNotice,
-  spectateLabel,
-  fieldNotices,
-  periscopeNotice,
-  identityNotice,
-);
+// The banner for the guns, and the line for what is called out (src/app/hud.ts).
+const artilleryBanner = document.createElement("div");
+artilleryBanner.id = "artillery-banner";
+artilleryBanner.hidden = true;
+const artilleryStatus = document.createElement("div");
+artilleryStatus.id = "artillery-status";
+el("hud").append(battleSidebar);
+columns.feedback.prepend(killNotice);
+columns.prompts.append(periscopeNotice, artilleryStatus);
+columns.foot.append(spectateLabel);
+// Most urgent first: the column shows only the first two it has.
+columns.news.append(boundaryNotice, gasWarning, reinforcementNotice, flagNotice, artilleryBanner, emptyFlameNotice, identityNotice);
 const gasScreen = new GasScreen(el("hud")),
   minimapGas = new GasOverlay(),
   tacticalGas = new GasOverlay();
 const gasAudio = new GasAudio(() => audio);
-root.querySelector(".match")!.append(reinforcementTallyBox);
+columns.news.before(reinforcementTallyBox);
 const offensiveNotices = new OffensiveNotices();
 const reinforcementNotices = new ReinforcementNotices(),
   teamName = (team: "blue" | "red") => factions[factionFor(map, team)].name;
@@ -407,7 +409,9 @@ function applyAccessibility() {
   battleFxSettings.shake = settings.cameraShake && !calm;
   // The browser's own text size (its default font size, 16 px unless changed) scales the HUD too.
   const browserText = Math.min(2, Math.max(1, parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1));
-  root.style.setProperty("--hud-scale", (settings.hudScale * browserText).toFixed(3));
+  const scale = settings.hudScale * browserText;
+  root.style.setProperty("--hud-scale", scale.toFixed(3));
+  root.classList.toggle("hud-compact", compactHud(innerWidth, innerHeight, scale));
   root.classList.toggle("hud-large", settings.hudScale > 1);
   soundCues.enabled = settings.soundCues;
   audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
@@ -431,7 +435,9 @@ let hintSituation: HintSituation = { kind: "foot" },
   shownHintsKey = "";
 function updateControlHints(situation = hintSituation) {
   hintSituation = situation;
-  const hints = shownHints(controlHints(settings, situation), trained, !!mapTraits(map).practice),
+  // The full list is for finding your feet: after that only the keys of the moment.
+  const settled = trained || (started && game.tick > hudLayoutRules.keyListTicks);
+  const hints = shownHints(controlHints(settings, situation), settled, !!mapTraits(map).practice),
     shown = JSON.stringify(hints);
   if (shown === shownHintsKey) return;
   shownHintsKey = shown;
@@ -460,6 +466,8 @@ let difficulty: Difficulty = (difficulties as string[]).includes(new URLSearchPa
     ? (storedDifficulty as Difficulty)
     : "regular";
 // Short text callouts from nearby friendly soldiers and enemy grenade warnings.
+// When the ground last trembled under the player, before the mine.
+let mineTrembled = 0;
 let callout = "",
   calloutUntil = 0;
 // The closing vignette and next breath of a player's bayonet charge.
@@ -597,6 +605,7 @@ function updateSoundCues(now: number) {
 // After every binding applyAccessibility reads (audio, soundCues) exists.
 applyAccessibility();
 matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", applyAccessibility);
+addEventListener("resize", applyAccessibility);
 let audioVolume = 0.65;
 let cameraReactions = true;
 let recording: PlaytestRecorder | undefined;
@@ -623,7 +632,7 @@ const coopRoom = params.get("coop");
 const coopMode = coopRoom !== null;
 // A public battle (pb- room): strangers split between both sides, no leader.
 const battleMode = coopRoom !== null && isBattleRoom(coopRoom);
-const coopHud = coopMode ? new CoopHud(el("hud")) : undefined;
+const coopHud = coopMode ? new CoopHud(el("hud"), columns) : undefined;
 const markHud = new MarkHud(el("hud"));
 const loopback = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 // A local co-op review round (tools/coop-browser.mjs) plays against the local
@@ -1054,7 +1063,10 @@ const trainingAction = document.createElement("aside");
 trainingAction.id = "training-action";
 trainingAction.hidden = true;
 trainingAction.setAttribute("aria-live", "polite");
-if (training) root.append(trainingOverlay, trainingAction);
+if (training) {
+  root.append(trainingOverlay);
+  columns.foot.prepend(trainingAction);
+}
 const trainingMarker = training ? new TrainingMarker(root) : undefined;
 const basicView = training ? new BasicTrainingView(root) : undefined;
 // The mouse turned the view this recently: the prompt's mouse lights up.
@@ -1115,8 +1127,8 @@ function drawFlight(tick: number, dt: number) {
   const m = game.mission,
     p = game.localPlayer,
     up = !!m?.air && started;
-  document.body.classList.toggle("flying", up);
-  if (!m || !up) return;
+  root.classList.toggle("flying", up);
+  if (!m || !up) return flightHud.rest();
   if (game.tick !== heardTick) {
     const from = game.tick - heardTick > 10 ? game.tick - 1 : heardTick;
     heardTick = game.tick;
@@ -2424,6 +2436,14 @@ function handle(e: Event) {
     callout = raked;
     calloutUntil = performance.now() + 3000;
   }
+  if (e.type === "mine" && e.phase === "warning") {
+    audio?.fieldTelephone("ready", 0.05);
+    mineTrembled = 0;
+  }
+  if (e.type === "mine" && e.phase === "blow") {
+    const heard = mineHeard(e.at, listener);
+    audio?.mineBlast(heard.delay, heard.level);
+  }
   const whistled = whistleNotice(game, e, listener);
   if (whistled) {
     callout = whistled;
@@ -3674,6 +3694,18 @@ function runFrame(now: number) {
       audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
+      const mined = mineLine(game);
+      if (mined) {
+        callout = mined;
+        calloutUntil = performance.now() + 400;
+      }
+      const tremble = mineTremble(game);
+      if (tremble && now - mineTrembled > 260) {
+        if (!mineTrembled) audio?.mineTremble((game.mine!.at - game.tick) / 30, 0.5 * mineHeard({ ...game.mine!, y: 0 }, p).level);
+        mineTrembled = now;
+        // Felt the same all along both lines.
+        renderer.battle().core.shake(renderer.camera.getPosition(), tremble * 0.32);
+      }
       if (wholeTick % 6 === 0) audio?.surroundings(enclosure(game.map, p));
       if (game.map.fort) audio?.fortRoom(fortAcoustics(game.map.fort, p));
       if (game.rain && wholeTick % 15 === 0) audio?.rain(true, rainIntensity(game.tick / 30));

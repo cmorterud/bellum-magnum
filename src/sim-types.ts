@@ -10,6 +10,7 @@ import type { Command } from "./command";
 import type { CtfEvent } from "./ctf";
 import type { ValourEvent } from "./valour";
 import type { IronEvent } from "./iron-trooper";
+import type { MineEvent } from "./mine";
 import type { StrafeEvent } from "./strafing-run";
 import type { SectionEvent } from "./section-roster";
 import type { DestructionChange } from "./destruction";
@@ -677,6 +678,7 @@ export type Event = { id: number; tick: number } & (
   | IronEvent
   | { type: "kick"; phase: "start" | "strike"; actor: number; target: number | null; at: V3 }
   | StrafeEvent
+  | MineEvent
   | SectionEvent
   | ChargeEvent
 );

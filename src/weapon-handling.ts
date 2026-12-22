@@ -40,6 +40,7 @@ export function reloadCue(p: Soldier, tick: number) {
   if (design.reload === "clip" || design.reload === "tube") return null;
   if (design.reload === "revolver")
     return crossed(0.14) ? "cylinderOpen" : crossed(0.5) ? "cartridges" : crossed(0.88) ? "cylinderClose" : null;
+  if (design.reload === "strip") return crossed(0.12) ? "boltOpen" : crossed(0.56) ? "cartridges" : crossed(0.88) ? "rack" : null;
   return crossed(0.2) ? "magazineOut" : crossed(0.68) ? "magazineIn" : crossed(0.85) ? "rack" : null;
 }
 

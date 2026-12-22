@@ -1,0 +1,317 @@
+// HUD overlap check: brings up as much of the HUD at once as a player can meet
+// in each mode, and fails if any two parts of it cover each other, the
+// crosshair, or the edge of the screen. The HUD is staged in the real game
+// once, then its markup and styles are laid out on a plain page at every
+// window size and HUD text size, so one battle checks them all.
+//
+//   npm run build && node tools/hud-overlap.mjs [outDir]
+//   HUD_STAGES=hold,mission only those; HUD_REPORT=1 lists overlaps without failing
+import { spawn } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { launchBrowser } from "./browser-launch.mjs";
+import { compactHud } from "../src/hud-layout.ts";
+
+const outDir = process.argv[2] ?? "playtest-artifacts/hud";
+const base = process.env.PAGES_BASE_PATH ?? "/";
+const port = Number(process.env.HUD_PORT ?? 4185);
+const sizes = [
+  [1280, 720],
+  [1440, 900],
+  [1920, 1080],
+];
+const scales = [1, 1.25, 1.5];
+
+// Every part of the HUD that says something. World markers (flag labels, names
+// over heads) move with the view and are left out.
+const parts = [
+  ".brand",
+  ".match > div:first-child",
+  "#sectors",
+  ".reinforcement-hint",
+  ".reinforcement-tally",
+  ".hint",
+  "#coop-ping",
+  "#coop-recording",
+  "#coop-connection",
+  "#coop-vote",
+  "#coop-salute",
+  "#minimap",
+  "#kill-feed",
+  ".combat-notices",
+  ".death-card",
+  "#health",
+  "#ammo",
+  ".controls",
+  "#capture",
+  "#artillery-banner",
+  "#artillery-status",
+  "#tank-hit",
+  ".kill-notice",
+  ".boundary-warning",
+  ".ctf-announcer",
+  ".reinforcement-notice",
+  ".spectate-label",
+  ".gas-warning",
+  ".flame-warning",
+  ".periscope-notice",
+  ".identity-notice",
+  ".valour-pop",
+  ".strafe-tip",
+  ".hold-build",
+  "#training-lesson",
+  "#training-action",
+  ".basic-steps",
+  ".basic-prompt",
+  ".fl-dials",
+  ".fl-guns",
+  ".fl-prompt",
+  ".fl-hints",
+];
+
+// Each: the page to open, and what to bring up on it (run in the page).
+const common = `
+  const r = sectorRenderReview; r.manual(); r.human();
+  for (const e of document.querySelectorAll(".coop-notice")) e.remove();
+  r.advance(3);
+  const g = r.game(), p = g.localPlayer;
+  Object.assign(p, { hp: 72, protectedUntil: 0, valour: 9 });
+  const foe = g.players.find((q) => q.team !== p.team), mate = g.players.find((q) => q.team === p.team && q !== p);
+  const section = g.players.filter((q) => q.team === p.team && q !== p).slice(0, 4);
+  if (!g.mission) g.sections[p.id] = { men: section.map((q, i) => ({ id: q.id, since: 0, stripes: i % 3 })), order: { kind: "form" } };
+  const kill = (n) => { for (const q of g.players.filter((q) => q.team !== p.team && q.hp > 0).slice(0, n)) r.tell({ type: "death", actor: q.id, killer: p.id, report: { kind: "bullet", weapon: "Rifle", distance: 84, zone: "head", source: p.id, life: 0 } }); };
+  const valour = () => r.tell({ type: "valour", phase: "earn", actor: p.id, deed: "kill", points: 2, total: 9 }, { type: "valour", phase: "earn", actor: p.id, deed: "defence", points: 1, total: 99 });
+  const assist = () => { for (const q of [foe, mate]) r.tell({ type: "assist", actor: p.id, target: q.id, damage: 64 }); };
+  const drop = () => { Object.assign(foe, { x: p.x + 0.6, y: p.y, z: p.z, protectedUntil: 0 }); r.kill(foe.id); r.advance(30); };
+  const callout = () => r.tell({ type: "iron", phase: "up", actor: foe.id, team: foe.team, at: { x: foe.x, y: foe.y, z: foe.z } });
+  const strike = () => { g.artillery.missions.push({ id: 1, team: p.team, actor: p.id, target: { x: 0, z: 0 }, firstImpactAt: g.tick + 90, shells: [] }); };
+`;
+const stages = {
+  attack: {
+    query: "map=spring-offensive&teamSize=8",
+    run: `drop(); kill(3); valour(); assist(); callout();
+      r.tell({ type: "offensive", phase: "taken", flags: [0, 1, 2], next: 1, added: { seconds: 180, reinforcements: 40 } });
+      r.advance(1);`,
+  },
+  // The most a co-op player hears at once; a solo page has the columns but not the co-op lines.
+  "attack-coop": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `callout(); kill(1); r.advance(1);
+      const line = (id, text) => { const e = document.createElement("div"); e.id = id; e.className = "coop-notice"; e.textContent = text; return e; };
+      document.querySelector(".hud-news").children[1].after(line("coop-connection", "Teammate disconnected · their soldier is held for 5 seconds"), line("coop-vote", "Remove Player 7? F1 yes · F2 no · 3 of 5 · 18 s"));
+      document.querySelector(".hud-prompts").append(line("coop-salute", "Together · Hold the line!"));`,
+  },
+  "attack-deploy": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `callout(); r.tell({ type: "respawn", actor: p.id });
+      r.tell({ type: "offensive", phase: "taken", flags: [0, 1, 2], next: 1, added: { seconds: 180, reinforcements: 40 } });
+      r.advance(1);`,
+  },
+  "attack-down": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(1); r.wounded(4.5, 0, true); callout(); valour(); assist(); r.advance(1);`,
+  },
+  "attack-dead": {
+    query: "map=spring-offensive&teamSize=8",
+    run: `kill(3); callout(); p.protectedUntil = 0; r.kill(p.id, { x: p.x + 40, y: p.y + 2, z: p.z }, "bullet", foe.id, 1000); r.advance(120);
+      r.tell({ type: "offensive", phase: "taken", flags: [0, 1, 2], next: 1, added: { seconds: 180, reinforcements: 40 } }); assist(); r.advance(1);`,
+  },
+  gas: {
+    query: "map=trenches&mode=domination&teamSize=8",
+    run: `drop(); kill(2); valour(); callout(); r.tell({ type: "respawn", actor: p.id });
+      g.gas.clouds.push({ id: 1, team: foe.team, actor: foe.id, x: p.x, z: p.z, heading: 0, landAt: g.tick - 60, endsAt: g.tick + 900 });
+      r.tell({ type: "reinforcements", phase: "final", trigger: "score", pool: { blue: 40, red: 40 } });
+      r.advance(1);`,
+  },
+  ctf: {
+    query: "map=sawmill&teamSize=8",
+    run: `kill(3); valour(); assist(); callout(); r.tell({ type: "respawn", actor: p.id });
+      r.tell({ type: "flag", action: "take", team: foe.team, flag: g.ctf.flags.find((f) => f.team === foe.team).id, actor: p.id });
+      r.tell({ type: "reinforcements", phase: "final", trigger: "score", pool: { blue: 40, red: 40 } });
+      Object.assign(g.ctf.flags.find((f) => f.team === foe.team), { state: "carried", carrier: p.id }); r.advance(1);`,
+  },
+  hold: {
+    query: "map=spring-offensive&mode=hold",
+    run: `kill(3); valour(); assist(); callout();
+      r.tell({ type: "hold", phase: "beaten", wave: 3 });
+      dispatchEvent(new KeyboardEvent("keydown", { code: "KeyB" })); r.advance(1);`,
+  },
+  "hold-wave": {
+    query: "map=spring-offensive&mode=hold",
+    run: `drop(); kill(3); valour(); assist(); callout(); r.hold.wave(7); r.advance(3);`,
+  },
+  mission: {
+    query: "map=zeppelin&mode=mission",
+    run: `kill(3); assist(); callout();
+      const goal = g.mission.goals.find((q) => q.open && !q.done && !q.place); if (goal) { Object.assign(p, { x: goal.x, y: goal.y, z: goal.z }); goal.progress = 20; }
+      r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
+  },
+  // Dawn Patrol: the pilot with a hole in the tank, then the gunner with a job to do.
+  "flight-pilot": {
+    query: "map=flanders-sky",
+    run: `Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, leak: g.tick }); r.tell({ type: "mission", phase: "spotted" }); r.advance(1);`,
+  },
+  "flight-gunner": {
+    query: "map=flanders-sky",
+    run: `Object.assign(g.mission.air, { pilot: 1 - p.id, gunner: p.id, leak: g.tick, mending: 40 }); r.advance(1);`,
+  },
+  // Over the railhead: the longest line of all.
+  "flight-train": {
+    query: "map=flanders-sky",
+    run: `g.mission.stage = "train"; Object.assign(g.mission.planes[0], { x: 900, y: 200, z: -190 });
+      delete g.mission.air.leak; Object.assign(g.mission.air, { pilot: p.id, gunner: 1 - p.id, ground: false, speed: 45, throttle: 1 }); r.advance(1);`,
+  },
+  // The last assault of Basic training, with the whole HUD handed over.
+  basic: {
+    query: "map=training",
+    run: `r.basicTraining("assault", 20); callout(); valour(); r.advance(1);`,
+  },
+  course: {
+    query: "map=training",
+    run: `r.training(4); callout(); r.advance(1);`,
+  },
+  "mission-down": {
+    query: "map=zeppelin&mode=mission",
+    run: `kill(3); callout(); p.hp = 20; p.downed = { since: g.tick, bleedUntil: g.tick + 600, wound: { kind: "bullet", weapon: "Rifle", source: -1, tick: g.tick, damage: 85 }, team: null, giveUp: 0 }; r.advance(1);`,
+  },
+};
+
+const preview = spawn(
+  process.execPath,
+  ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--base", base],
+  { stdio: "ignore" },
+);
+const url = `http://127.0.0.1:${port}${base}`;
+async function waitForPreview() {
+  for (let i = 0; i < 120; i++) {
+    if (
+      await fetch(url).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return;
+    await delay(250);
+  }
+  throw Error("The production preview never answered");
+}
+
+// Runs in the plain page: every pair of parts that cover each other.
+function overlaps(parts) {
+  const boxes = [];
+  for (const name of parts)
+    for (const root of document.querySelectorAll(name)) {
+      let box;
+      for (const e of [root, ...root.querySelectorAll("*")]) {
+        if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        const b = e.getBoundingClientRect();
+        if (b.width < 2 || b.height < 2) continue;
+        // A bare container (no paint, no text of its own) takes no room itself.
+        const style = getComputedStyle(e);
+        const paints =
+          style.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+          style.borderTopWidth !== "0px" ||
+          e.matches("canvas, svg") ||
+          [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!paints || e.closest("#minimap") !== (root.id === "minimap" ? root : null)) continue;
+        if (root.id === "minimap" && e !== root) continue;
+        box = box
+          ? { l: Math.min(box.l, b.left), t: Math.min(box.t, b.top), r: Math.max(box.r, b.right), b: Math.max(box.b, b.bottom) }
+          : { l: b.left, t: b.top, r: b.right, b: b.bottom };
+      }
+      if (box) boxes.push({ name, root, ...box });
+    }
+  const found = [];
+  const covers = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2;
+  boxes.forEach((a, i) => {
+    for (const b of boxes.slice(i + 1))
+      if (!a.root.contains(b.root) && !b.root.contains(a.root) && covers(a, b)) found.push(`${a.name} covers ${b.name}`);
+    if (a.l < -1 || a.t < -1 || a.r > innerWidth + 1 || a.b > innerHeight + 1) found.push(`${a.name} runs off the screen`);
+    const cx = innerWidth / 2,
+      cy = innerHeight / 2;
+    if (covers(a, { l: cx - 24, r: cx + 24, t: cy - 24, b: cy + 24 })) found.push(`${a.name} covers the crosshair`);
+  });
+  return { found, shown: boxes.map((b) => b.name) };
+}
+
+const wanted = process.env.HUD_STAGES?.split(",");
+const names = Object.keys(stages).filter((n) => !wanted || wanted.includes(n));
+await mkdir(outDir, { recursive: true });
+let failed = 0;
+const browser = await (async () => {
+  await waitForPreview();
+  return launchBrowser(process.env.HUD_BROWSER ?? "chromium", {
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio"],
+  });
+})().catch((e) => {
+  preview.kill();
+  throw e;
+});
+// Stages on the same battlefield share one battle, in the order written above.
+async function check(query, names) {
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const plain = await browser.newPage();
+  let at = query;
+  try {
+    await page.goto(`${url}?${query}&view=first&renderReview&autoplay&playtest&video=0&quality=low&zerohour=0&intro=0`);
+    await page.waitForSelector("#primary:not([disabled])", { state: "attached", timeout: 150_000 });
+    await page.evaluate(() => document.querySelector("#primary").click());
+    await page.waitForFunction(() => window.sectorRenderReview?.state().frames > 0, null, { timeout: 60_000 });
+    for (const name of names) {
+      at = name;
+      const { html, css } = await page.evaluate(async (code) => {
+        new Function(code)();
+        // What is drawn with the battle rather than with the HUD catches up on the next frame.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return {
+          html: document.querySelector("#ui").outerHTML,
+          css: [...document.styleSheets].flatMap((s) => [...s.cssRules].map((r) => r.cssText)).join("\n"),
+        };
+      }, common + stages[name].run);
+      await plain.setContent(
+        `<!doctype html><style>${css}\n*, ::before, ::after { animation: none !important; transition: none !important; } body { background: #5d6a5c; }</style>${html}`,
+      );
+      for (const [width, height] of sizes)
+        for (const scale of scales) {
+          await plain.setViewportSize({ width, height });
+          await plain.evaluate(
+            ({ scale, compact }) => {
+              const ui = document.querySelector("#ui");
+              ui.style.setProperty("--hud-scale", scale);
+              ui.classList.toggle("hud-compact", compact);
+            },
+            { scale, compact: compactHud(width, height, scale) },
+          );
+          const { found, shown } = await plain.evaluate(overlaps, parts);
+          const label = `${name} ${width}x${height} text ${scale * 100}%`;
+          console.log(found.length ? `FAIL ${label}: ${found.join("; ")}` : `ok   ${label} (${shown.length} parts)`);
+          if (found.length || process.env.HUD_SHOTS) await plain.screenshot({ path: join(outDir, `${name}-${width}-${scale}.png`) });
+          failed += found.length;
+          if (width === 1280 && scale === 1) console.log(`     ${name} shows ${shown.join(", ")}`);
+        }
+    }
+  } catch (e) {
+    failed++;
+    console.log(`FAIL ${at}: ${e.message}`);
+  } finally {
+    await page.close();
+    await plain.close();
+  }
+}
+try {
+  // Two battles at a time: each is a software renderer.
+  const queue = [...Map.groupBy(names, (n) => stages[n].query)];
+  await Promise.all(
+    [0, 1].map(async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) await check(...next);
+    }),
+  );
+} finally {
+  await browser.close();
+  preview.kill();
+}
+if (failed && process.env.HUD_REPORT !== "1") {
+  console.error(`::error::${failed} HUD overlaps`);
+  process.exit(1);
+}

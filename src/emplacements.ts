@@ -381,6 +381,10 @@ export function resupplyEmplacement(g: Game, p: Soldier) {
     });
 }
 
+/** 0..1 through a reload under way. */
+export const gunReloadProgress = (gun: Pick<Emplacement, "weaponId" | "reloadAt">, tick: number) =>
+  Math.max(0, Math.min(1, 1 - (gun.reloadAt - tick) / profileFor(gun).reloadTicks));
+
 export function emplacementView(gun: Emplacement) {
   if (gun.field) return fieldGunView(gun);
   const dir = viewDirection(gun.yaw, gun.pitch);

@@ -2,6 +2,7 @@
 // her nose is, where to aim at a machine that is crossing, what is out there
 // and which way, where a bomb would fall, her dials and the state of her, and
 // a line on what to do next. Drawn every frame, so nothing trails the view.
+import type { HudColumns } from "../hud-layout";
 import { bearingTo, edgePoint, offScreen, type Inset } from "../objective-markers";
 import type { MissionState } from "../missions/types";
 import { balloonsUp, bombFall, foes, lead, patrolRules, wagonsLeft } from "../missions/dawn-patrol";
@@ -156,10 +157,23 @@ export class FlightHud {
   private text = new Map<HTMLElement, string>();
   private hp = 100;
   private flash = 0;
-  constructor(parent: HTMLElement) {
+  // What stands in the HUD's own columns (src/hud-layout.ts), among whatever else is said there.
+  private stands = [this.dials, this.guns, this.prompt, this.hints];
+  constructor(parent: HTMLElement, columns: HudColumns) {
     this.root.id = "flight-hud";
-    this.root.hidden = true;
     parent.append(this.root);
+    parent.querySelector("footer")!.prepend(this.dials);
+    columns.corner.append(this.guns);
+    columns.foot.append(this.hints);
+    // Up with the news, not under the crosshair: that is where they look for him.
+    columns.news.prepend(this.prompt);
+    this.rest();
+  }
+  /** Nobody is in the air: nothing of it shows. */
+  rest() {
+    if (this.root.hidden) return;
+    this.root.hidden = true;
+    for (const e of this.stands) e.hidden = true;
   }
   private say(e: HTMLElement, html: string) {
     if (this.text.get(e) === html) return;
@@ -174,8 +188,8 @@ export class FlightHud {
     const { mission: m, id, tick, project, show } = o,
       a = m.air,
       own = m.planes?.find((p) => p.side === "ours");
-    this.root.hidden = !show || !a || !own;
-    if (this.root.hidden || !a || !own) return;
+    if (!show || !a || !own) return this.rest();
+    this.root.hidden = this.dials.hidden = this.guns.hidden = this.hints.hidden = false;
     const flies = id === a.pilot,
       gone = m.tally.lostAt !== undefined,
       pose = poseAt(own, tick),

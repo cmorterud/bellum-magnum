@@ -52,6 +52,7 @@ import type { Burst } from "./night";
 import { advanceSections, callVeterans, giveOrder } from "./section";
 import type { Section } from "./section-roster";
 import type { Strafe } from "./strafe-path";
+import { advanceMine, createMine, type MineState } from "./mine";
 import { advanceStrafes } from "./strafing-run";
 import { earnValour, observeValour, spendValour } from "./valour";
 import { advanceFlares, createFlareState, requestFlare } from "./flares";
@@ -222,6 +223,8 @@ export class Game {
   // Fighters called with valour (src/strafing-run.ts).
   strafes: Strafe[] = [];
   strafeSequence = 0;
+  // The mine under this field (src/mine.ts).
+  mine?: MineState;
   // Each player's section of bots, by his id (src/section.ts).
   sections: Record<number, Section> = {};
   bursts: Burst[] = [];
@@ -507,6 +510,7 @@ export class Game {
     this.tactics = createTactics(this);
     this.picture = createPicture(this);
     this.reinforcements = createReinforcements(this);
+    this.mine = createMine(this);
     if (options.standTo && options.standTo > 0 && !this.offensive?.zeroHour) {
       this.standTo = Math.round(options.standTo);
       this.shiftClocks(this.standTo);
@@ -525,6 +529,7 @@ export class Game {
     if (this.duration !== Number.MAX_SAFE_INTEGER) this.duration += ticks;
     if (this.offensive) this.offensive.deadline += ticks;
     if (this.hold) this.hold.until += ticks;
+    if (this.mine) this.mine.at += ticks;
     for (const team of ["blue", "red"] as const) {
       this.artillery.readyAt[team] += ticks;
       this.assaults.readyAt[team] += ticks;
@@ -566,6 +571,7 @@ export class Game {
       artillery: this.artillery,
       flareState: this.flares,
       strafes: this.strafes,
+      ...(this.mine ? { mine: this.mine } : {}),
       sections: this.sections,
       bursts: this.bursts,
       flames: this.flames,
@@ -1099,6 +1105,7 @@ export class Game {
     advanceArtillery(this);
     advanceFlares(this);
     advanceStrafes(this);
+    advanceMine(this);
     advanceCtf(this);
     for (const s of this.scoring !== "eliminations" && this.scoring !== "ctf" ? this.sectors : []) {
       // Attack and defend: a flag outside the open phase is locked.

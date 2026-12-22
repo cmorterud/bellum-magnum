@@ -1572,6 +1572,66 @@ export class BattleAudio {
     }
     this.innerThumps(knocks, 0.35 * strength, 0);
   }
+  // A mine going up (src/mine.ts), `delay` seconds from here: a crack, then a
+  // roar that sinks for eight seconds with the ground heaving under it, and
+  // the earth coming down after.
+  mineBlast(delay: number, level: number) {
+    if (!this.running) return;
+    this.rumble(delay, 8.5, [420, 55], 1.5 * level, 0.05);
+    this.rumble(delay + 0.12, 5, [1500, 140], 0.6 * level, 0.15);
+    this.grit(delay, 0.5, 1800, 0.9 * level, 0.006);
+    this.innerThumps(
+      [
+        [delay, 78, 24, 1.6, 1],
+        [delay + 0.18, 46, 20, 3.4, 0.9],
+        [delay + 0.9, 38, 19, 3.6, 0.55],
+      ],
+      1.1 * level,
+      0,
+    );
+    this.earthPatter(delay + 3, 0.9 * level);
+    this.earthPatter(delay + 5, 0.6 * level);
+  }
+  // The ground growling in the seconds before it.
+  mineTremble(seconds: number, level: number) {
+    this.rumble(0, seconds, [70, 120], level, seconds * 0.9);
+  }
+  // Low noise through a filter sweeping from one pitch to another, dying away after its attack.
+  private rumble(delay: number, length: number, [from, to]: [number, number], level: number, attack: number) {
+    if (!this.running) return;
+    const c = this.context,
+      start = c.currentTime + delay,
+      noise = c.createBufferSource(),
+      low = c.createBiquadFilter(),
+      gain = c.createGain();
+    noise.buffer = this.noise;
+    noise.loop = true;
+    low.type = "lowpass";
+    low.frequency.setValueAtTime(from, start);
+    low.frequency.exponentialRampToValueAtTime(to, start + length);
+    gain.gain.setValueAtTime(0.0001, c.currentTime);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    noise.connect(low).connect(gain).connect(this.master);
+    let cleaned = false;
+    const stop = () => {
+      if (cleaned) return;
+      cleaned = true;
+      noise.onended = null;
+      try {
+        noise.stop();
+      } catch {
+        /* already stopped */
+      }
+      for (const n of [noise, low, gain]) n.disconnect();
+      this.voices.delete(stop);
+    };
+    noise.onended = stop;
+    this.voices.set(stop, 3);
+    noise.start(start, Math.random() * 3);
+    noise.stop(start + length + 0.05);
+  }
   // Sliding on one hip (src/dash.ts): cloth and boot scouring the ground,
   // dying away as he slows.
   slideScrape() {
