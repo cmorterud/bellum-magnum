@@ -43,10 +43,10 @@ jobs:
       pieces: ${{ steps.pieces.outputs.pieces }}
       maps: ${{ steps.pieces.outputs.maps }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -93,7 +93,7 @@ jobs:
     outputs:
       allowed: ${{ steps.guard.outputs.allowed }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner
@@ -128,7 +128,7 @@ jobs:
       - name: Name this run's VM
         id: name
         run: echo "name=gpu-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner
@@ -162,7 +162,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
@@ -199,7 +199,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner
@@ -238,10 +238,10 @@ jobs:
       matrix:
         piece: ${{ fromJSON(needs.build.outputs.pieces) }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       - uses: actions/download-artifact@v8
@@ -270,10 +270,10 @@ jobs:
       matrix:
         map: ${{ fromJSON(needs.build.outputs.maps) }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       - uses: actions/download-artifact@v8
@@ -319,10 +319,10 @@ jobs:
       matrix:
         map: ${{ fromJSON(needs.build.outputs.maps) }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -350,7 +350,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           pattern: readme-media-*
