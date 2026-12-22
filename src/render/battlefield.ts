@@ -1582,6 +1582,9 @@ export function* resetSteps(self: Renderer, g: RenderScene): Work {
     if (self.kitMeshes?.size !== key) yield "soldiers";
   }
   self.createFirstPersonRig(g.localPlayer?.faction);
+  // The first step sorts every piece of ground and cover in the world, 15 to
+  // 28 ms: taken here, not in the frame of the battle's first fall.
+  self.terrainPhysics?.world?.step(1 / 60, 1, 1 / 60);
   for (const rig of self.soldiers) rig.reloadMagazine.setLocalScale(0, 0, 0);
   self.soldiers.forEach((rig, i) => {
     if (!rig.standIn) return;
