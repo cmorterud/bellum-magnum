@@ -22,8 +22,8 @@ const column = (table, name) => {
 };
 const sum = (values) => values.reduce((a, b) => a + b, 0);
 
-// 30 ticks a second; snapshots every tick since December 2026 (every 2
-// before, and every 2 while a player's link backs up). A profile's own
+// 30 ticks a second; snapshots every half tick since late December 2026 (every
+// tick, or every 2, before, and every 2 while a player's link backs up). A profile's own
 // commonest step between snapshots says which it recorded.
 const tickMs = 1000 / 30;
 const stallMs = 250;
@@ -128,6 +128,8 @@ function summarizeServer(rows, seat) {
     samples: rows.length,
     ticksPerSecond: spread(tps),
     ticksPerSecondMin: r1(Math.min(...tps)),
+    // Steps due a second: 60 from December 2026, 30 in older files, which don't say.
+    dueTicks: rows[0].dueTicks ?? 30,
     behindMaxTicks: Math.max(...per("behindMax")),
     burstMax: Math.max(...per("burstMax")),
     timerGapMaxMs: Math.max(...per("timerGapMaxMs")),
@@ -199,9 +201,9 @@ export function findings(r) {
     n = r.network,
     s = r.server,
     f = r.frames;
-  if (s && s.ticksPerSecondMin != null && (s.ticksPerSecondMin < 27 || s.behindMaxTicks > 2))
+  if (s && s.ticksPerSecondMin != null && (s.ticksPerSecondMin < s.dueTicks * 0.9 || s.behindMaxTicks > 2))
     out.push(
-      `The room fell behind: as few as ${s.ticksPerSecondMin} ticks in a second (30 due), up to ${s.behindMaxTicks} ticks owed at once. The Worker is short of CPU.`,
+      `The room fell behind: as few as ${s.ticksPerSecondMin} ticks in a second (${s.dueTicks} due), up to ${s.behindMaxTicks} ticks owed at once. The Worker is short of CPU.`,
     );
   if (n.perSecond != null && n.perSecond < n.expectedPerSecond * 0.9)
     out.push(

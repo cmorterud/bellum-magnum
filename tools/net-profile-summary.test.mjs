@@ -94,6 +94,14 @@ test("summarises a profile and names what made it laggy", () => {
   assert.doesNotMatch(text, /Frame rate/);
 });
 
+test("holds a room at 60 steps a second to 60", () => {
+  const file = sample();
+  for (const row of file.server) Object.assign(row, { dueTicks: 60, ticks: 60, behindMax: 0 });
+  assert.doesNotMatch(summarizeProfile(file).findings.join("\n"), /room fell behind/);
+  file.server[30].ticks = 45;
+  assert.match(summarizeProfile(file).findings.join("\n"), /as few as 45 ticks in a second \(60 due\)/);
+});
+
 test("puts host and guest side by side and compares with an earlier run", () => {
   const host = summarizeProfile(sample("host")),
     guest = summarizeProfile(sample("guest"));

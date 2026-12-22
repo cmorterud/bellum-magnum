@@ -392,7 +392,9 @@ export function readDrop(drop: WireDrop): DroppedWeapon {
 // fewer ticks, bigger catch-up bursts and a growing backlog.
 export type RoomStats = {
   windowMs: number;
+  // Steps run, and how many a second are due (60 at half a tick a step).
   ticks: number;
+  dueTicks: number;
   publishes: number;
   // Ticks owed after the timer ran (0 when on time) and the most run in one go.
   behindMax: number;
