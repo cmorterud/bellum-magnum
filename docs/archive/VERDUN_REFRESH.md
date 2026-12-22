@@ -1,6 +1,6 @@
 # Verdun refresh
 
-Trench front's refresh (docs/TRENCH_REFRESH.md), carried over to Verdun, plus denser woods. The fought-over 208 × 128 m field, its five flags, trenches, routes and sightline breaks are unchanged throughout.
+Trench front's refresh ([TRENCH_REFRESH.md](TRENCH_REFRESH.md)), carried over to Verdun, plus denser woods. The fought-over 208 × 128 m field, its five flags, trenches, routes and sightline breaks are unchanged throughout.
 
 ## What changed
 

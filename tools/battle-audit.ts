@@ -1,4 +1,4 @@
-// Offline simulation audit; run with esbuild's node bundle (see HANDOFF).
+// Offline simulation audit; run with esbuild's node bundle (docs/archive/HANDOFF.md).
 import { Game } from "../src/simulation";
 import { botCommand } from "../src/bot-brain";
 import { WorldCollision } from "../src/collision-world";

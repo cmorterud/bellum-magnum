@@ -188,7 +188,7 @@ A main push deploys to Cloudflare (site and co-op Worker in one deploy, at bellu
 
 The game publishes at **https://bellummagnum.com/**, served by the Cloudflare Worker; the old `https://codymorterud.com/sector-control/` address forwards there from the `cmorterud.github.io` repository. No personal token or repository secret is needed. The publish job runs only for `main`, keeps the generated `pages-content` branch and deploys the complete site. For a fork, select **GitHub Actions** in **Settings → Pages** and change `PAGES_SITE_URL` in `ci.yml` to that fork's Pages URL.
 
-The workflow builds with `/sector-control/` as Vite's production base (`/sector-control/pr-preview/pr-<number>/` for PR checks), including map previews, voice clips and landmark models. Render checks serve the same base used by the eventual deployment. Ordinary local builds retain `/` for root hosting.
+The production build's base is `/` (`/pr-preview/pr-<number>/` for PR checks), including map previews, voice clips and landmark models.
 
 ## How it is built
 
@@ -202,21 +202,15 @@ TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collis
 
 ## Documentation
 
-The `docs/` folder holds the project's working notes. They were written during development, largely as logs for AI coding sessions, and are kept for reference rather than polished for readers.
-
+- [CLAUDE.md](CLAUDE.md): the owner's standing design decisions, code rules and what to run before pushing. AI coding sessions read it first; it is just as useful to people.
+- [ARCHITECTURE.md](ARCHITECTURE.md): the layers, where code goes and the import rules CI enforces.
+- [CONTRIBUTING.md](CONTRIBUTING.md): local checks, playtesting and the GPU profile.
 - [GAME_GUIDE.md](docs/GAME_GUIDE.md): detailed mechanics, maps and development scenarios.
-- [SPEC.md](docs/SPEC.md): gameplay rules and constants.
-- [IMPLEMENTATION.md](docs/IMPLEMENTATION.md): implementation notes by feature.
-- [HANDOFF.md](docs/HANDOFF.md): chronological development log and current state.
-- [PLAYTEST_REVIEW.md](docs/PLAYTEST_REVIEW.md) and [PLAYTEST_FEEDBACK.md](docs/PLAYTEST_FEEDBACK.md): playtest evidence and feedback.
-- [VILLAGE_DETAIL_PASS.md](docs/VILLAGE_DETAIL_PASS.md): architectural detail pass and validation notes.
-- [VILLAGE_OUTDOOR_PASS.md](docs/VILLAGE_OUTDOOR_PASS.md): outdoor routes, courtyards, planting and destructible cover.
-- [VILLAGE_IMMERSION_FOLLOWUP.md](docs/VILLAGE_IMMERSION_FOLLOWUP.md): facade materials, rooflines, close inspection views and additional roadside cover.
-- [TRENCH_REFRESH.md](docs/TRENCH_REFRESH.md): the Trench front (now Ypres) immersion pass, its out-of-bounds rule, numbers and lessons.
+- [BOT_BRAIN.md](docs/BOT_BRAIN.md) and [BOT_SCORECARD.md](docs/BOT_SCORECARD.md): how the bots decide, and how they are measured.
 - [COMBAT_FEEDBACK.md](docs/COMBAT_FEEDBACK.md): hit directions, death reports, the brief killer view, map markers and assist rules.
-- [HOUSE_KIT.md](docs/HOUSE_KIT.md): approved design for reusable one-, two- and three-story destructible buildings, with floor plans.
-- [AI_PROPOSAL.md](docs/AI_PROPOSAL.md): squad-based, building-aware bot AI: the proposal, what was built and the before-and-after audit.
-- [VISUALS_PROPOSAL.md](docs/VISUALS_PROPOSAL.md): visual improvements in six phases; phase 1 (light, sky, color and quality levels) is built, with its frame-rate results.
+- [HOUSE_KIT.md](docs/HOUSE_KIT.md): reusable one-, two- and three-story destructible buildings, with floor plans.
+- [CI_PIPELINE.md](docs/CI_PIPELINE.md), [RENDER_REVIEW.md](docs/RENDER_REVIEW.md) and [DEPLOY.md](docs/DEPLOY.md): checks and deployment.
+- [docs/archive](docs/archive/README.md): November 2026 development logs and early proposals, kept for history. They describe the game as it was.
 
 ## Status
 
