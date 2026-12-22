@@ -133,7 +133,7 @@ try {
       quality: "high",
     });
     await send("Page.navigate", { url: base + "?" + query });
-    await until(`document.querySelector('#primary')?.textContent.trim().startsWith('Begin')`);
+    await until(`/^(Begin|Fall in)/.test(document.querySelector('#primary')?.textContent.trim())`);
     await evaluate(`document.querySelector('#primary').click()`);
     await until(`window.sectorRenderReview?.state().frames>=2`);
     for (let left = shot.ticks; left > 0; left -= 300) await evaluate(`window.sectorRenderReview.advance(${Math.min(300, left)})`);
