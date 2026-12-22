@@ -47,6 +47,11 @@ const onlyScenario = viewsPart ? "ground" : onlyMode;
 const dist = resolve(process.argv[3] ?? "dist"),
   out = resolve(process.argv[4] ?? `playtest-artifacts/render-${map}${onlyMode ? "-" + onlyMode : ""}`);
 const visualOnly = process.env.REVIEW_VISUAL_ONLY === "1";
+// Every PR runs these checks fast (render-maps.yml's `fast`): the page keeps
+// its size, so buttons, text and markers sit where they would, but it draws a
+// twenty-fifth of the pixels at low quality. Its screenshots are not for looking at.
+const fast = process.env.REVIEW_FAST === "1";
+const deviceScaleFactor = fast ? 0.15 : 0.75;
 // Gallipoli is a graybox. Its PR smoke check deploys at the beach and
 // exercises the first second of the opening phase in ground view.
 const gallipoliSmoke = map === "gallipoli" && !visualOnly;
@@ -202,7 +207,8 @@ async function screenshot(name, clean = false) {
     if (clean) {
       const image = overviewColors(bytes);
       report.overviewImage = image;
-      if (image.quantizedColors < 8) throw Error("Blank or flat rendered overview");
+      // Night Raid at low quality is a few dark shades; a flat frame is one or two.
+      if (image.quantizedColors < (fast ? 3 : 8)) throw Error("Blank or flat rendered overview");
     }
   } finally {
     if (toggle) await showUi();
@@ -276,7 +282,7 @@ try {
   await client.send("Runtime.enable");
   await client.send("Page.enable");
   await client.send("Network.enable");
-  await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 0.75, mobile: false });
+  await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor, mobile: false });
   for (const mode of modes) {
     const query = new URLSearchParams({
       map,
@@ -287,7 +293,7 @@ try {
       video: "0",
       clip: "600",
       duration: "120",
-      quality: process.env.REVIEW_QUALITY ?? "high",
+      quality: process.env.REVIEW_QUALITY ?? (fast ? "low" : "high"),
     });
     if (mode === "overview") query.set("overview", "");
     // The first-visit default (src/main.ts chosenMap) loads with no map named.
@@ -559,12 +565,12 @@ try {
       `(()=>{const s=window.sectorRenderReview.state(),card=document.querySelector('.death-card');if(s.player.hp!==0||!s.combat.view||!card?.textContent.includes('AR-01')||!card.textContent.includes('100 damage'))throw Error('Death view or report did not reflect real shots');if(!document.querySelector('.kill-feed-entry.blue b.blue')?.textContent.includes('YOU'))throw Error('The death of a friendly soldier was not blue in the kill feed');})()`,
     );
     await screenshot("combat-death-card");
-    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 600, deviceScaleFactor: 0.75, mobile: false });
+    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 600, deviceScaleFactor, mobile: false });
     await client.evaluate(
       `(()=>{const r=document.querySelector('.death-card').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth)throw Error('Death card is clipped at 600px height');})()`,
     );
     await screenshot("combat-death-card-600");
-    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 0.75, mobile: false });
+    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor, mobile: false });
     // Past the 75-tick killer view (combatRules.killerViewTicks) but inside the
     // 90-tick redeploy (redeployTicks): the death stage already ran 20 ticks.
     await client.evaluate(`window.sectorRenderReview.advance(62)`);
@@ -790,12 +796,12 @@ try {
     throw Error('The demolition yard should highlight the sector to shell');
   })()`);
     await screenshot("training-artillery-map");
-    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 600, deviceScaleFactor: 0.75, mobile: false });
+    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 600, deviceScaleFactor, mobile: false });
     await client.evaluate(
       `(()=>{const map=document.getElementById('tactical-map'),r=map.getBoundingClientRect(),c=map.querySelector(':scope > button').getBoundingClientRect();if(r.top<0||r.bottom>innerHeight||c.bottom>innerHeight)throw Error('Artillery panel is clipped at 600px height');})()`,
     );
     await screenshot("training-artillery-map-600");
-    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 0.75, mobile: false });
+    await client.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor, mobile: false });
     const trainGun = async (code) =>
       client.evaluate(`((code)=>{
    const b=window.sectorRenderReview;

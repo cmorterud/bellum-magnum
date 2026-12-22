@@ -1,0 +1,50 @@
+name: Nightly failure issue
+
+# A scheduled check that fails turns red where nobody looks: the simulated
+# co-op match failed three nights running before anyone noticed (2026-12-22).
+# This keeps one open issue listing the scheduled workflows that fail now, and
+# closes it when they all pass again (tools/nightly-issue.mjs).
+on:
+  workflow_run:
+    workflows:
+      - Battlefield audits
+      - Co-op profile (live)
+      - Co-op simulated match (nightly)
+      - Field reports
+      - GPU profile
+      - GPU runner sweep
+      - Stall hunt (nightly)
+      - Test coverage
+      - Windows playable check (nightly)
+    types: [completed]
+
+# One at a time, so two runs that end together don't both open an issue.
+concurrency:
+  group: nightly-issue
+  queue: max
+
+permissions: {}
+
+jobs:
+  update:
+    if: github.event.workflow_run.event == 'schedule' && contains(fromJSON('["success","failure","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/nightly-issue.mjs
+          sparse-checkout-cone-mode: false
+      - name: Update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_DATE: ${{ github.event.workflow_run.created_at }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node tools/nightly-issue.mjs

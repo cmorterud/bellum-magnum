@@ -1,0 +1,62 @@
+name: Windows playable check (nightly)
+
+# Plays a battle on main in Windows' Chrome, Edge and Firefox. PRs and deploys
+# run only their browser unit tests (ci.yml "playable"): without a GPU, Chrome
+# and Edge draw about a frame a second, so one match takes 4-8 minutes.
+on:
+  schedule:
+    - cron: "11 9 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-playable.yml'
+      - 'tools/playable-check.mjs'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Play (${{ matrix.browser }})
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge, firefox]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PAGES_BASE_PATH: /
+      # Git Bash turns "/" paths into Windows ones for node unless told not to.
+      MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Install Firefox
+        if: matrix.browser == 'firefox'
+        run: npx playwright-core install firefox
+      - name: Build the game
+        run: npx vite build
+      - name: Deploy, skip the intro and fight past the whistle
+        env:
+          PLAYABLE_BROWSERS: ${{ matrix.browser }}
+        run: node tools/playable-check.mjs playtest-artifacts/playable
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: playable-${{ matrix.browser }}
+          path: playtest-artifacts/playable/
+          if-no-files-found: ignore
+          retention-days: 14

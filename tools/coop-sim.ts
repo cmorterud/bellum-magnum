@@ -632,7 +632,9 @@ function frame(page: Page, at: number, accumulator: number) {
     // worked out off the clock. A stand-in for a person, so it costs nothing.
     const soldier = room.game.players[seat];
     const pause = hr();
-    const command = soldier.hp > 0 ? server.botCommand(room.game, soldier) : server.idle();
+    let command = soldier.hp > 0 ? server.botCommand(room.game, soldier) : server.idle();
+    // The match intro holds a player's soldier still (src/main.ts stepSimulation); he may only look about.
+    if (room.game.standingTo) command = { ...server.idle(), yaw: command.yaw, pitch: command.pitch };
     // A person's keys give a move of length 1 at most (src/main.ts command());
     // a bot's can be longer, which the room's input check refuses.
     const length = Math.hypot(command.x, command.z);
