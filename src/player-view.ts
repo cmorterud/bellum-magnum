@@ -1,5 +1,5 @@
 import { switchPose, aimBlend } from "./weapon-handling";
-import { weaponDesign } from "./weapon-design";
+import { sightHeight, weaponDesign } from "./weapon-design";
 import { scoped } from "./loadouts";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
@@ -8,7 +8,7 @@ import type { V3 } from "./engine/vec";
 import type { WeaponKind } from "./weapons";
 
 export const scopeFov = (2 * Math.atan(Math.tan((70 * Math.PI) / 360) / 4) * 180) / Math.PI;
-export const sightHeight = 0.1125;
+export { sightHeight };
 export const firstPersonView = (p: Soldier, playerControlled = p.id === 0) =>
   playerControlled && p.hp > 0 && !!(p.command.firstPerson || p.command.aim);
 export const sighted = (p: Soldier, tick: number, playerControlled = p.id === 0) =>
@@ -30,13 +30,15 @@ export function viewDirection(yaw: number, pitch: number): V3 {
   };
 }
 
-export function viewWeaponPosition(ads: boolean, weapon?: WeaponKind): V3 {
-  return ads ? { x: 0, y: -sightHeight, z: weapon === "serviceRifle" ? -0.4 : -0.32 } : { x: 0.18, y: -0.25, z: -0.45 };
+export function viewWeaponPosition(ads: boolean, weapon?: WeaponKind, weaponId?: string): V3 {
+  return ads
+    ? { x: 0, y: -((weapon && weaponDesign({ weapon, weaponId })?.sight) ?? sightHeight), z: weapon === "serviceRifle" ? -0.4 : -0.32 }
+    : { x: 0.18, y: -0.25, z: -0.45 };
 }
 
 export function raisedWeaponPosition(p: Soldier, tick: number): V3 {
   const hip = viewWeaponPosition(false, p.weapon),
-    aim = viewWeaponPosition(true, p.weapon),
+    aim = viewWeaponPosition(true, p.weapon, p.weaponId),
     blend = aimBlend(p, tick);
   return { x: hip.x + (aim.x - hip.x) * blend, y: hip.y + (aim.y - hip.y) * blend, z: hip.z + (aim.z - hip.z) * blend };
 }

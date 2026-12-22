@@ -26,7 +26,7 @@ import {
   type KitFaction,
 } from "../soldier-kit";
 import { modelUV, modelSurfaceFor } from "../model-surfaces";
-import { bayonetMount, weaponDesign } from "../weapon-design";
+import { bayonetMount, weaponDesign, type WeaponDesign } from "../weapon-design";
 import { factions, scoped } from "../loadouts";
 import { classOf } from "../soldier-classes";
 import { classKitLook } from "../class-kit-look";
@@ -644,6 +644,71 @@ export function swapWeapon(self: Renderer, p: Soldier) {
   self.boundSoldiers(p.id);
 }
 
+// Open sights: a thin blade on its ramp at the muzzle, and a small V at the
+// rear on whatever that weapon carries it on. Both meet the weapon's sight
+// line, so the blade's tip stands in the V when it is aimed.
+function buildSights(self: Renderer, rifle: pc.Entity, design: WeaponDesign) {
+  const line = design.sight ?? sightHeight,
+    ramp = line - 0.0525;
+  self.riflePart("front sight base", 0, 0.025 + ramp / 2, design.front, 0.017, ramp, 0.04, "steel", rifle, "buttplate");
+  self.riflePart("front sight", 0, line - 0.0175, design.front, 0.0068, 0.035, 0.014, "steel", rifle, "slot");
+  // Worn bright at the tip, where it is looked at.
+  self.riflePart("front sight tip", 0, line - 0.002, design.front + 0.001, 0.0072, 0.0045, 0.015, "edge", rifle, "slot");
+  // A shotgun is pointed along its barrel by the bead alone.
+  if (design.kind === "shotgun") {
+    self.riflePart("bead", 0, line - 0.002, design.front, 0.008, 0.008, 0.008, "brass", rifle, "knob");
+    return;
+  }
+  const [width, height] =
+    design.kind === "pistol"
+      ? [0.023, 0.013]
+      : design.kind === "machineGun"
+        ? [0.038, 0.02]
+        : design.kind === "smg"
+          ? [0.029, 0.017]
+          : [0.038, 0.02];
+  // The bottom of the V lies 5 mm (3 on a pistol) under the line.
+  const under = design.kind === "pistol" ? 0.003 : 0.005,
+    y = line - under - height * 0.12,
+    foot = y - height / 2;
+  self.riflePart("rear sight notch", 0, y, design.rear, width, height, 0.008, "steel", rifle, "notch");
+  if (design.kind === "serviceRifle") {
+    // A tangent sight: the leaf hinged at its front and raised on its slide.
+    const seat = 0.062,
+      length = 0.09,
+      rise = foot + 0.004 - seat;
+    self.riflePart("rear sight bed", 0, seat - 0.006, design.rear - 0.04, 0.03, 0.02, 0.12, "steel", rifle, "slot");
+    self
+      .riflePart(
+        "rear sight leaf",
+        0,
+        seat + rise / 2,
+        design.rear - length / 2,
+        0.02,
+        0.005,
+        Math.hypot(length, rise),
+        "steel",
+        rifle,
+        "slot",
+      )
+      .setLocalEulerAngles((-Math.atan2(rise, length) * 180) / Math.PI, 0, 0);
+    self.riflePart(
+      "rear sight slide",
+      0,
+      seat + rise * 0.3,
+      design.rear - length * 0.45,
+      0.028,
+      rise * 0.75,
+      0.014,
+      "steel",
+      rifle,
+      "slot",
+    );
+  } else if (foot > 0.058)
+    // Down to the receiver or frame, deep enough to look cut from it.
+    self.riflePart("rear sight stem", 0, foot - 0.008, design.rear, width * 0.7, 0.02, 0.014, "steel", rifle, "slot");
+}
+
 // The carried weapon: its parts, bolt, magazines and the support hand that
 // grips it. Nothing else of the soldier depends on which weapon he holds.
 export function buildWeapon(
@@ -757,55 +822,41 @@ export function buildWeapon(
     self.cube("rifle", 0, 0, 0, 0.14, 0.16, 0.76, "#232d2e", false, rifle);
     self.cube("barrel", 0, 0.025, -0.45, 0.07, 0.08, 0.25, "#232d2e", false, rifle);
   }
-  if (design) self.riflePart("front sight base", 0, 0.055, design.front, 0.03, 0.06, 0.045, "steel", rifle, "buttplate");
-  // A real open notch and front post share a horizontal sight line.
-  self.cube(
-    "front sight",
-    0,
-    sightHeight - 0.02,
-    design?.front ?? (service ? -0.65 : gunner ? -0.72 : p.weapon === "pistol" ? -0.35 : -0.54),
-    0.008,
-    0.04,
-    0.018,
-    "#202724",
-    false,
-    rifle,
-  );
-  // A shotgun is pointed along its barrel by the bead alone.
-  const beadOnly = p.weapon === "shotgun";
-  // A pistol's notch is cut in a slim frame: narrower ears and bridge.
-  const notch = p.weapon === "pistol" ? 0.55 : 1;
-  for (const side of [-1, 1]) {
-    const ear = self.cube(
-      "rear sight ear",
-      side * 0.018 * notch,
-      sightHeight - 0.0125,
-      design?.rear ?? (service ? -0.13 : 0.08),
+  if (design) buildSights(self, rifle, design);
+  else {
+    // A real open notch and front post share a horizontal sight line.
+    self.cube(
+      "front sight",
+      0,
+      sightHeight - 0.02,
+      service ? -0.65 : gunner ? -0.72 : p.weapon === "pistol" ? -0.35 : -0.54,
       0.008,
-      0.025,
-      0.025,
+      0.04,
+      0.018,
       "#202724",
       false,
       rifle,
     );
-    if ((service || beadOnly) && ear.render) ear.removeComponent("render");
-  }
-  const bridge = self.cube(
-    "rear sight bridge",
-    0,
-    sightHeight - 0.0315,
-    design?.rear ?? (service ? -0.13 : 0.08),
-    0.044 * notch,
-    0.014,
-    0.025,
-    "#202724",
-    false,
-    rifle,
-  );
-  if ((service || beadOnly) && bridge.render) bridge.removeComponent("render");
-  if (design && service) {
-    self.riflePart("V-notch rear sight", 0, 0.1005, design.rear, 0.075, 0.035, 0.04, "steel", rifle, "notch");
-    self.riflePart("rear sight base", 0, 0.064, design.rear, 0.055, 0.045, 0.085, "steel", rifle, "buttplate");
+    // A pistol's notch is cut in a slim frame: narrower ears and bridge.
+    const notch = p.weapon === "pistol" ? 0.55 : 1,
+      rear = service ? -0.13 : 0.08;
+    for (const side of [-1, 1]) {
+      const ear = self.cube(
+        "rear sight ear",
+        side * 0.018 * notch,
+        sightHeight - 0.0125,
+        rear,
+        0.008,
+        0.025,
+        0.025,
+        "#202724",
+        false,
+        rifle,
+      );
+      if (service && ear.render) ear.removeComponent("render");
+    }
+    const bridge = self.cube("rear sight bridge", 0, sightHeight - 0.0315, rear, 0.044 * notch, 0.014, 0.025, "#202724", false, rifle);
+    if (service && bridge.render) bridge.removeComponent("render");
   }
   if (service) {
     // Mounted at this rifle's own muzzle, wherever that is.
