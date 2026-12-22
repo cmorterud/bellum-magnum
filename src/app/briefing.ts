@@ -23,6 +23,7 @@ import { supportsTanks } from "../tanks";
 import { tankChoice, tankStorageKey } from "../tank-hud";
 import { mapTraits } from "../map-traits";
 import { saveKeys, saveStore } from "../save-store";
+import { freshControls } from "../controls";
 
 // What these read and write of the page's state (src/main.ts).
 export interface BriefingHost {
@@ -52,6 +53,9 @@ export interface BriefingHost {
   readonly game: Game;
   readonly loadoutPicker: LoadoutPicker | undefined;
   readonly map: MapDefinition;
+  /** The score's level, 0..1 (Controls keeps the same one). `keep` saves it. */
+  readonly musicVolume: number;
+  readonly setMusic: (level: number, keep: boolean) => void;
   readonly openCoopSetup: (
     mapId: string,
     side: "blue" | "red",
@@ -101,7 +105,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
       ? `<button id="primary">${button} <span>→</span></button>`
       : `<button id="primary" disabled aria-busy="true" data-label="${button}">Preparing battlefield…</button>`;
   host.el("menu").innerHTML =
-    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div>${beginButton}</div></section>`;
+    `<section class="panel briefing" style="--hero:url('${publicAsset(`previews/${host.map.id}.jpg`)}')"><div class="briefing-hero"><div class="hero-text"><div class="eyebrow">${host.battleMode ? "PUBLIC BATTLE" : host.coopMode ? "CO-OP SQUAD" : "LOCAL OPERATIONS"} / ${host.map.name.toUpperCase()}</div><h1>${title}</h1>${facts}<p>${subtitle}</p><div class="hero-links">${heroLinksHTML(host)}</div></div></div>${host.training ? "" : warOfficeHTML(host.tallyAdded)}${extra}${host.training ? trainingMenu(host.training, host.started) : ""}${host.started ? "" : sideChoiceHTML(host)}<div id="kit-slot"></div><section class="match-setup"><h2 class="step-head"><span class="step" aria-hidden="true"></span> Set up the match</h2><div class="match-options" id="match-options"></div></section><div class="briefing-settings"><button class="secondary" id="controls-settings">Controls</button><div class="audio-settings"><label>Battlefield volume <input id="volume" type="range" min="0" max="100" value="${Math.round(host.audioVolume * 100)}"></label><label><input id="camera-reactions" type="checkbox" ${host.cameraReactions ? "checked" : ""}> Blast camera motion</label><label>Graphics <select id="quality"><option value="auto">Auto · ${host.qualityLabel(host.autoQuality.quality)}${host.autoQuality.done ? "" : ", testing"}</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></div></div><div class="fine">DESKTOP · HEADPHONES RECOMMENDED · WEBGL 2</div><div class="deploy-bar"><div class="deploy-summary" id="deploy-summary"></div><div class="music-setting" role="group" aria-label="Music"><label class="music-switch"><input id="music-on" type="checkbox"> <b>♪ Music</b></label><input id="music-volume" type="range" min="0" max="100" aria-label="Music volume"><output id="music-level"></output></div>${beginButton}</div></section>`;
   if (!host.training && host.warOfficeBoard) runWarOffice(document, host.warOffice);
   // The orders follow the choices.
   const orders = host.el("menu").querySelector(".panel > .brief");
@@ -239,6 +243,7 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
     host.audioVolume = Number((e.target as HTMLInputElement).value) / 100;
     host.audio?.volume(host.audioVolume);
   };
+  bindMusic(host);
   const quality = host.el("quality") as HTMLSelectElement;
   quality.value = host.qualityChoice;
   quality.onchange = () => {
@@ -251,6 +256,35 @@ export function menu(host: BriefingHost, title: string, subtitle: string, button
     host.renderer?.setQuality(host.activeQuality());
   };
   host.el("camera-reactions").onchange = (e) => (host.cameraReactions = (e.target as HTMLInputElement).checked);
+}
+
+// The level the switch brings back after the music was turned off.
+let musicBefore = freshControls().musicVolume;
+function bindMusic(host: BriefingHost) {
+  const range = host.el("music-volume") as HTMLInputElement,
+    on = host.el("music-on") as HTMLInputElement;
+  range.oninput = () => {
+    host.setMusic(Number(range.value) / 100, false);
+    showMusic(host.musicVolume);
+  };
+  range.onchange = () => host.setMusic(Number(range.value) / 100, true);
+  on.onchange = () => {
+    host.setMusic(on.checked ? musicBefore : 0, true);
+    showMusic(host.musicVolume);
+  };
+  showMusic(host.musicVolume);
+}
+/** Puts the music's level on the menu, where one is showing. */
+export function showMusic(level: number) {
+  if (level > 0) musicBefore = level;
+  const range = document.getElementById("music-volume") as HTMLInputElement | null,
+    on = document.getElementById("music-on") as HTMLInputElement | null,
+    said = document.getElementById("music-level");
+  if (!range || !on || !said) return;
+  range.value = String(Math.round(level * 100));
+  on.checked = level > 0;
+  said.textContent = level > 0 ? `${range.value}%` : "Off";
+  range.setAttribute("aria-valuetext", said.textContent);
 }
 
 export function saveSide(host: BriefingHost, side: "blue" | "red") {

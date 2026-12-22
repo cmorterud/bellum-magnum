@@ -249,6 +249,7 @@ import {
   fixCoopDifficulty as fixCoopDifficultyView,
   difficultyOptionsHTML as difficultyOptionsHTMLView,
   bindCoopInvite as bindCoopInviteView,
+  showMusic,
   type BriefingHost,
 } from "./app/briefing";
 import { coverProgress, coverReady, coverUp, liftCover, raiseCover } from "./loading-cover";
@@ -1069,6 +1070,7 @@ function battlefieldChoices() {
   return `<nav class="map-choice" aria-label="Battlefield">${choices.join("")}</nav>`;
 }
 function updateBriefControls() {
+  showMusic(settings.musicVolume);
   const menuKeys: Record<string, ControlAction> = {
     WASD: "forward",
     Shift: "sprint",
@@ -4255,6 +4257,14 @@ const coopSessionHost: CoopSessionHost = {
   },
 };
 const briefingHost: BriefingHost = {
+  get musicVolume() {
+    return settings.musicVolume;
+  },
+  setMusic(level, keep) {
+    settings.musicVolume = level;
+    audio?.music.volume(level);
+    if (keep) persistSettings();
+  },
   get activeQuality() {
     return activeQuality;
   },
