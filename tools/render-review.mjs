@@ -314,7 +314,7 @@ try {
       await until(
         () =>
           client.evaluate(
-            `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith('Begin operation');})()`,
+            `(()=>{if(location.href!==${jsLiteral(destination)}||document.readyState!=='complete'||!document.body)return false;if(document.body.innerText.includes('Unable to initialize'))throw Error(document.body.innerText);return document.querySelector('#menu')?.classList.contains('hidden')===false&&document.querySelector('#primary')?.textContent.trim().startsWith(${jsLiteral(map === "training" ? "Fall in" : "Begin operation")});})()`,
           ),
         120000,
       );
@@ -505,16 +505,16 @@ try {
    const review=window.sectorRenderReview;
    review.survey(true);
    const minimap=document.querySelector('#minimap'), mapCanvas=minimap.querySelector('canvas');
-   if(!minimap.offsetWidth||minimap.querySelectorAll('.minimap-flag').length!==3||!minimap.querySelector('.minimap-player'))
+   if(!minimap.offsetWidth||minimap.querySelectorAll('.minimap-flag').length!==5||!minimap.querySelector('.minimap-player'))
     throw Error('Fort Vaux minimap is missing the player marker or objective flags');
    const corridor=mapCanvas.getContext('2d').getImageData(mapCanvas.width/2,mapCanvas.height/2,1,1).data;
    if(corridor[0]===34&&corridor[1]===45)throw Error('Fort minimap is missing its interior floor plan');
    key();
    const panel=document.querySelector('#tactical-map');
    if(panel.classList.contains('hidden')||!panel.textContent.includes('FORT VAUX · FLOOR PLAN')||panel.querySelector('.tactical-grid button,.map-cursor'))throw Error('Fort Vaux opened artillery targeting instead of a floor plan');
-   for(const room of ['Barracks','Cistern','East Casemate'])if(!panel.textContent.includes(room))throw Error('Missing floor-plan flag '+room);
+   for(const room of ['Barracks','Service gallery','Cistern','Breached court','East Casemate'])if(!panel.textContent.includes(room))throw Error('Missing floor-plan flag '+room);
    if(document.querySelector('#ammo').textContent.includes('ARTILLERY'))throw Error('Artillery HUD is visible at Fort Vaux');
-   return {available:true,flags:3,artillery:false};
+   return {available:true,flags:5,artillery:false};
   })()`);
     await screenshot("fort-floor-plan");
     report.yardApproaches = await client.evaluate(`(()=>{
