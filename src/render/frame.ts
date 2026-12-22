@@ -76,6 +76,11 @@ function watchedLook(self: Renderer, q: Soldier, dt: number) {
   return was;
 }
 
+// Where the warm-up lays what casts into the near cascades only (a body, a
+// falling tree), in metres ahead of the camera. Where they are on the map, few
+// maps have them near enough, and the first of the battle built its shadow shader.
+const warmAhead = 4;
+
 // warmShaders as a job: the stand-in soldiers are built a few at a time.
 // Stop it (generator return) before deploying a real match.
 export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
@@ -107,7 +112,8 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
     self.scatterBudget = 1.5;
   }
   debrisView(self)?.warm();
-  const clearBreakage = warmBreakage(self);
+  const ahead = self.camera.getPosition().clone().add(self.camera.forward.clone().mulScalar(warmAhead));
+  const clearBreakage = warmBreakage(self, ahead);
   const clearGuns = warmGuns(self, self.camera.getPosition());
   // One of the stand-ins near the camera as a body on the ground.
   let corpse: ReturnType<typeof buildCasualty>;
@@ -145,6 +151,7 @@ export function* warmShadersWork(self: Renderer, g: RenderScene): Work {
   self.camera.setPosition(position);
   self.camera.setRotation(rotation);
   Object.assign(main, { projection, orthoHeight, nearClip, fov });
+  if (corpse) corpse.entity.translate(ahead.clone().sub(corpse.bones[0].getPosition()));
   // Only the stand-ins: Begin may already have deployed the real match.
   const people = [...self.people],
     others = [...self.rings, ...(self.firstPersonRig ? [self.firstPersonRig.root] : [])];
