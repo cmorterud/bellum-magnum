@@ -112,7 +112,8 @@ jobs:
     needs: gpu-guard
     if: ${{ needs.gpu-guard.outputs.allowed == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Up to 15 of these go to waiting for the T4 quota; then the pieces film on hosted runners.
+    timeout-minutes: 30
     environment:
       name: gpu
       deployment: false
@@ -151,8 +152,6 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           AZURE_LOCATION: ${{ vars.AZURE_LOCATION || 'japanwest' }}
           GPU_MONTHLY_CAP: ${{ vars.GPU_MONTHLY_CAP || '120' }}
-          # A GPU profile may hold the T4; waiting beats filming on SwiftShader.
-          QUOTA_WAIT_MINUTES: 30
         run: bash tools/gpu-runner/launch.sh
 
   gpu-render:
