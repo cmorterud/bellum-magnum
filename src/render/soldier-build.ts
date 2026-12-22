@@ -352,7 +352,7 @@ export function createSoldier(self: Renderer, p: Soldier) {
   const heldFresh = freshPose([rifle, supportHand, bolt, magazine, reloadMagazine]);
   // The sidearm too, built now and set aside: the first draw of the pistol
   // then takes it up instead of regenerating the weapon batch (~17 ms).
-  const sidearm = self.batchGroup !== previousGroup && p.id !== self.localPlayerId ? sidearmOf(p) : undefined;
+  const sidearm = self.batchGroup !== previousGroup ? sidearmOf(p) : undefined;
   const spare = sidearm && spareWeapon(self.buildWeapon(sidearm, upper, arms, part, refined, skin));
   self.batchGroup = previousGroup;
   if (p.unarmed) for (const component of heldGrenade.findComponents("render")) component.entity.removeComponent("render");
@@ -492,7 +492,7 @@ export type SpareWeapon = ReturnType<Renderer["buildWeapon"]> & {
 };
 // Spares kept per soldier besides the weapon in his hands.
 const sparesPerSoldier = 1;
-const spareTag = "spare-weapon";
+export const spareTag = "spare-weapon";
 // True for a node under a weapon set aside (casualty and stand-in bakes skip it).
 export const isSpareWeapon = (node: pc.GraphNode) => (node as pc.Entity).tags?.has(spareTag) ?? false;
 const spareKey = (p: Soldier) => `${p.weapon}-${p.weaponId}${p.unarmed ? "-unarmed" : ""}`;
@@ -634,7 +634,8 @@ export function swapWeapon(self: Renderer, p: Soldier) {
   if (magazineHidden) built.magazine.setLocalScale(0, 0, 0);
   if (reloadScale.x === 0) built.reloadMagazine.setLocalScale(0, 0, 0);
   if (spare) return;
-  if (self.app.graphicsDevice)
+  // The player's own stays in parts, as createSoldier leaves it.
+  if (self.app.graphicsDevice && p.id !== self.localPlayerId)
     self.mergeRigidParts(
       built.rifle,
       new Set<pc.GraphNode>([built.rifle, built.supportHand, built.bolt, built.magazine, built.reloadMagazine]),

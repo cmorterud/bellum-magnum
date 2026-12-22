@@ -10,6 +10,7 @@ import { coverAt, holdAt, knockAt, loaderShown, poseAt, type HoldKey, type ViewR
 import { weaponDesign, type WeaponDesign } from "../weapon-design";
 import { weaponProfile } from "../weapons";
 import type { FirstPersonRig, SoldierRig } from "./shared";
+import { viewCopy } from "./view-copy";
 
 export interface ReloadView {
   plan?: ViewReloadPlan;
@@ -41,7 +42,7 @@ const turned = new pc.Quat(),
 /** Before the clone's parts are merged: the loader copied off the figure's hand. */
 export function reloadLoader(source: SoldierRig, rifle: pc.Entity, plan: ViewReloadPlan | undefined) {
   if (!plan?.loader) return undefined;
-  const loader = source.reloadMagazine.clone();
+  const loader = viewCopy(source.reloadMagazine);
   loader.name = "view loader";
   rifle.addChild(loader);
   loader.setLocalScale(0, 0, 0);

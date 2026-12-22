@@ -17,6 +17,7 @@ import type { CoopGesture } from "../coop/salute";
 import { viewReloadPlan } from "../view-reload";
 import { gatherMud, mudCover } from "../uniform-mud";
 import type { ViewHandPose } from "../view-hand";
+import { viewCopy } from "./view-copy";
 import { fitViewArms, leanToReach, reachViewArm, setViewHand } from "./view-arms";
 import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
@@ -169,7 +170,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   self.firstPersonRig?.root.destroy();
   const source = self.soldiers[self.localPlayerId];
   const root = self.joint("first-person weapon and arms", self.camera);
-  const rifle = source.rifle.clone();
+  const rifle = viewCopy(source.rifle);
   rifle.setLocalScale(pc.Vec3.ONE); // The body's own may be hidden.
   root.addChild(rifle);
   // Charger and stripper clips stand in the guides while the thumb strips
@@ -177,7 +178,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   const clipStyle = source.design?.clip;
   let seated: pc.Entity | undefined;
   if (clipStyle === "charger" || clipStyle === "stripper") {
-    seated = source.reloadMagazine.clone();
+    seated = viewCopy(source.reloadMagazine);
     seated.name = "seated clip";
     rifle.addChild(seated);
     seated.setLocalRotation(seatedClipRotation);
@@ -186,7 +187,7 @@ export function createFirstPersonRig(self: Renderer, faction?: FactionId) {
   const reloading = viewReloadPlan(source.design, self.activeGame?.localPlayer?.weapon),
     loader = reloadLoader(source, rifle, reloading);
   const arms = source.arms.map((arm) => {
-    const shoulder = arm.shoulder.clone();
+    const shoulder = viewCopy(arm.shoulder);
     root.addChild(shoulder);
     return { shoulder, elbow: shoulder.findByName("elbow") as pc.Entity };
   });
