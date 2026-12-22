@@ -837,6 +837,13 @@ export function buildWeapon(
     self.cube("safety lever", -0.05, 0.048, 0.06, 0.045, 0.012, 0.012, "#70776d", false, bolt);
     self.cube("bayonet lug", 0, -0.012, -0.65, 0.028, 0.08, 0.04, "#353c3a", false, rifle);
   }
+  if (design?.cover) {
+    // Its own joint, so it swings while the bolt runs.
+    const [w, h, l] = design.cover.size;
+    const hinge = self.joint("feed cover", rifle, ...design.cover.hinge);
+    self.riflePart("hinged feed cover", 0, 0, l / 2, w, h, l, "steel", hinge, "slot");
+    self.riflePart("feed cover latch", 0, 0.008, l - 0.012, w * 0.5, 0.018, 0.02, "edge", hinge, "slot");
+  }
   if (design?.family === "webley")
     for (const name of ["front sight", "front sight base"]) {
       const sight = rifle.findByName(name) as pc.Entity;
@@ -869,8 +876,8 @@ export function buildWeapon(
   }
   const reloadMagazine =
     design?.reload === "shells"
-      ? self.riflePart("carried shell", 0, -armLengths.forearm - 0.03, 0, 0.021, 0.065, 0.021, "brass", arms[1].elbow, "pin")
-      : design && !["clip", "tube", "revolver"].includes(design.reload)
+      ? self.riflePart("carried shell", 0, -armLengths.forearm - 0.03, 0, 0.024, 0.07, 0.024, "brass", arms[1].elbow, "pin")
+      : design && !["clip", "tube", "revolver", "strip"].includes(design.reload)
         ? self.riflePart(
             "carried magazine",
             0,
@@ -881,7 +888,7 @@ export function buildWeapon(
             arms[1].elbow,
             design.magazine.shape,
           )
-        : service
+        : service || design?.reload === "revolver" || design?.reload === "strip"
           ? self.joint("stripper clip", arms[1].elbow, 0, -armLengths.forearm - 0.025, 0)
           : part(
               "carried magazine",
@@ -900,10 +907,27 @@ export function buildWeapon(
     for (let i = 0; i < 5; i++)
       self.riflePart("brass cartridge", (i - 2) * 0.016, 0.035, 0, 0.013, 0.07, 0.013, "brass", reloadMagazine, "pin");
   }
-  if (design?.reload === "tube" || design?.reload === "revolver") {
-    for (const render of reloadMagazine.findComponents("render") as pc.RenderComponent[]) render.entity.removeComponent("render");
-    for (let i = 0; i < 3; i++)
-      self.riflePart("loose cartridge", (i - 1) * 0.017, 0.015, 0, 0.013, 0.065, 0.013, "brass", reloadMagazine, "pin");
+  // Loose rounds lie along the weapon (-z), as they go in.
+  if (design?.reload === "tube")
+    self.riflePart("loose cartridge", 0, 0, 0, 0.015, 0.08, 0.015, "brass", reloadMagazine, "pin").setLocalEulerAngles(-90, 0, 0);
+  if (design?.reload === "revolver") {
+    // Six rounds in the ring of a Prideaux loader.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      self
+        .riflePart("loose cartridge", Math.cos(a) * 0.02, Math.sin(a) * 0.02, 0, 0.0135, 0.045, 0.0135, "brass", reloadMagazine, "pin")
+        .setLocalEulerAngles(-90, 0, 0);
+    }
+    self.riflePart("loader ring", 0, 0, 0.012, 0.03, 0.02, 0.03, "dark", reloadMagazine, "shroud").setLocalEulerAngles(90, 0, 0);
+  }
+  if (design?.reload === "strip") {
+    // The ten-round clip stood on end: rounds one above another, noses forward.
+    self.riflePart("clip bridge", 0, 0.012, 0.034, 0.016, 0.11, 0.006, "edge", reloadMagazine, "slot");
+    const rounds = self.joint("clip rounds", reloadMagazine);
+    for (let i = 0; i < 10; i++)
+      self
+        .riflePart("brass cartridge", i % 2 ? 0.003 : -0.003, -0.036 + i * 0.0102, 0, 0.0105, 0.062, 0.0105, "brass", rounds, "pin")
+        .setLocalEulerAngles(-90, 0, 0);
   }
   if (design?.family === "webley") {
     magazine.reparent(bolt);
@@ -920,6 +944,20 @@ export function buildWeapon(
         "dark",
         magazine,
         "pin",
+      );
+    // The chambers' mouths, seen when it is broken open.
+    for (let i = 0; i < 6; i++)
+      self.riflePart(
+        "cylinder chamber",
+        Math.sin(((i + 0.5) * Math.PI) / 3) * 0.3,
+        0.475,
+        Math.cos(((i + 0.5) * Math.PI) / 3) * 0.3,
+        0.2,
+        0.06,
+        0.2,
+        "dark",
+        magazine,
+        "shroud",
       );
   }
   if (design?.family === "lewis")
@@ -940,9 +978,13 @@ export function buildWeapon(
       rib.setLocalEulerAngles(0, -i * 18, 0);
       rib.setLocalScale(0.3, 0.06, 0.02);
     }
+  // The belt's first rounds stand out of the drum's lip and lie toward the feed
+  // block (the drum is turned on its side: its x is up, its y to the left).
   if (design?.family === "mg08")
-    for (let i = 0; i < 8; i++)
-      self.riflePart("belt cartridge", (i - 3.5) * 0.1, 0, 0, 0.025, 0.7, 0.025, "edge", magazine, "pin").setLocalEulerAngles(90, 0, 0);
+    for (let i = 0; i < 4; i++)
+      self
+        .riflePart("belt cartridge", 0.47 + Math.min(i, 1) * 0.05, -0.12 + i * 0.27, 0, 0.075, 0.4, 0.18, "brass", magazine, "pin")
+        .setLocalEulerAngles(90, 0, 0);
   const carryHand = arms[1].elbow.findByName("hand") as pc.Entity;
   if (carryHand?.tags.has("hand-side:right")) {
     reloadMagazine.reparent(carryHand);

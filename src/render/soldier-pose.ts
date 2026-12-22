@@ -7,6 +7,8 @@
 import { clubSwing } from "../club-swing";
 import { poseKickingLeg } from "./boot";
 import { poseClub, workPump } from "./club";
+import { swingCover } from "./view-reload";
+import { coverAt, viewReloadPlan } from "../view-reload";
 import type { RenderScene } from "./scene";
 import { handlingPath, handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
@@ -62,6 +64,7 @@ import {
   legFoot,
   supportUpperLength,
   woundPress,
+  webleyBreak,
   supportForearmLength,
   type SoldierRig,
 } from "./shared";
@@ -740,7 +743,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     if (feed && design?.reload === "revolver") {
       const pivot = new pc.Vec3(...design.actionOrigin);
       feed.sub(pivot);
-      new pc.Quat().setFromEulerAngles(55 * loading.lower, 0, 0).transformVector(feed, feed);
+      new pc.Quat().setFromEulerAngles(webleyBreak * loading.lower, 0, 0).transformVector(feed, feed);
       feed.add(pivot);
     }
     const well = rig.rifle
@@ -789,8 +792,8 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
             ];
     const sampled = handlingPath(keys, t),
       hand = new pc.Vec3(sampled.x, sampled.y, sampled.z);
-    if ((design?.reload === "tube" || design?.reload === "revolver") && t > 0.2 && t < 0.78) {
-      const stroke = (((t - 0.2) / 0.58) * (design.reload === "tube" ? 5 : 6)) % 1;
+    if (design?.reload === "tube" && t > 0.2 && t < 0.78) {
+      const stroke = (((t - 0.2) / 0.58) * 5) % 1;
       hand.lerp(belt, well, smooth(Math.min(1, stroke * 2)) * (1 - smooth(Math.max(0, (stroke - 0.8) * 5))));
     }
     self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm);
@@ -816,9 +819,14 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   if (cycling?.pump) workPump(rig, cycling.pull * (design?.travel ?? 0));
   if (design?.kind === "pistol") {
     const kick = recoilPulse(p, tick),
-      rack = loading ? Math.sin(Math.PI * clamp01((loading.progress - 0.73) / 0.2)) : 0;
+      // The C96's bolt stays back until its magazine is full.
+      rack = !loading
+        ? 0
+        : design.reload === "strip"
+          ? ease((loading.progress - 0.08) / 0.06) * (1 - ease((loading.progress - 0.86) / 0.04))
+          : Math.sin(Math.PI * clamp01((loading.progress - 0.73) / 0.2));
     if (design.family === "webley") {
-      rig.bolt.setLocalEulerAngles(55 * (loading?.lower ?? 0), 0, 0);
+      rig.bolt.setLocalEulerAngles(webleyBreak * (loading?.lower ?? 0), 0, 0);
       rig.magazine.setLocalEulerAngles(90, 0, 0);
       rig.magazine.rotateLocal(0, (8 - p.ammo) * 60, 0);
     } else {
@@ -830,8 +838,8 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   } else if ((design?.kind === "machineGun" || design?.kind === "smg") && loading) {
     const rack = Math.sin(Math.PI * clamp01((loading.progress - 0.74) / 0.2));
     rig.bolt.setLocalPosition(origin[0], origin[1], origin[2] + rack * design.travel);
-    if (design.reload === "belt") rig.bolt.setLocalEulerAngles(-60 * loading.lower, 0, 0);
   }
+  if (design?.cover) swingCover(rig.rifle, design.cover, coverAt(viewReloadPlan(design)?.cover, loading?.progress ?? 0));
   if (cycling && !cycling.pump && !p.mantle && p.throwUntil <= tick) {
     rig.rifle.rotateLocal(-5 * cycling.reach, 0, -6 * cycling.reach);
     const hand = rig.rifle

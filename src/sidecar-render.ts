@@ -13,7 +13,19 @@ import { vehicleUv1 } from "./vehicle-surfaces";
 import * as pc from "playcanvas";
 import { angleDelta } from "./awareness";
 import type { BattleFxCore } from "./battle-fx";
-import { carBodyGeometry, carGunGeometry, carSteeringWheelGeometry, carWheelGeometry, carWheelRadius, steeringGrips } from "./car-geometry";
+import { poseMounted, type MountedParts } from "./render/mounted-gun";
+import {
+  carBodyGeometry,
+  carGunGeometry,
+  carGunHandle,
+  carGunHandleGeometry,
+  carGunPan,
+  carGunPanGeometry,
+  carSteeringWheelGeometry,
+  carWheelGeometry,
+  carWheelRadius,
+  steeringGrips,
+} from "./car-geometry";
 import { gunAt, gunPivot, sidecarRules, type Sidecar } from "./sidecar";
 import type { TankMeshData } from "./tank-geometry";
 
@@ -72,6 +84,8 @@ interface CarMesh {
   // The pedestal post, stretched each frame from its foot on the bed to the head.
   post: pc.Entity;
   gun: pc.Entity;
+  // The gun's pan and handle, moved by a reload.
+  mounted: MountedParts;
   wrecked: boolean;
   lean: number;
   // Effects: time to the next exhaust puff and dust cloud, travel at the last tyre print.
@@ -200,9 +214,24 @@ export class SidecarView {
     root.addChild(head);
     this.cylinder("gun yoke", head, 0, -0.07, 0, 0.06, 0.1, "#3b3c39", "y");
     const gun = this.meshEntity("pedestal gun", head, this.bake("gun", carGunGeometry));
+    const pan = this.meshEntity("gun pan", gun, this.bake("gunPan", carGunPanGeometry), ...carGunPan);
+    const handle = this.meshEntity("gun handle", gun, this.bake("gunHandle", carGunHandleGeometry), ...carGunHandle);
+    const mounted: MountedParts = {
+      style: "pan",
+      frame: gun,
+      feed: pan,
+      feedAt: new pc.Vec3(...carGunPan),
+      crank: { joint: handle, at: new pc.Vec3(...carGunHandle), knob: [0.045, 0, 0], turn: 0, draw: 0.1 },
+      grips: [
+        [-0.09, -0.03, 0.42],
+        [0.09, -0.03, 0.42],
+      ],
+      upright: true,
+    };
     return {
       root,
       frame,
+      mounted,
       steerers,
       wheels,
       steering,
@@ -235,6 +264,12 @@ export class SidecarView {
       return [t.transformPoint(new pc.Vec3(-0.09, -0.03, 0.42)), t.transformPoint(new pc.Vec3(0.09, -0.03, 0.42))];
     }
     return undefined;
+  }
+
+  /** The car's gun as last drawn, for the gunner's own hands. */
+  gunOf(id: number): MountedParts | undefined {
+    const m = this.meshes.get(id);
+    return m?.wrecked ? undefined : m?.mounted;
   }
 
   /**
@@ -300,6 +335,8 @@ export class SidecarView {
       m.gun.setRotation(
         gunTurn.setFromEulerAngles(0, (-aimYaw * 180) / Math.PI, 0).mul(gunLay.setFromEulerAngles((aimPitch * 180) / Math.PI, 0, 0)),
       );
+      const { reloadAt } = b.gun;
+      poseMounted(m.mounted, reloadAt && !wreck ? Math.max(0, 1 - (reloadAt - g.tick - alpha) / sidecarRules.gunReloadTicks) : undefined);
       if (wreck && !m.wrecked) {
         m.wrecked = true;
         this.charred ??= this.charredMaterial();

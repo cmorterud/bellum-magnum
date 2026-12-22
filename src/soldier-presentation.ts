@@ -58,12 +58,14 @@ export function reloadMotion(p: Pick<Soldier, "reloadAt" | "weapon" | "weaponId"
     clip,
     carrying: clip
       ? clip.carrying && clip.rounds > 0
-      : style === "tube" || style === "revolver"
+      : style === "tube"
         ? progress >= 0.23 && progress < 0.76 && ((progress - 0.23) * 8) % 1 > 0.25
         : p.weapon === "serviceRifle"
           ? progress >= 0.28 && progress < 0.68
-          : progress >= 0.25 && progress < 0.64,
-    removed: style !== "revolver" && p.weapon !== "serviceRifle" && progress >= 0.2 && progress < 0.69,
+          : style === "revolver" || style === "strip"
+            ? progress >= 0.36 && progress < 0.7
+            : progress >= 0.25 && progress < 0.64,
+    removed: style !== "revolver" && style !== "strip" && p.weapon !== "serviceRifle" && progress >= 0.2 && progress < 0.69,
   };
 }
 
