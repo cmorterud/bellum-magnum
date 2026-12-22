@@ -1945,7 +1945,7 @@ b.behind, span.behind { color: #e0907e; }
 .mission-job, .mission-clock, .mission-leaks { padding: 2px 8px; background: #101a1ab3; color: #ede5c8; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; }
 .mission-job.shut { opacity: 0.5; }
 .mission-job.done { color: #8fd0e2; }
-.mission-job.ticking, .mission-clock { color: #101a1a; background: #efd07b; }
+.mission-job.ticking, .mission-clock { color: #101a1a; background: #efd07b; text-shadow: none; }
 #sectors .mission-job b, #sectors .mission-clock, #sectors .mission-leaks, #sectors .mission-watch { font-size: 11px; }
 .on-mission .match > div { justify-content: center; }
 .on-mission #clock { font-size: 22px; }
@@ -1955,6 +1955,11 @@ b.behind, span.behind { color: #e0907e; }
 .wary { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: linear-gradient(0deg, #efd07b var(--doubt), #101a1acc var(--doubt)); border: 1px solid #ede5c8; color: #ede5c8; }
 .wary b { font-size: 14px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .wary.sure { background: #d8583f; }
+.air-mark { position: absolute; display: grid; justify-items: center; gap: 2px; transform: translate(-50%, -100%); font-size: 10px; font-weight: 700; letter-spacing: 0.6px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.air-mark i { width: 0; height: 0; border: 5px solid transparent; border-top: 7px solid currentColor; border-bottom: 0; }
+.air-mark.own { color: #8fd0e2; }
+.air-mark.enemy { color: #e8654c; }
+.air-mark.away { transform: translate(-50%, -50%); padding: 2px 8px; background: #101a1ab3; }
 .mission-clock.urgent { background: #e38e77; }
 .mission-leaks { color: #eaa18e; }
 .on-mission #blue, .on-mission #red, .on-mission #minimap .minimap-flag { display: none; }

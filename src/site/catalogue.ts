@@ -63,7 +63,14 @@ const offensive = [attack, hold("domination"), flags("ctf")];
 // In the order the map of the fronts and the thumbnails show them: the big
 // battles first, the small ones after.
 export const fields: readonly Field[] = [
-  { id: "spring-offensive", name: "Spring Offensive", modes: offensive, attacker: "red", size: 64, sizes: [16, 32, 64] },
+  {
+    id: "spring-offensive",
+    name: "Spring Offensive",
+    modes: [...offensive, mission("eye-in-the-sky")],
+    attacker: "red",
+    size: 64,
+    sizes: [16, 32, 64],
+  },
   { id: "verdun", name: "Verdun sector", modes: offensive, attacker: "red", size: 50, sizes: [12, 25, 50] },
   { id: "trenches", name: "Ypres", modes: offensive, attacker: "blue", size: 50, sizes: [12, 25, 50] },
   {

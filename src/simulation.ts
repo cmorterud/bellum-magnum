@@ -84,7 +84,7 @@ import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ct
 import { crewGuns } from "./hold-men";
 import { build } from "./hold-works";
 import { advanceHold, callWave, clearAttack, createHold, holdRules, sideSizes, type HoldState } from "./hold-line";
-import { advanceMission, beginMission, carryPlayer, createMission, playEnemy, riseAlone, workGoal } from "./missions/director";
+import { advanceMission, beginMission, carryPlayer, createMission, playScripted, riseAlone, workGoal } from "./missions/director";
 import type { MissionState } from "./missions/types";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
 import { advanceReinforcements, createReinforcements, takeReinforcement, type ReinforcementState } from "./reinforcements";
@@ -271,6 +271,8 @@ export class Game {
       // Ticks the match holds at the start, everyone in place, while the match
       // intro plays (src/match-intro.ts). A zero hour opening holds anyway.
       standTo?: number;
+      // How often this squad has played before, so a mission's jobs change hands (src/missions/).
+      attempt?: number;
       // End at the given duration even in attack and defend, whose own clock
       // normally sets the match length: the short rounds of local co-op tests.
       capDuration?: boolean;
@@ -286,7 +288,8 @@ export class Game {
     this.map = runtimeMap(options.map ?? testYard);
     this.tanks = createTanks(
       this,
-      !!options.tanks,
+      // A mission has no use for them, and their crews would drive off with its men.
+      !!options.tanks && !this.map.mission,
       (p, n, source, team, details) => this.damage(p, n, source, team, details),
       (actor, change) => this.applyDestruction(actor, change),
     );
@@ -339,7 +342,7 @@ export class Game {
     }));
     this.offensive = createOffensive(this.map, this.sectors);
     this.hold = createHold(this.map);
-    this.mission = createMission(this.map);
+    this.mission = createMission(this.map, options.attempt);
     this.seed = seed;
     if (this.offensive && options.zeroHour !== false) {
       const zero = createZeroHour(this, this.offensive.attacker);
@@ -732,7 +735,7 @@ export class Game {
         };
       }
       // An override that returns nothing leaves that soldier to its bot.
-      else if (this.mission && (override = playEnemy(this, p))) p.command = override;
+      else if (this.mission && (override = playScripted(this, p))) p.command = override;
       else if (this.commandOverride && (override = this.commandOverride(this, p))) p.command = override;
       else if (!this.scheduler.thinksOn(this.tick, p.id, this.botThinkStride) || this.scheduler.crowded(this.tick, p.id))
         // Bandaging and dressing (src/downed.ts) hold Interact, so it carries too.

@@ -79,7 +79,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // callWave, HoldState's stores and works, DestructionChange.laid and "work" events.
 // 52: co-op missions (src/missions/): the "mission" mode, Snapshot.mission,
 // Soldier.chute and "mission" events.
-export const coopProtocol = 52;
+// 53: Eye in the Sky (src/missions/eye-in-the-sky.ts): MissionState.planes and
+// partner, and Soldier.aloft.
+export const coopProtocol = 53;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;

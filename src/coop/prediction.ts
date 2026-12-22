@@ -28,7 +28,8 @@ export const walkingFreely = (p: Soldier) =>
   p.sidecar === undefined &&
   !p.downed &&
   !p.tending &&
-  p.chute === undefined;
+  p.chute === undefined &&
+  !p.aloft;
 
 /**
  * One input's step, as the server's tick takes it: the stance first (crouch

@@ -7,7 +7,7 @@ import type { Command } from "../command";
 import type { Game } from "../simulation";
 import type { Soldier, Team } from "../sim-types";
 
-export type MissionId = "airship" | "lights-out";
+export type MissionId = "airship" | "lights-out" | "eye-in-the-sky";
 
 /** A place to stand, and the way to look from it. */
 export interface Post extends V3 {
@@ -31,6 +31,19 @@ export interface MissionPlan {
   seconds: number;
 }
 
+/** An aeroplane at tick `at`, with how far it goes and turns in a tick, so a screen can draw it between them. */
+export interface Plane extends V3 {
+  id: number;
+  side: "ours" | "theirs" | "wreck";
+  yaw: number;
+  pitch: number;
+  roll: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  turn: number;
+  at: number;
+}
 /** Something to do somewhere: hold Interact there until it is done. */
 export interface MissionGoal extends V3 {
   id: string;
@@ -81,6 +94,12 @@ export interface MissionState {
   tally: Record<string, number>;
   /** Sentries who half believe they have seen something, and how sure they are, 0 to 1 (src/missions/watch.ts). */
   wary?: [id: number, doubt: number][];
+  /** The man of the players' side who fills in for a player who isn't there. */
+  partner?: number;
+  /** How often this squad has been at it before, so jobs change hands. */
+  attempt?: number;
+  /** Aeroplanes the mission flies, and one that will not fly again. */
+  planes?: Plane[];
   /** What the enemy's men are doing; stays with the simulation. */
   roles: Record<number, CrewRole>;
 }
@@ -99,12 +118,13 @@ export interface Sentry {
   signAt: number;
   sureAt?: number;
 }
-export type CrewRole = { kind: "post"; at: Post } | { kind: "hunt" } | { kind: "pull"; goal: V3 } | Sentry;
+export type CrewRole = { kind: "post"; at: Post } | { kind: "hunt" } | { kind: "flak" } | { kind: "pull"; goal: V3 } | Sentry;
 
 export type MissionEvent =
   | { type: "mission"; phase: "goal"; goal: string; label: string; actor: number }
   | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
   | { type: "mission"; phase: "stage"; stage: string }
+  | { type: "mission"; phase: "scout" | "downedScout" }
   | { type: "mission"; phase: "won" | "failed"; reason: string }
   | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "alarm"; actor: number };
 

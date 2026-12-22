@@ -1125,6 +1125,7 @@ export class FortVauxRoom extends DurableObject<Env> {
       setup,
       map,
       shortLocalRound ? 0 : standToSeconds(map) * coopTickRate,
+      this.round,
     );
     clearTimeout(this.rematchTimer);
     this.rematchUntil = 0;

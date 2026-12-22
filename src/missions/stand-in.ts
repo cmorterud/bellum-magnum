@@ -11,8 +11,7 @@ import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import { takedownTarget } from "../melee";
 import { wireInReach } from "../sapper";
-import { apart, enemies, players, standing } from "./crew";
-import { canRise, goalInReach } from "./director";
+import { apart, canStandAgain, enemies, goalInReach, off, players, standing } from "./crew";
 
 export function missionPlayers() {
   const states = new Map<number, State>();
@@ -21,9 +20,9 @@ export function missionPlayers() {
     const m = g.mission!;
     let st = states.get(p.id);
     if (!st) states.set(p.id, (st = fresh()));
-    if (p.hp <= 0 || p.chute !== undefined) return c;
+    if (p.hp <= 0 || off(p)) return c;
     if (p.downed) {
-      c.interact = canRise(g, p);
+      c.interact = canStandAgain(g, p);
       return c;
     }
     const mate = players(g).find((q) => q !== p && q.downed && q.hp > 0 && apart(q, p) < 25);
@@ -57,6 +56,34 @@ export function missionPlayers() {
   };
 }
 
+/** A scripted observer: his gun on whoever is nearest the men on foot, and a bomb on a knot of them well clear. */
+export function missionObserver(aim = 0.02) {
+  return (g: Game, p: Soldier): Command => {
+    const c: Command = { ...idle(), yaw: p.yaw, pitch: p.pitch, firstPerson: true };
+    const men = players(g).filter((q) => !q.aloft && q.hp > 0);
+    const near = (q: Vec) => Math.min(...men.map((m) => dist(m, q)));
+    const flak = (q: Soldier) => g.mission!.roles[q.id]?.kind === "flak";
+    // The guns that reach for the aeroplane come before anyone still far from the men on foot.
+    const worth = (q: Soldier) => (flak(q) ? Math.min(near(q), 18) : near(q));
+    const threat = enemies(g)
+      .filter((q) => q.hp > 0)
+      .sort((a, b) => worth(a) - worth(b))[0];
+    if (!threat || !men.length) return c;
+    const eye = p.y + 1.6,
+      flat = dist(p, threat),
+      // Ahead of a man on the move, by as long as the round takes to get there.
+      late = Math.hypot(flat, eye - threat.y) / 288,
+      at = Math.atan2(threat.x + threat.vx * late - p.x, p.z - threat.z - threat.vz * late),
+      sway = Math.sin(g.tick / 9) * aim;
+    c.yaw = turnToward(p.yaw, at + sway, 0.12);
+    c.pitch = Math.atan2(threat.y + 0.8 - eye, flat) + sway * 0.6;
+    c.aim = true;
+    c.fire = g.tick % 40 < 22 && Math.abs(angleDelta(c.yaw, at)) < aim * 2;
+    c.grenade = near(threat) > 14 && enemies(g).filter((q) => q.hp > 0 && dist(q, threat) < 6).length > 1;
+    return c;
+  };
+}
+
 /**
  * A scripted raider for a mission nobody is to notice: goes low along a way he
  * has been given, lies still when a sentry grows doubtful, and takes with the
@@ -68,7 +95,7 @@ export function missionRaider(route: Vec[]) {
     still = 0;
   return (g: Game, p: Soldier): Command => {
     const c: Command = { ...idle(), yaw: p.yaw, pitch: 0, firstPerson: true, crouch: true };
-    if (!standing(p)) return { ...c, interact: canRise(g, p) };
+    if (!standing(p)) return { ...c, interact: canStandAgain(g, p) };
     const wary = Math.max(0, ...(g.mission!.wary ?? []).map(([, doubt]) => doubt));
     if (takedownTarget(g, p)) {
       c.melee = !p.melee;

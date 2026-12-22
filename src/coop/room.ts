@@ -186,6 +186,7 @@ export class CoopRoom {
     setup: CoopSetup = { map: "fort-vaux", tanks: false, rain: false, side: "blue", difficulty: "regular", mode: "map" },
     map: MapDefinition = fortVauxMap,
     standTo = 0,
+    attempt = 0,
   ) {
     if (map.id !== setup.map) throw Error(`Room set up for ${setup.map} was given ${map.id}`);
     this.setup = setup;
@@ -209,6 +210,7 @@ export class CoopRoom {
         humanTeam: setup.side,
         humanSides: seatSides(setup),
         standTo,
+        attempt,
         capDuration: seconds !== undefined,
       },
     );
