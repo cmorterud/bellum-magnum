@@ -365,9 +365,9 @@ const village = onceWork(function* () {
     sectors: [
       site("slagHeap", "A", "blue"),
       site("station", "B", "blue"),
-      site("brewery", "C"),
+      site("brewery", "C", "blue"),
       site("church", "D"),
-      site("pottery", "E"),
+      site("pottery", "E", "red"),
       site("railwayBridge", "F", "red"),
       site("swingBridge", "G", "red"),
     ],
@@ -385,7 +385,15 @@ const village = onceWork(function* () {
       ],
       drops: { blue: { name: "Rue de Mons", x: 30, z: 9 }, red: { name: "Swing bridge", x: 96, z: 10 } },
     },
-    deployments: [],
+    // Soldiers come back behind each of these their side still holds, in
+    // domination. From the rear alone the British walked about 230 m between
+    // lives and the Germans 175 m (map review, 2026-12-22).
+    deployments: [
+      { sector: "C", x: -58, z: -3 },
+      { sector: "E", x: 40, z: -48 },
+      { sector: "F", x: 108, z: -44 },
+      { sector: "G", x: 116, z: 4 },
+    ],
     boxes,
     vegetation,
     terrain: {
@@ -637,6 +645,8 @@ export const villageOffensiveMap: MapDefinition = lazyMap({ id: "village", name:
   yield* mapWork(villageMap);
   return {
     ...villageMap,
+    // The attack moves the spawns with the front instead.
+    deployments: undefined,
     canal: {
       ...villageCanal,
       crossings: villageCanal.crossings.map((c) => (c.swing ? { ...c, swing: { ...c.swing, start: "open" as const } } : c)),
