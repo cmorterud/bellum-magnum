@@ -1,4 +1,4 @@
-import { chargeStance, meleeReady, meleeRules, type MeleeAttack, type MeleeKind } from "../melee";
+import { meleeKind, meleeReady, meleeRules, type MeleeAttack, type MeleeKind } from "../melee";
 import type { Game } from "../simulation";
 import type { Soldier } from "../sim-types";
 import type { Command } from "../command";
@@ -50,7 +50,7 @@ export class MeleePrediction {
     }
     if (!pressed || this.active(viewTick) || p.mountedGun !== undefined || p.tank !== undefined || p.downed) return;
     if (!meleeReady({ tick: serverTick } as Game, p)) return;
-    const kind: MeleeKind = p.weapon !== "serviceRifle" ? "butt" : chargeStance(p, command) ? "charge" : "bayonet";
+    const kind = meleeKind(p, command);
     const rule = meleeRules[kind];
     const attack: MeleeAttack = {
       kind,

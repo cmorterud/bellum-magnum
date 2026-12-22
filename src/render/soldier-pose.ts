@@ -4,6 +4,8 @@
 // Functions here take the Renderer (src/rendering.ts) as `self` and reach
 // other work through its methods, so a test or tool that swaps one method on
 // a renderer still sees every call go through it.
+import { clubSwing } from "../club-swing";
+import { poseClub, workPump } from "./club";
 import type { RenderScene } from "./scene";
 import { handlingPath, handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
@@ -528,7 +530,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     design = weaponDesign(p);
   rig.arms[0].shoulder.setLocalPosition(-0.27, 0.41, -0.12);
   const shoulderTarget =
-    (p.weapon === "serviceRifle" || p.weapon === "machineGun") &&
+    (p.weapon === "serviceRifle" || p.weapon === "machineGun" || p.weapon === "shotgun" || p.weapon === "smg") &&
     !p.reloadAt &&
     !p.mantle &&
     !p.melee &&
@@ -673,7 +675,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   const carryHigh = shape.wade * (ready ? 0 : 1) * Math.min(1, rig.motion * 3);
   // Off the aim, a rifle rides at the low ready on the move and at the port
   // across the chest at a sprint; it comes up to the shoulder to fire.
-  const longGun = p.weapon === "serviceRifle" || p.weapon === "rifle";
+  const longGun = p.weapon === "serviceRifle" || p.weapon === "rifle" || p.weapon === "shotgun" || p.weapon === "smg";
   const carry = advanceCarry(
     (rig.carry ??= { low: 0, port: 0 }),
     ready || tick - p.lastShotAt < 45 || !!p.melee || p.mountedGun !== undefined || !rig.alive,
@@ -759,24 +761,31 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
                 ? anchor[k.at].clone().add(new pc.Vec3(...k.offset))
                 : anchor[k.at],
         }))
-      : service
+      : design?.reload === "shells"
         ? [
-            { t: 0, p: trigger },
-            { t: 0.14, p: bolt, contact: true },
-            { t: 0.32, p: belt },
-            { t: 0.48, p: well, contact: true },
-            { t: 0.65, p: well.clone().add(new pc.Vec3(0, -0.09, 0)), contact: true },
-            { t: 0.84, p: bolt, contact: true },
-            { t: 1, p: trigger },
+            { t: 0, p: belt },
+            { t: 0.52, p: well, contact: true },
+            { t: 0.7, p: well.clone().add(new pc.Vec3(0, 0.03, -0.05)), contact: true },
+            { t: 1, p: belt },
           ]
-        : [
-            { t: 0, p: trigger },
-            { t: 0.18, p: well },
-            { t: 0.4, p: belt },
-            { t: 0.64, p: well, contact: true },
-            { t: 0.79, p: bolt },
-            { t: 1, p: trigger },
-          ];
+        : service
+          ? [
+              { t: 0, p: trigger },
+              { t: 0.14, p: bolt, contact: true },
+              { t: 0.32, p: belt },
+              { t: 0.48, p: well, contact: true },
+              { t: 0.65, p: well.clone().add(new pc.Vec3(0, -0.09, 0)), contact: true },
+              { t: 0.84, p: bolt, contact: true },
+              { t: 1, p: trigger },
+            ]
+          : [
+              { t: 0, p: trigger },
+              { t: 0.18, p: well },
+              { t: 0.4, p: belt },
+              { t: 0.64, p: well, contact: true },
+              { t: 0.79, p: bolt },
+              { t: 1, p: trigger },
+            ];
     const sampled = handlingPath(keys, t),
       hand = new pc.Vec3(sampled.x, sampled.y, sampled.z);
     if ((design?.reload === "tube" || design?.reload === "revolver") && t > 0.2 && t < 0.78) {
@@ -803,6 +812,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   const origin = design?.actionOrigin ?? [0.05, 0.045, 0.13];
   rig.bolt.setLocalPosition(origin[0], origin[1], origin[2] + boltPull * (design?.travel ?? 0.13));
   rig.bolt.setLocalEulerAngles(0, 0, (design?.lift ?? 65) * boltLift);
+  if (cycling?.pump) workPump(rig, cycling.pull * (design?.travel ?? 0));
   if (design?.kind === "pistol") {
     const kick = recoilPulse(p, tick),
       rack = loading ? Math.sin(Math.PI * clamp01((loading.progress - 0.73) / 0.2)) : 0;
@@ -816,12 +826,12 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
       if (design.family === "luger")
         (rig.bolt.findByName("Luger toggle front link") as pc.Entity).setLocalEulerAngles(-80 * Math.max(kick, rack), 0, 0);
     }
-  } else if (design?.kind === "machineGun" && loading) {
+  } else if ((design?.kind === "machineGun" || design?.kind === "smg") && loading) {
     const rack = Math.sin(Math.PI * clamp01((loading.progress - 0.74) / 0.2));
     rig.bolt.setLocalPosition(origin[0], origin[1], origin[2] + rack * design.travel);
     if (design.reload === "belt") rig.bolt.setLocalEulerAngles(-60 * loading.lower, 0, 0);
   }
-  if (cycling && !p.mantle && p.throwUntil <= tick) {
+  if (cycling && !cycling.pump && !p.mantle && p.throwUntil <= tick) {
     rig.rifle.rotateLocal(-5 * cycling.reach, 0, -6 * cycling.reach);
     const hand = rig.rifle
       .getLocalTransform()
@@ -881,7 +891,17 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
       .transformPoint(new pc.Vec3(...((weaponDesign(p)?.trigger ?? [0, -0.03, 0.14]) as [number, number, number])));
     self.poseArm(rig, 1, hand, armLengths.upper, armLengths.forearm);
     carryingMagazine = false;
+    // The gun hangs in the left hand while the right swings the club.
+    const swing = clubSwing(p.melee, tick, "figure");
+    if (swing) {
+      const gun = rig.rifle.getLocalPosition();
+      rig.rifle.setLocalPosition(gun.x - 0.16 * swing.ready, gun.y - 0.18 * swing.ready, gun.z + 0.04 * swing.ready);
+      rig.rifle.rotateLocal(-28 * swing.ready, 0, 18 * swing.ready);
+      const fist = new pc.Vec3(swing.hand.x, swing.hand.y, swing.hand.z);
+      self.poseArm(rig, 1, hand.lerp(hand, fist, swing.ready), armLengths.upper, armLengths.forearm);
+    }
   }
+  poseClub(self, rig, p, tick);
   // Struck in melee: rocked back from the blow, rifle knocked across the chest.
   const parry = p.hp > 0 && !p.mantle ? parryFlinch(tick - p.staggerAt) : null;
   if (parry) {

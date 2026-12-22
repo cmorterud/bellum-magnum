@@ -36,6 +36,7 @@ export function reloadCue(p: Soldier, tick: number) {
   if (!design || !p.reloadAt || p.hp <= 0) return null;
   const duration = weaponProfile(p).reloadTicks;
   const crossed = (fraction: number) => p.reloadAt - tick === duration - Math.round(fraction * duration);
+  if (design.reload === "shells") return crossed(0.62) ? "cartridges" : null;
   if (design.reload === "clip" || design.reload === "tube") return null;
   if (design.reload === "revolver")
     return crossed(0.14) ? "cylinderOpen" : crossed(0.5) ? "cartridges" : crossed(0.88) ? "cylinderClose" : null;

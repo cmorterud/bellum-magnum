@@ -154,6 +154,7 @@ export function equipLoadout(p: Soldier, loadout: Loadout, kit: Kit = "service")
   p.pendingLoadout = loadout;
   p.equippedSlot = "primary";
   p.scavenged = false;
+  p.club = undefined;
   p.weaponDropped = false;
   const f = factions[p.faction ?? "british"];
   const make = (kind: WeaponKind, id: string): WeaponState => {

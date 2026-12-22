@@ -69,7 +69,8 @@ import {
   type DestructionChange,
   type ExplosionProfile,
 } from "./destruction";
-import { serviceRifleAction, rosterWeapon, weaponProfile } from "./weapons";
+import { automaticWeapon, equippedStats, serviceRifleAction, rosterWeapon, weaponProfile } from "./weapons";
+import { trenchClub } from "./close-quarters";
 import { dominationRules, dominationScoreLimit, flagOccupant } from "./domination";
 import { advanceCtf, createCtf, ctfCommand, ctfRules, type CtfState } from "./ctf";
 import { advanceOffensive, createOffensive, objectiveOpen, offensiveDuration, type OffensiveState } from "./offensive";
@@ -777,7 +778,7 @@ export class Game {
         !droppedFlame &&
         !switched &&
         c.fire &&
-        (!p.triggerHeld || (p.weapon === "machineGun" && playerControlled) || p.weapon === "flamethrower");
+        (!p.triggerHeld || (automaticWeapon(p.weapon) && playerControlled) || p.weapon === "flamethrower");
       p.triggerHeld = c.fire;
       recoverRecoil(p);
       if (p.melee) c.crouch = p.crouched;
@@ -871,11 +872,14 @@ export class Game {
         if (this.map.sky && p.y < this.map.sky.fallLimit) this.damage(p, p.hp, -1, null, { kind: "fall", weapon: "Fell from the airship" });
       }
       const profile = weaponProfile(p);
+      const oneByOne = !!equippedStats(p)?.shellByShell;
+      // The trigger breaks off a shell-by-shell reload.
+      if (oneByOne && p.reloadAt && p.triggerPressed && p.ammo > 0) p.reloadAt = 0;
       if (p.reloadAt && this.tick >= p.reloadAt) {
-        const n = Math.min(profile.magazine - p.ammo, p.reserve);
+        const n = Math.min(oneByOne ? 1 : Infinity, profile.magazine - p.ammo, p.reserve);
         p.ammo += n;
         p.reserve -= n;
-        p.reloadAt = 0;
+        p.reloadAt = oneByOne && p.ammo < profile.magazine && p.reserve > 0 ? this.tick + profile.reloadTicks : 0;
       }
       if (
         (c.reload || (p.triggerPressed && p.ammo === 0)) &&
@@ -893,7 +897,7 @@ export class Game {
           (switchPose(p, this.tick).active ? Math.max(0, p.weaponChange!.tick + switchRules.readyTicks - this.tick) : 0);
         this.emit({ type: "reload", actor: p.id });
       }
-      if (p.weapon === "serviceRifle" && !p.melee) {
+      if (!p.melee) {
         const action = serviceRifleAction(p, this.tick);
         if (action)
           this.emit({
@@ -915,7 +919,7 @@ export class Game {
     advanceMelee(this, (target, amount, source, team, kind) =>
       this.damage(target, amount, source, team, {
         kind: "melee",
-        weapon: kind === "charge" ? "Bayonet charge" : kind === "bayonet" ? "Bayonet" : "Rifle butt",
+        weapon: kind === "charge" ? "Bayonet charge" : kind === "bayonet" ? "Bayonet" : kind === "club" ? trenchClub : "Rifle butt",
         from: this.attackOrigin(source),
       }),
     );

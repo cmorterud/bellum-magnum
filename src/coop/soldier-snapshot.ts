@@ -68,6 +68,7 @@ const weapons = {
   sidecar: sendAsIs,
   gasMask: orNothing("gasMask"),
   periscope: sendAsIs,
+  club: orNothing("club"),
 } satisfies SharedFields;
 const score = {
   kills: sendAsIs,

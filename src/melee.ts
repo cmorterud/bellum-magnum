@@ -4,7 +4,7 @@ import type { Command } from "./command";
 import { eyeHeightOf, hitCentres } from "./crouch";
 import { angleDelta, turnToward } from "./awareness";
 
-export type MeleeKind = "bayonet" | "charge" | "butt";
+export type MeleeKind = "bayonet" | "charge" | "butt" | "club";
 export interface MeleeAttack {
   kind: MeleeKind;
   startTick: number;
@@ -20,12 +20,18 @@ export interface MeleeAttack {
   // The blow drew blood (hit-stop and twist in the first-person view).
   landed?: boolean;
 }
+/** A blow with wood rather than steel: how it sounds and staggers. */
+export const blunt = (kind: MeleeKind) => kind === "butt" || kind === "club";
 export const meleeRules = {
   // A clean thrust to the body kills; one that only finds a limb past cover
   // does `limbDamage` (Cody, 2026-12-12).
   bayonet: { reach: 1.8, damage: 100, limbDamage: 65, windup: 7, duration: 24, rest: 8 },
   charge: { reach: 1.9, damage: 100, limbDamage: 100, windup: 12, duration: 42, rest: 18 },
   butt: { reach: 1.25, damage: 45, limbDamage: 45, windup: 8, duration: 27, rest: 9 },
+  // A trench club (Soldier.club): quicker than the bayonet and swung across,
+  // so it finds up to `targets` enemies inside a wide `halfAngle` and never
+  // stops on a comrade.
+  club: { reach: 1.95, damage: 100, limbDamage: 100, windup: 5, duration: 18, rest: 3, halfAngle: 1.1, targets: 3 },
   halfAngle: 0.48,
   staggerTicks: 9,
   // A rifle butt knocks a survivor off balance for longer.
@@ -90,17 +96,21 @@ export const chargeStance = (p: Soldier, c: Command, speed = meleeRules.chargeSp
 // What V would do now and whether it would land: the HUD's reach cue. An
 // enemy in the strike cone and within reach, judged as the strike will be.
 export function meleeReach(g: Game, p: Soldier) {
-  const kind: MeleeKind = p.weapon === "serviceRifle" ? "bayonet" : "butt";
+  const kind: MeleeKind = p.club ? "club" : p.weapon === "serviceRifle" ? "bayonet" : "butt";
   const yaw = p.melee?.yaw ?? p.yaw;
-  const near = p.hp > 0 ? reachable(g, p, yaw, meleeRules[kind].reach, location(p)) : undefined;
+  const near = p.hp <= 0 ? undefined : kind === "club" ? clubbed(g, p)[0] : reachable(g, p, yaw, meleeRules[kind].reach, location(p));
   // A comrade in the way takes the blow, so he hides the cue too.
   const target = near && near.team !== p.team && g.tick >= near.protectedUntil ? near : undefined;
   return { kind, target };
 }
 
+/** What the melee key does now: a sprinting rifleman charges, a man with a club swings it. */
+export const meleeKind = (p: Soldier, c: Command): MeleeKind =>
+  chargeStance(p, c) ? "charge" : p.club ? "club" : p.weapon === "serviceRifle" ? "bayonet" : "butt";
+
 export function startMelee(g: Game, p: Soldier, c: Command) {
   if (!meleeReady(g, p)) return;
-  const kind: MeleeKind = p.weapon !== "serviceRifle" ? "butt" : chargeStance(p, c) ? "charge" : "bayonet";
+  const kind = meleeKind(p, c);
   const rule = meleeRules[kind];
   p.melee = {
     kind,
@@ -263,20 +273,48 @@ export function meleeMovement(g: Game, p: Soldier, c: Command) {
 
 function contact(g: Game, p: Soldier, from = location(p)) {
   const a = p.melee!;
-  return reachable(g, p, a.yaw, meleeRules[a.kind].reach, from);
+  return a.kind === "club" ? clubbed(g, p)[0] : reachable(g, p, a.yaw, meleeRules[a.kind].reach, from);
+}
+
+// Everyone a club's swing meets, nearest first: it goes past comrades.
+function clubbed(g: Game, p: Soldier) {
+  const rule = meleeRules.club,
+    met: Soldier[] = [];
+  while (met.length < rule.targets) {
+    const next = reachable(
+      g,
+      p,
+      p.melee?.yaw ?? p.yaw,
+      rule.reach,
+      location(p),
+      rule.halfAngle,
+      (q) => q.team === p.team || met.includes(q),
+    );
+    if (!next) break;
+    met.push(next);
+  }
+  return met;
 }
 
 // Nearest body in the thrust cone wins; allies and protected lives block it too.
-function reachable(g: Game, p: Soldier, yaw: number, reach: number, from: ReturnType<typeof location>) {
+function reachable(
+  g: Game,
+  p: Soldier,
+  yaw: number,
+  reach: number,
+  from: ReturnType<typeof location>,
+  halfAngle = meleeRules.halfAngle,
+  skip?: (q: Soldier) => boolean,
+) {
   const seen = seenBy(g, p);
   let best: Soldier | undefined,
     nearest = Infinity;
   for (const q of g.players) {
-    if (q === p || q.hp <= 0 || q.tank !== undefined) continue;
+    if (q === p || q.hp <= 0 || q.tank !== undefined || skip?.(q)) continue;
     const at = seen(q);
     if (!at) continue;
     const d = Math.hypot(at.x - from.x, at.z - from.z);
-    if (d > reach || Math.abs(angleDelta(yaw, Math.atan2(at.x - from.x, from.z - at.z))) > meleeRules.halfAngle) continue;
+    if (d > reach || Math.abs(angleDelta(yaw, Math.atan2(at.x - from.x, from.z - at.z))) > halfAngle) continue;
     // A man lying flat can still be reached with a downward thrust.
     const open = hitCentres(at).some(
       (to) => Math.abs(to.y - from.y) < (at.prone ? 1.3 : 0.6) && Math.hypot(d, to.y - from.y) <= reach && g.collision.ray(from, to) > 0.99,
@@ -327,6 +365,7 @@ export function advanceMelee(
           p.nextMelee = a.endTick + meleeRules.charge.rest;
         }
         strikes.push({ p, a, target });
+        if (a.kind === "club") for (const other of clubbed(g, p).slice(1)) strikes.push({ p, a, target: other });
       }
     }
     if (
@@ -366,7 +405,7 @@ export function advanceMelee(
       a.landed = true;
       cancelMelee(g, target);
       target.staggerAt = g.tick;
-      target.staggerUntil = g.tick + (a.kind === "butt" ? meleeRules.buttStaggerTicks : meleeRules.staggerTicks);
+      target.staggerUntil = g.tick + (blunt(a.kind) ? meleeRules.buttStaggerTicks : meleeRules.staggerTicks);
       damage(target, amount, p.id, p.team, a.kind);
     }
     g.emit({

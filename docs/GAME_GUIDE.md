@@ -89,6 +89,16 @@ An active charge visibly raises and slightly centers the rifle, with gentle side
 
 Melee checks the victim's position at contact, so stepping away can make it miss. Earth and solid cover stop it, and friendly/protected soldiers block the thrust without taking damage. An attack interrupts firing, loading, throwing and climbing until recovery ends. You cannot begin while reloading, throwing, airborne or stunned. A landed blow briefly staggers a surviving soldier and can interrupt their wind-up. Bots thrust only against a nearby recognized enemy, after a close-range reaction delay; artillery evasion and suppression cover still take priority. Bots also charge (below).
 
+### Close-quarters weapons
+
+Three weapons are found on the field and never issued: the **trench gun**, the **MP 18** and the **trench club**. One lies near every flag, in the lowest or most shut-in ground within 16 m of it, and comes back a minute after someone takes it; about one bot in ten also had one slung when he fell. The corner map shows those within 40 m as white diamonds. Press **E** over one to take it. They are on every battlefield, whatever its year.
+
+- **Trench gun** (pump-action shotgun, 6 + 24): nine pellets a shot. One shot kills across a trench bay (up to about 8 m), and it is close to harmless past 28 m. Hold the trigger and it fires with every stroke of the pump. It loads a shell at a time, and pulling the trigger breaks off the loading.
+- **MP 18** (32 + 128): fully automatic at 450 rounds a minute and steady from the hip; full damage to 14 m.
+- **Trench club**: hangs from your belt beside whatever you carry. **V** swings it: quicker than the bayonet, and it fells up to three enemies in front of you and passes comrades by. A sprinting rifleman's V is still the bayonet charge.
+
+The rules are in `src/close-quarters.ts`; the spots are worked out from the ground, so a new map needs nothing.
+
 ### Bayonet charges and going over the top
 
 While you sprint forward with a bayoneted service rifle and could charge, the HUD shows **V · BAYONET CHARGE** (with your melee key) under the reticle; during the charge it reads **BAYONET CHARGE · KEEP SPRINTING**. The prompt uses the same test as the charge itself: service rifle, sprint held, moving forward at 5.5 m/s or more, not aiming, crouched, reloading, throwing, airborne, staggered or recovering. The key strip lists the charge and the whistle.

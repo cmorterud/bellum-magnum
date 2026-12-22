@@ -81,6 +81,8 @@ export interface SoldierWeapons {
   weaponDropped?: boolean;
   // Carrying a weapon taken from the ground; the next life brings the chosen kit's own.
   scavenged?: boolean;
+  // Carries a trench club, swung with the melee key (src/close-quarters.ts).
+  club?: boolean;
   commandInteractHeld?: boolean;
   aimMotion?: { tick: number; from: number; to: number; duration: number };
   aimSince?: number;

@@ -1,3 +1,4 @@
+import { trenchClub } from "./close-quarters";
 import type { HitZone } from "./weapon-stats";
 
 // How a soldier goes down, picked from what killed him (polish A2 PR 2).
@@ -54,7 +55,11 @@ export function deathStyle(cause: DeathCause | undefined): DeathStyle {
     case "fall":
       return "crumple";
     case "melee":
-      return cause.weapon === "Rifle butt" ? "spin" : cause.weapon === "Bayonet charge" ? "driven" : "doubled";
+      return cause.weapon === "Rifle butt" || cause.weapon === trenchClub
+        ? "spin"
+        : cause.weapon === "Bayonet charge"
+          ? "driven"
+          : "doubled";
   }
   if (cause.zone === "head") return "crumple";
   if (cause.automatic || (cause.recentHits ?? 1) >= deathStyleRules.burstHits) return "spin";

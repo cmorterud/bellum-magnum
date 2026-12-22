@@ -771,6 +771,8 @@ export function buildWeapon(
     false,
     rifle,
   );
+  // A shotgun is pointed along its barrel by the bead alone.
+  const beadOnly = p.weapon === "shotgun";
   // A pistol's notch is cut in a slim frame: narrower ears and bridge.
   const notch = p.weapon === "pistol" ? 0.55 : 1;
   for (const side of [-1, 1]) {
@@ -786,7 +788,7 @@ export function buildWeapon(
       false,
       rifle,
     );
-    if (service && ear.render) ear.removeComponent("render");
+    if ((service || beadOnly) && ear.render) ear.removeComponent("render");
   }
   const bridge = self.cube(
     "rear sight bridge",
@@ -800,7 +802,7 @@ export function buildWeapon(
     false,
     rifle,
   );
-  if (service && bridge.render) bridge.removeComponent("render");
+  if ((service || beadOnly) && bridge.render) bridge.removeComponent("render");
   if (design && service) {
     self.riflePart("V-notch rear sight", 0, 0.1005, design.rear, 0.075, 0.035, 0.04, "steel", rifle, "notch");
     self.riflePart("rear sight base", 0, 0.064, design.rear, 0.055, 0.045, 0.085, "steel", rifle, "buttplate");
@@ -866,31 +868,33 @@ export function buildWeapon(
       part("MG water jacket", 0, 0.02, -0.47, 0.13, 0.48, 0.13, "#3d4a44", rifle, "limb").setLocalEulerAngles(90, 0, 0);
   }
   const reloadMagazine =
-    design && !["clip", "tube", "revolver"].includes(design.reload)
-      ? self.riflePart(
-          "carried magazine",
-          0,
-          -armLengths.forearm - 0.025,
-          0,
-          ...design.magazine.size,
-          design.magazine.tint,
-          arms[1].elbow,
-          design.magazine.shape,
-        )
-      : service
-        ? self.joint("stripper clip", arms[1].elbow, 0, -armLengths.forearm - 0.025, 0)
-        : part(
+    design?.reload === "shells"
+      ? self.riflePart("carried shell", 0, -armLengths.forearm - 0.03, 0, 0.021, 0.065, 0.021, "brass", arms[1].elbow, "pin")
+      : design && !["clip", "tube", "revolver"].includes(design.reload)
+        ? self.riflePart(
             "carried magazine",
             0,
             -armLengths.forearm - 0.025,
             0,
-            gunner ? 0.32 : 0.1,
-            gunner ? 0.065 : 0.23,
-            gunner ? 0.32 : 0.16,
-            "#4e5442",
+            ...design.magazine.size,
+            design.magazine.tint,
             arms[1].elbow,
-            gunner ? "disc" : "soft",
-          );
+            design.magazine.shape,
+          )
+        : service
+          ? self.joint("stripper clip", arms[1].elbow, 0, -armLengths.forearm - 0.025, 0)
+          : part(
+              "carried magazine",
+              0,
+              -armLengths.forearm - 0.025,
+              0,
+              gunner ? 0.32 : 0.1,
+              gunner ? 0.065 : 0.23,
+              gunner ? 0.32 : 0.16,
+              "#4e5442",
+              arms[1].elbow,
+              gunner ? "disc" : "soft",
+            );
   if (service && design?.reload !== "tube") {
     self.cube("clip bridge", 0, 0, 0, 0.085, 0.015, 0.025, "#6f7568", false, reloadMagazine);
     for (let i = 0; i < 5; i++)
