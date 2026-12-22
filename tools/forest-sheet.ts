@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { forestGeometry, type ForestShape } from "../src/forest-geometry";
+import { type FoliageShape, foliageGeometry, foliageShapes } from "../src/foliage";
 import { surfacePixels } from "../src/battlefield-look";
 const width = 1400,
   height = 1100,
@@ -62,7 +63,7 @@ function label(text: string, x: number, y: number) {
 
 const bark = surfacePixels("bark", 256).diffuse;
 function draw(
-  shape: ForestShape,
+  shape: ForestShape | FoliageShape,
   variant: number,
   scale: number[],
   at: number[],
@@ -72,7 +73,9 @@ function draw(
   tint: number[],
   textured = false,
 ) {
-  const m = forestGeometry(shape, variant),
+  const m = foliageShapes.has(shape)
+      ? foliageGeometry(shape as FoliageShape, variant, "#ffffff")
+      : forestGeometry(shape as ForestShape, variant),
     points: number[][] = [];
   for (let i = 0; i < m.positions.length; i += 3) {
     const [x, y, z] = m.positions.slice(i, i + 3).map((v, k) => v * scale[k] + at[k]);
