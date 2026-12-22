@@ -92,7 +92,8 @@ test.each(["french", "german"] as const)(
             const ankle = leg.ankle.getPosition(),
               support = groundHeight(ankle.x, ankle.z, map);
             expect(ankle.y - support).toBeGreaterThan(0.105);
-            expect(ankle.y - support).toBeLessThan(0.16);
+            // A kneeling man's rear boot stands on its toes.
+            expect(ankle.y - support).toBeLessThan(crouched ? 0.175 : 0.16);
             expect(leg.hip.getPosition().distance(leg.knee.getPosition())).toBeCloseTo(0.42, 5);
             expect(leg.knee.getPosition().distance(ankle)).toBeCloseTo(0.4, 5);
             expect([...leg.ankle.getWorldTransform().data].every(Number.isFinite)).toBe(true);
@@ -259,27 +260,41 @@ test("stopping takes at most one settle step per foot and leaves both boots unde
 });
 
 test("small aim turns keep the boots planted; past 35 degrees the soldier steps round", () => {
+  // Short enough that he keeps his weight on the same leg (src/stance.ts).
+  const stood = walk(
+    frames(95, () => ({ speed: 0, heading: 0, yaw: 0 })),
+    false,
+  );
   const small = walk(
-    frames(120, (i) => ({ speed: 0, heading: 0, yaw: i < 30 ? 0 : 0.45 })),
+    frames(95, (i) => ({ speed: 0, heading: 0, yaw: i < 30 ? 0 : 0.45 })),
     false,
   );
   expect(small.steps).toBe(0);
-  expect(small.rig.feet.every((f: any) => Math.abs(f.yaw) < 1e-6)).toBe(true);
+  expect(small.rig.feet.map((f: any) => f.yaw)).toEqual(stood.rig.feet.map((f: any) => f.yaw));
+  // His toes are turned out, one either way.
+  const toes = (from: number, feet: any[]) => feet.map((f) => Math.atan2(Math.sin(f.yaw - from), Math.cos(f.yaw - from)));
+  const splayed = (from: number, feet: any[]) => {
+    const [left, right] = toes(from, feet);
+    expect(left).toBeLessThan(0.05);
+    expect(right).toBeGreaterThan(-0.05);
+    expect(right - left).toBeLessThan(0.8);
+  };
+  splayed(0, small.rig.feet);
   expect(small.rig.hips).toBeCloseTo((0.45 * 180) / Math.PI, 0);
   const quarter = walk(
     frames(150, (i) => ({ speed: 0, heading: 0, yaw: i < 30 ? 0 : (Math.min(1, (i - 30) / 20) * Math.PI) / 2 })),
     false,
   );
   expect(quarter.steps).toBeGreaterThanOrEqual(2);
-  expect(quarter.steps).toBeLessThanOrEqual(3);
-  for (const f of quarter.rig.feet) expect(f.yaw).toBeCloseTo(Math.PI / 2, 2);
+  expect(quarter.steps).toBeLessThanOrEqual(4);
+  splayed(Math.PI / 2, quarter.rig.feet);
   // A flick round takes several steps, both boots turning the same way.
   const flick = walk(
     frames(180, (i) => ({ speed: 0, heading: 0, yaw: i < 30 ? 0 : Math.PI })),
     false,
   );
   expect(flick.steps).toBeGreaterThanOrEqual(4);
-  for (const f of flick.rig.feet) expect(Math.abs(Math.cos(f.yaw) + 1)).toBeLessThan(1e-3);
+  splayed(Math.PI, flick.rig.feet);
 });
 
 test("a sprinter banks into a turn and runs upright on the straight", () => {

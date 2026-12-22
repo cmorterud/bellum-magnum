@@ -32,8 +32,10 @@ export class InstancedCasters {
   ) {}
 
   // Draws one model's shadow with the others this frame, in the shape of
-  // `mesh` if given. The model's own caster must be off.
-  add(model: pc.MeshInstance, mesh = model.mesh) {
+  // `mesh` if given. The model's own caster must be off. `bend`: three numbers
+  // for the material's vertex shader, carried in the matrix's unused last row
+  // (instance_line1.w to instance_line3.w).
+  add(model: pc.MeshInstance, mesh = model.mesh, bend?: ArrayLike<number>) {
     const { material } = model;
     if (!mesh || !material || !model.visible) return;
     const world = model.node.getWorldTransform().data;
@@ -44,7 +46,13 @@ export class InstancedCasters {
     let group = byMaterial.get(material);
     if (!group) byMaterial.set(material, (group = this.make(mesh, material, model.shadowCascadeMask)));
     if (group.count * 16 === group.data.length) this.grow(group);
-    group.data.set(world, group.count * 16);
+    const at = group.count * 16;
+    group.data.set(world, at);
+    if (bend) {
+      group.data[at + 3] = bend[0];
+      group.data[at + 7] = bend[1];
+      group.data[at + 11] = bend[2];
+    }
     if (group.count++) group.bounds.add(model.aabb);
     else group.bounds.copy(model.aabb);
   }

@@ -6,12 +6,14 @@ import {
   putteeWrap,
   sculptedHead,
   stahlhelmShell,
+  strapBand,
   type FigureMesh,
 } from "./figure-geometry";
 export type CharacterShape =
   | "sculptHead"
   | "nose"
   | "puttee"
+  | "strap"
   | "ankleBoot"
   | "soft"
   | "limb"
@@ -24,6 +26,8 @@ export type CharacterShape =
   | "coatHem"
   | "sleeve"
   | "trouser"
+  | "foresleeve"
+  | "breech"
   | "boot"
   | "palm"
   | "face"
@@ -37,7 +41,7 @@ export type CharacterShape =
   | "serviceCap"
   | "pickelhaube";
 type Ring = [number, number, number];
-const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" | "ankleBoot">, Ring[]> = {
+const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" | "strap" | "ankleBoot">, Ring[]> = {
   coat: [
     [-0.5, 0.43, 0.43],
     [-0.42, 0.46, 0.44],
@@ -48,11 +52,11 @@ const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" 
     [0.5, 0.24, 0.25],
   ],
   coatHem: [
-    [-0.5, 0.5, 0.49],
-    [-0.38, 0.49, 0.48],
+    [-0.5, 0.5, 0.5],
+    [-0.42, 0.5, 0.5],
     [0.05, 0.45, 0.43],
-    [0.36, 0.42, 0.4],
-    [0.5, 0.41, 0.39],
+    [0.34, 0.4, 0.38],
+    [0.5, 0.39, 0.37],
   ],
   sleeve: [
     [-0.5, 0.32, 0.34],
@@ -68,6 +72,23 @@ const profiles: Record<Exclude<CharacterShape, "sculptHead" | "nose" | "puttee" 
     [-0.03, 0.43, 0.45],
     [0.28, 0.5, 0.5],
     [0.5, 0.43, 0.43],
+  ],
+  // A forearm's sleeve: tight at the elbow's crease, full below it, bloused over the cuff.
+  foresleeve: [
+    [-0.5, 0.33, 0.34],
+    [-0.4, 0.42, 0.43],
+    [-0.27, 0.4, 0.4],
+    [0.08, 0.47, 0.47],
+    [0.32, 0.5, 0.5],
+    [0.5, 0.42, 0.43],
+  ],
+  // Breeches: full through the thigh, hanging over the band below the knee.
+  breech: [
+    [-0.5, 0.31, 0.33],
+    [-0.36, 0.42, 0.43],
+    [-0.02, 0.48, 0.49],
+    [0.27, 0.5, 0.5],
+    [0.5, 0.42, 0.42],
   ],
   boot: [
     [-0.5, 0.41, 0.44],
@@ -234,11 +255,13 @@ const figures: Partial<Record<CharacterShape, (detail: "near" | "far") => Figure
   sculptHead: sculptedHead,
   nose: noseShape,
   puttee: putteeWrap,
+  strap: strapBand,
   ankleBoot: ankleBoot,
   stahlhelm: stahlhelmShell,
   adrian: adrianShell,
   brodie: brodieShell,
 };
+const clothShapes = new Set<CharacterShape>(["coat", "sleeve", "foresleeve", "trouser", "breech"]);
 export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh {
   const figure = figures[shape];
   if (figure) return figure(sides >= 12 ? "near" : "far");
@@ -262,12 +285,22 @@ export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh
         z = rz * sn;
       if (shape === "face") z -= Math.max(0, -sn) ** 16 * Math.exp(-(((y + 0.015) / 0.16) ** 2)) * 0.12;
       if (shape === "boot") z -= Math.max(0, -sn) * Math.max(0, 0.15 - y) * 0.12;
-      if (["coat", "sleeve", "trouser"].includes(shape)) {
-        const fold = Math.sin(y * 24 + Math.sin(a * 3)) * Math.sin(a * 5) * 0.012;
+      if (clothShapes.has(shape)) {
+        // Loose cloth drags in folds round the limb; the tunic's are shallow.
+        const fold =
+          shape === "coat"
+            ? Math.sin(y * 24 + Math.sin(a * 3)) * Math.sin(a * 5) * 0.012
+            : Math.sin(y * 17 + a * 2) * Math.sin(a * 3 + y * 5) * (shape === "breech" ? 0.034 : 0.026);
         x += c * fold;
         z += sn * fold;
       }
       let py = y;
+      if (shape === "coatHem") {
+        // The skirt of the tunic falls in pleats.
+        const pleat = 1 + 0.035 * Math.sin(a * 6) * Math.max(0, 0.2 - y);
+        x *= pleat;
+        z *= pleat;
+      }
       if (shape === "coat") {
         // A man under the tunic: squarer chest, fuller in front, flatter
         // back, shoulders sloping down from the collar.
@@ -308,7 +341,7 @@ export function characterGeometry(shape: CharacterShape, sides = 10): FigureMesh
       if (side < sides) indices.push(center, center + 1 + side + (end ? 1 : 0), center + 1 + side + (end ? 0 : 1));
     }
   }
-  if (["face", "boot", "coat", "sleeve", "trouser", "stahlhelm"].includes(shape)) {
+  if (clothShapes.has(shape) || shape === "face" || shape === "boot") {
     const sums = new Array<number>(normals.length).fill(0);
     for (let i = 0; i < indices.length; i += 3) {
       const [a, b, c] = indices.slice(i, i + 3).map((v) => v * 3);

@@ -28,6 +28,7 @@ type Rig = {
   reloadMagazine: Entity;
   style: ReturnType<typeof soldierStyle>;
   phase: number;
+  feet: { y: number }[];
   upper: Entity;
   rifle: Entity;
   bolt: Entity;
@@ -397,7 +398,8 @@ it("exposes the helmet and rifle while keeping the torso below the firing-step p
   // The national armies carry their own back kit (a British haversack here).
   for (const name of ["torso", "web belt", nodes.has("backpack") ? "backpack" : "haversack", "pelvis"])
     expect(bounds(name).max).toBeLessThan(2.4);
-  expect(bounds("helmet").max).toBeGreaterThan(2.65);
+  // Braced behind the rifle he stands a few centimetres lower than at ease.
+  expect(bounds("helmet").max).toBeGreaterThan(2.6);
   expect(bounds("barrel").min).toBeGreaterThan(2.4);
 });
 
@@ -415,7 +417,8 @@ it("crouches with bent knees and planted boots, keeps the support hand attached,
   visit(r.people[0]);
   for (let i = 0; i < 75; i++) {
     r.animateSoldier(p, p.x, p.z, 1 / 60, 100 + i / 2);
-    for (const leg of rig.legs) expect(leg.ankle.getPosition().y - p.y).toBeGreaterThan(0.07);
+    // On one knee the rear boot is well behind him, on ground of its own.
+    for (const [j, leg] of rig.legs.entries()) expect(leg.ankle.getPosition().y).toBeGreaterThan(rig.feet[j].y - 0.02);
     const wrist = rig.arms[0].elbow.getWorldTransform().transformPoint(new Vec3(0, -armLengths.forearm, 0));
     expect(wrist.distance(rig.supportHand.getPosition())).toBeLessThan(0.0001);
   }

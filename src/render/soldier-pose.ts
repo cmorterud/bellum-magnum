@@ -9,13 +9,14 @@ import { poseKickingLeg } from "./boot";
 import { poseClub, workPump } from "./club";
 import { swingCover } from "./view-reload";
 import { coverAt, viewReloadPlan } from "../view-reload";
+import { bladeChest, standingFeet, standingSink, takeStance } from "./stance-pose";
 import type { RenderScene } from "./scene";
 import { handlingPath, handlingWrist } from "../handling-pose";
 import { clipBolt } from "../rifle-reload";
 import type { CoopGesture } from "../coop/salute";
 import { movementWeight, advanceMovementWeight } from "../movement-weight";
 import { footRules, footCycle, gaitFrequency, updateFootContact, strideDip, advanceStandTurn } from "../foot-placement";
-import { gaitBody, gaitLean, footRoll, advanceCarry, carryOffset } from "../locomotion-pose";
+import { gaitBody, gaitLean, footRoll, strideDrop, advanceCarry, carryOffset, holdFor } from "../locomotion-pose";
 import { combatReactionPose } from "../combat-reaction";
 import { rearFigures, rearPose, rearVisible } from "../rear-figures";
 import { idleFidget, idleRules, wallBeside } from "../idle-life";
@@ -421,7 +422,8 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
   const rootY = at.y,
     revision = self.map.destruction?.revision ?? 0,
     facing = rig.facing ?? p.yaw,
-    shape = rig.groundShape ?? flatShape();
+    shape = rig.groundShape ?? flatShape(),
+    homes = standingFeet(p, rig, tick);
   for (let i = 0; i < 2; i++) {
     const other = rig.feet[1 - i];
     const result = updateFootContact(
@@ -447,6 +449,7 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
         still: rig.still,
         turnSign: rig.standTurn?.sign,
         turnTo: rig.standTurn?.turning ? p.yaw : undefined,
+        home: homes[i],
         mayStep: !other || (other.stance && other.step === undefined),
       },
       near ? self.map : null,
@@ -474,13 +477,16 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
       if (cycle < 0.18) sink += Math.sin((cycle / 0.18) * Math.PI) * groundGaitRules.mudSink * shape.mud;
     }
   const hip = position.y - footRules.sole,
-    dip = (rig.motion < 0.06 ? 0 : strideDip(gait.stride, hip) - strideDip(0, hip)) + sink;
+    dip = (rig.motion < 0.06 ? standingSink(rig, homes, hip) : strideDip(gait.stride, hip) - strideDip(0, hip)) + sink;
   rig.strideDip = (rig.strideDip ?? dip) + (dip - (rig.strideDip ?? dip)) * (1 - Math.exp(-10 * dt));
   let low = 0;
   for (const r of footResults) if (r) low = Math.min(low, r.contact.y - footRules.sole - rootY);
   rig.body.setLocalPosition(
     position.x,
-    position.y - rig.strideDip - 0.02 * rig.sprint * rig.motion + Math.max(-0.08, low * 0.35),
+    position.y -
+      rig.strideDip * strideDrop(rig.phase, rig.motion, rig.sprint, rig.crouch, rig.style.cadence * shape.cadence) -
+      0.02 * rig.sprint * rig.motion +
+      Math.max(-0.08, low * 0.35),
     position.z,
   );
   const inverse = legInverse.copy(rig.hips.getWorldTransform()).invert();
@@ -497,14 +503,19 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
     const roll = rolling
       ? footRoll(rig.phase + i * Math.PI, rig.motion, rig.sprint, rig.crouch, rig.style.cadence * shape.cadence, shape.wade, shape.mud)
       : noRoll;
+    // Down on one knee, the boot under him stands on its toes.
+    const heel = rolling ? 0 : homes[i].heel * (rig.stance?.kneel ?? 0),
+      heelUp = rolling ? 0 : homes[i].raise * (rig.stance?.kneel ?? 0);
     const target = inverse.transformPoint(
-      legTarget.set(result.contact.x - travelX * roll.back, result.contact.y + roll.raise, result.contact.z - travelZ * roll.back),
+      legTarget.set(result.contact.x - travelX * roll.back, result.contact.y + roll.raise + heelUp, result.contact.z - travelZ * roll.back),
       legTarget,
     );
     const direction = legDirection.copy(target).sub(hip),
       distance = Math.max(0.06, Math.min(direction.length(), footRules.thigh + footRules.calf - 0.0005));
     direction.normalize();
-    const bend = legBend.set(0, 0, -1);
+    // The knee points where the toes do, near enough.
+    const toe = Math.atan2(Math.sin(result.contact.yaw - facing), Math.cos(result.contact.yaw - facing)) * 0.6,
+      bend = legBend.set(Math.sin(toe), 0, -Math.cos(toe));
     bend.sub(legScratch.copy(direction).mulScalar(bend.dot(direction))).normalize();
     const along = (footRules.thigh ** 2 - footRules.calf ** 2 + distance ** 2) / (2 * distance),
       height = Math.sqrt(Math.max(0, footRules.thigh ** 2 - along ** 2));
@@ -515,7 +526,7 @@ export function plantFeet(self: Renderer, p: Soldier, rig: SoldierRig, dt: numbe
     leg.hip.setLocalRotation(upper);
     leg.knee.setLocalRotation(legInvert.copy(upper).invert().mul(lower));
     const foot = legFoot.setFromEulerAngles(
-      (result.pitch * 180) / Math.PI + roll.pitch,
+      (result.pitch * 180) / Math.PI + roll.pitch - heel,
       (-result.contact.yaw * 180) / Math.PI,
       (result.roll * 180) / Math.PI,
     );
@@ -586,9 +597,10 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   const ready = p.command.aim || p.command.fire || p.reloadAt > 0;
   // Pelvis rise and fall, side to side over the standing leg, the free
   // hip's drop and the pelvis swinging with the legs (src/locomotion-pose.ts).
-  const gb = gaitBody(rig.phase, rig.motion, rig.sprint, rig.crouch, cadence);
+  const gb = gaitBody(rig.phase, rig.motion, rig.sprint, rig.crouch, cadence),
+    stand = takeStance(p, rig, tick, dt);
   rig.body.setLocalPosition(
-    -weight.side.value * 0.003 + gb.sway,
+    -weight.side.value * 0.003 + gb.sway + stand.shift,
     0.94 - crouchDrop - (p.duckUntil > tick && !p.crouched ? 0.09 : 0) + gb.bob,
     weight.forward.value * 0.003,
   );
@@ -600,7 +612,8 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
       ? 0
       : Math.atan2(Math.sin(heading - rig.heading), Math.cos(heading - rig.heading)) / Math.max(dt, 0.001);
   rig.heading = heading;
-  rig.still = speed < 0.3;
+  // Drawn twice at one instant, he is still in the same stride.
+  if (dt > 0) rig.still = speed < 0.3;
   const leanTarget0 =
     rig.alive && speed > 3
       ? Math.max(-11, Math.min(11, ((Math.atan((speed * headingRate) / 9.81) * 180) / Math.PI) * 0.55)) * Math.min(1, (speed - 3) / 2.5)
@@ -624,9 +637,12 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   advanceStandTurn(rig.standTurn, p.yaw, rig.motion < 0.06 && speed < 0.2 && rig.alive && p.sidecar === undefined, dt);
   const standTwist = Math.atan2(Math.sin(rig.standTurn.legYaw - p.yaw), Math.cos(rig.standTurn.legYaw - p.yaw));
   const hipsYaw =
-    -Math.atan2(sideways, Math.abs(forward) + 0.001) * 40 * rig.motion + weight.turn.value * 1.5 - (standTwist * 180) / Math.PI;
+    -Math.atan2(sideways, Math.abs(forward) + 0.001) * 40 * rig.motion +
+    weight.turn.value * 1.5 -
+    (standTwist * 180) / Math.PI -
+    stand.hips;
   rig.facing = p.yaw - (hipsYaw * Math.PI) / 180;
-  rig.hips.setLocalEulerAngles(0, hipsYaw + gb.hipYaw, gb.roll);
+  rig.hips.setLocalEulerAngles(0, hipsYaw + gb.hipYaw, gb.roll + stand.roll);
   // The torso takes part of the aim pitch, so a soldier firing uphill leans
   // back and one firing down into a trench bends over it. The rifle keeps the
   // exact aim; the lean eases out for reloads, throws, melee and climbing.
@@ -636,7 +652,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
       ? 0
       : Math.max(-16, Math.min(18, ((weaponAim(p).pitch * 180) / Math.PI) * 0.4)) * (ready ? 1 : 0.5) * (1 - (reloading?.lower ?? 0));
   rig.aimLean = rig.alive ? (rig.aimLean ?? leanTarget) + (leanTarget - (rig.aimLean ?? leanTarget)) * (1 - Math.exp(-10 * dt)) : 0;
-  const lean = rig.aimLean;
+  const lean = rig.aimLean - stand.lean;
   const breath = Math.sin((tick / 30) * 1.7 + rig.style.phase);
   const idleTurn = Math.sin((tick / 30) * 0.65 + rig.style.phase) * rig.style.sway * (ready ? 0.25 : 1.6) * (1 - rig.motion);
   rig.upper.setLocalPosition(0, 0.08 + breath * 0.003 * (1 - rig.motion), 0);
@@ -645,7 +661,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   rig.upper.setLocalEulerAngles(
     lean - kick * 2 * (feelFor(p)?.shoulder ?? 1) + breath * 0.35 * (1 - rig.motion) + gb.chestPitch,
     gb.chestYaw * (ready ? 0.3 : 1) * rig.style.sway + idleTurn + weight.turn.value * 0.3,
-    gb.chestRoll * rig.style.sway,
+    gb.chestRoll * rig.style.sway - stand.roll * 0.8,
   );
   for (let i = 0; i < rig.legs.length; i++) {
     const phase = rig.phase + i * Math.PI;
@@ -681,12 +697,19 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
     rig.sprint,
     longGun,
     dt,
+    p.weapon === "machineGun" ? 1 : undefined,
   );
-  const held = carryOffset(carry, rig.phase, rig.motion, rig.crouch),
+  const held = carryOffset(carry, rig.phase, rig.motion, rig.crouch, holdFor(p.id, longGun, p.weapon === "machineGun")),
     sprintDrop = longGun ? 0 : rig.sprint;
   rig.rifle.setLocalPosition(
-    weaponMount.x + held.x,
-    weaponMount.y - sprintDrop * 0.08 + rifleHeight(self.map) - 1.45 + 0.1 * carryHigh + held.y,
+    // Shouldered, the stock comes in under the cheek.
+    weaponMount.x + held.x - 0.045 * rig.shoulderReady,
+    weaponMount.y -
+      sprintDrop * 0.08 +
+      (rifleHeight(self.map) - 1.45) * (1 - carry.low - carry.port) +
+      0.1 * carryHigh +
+      held.y +
+      stand.rifleUp,
     weaponMount.z + kick * 0.09 * (feelFor(p)?.shoulder ?? 1) + held.z,
   );
   rig.rifle.setLocalEulerAngles(
@@ -1052,6 +1075,7 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
       !!ready,
     );
   self.plantFeet(p, rig, dt, tick, distance >= 2);
+  bladeChest(self, rig, stand.chest);
   self.attachSupportArm(rig);
   if (raisedBy > 0.01)
     self.poseArm(

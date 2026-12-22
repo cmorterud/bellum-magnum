@@ -58,6 +58,7 @@ import { mantleBodyYaw } from "../movement";
 import type { Soldier } from "../sim-types";
 import { mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
+import { poseHead } from "./head";
 import { jointPose, type buildCasualty } from "./casualties";
 import { debrisView, warmBreakage } from "./destruction";
 import { warmGuns } from "./emplacements";
@@ -456,6 +457,7 @@ export function draw(
       self.applyModelDetail(p, rig);
       self.poseGasMask(rig, maskProgress(p, tick));
       poseIronPlate(self, rig, armoured(p));
+      poseHead(visible, rig, tick, owed, (gameYaw * 180) / Math.PI, visible.tending ? g.players[visible.tending.target] : undefined);
     } else {
       if (rig.deathAt === null) {
         rig.deathAt = tick;
