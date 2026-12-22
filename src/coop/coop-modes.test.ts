@@ -29,3 +29,15 @@ it("sends capture the flag's flags to every screen, without the bots' orders", a
   expect(snapshot.ctf?.roles).toEqual({});
   expect(snapshot.setup.mode).toBe("ctf");
 }, 60_000);
+
+it("sends a mission's goals to every screen, and keeps the crew's orders to itself", async () => {
+  const { map, mode } = await loadCoopBattle("zeppelin", "mission");
+  expect(mode).toBe("mission");
+  const room = new CoopRoom(["rifleman", "medic"], 480, coopSetup("zeppelin", false, false, "red", "regular", "mission"), map);
+  for (let i = 0; i < 60; i++) room.step(0);
+  const { mission, players, setup } = JSON.parse(JSON.stringify(room.snapshot()));
+  expect(setup).toMatchObject({ mode: "mission", side: "blue" });
+  expect(mission.goals).toHaveLength(3);
+  expect(mission.roles).toEqual({});
+  expect(players.filter((p: { team: string; away?: boolean }) => p.team === "blue" && !p.away)).toHaveLength(2);
+}, 60_000);

@@ -25,7 +25,7 @@ export const valourViewRules = { popMs: 1800, bannerMs: 4500 };
 const nextTier = (g: Game, p: Soldier) => valourTiers(g).find((t) => t.cost > valourOf(p));
 
 export function valourMeter(g: Game, p: Soldier, key: string) {
-  if (mapTraits(g.map).practice) return "";
+  if (g.mission || mapTraits(g.map).practice) return "";
   const cap = valourCap(g),
     ready = valourReady(g, p),
     next = nextTier(g, p);

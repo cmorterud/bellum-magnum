@@ -420,6 +420,8 @@ export interface MapDefinition {
   offensive?: OffensivePlan;
   // Hold the Line (src/hold-line.ts): waves against one flag of each phase.
   hold?: import("./hold-line").HoldPlan;
+  // A co-op mission (src/missions/).
+  mission?: import("./missions/types").MissionPlan;
   spawn: Record<"blue" | "red", Vec>;
   // Hidden ways across the map, for a bot bringing a flag home (src/covered-ways.ts).
   coveredWays?: Vec[][];

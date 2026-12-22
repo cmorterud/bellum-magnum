@@ -1937,3 +1937,31 @@ b.behind, span.behind { color: #e0907e; }
     linear-gradient(#15181a 0 5%, #2b3033 5% 6.2%, transparent 6.6%),
     radial-gradient(130% 105% at 50% 58%, transparent 58%, rgb(8 10 11 / 0.72) 92%);
 }
+/* Co-op missions (src/app/mission-view.ts). */
+.mission-strip { display: grid; justify-items: center; gap: 4px; max-width: 620px; margin: 0 auto; text-align: center; }
+.mission-strip p { margin: 0; padding: 3px 10px; background: #101a1acc; color: #ede5c8; font-size: 13px; letter-spacing: 0.4px; }
+.mission-strip > small { color: #ede5c8; }
+.mission-strip > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.mission-job, .mission-clock, .mission-leaks { padding: 2px 8px; background: #101a1ab3; color: #ede5c8; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; }
+.mission-job.shut { opacity: 0.5; }
+.mission-job.done { color: #8fd0e2; }
+.mission-job.ticking, .mission-clock { color: #101a1a; background: #efd07b; }
+#sectors .mission-job b, #sectors .mission-clock, #sectors .mission-leaks, #sectors .mission-watch { font-size: 11px; }
+.on-mission .match > div { justify-content: center; }
+.on-mission #clock { font-size: 22px; }
+.mission-watch { padding: 2px 8px; background: #101a1ab3; color: #8fd0e2; letter-spacing: 0.6px; }
+.mission-watch.wary { color: #efd07b; }
+.mission-watch.sure { color: #101a1a; background: #e38e77; }
+.wary { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; background: linear-gradient(0deg, #efd07b var(--doubt), #101a1acc var(--doubt)); border: 1px solid #ede5c8; color: #ede5c8; }
+.wary b { font-size: 14px; line-height: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.wary.sure { background: #d8583f; }
+.mission-clock.urgent { background: #e38e77; }
+.mission-leaks { color: #eaa18e; }
+.on-mission #blue, .on-mission #red, .on-mission #minimap .minimap-flag { display: none; }
+.mission-stars { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 12px; }
+.mission-stars > span { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; padding: 6px 12px; border: 1px solid #ede5c840; opacity: 0.75; }
+.mission-stars b { grid-row: span 2; font-size: 26px; line-height: 1; }
+.mission-stars .won { opacity: 1; border-color: #efd07b99; }
+.mission-stars .won b { color: #efd07b; }
+.mission-stars .now { background: #efd07b22; }
+.mission-return { margin-bottom: 12px; }

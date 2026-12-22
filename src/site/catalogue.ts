@@ -6,15 +6,19 @@ import { battlefieldInfo } from "../battlefield-info";
 import { factionFor, factions, type FactionId, type Loadout } from "../loadouts";
 import { mapTraits } from "../map-traits";
 import type { MapDefinition } from "../map";
+import { missionBriefs } from "../missions/brief";
+import type { MissionId } from "../missions/types";
 import { publicAsset } from "../public-assets";
 
 export type Side = "blue" | "red";
-export type ModeId = "default" | "domination" | "ctf";
+export type ModeId = "default" | "domination" | "ctf" | "mission";
 export interface FieldMode {
   id: ModeId;
   name: string;
   /** One line on how it is won. */
   brief: string;
+  /** A co-op mission: a squad on this side against whoever is there, so there is no side or size to pick. */
+  mission?: { side: Side; players: string };
 }
 export interface Field {
   id: MapDefinition["id"];
@@ -48,6 +52,12 @@ const flags = (id: ModeId): FieldMode => ({
   name: "Capture the flag",
   brief: "Raid their flag, carry it home, and keep them off yours.",
 });
+const mission = (id: MissionId): FieldMode => ({
+  id: "mission",
+  name: missionBriefs[id].name,
+  brief: missionBriefs[id].line,
+  mission: { side: "blue", players: missionBriefs[id].players },
+});
 const offensive = [attack, hold("domination"), flags("ctf")];
 
 // In the order the map of the fronts and the thumbnails show them: the big
@@ -75,11 +85,17 @@ export const fields: readonly Field[] = [
     gas: false,
     era: 1914,
   },
-  { id: "night-raid", name: "Ypres at night", modes: [hold("default"), flags("ctf")], size: 50, sizes: [12, 25, 50] },
+  {
+    id: "night-raid",
+    name: "Ypres at night",
+    modes: [hold("default"), flags("ctf"), mission("lights-out")],
+    size: 50,
+    sizes: [12, 25, 50],
+  },
   { id: "sawmill", name: "Sawmill Valley", modes: [flags("default")], size: 8, sizes: [8, 12, 16], artillery: false },
   { id: "railhead", name: "Railhead", modes: [hold("default"), flags("ctf")], size: 6, sizes: [6, 10], artillery: false },
   { id: "fort-vaux", name: "Fort Vaux", modes: [hold("default")], size: 6, sizes: [4, 6], artillery: false, gas: false, fort: true },
-  { id: "zeppelin", name: "Zeppelin", modes: [hold("default")], size: 8, sizes: [5, 8], artillery: false, sky: true },
+  { id: "zeppelin", name: "Zeppelin", modes: [hold("default"), mission("airship")], size: 8, sizes: [5, 8], artillery: false, sky: true },
 ];
 
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
@@ -108,6 +124,10 @@ export function sizeName(field: Field, size: number) {
 /** Co-op fights with at most this many a side (src/coop/protocol.ts coopMaxTeamSize). */
 export const coopLargest = 32;
 export const coopSize = (field: Field) => Math.min(coopLargest, field.size);
+/** "32 v 32", or how many a mission takes. */
+export const forces = (mode: FieldMode, size: number) => mode.mission?.players ?? `${size} v ${size}`;
+/** The side the visitor fights on: a mission has only the one. */
+export const sideIn = (field: Field, mode: ModeId, side: Side): Side => modeOf(field, mode).mission?.side ?? side;
 /** Co-op's and the invite link's name for a mode: the battlefield's own is "map". */
 export const coopMode = (id: ModeId) => (id === "default" ? "map" : id);
 

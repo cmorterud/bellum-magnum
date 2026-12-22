@@ -222,7 +222,7 @@ export class CombatFeedback {
     const dead = p.hp <= 0 && !!p.lastDeath,
       seconds = (p.respawnAt - g.tick) / 30;
     const card = dead ? deathCard(this.named(g, p.lastDeath!), seconds, null, extra, head, this.recap.html(g, p.lastDeath!)) : "";
-    const countdown = dead ? deathCountdownText(seconds, reinforcementCountdown(g, p, seconds)) : "";
+    const countdown = dead ? deathCountdownText(seconds, g.mission ? "Your friends fight on" : reinforcementCountdown(g, p, seconds)) : "";
     const notices = this.notices
       .filter((n) => g.tick - n.tick < 90)
       .map((n) => `<div class="assist-notice">${escape(n.text)}</div>`)

@@ -252,6 +252,25 @@ Choose **Zeppelin** in the start menu or open `?map=zeppelin`. Six a side fight 
 
 `src/zeppelin-map.ts` builds the stern half and turns it 180 degrees for the bow, so every route has its twin. `MapDefinition.sky` gives a map no ground: height queries off the decks return a floor far below, and a fall past `fallLimit` kills.
 
+## Co-op missions
+
+A mission is a mode of its battlefield (`?map=zeppelin&mode=mission`), for one player alone or a squad of up to four. The rules are in `src/missions/`; each mission is one script beside `director.ts`, which runs what they share.
+
+- Only the players fight on their side, and nobody is replaced. A badly wounded player goes down and waits for a friend's bandage. With nobody left standing, the last man can hold Interact for three seconds to drag himself up: three times in a mission on Recruit, two on Regular, one on Veteran. After that the mission is lost and starts again.
+- A player who bleeds out is back beside a friend once the next job is done. Out of trouble for five seconds, everyone gets their breath back.
+- Enemies do 30, 40 or 42 percent of their usual damage to players by level, and never lie wounded.
+- Beating a level earns its star. Stars and best times stay in this browser (`bellum-magnum.missions`).
+
+### Burn the Airship
+
+A boarding party lands on the stern of the Zeppelin. A charge goes in at the aft engines, the bomb bay and the forward engines, in any order. Setting one takes five seconds, and for 28 seconds afterwards the crew come to pull it out: one of them alone at it for three seconds has it. When the third catches, fire runs the length of the hull from the far end, in 125, 100 or 85 seconds. The way off is the end of the top walk ahead of it, by parachute. On Veteran every shot fired in the gallery lets gas out and takes a second off the clock, up to thirty.
+
+### Lights Out
+
+A night raid at Ypres (`?map=night-raid&mode=mission`). The party cuts the telephone line in the German support trench and takes the plans out of a dugout, in either order, then brings everyone home to the sap. Every man carries wire cutters.
+
+Sentries (`src/missions/watch.ts`) walk their beats and don't know anyone is there. A crouching man is made out at about six tenths of the distance the light allows, a man lying down at four tenths; runners are heard at 15 m and walkers at 6.5 m, and a man bent low is not. Doubt fills a mark over a sentry's head. Half sure, he goes to look; quite sure, he shouts, and the alarm is up two seconds later unless he is stopped. A shot or a body found makes a sentry sure at once, and the knife from behind makes no sound. After the alarm the nearest men come for the party, flares go up over it and help keeps arriving, at half the pace when the line has been cut. On Veteran the alarm ends the mission.
+
 ## Village front prototype
 
 Choose **Village front** in the start menu or open [the village map](http://localhost:5173/?map=village). It keeps the trench map's 50v50 roster, service rifles, machine gunners, grenades, bayonets and artillery, with the same domination rules.
