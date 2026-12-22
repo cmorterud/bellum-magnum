@@ -23,14 +23,15 @@ const smooth = (a: number, b: number, x: number) => {
 type RGB = [number, number, number];
 const mix3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-// Fired brick runs from salmon to near-purple clinker; each brick draws one.
+// Fired brick runs from salmon to dull clinker; each brick draws one. Kept close,
+// so a wall reads as one colour with life in it rather than a patchwork.
 const brickClays: RGB[] = [
-  [1.0, 0.8, 0.66],
-  [0.92, 0.68, 0.56],
-  [1.04, 0.86, 0.7],
-  [0.78, 0.6, 0.56],
-  [0.66, 0.5, 0.44],
-  [0.98, 0.76, 0.6],
+  [0.96, 0.82, 0.73],
+  [0.9, 0.75, 0.67],
+  [1.0, 0.87, 0.77],
+  [0.84, 0.71, 0.66],
+  [0.77, 0.65, 0.6],
+  [0.94, 0.79, 0.69],
 ];
 
 // A running-bond course pattern: which unit, where in it, and how near its edge.
@@ -55,11 +56,11 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
     weather = lookNoise(u * 8, v * 8, 8),
     wobble = lookNoise(u * 64, v * 64, 64);
   if (kind === "brick" || kind === "limewash") {
-    const b = bond(u, v, 12, 5, wobble);
+    const b = bond(u, v, 20, 7, wobble);
     const clay = brickClays[Math.floor(cellHash(b.unit + 3, b.row) * brickClays.length) % brickClays.length];
     // Chipped arrises: the mortar line wanders into worn corners.
     const chip = smooth(0.6, 0.85, lookNoise(u * 40, v * 40, 40)) * 0.05,
-      mortar = smooth(0.045 + chip, 0.02 + chip, b.edge),
+      mortar = smooth(0.075 + chip, 0.03 + chip, b.edge),
       fire = 0.9 + cellHash(b.unit, b.row + 7) * 0.2 + (grain - 0.5) * 0.16 + (fine - 0.5) * 0.06,
       // White salts bloom out of damp brickwork; soot settles in patches.
       salts = smooth(0.64, 0.84, lookNoise(u * 5, v * 5, 5)) * (0.6 + grain * 0.4),
@@ -78,7 +79,7 @@ function architectureTexel(kind: ArchitecturalTexture, x: number, y: number, u: 
         craze = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 22 + swirl * 9 + Math.sin(v * Math.PI * 14) * 1.3)) / 0.04),
         crack = Math.max(0, 1 - Math.abs(Math.sin(u * Math.PI * 6 + weather * 7 + Math.sin(v * Math.PI * 4) * 1.6)) / 0.02),
         pit = fine > 0.985 ? 1 : 0,
-        flake = smooth(0.82, 0.9, lookNoise(u * 18 + 3, v * 18 + 9, 18)) * mortar,
+        flake = smooth(0.88, 0.95, lookNoise(u * 18 + 3, v * 18 + 9, 18)) * mortar,
         dirt = lookNoise(u * 3, v * 3, 3);
       const wash: RGB = [0.86 - dirt * 0.08, 0.85 - dirt * 0.09, 0.8 - dirt * 0.1];
       const lime = 1 - flake;

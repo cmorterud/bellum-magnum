@@ -3,6 +3,7 @@ import { lookNoise } from "./battlefield-look";
 import { craterMarkRules } from "./crater-marks";
 import { cloudShadowGLSL, cloudShadowWGSL } from "./engine/render/cloud-shadow";
 import { cutEarthTile } from "./cut-earth";
+import { groundLayersGLSL, groundLayersWGSL } from "./ground-layers";
 
 const fract = (n: number) => n - Math.floor(n);
 const hash = (x: number, y: number, p: number) => fract(Math.sin((((x % p) + p) % p) * 127.1 + (((y % p) + p) % p) * 311.7) * 43758.5453);
@@ -160,7 +161,7 @@ fn earthTriplanarSides(map: texture_2d<f32>, mapSampler: sampler, side: texture_
 // Below chalkLine (world height) a cut face is chalk rather than soil: a
 // trench on the downs shows a thin brown band of topsoil over white.
 export const earthDiffusePS = {
-  glsl: `${earthSampling}${cloudShadowGLSL}
+  glsl: `${earthSampling}${cloudShadowGLSL}${groundLayersGLSL}
 uniform vec3 material_diffuse;
 uniform sampler2D chalkDiffuse;
 uniform float chalkLine;
@@ -169,7 +170,8 @@ uniform float chalkLine;
 uniform vec3 cutTint;
 uniform vec4 freshCraters[${craterMarkRules.freshSlots}];
 void getAlbedo() {
-  vec3 painted = {STD_DIFFUSE_TEXTURE_DECODE}(texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).rgb;
+  vec4 paintedRaw = texture2DBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS});
+  vec3 painted = {STD_DIFFUSE_TEXTURE_DECODE}(paintedRaw).rgb;
   float far = earthFar();
   vec3 soil = earthAlbedo(far);
   float clumps = texture2DBias(earthDiffuse, vPositionW.xz * 0.21, 0.0).r;
@@ -195,18 +197,21 @@ void getAlbedo() {
     float d = length(vPositionW.xz - c.xy) / c.z + (clumps - 0.5) * 0.6;
     burn = max(burn, c.w * (1.0 - smoothstep(0.3, 1.25, d)));
   }
-  dAlbedo = material_diffuse * vVertexColor.rgb * mix(painted * detail, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
+  painted *= detail;
+  // Turf and setts lie over the soil (src/ground-layers.ts) with their own grain.
+  if (groundLayers.x > 0.0) painted = layGround(painted, paintedRaw.a, exposed, far);
+  dAlbedo = material_diffuse * vVertexColor.rgb * mix(painted, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
   // Close to the eye a second, finer read of the earth (2.3x, offset) breaks
   // the soft texels of both layers into grit, so the floor holds up at 1 m.
   float close = 1.0 - smoothstep(3.0, 11.0, depth);
   if (close > 0.0) {
     // Level ground only: cut faces have the cut-earth tile's own grain.
     float grit = texture2DBias(earthDiffuse, vPositionW.xz * 1.44 + 0.37, 0.0).g / 0.42;
-    dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y);
+    dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y * (1.0 - groundLayerSlope.z));
   }
 }
 `,
-  wgsl: `${earthSamplingWGSL}${cloudShadowWGSL}
+  wgsl: `${earthSamplingWGSL}${cloudShadowWGSL}${groundLayersWGSL}
 uniform material_diffuse: vec3f;
 var chalkDiffuse: texture_2d<f32>;
 var chalkDiffuseSampler: sampler;
@@ -215,7 +220,8 @@ uniform cutTint: vec3f;
 uniform freshCraters: array<vec4f, ${craterMarkRules.freshSlots}>;
 @diagnostic(off, derivative_uniformity)
 fn getAlbedo() {
-  let painted = {STD_DIFFUSE_TEXTURE_DECODE}(textureSampleBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_NAME}Sampler, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).rgb;
+  let paintedRaw = textureSampleBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_NAME}Sampler, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS});
+  var painted = {STD_DIFFUSE_TEXTURE_DECODE}(paintedRaw).rgb;
   let far = earthFar();
   var soil = earthTriplanarSides(earthDiffuse, earthDiffuseSampler, cutDiffuse, cutDiffuseSampler, ${(1 / cutEarthTile).toFixed(4)}, far);
   let clumps = textureSample(earthDiffuse, earthDiffuseSampler, vPositionW.xz * 0.21).r;
@@ -238,11 +244,13 @@ fn getAlbedo() {
     let d = length(vPositionW.xz - c.xy) / c.z + (clumps - 0.5) * 0.6;
     burn = max(burn, c.w * (1.0 - smoothstep(0.3, 1.25, d)));
   }
-  dAlbedo = uniform.material_diffuse * vVertexColor.rgb * mix(painted * detail, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
+  painted *= detail;
+  if (uniform.groundLayers.x > 0.0) { painted = layGround(painted, paintedRaw.a, exposed, far); }
+  dAlbedo = uniform.material_diffuse * vVertexColor.rgb * mix(painted, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
   let close = 1.0 - smoothstep(3.0, 11.0, depth);
   if (close > 0.0) {
     let grit = textureSample(earthDiffuse, earthDiffuseSampler, vPositionW.xz * 1.44 + 0.37).g / 0.42;
-    dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y);
+    dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y * (1.0 - groundLayerSlope.z));
   }
 }
 `,
@@ -296,7 +304,7 @@ void getNormal() {
   vec4 az = handBack < 0.5 ? texture2DBias(cutNormal, q.xy, -0.5) : texture2DBias(earthNormal, p.xy, -0.5);
   earthGlossiness = mix(ax.a*w.x + ay.a*w.y + az.a*w.z, ay.a, far);
   vec2 a = ax.rg * 2.0 - 1.0;
-  vec2 b = ay.rg * 2.0 - 1.0;
+  vec2 b = mix(ay.rg * 2.0 - 1.0, groundLayerSlope.xy, groundLayerSlope.z);
   vec2 c = az.rg * 2.0 - 1.0;
   vec3 perturb = vec3(0.0,a.y,a.x)*w.x + vec3(b.x,0.0,b.y)*w.y + vec3(c.x,c.y,0.0)*w.z;
   dNormalW = normalize(n + (perturb - n*dot(n,perturb)) * 0.48 * (1.0 - far));
@@ -337,7 +345,7 @@ fn getNormal() {
   }
   earthGlossiness = mix(ax.a * w.x + ay.a * w.y + az.a * w.z, ay.a, far);
   let a = ax.rg * 2.0 - 1.0;
-  let b = ay.rg * 2.0 - 1.0;
+  let b = mix(ay.rg * 2.0 - 1.0, groundLayerSlope.xy, groundLayerSlope.z);
   let c = az.rg * 2.0 - 1.0;
   let perturb = vec3f(0.0, a.y, a.x) * w.x + vec3f(b.x, 0.0, b.y) * w.y + vec3f(c.x, c.y, 0.0) * w.z;
   dNormalW = normalize(n + (perturb - n * dot(n, perturb)) * 0.48 * (1.0 - far));

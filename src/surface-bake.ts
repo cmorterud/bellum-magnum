@@ -8,6 +8,8 @@ import { architecturalTextures, architecturePixels, architectureSize, type Archi
 import { surfacePixels, type SurfaceKind } from "./battlefield-look";
 import { modelSurfaceAtlas } from "./model-surfaces";
 import { cutEarthPixels } from "./cut-earth";
+import { foliagePixels } from "./foliage";
+import { groundLayerPixels } from "./ground-layers";
 import { vehiclePlatePixels } from "./vehicle-surfaces";
 import { propDetailPixels } from "./engine/render/prop-detail";
 import { drawWeaponSurface, type WeaponSurface } from "./weapon-surfaces";
@@ -16,7 +18,8 @@ export type BakedSurface = Exclude<SurfaceKind, "mud"> | ArchitecturalTexture;
 /** A surface, or the soldiers' 2048x1024 material atlas (src/model-surfaces.ts, most of a second to bake). */
 /** A weapon surface at a size (src/weapon-surfaces.ts): gloss rides in the normal map's alpha. */
 export type WeaponBake = `weapon-${WeaponSurface}-${number}`;
-export type BakeKind = BakedSurface | "model-atlas" | "cut-earth" | "vehicle-plate" | "prop-detail" | WeaponBake;
+export type BakeKind =
+  BakedSurface | "model-atlas" | "cut-earth" | "ground-layers" | "foliage" | "vehicle-plate" | "prop-detail" | WeaponBake;
 export const weaponBake = (kind: WeaponSurface, size: number): WeaponBake => `weapon-${kind}-${size}`;
 export interface SurfaceSet {
   diffuse: Uint8Array;
@@ -43,6 +46,8 @@ export function bakeSurface(kind: BakeKind): SurfaceSet {
     const { detail, normal } = vehiclePlatePixels();
     return { diffuse: detail, normal, gloss: new Uint8Array(0) };
   }
+  if (kind === "ground-layers") return { diffuse: groundLayerPixels(), normal: new Uint8Array(0), gloss: new Uint8Array(0) };
+  if (kind === "foliage") return { diffuse: foliagePixels(), normal: new Uint8Array(0), gloss: new Uint8Array(0) };
   if (kind === "cut-earth") {
     const { diffuse, normal } = cutEarthPixels();
     return { diffuse, normal, gloss: new Uint8Array(0) };
@@ -55,7 +60,7 @@ export const battlefieldSurfaces = (fort: boolean): BakedSurface[] => [
   "plaster",
   "floorboards",
   "bark",
-  ...architecturalTextures.filter((kind) => fort || !kind.startsWith("fort-")),
+  ...architecturalTextures.filter((kind) => fort || kind !== "fort-stone"),
 ];
 
 export class SurfaceBaker {

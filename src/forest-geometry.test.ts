@@ -8,7 +8,7 @@ import { runtimeMap } from "./destruction";
 import { Renderer } from "./rendering";
 
 it("builds bounded finite forest meshes with tapered trunks, irregular crowns, valid UVs and lighting", () => {
-  for (const shape of ["trunk", "limbs", "deadLimbs", "pine", "crown", "fern", "grass", "branch", "root", "litter"] as ForestShape[])
+  for (const shape of ["trunk", "limbs", "deadLimbs", "fern", "grass", "branch", "root", "litter"] as ForestShape[])
     for (let variant = 0; variant < 4; variant++) {
       const m = forestGeometry(shape, variant);
       expect(m).toEqual(forestGeometry(shape, variant));
@@ -31,7 +31,7 @@ it("builds bounded finite forest meshes with tapered trunks, irregular crowns, v
         ),
       );
   expect(radius(0.9, 1.1)).toBeLessThan(radius(0, 0.1) * 0.35);
-  expect(forestGeometry("pine", 0).positions).not.toEqual(forestGeometry("pine", 1).positions);
+  expect(forestGeometry("limbs", 0).positions).not.toEqual(forestGeometry("limbs", 1).positions);
 });
 
 it("shares actual GPU-facing forest buffers and bark materials while stripping the crown at damage stage one", () => {
@@ -78,10 +78,10 @@ it("shares actual GPU-facing forest buffers and bark materials while stripping t
   expect(a.render.meshInstances[0].material.normalMap).toBeDefined();
   const object = Object.values(r.map.destruction.objects).find((o: any) => o.original.treeStyle === "pine") as any;
   r.buildDestructible(object);
-  expect(r.objectVisuals.get(object.id).findByName("ragged woodland crown")).toBeTruthy();
+  expect(r.objectVisuals.get(object.id).findByName("leafy crown")).toBeTruthy();
   object.stage = 1;
   r.buildDestructible(object);
-  expect(r.objectVisuals.get(object.id).findByName("ragged woodland crown")).toBeNull();
+  expect(r.objectVisuals.get(object.id).findByName("leafy crown")).toBeNull();
   expect(r.objectVisuals.get(object.id).findByName("tapered bark trunk")).toBeTruthy();
   for (const e of made) for (const m of e.render!.meshInstances) m.destroy();
   for (const mesh of r.kitMeshes.values()) mesh.destroy();

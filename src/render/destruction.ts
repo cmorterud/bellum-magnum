@@ -8,7 +8,10 @@
 import { isPlate } from "../loophole-plate";
 import { swingRules } from "../swing-bridge";
 import { fieldGunFor } from "../field-gun-stats";
-import { architectureGeometry, architectureKey } from "../architecture-geometry";
+import { architectureGeometry, architectureKey, type ArchitectureMesh, type ArchitectureSurface } from "../architecture-geometry";
+import { rockMesh, sandbagMesh, wallMeshes } from "../masonry-geometry";
+import { landmarkMeshes } from "../landmark-shapes";
+import { wallLook } from "../wall-look";
 import { breaches, breachKey, shadeArchitecture } from "../room-light";
 import { germanConcrete } from "../german-line";
 import { footingPatches, settleProp } from "../prop-settle";
@@ -25,7 +28,7 @@ import { debrisRules } from "../debris-field";
 import { DebrisView } from "../debris-view";
 import { groundMaterial, impactDebris } from "../impact-surface";
 import { gallipoliDressed, hollyOakMesh, hollyOakParts } from "../gallipoli-dressing";
-import { duckboardTracks, pillboxConcrete, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
+import { duckboardTracks, pillboxScars, worldTrackBoxes, ypresDressed } from "../ypres-dressing";
 import { intactBoard } from "../battlefield";
 import * as pc from "playcanvas";
 import type { Destructible, DestructionChange } from "../destruction";
@@ -33,10 +36,12 @@ import { CraterMarkIndex, craterMarkRules, craterSoil, freshScorch, paintCraterM
 import { TerrainGeometryCache, type TerrainGeometry } from "../terrain-geometry";
 import { crownLevel, treeHasCrown } from "../vegetation";
 import { forestVariant } from "../forest-geometry";
+import type { FoliageShape } from "../foliage";
+import { dressed } from "../map-traits";
 import { phaseOf, type SwayKind } from "../wind";
 import { baseGroundHeight, invalidateCoverLookup, groundHeight, supportOver, terrainPatchSize, swingClosed } from "../map";
 import type { V3 } from "../engine/vec";
-import type { Box } from "../map";
+import type { Box, MapDefinition } from "../map";
 import type { Renderer } from "../rendering";
 import { swingOpenAngle, relightRules, type FallingTree, windSemantic } from "./shared";
 
@@ -409,6 +414,64 @@ export function liftDestructible(self: Renderer, id: string) {
   return root;
 }
 
+function architectureMaterial(self: Renderer, surface: ArchitectureSurface) {
+  const key = "architecture-" + surface;
+  if (!self.materials.has(key)) {
+    const material = self.surfaceMaterial(surface, "#ffffff").clone();
+    material.diffuseVertexColor = true;
+    material.update();
+    self.materials.set(key, material);
+  }
+  return self.materials.get(key)!;
+}
+function sandbagMaterial(self: Renderer) {
+  if (!self.materials.has("sandbags")) {
+    const material = (self.revetmentMaterial("sandbag") as pc.StandardMaterial).clone();
+    material.diffuseVertexColor = true;
+    // Sun-bleached hessian: the revetment's bags are dark with trench damp.
+    material.diffuse = new pc.Color(1.75, 1.75, 1.75);
+    material.update();
+    self.materials.set("sandbags", material);
+  }
+  return self.materials.get("sandbags")!;
+}
+// One merged mesh standing on a box's foot.
+function solidMesh(
+  self: Renderer,
+  key: string,
+  data: Omit<ArchitectureMesh, "surface">,
+  material: pc.Material,
+  b: Box,
+  base: number,
+  root: pc.Entity,
+) {
+  const e = self.cube("solid " + b.kind, b.x, base, b.z, 1, 1, 1, "#ffffff", false, root);
+  e.render!.meshInstances = [
+    new pc.MeshInstance(
+      self.modelMesh(key, () => data),
+      material,
+      e,
+    ),
+  ];
+}
+
+// What a standing tree's crown is made of. Whole trees differ a little in
+// green; the towpath trees of a dressed village are poplars.
+function crownLook(map: MapDefinition, b: Box, torn: boolean): [FoliageShape, string] {
+  if (torn) return ["tornCrown", b.treeStyle === "pine" ? "#5d5f43" : "#777047"];
+  const green = forestVariant("green" + b.id) % 3;
+  if (b.treeStyle === "pine") return ["pine", ["#45573f", "#4d5f42", "#3f5240"][green]];
+  if (b.treeStyle === "sparse") {
+    if (dressed(map, "village-outdoors") && b.h > 6) return ["poplar", ["#647c3c", "#6b8240", "#5c7439"][green]];
+    return ["sparseCrown", ["#6b7146", "#5f6b41", "#747749"][green]];
+  }
+  // A lone tree left on a shelled field keeps only thin, dusty leaf.
+  if (map.noMansLand && !map.woodland) return ["sparseCrown", ["#5b5c3e", "#53583a", "#636043"][green]];
+  // Woods under the guns: leaves dulled by smoke and dust.
+  if (map.woodland && map.noMansLand) return ["crown", ["#4f5f38", "#586540", "#4a5735"][green]];
+  return ["crown", ["#5f7a3a", "#6a8040", "#557038"][green]];
+}
+
 export function buildDestructible(self: Renderer, object: Destructible, batch?: number) {
   const b = object.original;
   // Kit pieces bake the room light, which their building's breaches change.
@@ -442,6 +505,24 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
   const root = self.joint(object.id, self.mapRoot);
   const h = b.h * (object.stage === 1 && !b.architecture ? 0.6 : 1),
     base = b.baseY ?? 0;
+  const landmark = landmarkMeshes(b, h, object.stage);
+  if (landmark) {
+    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#8b8c80", true, root);
+    solid.render!.enabled = false;
+    for (const sheet of landmark)
+      solidMesh(
+        self,
+        `landmark-${b.id}-${object.stage}-${h}-${sheet.surface}`,
+        sheet,
+        architectureMaterial(self, sheet.surface),
+        b,
+        base,
+        root,
+      );
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
   if (b.architecture || (b.kind === "rubble" && (b.id?.startsWith("village-rubble-") || b.rubbleStyle))) {
     const pitch = ((b.architecture?.roofPitch ?? 0) * 180) / Math.PI;
     const solid = self.cube("architectural collision", b.x, base + h / 2, b.z, b.w, h, b.d, "#aa9680", true, root, pitch);
@@ -480,14 +561,7 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
       );
     for (const model of models.get(key)!) {
       const e = self.cube("architectural " + model.surface, b.x, base + h / 2, b.z, 1, 1, 1, "#ffffff", false, root, pitch);
-      const materialKey = "architecture-" + model.surface;
-      if (!self.materials.has(materialKey)) {
-        const material = self.surfaceMaterial(model.surface, "#ffffff").clone();
-        material.diffuseVertexColor = true;
-        material.update();
-        self.materials.set(materialKey, material);
-      }
-      e.render!.meshInstances = [new pc.MeshInstance(self.kitMeshes.get(model.meshKey)!, self.materials.get(materialKey)!, e)];
+      e.render!.meshInstances = [new pc.MeshInstance(self.kitMeshes.get(model.meshKey)!, architectureMaterial(self, model.surface), e)];
     }
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
@@ -524,10 +598,9 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     if (b.kind !== "brush") {
       const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#5e4934", true, root);
       solid.render!.enabled = false;
-      // Woodland trees, and every map's shattered and bare trunks (visual
-      // upgrades idea 5): tapered, splintered bark with forked dead limbs
-      // instead of a cylinder with box branches.
-      if (b.kind === "tree" && (self.map.woodland || (!!b.treeStyle && !treeHasCrown(b)))) {
+      // Tapered, splintered bark with forked limbs, and a crown of leaf
+      // sprays (src/foliage.ts) on whatever still lives.
+      if (b.kind === "tree") {
         const variant = forestVariant(object.id);
         // Off the woodland maps a snapped tree is a stump-high snag with a torn top.
         const snag = !self.map.woodland && b.treeStyle === "snapped";
@@ -560,128 +633,17 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
           );
         // A torn crown keeps its height but loses most of its spread and greens.
         if (crown > 0) {
-          const spread = crown === 1 ? h * 0.55 : h;
-          self.forestPart(
-            "ragged woodland crown",
-            b.treeStyle === "pine" ? "pine" : "crown",
-            variant,
-            b.x,
-            base,
-            b.z,
-            spread,
-            h,
-            spread,
-            crown === 1 ? "#6a6449" : b.treeStyle === "pine" ? "#536047" : "#626d4f",
-            root,
-          );
+          const [shape, tint] = crownLook(self.map, b, crown === 1);
+          self.forestPart("leafy crown", shape, variant, b.x, base, b.z, h, h, h, tint, root);
         }
         self.objectVisuals.set(object.id, root);
         self.batchGroup = previousBatch;
         return true;
       }
       if (b.kind === "log") self.buildLogs(b, base, h, seed, primitive);
-      else
-        primitive(b.kind, "cylinder", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage ? "#4c3c2c" : b.treeStyle ? "#4f473d" : "#66503a");
+      else primitive(b.kind, "cylinder", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage ? "#4c3c2c" : "#66503a");
     }
-    if (b.kind === "tree") {
-      const bare = !treeHasCrown(b);
-      const woodland = !!self.map.woodland;
-      for (let i = 0; i < (b.treeStyle === "bare" ? 5 : woodland ? 4 : 2); i++) {
-        const side = i % 2 ? 1 : -1;
-        const angle = ((seed + i * 137) * Math.PI) / 180;
-        const branch = primitive(
-          "tree branch",
-          "cylinder",
-          b.x + (woodland ? Math.sin(angle) : side) * h * (woodland ? 0.07 : 0.09),
-          base + h * (0.43 + (i % 3) * 0.14),
-          b.z + (woodland ? Math.cos(angle) * h * 0.07 : 0),
-          b.w * (woodland ? 0.22 : 0.35),
-          h * (woodland ? (bare ? 0.24 : 0.2) : bare ? 0.26 : 0.42),
-          b.w * (woodland ? 0.22 : 0.35),
-          bare ? "#51473a" : "#5a4833",
-        );
-        branch.setLocalEulerAngles(0, (seed + i * 73) % 180, side * (38 + (i % 3) * 11));
-      }
-      if (b.treeStyle) {
-        for (let i = 0; i < 4; i++) {
-          const angle = ((seed + i * 90) * Math.PI) / 180;
-          const rootPart = primitive(
-            "exposed root",
-            "cylinder",
-            b.x + Math.sin(angle) * b.w * 0.6,
-            base + 0.07,
-            b.z + Math.cos(angle) * b.w * 0.6,
-            0.14,
-            0.65 + (i % 2) * 0.25,
-            0.12,
-            "#51483b",
-          );
-          rootPart.setLocalEulerAngles(83, seed + i * 90, 0);
-        }
-        for (let i = 0; i < 3; i++) {
-          const tip = self.cube(
-            "splintered tree tip",
-            b.x + (i - 1) * b.w * 0.2,
-            base + h - 0.1,
-            b.z,
-            b.w * 0.16,
-            0.25 + (i % 2) * 0.16,
-            b.d * 0.32,
-            i % 2 ? "#76644a" : "#504334",
-            false,
-            root,
-          );
-          tip.setLocalEulerAngles((seed + i * 11) % 20, seed % 180, i * 9 - 8);
-        }
-      }
-      const style = crown === 1 ? "sparse" : b.treeStyle;
-      if (crown === 2 && b.treeStyle === "pine") {
-        for (let i = 0; i < 4; i++) {
-          const crown = primitive(
-            "broken pine crown",
-            "cone",
-            b.x + Math.sin(seed + i * 2.4) * b.h * 0.025,
-            base + b.h * (i === 3 ? 0.94 : 0.58 + i * 0.105),
-            b.z + Math.cos(seed + i * 2.4) * b.h * 0.025,
-            b.h * (0.43 - i * 0.078),
-            b.h * (i === 3 ? 0.24 : 0.3 - i * 0.045),
-            b.h * (0.38 - i * 0.065),
-            i % 2 ? "#49523e" : "#555d45",
-            ["crown", 0.6],
-          );
-          crown.setLocalEulerAngles(0, seed + i * 53, i % 2 ? 4 : -3);
-        }
-      } else if (crown > 0 && self.map.woodland && style === "sparse") {
-        for (let i = 0; i < 5; i++)
-          primitive(
-            "torn woodland crown",
-            "sphere",
-            b.x + Math.sin(seed + i * 2.4) * b.h * 0.1,
-            base + b.h * [0.63, 0.73, 0.84, 0.69, 0.92][i],
-            b.z + Math.cos(seed + i * 2.4) * b.h * 0.1,
-            b.h * 0.22,
-            b.h * (0.21 + (i % 2) * 0.05),
-            b.h * 0.22,
-            i % 2 ? "#62674b" : "#4f5b42",
-            ["crown", 0.7],
-          );
-      } else if (crown > 0)
-        for (let i = 0; i < (style === "sparse" ? 2 : 3); i++) {
-          const sparse = style === "sparse";
-          primitive(
-            "tree crown",
-            "sphere",
-            b.x + Math.sin(seed + i * 2.4) * b.h * (sparse ? 0.06 : 0.1),
-            base + b.h * (sparse ? 0.66 + i * 0.09 : 0.62 + (i % 2) * 0.12),
-            b.z + Math.cos(seed + i * 2.4) * b.h * (sparse ? 0.06 : 0.1),
-            b.h * (sparse ? 0.3 : 0.5),
-            b.h * (sparse ? 0.38 : 0.7),
-            b.h * (sparse ? 0.3 : 0.5),
-            sparse ? (i % 2 ? "#68674c" : "#555b43") : i % 2 ? "#666b42" : "#56613d",
-            ["crown", 0.7],
-          );
-        }
-    } else if (b.kind === "brush" && gallipoliDressed(self.map)) {
+    if (b.kind === "brush" && gallipoliDressed(self.map)) {
       // Holly-oak scrub (polish E5): a few shapes, lobes swaying.
       // One mesh per bush, so it costs one draw before batching.
       const bush = hollyOakMesh(hollyOakParts(b, base, h, seed, object.stage), { x: b.x, y: base, z: b.z }, h * 1.1, phaseOf);
@@ -721,19 +683,19 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
           if (blade.render) blade.render.castShadows = false;
         }
       else
-        for (let i = 0; i < 3; i++)
-          primitive(
-            "low foliage",
-            "sphere",
-            b.x + Math.sin(seed + i * 2.4) * b.w * 0.15,
-            base + h * 0.52,
-            b.z + Math.cos(seed + i * 2.4) * b.d * 0.15,
-            b.w * 0.8,
-            h,
-            b.d * 0.8,
-            object.stage ? "#777046" : i % 2 ? "#707446" : "#58633c",
-            ["scrub", 0.1],
-          );
+        self.forestPart(
+          "low foliage",
+          "bush",
+          forestVariant(object.id),
+          b.x,
+          base,
+          b.z,
+          b.w * 1.15,
+          h * 1.1,
+          b.d * 1.15,
+          object.stage ? "#777046" : forestVariant(object.id) % 2 ? "#66703f" : "#55653a",
+          root,
+        );
     } else if (b.kind === "stump")
       primitive("splintered stump cap", "cylinder", b.x, base + h + 0.015, b.z, b.w * 0.94, 0.04, b.d * 0.94, "#b59d6b");
     self.objectVisuals.set(object.id, root);
@@ -756,26 +718,9 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     return true;
   }
   if (["masonry", "concrete", "rubble", "gun"].includes(b.kind)) {
-    const tint =
-      b.kind === "masonry"
-        ? // Gallipoli's walls and cairn are dry limestone, not brick.
-          gallipoliDressed(self.map)
-          ? object.stage
-            ? "#7d7566"
-            : "#a39a86"
-          : object.stage
-            ? "#75584a"
-            : "#94705a"
-        : b.kind === "rubble"
-          ? "#82766a"
-          : b.kind === "gun"
-            ? "#424b43"
-            : ypresDressed(self.map) && b.landmark
-              ? pillboxConcrete(object.stage)
-              : "#8b8c80";
-    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, tint, true, root);
+    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#8b8c80", true, root);
+    solid.render!.enabled = false;
     if (b.kind === "gun") {
-      solid.render!.enabled = false;
       // A gun knocked out in an earlier fight: the same field gun the
       // crews man (src/field-guns.ts), lying over in its pit, laid on the
       // far side's line and left there.
@@ -786,52 +731,15 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
       wreck.root.setEulerAngles(-6, side === "red" ? 90 : -90, 14);
       wreck.barrel.setLocalEulerAngles(-5, 0, 0);
       wreck.yaw.setLocalEulerAngles(0, -11, 0);
-    } else if (b.kind !== "rubble") {
-      const alongX = b.w > b.d;
-      const rows = Math.min(9, Math.floor(h / (b.kind === "masonry" ? 0.4 : 0.65)));
-      for (let row = 1; row <= rows; row++) {
-        const y = base + (row * h) / (rows + 1);
-        self.cube(
-          "weathered mortar",
-          b.x,
-          y,
-          b.z,
-          b.w + 0.012,
-          0.018,
-          b.d + 0.012,
-          b.kind === "masonry" ? "#5c5145" : "#60665e",
-          false,
-          root,
-        );
-        if (b.kind === "masonry") {
-          const offset = (row % 2 ? 0.22 : -0.22) * Math.max(b.w, b.d);
-          self.cube(
-            "broken brick joint",
-            b.x + (alongX ? offset : 0),
-            y - (h / (rows + 1)) * 0.45,
-            b.z + (!alongX ? offset : 0),
-            alongX ? 0.018 : b.w + 0.015,
-            (h / (rows + 1)) * 0.8,
-            alongX ? b.d + 0.015 : 0.018,
-            "#64584a",
-            false,
-            root,
-          );
-        }
-      }
     } else {
-      self.cube(
-        "broken rubble cap",
-        b.x - b.w * 0.12,
-        base + h + 0.035,
-        b.z + b.d * 0.1,
-        b.w * 0.48,
-        0.07,
-        b.d * 0.55,
-        "#a09380",
-        false,
-        root,
-      );
+      const outcrop = !self.map.noMansLand,
+        key = `${b.kind}-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`;
+      const sheets =
+        b.kind === "rubble"
+          ? [rockMesh(b, h, outcrop ? "#a9a597" : "#a2967f", !outcrop)]
+          : wallMeshes(b, h, wallLook(self.map, b, object.stage));
+      for (const sheet of sheets)
+        solidMesh(self, key + "-" + sheet.surface, sheet, architectureMaterial(self, sheet.surface), b, base, root);
     }
     // Pillbox scars (polish E4) as one vertex-coloured mesh per piece.
     if (b.kind === "concrete" && b.landmark && ypresDressed(self.map)) {
@@ -869,6 +777,15 @@ export function buildDestructible(self: Renderer, object: Destructible, batch?: 
     // A sniper's loophole plate (src/loophole-plate.ts): blackened steel,
     // rust-scarred once knocked about.
     self.cube("loophole plate", b.x, base + h / 2, b.z, b.w, h, b.d, object.stage === 1 ? "#5a4c3f" : "#4f5550", true, root);
+    self.objectVisuals.set(object.id, root);
+    self.batchGroup = previousBatch;
+    return true;
+  }
+  if (b.kind === "sandbag" && !object.lining) {
+    const solid = self.cube(b.kind, b.x, base + h / 2, b.z, b.w, h, b.d, "#9a8c6a", true, root);
+    solid.render!.enabled = false;
+    const bags = sandbagMesh(b, h, object.stage === 1);
+    solidMesh(self, `sandbag-${object.id}-${object.stage}-${b.w}-${h}-${b.d}`, bags, sandbagMaterial(self), b, base, root);
     self.objectVisuals.set(object.id, root);
     self.batchGroup = previousBatch;
     return true;

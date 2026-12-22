@@ -5,8 +5,9 @@ import type { BatchManager } from "playcanvas";
 export class SceneryBatches {
   private groups = new Map<string, number>();
   constructor(private batcher: Pick<BatchManager, "addGroup" | "removeGroup">) {}
-  group(base: number, x: number, z: number) {
-    const key = `${base}:${Math.floor(x / 32)},${Math.floor(z / 32)}`;
+  // `cell` is wider for light, widely spread pieces: fewer draws, and a small rebuild.
+  group(base: number, x: number, z: number, cell = 32) {
+    const key = `${base}:${Math.floor(x / cell)},${Math.floor(z / cell)}${cell === 32 ? "" : `/${cell}`}`;
     let id = this.groups.get(key);
     if (id === undefined) {
       id = this.batcher.addGroup(`scenery ${key}`, false, 200)!.id;

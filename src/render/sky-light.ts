@@ -25,6 +25,7 @@ import { applyToneState } from "../engine/render/tone-curve";
 import { CloudLayer, cloudCoverFor, cloudsEnabled, cloudTexture as bakeCloudTexture } from "../cloud-layer";
 import { applyHeightFog, heightFogFor } from "../height-fog";
 import { hasSwitch, numberSwitch, onUnlessOff, ssaoScaleFor } from "../visual-switches";
+import { groundLayerUniforms } from "../ground-layers";
 import { earthDetailRange } from "../environment-surface";
 import { finish, type Work } from "../engine/sliced-work";
 import { rainIntensity } from "../weather";
@@ -570,6 +571,12 @@ export function setEarthDetailRange(self: Renderer, m: pc.StandardMaterial) {
   const range = earthDetailRange(self.quality);
   m.setParameter("earthDiffuseFar", range);
   m.setParameter("earthNormalFar", range);
+  // Grass and setts in this map's (and weather's) colours (src/ground-layers.ts).
+  const ground = groundLayerUniforms(self.look ?? {}, self.quality);
+  m.setParameter("turfGreen", ground.green);
+  m.setParameter("turfStraw", ground.straw);
+  m.setParameter("settStone", ground.setts);
+  m.setParameter("groundLayers", ground.layers);
 }
 
 // Applies a graphics quality level: shadow cascades, and on Medium and High

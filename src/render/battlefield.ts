@@ -11,6 +11,10 @@ import { publicAsset } from "../public-assets";
 import { coastalGeometry, coastalGrass, coastalWaterNormals, coastalRules } from "../coastal-scenery";
 import { boundaryWireGeometry } from "../boundary-wire";
 import { brazierSites } from "../atmosphere";
+import { dressingShare, fieldDressing, kits } from "../field-dressing";
+import { farCrowns, isFarCrown } from "../foliage";
+import { foliageMaterial } from "./materials";
+import { nearCascades } from "../detail-budget";
 import { streamRibbons } from "../streams";
 import { craterPonds, noMansLandDebris, wireBeltGeometry } from "../no-mans-land";
 import { clearOfMebus, germanLineParts } from "../german-line";
@@ -46,7 +50,7 @@ import { battlefieldProps, trenchRoots } from "../battlefield-dressing";
 import { forestFloorProps } from "../forest-floor";
 import { forestVariant } from "../forest-geometry";
 import { clothSway, flagDroop } from "../wind";
-import { hillHeight, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
+import { hillHeight, playArea, trenchGround, groundHeight, terrainPatchSize, type MapDefinition, type Box, swingClosed } from "../map";
 import type { Soldier } from "../sim-types";
 import { dressed, mapTraits } from "../map-traits";
 import type { Renderer } from "../rendering";
@@ -191,6 +195,10 @@ export function* buildMapSteps(self: Renderer): Work {
   if (trainingCampDressed(map)) {
     self.buildTrainingCamp();
     yield "camp";
+  }
+  if (mapTraits(map).country) {
+    buildFieldDressing(self);
+    yield "field dressing";
   }
   if (railheadDressed(map)) {
     self.buildRailheadYard();
@@ -433,8 +441,8 @@ export function setMap(self: Renderer, map: MapDefinition) {
   self.buildMap();
 }
 
-export function worldBatch(self: Renderer, base: number, x: number, z: number) {
-  return self.sceneryBatches?.group(base, x, z) ?? base;
+export function worldBatch(self: Renderer, base: number, x: number, z: number, cell?: number) {
+  return self.sceneryBatches?.group(base, x, z, cell) ?? base;
 }
 
 // Distant land, the continuing front and its silhouettes as three static
@@ -455,7 +463,9 @@ export function buildBackdrop(self: Renderer) {
   soil.diffuseVertexColor = true;
   soil.update();
   const scenery = dressed(self.map, "verdun-backdrop") ? verdunBackdropScenery(self.map) : backdropScenery(self.map);
-  const solids = backdropBoxMesh(scenery.boxes),
+  // Far woods in leaf, all in one mesh; Low keeps their solid shapes.
+  const leafy = self.quality === "low" ? [] : scenery.boxes.filter(isFarCrown);
+  const solids = backdropBoxMesh(leafy.length ? scenery.boxes.filter((b) => !isFarCrown(b)) : scenery.boxes),
     shapes = new pc.Mesh(device);
   if (solids.indices.length) {
     shapes.setPositions(solids.positions);
@@ -479,6 +489,17 @@ export function buildBackdrop(self: Renderer) {
     ...(wireLines.length ? [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)] : []),
   ];
   // castShadows: false on the component: its default (on) would overwrite each instance's own flag.
+  if (leafy.length) {
+    const data = farCrowns(leafy),
+      leaves = new pc.Mesh(device);
+    leaves.setPositions(data.positions);
+    leaves.setNormals(data.normals);
+    leaves.setUvs(0, data.uvs);
+    leaves.setColors(data.colors);
+    leaves.setIndices(data.indices);
+    leaves.update(pc.PRIMITIVE_TRIANGLES);
+    instances.push(new pc.MeshInstance(leaves, foliageMaterial(self), root));
+  }
   root.addComponent("render", { meshInstances: instances, castShadows: false });
   const life = self.joint("backdrop life", root);
   const shape = (
@@ -559,7 +580,7 @@ export function buildDeadZoneForest(self: Renderer) {
       parts.push(
         self.forestPart(
           "ragged woodland crown",
-          tree.treeStyle === "pine" ? "pine" : "crown",
+          tree.treeStyle === "pine" ? "pine" : tree.treeStyle === "sparse" ? "sparseCrown" : "crown",
           variant,
           0,
           0,
@@ -778,14 +799,14 @@ export function streamMaterial(self: Renderer) {
   const m = new pc.StandardMaterial();
   // Peaty Vosges water over a stony bed: dark olive, a dull sky sheen, and
   // ripples strong enough that the surface never reads as one flat sheet.
-  m.diffuse = color("#2e3b2f");
-  m.specular = color("#56625f");
-  m.gloss = 0.72;
+  m.diffuse = color("#3b3c2a");
+  m.specular = color("#3f4541");
+  m.gloss = 0.62;
   m.emissive = color("#0a100d");
   m.normalMap = self.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
   m.normalMapTiling.set(2.3, 1.6);
-  m.bumpiness = 1.1;
-  m.opacity = 0.86;
+  m.bumpiness = 1.7;
+  m.opacity = 0.8;
   m.blendType = pc.BLEND_NORMAL;
   m.depthWrite = false;
   m.update();
@@ -858,6 +879,58 @@ export function buildTrainingCamp(self: Renderer) {
     const flag = self.joint("camp flag", root, f.x + 0.06, f.y, f.z);
     flag.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, cloth, flag)], castShadows: false });
     flag.setLocalEulerAngles(0, self.downwindYaw, 0);
+  }
+}
+
+// Poles, lamps, sheaves, broken kit and undergrowth (src/field-dressing.ts).
+// Each kit is one shared mesh; its copies join 64 m scenery batches, and
+// a shell that lands on one clears it like any other ground dressing.
+export function buildFieldDressing(self: Renderer) {
+  const plan = fieldDressing(self.map, dressingShare[self.quality]),
+    previous = self.batchGroup,
+    area = playArea(self.map);
+  for (const p of plan.pieces) {
+    self.batchGroup = self.worldBatch(self.boardBatch, p.x, p.z, 64);
+    const key = "field-" + p.kit;
+    if (!self.kitMeshes.has(key)) {
+      const data = backdropBoxMesh(kits[p.kit].map((part) => ({ x: 0, y: 0, z: 0, ...part }))),
+        mesh = new pc.Mesh(self.app.graphicsDevice);
+      mesh.setPositions(data.positions);
+      mesh.setNormals(data.normals);
+      mesh.setColors(data.colors);
+      mesh.setIndices(data.indices);
+      mesh.update(pc.PRIMITIVE_TRIANGLES);
+      mesh.incRefCount();
+      self.kitMeshes.set(key, mesh);
+    }
+    const root = self.joint("field " + p.kit, self.mapRoot, p.x, p.y, p.z);
+    root.setLocalEulerAngles(0, (p.yaw * 180) / Math.PI, 0);
+    root.setLocalScale(p.scale, p.scale, p.scale);
+    const inside = Math.abs(p.x) < area.width / 2 && Math.abs(p.z) < area.depth / 2;
+    root.addComponent("render", {
+      meshInstances: [new pc.MeshInstance(self.kitMeshes.get(key)!, self.paintedMaterial(), root)],
+      castShadows: inside,
+      batchGroupId: self.batchGroup,
+    });
+    root.render!.shadowCascadeMask = nearCascades;
+    if (inside) self.groundDecor.push({ root, x: p.x, z: p.z, radius: p.radius, batched: true });
+  }
+  for (const [i, p] of plan.plants.entries()) {
+    self.batchGroup = self.worldBatch(self.boardBatch, p.x, p.z, 64);
+    const root = self.joint("undergrowth", self.mapRoot, p.x, p.y, p.z);
+    root.setLocalEulerAngles(0, p.yaw, 0);
+    self.forestPart("undergrowth", p.shape, i % 4, 0, 0, 0, ...p.size, p.tint, root).render!.castShadows = false;
+    self.groundDecor.push({ root, x: p.x, z: p.z, radius: 0.5, batched: true });
+  }
+  self.batchGroup = previous;
+  if (plan.wires.length) {
+    const wires = new pc.Mesh(self.app.graphicsDevice),
+      lines = new Float32Array(plan.wires);
+    wires.setPositions(lines);
+    wires.setNormals(lines.map((_, i) => (i % 3 === 1 ? 1 : 0)));
+    wires.update(pc.PRIMITIVE_LINES);
+    const root = self.joint("telegraph wires", self.mapRoot);
+    root.addComponent("render", { meshInstances: [new pc.MeshInstance(wires, self.wireMaterial("#2b2824"), root)], castShadows: false });
   }
 }
 
@@ -1113,12 +1186,12 @@ export function buildBoundaryWire(self: Renderer) {
 export function buildCanal(self: Renderer) {
   if (!self.materials.has("canal water")) {
     const water = new pc.StandardMaterial();
-    water.diffuse = color("#34473f");
-    water.specular = color("#4f5a56");
-    water.gloss = 0.55;
+    water.diffuse = color("#1f2c26");
+    water.specular = color("#8f9a98");
+    water.gloss = 0.86;
     water.normalMap = self.texture("coastal ripples", 256, 256, () => coastalWaterNormals());
     water.normalMapTiling.set(1, 1);
-    water.bumpiness = 0.18;
+    water.bumpiness = 0.32;
     water.update();
     self.materials.set("canal water", water);
   }

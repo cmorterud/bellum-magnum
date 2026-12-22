@@ -24,14 +24,17 @@ export const bundleBudgets = {
    * 1780 with the own-code raise for the first-person hands below. */
   // 1820 since the WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the
   // engine's WebGPU shaders (24 KB) and the twins of ours (6 KB).
-  gameKb: 1820,
+  // 1840 with the own-code raise for the battlefield polish below.
+  gameKb: 1840,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
    * adaptation (PRs 609, 610: two GLSL resolves shipped as strings) reached
    * 780 with the day's other merges. 820 since the first-person hands and
-   * sleeves (PR 632: meshes generated in code, no model download) reached 802. */
-  ownCodeKb: 820,
+   * sleeves (PR 632: meshes generated in code, no model download) reached 802.
+   * 840 since the battlefield polish of 2026-12-22 (turf, leaf crowns, walls
+   * and landmark shapes, all generated in code) reached 824. */
+  ownCodeKb: 840,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */
