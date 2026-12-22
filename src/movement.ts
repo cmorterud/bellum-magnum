@@ -1,5 +1,6 @@
 import { boundaryRules } from "./boundary";
 import type { Command } from "./command";
+import { dashBlocked, dashVelocity } from "./dash";
 import { changingStance, proneRules, crouchRules } from "./crouch";
 import { downedRules } from "./downed";
 import { monotoneCubic, smooth, type V3, wrapAngle } from "./engine/vec";
@@ -183,9 +184,16 @@ export function advanceSoldierStride(
   const muddy = g.rain ? laden * rainPace(p, g.map, floodAt(g.tick - g.rainSince)) : laden;
   const wired = inWire(p.x, p.z, g.map, p.team) ? Math.min(muddy, boundaryRules.wireSpeed) : muddy;
   const speed = swimming(g.map, p) ? Math.min(wired, swimRules.speed) : wired;
-  p.vx += ((c.x / len) * speed - p.vx) * 0.24;
-  p.vz += ((c.z / len) * speed - p.vz) * 0.24;
+  const thrown = meleeSpeed === undefined ? dashVelocity(g, p, c) : null;
+  if (thrown) {
+    p.vx = thrown.x;
+    p.vz = thrown.z;
+  } else {
+    p.vx += ((c.x / len) * speed - p.vx) * 0.24;
+    p.vz += ((c.z / len) * speed - p.vz) * 0.24;
+  }
   const pos = g.collision.move(p, { x: p.vx / 30, z: p.vz / 30 });
+  if (thrown) dashBlocked(g, p, Math.hypot(pos.x - p.x, pos.z - p.z), Math.hypot(p.vx, p.vz) / 30);
   p.x = pos.x;
   p.z = pos.z;
   if (pos.y !== undefined && !p.hop && !p.fall) p.y = pos.y;
