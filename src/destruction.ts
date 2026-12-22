@@ -865,6 +865,8 @@ function applyCoverChanges(
   changes: DestructionChange["objects"],
   at: Point,
   bounds?: [number, number, number, number],
+  // Filled with the pieces a collapse or a felled tree left.
+  raised: string[] = [],
 ) {
   const state = map.destruction!;
   const collapses: string[] = [];
@@ -887,6 +889,7 @@ function applyCoverChanges(
         });
         map.boxes.push({ ...part });
         changes.push({ id: part.id!, hp, stage: 0 });
+        raised.push(part.id!);
       }
     }
     if (object.original.kind === "tree" && was !== 2 && object.stage === 2) {
@@ -902,6 +905,7 @@ function applyCoverChanges(
         });
         map.boxes.push({ ...part });
         changes.push({ id: part.id!, hp, stage: 0 });
+        raised.push(part.id!);
       }
     }
   };
@@ -1203,12 +1207,23 @@ export function replayDestruction(map: MapDefinition, change: DestructionChange,
 function replayCover(map: MapDefinition, change: DestructionChange, bounds?: [number, number, number, number]) {
   const objects = map.destruction!.objects;
   const known = change.objects.filter((o) => objects[o.id]);
+  const raised: string[] = [];
   applyCoverChanges(
     map,
     known.map((o) => ({ ...o })),
     change.at,
     bounds,
+    raised,
   );
+  // A heap the server's rules didn't raise: the ground travels to the
+  // micrometre, enough to tip a slope that is just too steep to hold one.
+  const extra = raised.filter((id) => !change.objects.some((o) => o.id === id));
+  if (extra.length) {
+    for (const id of extra) delete objects[id];
+    map.boxes = map.boxes.filter((b) => !b.id || !extra.includes(b.id));
+    destructibleLists.delete(objects);
+    invalidateCoverLookup(map);
+  }
   if (change.breaks) breakWalls(map, change.breaks, []);
   for (const o of change.objects) {
     const object = objects[o.id];

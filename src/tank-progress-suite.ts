@@ -5,7 +5,7 @@ import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import { prepareNavigation } from "./navigation";
 import { idle } from "./command";
-import { supportsTanks, tankRules } from "./tanks";
+import { fieldsTanks, supportsTanks, tankRules } from "./tanks";
 
 // Shared by src/tank-progress-*.test.ts. Seeded all-bot battles on every
 // battlefield and mode with tanks, the tanks kept alive so they drive the
@@ -71,8 +71,8 @@ export function tankProgressTest(c: (typeof tankProgressCases)[number], seed = 1
     }
     expect(stuck).toEqual([]);
     expect(ditched).toBe(0);
-    // Each side's tank got somewhere.
-    for (const team of ["blue", "red"] as const) {
+    // Each side's tank got somewhere, on the sides that bring one.
+    for (const team of (["blue", "red"] as const).filter((t) => fieldsTanks(c.map, t))) {
       const distance = [...watch.entries()]
         .filter(([id]) => g.tanks.list.find((t) => t.id === id)?.team === team)
         .reduce((sum, [, w]) => sum + w.travelled, 0);
