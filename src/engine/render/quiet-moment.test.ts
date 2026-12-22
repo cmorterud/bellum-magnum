@@ -1,0 +1,118 @@
+import { describe, expect, it, vi } from "vitest";
+import { QuietMoment, quietRules, type PendingShader } from "./quiet-moment";
+
+class Impl {
+  linked = false;
+  isLinked() {
+    return this.linked;
+  }
+  finalize = vi.fn((_device: unknown, shader: unknown) => {
+    (shader as PendingShader).ready = true;
+    return true;
+  });
+}
+const program = (linked = true) => {
+  const impl = new Impl();
+  impl.linked = linked;
+  return { ready: false, failed: false, impl };
+};
+function setUp() {
+  const queue = { empty: false, fences: 0, clock: 0 };
+  const quiet = new QuietMoment(
+    {},
+    () => {
+      queue.fences++;
+      return { passed: () => queue.empty, drop: () => {} };
+    },
+    () => queue.clock,
+  );
+  const frame = () => {
+    quiet.frameStart();
+    quiet.frameEnd();
+  };
+  return { queue, quiet, frame };
+}
+
+describe("quiet moment", () => {
+  it("resizes only once the queue has emptied, with the newest request", () => {
+    const { queue, quiet, frame } = setUp();
+    const first = vi.fn(),
+      second = vi.fn();
+    quiet.later(first);
+    quiet.frameEnd();
+    frame();
+    quiet.later(second);
+    frame();
+    expect(second).not.toHaveBeenCalled();
+    queue.empty = true;
+    frame();
+    frame();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(quiet.waiting).toBe(false);
+  });
+
+  it("keeps a linked program out of the draw until the queue is empty, then finishes it", () => {
+    const { queue, quiet, frame } = setUp();
+    const shader = program();
+    quiet.watch(shader);
+    expect(shader.impl.isLinked()).toBe(false);
+    quiet.frameEnd();
+    frame();
+    expect(shader.ready).toBe(false);
+    queue.empty = true;
+    frame();
+    expect(shader.ready).toBe(true);
+    expect(shader.impl.isLinked()).toBe(true);
+  });
+
+  it("leaves a program that is still compiling alone", () => {
+    const { queue, quiet, frame } = setUp();
+    const shader = program(false);
+    quiet.watch(shader);
+    queue.empty = true;
+    for (let i = 0; i < 5; i++) frame();
+    expect(shader.impl.finalize).not.toHaveBeenCalled();
+    shader.impl.linked = true;
+    frame();
+    frame();
+    expect(shader.ready).toBe(true);
+  });
+
+  it("spreads a burst of programs over frames", () => {
+    const { queue, quiet, frame } = setUp();
+    const shaders = [program(), program(), program()];
+    for (const shader of shaders) {
+      shader.impl.finalize.mockImplementation((_device, s) => {
+        queue.clock += quietRules.shaderBudgetMs + 1;
+        (s as PendingShader).ready = true;
+        return true;
+      });
+      quiet.watch(shader);
+    }
+    queue.empty = true;
+    quiet.frameEnd();
+    frame();
+    expect(shaders.filter((s) => s.ready)).toHaveLength(1);
+    frame();
+    frame();
+    expect(shaders.every((s) => s.ready)).toBe(true);
+  });
+
+  it("does not wait for ever on a GPU that is never idle", () => {
+    const { quiet, frame } = setUp();
+    const shader = program(),
+      resize = vi.fn();
+    quiet.watch(shader);
+    quiet.later(resize);
+    for (let i = 0; i <= quietRules.patience; i++) frame();
+    expect(resize).toHaveBeenCalledTimes(1);
+    expect(shader.ready).toBe(true);
+  });
+
+  it("makes no fence when nothing waits", () => {
+    const { queue, frame } = setUp();
+    for (let i = 0; i < 10; i++) frame();
+    expect(queue.fences).toBe(0);
+  });
+});

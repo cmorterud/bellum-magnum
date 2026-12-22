@@ -162,6 +162,13 @@ jobs:
           path: baseline
           run-id: ${{ needs.guard.outputs.baseline-run }}
           github-token: ${{ github.token }}
+      # "gpu-graphics-api: on" in a PR's description: WebGL 2 against WebGPU on one test scene.
+      - name: Compare WebGL 2 and WebGPU
+        if: "${{ contains(github.event.pull_request.body, 'gpu-graphics-api: on') }}"
+        continue-on-error: true
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: timeout 420 node tools/graphics-api/run.mjs --headless-gpu
       - name: Profile on the T4
         env:
           MAPS: ${{ inputs.maps }}
@@ -184,6 +191,9 @@ jobs:
           # WebGL canvas and adds a ~33 ms compositor wait, so a scale factor is no stand-in.)
           size=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-size: *//p' | head -n 1)
           if [[ "$size" =~ ^[0-9]{3,4}x[0-9]{3,4}$ ]]; then args+=(--size "$size"); fi
+          # "gpu-profile-dpr: 2": a Retina screen's pixel ratio, so High's automatic resolution steps.
+          dpr=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | sed -n 's/^gpu-profile-dpr: *//p' | head -n 1)
+          if [[ "$dpr" =~ ^[12]$ ]]; then args+=(--dpr "$dpr"); fi
           summary=$(find baseline -name summary.json -print -quit 2>/dev/null || true)
           if [ -n "$summary" ]; then args+=(--compare "$summary"); fi
           node tools/profile.mjs "${args[@]}"

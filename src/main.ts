@@ -183,7 +183,8 @@ import {
   type SoldierIdentity,
 } from "./soldier-record";
 import { rainIntensity, rainStorageKey, supportsRain } from "./weather";
-import { supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
+import { dropOnDeath } from "./weapon-drops";
+import { deployTank, supportsTanks, takeCommand, warmTankRoutes } from "./tanks";
 import { TankHitFeedback } from "./tank-hit-feedback";
 import { tankEngineVoice } from "./tank-audio";
 import { battleFxSettings, blastKind } from "./battle-fx";
@@ -3047,6 +3048,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
   try {
     runFrame(now);
+    renderer?.frameQueued();
   } catch (error) {
     if (frameErrors++ < 5) console.error("Frame failed", error);
     fieldReports.error(error, "frame");
@@ -4295,9 +4297,18 @@ try {
       humanPlayerIds: [0],
       humanTeam: playerSide(),
       ambientArtillery: false,
+      tanks: training ? training.id === "tank" : tanksOn,
+      rain: !training && rainOn,
     });
+    // One tank a side, so their tracks and hulls have their shaders too.
+    if (standIn.tanks.enabled) for (const team of ["blue", "red"] as const) deployTank(standIn, team, standIn.map.spawn[team], 0);
+    const at = { ...standIn.map.spawn.blue, y: 5 };
+    standIn.tanks.shells.push({ ...at, previous: at, id: 0, tank: 0, actor: 0, team: "blue", vx: 1, vy: 0, vz: 0, remaining: 1 });
     standIn.selectLoadout(standIn.players[0], chosenLoadout);
     standIn.players[0].command.firstPerson = true;
+    // A weapon on the ground is drawn unlike one in the hands.
+    dropOnDeath(standIn, standIn.players[0]);
+    standIn.players[0].weaponDropped = false;
     yield "soldiers";
     yield* renderer.warmShadersWork(standIn);
     warmedUp = true;

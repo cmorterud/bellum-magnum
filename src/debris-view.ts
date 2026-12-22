@@ -163,6 +163,19 @@ export class DebrisView {
     this.layers.set(shade, layer);
     return layer;
   }
+  // Draws one unseen piece of each mesh, so the shaders compile before the
+  // first shell lands: instanced pieces need programs nothing else uses.
+  warm() {
+    this.drawn = -1;
+    for (const shade of ["brick:0", "earth:0"]) {
+      const layer = this.layer(shade);
+      layer.instances.data.fill(0, 0, 16);
+      layer.buffer.setData(layer.instances.data);
+      layer.meshInstance.instancingCount = 1;
+      layer.meshInstance.visible = true;
+      if (!this.buckets.has(shade)) this.buckets.set(shade, []);
+    }
+  }
   draw(field: DebrisField) {
     if (field.revision === this.drawn) return;
     this.drawn = field.revision;

@@ -27,6 +27,8 @@
 //   --trace 15         seconds of Chrome trace from the Begin click (0: none)
 //   --quality high     low | medium | high
 //   --size 1600x900    browser window size
+//   --dpr 2            with --headless or --headless-gpu: a Retina screen's pixel ratio, so High's
+//                      automatic resolution steps as it does on a laptop
 //   --query shafts=1   extra page options (URL query) for every scenario, e.g. a feature switch
 //   --ab "minimap=0;hud=0"   play each scenario as shipped and with each variant, mirrored
 //                      (A B B A), and add an A/B table. Switches: minimap=0|round, hud=0,
@@ -83,6 +85,7 @@ const seconds = Number(option("--seconds", 60)),
   traceSeconds = Math.min(Number(option("--trace", 15)), seconds);
 const quality = option("--quality", "high");
 const [width, height] = option("--size", "1600x900").split("x").map(Number);
+const dpr = Number(option("--dpr", "1"));
 if (!(seconds > 0) || !(traceSeconds >= 0) || !["low", "medium", "high"].includes(quality) || !(width > 0 && height > 0))
   throw Error("Bad option: see --help");
 const baseScenarios = option("--map", "spring-offensive,verdun,night-raid")
@@ -260,7 +263,8 @@ page.on("Runtime.consoleAPICalled", (p) => {
 await page.send("Runtime.enable");
 await page.send("Page.enable");
 await page.send("Performance.enable");
-if (headless || headlessGpu) await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+if (headless || headlessGpu)
+  await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: dpr, mobile: false });
 // Long tasks and long animation frames (with the scripts behind them) from the first byte.
 await page.send("Page.addScriptToEvaluateOnNewDocument", {
   source: `window.__profileLong={tasks:[],frames:[]};try{new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.tasks.push({start:e.startTime,ms:e.duration})}).observe({type:'longtask',buffered:true});new PerformanceObserver(l=>{for(const e of l.getEntries())window.__profileLong.frames.push({start:e.startTime,ms:e.duration,blockingMs:e.blockingDuration,scripts:[...(e.scripts||[])].sort((a,b)=>b.duration-a.duration).slice(0,3).map(s=>({ms:Math.round(s.duration),invoker:s.invoker,source:(s.sourceFunctionName||'')+' '+(s.sourceURL||'').split('/').pop()+':'+s.sourceCharPosition}))})}).observe({type:'long-animation-frame',buffered:true});}catch(e){}`,
@@ -504,6 +508,7 @@ function framePipeline(gz) {
 // as in the source). Samples outside animation frames (the Begin click,
 // messages between frames) are left out. Lets a run on a remote machine (the
 // GPU runner, whose artifacts may not download) say where the time goes.
+const driverCalls = ["getProgramParameter", "getBufferSubData", "set width", "set height", "getError", "readPixels", "getSyncParameter"];
 function hotFunctions(gz, top = 30) {
   try {
     const json = JSON.parse(gunzipSync(gz).toString("utf8")),
@@ -570,13 +575,40 @@ function hotFunctions(gz, top = 30) {
         total.set(ll, (total.get(ll) ?? 0) + dt);
       }
     }
+    // Calls that make the page wait for the browser's GPU process: stalls of
+    // one function run together when less than 5 ms apart.
+    const waits = new Map();
+    for (let i = 0; i < samples.length; i++) {
+      const [ts, id] = samples[i],
+        dt = (samples[i + 1]?.[0] ?? ts) - ts,
+        name = nodes.get(id)?.functionName;
+      if (dt <= 0 || !driverCalls.includes(name)) continue;
+      const runs = waits.get(name) ?? waits.set(name, []).get(name),
+        run = runs.at(-1);
+      if (run && ts - run.end < 5000) {
+        run.end = ts + dt;
+        run.us += dt;
+      } else runs.push({ end: ts + dt, us: dt });
+    }
+    const driverWaits = [...waits].map(([fn, runs]) => ({
+      fn,
+      totalMs: r1(runs.reduce((sum, run) => sum + run.us, 0) / 1000),
+      over5Ms: runs.filter((run) => run.us > 5000).length,
+      worstMs: r1(Math.max(...runs.map((run) => run.us)) / 1000),
+    }));
     const frames = spans.length,
       list = (m) =>
         [...m]
           .sort((a, b) => b[1] - a[1])
           .slice(0, top)
           .map(([fn, us]) => ({ fn, msPerFrame: Math.round((us / 1000 / frames) * 100) / 100 }));
-    return { frames, sampledMsPerFrame: Math.round((inFrames / 1000 / frames) * 100) / 100, self: list(self), total: list(total) };
+    return {
+      frames,
+      sampledMsPerFrame: Math.round((inFrames / 1000 / frames) * 100) / 100,
+      driverWaits,
+      self: list(self),
+      total: list(total),
+    };
   } catch (e) {
     return { error: String(e).slice(0, 200) };
   }
@@ -939,6 +971,16 @@ function markdown(results, before) {
         L.push(
           `| ${hot.self[i]?.msPerFrame ?? ""} | ${hot.self[i]?.fn ?? ""} | | ${hot.total[i]?.msPerFrame ?? ""} | ${hot.total[i]?.fn ?? ""} |`,
         );
+    }
+    if (hot?.driverWaits?.length) {
+      L.push(
+        "",
+        "Calls that wait on the graphics driver (whole trace; a stall is one unbroken wait):",
+        "",
+        "| Call | Total ms | Stalls over 5 ms | Worst ms |",
+        "|---|---|---|---|",
+      );
+      for (const x of hot.driverWaits) L.push(`| ${x.fn} | ${x.totalMs} | ${x.over5Ms} | ${x.worstMs} |`);
     }
     if (r.gpuPasses?.length) {
       L.push("", "GPU time per render pass, ms (timer queries; mean / p50 / p95):", "");

@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WebGL 2 vs WebGPU</title>
+<link rel="icon" href="data:,">
+<style>body{margin:0;background:#222}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+// The same PlayCanvas scene on either graphics API, shaped like a busy
+// battle: many separate meshes, a few dozen materials, a sun with three
+// shadow cascades and soft shadows, and some meshes moving every frame.
+// ?api=webgpu|webgl2 &meshes=500. No custom shaders: this is the API's cost,
+// not a port of the game. Read by tools/graphics-api/run.mjs.
+import * as pc from "/playcanvas.mjs";
+const query = new URLSearchParams(location.search);
+const api = query.get("api") === "webgpu" ? pc.DEVICETYPE_WEBGPU : pc.DEVICETYPE_WEBGL2;
+const meshes = Number(query.get("meshes") ?? 500);
+const canvas = document.getElementById("c");
+window.bench = { ready: false };
+try {
+  const device = await pc.createGraphicsDevice(canvas, { deviceTypes: [api], antialias: false });
+  const options = new pc.AppOptions();
+  options.graphicsDevice = device;
+  options.componentSystems = [pc.RenderComponentSystem, pc.CameraComponentSystem, pc.LightComponentSystem];
+  const app = new pc.AppBase(canvas);
+  app.init(options);
+  app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+  app.setCanvasResolution(pc.RESOLUTION_AUTO);
+  const camera = new pc.Entity();
+  camera.addComponent("camera", { farClip: 400, fov: 70 });
+  camera.setPosition(0, 18, 45);
+  camera.lookAt(0, 0, 0);
+  app.root.addChild(camera);
+  const sun = new pc.Entity();
+  sun.addComponent("light", {
+    type: "directional",
+    castShadows: true,
+    numCascades: 3,
+    shadowDistance: 120,
+    shadowResolution: 2048,
+    shadowType: pc.SHADOW_PCF5_32F,
+  });
+  sun.setEulerAngles(50, 30, 0);
+  app.root.addChild(sun);
+  const materials = Array.from({ length: 40 }, (_, i) => {
+    const material = new pc.StandardMaterial();
+    material.diffuse = new pc.Color(i / 40, 0.5, 1 - i / 40);
+    material.gloss = 0.3;
+    material.update();
+    return material;
+  });
+  const mesh = pc.Mesh.fromGeometry(device, new pc.SphereGeometry({ radius: 0.6, latitudeBands: 40, longitudeBands: 40 }));
+  const movers = [];
+  const columns = 40;
+  for (let i = 0; i < meshes; i++) {
+    const entity = new pc.Entity();
+    entity.addComponent("render", { meshInstances: [new pc.MeshInstance(mesh, materials[i % 40])] });
+    entity.setPosition(((i % columns) - columns / 2) * 1.5, 0, 18 - Math.floor(i / columns) * 1.5);
+    app.root.addChild(entity);
+    if (i % 8 === 0) movers.push(entity);
+  }
+  app.on("update", () => movers.forEach((entity) => entity.rotate(0, 1, 0)));
+  let frames = 0;
+  let script = 0;
+  let begun = 0;
+  app.on("frameupdate", () => (begun = performance.now()));
+  app.on("frameend", () => {
+    frames++;
+    script += performance.now() - begun;
+  });
+  app.start();
+  Object.assign(window.bench, {
+    ready: true,
+    type: device.deviceType,
+    read: () => ({ time: performance.now(), frames, script, draws: app.stats.drawCalls.total }),
+  });
+} catch (error) {
+  window.bench.error = String(error);
+}
+</script>
