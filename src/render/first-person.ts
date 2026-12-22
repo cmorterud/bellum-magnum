@@ -37,7 +37,8 @@ import { rifleGeometry, type RifleShape } from "../rifle-geometry";
 import { armLengths, boltMotion } from "../weapons";
 import { reloadMotion, chargePresentation, throwPresentation } from "../soldier-presentation";
 import { handlingWrist } from "../handling-pose";
-import { recoilPulse, recoilFeel, feelFor, recoilBuzz } from "../recoil";
+import { recoilFeel, feelFor, recoilBuzz } from "../recoil";
+import { actionRock, viewKick } from "../view-kick";
 import { firstPersonView, sighted, viewWeaponPosition, weaponPullback, barrelEnd } from "../player-view";
 import * as pc from "playcanvas";
 import { supportHeight } from "../map";
@@ -379,7 +380,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   const loading = reloadMotion(p, tick);
   const sprint = source.sprint * (1 - charge.ready) * (throwing || loading ? 0 : 1);
   const hip = viewWeaponPosition(false, p.weapon),
-    aimed = viewWeaponPosition(true, p.weapon);
+    aimed = viewWeaponPosition(true, p.weapon, p.weaponId);
   const target = {
     x: hip.x + (aimed.x - hip.x) * rig.ads,
     y: hip.y + (aimed.y - hip.y) * rig.ads,
@@ -421,8 +422,11 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   // The weapon's own kick: driven back, muzzle up, rolled, and for automatic
   // weapons a buzz that jumps side to side with each round.
   const feel = feelFor(p) ?? recoilFeel.rifle,
-    kick = recoilPulse(p, tick);
+    kick = viewKick(p, tick);
   const buzz = feel.buzz ? recoilBuzz(p.recoilShots, p.id) : 1;
+  // Working the bolt or the slide rocks the weapon, less with the cheek on the stock.
+  const rock = !loading && !throwing && !p.melee ? actionRock(p, tick) : undefined,
+    rocked = 1 - 0.72 * rig.ads;
   const hipBob =
     !p.command.sprint && !p.melee && !loading && !throwing ? (1 - rig.ads) * (Math.cos(source.phase * 2) - 1) * source.motion * 0.004 : 0;
   // Badly wounded, the rifle heaves with slow, heavy breaths (never in the sights).
@@ -446,13 +450,13 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       sprint * 0.09 +
       charge.ready * 0.11 +
       charge.bob * 0.006 +
-      kick * feel.push * 0.12 -
+      kick.back * feel.push * 0.12 -
       lift * 0.15,
     position.z +
       change.lower * 0.22 +
       present * viewClipPose.z +
       sprint * 0.05 +
-      kick * feel.push -
+      kick.back * feel.push -
       (melee?.thrust ?? 0) * 0.18 -
       charge.ready * 0.04 +
       charge.bob * 0.008,
@@ -466,17 +470,22 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
       sprint * 22 +
       charge.ready * 4 +
       charge.bob * 0.8 +
-      kick * feel.rise -
+      kick.rise * feel.rise -
       lift * 22,
-    10 * lower + present * viewClipPose.yaw + charge.side + kick * feel.buzz * buzz * 0.9,
+    10 * lower + present * viewClipPose.yaw + charge.side + kick.back * feel.buzz * buzz * 0.9 + kick.side * feel.rise * 0.16,
     20 * change.lower -
       28 * lower +
       present * viewClipPose.roll -
       sprint * 18 -
       charge.ready * 5 +
       charge.side * 1.2 +
-      kick * feel.roll * buzz,
+      kick.roll * feel.roll * (feel.buzz ? buzz : 1.6),
   );
+  if (rock) {
+    const at = rig.rifle.getLocalPosition();
+    rig.rifle.setLocalPosition(at.x + rock.x * rocked, at.y + rock.y * rocked, at.z + rock.z * rocked);
+    rig.rifle.rotateLocal(rock.pitch * rocked, rock.yaw * rocked, rock.roll * rocked);
+  }
   if (reload) {
     // Up and canted, its working side to the eye (src/view-reload.ts).
     const at = rig.rifle.getLocalPosition();
@@ -567,7 +576,7 @@ export function drawFirstPerson(self: Renderer, p: Soldier, tick: number, dt = 1
   if (toggle) toggle.setLocalRotation((source.bolt.findByName("Luger toggle front link") as pc.Entity).getLocalRotation());
   rig.reloadMagazine.setLocalScale(source.reloadMagazine.getLocalScale());
   self.showViewClips(rig, source, loading);
-  const working = drawReload(rig, source, reload);
+  const working = drawReload(rig, source, reload, p, tick);
   if (working?.left.away) {
     rig.supportRest ??= { at: rig.supportHand.getLocalPosition().clone(), rotation: rig.supportHand.getLocalRotation().clone() };
     rig.supportHand.setLocalPosition(working.left.at);

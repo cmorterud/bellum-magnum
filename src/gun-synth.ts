@@ -267,24 +267,37 @@ export function shot(v: ShotVoice, range: Range, seed: number): Rendered {
     nWave(out, rate, 0, 0.00028 + 0.00012 * Math.min(2, v.weight), 1.6 * (0.35 + v.crack));
     nWave(out, rate, 0.0007, 0.0002, 0.5 * v.crack);
   }
-  // The punch in the chest: a low sine dropping fast.
+  // The body: the thick middle of the report, 200 to 600 Hz, that hangs on
+  // for a few hundredths after the bark. It is what a laptop's speakers can
+  // carry of a gun's weight.
+  const hang = (near ? 0.038 : 0.055) * (0.7 + v.weight * 0.45) * jitter(),
+    chest = noise(n, r);
+  shape(chest, rate, (t) => (0.75 * Math.exp(-t / hang) + 0.25 * Math.exp(-t / (hang * 3.2))) * Math.min(1, t / 0.0015));
+  const thick = biquad(Float32Array.from(chest), "bp", Math.max(230, v.body * 0.62) * jitter(), 0.75, rate);
+  mix(thick, biquad(chest, "bp", Math.max(180, v.body * 0.36), 1.1, rate), 0.8);
+  mix(out, thick, (near ? 1.5 : 1.1) * (0.75 + v.weight * 0.25));
+  // The punch in the chest: a low tone dropping fast, driven until its
+  // overtones carry it where there is no bass to be had.
   const punchFall = 0.012 + 0.008 * v.weight;
   const punch = sweep(
     n,
     rate,
-    (t) => 48 + (v.thump - 48) * Math.exp(-t / punchFall),
-    (t) => Math.exp(-t / (0.02 + 0.022 * v.weight)) * Math.min(1, t / 0.0008),
+    (t) => 62 + (v.thump * 1.15 - 62) * Math.exp(-t / punchFall),
+    (t) => Math.exp(-t / (0.016 + 0.018 * v.weight)) * Math.min(1, t / 0.0008),
   );
-  mix(out, punch, (near ? 0.55 : 0.4) * Math.min(1.6, 0.5 + v.weight * 0.5));
+  for (let i = 0; i < n; i++) punch[i] = Math.tanh(punch[i] * 2.6) * 0.8;
+  mix(out, punch, (near ? 0.3 : 0.28) * Math.min(1.6, 0.5 + v.weight * 0.5));
   // The boom rolling away over the ground.
   const roll = noise(n, r);
-  lowpass(roll, near ? 650 : 520, rate, 2);
+  // It opens bright off the nearest ground and darkens as it goes out.
+  closingLowpass(roll, rate, (t) => (near ? 420 : 360) + (near ? 1900 : 900) * Math.exp(-t / (tail * 0.22)));
+  highpass(roll, 110, rate);
   normalize(roll);
   const rolling = wobble(n, rate, 9, r),
     onset = near ? 0.012 : 0.03;
   shape(roll, rate, (t) => (t < onset ? (t / onset) ** 2 : Math.exp(-(t - onset) / (tail / 3.2))));
   for (let i = 0; i < n; i++) roll[i] *= 0.45 + 0.75 * rolling[i];
-  mix(out, roll, (near ? 0.16 : 0.36) * (0.6 + v.weight * 0.4));
+  mix(out, roll, (near ? 0.4 : 0.48) * (0.6 + v.weight * 0.4));
   if (v.ring) {
     const ring = sweep(
       Math.round(0.12 * rate),
@@ -310,6 +323,8 @@ export function shot(v: ShotVoice, range: Range, seed: number): Rendered {
     mechanism = new Float32Array(n);
     for (const [at, hz, level] of v.mech) knock(mechanism, rate, at * jitter(), hz * jitter(), level, r);
   }
+  // Below 60 Hz a small speaker only strains; the headroom goes to what is heard.
+  biquad(out, "hp", v.weight > 2 ? 38 : 58, 0.7, rate);
   drive(out, near ? 2.1 + v.weight * 0.35 : 1.4, v.gain);
   if (mechanism) mix(out, mechanism, v.gain * 0.5);
   return { rate, data: out };
@@ -798,6 +813,85 @@ const foleyRecipes: Record<string, Foley[]> = {
   holster: [
     ["knock", 0, 900, 0.5, 0.012],
     ["rustle", 0.02, 0.14, 0.6],
+  ],
+  // The trench gun's slide: unlocked and drawn back, the hull thrown out;
+  // then run home on a fresh shell. Two heavy strokes with a gap between.
+  pumpBack: [
+    ["knock", 0, 1100, 0.7, 0.012],
+    ["scrape", 0.012, 0.07, 1300, 1900, 0.6],
+    ["knock", 0.085, 900, 1, 0.018],
+    ["knock", 0.092, 2100, 0.5, 0.01],
+  ],
+  pumpHome: [
+    ["scrape", 0, 0.065, 1900, 1200, 0.6],
+    ["knock", 0.066, 800, 1, 0.02],
+    ["knock", 0.074, 1700, 0.8, 0.012],
+    ["knock", 0.1, 2600, 0.3],
+  ],
+  // A paper shell thumbed up past the gate into the tube, the stop clicking behind it.
+  shell: [
+    ["rustle", 0, 0.05, 0.4],
+    ["scrape", 0.01, 0.07, 900, 1500, 0.55],
+    ["knock", 0.085, 1900, 0.9, 0.008],
+    ["knock", 0.1, 700, 0.5, 0.014],
+  ],
+  // The striker falling on nothing.
+  dry: [
+    ["knock", 0, 2400, 1, 0.005],
+    ["knock", 0.008, 1300, 0.5, 0.008],
+  ],
+  // The weapon coming up to the eye, and away from it: a sling, a sleeve.
+  raise: [
+    ["rustle", 0, 0.13, 0.9],
+    ["knock", 0.1, 1100, 0.14, 0.01],
+  ],
+  // A mounted gun's feed cover thrown up and slapped shut.
+  coverOpen: [
+    ["knock", 0, 1500, 0.8, 0.012],
+    ["scrape", 0.02, 0.07, 1500, 2100, 0.3],
+    ["knock", 0.11, 620, 0.9, 0.03],
+  ],
+  coverClose: [
+    ["knock", 0, 540, 1, 0.03],
+    ["knock", 0.004, 1500, 0.8, 0.014],
+  ],
+  // A belt drawn through the feed block, round after round over the lip.
+  belt: [
+    ["rustle", 0, 0.2, 0.5],
+    ["knock", 0.02, 2500, 0.4],
+    ["knock", 0.055, 2700, 0.45],
+    ["knock", 0.09, 2400, 0.5],
+    ["knock", 0.125, 2600, 0.45],
+    ["knock", 0.16, 2300, 0.6],
+  ],
+  // The Maxim's crank thrown over and let fly back.
+  crank: [
+    ["scrape", 0, 0.07, 1100, 1700, 0.5],
+    ["knock", 0.08, 760, 0.8, 0.02],
+    ["knock", 0.15, 900, 1, 0.022],
+    ["knock", 0.158, 2000, 0.6, 0.01],
+  ],
+  // A field gun's breech swung open, the hot case dragged out and ringing on
+  // the trail, the next round slid up the chamber, the block slammed.
+  breechOpen: [
+    ["knock", 0, 420, 1, 0.045],
+    ["scrape", 0.03, 0.12, 700, 1100, 0.5],
+    ["knock", 0.16, 340, 0.8, 0.05],
+  ],
+  shellCase: [
+    ["scrape", 0, 0.1, 900, 1500, 0.4],
+    ["knock", 0.12, 1250, 0.9, 0.11],
+    ["knock", 0.24, 1330, 0.5, 0.09],
+    ["knock", 0.33, 1290, 0.25, 0.08],
+  ],
+  shellIn: [
+    ["scrape", 0, 0.2, 500, 950, 0.6],
+    ["knock", 0.21, 480, 1, 0.05],
+  ],
+  breechClose: [
+    ["scrape", 0, 0.07, 1000, 700, 0.4],
+    ["knock", 0.075, 300, 1, 0.055],
+    ["knock", 0.082, 1100, 0.7, 0.025],
   ],
   // A machine gun's lock and feed heard over its own report.
   feed: [
