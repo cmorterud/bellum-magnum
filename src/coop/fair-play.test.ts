@@ -9,7 +9,7 @@ import {
   FairPlayStats,
   fairPlayRules,
   RemovedList,
-  reportListHTML,
+  reportControlsHTML,
   StepBudget,
   voteLine,
   VoteKick,
@@ -259,15 +259,8 @@ it("reads reports and votes from pages, and lists other players to report", () =
   expect(readClientMessage(JSON.stringify({ type: "report", seat: 99, reason: "cheating" }))).toBeUndefined();
   expect(readClientMessage(JSON.stringify({ type: "vote", yes: false }))).toEqual({ type: "vote", yes: false });
   expect(readClientMessage(JSON.stringify({ type: "vote", yes: "yes" }))).toBeUndefined();
-  const html = reportListHTML(
-    [
-      { seat: 2, name: "Player 3", side: "ally" },
-      { seat: 5, name: "Player <6>", side: "enemy" },
-    ],
-    new Set([5]),
-  );
-  expect(html.match(/class="secondary report-button"/g)).toHaveLength(3);
-  expect(html).toContain("Player &lt;6&gt;");
-  expect(html).toContain("Reported");
-  expect(reportListHTML([], new Set())).toBe("");
+  const html = reportControlsHTML(2, "Player <3>", false);
+  expect(html.match(/class="secondary report-button" data-seat="2"/g)).toHaveLength(3);
+  expect(html).toContain("Player &lt;3&gt;");
+  expect(reportControlsHTML(5, "Player 6", true)).not.toContain("<button");
 });
