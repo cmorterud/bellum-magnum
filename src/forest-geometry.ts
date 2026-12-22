@@ -1,6 +1,6 @@
 // Shared, normalized meshes: four variants per shape, rather than a mesh or
-// animated foliage system per tree. All randomness is authoring-only.
-export type ForestShape = "trunk" | "snag" | "limbs" | "deadLimbs" | "pine" | "crown" | "fern" | "branch" | "root" | "litter" | "grass";
+// animated foliage system per tree; crowns are src/foliage.ts. All randomness is authoring-only.
+export type ForestShape = "trunk" | "snag" | "limbs" | "deadLimbs" | "fern" | "branch" | "root" | "litter" | "grass";
 export interface ForestGeometry {
   positions: number[];
   normals: number[];
@@ -136,55 +136,6 @@ export function forestGeometry(shape: ForestShape, variant = 0): ForestGeometry 
       tube(a, b, 0.012 * (1 - y * 0.5), 0.006);
       tube(b, c, 0.006, 0.0018, 5);
       if (i % 2 === 0) tube(b, [c[0] + Math.cos(angle + 0.8) * 0.04, c[1] + 0.035, c[2] + Math.sin(angle + 0.8) * 0.04], 0.004, 0.001, 5);
-    }
-  } else if (shape === "pine") {
-    // Individual ragged needle sprays break the silhouette and leave small
-    // windows between branch whorls; no solid stacked cones.
-    for (let row = 0; row < 7; row++) {
-      const y = 0.44 + row * 0.082 + (sample(seed, row) - 0.5) * 0.025,
-        radius = 0.225 * (1 - row / 8);
-      for (let i = 0; i < 11; i++) {
-        if (sample(seed, row * 23 + i) < 0.13) continue;
-        const angle = (i / 11) * Math.PI * 2 + row * 0.71;
-        const r = radius * (0.72 + sample(seed, row * 31 + i) * 0.38);
-        const center: Point = [Math.cos(angle) * r * 0.5, y + 0.025, Math.sin(angle) * r * 0.5];
-        const left: Point = [Math.cos(angle - 0.32) * r * 0.76, y - 0.025, Math.sin(angle - 0.32) * r * 0.76];
-        const tip: Point = [Math.cos(angle) * r, y - 0.015, Math.sin(angle) * r];
-        const right: Point = [Math.cos(angle + 0.32) * r * 0.76, y - 0.03, Math.sin(angle + 0.32) * r * 0.76];
-        const base: Point = [0, y + 0.065, 0];
-        tri(base, left, center, true);
-        tri(left, tip, center, true);
-        tri(tip, right, center, true);
-        tri(right, base, center, true);
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      tri(
-        [0, 1.025, 0],
-        [Math.cos(a) * 0.055, 0.91, Math.sin(a) * 0.055],
-        [Math.cos(a + 1.25) * 0.055, 0.91, Math.sin(a + 1.25) * 0.055],
-        true,
-      );
-    }
-  } else if (shape === "crown") {
-    for (let lobe = 0; lobe < 6; lobe++) {
-      const angle = lobe * 2.399 + seed,
-        cy = [0.61, 0.72, 0.83, 0.66, 0.91, 0.78][lobe];
-      const cx = Math.cos(angle) * 0.105,
-        cz = Math.sin(angle) * 0.105;
-      const point = (row: number, col: number): Point => {
-        const a = (col / 9) * Math.PI * 2,
-          p = (row / 5) * Math.PI,
-          r = 0.085 + sample(seed, lobe * 7) * 0.035;
-        const ragged = 1 + 0.18 * Math.sin(a * 3 + lobe) + 0.12 * Math.cos(p * 5 + seed + a * 2);
-        return [cx + Math.sin(p) * Math.cos(a) * r * ragged, cy + Math.cos(p) * r * 1.1, cz + Math.sin(p) * Math.sin(a) * r * ragged];
-      };
-      for (let row = 0; row < 5; row++)
-        for (let col = 0; col < 9; col++) {
-          tri(point(row, col), point(row, col + 1), point(row + 1, col));
-          tri(point(row, col + 1), point(row + 1, col + 1), point(row + 1, col));
-        }
     }
   } else if (shape === "grass") {
     for (let blade = 0; blade < 7; blade++) {

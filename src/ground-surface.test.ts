@@ -98,8 +98,10 @@ it("bakes a reproducible map-wide surface without a repeated three-meter color/n
       comparisons++;
       const n = [first.normal[i], first.normal[i + 1], first.normal[i + 2]].map((v) => (v / 255) * 2 - 1);
       expect(Math.hypot(...n)).toBeCloseTo(1, 1);
-      expect(first.diffuse[i + 3]).toBe(255);
+      // Alpha carries the turf (above half) or setts (below) the shader lays over the soil.
+      expect(first.diffuse[i + 3]).toBeGreaterThan(0);
     }
+  expect(new Set(first.diffuse.filter((_, i) => i % 4 === 3)).size).toBeGreaterThan(20);
   expect(colorDifference / comparisons).toBeGreaterThan(3);
   expect(new Set(first.gloss.filter((_, i) => i % 4 === 0)).size).toBeGreaterThan(60);
 });

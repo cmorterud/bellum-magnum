@@ -82,6 +82,7 @@ import { createPhysicsWorld, TerrainPhysics } from "./physics";
 import { runtimeMap, type Destructible, type DestructionChange, type Crater } from "./destruction";
 import { CraterMarkIndex, craterMarkRules } from "./crater-marks";
 import type { TerrainGeometryCache, TerrainGeometry } from "./terrain-geometry";
+import type { FoliageShape } from "./foliage";
 import type { GroundScatterView } from "./scatter-render";
 import type { DroppedWeapon } from "./weapon-drops";
 import type { ForestShape } from "./forest-geometry";
@@ -759,6 +760,8 @@ export class Renderer {
   *setUpSteps(quality: Quality): Work {
     this.surfaceBaker?.want([
       ...(this.map.terrain ? (["cut-earth"] as const) : []),
+      ...(this.map.terrain && this.look.ground ? (["ground-layers"] as const) : []),
+      ...(this.map.sky || this.map.fort ? [] : (["foliage"] as const)),
       "vehicle-plate",
       "prop-detail",
       ...battlefieldSurfaces(!!this.map.fort),
@@ -903,8 +906,8 @@ export class Renderer {
   drawDuckboardTracks() {
     return drawDuckboardTracks(this);
   }
-  worldBatch(base: number, x: number, z: number) {
-    return worldBatch(this, base, x, z);
+  worldBatch(base: number, x: number, z: number, cell?: number) {
+    return worldBatch(this, base, x, z, cell);
   }
   fortStone(
     entity: pc.Entity,
@@ -1325,7 +1328,7 @@ export class Renderer {
   }
   forestPart(
     name: string,
-    shape: ForestShape,
+    shape: ForestShape | FoliageShape,
     variant: number,
     x: number,
     y: number,

@@ -20,11 +20,12 @@ const digest = (...parts: Uint8Array[]) => {
 // Digests recorded from the bakes before they became jobs: slicing must not
 // change a single texel.
 const recorded = {
+  // Spring, Ypres and Verdun re-recorded when turf and setts moved into the shader (2026-12-22).
   // Spring re-recorded for one layout in every mode (whole and sliced agree).
-  spring: "7909dd864e6d5e6d44ffe21bce804d504e8ed4836b18e2d69dec1118bb260270",
-  trench: "407b8cf387ded0257592f165ff8ee2f85e2c2ad4e9b2372672f64bb9cc665bc4",
+  spring: "175867e0fac616be970892976f657b0d00f3f507574995b5cf8cb463998c58e2",
+  trench: "26da98f539bb77757930448b4e9edd9636d9dae311fd64a0e99dbbaf36d42584",
   // Verdun re-recorded with the living Souville woods (whole and sliced agree).
-  verdun: "ef1286e0ab4d5f101c21264faebe5afcdf2e7c58c3cb0777cc1352e03670de9b",
+  verdun: "fa86dda60d5bed4d776724343243de4c8466b94f03ed03f80c2aec2356d5aefc",
   earth: "311f196545004ebe69ddb6015d5755fa39454e7c1a6d262e10145405f9807183",
   chalk: "e3f8d4c931226675ed01150215b471c4342d191eccdee56fbb01c13e76d0570d",
   sky: "e3077d7aba5b8c9e91217ee8e156bd8b199eb034ebfe5fa89a85c42143d941fe",

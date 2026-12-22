@@ -25,8 +25,9 @@ export const bundleBudgets = {
   /** Every chunk a visit to the game can load (boot + game + vendors).
    * The WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the engine's
    * WebGPU shaders (24 KB) and the twins of ours (6 KB). 1850 since the
-   * website's co-op and PvP pages, 30 more like the own code below. */
-  gameKb: 1850,
+   * website's co-op and PvP pages, 30 more like the own code below. 1870 with the
+   * battlefield polish, 20 more like the own code below. */
+  gameKb: 1870,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye
@@ -34,8 +35,9 @@ export const bundleBudgets = {
    * 780 with the day's other merges. 820 since the first-person hands and
    * sleeves (PR 632: meshes generated in code, no model download) reached 802.
    * 850 since the website's co-op and PvP pages (2026-12-22), which raised the
-   * whole game by the same 30. */
-  ownCodeKb: 850,
+   * whole game by the same 30. 870 since the battlefield polish (2026-12-22: turf,
+   * leaf crowns, walls and landmark shapes, all generated in code, 22 KB). */
+  ownCodeKb: 870,
 };
 
 /** Which vendor chunk a module goes in, or undefined to leave it to Rollup. */

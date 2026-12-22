@@ -35,6 +35,10 @@ export interface MapLook {
   // defaults there; null = plain distance fog (a ship in the sky, a fort's
   // galleries).
   heightFog?: Partial<{ falloff: number; ref: number; glow: number }> | null;
+  // Living ground laid over the painted soil (src/ground-layers.ts): how much
+  // of the open ground is under grass (0..1), its fresh and dry colours, and
+  // the stone the roads are set in (none = beaten earth tracks). Omitted = soil and painted grass only.
+  ground?: { cover: number; green: string; straw: string; setts?: string };
 }
 
 // Daylight maps keep shadowStrength near 0.7 and ambient near 2 with a light
@@ -65,6 +69,7 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     ambient: 1.9,
     farClip: 420,
     atmosphere: { fieldMist: 0.2, trenchMist: 0.16 },
+    ground: { cover: 0.3, green: "#5c6038", straw: "#8b8258", setts: "#7d7a73" },
   },
   // A moonless, overcast night. The sky gives almost nothing: unlit ground is
   // black beyond what the eye makes out at about fifteen meters. Fog stays
@@ -96,6 +101,8 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     ambient: 1.8,
     farClip: 440,
     atmosphere: { fieldMist: 0.26, trenchMist: 0.2, fieldWidth: 140 },
+    // Downland turf at the end of winter: bleached straw with the first green.
+    ground: { cover: 0.72, green: "#6b7444", straw: "#a69a68", setts: "#8b8880" },
   },
   // Midday in August at Anzac: a hard, high sun bleaching the scrub and the
   // sandstone, short black shadows, a pale sky and glare off the sea.
@@ -113,13 +120,13 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
   // first light. A low sun over the German side warms the mist through the
   // woods, which lifts as it climbs; the trees cast long shadows west.
   verdun: {
-    sun: { color: "#ffcb98", intensity: 1.2, elevation: 10, azimuth: 70, shadowStrength: 0.56 },
-    sky: { zenith: "#7f90a4", horizon: "#e4c6a2", ground: "#585a4a", clouds: 0.55, cloud: "#e6ccb2", glow: "#ffd7a4" },
+    sun: { color: "#ffdcb8", intensity: 1.25, elevation: 10, azimuth: 70, shadowStrength: 0.56 },
+    sky: { zenith: "#7f90a4", horizon: "#dccbb0", ground: "#585f4c", clouds: 0.55, cloud: "#e4d6c4", glow: "#ffd7a4" },
     // Long enough to fold the far hills, woods and the fort's ridge into the haze.
     fog: { start: 45, end: 260 },
     // The dawn mist close in at the whistle, thinning over the first five minutes.
     fogLift: { start: 14, end: 120, seconds: 300 },
-    grade: { brightness: 0.02, contrast: 1.06, saturation: 0.9, tint: "#fff3e4" },
+    grade: { brightness: 0.02, contrast: 1.06, saturation: 0.98, tint: "#fbf7ee" },
     vignette: 0.28,
     exposure: 1.2,
     ambient: 1.55,
@@ -128,6 +135,8 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sunPath: { seconds: 600, elevation: 27, azimuth: 78, intensity: 1.3, color: "#f5ebdc", shadowStrength: 0.68 },
     // Mist lies thick through the woods and pools in the trenches.
     atmosphere: { fieldMist: 0.26, trenchMist: 0.2, fieldWidth: 132 },
+    // Coarse woodland grass and moss, only where the shelling left any.
+    ground: { cover: 0.68, green: "#56613a", straw: "#827d55" },
   },
   // Nimy, Sunday 23 August 1914: a misty morning, the sun low over the
   // German side of the canal. The mist off the water burns away and the day
@@ -146,6 +155,8 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     sunPath: { seconds: 900, elevation: 46, azimuth: 40, intensity: 1.85, color: "#fff4e4", shadowStrength: 0.76 },
     // Mist lying along the canal and the water meadows.
     atmosphere: { fieldMist: 0.18, trenchMist: 0.12, fieldWidth: 190 },
+    // High summer: thick meadow going to seed, granite setts in the streets.
+    ground: { cover: 0.92, green: "#5f7a38", straw: "#a89d58", setts: "#8f8c86" },
   },
   // Bright coastal light and clear distance.
   headland: {
@@ -169,6 +180,8 @@ export const mapLooks: Record<MapDefinition["id"], MapLook> = {
     ambient: 2,
     farClip: 240,
     atmosphere: { fieldMist: 0.14, trenchMist: 0, fieldWidth: 200 },
+    // A mountain hay meadow in June, uncut because of the war.
+    ground: { cover: 0.9, green: "#5b6839", straw: "#9d955f" },
   },
   // Plain daylight for practice.
   // Dusk above a sea of cloud: a low sun warms the hull, the sky deepens overhead.
@@ -237,6 +250,7 @@ export const rainLooks: Partial<Record<MapDefinition["id"], MapLook>> = {
     ambient: 2.35,
     farClip: 420,
     atmosphere: { fieldMist: 0.2, trenchMist: 0.16 },
+    ground: { cover: 0.3, green: "#50552f", straw: "#7b734c", setts: "#6c6a65" },
   },
 };
 

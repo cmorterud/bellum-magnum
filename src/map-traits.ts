@@ -46,9 +46,13 @@ export interface MapTraits {
   ctfOnly?: true;
   /** The match intro's landmark: the tallest box whose id starts with `boxes`. */
   landmark?: { boxes: string; label: string };
+  /** What lies about on the open ground (src/field-dressing.ts). */
+  country?: FieldDressing;
   /** Content kits laid over the battlefield. */
   dressing?: readonly Dressing[];
 }
+
+export type FieldDressing = "harvest-village" | "old-battlefield" | "shelled-wood" | "mountain-valley";
 
 export type Dressing =
   | "ypres-ground"
@@ -95,6 +99,7 @@ const traits: Record<string, MapTraits> = {
     tanks: true,
     front: true,
     coverPosts: true,
+    country: "old-battlefield",
     landmark: { boxes: "so-church-tower", label: "THE CHURCH" },
   },
   verdun: {
@@ -105,6 +110,7 @@ const traits: Record<string, MapTraits> = {
     front: true,
     trenchSpawns: true,
     coverPosts: true,
+    country: "shelled-wood",
     dressing: ["verdun-relief", "verdun-backdrop", "verdun-trench-signs"],
   },
   gallipoli: {
@@ -119,6 +125,7 @@ const traits: Record<string, MapTraits> = {
     armies: { blue: "british", red: "german" },
     front: true,
     coverPosts: true,
+    country: "harvest-village",
     landmark: { boxes: "village-church-tower", label: "NIMY CHURCH" },
     dressing: ["village-outdoors"],
   },
@@ -135,6 +142,7 @@ const traits: Record<string, MapTraits> = {
     coverPosts: true,
     scopedPerches: true,
     ctfOnly: true,
+    country: "mountain-valley",
     landmark: { boxes: "kit-mill-", label: "THE SAWMILL" },
   },
   "fort-vaux": { armies: { blue: "french", red: "german" }, ground: "stone", coverPosts: true },

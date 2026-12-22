@@ -665,12 +665,12 @@ export function architecturePieces(b: Box, stage: number): ArchitecturePiece[] {
           face(
             "chipped plaster exposes brick",
             u,
-            h * (0.3 + i * 0.4),
+            h * (0.24 + i * 0.4 + ((seed * 5 + i * 3) % 4) * 0.05),
             side,
-            Math.min(length * 0.46, 0.85),
-            sy,
+            Math.min(length * 0.34, 0.62) * (i ? 0.7 : 1),
+            sy * (i ? 0.55 : 0.8),
             0.018,
-            "#a98267",
+            "#a88a7a",
             "brick",
             true,
           );

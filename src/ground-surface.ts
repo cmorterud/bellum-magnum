@@ -6,6 +6,8 @@ import { villagePaving, villageYardSurface } from "./village-outdoors";
 import { finish, type Work } from "./engine/sliced-work";
 import { gallipoliPaths } from "./gallipoli-dressing";
 import { dressed, mapTraits } from "./map-traits";
+import { mapLooks } from "./map-look";
+import { packLayers } from "./ground-layers";
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (a: number, b: number, n: number) => {
@@ -155,6 +157,11 @@ export function exactFieldChurn(map: MapDefinition, x: number, z: number) {
     : 0;
   return Math.max((1 - smooth(1, 6, trench)) * 0.85, scar * 0.9, open, drumfire);
 }
+// Nimy's slag heap, 0..1: bare colliery shale.
+const slagHeap = (map: MapDefinition, x: number, z: number) =>
+  dressed(map, "village-outdoors") ? clamp((hillHeight(x, z, map) - 0.15) / 0.8) : 0;
+// Streets on layered ground stop where a knoll was thrown up over them.
+const layeredRoad = (map: MapDefinition, x: number, z: number) => villageRoad(map, x, z) * (1 - smooth(0.25, 0.9, hillHeight(x, z, map)));
 export function groundField(map: MapDefinition, x: number, z: number) {
   const c = context(map);
   const wx = x + (lookNoise(x * 0.028 + 17, z * 0.028) - 0.5) * 9;
@@ -178,12 +185,19 @@ export function groundField(map: MapDefinition, x: number, z: number) {
   const litter = map.woodland
     ? woodlandDensity(map.woodland, wx, wz) * (1 - wear * 0.9) * (0.65 + lookNoise(x * 0.21, z * 0.21) * 0.35)
     : 0;
+  // Meadow maps (MapLook.ground) lie under grass wherever nothing has worn it
+  // away; elsewhere it survives in patches, mostly on the rear ground.
+  const cover = mapLooks[map.id]?.ground?.cover ?? 0;
+  const patches = lookNoise(wx * 0.047 + 3, wz * 0.047 - 20);
   const grass =
-    smooth(0.51, 0.76, lookNoise(wx * 0.047 + 3, wz * 0.047 - 20)) *
-    (1 - wet * 0.65) *
-    (1 - wear) *
-    (0.35 + smooth(8, 42, Math.abs(x)) * 0.65) *
-    (1 - litter * 0.85);
+    cover > 0.5
+      ? smooth(0.62 - cover * 0.62, 0.9 - cover * 0.6, patches * 0.7 + lookNoise(x * 0.19, z * 0.19 + 60) * 0.3) *
+        (1 - wet * 0.25) *
+        (1 - litter * 0.55) *
+        (1 - smooth(0.15, 0.7, wear)) *
+        (1 - smooth(0.1, 0.5, layeredRoad(map, x, z))) *
+        (1 - slagHeap(map, x, z))
+      : smooth(0.51, 0.76, patches) * (1 - wet * 0.65) * (1 - wear) * (0.35 + smooth(8, 42, Math.abs(x)) * 0.65) * (1 - litter * 0.85);
   const indoors = map.buildings?.some((b) => Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2);
   const yard = villageYardSurface(map, x, z),
     gravel = indoors ? 0 : Math.max(yard.gravel, yard.path),
@@ -194,7 +208,15 @@ export function groundField(map: MapDefinition, x: number, z: number) {
   const churn = trenchGround(map) ? trenchChurn(map, x, z) : map.noMansLand ? fieldChurn(map, x, z) : 0;
   if (churn > 0) {
     wet = Math.max(wet, churn * (0.4 + lookNoise(x * 0.13 + 5, z * 0.13 - 8) * 0.55));
-    return { wet, dry: dry * (1 - churn * 0.8), grass: grass * (1 - churn), wear: Math.max(wear, churn * 0.55), litter, gravel, garden };
+    return {
+      wet,
+      dry: dry * (1 - churn * 0.8),
+      grass: grass * (cover > 0.5 ? 1 - smooth(0.35, 0.95, churn) : 1 - churn),
+      wear: Math.max(wear, churn * 0.55),
+      litter,
+      gravel,
+      garden,
+    };
   }
   return {
     wet,
@@ -241,6 +263,8 @@ export function* groundSurfacePixelsWork(
   const spacing = 0.5,
     columns = Math.ceil(map.width / spacing) + 1,
     rows = Math.ceil(map.depth / spacing) + 1;
+  const cover = mapLooks[map.id]?.ground,
+    layered = !!cover;
   const chalky = chalkCountry(map),
     channels = chalky ? 8 : dressed(map, "village-outdoors") ? 7 : 5,
     fields = new Float32Array(columns * rows * channels);
@@ -295,19 +319,27 @@ export function* groundSurfacePixelsWork(
       const b = sample((x * 0.602 + z * 0.799) / 8.3, (-x * 0.799 + z * 0.602) / 8.3 - warp);
       const blend = clamp(wet * 0.6 + dry * 0.4),
         detail = a * (1 - blend) + b * blend - 0.78;
+      // Laid over the soil by the shader (src/ground-layers.ts): the atlas keeps bare earth under it.
+      const road = layered ? layeredRoad(map, x, z) : villageRoad(map, x, z);
+      const painted = layered ? 0 : grass;
       const shade = 0.83 + dry * 0.18 - wet * 0.25 - wear * 0.12 + detail * 0.52;
       const i = (row * size + col) * 4;
       // Ypres grass is winter-dead straw rather than green.
       const tint = trenchGround(map) ? [0.05, 0.03, 0.17] : [0.15, -0.015, 0.105];
       diffuse.set(
         [
-          clamp(shade - grass * tint[0]) * 255,
-          clamp(shade * 0.94 - grass * tint[1]) * 255,
-          clamp(shade * 0.83 - grass * tint[2]) * 255,
-          255,
+          clamp(shade - painted * tint[0]) * 255,
+          clamp(shade * 0.94 - painted * tint[1]) * 255,
+          clamp(shade * 0.83 - painted * tint[2]) * 255,
+          layered ? packLayers(grass, cover.setts ? road : 0) : 255,
         ],
         i,
       );
+      if (layered && map.woodland && map.noMansLand) {
+        // Drumfire turned up the grey Woëvre clay under Verdun's leaf mould.
+        diffuse[i] *= 0.9;
+        diffuse[i + 2] = Math.min(255, diffuse[i + 2] * 1.16);
+      }
       if (litter > 0.01) {
         // Broken leaves and needles are baked into the same deformable atlas;
         // fresh blast cuts expose the ordinary soil through the existing mask.
@@ -324,6 +356,13 @@ export function* groundSurfacePixelsWork(
         const soil = [0.43 + furrow + grit * 0.06, 0.38 + furrow + grit * 0.05, 0.27 + grit * 0.04];
         for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - garden * 0.78) + soil[c] * 255 * garden * 0.78;
       }
+      if (layered && !cover.setts && road > 0.01) {
+        // A beaten earth track: pale and stony where wheels run, darker between.
+        const grit = lookNoise(x * 7.1 + 13, z * 7.1 - 31),
+          worn = 0.86 + lookNoise(x * 0.9 + 5, z * 0.9) * 0.24;
+        const track = [0.66 + grit * 0.16, 0.58 + grit * 0.15, 0.45 + grit * 0.13];
+        for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - road * 0.8) + track[c] * worn * 255 * road * 0.8;
+      }
       if (chalk > 0.01) {
         // Broken chalk: off-white lumps with grey flint and a little soil between.
         const lump = lookNoise(x * 4.3 - 17, z * 4.3 + 5),
@@ -333,16 +372,15 @@ export function* groundSurfacePixelsWork(
         for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - mix) + white[c] * 255 * mix;
       }
       // Nimy's slag heap: black colliery shale with grey flecks of burnt spoil.
-      const slag = dressed(map, "village-outdoors") ? Math.max(0, Math.min(1, (hillHeight(x, z, map) - 0.15) / 0.8)) : 0;
+      const slag = slagHeap(map, x, z);
       if (slag > 0.01) {
         const grain = lookNoise(x * 5.7 + 9, z * 5.7 - 3),
           burnt = lookNoise(x * 11.3 - 5, z * 11.3 + 7) > 0.86 ? 1.9 : 1;
         const shale = [(0.16 + grain * 0.05) * burnt, (0.15 + grain * 0.045) * burnt, (0.145 + grain * 0.04) * burnt];
         for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - slag * 0.92) + shale[c] * 255 * slag * 0.92;
       }
-      const road = villageRoad(map, x, z);
       let pavingRelief = 0;
-      if (road > 0) {
+      if (road > 0 && !layered) {
         const pavingRow = Math.floor(z / 0.43),
           px = (((x / 0.6 + (pavingRow % 2) * 0.5) % 1) + 1) % 1,
           pz = (((z / 0.43) % 1) + 1) % 1;
@@ -353,7 +391,9 @@ export function* groundSurfacePixelsWork(
         for (let c = 0; c < 3; c++) diffuse[i + c] = diffuse[i + c] * (1 - mix) + stone * 255 * mix;
         pavingRelief = joint ? -0.018 : 0.018 + Math.sin(px * Math.PI) * Math.sin(pz * Math.PI) * 0.025;
       }
-      const shine = (18 + wet * 112 + wear * wet * 65) * (1 - litter * 0.45) * (1 - gravel * 0.65) * (1 - garden * 0.6) * (1 - chalk * 0.5);
+      const shine =
+        (18 + wet * 112 + wear * wet * 65) * (1 - litter * 0.45) * (1 - gravel * 0.65) * (1 - garden * 0.6) * (1 - chalk * 0.5) +
+        (cover?.setts ? road * 34 : 0);
       gloss.set([shine, shine, shine, 255], i);
       heights[row * size + col] =
         (detail * (0.7 - wet * 0.35) + wear * (a - b) * 0.18 + garden * Math.sin(x * 6.8) * 0.045) * (1 - road) + pavingRelief * road;

@@ -1,3 +1,4 @@
+import type { FoliageShape } from "../foliage";
 import type { CarStep, CarStepFrame } from "../car-boarding";
 import type { SpareWeapon } from "./soldier-build";
 import type { ViewWeight } from "../view-weight";
@@ -342,13 +343,17 @@ export type EmplacementMesh = {
 export const windSemantic = pc.SEMANTIC_ATTR12;
 // How far rising smoke leans downwind, per metre of rise, where it rises.
 export const smokeLean = (wind: Wind, seconds: number, x: number, z: number) => 0.35 + 1.3 * windStrength(wind, seconds, x, z);
-export const forestSway: Partial<Record<ForestShape, SwayKind>> = {
+export const forestSway: Partial<Record<ForestShape | FoliageShape, SwayKind>> = {
   trunk: "tree",
   snag: "tree",
   limbs: "tree",
   deadLimbs: "tree",
   crown: "crown",
+  sparseCrown: "crown",
+  tornCrown: "crown",
+  poplar: "crown",
   pine: "crown",
+  bush: "scrub",
   fern: "scrub",
   grass: "grass",
 };

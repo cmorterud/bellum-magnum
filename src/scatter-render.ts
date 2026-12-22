@@ -18,12 +18,12 @@ export class GroundScatterView {
     readonly quality: Quality,
     material: pc.Material,
   ) {
-    const field = new ScatterField(map, quality === "low" ? scatterRules.lowDensity : 1);
+    const field = new ScatterField(map, { low: scatterRules.lowDensity, medium: scatterRules.mediumDensity, high: 1 }[quality]);
     this.ring = new ScatterRing(field);
     parent.addChild(this.root);
     const device = app.graphicsDevice;
     for (const kind of field.kinds) {
-      const data = scatterMesh(kind);
+      const data = scatterMesh(kind, scatterRules.blades[quality]);
       const mesh = new pc.Mesh(device);
       mesh.setPositions(data.positions);
       mesh.setNormals(data.normals);

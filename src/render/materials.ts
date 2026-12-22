@@ -30,6 +30,8 @@ import {
   type WeaponSurfaceSet,
 } from "../weapon-surfaces";
 import { groundSurfacePixelsWork, chalkCountry } from "../ground-surface";
+import { foliageCut, foliageGeometry, foliagePixels, foliageShapes, foliageSize, type FoliageShape } from "../foliage";
+import { groundLayerPixelsWork, groundLayerSize } from "../ground-layers";
 import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look";
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
@@ -98,6 +100,15 @@ export function* prepareSurface(self: Renderer, kind: SurfaceKind | Architectura
     self.texture("cut-earth-normal", cutEarthSize, cutEarthSize, () => cut.normal);
     yield "ground texture";
   }
+  if (ground && self.look?.ground && !self.textures.has("ground-layers")) {
+    const baker = self.surfaceBaker;
+    baker?.want(["ground-layers"]);
+    const waiting = baker?.ready(["ground-layers"]);
+    if (waiting) yield waiting;
+    const layers = baker?.take("ground-layers")?.diffuse ?? (yield* groundLayerPixelsWork());
+    self.texture("ground-layers", groundLayerSize, groundLayerSize, () => layers);
+    yield "ground texture";
+  }
   if (ground && chalkCountry(self.map) && !self.textures.has("chalk-diffuse")) {
     const chalk = yield* earthPixelsWork(512, true);
     self.texture("chalk-diffuse", 512, 512, () => chalk.diffuse);
@@ -130,7 +141,7 @@ export function* collectBakedSurfaces(self: Renderer): Work {
   const baker = self.surfaceBaker;
   if (!baker) return;
   const kinds = battlefieldSurfaces(!!self.map.fort);
-  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail"]);
+  const waiting = baker.ready([...kinds, "model-atlas", "vehicle-plate", "prop-detail", "foliage"]);
   if (waiting) yield waiting;
   for (const kind of kinds) {
     const set = baker.take(kind);
@@ -184,7 +195,9 @@ function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalT
   if (ground) {
     for (const channel of ["diffuse", "normal", "gloss"] as const) {
       m[`${channel}MapTiling`].set(3 / self.map.width, 3 / self.map.depth);
-      m[`${channel}MapOffset`].set(0.5, 0.5);
+      // PlayCanvas counts V from the top (1 - tiling - offset), so a plain 0.5
+      // would lay the whole atlas, roads and all, one 3 m tile too far south.
+      m[`${channel}MapOffset`].set(0.5, 0.5 - 3 / self.map.depth);
     }
     const earthDiffuse = self.textures.get("earth-diffuse")!;
     earthDiffuse.srgb = true;
@@ -202,6 +215,7 @@ function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalT
     m.setParameter("chalkLine", chalky ? (self.map.terrain?.bankHeight ?? 0) - 0.45 : -1e4);
     m.setParameter("cutTint", gallipoliDressed(self.map) ? gallipoliCutTint : [1, 1, 1]);
     m.setParameter("freshCraters[0]", self.freshCraterUniform);
+    m.setParameter("groundLayerMap", self.textures.get("ground-layers") ?? earthDiffuse);
     self.setEarthDetailRange(m);
     m.setParameter("cloud_map", self.cloudTexture());
     setMaterialChunk(m, "diffusePS", earthDiffusePS);
@@ -340,10 +354,38 @@ export function cube(
   return e;
 }
 
+// Every leaf on the map (src/foliage.ts): cut-out sprays coloured by their
+// vertices. No blending, so they sort, batch and cast shadows like solid parts.
+export function foliageMaterial(self: Renderer) {
+  let m = self.materials.get("foliage") as pc.StandardMaterial | undefined;
+  if (!m) {
+    const map = self.texture(
+      "foliage",
+      foliageSize,
+      foliageSize,
+      () => self.surfaceBaker?.take("foliage")?.diffuse ?? foliagePixels(),
+      false,
+    );
+    map.srgb = true;
+    m = new pc.StandardMaterial();
+    m.diffuseMap = map;
+    m.diffuseVertexColor = true;
+    m.opacityMap = map;
+    m.opacityMapChannel = "a";
+    m.alphaTest = foliageCut;
+    m.cull = pc.CULLFACE_NONE;
+    m.gloss = 0.22;
+    m.specular = color("#1c1f18");
+    m.update();
+    self.materials.set("foliage", m);
+  }
+  return m;
+}
+
 export function forestPart(
   self: Renderer,
   name: string,
-  shape: ForestShape,
+  shape: ForestShape | FoliageShape,
   variant: number,
   x: number,
   y: number,
@@ -355,26 +397,34 @@ export function forestPart(
   parent: pc.Entity,
 ) {
   const entity = self.cube(name, x, y, z, w, h, d, tint, false, parent);
-  const key = `forest-${shape}-${variant % 4}`;
+  const leaves = foliageShapes.has(shape);
+  // Leaves carry their colour in the mesh, so every crown shares one material.
+  const key = `forest-${shape}-${variant % 4}` + (leaves ? tint : "");
   // Standing plants sway in the map's wind (src/wind.ts); ground litter does not.
   const sway = forestSway[shape];
   if (!self.kitMeshes.has(key)) {
-    const data = forestGeometry(shape, variant),
+    const leafy = leaves ? foliageGeometry(shape as FoliageShape, variant, tint) : undefined,
+      data = leafy ?? forestGeometry(shape as ForestShape, variant),
       mesh = new pc.Mesh(self.app.graphicsDevice);
     mesh.setPositions(data.positions);
     mesh.setNormals(data.normals);
     mesh.setUvs(0, data.uvs);
     mesh.setIndices(data.indices);
-    mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices), 4);
+    if (leafy) mesh.setColors(leafy.colors);
+    else mesh.setVertexStream(pc.SEMANTIC_TANGENT, pc.calculateTangents(data.positions, data.normals, data.uvs, data.indices), 4);
     if (sway) mesh.setVertexStream(windSemantic, rootedSway(data.positions, sway === "tree" ? 0 : 1), 4);
     mesh.update(pc.PRIMITIVE_TRIANGLES);
     mesh.incRefCount();
     self.kitMeshes.set(key, mesh);
   }
   const bark = ["trunk", "snag", "limbs", "deadLimbs", "branch", "root"].includes(shape);
-  const base = bark ? self.surfaceMaterial("bark", tint) : self.material(tint);
+  const base = bark ? self.surfaceMaterial("bark", tint) : leaves ? foliageMaterial(self) : self.material(tint);
   entity.render!.meshInstances = [
-    new pc.MeshInstance(self.kitMeshes.get(key)!, sway ? self.windMaterial(base, sway, (bark ? "bark:" : "") + tint) : base, entity),
+    new pc.MeshInstance(
+      self.kitMeshes.get(key)!,
+      sway ? self.windMaterial(base, sway, leaves ? "leaves" : (bark ? "bark:" : "") + tint) : base,
+      entity,
+    ),
   ];
   // Twigs are thinner than a far-cascade texel (src/detail-budget.ts).
   if (nearShadowForest.has(shape)) entity.render!.shadowCascadeMask = nearCascades;

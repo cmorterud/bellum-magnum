@@ -17,7 +17,7 @@ import {
   type Box,
   type MapDefinition,
 } from "./map";
-import { groundField } from "./ground-surface";
+import { groundField, villageRoad } from "./ground-surface";
 import { lookNoise } from "./battlefield-look";
 
 export const scatterRules = {
@@ -37,11 +37,16 @@ export const scatterRules = {
   step: 0.75,
   // Low quality keeps the ring but places half as many pieces.
   lowDensity: 0.5,
+  mediumDensity: 0.8,
+  // Blades kept in a clump of grass at each level; the rest grow wider to
+  // cover the same ground.
+  blades: { low: 0.4, medium: 0.65, high: 1 },
   // A fresh shell cut deeper than this keeps only kinds that survive a blast.
   cutDepth: 0.15,
 };
 
-export type ScatterShape = "tuft" | "stone" | "chalkFlint" | "brass" | "tin" | "stake" | "fragment" | "clod" | "brick" | "splinter";
+export type ScatterShape =
+  "tuft" | "flower" | "stone" | "chalkFlint" | "brass" | "tin" | "stake" | "fragment" | "clod" | "brick" | "splinter";
 
 // What the ground is like at a point, from the same field that paints the
 // ground texture (src/ground-surface.ts) plus a few things it does not know.
@@ -75,22 +80,38 @@ export interface ScatterKind {
   tilt: number;
   // Whether it stays in a fresh shell cut (stones, fragments, clods).
   blastProof?: boolean;
+  // Grown from the ground: stands upright and follows its slope, not laid on it.
+  rooted?: boolean;
   // Patchiness: 0 spreads evenly, 1 gathers pieces in clumps.
   clump?: number;
 }
 
 const flat = (n: number) => Math.max(0, Math.min(1, n));
 // Kinds shared between maps; colours vary per map.
-const tuft = (main: string, tip: string, density = 3.2): ScatterKind => ({
+const tuft = (main: string, tip: string, density = 3.2, size: [number, number] = [0.75, 1.25], clump = 0.8): ScatterKind => ({
   id: "grass",
   shape: "tuft",
   colors: [main, tip],
   density,
-  size: [0.85, 1.6],
+  size,
   slope: 0.22,
-  tilt: 0.12,
-  clump: 0.8,
+  tilt: 0,
+  rooted: true,
+  clump,
   weight: (s) => flat(s.grass * 1.15) * (1 - s.trench),
+});
+// Poppies and cornflowers standing in drifts through the grass.
+const flowers = (petal: string, second: string, density = 0.7): ScatterKind => ({
+  id: "wild flowers",
+  shape: "flower",
+  colors: [petal, second],
+  density,
+  size: [0.8, 1.25],
+  slope: 0.2,
+  tilt: 0,
+  rooted: true,
+  clump: 1,
+  weight: (s) => flat(s.grass * 1.4 - 0.5) * (1 - s.trench) * (1 - s.built * 0.5),
 });
 const stones = (main: string, accent: string, shape: ScatterShape = "stone", density = 0.22): ScatterKind => ({
   id: shape === "chalkFlint" ? "chalk and flint" : "stones",
@@ -196,11 +217,18 @@ export function scatterKindsFor(map: Pick<MapDefinition, "id" | "sky">): Scatter
       return [tuft("#4d5536", "#7a7c4f", 1.1), clods("#3b3228", "#463b2e"), fragments(), brass(), tins(), stakes(0.022)];
     // St Quentin, March 1918: a year-old British zone on chalk downland.
     case "spring-offensive":
-      return [tuft("#56643c", "#8e9461"), stones("#cdc8b8", "#3f4248", "chalkFlint", 0.32), brass(), tins(), stakes(), fragments(0.04)];
+      return [
+        tuft("#6d7345", "#b0a46f", 3.4, [0.7, 1.15], 0.45),
+        stones("#cdc8b8", "#3f4248", "chalkFlint", 0.32),
+        brass(),
+        tins(),
+        stakes(),
+        fragments(0.04),
+      ];
     // Fleury, June 1916: limestone, splintered wood and iron everywhere.
     case "verdun":
       return [
-        tuft("#56603d", "#7f8456", 0.7),
+        tuft("#5c6a3a", "#8f8755", 2.2),
         stones("#968e7b", "#7d7566"),
         splinters("#7a6449"),
         fragments(0.08),
@@ -218,17 +246,24 @@ export function scatterKindsFor(map: Pick<MapDefinition, "id" | "sky">): Scatter
         splinters("#7d6a4c", 0.05),
       ];
     case "village":
-      return [tuft("#566640", "#8f9a62"), bricks(), stones("#8e8b82", "#6d6a63"), brass(0.05), tins(), fragments(0.03)];
+      return [
+        tuft("#5c7637", "#a79f5c", 3.6, [0.85, 1.45], 0.35),
+        flowers("#b3261c", "#46589f"),
+        bricks(),
+        stones("#8e8b82", "#6d6a63"),
+        brass(0.05),
+        fragments(0.03),
+      ];
     case "headland":
       return [tuft("#5a6e45", "#97a96e", 1.6), stones("#9a978c", "#77746c"), bricks(0.08), brass(0.04), tins(), fragments(0.025)];
     // The Vosges valley: thick summer turf, granite stones, sawdust and chips by the mill.
     case "sawmill":
       return [
-        tuft("#56703f", "#93a868", 1.5),
+        tuft("#5d7a3a", "#9f9c58", 3.4, [0.85, 1.5], 0.35),
+        flowers("#d9d3c0", "#8a62a8", 0.6),
         stones("#a29d92", "#7b776d"),
         splinters("#a08155", 0.05),
         brass(0.03),
-        tins(),
         fragments(0.01),
       ];
     case "training":
@@ -433,6 +468,8 @@ export class ScatterField {
         if (scatterHash(ix, iz, k, c * 7 + 2) >= w) continue;
         if (map.coast && coastDistance(x, z, map) < 1.5) continue;
         if (near.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.15 && Math.abs(z - b.z) < b.d / 2 + 0.15)) continue;
+        // The field is sampled every two metres; a road's edge is sharper.
+        if (kind.rooted && villageRoad(map, x, z) > 0.25) continue;
         if (!kind.blastProof && terrainCut(x, z, map) > scatterRules.cutDepth) continue;
         const y = groundHeight(x, z, map);
         const r = 0.3,
@@ -447,7 +484,15 @@ export class ScatterField {
         const tilt = (scatterHash(ix, iz, k, c * 7 + 4) - 0.5) * 2 * kind.tilt;
         const scale = kind.size[0] + (kind.size[1] - kind.size[0]) * scatterHash(ix, iz, k, c * 7 + 5);
         // Sink a little so nothing hovers where the ground curves under it.
-        writeMatrix(matrices, count * 16, x, y - 0.01 - slope * 0.5, z, yaw, tilt, scale);
+        if (kind.rooted) {
+          // Upright, sheared to the ground so every blade starts on it.
+          const gx = (groundHeight(x + r, z, map) - groundHeight(x - r, z, map)) / (2 * r),
+            gz = (groundHeight(x, z + r, map) - groundHeight(x, z - r, map)) / (2 * r),
+            o = count * 16;
+          writeMatrix(matrices, o, x, y - 0.01, z, yaw, 0, scale);
+          matrices[o + 1] = matrices[o] * gx + matrices[o + 2] * gz;
+          matrices[o + 9] = matrices[o + 8] * gx + matrices[o + 10] * gz;
+        } else writeMatrix(matrices, count * 16, x, y - 0.01 - slope * 0.5, z, yaw, tilt, scale);
         centres[count * 3] = x;
         centres[count * 3 + 1] = y;
         centres[count * 3 + 2] = z;
@@ -703,7 +748,7 @@ class MeshBuilder {
 
 // The unit mesh of a kind: about the size of the real thing at scale 1.
 // The scatter material draws both sides, so thin pieces are single sheets.
-export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">): ScatterMesh {
+export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">, detail = 1): ScatterMesh {
   const m = new MeshBuilder(),
     [main, accent] = kind.colors,
     c = linear(main),
@@ -711,24 +756,57 @@ export function scatterMesh(kind: Pick<ScatterKind, "shape" | "colors">): Scatte
   const up: [number, number, number] = [0, 1, 0];
   switch (kind.shape) {
     case "tuft": {
-      // Blades fanning out of one root, darker at the base. Normals point up
-      // so a tuft takes the light the way the ground under it does.
-      const blades = 9,
-        base = linear(main, 0.7);
+      // A patch of sward: single-sheet blades rooted across half a metre, each
+      // bowing its own way, darker at the foot where they shade each other.
+      // Normals point up so grass takes the light the way the turf under it does.
+      const blades = Math.round(26 * detail),
+        wide = 0.0075 / Math.sqrt(detail);
       for (let i = 0; i < blades; i++) {
-        const a0 = (i / blades) * Math.PI * 2 + scatterHash(i, 1, 2, 3) * 0.6;
-        const lean = 0.08 + scatterHash(i, 4, 5, 6) * 0.12,
-          h = 0.16 + scatterHash(i, 7, 8, 9) * 0.16,
-          w = 0.018;
-        const ox = Math.cos(a0) * 0.03,
-          oz = Math.sin(a0) * 0.03,
-          px = -Math.sin(a0) * w,
-          pz = Math.cos(a0) * w;
-        const tipColor = i % 3 === 0 ? linear(accent, 1.05) : linear(main, 1.15);
-        const v0 = m.vertex(ox - px, 0, oz - pz, up, base),
-          v1 = m.vertex(ox + px, 0, oz + pz, up, base);
-        const v2 = m.vertex(ox + Math.cos(a0) * lean, h, oz + Math.sin(a0) * lean, up, tipColor);
+        const around = i * 2.39996 + scatterHash(i, 1, 2, 3),
+          out = 0.34 * Math.sqrt((i + 0.5) / blades),
+          ox = Math.cos(around) * out,
+          oz = Math.sin(around) * out;
+        const face = scatterHash(i, 3, 5, 7) * Math.PI * 2,
+          lean = 0.03 + scatterHash(i, 4, 5, 6) * 0.11,
+          h = 0.1 + scatterHash(i, 7, 8, 9) ** 2 * 0.17 + (1 - out / 0.34) * 0.03,
+          px = -Math.sin(face) * wide,
+          pz = Math.cos(face) * wide;
+        const dry = scatterHash(i, 11, 12, 13) < 0.38,
+          shade = 0.9 + scatterHash(i, 14, 15, 16) * 0.25;
+        const tip = linear(dry ? accent : main, shade * 1.3),
+          foot = linear(dry ? accent : main, shade * 0.92);
+        const v0 = m.vertex(ox - px, -0.02, oz - pz, up, foot),
+          v1 = m.vertex(ox + px, -0.02, oz + pz, up, foot),
+          v2 = m.vertex(ox + Math.cos(face) * lean, h, oz + Math.sin(face) * lean, up, tip);
         m.tri(v0, v1, v2);
+      }
+      break;
+    }
+    case "flower": {
+      const heads = Math.max(3, Math.round(7 * detail)),
+        stem = linear("#4f6a34"),
+        heart = linear("#241d1a");
+      for (let i = 0; i < heads; i++) {
+        const around = i * 2.39996,
+          out = 0.4 * Math.sqrt((i + 0.3) / heads),
+          x = Math.cos(around) * out,
+          z = Math.sin(around) * out,
+          h = 0.2 + scatterHash(i, 21, 2, 3) * 0.14;
+        const s0 = m.vertex(x - 0.004, 0, z, up, stem),
+          s1 = m.vertex(x + 0.004, 0, z, up, stem),
+          s2 = m.vertex(x + 0.02, h, z, up, stem);
+        m.tri(s0, s1, s2);
+        // Four cupped petals round a dark heart.
+        const petal = i % 4 === 3 ? a : c,
+          size = i % 4 === 3 ? 0.018 : 0.028;
+        const centre = m.vertex(x + 0.02, h, z, up, heart);
+        for (let k = 0; k < 4; k++) {
+          const t = around + (k * Math.PI) / 2,
+            light = petal.map((v) => v * (0.85 + (k % 2) * 0.3));
+          const p = m.vertex(x + 0.02 + Math.cos(t) * size, h + size * 0.55, z + Math.sin(t) * size, up, light),
+            q = m.vertex(x + 0.02 + Math.cos(t + 1.35) * size, h + size * 0.55, z + Math.sin(t + 1.35) * size, up, light);
+          m.tri(centre, p, q);
+        }
       }
       break;
     }
