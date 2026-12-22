@@ -1465,7 +1465,8 @@ export function operateTank(g: Game, p: Soldier, t: Tank, c: Command) {
   const slowed = human ? 1 : 1 - 0.5 * t.splash;
   drive(g, t, (c.drive?.throttle ?? 0) * slowed, c.drive?.turn ?? 0, !human);
   seat(t, p);
-  t.aim = aimPoint(g, t, p, p.yaw, p.pitch, 70);
+  // A player's guns meet the crosshair at whatever it rests on, however far.
+  t.aim = aimPoint(g, t, p, p.yaw, p.pitch, human ? projectileRange : 70);
   t.mg.mount = bearingMount(t, t.aim);
   if (c.fire) fireMachineGun(g, t, p);
   // Holding the right button keeps the main gun firing each time it is
