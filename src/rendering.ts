@@ -1924,6 +1924,9 @@ export class Renderer {
   // Weapons lying on the battlefield (src/weapon-drops.ts): one entity per
   // live drop, drawn from a per-weapon template of merged parts.
   droppedWeapons = new Map<number, pc.Entity>();
+  // The one-mesh shadow of each kind of dropped weapon, and each one's switch.
+  droppedShapes = new Map<string, pc.Mesh | undefined>();
+  droppedCasters = new WeakMap<pc.Entity, (shown: boolean) => void>();
   weaponTemplates = new Map<string, { mesh: pc.Mesh; material: pc.Material }[]>();
   // Merge a weapon's parts under `source` into one mesh per material, in the
   // weapon's own frame. Transforms are chained from `source` down, so a hidden
