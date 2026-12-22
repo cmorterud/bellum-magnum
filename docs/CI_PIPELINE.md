@@ -13,16 +13,20 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `build` | yes (no co-op server, no play counts) | yes (production settings) |
 | `tests` (4 shards) | yes, beside the build: they test the source, not the bundle | yes, unless reused |
 | `coop-browser` (Fort Vaux and Ypres) | yes: two browsers play a local co-op round on the build, in parallel jobs after it | — |
-| `render` (every map, `render-maps.yml`) | only with the `render-maps` label | yes, unless **Deploy now** |
-| `checks-passed` (the required check) | build, tests and co-op rounds (and renders with the label) | everything above |
+| `render` (every map, `render-maps.yml`) | yes, fast: the same checks on few pixels at low quality, in 5 jobs. Full size with the `render-maps` label | yes, full size, unless **Deploy now** |
+| `checks-passed` (the required check) | build, tests, playable check, co-op rounds and map checks | everything above |
 | `publish` (**Deploy to Cloudflare**) | — | Records the build as live on `pages-content`, then one `wrangler deploy` ships the site (as static assets) and the co-op Worker from the same commit to `https://bellummagnum.com/`. |
 | `live-check` (**Live site test (solo)**) | — | Hashes every published asset and plays Railhead on the live site, as soon as Cloudflare serves it. |
 | `live-coop` (**Live site test (co-op)**) | — | Right after the deploy, the host raises a squad on the live co-op page (Raise squad, with Open squad switched off so it stays off the public list) and the guest joins by its invite link; both must see each other in the round. Skipped with a notice while `COOP_SQUADS` is off. Fails on a "different game version". |
 | `release` | — | Tags and releases `vYYYY.MM.DD.N` on the deployed commit once both live tests pass, with notes from the PRs merged since the last one. |
 
-PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. Adding the `render-maps` label starts a run with the renders, and so does any push while the label is on. Any other label also starts a fresh run.
+PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. The fast map checks catch a button, label, minimap marker or control that a change broke; they don't judge how a map looks. Add the `render-maps` label for full-size pictures: it starts a run with them, and so does any push while the label is on. Any other label also starts a fresh run.
 
 Runs are named for what they are: `PR #<n> · <title>`, `Manual run · <branch>` under PR checks; `🚀 Production · <sha>` or `🚀 Deploy now · <sha>` under Production deploy. A production run publishes whenever its commit is newer than what's live, even if main has moved on since, so a burst of merges still ships. It deploys nothing only when the live site already has this commit or a newer one, and its summary says so.
+
+## Scheduled checks
+
+The nightly and weekly workflows gate nothing, so **Nightly failure issue** keeps one open issue listing the ones that fail now, and closes it when they all pass (`tools/nightly-issue.mjs`). A new scheduled workflow must be added to its list; `tools/nightly-issue.test.mjs` checks. **Windows playable check (nightly)** plays a battle in Windows' Chrome, Edge and Firefox, which take 4-8 minutes a match without a GPU; PRs run only their browser unit tests.
 
 ## Deploy now
 

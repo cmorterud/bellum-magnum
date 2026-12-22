@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import timings from "../tools/render-timings.json";
-import { renderGroups } from "../tools/render-groups.mjs";
+import { fastEntries, fastGroupCount, renderGroups } from "../tools/render-groups.mjs";
 import { reviewViews } from "../tools/review-views.mjs";
 import { battlefields } from "./battlefields";
 
@@ -52,4 +52,11 @@ it("schedules every entry in exactly one render job, whatever the measured times
     const matrix: Matrix = renderGroups(timings, measured);
     expect(rendered(matrix.include.flatMap((group) => group.maps.split(/\s+/)))).toEqual(expected);
   }
+});
+
+it("runs both scenarios of every battlefield in a PR's fast checks, without the detail viewpoints' pictures", () => {
+  const fast: Matrix = renderGroups(fastEntries(timings), {}, fastGroupCount);
+  expect(fast.include).toHaveLength(fastGroupCount);
+  const scenarios = rendered(fast.include.flatMap((group) => group.maps.split(/\s+/))).filter((entry) => !entry.includes("@"));
+  expect(scenarios).toEqual(ids.flatMap((id) => [`${id}:overview`, `${id}:ground`]).sort());
 });

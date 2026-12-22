@@ -1,7 +1,7 @@
 name: PR checks
 
-# The one pipeline definition. It runs on its own for PRs (build and tests;
-# the map renders join with the `render-maps` label) and manual branch runs,
+# The one pipeline definition. It runs on its own for PRs (build, tests and the
+# map checks, fast unless the PR has the `render-maps` label) and manual branch runs,
 # which never deploy. "Production deploy" (production.yml) calls this same
 # file for every push to main and for Deploy now, with production: true:
 # build, tests and map renders, then checks-passed, then one Cloudflare deploy of
@@ -194,10 +194,13 @@ jobs:
           path: playtest-artifacts/render-timings-in
       - name: Balance the map render groups
         id: groups
+        env:
+          # A PR without the label gets the fast map checks (see "render").
+          FAST: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'render-maps') && '--fast' || '' }}
         run: |
           used=playtest-artifacts/render-timings-in/render-timings.json
           if [ ! -f "$used" ]; then mkdir -p "$(dirname "$used")"; cp tools/render-timings.json "$used"; fi
-          matrix=$(node tools/render-groups.mjs "$used")
+          matrix=$(node tools/render-groups.mjs $FAST "$used")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "$matrix" | jq -r '"### Map render groups\n", (.include[] | "- \(.seconds) s: \(.maps)")' >> "$GITHUB_STEP_SUMMARY"
       - name: Save the render timings this run splits by
@@ -418,9 +421,9 @@ jobs:
 
   # The gate before any deploy (Cody, 2026-12-19: "an explicit test that the
   # game is playable"): the production build played as a player plays it,
-  # with the default solo path, in the browsers players use: Chrome, Firefox
-  # and WebKit on Linux, real Safari on macOS (safaridriver), and Chrome, Edge
-  # and Firefox on Windows. The renders and live check use review modes that
+  # with the default solo path, in the browsers players use: Chrome and Firefox
+  # on Linux and real Safari on macOS (safaridriver). Linux WebKit and Windows'
+  # Chrome, Edge and Firefox run the browser unit tests here. The renders and live check use review modes that
   # keep the simulation on the page, so on 2026-12-19 a battle frozen at the
   # countdown in Safari reached production. tools/playable-check.mjs.
   playable:
@@ -479,16 +482,14 @@ jobs:
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
         run: node tools/browser-units.mjs
       - name: Deploy, skip the intro and fight past the whistle
-        # Report without gating:
-        # - Linux WebKit (WPE) is not Safari: on 2026-12-19 it refused the
-        #   worker's own same-origin map chunk ("access control checks") and
-        #   never started the battle. Real Safari on macOS gates.
+        # Unit tests only here:
+        # - Linux WebKit (WPE) is not Safari: it refuses the worker's own
+        #   same-origin map chunk ("access control checks") and never starts
+        #   the battle. Real Safari on macOS plays, and gates.
         # - Windows: Chrome and Edge draw about a frame a second on the GPU-less
-        #   runner (a match takes 5-8 minutes and sometimes runs out of time),
-        #   and Firefox's worker once took over 30 s to start the battle, so the
-        #   page fell back to running it. They gate once they run reliably;
-        #   their browser unit tests above already gate.
-        continue-on-error: ${{ matrix.browser == 'webkit' || runner.os == 'Windows' }}
+        #   runner, so a match takes 4-8 minutes. They play every night
+        #   instead (windows-playable.yml).
+        if: matrix.browser != 'webkit' && runner.os != 'Windows'
         env:
           PLAYABLE_BROWSERS: ${{ matrix.browser }}
           CHROME_PATH: ${{ matrix.browser == 'chromium' && '/usr/bin/google-chrome' || '' }}
@@ -506,16 +507,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Map renders are about 70% of a PR run's runner time, so they run on main
-  # (before anything publishes) and on PRs only with the `render-maps` label.
-  # PRs always get the build, every test shard and the co-op browser round.
+  # Full-size map renders are about 70% of a PR run's runner time, so they run
+  # on main (before anything publishes) and on PRs only with the `render-maps`
+  # label. Every other PR runs the same checks fast, on few pixels: from
+  # 2026-12-06 to 22, two in three failed deploys were a map check a PR had
+  # broken without seeing it.
   render:
     needs: [prior, build]
     if: >-
-      ${{ !cancelled() && needs.build.result == 'success' && !inputs.deploy_now && needs.prior.outputs.render-run == '' &&
-          (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'render-maps')) }}
+      ${{ !cancelled() && needs.build.result == 'success' && !inputs.deploy_now && needs.prior.outputs.render-run == '' }}
     uses: ./.github/workflows/render-maps.yml
     with:
+      fast: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'render-maps') }}
       groups: ${{ needs.build.outputs.render-groups }}
       # Same as PAGES_BASE_PATH (a called workflow's inputs can't read env).
       base-path: /${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
@@ -526,7 +529,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Require the build, the playable check, every test shard, (on PRs) the co-op rounds and (off PRs) every rendered check
+      - name: Require the build, the playable check, every test shard, the co-op rounds and every map check
         env:
           SUPERSEDED: ${{ needs.prior.outputs.superseded }}
           PRIOR_RUN: ${{ needs.prior.outputs.run }}
@@ -537,14 +540,13 @@ jobs:
           TEST_RESULT: ${{ needs.tests.result }}
           TIMINGS_RESULT: ${{ needs.test-timings.result }}
           RENDER_RESULT: ${{ needs.render.result }}
-          RENDER_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'render-maps') }}
           DEPLOY_NOW: ${{ inputs.deploy_now }}
           SKIP_TESTS: ${{ inputs.deploy_now && inputs.skip_tests && inputs.confirm }}
         run: |
           # A superseded main run checks nothing; the newest main run does.
           if [ "$SUPERSEDED" = true ]; then exit 0; fi
           test "$BUILD_RESULT" = success
-          # Every run that could deploy first plays a battle in Chrome, Firefox and WebKit.
+          # Every run that could deploy first plays a battle in Chrome, Firefox and Safari.
           test "$PLAYABLE_RESULT" = success
           # Co-op browser rounds: every run plays them (PRs two battlefields, others Fort Vaux).
           test "$COOP_RESULT" = success
@@ -552,9 +554,9 @@ jobs:
           # exact source tree, or skipped on purpose by a confirmed Deploy now.
           if [ "$SKIP_TESTS" = true ] || [ -n "$PRIOR_RUN" ]; then test "$TEST_RESULT" = skipped
           else test "$TEST_RESULT" = success; test "$TIMINGS_RESULT" = success; fi
-          # Renders: PRs render only with the render-maps label, and a
-          # confirmed Deploy now skips them on purpose.
-          if { [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$RENDER_LABEL" != true ]; } || [ "$DEPLOY_NOW" = true ] || [ -n "$PRIOR_RENDER_RUN" ]; then
+          # Map checks: fast on a PR, full size on main or with the render-maps
+          # label. A confirmed Deploy now skips them on purpose.
+          if [ "$DEPLOY_NOW" = true ] || [ -n "$PRIOR_RENDER_RUN" ]; then
             test "$RENDER_RESULT" = skipped
           else
             test "$RENDER_RESULT" = success
@@ -579,8 +581,11 @@ jobs:
           path: tested-tree
           retention-days: 14
           overwrite: true
+      # Fast checks don't look at the pictures, so they never stand in for the renders.
       - name: Record that every map render passed on this source tree
-        if: steps.tree.outcome == 'success' && needs.render.result == 'success'
+        if: >-
+          ${{ steps.tree.outcome == 'success' && needs.render.result == 'success' &&
+              (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'render-maps')) }}
         uses: actions/upload-artifact@v7
         with:
           name: rendered-tree-${{ steps.tree.outputs.tree }}
