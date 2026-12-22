@@ -3,14 +3,14 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import type { Soldier } from "./sim-types";
 import { idle } from "./command";
-import { industrialMap, groundHeight } from "./map";
+import { testYard, groundHeight } from "./map";
 import { downedRules } from "./downed";
 import { medicRules } from "./medic";
 import { equipLoadout, rosterRoles } from "./loadouts";
 import { issuedKits } from "./issued-kits";
 import { careHud } from "./downed-hud";
 
-const open = { ...industrialMap, boxes: [] };
+const open = { ...testYard, boxes: [] };
 function game(bots = true, teamSize = 4) {
   const g = new Game(new WorldCollision(open), bots, 60000, 7, undefined, {
     map: open,

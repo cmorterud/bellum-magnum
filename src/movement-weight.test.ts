@@ -1,7 +1,7 @@
 import { test, expect } from "vitest";
 import { movementWeight, advanceMovementWeight, spring } from "./movement-weight";
 import { modelScene } from "../tools/model-scene";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { idle } from "./command";
 
 test("critically damped stance has a gentle start, no overshoot and frame-rate-independent settling", () => {
@@ -48,7 +48,7 @@ test("acceleration/braking and wrapped turns carry bounded weight and settle at 
 test("actual crouch/stand and turn transitions retain grounded feet and leave the player state untouched", () => {
   const { r, p, destroy } = modelScene();
   try {
-    r.map = { ...industrialMap, boxes: [] };
+    r.map = { ...testYard, boxes: [] };
     r.people[0].setPosition(0, 0, 0);
     const rig = r.soldiers[0];
     p.command = idle();

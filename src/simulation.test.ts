@@ -7,7 +7,7 @@ import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import type { CollisionWorld, Sector, Soldier } from "./sim-types";
 import { idle } from "./command";
-import { sectors, spawn, blocked, dist, industrialMap } from "./map";
+import { sectors, spawn, blocked, dist, testYard } from "./map";
 const empty: CollisionWorld = {
   move: (p, d) => ({ x: p.x + d.x, z: p.z + d.z }),
   ray: () => 1,
@@ -258,7 +258,7 @@ describe("combat and lifecycle", () => {
   });
   it("expires rounds at the end of their reach and clears them at match end", () => {
     // Open ground wide enough that the round stays on the battlefield for its whole reach.
-    const g = new Game(empty, false, undefined, undefined, undefined, { map: { ...industrialMap, width: 1000, depth: 1000 } });
+    const g = new Game(empty, false, undefined, undefined, undefined, { map: { ...testYard, width: 1000, depth: 1000 } });
     Object.assign(g.players[0], { x: 0, z: 0 });
     g.fire(g.players[0]);
     advance(g, Math.ceil((projectileRange / projectileSpeed) * 30) - 1);

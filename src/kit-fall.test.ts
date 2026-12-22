@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import * as pc from "playcanvas";
-import { industrialMap, type Box, type MapDefinition } from "./map";
+import { testYard, type Box, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { collapseDamage } from "./combat-rules";
 import { WorldCollision } from "./collision-world";
@@ -13,7 +13,7 @@ import { collapseEscape } from "./squads";
 import { KitCollapseView, kitCollapseRules, type KitCollapseHost } from "./kit-collapse-view";
 
 const flat = (): MapDefinition => ({
-  ...industrialMap,
+  ...testYard,
   width: 90,
   depth: 90,
   boxes: [],

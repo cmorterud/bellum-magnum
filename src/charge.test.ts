@@ -4,7 +4,7 @@ import { botCommand } from "./bot-brain";
 import { WorldCollision } from "./collision-world";
 import type { Event, Soldier } from "./sim-types";
 import { idle } from "./command";
-import { industrialMap, dist, type MapDefinition } from "./map";
+import { testYard, dist, type MapDefinition } from "./map";
 import { headlandMap } from "./headland-map";
 import {
   advanceCharges,
@@ -21,7 +21,7 @@ import { squadOf } from "./squads";
 
 // Open ground, service rifles all round, every bot parked until a test moves it.
 function field(teamSize = 8) {
-  const map: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
+  const map: MapDefinition = { ...testYard, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
   const g = new Game(new WorldCollision(map), true, 9000, 12345, undefined, {
     map,
     teamSize,
@@ -324,7 +324,7 @@ describe("period balance", () => {
   // Five riflemen charge across open ground at an alert machine gunner and two
   // riflemen, with and without a smoke screen laid across the gap.
   function assault(gap: number, smoke: boolean) {
-    const map: MapDefinition = { ...industrialMap, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
+    const map: MapDefinition = { ...testYard, boxes: [], spawn: { blue: { x: 0, z: 30 }, red: { x: 0, z: -40 } } };
     const g = new Game(new WorldCollision(map), true, 9000, 12345, undefined, {
       map,
       teamSize: 6,

@@ -34,8 +34,8 @@ export const gameParams = [
   "minimap",
   "loadTrace",
 ] as const;
-/** Battlefields with a screen of their own: the guided course and the test range. */
-const gameMaps = ["training", "industrial"];
+/** Battlefields with a screen of their own: the guided course. */
+const gameMaps = ["training"];
 const invitePattern = /^sq-[a-km-np-z2-9]{12}$/;
 
 /** An invite to a squad that has yet to pick a kit: the website's co-op page greets it. */

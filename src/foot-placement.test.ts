@@ -1,9 +1,9 @@
 import { test, expect } from "vitest";
 import { footCycle, footSupport, updateFootContact, advanceStandTurn, strideDip } from "./foot-placement";
 import { modelScene } from "../tools/model-scene";
-import { industrialMap, groundHeight, type MapDefinition } from "./map";
+import { testYard, groundHeight, type MapDefinition } from "./map";
 import { idle } from "./command";
-const flat: MapDefinition = { ...industrialMap, boxes: [], width: 40, depth: 40 };
+const flat: MapDefinition = { ...testYard, boxes: [], width: 40, depth: 40 };
 const slope: MapDefinition = {
   ...flat,
   terrain: {

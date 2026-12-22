@@ -6,7 +6,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pitchedBoxRay } from "./box-geometry";
 import { RagdollPhysics } from "./ragdoll";
-import { industrialMap, type MapDefinition } from "./map";
+import { testYard, type MapDefinition } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 
 it("matches pitched roof panel rays against native Ammo geometry", () => {
@@ -42,7 +42,7 @@ it("matches pitched roof panel rays against native Ammo geometry", () => {
 
 it("rests a physical corpse on an upper floor and wakes it after floor destruction", () => {
   const map: MapDefinition = {
-    ...industrialMap,
+    ...testYard,
     width: 16,
     depth: 16,
     sectors: [],

@@ -6,13 +6,13 @@ import type { Event } from "./sim-types";
 import { idle } from "./command";
 import { advanceArtillery, ambientArtilleryRules, artilleryRules } from "./artillery";
 import { ambientArtilleryExplosionProfile, artilleryExplosionProfile } from "./destruction";
-import { industrialMap, dist } from "./map";
+import { testYard, dist } from "./map";
 import { trenchMap } from "./trench-map";
 import { Renderer } from "./rendering";
 import { blastLooks } from "./battle-fx";
 import { PlaytestLog } from "./playtest";
 
-const flat = { ...industrialMap, boxes: [], scoring: "eliminations" as const };
+const flat = { ...testYard, boxes: [], scoring: "eliminations" as const };
 const scene = (map = trenchMap, seed = 12345) => new Game(new WorldCollision(map), false, 5000, seed, undefined, { wounds: false, map });
 
 it("lands reproducible single stray shells at irregular intervals, independently of combat and team charges", () => {

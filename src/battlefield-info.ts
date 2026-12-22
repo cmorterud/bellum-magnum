@@ -1,7 +1,7 @@
 import type { MapDefinition } from "./map";
 import { publicAsset } from "./public-assets";
 import { mapTraits } from "./map-traits";
-export const battlefieldInfo = {
+export const battlefieldInfo: Record<string, { setting: string; factions: string; description: string }> = {
   "fort-vaux": {
     setting: "Verdun · 1916",
     factions: "France · Imperial Germany",
@@ -23,11 +23,6 @@ export const battlefieldInfo = {
     setting: "Verdun · June 1916",
     factions: "France · Imperial Germany",
     description: "Fleury and Thiaumont under a phosgene barrage: cratered woods, five flags and the Thiaumont crossroads at the center.",
-  },
-  industrial: {
-    setting: "Industrial skirmish",
-    factions: "Training teams",
-    description: "Close lanes and industrial cover. Three control points.",
   },
   trenches: {
     setting: "Ypres salient · August 1917",
@@ -80,12 +75,11 @@ export const battlefieldInfo = {
 // (src/lazy-map.ts), which froze the landing while a card or pin only showed,
 // and most maps leave it unset (the simulation falls back to 50), which wrote
 // "undefined a side". battlefield-info.test.ts keeps this in step.
-export const battlefieldTeamSize: Record<MapDefinition["id"], number> = {
+export const battlefieldTeamSize: Record<string, number> = {
   "fort-vaux": 6,
   zeppelin: 8,
   training: 4,
   verdun: 50,
-  industrial: 5,
   trenches: 50,
   "night-raid": 50,
   headland: 25,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { artilleryExplosionProfile, grenadeExplosionProfile } from "./destruction";
 import { buried, concuss, concussionStrength, inTrench, recoverShock, shellShockRules } from "./shell-shock";
 import { trenchMap } from "./trench-map";
@@ -10,7 +10,7 @@ import { hillHeight } from "./map";
 import { botAimOffset } from "./bot-aim";
 
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   boxes: [],
   spawn: { blue: { x: -25, z: 0 }, red: { x: 25, z: 0 } },
   scoring: "eliminations",

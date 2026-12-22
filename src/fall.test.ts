@@ -5,7 +5,7 @@ import type { Event } from "./sim-types";
 import { idle } from "./command";
 // The classic, narrower Ypres layout these coordinates were written for.
 import { classicTrenchMap as trenchMap } from "./classic-trench-map";
-import { groundHeight, industrialMap } from "./map";
+import { groundHeight, testYard } from "./map";
 import { artilleryTargetReason } from "./artillery";
 import { grenadeExplosionProfile } from "./destruction";
 import { PlaytestLog } from "./playtest";
@@ -111,7 +111,7 @@ describe("walking off terrain edges", () => {
       expect(p.fall).toBeNull();
       expect(p.y).toBeCloseTo(groundHeight(p.x, p.z, g.map));
     }
-    const crater = new Game(new WorldCollision({ ...industrialMap, boxes: [] }), false);
+    const crater = new Game(new WorldCollision({ ...testYard, boxes: [] }), false);
     const q = crater.players[0];
     Object.assign(q, { x: 0, z: 0, y: 0, protectedUntil: 0 });
     crater.explode({ x: 0, y: 0.1, z: 0 }, 0, "blue", {

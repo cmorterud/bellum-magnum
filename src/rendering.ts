@@ -87,7 +87,7 @@ import type { DroppedWeapon } from "./weapon-drops";
 import type { ForestShape } from "./forest-geometry";
 import { SkyLifeView } from "./sky-life-view";
 import { flagDroop, mapWind, type SwayKind, type Wind } from "./wind";
-import { industrialMap, groundHeight, moveOnMap, type MapDefinition, type Box, type CanalCrossing } from "./map";
+import { testYard, groundHeight, moveOnMap, type MapDefinition, type Box, type CanalCrossing } from "./map";
 import type { Mantle, Event, Soldier, Team } from "./sim-types";
 import type { Vec, V3 } from "./engine/vec";
 import { mapTraits } from "./map-traits";
@@ -642,7 +642,7 @@ export class Renderer {
   }[] = [];
   constructor(
     public canvas: HTMLCanvasElement,
-    public map: MapDefinition = industrialMap,
+    public map: MapDefinition = testYard,
     quality: Quality = "medium",
     // Leave the battlefield unbuilt; buildGradually builds it in slices.
     options: { deferBuild?: boolean; device?: pc.GraphicsDevice } = {},

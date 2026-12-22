@@ -15,9 +15,7 @@ import { verdunOffensiveMap } from "./verdun-map";
 import { villageOffensiveMap } from "./village-map";
 import { zeppelinMap } from "./zeppelin-map";
 
-// Maps offered in the briefing, in card order. Industrial is no longer
-// offered, but ?map=industrial still opens it for the CI combat and Armory
-// browser checks. A new map added here is picked up by the bot progress
+// Maps offered in the briefing, in card order. A new map added here is picked up by the bot progress
 // tests (src/bot-progress-suite.ts) on every mode battleModes lists for it.
 export const battlefields: readonly MapDefinition[] = [
   fortVauxMap,

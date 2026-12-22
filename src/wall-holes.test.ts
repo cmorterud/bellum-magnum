@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breachVault, industrialMap, type Box, type MapDefinition } from "./map";
+import { breachVault, testYard, type Box, type MapDefinition } from "./map";
 import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
@@ -14,7 +14,7 @@ import { holeRadius, insideHole, wallHoleRules } from "./wall-holes";
 
 const townhouse = () => {
   const m: MapDefinition = {
-    ...industrialMap,
+    ...testYard,
     width: 60,
     depth: 60,
     boxes: [],
@@ -208,7 +208,7 @@ describe("round blast holes through walls", () => {
     // Flat ground and a flag inside the townhouse, a bot outside its west wall.
     const run = (holed: boolean) => {
       const map: MapDefinition = {
-        ...industrialMap,
+        ...testYard,
         width: 60,
         depth: 60,
         boxes: [],

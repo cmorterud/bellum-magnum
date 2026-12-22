@@ -192,7 +192,7 @@ export class TrainingSession {
     const drill = benchDrills[goal],
       faction: FactionId = ("faction" in drill ? drill.faction : undefined) ?? (this.faction === "trainingBlue" ? "british" : this.faction);
     const dummy = { faction } as Soldier;
-    equipLoadout(dummy, drill.loadout, faction === "trainingBlue" ? "industrial" : "service");
+    equipLoadout(dummy, drill.loadout, faction === "trainingBlue" ? "trainer" : "service");
     return { ...dummy.inventory!.primary };
   }
   private benchDrops = new Map<BenchGoal, number>();
@@ -221,7 +221,7 @@ export class TrainingSession {
   private equip(p: Soldier) {
     const { loadout, faction } = this.issuedKit();
     p.faction = faction;
-    equipLoadout(p, loadout, faction === "trainingBlue" ? "industrial" : "service");
+    equipLoadout(p, loadout, faction === "trainingBlue" ? "trainer" : "service");
   }
   artilleryTarget() {
     if (this.free) return this.station.target;

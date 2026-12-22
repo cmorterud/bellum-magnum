@@ -3,7 +3,7 @@ import { Game } from "./simulation";
 import { defaultBotSettings } from "./bot-settings";
 import { botCommand } from "./bot-brain";
 import { idle } from "./command";
-import { industrialMap } from "./map";
+import { testYard } from "./map";
 import { trenchMap } from "./trench-map";
 import { PlaytestLog } from "./playtest";
 
@@ -14,7 +14,7 @@ const raiseSights = (p: { aimMotion?: unknown }) => {
 };
 function scene() {
   const g = new Game({ ray: () => 1, move: (p) => ({ x: p.x, z: p.z }) }, true, 1800, 12345, undefined, {
-    map: { ...industrialMap, boxes: [] },
+    map: { ...testYard, boxes: [] },
     teamSize: 1,
     assaults: false,
   });

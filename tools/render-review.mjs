@@ -41,10 +41,7 @@ const maps = [
   "headland",
   "sawmill",
   "railhead",
-  "industrial",
 ];
-// Industrial still renders for CI checks but is not offered in the briefing.
-const pickerMaps = maps.filter((id) => id !== "industrial");
 if (!maps.includes(map)) throw Error("Unknown map");
 if (onlyMode !== undefined && !viewsPart && !["overview", "ground"].includes(onlyMode)) throw Error("Unknown scenario " + onlyMode);
 const onlyScenario = viewsPart ? "ground" : onlyMode;
@@ -346,7 +343,7 @@ try {
       await delay(5000);
     }
     if (!visualOnly && !process.env.REVIEW_BASE_URL && (mode === "overview" || gallipoliSmoke)) {
-      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(pickerMaps)},${!!published})`);
+      report.briefing = await client.evaluate(`(${checkBriefing})(${JSON.stringify(map)},${JSON.stringify(maps)},${!!published})`);
       if (map === "fort-vaux")
         await client.evaluate(`(()=>{
     const card=document.querySelector('[data-battlefield="fort-vaux"]');
@@ -544,7 +541,7 @@ try {
       await screenshot("detail-" + side, true);
     }
   }
-  if (!visualOnly && ground && map === "industrial") {
+  if (!visualOnly && ground && map === "railhead") {
     await client.evaluate(
       `(()=>{const s=document.createElement('style');s.textContent='.playtest{visibility:hidden!important}';document.head.append(s);})()`,
     );
@@ -618,7 +615,9 @@ try {
    // Heading-up: the arrow stays in the middle and the battlefield slides under it.
    const radius=area.width/(2*parseFloat(plane.style.width)/100);
    const expectedLeft=50+(-area.width/2-player.x)/(2*radius)*100;
-   if(!map.offsetWidth||!canvas.width||marker.hidden||!map.style.getPropertyValue('--heading')||
+   // The rotor turns the map and the labels turn back by the same angle.
+   const turned=parseFloat(map.querySelector('.minimap-rotor').style.rotate), label=parseFloat(map.querySelector('.minimap-north').style.rotate);
+   if(!map.offsetWidth||!canvas.width||marker.hidden||!(Math.abs(turned+label)<0.001)||
       Math.abs(parseFloat(plane.style.left)-expectedLeft)>0.01||!Number.isFinite(parseFloat(plane.style.top)))throw Error('The minimap did not track the player');
   })()`);
     await screenshot("combat-kill-hud");

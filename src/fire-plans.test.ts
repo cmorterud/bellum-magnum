@@ -3,14 +3,14 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { idle } from "./command";
 import { artilleryRules, artilleryTargetReason } from "./artillery";
-import { groundHeight, industrialMap, type MapDefinition } from "./map";
+import { groundHeight, testYard, type MapDefinition } from "./map";
 import { botSosCall, firePlanReason, firePlanRules, liftBotCommand, planBand, requestFirePlan, sosFrame } from "./fire-plans";
 import { planShells, upcomingPlanShells } from "./fire-plan-shells";
 import { trenchMap } from "./trench-map";
 import type { Event } from "./sim-types";
 
 const open: MapDefinition = {
-  ...industrialMap,
+  ...testYard,
   width: 320,
   boxes: [],
   spawn: { blue: { x: -120, z: 0 }, red: { x: 120, z: 0 } },

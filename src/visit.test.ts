@@ -11,7 +11,6 @@ describe("what a visit opens", () => {
     for (const search of [
       "map=verdun&play=1",
       "map=training",
-      "map=industrial",
       "coop=pb-abcdefghjkmn&join=1",
       "coop=sq-abcdefghjkmn&join=1",
       "coop=friends-room",

@@ -2,7 +2,7 @@ import { Game } from "./simulation";
 import { WorldCollision } from "./collision-world";
 import { pathfind } from "./navigation";
 import { idle } from "./command";
-import { industrialMap, dist } from "./map";
+import { testYard, dist } from "./map";
 import { artilleryExplosionProfile } from "./destruction";
 import { battlePerformance } from "./engine/battle-performance";
 import { test, expect } from "vitest";
@@ -70,7 +70,7 @@ test("cached directed adjacency matches full rebuilds through local obstructions
 
 test("a cosmetic bullet hit preserves route checks pending a local explosion rebuild", () => {
   const map = {
-    ...industrialMap,
+    ...testYard,
     width: 40,
     depth: 40,
     navSpacing: 2,
