@@ -11,6 +11,7 @@ import type { Event, Soldier } from "../sim-types";
 import type { Game } from "../simulation";
 import { strafeLine, strafeRules } from "../strafe-path";
 import { valourCap, valourOf, valourReady, valourTiers, type ValourDeed } from "../valour";
+import { aimName, fireName } from "../input-names";
 
 const deeds: Record<ValourDeed, string> = {
   kill: "ENEMY DOWN",
@@ -110,8 +111,8 @@ export class ValourView {
     const mine = g.strafes.find((s) => s.actor === g.localPlayerId && g.tick < s.end);
     const line = marking ? marking.at && strafeLine(marking.at, marking.yaw) : mine;
     if (marking) {
-      const text = marking.reason ? marking.reason.toUpperCase() : "LMB · CALL THE FIGHTER";
-      const tip = `${text}　 RMB · CANCEL　 ${marking.key} · ${marking.instead.toUpperCase()} INSTEAD`;
+      const text = marking.reason ? marking.reason.toUpperCase() : `${fireName()} · CALL THE FIGHTER`;
+      const tip = `${text}　 ${aimName()} · CANCEL　 ${marking.key} · ${marking.instead.toUpperCase()} INSTEAD`;
       if (this.tip.textContent !== tip) this.tip.textContent = tip;
     }
     const points = line ? laneOutline(renderer, g, line.from, line.dir) : "";

@@ -64,7 +64,7 @@ export function startSite(params: URLSearchParams) {
     <a class="skip-link" href="#site-main">Skip to the page</a>
     <div class="site-nav" role="navigation" aria-label="Site">
       <a class="nav-mark" data-page="home" href="${sitePath("home", base)}"><img src="${publicAsset("favicon.svg")}" alt="" width="34" height="34"><span>Bellum Magnum</span></a>
-      <div class="nav-links">
+      <div class="nav-links" data-pad-tabs>
         <a data-page="home" data-hash="solo" href="${sitePath("home", base)}#solo">Solo</a>
         <a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a>
         <a data-page="missions" href="${sitePath("missions", base)}">Missions</a>

@@ -17,6 +17,7 @@ import {
   tankRules,
   type Tank,
 } from "./tanks";
+import { aimName, fireName } from "./input-names";
 import { saveKeys } from "./save-store";
 
 export const tankStorageKey = saveKeys.tanks;
@@ -37,7 +38,7 @@ export function tankPanel(g: Game, p: Soldier, keys: { interact: string; forward
     : !t.mg.ammo
       ? line("OUT OF BELTS", true)
       : mount
-        ? line(`${mount.name.toUpperCase()} BEARS · LMB`)
+        ? line(`${mount.name.toUpperCase()} BEARS · ${fireName()}`)
         : line("NO GUN BEARS · TURN THE HULL", true);
   const mg = `<div>${line(`${t.mg.weaponId.toUpperCase()} MACHINE GUNS`)}<strong>${t.mg.ammo}<em> / ${t.mg.reserve}</em></strong>${bar(mgLoading)}${mgStatus}</div>`;
   // Main gun.
@@ -53,7 +54,7 @@ export function tankPanel(g: Game, p: Soldier, keys: { interact: string; forward
         ? line(arc, refused)
         : !t.cannon.clear
           ? line("GROUND IN THE WAY · THE GUN SITS LOW · AIM FARTHER OUT", refused)
-          : line("READY · RMB");
+          : line(`READY · ${aimName()}`);
   const gun = `<div>${line(tankGun(t.model).toUpperCase())}<strong>${t.cannon.ammo}<em> RDS</em></strong>${bar(1 - loading / tankRules.cannonReloadTicks)}${gunStatus}</div>`;
   const kmh = Math.abs(t.speed) * 3.6;
   const drive =

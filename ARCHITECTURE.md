@@ -75,6 +75,7 @@ proves the engine against the game's own maps lives in the `src/` root
 | `render/visual-work.ts` | presentation jobs on a frame budget |
 | `render/frame-profile.ts`, `render/draw-breakdown.ts` | the `?profile` recorders |
 | `ui/focus-trap.ts` | keyboard focus inside modal layers |
+| `gamepad.ts`, `ui/pad-focus.ts` | reading a game controller; moving the focus through any page with one |
 
 ### Route finding
 
