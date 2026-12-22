@@ -26,6 +26,7 @@ test("a rebrand changes the name and address everywhere", () => {
     [
       "https://overthebags.com/",
       "https://overthebags.com/co-op/",
+      "https://overthebags.com/missions/",
       "https://overthebags.com/pvp/",
       "https://overthebags.com/armory/",
       "https://overthebags.com/map-guide/",
@@ -33,7 +34,7 @@ test("a rebrand changes the name and address everywhere", () => {
       "https://overthebags.com/privacy/",
     ],
   );
-  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 7);
+  assert.equal([...xml.matchAll(/<lastmod>2026-12-06<\/lastmod>/g)].length, 8);
   assert.throws(() => siteConfig({ SITE_URL: "http://example.com/" }));
 });
 

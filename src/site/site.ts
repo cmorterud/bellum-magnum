@@ -1,5 +1,5 @@
-// The website: home, the co-op page and the PvP page, each at an address of
-// its own (/, /co-op/, /pvp/) and each a real document for a first visit.
+// The website: home, the co-op, missions and PvP pages, each at an address of
+// its own (/, /co-op/, /missions/, /pvp/) and each a real document for a first visit.
 // Between them, and for every choice on them, nothing reloads: pages are
 // swapped in place and the choices are shared (src/site/choices.ts). No
 // battlefield is built and no game code runs until Deploy (src/site/launch.ts).
@@ -21,6 +21,7 @@ import { loadKitScreen } from "./controls";
 import { OnlineFront } from "./online";
 import { homePage } from "./home";
 import { coopPage } from "./coop-page";
+import { missionsPage } from "./missions-page";
 import { pvpPage } from "./pvp-page";
 
 /** What the pages share. */
@@ -42,9 +43,10 @@ const base = import.meta.env.BASE_URL;
 const titles: Record<SitePage, string> = {
   home: "Bellum Magnum: WW1 trench shooter in your browser",
   "co-op": "Co-op for up to four players · Bellum Magnum",
+  missions: "Co-op missions for one to four players · Bellum Magnum",
   pvp: "PvP multiplayer for up to 32 players · Bellum Magnum",
 };
-const pages: Record<SitePage, (site: Site) => Page> = { home: homePage, "co-op": coopPage, pvp: pvpPage };
+const pages: Record<SitePage, (site: Site) => Page> = { home: homePage, "co-op": coopPage, missions: missionsPage, pvp: pvpPage };
 
 export function startSite(params: URLSearchParams) {
   const scroller = document.documentElement;
@@ -65,6 +67,7 @@ export function startSite(params: URLSearchParams) {
       <div class="nav-links">
         <a data-page="home" data-hash="solo" href="${sitePath("home", base)}#solo">Solo</a>
         <a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a>
+        <a data-page="missions" href="${sitePath("missions", base)}">Missions</a>
         <a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
         <a class="nav-extra" href="${base}?map=training">Training</a>
         <a class="nav-extra armory-link" href="${base}armory/" target="_blank" rel="noopener">Armory</a>
@@ -74,7 +77,7 @@ export function startSite(params: URLSearchParams) {
     <main id="site-main" tabindex="-1"></main>
     <div class="site-footer" role="contentinfo">
       <img src="${publicAsset("favicon.svg")}" alt="" width="40" height="40"><span>Bellum Magnum · a First World War shooter in your browser, free and open source</span>
-      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
+      <a data-page="home" href="${sitePath("home", base)}">Home</a><a data-page="co-op" href="${sitePath("co-op", base)}">Co-op</a><a data-page="missions" href="${sitePath("missions", base)}">Missions</a><a data-page="pvp" href="${sitePath("pvp", base)}">PvP</a>
       <a href="${base}?map=training">Training Grounds</a><a class="armory-link" href="${base}armory/" target="_blank" rel="noopener">Armory</a>
       <a href="${base}map-guide/" target="_blank" rel="noopener">Map guide</a><a href="https://github.com/cmorterud/bellum-magnum" rel="noopener">Source on GitHub</a><a href="${base}privacy/">Privacy and contact</a>
     </div>
@@ -149,6 +152,8 @@ export function startSite(params: URLSearchParams) {
     for (const link of Array.from(root.querySelectorAll<HTMLAnchorElement>("a[data-page]")))
       if (link.dataset.page === to && (to !== "home" || link.dataset.hash)) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
+    // Each mission has its own way in.
+    play.hidden = to === "missions";
     play.textContent = to === "co-op" ? "Raise a squad" : to === "pvp" ? "Quick match" : "Deploy";
     scrolled();
   };
@@ -192,7 +197,7 @@ export function startSite(params: URLSearchParams) {
 
   // The lobby and the old invite links open on the co-op page, whatever address they came by.
   const first = params.has("coop") || location.hash === "#coop" ? "co-op" : sitePage(location.pathname, base);
-  // The co-op and PvP pages carry their facts as plain text for readers without scripts.
+  // The co-op, missions and PvP pages carry their facts as plain text for readers without scripts.
   document.querySelector(".static-article")?.remove();
   document.body.append(root);
   draw(first);

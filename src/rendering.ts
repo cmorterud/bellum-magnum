@@ -81,6 +81,7 @@ import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
+import { installShownParts } from "./engine/render/shown-parts";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
 import { installShadowProxies } from "./engine/render/shadow-proxies";
 import { createPhysicsWorld, TerrainPhysics } from "./physics";
@@ -690,6 +691,9 @@ export class Renderer {
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();
+    // Those batches leave out the triangles of hidden soldiers
+    // (src/engine/render/shown-parts.ts); ?shownparts=0 draws them all.
+    if (onUnlessOff("shownparts")) installShownParts(this.app, [...this.actorBatches, ...this.weaponBatches]);
     installClampedDepth(this.app.graphicsDevice);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);

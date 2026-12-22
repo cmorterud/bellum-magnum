@@ -29,6 +29,7 @@ import type { Game } from "./simulation";
 import { projectileRange } from "./combat-rules";
 import type { Projectile, Soldier, Team } from "./sim-types";
 import { idle, type Command } from "./command";
+import { weaponAim } from "./recoil";
 import { streamWater } from "./streams";
 import { weaponProfile } from "./weapons";
 
@@ -735,6 +736,9 @@ export function bulletOnSidecar(g: Game, b: Sidecar, shot: Projectile) {
 
 // ---- Riding --------------------------------------------------------------
 
+/** How far up and down a rider can look. */
+export const riderPitch = (pitch: number) => Math.max(-0.9, Math.min(0.9, pitch));
+
 /**
  * A rider's tick. The driver and the sidecar gunner are done here (true);
  * the pillion goes on through the usual soldier step with his feet held on
@@ -743,7 +747,7 @@ export function bulletOnSidecar(g: Game, b: Sidecar, shot: Projectile) {
 export function operateSidecar(g: Game, p: Soldier, b: Sidecar, seat: SeatName, c: Command): boolean {
   b.riddenAt = g.tick;
   p.yaw = c.yaw;
-  p.pitch = Math.max(-0.9, Math.min(0.9, c.pitch));
+  p.pitch = riderPitch(c.pitch);
   if (seat === "gunner") {
     b.aimYaw = p.yaw;
     b.aimPitch = Math.max(-sidecarRules.gunDepress, Math.min(sidecarRules.gunElevate, p.pitch));
@@ -788,6 +792,35 @@ export function driveToward(b: Pick<Sidecar, "yaw" | "speed">, camera: number, k
   return backing ? { throttle: -1, turn: -turn } : { throttle: 1, turn };
 }
 
+/**
+ * The way the gun points when it fires. A player's camera stands above and
+ * behind the gun, so the gun is laid on what his crosshair rests on: fired
+ * along the camera's own direction, the rounds would run that much below his
+ * line of sight and strike the ground well short. A bot looks along the gun.
+ */
+function gunLine(g: Game, b: Sidecar, p: Soldier, from: V3): V3 {
+  let yaw = b.aimYaw,
+    pitch = b.aimPitch;
+  if (g.humanPlayerIds.includes(p.id)) {
+    const look = weaponAim(p),
+      cp = Math.cos(look.pitch);
+    const dir = { x: Math.sin(look.yaw) * cp, y: Math.sin(look.pitch), z: -Math.cos(look.yaw) * cp };
+    const camera = g.playerCamera(p, look.yaw, look.pitch);
+    // Nothing between the camera and the gun can be the mark.
+    const clear = (from.x - camera.x) * dir.x + (from.y - camera.y) * dir.y + (from.z - camera.z) * dir.z + gunClearance;
+    const start = { x: camera.x + dir.x * clear, y: camera.y + dir.y * clear, z: camera.z + dir.z * clear };
+    const mark = g.sightsRestOn(p, start, dir, projectileRange);
+    const x = mark.x - from.x,
+      z = mark.z - from.z;
+    yaw = Math.atan2(x, -z);
+    pitch = Math.max(-sidecarRules.gunDepress, Math.min(sidecarRules.gunElevate, Math.atan2(mark.y - from.y, Math.hypot(x, z))));
+  }
+  const cp = Math.cos(pitch);
+  return { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: -Math.cos(yaw) * cp };
+}
+// Just past the muzzle, from the gun's pivot.
+const gunClearance = 1.5;
+
 function fireGun(g: Game, b: Sidecar, p: Soldier) {
   const gun = b.gun;
   if (gun.reloadAt || gun.ammo <= 0 || g.tick < gun.nextShot) return;
@@ -795,8 +828,7 @@ function fireGun(g: Game, b: Sidecar, p: Soldier) {
   const from = gunAt(b);
   // Bumping along, the gun throws its rounds about.
   const spread = 0.014 + Math.min(1, Math.abs(b.speed) / sidecarRules.road) * 0.03;
-  const cp = Math.cos(b.aimPitch);
-  let d = { x: Math.sin(b.aimYaw) * cp, y: Math.sin(b.aimPitch), z: -Math.cos(b.aimYaw) * cp };
+  let d = gunLine(g, b, p, from);
   d = { x: d.x + (g.random() - 0.5) * spread, y: d.y + (g.random() - 0.5) * spread, z: d.z + (g.random() - 0.5) * spread };
   const n = Math.hypot(d.x, d.y, d.z),
     speed = profile.projectileSpeed;
