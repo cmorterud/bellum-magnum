@@ -49,6 +49,7 @@ import type { GripShift } from "./grip-shift";
 import { shownTeam, viewerOf } from "./team-colors";
 import { CtfMarkers } from "./ctf-render";
 import type { FactionId } from "./loadouts";
+import type { ArtStyle } from "./print-inks";
 import { installToneCurve, toneCurveFor } from "./engine/render/tone-curve";
 import type { ContactBlobs, BlobCaster } from "./engine/render/contact-blobs";
 import type { CloudLayer } from "./cloud-layer";
@@ -120,8 +121,6 @@ import {
   buildStreams,
   streamMaterial,
   sumpWater,
-  buildTrainingCamp,
-  buildRailheadYard,
   buildTrenchDressing,
   buildBoundaryWire,
   buildCanal,
@@ -425,7 +424,7 @@ export class Renderer {
   // The player's own death, seen from the eye (src/death-sequence.ts): this
   // frame's screen and sound values for the page, null while alive.
   deathFrame: DeathFrame | null = null;
-  // Off with `?deathcam=0` or Reduce motion and flashes (main.ts sets it).
+  // Off with `?deathcam=0` or Reduce motion and flashes (src/app/frame.ts sets it).
   deathSequenceOn = deathSequenceEnabled();
   // Where the living eye last was, for the fall to start from.
   livingEye?: { x: number; y: number; z: number; yaw: number; pitch: number; roll?: number; ground: number };
@@ -1096,17 +1095,6 @@ export class Renderer {
   buildNight() {
     return buildNight(this);
   }
-  // The Training Grounds' depot (src/training-camp.ts): one painted mesh for
-  // everything solid, one swaying mesh for hedges and trees, and the flags.
-  buildTrainingCamp() {
-    return buildTrainingCamp(this);
-  }
-  // The Railhead goods yard (src/railhead-yard.ts): one vertex-coloured mesh,
-  // and the town and railway outside its walls (src/railhead-backdrop.ts):
-  // one more that casts no shadow, with the burning town's smoke.
-  buildRailheadYard() {
-    return buildRailheadYard(this);
-  }
   campSmoke?: { chimneys: ReturnType<typeof campChimneys>; buffer: BillboardBuffer; mesh: pc.Mesh };
   drawCampSmoke(g: RenderScene, alpha: number) {
     return drawCampSmoke(this, g, alpha);
@@ -1250,6 +1238,8 @@ export class Renderer {
     return buildSkySteps(this, sunAt, rows);
   }
   readonly toneCurve = toneCurveFor();
+  /** Natural colours, or printed as a poster (src/print-inks.ts); read at the first frame. */
+  artStyle?: ArtStyle;
   // Low grades and vignettes in each material's tone map; Medium and High
   // leave that to CameraFrame. Cheap enough to run every frame, which keeps it
   // right through rain, sun climbs, canvas resizes and quality changes.

@@ -804,7 +804,7 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $("#me-export").addEventListener("click", download);
-// The game reads the draft this page keeps in the browser (main.ts ?draft).
+// The game reads the draft this page keeps in the browser (src/app/page-map.ts ?draft).
 $("#me-playtest").addEventListener("click", () => {
   save();
   const q = new URLSearchParams({ map: field.id });

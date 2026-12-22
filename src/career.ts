@@ -2,6 +2,7 @@
 // kept in this browser only. Promotions, ribbons and the insignia they
 // unlock are presentation: nothing here changes a weapon, a hit or a rule.
 import type { FactionId } from "./loadouts";
+import { mapCards } from "./maps/cards";
 import { isNameSeed, newNameSeed } from "./name-seed";
 import { saveKeys } from "./save-store";
 
@@ -252,23 +253,13 @@ export const ribbons: readonly Ribbon[] = [
     stripes: ["#4d3b2a", "#8b2e2a", "#4d3b2a", "#8b2e2a", "#4d3b2a"],
   },
 ];
-// A ribbon for every front: earned by finishing a battle there, with a bar
-// for a victory there.
-export const fronts: readonly { map: string; name: string; stripes: string[] }[] = [
-  { map: "gallipoli", name: "Gallipoli 1915", stripes: ["#c8a25a", "#2b4f7a", "#c8a25a"] },
-  { map: "sawmill", name: "Vosges 1915", stripes: ["#2f4a35", "#e2dccb", "#2f4a35"] },
-  { map: "village", name: "Mons 1914", stripes: ["#8b2e2a", "#2b4f7a", "#8b2e2a"] },
-  { map: "fort-vaux", name: "Fort Vaux 1916", stripes: ["#5d6a73", "#7d96a3", "#5d6a73"] },
-  { map: "verdun", name: "Verdun 1916", stripes: ["#7d96a3", "#8b2e2a", "#7d96a3"] },
-  { map: "trenches", name: "Ypres 1917", stripes: ["#5a4a30", "#8a8a52", "#5a4a30"] },
-  { map: "night-raid", name: "Ypres night raid 1917", stripes: ["#1f2633", "#8a8a52", "#1f2633"] },
-  { map: "zeppelin", name: "Airship L 49 1917", stripes: ["#3a4655", "#c9cfd4", "#3a4655"] },
-  { map: "railhead", name: "Bapaume railhead 1918", stripes: ["#3d3a36", "#b0612f", "#3d3a36"] },
-  { map: "flanders-sky", name: "Over Flanders 1918", stripes: ["#6f8fae", "#e9e4d6", "#a8261d"] },
-  { map: "spring-offensive", name: "St Quentin 1918", stripes: ["#4e5a3a", "#c7b24a", "#4e5a3a"] },
-];
+// A ribbon for every front, in the order of the war: earned by finishing a
+// battle there, with a bar for a victory there. Each is on its battlefield's card.
+const frontYear = (f: { name: string }) => f.name.match(/\b19\d\d\b/)?.[0] ?? "";
+export const fronts: readonly { map: string; name: string; stripes: readonly string[] }[] = mapCards
+  .flatMap((card) => (card.ribbon ? [{ map: card.id, ...card.ribbon }] : []))
+  .sort((a, b) => frontYear(a).localeCompare(frontYear(b)));
 export const frontRibbon = (map: string) => `front:${map}`;
-const frontYear = (f: { name: string }) => f.name.match(/\b19\d\d\b/)?.[0];
 
 // ── Insignia ─────────────────────────────────────────────────────────────
 // Worn on your own sleeves, which first person shows at the bottom of the

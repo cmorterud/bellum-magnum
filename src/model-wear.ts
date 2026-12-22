@@ -51,6 +51,16 @@ uniform vec3 material_diffuse;
 uniform vec3 wearSoil;
 uniform vec3 wearDust;
 uniform vec2 wearAmount;
+uniform float wearPrint;
+// Printed as a poster (src/print-inks.ts), a man stands clear of the land he is
+// on: his army's cloth in its own strong hue, field grey as slate blue, and a
+// shade darker than the ground.
+vec3 printCloth(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float grey = smoothstep(-0.02, 0.06, (c.g - c.r) / max(l, 0.001)) * step(c.b, c.g * 1.1);
+  vec3 hue = mix(l + (c - l) * 1.5, l * vec3(0.66, 1.02, 1.32), grey);
+  return mix(c, max(hue, vec3(0.0)) * 0.88, wearPrint);
+}
 void getAlbedo() {
   dAlbedo = material_diffuse.rgb;
   float grime = 0.0;
@@ -65,6 +75,7 @@ void getAlbedo() {
   #ifdef STD_DIFFUSE_VERTEX
     dAlbedo *= saturate(vVertexColor.{STD_DIFFUSE_VERTEX_CHANNEL});
   #endif
+  if (wearPrint > 0.0) dAlbedo = printCloth(dAlbedo);
   dAlbedo = mix(dAlbedo, wearSoil * (0.55 + 0.6 * grain), grime);
   float up = smoothstep(0.7, 1.0, dVertexNormalW.y) * wearAmount.y;
   dAlbedo = mix(dAlbedo, wearDust * (0.7 + 0.4 * grain), up * smoothstep(0.55, 0.85, grain + 0.1));

@@ -21,7 +21,7 @@ The required check for merging is `checks-passed` (named `pr-ready` before 2026-
 | `live-coop` (**Live site test (co-op)**) | — | Right after the deploy, the host raises a squad on the live co-op page (Raise squad, with Open squad switched off so it stays off the public list) and the guest joins by its invite link; both must see each other in the round. Skipped with a notice while `COOP_SQUADS` is off. Fails on a "different game version". |
 | `release` | — | Tags and releases `vYYYY.MM.DD.N` on the deployed commit once both live tests pass, with notes from the PRs merged since the last one. |
 
-PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. The fast map checks catch a button, label, minimap marker or control that a change broke; they don't judge how a map looks. Add the `render-maps` label for full-size pictures: it starts a run with them, and so does any push while the label is on. Any other label also starts a fresh run.
+PRs deploy nothing: there are no PR previews. Play a PR locally (`npm run dev`) or trust its CI. The fast map checks catch a button, label, minimap marker or control that a change broke; they don't judge how a map looks. Add the `render-maps` label for full-size pictures: it starts a run with them, and so does any push while the label is on. Any other label also starts a fresh run. No other label starts a new run of these checks.
 
 Runs are named for what they are: `PR #<n> · <title>`, `Manual run · <branch>` under PR checks; `🚀 Production · <sha>` or `🚀 Deploy now · <sha>` under Production deploy. A production run publishes whenever its commit is newer than what's live, even if main has moved on since, so a burst of merges still ships. It deploys nothing only when the live site already has this commit or a newer one, and its summary says so.
 
@@ -48,6 +48,7 @@ Secrets, variables and the one-time Cloudflare and GitHub setup are in [DEPLOY.m
 - The site is at `PAGES_SITE_URL` in `ci.yml` (`https://bellummagnum.com/`), served by the Worker in `worker/wrangler.jsonc`; the build base is `/`. `worker/_headers` lets browsers keep the hashed files in `assets/` for a year. GitHub Pages (source: **GitHub Actions**) only serves the old address's forwarding page.
 - Protect `main` with a ruleset that requires a PR and the `checks-passed` check.
 - Deployment jobs run only for `main` in this repository and never for `pull_request`. Don't add `pull_request_target` triggers.
+- Deploys take turns, but the live tests after them don't. A live test that fails because a newer run deployed meanwhile ends green with the notice "A newer deploy took over", and its run stamps no release. A run overtaken by a merge that changed `.github/workflows` stamps none either, because GitHub refuses that tag. The newer run's release covers both.
 - Re-running only a failed `publish`, `live-check`, `live-coop` or `release` job retries it with the same build.
 - Don't edit `pages-content` by hand. Each publication rewrites it.
 

@@ -6,7 +6,7 @@
 // (src/app/shell-shock-view.ts). A big one close by in the open knocks him
 // off his feet for half a second (the melee stagger: no firing, no throws).
 // Shelling builds up as `shock`, which makes the aim wander (bots' spread
-// here, the player's look in main.ts) and drains once it has been quiet a while.
+// here, the player's look in src/app/frame.ts) and drains once it has been quiet a while.
 import type { ExplosionProfile } from "./destruction";
 import type { Soldier } from "./sim-types";
 import type { Command } from "./command";

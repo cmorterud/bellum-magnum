@@ -13,8 +13,8 @@ run-name: >-
       format('Manual run · {0}', github.ref_name) }}
 
 on:
-  # "labeled": adding render-maps starts a run with the renders. Any other
-  # label also starts a fresh run of the build and tests.
+  # "labeled": adding render-maps starts a run with the renders. For any other
+  # label every job skips itself (see "prior") and the run in progress goes on.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   # Checks a branch on demand. Deploys nothing; production is "Production deploy".
@@ -38,9 +38,12 @@ on:
 # A PR update replaces the previous run. Main and manual runs stay
 # independent; a main run that a newer push supersedes skips itself instead
 # (see "prior"). A shared group would drop waiting runs as "cancelled", which
-# the README badge shows as failing.
+# the README badge shows as failing. A label that changes no check gets a group
+# of its own, so it doesn't cancel the PR's real run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' &&
+        (github.event.action != 'labeled' || github.event.label.name == 'render-maps') && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -69,6 +72,8 @@ jobs:
   # same files counts. Build, deploy and live tests always run.
   prior:
     name: Find passed checks of this exact source
+    # Skipped for a label that changes no check; every other job then skips too.
+    if: github.event.action != 'labeled' || github.event.label.name == 'render-maps'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -94,7 +99,7 @@ jobs:
             echo "superseded=true" >> "$GITHUB_OUTPUT"
             echo "Main has moved on to \`$head\`; its own run checks and publishes it, so this run skips." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: steps.newest.outputs.superseded != 'true'
         with:
           persist-credentials: false
@@ -151,7 +156,7 @@ jobs:
     needs: prior
     # A failed lookup leaves no output, so the build runs. It always runs:
     # publish deploys this run's own build.
-    if: ${{ !cancelled() && needs.prior.outputs.superseded != 'true' }}
+    if: ${{ !cancelled() && needs.prior.result != 'skipped' && needs.prior.outputs.superseded != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -179,7 +184,7 @@ jobs:
           exit 1
 
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Splits the map renders into jobs by the newest measured seconds per
       # entry (tools/render-groups.mjs), or the committed ones without any.
@@ -211,7 +216,7 @@ jobs:
           retention-days: 3
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -236,6 +241,9 @@ jobs:
 
       - name: Check shared code asks map traits, not map ids
         run: npm run check:map-ids
+
+      - name: Check no source file outgrows its limit
+        run: npm run check:file-size
 
       - name: Build production game
         env:
@@ -282,7 +290,7 @@ jobs:
     # A failed lookup leaves no run, so everything runs.
     # A confirmed Deploy now with "skip tests" ticked builds and deploys only.
     if: >-
-      ${{ !cancelled() && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
+      ${{ !cancelled() && needs.prior.result != 'skipped' && needs.prior.outputs.run == '' && needs.prior.outputs.superseded != 'true' &&
           !(inputs.deploy_now && inputs.skip_tests && inputs.confirm) }}
     runs-on: ubuntu-latest
     permissions:
@@ -302,8 +310,8 @@ jobs:
         run: |
           echo "::error::Deploy now publishes straight to production without the map render checks. Tick the confirmation box to run it."
           exit 1
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -352,10 +360,10 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -403,8 +411,8 @@ jobs:
         # Runs that can deploy play Fort Vaux's round too: co-op must be playable before it ships.
         map: ${{ fromJSON(github.event_name == 'pull_request' && '["fort-vaux","trenches"]' || '["fort-vaux"]') }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -452,10 +460,10 @@ jobs:
       # Windows' Git Bash turns "/pr-preview/..." into "C:/Program Files/Git/pr-preview/..." for node unless told not to.
       MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -523,7 +531,7 @@ jobs:
   speed:
     name: Simulation speed against main
     needs: prior
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
+    if: ${{ !cancelled() && needs.prior.result != 'skipped' && github.event_name == 'pull_request' && needs.prior.outputs.run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -531,11 +539,11 @@ jobs:
       pull-requests: read
     steps:
       # The merge commit GitHub tests, and its first parent: main as it is without this PR.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -571,7 +579,10 @@ jobs:
       base-path: /${{ github.event_name == 'pull_request' && format('pr-preview/pr-{0}/', github.event.pull_request.number) || '' }}
 
   checks-passed:
-    if: always()
+    # A skipped job counts as passed for the merge rule, which asks for this name.
+    # So a run that checked nothing reports under another one.
+    name: ${{ github.event.action == 'labeled' && github.event.label.name != 'render-maps' && 'label-only' || 'checks-passed' }}
+    if: ${{ always() && needs.prior.result != 'skipped' }}
     needs: [prior, build, tests, test-timings, coop-browser, playable, render, speed]
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -690,10 +701,10 @@ jobs:
       # Co-op rooms that may run a round at once (src/coop/room-cap.ts); empty = the default.
       COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -777,6 +788,17 @@ jobs:
             sleep $((attempt * 20))
           done
           exit 1
+      # Cloudflare takes some seconds to have the new files everywhere. The live
+      # tests start once every one of them answers with this build's bytes.
+      - name: Wait until the new files are live
+        if: steps.context.outputs.publish == 'true'
+        env:
+          REVIEW_BASE_URL: ${{ steps.context.outputs.url }}
+          EXPECTED_HEAD_SHA: ${{ steps.context.outputs.head }}
+          EXPECTED_PR_NUMBER: ""
+          EXPECTED_CI_RUN: ${{ steps.context.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ steps.context.outputs.attempt }}
+        run: node tools/pages-preview.mjs verify
       - name: Check the live Worker refuses strangers
         if: steps.context.outputs.publish == 'true'
         env:
@@ -801,28 +823,34 @@ jobs:
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      # A newer deploy went live during the test: neither passed nor failed.
+      overtaken: ${{ steps.verify.outputs.overtaken || steps.play.outputs.overtaken }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       - name: Verify the published revision and every asset
+        id: verify
         env:
           REVIEW_BASE_URL: ${{ needs.publish.outputs.url }}
           EXPECTED_HEAD_SHA: ${{ needs.publish.outputs.head }}
           EXPECTED_PR_NUMBER: ""
           EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
           EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
-        run: node tools/pages-preview.mjs verify
+        run: node tools/pages-preview.mjs verify || node tools/pages-preview.mjs overtaken
       - name: Play the deployed build in Chrome
+        id: play
+        if: steps.verify.outputs.overtaken != 'true'
         env:
           REVIEW_BASE_URL: ${{ needs.publish.outputs.url }}
           EXPECTED_HEAD_SHA: ${{ needs.publish.outputs.head }}
           EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
           EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
-        run: node tools/render-review.mjs railhead dist playtest-artifacts/deployed-browser
+        run: node tools/render-review.mjs railhead dist playtest-artifacts/deployed-browser || node tools/pages-preview.mjs overtaken
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -839,25 +867,30 @@ jobs:
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    outputs:
+      overtaken: ${{ steps.play.outputs.overtaken }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       # The host raises an invite-only squad from the landing page and the
       # guest joins by its invite link, exactly as players do.
       - name: Two players raise and join a live co-op squad
+        id: play
         env:
           REVIEW_BASE_URL: ${{ needs.publish.outputs.url }}
+          EXPECTED_CI_RUN: ${{ needs.publish.outputs.run }}
+          EXPECTED_CI_ATTEMPT: ${{ needs.publish.outputs.attempt }}
           COOP_SQUADS: ${{ vars.COOP_SQUADS || 'on' }}
         run: |
           if [ "$(printf '%s' "$COOP_SQUADS" | tr -d ' ' | tr 'A-Z' 'a-z')" = off ]; then
             echo "::notice title=Live co-op skipped::COOP_SQUADS is off, so nobody can raise a squad; the live co-op test needs open squads."
             exit 0
           fi
-          node tools/coop-live.mjs playtest-artifacts/coop-live
+          node tools/coop-live.mjs playtest-artifacts/coop-live || node tools/pages-preview.mjs overtaken
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -873,7 +906,9 @@ jobs:
     name: Stamp release
     needs: [publish, live-check, live-coop]
     # Waits for both live tests.
-    if: ${{ !cancelled() && needs.live-check.result == 'success' && needs.live-coop.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.live-check.result == 'success' && needs.live-coop.result == 'success' &&
+          needs.live-check.outputs.overtaken != 'true' && needs.live-coop.outputs.overtaken != 'true' }}
     runs-on: ubuntu-latest
     # Room for the waits between refused attempts (15+30+...+90 s).
     timeout-minutes: 8
@@ -907,11 +942,17 @@ jobs:
               -F generate_release_notes=true -F draft=false -F prerelease=false \
               -f body="Deployed to $URL from \`${HEAD:0:7}\` (the version in the game's corner). [Pipeline run]($RUN_URL)." 2>&1
           }
-          # GitHub now and then answers 403 "Resource not accessible by
-          # integration" to a token that has contents: write (seen on
-          # 4c01ff7, 3acc31a and e13cd63; the next deploy released fine).
-          # It passes, so wait and try the same number again. Only a 422
-          # (the tag name is taken) moves on to the next number.
+          # GitHub answers 403 "Resource not accessible by integration" when the
+          # tag would bring workflow files that main no longer has and no tag
+          # has yet: this token may not write workflows. That is a run that a
+          # later merge to .github/workflows overtook (a17001c, d48fe98, ba1cad0).
+          # The next deploy's release covers its changes, so leave it at that.
+          workflows() {
+            gh api "repos/$GITHUB_REPOSITORY/contents/.github?ref=$1" --jq '.[] | select(.name == "workflows").sha'
+          }
+          # Any other 403 has passed by itself (4c01ff7, 3acc31a, e13cd63), so
+          # wait and try the same number again. Only a 422 (the tag name is
+          # taken) moves on to the next number.
           tag="$day.$((n + 1))"
           for attempt in 1 2 3 4 5 6; do
             ref=""
@@ -934,6 +975,10 @@ jobs:
               echo "Releasing from the new tag $tag failed: $out"
             else
               echo "Creating tag $tag failed: $ref"
+            fi
+            if printf '%s' "$out" | grep -q 'HTTP 403' && [ "$(workflows "$HEAD")" != "$(workflows main)" ]; then
+              echo "::notice title=No release stamped::Newer workflow files are on main, so GitHub refuses a tag here. The next deploy's release covers \`${HEAD:0:7}\`."
+              exit 0
             fi
             if printf '%s' "$out" | grep -q 'HTTP 422'; then
               tag="$day.$((${tag##*.} + 1))"

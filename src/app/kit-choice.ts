@@ -1,0 +1,117 @@
+// Kit, difficulty and battlefield as picked on the briefing or in the pause menu.
+import { saveKeys, saveStore } from "../save-store";
+import { type Loadout, loadoutIds, factionFor, factions } from "../loadouts";
+import { LoadoutPicker } from "../loadout-picker";
+import { type Difficulty, difficulties } from "../sim-types";
+import { tankStorageKey } from "../tank-hud";
+import { rainStorageKey } from "../weather";
+import { everyField } from "../battlefields";
+import { battlefieldCard } from "../battlefield-info";
+import { weaponPicture } from "../kit-render";
+import { buttons } from "./buttons";
+import { coopState } from "./coop-state";
+import { idle } from "../command";
+import { el } from "./page-shell";
+import { params, coopMode, coopRoom } from "./params";
+import { map, coopMapFor } from "./page-map";
+import { preferredFirstPerson, started, game, simWorker, paused, yaw, pitch } from "./battle-state";
+import { playerSide } from "./soldier";
+
+// The last kit picked comes back on the next briefing: picking a map reloads the page.
+export const loadoutStorageKey = saveKeys.loadout;
+const storedLoadout = saveStore.get(loadoutStorageKey);
+export let chosenLoadout: Loadout = (loadoutIds as string[]).includes(storedLoadout ?? "") ? (storedLoadout as Loadout) : "rifleman";
+export const setChosenLoadout = (value: typeof chosenLoadout) => (chosenLoadout = value);
+export let loadoutPicker: LoadoutPicker | undefined;
+export const setLoadoutPicker = (value: typeof loadoutPicker) => (loadoutPicker = value);
+const storedDifficulty = saveStore.get(saveKeys.difficulty);
+export let difficulty: Difficulty = (difficulties as string[]).includes(new URLSearchParams(location.search).get("difficulty") ?? "")
+  ? (new URLSearchParams(location.search).get("difficulty") as Difficulty)
+  : (difficulties as string[]).includes(storedDifficulty ?? "")
+    ? (storedDifficulty as Difficulty)
+    : "regular";
+export const setDifficulty = (value: typeof difficulty) => (difficulty = value);
+// Tanks on the maps that have them: ?tanks=1 or 0 wins, then the briefing's last choice.
+export let tanksOn = params.has("tanks")
+  ? params.get("tanks") !== "0"
+  : params.get("tank") === "1"
+    ? true
+    : saveStore.flag(tankStorageKey, true);
+export const setTanksOn = (value: typeof tanksOn) => (tanksOn = value);
+// Rain on the maps that have weather: ?rain=1 or 0 wins, then the briefing's
+// last choice; it rains by default.
+export let rainOn = params.has("rain") ? params.get("rain") !== "0" : saveStore.flag(rainStorageKey, true);
+export const setRainOn = (value: typeof rainOn) => (rainOn = value);
+export function battlefieldChoices() {
+  const choices = everyField.map((battlefield) => {
+    if (battlefield.id === map.id) return battlefieldCard(battlefield);
+    const query = new URLSearchParams({ map: battlefield.id, view: preferredFirstPerson ? "first" : "third" });
+    // A co-op room's briefing offers every battlefield co-op plays, in the same room.
+    if (coopMode) {
+      if (!coopMapFor(battlefield.id)) return "";
+      query.delete("view");
+      query.set("coop", coopRoom!);
+      for (const key of ["coopReview", "quality"]) if (params.has(key)) query.set(key, params.get(key)!);
+    }
+    return battlefieldCard(battlefield, `?${query}`);
+  });
+  return `<nav class="map-choice" aria-label="Battlefield">${choices.join("")}</nav>`;
+}
+export function addLoadoutChoice(chosen: Loadout, caption: string) {
+  // The loadout screen (src/loadout-picker.ts); a kit this army doesn't issue falls back to the rifle.
+  const picker = (loadoutPicker = new LoadoutPicker({
+    map,
+    chosen,
+    caption,
+    tanksOn,
+    faction: factionFor(map, started && game ? game.localPlayer.team : playerSide()),
+  }));
+  const slot = document.getElementById("kit-slot");
+  if (slot) slot.replaceChildren(picker.element);
+  else el("controls-settings").before(picker.element);
+  picker.element.addEventListener("kitchange", updateDeploySummary);
+  updateDeploySummary();
+  return picker;
+}
+// The deploy bar names the battlefield and kit beside the Begin button.
+export function updateDeploySummary() {
+  const summary = document.getElementById("deploy-summary");
+  if (!summary) return;
+  const kit = loadoutPicker?.element.isConnected ? loadoutPicker.selected : undefined;
+  if (!kit) {
+    summary.innerHTML = `<b>${map.name}</b>`;
+    return;
+  }
+  const weapon = kit.carried ? kit.sidearm : kit.primary;
+  const picture = kit.carried ? undefined : weaponPicture(weapon.kind, weapon.id, 150, 44, 1.95);
+  summary.innerHTML = `${picture ? `<img src="${picture}" alt="">` : ""}<span><small>${map.name.toUpperCase()} · ${factions[factionFor(map, started && game ? game.localPlayer.team : playerSide())].name.toUpperCase()}</small><b>${kit.name} · ${kit.carried?.name ?? kit.primary.id}</b></span>`;
+}
+// A kit picked on the briefing or mid-match: it comes with the next life. In
+// co-op the room decides (it refuses a kit the army doesn't issue there), so
+// the next few inputs carry the choice; a paused page sends one at once.
+export function chooseKit(kit: Loadout) {
+  chosenLoadout = kit;
+  try {
+    saveStore.setItem(loadoutStorageKey, kit);
+  } catch {
+    /* per-viewer convenience only */
+  }
+  if (!game) return;
+  if (!coopMode) {
+    game.selectLoadout(game.localPlayer, kit);
+    simWorker?.send({ type: "loadout", kit });
+    return;
+  }
+  if (!started || game.phase !== "playing") return;
+  buttons.coopKitSends = 15;
+  if (paused)
+    coopState.client?.input({
+      ...idle(),
+      yaw,
+      pitch,
+      crouch: game.localPlayer.crouched,
+      prone: game.localPlayer.prone,
+      firstPerson: preferredFirstPerson,
+      loadout: kit,
+    });
+}

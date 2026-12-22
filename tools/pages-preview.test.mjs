@@ -15,6 +15,7 @@ import {
   replaceBuild,
   verifyPublished,
   withoutEdgeInjection,
+  overtakenBy,
   readPublishedManifest,
   awaitPublishedManifest,
   resolveContext,
@@ -206,6 +207,26 @@ test("stamp records the tested merge SHA, PR head and hashes without executing J
 
 test("Git blob identity uses the Git header and content bytes", () => {
   assert.equal(gitHash(Buffer.from("hello\n")), "ce013625030ba8dba906f756967f9e9ca394464a");
+});
+
+test("a failed live test counts as overtaken only when a newer run is live", async () => {
+  const original = process.env.GITHUB_REPOSITORY;
+  process.env.GITHUB_REPOSITORY = repository;
+  try {
+    // manifest() is run 123's.
+    const base = "https://example.com/pr-preview/pr-42/",
+      live = async (url) => new Response(url.searchParams.has("now") ? JSON.stringify(manifest()) : "", { status: 200 });
+    assert.equal((await overtakenBy(base, 122, live)).run, 123);
+    assert.equal(await overtakenBy(base, 123, live), null);
+    assert.equal(await overtakenBy(base, 124, live), null);
+    await assert.rejects(
+      overtakenBy(base, 122, async () => new Response("", { status: 503 })),
+      /HTTP 503/,
+    );
+  } finally {
+    if (original === undefined) delete process.env.GITHUB_REPOSITORY;
+    else process.env.GITHUB_REPOSITORY = original;
+  }
 });
 
 test("deployed verification rejects stale revisions and altered/missing assets", async () => {

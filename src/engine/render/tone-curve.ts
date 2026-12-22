@@ -1,5 +1,6 @@
 import type * as pc from "playcanvas";
 import { restEye } from "./eye-adaptation";
+import { printInksGLSL, printMaterialGLSL } from "./print-look";
 import { deviceChunks } from "./shader-chunks";
 
 // One colour pipeline on every graphics level (visual upgrades idea 1).
@@ -45,6 +46,7 @@ uniform vec3 bmGrade;
 uniform vec3 bmTint;
 uniform vec4 bmVignette;
 uniform vec2 bmViewport;
+${printInksGLSL}
 vec3 bmNeutral(vec3 color) {
   float startCompression = 0.8 - 0.04;
   float desaturation = 0.15;
@@ -93,7 +95,7 @@ vec3 toneMap(vec3 color) {
     float r = length(uv * mix(vec2(1.0), vec2(bmViewport.x / bmViewport.y, 1.0), bmVignette.w) * 0.70710678);
     color *= 1.0 - bmVignette.x * smoothstep(bmVignette.y, bmVignette.z, r);
   }
-  return color;
+${printMaterialGLSL}  return color;
 }
 `;
 

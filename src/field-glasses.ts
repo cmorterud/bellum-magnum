@@ -2,7 +2,7 @@
 // cross marks ground anywhere in sight (artilleryRules.spotRange); a click
 // sends one ranging round (src/artillery.ts rangingRules), the other button
 // fires for effect on the corrected lay. Pure helpers here; the view is
-// src/app/field-glasses-view.ts and main.ts wires the keys.
+// src/app/field-glasses-view.ts and src/app/input.ts wires the keys.
 import { artilleryRules } from "./artillery";
 import { groundMark } from "./ground-mark";
 import type { MapDefinition } from "./map";

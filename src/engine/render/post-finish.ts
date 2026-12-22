@@ -1,4 +1,5 @@
 import type * as pc from "playcanvas";
+import { printComposeEnd, printComposeGLSL } from "./print-look";
 import { deviceChunks } from "./shader-chunks";
 
 // The last touches on the image, after tone mapping (Medium and High only,
@@ -89,8 +90,8 @@ export function applyPostFinish(app: pc.AppBase, frame: pc.CameraFrame, finish: 
   if (!chunks) return;
   const shader = finishShader(finish);
   // The compose pass rebuilds its shader when these chunks change.
-  chunks.set("composeDeclarationsPS", shader.declarations);
-  chunks.set("composeMainEndPS", shader.end);
+  chunks.set("composeDeclarationsPS", printComposeGLSL + shader.declarations);
+  chunks.set("composeMainEndPS", printComposeEnd + shader.end);
   if (finish.grain > 0 && !ticking.has(app)) {
     ticking.add(app);
     const time = device.scope.resolve("uFinishTime");

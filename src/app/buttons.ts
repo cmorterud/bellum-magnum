@@ -1,5 +1,5 @@
 // The player's buttons as the page last read them, and the one-shot presses
-// waiting for the next command (src/main.ts reads and writes these; the next
+// waiting for the next command (src/app/input.ts reads and writes these; the next
 // tick's Command is built from them). One object instead of module variables
 // in main.ts, so the page's parts can share it without a host passing each.
 import type { Command } from "../command";

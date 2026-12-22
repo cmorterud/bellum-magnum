@@ -1,6 +1,6 @@
 // Choosing the player's name at the top of the deploy sheet: the name the
 // player deploys as, and a quiet "Change name" link that opens five generated names (src/soldier-name.ts)
-// and a button for five more. Nothing is typed. main.ts wires the clicks
+// and a button for five more. Nothing is typed. src/app/soldier.ts wires the clicks
 // ([data-name-change], [data-name-seed], [data-name-more]).
 import type { FactionId } from "./loadouts";
 import { nameChoices, playerName, playerNameLine } from "./soldier-name";

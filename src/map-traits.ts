@@ -1,12 +1,13 @@
-// What each battlefield turns on, in one table. Shared code (the simulation,
+// What each battlefield turns on, from src/maps/<id>/traits.ts. Shared code (the simulation,
 // bot AI, rendering, the page) asks a map's traits instead of checking its id,
-// so a new battlefield opts into rules and content kits by adding a row here,
+// so a new battlefield opts into rules and content kits there,
 // and no shared file needs to know map names. `npm run check:map-ids` fails
 // when a shared file compares a map id again.
 //
 // Traits are read from the id alone, so they work on a lazy map
 // (src/lazy-map.ts) without building it.
 import type { FactionId } from "./loadouts";
+import { traitsById } from "./maps/traits";
 import type { ImpactMaterial } from "./impact-surface";
 
 export interface MapTraits {
@@ -72,85 +73,7 @@ export type Dressing =
   | "railhead-yard"
   | "training-camp";
 
-const traits: Record<string, MapTraits> = {
-  "test-yard": {
-    testRange: true,
-    armies: { blue: "trainingBlue", red: "trainingRed" },
-    mortars: false,
-    landmark: { boxes: "", label: "THE WORKS" },
-  },
-  training: { practice: true, armies: { blue: "british", red: "german" }, mortars: false, dressing: ["training-camp"] },
-  trenches: {
-    armies: { blue: "british", red: "german" },
-    ground: "mud",
-    brick: true,
-    tanks: true,
-    rain: true,
-    front: true,
-    trenchSpawns: true,
-    dressing: ["ypres-ground", "ypres-field"],
-  },
-  "night-raid": {
-    armies: { blue: "british", red: "german" },
-    ground: "mud",
-    brick: true,
-    front: true,
-    trenchSpawns: true,
-    dressing: ["ypres-ground"],
-    mission: "lights-out",
-  },
-  "spring-offensive": {
-    armies: { blue: "british", red: "german" },
-    ground: "chalk",
-    brick: true,
-    mission: "eye-in-the-sky",
-    tanks: true,
-    front: true,
-    coverPosts: true,
-    country: "old-battlefield",
-    landmark: { boxes: "so-church-tower", label: "THE CHURCH" },
-  },
-  verdun: {
-    armies: { blue: "french", red: "german" },
-    phosgene: true,
-    gasPools: true,
-    lightShafts: true,
-    front: true,
-    trenchSpawns: true,
-    coverPosts: true,
-    country: "shelled-wood",
-    dressing: ["verdun-relief", "verdun-backdrop", "verdun-trench-signs"],
-  },
-  gallipoli: {
-    armies: { blue: "anzac", red: "ottoman" },
-    ground: "sand",
-    gully: true,
-    front: true,
-    coverPosts: true,
-    dressing: ["gallipoli-scrub", "heat-and-sea"],
-  },
-  village: {
-    armies: { blue: "british", red: "german" },
-    front: true,
-    coverPosts: true,
-    country: "harvest-village",
-    landmark: { boxes: "village-church-tower", label: "NIMY CHURCH" },
-    dressing: ["village-outdoors"],
-  },
-  sawmill: {
-    armies: { blue: "french", red: "german" },
-    mortars: false,
-    coverPosts: true,
-    scopedPerches: true,
-    ctfOnly: true,
-    country: "mountain-valley",
-    landmark: { boxes: "kit-mill-", label: "THE SAWMILL" },
-  },
-  "fort-vaux": { armies: { blue: "french", red: "german" }, ground: "stone", coverPosts: true },
-  zeppelin: { armies: { blue: "french", red: "german" }, ground: "metal", coverPosts: true, mission: "airship" },
-  "flanders-sky": { armies: { blue: "british", red: "german" }, mission: "dawn-patrol", missionOnly: true, flight: true },
-  railhead: { armies: { blue: "british", red: "german" }, brick: true, dressing: ["railhead-yard"] },
-};
+const traits: Record<string, MapTraits | undefined> = traitsById;
 
 const none: MapTraits = { armies: { blue: "british", red: "german" } };
 
@@ -158,4 +81,4 @@ const none: MapTraits = { armies: { blue: "british", red: "german" } };
 export const mapTraits = (map: { id: string }): MapTraits => traits[map.id] ?? none;
 export const dressed = (map: { id: string }, kit: Dressing) => !!mapTraits(map).dressing?.includes(kit);
 /** Ids of the battlefields with a trait, for tests and tools. */
-export const mapsWith = (pick: (t: MapTraits) => unknown) => Object.keys(traits).filter((id) => pick(traits[id]));
+export const mapsWith = (pick: (t: MapTraits) => unknown) => Object.keys(traits).filter((id) => pick(traits[id]!));

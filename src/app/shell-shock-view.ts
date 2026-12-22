@@ -4,7 +4,7 @@
 // - earth thrown up comes down on the helmet and spatters the view, the
 //   clods sliding off as it clears;
 // - the ears ring and the battle goes dull for longer the harder the blast
-//   (returned as `muffle`, which main.ts mixes with the near-blast duck);
+//   (returned as `muffle`, which src/app/frame.ts mixes with the near-blast duck);
 // - knocked off his feet, the view drops and rolls for half a second (`knock`);
 // - shelling that goes on leaves the aim wandering (`wander`, added to the
 //   look as the scope's sway is, so the sim and the co-op wire don't change).

@@ -1,0 +1,32 @@
+// Every battlefield's scene (map-scene.ts), by id. The compiler asks for a new one here.
+import type { MapId } from "./cards";
+import { flandersSkyScene } from "./flanders-sky/scene";
+import { fortVauxScene } from "./fort-vaux/scene";
+import { gallipoliScene } from "./gallipoli/scene";
+import { nightRaidScene } from "./night-raid/scene";
+import { railheadScene } from "./railhead/scene";
+import { sawmillScene } from "./sawmill/scene";
+import { springOffensiveScene } from "./spring-offensive/scene";
+import { testYardScene } from "./test-yard/scene";
+import { trainingScene } from "./training/scene";
+import { trenchesScene } from "./trenches/scene";
+import { verdunScene } from "./verdun/scene";
+import { villageScene } from "./village/scene";
+import { zeppelinScene } from "./zeppelin/scene";
+import type { MapScene } from "./map-scene";
+
+export const mapScenes: Record<MapId, MapScene> = {
+  "fort-vaux": fortVauxScene,
+  zeppelin: zeppelinScene,
+  training: trainingScene,
+  trenches: trenchesScene,
+  "night-raid": nightRaidScene,
+  village: villageScene,
+  verdun: verdunScene,
+  "spring-offensive": springOffensiveScene,
+  gallipoli: gallipoliScene,
+  sawmill: sawmillScene,
+  railhead: railheadScene,
+  "flanders-sky": flandersSkyScene,
+  "test-yard": testYardScene,
+};

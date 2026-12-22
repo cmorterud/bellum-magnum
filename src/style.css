@@ -1759,7 +1759,7 @@ b.behind, span.behind { color: #e0907e; }
 }
 .death-card { opacity: var(--death-card, 1); }
 
-/* Profiling switches (src/main.ts): what the page's layers over the 3D view cost. */
+/* Profiling switches (src/app/page-shell.ts): what the page's layers over the 3D view cost. */
 .profile-no-minimap #minimap { display: none !important; }
 .profile-round-minimap #minimap { border-radius: 50%; clip-path: circle(50%); }
 .profile-nomask-minimap #minimap { -webkit-mask-image: none; mask-image: none; }
@@ -1840,7 +1840,7 @@ b.behind, span.behind { color: #e0907e; }
 .service-entry li.new-kit b {color:#e8cf86;}
 /* Legible HUD (accessibility, WCAG 1.4.3/1.4.4 in spirit). Small HUD text gets a
    dark halo so it reads over a bright sky, and the HUD text size setting
-   (Controls; --hud-scale on #ui, set in main.ts) enlarges the HUD's panels.
+   (Controls; --hud-scale on #ui, set in src/app/controls.ts) enlarges the HUD's panels.
    zoom scales a panel with its own offsets; world-placed labels use scale so
    their projected positions stay put. */
 #hud > header .hint, #hud > header .brand span, #hud > footer #health, #hud > footer #ammo, #hud nav, .objective, .death-card, .assist-notice {

@@ -1,3 +1,4 @@
+import type { MapId } from "./maps/cards";
 import type { FarmFront } from "./farm-front";
 import type { Woodland } from "./verdun-forest";
 import type { Landmark } from "./landmarks";
@@ -284,20 +285,7 @@ export interface OffensivePlan {
 }
 
 export interface MapDefinition {
-  id:
-    | "test-yard"
-    | "trenches"
-    | "night-raid"
-    | "village"
-    | "verdun"
-    | "training"
-    | "fort-vaux"
-    | "zeppelin"
-    | "spring-offensive"
-    | "gallipoli"
-    | "sawmill"
-    | "railhead"
-    | "flanders-sky";
+  id: MapId;
   // A night map (src/night.ts): an unlit soldier is seen only within `sight`
   // metres. Light from lamps, flares and bursts restores the usual range.
   night?: { sight: number };

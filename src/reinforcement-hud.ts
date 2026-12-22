@@ -4,7 +4,7 @@ import type { Event, Soldier, Team } from "./sim-types";
 import { hue, ownThenEnemy } from "./team-colors";
 
 // HUD text for the final phase's limited reinforcements. Strings only, so the
-// wording is testable without a DOM; main.ts places them.
+// wording is testable without a DOM; src/app/page-shell.ts places them.
 type Names = (team: Team) => string;
 const clock = (ticks: number) => {
   const s = Math.ceil(ticks / 30);

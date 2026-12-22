@@ -1,11 +1,11 @@
-// Every battlefield as the website shows it, written out. The battlefields
+// Every battlefield as the website shows it, from its card. The battlefields
 // themselves (src/battlefields.ts) are megabytes of terrain code, and reading
 // one lays it out, which used to freeze the page; the website only needs
 // these few facts. catalogue.test.ts checks every line against the real maps.
-import { battlefieldInfo } from "../battlefield-info";
 import { factionFor, factions, type FactionId, type Loadout } from "../loadouts";
 import { holdSides } from "../hold-sides";
 import { mapTraits } from "../map-traits";
+import { mapCard, mapCards, type OfferedCard } from "../maps/cards";
 import type { MapDefinition } from "../map";
 import { missionBriefs } from "../missions/brief";
 import type { MissionId } from "../missions/types";
@@ -64,62 +64,22 @@ const mission = (id: MissionId): FieldMode => ({
   brief: missionBriefs[id].line,
   mission: { id, side: "blue", players: missionBriefs[id].players },
 });
-const offensive = [attack, waves, hold("domination"), flags("ctf")];
+const modesOn = (card: OfferedCard): FieldMode[] =>
+  card.modes.map((mode, i) => {
+    const id = (own: ModeId) => (i === 0 ? "default" : own);
+    if (mode === "attack") return attack;
+    if (mode === "hold") return waves;
+    if (mode === "domination") return hold(id("domination"));
+    if (mode === "ctf") return flags(id("ctf"));
+    return mission(card.traits.mission!);
+  });
 
 // In the order the map of the fronts and the thumbnails show them: the big
 // battles first, the small ones after.
-export const fields: readonly Field[] = [
-  {
-    id: "spring-offensive",
-    name: "Spring Offensive",
-    modes: [...offensive, mission("eye-in-the-sky")],
-    attacker: "red",
-    size: 64,
-    sizes: [16, 32, 64],
-  },
-  { id: "verdun", name: "Verdun sector", modes: offensive, attacker: "red", size: 50, sizes: [12, 25, 50] },
-  { id: "trenches", name: "Ypres", modes: offensive, attacker: "blue", size: 50, sizes: [12, 25, 50] },
-  {
-    id: "gallipoli",
-    name: "Gallipoli",
-    modes: [attack, waves, hold("domination")],
-    attacker: "blue",
-    size: 50,
-    sizes: [16, 32, 50, 64],
-    gas: false,
-  },
-  {
-    id: "village",
-    name: "Nimy, Mons 1914",
-    modes: offensive,
-    attacker: "red",
-    size: 50,
-    sizes: [12, 25, 50],
-    gas: false,
-    era: 1914,
-  },
-  {
-    id: "night-raid",
-    name: "Ypres at night",
-    modes: [hold("default"), flags("ctf"), mission("lights-out")],
-    size: 50,
-    sizes: [12, 25, 50],
-  },
-  { id: "sawmill", name: "Sawmill Valley", modes: [flags("default")], size: 8, sizes: [8, 12, 16], artillery: false },
-  { id: "railhead", name: "Railhead", modes: [hold("default"), flags("ctf")], size: 6, sizes: [6, 10], artillery: false },
-  { id: "fort-vaux", name: "Fort Vaux", modes: [hold("default")], size: 6, sizes: [4, 6], artillery: false, gas: false, fort: true },
-  {
-    id: "flanders-sky",
-    name: "The air over Flanders",
-    modes: [mission("dawn-patrol")],
-    size: 2,
-    sizes: [2],
-    artillery: false,
-    gas: false,
-    sky: true,
-  },
-  { id: "zeppelin", name: "Zeppelin", modes: [hold("default"), mission("airship")], size: 8, sizes: [5, 8], artillery: false, sky: true },
-];
+export const fields: readonly Field[] = mapCards
+  .filter((card) => card.place)
+  .sort((a, b) => a.place! - b.place!)
+  .map((card) => ({ ...card, sizes: card.sizes ?? [card.size], modes: modesOn(card) }));
 
 /** Every co-op mission, with the battlefield it is laid over: what the missions page shows. */
 export type Mission = { id: MissionId; field: Field; mode: FieldMode & { mission: NonNullable<FieldMode["mission"]> } };
@@ -131,8 +91,7 @@ export const missionPicture = (id: MissionId) => publicAsset(`previews/mission-$
 // A first visit opens on the Spring Offensive (Cody, 2026-12-07).
 export const firstVisitField = "spring-offensive";
 export const fieldById = (id: string | null | undefined) => fields.find((f) => f.id === id);
-export const fieldInfo = (field: Pick<Field, "id">) =>
-  (battlefieldInfo as Record<string, { setting: string; factions: string; description: string }>)[field.id];
+export const fieldInfo = (field: Pick<Field, "id">) => mapCard(field.id)!;
 export const fieldPreview = (field: Pick<Field, "id">) => publicAsset(`previews/${field.id}.jpg`);
 export const armyOf = (field: Pick<Field, "id">, side: Side): FactionId => factionFor(field, side);
 export const armyName = (field: Pick<Field, "id">, side: Side) => factions[armyOf(field, side)].name;
@@ -166,16 +125,10 @@ export const sideIn = (field: Field, mode: ModeId, side: Side): Side => onlySide
 export const coopMode = (id: ModeId) => (id === "default" ? "map" : id);
 
 // Where public battles go, round after round (src/coop/protocol.ts battleRotation).
-export const publicRotation: readonly Field["id"][] = [
-  "spring-offensive",
-  "trenches",
-  "verdun",
-  "gallipoli",
-  "village",
-  "night-raid",
-  "sawmill",
-  "railhead",
-];
+export const publicRotation: readonly Field["id"][] = mapCards
+  .filter((card) => card.publicTurn)
+  .sort((a, b) => a.publicTurn! - b.publicTurn!)
+  .map((card) => card.id);
 /** The most players one public battle seats. */
 export const publicSeats = 32;
 export const squadPlaces = 4;

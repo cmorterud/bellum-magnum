@@ -1,0 +1,103 @@
+// The battlefield and mode this page plays, laid out before anything reads it.
+import { factions, factionFor } from "../loadouts";
+import { isCoopMap, type CoopMode, coopMapRevision, coopTeamSize } from "../coop/protocol";
+import { everyField } from "../battlefields";
+import { fortVauxMap } from "../fort-vaux-map";
+import { springOffensiveMap } from "../spring-offensive-map";
+import { coverProgress } from "../loading-cover";
+import { prepareMap } from "../lazy-map";
+import { ctfOnly, supportsCtf, ctfMap } from "../ctf";
+import { supportsHold, holdMap } from "../hold-line";
+import { mapTraits } from "../map-traits";
+import { supportsMission, loadMission, missionOf, missionMap } from "../missions/scripts";
+import { withLayoutPatch } from "../map-layout-patch";
+import { dominationMap } from "../offensive";
+import { editorDraft } from "../map-editor-model";
+import { saveStore } from "../save-store";
+import { publicAsset } from "../public-assets";
+import type { GameMode } from "../ctf-hud";
+import { resolveTeamSize } from "../combat-rules";
+import { coopMode, requestedMap, params, battleMode } from "./params";
+
+export const teamName = (team: "blue" | "red") => factions[factionFor(map, team)].name;
+// Co-op fights on any battlefield but training; the room's first player picks it.
+export const coopMapFor = (id: unknown) => (isCoopMap(id) ? everyField.find((battlefield) => battlefield.id === id) : undefined);
+const defaultCoopMap = fortVauxMap;
+// A first visit lands on the Spring Offensive (Cody, 2026-12-07): the biggest
+// battle, with the zero hour barrage and the match intro over it.
+export const chosenMap = coopMode
+  ? (coopMapFor(requestedMap) ?? defaultCoopMap)
+  : (everyField.find((battlefield) => battlefield.id === requestedMap) ?? springOffensiveMap);
+// Lay the battlefield out in short slices before anything reads it, so the
+// loading cover boot.ts or the website raised stays live meanwhile.
+coverProgress(0.12, "Reading the map");
+await prepareMap(
+  chosenMap,
+  params.has("loadTrace") ? { onSlowStep: (stage, ms) => console.info(`Slow map step: ${chosenMap.id} ${stage} ${ms.toFixed(0)} ms`) } : {},
+);
+// ?mode=ctf plays capture the flag on a map that lays it out, and
+// ?mode=domination plain domination on a map that plans an attack
+// (src/offensive.ts). Otherwise the map's own mode: attack and defend where it
+// plans one, else domination.
+export const ctfMode = ctfOnly(chosenMap) || (params.get("mode") === "ctf" && supportsCtf(chosenMap));
+const holdMode = params.get("mode") === "hold" && supportsHold(chosenMap);
+const missionMode = (params.get("mode") === "mission" || !!mapTraits(chosenMap).missionOnly) && supportsMission(chosenMap);
+if (missionMode) await loadMission(missionOf(chosenMap)!);
+const laidOut = ctfMode
+  ? ctfMap(chosenMap)
+  : missionMode
+    ? missionMap(chosenMap)
+    : holdMode
+      ? holdMap(withLayoutPatch(chosenMap))
+      : params.get("mode") === "domination"
+        ? dominationMap(chosenMap)
+        : chosenMap;
+export const pageCoopMode: CoopMode = ctfMode
+  ? "ctf"
+  : holdMode
+    ? "hold"
+    : missionMode
+      ? "mission"
+      : laidOut !== chosenMap
+        ? "domination"
+        : "map";
+// With the battlefield's committed layout patch on top (src/map-layout-patch.ts),
+// or with ?draft the map editor's draft kept in this browser (its Playtest):
+// never in co-op, and never on the record.
+export const editorPatches = !coopMode && params.has("draft") ? editorDraft(chosenMap.id, saveStore) : undefined;
+export const map = (() => {
+  if (!editorPatches) return withLayoutPatch(laidOut);
+  try {
+    return withLayoutPatch(laidOut, editorPatches);
+  } catch (e) {
+    console.warn("The editor draft doesn't fit this map; playing the game's layout", e);
+    return withLayoutPatch(laidOut);
+  }
+})();
+// A playtest says so, with the way back to the editor (the draft stays in this browser).
+if (editorPatches) {
+  const bar = document.createElement("div");
+  bar.className = "editor-playtest-bar";
+  bar.style.cssText =
+    "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:10000;padding:6px 14px;border-radius:6px;background:#152424e6;border:1px solid #efd07b;color:#edf0e7;font:600 13px Inter,Arial,sans-serif";
+  bar.innerHTML = `Playtesting your editor draft · <a style="color:#efd07b" href="${publicAsset("map-editor/")}#${chosenMap.id}">Back to the editor</a>`;
+  document.body.append(bar);
+}
+// The handshake's map revision, taken before the briefing's game touches the map.
+if (coopMode) coopMapRevision(map);
+export const gameMode: GameMode = ctfMode
+  ? "ctf"
+  : holdMode
+    ? "hold"
+    : missionMode
+      ? "mission"
+      : map.offensive
+        ? "offensive"
+        : "domination";
+export const trainingPack = mapTraits(map).practice ? await import("../training-pack") : undefined;
+export const training = trainingPack && new trainingPack.TrainingSession();
+training?.startBasic();
+const requestedTeamSize = !coopMode && params.has("teamSize") ? Number(params.get("teamSize")) : undefined;
+export const teamSize = coopMode ? coopTeamSize(map) : resolveTeamSize(map, requestedTeamSize);
+// Off to the website: its home, or the page of what was being played.
+export const headquarters = () => import.meta.env.BASE_URL + (battleMode ? "pvp/" : coopMode ? "co-op/" : "");
