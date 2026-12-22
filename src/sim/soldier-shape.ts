@@ -32,6 +32,7 @@ const unset: Record<Exclude<Optional, SetAtOnce>, undefined> = {
   shove: undefined,
   name: undefined,
   away: undefined,
+  chute: undefined,
   upAt: undefined,
   plate: undefined,
   commandInteractHeld: undefined,

@@ -61,7 +61,7 @@ export const standInRules = {
   marksmanStandoff: 50,
 };
 
-interface State {
+export interface State {
   target: number;
   seenAt: number;
   nextTrigger: number;
@@ -77,7 +77,7 @@ interface State {
   sidestepUntil: number;
   sidestepTurn: number;
 }
-const fresh = (): State => ({
+export const fresh = (): State => ({
   target: -1,
   seenAt: 0,
   nextTrigger: 0,
@@ -131,7 +131,7 @@ function sees(g: Game, p: Soldier, q: Soldier, range: number) {
 }
 
 // Walk the route to a point, replanning now and then. True once there.
-function moveTo(g: Game, p: Soldier, st: State, c: Command, goal: Vec, key: string, arrive: number) {
+export function moveTo(g: Game, p: Soldier, st: State, c: Command, goal: Vec, key: string, arrive: number) {
   if (dist(p, goal) <= arrive) return true;
   if (st.plannedFor !== key || g.tick - st.plannedAt >= standInRules.replanTicks || !st.path.length) {
     st.path = pathfind(p, goal, g.map, true);
@@ -173,7 +173,7 @@ function moveTo(g: Game, p: Soldier, st: State, c: Command, goal: Vec, key: stri
 }
 
 // Find, track and shoot the nearest enemy in view. True while engaging.
-function engage(g: Game, p: Soldier, st: State, c: Command, range: number) {
+export function engage(g: Game, p: Soldier, st: State, c: Command, range: number) {
   const current = st.target >= 0 ? g.players.find((q) => q.id === st.target) : undefined;
   if (current && !targetable(g, current)) st.target = -1;
   if ((g.tick + p.id) % standInRules.lookTicks === 0) {

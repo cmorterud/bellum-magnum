@@ -36,12 +36,15 @@ export const chargeExplosionProfile: ExplosionProfile = {
 
 export const isSapper = (p: Pick<Soldier, "loadout">) => classOf(p) === "sapper";
 
+/** A sapper always has them; a raiding party (src/missions/) carries a pair each. */
+const hasCutters = (g: Pick<Game, "map">, p: Soldier) => isSapper(p) || (!!g.map.mission?.cutters && p.team === g.map.mission.team);
+
 const gap = (p: { x: number; z: number }, b: WireSegment) =>
   Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.w / 2), Math.max(0, Math.abs(p.z - b.z) - b.d / 2));
 
 /** The nearest uncut length of wire within `reach` of a sapper (any side's: lanes were cut through one's own belt too). */
 export function wireInReach(g: Pick<Game, "map">, p: Soldier, reach = sapperRules.reach, enemyOnly = false): WireSegment | undefined {
-  if (!isSapper(p)) return undefined;
+  if (!hasCutters(g, p)) return undefined;
   const cut = g.map.destruction?.wire;
   let best: WireSegment | undefined,
     bestGap = reach;
@@ -59,7 +62,7 @@ export function wireInReach(g: Pick<Game, "map">, p: Soldier, reach = sapperRule
 /** A sapper holding Interact beside wire cuts it. True while he does. */
 export function updateWireCutting(g: Game, p: Soldier, c: Command): boolean {
   const busy =
-    !c.interact || !isSapper(p) || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined || p.mantle || p.melee;
+    !c.interact || !hasCutters(g, p) || p.downed || p.hp <= 0 || p.tank !== undefined || p.mountedGun !== undefined || p.mantle || p.melee;
   const current = p.wireCut ? g.map.wireBelts?.find((b) => b.id === p.wireCut!.id) : undefined;
   const segment = busy
     ? undefined

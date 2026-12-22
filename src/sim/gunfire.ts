@@ -3,6 +3,7 @@
 //
 // Functions here take the Game (src/simulation.ts) as `g`; the Game keeps a
 // method of the same name that calls each.
+import { missionHurt } from "../missions/crew";
 import { armoured, strikePlate } from "../iron-rules";
 import { isFieldGun, rayShields } from "../field-guns";
 import { dismount, emplacementView, type Emplacement } from "../emplacements";
@@ -421,6 +422,7 @@ export function attackOrigin(g: Game, source: number): V3 | undefined {
 
 export function damage(g: Game, victim: Soldier, amount: number, source: number, team: Team | null, details?: DamageDetails) {
   if (victim.hp <= 0 || !Number.isFinite(amount) || amount <= 0) return;
+  if (g.mission) amount *= missionHurt(g, victim, source);
   // Down, any further wound is the last.
   if (victim.downed) amount = victim.hp;
   // Steel plate takes what it can first (src/iron-rules.ts).

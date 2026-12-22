@@ -38,7 +38,7 @@ export function careHud(g: Game, p: Soldier, use: string): string {
     }
     return (
       `<h2 class="downed-title">WOUNDED</h2><p>Bleeding out in ${seconds}s${tending ? " · bleeding stopped while tended" : ""}</p>` +
-      `<small>${help}</small><small>HOLD ${use} · GIVE UP AND REDEPLOY</small>${giving > 0 ? bar(giving) : ""}`
+      `<small>${help}</small>${g.mission ? "" : `<small>HOLD ${use} · GIVE UP AND REDEPLOY</small>${giving > 0 ? bar(giving) : ""}`}`
     );
   }
   if (p.tending) {

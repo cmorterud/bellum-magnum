@@ -40,6 +40,8 @@ export const saveKeys = {
   // The men of the player's section who lived through the last battle.
   section: "bellum-magnum.section",
   careerOpen: "sector-control-career-open",
+  // The best time at each level of each co-op mission.
+  missions: "bellum-magnum.missions",
   trainingDone: "sector-control-training-done",
   trainingTimes: "sector-control-training-times",
   // Bookkeeping.

@@ -610,6 +610,7 @@ export function battleSnapshot(
     fires: g.fires,
     offensive: g.offensive,
     ...(g.hold ? { hold: g.hold } : {}),
+    ...(g.mission ? { mission: { ...g.mission, roles: {} } } : {}),
     rainSince: g.rainSince,
     standTo: g.standTo,
     // Capture the flag's flags; the bots' orders stay on the server.

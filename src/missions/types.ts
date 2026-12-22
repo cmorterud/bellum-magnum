@@ -1,0 +1,122 @@
+// Co-op missions: short scripted jobs for one to four players, laid over a
+// battlefield that is already in the game (?mode=mission). A mission is a
+// plan (data, on the map as MapDefinition.mission), a state that goes to every
+// player's screen (Game.mission) and a script (src/missions/scripts.ts).
+import type { V3 } from "../engine/vec";
+import type { Command } from "../command";
+import type { Game } from "../simulation";
+import type { Soldier, Team } from "../sim-types";
+
+export type MissionId = "airship" | "lights-out";
+
+/** A place to stand, and the way to look from it. */
+export interface Post extends V3 {
+  yaw?: number;
+}
+export interface MissionPlan {
+  id: MissionId;
+  /** The side the players fight for. */
+  team: Team;
+  /** The most players, one soldier each: a seat nobody has taken stays empty. */
+  seats: number;
+  /** Players it takes to begin; one when unset. */
+  needs?: number;
+  /** Enemy soldiers it can have on the field at once. */
+  crew: number;
+  /** Everyone carries wire cutters, whatever his kit. */
+  cutters?: true;
+  /** Where each seat starts. */
+  start: Post[];
+  /** The longest it can run, in seconds. */
+  seconds: number;
+}
+
+/** Something to do somewhere: hold Interact there until it is done. */
+export interface MissionGoal extends V3 {
+  id: string;
+  label: string;
+  /** What holding Interact does, for the prompt. */
+  verb: string;
+  /** The word on its mark on the screen, and what is said when it is done. */
+  mark?: string;
+  said?: string;
+  /** How near he must be, and how long he must hold. */
+  reach: number;
+  ticks: number;
+  progress: number;
+  /** Whether it can be worked on now; a closed goal waits its turn. */
+  open: boolean;
+  done: boolean;
+  /** Done, but not safe until this tick; and how far the enemy has got at undoing it. */
+  until?: number;
+  pull?: number;
+  /** Not a job: where to go, and nothing to hold. */
+  place?: true;
+}
+export interface MissionState {
+  id: MissionId;
+  /** The script's own chapter. */
+  stage: string;
+  since: number;
+  began: number;
+  goals: MissionGoal[];
+  /** One line of what to do now. */
+  orders: string;
+  /** A clock the players race, as the tick it runs out. */
+  deadline?: number;
+  clock?: string;
+  result?: "won" | "failed";
+  reason?: string;
+  /** Ticks it took, once it is over. */
+  took?: number;
+  /** When the curtain falls after the result. */
+  curtain?: number;
+  /** How often a man on his own may still get himself back up. */
+  winds: number;
+  /** Ticks a downed man has worked at getting himself up, by soldier. */
+  rising: Record<number, number>;
+  /** Players who have got away, and when. */
+  out: Record<number, number>;
+  /** Numbers only this mission keeps. */
+  tally: Record<string, number>;
+  /** Sentries who half believe they have seen something, and how sure they are, 0 to 1 (src/missions/watch.ts). */
+  wary?: [id: number, doubt: number][];
+  /** What the enemy's men are doing; stays with the simulation. */
+  roles: Record<number, CrewRole>;
+}
+/** A sentry who doesn't know anyone is there (src/missions/watch.ts). */
+export interface Sentry {
+  kind: "watch";
+  /** His beat, where he is on it, and until when he stands there. */
+  route: Post[];
+  at: number;
+  arrived?: number;
+  wait: number;
+  way?: V3;
+  /** How sure he is that someone is there, what he last noticed and when, and when he became certain. */
+  doubt: number;
+  sign?: V3;
+  signAt: number;
+  sureAt?: number;
+}
+export type CrewRole = { kind: "post"; at: Post } | { kind: "hunt" } | { kind: "pull"; goal: V3 } | Sentry;
+
+export type MissionEvent =
+  | { type: "mission"; phase: "goal"; goal: string; label: string; actor: number }
+  | { type: "mission"; phase: "caught" | "lost"; goal: string; label: string }
+  | { type: "mission"; phase: "stage"; stage: string }
+  | { type: "mission"; phase: "won" | "failed"; reason: string }
+  | { type: "mission"; phase: "away" | "up" | "back" | "spotted" | "alarm"; actor: number };
+
+export interface MissionScript {
+  plan: MissionPlan;
+  begin(g: Game, m: MissionState): void;
+  /** Once a tick, after everyone has moved. */
+  tick(g: Game, m: MissionState): void;
+  /** A goal has just been finished by this man. */
+  done(g: Game, m: MissionState, goal: MissionGoal, by: Soldier): void;
+  /** The whole of a player's tick when he is no longer on his feet in the ordinary way; true when it was. */
+  carry?(g: Game, m: MissionState, p: Soldier, c: Command): boolean;
+  /** An enemy's whole command, where the script plays him itself. */
+  play?(g: Game, m: MissionState, p: Soldier): Command | undefined;
+}

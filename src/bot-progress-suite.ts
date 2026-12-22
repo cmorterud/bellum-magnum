@@ -67,7 +67,12 @@ export const botProgressRules = {
 // The tutorial range runs scripted lessons rather than a battle.
 export const botProgressCases = battlefields
   .filter((map) => !mapTraits(map).practice)
-  .flatMap((field) => battleModes(field).map((mode) => ({ name: `${field.id} ${mode.id}`, map: mode.map, mode: mode.id })));
+  .flatMap((field) =>
+    battleModes(field)
+      // A mission has no two sides to make progress: its sentries and crew keep their posts (src/missions/missions.test.ts).
+      .filter((mode) => mode.id !== "mission")
+      .map((mode) => ({ name: `${field.id} ${mode.id}`, map: mode.map, mode: mode.id })),
+  );
 
 // Soldiers whose orders keep them at a post that may stand near their spawn:
 // gun and mortar crews in action, and capture the flag guards beside the

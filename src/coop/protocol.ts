@@ -87,12 +87,14 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // Soldier.away and sides of different sizes.
 // 51: what players build in it (src/hold-works.ts): Command.build and
 // callWave, HoldState's stores and works, DestructionChange.laid and "work" events.
-// 52: 60 Hz (src/engine/tick.ts StepTicks): a room says how far it steps
+// 52: co-op missions (src/missions/): the "mission" mode, Snapshot.mission,
+// Soldier.chute and "mission" events.
+// 53: 60 Hz (src/engine/tick.ts StepTicks): a room says how far it steps
 // (Snapshot.stepTicks), a page sends an input per step, and the snapshots
 // between whole ticks carry only what moved (wireHalfTick). A page's own
 // soldier, fallen weapons, presence and pings go only when they change, and
 // craters in millimetres.
-export const coopProtocol = 52;
+export const coopProtocol = 53;
 // The clock's ticks a second: every time on the wire counts these.
 export const coopTickRate = ticksPerSecond;
 // How far a room steps, unless its host says otherwise: half a tick, 60 steps
@@ -157,7 +159,7 @@ export const coopTeamSize = (map: MapDefinition) => Math.min(coopMaxTeamSize, re
 // mode: "map" plays the battlefield's own mode (attack and defend where it
 // plans one), "domination" plain domination, "ctf" capture the flag where the
 // map lays it out, "hold" Hold the Line where it plans an attack; the Worker settles a mode the map can't play to "map".
-export const coopModes = ["map", "domination", "ctf", "hold"] as const;
+export const coopModes = ["map", "domination", "ctf", "hold", "mission"] as const;
 export type CoopMode = (typeof coopModes)[number];
 export const readCoopMode = (value: unknown): CoopMode => (coopModes.includes(value as CoopMode) ? (value as CoopMode) : "map");
 // versus: the squad splits, friends fighting each other: Players 2 and 4
@@ -189,10 +191,11 @@ export function coopSetup(
     map,
     tanks: tanks && supportsTanks({ id: map }),
     rain: rain && supportsRain({ id: map }),
-    side,
+    // Missions are all flown and fought by the side the map calls blue, and always together.
+    side: mode === "mission" ? "blue" : side,
     difficulty: readDifficulty(difficulty),
     mode: readCoopMode(mode),
-    ...(versus ? { versus: true as const } : {}),
+    ...(versus && mode !== "mission" ? { versus: true as const } : {}),
   };
 }
 /** A public battle on this battlefield: both sides split between strangers, bots in every empty seat. */
@@ -337,6 +340,7 @@ export type Snapshot = Pick<
   | "fires"
   | "offensive"
   | "hold"
+  | "mission"
   | "rainSince"
   | "standTo"
   | "ctf"

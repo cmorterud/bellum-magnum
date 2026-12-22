@@ -143,7 +143,7 @@ export const patchMode = (map: Pick<MapDefinition, "offensive" | "scoring">): Pa
 /** The battlefield laid out for its mode, with its committed patch on top (or the same map when there is none). */
 export function withLayoutPatch(map: MapDefinition, patches = layoutPatches): MapDefinition {
   // Hold the Line is laid out from the patched map (src/hold-line.ts holdMap).
-  if (map.hold) return map;
+  if (map.hold || map.mission) return map;
   const patch = patches[map.id];
   const mode = patch?.modes[patchMode(map)];
   return mode ? applyModePatch(map, mode) : map;

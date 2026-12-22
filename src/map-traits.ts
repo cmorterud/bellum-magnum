@@ -42,6 +42,8 @@ export interface MapTraits {
   coverPosts?: true;
   /** Scoped rifles are issued at the sniper perches (src/issued-kits.ts). */
   scopedPerches?: true;
+  /** The co-op mission laid over this battlefield (src/missions/). */
+  mission?: import("./missions/types").MissionId;
   /** Only capture the flag is fought here. */
   ctfOnly?: true;
   /** The match intro's landmark: the tallest box whose id starts with `boxes`. */
@@ -91,6 +93,7 @@ const traits: Record<string, MapTraits> = {
     front: true,
     trenchSpawns: true,
     dressing: ["ypres-ground"],
+    mission: "lights-out",
   },
   "spring-offensive": {
     armies: { blue: "british", red: "german" },
@@ -139,7 +142,7 @@ const traits: Record<string, MapTraits> = {
     landmark: { boxes: "kit-mill-", label: "THE SAWMILL" },
   },
   "fort-vaux": { armies: { blue: "french", red: "german" }, ground: "stone", coverPosts: true },
-  zeppelin: { armies: { blue: "french", red: "german" }, ground: "metal", coverPosts: true },
+  zeppelin: { armies: { blue: "french", red: "german" }, ground: "metal", coverPosts: true, mission: "airship" },
   railhead: { armies: { blue: "british", red: "german" }, brick: true, dressing: ["railhead-yard"] },
 };
 

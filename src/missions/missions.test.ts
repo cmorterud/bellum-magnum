@@ -1,0 +1,319 @@
+import { describe, expect, it } from "vitest";
+import { battlefields } from "../battlefields";
+import { WorldCollision } from "../collision-world";
+import { idle, type Command } from "../command";
+import { coopSetup } from "../coop/protocol";
+import type { StepTicks } from "../engine/tick";
+import type { Difficulty, Event } from "../sim-types";
+import { Game } from "../simulation";
+import { airshipRules } from "./airship";
+import { levels, missionBriefs, missionRecords, recordMission } from "./brief";
+import { groundHeight } from "../map";
+import { enemies, players, sendAway } from "./crew";
+import { sentry } from "./watch";
+import { missionMap, missionOf, supportsMission } from "./scripts";
+import { missionPlayers } from "./stand-in";
+import type { MissionId } from "./types";
+
+const field = (id: MissionId) => battlefields.find((m) => supportsMission(m) && missionOf(m) === id)!;
+const airship = missionMap(field("airship"));
+function run(map = airship, humans = [0], difficulty: Difficulty = "regular", still = true, stepTicks: StepTicks = 1) {
+  const g = new Game(
+    new WorldCollision(map),
+    true,
+    14400,
+    7,
+    { difficulty },
+    { map, humanPlayerIds: humans, humanTeam: map.mission!.team, stepTicks },
+  );
+  if (still) g.commandOverride = () => idle();
+  return g;
+}
+const step = (g: Game, ticks: number, command: Partial<Command> = {}, each?: () => void) => {
+  const events: Event[] = [];
+  for (let i = 0; i < ticks && g.phase === "playing"; i++) {
+    each?.();
+    g.stepPlayers(new Map(g.humanPlayerIds.map((id) => [id, { ...idle(), yaw: g.players[id].yaw, ...command }])));
+    events.push(...g.events);
+  }
+  return events;
+};
+const goal = (g: Game, id: string) => g.mission!.goals.find((q) => q.id === id)!;
+const stand = (g: Game, id: string, who = 0) => {
+  const q = goal(g, id),
+    p = g.players[who];
+  Object.assign(p, { x: q.x - 1.2, y: q.y, z: q.z, fall: null, hop: null });
+};
+const clear = (g: Game) => {
+  for (const p of enemies(g)) if (p.hp > 0) g.damage(p, 999, 0, null);
+};
+/** Sets one charge and lets its clockwork catch with nobody about. */
+const charge = (g: Game, id: string) => {
+  stand(g, id);
+  step(g, airshipRules.plantTicks + 2, { interact: true }, () => clear(g));
+  step(g, airshipRules.catchTicks + 2, {}, () => clear(g));
+};
+
+describe("missions", () => {
+  it("has words for every mission, and plays each as blue with its squad together", () => {
+    for (const id of Object.keys(missionBriefs) as MissionId[]) {
+      const map = missionMap(field(id));
+      expect(map.mission).toMatchObject({ id, team: "blue" });
+      expect(map.mission!.start.length).toBeGreaterThanOrEqual(map.mission!.seats);
+      const setup = coopSetup("zeppelin", false, false, "red", "regular", "mission", true);
+      expect(setup.side).toBe("blue");
+      expect(setup.versus).toBeUndefined();
+    }
+  });
+
+  it("keeps a star and the best time for each level", () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    expect(missionRecords(store)).toEqual({});
+    expect(recordMission("airship", "regular", 200, store)).toMatchObject({ star: true, best: true });
+    expect(recordMission("airship", "regular", 240, store)).toMatchObject({ star: false, best: false, before: 200 });
+    expect(recordMission("airship", "regular", 181.26, store)).toMatchObject({ star: false, best: true });
+    expect(missionRecords(store)).toEqual({ airship: { regular: 181.3 } });
+    kept.set([...kept.keys()][0], "not json");
+    expect(missionRecords(store)).toEqual({});
+    expect(levels).toHaveLength(3);
+  });
+});
+
+const raid = missionMap(field("lights-out"));
+describe("Lights Out", () => {
+  // One sentry awake and the rest gone, so a test looks at him alone.
+  const alone = (difficulty: Difficulty = "regular", stepTicks: StepTicks = 1) => {
+    const g = run(raid, [0], difficulty, false, stepTicks);
+    step(g, 1 / stepTicks);
+    const [man, ...others] = enemies(g).filter((p) => p.hp > 0);
+    for (const p of others) sendAway(p);
+    const post = { x: 45, y: 0, z: -10, yaw: Math.PI };
+    Object.assign(man, post);
+    g.mission!.roles[man.id] = sentry([post]);
+    return { g, man };
+  };
+  // In the trench with him, this far down it: ahead of him, or behind.
+  const near = (g: Game, z: number) => Object.assign(g.players[0], { x: 45, y: 0, z, yaw: 0, fall: null, hop: null });
+  const alarm = (g: Game) => g.mission!.tally.alarm !== undefined;
+
+  it("sets sentries on their beats, more of them on harder levels, all on the ground they walk", () => {
+    const count = (["recruit", "regular", "veteran"] as const).map((level) => {
+      const g = run(raid, [0], level, false);
+      step(g, 300);
+      expect(alarm(g)).toBe(false);
+      const men = enemies(g).filter((p) => p.hp > 0);
+      for (const p of men) expect(Math.abs(p.y - groundHeight(p.x, p.z, g.map)), `${p.id}`).toBeLessThan(0.4);
+      return men.length;
+    });
+    expect(count[0]).toBeLessThan(count[1]);
+    expect(count[1]).toBeLessThan(count[2]);
+  });
+
+  it("overlooks a man lying in the dark, and is soon sure of one walking up to him", () => {
+    const low = alone();
+    near(low.g, 0);
+    step(low.g, 150, { prone: true });
+    expect(alarm(low.g)).toBe(false);
+    expect(low.g.mission!.wary).toEqual([]);
+
+    const tall = alone();
+    near(tall.g, -4);
+    const events = step(tall.g, 200);
+    expect(events.some((e) => e.type === "mission" && e.phase === "spotted")).toBe(true);
+    expect(alarm(tall.g)).toBe(true);
+    expect(tall.g.mission!.result).toBeUndefined();
+  });
+
+  it("hears a man running up behind him and turns, but not one who comes low", () => {
+    const quiet = alone();
+    near(quiet.g, -20);
+    step(quiet.g, 60, { z: 1, crouch: true });
+    expect(quiet.g.mission!.wary).toEqual([]);
+    const loud = alone();
+    near(loud.g, -20);
+    step(loud.g, 30, { z: 1, sprint: true });
+    expect(loud.g.mission!.wary!.length).toBe(1);
+  });
+
+  it("dies without a sound by the knife, and wakes everyone when shot", () => {
+    const knife = alone();
+    near(knife.g, -11.4);
+    knife.g.players[0].yaw = Math.PI;
+    step(knife.g, 60, { melee: true, crouch: true });
+    expect(knife.man.hp).toBeLessThanOrEqual(0);
+    expect(alarm(knife.g)).toBe(false);
+    const shot = alone();
+    near(shot.g, -25);
+    step(shot.g, 3, { fire: true });
+    step(shot.g, 80);
+    expect(alarm(shot.g)).toBe(true);
+    // Flares go up over them and men come.
+    step(shot.g, 400);
+    expect(shot.g.flares.sequence).toBeGreaterThan(0);
+    expect(enemies(shot.g).filter((p) => p.hp > 0).length).toBeGreaterThan(1);
+  });
+
+  it("hears a round at 60 Hz whichever step it goes on", () => {
+    for (const wait of [0, 1]) {
+      const { g } = alone("regular", 0.5);
+      near(g, -25);
+      step(g, wait);
+      // Over his head: only the bang can wake him.
+      const shots = step(g, 1, { fire: true, pitch: 1 }).filter((e) => e.type === "fire");
+      expect(shots.map((e) => e.tick % 1)).toEqual([wait ? 0 : 0.5]);
+      step(g, 200, { prone: true });
+      expect(alarm(g)).toBe(true);
+    }
+  });
+
+  it("is over at the first alarm on Veteran", () => {
+    const { g } = alone("veteran");
+    near(g, -4);
+    step(g, 200);
+    expect(g.mission!).toMatchObject({ result: "failed", reason: "They raised the alarm" });
+  });
+
+  it("gives any kit wire cutters, and is won with the line cut, the plans taken and everyone home", () => {
+    const g = run(raid, [0, 1]);
+    for (const p of enemies(g)) sendAway(p);
+    const p = g.players[0],
+      belt = g.map.wireBelts!.find((b) => b.team === "red")!;
+    Object.assign(p, { x: belt.x - belt.w / 2 - 0.5, z: belt.z, y: groundHeight(belt.x - 2, belt.z, g.map) });
+    step(g, 90, { interact: true });
+    expect(g.map.destruction?.wire?.[belt.id]).toBeTruthy();
+    for (const id of ["line", "plans"]) {
+      expect(goal(g, "home").open).toBe(false);
+      stand(g, id);
+      step(g, 160, { interact: true });
+      expect(goal(g, id).done).toBe(true);
+    }
+    expect(goal(g, "home").open).toBe(true);
+    Object.assign(p, { x: 12, y: groundHeight(12, 4, g.map), z: 4 });
+    Object.assign(g.players[1], { x: 40, y: groundHeight(40, 4, g.map), z: 4 });
+    step(g, 5);
+    expect(g.mission!.result).toBeUndefined();
+    Object.assign(g.players[1], { x: 12, y: groundHeight(12, 6, g.map), z: 6 });
+    step(g, 5);
+    expect(g.mission!).toMatchObject({ result: "won", reason: "Nobody knew you had been" });
+  });
+});
+
+describe("Burn the Airship", () => {
+  it("fields only the players and the crew, and brings no one back up", () => {
+    const g = run(airship, [0, 1]);
+    step(g, 5);
+    expect(players(g).map((p) => p.id)).toEqual([0, 1]);
+    expect(g.players.filter((p) => p.team === "blue" && !p.away)).toHaveLength(2);
+    expect(enemies(g).filter((p) => p.hp > 0)).toHaveLength(airshipRules.guards.regular);
+    const guard = enemies(g).find((p) => p.hp > 0)!;
+    g.damage(guard, 999, 0, null);
+    step(g, 600);
+    expect(guard.hp).toBeLessThanOrEqual(0);
+  });
+
+  it("starts them on their feet and free to walk", () => {
+    const g = run(airship, [0, 1, 2, 3]);
+    const from = g.players.slice(0, 4).map((p) => p.x);
+    step(g, 60, { x: 1 });
+    for (const [i, x] of from.entries()) expect(Math.abs(g.players[i].x - x), `player ${i}`).toBeGreaterThan(2);
+  });
+
+  it("is won by three charges, a run from the fire and a jump", () => {
+    const g = run();
+    step(g, 2);
+    for (const id of ["bay", "aft", "fore"]) charge(g, id);
+    expect(g.mission!.stage).toBe("burning");
+    expect(g.mission!.deadline).toBeGreaterThan(g.tick);
+    // The last was forward, so the fire comes from the bow and the way off is the stern.
+    expect(goal(g, "jump").x).toBeLessThan(0);
+    stand(g, "jump");
+    g.players[0].x += 1.5;
+    const events = step(g, 30, { interact: true });
+    expect(events.some((e) => e.type === "mission" && e.phase === "away")).toBe(true);
+    expect(g.mission!.result).toBe("won");
+    const y = g.players[0].y;
+    const end = step(g, 400);
+    expect(g.players[0].y).toBeLessThan(y - 10);
+    expect(g.players[0].hp).toBeGreaterThan(0);
+    expect(end.some((e) => e.type === "end" && e.winner === "blue")).toBe(true);
+  });
+
+  it("holds a man to his work at 60 Hz, and takes as long over it", () => {
+    const g = run(airship, [0], "regular", true, 0.5);
+    step(g, 4);
+    stand(g, "aft");
+    const { x, z } = g.players[0],
+      from = g.tick;
+    while (!goal(g, "aft").done && g.tick < 400) step(g, 1, { interact: true, z: -1 }, () => clear(g));
+    expect(g.tick - from).toBeCloseTo(airshipRules.plantTicks, -0.5);
+    expect(Math.hypot(g.players[0].x - x, g.players[0].z - z)).toBeLessThan(0.3);
+  });
+
+  it("lets the crew pull out a charge nobody guards", () => {
+    const g = run();
+    step(g, 2);
+    stand(g, "bay");
+    step(g, airshipRules.plantTicks + 2, { interact: true }, () => clear(g));
+    expect(goal(g, "bay").until).toBeGreaterThan(g.tick);
+    Object.assign(g.players[0], { x: -50 });
+    const crew = enemies(g)[0];
+    const events = step(g, airshipRules.pullTicks + 5, {}, () => {
+      Object.assign(crew, { hp: 100, away: undefined, downed: null, x: 0.5, y: goal(g, "bay").y, z: 0 });
+    });
+    expect(events.some((e) => e.type === "mission" && e.phase === "lost")).toBe(true);
+    expect(goal(g, "bay")).toMatchObject({ done: false, open: true, progress: 0 });
+  });
+
+  it("is lost when everyone is down, once the last man can drag himself up no more", () => {
+    const alone = run();
+    step(alone, 2, {}, () => clear(alone));
+    alone.damage(alone.players[0], 150, -1, null);
+    expect(alone.players[0].downed).toBeTruthy();
+    step(alone, 120, { interact: true }, () => clear(alone));
+    expect(alone.players[0].downed).toBeFalsy();
+    expect(alone.players[0].hp).toBeGreaterThan(30);
+
+    const pair = run(airship, [0, 1]);
+    step(pair, 2);
+    pair.damage(pair.players[0], 150, -1, null);
+    step(pair, 30, { interact: true }, () => clear(pair));
+    expect(pair.mission!.result).toBeUndefined();
+    expect(pair.players[0].downed).toBeTruthy();
+    pair.mission!.winds = 0;
+    pair.damage(pair.players[1], 150, -1, null);
+    const end = step(pair, 300, {}, () => clear(pair));
+    expect(pair.mission!.result).toBe("failed");
+    expect(end.some((e) => e.type === "end" && e.winner === "red")).toBe(true);
+  });
+
+  it("burns whoever the fire overtakes, and goes up with anyone left aboard", () => {
+    const g = run();
+    step(g, 2);
+    for (const id of ["aft", "bay", "fore"]) charge(g, id);
+    step(g, airshipRules.burnSeconds.regular * 30 + 200, {}, () => clear(g));
+    expect(g.mission!.result).toBe("failed");
+    expect(g.players[0].hp).toBeLessThanOrEqual(0);
+  });
+
+  it("can be won by a scripted player from end to end", () => {
+    const won = [1, 2, 3, 4].some((seed) => {
+      const g = new Game(
+        new WorldCollision(airship),
+        true,
+        14400,
+        seed,
+        { difficulty: "recruit" },
+        {
+          map: airship,
+          humanPlayerIds: [0],
+          humanTeam: "blue",
+        },
+      );
+      const play = missionPlayers();
+      while (g.phase === "playing" && g.tick < 12000) g.stepPlayers(new Map([[0, play(g, g.players[0])]]));
+      return g.mission!.result === "won";
+    });
+    expect(won).toBe(true);
+  }, 60000);
+});

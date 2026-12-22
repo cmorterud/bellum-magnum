@@ -438,6 +438,8 @@ export class Renderer {
   standIns?: { game: RenderScene; map: string; kits: string[]; hidden: pc.MeshInstance[] };
   firstPersonRig?: FirstPersonRig;
   ragdollPhysics?: RagdollPhysics;
+  /** Open canopies by soldier (src/render/parachute.ts). */
+  parachutes = new Map<number, pc.Entity>();
   casualtyTemplates = new Map<string, pc.Mesh>();
   pendingCasualties = new Map<
     number,

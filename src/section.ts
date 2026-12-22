@@ -98,7 +98,7 @@ function mindOf(g: Game, leader: number) {
 
 /** How many men a player of this side leads. */
 export function sectionSize(g: Pick<Game, "players" | "humanPlayerIds" | "map" | "bots">, team: Soldier["team"]) {
-  if (!g.bots || mapTraits(g.map).practice || mapTraits(g.map).testRange) return 0;
+  if (!g.bots || g.map.mission || mapTraits(g.map).practice || mapTraits(g.map).testRange) return 0;
   let bots = 0,
     leaders = 0;
   for (const p of g.players)

@@ -157,11 +157,18 @@ export function sightLine(collision: Pick<CollisionWorld, "ray">, eye: V3, muzzl
 /**
  * Whether a soldier goes on his own feet with nothing in hand but his weapon:
  * a player like this moves, turns and fires on half steps too (Game.halfStep).
- * Riding, at a mounted gun, down, tending a comrade or lunging, he waits for
+ * Riding, at a mounted gun, down, tending a comrade, under a parachute or lunging, he waits for
  * the whole tick.
  */
 export const afoot = (p: Soldier) =>
-  p.hp > 0 && !p.melee && p.mountedGun === undefined && p.tank === undefined && p.sidecar === undefined && !p.downed && !p.tending;
+  p.hp > 0 &&
+  !p.melee &&
+  p.mountedGun === undefined &&
+  p.tank === undefined &&
+  p.sidecar === undefined &&
+  !p.downed &&
+  !p.tending &&
+  p.chute === undefined;
 // Metres a second on foot, standing (the map guide quotes these).
 export const strideRules = { walk: 4.5, sprint: 7 };
 /** Share of the way a soldier's pace closes on the one his legs want, each tick. */
