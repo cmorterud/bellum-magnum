@@ -17,7 +17,7 @@ jobs:
   build:
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 135
     environment:
       name: gpu
       deployment: false

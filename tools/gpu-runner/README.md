@@ -17,7 +17,8 @@ commits on one machine; `npm run profile` on the Mac stays the final word.
    manual run, or a pull request *from this repository* with the `gpu-profile`
    label. Fork pull requests never start a VM.
 2. **launch** (hosted, environment `gpu`): signs in to Azure with OIDC (no stored
-   password), refuses if this month's spend has reached `GPU_MONTHLY_CAP`, asks
+   password), refuses if this month's spend has reached `GPU_MONTHLY_CAP`, waits
+   up to 15 minutes for the T4 quota (below), asks
    GitHub for a just-in-time runner whose only label is the VM's name
    (`gpu-<run id>-<attempt>`), and starts the VM from the gallery image.
 3. **profile** (the VM): no secrets, read-only token, no Azure sign-in.
@@ -60,6 +61,17 @@ The SSH key is generated and thrown away at launch.
 
 Optional repository variables (Settings > Secrets and variables > Actions):
 `GPU_RUNNER` = `off` to stop it, `GPU_MONTHLY_CAP` (default 120).
+
+## Sharing the quota with another project
+
+The quota fits one VM. When something else holds it, a GPU job looks again every
+30 seconds for up to 15 minutes (`QUOTA_WAIT_MINUTES` on the launch step), and
+goes back to waiting if the cores are taken just as it starts its VM. After that
+a profile or image build fails, and README media films on a hosted runner.
+
+Give the other project its own resource group: the sweep deletes every VM in
+`rg-gpu-ci` older than 90 minutes. `GPU_MONTHLY_CAP` counts the whole
+subscription's spend, so the other project's VMs use it up too.
 
 ## Costs
 

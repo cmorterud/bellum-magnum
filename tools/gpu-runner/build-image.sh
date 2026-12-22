@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds a new runner image version: a VM from Ubuntu 24.04, image-setup.sh,
 # a reboot and image-verify.sh, then generalize and capture into the gallery.
-# env: NAME (the build VM's name), AZURE_LOCATION, VERSION (e.g. 1.0.7)
+# env: NAME (the build VM's name), AZURE_LOCATION, VERSION (e.g. 1.0.7),
+# QUOTA_WAIT_MINUTES (default 15: how long to wait for the shared T4 quota)
 set -euo pipefail
 here=$(dirname "$0")
 # shellcheck source=common.sh
@@ -24,13 +25,8 @@ az vm list -g "$RG" --query "[?starts_with(name, 'gpu-image-')].name" -o tsv |
     delete_vm "$old"
   done
 ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/throwaway"
-az network public-ip create -g "$RG" -n "$NAME-ip" -l "$AZURE_LOCATION" --sku Standard --tags gpu-runner="$NAME" created="$(date -u +%s)" -o none
-az network nic create -g "$RG" -n "$NAME-nic" -l "$AZURE_LOCATION" --vnet-name "$VNET" --subnet "$SUBNET" \
-  --public-ip-address "$NAME-ip" --tags gpu-runner="$NAME" created="$(date -u +%s)" -o none
-az vm create -g "$RG" -n "$NAME" -l "$AZURE_LOCATION" --size "$SIZE" --image Canonical:ubuntu-24_04-lts:server:latest \
-  --nics "$NAME-nic" --os-disk-name "$NAME-os" --os-disk-size-gb 64 --security-type Standard \
-  --admin-username azureuser --ssh-key-values "$RUNNER_TEMP/throwaway.pub" \
-  --tags gpu-runner="$NAME" created="$(date -u +%s)" -o none
+create_gpu_vm --image Canonical:ubuntu-24_04-lts:server:latest --os-disk-size-gb 64 \
+  --ssh-key-values "$RUNNER_TEMP/throwaway.pub"
 rm -f "$RUNNER_TEMP/throwaway" "$RUNNER_TEMP/throwaway.pub"
 run "$here/image-setup.sh"
 az vm restart -g "$RG" -n "$NAME" -o none
