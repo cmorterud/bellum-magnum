@@ -1,0 +1,48 @@
+# Art style
+
+Every battlefield is a plate from one portfolio of war posters: 1910s lithographs, printed in a few flat inks with crayon grain and a dark keyline. Cody chose it on 22 December 2026, and asked above all that the maps belong together.
+
+## What every map shares
+
+- **Seven inks.** A blue-black key (`#1b222e`) and a warm paper (`#f4e9cf`) are the same on every map, which is most of what makes them a set. Land, light, sky, warm and disc belong to the place.
+- **One flat sun or moon** with a pale ring, wherever the sky shows it.
+- **Colour kept for meaning.** Own-side blue, enemy red (`src/team-colors.ts`) and fire are the only strong colours, and they pass through unprinted. A test keeps every ink away from them.
+- **Men stand clear of the land.** Cloth prints a shade darker than the ground and in its army's own hue: field grey as slate blue, horizon blue as teal, khaki as olive.
+- **The same few shapes:** the snapped tree, wire, telegraph pole, the trench edge, the cloaked man. Each map adds landmarks of its own.
+- **Lettering** is memorial capitals, never stencil.
+
+## The plates, in the order of the war
+
+The land's colour tells the war: gold in 1914, the life gone from it by 1917, and the first green of 1918.
+
+| Map | When | Inks |
+| --- | --- | --- |
+| Nimy | August 1914 | Harvest gold under a clear verdigris sky |
+| Sawmill Valley | June 1915 | Pine green and hay |
+| Gallipoli | August 1915 | Burnt ochre against the Aegean |
+| Verdun | June 1916 | Moss under a flushed dawn |
+| Fort Vaux | June 1916 | Lamplight on stone |
+| Ypres | August 1917 | Slime under a sulphur sky |
+| Night Raid | 1917 | Prussian blue, and lamps |
+| Zeppelin | 1917 | Plum and coral above the clouds |
+| Flanders Sky | April 1918 | Green fields and dawn |
+| Spring Offensive | March 1918 | Chalk, fog and the first pale green |
+| Railhead | March 1918 | Coal smoke and rust |
+| Training Grounds | | Khaki |
+
+## Building for it
+
+- Lightness picks the ink. Give a shape clear light and dark planes; mid-grey all over prints flat.
+- Past the fog everything is one flat sky ink, so a landmark is known by its outline. Holes that show sky read well.
+- Relief makes lines: an edge gets a keyline where the depth falls away by about 3% on one side. Fine texture is lost in the grain.
+- A new map needs a plate in `src/print-inks.ts`. Pick `land` and `light` far enough apart to tell shade from sun, and a `sky` that is neither.
+- New cloth goes through `printCloth` (`src/model-wear.ts`), so that it takes the print.
+
+## Where it lives
+
+- `src/engine/render/print-look.ts`: how a pixel is printed. It knows nothing of this game.
+- `src/print-inks.ts`: each map's inks, and the switch.
+- `src/engine/render/temporal-aa.ts`: finds the keylines and settles them, on Medium and High.
+- Low prints in each material, without keylines or grain.
+
+`?style=natural` keeps the scene's own colours, to compare. On a review page, `sectorRenderReview.style("natural")` switches live. Compare speed with `npm run profile -- --ab "style=natural"`.

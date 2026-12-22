@@ -43,6 +43,8 @@ export interface PrintInks {
   disc: Rgb;
   /** Under 1 opens the shadows, for dark scenes. */
   lift: number;
+  /** How much of a thing's own colour stays in the ink: more where lamps tell one place from another. */
+  own?: number;
 }
 
 export const printRules = {
@@ -59,6 +61,10 @@ export const printRules = {
   halo: 0.3,
   /** Metres: nearer than this is held in the hands (temporal-aa.ts viewModelDepth). */
   handDepth: 1.15,
+  /** How much of a thing's own colour stays in the ink. */
+  own: 0.45,
+  /** Low has no occlusion to darken its corners, so its shadows open less. */
+  lowLift: 1.25,
   /** The sun's radius in degrees, and its ring's in suns. */
   disc: 3.4,
   ring: 1.9,
@@ -69,6 +75,7 @@ const f = (n: number) => n.toFixed(4);
 /** Shared by every shader that tone maps: the inks and how a colour takes them. */
 export const printInksGLSL = `
 uniform vec4 bmPrint; // x: 1 in the compose pass, 2 in each material (Low); y: shadow lift; zw: far ink starts and ends
+uniform float bmPrintOwn; // how much of its own colour a pixel keeps
 uniform vec3 bmInks[7]; // key, land, light, sky, warm, paper, disc
 uniform vec4 bmPrintSun; // xy: on screen, 0..1; z: radius in heights; w: shown
 const vec3 bmLumaWeights = vec3(0.299, 0.587, 0.114);
@@ -91,7 +98,7 @@ vec3 bmPrintInk(vec3 g, float far, float grain) {
   ink = mix(ink, bmInks[5], smoothstep(0.64, 0.95, l));
   // Cool cloth keeps its colour: field grey and horizon blue are how a man is known.
   float cool = smoothstep(0.12, 0.4, sat) * step(g.r, g.b) * near;
-  vec3 printed = ink + (g - luma) * mix(0.45 * near, 0.95, cool);
+  vec3 printed = ink + (g - luma) * mix(bmPrintOwn * near, max(bmPrintOwn, 0.95), cool);
   float blue = smoothstep(0.62, 0.8, sat) * step(g.r, g.b) * smoothstep(0.52, 0.7, hi);
   float hot = smoothstep(0.7, 0.85, sat) * step(g.b, g.r) * smoothstep(0.6, 0.8, hi);
   return mix(printed, g, max(blue, hot) * near);
@@ -263,8 +270,16 @@ export function applyPrint(device: pc.GraphicsDevice, s: PrintState) {
     scope.resolve("bmGrain").setValue(grainTexture(device));
     return;
   }
-  scope.resolve("bmPrint").setValue([s.compose ? 1 : 2, inks.lift, s.fog.start * 0.6, Math.max(s.fog.start + 1, s.fog.end * 0.8)]);
+  scope
+    .resolve("bmPrint")
+    .setValue([
+      s.compose ? 1 : 2,
+      inks.lift * (s.compose ? 1 : printRules.lowLift),
+      s.fog.start * 0.6,
+      Math.max(s.fog.start + 1, s.fog.end * 0.8),
+    ]);
   [inks.key, inks.land, inks.light, inks.sky, inks.warm, inks.paper, inks.disc].forEach((c, i) => flat.set(c, i * 3));
+  scope.resolve("bmPrintOwn").setValue(inks.own ?? printRules.own);
   scope.resolve("bmInks[0]").setValue(flat);
   scope.resolve("bmGrain").setValue(grainTexture(device));
   const camera = s.camera,

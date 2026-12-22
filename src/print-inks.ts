@@ -26,6 +26,7 @@ interface Plate {
   /** The sun, or the moon. */
   disc: string;
   lift: number;
+  own?: number;
 }
 
 export const plates: Record<MapDefinition["id"], Plate> = {
@@ -38,14 +39,14 @@ export const plates: Record<MapDefinition["id"], Plate> = {
   // Verdun, June 1916: moss and a flushed dawn.
   verdun: { land: "#5a5a40", light: "#d9a273", sky: "#eba583", warm: "#a9533a", disc: "#fff0c4", lift: 0.9 },
   // Fort Vaux, June 1916: lamplight on stone.
-  "fort-vaux": { land: "#5a4c3c", light: "#d2944a", sky: "#9a9a86", warm: "#9d5236", disc: "#f3dfa0", lift: 0.68 },
+  "fort-vaux": { land: "#5a4c3c", light: "#d2944a", sky: "#9a9a86", warm: "#9d5236", disc: "#f3dfa0", lift: 0.68, own: 0.7 },
   // Ypres, August 1917: slime under a sulphur sky.
   trenches: { land: "#565d49", light: "#c3ba84", sky: "#cdb566", warm: "#96553c", disc: "#f7ecc4", lift: 0.62 },
   // The same field by night: Prussian blue.
-  "night-raid": { land: "#23506b", light: "#7fb0b4", sky: "#1f4a63", warm: "#7d5a55", disc: "#dfe6d2", lift: 0.6 },
+  "night-raid": { land: "#23506b", light: "#7fb0b4", sky: "#1f4a63", warm: "#7d5a55", disc: "#dfe6d2", lift: 0.74, own: 1.1 },
   // Above the clouds, 1917: plum and coral.
   zeppelin: { land: "#5b4570", light: "#ea9f70", sky: "#e08b78", warm: "#b5533f", disc: "#ffc765", lift: 0.85 },
-  // Dawn over Flanders from the air.
+  // The Lys, April 1918: dawn from the air.
   "flanders-sky": { land: "#4d7a66", light: "#e6c085", sky: "#8cc0bd", warm: "#b5583a", disc: "#f9c56c", lift: 0.95 },
   // St. Quentin, March 1918: chalk, fog and the first green.
   "spring-offensive": { land: "#66745f", light: "#d2c79c", sky: "#b7c4bd", warm: "#a4604a", disc: "#f3c98a", lift: 0.92 },
@@ -63,7 +64,7 @@ export function printInksFor(map: Pick<MapDefinition, "id">): PrintInks {
   if (!inks) {
     const p = plates[map.id] ?? plates.training;
     const [k, land, light, sky, warm, white, disc] = [key, p.land, p.light, p.sky, p.warm, paper, p.disc].map(hexColor);
-    inks = { key: k, land, light, sky, warm, paper: white, disc, lift: p.lift };
+    inks = { key: k, land, light, sky, warm, paper: white, disc, lift: p.lift, own: p.own };
     mixed.set(map.id, inks);
   }
   return inks;
