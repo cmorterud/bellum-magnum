@@ -33,7 +33,7 @@ jobs:
           if [ -n "$AZURE_CLIENT_ID" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "GPU runner not set up yet; nothing to sweep."; fi
       - name: Check out source
         if: steps.setup.outputs.ready == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: tools/gpu-runner

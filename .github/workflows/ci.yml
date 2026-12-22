@@ -94,7 +94,7 @@ jobs:
             echo "superseded=true" >> "$GITHUB_OUTPUT"
             echo "Main has moved on to \`$head\`; its own run checks and publishes it, so this run skips." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: steps.newest.outputs.superseded != 'true'
         with:
           persist-credentials: false
@@ -179,7 +179,7 @@ jobs:
           exit 1
 
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       # Splits the map renders into jobs by the newest measured seconds per
       # entry (tools/render-groups.mjs), or the committed ones without any.
@@ -211,7 +211,7 @@ jobs:
           retention-days: 3
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -302,8 +302,8 @@ jobs:
         run: |
           echo "::error::Deploy now publishes straight to production without the map render checks. Tick the confirmation box to run it."
           exit 1
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -352,10 +352,10 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -403,8 +403,8 @@ jobs:
         # Runs that can deploy play Fort Vaux's round too: co-op must be playable before it ships.
         map: ${{ fromJSON(github.event_name == 'pull_request' && '["fort-vaux","trenches"]' || '["fort-vaux"]') }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -452,10 +452,10 @@ jobs:
       # Windows' Git Bash turns "/pr-preview/..." into "C:/Program Files/Git/pr-preview/..." for node unless told not to.
       MSYS2_ENV_CONV_EXCL: PAGES_BASE_PATH
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -531,11 +531,11 @@ jobs:
       pull-requests: read
     steps:
       # The merge commit GitHub tests, and its first parent: main as it is without this PR.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -690,10 +690,10 @@ jobs:
       # Co-op rooms that may run a round at once (src/coop/room-cap.ts); empty = the default.
       COOP_MAX_ROOMS: ${{ vars.COOP_MAX_ROOMS || '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -802,10 +802,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       - name: Verify the published revision and every asset
@@ -840,10 +840,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
       # The host raises an invite-only squad from the landing page and the
