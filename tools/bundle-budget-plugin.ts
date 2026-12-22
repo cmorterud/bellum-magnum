@@ -41,11 +41,12 @@ export const bundleBudgets = {
    * the page did not fit. 905 since Hold the Line, a mode of its own (waves,
    * building between them, special waves), and the whole game by 25. 925 since the co-op missions
    * (three scripts, their screens and the sentries, 2026-12-22) and half ticks
-   * reached 909, and the whole game by 20. 975 since Dawn Patrol (2026-12-22): a country
-   * seen from the air, three aeroplanes, their flying and the crew's screen, all made in
-   * code with no model or picture to download (24 KB), on top of the Ypres mine, the reloads and
-   * the battle score that landed the same day and left main at 934 (965 in all), and the whole
-   * game by 50. */
+   * reached 909, and the whole game by 20. 945 since the Ypres mine, the reloads and
+   * the battle score merged the same day (2026-12-22): each fitted alone, but main then
+   * stood at 934 and could not deploy; and the whole game by 20. 975 since Dawn Patrol
+   * (2026-12-22): a country seen from the air, three aeroplanes, their flying and the
+   * crew's screen, all made in code with no model or picture to download (30 KB, 967
+   * in all), and the whole game by 30. */
   ownCodeKb: 975,
 };
 

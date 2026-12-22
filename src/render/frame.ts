@@ -278,12 +278,12 @@ export function draw(
       previousKit !== undefined &&
       previousKit !== kit &&
       p.hp > 0 &&
-      p.id !== self.localPlayerId &&
       previousKit.endsWith("-unarmed") === !!visible.unarmed &&
       actorBody(previousKit) === actorBody(kit) &&
       self.weaponBatches?.length
     ) {
       self.swapWeapon(visible);
+      if (p.id === self.localPlayerId) self.createFirstPersonRig(p.faction);
     } else if (previousKit !== undefined && previousKit !== kit && p.hp > 0) {
       const old = self.people[p.id];
       self.batchGroup = self.actorBatchFor(p.id);

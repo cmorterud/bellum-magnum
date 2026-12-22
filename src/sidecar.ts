@@ -19,6 +19,7 @@
 //
 // The car's frame: f forward, s to the right, as src/tanks.ts. Its position
 // is the middle of the chassis, between the axles, on the ground.
+import { carGunReloadTicks } from "./lmg-rules";
 import { carriedFlag } from "./ctf";
 import type { ExplosionProfile } from "./destruction";
 import { factionFor, factions } from "./loadouts";
@@ -113,7 +114,7 @@ export const sidecarRules = {
   gunBelt: 97,
   gunReserve: 388,
   gunShotTicks: 3,
-  gunReloadTicks: 3.5 * 30,
+  gunReloadTicks: carGunReloadTicks,
 };
 
 export type SeatName = "driver" | "gunner" | "pillion";
