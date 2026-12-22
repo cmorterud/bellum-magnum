@@ -45,8 +45,11 @@ export const shadowProxyRules = {
 };
 
 // Whether a batch's shadow can be drawn by a plain depth mesh instead.
-export function mergeableCaster(instance: pc.MeshInstance) {
-  if (!instance.castShadow || !instance.visible || instance.skinInstance || instance.morphInstance) return false;
+export const mergeableCaster = (instance: pc.MeshInstance) => !instance.skinInstance && !instance.morphInstance && plainCaster(instance);
+
+// Whether its shadow is that of its bare shape, whatever its material.
+export function plainCaster(instance: pc.MeshInstance) {
+  if (!instance.castShadow || !instance.visible) return false;
   const parameters = instance.parameters as unknown as Map<string, unknown> | Record<string, unknown> | undefined;
   if (parameters && (parameters instanceof Map ? parameters.size : Object.keys(parameters).length)) return false;
   const m = instance.material as pc.StandardMaterial & { alphaTest?: number; opacityMap?: unknown };
