@@ -363,6 +363,7 @@ it("passes the tactical map's calls, the gas mask, tank driving and a kit change
     { gasMask: 1 },
     { order: 1 },
     { valour: { kind: "nuke" } },
+    { valour: "iron" },
     { valour: { kind: "strafe", x: 4 } },
     { drive: { throttle: 3, turn: 0 } },
     { drive: null },

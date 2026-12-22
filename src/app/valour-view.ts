@@ -17,6 +17,7 @@ const deeds: Record<ValourDeed, string> = {
   assist: "ASSIST",
   capture: "GROUND TAKEN",
   rescue: "COMRADE SAVED",
+  iron: "IRON TROOPER BEATEN",
 };
 export const valourViewRules = { popMs: 1800, bannerMs: 4500 };
 
@@ -91,18 +92,23 @@ export class ValourView {
     return {
       tone: "ready",
       title: `${ready.name.toUpperCase()} EARNED`,
-      detail: `${key} · ${ready.kind === "strafe" ? "MARK THE LINE" : "TAKE IT"}${next ? `, OR SAVE FOR A ${next.name.toUpperCase()}` : ""}`,
+      detail: `${key} · ${ready.kind === "strafe" ? "MARK THE LINE" : ready.kind === "iron" ? "PUT ON THE PLATE" : "TAKE IT"}${next ? `, OR SAVE FOR ${next.kind === "iron" ? "AN" : "A"} ${next.name.toUpperCase()}` : ""}`,
     };
   }
   /** `mark`: the ground he is laying the line on, while he lays it. */
-  draw(renderer: Renderer, g: Game, now: number, marking: { at: Vec | null; yaw: number; reason: string | null; key: string } | undefined) {
+  draw(
+    renderer: Renderer,
+    g: Game,
+    now: number,
+    marking: { at: Vec | null; yaw: number; reason: string | null; key: string; instead: string } | undefined,
+  ) {
     this.pop.hidden = now >= this.popUntil;
     this.tip.hidden = !marking;
     const mine = g.strafes.find((s) => s.actor === g.localPlayerId && g.tick < s.end);
     const line = marking ? marking.at && strafeLine(marking.at, marking.yaw) : mine;
     if (marking) {
       const text = marking.reason ? marking.reason.toUpperCase() : "LMB · CALL THE FIGHTER";
-      const tip = `${text}　 RMB · CANCEL　 ${marking.key} · TRENCH GUN INSTEAD`;
+      const tip = `${text}　 RMB · CANCEL　 ${marking.key} · ${marking.instead.toUpperCase()} INSTEAD`;
       if (this.tip.textContent !== tip) this.tip.textContent = tip;
     }
     const points = line ? laneOutline(renderer, g, line.from, line.dir) : "";

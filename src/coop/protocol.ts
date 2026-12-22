@@ -65,7 +65,9 @@ import { isReportReason, type ReportReason, type VoteView } from "./fair-play";
 // snapshot, the snapshot's strafes, and the valour and strafe events.
 // 46: a player's section (src/section.ts): Command.order, the snapshot's
 // sections and the section event.
-export const coopProtocol = 46;
+// 47: the iron trooper (src/iron-trooper.ts): Soldier.plate, the "iron" valour
+// order and the iron event.
+export const coopProtocol = 47;
 export const coopTickRate = 30;
 export const snapshotTicks = 1;
 export const reconnectMs = 30_000;
@@ -856,7 +858,7 @@ export function readClientMessage(
   }
   if (source.valour !== undefined) {
     const order = source.valour;
-    if (!record(order) || (order.kind !== "trenchGun" && order.kind !== "strafe")) return;
+    if (!record(order) || (order.kind !== "trenchGun" && order.kind !== "strafe" && order.kind !== "iron")) return;
     command.valour = { kind: order.kind };
     if (order.kind === "strafe") {
       if (!numberWithin(order.x, -2000, 2000) || !numberWithin(order.z, -2000, 2000) || !numberWithin(order.yaw, -100, 100)) return;

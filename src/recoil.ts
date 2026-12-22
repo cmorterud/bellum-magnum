@@ -1,3 +1,4 @@
+import { armoured, ironRules } from "./iron-rules";
 import type { Soldier } from "./sim-types";
 import { lmgRules, type Brace } from "./lmg-rules";
 
@@ -34,7 +35,8 @@ export function kickRecoil(p: Soldier, tick: number, rest?: Brace) {
     // Prone, the elbows on the ground take most of the kick.
     (p.prone ? 0.6 : p.crouched ? 0.85 : 1) *
     (p.weapon === "serviceRifle" ? 1.8 : p.weapon === "shotgun" ? 2.6 : p.weapon === "smg" ? 0.6 : 1) *
-    (heavyRecoil(p) ? 2.4 : 1);
+    (heavyRecoil(p) ? 2.4 : 1) *
+    (armoured(p) ? ironRules.kick : 1);
   p.recoilPitch = Math.min(recoilRules.maxPitch, p.recoilPitch + recoilRules.pitchKick * brace);
   const sideways = Math.sin(++p.recoilShots * 2.4 + p.id * 0.7);
   p.recoilYaw = Math.max(-recoilRules.maxYaw, Math.min(recoilRules.maxYaw, p.recoilYaw + sideways * recoilRules.yawKick * brace));

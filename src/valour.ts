@@ -6,12 +6,14 @@
 // One key spends it, or he saves for the next reward:
 // - a trench gun with a full belt, for the rest of that life
 // - a fighter that rakes the line he marks (src/strafing-run.ts)
+// - steel plate and a machine gun for the hip (src/iron-trooper.ts)
 import { foundWeapon } from "./close-quarters";
 import { dist } from "./map";
 import type { Command } from "./command";
 import type { Game } from "./simulation";
 import type { Event, Soldier } from "./sim-types";
 import { callStrafe, strafeOffered, strafeReason } from "./strafing-run";
+import { ironOut, putOnPlate } from "./iron-trooper";
 import { armWith } from "./weapon-drops";
 
 export const valourRules = {
@@ -21,17 +23,20 @@ export const valourRules = {
   assist: 20,
   capture: 150,
   rescue: 100,
+  // For shooting the plate off an iron trooper, or killing him in it.
+  iron: 150,
   // How near a held flag counts as defending it.
   defenceRange: 14,
   // A trench gun bought with valour comes with this many shells to spare.
   shells: 30,
 };
-export type ValourKind = "trenchGun" | "strafe";
-export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue";
+export type ValourKind = "trenchGun" | "strafe" | "iron";
+export type ValourDeed = "kill" | "defence" | "assist" | "capture" | "rescue" | "iron";
 export type ValourTier = { kind: ValourKind; cost: number; name: string };
 const tiers: readonly ValourTier[] = [
   { kind: "trenchGun", cost: 300, name: "Trench gun" },
   { kind: "strafe", cost: 650, name: "Strafing run" },
+  { kind: "iron", cost: 1000, name: "Iron trooper" },
 ];
 export type ValourOrder = { kind: ValourKind; x?: number; z?: number; yaw?: number };
 export type ValourEvent =
@@ -68,7 +73,9 @@ export function observeValour(g: Game, events: readonly Event[]) {
       const near = (s: { x: number; z: number }) => [killer, victim].some((p) => p && dist(p, s) <= valourRules.defenceRange);
       if (killer && g.sectors.some((s) => s.owner === killer.team && near(s))) earnValour(g, killer.id, "defence");
     } else if (e.type === "assist") earnValour(g, e.actor, "assist");
-    else if (e.type === "revived" && e.rescuer !== e.actor) earnValour(g, e.rescuer, "rescue");
+    else if (e.type === "iron" && (e.phase === "broken" || e.phase === "down") && e.source !== undefined) {
+      if (g.players[e.source]?.team !== e.team) earnValour(g, e.source, "iron");
+    } else if (e.type === "revived" && e.rescuer !== e.actor) earnValour(g, e.rescuer, "rescue");
     else if (e.type === "flag" && e.action === "capture" && e.actor !== undefined) earnValour(g, e.actor, "capture");
   }
   // A seat its player has left goes back to a bot, who has none.
@@ -84,6 +91,10 @@ export function valourReason(g: Game, p: Soldier, order: ValourOrder): string | 
   if (order.kind === "strafe") return strafeReason(g, p, order);
   if (p.unarmed || g.ctf?.flags.some((f) => f.state === "carried" && f.carrier === p.id)) return "Both hands are full";
   if (p.tank !== undefined || p.sidecar || p.mountedGun !== undefined || p.weapon === "flamethrower") return "Both hands are full";
+  if (order.kind === "iron") {
+    if (p.mantle || p.fall || p.hop || p.melee) return "Not on the move";
+    return ironOut(g, p.team) ? "Your side has one out" : null;
+  }
   if (p.weapon === "shotgun" || p.inventory?.primary.kind === "shotgun") return "You already carry one";
   return null;
 }
@@ -92,6 +103,7 @@ export function spendValour(g: Game, p: Soldier, order: NonNullable<Command["val
   if (valourReason(g, p, order)) return false;
   const tier = valourTiers(g).find((t) => t.kind === order.kind)!;
   if (order.kind === "strafe") callStrafe(g, p, order);
+  else if (order.kind === "iron") putOnPlate(g, p);
   else armWith(g, p, { ...foundWeapon("shotgun"), reserve: valourRules.shells });
   p.valour = valourOf(p) - tier.cost;
   g.emit({ type: "valour", phase: "spend", actor: p.id, kind: order.kind, total: p.valour });

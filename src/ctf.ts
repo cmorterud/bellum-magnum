@@ -5,6 +5,7 @@
 //
 // Plain serializable state on Game.ctf, advanced once a tick after movement
 // and damage. Bots get their CTF orders from ctfGoal; see docs/GAME_GUIDE.md.
+import { armoured } from "./iron-rules";
 import { sectionOf } from "./section-roster";
 import { dueOn } from "./ai/scheduler";
 import { widenBy, widenedBy } from "./ypres-layout";
@@ -235,6 +236,8 @@ export function flagPosition(g: Game, f: CtfFlag): V3 | null {
 export function touching(g: Game, p: Soldier, at: V3, radius: number) {
   return (
     p.hp > 0 &&
+    // Both hands are on the gun.
+    !armoured(p) &&
     !p.downed &&
     !p.mantle &&
     p.mountedGun === undefined &&
@@ -535,8 +538,9 @@ const raidGroup = (g: Game, p: Soldier) => {
   return group % 5 !== 0 && group % 5 !== 2 ? group : -1;
 };
 
-// In a player's section, unless he has the flag: then he runs it home as anyone does.
-const answersToPlayer = (g: Game, q: Soldier) => !!sectionOf(g, q.id) && !carriedFlag(g, q);
+// In a player's section, unless he has the flag: then he runs it home as
+// anyone does. A man in plate (src/iron-trooper.ts) goes his own way too.
+const answersToPlayer = (g: Game, q: Soldier) => armoured(q) || (!!sectionOf(g, q.id) && !carriedFlag(g, q));
 
 function orderTeam(g: Game, team: Team) {
   const ctf = g.ctf!,

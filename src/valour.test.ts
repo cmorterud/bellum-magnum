@@ -137,10 +137,10 @@ describe("the strafing run", () => {
       last = at;
     }
   });
-  test("no fighter under a roof or beside an airship, and there the meter stops at the trench gun", () => {
+  test("no fighter under a roof or beside an airship, and there the plate comes after the trench gun", () => {
     for (const map of [trenchMap, fortVauxMap, zeppelinMap]) {
       const kinds = valourTiers({ map }).map((t) => t.kind);
-      expect(kinds).toEqual(strafeOffered(map) ? ["trenchGun", "strafe"] : ["trenchGun"]);
+      expect(kinds).toEqual(strafeOffered(map) ? ["trenchGun", "strafe", "iron"] : ["trenchGun", "iron"]);
     }
     expect([trenchMap, fortVauxMap, zeppelinMap].map(strafeOffered)).toEqual([true, false, false]);
   });

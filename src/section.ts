@@ -13,10 +13,12 @@ import { angleDelta, turnToward } from "./ai/senses";
 import { rescueRangeOf, sendRescuer } from "./downed";
 import { groundMark } from "./ground-mark";
 import { crossOpenGround } from "./assault";
-import { bodyBlocked, dist, groundHeight, supportHeight, walkSegment, type MapDefinition } from "./map";
+import { bodyBlocked, dist, groundHeight, supportHeight, walkSegment } from "./map";
 import { mapTraits } from "./map-traits";
 import { routesJoin } from "./navigation";
 import { objectiveOpen } from "./offensive";
+import { crossingTo, frontTrench } from "./over-the-top";
+import { armoured } from "./iron-rules";
 import { eyeHeightOf } from "./crouch";
 import { viewDirection } from "./player-view";
 import { sectionOf, type Section, type SectionOrder } from "./section-roster";
@@ -105,6 +107,7 @@ const standing = (p: Soldier | undefined): p is Soldier => !!p && p.hp > 0 && !p
 function free(g: Game, q: Soldier) {
   return (
     standing(q) &&
+    !armoured(q) &&
     !g.humanPlayerIds.includes(q.id) &&
     q.assaultId === null &&
     q.tank === undefined &&
@@ -269,9 +272,6 @@ export function orderFor(g: Game, p: Soldier, yaw = p.yaw, pitch = p.pitch): Sec
   return { kind: "hold", x: mark.x, z: mark.z, y: mark.y, yaw };
 }
 
-const frontOf = (map: MapDefinition, team: Soldier["team"]) =>
-  map.terrain?.trenchLines?.find((l) => l.team === team && l.role === "front")?.sections;
-
 // What he pointed at may be a wall, a wagon or a roof: the nearest place
 // short of it that a man can stand and his men can walk to. Between trenches
 // no walk crosses, and they go over the top to it.
@@ -279,7 +279,7 @@ function footing(g: Game, p: Soldier, section: Section, mark: V3, yaw: number): 
   const from = [p, ...section.men.map((m) => g.players[m.id])],
     eye = p.y + eyeHeightOf(p),
     range = dist(p, mark),
-    crossed = !!frontOf(g.map, p.team);
+    crossed = !!frontTrench(g.map, p.team);
   let asked = 0;
   for (let back = 0; back < range - 1 && asked < 6; back += 0.7 + back * 0.15) {
     const k = back / range,
@@ -338,15 +338,7 @@ export function sectionPart(g: Game, p: Soldier): Part | undefined {
   if (!part) return undefined;
   const mind = mindOf(g, sectionOf(g, p.id)!.leader);
   if (!mind.over.has(p.id)) return part;
-  // Along his own trench to the step nearest where he is going, then over it.
-  const side = p.team === "blue" ? -1 : 1,
-    front = frontOf(g.map, p.team) ?? [],
-    behind = (q: Vec) => Math.min(...front.map((s) => side * (q.x - s.x))) > -0.5;
-  if (!front.length || !behind(p)) return { ...part, press: true, over: true };
-  const step = front
-    .map((s) => ({ x: s.x - side * 2, z: s.stepZ ?? s.z }))
-    .sort((a, b) => dist(a, p) + Math.abs(a.z - part.goal.z) - dist(b, p) - Math.abs(b.z - part.goal.z))[0];
-  return dist(step, p) < 2.5 ? { ...part, press: true, over: true } : { ...part, goal: step, press: true };
+  return { ...part, ...crossingTo(g.map, p, part.goal), press: true };
 }
 function placeOf(g: Game, p: Soldier): Part | undefined {
   const mine = sectionOf(g, p.id);
@@ -392,7 +384,7 @@ export function sectionUnroutable(g: Game, p: Soldier) {
   const mine = sectionOf(g, p.id);
   if (!mine) return;
   const mind = mindOf(g, mine.leader);
-  if (frontOf(g.map, p.team) && !mind.over.has(p.id)) {
+  if (frontTrench(g.map, p.team) && !mind.over.has(p.id)) {
     mind.over.add(p.id);
     p.nextThink = g.tick + 1;
   } else {

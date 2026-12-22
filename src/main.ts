@@ -161,8 +161,10 @@ import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
 import { strafeAircraft, strafeRoar } from "./strafe-planes";
 import { strafeRules } from "./strafe-path";
-import { valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
+import { valourOf, valourReady, valourReason, valourTiers, type ValourOrder } from "./valour";
 import { strafeNotice, ValourView } from "./app/valour-view";
+import { ironNotice, IronView } from "./app/iron-view";
+import { playPlate } from "./iron-audio";
 import { sectionNotice, SectionView } from "./app/section-view";
 import { BattlefieldFeedback } from "./battlefield";
 import { weaponAim, recoilPulse } from "./recoil";
@@ -296,6 +298,7 @@ let spectateStep = 0;
 const killerPin = new KillerPin(el("hud"));
 const valourView = new ValourView(el("hud"));
 const sectionView = new SectionView(el("hud"));
+const ironView = new IronView(el("hud"));
 // What every soldier did this battle, for the honours at its end. Online the server keeps it.
 const roundLedger = new RoundLedger();
 let onlineHonours: RoundHonours | undefined;
@@ -2193,6 +2196,12 @@ function handle(e: Event) {
   // One short blast gives a section its order.
   if (e.type === "section" && e.phase === "order" && audio && dist(listener, e.at) < 50)
     playWhistle(audio, e.actor === game.localPlayerId ? null : e.at, 0.07, true);
+  const plated = ironNotice(game, e);
+  if (plated) {
+    callout = plated;
+    calloutUntil = performance.now() + 3200;
+  }
+  if (e.type === "iron" && audio && dist(listener, e.at) < 80) playPlate(audio, e.actor === game.localPlayerId ? null : e.at, e.phase);
   const raked = strafeNotice(game, e, listener);
   if (raked) {
     callout = raked;
@@ -3075,12 +3084,15 @@ function glassesTarget() {
   return glassesMark(game.map, (a, b) => game.collision.ray(a, b), p, yaw, pitch, artilleryReach(game, p, {}));
 }
 // Valour (src/valour.ts): its key takes the trench gun, or lays the line for a
-// fighter once that is paid for; pressed again, it takes the gun instead.
+// fighter once that is paid for; pressed again, it takes the plate if he can
+// pay for that, or else the gun, instead.
+const valourInstead = () =>
+  valourTiers(game).find((t) => t.kind === (valourReady(game, game.localPlayer)?.kind === "iron" ? "iron" : "trenchGun"))!;
 function pressValour() {
   const p = game.localPlayer;
   if (p.hp <= 0 || p.downed || mapTraits(game.map).practice) return;
-  const ready = valourReady(game, p);
-  if (ready?.kind !== "strafe" || buttons.markingStrafe) return spendValourOn({ kind: valourTiers(game)[0].kind });
+  const strafe = valourTiers(game).find((t) => t.kind === "strafe");
+  if (!strafe || valourOf(p) < strafe.cost || buttons.markingStrafe) return spendValourOn({ kind: valourInstead().kind });
   buttons.fire = buttons.aim = buttons.placingGun = false;
   buttons.markingStrafe = true;
 }
@@ -3112,6 +3124,7 @@ function drawValour(now: number) {
       yaw,
       reason: valourReason(game, game.localPlayer, order),
       key: keyLabel(settings.bindings.valour),
+      instead: valourInstead().name,
     },
   );
 }
@@ -3404,6 +3417,7 @@ function runFrame(now: number) {
     updateDeathScreen(now);
     killerPin.draw(renderer, game, drawTick, !paused && !held("scoreboard") && !tacticalMap.open, spectator.current !== null);
     drawValour(now);
+    ironView.draw(game, !paused, audio);
     sectionView.draw(renderer, game, !paused && !tacticalMap.open && !glasses);
     updateSoundCues(now);
     introOverlay(drawTick);

@@ -9,7 +9,8 @@ import { activeBarrage, attackSign } from "./zero-hour";
 import { createTacticalRoutes, drawTacticalTerrain } from "./tactical-terrain";
 import { hue, viewerOf } from "./team-colors";
 import type { Team } from "./sim-types";
-import { allyMarks, drawAllyDot, fitCanvas } from "./ally-marks";
+import { allyMarks, drawAllyDot, drawIronMark, fitCanvas } from "./ally-marks";
+import { armoured } from "./iron-rules";
 import { sidePosts } from "./artillery";
 
 // Heading-up minimap: the soldier stays in the middle with the arrow pointing
@@ -273,6 +274,14 @@ export class Minimap {
       ctx.stroke();
       ctx.fillStyle = "#f4f1e6";
       ctx.fill();
+    }
+    // An iron trooper shows to both sides wherever he is (src/iron-trooper.ts).
+    for (const q of g.players) {
+      if (!armoured(q) || q.id === g.localPlayerId) continue;
+      const dx = q.x - this.centre.x,
+        dz = q.z - this.centre.z,
+        k = Math.min(1, rim / Math.max(1, Math.hypot(dx, dz)));
+      drawIronMark(ctx, mid + dx * k * scale, mid + dz * k * scale, q.team === g.localPlayer?.team, this.frameSize < 150 ? 0.85 : 1);
     }
     for (const a of allyMarks(g)) {
       let dx = a.x - this.centre.x,
