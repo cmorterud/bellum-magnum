@@ -36,6 +36,11 @@ const playSeconds = 5;
 // still runs a few ticks a frame, so this is far more than a healthy page needs.
 const battleLimitMs = 480_000;
 const loadLimitMs = 150_000;
+// The window once the battle is up. What these machines spend their time on is
+// pixels, and the check reads the battle's clock, not its picture: a quarter of
+// them took a frame from 1.03 s to 0.6 s in Chrome's software renderer. At full
+// size Firefox on Linux needed 465 to 493 of its 480 s, and stopped deploys.
+const battleWindow = { width: 320, height: 200 };
 
 const preview = spawn(
   process.execPath,
@@ -176,11 +181,13 @@ async function play(engineName, mapId) {
         await page.bringToFront();
         const resume = page.getByRole("button", { name: /^Resume/i });
         if (await resume.isEnabled({ timeout: 1000 }).catch(() => false)) await resume.click({ timeout: 5000 }).catch(() => {});
-        else await page.mouse.click(320, 200);
+        else await page.mouse.click(battleWindow.width / 2, battleWindow.height / 2);
       }
       if (last?.started && last.tick > 0 && !skipped) {
         await page.keyboard.press("KeyK");
         skipped = true;
+        // Real Safari keeps the window it has: it is quick, and its driver can't resize.
+        await page.setViewportSize?.(battleWindow);
       }
       if (last?.started && last.tick >= last.standTo) whistle ??= last.tick;
       if (whistle !== undefined && last.tick >= whistle + playSeconds * 30) break;
