@@ -171,3 +171,34 @@ test("removes blasted forest floor details and rebuilds their static batch once"
   r.flushWorldBatches();
   expect(generate.mock.calls).toEqual([[[5]]]);
 });
+
+test("a felled tree's log and stump go back into their static batch once it has landed", () => {
+  const part = () => ({ enabled: true, batchGroupId: 4 }),
+    log = part(),
+    stump = part(),
+    collider = { enabled: false, batchGroupId: 4 };
+  const visual = (...parts: unknown[]) => ({ findComponents: () => parts });
+  const r = Object.create(Renderer.prototype);
+  const fall = { source: { id: "oak" }, pieces: ["log-oak", "stump-oak"], pivot: { destroy: vi.fn() } };
+  Object.assign(r, {
+    app: { batcher: { generate: vi.fn() } },
+    map: { destruction: { objects: {} } },
+    objectVisuals: new Map([
+      ["log-oak", visual(log, collider)],
+      ["stump-oak", visual(stump)],
+    ]),
+    fallingTrees: [fall],
+    boardVisuals: [],
+    groundDecor: [],
+    terrainWork: new Set(),
+  });
+  r.updateWorld({ at: { x: 0, y: 0, z: 0 }, objects: [], patches: [], crater: null } as unknown as DestructionChange);
+  expect([log, stump]).toEqual([
+    { enabled: false, batchGroupId: -1 },
+    { enabled: false, batchGroupId: -1 },
+  ]);
+  r.finishTreeFall(fall);
+  expect([log, stump]).toEqual([part(), part()]);
+  expect(collider.enabled).toBe(false);
+  expect(r.fallingTrees).toEqual([]);
+});

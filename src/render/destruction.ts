@@ -204,7 +204,12 @@ export function clearEnvironmentEffects(self: Renderer) {
 }
 
 export function finishTreeFall(self: Renderer, fall: FallingTree) {
-  for (const render of [...(fall.hidden?.log ?? []), ...(fall.hidden?.stump ?? [])]) render.enabled = true;
+  // Back into the static batch too: a log is some ten small meshes, and left
+  // apart, a shelled wood's logs came to 140 to 730 draws a frame on Verdun.
+  for (const { render, batch } of [...(fall.hidden?.log ?? []), ...(fall.hidden?.stump ?? [])]) {
+    render.enabled = true;
+    render.batchGroupId = batch;
+  }
   fall.pivot.destroy();
   self.fallingTrees = self.fallingTrees.filter((f) => f !== fall);
 }
@@ -358,7 +363,7 @@ export function drawEnvironmentEffects(self: Renderer, dt: number) {
     fall.pivot.setRotation(new pc.Quat().setFromAxisAngle(fall.axis, log ? pose.angle : 0));
     const base = b.baseY ?? 0;
     fall.pivot.setPosition(b.x, base + (log ? (log.baseY ?? 0) + log.h / 2 - base : 0) * pose.blend, b.z);
-    if (pose.angle > 20 || !log) for (const render of fall.hidden?.stump ?? []) render.enabled = true;
+    if (pose.angle > 20 || !log) for (const { render } of fall.hidden?.stump ?? []) render.enabled = true;
     if (pose.landed && !fall.landed) {
       fall.landed = true;
       const at = {
@@ -928,12 +933,14 @@ export function applyWorldChange(self: Renderer, change: DestructionChange) {
     if (fall.hidden) continue;
     const hide = (id: string) => {
       const renders = (self.objectVisuals.get(id)?.findComponents("render") ?? []) as pc.RenderComponent[];
-      return renders.filter((r) => {
-        if (!r.enabled) return false;
-        r.batchGroupId = -1;
-        r.enabled = false;
-        return true;
-      });
+      return renders
+        .filter((r) => r.enabled)
+        .map((render) => {
+          const batch = render.batchGroupId;
+          render.batchGroupId = -1;
+          render.enabled = false;
+          return { render, batch };
+        });
     };
     fall.hidden = {
       log: hide(`log-${fall.source.id}`),
