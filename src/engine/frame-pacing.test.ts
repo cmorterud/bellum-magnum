@@ -83,6 +83,14 @@ describe("frame pacing", () => {
     expect(pacer.every).toBe(1);
   });
 
+  it("keeps the display it knows through frames that fit none", () => {
+    const pacer = new FramePacer();
+    const { end } = play(pacer, 144, wobble(7, 13), 10);
+    let now = end;
+    for (let i = 0; i < 600; i++) pacer.due((now += 13 + ((i * 0.618) % 1) * 12));
+    expect(pacer.refreshMs).toBeCloseTo(1000 / 144);
+  });
+
   it("draws at every refresh while free", () => {
     const pacer = new FramePacer();
     pacer.free = true;
@@ -99,6 +107,16 @@ describe("the display's rate", () => {
     expect(displayRefresh(Array.from({ length: 60 }, (_, i) => r * (2 + (i % 3)) + (i % 2 ? 0.1 : -0.1)))).toBeCloseTo(r);
     expect(displayRefresh(Array.from({ length: 60 }, () => 16.7))).toBeCloseTo(1000 / 60);
     expect(displayRefresh(Array.from({ length: 60 }, (_, i) => (i % 2 ? 16.7 : 25)))).toBeCloseTo(1000 / 120);
+  });
+
+  it("shows through the wobble of an M3's timestamps", () => {
+    const r = 1000 / 144,
+      wobbly = (refreshes: number[]) => Array.from({ length: 60 }, (_, i) => refreshes[i % refreshes.length] * r + [0, 0.7, -0.7][i % 3]);
+    // Recorded on an M3 (2026-12-22), whose screen was taken for a 75 Hz one.
+    const recorded = [14, 27.8, 13.7, 20.9, 20.8, 13.9, 20.2, 21.6, 20.9, 20.7, 20.1, 21.6, 20.8, 20.8, 20.9, 21, 20.1, 20.7, 21.5, 20.9];
+    for (const gaps of [recorded, wobbly([2]), wobbly([2, 3]), wobbly([3, 2, 2, 4]), wobbly([1])])
+      expect(displayRefresh(gaps)).toBeCloseTo(r);
+    expect(displayRefresh(Array.from({ length: 60 }, (_, i) => 1000 / 75 + (i % 2 ? 0.7 : -0.7)))).toBeCloseTo(1000 / 75);
   });
 
   it("falls back to the fastest frames where timestamps are rounded", () => {

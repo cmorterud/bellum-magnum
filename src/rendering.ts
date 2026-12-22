@@ -1221,12 +1221,36 @@ export class Renderer {
   // page posed it: every picture was a frame old. From here on the page's loop
   // has it draw, right after posing.
   private driven = false;
-  // The engine measures the canvas on the page every frame, which makes the
-  // browser lay the page out there and then. It fills the window: once per
-  // resize will do.
+  // The engine measures the canvas on the page twice every frame, for its
+  // resolution and for its place, and each makes the browser lay the page out
+  // there and then (0.4 to 0.8 ms a frame on an M3, 2026-12-22). It fills the
+  // window: once per resize will do.
   private measureCanvasOnResize() {
-    const device = this.app.graphicsDevice as unknown as { updateClientRect?(): void; on(event: string, f: () => void): void };
+    const device = this.app.graphicsDevice as unknown as {
+      canvas: HTMLCanvasElement;
+      updateClientRect?(): void;
+      resizeCanvas(width: number, height: number): void;
+      on(event: string, f: () => void): void;
+    };
     if (typeof window === "undefined" || !device.updateClientRect) return;
+    let size: { width: number; height: number } | undefined;
+    const forget = () => {
+      size = undefined;
+    };
+    window.addEventListener("resize", forget);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(forget).observe(device.canvas);
+    // The engine sizes the canvas on the page in here, then measures it.
+    const app = this.app as unknown as { resizeCanvas(...size: number[]): unknown; updateCanvasSize(): void };
+    const resizeCanvas = app.resizeCanvas.bind(app);
+    app.resizeCanvas = (...to) => {
+      forget();
+      return resizeCanvas(...to);
+    };
+    // Still asked every frame: the resolution (its pixel ratio) may have changed.
+    app.updateCanvasSize = () => {
+      size ??= { width: device.canvas.clientWidth, height: device.canvas.clientHeight };
+      device.resizeCanvas(size.width, size.height);
+    };
     const measure = device.updateClientRect.bind(device);
     let stale = true;
     const mark = () => {
