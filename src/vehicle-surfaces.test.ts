@@ -32,7 +32,7 @@ describe("vehicle plate", () => {
     expect(uv[3] - uv[1]).toBeCloseTo(1.6 / vehiclePlateTile);
   });
   it("lays the plate into the model wear chunk before the soil", () => {
-    const chunk = vehicleWearChunk(modelWearDiffusePS);
+    const chunk = vehicleWearChunk(modelWearDiffusePS).glsl;
     expect(chunk).toMatch(/uniform vec2 vehicleWear;/);
     expect(chunk.indexOf("STD_DIFFUSEDETAIL_TEXTURE_NAME")).toBeLessThan(chunk.indexOf("wearSoil * "));
   });

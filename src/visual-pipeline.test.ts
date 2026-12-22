@@ -9,19 +9,19 @@ it("grades and tone maps Low in the materials' own tone map, switched by uniform
   // The engine's NEUTRAL slot is replaced, so Low materials, particles and
   // the sky all include it; CameraFrame's compose pass does too, so the grade
   // must be switchable off there without a different shader.
-  expect(toneMapChunk).toContain("vec3 toneMap(vec3 color)");
-  expect(toneMapChunk).toContain("if (bmGradeOn > 0.5)");
-  expect(toneMapChunk).toContain("mix(bmNeutral(color), bmFilmic(color), bmToneCurve)");
-  expect(toneMapChunk).not.toMatch(/#if|#ifdef/);
+  expect(toneMapChunk.glsl).toContain("vec3 toneMap(vec3 color)");
+  expect(toneMapChunk.glsl).toContain("if (bmGradeOn > 0.5)");
+  expect(toneMapChunk.glsl).toContain("mix(bmNeutral(color), bmFilmic(color), bmToneCurve)");
+  expect(toneMapChunk.glsl).not.toMatch(/#if|#ifdef/);
   expect(defaultToneCurve).toBe("neutral");
 });
 
 it("keeps the engine's vertex fog and adds height and sun to the fragment fog", () => {
-  expect(fogChunk).toContain("#ifdef VERTEXSHADER");
-  expect(fogChunk).toContain("vec3 addFog(vec3 color, float depth)");
-  expect(fogChunk).toContain("vec3 addFog(vec3 color)");
+  expect(fogChunk.glsl).toContain("#ifdef VERTEXSHADER");
+  expect(fogChunk.glsl).toContain("vec3 addFog(vec3 color, float depth)");
+  expect(fogChunk.glsl).toContain("vec3 addFog(vec3 color)");
   // Relief fades out before the fog's end so nothing pops at the far clip.
-  expect(fogChunk).toContain("smoothstep(0.6 * fog_end, fog_end, depth)");
+  expect(fogChunk.glsl).toContain("smoothstep(0.6 * fog_end, fog_end, depth)");
 });
 
 it("turns height fog off in the sky and the fort, and the sun glow off at night", () => {
