@@ -69,8 +69,9 @@ The quota fits one VM. When something else holds it, a GPU job looks again every
 goes back to waiting if the cores are taken just as it starts its VM. After that
 a profile or image build fails, and README media films on a hosted runner.
 
-Give the other project its own resource group: the sweep deletes every VM in
-`rg-gpu-ci` older than 90 minutes. `GPU_MONTHLY_CAP` counts the whole
+calculus-belli is that project, and it uses this resource group too. The sweep
+deletes every VM in `rg-gpu-ci` older than 90 minutes, whichever project started
+it, so its jobs must stay well under that. `GPU_MONTHLY_CAP` counts the whole
 subscription's spend, so the other project's VMs use it up too.
 
 ## Costs
