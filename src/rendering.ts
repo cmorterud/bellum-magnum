@@ -81,6 +81,7 @@ import type { BatteryView } from "./battery-render";
 import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
+import { timeBatchRebuilds } from "./engine/render/batch-timing";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
@@ -716,6 +717,7 @@ export class Renderer {
     // Trunks and limbs share a batch though limbs cast only near the eye
     // (src/engine/render/cascade-merge.ts); ?cascademerge=0 keeps them apart.
     if (onUnlessOff("cascademerge")) installCascadeMerge(this.app.graphicsDevice, this.app.batcher!);
+    timeBatchRebuilds(this.app.batcher!);
     if (map.terrain) this.sceneryBatches = new SceneryBatches(this.app.batcher!);
     this.batchGroup = this.mapBatch;
     // Until a match is deployed, a draw whose shader is still compiling is
