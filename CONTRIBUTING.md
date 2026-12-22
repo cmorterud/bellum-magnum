@@ -23,6 +23,8 @@ Play it to check movement and mantling, first/third person switching, aiming and
 
 Push fixes to the same branch. A newer PR revision cancels its older CI run. To run the full suite on a branch before opening a PR, use **Run workflow** in Actions. Do not edit or push generated files on `pages-content`.
 
+Dependabot opens dependency pull requests once a month (`.github/dependabot.yml`): one for the development tools, one for the workflow actions, and one each for the engine, Vite and any new major. They do not merge themselves. An engine update needs the `render-maps` label, because the shader overrides in `src/engine/render` patch the engine's own chunks.
+
 ## Review and assets
 
 The merge requirements are `checks-passed` and resolved conversations; see [CI_PIPELINE.md](docs/CI_PIPELINE.md). Workflow and deployment changes require particular care because they control publication and permissions.
