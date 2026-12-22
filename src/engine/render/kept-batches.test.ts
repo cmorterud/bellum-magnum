@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { installCascadeMerge } from "./cascade-merge";
 import { installKeptBatches } from "./kept-batches";
 import { installShadowProxies } from "./shadow-proxies";
+import { StillCasters } from "./still-casters";
+import { cameraOver, multiDrawDevice, stretchesOf } from "./still-casters.fixture";
 
 const everywhere = 0b1111,
   near = 0b0011;
@@ -11,7 +13,7 @@ const everywhere = 0b1111,
 // its own shader, as swaying plants have. What it draws is read from what the
 // graphics card was sent, not from the page's copy.
 function world(keep: boolean) {
-  const device = new pc.NullGraphicsDevice(),
+  const device = multiDrawDevice(),
     root = new pc.Entity("world"),
     scene = new pc.Scene(device);
   scene.layers = new pc.LayerComposition();
@@ -19,7 +21,7 @@ function world(keep: boolean) {
   scene.layers.pushOpaque(layer);
   const batcher = new pc.BatchManager(device, root, scene),
     app = { graphicsDevice: device, scene } as unknown as pc.AppBase;
-  installShadowProxies(app, batcher, { minBatches: 2, budgetMs: 1000 });
+  installShadowProxies(app, batcher, { minBatches: 2, budgetMs: 1000 }, new StillCasters(app, { vertices: 3000, indices: 6000 }));
   installCascadeMerge(device, batcher);
   const stats = keep ? installKeptBatches(batcher) : undefined;
   const mesh = pc.Mesh.fromGeometry(device, new pc.BoxGeometry());
@@ -50,11 +52,14 @@ function world(keep: boolean) {
       .flatMap((mi) => {
         const at: number[] = [],
           { base, count } = mi.mesh!.primitive[0],
+          // The shared caster draws what its camera sees (still-casters.ts).
+          stretches = mi.isVisibleFunc ? stretchesOf(mi, cameraOver(1e6)) : [[base, count]],
           sent = card.get(mi.mesh!.indexBuffer[0]) ?? [];
         mi.mesh!.getPositions(at);
-        return Array.from({ length: count / 3 }, (_, t) =>
+        const corners = stretches.flatMap(([from, n]) => sent.slice(from, from + n));
+        return Array.from({ length: corners.length / 3 }, (_, t) =>
           [0, 1, 2]
-            .map((c) => sent[base + t * 3 + c])
+            .map((c) => corners[t * 3 + c])
             .map((i) =>
               at
                 .slice(i * 3, i * 3 + 3)

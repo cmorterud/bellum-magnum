@@ -254,6 +254,7 @@ function groundBlocks(self: Renderer) {
       material.update();
       return material;
     },
+    self.stillCasters,
   ));
 }
 
