@@ -2392,6 +2392,12 @@ function handle(e: Event) {
     // Gas burns every half second; a thud each time would drown everything.
     if (e.kind !== "gas") sound(60, 0.2, 0.12);
   }
+  if (e.type === "dash" && e.kind === "slide" && e.actor === game.localPlayerId) audio?.slideScrape();
+  // A dive comes down on chest and elbows.
+  if (e.type === "hop" && e.phase === "land" && e.actor === game.localPlayerId && game.localPlayer.prone) {
+    audio?.bodyFall(0.3);
+    audio?.slideScrape();
+  }
   if (e.type === "gasMask" && e.actor === game.localPlayerId) gasAudio.don(e.worn, gasScreen.kind);
   if (e.type === "gasStrike" && e.phase === "call" && e.actor === game.localPlayerId) {
     audio?.fieldTelephone("confirm", 0.06);
@@ -2753,7 +2759,11 @@ window.addEventListener("keydown", (e) => {
   // From the belly, Space gets up rather than hopping.
   if (isKey("mantle", e.code) && !e.repeat) {
     if (crouchInput.prone) crouchInput.rise();
-    else buttons.mantle = true;
+    else if (game.localPlayer.dash) {
+      // Out of a slide, straight into a hop or a climb.
+      crouchInput.rise();
+      buttons.mantle = true;
+    } else buttons.mantle = true;
   }
   if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
   if (isKey("smoke", e.code) && !e.repeat) buttons.smoke = true;
