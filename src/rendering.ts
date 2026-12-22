@@ -46,7 +46,8 @@ import { installToneCurve, toneCurveFor } from "./engine/render/tone-curve";
 import type { ContactBlobs, BlobCaster } from "./engine/render/contact-blobs";
 import type { CloudLayer } from "./cloud-layer";
 import { installHeightFog, type heightFogFor, heightFogEnabled } from "./height-fog";
-import { onUnlessOff, visualSwitch } from "./visual-switches";
+import { hasSwitch, onUnlessOff, visualSwitch } from "./visual-switches";
+import { installEarlySubmit } from "./engine/render/early-submit";
 import { finish, runSliced, type SliceOptions, type Work } from "./engine/sliced-work";
 import { SurfaceBaker, battlefieldSurfaces, weaponBake } from "./surface-bake";
 import type { CharacterShape } from "./character-geometry";
@@ -698,6 +699,8 @@ export class Renderer {
     const device = this.app.graphicsDevice as unknown as { setShader?: (shader: unknown, asyncCompile?: boolean) => void };
     const setShader = device.setShader?.bind(device);
     this.measureCanvasOnResize();
+    // Off until a Mac shows what it gains (src/engine/render/early-submit.ts).
+    if (hasSwitch("earlysubmit")) installEarlySubmit(this.app.graphicsDevice);
     // Waiting programs, and canvas resizes, are finished at the start of a
     // frame that finds the browser's command queue empty, where asking the
     // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
