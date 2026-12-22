@@ -4,6 +4,7 @@ import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import { InstancedCasters } from "./engine/render/instanced-casters";
 import { installBatchIds, skipFirstBatch } from "./engine/render/batch-ids";
+import { installBufferPages } from "./engine/render/buffer-pages";
 import { installCascadeMerge } from "./engine/render/cascade-merge";
 import { installKeptBatches } from "./engine/render/kept-batches";
 import type { GroundWorker } from "./ground-worker/client";
@@ -88,6 +89,7 @@ import * as pc from "playcanvas";
 import { glFence, QuietMoment, type PendingShader } from "./engine/render/quiet-moment";
 import { installLazyBatchBounds } from "./engine/render/batch-bounds";
 import { timeBatchRebuilds } from "./engine/render/batch-timing";
+import { installDrawRuns } from "./engine/render/draw-runs";
 import { installMovingCasters } from "./engine/render/moving-casters";
 import { installShownParts } from "./engine/render/shown-parts";
 import { installChangedSkinPalette } from "./engine/render/skin-palette";
@@ -581,6 +583,7 @@ export class Renderer {
   // Shadows of the ground and still scenery, drawn together
   // (src/engine/render/still-casters.ts); ?stillcasters=0 draws each alone.
   stillCasters: StillCasters;
+  bufferPages?: ReturnType<typeof installBufferPages>;
   weaponBatches: number[] = [];
   // Weapons built during the battle, taken from the ground or a new kit: apart,
   // so that adding one makes only the few of its own group again.
@@ -717,6 +720,13 @@ export class Renderer {
     );
     installBatchIds(this.app.batcher!);
     installLazyBatchBounds(this.app.batcher!);
+    // Static batches share large buffers, and those of one material are drawn
+    // together (src/engine/render/buffer-pages.ts, draw-runs.ts); ?drawruns=0
+    // for buffers and a draw each.
+    if (onUnlessOff("drawruns")) {
+      this.bufferPages = installBufferPages(this.app.graphicsDevice, this.app.batcher!);
+      installDrawRuns(this.app);
+    }
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();

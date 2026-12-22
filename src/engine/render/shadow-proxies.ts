@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { cornersOf } from "./buffer-pages";
 import { indicesOf } from "./kept-batches";
 import { StillCasters, type StillShape } from "./still-casters";
 
@@ -64,25 +65,25 @@ export function plainCaster(instance: pc.MeshInstance) {
 
 // World-space positions and indices of a static batch's mesh, read from the
 // buffers the batcher filled (it keeps their storage on the CPU).
-function trianglesOf(mesh: pc.Mesh): { positions: Float32Array; indices: ArrayLike<number> } | null {
-  const vb = mesh.vertexBuffer as unknown as { storage?: ArrayBuffer; format: pc.VertexFormat; numVertices: number } | null;
-  const ib = (mesh.indexBuffer?.[0] ?? null) as unknown as { storage?: ArrayBuffer; format: number } | null;
-  const primitive = mesh.primitive?.[0];
-  if (!vb?.storage || !ib?.storage || !primitive || primitive.type !== pc.PRIMITIVE_TRIANGLES) return null;
+function trianglesOf(mesh: pc.Mesh): { positions: Float32Array; indices: ArrayLike<number>; first: number } | null {
+  const vb = mesh.vertexBuffer,
+    list = indicesOf(mesh),
+    primitive = mesh.primitive?.[0];
+  if (!vb || !list || !primitive || primitive.type !== pc.PRIMITIVE_TRIANGLES) return null;
   const element = vb.format.elements.find((e) => e.name === pc.SEMANTIC_POSITION);
   if (!element || element.dataType !== pc.TYPE_FLOAT32 || element.numComponents < 3) return null;
   // Interleaved or not, an element says where it starts and its stride.
-  const stride = element.stride / 4,
-    offset = element.offset / 4,
-    source = new Float32Array(vb.storage, 0, (vb.format.size * vb.numVertices) / 4),
-    positions = new Float32Array(vb.numVertices * 3);
-  for (let i = 0, j = offset; i < vb.numVertices; i++, j += stride) {
+  const { from: first, size } = cornersOf(mesh),
+    stride = element.stride / 4,
+    storage = vb.lock() as ArrayBuffer,
+    source = new Float32Array(storage, 0, storage.byteLength >> 2),
+    positions = new Float32Array(size * 3);
+  for (let i = 0, j = element.offset / 4 + first * stride; i < size; i++, j += stride) {
     positions[i * 3] = source[j];
     positions[i * 3 + 1] = source[j + 1];
     positions[i * 3 + 2] = source[j + 2];
   }
-  const all = ib.format === pc.INDEXFORMAT_UINT32 ? new Uint32Array(ib.storage) : new Uint16Array(ib.storage);
-  return { positions, indices: all.subarray(primitive.base, primitive.base + primitive.count) };
+  return { positions, indices: list.subarray(0, primitive.count), first };
 }
 
 export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, rules = shadowProxyRules, casters = new StillCasters(app)) {
@@ -103,9 +104,10 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
     const list = proxy.indices;
     let k = 0;
     for (const s of proxy.sources) {
-      const { base, count } = s.mi.mesh!.primitive[0],
-        from = indicesOf(s.mi.mesh!)!;
-      for (let n = 0; n < count; n++) list[k++] = from[base + n] + s.vertex;
+      const { count } = s.mi.mesh!.primitive[0],
+        from = indicesOf(s.mi.mesh!)!,
+        move = s.vertex - cornersOf(s.mi.mesh!).from;
+      for (let n = 0; n < count; n++) list[k++] = from[n] + move;
       s.count = count;
     }
     proxy.shape.trim(list, k);
@@ -156,7 +158,7 @@ export function installShadowProxies(app: pc.AppBase, batcher: pc.BatchManager, 
       parts.forEach(({ mi, t }, i) => {
         merged.push({ mi, vertex: v, count: t!.indices.length });
         positions.set(t!.positions, v * 3);
-        for (let n = 0; n < t!.indices.length; n++) indices[k++] = t!.indices[n] + v;
+        for (let n = 0; n < t!.indices.length; n++) indices[k++] = t!.indices[n] - t!.first + v;
         v += t!.positions.length / 3;
         if (i === 0) box.copy(mi.aabb);
         else box.add(mi.aabb);
