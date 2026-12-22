@@ -12,33 +12,11 @@ const hash = (n: number) => {
   return s - Math.floor(s);
 };
 
-// Pickets, strands, apron wire and a coil for every intact segment; a few
-// broken stakes and a low tangle where a blast has cut one.
-// A shell that cuts wire lands on a frame already busy with terrain and
-// ragdolls, so a cache keeps each segment's geometry: only segments whose cut
-// state changed, or that `stale` picks out, are sampled against the ground again.
-export type WireCache = Map<string, { cut: boolean; boxes: BackdropBox[]; lines: number[] }>;
-export function wireBeltGeometry(
-  map: MapDefinition,
-  cache?: WireCache,
-  stale?: (segment: WireSegment) => boolean,
-): { boxes: BackdropBox[]; lines: number[] } {
-  const boxes: BackdropBox[] = [],
-    lines: number[] = [],
-    cut = map.destruction?.wire ?? {};
-  (map.wireBelts ?? []).forEach((s, n) => {
-    const isCut = !!cut[s.id];
-    let entry = cache?.get(s.id);
-    if (!entry || entry.cut !== isCut || stale?.(s)) {
-      entry = { cut: isCut, ...segmentGeometry(map, s, n, isCut) };
-      cache?.set(s.id, entry);
-    }
-    for (const box of entry.boxes) boxes.push(box);
-    for (const v of entry.lines) lines.push(v);
-  });
-  return { boxes, lines };
-}
-function segmentGeometry(map: MapDefinition, s: WireSegment, n: number, isCut: boolean) {
+// Pickets, strands, apron wire and a coil for an intact segment; a few
+// broken stakes and a low tangle where a blast has cut one. How many of each
+// depends on the segment and its cut alone, never on the ground: the meshes
+// (src/render/wire-belts.ts) keep a place for them.
+export function wireSegmentGeometry(map: MapDefinition, s: WireSegment, n: number, isCut: boolean) {
   const boxes: BackdropBox[] = [],
     lines: number[] = [];
   const ground = (x: number, z: number) => groundHeight(x, z, map);
