@@ -1,6 +1,6 @@
 # Bellum Magnum game guide
 
-Detailed reference for mechanics, maps and development scenarios, accumulated as features were added; newer notes within a section supersede older ones. Start with the [README](../README.md). [HANDOFF.md](HANDOFF.md) holds the development log: project decisions, implementation state, validation and recorded-playtest status.
+Detailed reference for mechanics, maps and development scenarios, accumulated as features were added; newer notes within a section supersede older ones. Start with the [README](../README.md). [HANDOFF.md](archive/HANDOFF.md) holds the development log: project decisions, implementation state, validation and recorded-playtest status.
 
 Local single-player shooter with toggleable first- and third-person views. Ypres is 50v50 domination with four flags; Village front and Verdun sector have five flags. Matches last up to eight minutes.
 
@@ -194,13 +194,16 @@ A barbed-wire belt surrounds the sector, just outside the playable area. Inside 
 
 ## Capture the flag
 
-Ypres, Ypres at night and Verdun sector offer a second mode beside domination. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points** spread along its own line, so no single spot can be held against every raid, and one **drop point** in its own base.
+Ypres, Ypres at night, Verdun sector, Spring Offensive and Nimy offer capture the flag beside their other modes. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points**, so no single spot can be held against every raid, and one **drop point**.
 
-| | Ypres (by day or at night) | Verdun sector |
-| --- | --- | --- |
-| Blue pickup points | A North bay, B Centre bay, C South bay, on the front trench floor | A Chapitre Wood, B front trench centre, C Fleury |
-| Red pickup points | D North bay, E Centre bay, F South bay | D Dame Ravine, E front trench centre, F Hardaumont Work |
-| Drop points | Each side's own front trench, in its centre stretch a dozen metres along from the centre pickup | The centre of each side's rear trench |
+| | Blue pickup points | Red pickup points | Drop points |
+| --- | --- | --- | --- |
+| Ypres (by day or at night) | A Wieltje, in the rear; B North outpost and C South outpost, in no man's land | D Frezenberg, in the rear; E North outpost, F South outpost | Each side's front trench, in its centre stretch |
+| Verdun sector | A Souville glacis, in the rear; B Chapitre Wood, C Fleury | D Dame Ravine, E Hardaumont Work; F Caillette Wood, in the rear | Each side's front trench, at its centre bay |
+| Spring Offensive | A Brigade HQ, in the rear; B North post, C South post, on the front trench floor | D Chalk quarry, E Sunken lane; F Jump-off trench, in the rear | The British front trench; the Hill Redoubt |
+| Nimy | A The slag heap and B Mons station, in the rear; C Brewery yard | D Railway bridge and F The lock, on the canal; E Nimy church | Each side's end of the Rue de Mons |
+
+Each side has at least one flag deep in its own ground, so raids cross the whole map, and at least one within about 110 m of the raiders' drop point, so a carry can succeed. Where every carry was 130 m or more, bots scored about once in eight minutes. Spawns stand well clear of the forward flags: a carrier who meets men coming back beside the flag he has just taken gets no further.
 
 Rules and why:
 
@@ -305,7 +308,7 @@ Walls consist of separate masonry panels with actual door/window openings. Pitch
 
 Playtest logs include `botPosition` reasons and destruction events. The November 14 redesign has simulation and native Ammo checks; Chrome's inspection service failed to start, so no new rendered performance result or current-layout gameplay recording is claimed. Earlier Village recordings describe the superseded seven-ruin layout. See HANDOFF.md for final validation and publication status.
 
-The November 14 repair keeps the soldier's height when leaving a destroyed tread or floor, then uses gravity instead of snapping to ground level. Footprint support prevents falling into surviving stairs; hops keep their airborne state. Space can vault low walls and cover with a checked far-side landing and head/body clearance, while retaining terrain mantles. Ground floors now have physical planks or paving with bare foundation soil underneath. Artillery pressure does 20% of its former structural damage to buildings and structural cover unless the burst is in direct contact (within 20 cm); soldier damage, crater rules and grenade damage are unchanged. The next proposed architectural art pass is in [VILLAGE_DETAIL_PASS.md](VILLAGE_DETAIL_PASS.md).
+The November 14 repair keeps the soldier's height when leaving a destroyed tread or floor, then uses gravity instead of snapping to ground level. Footprint support prevents falling into surviving stairs; hops keep their airborne state. Space can vault low walls and cover with a checked far-side landing and head/body clearance, while retaining terrain mantles. Ground floors now have physical planks or paving with bare foundation soil underneath. Artillery pressure does 20% of its former structural damage to buildings and structural cover unless the burst is in direct contact (within 20 cm); soldier damage, crater rules and grenade damage are unchanged. The next proposed architectural art pass is in [VILLAGE_DETAIL_PASS.md](archive/VILLAGE_DETAIL_PASS.md).
 
 A follow-up shortens both manor stairways to household proportions: 16 treads of 32 cm over a 5.12 m run (about 34°, previously 20 treads over 12.4 m), each ending on its own upper landing. The first-floor slab now covers the rest of the old long stairwell openings. Stair navigation anchors and walk checks use the same 45 cm support footprint as soldiers, so a route cannot rest on a point embedded in the next riser. `villageStairRules` in `src/village-buildings.ts` holds the dimensions.
 
@@ -365,7 +368,7 @@ Seven-flag domination: A Battle-zone keep (a half-depth earthwork with a concret
 
 **Tanks.** With Tanks ticked the Mark IV and the A7V arrive at tank parks on the open plain to the south and come up the tank lane through the line crossings.
 
-**Players.** 50 a side by default. The map allows up to 64 a side with `?teamSize=64`; the default stays at 50 until frame time at 128 soldiers has been checked on real hardware. Capture the flag puts each side's three pickups on its first line's floor at the north, centre and south posts, with the drop in the battle-zone trench.
+**Players.** 50 a side by default. The map allows up to 64 a side with `?teamSize=64`; the default stays at 50 until frame time at 128 soldiers has been checked on real hardware. Capture the flag puts one of each side's flags deep in its rear and two well forward, with the drop between those (see [Capture the flag](#capture-the-flag)).
 
 ## Gallipoli
 
@@ -577,7 +580,7 @@ When the run finishes, the panel provides **Save events.txt** for a readable sim
 
 This enables repeatable autonomous navigation/combat/capture runs. It supplements tests of real keyboard/mouse input, pointer lock, menus, and subjective combat feel. Local browser-control permission is still required for an agent to launch and inspect runs; the recorder does not bypass it.
 
-Chrome direct input, native video export, a full rendered autoplay match, and restart were verified on November 1, 2026. See [PLAYTEST_REVIEW.md](PLAYTEST_REVIEW.md) for recordings, measurements, the capture-cadence correction, and remaining acceptance checks.
+Chrome direct input, native video export, a full rendered autoplay match, and restart were verified on November 1, 2026. See [PLAYTEST_REVIEW.md](archive/PLAYTEST_REVIEW.md) for recordings, measurements, the capture-cadence correction, and remaining acceptance checks.
 
 For simulation checks without video, open `http://localhost:5173/?playtest=1&video=0&autoplay=1&duration=40`. Begin the operation, then use **Save events.txt** or **Save json** when it finishes. This skips canvas capture and MediaRecorder entirely. Omit `autoplay=1` to collect direct input instead. Events include simulation ticks/times, projectile IDs, fire/impact, damage, death/respawn, reload, capture, score, and results. JSON snapshots include all active projectile positions and velocities. The normal bounded clip limit still applies to log-only runs.
 

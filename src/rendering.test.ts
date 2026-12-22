@@ -14,7 +14,7 @@ import { classicTrenchMap as trenchMap } from "./classic-trench-map";
 import { eyeHeightOf } from "./crouch";
 import { weaponAim } from "./recoil";
 import { viewDirection, viewMuzzle } from "./player-view";
-import { boltGrip, rifleGeometry, type RifleShape } from "./rifle-geometry";
+import { rifleGeometry, type RifleShape } from "./rifle-geometry";
 import { weaponSurfaceSize } from "./weapon-surfaces";
 import { weaponDesign } from "./weapon-design";
 import { updateAimMotion } from "./weapon-handling";
@@ -568,7 +568,7 @@ it("opens, retracts and closes the service bolt with the right wrist on its knob
     r.animateSoldier(p, p.x, p.z, 1 / 60, 100 + age);
     const motion = boltMotion(p, 100 + age)!;
     expect(rig.bolt.getLocalPosition().z).toBeCloseTo(0.13 + 0.1 * motion.pull);
-    const knob = rig.bolt.getWorldTransform().transformPoint(new Vec3(boltGrip.x, boltGrip.y, boltGrip.z));
+    const knob = rig.bolt.getWorldTransform().transformPoint(new Vec3(...weaponDesign(p)!.boltGrip));
     const right = rig.arms[1].elbow.getWorldTransform().transformPoint(new Vec3(0, -armLengths.forearm, 0));
     expect(right.distance(knob)).toBeLessThan(0.001);
     const left = rig.arms[0].elbow.getWorldTransform().transformPoint(new Vec3(0, -armLengths.forearm, 0));

@@ -10,6 +10,7 @@ import { coverAt, holdAt, knockAt, loaderShown, poseAt, type HoldKey, type ViewR
 import { weaponDesign, type WeaponDesign } from "../weapon-design";
 import { weaponProfile } from "../weapons";
 import type { FirstPersonRig, SoldierRig } from "./shared";
+import { viewCopy } from "./view-copy";
 
 export interface ReloadView {
   plan?: ViewReloadPlan;
@@ -41,7 +42,7 @@ const turned = new pc.Quat(),
 /** Before the clone's parts are merged: the loader copied off the figure's hand. */
 export function reloadLoader(source: SoldierRig, rifle: pc.Entity, plan: ViewReloadPlan | undefined) {
   if (!plan?.loader) return undefined;
-  const loader = source.reloadMagazine.clone();
+  const loader = viewCopy(source.reloadMagazine);
   loader.name = "view loader";
   rifle.addChild(loader);
   loader.setLocalScale(0, 0, 0);
@@ -97,7 +98,7 @@ export function reloadFrame(rig: FirstPersonRig, p: Soldier, tick: number, dt: n
 }
 
 /** Places the moving parts, and says where both hands are (in the weapon's frame). */
-export function drawReload(rig: FirstPersonRig, source: SoldierRig, frame: ReloadFrame | undefined) {
+export function drawReload(rig: FirstPersonRig, source: SoldierRig, frame: ReloadFrame | undefined, p: Soldier, tick: number) {
   const view = rig.reload,
     design = source.design;
   if (!view?.plan) return undefined;
@@ -112,6 +113,11 @@ export function drawReload(rig: FirstPersonRig, source: SoldierRig, frame: Reloa
   } else if (!frame && view.plan.magazine) {
     rig.magazine.setLocalPosition(view.magazineAt);
     rig.magazine.setLocalRotation(view.magazineTurn);
+  }
+  // The Lewis turns its pan by a rib for every round.
+  if (!frame?.active && design?.reload === "pan") {
+    const turn = Math.min(1, (tick - p.lastShotAt) / 2.5);
+    rig.magazine.setLocalRotation(turned.setFromEulerAngles(0, turn * 18, 0).mul(view.magazineTurn));
   }
   if (design?.cover) swingCover(rig.rifle, design.cover, coverAt(plan?.cover, t), view.cover);
   if (view.loader) {

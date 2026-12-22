@@ -98,26 +98,29 @@ const verdunLayout: CtfLayout = {
     red: { name: "Front trench", x: 63, z: 2 },
   },
 };
-// Ypres with its rear (MapDefinition.layoutRear): each side's flags stand in
-// its depth, at the support-line strongpoints and in the village behind
-// them, so a raid goes through both trench lines to reach one (Cody,
-// 2026-12-08: use the whole map). The carry ends in the raiders' own front
-// trench, as before.
+// Ypres with its rear (MapDefinition.layoutRear): one of each side's flags
+// stands in the village behind its lines, so the whole map is raided (Cody,
+// 2026-12-08), and two at outposts in no man's land, 13 m in front of its
+// front trench. The carry ends in the raiders' own front trench, as before.
+// With the forward pair at the support-line strongpoints, or down in the front
+// trench, carriers fell among the garrison and a bot match saw nought to two
+// captures more often than not; from the outposts it is five to eight (2026-12-22).
+const outposts: CtfPoint[] = [
+  { id: "B", team: "blue", name: "North outpost", x: -32, z: -33 },
+  { id: "C", team: "blue", name: "South outpost", x: -32, z: 33 },
+  { id: "E", team: "red", name: "North outpost", x: 32, z: -31 },
+  { id: "F", team: "red", name: "South outpost", x: 32, z: 33 },
+];
 const depthLayout = (map: Pick<MapDefinition, "layoutWiden" | "landmarks">): CtfLayout | undefined => {
-  const at = (id: string, as: string, team: Team): CtfPoint | undefined => {
+  const village = (id: string, as: string, team: Team): CtfPoint | undefined => {
     const l = map.landmarks?.find((m) => m.id === id);
     return l && { id: as, team, name: l.name, x: l.x, z: l.z };
   };
-  const pickups = [
-    at("H", "A", "blue"),
-    at("I", "B", "blue"),
-    at("J", "C", "blue"),
-    at("G", "D", "red"),
-    at("E", "E", "red"),
-    at("F", "F", "red"),
-  ];
-  if (pickups.some((p) => !p)) return undefined;
-  return { pickups: pickups as CtfPoint[], drops: trenchLayout(map.layoutWiden ?? 0).drops };
+  const a = village("H", "A", "blue"),
+    d = village("G", "D", "red");
+  if (!a || !d) return undefined;
+  const [b, c, e, f] = outposts;
+  return { pickups: [a, b, c, d, e, f], drops: trenchLayout(map.layoutWiden ?? 0).drops };
 };
 type LayoutSource = Pick<MapDefinition, "layoutWiden" | "layoutRear" | "landmarks">;
 const ypresLayout = (map: LayoutSource) => (map.layoutRear && depthLayout(map)) || trenchLayout(map.layoutWiden ?? 0);

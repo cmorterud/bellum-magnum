@@ -751,6 +751,20 @@ async function run(s) {
     .map((r) => ({ atSecond: r1((r[c.t] - t0) / 1000), tick: r[c.tick], frameMs: r1(r[c.intervalMs]) }))
     .sort((a, b) => b.frameMs - a.frameMs)
     .slice(0, 8);
+  // What the game's own code spent each of them on. The rest of a long frame
+  // went to the browser, the graphics driver or another thread.
+  for (const stall of stalls) {
+    const slow = (perf.slowFrames ?? []).find((f) => Math.abs(f.frameMs - stall.frameMs) < 0.2 && Math.abs(f.tick - stall.tick) < 10);
+    if (!slow) continue;
+    stall.phases = Object.fromEntries(
+      Object.entries(slow.phases)
+        .filter(([, ms]) => ms >= 3)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([name, ms]) => [name, r1(ms)]),
+    );
+    stall.counts = Object.fromEntries(Object.entries(slow.counts).filter(([, n]) => n));
+  }
   const linked = play.length ? play.at(-1)[c.shadersLinked] - play[0][c.shadersLinked] : 0;
   const stages = Object.fromEntries(
     Object.entries(perf.stages ?? {}).map(([k, v]) => [k, { mean: r1(v.averageMs), p95: r1(v.p95Ms), max: r1(v.maxMs) }]),
@@ -933,6 +947,15 @@ function markdown(results, before) {
     L.push(
       "",
       `Worst frames: ${r.worstFrames.map((f) => `${f.frameMs} ms at ${f.atSecond} s`).join(", ")}.`,
+      ...r.worstFrames
+        .filter((f) => f.phases)
+        .map((f) => {
+          const list = (o) =>
+            Object.entries(o)
+              .map(([k, v]) => `${k} ${v}`)
+              .join(", ");
+          return `- ${f.frameMs} ms at ${f.atSecond} s, game CPU ms: ${list(f.phases) || "under 3 each"}${Object.keys(f.counts).length ? ` (${list(f.counts)})` : ""}`;
+        }),
       `Load: Begin ready after ${(r.load.beginReadyMs / 1000).toFixed(1)} s${r.load.warmUpDoneMs ? `, warm-up done at ${(r.load.warmUpDoneMs / 1000).toFixed(1)} s` : rush ? " (--rush: Begin clicked before the warm-up)" : ""} with ${r.load.longTasks} long tasks (${r.load.longTaskMs} ms total, longest ${r.load.longestTaskMs} ms); Begin to first tick ${fmt(r.load.clickToFirstTickMs)} ms.`,
       `Shaders linked during play: ${r.shaderPrograms.linkedDuringPlay} (${r.shaderPrograms.compileMs} ms)${
         r.shaderPrograms.createdDuringPlay.length

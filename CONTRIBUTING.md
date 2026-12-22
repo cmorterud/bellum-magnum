@@ -1,6 +1,6 @@
 # Contributing to Bellum Magnum
 
-Use a feature branch and a pull request against `main`. Known collaborators can push their branches directly to this repository. Keep each PR focused on one gameplay, art or infrastructure change; describe what a player will notice and how to reproduce it.
+Read [CLAUDE.md](CLAUDE.md) first: it holds the standing design decisions and what to run for each kind of change. Use a feature branch and a pull request against `main`. Known collaborators can push their branches directly to this repository. Keep each PR focused on one gameplay, art or infrastructure change; describe what a player will notice and how to reproduce it.
 
 ## Local checks
 
@@ -17,11 +17,13 @@ Run the game with `npm run dev`. Add regression coverage for gameplay or collisi
 
 ## Playtest the PR
 
-CI builds and runs three game-test shards in parallel. Coverage is measured separately on each push to main by the Test coverage workflow (it slows the bot battles too much to gate PRs); its summary links the line-by-line report and feeds the README badge. The map renders run on main, and on a PR only with the `render-maps` label. PRs get no deployed preview: run `npm run dev` to play the branch.
+CI builds, runs four game-test shards, plays a battle in real browsers and runs a fast version of every map's browser check. Coverage is measured separately on each push to main by the Test coverage workflow (it slows the bot battles too much to gate PRs); its summary links the line-by-line report and feeds the README badge. The full-size map renders run on main, and on a PR only with the `render-maps` label. PRs get no deployed preview: run `npm run dev` to play the branch.
 
 Play it to check movement and mantling, first/third person switching, aiming and firing, reloading, artillery, destruction, pause/resume, redeploy and map selection as relevant to the change. The automated screenshots use software rendering and do not establish real hardware performance or replace playing the controls yourself.
 
 Push fixes to the same branch. A newer PR revision cancels its older CI run. To run the full suite on a branch before opening a PR, use **Run workflow** in Actions. Do not edit or push generated files on `pages-content`.
+
+Dependabot opens dependency pull requests once a month (`.github/dependabot.yml`): one for the development tools, one for the workflow actions, and one each for the engine, Vite and any new major. They do not merge themselves. An engine update needs the `render-maps` label, because the shader overrides in `src/engine/render` patch the engine's own chunks.
 
 ## Review and assets
 

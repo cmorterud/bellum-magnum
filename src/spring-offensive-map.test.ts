@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { springOffensiveMap, springOffensiveCtf as ctf } from "./spring-offensive-map";
 import { dominationMap, flagStatus, teamSpawn } from "./offensive";
-import { blocked, groundHeight, walkSegment } from "./map";
+import { blocked, dist, groundHeight, walkSegment } from "./map";
 import { Game } from "./simulation";
 import { resolveTeamSize } from "./combat-rules";
 import { botCommand } from "./bot-brain";
@@ -124,26 +124,26 @@ it("has no forward deployment points: each side spawns behind its own trenches",
   expect(deploymentPoints(g, "red")).toEqual([]);
 });
 
-it("lays out capture the flag on the same ground: pickups on each side's front trench, drops behind them", () => {
+it("lays out capture the flag across the whole depth: one deep flag a side, two forward, and the drop between those", () => {
   const ctf = ctfMap(springOffensiveMap);
   expect(ctfLayout(springOffensiveMap)).toBe(springOffensiveCtf);
   expect(ctf.terrain).toBe(springOffensiveMap.terrain);
   const g = new Game(new WorldCollision(ctf), false, 3600, 2103, undefined, { map: ctf, humanPlayerIds: [], ambientArtillery: false });
-  const pickups = (team: "blue" | "red") => springOffensiveCtf.pickups.filter((p) => p.team === team);
   for (const p of springOffensiveCtf.pickups) {
-    expect(groundHeight(p.x, p.z, ctf), p.name).toBeLessThan(0.9);
-    expect(blocked(p.x, p.z, 0.4, ctf)).toBe(false);
-    expect(pathfind(ctf.spawn[p.team === "blue" ? "red" : "blue"], p, g.map).length).toBeGreaterThan(0);
+    expect(blocked(p.x, p.z, 0.4, ctf), p.name).toBe(false);
+    expect(pathfind(ctf.spawn[p.team === "blue" ? "red" : "blue"], p, g.map).length, p.name).toBeGreaterThan(0);
   }
-  // The raid runs across the whole depth: about as far for each side.
-  const mean = (team: "blue" | "red") => pickups(team).reduce((t, p) => t + p.x, 0) / 3;
-  expect(mean("red") - mean("blue")).toBeGreaterThan(120);
-  const run = (team: "blue" | "red") => Math.abs(mean(team === "blue" ? "red" : "blue") - ctf.spawn[team].x);
-  expect(Math.abs(run("blue") - run("red"))).toBeLessThan(25);
-  for (const [team, d] of Object.entries(springOffensiveCtf.drops)) {
-    expect(groundHeight(d.x, d.z, ctf)).toBeLessThan(0.1);
-    // Behind the side's own pickups.
-    expect((d.x - mean(team as "blue" | "red")) * (team === "blue" ? -1 : 1)).toBeGreaterThan(20);
+  for (const team of ["blue", "red"] as const) {
+    const enemy = team === "blue" ? "red" : "blue",
+      own = springOffensiveCtf.pickups.filter((p) => p.team === team),
+      drop = springOffensiveCtf.drops[enemy];
+    expect(pathfind(ctf.spawn[enemy], drop, g.map).length).toBeGreaterThan(0);
+    const carry = own.map((p) => dist(p, drop)).sort((a, b) => a - b);
+    // Two flags a hundred metres or less from the raiders' drop, one deeper.
+    expect(carry[1]).toBeLessThan(100);
+    expect(carry[2]).toBeGreaterThan(120);
+    // Nobody comes back on top of a flag he guards.
+    for (const p of own) expect(dist(p, ctf.spawn[team])).toBeGreaterThan(30);
   }
 });
 

@@ -1,6 +1,6 @@
 // Squad-level bot tactics: squads and a team commander, shared threat memory,
 // bounding overwatch, building use, grenades, hearing, threat targeting and a
-// fading danger map for routes. See docs/AI_PROPOSAL.md.
+// fading danger map for routes. See docs/archive/AI_PROPOSAL.md.
 //
 // Bots only use what their team could know: what a member saw or heard, where
 // fire came from, and public flag state. No hidden enemy position is read.

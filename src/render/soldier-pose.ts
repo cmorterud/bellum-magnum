@@ -34,6 +34,7 @@ import { reloadMotion, chargePresentation, throwBody } from "../soldier-presenta
 import { standInRules } from "../soldier-standins";
 import { crouchRules } from "../crouch";
 import { weaponAim, recoilPulse, feelFor } from "../recoil";
+import { boltStroke } from "../view-kick";
 import * as pc from "playcanvas";
 import { groundHeight, supportHeight } from "../map";
 import { rifleHeight } from "../combat-rules";
@@ -838,6 +839,10 @@ export function animateSoldier(self: Renderer, p: Soldier, x: number, z: number,
   } else if ((design?.kind === "machineGun" || design?.kind === "smg") && loading) {
     const rack = Math.sin(Math.PI * clamp01((loading.progress - 0.74) / 0.2));
     rig.bolt.setLocalPosition(origin[0], origin[1], origin[2] + rack * design.travel);
+  } else if (design) {
+    // The handle runs back and forth with the bolt at every round.
+    const stroke = boltStroke(p, tick);
+    if (stroke) rig.bolt.setLocalPosition(origin[0], origin[1], origin[2] + stroke * design.travel * 0.8);
   }
   if (design?.cover) swingCover(rig.rifle, design.cover, coverAt(viewReloadPlan(design)?.cover, loading?.progress ?? 0));
   if (cycling && !cycling.pump && !p.mantle && p.throwUntil <= tick) {

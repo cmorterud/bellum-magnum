@@ -25,10 +25,10 @@ export const isSquadRoom = (room: string) => squadRoomPattern.test(room);
 export const battleRoomPattern = /^pb-[a-km-np-z2-9]{12}$/;
 export const isBattleRoom = (room: string) => battleRoomPattern.test(room);
 /** A new public battle's room name. */
-export const newBattleRoom = (random?: (bytes: Uint8Array) => Uint8Array) => `pb-${newSquadRoom(random).slice(3)}`;
+export const newBattleRoom = (random?: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array) => `pb-${newSquadRoom(random).slice(3)}`;
 
 /** A new squad's room name; `random` fills bytes (crypto.getRandomValues in browsers). */
-export function newSquadRoom(random: (bytes: Uint8Array) => Uint8Array = (bytes) => crypto.getRandomValues(bytes)): string {
+export function newSquadRoom(random: (bytes: Uint8Array<ArrayBuffer>) => Uint8Array = (bytes) => crypto.getRandomValues(bytes)): string {
   const bytes = random(new Uint8Array(12));
   let name = "sq-";
   // 32 letters, so the low five bits of each random byte pick one evenly.

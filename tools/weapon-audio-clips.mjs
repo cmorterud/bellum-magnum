@@ -21,7 +21,7 @@ const root = resolve(flag("--root") ?? ".");
 const old = args.includes("--old") ? (args.splice(args.indexOf("--old"), 1), true) : false;
 const scenes = args.length
   ? args
-  : ["rifles", "machine-guns", "pistols-tankgewehr", "distance", "under-fire", "artillery", "spaces", "flamethrower", "battle"];
+  : ["rifles", "machine-guns", "pistols-tankgewehr", "handling", "distance", "under-fire", "artillery", "spaces", "flamethrower", "battle"];
 
 // An older checkout has no harness of its own: lend it this one.
 if (root !== resolve(".")) {

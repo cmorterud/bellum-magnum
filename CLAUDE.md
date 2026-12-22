@@ -1,0 +1,53 @@
+# Bellum Magnum: working rules
+
+A First World War shooter in the browser (TypeScript, PlayCanvas) with co-op and public battles on a Cloudflare Worker. [ARCHITECTURE.md](ARCHITECTURE.md) says where code goes and why, [docs/GAME_GUIDE.md](docs/GAME_GUIDE.md) how the game plays, [docs/CI_PIPELINE.md](docs/CI_PIPELINE.md) how changes ship. This file holds the owner's standing decisions and the traps that have broken production. When the owner decides something that outlives one change, add it here.
+
+## Design decisions
+
+- No battle royale: no shrinking zones or storms.
+- No computer-generated voices. Calls are wordless (a grunt, a whistle).
+- No birds, seen or heard. Aircraft and rats stay.
+- Mustard gas is only an alternate artillery strike, with the same salvo as high explosive.
+- Blue is the player's own side and red the enemy, whichever army. Colours come from `src/team-colors.ts`.
+- Every mode uses the whole map, at the same size and depth. Domination and capture-the-flag flags spread across the full depth.
+- Attack/defend: every flag of a phase must fall before the next phase opens.
+- The match intro keeps its length and shows every objective.
+- Each side can call artillery once a minute, with one strike in the air at a time.
+- Capture-the-flag carriers hold the flag in both hands: no weapon and no tank. They may ride home in the patrol car.
+- All infantry-carried weapons share one muzzle velocity; pistols are slower.
+- Fun and immersion come before strict history. Don't tune bot matches to exact parity; avoid lopsided results.
+- Lettering looks like memorial capitals, not military stencils.
+- Freezes and hitches are the worst thing for the game. No long job runs on the page or in one server tick: slice it (`src/engine/sliced-work.ts`) or move it to a worker.
+
+## Code rules
+
+- Bots and shared code never compare a battlefield's id; ask `mapTraits(map)`. `npm run check:map-ids`.
+- Layers import downwards only. `npm run check:deps`; never regenerate its baseline to let a new cycle in.
+- New work goes into the system it belongs to, not into `src/main.ts`, the `Renderer` class or the `Game` class.
+- Anything that changes what co-op clients and the room must agree on (the wire or the movement rules) bumps `coopProtocol` in `src/coop/protocol.ts`. If another PR took the number first, take the next one when you merge.
+- Players step 60 times a second and bots 30. Never test `x === g.tick` for something a player does; his shot can fall on the half tick. New `Soldier`, `Command` or `Box` fields go in `src/sim/soldier-shape.ts`, `idle()` and `src/box-shape.ts`.
+- Anything stored in the browser goes through `src/save-store.ts`, and [the privacy page](privacy/index.html) must stay true.
+- Every blast digs the ground, so nothing may assume the ground stays where the map put it.
+- Raise a download budget in `tools/bundle-budget-plugin.ts` only with a reason, in the same PR.
+
+## Before you push
+
+| Change | Run |
+| --- | --- |
+| Anything | `npm run build`, `npx biome ci .`, `npm run check:deps`, and the test files next to what you changed |
+| The HUD, menus, minimap, training or controls | Search `tools/render-review.mjs` and `tools/briefing-review.mjs` for the class, id or text you changed, then `REVIEW_FAST=1 node tools/render-review.mjs <map>:ground` on a build |
+| A map's size, layout or flags | The above for that map, and `node tools/run-battlefield-audits.mjs maps` |
+| Rules, movement or bots | `npx vitest run src/bot-progress-1.test.ts src/coop` |
+| Co-op or the Worker | `npm run check:coop`, and `npm run sim:coop -- --maps fort-vaux` |
+| `tools/` | `npm run check:tools` and `npm run test:pages` |
+| Speed | A before and after on the same machine: `npm run bench:room`, or `npm run profile` on a real GPU |
+
+Run the failing tests again while you fix them, not the whole suite; CI runs it all.
+
+## Pull requests
+
+- One change to a PR, from a branch off the latest `main`. Merge `main` in only when there is a conflict.
+- PRs run every map's checks fast. Add the `render-maps` label when how a map looks matters.
+- A merge to `main` deploys to players. If the deploy fails, fix it before other work: nothing else ships until it passes.
+- Never skip a test or loosen a limit to get a PR through without saying why in the PR.
+- In a container, Chrome needs `CHROME_PATH` pointing at a wrapper that adds `--no-sandbox`. Headless software rendering tests behaviour, never frame rate.

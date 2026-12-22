@@ -28,6 +28,8 @@ import { mortarRules } from "./mortar-stats";
 import type { Game } from "./simulation";
 import type { Event } from "./sim-types";
 import { weaponDesign } from "./weapon-design";
+import { brassDelay, gunReloadCues } from "./weapon-foley";
+import { carGunReloadTicks } from "./lmg-rules";
 import { weaponProfile } from "./weapons";
 import { clipCues, clipPlan } from "./rifle-reload";
 import type { ImpactKind } from "./gun-synth";
@@ -184,6 +186,9 @@ export function footSurface(
   return inCraterPond(p, map) ? "splash" : "mud";
 }
 
+// The trench gun works a slide where the others turn a bolt.
+const shellActions: Record<string, string> = { boltOpen: "pumpBack", boltClose: "pumpHome", cartridges: "shell" };
+
 // Presentation only: never writes commands, simulation state or gameplay RNG.
 export class BattlefieldFeedback {
   private feet = new Map<number, { x: number; z: number; stride: number }>();
@@ -197,6 +202,8 @@ export class BattlefieldFeedback {
   private nextMechanism = 0;
   // Where each soldier's clip reload had got to on the last step.
   private reloads = new Map<number, { at: number; elapsed: number }>();
+  private gunLoads = new Map<string, { at: number; t: number }>();
+  private held = { fire: false, aim: false };
   private lastLife = -1;
   private nextWind = 0;
   private nextCreak = 0;
@@ -404,7 +411,7 @@ export class BattlefieldFeedback {
         e.actor === g.localPlayerId
           ? e.emplacement !== undefined
             ? 0.55
-            : e.weapon === "serviceRifle"
+            : e.weapon === "serviceRifle" || e.weapon === "shotgun"
               ? 0.5
               : 0.4
           : e.emplacement !== undefined
@@ -434,7 +441,11 @@ export class BattlefieldFeedback {
           false,
           e.id + 0.5,
           undefined,
-          { delay: 0.32 + (round % 5) * 0.045 + (e.weapon === "pistol" ? -0.08 : 0), soft: softGround(footSurface(p, g.map, this.boards)) },
+          {
+            delay: brassDelay(e, round),
+            // A shotgun's hull is mostly paper.
+            soft: e.weapon === "shotgun" || softGround(footSurface(p, g.map, this.boards)),
+          },
         );
       if (Math.hypot(p.x - e.from.x, p.z - e.from.z) > 35) this.stats.distantRifles++;
     }
@@ -477,6 +488,7 @@ export class BattlefieldFeedback {
         Math.hypot(actor.x - p.x, actor.z - p.z) <= 10 &&
         (actor.id === g.localPlayerId || g.tick >= this.nextMechanism)
       ) {
+        const shells = actor.weapon === "shotgun";
         this.cue(
           g,
           ["holster", "draw"].includes(e.action)
@@ -492,7 +504,7 @@ export class BattlefieldFeedback {
           true,
           e.id,
           undefined,
-          { weaponId: e.weaponId ?? actor.weaponId, action: e.action },
+          { weaponId: e.weaponId ?? actor.weaponId, action: (shells && shellActions[e.action]) || e.action },
         );
         this.nextMechanism = g.tick + 4;
       }
@@ -700,6 +712,8 @@ export class BattlefieldFeedback {
       .slice(0, 8);
     const audible = new Set(nearby.map((p) => p.id));
     this.clipReloads(g, nearby);
+    this.gunReloads(g);
+    this.ownHands(g);
     for (const p of g.players) {
       const old = this.feet.get(p.id);
       const travel = old ? Math.hypot(p.x - old.x, p.z - old.z) : 0;
@@ -764,6 +778,54 @@ export class BattlefieldFeedback {
         this.nextMechanism = g.tick + 4;
       }
     }
+  }
+  // A crewed gun near by being loaded: its cover, belt and crank, or a field gun's breech.
+  private gunReloads(g: Game) {
+    const listener = this.ear(g);
+    const hear = (
+      key: string,
+      gun: { weaponId: string; reloadAt: number; field?: unknown; mortar?: unknown },
+      ticks: number,
+      at: V3,
+      own: boolean,
+    ) => {
+      if (!gun.reloadAt || Math.hypot(at.x - listener.x, at.z - listener.z) > 12) {
+        this.gunLoads.delete(key);
+        return;
+      }
+      const now = 1 - (gun.reloadAt - g.tick) / ticks,
+        last = this.gunLoads.get(key),
+        from = last?.at === gun.reloadAt ? last.t : now - 1 / ticks;
+      this.gunLoads.set(key, { at: gun.reloadAt, t: now });
+      for (const action of gunReloadCues(gun, from, now))
+        this.cue(g, "bolt", at, own ? 0.2 : 0.12, own, true, g.tick + gun.reloadAt, undefined, { weaponId: gun.weaponId, action });
+    };
+    for (const gun of g.emplacements.values())
+      hear(
+        `gun:${gun.owner}`,
+        gun,
+        weaponProfile({ weapon: "machineGun", weaponId: gun.weaponId }).reloadTicks,
+        { ...gun.at, y: gun.at.y + 1 },
+        gun.operator === g.localPlayerId,
+      );
+    for (const car of g.sidecars.list)
+      hear(`car:${car.id}`, car.gun, carGunReloadTicks, { x: car.x, y: car.y + 1.4, z: car.z }, car.seats.gunner === g.localPlayerId);
+  }
+  // What only the man holding the weapon hears: the striker falling on an
+  // empty chamber, and the weapon coming up to the eye or down from it.
+  private ownHands(g: Game) {
+    const p = g.localPlayer,
+      free = p.id === g.localPlayerId && p.hp > 0 && !p.downed && !p.melee && !p.mantle && p.weapon !== "club";
+    const fire = free && p.command.fire,
+      aim = free && p.command.aim && !p.reloadAt;
+    const say = (action: string, volume: number) =>
+      this.cue(g, "bolt", { x: p.x, y: p.y + 1.3, z: p.z }, volume, true, false, g.tick, undefined, { weaponId: p.weaponId, action });
+    const crewing = [...g.emplacements.values()].some((gun) => gun.operator === p.id);
+    if (!crewing && p.weapon !== "flamethrower") {
+      if (fire && !this.held.fire && p.ammo <= 0 && !p.reloadAt && g.tick - p.lastShotAt > 3) say("dry", 0.15);
+      if (free && aim !== this.held.aim && !p.reloadAt) say("raise", aim ? 0.07 : 0.045);
+    }
+    this.held = { fire, aim };
   }
   // Each distant burst on the horizon is heard when its sound would arrive.
   private backdropRumble(g: Game) {

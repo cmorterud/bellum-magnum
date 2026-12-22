@@ -265,6 +265,28 @@ async function check(query, names) {
             { scale, compact: compactHud(width, height, scale) },
           );
           const { found, shown } = await plain.evaluate(overlaps, parts);
+          // News runs out one item at a time and the next in line takes its place,
+          // so whichever is gone first, what is left must still fit.
+          const news = await plain.locator(".hud-news > *").count();
+          for (let i = 0; i < news; i++) {
+            const gone = await plain.evaluate((i) => {
+              const e = document.querySelectorAll(".hud-news > *")[i];
+              if (!e.checkVisibility()) return "";
+              e.dataset.was = e.innerHTML;
+              e.dataset.hid = String(e.hidden);
+              e.innerHTML = "";
+              e.hidden = true;
+              return e.id || e.className;
+            }, i);
+            if (!gone) continue;
+            for (const f of (await plain.evaluate(overlaps, parts)).found)
+              if (!found.some((q) => q.startsWith(f))) found.push(`${f} once ${gone} is gone`);
+            await plain.evaluate((i) => {
+              const e = document.querySelectorAll(".hud-news > *")[i];
+              e.innerHTML = e.dataset.was;
+              e.hidden = e.dataset.hid === "true";
+            }, i);
+          }
           const label = `${name} ${width}x${height} text ${scale * 100}%`;
           console.log(found.length ? `FAIL ${label}: ${found.join("; ")}` : `ok   ${label} (${shown.length} parts)`);
           if (found.length || process.env.HUD_SHOTS) await plain.screenshot({ path: join(outDir, `${name}-${width}-${scale}.png`) });

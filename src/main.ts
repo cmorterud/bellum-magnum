@@ -2482,8 +2482,6 @@ function handle(e: Event) {
       gasAudio.gong(0.5);
     }
   }
-  if (e.type === "reload" && e.actor === game.localPlayerId && !["serviceRifle", "shotgun"].includes(game.localPlayer.weapon))
-    sound(240, 0.15);
   if (audio && scored()) {
     audio.music.stir(stirs(game, e));
     const ours = game.localPlayer.team;
