@@ -71,6 +71,8 @@ export class ResolvedDepthFramePass extends pc.FramePassCameraFrame {
   }
   private wantsResolvedDepth() {
     const o = this.hooks.options;
+    // WebGPU can't resolve a multisampled depth texture: the engine's prepass there.
+    if (this.app.graphicsDevice.isWebGPU && o?.samples > 1) return false;
     return !!o && o.prepassEnabled && !o.stencil && o.ssaoType !== pc.SSAOTYPE_LIGHTING;
   }
   // Without multisampling the engine picks a linear-depth colour target over

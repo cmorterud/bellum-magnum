@@ -1,4 +1,5 @@
 import type { RenderScene } from "./render/scene";
+import { installClampedDepth } from "./engine/render/gpu-api";
 import { installNearShadowFilter } from "./engine/render/shadow-filter";
 import { TintFolding } from "./engine/render/tint-folding";
 import type { RememberedPose } from "./soldier-look";
@@ -643,11 +644,13 @@ export class Renderer {
     public map: MapDefinition = industrialMap,
     quality: Quality = "medium",
     // Leave the battlefield unbuilt; buildGradually builds it in slices.
-    options: { deferBuild?: boolean } = {},
+    options: { deferBuild?: boolean; device?: pc.GraphicsDevice } = {},
   ) {
     map = this.map = runtimeMap(map);
     this.app = new pc.Application(canvas, {
       physicsWorld: createPhysicsWorld(),
+      // A WebGPU device, made beforehand (src/engine/render/gpu-api.ts); else WebGL 2.
+      ...(options.device ? { graphicsDevice: options.device } : {}),
       graphicsDeviceOptions: {
         deviceTypes: [pc.DEVICETYPE_WEBGL2],
         antialias: true,
@@ -668,6 +671,7 @@ export class Renderer {
     // Soldier batch palettes copy and upload only parts that moved
     // (src/engine/render/skin-palette.ts); ?skinpalette=0 for the old copy.
     if (onUnlessOff("skinpalette")) installChangedSkinPalette();
+    installClampedDepth(this.app.graphicsDevice);
     // Soft PCF5 sun-shadow edges near the eye only, PCF3 beyond (src/engine/render/shadow-filter.ts).
     if (onUnlessOff("pcfnear")) installNearShadowFilter(this.app.graphicsDevice);
     // Static batches cast shadows through one merged depth mesh per group
@@ -693,8 +697,8 @@ export class Renderer {
     // Waiting programs, and canvas resizes, are finished at the start of a
     // frame that finds the browser's command queue empty, where asking the
     // driver doesn't hold up the page (src/engine/render/quiet-moment.ts);
-    // ?quiet=0 finishes them wherever they come up.
-    if (onUnlessOff("quiet")) {
+    // ?quiet=0 finishes them wherever they come up. WebGPU never holds the page.
+    if (onUnlessOff("quiet") && this.app.graphicsDevice.isWebGL2) {
       this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice));
       this.app.on("frameupdate", () => !this.driven && this.quiet!.frameStart());
     }

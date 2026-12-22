@@ -1,3 +1,4 @@
+import type { ChunkPair } from "./engine/render/shader-chunks";
 // Close-up wear on painted vehicle steel: tanks, the Model T and sidecars,
 // and field guns. Their own colours (paint, mud up the lower hull) stay in
 // vertex colours and the material; this is one tiling plate, laid over them
@@ -144,7 +145,8 @@ export function vehicleUv1(positions: ArrayLike<number>, normals: ArrayLike<numb
  * stains rust runs and grease, multiplying, so mud and paint colours carry on
  * through it. vehicleWear: x chips, y rust.
  */
-export const vehiclePlateLines = `
+export const vehiclePlateLines = {
+  glsl: `
   #if defined(STD_DIFFUSE_TEXTURE) && defined(STD_DIFFUSEDETAIL_TEXTURE)
     // The atlas's small metal tiles stretch across whole plates: on metal
     // (tiles 4 and 6 of the 4 x 2 atlas) its pattern is flattened to its own
@@ -165,11 +167,38 @@ export const vehiclePlateLines = `
     dAlbedo *= mix(vec3(1.0), vec3(0.62, 0.32, 0.16), plate.b * vehicleWear.y);
     dAlbedo *= 0.55 + 0.45 * plate.a;
   #endif
-`;
+`,
+  wgsl: `
+  #if defined(STD_DIFFUSE_TEXTURE) && defined(STD_DIFFUSEDETAIL_TEXTURE)
+    let atlasTile = floor({STD_DIFFUSE_TEXTURE_UV} * vec2f(4.0, 2.0));
+    if (atlasTile.y > 0.5 && (atlasTile.x < 0.5 || abs(atlasTile.x - 2.0) < 0.5)) {
+      let atlasMean = {STD_DIFFUSE_TEXTURE_DECODE}(textureSampleBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_NAME}Sampler, {STD_DIFFUSE_TEXTURE_UV}, 7.0)).rgb;
+      dAlbedo *= mix(albedoTexture, atlasMean, 0.85) / max(albedoTexture, vec3f(0.02));
+    }
+  #endif
+  #ifdef STD_DIFFUSEDETAIL_TEXTURE
+    let plate = textureSampleBias({STD_DIFFUSEDETAIL_TEXTURE_NAME}, {STD_DIFFUSEDETAIL_TEXTURE_NAME}Sampler, {STD_DIFFUSEDETAIL_TEXTURE_UV}, {STD_TEXTURE_BIAS});
+    dAlbedo *= 0.72 + plate.r * 0.56;
+    let primer = smoothstep(0.2, 0.45, plate.g) * uniform.vehicleWear.x;
+    let bare = smoothstep(0.55, 0.85, plate.g) * uniform.vehicleWear.x;
+    dAlbedo *= mix(vec3f(1.0), vec3f(0.5, 0.3, 0.22), primer);
+    dAlbedo *= mix(vec3f(1.0), vec3f(0.42, 0.42, 0.44), bare);
+    dAlbedo *= mix(vec3f(1.0), vec3f(0.62, 0.32, 0.16), plate.b * uniform.vehicleWear.y);
+    dAlbedo *= 0.55 + 0.45 * plate.a;
+  #endif
+`,
+};
 
 /** The model wear chunk with the plate laid in after the vertex colours. */
-export function vehicleWearChunk(modelWearChunk: string) {
-  const at = modelWearChunk.indexOf("  dAlbedo = mix(dAlbedo, wearSoil");
-  if (at < 0) throw new Error("model wear chunk changed: no soil line to lay the plate before");
-  return `uniform vec2 vehicleWear;\n${modelWearChunk.slice(0, at)}${vehiclePlateLines}${modelWearChunk.slice(at)}`;
+export function vehicleWearChunk(modelWear: ChunkPair): ChunkPair {
+  const lay = (language: keyof ChunkPair, uniform: string, soil: string) => {
+    const chunk = modelWear[language],
+      at = chunk.indexOf(`  dAlbedo = mix(dAlbedo, ${soil}`);
+    if (at < 0) throw new Error("model wear chunk changed: no soil line to lay the plate before");
+    return `${uniform}\n${chunk.slice(0, at)}${vehiclePlateLines[language]}${chunk.slice(at)}`;
+  };
+  return {
+    glsl: lay("glsl", "uniform vec2 vehicleWear;", "wearSoil"),
+    wgsl: lay("wgsl", "uniform vehicleWear: vec2f;", "uniform.wearSoil"),
+  };
 }

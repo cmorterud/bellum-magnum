@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { deviceChunks } from "./shader-chunks";
 
 // Screen-space ambient occlusion works from the depth of neighbouring pixels.
 // Past a few dozen metres a pixel spans more than the occlusion radius
@@ -24,24 +25,46 @@ export function fadedSsaoSource(source: string, fade = ssaoFade) {
   );
 }
 
-type ShaderChunkMap = Map<string, string>;
-type Chunks = { get(device: pc.GraphicsDevice, language: string): ShaderChunkMap };
+// The same for WebGPU, whose rows run downwards. The surface's direction is
+// taken from the pixel beside and the pixel above; the engine's version takes
+// the one below, so a wall just over a nearer box read the box and went dark.
+// A half-size pixel also sits between two depth rows: the quarter texel takes
+// the upper one, as WebGL does (gpu-api.ts).
+export function fadedSsaoWGSL(source: string, fade = ssaoFade) {
+  const edits = [
+    [
+      "let uv: vec2f = snapToDepthTexelCenter(input.uv0);",
+      "let uv: vec2f = snapToDepthTexelCenter(input.uv0 - vec2f(0.0, 0.25 / f32(textureDimensions(uSceneDepthMap, 0).y)));",
+    ],
+    [
+      "snapToDepthTexelCenter(uv + vec2f(0.0, uniform.uInvResolution.y))",
+      "snapToDepthTexelCenter(uv - vec2f(0.0, uniform.uInvResolution.y))",
+    ],
+    ["let dpdy: vec3f = py - position;", "let dpdy: vec3f = position - py;"],
+    [
+      "ao = pow(ao, uniform.uPower);",
+      `ao = pow(ao, uniform.uPower);\n\t\tao = mix(ao, 1.0, smoothstep(${fade.start.toFixed(1)}, ${fade.end.toFixed(1)}, abs(origin.z)));`,
+    ],
+  ];
+  if (!source.includes("let origin: vec3f") || edits.some(([line]) => !source.includes(line))) return undefined;
+  return edits.reduce((code, [line, ours]) => code.replace(line, ours), source);
+}
+
 type Utils = {
   addScreenDepthChunkDefines(params: unknown, defines: Map<string, string>): string;
   createShader(device: pc.GraphicsDevice, options: object): pc.Shader;
 };
 
-// Swaps the occlusion pass's shader for the faded one (WebGL2 only). Returns
+// Swaps the occlusion pass's shader for the faded one. Returns
 // whether it did; anything unexpected leaves the engine's shader in place.
 export function fadeSsaoPass(pass: { shader: pc.Shader } | null | undefined, device: pc.GraphicsDevice, camera: pc.CameraComponent) {
-  const chunks = (pc as unknown as { ShaderChunks?: Chunks }).ShaderChunks,
+  const chunks = deviceChunks(device),
     utils = (pc as unknown as { ShaderUtils?: Utils }).ShaderUtils;
-  if (!pass || !chunks || !utils || !device.isWebGL2) return false;
-  const glsl = chunks.get(device, pc.SHADERLANGUAGE_GLSL),
-    source = glsl.get("ssaoPS"),
-    faded = source && fadedSsaoSource(source);
+  if (!pass || !chunks || !utils) return false;
+  const source = chunks.map.get("ssaoPS"),
+    faded = source && (chunks.language === "wgsl" ? fadedSsaoWGSL(source) : fadedSsaoSource(source));
   if (!faded) return false;
-  glsl.set("ssaoFadedPS", faded);
+  chunks.map.set("ssaoFadedPS", faded);
   const defines = new Map<string, string>();
   const depthKey = utils.addScreenDepthChunkDefines(camera.shaderParams, defines);
   pass.shader = utils.createShader(device, {

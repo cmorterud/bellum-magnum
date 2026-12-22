@@ -1,7 +1,7 @@
 import { finish, type Work } from "./engine/sliced-work";
 import { lookNoise } from "./battlefield-look";
 import { craterMarkRules } from "./crater-marks";
-import { cloudShadowGLSL } from "./engine/render/cloud-shadow";
+import { cloudShadowGLSL, cloudShadowWGSL } from "./engine/render/cloud-shadow";
 import { cutEarthTile } from "./cut-earth";
 
 const fract = (n: number) => n - Math.floor(n);
@@ -122,9 +122,45 @@ vec3 earthAlbedo(float far) {
   return earthTriplanarSides(earthDiffuse, cutDiffuse, ${(1 / cutEarthTile).toFixed(4)}, far);
 }
 `;
+const earthSamplingWGSL = `
+var earthDiffuse: texture_2d<f32>;
+var earthDiffuseSampler: sampler;
+uniform earthDiffuseFar: vec2f;
+fn earthFar() -> f32 {
+  return smoothstep(uniform.earthDiffuseFar.x, uniform.earthDiffuseFar.y, pcPosition.z / pcPosition.w);
+}
+fn earthWeights() -> vec3f {
+  let w = pow(abs(dVertexNormalW), vec3f(4.0));
+  return w / max(dot(w, vec3f(1.0)), 0.0001);
+}
+var cutDiffuse: texture_2d<f32>;
+var cutDiffuseSampler: sampler;
+@diagnostic(off, derivative_uniformity)
+fn earthTriplanarSides(map: texture_2d<f32>, mapSampler: sampler, side: texture_2d<f32>, sideSampler: sampler, sideScale: f32, far: f32) -> vec3f {
+  let p = vPositionW * 0.625;
+  let top = textureSampleBias(map, mapSampler, p.xz, -0.5 * (1.0 - far)).rgb;
+  if (far >= 1.0) { return top; }
+  let w = earthWeights();
+  let q = vPositionW * sideScale;
+  let handBack = smoothstep(7.0, 18.0, pcPosition.z / pcPosition.w);
+  var sx = vec3f(0.0);
+  var sz = vec3f(0.0);
+  if (handBack < 1.0) {
+    sx = textureSampleBias(side, sideSampler, q.zy, -0.5).rgb;
+    sz = textureSampleBias(side, sideSampler, q.xy, -0.5).rgb;
+  }
+  if (handBack > 0.0) {
+    sx = mix(sx, textureSampleBias(map, mapSampler, p.zy, -0.5).rgb, handBack);
+    sz = mix(sz, textureSampleBias(map, mapSampler, p.xy, -0.5).rgb, handBack);
+  }
+  let near = sx * w.x + top * w.y + sz * w.z;
+  return mix(near, top, far);
+}
+`;
 // Below chalkLine (world height) a cut face is chalk rather than soil: a
 // trench on the downs shows a thin brown band of topsoil over white.
-export const earthDiffusePS = `${earthSampling}${cloudShadowGLSL}
+export const earthDiffusePS = {
+  glsl: `${earthSampling}${cloudShadowGLSL}
 uniform vec3 material_diffuse;
 uniform sampler2D chalkDiffuse;
 uniform float chalkLine;
@@ -169,18 +205,71 @@ void getAlbedo() {
     dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y);
   }
 }
-`;
-export const earthGlossPS = `
+`,
+  wgsl: `${earthSamplingWGSL}${cloudShadowWGSL}
+uniform material_diffuse: vec3f;
+var chalkDiffuse: texture_2d<f32>;
+var chalkDiffuseSampler: sampler;
+uniform chalkLine: f32;
+uniform cutTint: vec3f;
+uniform freshCraters: array<vec4f, ${craterMarkRules.freshSlots}>;
+@diagnostic(off, derivative_uniformity)
+fn getAlbedo() {
+  let painted = {STD_DIFFUSE_TEXTURE_DECODE}(textureSampleBias({STD_DIFFUSE_TEXTURE_NAME}, {STD_DIFFUSE_TEXTURE_NAME}Sampler, {STD_DIFFUSE_TEXTURE_UV}, {STD_TEXTURE_BIAS})).rgb;
+  let far = earthFar();
+  var soil = earthTriplanarSides(earthDiffuse, earthDiffuseSampler, cutDiffuse, cutDiffuseSampler, ${(1 / cutEarthTile).toFixed(4)}, far);
+  let clumps = textureSample(earthDiffuse, earthDiffuseSampler, vPositionW.xz * 0.21).r;
+  var chalky = 1.0 - smoothstep(uniform.chalkLine - 0.15, uniform.chalkLine + 0.15, vPositionW.y + (clumps - 0.5) * 0.5);
+  let spray = smoothstep(clumps * 0.6 + 0.2, clumps * 0.6 + 0.45, vVertexColor.a - 1.0);
+  chalky = max(chalky, spray);
+  if (chalky > 0.0) {
+    soil = mix(soil, earthTriplanarSides(chalkDiffuse, chalkDiffuseSampler, chalkDiffuse, chalkDiffuseSampler, 0.625, far), chalky);
+  }
+  soil *= mix(vec3f(1.0), uniform.cutTint, smoothstep(0.3, 0.75, 1.0 - abs(dVertexNormalW.y)) * (0.75 + clumps * 0.25));
+  let depth = pcPosition.z / pcPosition.w;
+  let detail = mix(vec3f(1.0), soil / vec3f(0.50, 0.42, 0.30), 0.5);
+  var cover = clamp(vVertexColor.a, 0.0, 1.0);
+  if (cover >= 0.999) { cover = 1.0; } else { cover = smoothstep(clumps * 0.5, clumps * 0.5 + 0.5, cover); }
+  let exposed = max(cover, smoothstep(0.35, 0.8, 1.0 - abs(dVertexNormalW.y)));
+  var burn = 0.0;
+  for (var i = 0; i < ${craterMarkRules.freshSlots}; i++) {
+    let c = uniform.freshCraters[i];
+    if (c.w <= 0.0) { continue; }
+    let d = length(vPositionW.xz - c.xy) / c.z + (clumps - 0.5) * 0.6;
+    burn = max(burn, c.w * (1.0 - smoothstep(0.3, 1.25, d)));
+  }
+  dAlbedo = uniform.material_diffuse * vVertexColor.rgb * mix(painted * detail, soil, exposed) * (1.0 - 0.85 * burn) * cloudShade();
+  let close = 1.0 - smoothstep(3.0, 11.0, depth);
+  if (close > 0.0) {
+    let grit = textureSample(earthDiffuse, earthDiffuseSampler, vPositionW.xz * 1.44 + 0.37).g / 0.42;
+    dAlbedo *= mix(1.0, clamp(0.55 + grit * 0.45, 0.5, 1.4), close * 0.75 * earthWeights().y);
+  }
+}
+`,
+};
+export const earthGlossPS = {
+  glsl: `
 uniform float material_gloss;
 void getGlossiness() {
   float oldGloss = texture2DBias({STD_GLOSS_TEXTURE_NAME}, {STD_GLOSS_TEXTURE_UV}, {STD_TEXTURE_BIAS}).r;
   float exposed = max(clamp(vVertexColor.a, 0.0, 1.0), smoothstep(0.35, 0.8, 1.0 - abs(dVertexNormalW.y)));
   dGlossiness = material_gloss * mix(oldGloss, earthGlossiness, exposed) + 0.0000001;
 }
-`;
+`,
+  wgsl: `
+uniform material_gloss: f32;
+@diagnostic(off, derivative_uniformity)
+fn getGlossiness() {
+  let oldGloss = textureSampleBias({STD_GLOSS_TEXTURE_NAME}, {STD_GLOSS_TEXTURE_NAME}Sampler, {STD_GLOSS_TEXTURE_UV}, {STD_TEXTURE_BIAS}).r;
+  let exposed = max(clamp(vVertexColor.a, 0.0, 1.0), smoothstep(0.35, 0.8, 1.0 - abs(dVertexNormalW.y)));
+  dGlossiness = uniform.material_gloss * mix(oldGloss, earthGlossiness, exposed) + 0.0000001;
+}
+`,
+};
 // World-space normal detail on all three axes avoids stretched dirt on steep
 // crater/trench faces. Geometric normals and the authored broad normal remain.
-export const earthNormalPS = `
+export const earthNormalPS = {
+  glsl: `
 uniform sampler2D earthNormal;
 uniform sampler2D cutNormal;
 uniform vec2 earthNormalFar;
@@ -212,7 +301,49 @@ void getNormal() {
   vec3 perturb = vec3(0.0,a.y,a.x)*w.x + vec3(b.x,0.0,b.y)*w.y + vec3(c.x,c.y,0.0)*w.z;
   dNormalW = normalize(n + (perturb - n*dot(n,perturb)) * 0.48 * (1.0 - far));
 }
-`;
+`,
+  wgsl: `
+var earthNormal: texture_2d<f32>;
+var earthNormalSampler: sampler;
+var cutNormal: texture_2d<f32>;
+var cutNormalSampler: sampler;
+uniform earthNormalFar: vec2f;
+var<private> earthGlossiness: f32;
+uniform material_bumpiness: f32;
+@diagnostic(off, derivative_uniformity)
+fn getNormal() {
+  let broad = {STD_NORMAL_TEXTURE_DECODE}(textureSampleBias({STD_NORMAL_TEXTURE_NAME}, {STD_NORMAL_TEXTURE_NAME}Sampler, {STD_NORMAL_TEXTURE_UV}, {STD_TEXTURE_BIAS}));
+  let n = normalize(dTBN * mix(vec3f(0.0, 0.0, 1.0), broad, uniform.material_bumpiness * (1.0 - clamp(vVertexColor.a, 0.0, 1.0))));
+  let p = vPositionW * 0.625;
+  let far = smoothstep(uniform.earthNormalFar.x, uniform.earthNormalFar.y, pcPosition.z / pcPosition.w);
+  let ay = textureSampleBias(earthNormal, earthNormalSampler, p.xz, -0.5 * (1.0 - far));
+  if (far >= 1.0) {
+    earthGlossiness = ay.a;
+    dNormalW = n;
+    return;
+  }
+  var w = pow(abs(dVertexNormalW), vec3f(4.0));
+  w /= max(dot(w, vec3f(1.0)), 0.0001);
+  let q = vPositionW * ${(1 / cutEarthTile).toFixed(4)};
+  let handBack = smoothstep(7.0, 18.0, pcPosition.z / pcPosition.w);
+  var ax: vec4f;
+  var az: vec4f;
+  if (handBack < 0.5) {
+    ax = textureSampleBias(cutNormal, cutNormalSampler, q.zy, -0.5);
+    az = textureSampleBias(cutNormal, cutNormalSampler, q.xy, -0.5);
+  } else {
+    ax = textureSampleBias(earthNormal, earthNormalSampler, p.zy, -0.5);
+    az = textureSampleBias(earthNormal, earthNormalSampler, p.xy, -0.5);
+  }
+  earthGlossiness = mix(ax.a * w.x + ay.a * w.y + az.a * w.z, ay.a, far);
+  let a = ax.rg * 2.0 - 1.0;
+  let b = ay.rg * 2.0 - 1.0;
+  let c = az.rg * 2.0 - 1.0;
+  let perturb = vec3f(0.0, a.y, a.x) * w.x + vec3f(b.x, 0.0, b.y) * w.y + vec3f(c.x, c.y, 0.0) * w.z;
+  dNormalW = normalize(n + (perturb - n * dot(n, perturb)) * 0.48 * (1.0 - far));
+}
+`,
+};
 
 // Where the earth's detail hands over to the cheap far read, in metres of view
 // depth: [starts, done]. Low starts sooner (it has no AO or grade to hide it).

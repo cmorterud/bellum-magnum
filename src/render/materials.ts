@@ -34,6 +34,7 @@ import { surfacePixels, dustPixels, type SurfaceKind } from "../battlefield-look
 import { gallipoliCutTint, gallipoliDressed } from "../gallipoli-dressing";
 import * as pc from "playcanvas";
 import { forestGeometry, type ForestShape } from "../forest-geometry";
+import { setMaterialChunk } from "../engine/render/shader-chunks";
 import { pixelsPerMetre, wireOpacityPS, wireRules } from "../engine/render/wire-lines";
 import { centredSway, clothSway, flagDroop, rootedSway, swayKinds, windTransformVS, type SwayKind } from "../wind";
 import type { Soldier } from "../sim-types";
@@ -203,9 +204,9 @@ function buildSurfaceMaterial(self: Renderer, kind: SurfaceKind | ArchitecturalT
     m.setParameter("freshCraters[0]", self.freshCraterUniform);
     self.setEarthDetailRange(m);
     m.setParameter("cloud_map", self.cloudTexture());
-    m.getShaderChunks().set("diffusePS", earthDiffusePS);
-    m.getShaderChunks().set("glossPS", earthGlossPS);
-    m.getShaderChunks().set("normalMapPS", earthNormalPS);
+    setMaterialChunk(m, "diffusePS", earthDiffusePS);
+    setMaterialChunk(m, "glossPS", earthGlossPS);
+    setMaterialChunk(m, "normalMapPS", earthNormalPS);
   }
   m.update();
   return m;
@@ -267,7 +268,7 @@ export function propDetailTexture(self: Renderer, pixels?: Uint8Array) {
 export function layPropDetail(self: Renderer, m: pc.StandardMaterial) {
   if (!self.app.graphicsDevice) return;
   m.setParameter("prop_detail", propDetailTexture(self));
-  m.getShaderChunks().set("diffusePS", propDetailDiffusePS);
+  setMaterialChunk(m, "diffusePS", propDetailDiffusePS);
 }
 
 function flatMaterial(self: Renderer, c: string) {
@@ -296,7 +297,7 @@ export function wireMaterial(self: Renderer, c: string) {
   if (!self.materials.has(key)) {
     const m = self.material(c).clone();
     m.alphaToCoverage = true;
-    m.getShaderChunks().set("opacityPS", wireOpacityPS);
+    setMaterialChunk(m, "opacityPS", wireOpacityPS);
     m.update();
     self.materials.set(key, m);
   }
@@ -418,7 +419,7 @@ export function windMaterial(self: Renderer, base: pc.StandardMaterial, kind: Sw
     const m = base.clone(),
       amp = swayKinds[kind];
     m.setAttribute("wind_sway", windSemantic);
-    m.getShaderChunks().set("transformVS", windTransformVS);
+    setMaterialChunk(m, "transformVS", windTransformVS);
     m.setParameter("wind_amp", [amp.bend, amp.flutter, amp.cloth]);
     m.update();
     self.materials.set(cacheKey, m);
@@ -554,7 +555,7 @@ export function modelMaterial(self: Renderer, tint: string, merged = false, shad
     material.setParameter("wearSoil", wear.soil);
     material.setParameter("wearDust", wear.dust);
     material.setParameter("wearAmount", [wear.soilAmount, wear.dustAmount]);
-    material.getShaderChunks().set("diffusePS", modelWearDiffusePS);
+    setMaterialChunk(material, "diffusePS", modelWearDiffusePS);
     material.update();
     self.materials.set(key, material);
   }
@@ -598,7 +599,7 @@ function layVehiclePlate(self: Renderer, material: pc.StandardMaterial, wear: [n
     material.normalDetailMapBumpiness = 1;
   }
   material.setParameter("vehicleWear", wear);
-  material.getShaderChunks().set("diffusePS", vehicleWearChunk(modelWearDiffusePS));
+  setMaterialChunk(material, "diffusePS", vehicleWearChunk(modelWearDiffusePS));
 }
 
 // Tanks, cars and sidecars: the soldiers' merged atlas material with the

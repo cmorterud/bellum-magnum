@@ -22,7 +22,9 @@ export const bundleBudgets = {
   bootKb: 12,
   /** Every chunk a visit to the game can load (boot + game + vendors).
    * 1780 with the own-code raise for the first-person hands below. */
-  gameKb: 1780,
+  // 1820 since the WebGPU port (?gpu=webgpu) took it from 1760 to 1790: the
+  // engine's WebGPU shaders (24 KB) and the twins of ours (6 KB).
+  gameKb: 1820,
   /** The game's own code (all of the above but PlayCanvas and the physics engine).
    * 780 since the artillery round 1 (PR 579: field glasses, shell shock,
    * shrapnel and smoke shells) took it to 762 KB. 800 since TAA and eye

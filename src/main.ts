@@ -1,3 +1,4 @@
+import { createWebGpuDevice, webGpuWanted } from "./engine/render/gpu-api";
 import { coopState } from "./app/coop-state";
 import { buttons } from "./app/buttons";
 import { soldierName } from "./soldier-names";
@@ -4221,7 +4222,9 @@ try {
   // The battlefield is then built in short slices, so the briefing stays live
   // (scrolling, map cards, settings) while it loads. Begin shows the stage.
   // `renderer` is only set once it is whole: input handlers check for it.
-  const building = new Renderer(document.querySelector("#game")!, map, activeQuality(), { deferBuild: true });
+  const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
+  const device = webGpuWanted() ? await createWebGpuDevice(canvas) : undefined;
+  const building = new Renderer(canvas, map, activeQuality(), { deferBuild: true, device });
   const builtQuality = activeQuality();
   await building.buildGradually({
     onSlice: (stage) => showPreparing(stage),

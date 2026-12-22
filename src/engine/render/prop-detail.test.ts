@@ -13,7 +13,7 @@ describe("prop detail", () => {
   });
   it("fades in near the eye and keeps vertex colours", () => {
     expect(propDetailFade[0]).toBeLessThan(propDetailFade[1]);
-    expect(propDetailDiffusePS).toMatch(/vVertexColor\.\{STD_DIFFUSE_VERTEX_CHANNEL\}/);
-    expect(propDetailDiffusePS).toMatch(/uniform vec3 prop_eye;/);
+    expect(propDetailDiffusePS.glsl).toMatch(/vVertexColor\.\{STD_DIFFUSE_VERTEX_CHANNEL\}/);
+    expect(propDetailDiffusePS.glsl).toMatch(/uniform vec3 prop_eye;/);
   });
 });
