@@ -1,6 +1,6 @@
 import * as pc from "playcanvas";
-import { expect, test } from "vitest";
-import { installMovingCasters } from "./moving-casters";
+import { afterEach, expect, test } from "vitest";
+import { installMovingCasters, movingCasterRules } from "./moving-casters";
 import { installShownParts } from "./shown-parts";
 
 type Commands = { count: number; impl: { glCounts: Int32Array; glOffsetsBytes: Int32Array } };
@@ -118,8 +118,18 @@ function field(count = 6, merged = true) {
   };
   // Those of the soldiers near x = at.
   const near = (all: string[], at: number, reach: number) => all.filter((t) => Math.abs(Number(t.split(",")[0]) - at) < reach);
-  return { soldiers, cast, near, batcher: internals, group, drawn: () => internals._batchList.map((b) => b.meshInstance) };
+  // The batches still cast in the first frame with the merged mesh.
+  const settle = () => {
+    internals.updateAll();
+    internals.updateAll();
+  };
+  return { soldiers, cast, near, settle, batcher: internals, group, drawn: () => internals._batchList.map((b) => b.meshInstance) };
 }
+
+const { piece } = movingCasterRules;
+afterEach(() => {
+  movingCasterRules.piece = piece;
+});
 
 test("every shadow map gets the triangles it got before, in fewer draws, and only of the soldiers in it", () => {
   const apart = field(6, false),
@@ -128,7 +138,7 @@ test("every shadow map gets the triangles it got before, in fewer draws, and onl
     f.soldiers[2].setLocalScale(0, 0, 0);
     f.soldiers[4].setPosition(41, 0, 2);
     f.soldiers[4].setEulerAngles(0, 70, 0);
-    f.batcher.updateAll();
+    f.settle();
   }
   for (const [at, reach] of [
     [25, 200],
@@ -147,24 +157,47 @@ test("every shadow map gets the triangles it got before, in fewer draws, and onl
 
 test("a shadow map with no soldier in it draws none", () => {
   const f = field();
-  f.batcher.updateAll();
+  f.settle();
   expect(f.cast(500, 5).draws).toBe(0);
   for (const s of f.soldiers) s.setLocalScale(0, 0, 0);
-  f.batcher.updateAll();
-  // The see-through part casts for itself.
-  expect(f.cast(25, 200).draws).toBe(1);
+  f.settle();
+  expect(f.cast(25, 200).draws).toBe(0);
 });
 
-test("the batches share one palette, and a new set of batches gets its own", () => {
+test("the batches share one palette, and new batches cast until their merged shape is made, a piece a frame", () => {
+  // Two soldiers of a box and a small ball to a piece.
+  movingCasterRules.piece = 600;
   const f = field();
-  f.batcher.updateAll();
+  f.settle();
   const skins = new Set(f.drawn().map((m) => m.skinInstance));
   expect(skins.size).toBe(1);
-  const before = f.cast(25, 200).triangles;
+  const before = f.cast(25, 200),
+    pieces = before.draws - 1;
+  expect(pieces).toBeGreaterThan(2);
+  // A cascade over one soldier needs only the piece he is in.
+  expect(f.cast(0, 3).draws).toBe(2);
   f.batcher.generate([f.group]);
   expect(([...skins][0] as Skin).boneTexture).toBeNull();
-  // They cast for themselves until their merged shape is made.
-  expect(f.cast(25, 200).draws).toBe(3);
+  for (let frame = 1; frame <= pieces + 1; frame++) {
+    f.batcher.updateAll();
+    const now = f.cast(25, 200);
+    expect([...new Set(now.triangles)]).toEqual([...new Set(before.triangles)]);
+    expect(now.draws).toBe(frame < pieces ? 3 : frame === pieces ? 3 + pieces : before.draws);
+  }
+  expect(f.cast(25, 200)).toEqual(before);
+});
+
+test("new batches in the middle of that start it afresh, and hidden ones cast nothing", () => {
+  movingCasterRules.piece = 600;
+  const f = field();
+  f.settle();
+  const before = f.cast(25, 200);
+  f.batcher.generate([f.group]);
   f.batcher.updateAll();
-  expect(f.cast(25, 200)).toEqual({ triangles: before, draws: 2 });
+  f.batcher.generate([f.group]);
+  for (let frame = 0; frame < before.draws; frame++) f.batcher.updateAll();
+  expect(f.cast(25, 200)).toEqual(before);
+  for (const m of f.drawn()) m.visible = false;
+  f.batcher.updateAll();
+  expect(f.cast(25, 200).draws).toBe(0);
 });

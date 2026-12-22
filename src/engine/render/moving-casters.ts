@@ -15,10 +15,17 @@ import { isShown, type PartsBatch, type ShownList } from "./shown-parts";
 //
 // The merged mesh follows the bones of all its batches, so they share one bone
 // palette, sent once a frame rather than once a batch.
+//
+// New batches (a man takes up another weapon or kit) need a new merged mesh:
+// some 20 MB for all bodies, a stall of its own if made at once. So it is made
+// in pieces of a few owners each, one a frame, and the batches cast for
+// themselves until the last is ready.
 
 export const movingCasterRules = {
   // A group with fewer plain batches than this keeps its own casters.
   minBatches: 2,
+  // Corners (three a triangle) in one piece of a merged mesh, or one owner's if more.
+  piece: 200000,
   // Metres added to an owner's box: a rifle or a fallen man may reach past it.
   pad: 1.5,
 };
@@ -36,7 +43,9 @@ type Skin = pc.SkinInstance & {
 };
 type Stretch = { owner: pc.GraphNode; part: pc.MeshInstance; from: number; count: number };
 type Commands = { add(i: number, count: number, instances: number, from: number): void; update(count: number): void };
-type Caster = { instance: pc.MeshInstance; sources: pc.MeshInstance[]; layers: number[] };
+type Caster = { instances: pc.MeshInstance[]; sources: pc.MeshInstance[]; layers: number[]; resting: boolean };
+type Source = { mesh: pc.Mesh; list: ShownList; instance: pc.MeshInstance };
+type Owner = { owner: pc.GraphNode; part: pc.MeshInstance; count: number; spans: { source: Source; from: number; to: number }[] };
 
 // Where a stream of a mesh lies in the buffer the batcher filled, in numbers.
 function stream(mesh: pc.Mesh, semantic: string, components: number) {
@@ -45,44 +54,73 @@ function stream(mesh: pc.Mesh, semantic: string, components: number) {
   return { at: element.offset / 4, stride: element.stride / 4 };
 }
 
-// The batches' triangles in one mesh, each owner's in one stretch. A weapon
-// taken up mid-battle makes a group's again, so its buffers are written directly.
-function mergeShapes(device: pc.GraphicsDevice, sources: { mesh: pc.Mesh; list: ShownList }[]) {
-  let vertices = 0,
-    count = 0;
-  for (const { mesh, list } of sources) {
-    vertices += mesh.vertexBuffer.getNumVertices();
-    count += list.all.length;
+// Everyone in these batches, in groups small enough for one piece each.
+function piecesOf(sources: Source[]) {
+  const owners = new Map<pc.GraphNode, Owner>();
+  for (const source of sources)
+    for (const o of source.list.owned) {
+      let owner = owners.get(o.owner);
+      if (!owner) owners.set(o.owner, (owner = { owner: o.owner, part: o.part, count: 0, spans: [] }));
+      owner.count += o.count;
+      for (let i = 0; i < o.from.length; i++) owner.spans.push({ source, from: o.from[i], to: o.to[i] });
+    }
+  const pieces: Owner[][] = [];
+  let room = 0;
+  for (const owner of owners.values()) {
+    if (owner.count > room) {
+      pieces.push([]);
+      room = movingCasterRules.piece;
+    }
+    pieces[pieces.length - 1].push(owner);
+    room -= owner.count;
   }
-  const points = new Float32Array(vertices * 4),
-    indices = vertices > 65535 ? new Uint32Array(count) : new Uint16Array(count),
-    pieces = new Map<pc.GraphNode, { part: pc.MeshInstance; spans: { all: ShownList["all"]; base: number; from: number; to: number }[] }>();
-  let base = 0;
-  for (const { mesh, list } of sources) {
-    const position = stream(mesh, pc.SEMANTIC_POSITION, 3),
-      bone = stream(mesh, pc.SEMANTIC_BLENDINDICES, 1);
-    if (!position || !bone) return undefined;
-    const from = new Float32Array(mesh.vertexBuffer.lock() as ArrayBuffer),
-      n = mesh.vertexBuffer.getNumVertices();
-    for (let i = 0, p = position.at, b = bone.at, o = base * 4; i < n; i++, p += position.stride, b += bone.stride, o += 4) {
-      points[o] = from[p];
-      points[o + 1] = from[p + 1];
-      points[o + 2] = from[p + 2];
-      points[o + 3] = from[b];
+  return pieces;
+}
+
+// One piece: these owners' triangles, each owner's in one stretch. Its buffers
+// are written directly, which is several times faster than through pc.Mesh.
+function mergeShapes(device: pc.GraphicsDevice, owners: Owner[]) {
+  // A stretch of triangles is made of whole parts, whose vertices lie together.
+  const spans = owners.flatMap((o) =>
+    o.spans.map(({ source, from, to }) => {
+      const { all } = source.list;
+      let first = Number.POSITIVE_INFINITY,
+        last = -1;
+      for (let i = from; i < to; i++) {
+        if (all[i] < first) first = all[i];
+        if (all[i] > last) last = all[i];
+      }
+      return { source, from, to, first, vertices: Math.max(0, last - first + 1) };
+    }),
+  );
+  const vertices = spans.reduce((n, s) => n + s.vertices, 0),
+    count = owners.reduce((n, o) => n + o.count, 0),
+    points = new Float32Array(vertices * 4),
+    indices = vertices > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+  let base = 0,
+    k = 0;
+  for (const { source, from, to, first, vertices: n } of spans) {
+    const position = stream(source.mesh, pc.SEMANTIC_POSITION, 3)!,
+      bone = stream(source.mesh, pc.SEMANTIC_BLENDINDICES, 1)!,
+      read = new Float32Array(source.mesh.vertexBuffer.lock() as ArrayBuffer),
+      { all } = source.list;
+    let p = position.at + first * position.stride,
+      b = bone.at + first * bone.stride,
+      o = base * 4;
+    for (let i = 0; i < n; i++, p += position.stride, b += bone.stride, o += 4) {
+      points[o] = read[p];
+      points[o + 1] = read[p + 1];
+      points[o + 2] = read[p + 2];
+      points[o + 3] = read[b];
     }
-    for (const o of list.owned) {
-      let piece = pieces.get(o.owner);
-      if (!piece) pieces.set(o.owner, (piece = { part: o.part, spans: [] }));
-      for (let i = 0; i < o.from.length; i++) piece.spans.push({ all: list.all, base, from: o.from[i], to: o.to[i] });
-    }
+    for (let i = from; i < to; i++) indices[k++] = all[i] - first + base;
     base += n;
   }
   const stretches: Stretch[] = [];
-  let k = 0;
-  for (const [owner, { part, spans }] of pieces) {
-    const from = k;
-    for (const { all, base, from: a, to } of spans) for (let i = a; i < to; i++) indices[k++] = all[i] + base;
-    stretches.push({ owner, part, from, count: k - from });
+  let at = 0;
+  for (const { owner, part, count: n } of owners) {
+    stretches.push({ owner, part, from: at, count: n });
+    at += n;
   }
   const mesh = new pc.Mesh(device),
     format = new pc.VertexFormat(device, [
@@ -112,41 +150,57 @@ export function installMovingCasters(app: pc.AppBase, groups: number[], lists: W
     casters = new Map<number, Caster>(),
     // Bones of the batches made so far in a group that is being generated.
     bones = new Map<number, number>(),
+    // Groups with new batches, and what is made so far of the one in hand.
     pending = new Set<number>(),
+    known = new Set<number>(),
     box = new pc.BoundingBox(),
     pad = new pc.Vec3(movingCasterRules.pad, movingCasterRules.pad, movingCasterRules.pad);
   material.update();
 
+  let work: { id: number; sources: Source[]; pieces: Owner[][]; made: pc.MeshInstance[] } | undefined;
+
+  const discard = (instances: pc.MeshInstance[]) => {
+    for (const instance of instances) {
+      // The palette is the batches' own, and goes with them.
+      instance.skinInstance = null as unknown as pc.SkinInstance;
+      instance.destroy();
+    }
+  };
   const drop = (id: number) => {
+    if (work?.id === id) {
+      discard(work.made);
+      work = undefined;
+    }
     const caster = casters.get(id);
     if (!caster) return;
     casters.delete(id);
-    for (const layer of caster.layers) app.scene.layers.getLayerById(layer)?.removeShadowCasters([caster.instance]);
-    // The palette is the batches' own, and goes with them.
-    caster.instance.skinInstance = null as unknown as pc.SkinInstance;
-    caster.instance.destroy();
+    for (const layer of caster.layers) app.scene.layers.getLayerById(layer)?.removeShadowCasters(caster.instances);
+    discard(caster.instances);
   };
 
-  const build = (id: number) => {
-    const sources: { mesh: pc.Mesh; list: ShownList; instance: pc.MeshInstance }[] = [];
+  // The batches of a group that can cast together, if enough of them do.
+  const sourcesOf = (id: number) => {
+    const sources: Source[] = [];
     for (const batch of batcher._batchList) {
       const instance = batch.meshInstance,
         list = lists.get(batch);
       if (batch.batchGroupId !== id || !instance?.mesh || !list || instance.flipFacesFactor !== 1) continue;
-      if (instance.material!.cull === pc.CULLFACE_BACK && plainCaster(instance)) sources.push({ mesh: instance.mesh, list, instance });
+      if (instance.material!.cull !== pc.CULLFACE_BACK || !plainCaster(instance)) continue;
+      if (stream(instance.mesh, pc.SEMANTIC_POSITION, 3) && stream(instance.mesh, pc.SEMANTIC_BLENDINDICES, 1))
+        sources.push({ mesh: instance.mesh, list, instance });
     }
-    const first = sources[0]?.instance;
-    if (sources.length < movingCasterRules.minBatches || sources.some((s) => s.instance.shadowCascadeMask !== first.shadowCascadeMask))
-      return;
-    const merged = mergeShapes(device, sources);
-    if (!merged) return;
-    const instance = new pc.MeshInstance(merged.mesh, material, node),
-      { stretches } = merged;
+    const alike = sources.every((s) => s.instance.shadowCascadeMask === sources[0].instance.shadowCascadeMask);
+    return alike && sources.length >= movingCasterRules.minBatches ? sources : [];
+  };
+
+  const make = (owners: Owner[], like: pc.MeshInstance) => {
+    const { mesh, stretches } = mergeShapes(device, owners),
+      instance = new pc.MeshInstance(mesh, material, node);
     instance.batching = true;
-    instance.skinInstance = first.skinInstance;
+    instance.skinInstance = like.skinInstance;
     instance.castShadow = true;
     instance.receiveShadow = false;
-    instance.shadowCascadeMask = first.shadowCascadeMask;
+    instance.shadowCascadeMask = like.shadowCascadeMask;
     (instance as unknown as { _updateAabb: boolean })._updateAabb = false;
     // Asked as a shadow camera, already aimed for this frame, picks its casters.
     instance.isVisibleFunc = (camera: pc.Camera) => {
@@ -176,10 +230,27 @@ export function installMovingCasters(app: pc.AppBase, groups: number[], lists: W
       commands.update(n);
       return n > 0;
     };
+    return instance;
+  };
+
+  // The next piece of work, or all of a group's the first time: that is while
+  // the map loads. True once the group is done.
+  const advance = (id: number) => {
+    if (work?.id !== id) {
+      const sources = sourcesOf(id);
+      if (!sources.length) return true;
+      work = { id, sources, pieces: piecesOf(sources), made: [] };
+    }
+    const { sources, pieces, made } = work;
+    do made.push(make(pieces[made.length], sources[0].instance));
+    while (made.length < pieces.length && !known.has(id));
+    if (made.length < pieces.length) return false;
+    known.add(id);
     const layers = [...batcher._batchGroups[id].layers];
-    for (const layer of layers) app.scene.layers.getLayerById(layer)?.addShadowCasters([instance]);
-    for (const s of sources) s.instance.castShadow = false;
-    casters.set(id, { instance, sources: sources.map((s) => s.instance), layers });
+    for (const layer of layers) app.scene.layers.getLayerById(layer)?.addShadowCasters(made);
+    casters.set(id, { instances: made, sources: sources.map((s) => s.instance), layers, resting: false });
+    work = undefined;
+    return true;
   };
 
   // Numbers a batch's bones after those of the group's batches before it.
@@ -222,18 +293,28 @@ export function installMovingCasters(app: pc.AppBase, groups: number[], lists: W
 
   batcher.updateAll = function () {
     updateAll.call(this);
-    // One group a frame. Until its turn, its batches cast for themselves.
-    for (const id of pending) {
-      pending.delete(id);
-      build(id);
-      break;
+    for (const caster of casters.values()) {
+      if (caster.resting) continue;
+      // Both cast for one frame, to the same shadow, so the batches' own shadow
+      // shaders are ready by the time they next have to cast for themselves.
+      for (const source of caster.sources) source.castShadow = false;
+      caster.resting = true;
     }
-    for (const { instance, sources } of casters.values()) {
+    for (const id of pending) {
+      const first = !known.has(id);
+      if (advance(id)) pending.delete(id);
+      if (!first) break;
+    }
+    for (const { instances, sources } of casters.values()) {
       // As far as the batches reached, so a cascade is as deep as before.
-      const reach = instance.aabb;
+      const reach = instances[0].aabb;
       reach.copy(sources[0].aabb);
       for (let i = 1; i < sources.length; i++) reach.add(sources[i].aabb);
-      instance.aabb = reach;
+      const shown = sources.some((s) => s.visible);
+      for (const instance of instances) {
+        instance.aabb = reach;
+        instance.visible = shown;
+      }
     }
   };
 }
