@@ -100,6 +100,8 @@ async function main() {
   });
   const errors = [];
   device.addEventListener("uncapturederror", (e) => errors.length < 20 && errors.push(e.error.message));
+  // A lost card draws nothing and looks fast.
+  device.lost.then((l) => errors.unshift(`The graphics card was lost: ${l.message}`));
   const half = device.features.has("shader-f16");
   const head = await (await fetch("recording/head")).json();
   const canvas = document.querySelector("canvas");
