@@ -895,9 +895,29 @@ export function carGunGeometry(): TankMeshData {
     );
   b.rod([0, 0, -0.82], [0, 0, -0.9], 0.014, c.dark);
   b.box(0, 0.075, -0.66, 0.008, 0.03, 0.01, c.dark);
-  // The 47-round pan, ribbed, on its post.
+  // The pan's post.
+  b.box(0, 0.075, 0.02, 0.024, 0.05, 0.024, c.steel);
+  b.box(0, 0.075, 0.25, 0.022, 0.045, 0.01, c.dark);
+  b.box(0, -0.068, -0.02, 0.06, 0.04, 0.1, c.steel);
+  // Spade grips for the mount, where the gunner's hands go.
+  b.box(0, -0.03, 0.37, 0.22, 0.025, 0.025, c.steel);
+  for (const s of [-1, 1]) {
+    b.box(s * 0.05, -0.02, 0.32, 0.016, 0.02, 0.1, c.steel);
+    b.rod([s * 0.09, -0.1, 0.42], [s * 0.09, 0.04, 0.42], 0.019, "#5b3f28", { surface: "walnut" });
+    b.box(s * 0.09, -0.03, 0.395, 0.02, 0.02, 0.05, c.steel);
+  }
+  b.box(0, -0.03, 0.41, 0.04, 0.03, 0.012, c.steel);
+  return b.data;
+}
+
+/** Where the car gun's pan sits, and its cocking handle. */
+export const carGunPan = [0, 0.06, 0.02] as const,
+  carGunHandle = [0.0375, 0, 0.12] as const;
+/** The 47-round pan, ribbed, about its seat: it comes off to reload. */
+export function carGunPanGeometry(): TankMeshData {
+  const b = new CarMeshBuilder({ mud: carPalette.mud, mudHeight: 0.0001 });
   b.lathe(
-    [0, 0.06, 0.02],
+    [0, 0, 0],
     [0, 1, 0],
     [
       [0, 0],
@@ -913,18 +933,14 @@ export function carGunGeometry(): TankMeshData {
   );
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    b.box(Math.cos(a) * 0.09, 0.106, 0.02 + Math.sin(a) * 0.09, 0.09, 0.008, 0.012, "#3d3f39", { ry: -a, surface: "steel" });
+    b.box(Math.cos(a) * 0.09, 0.046, Math.sin(a) * 0.09, 0.09, 0.008, 0.012, "#3d3f39", { ry: -a, surface: "steel" });
   }
-  b.box(0.06, 0.0, 0.18, 0.045, 0.016, 0.016, c.steel);
-  b.box(0, 0.075, 0.25, 0.022, 0.045, 0.01, c.dark);
-  b.box(0, -0.068, -0.02, 0.06, 0.04, 0.1, c.steel);
-  // Spade grips for the mount, where the gunner's hands go.
-  b.box(0, -0.03, 0.37, 0.22, 0.025, 0.025, c.steel);
-  for (const s of [-1, 1]) {
-    b.box(s * 0.05, -0.02, 0.32, 0.016, 0.02, 0.1, c.steel);
-    b.rod([s * 0.09, -0.1, 0.42], [s * 0.09, 0.04, 0.42], 0.019, "#5b3f28", { surface: "walnut" });
-    b.box(s * 0.09, -0.03, 0.395, 0.02, 0.02, 0.05, c.steel);
-  }
-  b.box(0, -0.03, 0.41, 0.04, 0.03, 0.012, c.steel);
+  return b.data;
+}
+export function carGunHandleGeometry(): TankMeshData {
+  const c = carPalette,
+    b = new CarMeshBuilder({ mud: c.mud, mudHeight: 0.0001 });
+  b.box(0.02, 0, 0, 0.045, 0.016, 0.016, c.steel);
+  b.box(0.045, 0, 0, 0.018, 0.026, 0.026, c.steel);
   return b.data;
 }

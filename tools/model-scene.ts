@@ -5,6 +5,7 @@ import { Renderer } from "../src/rendering";
 import { Game } from "../src/simulation";
 import { WorldCollision } from "../src/collision-world";
 import { verdunMap } from "../src/verdun-map";
+import type { Soldier } from "../src/sim-types";
 const serviceRifles = {
   french: "Berthier Mle 1916",
   german: "Gewehr 98",
@@ -12,7 +13,11 @@ const serviceRifles = {
   anzac: "SMLE Mk III",
   ottoman: "Mauser 1903",
 } as const;
-export function modelScene(faction: keyof typeof serviceRifles = "french", id = 0) {
+export function modelScene(
+  faction: keyof typeof serviceRifles = "french",
+  id = 0,
+  held: Partial<Pick<Soldier, "weapon" | "weaponId">> = {},
+) {
   const device = new pc.NullGraphicsDevice();
   const app = new pc.AppBase({ id: `model-review-${faction}` } as HTMLCanvasElement);
   const options = new pc.AppOptions();
@@ -33,6 +38,7 @@ export function modelScene(faction: keyof typeof serviceRifles = "french", id = 
     z: 0,
     yaw: 0,
     landedAt: -1000,
+    ...held,
   });
   const r: any = Object.assign(Object.create(Renderer.prototype), {
     app,

@@ -1,3 +1,5 @@
+import type { MountedParts } from "./mounted-gun";
+import type { ReloadView } from "./view-reload";
 import type { FoliageShape } from "../foliage";
 import type { CarStep, CarStepFrame } from "../car-boarding";
 import type { SpareWeapon } from "./soldier-build";
@@ -307,8 +309,8 @@ export type FirstPersonRig = Pick<SoldierRig, "arms" | "rifle" | "supportHand" |
   boot?: pc.Entity;
   club?: pc.Entity;
   knife?: pc.Entity;
-  // The rest pose eased into and out of between shells.
-  shellLower?: number;
+  // The visible reload of everything but clip-fed rifles (src/render/view-reload.ts).
+  reload?: ReloadView;
   // 0..1 toward the presented bayonet (src/blade-view.ts).
   blade?: number;
 };
@@ -348,6 +350,10 @@ export type EmplacementMesh = {
   trail?: number;
   track?: number;
   near?: boolean;
+  // A machine gun's belt or strip, cover, crank and grips.
+  mounted?: MountedParts;
+  // A field gun's breech door and the round going in; `mouth` is the chamber's z.
+  loading?: { door: pc.Entity; round: pc.Entity; shell: pc.Entity; shellScale: pc.Vec3; mouth: number; working?: boolean };
 };
 // The vertex stream that carries each vertex's wind sway (src/wind.ts).
 export const windSemantic = pc.SEMANTIC_ATTR12;
@@ -367,3 +373,6 @@ export const forestSway: Partial<Record<ForestShape | FoliageShape, SwayKind>> =
   fern: "scrub",
   grass: "grass",
 };
+
+// How far the Webley's barrel tips down on its hinge when broken open (degrees).
+export const webleyBreak = -55;

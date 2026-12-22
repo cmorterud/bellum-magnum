@@ -11,7 +11,7 @@ import type { RenderScene } from "./scene";
 import { drawScopeGlints } from "./effects";
 import { nearTerrainChange, terrainChangesSince } from "../terrain-changes";
 import { blendLook } from "../soldier-look";
-import { emplacementView } from "../emplacements";
+import { drawGunnerHands, gunnersEye, gunnersGun } from "./mounted-gun";
 import { SidecarView } from "../sidecar-render";
 import { vehicleMaterial } from "./materials";
 import { tankCamera } from "../tanks";
@@ -566,7 +566,9 @@ export function draw(
   if (!crewed) self.tankLag = undefined;
   // A raised periscope rifle lifts the eye to its top mirror.
   const raised = firstPerson && !gun ? periscopeLift(p) : 0;
-  const pivot = tankEye?.pivot ?? (gun ? emplacementView(gun).eye : { x: visual.x, y: visual.y + 1.65 - cameraDrop + raised, z: visual.z }),
+  const pivot =
+      tankEye?.pivot ??
+      (gun ? gunnersEye(gun, self.drawTick(g, alpha)) : { x: visual.x, y: visual.y + 1.65 - cameraDrop + raised, z: visual.z }),
     desired = tankEye?.desired ?? {
       x: visual.x - dir.x * d + Math.cos(view.yaw) * 0.65,
       y: visual.y + 2.5 - cameraDrop - dir.y * d,
@@ -674,6 +676,9 @@ export function draw(
   self.drawFirstPerson(visualWeapon(p, self.drawTick(g, alpha)), self.drawTick(g, alpha), dt, gestureFor(p, self.drawTick(g, alpha)));
   if (self.firstPersonRig && ((scoped(p) && sighted(p, g.tick, true)) || periscopeRaised(p))) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && (overview || gun || crewed)) self.firstPersonRig.root.enabled = false;
+  // At a mounted machine gun the gunner sees his own hands on it.
+  const mounted = firstPerson && p.hp > 0 && self.firstPersonRig && gunnersGun(self, g, p, gun);
+  if (mounted) drawGunnerHands(self, self.firstPersonRig!, mounted, dt);
   if (self.firstPersonRig && self.glasses > 0.5) self.firstPersonRig.root.enabled = false;
   if (self.firstPersonRig && self.filmCamera && !overview) self.firstPersonRig.root.enabled = false;
   self.ctfMarkers.placeView(g, self.viewStaffFrame(), self.firstPersonRig?.flagBob);

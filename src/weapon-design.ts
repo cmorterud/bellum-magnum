@@ -3,7 +3,7 @@ import type { WeaponKind } from "./weapons";
 import type { ClipLoading } from "./rifle-reload";
 
 type V = [number, number, number];
-export type ReloadStyle = "clip" | "tube" | "pan" | "belt" | "crescent" | "box" | "revolver" | "shells";
+export type ReloadStyle = "clip" | "tube" | "pan" | "belt" | "crescent" | "box" | "revolver" | "shells" | "strip";
 export interface WeaponDesign {
   family: string;
   kind: WeaponKind;
@@ -25,6 +25,8 @@ export interface WeaponDesign {
   travel: number;
   soundPitch: number;
   trigger?: V;
+  // A feed cover hinged at its front edge, its size and how far it swings up (degrees).
+  cover?: { hinge: V; size: V; open: number };
 }
 const part = (name: string, shape: RifleShape, at: V, size: V, tint = "steel", rotation?: V): RiflePart => ({
   name,
@@ -360,24 +362,27 @@ function support(family: string): WeaponDesign {
     kind: "machineGun",
     parts,
     actionParts: [
-      box("charging handle", [0.02, 0, 0], [0.05, 0.022, 0.03]),
-      ...(family === "mg08" ? [box("hinged feed cover", [-0.05, 0.048, -0.15], [0.096, 0.02, 0.24])] : []),
+      // The arm runs into the receiver's side, the knob stands clear of it.
+      box("charging handle", [0, 0, 0], [0.05, 0.014, 0.018]),
+      part("charging handle knob", "knob", [0.032, 0, 0], [0.024, 0.026, 0.026], "edge"),
     ],
     magazine: lewis
       ? part("weapon magazine", "band", [0, 0.125, -0.055], [0.25, 0.055, 0.25])
       : chauchat
         ? part("weapon magazine", "crescent", [0, -0.19, -0.06], [0.045, 0.55, 0.36])
-        : box("weapon magazine", [0.15, 0.025, -0.12], [0.2, 0.03, 0.07], "dark"),
+        : // The hundred-round drum hooked to the receiver's right side.
+          part("weapon magazine", "shroud", [0.122, -0.045, -0.13], [0.2, 0.085, 0.2], "edge", [0, 0, 90]),
     reload: lewis ? "pan" : chauchat ? "crescent" : "belt",
     muzzle: -0.8,
     front: -0.73,
     rear: 0.09,
-    feed: lewis ? [0, 0.2, -0.055] : chauchat ? [0, -0.16, -0.06] : [0.16, 0.075, -0.07],
+    feed: lewis ? [0, 0.2, -0.055] : chauchat ? [0, -0.16, -0.06] : [0.16, 0.02, -0.1],
     grip: chauchat ? [-0.025, -0.18, -0.27] : [-0.035, -0.07, -0.2],
-    actionOrigin: [0.05, 0.045, 0.13],
-    boltGrip: [0.07, 0, 0],
+    actionOrigin: [0.05, 0.045, 0.03],
+    boltGrip: [0.036, 0, 0],
     lift: 0,
     travel: 0.08,
+    ...(mg08 ? { cover: { hinge: [0, 0.093, -0.145] as V, size: [0.094, 0.02, 0.2] as V, open: 78 } } : {}),
     soundPitch: lewis ? 1.13 : chauchat ? 0.79 : 0.92,
   };
 }
@@ -436,11 +441,11 @@ function pistol(family: string): WeaponDesign {
     parts,
     actionParts: absoluteAction.map((p) => ({ ...p, at: p.at.map((v, i) => v - origin[i]) as V })),
     magazine,
-    reload: webley ? "revolver" : "box",
+    reload: webley ? "revolver" : c96 ? "strip" : "box",
     muzzle: c96 ? -0.44 : webley || luger ? -0.38 : -0.25,
     front: c96 ? -0.43 : webley || luger ? -0.345 : -0.225,
     rear: 0.085,
-    feed: webley ? [0.035, 0.04, 0.025] : c96 ? [0, -0.14, -0.075] : [0, -0.18, 0.09],
+    feed: webley ? [0.035, 0.04, 0.025] : c96 ? [0, 0.14, -0.005] : [0, -0.18, 0.09],
     grip: [-0.035, -0.075, 0.08],
     actionOrigin: origin,
     boltGrip: [0, 0, 0],
@@ -521,7 +526,7 @@ function mp18(): WeaponDesign {
   const parts: RiflePart[] = [
     part("wooden stock", "stock", [0, -0.045, 0.17], [0.09, 0.66, 0.16], "walnut", [90, 0, 0]),
     round("receiver", [0, 0.035, 0.05], [0.052, 0.36, 0.052]),
-    round("receiver cap", [0, 0.035, 0.24], [0.056, 0.03, 0.056], "edge"),
+    round("receiver cap", [0, 0.035, 0.24], [0.056, 0.03, 0.056]),
     round("barrel jacket", [0, 0.035, -0.3], [0.046, 0.34, 0.046]),
     round("jacket mouth", [0, 0.035, -0.48], [0.034, 0.03, 0.034], "edge"),
     guard(),
