@@ -1,4 +1,4 @@
-import { terrainPatchSize, type MapDefinition } from "./map";
+import { terrainPatchSize, type MapDefinition, type TerrainElevation } from "./map";
 
 // Authored heights are immutable; explosions only subtract from them. A cached
 // upper bound can reject rays above the earth without sampling every 20 cm.
@@ -67,4 +67,91 @@ export function terrainRayCeiling(map: MapDefinition, minX: number, maxX: number
     )
       peak = Math.max(peak, bound.peaks[z * bound.columns + x]);
   return bound.base + peak;
+}
+
+// The most the ground can reach within each terrain cell, for the samples of
+// a ray that pass low over the field but clear of the earth right under them.
+// Blasts lower the ground, so the authored cells bound it all match, except
+// where a slumped bank has filled a trench: ask raisedGround (src/map.ts) too.
+export interface TerrainCeilings {
+  ramps: number;
+  heights: Float32Array;
+  hill: TerrainElevation | undefined;
+  size: number;
+  x0: number;
+  z0: number;
+  columns: number;
+  rows: number;
+  tops: Float64Array;
+}
+const ceilings = new WeakMap<MapDefinition, TerrainCeilings>();
+let lastMap: MapDefinition | undefined, lastCeilings: TerrainCeilings | undefined;
+export function terrainCeilings(map: MapDefinition): TerrainCeilings | undefined {
+  const t = map.terrain;
+  if (!t || map.sky) return undefined;
+  let bound = map === lastMap ? lastCeilings : ceilings.get(map);
+  // A terrain edited in place (ramps added, as tests do) starts afresh.
+  if (!bound || bound.ramps !== t.ramps.length || bound.heights !== t.heights || bound.hill !== t.hill)
+    ceilings.set(map, (bound = buildCeilings(map, t)));
+  lastMap = map;
+  lastCeilings = bound;
+  return bound;
+}
+export function ceilingAt(c: TerrainCeilings, x: number, z: number) {
+  const col = Math.floor((x - c.x0) / c.size),
+    row = Math.floor((z - c.z0) / c.size);
+  return col >= 0 && row >= 0 && col < c.columns && row < c.rows ? c.tops[row * c.columns + col] : Infinity;
+}
+// The highest vertex of a height field that touches a rectangle; its edge
+// vertices stand for the ground outside it.
+function fieldPeak(field: TerrainElevation, x0: number, x1: number, z0: number, z1: number) {
+  const within = (v: number, last: number) => Math.max(0, Math.min(last, v));
+  const c0 = within(Math.floor((x0 - field.originX) / field.spacing), field.columns - 1),
+    c1 = within(Math.ceil((x1 - field.originX) / field.spacing), field.columns - 1),
+    r0 = within(Math.floor((z0 - field.originZ) / field.spacing), field.rows - 1),
+    r1 = within(Math.ceil((z1 - field.originZ) / field.spacing), field.rows - 1);
+  let peak = -Infinity;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) peak = Math.max(peak, field.values[r * field.columns + c]);
+  return peak;
+}
+function buildCeilings(map: MapDefinition, t: NonNullable<MapDefinition["terrain"]>): TerrainCeilings {
+  const size = t.cellSize,
+    x0 = -map.width / 2,
+    z0 = -map.depth / 2,
+    { columns, rows } = t,
+    tops = new Float64Array(columns * rows),
+    margin = 0.001;
+  // Authored earth heaped above its base, if any map ever has some.
+  let heaped = 0;
+  for (const depth of t.relief?.grid?.values ?? Object.values(t.relief?.cuts ?? {})) heaped = Math.max(heaped, -depth);
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < columns; col++) {
+      const left = x0 + col * size - margin,
+        right = x0 + (col + 1) * size + margin,
+        near = z0 + row * size - margin,
+        far = z0 + (row + 1) * size + margin;
+      // The rounded banks and the rolling ground read 0 outside their fields.
+      let top = Math.max(0, t.heights[row * columns + col]);
+      // A shut swing bridge's deck stands at bank height.
+      if (map.canal) top = Math.max(top, t.bankHeight);
+      if (t.banks) top = Math.max(top, fieldPeak(t.banks, left, right, near, far));
+      if (t.elevation) top += Math.max(0, fieldPeak(t.elevation, left, right, near, far));
+      tops[row * columns + col] = top;
+    }
+  for (const ramp of t.ramps) {
+    const high = Math.max(ramp.low, ramp.high),
+      c1 = Math.min(columns - 1, Math.floor((ramp.x + ramp.w / 2 + margin - x0) / size)),
+      r1 = Math.min(rows - 1, Math.floor((ramp.z + ramp.d / 2 + margin - z0) / size));
+    for (let row = Math.max(0, Math.floor((ramp.z - ramp.d / 2 - margin - z0) / size)); row <= r1; row++)
+      for (let col = Math.max(0, Math.floor((ramp.x - ramp.w / 2 - margin - x0) / size)); col <= c1; col++)
+        tops[row * columns + col] = Math.max(tops[row * columns + col], high);
+  }
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < columns; col++) {
+      const left = x0 + col * size - margin,
+        near = z0 + row * size - margin;
+      const hill = t.hill ? fieldPeak(t.hill, left, left + size + 2 * margin, near, near + size + 2 * margin) : 0;
+      tops[row * columns + col] += hill + heaped + margin;
+    }
+  return { ramps: t.ramps.length, heights: t.heights, hill: t.hill, size, x0, z0, columns, rows, tops };
 }

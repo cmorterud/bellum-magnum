@@ -254,6 +254,8 @@ export const closestNode = (nodes: Vec[], p: Vec, map: MapDefinition, limit = In
   routes.closestNode(nodes, p, navWorld(map), limit, resume);
 export const staleClosestAnswers = (map: MapDefinition) => routes.staleClosestAnswers(navWorld(map));
 export const routesJoin = (a: Vec, goals: readonly Vec[], map: MapDefinition) => routes.routesJoin(a, goals, navWorld(map));
+/** Whether a soldier at `a` can walk straight to the graph node its routes start from. */
+export const leavesFrom = (a: Vec, map: MapDefinition) => routes.leavesFrom(a, navWorld(map));
 export function pathfind(
   a: Vec,
   b: Vec,
