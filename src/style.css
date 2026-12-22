@@ -712,6 +712,15 @@ a.headquarters-link:hover { background: #3f5856; }
 .objective.active.blue .pin { background: #64bdd6; }
 .objective.active.red .pin { background: #e38e77; }
 .objective.active.contested .pin { background: #efd07b; }
+/* Controls, "Mark flags by shape as well as colour": to some colour-blind eyes an enemy flag's
+   red is close to a neutral flag's buff, so the enemy's are square with a bar and contested ones dashed. */
+.team-shapes :is(.minimap-flag[data-state="red"], .objective.active.red .pin) { border-radius: 0; background-image: linear-gradient(#132222, #132222); background-size: 100% 18%; background-position: 0 100%; background-repeat: no-repeat; }
+.team-shapes .objective.active.red .pin::after { border-radius: 0; }
+.team-shapes .minimap-flag[data-state="contested"] { outline: 2px dashed #efd07b; outline-offset: 1px; }
+.team-shapes .objective.active.contested .pin { border-style: dashed; border-color: #132222; }
+.team-shapes .sector.red { border-width: 1px 1px 4px; }
+.team-shapes .sector.contested { border-style: dashed; }
+.team-shapes .objective.red:not(.active) { outline: 2px solid currentColor; outline-offset: 1px; }
 .objective.active .pin::after { content: ""; position: absolute; inset: -2px; border: 2px solid #ede5c8; border-radius: 50%; animation: objective-pulse 1.6s ease-out infinite; }
 .objective.active small { font-size: 10px; font-weight: 700; color: #ede5c8; }
 .objective.active.contested small { color: #efd07b; }
@@ -1286,6 +1295,19 @@ a.headquarters-link:hover { background: #3f5856; }
 .keyboard-key kbd { font-size: 14px; font-weight: 700; }
 .keyboard-key small { font-size: 10px; line-height: 1.05; letter-spacing: normal; overflow-wrap: normal; }
 .controls-binding-status { min-height: 1.25em; margin: 6px 0 0; color: #eee0b0; font-size: 13px; }
+.controls-pad { margin-top: 14px; padding: 12px; border: 1px solid #627773; border-radius: 6px; background: #142222; }
+.controls-pad h3 { margin: 0 0 6px; font-size: 14px; color: #e3d39e; }
+.pad-found { margin: 0 0 10px; color: #d8e0de; font-size: 13px; line-height: 1.5; }
+.pad-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px; }
+.controls-pad .pad-actions button { display: flex; align-items: center; gap: 10px; min-height: 40px; margin: 0; padding: 5px 8px; border: 1px solid #4f6460; border-radius: 4px; background: #233636; color: #d8e0de; font-size: 13px; line-height: 1.25; letter-spacing: normal; text-align: left; text-transform: none; }
+.controls-pad .pad-actions button:hover { background: #2d4444; }
+.controls-pad .pad-actions button.waiting { border-color: #f3d49a; box-shadow: inset 0 0 0 1px #f3d49a; }
+.pad-actions kbd { flex: none; min-width: 34px; padding: 3px 6px; border-radius: 4px; background: #e3d39e; color: #202b28; font: 700 12px/1.3 inherit; font-family: inherit; text-align: center; white-space: nowrap; }
+.pad-options > label { display: block; margin: 10px 0; }
+.pad-options small { display: block; margin: 4px 0 0 24px; color: #b8c4c0; font-size: 12px; line-height: 1.4; }
+/* With a controller in hand the control in focus is always marked, and the battlefield has no cursor. */
+.pad-input :is(a, button, input, select, textarea, summary, [role="tab"]):focus, .pad-input label:has(input:focus) { outline: 3px solid #f3d49a; outline-offset: 2px; }
+.pad-input #game { cursor: none; }
 .controls-mechanics h3 { margin: 12px 0 10px; color: #e3d39e; }
 .mechanic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 8px; }
 .mechanic-grid article { padding: 12px; border: 1px solid #526460; background: #172626; }

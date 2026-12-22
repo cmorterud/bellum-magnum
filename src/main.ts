@@ -111,9 +111,12 @@ import {
 import { prepareMap } from "./lazy-map";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
-import { calmMotion, loadControls, saveControls, keyLabel, SprintInput, type ControlAction } from "./controls";
+import { calmMotion, loadControls, saveControls, keyLabel, moveLabel, SprintInput, type ControlAction } from "./controls";
 import { ControlsPanel } from "./controls-panel";
 import { controlHints, type HintSituation } from "./control-hints";
+import { pauseName } from "./input-names";
+import { pads } from "./pads";
+import { PadPlay } from "./app/pad-play";
 import { forwardMenuWheel } from "./menu-wheel";
 import { EscapePause } from "./escape-pause";
 import { sighted, firstPersonView } from "./player-view";
@@ -132,7 +135,7 @@ import { everyField } from "./battlefields";
 import "./style.css";
 import "./briefing.css";
 import "./match-intro.css";
-import { ArtilleryMap, mapCallKey, type MapCall } from "./artillery-map";
+import { ArtilleryMap, callName, mapCallKey, type MapCall } from "./artillery-map";
 import { FieldGlassesView } from "./app/field-glasses-view";
 import { ShellShockView, type ShockFrame } from "./app/shell-shock-view";
 import { shellKindLabel, type ShellKind } from "./shell-kinds";
@@ -415,6 +418,7 @@ function applyAccessibility() {
   root.style.setProperty("--hud-scale", scale.toFixed(3));
   root.classList.toggle("hud-compact", compactHud(innerWidth, innerHeight, scale));
   root.classList.toggle("hud-large", settings.hudScale > 1);
+  root.classList.toggle("team-shapes", settings.teamShapes);
   soundCues.enabled = settings.soundCues;
   audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   if (!soundCues.enabled) soundCues.reset();
@@ -427,12 +431,22 @@ function persistSettings() {
   updateControlHints();
   updateBriefControls();
   tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
+  padPlay?.nameButtons();
 }
+let padPlay: PadPlay | undefined;
 const controlsPanel = new ControlsPanel(settings, persistSettings);
 forwardMenuWheel(el("menu"));
 const isKey = (action: ControlAction, code: string) =>
   settings.bindings[action] === code || (settings.bindings[action] === "ShiftLeft" && code === "ShiftRight");
 const held = (action: ControlAction) => [...keys].some((code) => isKey(action, code));
+// Walking, or steering: the keys and the controller's stick together, -1 to 1.
+const steer = () => {
+  const within = (v: number) => Math.max(-1, Math.min(1, v));
+  return {
+    x: within(Number(held("right")) - Number(held("left")) + (padPlay?.move.x ?? 0)),
+    z: within(Number(held("forward")) - Number(held("backward")) + (padPlay?.move.z ?? 0)),
+  };
+};
 let hintSituation: HintSituation = { kind: "foot" },
   shownHintsKey = "";
 function updateControlHints(situation = hintSituation) {
@@ -453,7 +467,7 @@ function updateControlHints(situation = hintSituation) {
       return span;
     }),
   );
-  document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCOREBOARD<br>ESC · PAUSE`;
+  document.querySelector(".hint")!.innerHTML = `${keyLabel(settings.bindings.scoreboard)} · SCOREBOARD<br>${pauseName()} · PAUSE`;
 }
 
 // The last kit picked comes back on the next briefing: picking a map reloads the page.
@@ -806,7 +820,7 @@ function turnToWatch(p: Soldier, dt: number) {
       if (seated !== seat) {
         yaw = own.yaw + (flies ? 0 : Math.PI);
         pitch = flies ? 0 : 0.05;
-      } else if (flies) yaw += (Number(held("right")) - Number(held("left"))) * 0.9 * dt;
+      } else if (flies) yaw += steer().x * 0.9 * dt;
       else yaw += own.turn * 30 * dt;
       seated = seat;
       return;
@@ -1118,9 +1132,7 @@ function updateBriefControls() {
     const original = (paragraph as HTMLElement).dataset.original ?? paragraph.textContent!;
     (paragraph as HTMLElement).dataset.original = original;
     paragraph.textContent = original.replace(/\b(WASD|Shift|T|R|V|G|C|F|Space|Q|Z)\b/g, (token: string) =>
-      token === "WASD"
-        ? ["forward", "left", "backward", "right"].map((a) => keyLabel(settings.bindings[a as ControlAction])).join("")
-        : keyLabel(settings.bindings[menuKeys[token]]),
+      token === "WASD" ? moveLabel(settings) : keyLabel(settings.bindings[menuKeys[token]]),
     );
   }
 }
@@ -1322,8 +1334,9 @@ function resume(fromEscape = false) {
   audio.volume(audioVolume);
   audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   audio.resume();
-  if (demo || fromEscape) {
-    mouseCaptureNeeded = !demo;
+  // A controller plays without the mouse; a click on the battlefield still takes it.
+  if (demo || fromEscape || pads.active) {
+    mouseCaptureNeeded = !demo && !(pads.active && document.pointerLockElement === renderer.canvas);
     unpause();
     return;
   }
@@ -2260,7 +2273,7 @@ async function goOver() {
     coverProgress(1, "Ready");
     start();
   };
-  if (document.pointerLockElement === renderer.canvas) begin();
+  if (document.pointerLockElement === renderer.canvas || pads.active) begin();
   else coverReady("Go over the top", begin);
 }
 // Enable the briefing's Begin button once the renderer is built.
@@ -2308,6 +2321,7 @@ window.addEventListener("pageshow", (e) => {
 });
 function handle(e: Event) {
   combatFeedback.event(game, e);
+  padPlay?.event(e);
   if (!coopMode && !training) roundLedger.event(game, e);
   // Team work for the service record: a downed comrade bandaged back into
   // the fight, or a hurt one dressed on his feet by a stretcher bearer.
@@ -2758,8 +2772,7 @@ function hud(now: number) {
 }
 function command(): Command {
   const c = idle();
-  const x = Number(held("right")) - Number(held("left")),
-    z = Number(held("forward")) - Number(held("backward"));
+  const { x, z } = steer();
   // toward: a patrol car goes where the camera looks (src/sidecar.ts driveToward).
   c.drive = { throttle: z, turn: x, toward: yaw };
   c.x = x * Math.cos(yaw) + z * Math.sin(yaw);
@@ -2768,7 +2781,7 @@ function command(): Command {
   c.pitch = pitch;
   c.crouch = crouchInput.active || crouchInput.prone;
   c.prone = crouchInput.prone;
-  c.sprint = settings.toggleSprint ? sprintInput.active : held("sprint");
+  c.sprint = (settings.toggleSprint ? sprintInput.active : held("sprint")) || !!padPlay?.sprinting;
   c.fire =
     !buttons.placingGun &&
     !buttons.markingStrafe &&
@@ -2915,7 +2928,7 @@ window.addEventListener("keydown", (e) => {
       return;
     }
   }
-  if (mouseCaptureNeeded && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
+  if (mouseCaptureNeeded && e.isTrusted && !e.repeat && Object.values(settings.bindings).includes(e.code)) captureMouse();
   keys.add(e.code);
   // In the sights the same key holds the breath (src/scope-steady.ts), not sprint.
   if (isKey("sprint", e.code) && !inScope) sprintInput.press(e.repeat, settings.toggleSprint);
@@ -3035,7 +3048,7 @@ window.addEventListener("keydown", (e) => {
       // Out of a slide, straight into a hop or a climb.
       crouchInput.rise();
       buttons.mantle = true;
-    } else if (!keys.has(settings.bindings.backward) && kickTarget(game, game.localPlayer)) buttons.kick = true;
+    } else if (steer().z > -0.4 && kickTarget(game, game.localPlayer)) buttons.kick = true;
     else buttons.mantle = true;
   }
   if (isKey("grenade", e.code) && !e.repeat) buttons.grenade = true;
@@ -3052,6 +3065,8 @@ window.addEventListener("keyup", (e) => {
 });
 window.addEventListener("mousemove", (e) => {
   if (paused) return;
+  // Played with a controller, the loose mouse on the desk turns nothing.
+  if (pads.active && document.pointerLockElement !== renderer.canvas) return;
   if (tacticalMap.open) {
     tacticalMap.move(e, document.pointerLockElement === renderer.canvas);
     return;
@@ -3065,7 +3080,7 @@ window.addEventListener("mousemove", (e) => {
 });
 window.addEventListener("mousedown", (e) => {
   if (paused) return;
-  if (mouseCaptureNeeded && !tacticalMap.open && e.target === renderer.canvas) {
+  if (mouseCaptureNeeded && e.isTrusted && !tacticalMap.open && e.target === renderer.canvas) {
     captureMouse();
     return;
   }
@@ -3401,7 +3416,13 @@ const basicKeyDown = (key: BasicKey["key"]) =>
         ? buttons.triggerDown
         : key === "crouch"
           ? held("crouch") || crouchInput.active
-          : held(key);
+          : key === "forward" || key === "backward"
+            ? steer().z * (key === "forward" ? 1 : -1) > 0.4
+            : key === "left" || key === "right"
+              ? steer().x * (key === "right" ? 1 : -1) > 0.4
+              : key === "sprint"
+                ? held("sprint") || !!padPlay?.sprinting
+                : held(key);
 function updateTrainingMarker() {
   if (!training) return;
   basicView?.update(
@@ -3634,7 +3655,7 @@ function drawGlasses(dt: number) {
               ? `${post.name} · SEE ${opRules.spotRange} m · TIGHTER LAY`
               : undefined,
       fall: spotting?.burst ? fallOfShot(p, spotting.aim, spotting.burst) : undefined,
-      keys: `${glassesCalls(game.map).length > 1 ? `${keyLabel(mapCallKey)} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} LOWER  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
+      keys: `${glassesCalls(game.map).length > 1 ? `${callName()} ${flare ? "FLARE" : kind}  ·  ` : ""}${keyLabel(settings.bindings.glasses)} LOWER  ·  ${keyLabel(settings.bindings.tactical)} MAP`,
     },
     window.innerWidth,
     window.innerHeight,
@@ -3671,6 +3692,7 @@ function drawScope(drawTick: number, now: number) {
 function runFrame(now: number) {
   battlePerformance.frame(now, game?.tick ?? 0, !started || paused);
   rawFrameMs = now - last;
+  pads.poll(now);
   if (renderer) fieldReports.pageReady(now);
   fieldReports.frame(rawFrameMs, started && !paused && !document.hidden && game.phase === "playing");
   renderer?.eyeFrame(rawFrameMs, started && !paused && !renderReview);
@@ -3941,6 +3963,68 @@ function runFrame(now: number) {
     }
   }
 }
+padPlay = new PadPlay({
+  settings,
+  get game() {
+    return game;
+  },
+  get canvas() {
+    return renderer.canvas;
+  },
+  get playing() {
+    return started && !paused && !trainingDebriefOpen && game.phase === "playing";
+  },
+  get look() {
+    return { yaw, pitch };
+  },
+  get glasses() {
+    return glasses;
+  },
+  get inScope() {
+    return inScope;
+  },
+  get scoped() {
+    return scoped(game.localPlayer);
+  },
+  map: tacticalMap,
+  callKey: mapCallKey,
+  get voting() {
+    return !!coopState.client && coopState.vote?.mine === null;
+  },
+  deployStep(by) {
+    if (game.localPlayer.hp > 0) return false;
+    const options = deployOptions(hudHost, game.localPlayer);
+    if (options.length < 2) return false;
+    const at = options.findIndex((o) => o.id === deployPick.choice);
+    deployPick.choice = options[(Math.max(0, at) + by + options.length) % options.length].id;
+    return true;
+  },
+  get works() {
+    return buildChoices(game).length;
+  },
+  get next() {
+    return !!training?.basic || game.hold?.phase === "build";
+  },
+  get other() {
+    const p = game.localPlayer,
+      crew = game.mission?.air;
+    if (crew) return crew.pilot === p.id ? "sidearm" : "primary";
+    return p.equippedSlot === "sidearm" ? "primary" : "sidearm";
+  },
+  turn(across, up) {
+    chuteLook = performance.now();
+    if (training?.basic && across) lookedAt = performance.now();
+    yaw += across;
+    pitch = Math.max(-1.1, Math.min(1.1, pitch + up));
+  },
+  pause,
+  wake: () => audio?.wake(),
+  handsChanged() {
+    updateControlHints();
+    updateBriefControls();
+    tacticalMap.setShortcut(keyLabel(settings.bindings.tactical));
+  },
+});
 const hudHost: HudHost = {
   get artilleryNotice() {
     return artilleryNotice;

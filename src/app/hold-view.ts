@@ -8,6 +8,7 @@ import { canBuild, storesOf, workKinds, workRules, workSite, type WorkKind, type
 import type { Renderer } from "../rendering";
 import type { Soldier } from "../sim-types";
 import type { Game } from "../simulation";
+import { aimName, fireName, inputNames, nextName, ownGunName } from "../input-names";
 
 const names: Record<WorkKind, string> = {
   sandbags: "SANDBAGS",
@@ -87,7 +88,7 @@ function barHTML(g: Game, p: Soldier, kind: WorkKind | undefined, site: WorkSite
     h = g.hold!;
   const ready = h.ready.includes(p.id),
     waiting = g.humanPlayerIds.length > 1 ? ` ${h.ready.length}/${g.humanPlayerIds.length}` : "";
-  const call = `<span><b>ENTER</b> ${ready ? "NOT YET" : "CALL THE WAVE"}${waiting}</span>`;
+  const call = `<span><b>${nextName()}</b> ${ready ? "NOT YET" : "CALL THE WAVE"}${waiting}</span>`;
   if (!kind) return `<p class="hold-line"><span class="stores">STORES ${stores}</span><span><b>${keys.build}</b> BUILD</span>${call}</p>`;
   const chips = buildChoices(g)
     .map(
@@ -95,9 +96,11 @@ function barHTML(g: Game, p: Soldier, kind: WorkKind | undefined, site: WorkSite
         `<span class="work${k === kind ? " chosen" : ""}${stores < workRules.cost[k] ? " dear" : ""}"><b>${i + 1}</b> ${names[k]}<small>${workRules.cost[k]}</small></span>`,
     )
     .join("");
-  const own = keys.ownGun ? `<span class="work"><b>${buildChoices(g).length + 1}</b> YOUR OWN GUN</span>` : "";
+  const own = keys.ownGun
+    ? `<span class="work"><b>${inputNames.pad ? "" : buildChoices(g).length + 1}</b> ${inputNames.pad ? `${ownGunName()} · ` : ""}YOUR OWN GUN</span>`
+    : "";
   const note = site?.reason ? `<span class="refused">${site.reason.toUpperCase()}</span>` : `<span>${uses[kind]}</span>`;
-  return `<p class="hold-line"><span class="stores">STORES ${stores}</span>${note}</p><p class="works">${chips}${own}</p><p class="hold-line"><span><b>LMB</b> PLACE</span><span><b>RMB</b> DONE</span>${call}</p>`;
+  return `<p class="hold-line"><span class="stores">STORES ${stores}</span>${note}</p><p class="works">${chips}${own}</p><p class="hold-line"><span><b>${fireName()}</b> PLACE</span><span><b>${aimName()}</b> DONE</span>${call}</p>`;
 }
 
 // The box it would fill, drawn over the ground: its foot, its top and its corners.

@@ -337,6 +337,10 @@ export class BattleAudio {
     this.running = true;
     void this.context.resume();
   }
+  /** Sound the browser held back until the player did something (a controller's first press, in some browsers). */
+  wake() {
+    if (this.running && this.context.state === "suspended") void this.context.resume();
+  }
   pause() {
     this.running = false;
     for (const stop of [...this.voices.keys()]) stop();

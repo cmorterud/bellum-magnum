@@ -3,13 +3,15 @@ import {
   controlLabels,
   freshControls,
   hudScales,
-  keyLabel,
+  keyName,
   lookSpeedRange,
   rebind,
   type ControlAction,
   type ControlSettings,
   type HudScale,
 } from "./controls";
+import { controllerSection } from "./controller-panel";
+import { pads } from "./pads";
 import { mapCallKey } from "./artillery-map";
 
 const keyActions: Record<ControlAction, string> = {
@@ -88,7 +90,7 @@ const keyWidths: Record<string, number> = {
   AltRight: 1.5,
   ControlRight: 1.5,
 };
-const keyboardKey = (code: string) => keyGlyphs[code] ?? keyLabel(code);
+const keyboardKey = (code: string) => keyGlyphs[code] ?? keyName(code);
 
 export class ControlsPanel {
   private panel = document.createElement("section");
@@ -128,6 +130,7 @@ export class ControlsPanel {
     this.panel.querySelector<HTMLButtonElement>("button")?.focus();
   }
   close() {
+    if (pads.capture) pads.answer(-1, false);
     this.open = false;
     this.waiting = null;
     this.panel.classList.add("hidden");
@@ -139,7 +142,8 @@ export class ControlsPanel {
     if (event.code === "Escape") {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (this.waiting) {
+      if (pads.capture) pads.answer(-1, false);
+      else if (this.waiting) {
         this.waiting = null;
         this.status.textContent = "Binding canceled.";
       } else this.close();
@@ -258,7 +262,12 @@ export class ControlsPanel {
     const inputLayout = document.createElement("div");
     inputLayout.className = "controls-input-layout";
     inputLayout.append(this.drawKeyboard(), this.drawMouse());
-    this.panel.append(hint, inputLayout, this.status, this.drawMechanics());
+    const controller = controllerSection(this.settings.pad, this.changed);
+    // Whichever the player has in hand comes first.
+    if (pads.active) this.panel.append(controller);
+    this.panel.append(hint, inputLayout, this.status);
+    if (!pads.active) this.panel.append(controller);
+    this.panel.append(this.drawMechanics());
     const sprint = document.createElement("label");
     const toggle = document.createElement("input");
     toggle.type = "checkbox";
@@ -372,6 +381,20 @@ export class ControlsPanel {
     cuesNote.textContent = "Marks shells landing near you, enemy fire close by and rounds cracking past, in the direction they came from.";
     cues.append(cuesBox, " Show sounds on screen", cuesNote);
     this.panel.append(cues);
+    const shapes = document.createElement("label");
+    shapes.className = "reduce-motion";
+    const shapesBox = document.createElement("input");
+    shapesBox.type = "checkbox";
+    shapesBox.checked = this.settings.teamShapes;
+    shapesBox.onchange = () => {
+      this.settings.teamShapes = shapesBox.checked;
+      this.changed();
+    };
+    const shapesNote = document.createElement("small");
+    shapesNote.textContent =
+      "On the map, in the world and along the top: enemy flags are square with a dark bar, contested ones have a dashed edge.";
+    shapes.append(shapesBox, " Mark flags by shape as well as colour", shapesNote);
+    this.panel.append(shapes);
     const calm = document.createElement("label");
     calm.className = "reduce-motion";
     const calmBox = document.createElement("input");
@@ -416,7 +439,7 @@ export class ControlsPanel {
     const note = document.createElement("small");
     note.textContent =
       "No minimap, kill feed, scores, health or controls bar. Ammo shows while reloading or when you press " +
-      `${keyLabel(this.settings.bindings.reload)}; flag state shows near a flag. ${keyboardKey(this.settings.bindings.scoreboard)} opens the scoreboard.`;
+      `${keyName(this.settings.bindings.reload)}; flag state shows near a flag. ${keyboardKey(this.settings.bindings.scoreboard)} opens the scoreboard.`;
     preset.append(frontLine, " Front line HUD", note);
     this.panel.append(preset);
     const reset = document.createElement("button");

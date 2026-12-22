@@ -4,6 +4,7 @@ import { artillerySector } from "./artillery-sectors";
 import { gasAgent } from "./gas";
 import type { Game } from "./simulation";
 import type { Soldier } from "./sim-types";
+import { inputNames } from "./input-names";
 
 // Telling the player when artillery is theirs to call, and what happened when
 // they called it. Presentation only: everything here reads the simulation.
@@ -138,6 +139,6 @@ export function readyBanner(glassesKey: string, mapKey: string, gas: boolean): A
   return {
     tone: "ready",
     title: "ARTILLERY READY",
-    detail: `${glassesKey} for field glasses · ${mapKey} for the map${gas ? " · F for gas" : ""}`,
+    detail: `${glassesKey} for field glasses · ${mapKey} for the map${gas ? ` · ${inputNames.pad?.call ?? "F"} for gas` : ""}`,
   };
 }

@@ -7,6 +7,7 @@ import type { BasicKey } from "./basic-beats";
 import type { BasicTraining, BasicView } from "./basic-training";
 import { type ControlAction, type ControlSettings, keyLabel } from "./controls";
 import type { Game } from "./simulation";
+import { aimName, fireName, inputNames, lookName, nextName, pauseName } from "./input-names";
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const mouseNames = { look: "Move the mouse", aim: "Right mouse button", fire: "Left mouse button" } as const;
@@ -20,17 +21,24 @@ const mouse = (key: keyof typeof mouseNames) =>
 /** One keycap: the bound key's own label, or a mouse with the button to press. */
 export function keycap(k: BasicKey, settings: Pick<ControlSettings, "bindings" | "toggleAim">): string {
   const held = k.hold && !(k.key === "aim" && settings.toggleAim) ? `<small>HOLD</small>` : "";
+  if (isMouse(k.key) && inputNames.pad) {
+    const button = k.key === "look" ? lookName() : k.key === "aim" ? aimName() : fireName();
+    return `<span class="keycap wide" data-key="${k.key}"><kbd>${escape(button)}</kbd>${held}</span>`;
+  }
   if (isMouse(k.key))
     return `<span class="keycap mouse ${k.key}" data-key="${k.key}" role="img" aria-label="${mouseNames[k.key]}">${mouse(k.key)}${held}</span>`;
   const label = keyLabel(settings.bindings[k.key]);
   return `<span class="keycap${label.length > 2 ? " wide" : ""}" data-key="${k.key}"><kbd>${escape(label)}</kbd>${held}</span>`;
 }
+// "left-click" and "right-click" in the sergeant's hints are the triggers on a controller.
+const padWords = (text: string) =>
+  inputNames.pad ? text.replace(/left-click/g, "press {fire}").replace(/right-click/g, "press {aim}") : text;
 /** Text with {action} written as the key bound to it. */
 export function withKeys(text: string, settings: Pick<ControlSettings, "bindings">) {
   return escape(text).replace(
     /\{(\w+)\}/g,
     (_, name: string) =>
-      `<b>${name === "aim" ? "right mouse" : name === "fire" ? "left mouse" : escape(keyLabel(settings.bindings[name as ControlAction]))}</b>`,
+      `<b>${name === "aim" ? (inputNames.pad?.aim ?? "right mouse") : name === "fire" ? (inputNames.pad?.fire ?? "left mouse") : escape(keyLabel(settings.bindings[name as ControlAction]))}</b>`,
   );
 }
 
@@ -40,7 +48,7 @@ export function basicCard(v: BasicView, settings: ControlSettings): string {
     : v.keys.map((k) => keycap(k, settings)).join("");
   return `<p class="basic-line"><b>${sergeantName}</b>${escape(v.line)}</p>
     <div class="basic-do">${keys ? `<span class="basic-keys">${keys}</span>` : ""}<strong>${escape(v.label)}</strong><em aria-hidden="true"></em></div>
-    ${v.hint ? `<p class="basic-hint">${withKeys(v.hint, settings)}${v.skippable ? " <span>Or press <b>Enter</b> to move on.</span>" : ""}</p>` : ""}`;
+    ${v.hint ? `<p class="basic-hint">${withKeys(padWords(v.hint), settings)}${v.skippable ? ` <span>Or press <b>${inputNames.pad ? nextName() : "Enter"}</b> to move on.</span>` : ""}</p>` : ""}`;
 }
 export function basicSteps(v: BasicView): string {
   return `<b>${escape(basicActs[v.act])}</b><span class="basic-pips" role="img" aria-label="Part ${v.act + 1} of ${basicActs.length}">${basicActs
@@ -48,7 +56,7 @@ export function basicSteps(v: BasicView): string {
       (_, i) =>
         `<i class="${i < v.act ? "past" : i === v.act ? "now" : ""}"><u style="width:${i < v.act ? 100 : i > v.act ? 0 : Math.round(((v.step + (v.passed ? 1 : 0)) / v.steps) * 100)}%"></u></i>`,
     )
-    .join("")}</span><small>ESC · PAUSE</small>`;
+    .join("")}</span><small>${pauseName()} · PAUSE</small>`;
 }
 
 export class BasicTrainingView {
