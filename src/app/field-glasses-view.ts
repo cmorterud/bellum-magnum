@@ -6,6 +6,7 @@
 //   sector under the cross, what each button does or why the battery can't,
 //   and where the last ranging round fell.
 // Presentation only: the cross is the page's look, unchanged here.
+import { aimName, fireName } from "../input-names";
 export interface GlassesFrame {
   /** 0 lowered to 1 at the eyes. */
   raise: number;
@@ -84,7 +85,9 @@ export class FieldGlassesView {
       `<span class="${b.ready ? "ready" : "refused"}">${key} ${b.label}</span>`;
     this.text(
       1,
-      [button("LMB", f.primary), f.secondary ? button("RMB", f.secondary) : "", `<span>${f.keys}</span>`].filter(Boolean).join(" · "),
+      [button(fireName(), f.primary), f.secondary ? button(aimName(), f.secondary) : "", `<span>${f.keys}</span>`]
+        .filter(Boolean)
+        .join(" · "),
     );
     this.text(2, [f.fall ? `LAST ROUND ${f.fall}` : "", f.note ?? ""].filter(Boolean).join(" · "));
   }

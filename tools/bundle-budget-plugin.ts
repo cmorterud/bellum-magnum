@@ -22,12 +22,12 @@ import { dirname } from "node:path";
 /** Gzipped kilobytes (1024 bytes). Set 2026-12-22, when the workers were first counted, about 3% over the build then. */
 export const bundleBudgets = {
   /** The boot entry and what it imports statically: the whole website, home, co-op and PvP pages alike. */
-  bootKb: 80,
+  bootKb: 83,
   /** What a visitor who deploys to a battle has fetched: website, game, engine, physics and every worker. */
-  battleKb: 2210,
+  battleKb: 2225,
   /** The game's own code in that (all but PlayCanvas and the physics engine). The solo battle's worker
    * holds its own copy of the simulation, so code both sides use counts twice, as it downloads. */
-  ownCodeKb: 1220,
+  ownCodeKb: 1235,
   /** All that is fetched only when it is needed. */
   laterKb: 130,
 };

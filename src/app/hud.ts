@@ -67,6 +67,7 @@ import { casualtyNote, deployNotice, type SoldierIdentity } from "../soldier-rec
 import { crewTank } from "../tanks";
 import { tankPanel, tankPrompt } from "../tank-hud";
 import { firesRifleGrenades } from "../rifle-grenade";
+import { aimName, clickName, fireName, inputNames, pauseName } from "../input-names";
 
 // What these read and write of the page's state (src/main.ts).
 /** Both sides' scores, yours first, and the clock, as the header and the pause page show them. */
@@ -370,7 +371,7 @@ export function hud(host: HudHost, now: number) {
   staged.health = `${sectionRoster(host.game, keyLabel(host.settings.bindings.order), p.yaw, p.pitch)}<small>VITALS / ${factions[p.faction ?? factionFor(host.map, p.team)].name.toUpperCase()}</small><strong>${Math.ceil(p.hp)}<em> HP</em></strong><div class="bar"><i style="width:${p.hp}%"></i></div>${plateBar(p)}${host.game.tick < p.protectedUntil && p.hp > 0 ? "<small>SPAWN PROTECTION</small>" : ""}${valourMeter(host.game, p, keyLabel(host.settings.bindings.valour))}`;
   host.root.classList.toggle("scoped", aimingScope);
   host.root.classList.toggle("periscope", periscopeView);
-  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? "BOLT ACTION · CLICK TO FIRE" : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : p.weapon === "shotgun" ? "PUMP ACTION · HOLD TO KEEP FIRING" : p.weapon === "smg" ? "AUTO · HOLD TO FIRE" : "SEMI · CLICK TO FIRE"}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LAY LOOPHOLE PLATE"}</small>` : ""}`;
+  staged.ammo = `<small>${p.weaponId ?? weaponProfiles[p.weapon].label}</small><strong>${Math.max(0, p.ammo - (coopState.client?.fire.unconfirmed ?? 0))}<em> / ${p.reserve}</em></strong><small>${host.game.ctf && p.hp > 0 && carriedFlag(host.game, p) ? "SLUNG · BOTH HANDS ON THE FLAG" : p.melee ? (p.melee.kind === "charge" ? "BAYONET CHARGE / RECOVERY" : "MELEE / RECOVERY") : p.reloadAt ? "RELOADING · " + ((p.reloadAt - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" && host.game.tick < p.nextShot ? "CYCLING BOLT · " + ((p.nextShot - host.game.tick) / 30).toFixed(1) + "s" : p.weapon === "serviceRifle" ? `BOLT ACTION · ${clickName()} TO FIRE` : p.weapon === "machineGun" ? "AUTO · HOLD TO FIRE / BRACE FOR ACCURACY" : p.weapon === "shotgun" ? "PUMP ACTION · HOLD TO KEEP FIRING" : p.weapon === "smg" ? "AUTO · HOLD TO FIRE" : `SEMI · ${clickName()} TO FIRE`}</small><small>${keyLabel(host.settings.bindings.grenade)} · GRENADES ${p.grenades}　 ${keyLabel(host.settings.bindings.smoke)} · SMOKE ${p.smokes}</small>${firesRifleGrenades(p) ? `<small>AIM + ${keyLabel(host.settings.bindings.grenade)} · RIFLE GRENADES ${p.rifleGrenades ?? 0}</small>` : ""}${isSniper(p) && p.hp > 0 ? `<small>${keyLabel(host.settings.bindings.emplace)} · ${p.plateLaid ? "LOOPHOLE PLATE DOWN" : "LAY LOOPHOLE PLATE"}</small>` : ""}`;
   // Training holds the guns back with a date that never comes: no countdown to show.
   const gunsHeld = host.game.artillery.readyAt[p.team] === Number.MAX_SAFE_INTEGER;
   const readyIn = Math.max(0, Math.ceil((host.game.artillery.readyAt[p.team] - host.game.tick) / 30));
@@ -442,7 +443,7 @@ export function hud(host: HudHost, now: number) {
           ? `SETTING UP · ${((gun.readyAt - host.game.tick) / 30).toFixed(1)}s`
           : host.game.tick < gun.nextShot
             ? `LOADING · ${((gun.nextShot - host.game.tick) / 30).toFixed(1)}s`
-            : "READY · LMB DROP BOMB";
+            : `READY · ${fireName()} DROP BOMB`;
     const traverse = 50 + ((gun.yaw - gun.baseYaw) / emplacementRules.traverse) * 50;
     const key = (action: ControlAction) => keyLabel(host.settings.bindings[action]);
     staged.ammo =
@@ -456,7 +457,7 @@ export function hud(host: HudHost, now: number) {
     const loaded = field.loaded ? field.loaded.toUpperCase() : "—";
     const state = gun.reloadAt
       ? `LOADING ${field.shell.toUpperCase()} · ${((gun.reloadAt - host.game.tick) / 30).toFixed(1)}s${field.assisted ? " · LOADER HELPING" : ""}`
-      : `${loaded} LOADED · LMB FIRE`;
+      : `${loaded} LOADED · ${fireName()} FIRE`;
     const traverse = 50 + (angleDelta(gun.baseYaw, gun.yaw) / fieldGunRules.traverse) * 50;
     const other = field.shell === "ap" ? "HE" : "AP";
     staged.ammo =
@@ -473,7 +474,7 @@ export function hud(host: HudHost, now: number) {
     staged.ammo = `<small>${gun.weaponId} · ${Math.ceil(gun.hp)} HP</small><strong>${gun.ammo}<em> / ${gun.reserve}</em></strong><small>${loading}</small>${host.heatGauge(gun.barrel)}<div class="gun-traverse" aria-label="Gun traverse"><i style="left:${traverse}%"></i></div><small>${useKey} · DISMOUNT</small>`;
   } else if (placement) {
     staged.capture = placement.valid
-      ? `<small>LMB · SET UP ${emplacementWeapon(p, host.game.map.era).toUpperCase()}　 ${deployKey} · CANCEL</small>`
+      ? `<small>${fireName()} · SET UP ${emplacementWeapon(p, host.game.map.era).toUpperCase()}　 ${deployKey} · CANCEL</small>`
       : `<small>${placement.reason}　 ${deployKey} · CANCEL</small>`;
   } else if (nearby) {
     const setup = nearby.readyAt - host.game.tick;
@@ -683,7 +684,7 @@ function objectiveLabels(host: HudHost, p: Soldier, frontLine: boolean) {
 // Who is on screen while you wait: name, kit, health and his battle so far.
 export function watchLine(g: Game, q: Soldier) {
   const tally = `${q.kills} ${q.kills === 1 ? "KILL" : "KILLS"}${q.captures && g.scoring !== "eliminations" ? ` · ${q.captures} ${q.captures === 1 ? "CAPTURE" : "CAPTURES"}` : ""}`;
-  return `<b>WATCHING ${shownName(g, q).toUpperCase()}</b><span>${q.loadout ? `${kitName(q.loadout).toUpperCase()} · ` : ""}${Math.ceil(q.hp)} HEALTH · ${tally}</span><small>LMB NEXT · RMB BACK</small>`;
+  return `<b>WATCHING ${shownName(g, q).toUpperCase()}</b><span>${q.loadout ? `${kitName(q.loadout).toUpperCase()} · ` : ""}${Math.ceil(q.hp)} HEALTH · ${tally}</span><small>${fireName()} NEXT · ${aimName()} BACK</small>`;
 }
 
 // The deploy choice shown while down: the main spawn and every open forward point.
@@ -691,7 +692,7 @@ export function watchLine(g: Game, q: Soldier) {
 export function nextKitLine(host: HudHost, p: Soldier) {
   if (host.training || outOfReinforcements(host.game, p)) return "";
   const next = host.coopMode ? host.chosenLoadout : (p.pendingLoadout ?? host.chosenLoadout);
-  return `<small class="deploy-heading next-kit">NEXT LIFE: ${kitName(next).toUpperCase()} · PRESS <kbd>ESC</kbd> TO CHANGE KIT</small>`;
+  return `<small class="deploy-heading next-kit">NEXT LIFE: ${kitName(next).toUpperCase()} · PRESS <kbd>${pauseName()}</kbd> TO CHANGE KIT</small>`;
 }
 
 // Where a dead player may come back: the rear lines, each home flag their side
@@ -732,6 +733,6 @@ export function deploymentChoice(host: HudHost, p: Soldier) {
       ? `<small class="deploy-heading">DEPLOYING AT THE REAR LINES · HOLD A HOME FLAG TO DEPLOY FORWARD</small>`
       : "";
   const option = (key: number, o: DeployOption) =>
-    `<span class="deploy-option${o.id === deployPick.choice ? " chosen" : ""}${o.open ? "" : " closed"}"><kbd>${key}</kbd>${o.label}</span>`;
-  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · PRESS <kbd>1</kbd>–<kbd>${options.length}</kbd></small><p class="deploy-choice">${options.map((o, i) => option(i + 1, o)).join("")}</p>`;
+    `<span class="deploy-option${o.id === deployPick.choice ? " chosen" : ""}${o.open ? "" : " closed"}">${inputNames.pad ? "" : `<kbd>${key}</kbd>`}${o.label}</span>`;
+  return `<small class="deploy-heading">CHOOSE WHERE TO DEPLOY · ${inputNames.pad ? "<kbd>D-PAD ◀ ▶</kbd>" : `PRESS <kbd>1</kbd>–<kbd>${options.length}</kbd>`}</small><p class="deploy-choice">${options.map((o, i) => option(i + 1, o)).join("")}</p>`;
 }

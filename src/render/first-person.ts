@@ -21,9 +21,8 @@ import { viewCopy } from "./view-copy";
 import { fitViewArms, leanToReach, reachViewArm, setViewHand } from "./view-arms";
 import { isKitFaction, looksFor } from "../soldier-kit";
 import { modelUV, modelSurfaceFor, type ModelSurface } from "../model-surfaces";
-import type { DeathStyle } from "../death-style";
 import { angleDelta } from "../awareness";
-import { deathFrame, deathLandings, deathSide } from "../death-sequence";
+import { deathFrame, deathLandings, deathSide, type EyeStyle } from "../death-sequence";
 import { gripShift } from "../grip-shift";
 import { markPlacement, woundedPosture, type WoundMark } from "../hit-reaction";
 import { switchPose, aimBlend } from "../weapon-handling";
@@ -89,10 +88,11 @@ export function deathCamera(self: Renderer, g: RenderScene, p: Soldier, visual: 
     hideOwn(false);
     return false;
   }
-  const style: DeathStyle = rig.deathStyle ?? "fall",
+  // Killed lying wounded, he goes limp where he is.
+  const style: EyeStyle = rig.lowPose === "back" ? "limp" : (rig.deathStyle ?? "fall"),
     land = deathLandings[style];
   const age = self.drawTick(g, alpha) - rig.deathAt,
-    low = living.y - living.ground < 0.8;
+    low = !!rig.lowPose || living.y - living.ground < 0.8;
   const frame = deathFrame(style, age, deathSide(p.id, p.deaths), low, self.deathAgeSeen <= age ? self.deathAgeSeen : age);
   self.deathAgeSeen = age;
   self.deathFrame = frame;
@@ -129,7 +129,7 @@ export function deathCamera(self: Renderer, g: RenderScene, p: Soldier, visual: 
     yaw += angleDelta(yaw, bearing) * frame.towardKiller;
     if (!land.back) pitch += (up - pitch) * frame.towardKiller;
   }
-  let roll = frame.roll,
+  let roll = frame.roll + (living.roll ?? 0) * (1 - Math.min(1, Math.max(0, f))),
     pos = eye;
   if (frame.lift > 0) {
     // Up out of the body: over and a little behind where it lies.

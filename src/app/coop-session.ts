@@ -32,6 +32,7 @@ import {
 } from "../coop/muster";
 import type { NetProfileRecorder } from "../coop/net-profile";
 import { voteLine } from "../coop/fair-play";
+import { inputNames, padVoteKeys } from "../input-names";
 import { rememberRemovedFrom } from "../coop/squads";
 import type { CoopVoices } from "../coop/salute";
 import { countEvent } from "../analytics";
@@ -151,7 +152,9 @@ export function joinCoop(host: CoopSessionHost) {
       },
       state: ({ state: snapshot, local, events, connected, pings, history, idle, vote, honours }, newRound) => {
         coopState.vote = snapshot.phase === "playing" ? vote : undefined;
-        host.coopHud?.vote(coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`));
+        host.coopHud?.vote(
+          coopState.vote && voteLine(coopState.vote, `Player ${coopState.vote.target + 1}`, inputNames.pad && padVoteKeys),
+        );
         host.coopRoomSetup = snapshot.setup;
         host.coopRoomTeamSize = snapshot.teamSize;
         if (host.netProfileAuto && newRound && snapshot.phase === "playing" && !host.netProfile?.recording) host.startNetProfile();
