@@ -163,6 +163,7 @@ import { playBladeHit, playThrust } from "./melee-audio";
 import { kickTarget } from "./kick";
 import { blunt, takedownTarget } from "./melee";
 import { BattleAudio } from "./battle-audio";
+import { situation, stirs } from "./music-situation";
 import { mapSpace, enclosure } from "./gun-voices";
 import { shotVoice } from "./weapon-sound";
 import { aircraftAt, aircraftDrone, type Aircraft } from "./sky-life";
@@ -249,6 +250,7 @@ import {
   fixCoopDifficulty as fixCoopDifficultyView,
   difficultyOptionsHTML as difficultyOptionsHTMLView,
   bindCoopInvite as bindCoopInviteView,
+  showMusic,
   type BriefingHost,
 } from "./app/briefing";
 import { coverProgress, coverReady, coverUp, liftCover, raiseCover } from "./loading-cover";
@@ -410,7 +412,7 @@ function applyAccessibility() {
   root.classList.toggle("hud-compact", compactHud(innerWidth, innerHeight, scale));
   root.classList.toggle("hud-large", settings.hudScale > 1);
   soundCues.enabled = settings.soundCues;
-  audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
+  audio?.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   if (!soundCues.enabled) soundCues.reset();
 }
 function persistSettings() {
@@ -1080,6 +1082,7 @@ function battlefieldChoices() {
   return `<nav class="map-choice" aria-label="Battlefield">${choices.join("")}</nav>`;
 }
 function updateBriefControls() {
+  showMusic(settings.musicVolume);
   const menuKeys: Record<string, ControlAction> = {
     WASD: "forward",
     Shift: "sprint",
@@ -1259,7 +1262,7 @@ function resume(fromEscape = false) {
   }
   audio ??= new BattleAudio();
   audio.volume(audioVolume);
-  audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
+  audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   audio.resume();
   if (demo || fromEscape) {
     mouseCaptureNeeded = !demo;
@@ -1454,13 +1457,18 @@ function presentMatch(operationStart: number | undefined, walkingKeys: readonly 
   audio ??= new BattleAudio();
   audio.reset();
   audio.volume(audioVolume);
-  audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume });
+  audio.mix({ battle: settings.battleVolume, ambience: settings.ambienceVolume, music: settings.musicVolume });
   audio.rain(game.rain, rainIntensity(0));
   // The weapon sound bank renders in a worker: the battle's own guns first.
   {
     const own = game.localPlayer.weaponId,
       ids = [own, ...game.players.map((q) => q.weaponId)];
-    void audio.prepare(mapSpace(game.map), [...new Set(ids)], [...new Set(ids.map((id) => Number(shotVoice(id).toFixed(2))))]);
+    void audio.prepare(
+      mapSpace(game.map),
+      [...new Set(ids)],
+      [...new Set(ids.map((id) => Number(shotVoice(id).toFixed(2))))],
+      scored() ? factionFor(game.map, game.localPlayer.team) : undefined,
+    );
   }
   if (!coopMode && params.has("playtest"))
     recording = new PlaytestRecorder(
@@ -2002,6 +2010,8 @@ function showTrainingDebrief(session: TrainingSession) {
     start();
   };
 }
+// The score plays in battles: not over the sergeant on the Training Grounds, nor in render reviews.
+const scored = () => !training && !renderReview;
 function pause() {
   if (trainingDebriefOpen) return;
   escapePause.paused(performance.now());
@@ -2521,6 +2531,14 @@ function handle(e: Event) {
   }
   if (e.type === "reload" && e.actor === game.localPlayerId && !["serviceRifle", "shotgun"].includes(game.localPlayer.weapon))
     sound(240, 0.15);
+  if (audio && scored()) {
+    audio.music.stir(stirs(game, e));
+    const ours = game.localPlayer.team;
+    if (e.type === "capture") audio.music.accent(e.team === ours ? "gain" : "loss");
+    if (e.type === "flag" && e.action === "capture") audio.music.accent(e.team === ours ? "loss" : "stride");
+    if (e.type === "offensive" && e.phase === "taken") audio.music.accent(game.offensive?.attacker === ours ? "stride" : "loss");
+    if (e.type === "hold" && e.phase === "beaten") audio.music.accent("gain");
+  }
   if (e.type === "capture") sound(740, 0.35);
   if (e.type === "flag") {
     ctfAnnouncer.event(game, e);
@@ -2537,7 +2555,11 @@ function handle(e: Event) {
     fieldReports.endBattle();
     sound(440, 0.6);
     const ending = battleEnding(map, e.winner);
-    if (ending) audio?.bugle(ending.call);
+    if (ending) {
+      // Where the bugles close the day, they close it alone.
+      audio?.music.stop();
+      audio?.bugle(ending.call);
+    } else if (scored()) audio?.music.finish(e.winner === "draw" ? "drawn" : e.winner === game.localPlayer.team ? "won" : "lost");
     if (coopMode) {
       showCoopDebrief();
       return;
@@ -3631,6 +3653,7 @@ function runFrame(now: number) {
       }
       if (shockFrame.grit) audio?.helmetGrit(0.25 + shockFrame.grit * 0.3);
       audio?.muffle(Math.max(battlefield.state(game.tick).muffle, renderer.deathFrame?.muffle ?? 0, shockFrame.muffle));
+      if (audio && scored()) audio.music.update(situation(game));
       // A co-op page may be on a half tick, and draw no whole one for a while.
       const wholeTick = Math.floor(game.tick);
       const mined = mineLine(game);
@@ -4266,6 +4289,14 @@ const coopSessionHost: CoopSessionHost = {
   },
 };
 const briefingHost: BriefingHost = {
+  get musicVolume() {
+    return settings.musicVolume;
+  },
+  setMusic(level, keep) {
+    settings.musicVolume = level;
+    audio?.music.volume(level);
+    if (keep) persistSettings();
+  },
   get activeQuality() {
     return activeQuality;
   },
@@ -4638,7 +4669,14 @@ try {
         started: () => started && game.tick > 0,
         warmedUp: () => warmedUp,
         perf: () => battlePerformance.summary(),
-        audio: () => (audio ? { ...structuredClone(audio.stats), bank: audio.bankStats ? { ...audio.bankStats } : undefined } : undefined),
+        audio: () =>
+          audio
+            ? {
+                ...structuredClone(audio.stats),
+                music: structuredClone(audio.music.stats),
+                bank: audio.bankStats ? { ...audio.bankStats } : undefined,
+              }
+            : undefined,
         scene: () => ({
           soldiers: game.players.length,
           alive: game.players.filter((p) => p.hp > 0).length,
@@ -4740,7 +4778,7 @@ try {
   if (document.pointerLockElement) document.exitPointerLock();
   menu(
     "Unable to initialize",
-    "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + String(error),
+    "Bellum Magnum needs a desktop browser with WebGL 2, a keyboard and a mouse. " + escapeText(String(error)),
     "Reload",
     () => location.reload(),
   );

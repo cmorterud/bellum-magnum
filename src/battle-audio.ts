@@ -9,6 +9,8 @@ import { shellVoices } from "./shell-sound";
 import type { FortAcoustics } from "./fort-acoustics";
 import { TankAudio } from "./tank-audio";
 import { SoundBank } from "./sound-bank";
+import { BattleMusic } from "./battle-music";
+import type { FactionId } from "./loadouts";
 import { farKey, rangeOf, shotKey, type BlastKey } from "./gun-voices";
 import type { Space } from "./gun-synth";
 
@@ -116,7 +118,11 @@ export class BattleAudio {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.tanks = new TankAudio(c, this.battle, this.noise);
     this.motorcycles = new TankAudio(c, this.battle, this.noise);
+    // Beside the world, not in it: a blast that deafens the soldier doesn't muffle the band.
+    this.music = new BattleMusic(c, this.master);
   }
+  // The score (src/battle-music.ts), under its own slider and outside the voice budget.
+  readonly music: BattleMusic;
   // Patrol cars (src/sidecar.ts): the same engine beds tuned to a light
   // four-cylinder (sidecarEngineVoice).
   readonly motorcycles: TankAudio;
@@ -215,8 +221,9 @@ export class BattleAudio {
     [74, 37, 111.5].forEach((f, i) => bed.oscillators[i].frequency.setTargetAtTime(f * pitch, t, 0.3));
   }
   // Start building the sound bank for a battle: the core sounds, the space
-  // it is heard in, and the voices of the weapons its soldiers carry.
-  prepare(space: Space, weaponIds: Iterable<string | undefined> = [], foleyPitches: Iterable<number> = []) {
+  // it is heard in, the voices of the weapons its soldiers carry, and last
+  // the band that plays for `army`, where there is to be music.
+  prepare(space: Space, weaponIds: Iterable<string | undefined> = [], foleyPitches: Iterable<number> = [], army?: FactionId) {
     this.bank ??= new SoundBank(this.context);
     const rate = this.context.sampleRate;
     this.bank.want(`space:${space}:${rate}`, `space:trench:${rate}`);
@@ -231,6 +238,7 @@ export class BattleAudio {
     for (const pitch of foleyPitches) groups.add(`foley:${pitch.toFixed(2)}`);
     this.bank.want(...groups);
     this.setupSpaces(space);
+    if (army) this.music.prepare(this.bank, army);
     return this.bank.ready();
   }
   get bankStats() {
@@ -315,11 +323,12 @@ export class BattleAudio {
   private mixBus(cue: Pick<SoundCue, "kind">) {
     return ambientKinds.has(cue.kind) ? this.ambient : this.battle;
   }
-  mix(levels: { battle: number; ambience: number }) {
+  mix(levels: { battle: number; ambience: number; music?: number }) {
     const t = this.context.currentTime,
       clamp = (v: number) => Math.max(0, Math.min(1.5, v));
     this.battle.gain.setTargetAtTime(clamp(levels.battle), t, 0.02);
     this.ambient.gain.setTargetAtTime(clamp(levels.ambience), t, 0.02);
+    if (levels.music !== undefined) this.music.volume(levels.music);
   }
   volume(value: number) {
     this.master.gain.setTargetAtTime(Math.max(0, Math.min(1, value)), this.context.currentTime, 0.02);
@@ -337,6 +346,7 @@ export class BattleAudio {
     for (const stop of [...this.voices.keys()]) stop();
     this.engineBed?.gain.gain.setValueAtTime(0, this.context.currentTime);
     this.tanks.silence();
+    this.music.reset();
     this.stats = {
       stolen: 0,
       played: 0,
