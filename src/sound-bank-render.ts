@@ -20,6 +20,7 @@ import {
   type Rendered,
   type Space,
 } from "./gun-synth";
+import { drum, drumTakes, hall, isPitched, note, pitchesOf, type Instrument } from "./music-synth";
 import { blastVoices, shotVoices, takes, type BlastKey, type ShotKey } from "./gun-voices";
 
 export interface BankJob {
@@ -74,6 +75,14 @@ export function groupJobs(group: string): BankJob[] {
       return [...repeat("brass:hard", 3, (take) => brass(false, take + 1)), ...repeat("brass:soft", 2, (take) => brass(true, take + 1))];
     case "flame":
       return [...repeat("flame:loop", 1, (take) => flameLoop(take + 1)), ...repeat("flame:ignite", 2, (take) => flameIgnite(take + 1))];
+    // One instrument of the score (src/music-score.ts), or the hall it plays in.
+    case "music": {
+      if (arg === "hall") return repeat("music:hall", 1, () => hall(Number(extra) || 48000));
+      const instrument = arg as Instrument;
+      return isPitched(instrument)
+        ? pitchesOf(instrument).flatMap((pitch) => repeat(`music:${arg}:${pitch}`, 1, () => note(instrument, pitch)))
+        : repeat(`music:${arg}`, drumTakes[instrument] ?? 0, (take) => drum(instrument, take));
+    }
     case "space":
       return repeat(`space:${arg}`, 1, () => space(arg as Space, Number(extra) || 48000));
     default:

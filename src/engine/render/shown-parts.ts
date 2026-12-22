@@ -13,7 +13,8 @@ import * as pc from "playcanvas";
 //
 // The list changes only when an owner appears or disappears. One that appears
 // is added at the end at once. One that disappears may stay, drawing nothing as
-// before, until enough of the list is stale to write it again.
+// before, until enough of the list is stale to write it again. A new batch
+// starts with everyone in its list.
 
 export const shownPartsRules = {
   // Share of a list that may belong to hidden owners before it is rewritten.
@@ -25,35 +26,41 @@ export const shownPartsRules = {
 };
 
 type Indices = Uint16Array | Uint32Array;
-type Batch = { dynamic: boolean; batchGroupId: number; origMeshInstances: pc.MeshInstance[]; meshInstance: pc.MeshInstance | null };
+export type PartsBatch = {
+  dynamic: boolean;
+  batchGroupId: number;
+  origMeshInstances: pc.MeshInstance[];
+  meshInstance: pc.MeshInstance | null;
+};
 type Batcher = {
-  _batchList: Batch[];
-  create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): Batch | null;
+  _batchList: PartsBatch[];
+  create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): PartsBatch | null;
   updateAll(): void;
 };
 
 // One owner's stretches of a batch's own triangle list.
-type Owned = { owner: pc.GraphNode; from: number[]; to: number[]; count: number; listed: boolean };
+type Owned = { owner: pc.GraphNode; part: pc.MeshInstance; from: number[]; to: number[]; count: number; listed: boolean };
 
-const isShown = (owner: pc.GraphNode) => {
+export const isShown = (owner: pc.GraphNode) => {
   const s = owner.getLocalScale();
   return s.x !== 0 || s.y !== 0 || s.z !== 0;
 };
 
 export class ShownList {
-  private owned: Owned[] = [];
+  // The shorter list. Until it is first needed the batch draws from its own,
+  // which has everyone: new batches would else all write theirs in one frame.
   private buffer?: pc.IndexBuffer;
-  private used = 0;
+  private used: number;
   private constructor(
     private mesh: pc.Mesh,
     // Every part's triangles, as the batcher wrote them.
-    private all: Indices,
-    owned: Owned[],
+    readonly all: Indices,
+    readonly owned: Owned[],
   ) {
-    this.owned = owned;
+    this.used = all.length;
   }
   // Undefined where the batch's parts can't be told apart in its triangle list.
-  static of(batch: Batch, ownerOf: (part: pc.MeshInstance) => pc.GraphNode | undefined) {
+  static of(batch: PartsBatch, ownerOf: (part: pc.MeshInstance) => pc.GraphNode | undefined) {
     const mesh = batch.meshInstance?.mesh,
       whole = mesh?.indexBuffer?.[0];
     if (!mesh || !whole) return undefined;
@@ -66,7 +73,7 @@ export class ShownList {
         owner = ownerOf(part);
       if (!primitive?.indexed || !owner) return undefined;
       const to = at + primitive.count,
-        o = owned.get(owner) ?? { owner, from: [], to: [], count: 0, listed: false };
+        o = owned.get(owner) ?? { owner, part, from: [], to: [], count: 0, listed: true };
       if (o.to.at(-1) === at) o.to[o.to.length - 1] = to;
       else {
         o.from.push(at);
@@ -91,7 +98,7 @@ export class ShownList {
       if (o.listed && !shown) stale += o.count;
       else if (!o.listed && shown) fresh += o.count;
     }
-    if (!this.buffer || this.used + fresh > this.buffer.getNumIndices()) {
+    if (fresh && this.used + fresh > this.buffer!.getNumIndices()) {
       this.rewrite();
       return 0;
     }
@@ -109,7 +116,8 @@ export class ShownList {
       o.listed = false;
       if (isShown(o.owner)) shown += o.count;
     }
-    if (!this.buffer || shown > this.buffer.getNumIndices()) {
+    const renewed = !this.buffer || shown > this.buffer.getNumIndices();
+    if (renewed) {
       const old = this.mesh.indexBuffer[0] as pc.IndexBuffer,
         // Whole pairs, so any stretch of 16-bit numbers can be sent in fours of bytes.
         room = Math.min(this.all.length, Math.ceil(shown * (1 + shownPartsRules.spare))),
@@ -117,12 +125,10 @@ export class ShownList {
       this.buffer = new pc.IndexBuffer(old.device, old.getFormat(), size, pc.BUFFER_DYNAMIC);
       this.mesh.indexBuffer[0] = this.buffer;
       old.destroy();
-      // Sent once whole: WebGPU can't draw even nothing from a buffer it was never given.
-      this.buffer.unlock();
     }
     this.used = 0;
     for (const o of this.owned) if (isShown(o.owner)) this.copy(o);
-    this.upload(0);
+    this.upload(0, renewed);
   }
   private get list(): Indices {
     const storage = this.buffer!.lock() as ArrayBuffer;
@@ -136,8 +142,10 @@ export class ShownList {
     }
     o.listed = true;
   }
-  private upload(from: number) {
+  private upload(from: number, whole = false) {
     this.mesh.primitive[0].count = this.used;
+    // A new buffer is sent whole: WebGPU can't draw even nothing from one it was never given.
+    if (whole) return this.buffer!.unlock();
     if (this.used === from) return;
     const size = this.all.BYTES_PER_ELEMENT,
       start = (from * size) & ~3,
@@ -146,10 +154,11 @@ export class ShownList {
   }
 }
 
-// Lets the dynamic batches of these groups draw only what is shown.
+// Lets the dynamic batches of these groups draw only what is shown. Returns the
+// list of each batch that could have one.
 export function installShownParts(app: pc.AppBase, groups: number[]) {
   const batcher = app.batcher as unknown as Batcher,
-    lists = new WeakMap<Batch, ShownList>(),
+    lists = new WeakMap<PartsBatch, ShownList>(),
     { create, updateAll } = batcher;
   // The entity right under the scene's root.
   const ownerOf = (part: pc.MeshInstance) => {
@@ -161,7 +170,14 @@ export function installShownParts(app: pc.AppBase, groups: number[]) {
     const batch = create.call(this, instances, dynamic, groupId);
     if (batch && dynamic && groups.includes(groupId)) {
       const list = ShownList.of(batch, ownerOf);
-      if (list) lists.set(batch, list);
+      if (list) {
+        lists.set(batch, list);
+        // A list with nobody in it is no draw at all.
+        const drawn = batch.meshInstance!;
+        drawn.isVisibleFunc = (camera: pc.Camera) =>
+          drawn.mesh!.primitive[0].count > 0 &&
+          (camera.frustum as pc.Frustum & { containsAabb(b: pc.BoundingBox): boolean }).containsAabb(drawn.aabb);
+      }
     }
     return batch;
   };
@@ -174,4 +190,5 @@ export function installShownParts(app: pc.AppBase, groups: number[]) {
       if (list && list.add() > shownPartsRules.stale && rewrites++ < shownPartsRules.rewrites) list.rewrite();
     }
   };
+  return lists;
 }

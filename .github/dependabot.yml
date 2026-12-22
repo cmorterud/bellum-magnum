@@ -1,0 +1,38 @@
+# Monthly dependency updates. Anything a week old or newer waits, so a bad or
+# hijacked release has time to be caught before it is offered here. Security
+# fixes come when they are published, whatever the schedule says.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Dependencies:"
+    ignore:
+      # Its browser build must match the one the checks install; moved by hand.
+      - dependency-name: playwright-core
+      # Node's types follow the Node version in the workflows, not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # The checkers, the test runner and the deploy tool: nothing a player
+      # downloads. New majors of these, the engine and Vite each come alone.
+      tools:
+        patterns: ["*"]
+        exclude-patterns: [playcanvas, sync-ammo, vite, "@fontsource*"]
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "Workflows:"
+    groups:
+      actions:
+        patterns: ["*"]

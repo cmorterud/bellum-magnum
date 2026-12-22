@@ -431,7 +431,9 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # Room for a slow Ubuntu mirror: on 2026-12-22 WebKit's packages took 11 to
+    # 20 minutes to download, and a job out of time stops the deploy.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

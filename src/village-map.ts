@@ -372,18 +372,21 @@ const village = onceWork(function* () {
       site("swingBridge", "G", "red"),
     ],
     landmarks: allSites.map((l) => ({ ...l })),
-    // Capture the flag: each side's flags stand in its depth; the carry ends
-    // at the side's own end of the Rue de Mons.
+    // Capture the flag: each side has one flag well forward and two in its
+    // depth; the carry ends at the side's own end of the Rue de Mons. With all
+    // three German flags beside the German spawn and the British drop in the
+    // middle of the town, Germany won both bot matches to nil (2026-12-22);
+    // laid out so, they finished 4-5 and 5-3.
     ctfLayout: {
       pickups: [
         { id: "A", team: "blue", name: "The slag heap", x: -84, z: 44 },
         { id: "B", team: "blue", name: "Mons station", x: -70, z: -47.75 },
         { id: "C", team: "blue", name: "Brewery yard", x: -26, z: -3 },
-        { id: "D", team: "red", name: "Railway embankment", x: 128, z: -52 },
-        { id: "E", team: "red", name: "Nimy road", x: 134, z: 10 },
-        { id: "F", team: "red", name: "Lock meadow", x: 126, z: 58 },
+        { id: "D", team: "red", name: "Railway bridge", x: 90, z: -47 },
+        { id: "E", team: "red", name: "Nimy church", x: 8, z: 20 },
+        { id: "F", team: "red", name: "The lock", x: 89, z: 60 },
       ],
-      drops: { blue: { name: "Rue de Mons", x: 30, z: 9 }, red: { name: "Swing bridge", x: 96, z: 10 } },
+      drops: { blue: { name: "Rue de Mons", x: -58, z: -3 }, red: { name: "Canal road", x: 75, z: 8 } },
     },
     // Soldiers come back behind each of these their side still holds, in
     // domination. From the rear alone the British walked about 230 m between

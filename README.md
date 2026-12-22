@@ -73,7 +73,7 @@ Free, no install, no sign-in.</p>
 - **Large bot battles.** Up to 64 soldiers a side, with riflemen, machine gunners, smoke-screened assaults, suppression, cover-seeking and imperfect aim.
 - **Squad AI.** Bots fight in squads of four or five under a team commander that spreads them across the flags. Squads share sightings, move in bounds while half of them cover, man windows on every floor, stack at doors, throw grenades into rooms and leave failing floors. They hear sprinting and reloading, target whoever threatens them most and route round places where teammates died. Choose Recruit, Regular or Veteran in the briefing.
 - **Hold the Line.** You, up to three friends and a few bots, ten men in all, hold a line against ten waves that grow from 9 men to 50 (more against a squad). Between waves there are 40 seconds to build: sandbags, wire, a machine gun, a mortar or an aid post. Gas, storm troops, a night attack under flares, a bombardment, a tank and iron troopers come with the later waves. A lost line means falling back to the next; losing the last ends the run, and your best wave is kept. Ypres, Verdun sector, Spring Offensive, Gallipoli and Village front, `?mode=hold`, solo or co-op.
-- **Capture the flag.** Ypres, Ypres at night, Verdun sector and Spring Offensive can also be played as capture the flag: choose it in the briefing or add `?mode=ctf`. Each side keeps three flags at pickup points spread along its own line, so no one spot can be camped; raid any of the enemy's, carry it back across no-man's land to your single drop point and score. Carriers hold the flag high in both hands, so they cannot fire, throw or sprint but can still mantle; a flag falls where its carrier dies, and first to five captures wins. Bot squads raid, escort, intercept carriers and return dropped flags.
+- **Capture the flag.** Ypres, Ypres at night, Verdun sector, Spring Offensive and Nimy can also be played as capture the flag: choose it in the briefing or add `?mode=ctf`. Each side keeps three flags at pickup points spread through its own ground, so no one spot can be camped; raid any of the enemy's, carry it back across no-man's land to your single drop point and score. Carriers hold the flag high in both hands, so they cannot fire, throw or sprint but can still mantle; a flag falls where its carrier dies, and first to five captures wins. Bot squads raid, escort, intercept carriers and return dropped flags.
 - **Eleven maps.** Ypres, Ypres at night, Verdun sector, Spring Offensive, Gallipoli, Village front, Sawmill Valley, the tiny Railhead goods yard, indoor Fort Vaux, the Zeppelin above the clouds, and a guided training camp.
 - **Gallipoli (graybox preview).** Anzac, August 1915: ANZAC troops climb 45 m from the beach through scrub gullies to Ottoman trenches on the ridge, the Nek and Lone Pine, and on to the summit of Chunuk Bair. Cliffs too steep to climb funnel the attack into the gullies and spurs, and Monash Valley joins the two lanes. Played as attack and defend: the Ottoman army starts holding all eight flags and ANZAC takes them in four phases (Table Top and Owen's Gully, then Quinn's Post and Lone Pine, then the Nek and Baby 700, then Chunuk Bair and Scrubby Knoll) against a clock and a limited pool of reinforcements, while both sides' spawns move with the front. Each phase opens with the fleet shelling its flags. Later flags stay locked until the earlier phase falls. `mode=domination` plays the same field as eight-flag domination. No gas, tanks or flame kits on this front.
 - **Per-map light and atmosphere.** Each map has its own sun, generated sky, fog and color grade, from Ypres's gray dawn to Village front's late afternoon. On Ypres a low sun burns through a heavy cloud deck; mist lies across no-man's land and pools in the trenches, brazier smoke drifts from the shelter bays, fresh craters smoulder, and you hear wind keening in the wire, and a machine gun far up the line. On Verdun a lower overcast sun lays long soft shadows through the woods, mist drifts between the trunks across the whole field and pools in the trenches, and the same battlefield sounds carry over the trees. Rooms darken away from their windows. Graphics quality is Auto, Low, Medium or High in the briefing; Auto picks from real frame times.
@@ -122,7 +122,7 @@ Free, no install, no sign-in.</p>
 
 On the combat flag maps, each flag you hold uncontested earns a point every three seconds. The first team to 300 wins (600 on maps with seven or more flags); otherwise the higher score after eight minutes does. The last two minutes are a final phase, which starts early if either team reaches four fifths of that score; a shortened `?duration=` match uses its last quarter instead. From then on each respawn spends one from a team pool of one per soldier, so 50 on the 50v50 maps and 6 in Fort Vaux and the Zeppelin. At zero that team's dead stay dead, and a team with no one standing and nothing left loses at once. Redeploy is unavailable once your team's pool is empty. Training is unaffected.
 
-Ypres, Ypres at night and Verdun sector also offer **capture the flag** (choose it in the briefing, or `?mode=ctf`). Each side has three flag pickup points in its own lines (A–C for Blue, D–F for Red) and one drop point in its support trench. Take an enemy flag by touching its stand and carry it home: the carrier holds it high in both hands and cannot fire, throw or sprint, but can mantle. The flag drops where its carrier dies; touch your own dropped flag to return it, or it goes home after 20 seconds, and a teammate can pick up a dropped enemy flag. Each capture scores one and empties that pickup point for 30 seconds. First to five captures wins, otherwise the higher score after eight minutes; a tie at full time goes to sudden death for up to two minutes. See [GAME_GUIDE.md](docs/GAME_GUIDE.md#capture-the-flag).
+Ypres, Ypres at night, Verdun sector, Spring Offensive and Nimy also offer **capture the flag** (choose it in the briefing, or `?mode=ctf`). Each side has three flag pickup points, at least one of them deep in its own ground (A–C for Blue, D–F for Red), and one drop point near its front. Take an enemy flag by touching its stand and carry it home: the carrier holds it high in both hands and cannot fire, throw or sprint, but can mantle. The flag drops where its carrier dies; touch your own dropped flag to return it, or it goes home after 20 seconds, and a teammate can pick up a dropped enemy flag. Each capture scores one and empties that pickup point for 30 seconds. First to five captures wins, otherwise the higher score after eight minutes; a tie at full time goes to sudden death for up to two minutes. See [GAME_GUIDE.md](docs/GAME_GUIDE.md#capture-the-flag).
 
 ## Training grounds
 
@@ -188,7 +188,7 @@ A main push deploys to Cloudflare (site and co-op Worker in one deploy, at bellu
 
 The game publishes at **https://bellummagnum.com/**, served by the Cloudflare Worker; the old `https://codymorterud.com/sector-control/` address forwards there from the `cmorterud.github.io` repository. No personal token or repository secret is needed. The publish job runs only for `main`, keeps the generated `pages-content` branch and deploys the complete site. For a fork, select **GitHub Actions** in **Settings → Pages** and change `PAGES_SITE_URL` in `ci.yml` to that fork's Pages URL.
 
-The workflow builds with `/sector-control/` as Vite's production base (`/sector-control/pr-preview/pr-<number>/` for PR checks), including map previews, voice clips and landmark models. Render checks serve the same base used by the eventual deployment. Ordinary local builds retain `/` for root hosting.
+The production build's base is `/` (`/pr-preview/pr-<number>/` for PR checks), including map previews, voice clips and landmark models.
 
 ## How it is built
 
@@ -202,21 +202,15 @@ TypeScript, [PlayCanvas](https://playcanvas.com/) for rendering, Ammo for collis
 
 ## Documentation
 
-The `docs/` folder holds the project's working notes. They were written during development, largely as logs for AI coding sessions, and are kept for reference rather than polished for readers.
-
+- [CLAUDE.md](CLAUDE.md): the owner's standing design decisions, code rules and what to run before pushing. AI coding sessions read it first; it is just as useful to people.
+- [ARCHITECTURE.md](ARCHITECTURE.md): the layers, where code goes and the import rules CI enforces.
+- [CONTRIBUTING.md](CONTRIBUTING.md): local checks, playtesting and the GPU profile.
 - [GAME_GUIDE.md](docs/GAME_GUIDE.md): detailed mechanics, maps and development scenarios.
-- [SPEC.md](docs/SPEC.md): gameplay rules and constants.
-- [IMPLEMENTATION.md](docs/IMPLEMENTATION.md): implementation notes by feature.
-- [HANDOFF.md](docs/HANDOFF.md): chronological development log and current state.
-- [PLAYTEST_REVIEW.md](docs/PLAYTEST_REVIEW.md) and [PLAYTEST_FEEDBACK.md](docs/PLAYTEST_FEEDBACK.md): playtest evidence and feedback.
-- [VILLAGE_DETAIL_PASS.md](docs/VILLAGE_DETAIL_PASS.md): architectural detail pass and validation notes.
-- [VILLAGE_OUTDOOR_PASS.md](docs/VILLAGE_OUTDOOR_PASS.md): outdoor routes, courtyards, planting and destructible cover.
-- [VILLAGE_IMMERSION_FOLLOWUP.md](docs/VILLAGE_IMMERSION_FOLLOWUP.md): facade materials, rooflines, close inspection views and additional roadside cover.
-- [TRENCH_REFRESH.md](docs/TRENCH_REFRESH.md): the Trench front (now Ypres) immersion pass, its out-of-bounds rule, numbers and lessons.
+- [BOT_BRAIN.md](docs/BOT_BRAIN.md) and [BOT_SCORECARD.md](docs/BOT_SCORECARD.md): how the bots decide, and how they are measured.
 - [COMBAT_FEEDBACK.md](docs/COMBAT_FEEDBACK.md): hit directions, death reports, the brief killer view, map markers and assist rules.
-- [HOUSE_KIT.md](docs/HOUSE_KIT.md): approved design for reusable one-, two- and three-story destructible buildings, with floor plans.
-- [AI_PROPOSAL.md](docs/AI_PROPOSAL.md): squad-based, building-aware bot AI: the proposal, what was built and the before-and-after audit.
-- [VISUALS_PROPOSAL.md](docs/VISUALS_PROPOSAL.md): visual improvements in six phases; phase 1 (light, sky, color and quality levels) is built, with its frame-rate results.
+- [HOUSE_KIT.md](docs/HOUSE_KIT.md): reusable one-, two- and three-story destructible buildings, with floor plans.
+- [CI_PIPELINE.md](docs/CI_PIPELINE.md), [RENDER_REVIEW.md](docs/RENDER_REVIEW.md) and [DEPLOY.md](docs/DEPLOY.md): checks and deployment.
+- [docs/archive](docs/archive/README.md): November 2026 development logs and early proposals, kept for history. They describe the game as it was.
 
 ## Status
 
