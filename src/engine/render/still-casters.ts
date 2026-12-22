@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import { give, type Span, take } from "./spans";
 
 // Scenery that stands still cast its shadows as one draw for each 32 m block of
 // ground and each cell of scenery, in every cascade: about 135 of the 250 to
@@ -26,7 +27,6 @@ export type StillShape = {
 export type StillLook = { cull: number; cascades: number; layers: readonly number[] };
 
 type Commands = { add(i: number, count: number, instances: number, from: number): void; update(count: number): void };
-type Span = { from: number; size: number };
 type Slot = { page: Page; vertices: Span; indices: Span; count: number; box: pc.BoundingBox };
 type Page = {
   look: StillLook;
@@ -38,28 +38,6 @@ type Page = {
   // In the order of their triangles, so that neighbours go out as one stretch.
   slots: Slot[];
 };
-
-// The first free span with room, cut to size.
-function take(free: Span[], size: number): Span | undefined {
-  const at = free.findIndex((s) => s.size >= size);
-  if (at < 0) return undefined;
-  const span = free[at],
-    taken = { from: span.from, size };
-  if (span.size === size) free.splice(at, 1);
-  else free[at] = { from: span.from + size, size: span.size - size };
-  return taken;
-}
-function give(free: Span[], span: Span) {
-  if (!span.size) return;
-  let at = free.findIndex((s) => s.from > span.from);
-  if (at < 0) at = free.length;
-  free.splice(at, 0, { ...span });
-  for (let i = Math.min(at + 1, free.length - 1); i > 0 && i >= at; i--)
-    if (free[i - 1].from + free[i - 1].size === free[i].from) {
-      free[i - 1].size += free[i].size;
-      free.splice(i, 1);
-    }
-}
 
 export class StillCasters {
   private pages: Page[] = [];

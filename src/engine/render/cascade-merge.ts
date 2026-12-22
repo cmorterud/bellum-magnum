@@ -1,4 +1,5 @@
 import * as pc from "playcanvas";
+import type { MovedBatch } from "./buffer-pages";
 import type { TrimmedBatch } from "./kept-batches";
 import { mergeableCaster } from "./shadow-proxies";
 
@@ -14,12 +15,13 @@ import { mergeableCaster } from "./shadow-proxies";
 // Only for casters the shadow proxies (shadow-proxies.ts) leave alone, such as
 // plants that sway: plain ones already share a depth mesh.
 
-type Batch = TrimmedBatch & {
-  meshInstance: pc.MeshInstance | null;
-  addToLayers(scene: pc.Scene, layers: number[]): void;
-  removeFromLayers(scene: pc.Scene, layers: number[]): void;
-  destroy(scene: pc.Scene, layers: number[]): void;
-};
+type Batch = TrimmedBatch &
+  MovedBatch & {
+    meshInstance: pc.MeshInstance | null;
+    addToLayers(scene: pc.Scene, layers: number[]): void;
+    removeFromLayers(scene: pc.Scene, layers: number[]): void;
+    destroy(scene: pc.Scene, layers: number[]): void;
+  };
 type Internals = {
   prepare(instances: pc.MeshInstance[], dynamic: boolean, maxAabbSize?: number, translucent?: boolean): pc.MeshInstance[][];
   create(instances: pc.MeshInstance[], dynamic: boolean, groupId: number): Batch | null;
@@ -93,6 +95,9 @@ export function installCascadeMerge(device: pc.GraphicsDevice, batcher: pc.Batch
   };
 }
 
+// One for all, so that draw-runs.ts may draw them together.
+const farNode = new pc.GraphNode("far shadows");
+
 function addFarCaster(device: pc.GraphicsDevice, batch: Batch, split: Split) {
   const whole = batch.meshInstance!,
     source = whole.mesh!,
@@ -103,13 +108,18 @@ function addFarCaster(device: pc.GraphicsDevice, batch: Batch, split: Split) {
   mesh.vertexBuffer = source.vertexBuffer;
   mesh.indexBuffer[0] = source.indexBuffer[0];
   const indices = (parts: pc.MeshInstance[]) => parts.reduce((n, mi) => n + mi.mesh!.primitive[0].count, 0);
-  mesh.primitive[0] = { ...source.primitive[0], base: 0, count: indices(wide) };
+  mesh.primitive[0] = { ...source.primitive[0], count: indices(wide) };
+  batch.moved = () => {
+    mesh.vertexBuffer = source.vertexBuffer;
+    mesh.indexBuffer[0] = source.indexBuffer[0];
+    mesh.primitive[0].base = source.primitive[0].base;
+  };
   // The wide parts stay first in the list.
   batch.trimmed = (kept) => {
     mesh.primitive[0].count = indices(wide.filter((mi) => kept.has(mi)));
   };
   mesh.aabb = source.aabb;
-  const far = new pc.MeshInstance(mesh, whole.material!, new pc.GraphNode("far shadows"));
+  const far = new pc.MeshInstance(mesh, whole.material!, farNode);
   (far as unknown as { _shaderDefs: number })._shaderDefs = definesOf(whole);
   far.flipFacesFactor = whole.flipFacesFactor;
   far.castShadow = true;

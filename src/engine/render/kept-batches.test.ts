@@ -1,5 +1,6 @@
 import * as pc from "playcanvas";
 import { expect, test } from "vitest";
+import { BufferPages, installBufferPages, isShared } from "./buffer-pages";
 import { installCascadeMerge } from "./cascade-merge";
 import { installKeptBatches } from "./kept-batches";
 import { installShadowProxies } from "./shadow-proxies";
@@ -12,7 +13,7 @@ const everywhere = 0b1111,
 // A cell of scenery: boxes in two plain materials and one whose shadow needs
 // its own shader, as swaying plants have. What it draws is read from what the
 // graphics card was sent, not from the page's copy.
-function world(keep: boolean) {
+function world(keep: boolean, share = false) {
   const device = multiDrawDevice(),
     root = new pc.Entity("world"),
     scene = new pc.Scene(device);
@@ -21,6 +22,7 @@ function world(keep: boolean) {
   scene.layers.pushOpaque(layer);
   const batcher = new pc.BatchManager(device, root, scene),
     app = { graphicsDevice: device, scene } as unknown as pc.AppBase;
+  const pages = share ? installBufferPages(device, batcher, new BufferPages(device, { most: 1000, later: 200, spare: 1 / 16 })) : undefined;
   installShadowProxies(app, batcher, { minBatches: 2, budgetMs: 1000 }, new StillCasters(app, { vertices: 3000, indices: 6000 }));
   installCascadeMerge(device, batcher);
   const stats = keep ? installKeptBatches(batcher) : undefined;
@@ -75,6 +77,7 @@ function world(keep: boolean) {
     batcher,
     group,
     stats,
+    pages,
     pieces,
     materials,
     add,
@@ -99,39 +102,49 @@ pc.IndexBuffer.prototype.unlock = function (from = 0, length) {
   return unlock.call(this, from, length);
 };
 
-test("a cell with kept batches draws and casts exactly what one made again would, whatever changes", () => {
-  const kept = world(true),
-    again = world(false),
-    both = [kept, again];
-  let seed = 7,
-    next = 0;
-  const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
-  const addOne = () => {
-    const id = next++,
-      material = random(3),
-      mask = random(2) ? everywhere : near;
-    for (const w of both) w.add(id, material, mask);
-  };
-  for (let i = 0; i < 40; i++) addOne();
-  for (let step = 0; step < 60; step++) {
-    const ids = [...kept.pieces.keys()],
-      id = ids[random(ids.length)],
-      what = random(6);
-    if (what < 3 && ids.length > 1) for (const w of both) w.remove(id);
-    else if (what === 3) addOne();
-    else if (what === 4) for (const w of both) w.pieces.get(id)!.translate(0, 1, 0);
-    else for (const w of both) w.pieces.get(id)!.render.meshInstances[0].material = w.materials[(step + 1) % 3];
-    for (const w of both) {
-      w.batcher.generate([w.group]);
-      w.batcher.updateAll();
+test.each([false, true])(
+  "a cell with kept batches draws and casts exactly what one made again would, whatever changes (shared buffers: %s)",
+  (share) => {
+    const kept = world(true, share),
+      again = world(false),
+      both = [kept, again];
+    let seed = 7,
+      next = 0;
+    const random = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    const addOne = () => {
+      const id = next++,
+        material = random(3),
+        mask = random(2) ? everywhere : near;
+      for (const w of both) w.add(id, material, mask);
+    };
+    for (let i = 0; i < 40; i++) addOne();
+    for (const w of both) w.batcher.generate([w.group]);
+    for (const _ of kept.pages?.gather() ?? []);
+    for (let step = 0; step < 60; step++) {
+      const ids = [...kept.pieces.keys()],
+        id = ids[random(ids.length)],
+        what = random(6);
+      if (what < 3 && ids.length > 1) for (const w of both) w.remove(id);
+      else if (what === 3) addOne();
+      else if (what === 4) for (const w of both) w.pieces.get(id)!.translate(0, 1, 0);
+      else for (const w of both) w.pieces.get(id)!.render.meshInstances[0].material = w.materials[(step + 1) % 3];
+      for (const w of both) {
+        w.batcher.generate([w.group]);
+        w.batcher.updateAll();
+      }
+      expect(kept.drawn(), `step ${step}`).toEqual(again.drawn());
+      for (let cascade = 0; cascade < 4; cascade++) expect(kept.cast(cascade), `step ${step}`).toEqual(again.cast(cascade));
+      expect(kept.batches().every((b) => b.meshInstance)).toBe(true);
     }
-    expect(kept.drawn(), `step ${step}`).toEqual(again.drawn());
-    for (let cascade = 0; cascade < 4; cascade++) expect(kept.cast(cascade), `step ${step}`).toEqual(again.cast(cascade));
-    expect(kept.batches().every((b) => b.meshInstance)).toBe(true);
-  }
-  expect(kept.stats!.trimmed).toBeGreaterThan(10);
-  expect(kept.stats!.kept).toBeGreaterThan(50);
-});
+    if (share) {
+      expect(kept.batches().every((b) => isShared(b.meshInstance!.mesh!.vertexBuffer))).toBe(true);
+      // Buffers that emptied are gone.
+      expect(kept.pages!.pages.size).toBeLessThan(4);
+    }
+    expect(kept.stats!.trimmed).toBeGreaterThan(10);
+    expect(kept.stats!.kept).toBeGreaterThan(50);
+  },
+);
 
 test("only the batch that gained a part is made again, and thrown away batches leave the layer", () => {
   const w = world(true);

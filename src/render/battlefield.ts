@@ -241,10 +241,12 @@ export function* buildMapSteps(self: Renderer): Work {
   // One batch group at a time, so no slice merges them all.
   // Ascending, the order a single generate() call would build them in.
   const groups = [self.mapBatch, self.coverBatch, self.boardBatch, ...(self.sceneryBatches?.ids() ?? [])].sort((x, y) => x - y);
+  self.bufferPages?.wait();
   for (const group of groups) {
     self.app.batcher!.generate([group]);
     yield "batches";
   }
+  for (const _ of self.bufferPages?.gather() ?? []) yield "batches";
   self.worldParent = undefined;
 }
 
@@ -1065,7 +1067,8 @@ export function buildTrenchDressing(self: Renderer) {
     quad.setIndices([0, 1, 2, 0, 2, 3]);
     quad.update(pc.PRIMITIVE_TRIANGLES);
     const board = piece(self.joint("signboard", root), post);
-    board.addComponent("render", { meshInstances: [new pc.MeshInstance(quad, material, board)], castShadows: true });
+    // The backing behind it casts the same shadow.
+    board.addComponent("render", { meshInstances: [new pc.MeshInstance(quad, material, board)], castShadows: false });
     piece(self.cube("signboard backing", sign.x - sign.facing * 0.02, sign.y, sign.z, 0.04, 0.42, 1.06, "#4a3c2b", false, root), post);
   }
 }

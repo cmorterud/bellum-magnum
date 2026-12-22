@@ -27,20 +27,22 @@ const lookOf = (mi: pc.MeshInstance) => {
 };
 const plain = (mi: pc.MeshInstance) => !mi.stencilFront && !mi.stencilBack && !(mi.parameters as unknown as Map<string, unknown>).size;
 
-/** A mesh's triangle list, as the batcher keeps it on the page. */
+/** A mesh's triangle list, as the batcher keeps it on the page: from its first triangle on. */
 export function indicesOf(mesh: pc.Mesh): Uint16Array | Uint32Array | undefined {
   const buffer = mesh.indexBuffer?.[0];
   if (!buffer) return undefined;
-  const storage = buffer.lock() as ArrayBuffer | Uint16Array | Uint32Array;
-  if (ArrayBuffer.isView(storage)) return storage;
-  // 2 is INDEXFORMAT_UINT32.
-  return buffer.getFormat() === 2 ? new Uint32Array(storage) : new Uint16Array(storage);
+  const storage = buffer.lock() as ArrayBuffer | Uint16Array | Uint32Array,
+    // 2 is INDEXFORMAT_UINT32.
+    list = ArrayBuffer.isView(storage) ? storage : buffer.getFormat() === 2 ? new Uint32Array(storage) : new Uint16Array(storage);
+  return list.subarray(mesh.primitive[0].base);
 }
 /** Sends the first `count` indices of a mesh's list and draws only those. */
 export function drawIndices(mesh: pc.Mesh, list: Uint16Array | Uint32Array, count: number) {
+  const { base } = mesh.primitive[0],
+    size = list.BYTES_PER_ELEMENT;
   mesh.primitive[0].count = count;
   // Whole fours of bytes.
-  if (count) mesh.indexBuffer[0].unlock(0, Math.min(list.byteLength, (count * list.BYTES_PER_ELEMENT + 3) & ~3));
+  if (count) mesh.indexBuffer[0].unlock(base * size, Math.min(list.byteLength, (count * size + 3) & ~3));
 }
 
 function recordOf(batch: pc.Batch, shown: pc.MeshInstance[]): Record | undefined {
