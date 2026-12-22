@@ -57,11 +57,16 @@ describe("capture the flag layout", () => {
     expect([trenchMap, nightRaidMap, verdunMap, villageMap, villageOffensiveMap].every(supportsCtf)).toBe(true);
     expect(supportsCtf(zeppelinMap)).toBe(false);
     expect(ctfMap(zeppelinMap)).toBe(zeppelinMap);
-    // Mons plays capture the flag on its even layout, a side's flags in its depth.
+    // Mons plays capture the flag on its even layout: a side's flags on its
+    // own side of the town, clear of its spawn, and no carry over 170 m.
     const mons = ctfMap(villageOffensiveMap);
     expect(mons.offensive).toBeUndefined();
     expect(mons.sectors.filter((s) => s.home === "blue").every((s) => s.x < -20)).toBe(true);
-    expect(mons.sectors.filter((s) => s.home === "red").every((s) => s.x > 120)).toBe(true);
+    expect(mons.sectors.filter((s) => s.home === "red").every((s) => s.x > 0)).toBe(true);
+    for (const p of mons.ctfLayout!.pickups) {
+      expect(dist(p, mons.spawn[p.team]), p.name).toBeGreaterThan(45);
+      expect(dist(p, mons.ctfLayout!.drops[p.team === "blue" ? "red" : "blue"]), p.name).toBeLessThan(170);
+    }
     expect(trenchMap.scoring).toBe("domination");
     expect(trenchMap.sectors.map((s) => s.id)).toEqual(["A", "B", "C", "D", "E", "F", "G"]);
     const g = new Game(new WorldCollision(trenchMap), true, 3000, 12345, undefined, { map: trenchMap, teamSize: 5 });
@@ -95,14 +100,25 @@ describe("capture the flag layout", () => {
         expect(drop).toMatchObject(layout.drops[team]);
         // Down in a trench, out of sight of the enemy line.
         expect(groundHeight(drop.x, drop.z, g.map)).toBeLessThan(0.1);
+        // Ypres: two pickups at outposts in front of the trench, one in the village behind.
+        if (map === trenchMap || map === nightRaidMap) {
+          expect(points.filter((f) => side * (drop.x - f.home.x) > 8)).toHaveLength(2);
+          expect(points.filter((f) => side * f.home.x > 100)).toHaveLength(1);
+        }
         // Verdun's drop is its front trench's centre bay: two pickups stand in
         // front of it and one deep in the rear wood behind it (2026-12-09).
         if (map === verdunMap) {
           expect(points.filter((f) => side * (f.home.x - drop.x) < -8)).toHaveLength(2);
           expect(points.filter((f) => side * (f.home.x - drop.x) > 60)).toHaveLength(1);
         }
-        // Defenders can reach every pickup point from their spawn through their own lines.
-        for (const f of points) expect(pathfind(g.map.spawn[team], f.home, g.map).length).toBeGreaterThan(0);
+        // Defenders can reach every pickup point from their spawn through
+        // their own lines. Ypres's outposts lie over the parapet, which they
+        // climb as raiders do: from the open ground before it, they walk.
+        for (const f of points) {
+          const outpost = side * (drop.x - f.home.x) > 8 && map === trenchMap;
+          const from = outpost ? { x: 0, z: f.home.z } : g.map.spawn[team];
+          expect(pathfind(from, f.home, g.map).length, f.id).toBeGreaterThan(0);
+        }
       }
       expect(g.sectors.map((s) => [s.id, s.home])).toEqual(layout.pickups.map((p) => [p.id, p.team]));
     });

@@ -1,5 +1,6 @@
 import { groundHeight, type Box, type MapDefinition, type TrenchLine, type WireSegment } from "./map";
 import type { Vec } from "./engine/vec";
+import type { CtfLayout } from "./ctf";
 import { buildTrenchBanks } from "./trench-banks";
 import { lazyMap, onceWork } from "./lazy-map";
 import { finish } from "./engine/sliced-work";
@@ -1429,11 +1430,12 @@ function* build() {
   yield "map";
   for (let x = -138; x <= -82; x += 2) for (const z of [flag("C").z - 1.6, flag("C").z + 1.6]) map.navigationPoints!.push({ x, z });
 
-  // Capture the flag: Britain's three pickups stand on its front line west of
-  // the village at the north, centre and south posts, Germany's on its
-  // jump-off trench; each side's drop is the trench behind them. Britain
-  // spawns behind its battle-zone trench rather than at the switch line, so
-  // both sides run about as far to the other's flags.
+  // Capture the flag: each side has one flag deep in its rear and two well
+  // forward, its drop at the front between those two, and its spawn at the far
+  // end of the field. Britain's forward pair stand on its line west of the
+  // village, Germany's at the quarry and the sunken lane. With all three on a
+  // line of trench, 175 m from home and right in front of the spawn, bots
+  // scored once in eight minutes; laid out so, five or six times (2026-12-22).
   const floorNear = (line: TrenchLine, z: number) => {
     for (let dz = 0; dz < 20; dz++)
       for (const sign of [1, -1]) {
@@ -1443,26 +1445,21 @@ function* build() {
       }
     throw Error(`Spring Offensive: no floor near ${z}`);
   };
-  const ctf = {
-    pickups: (["blue", "red"] as const).flatMap((team, t) =>
-      (
-        [
-          ["North post", -48],
-          ["Centre post", 2],
-          ["South post", 44],
-        ] as const
-      ).map(([name, z], i) => ({
-        id: "ABCDEF"[t * 3 + i],
-        team,
-        name,
-        ...floorNear(lineOf(team, 0)!, z),
-      })),
-    ),
+  const front = lineOf("blue", 0)!;
+  const ctf: CtfLayout = {
+    pickups: [
+      { id: "A", team: "blue", name: "Brigade HQ", x: hq.x, z: hq.z },
+      { id: "B", team: "blue", name: "North post", ...floorNear(front, -48) },
+      { id: "C", team: "blue", name: "South post", ...floorNear(front, 44) },
+      { id: "D", team: "red", name: "Chalk quarry", x: quarry.x, z: quarry.z },
+      { id: "E", team: "red", name: "Sunken lane", x: lane.x, z: lane.z },
+      { id: "F", team: "red", name: "Jump-off trench", ...floorNear(lineOf("red", 0)!, 2) },
+    ],
     drops: {
-      blue: { name: "Battle-zone trench", ...floorNear(lineOf("blue", 1)!, -2) },
-      red: { name: "Support trench", ...floorNear(lineOf("red", 1)!, -2) },
+      blue: { name: "Front trench", ...floorNear(front, 2) },
+      red: { name: "Hill Redoubt", x: hill.x, z: hill.z },
     },
-    spawn: { blue: { x: -60, z: 0 }, red: { x: 138, z: 0 } },
+    spawn: { blue: { x: -128, z: 0 }, red: { x: 138, z: 0 } },
   };
 
   map.ctfLayout = ctf;

@@ -186,13 +186,16 @@ A barbed-wire belt surrounds the sector, just outside the playable area. Inside 
 
 ## Capture the flag
 
-Ypres, Ypres at night and Verdun sector offer a second mode beside domination. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points** spread along its own line, so no single spot can be held against every raid, and one **drop point** in its own base.
+Ypres, Ypres at night, Verdun sector, Spring Offensive and Nimy offer capture the flag beside their other modes. Choose **Capture the flag** under the map cards in the briefing, or add `?mode=ctf` to the URL (`?map=trenches&mode=ctf`). Domination stays the default, and other maps ignore the parameter. The mode came from playtest feedback that a domination match on Ypres invites camping one flag: here each side has **three flag pickup points**, so no single spot can be held against every raid, and one **drop point**.
 
-| | Ypres (by day or at night) | Verdun sector |
-| --- | --- | --- |
-| Blue pickup points | A North bay, B Centre bay, C South bay, on the front trench floor | A Chapitre Wood, B front trench centre, C Fleury |
-| Red pickup points | D North bay, E Centre bay, F South bay | D Dame Ravine, E front trench centre, F Hardaumont Work |
-| Drop points | Each side's own front trench, in its centre stretch a dozen metres along from the centre pickup | The centre of each side's rear trench |
+| | Blue pickup points | Red pickup points | Drop points |
+| --- | --- | --- | --- |
+| Ypres (by day or at night) | A Wieltje, in the rear; B North outpost and C South outpost, in no man's land | D Frezenberg, in the rear; E North outpost, F South outpost | Each side's front trench, in its centre stretch |
+| Verdun sector | A Souville glacis, in the rear; B Chapitre Wood, C Fleury | D Dame Ravine, E Hardaumont Work; F Caillette Wood, in the rear | Each side's front trench, at its centre bay |
+| Spring Offensive | A Brigade HQ, in the rear; B North post, C South post, on the front trench floor | D Chalk quarry, E Sunken lane; F Jump-off trench, in the rear | The British front trench; the Hill Redoubt |
+| Nimy | A The slag heap and B Mons station, in the rear; C Brewery yard | D Railway bridge and F The lock, on the canal; E Nimy church | Each side's end of the Rue de Mons |
+
+Each side has at least one flag deep in its own ground, so raids cross the whole map, and at least one within about 110 m of the raiders' drop point, so a carry can succeed. Where every carry was 130 m or more, bots scored about once in eight minutes. Spawns stand well clear of the forward flags: a carrier who meets men coming back beside the flag he has just taken gets no further.
 
 Rules and why:
 
@@ -357,7 +360,7 @@ Seven-flag domination: A Battle-zone keep (a half-depth earthwork with a concret
 
 **Tanks.** With Tanks ticked the Mark IV and the A7V arrive at tank parks on the open plain to the south and come up the tank lane through the line crossings.
 
-**Players.** 50 a side by default. The map allows up to 64 a side with `?teamSize=64`; the default stays at 50 until frame time at 128 soldiers has been checked on real hardware. Capture the flag puts each side's three pickups on its first line's floor at the north, centre and south posts, with the drop in the battle-zone trench.
+**Players.** 50 a side by default. The map allows up to 64 a side with `?teamSize=64`; the default stays at 50 until frame time at 128 soldiers has been checked on real hardware. Capture the flag puts one of each side's flags deep in its rear and two well forward, with the drop between those (see [Capture the flag](#capture-the-flag)).
 
 ## Gallipoli
 
