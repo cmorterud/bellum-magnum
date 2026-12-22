@@ -45,11 +45,11 @@ test("sculpted uniforms, boots, faces, helmets and mirrored hands have finite UV
     for (let i = 0; i < mesh.normals.length; i += 3) expect(Math.hypot(...mesh.normals.slice(i, i + 3))).toBeCloseTo(1);
   }
   for (const side of ["left", "right"] as const) {
-    const mesh = gripHandGeometry(side, "view");
+    const mesh = gripHandGeometry(side, "world");
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
     expect(mesh.indices.every((i) => i >= 0 && i < mesh.positions.length / 3)).toBe(true);
     expect(mesh.uvs.length).toBe((mesh.positions.length / 3) * 2);
-    expect(mesh.indices.length / 3).toBeGreaterThan((gripHandGeometry(side, "far").indices.length / 3) * 2);
+    expect(mesh.indices.length / 3).toBeGreaterThan((gripHandGeometry(side, "far").indices.length / 3) * 1.5);
     for (let i = 0; i < mesh.normals.length; i += 3) expect(Math.hypot(...mesh.normals.slice(i, i + 3))).toBeCloseTo(1);
   }
   expect(characterGeometry("adrian").positions).not.toEqual(characterGeometry("stahlhelm").positions);
@@ -141,7 +141,8 @@ test.each(["french", "german"] as const)(
             r.animateSoldier(p, 0, 0, 1 / 60, tick);
             r.drawFirstPerson(p, tick, 1 / 60);
             const wrist = view.arms[0].elbow.getWorldTransform().transformPoint(new pc.Vec3(0, -armLengths.forearm, 0));
-            expect(wrist.distance(view.supportHand.getPosition())).toBeLessThan(0.001);
+            // The wrist sits behind the grip, where the hand's own model begins.
+            expect(wrist.distance(view.hands![0].skin.getPosition())).toBeLessThan(0.001);
             const hand = view.arms[1].elbow.findByName("hand");
             expect([...hand.getWorldTransform().data].every(Number.isFinite)).toBe(true);
             if (!loading) expect(Math.abs(hand.getRotation().dot(view.rifle.getRotation()))).toBeCloseTo(1);

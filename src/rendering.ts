@@ -1382,8 +1382,8 @@ export class Renderer {
   ) {
     return modelMesh(this, key, build, vehicle);
   }
-  modelMaterial(tint: string, merged = false) {
-    return modelMaterial(this, tint, merged);
+  modelMaterial(tint: string, merged = false, shaded = false) {
+    return modelMaterial(this, tint, merged, shaded);
   }
   gripHand(name: string, parent: pc.Entity, side: "left" | "right") {
     return gripHand(this, name, parent, side);

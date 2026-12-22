@@ -87,7 +87,7 @@ describe("first-person mantle hands", () => {
         expect(-eye.y / -eye.z).toBeGreaterThan(0.15);
         expect(-eye.y / -eye.z).toBeLessThan(Math.tan((35 * Math.PI) / 180));
       }
-      expect(rig.supportHand.getPosition().distance(wrists[0])).toBeLessThan(1e-4);
+      for (const [i, w] of wrists.entries()) expect(rig.hands[i].skin.getPosition().distance(w)).toBeLessThan(1e-4);
       p.mantle = null;
       r.animateSoldier(p, 0, 0, dt, 140);
       r.drawFirstPerson(p, 140, dt);

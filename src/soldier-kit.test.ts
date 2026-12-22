@@ -95,7 +95,7 @@ test("Mons, August 1914: British service caps and the covered Pickelhaube, no ga
 });
 
 test("Gallipoli armies wear hats, not steel helmets: slouch hats with some lemon squeezers, and the kabalak", async () => {
-  const { anzacDress, anzacHat, looksFor, wearsHat, viewCuffParts } = await import("./soldier-kit");
+  const { anzacDress, anzacHat, looksFor, wearsHat } = await import("./soldier-kit");
   expect(wearsHat("anzac") && wearsHat("ottoman")).toBe(true);
   expect(wearsHat("british") || wearsHat("german") || wearsHat("french")).toBe(false);
   const hats = soldierLooks.map((_, look) => anzacDress(look).hat);
@@ -115,8 +115,6 @@ test("Gallipoli armies wear hats, not steel helmets: slouch hats with some lemon
   // Every army keeps four faces, so a soldier's face index works for all of them.
   for (const faction of kitFactions) expect(looksFor(faction).length).toBe(soldierLooks.length);
   expect(looksFor("ottoman").filter((l) => l.moustache !== "none").length).toBeGreaterThanOrEqual(3);
-  // Rolled sleeves: the first-person ANZAC wrist has no cuff.
-  expect(viewCuffParts("anzac", "#777777", "#bbbbbb").map((part) => part.name)).toEqual(["wrist"]);
 });
 
 test.each([

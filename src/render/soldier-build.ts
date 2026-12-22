@@ -947,9 +947,9 @@ export function buildWeapon(
   const supportHand = self.joint(
     "left hand grip",
     rifle,
-    design?.grip[0] ?? -0.035,
-    design?.grip[1] ?? (service ? -0.06 : -0.1),
-    design?.grip[2] ?? (service ? -0.16 : -0.1),
+    // Round the flame lance's fore grip.
+    ...(design?.grip ??
+      (p.weapon === "flamethrower" ? ([0, -0.05, -0.22] as const) : ([-0.035, service ? -0.06 : -0.1, service ? -0.16 : -0.1] as const))),
   );
   if (refined) self.gripHand("left hand", supportHand, "left");
   else part("left hand", 0, 0, 0, 0.115, 0.15, 0.15, skin, supportHand);
