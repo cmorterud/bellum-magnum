@@ -104,6 +104,7 @@ export function advanceAssaults(g: Game) {
   });
   layScreen(g);
   if (g.tick % 30) return;
+  screenLaterFlags(g);
   const cover = availableCraterCover(g.map);
   for (const team of ["blue", "red"] as const) {
     const side = team === "blue" ? -1 : 1,
@@ -253,15 +254,7 @@ export function advanceAssaults(g: Game) {
           // Turn about, so every flag that must fall is pressed at once.
           .sort((a, b) => Number(a.f.id === g.assaults.screened) - Number(b.f.id === g.assaults.screened) || b.men - a.men)[0]?.f;
         if (flag) {
-          g.assaults.screen = {
-            team,
-            objective: flag.id,
-            target: { x: flag.x + side * assaultScreen.short, z: flag.z },
-            startedAt: g.tick,
-            fired: 0,
-          };
-          g.assaults.screenedAt = g.tick;
-          g.assaults.screened = flag.id;
+          startScreen(g, team, flag);
           continue;
         }
       }
@@ -348,6 +341,33 @@ export function advanceAssaults(g: Game) {
       prep[team] = undefined;
     }
   }
+}
+
+// Past the front trench nobody goes over in waves: men come up behind the
+// ground just won and make for the next line's flags. The batteries keep
+// laying the same screens in front of those, one flag then the other.
+function screenLaterFlags(g: Game) {
+  const o = g.offensive,
+    a = g.assaults;
+  if (!o || o.phase < 1 || activeBarrage(g)) return;
+  if (a.screen && g.tick >= a.screen.startedAt + assaultScreen.holdTicks) a.screen = undefined;
+  if (a.screen || (a.screenedAt !== undefined && g.tick < a.screenedAt + assaultScreen.everySeconds * 30)) return;
+  const flags = (o.phases[o.phase] ?? []).map((i) => g.sectors[i]).filter((f) => f.owner !== o.attacker || f.contested);
+  const flag = flags.find((f) => f.id !== a.screened) ?? flags[0];
+  if (flag) startScreen(g, o.attacker, flag);
+}
+
+function startScreen(g: Game, team: Team, flag: { id: string; x: number; z: number }) {
+  const side = team === "blue" ? -1 : 1;
+  g.assaults.screen = {
+    team,
+    objective: flag.id,
+    target: { x: flag.x + side * assaultScreen.short, z: flag.z },
+    startedAt: g.tick,
+    fired: 0,
+  };
+  g.assaults.screenedAt = g.tick;
+  g.assaults.screened = flag.id;
 }
 
 // Hands the screen's smoke shells over one after another, from its middle out.

@@ -71,6 +71,8 @@ export const exposedAimHeight = (map: MapDefinition, p?: Soldier) =>
   p?.periscope && !p.periscope.broken && p.periscope.lift > 0.05
     ? eyeHeightOf(p) + p.periscope.lift + periscopeRules.mirrorAbove
     : Math.max(0.25, (map.terrain ? 1.65 : 1.25) - stanceDrop(p));
+// Firing steps this near an open flag are part of its defence.
+const stationReach = 15;
 export function firingPosition(g: Game, p: Soldier): Vec | undefined {
   const positions = g.map.terrain?.firingPositions?.filter((position) => position.team === p.team);
   // Attacking in attack and defend (only Ypres has firing steps), a side
@@ -100,6 +102,14 @@ export function firingPosition(g: Game, p: Soldier): Vec | undefined {
     const flag = g.sectors[g.offensive.phases[g.offensive.phase]?.[0]],
       near = flag ? positions.filter((q) => dist(q, flag) < 26) : [];
     return near[p.teamIndex % Math.max(1, near.length)];
+  }
+  // The defence mans its front trench only while that trench is what the
+  // attack is after. With it lost, men fall back on the next line's flags:
+  // Ypres's garrison kept walking back into the trench it had lost, and shot
+  // the British as they came up behind it (2026-12-22).
+  if (g.offensive && positions?.length) {
+    const open = (g.offensive.phases[g.offensive.phase] ?? []).map((i) => g.sectors[i]);
+    if (!open.some((f) => positions.some((q) => dist(q, f) < stationReach))) return undefined;
   }
   const original = positions?.[p.teamIndex % positions.length];
   const flagPost = dominationPost(g, p, original);
