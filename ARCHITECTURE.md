@@ -60,6 +60,7 @@ proves the engine against the game's own maps lives in the `src/` root
 | `vec.ts` | vectors |
 | `sliced-work.ts` | long jobs as generators run in slices so the page stays responsive |
 | `frame-timing.ts` | the frame clock guard |
+| `frame-pacing.ts` | even frames on fast displays |
 | `battle-performance.ts` | opt-in CPU phase timing |
 | `tick.ts` | the fixed tick rate (30 a second) |
 | `collision.ts` | `Collider`, what the engine asks of a solid world (move and ray); the game's `CollisionWorld` extends it |

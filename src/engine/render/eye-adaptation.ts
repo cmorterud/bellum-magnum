@@ -6,9 +6,12 @@ import * as pc from "playcanvas";
 // and settles; under a roof the gloom slowly lifts.
 //
 // Every frame a one-pixel pass averages the scene's log luminance over an
-// 8x8 grid (LuminancePass, before tone mapping, so the adaptation never sees
-// itself). Every few frames that pixel is read back without stalling (a
-// pixel-pack buffer and a fence, Texture.read). The exposure then follows:
+// 8x8 grid (EyePass, before tone mapping, so the adaptation never sees
+// itself) and moves the exposure on from the last frame's pixel. It all stays
+// on the graphics card, and the compose pass reads the exposure from that
+// pixel. The page used to read the luminance back: however it was asked for,
+// Chrome held the page until everything queued had run, 4 of 15 seconds on
+// Night Raid (M3 trace, 2026-12-22). The exposure:
 //
 // - The target is relative to `base`, a slow memory of how bright this map
 //   has looked, not to an absolute key. Each map's look was tuned at exposure
@@ -43,56 +46,36 @@ export const eyeRules = {
   max: 2.1,
   // Luminance cap per sample, so flashes and the sun disc don't count for much.
   sampleCap: 4,
-  // Frames between read-backs.
-  readEvery: 5,
 };
 
 export const eyeAdaptationEnabled = () => typeof location === "undefined" || new URLSearchParams(location.search).get("adapt") !== "0";
 
+// What the eye remembers: the log luminance it is used to, and its exposure.
+export type EyeState = { base: number; exposure: number };
+
 const approach = (from: number, to: number, dt: number, seconds: number) => to + (from - to) * Math.exp(-dt / seconds);
 
-// The adaptation state; luminance in, exposure out. Pure, for tests.
-export class EyeAdaptation {
-  exposure = 1;
-  base: number | undefined;
-  private target = 1;
-  // A new measurement of the scene's average luminance (linear, pre-exposure).
-  measure(luminance: number, dt: number) {
-    if (!(luminance > 0)) return;
-    const log = Math.log(luminance);
-    if (this.base === undefined) this.base = log;
-    else this.base = approach(this.base, log, dt, log > this.base ? eyeRules.baseRiseSeconds : eyeRules.baseFallSeconds);
-    const d = this.base - log,
-      beyond = Math.sign(d) * Math.max(0, Math.abs(d) - eyeRules.deadZone);
-    const ratio = Math.exp(beyond * eyeRules.strength);
-    this.target = Math.min(eyeRules.max, Math.max(eyeRules.min, ratio));
-  }
-  // Moves the exposure toward its target over dt seconds.
-  advance(dt: number) {
-    if (!(dt > 0)) return this.exposure;
-    const opening = this.target > this.exposure;
-    this.exposure = approach(this.exposure, this.target, Math.min(dt, 0.25), opening ? eyeRules.openSeconds : eyeRules.closeSeconds);
-    return this.exposure;
-  }
-  // A new map or a cut (respawn, new match): no memory of the last view.
-  reset() {
-    this.exposure = 1;
-    this.target = 1;
-    this.base = undefined;
-  }
+// One step of the eye over dt seconds of a scene of log luminance `log`. The
+// shader below is this, line for line; this one is for tests.
+export function stepEye(state: EyeState | undefined, log: number, dt: number): EyeState {
+  if (!state) return { base: log, exposure: 1 };
+  const base = approach(state.base, log, dt, log > state.base ? eyeRules.baseRiseSeconds : eyeRules.baseFallSeconds);
+  const d = base - log,
+    beyond = Math.sign(d) * Math.max(0, Math.abs(d) - eyeRules.deadZone);
+  const target = Math.min(eyeRules.max, Math.max(eyeRules.min, Math.exp(beyond * eyeRules.strength)));
+  const seconds = target > state.exposure ? eyeRules.openSeconds : eyeRules.closeSeconds;
+  return { base, exposure: approach(state.exposure, target, dt, seconds) };
 }
 
-// Log luminance is packed into the pixel's red and green bytes as a 16-bit
-// fraction of [logMin, logMax] (natural log).
-export const luminanceRange = { logMin: -12, logMax: 4 };
-export function unpackLuminance(r: number, g: number) {
-  const v = (r * 256 + g) / 65535;
-  return Math.exp(luminanceRange.logMin + v * (luminanceRange.logMax - luminanceRange.logMin));
-}
+const f = (n: number) => n.toFixed(4);
 
-export const luminanceSource = (cap = eyeRules.sampleCap) => `
+// The pixel: red = base, green = exposure, alpha = 1 once there is a memory.
+export const eyeSource = (r = eyeRules) => `
 uniform sampler2D sourceTexture;
+uniform highp sampler2D bmEyeBefore;
+uniform float bmEyeSeconds;
 varying vec2 uv0;
+float approach(float from, float to, float seconds) { return to + (from - to) * exp(-bmEyeSeconds / seconds); }
 void main() {
   float sum = 0.0;
   float weight = 0.0;
@@ -101,27 +84,66 @@ void main() {
       vec2 uv = (vec2(x, y) + 0.5) / 8.0;
       float w = 1.0 - 0.6 * length(uv - 0.5) * 1.4142;
       vec3 c = texture2DLod(sourceTexture, uv, 0.0).rgb;
-      float l = min(dot(c, vec3(0.2126, 0.7152, 0.0722)), ${cap.toFixed(2)});
-      sum += log(max(l, 1e-5)) * w;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // A broken pixel must not get into the memory, which would keep it.
+      if (!(l >= 0.0)) continue;
+      sum += log(clamp(l, 1e-5, ${f(r.sampleCap)})) * w;
       weight += w;
     }
   }
-  float v = clamp((sum / weight - (${luminanceRange.logMin.toFixed(1)})) / ${(luminanceRange.logMax - luminanceRange.logMin).toFixed(1)}, 0.0, 1.0);
-  float packed = floor(v * 65535.0 + 0.5);
-  float hi = floor(packed / 256.0);
-  gl_FragColor = vec4(hi / 255.0, (packed - hi * 256.0) / 255.0, 0.0, 1.0);
+  vec4 before = texelFetch(bmEyeBefore, ivec2(0), 0);
+  float lum = weight > 0.0 ? sum / weight : before.r;
+  if (!(before.a > 0.5)) {
+    gl_FragColor = vec4(lum, 1.0, 0.0, weight > 0.0 ? 1.0 : 0.0);
+    return;
+  }
+  float base = approach(before.r, lum, lum > before.r ? ${f(r.baseRiseSeconds)} : ${f(r.baseFallSeconds)});
+  float d = base - lum;
+  float beyond = sign(d) * max(0.0, abs(d) - ${f(r.deadZone)});
+  float target = clamp(exp(beyond * ${f(r.strength)}), ${f(r.min)}, ${f(r.max)});
+  float exposure = approach(before.g, target, target > before.g ? ${f(r.openSeconds)} : ${f(r.closeSeconds)});
+  gl_FragColor = vec4(base, exposure, 0.0, 1.0);
 }
 `;
 
 type Utils = { createShader(device: pc.GraphicsDevice, options: object): pc.Shader };
 type Chunks = { get(device: pc.GraphicsDevice, language: string): Map<string, string> };
 
-// The one-pixel average, drawn each frame from the HDR scene texture.
-export class LuminancePass extends pc.RenderPassShaderQuad {
-  readonly target: pc.RenderTarget;
+// The compose shader reads the exposure from this pixel (tone-curve.ts).
+const publish = (device: pc.GraphicsDevice, texture: pc.Texture) => device.scope.resolve("bmEyeState").setValue(texture);
+
+// An eye that never adapts, for frames without the pass.
+const resting = new WeakMap<pc.GraphicsDevice, pc.Texture>();
+export function restEye(device: pc.GraphicsDevice) {
+  const texture =
+    resting.get(device) ??
+    new pc.Texture(device, {
+      name: "EyeAtRest",
+      width: 1,
+      height: 1,
+      format: pc.PIXELFORMAT_RGBA8,
+      mipmaps: false,
+      minFilter: pc.FILTER_NEAREST,
+      magFilter: pc.FILTER_NEAREST,
+      levels: [new Uint8Array([255, 255, 255, 255])],
+    });
+  resting.set(device, texture);
+  publish(device, texture);
+}
+
+// The pass needs a pixel fine enough for a memory that moves over 90 s.
+export const eyePassSupported = (device: pc.GraphicsDevice) => device.isWebGL2 && !!device.textureFloatRenderable;
+
+// The one-pixel eye, drawn each frame from the HDR scene texture into one of
+// two targets while it reads the other.
+export class EyePass extends pc.RenderPassShaderQuad {
+  // Seconds of play since the last draw; none while paused.
+  elapsed = 0;
+  private readonly targets: pc.RenderTarget[];
   private readonly source: pc.ScopeId;
-  private pending = false;
-  private frames = 0;
+  private readonly previous: pc.ScopeId;
+  private readonly seconds: pc.ScopeId;
+  private index = 0;
   constructor(
     device: pc.GraphicsDevice,
     private sceneTexture: pc.Texture,
@@ -129,52 +151,51 @@ export class LuminancePass extends pc.RenderPassShaderQuad {
     super(device);
     const chunks = (pc as unknown as { ShaderChunks: Chunks }).ShaderChunks,
       utils = (pc as unknown as { ShaderUtils: Utils }).ShaderUtils;
-    chunks.get(device, pc.SHADERLANGUAGE_GLSL).set("bmLuminancePS", luminanceSource());
+    chunks.get(device, pc.SHADERLANGUAGE_GLSL).set("bmEyePS", eyeSource());
     this.shader = utils.createShader(device, {
-      uniqueName: "BmSceneLuminance",
+      uniqueName: "BmEyeAdaptation",
       attributes: { aPosition: pc.SEMANTIC_POSITION },
       vertexChunk: "quadVS",
-      fragmentChunk: "bmLuminancePS",
+      fragmentChunk: "bmEyePS",
     });
-    const texture = new pc.Texture(device, {
-      name: "SceneLuminance",
-      width: 1,
-      height: 1,
-      format: pc.PIXELFORMAT_RGBA8,
-      mipmaps: false,
-      minFilter: pc.FILTER_NEAREST,
-      magFilter: pc.FILTER_NEAREST,
+    this.targets = [0, 1].map((i) => {
+      const colorBuffer = new pc.Texture(device, {
+        name: `Eye-${i}`,
+        width: 1,
+        height: 1,
+        format: pc.PIXELFORMAT_RGBA32F,
+        mipmaps: false,
+        minFilter: pc.FILTER_NEAREST,
+        magFilter: pc.FILTER_NEAREST,
+      });
+      return new pc.RenderTarget({ name: `Eye-${i}`, colorBuffer, depth: false });
     });
-    this.target = new pc.RenderTarget({ name: "SceneLuminance", colorBuffer: texture, depth: false });
-    this.init(this.target);
+    this.init(this.targets[0]);
     this.source = device.scope.resolve("sourceTexture");
+    this.previous = device.scope.resolve("bmEyeBefore");
+    this.seconds = device.scope.resolve("bmEyeSeconds");
+  }
+  // Once a frame, before the passes run: draw into the other target.
+  turn() {
+    this.index = 1 - this.index;
+    this.renderTarget = this.targets[this.index];
   }
   before() {
+    const last = this.targets[1 - this.index].colorBuffer;
     this.source.setValue(this.sceneTexture);
+    this.previous.setValue(last);
+    this.seconds.setValue(Math.min(this.elapsed, 0.25));
+    this.elapsed = 0;
   }
-  // Starts a read-back every few frames; `done` gets the luminance.
-  poll(done: (luminance: number) => void) {
-    if (this.pending || ++this.frames < eyeRules.readEvery) return;
-    this.frames = 0;
-    this.pending = true;
-    const texture = this.target.colorBuffer as pc.Texture & {
-      read(x: number, y: number, w: number, h: number, o: object): Promise<Uint8Array>;
-    };
-    // `frequent`: the copy out of the pixel-pack buffer waits for the start of
-    // a frame. Done as soon as the fence passed, Chrome's copy waited for the
-    // rest of the frame's commands queued ahead of it: ~4 ms of the page
-    // thread blocked on each of these reads (M3 trace, 2026-12-20).
-    texture
-      .read(0, 0, 1, 1, { renderTarget: this.target, immediate: false, frequent: true })
-      .then((px) => done(unpackLuminance(px[0], px[1])))
-      .catch(() => undefined)
-      .finally(() => {
-        this.pending = false;
-      });
+  after() {
+    publish(this.device, this.targets[this.index].colorBuffer);
   }
   destroy() {
     super.destroy();
-    this.target.destroyTextureBuffers();
-    this.target.destroy();
+    restEye(this.device);
+    for (const target of this.targets) {
+      target.destroyTextureBuffers();
+      target.destroy();
+    }
   }
 }

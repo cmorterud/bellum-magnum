@@ -28,7 +28,6 @@ import type { PropFollow } from "./prop-follow";
 import type { Footing } from "./prop-settle";
 import type { RevetmentStyle } from "./trench-dressing";
 import type { ResolvedDepthCameraFrame } from "./camera-frame-depth";
-import { EyeAdaptation } from "./engine/render/eye-adaptation";
 import type { DynamicResolution } from "./engine/render/dynamic-resolution";
 import { type TerrainBlocks, boxesGeometry } from "./engine/render/terrain-blocks";
 import type { ModelSurface } from "./model-surfaces";
@@ -510,8 +509,6 @@ export class Renderer {
   look!: MapLook;
   sun!: pc.Entity;
   frame?: ResolvedDepthCameraFrame;
-  // Eye adaptation's exposure (src/engine/render/eye-adaptation.ts).
-  readonly eye = new EyeAdaptation();
   quality: Quality = "medium";
   blastSequence = 0;
   previous: RememberedPose[] = [];
@@ -698,7 +695,7 @@ export class Renderer {
     // ?quiet=0 finishes them wherever they come up.
     if (onUnlessOff("quiet")) {
       this.quiet = new QuietMoment(this.app.graphicsDevice, () => glFence(this.app.graphicsDevice));
-      this.app.on("frameupdate", () => this.quiet!.frameStart());
+      this.app.on("frameupdate", () => !this.driven && this.quiet!.frameStart());
     }
     const background = !!(device as { extParallelShaderCompile?: unknown }).extParallelShaderCompile;
     if (setShader)
@@ -1214,12 +1211,28 @@ export class Renderer {
   // battle is live (menus, pause and review frames only learn the refresh).
   dynamicResolution?: DynamicResolution;
   quiet?: QuietMoment;
-  // Everything this frame draws and uploads is queued.
-  frameQueued() {
+  // The engine asks for its own animation frames, and drew each one before the
+  // page posed it: every picture was a frame old. From here on the page's loop
+  // has it draw, right after posing.
+  private driven = false;
+  drive() {
+    const app = this.app as unknown as { frameRequestId: number | null; requestAnimationFrame(): void };
+    if (app.frameRequestId) cancelAnimationFrame(app.frameRequestId);
+    app.frameRequestId = null;
+    app.requestAnimationFrame = () => {};
+    this.driven = true;
+  }
+  // The start of a frame, before anything is queued for the graphics card.
+  frameBegin() {
+    this.quiet?.frameStart();
+  }
+  // Draws the frame, and ends it: everything it draws and uploads is queued.
+  drawFrame(now: number) {
+    (this.app as unknown as { tick(now: number): void }).tick(now);
     this.quiet?.frameEnd();
   }
-  resolutionFrame(ms: number, active: boolean) {
-    return resolutionFrame(this, ms, active);
+  resolutionFrame(ms: number, active: boolean, pacedMs?: number) {
+    return resolutionFrame(this, ms, active, pacedMs);
   }
   eyeFrame(ms: number, active: boolean) {
     return eyeFrame(this, ms, active);
