@@ -5,6 +5,7 @@ import { lazyMap, mapWork, onceWork } from "./lazy-map";
 import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildVerdunForest, verdunWoodland, verdunFlankX, woodlandDensity } from "./verdun-forest";
+import { siegeGunBoxes } from "./siege-guns";
 import { buildVerdunHill } from "./verdun-relief";
 import { buildVerdunLandmarks, verdunLandmarkClearings, rectGap } from "./verdun-landmarks";
 
@@ -577,6 +578,10 @@ const verdun = onceWork(function* () {
     }
   }
   verdunMap.wireBelts = wireBelts;
+  // The 42 cm howitzer (src/siege-guns.ts), in the clearing behind the German
+  // lines: M-Gerät batteries shelled Souville from these woods that June.
+  verdunMap.siegeGuns = [{ model: "howitzer-42cm", x: 94, z: 4, facing: -1, first: 11, every: 47 }];
+  boxes.push(...siegeGunBoxes(verdunMap.siegeGuns, verdunMap));
   // Water stands in the shell scars, and the debris of earlier fighting lies
   // across the whole field between the front lines.
   verdunMap.noMansLand = { width: 112, scarPonds: true };

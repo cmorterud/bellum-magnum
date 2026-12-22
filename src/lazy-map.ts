@@ -55,6 +55,7 @@ const fields: Record<keyof MapDefinition, 0> = {
   layoutRear: 0,
   homesHeld: 0,
   derelicts: 0,
+  siegeGuns: 0,
   mine: 0,
   scoring: 0,
   offensive: 0,

@@ -36,6 +36,7 @@ export const trenchesScene: MapScene = {
   wind: { strength: 0.16, gust: 0.14, toward: 64 },
   // Frezenberg, 1917: trodden Flanders clay; grass only on the rear ground.
   scatter: [tuft("#4d5536", "#7a7c4f", 1.1), clods("#3b3228", "#463b2e"), fragments(), brass(), tins(), stakes(0.022)],
+  skyline: "cloth-hall",
   briefing: (flags) => ({
     story:
       "Frezenberg, east of Ypres, 16 August 1917. British battalions go over the top across the flooded Hanebeek toward the German pillboxes at Beck House and Borry Farm. Use smoke and advancing squads. Step down when pinned.",

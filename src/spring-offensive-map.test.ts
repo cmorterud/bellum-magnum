@@ -210,7 +210,8 @@ it("never routes soldiers up the railway cutting's walls, and the cutting has wa
   // soldier can still reach the field and every flag.
   for (const from of [
     { x: -132, z: b.z - 2.8 },
-    { x: -132, z: b.z + 0.4 },
+    // Past the railway gun that stands in it.
+    { x: -132, z: b.z + 2.1 },
     { x: -100, z: b.z },
   ])
     for (const s of g.sectors) expect(pathfind(from, s, g.map).length, `${from.x},${from.z} to ${s.id}`).toBeGreaterThan(0);

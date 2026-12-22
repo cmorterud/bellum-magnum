@@ -48,6 +48,10 @@ export const temporalAa = {
   stillBlend: 0.09,
   movingBlend: 0.22,
   fastPixels: 24,
+  // Keylines: farther than this in a frame is a cut or a flick, and starts them
+  // afresh; off an edge, this share of what a passing shape left goes each frame.
+  jumpPixels: 48,
+  edgeFade: 0.8,
   // Neighbourhood standard deviations the history may sit from the mean.
   clipSigma: 1.25,
   // Extra contrast-adaptive sharpening on top of the finish's (post-finish.ts)
@@ -144,7 +148,10 @@ void main() {
   float wCurrent = blend / (1.0 + current.x);
   float wHistory = (1.0 - blend) / (1.0 + history.x);
   vec3 resolved = (current * wCurrent + history * wHistory) / (wCurrent + wHistory);
-  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), clamp(mix(before.a, edge, broken ? blend : 0.4), -1.0, 1.0));
+  // No clipping box holds the edges, so what they were must go at once where
+  // nothing is broken now, and wherever the view has jumped.
+  float renew = pixels > ${f(t.jumpPixels)} ? 1.0 : broken ? blend : ${f(t.edgeFade)};
+  gl_FragColor = vec4(max(fromYCoCg(resolved), vec3(0.0)), clamp(mix(before.a, edge, renew), -1.0, 1.0));
 }
 `;
 }

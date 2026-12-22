@@ -3,116 +3,10 @@
 // broken spire, a tank on its tower, a pit's winding wheel. Each keeps inside
 // its box, so a shot that looks clear is clear. Picked by the piece's name.
 import type { Box } from "./map";
-import type { ArchitectureMesh, ArchitectureSurface } from "./architecture-geometry";
+import type { ArchitectureMesh } from "./architecture-geometry";
 import { scatterHash } from "./ground-scatter";
-
-type V = [number, number, number];
-const linear = (hex: string, shade = 1) => [1, 3, 5].map((i) => Math.min(1, (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2 * shade));
-const tile = 1.6;
-
-class Shape {
-  private sheets = new Map<ArchitectureSurface, ArchitectureMesh>();
-  sheet(surface: ArchitectureSurface) {
-    let m = this.sheets.get(surface);
-    if (!m) this.sheets.set(surface, (m = { surface, positions: [], normals: [], uvs: [], colors: [], indices: [] }));
-    return m;
-  }
-  meshes() {
-    return [...this.sheets.values()];
-  }
-  private vertex(m: ArchitectureMesh, p: V, n: V, u: number, v: number, c: number[]) {
-    m.positions.push(...p);
-    m.normals.push(...n);
-    m.uvs.push(u, v);
-    m.colors.push(c[0], c[1], c[2], 1);
-    return m.positions.length / 3 - 1;
-  }
-  // A turned body: rings of (height, half width), `square` 2 for round up to
-  // about 6 for a square with softened corners. Smooth round, flat-lit up.
-  lathe(
-    surface: ArchitectureSurface,
-    tint: string,
-    rings: [y: number, half: number, square?: number, shade?: number][],
-    sides = 16,
-    closed = true,
-  ) {
-    const m = this.sheet(surface),
-      girth = (Math.max(...rings.map((r) => r[1])) * Math.PI * 2) / tile;
-    const at = (half: number, square: number, a: number): [number, number] => {
-      const c = Math.cos(a),
-        s = Math.sin(a),
-        r = half / (Math.abs(c) ** square + Math.abs(s) ** square) ** (1 / square);
-      return [c * r, s * r];
-    };
-    for (let i = 0; i + 1 < rings.length; i++) {
-      const [y0, h0, q0 = 2, s0 = 1] = rings[i],
-        [y1, h1, q1 = 2, s1 = 1] = rings[i + 1],
-        rise = Math.hypot(y1 - y0, h1 - h0) || 1,
-        out = (y1 - y0) / rise,
-        up = (h0 - h1) / rise,
-        row = m.positions.length / 3;
-      for (let s = 0; s <= sides; s++) {
-        const a = (s / sides) * Math.PI * 2 + Math.PI / 4,
-          n: V = [Math.cos(a) * out, up, Math.sin(a) * out],
-          soot = 0.94 + scatterHash(s % sides, 3, i, 0) * 0.1;
-        const [x0, z0] = at(h0, q0, a),
-          [x1, z1] = at(h1, q1, a);
-        this.vertex(m, [x0, y0, z0], n, (-s / sides) * girth, y0 / tile, linear(tint, s0 * soot));
-        this.vertex(m, [x1, y1, z1], n, (-s / sides) * girth, y1 / tile + (y0 === y1 ? 0.2 : 0), linear(tint, s1 * soot));
-      }
-      for (let s = 0; s < sides; s++) {
-        const k = row + s * 2;
-        m.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-      }
-    }
-    if (!closed) return;
-    const [y, half, square = 2, shade = 1] = rings[rings.length - 1],
-      centre = this.vertex(m, [0, y, 0], [0, 1, 0], 0, 0, linear(tint, shade));
-    for (let s = 0; s <= sides; s++) {
-      const [x, z] = at(half, square, (s / sides) * Math.PI * 2 + Math.PI / 4);
-      this.vertex(m, [x, y, z], [0, 1, 0], x / tile, z / tile, linear(tint, shade));
-      if (s) m.indices.push(centre, centre + s + 1, centre + s);
-    }
-  }
-  // A beam between two points, square in section.
-  beam(surface: ArchitectureSurface, tint: string, a: V, b: V, w: number, t = w, side: V = [1, 0, 0]) {
-    const m = this.sheet(surface),
-      axis: V = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-      length = Math.hypot(...axis) || 1,
-      d = axis.map((v) => v / length) as V,
-      dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
-    let u = side.map((v, i) => v - d[i] * dot) as V;
-    const ul = Math.hypot(...u) || 1;
-    u = u.map((v) => v / ul) as V;
-    const v: V = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]],
-      c = linear(tint);
-    const corner = (p: V, i: number, j: number): V => [0, 1, 2].map((k) => p[k] + (u[k] * i * w) / 2 + (v[k] * j * t) / 2) as V;
-    const face = (p: [V, V, V, V], n: V, across: number) => {
-      const k = this.vertex(m, p[0], n, 0, 0, c);
-      this.vertex(m, p[1], n, across / tile, 0, c);
-      this.vertex(m, p[2], n, across / tile, length / tile, c);
-      this.vertex(m, p[3], n, 0, length / tile, c);
-      m.indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    };
-    const neg = (n: V) => n.map((q) => -q) as V;
-    face([corner(a, 1, -1), corner(a, 1, 1), corner(b, 1, 1), corner(b, 1, -1)], u, t);
-    face([corner(a, -1, 1), corner(a, -1, -1), corner(b, -1, -1), corner(b, -1, 1)], neg(u), t);
-    face([corner(a, 1, 1), corner(a, -1, 1), corner(b, -1, 1), corner(b, 1, 1)], v, w);
-    face([corner(a, -1, -1), corner(a, 1, -1), corner(b, 1, -1), corner(b, -1, -1)], neg(v), w);
-    face([corner(b, 1, -1), corner(b, 1, 1), corner(b, -1, 1), corner(b, -1, -1)], d, t);
-    face([corner(a, -1, -1), corner(a, -1, 1), corner(a, 1, 1), corner(a, 1, -1)], neg(d), t);
-  }
-  // A flat panel seen from both sides.
-  sheetPanel(surface: ArchitectureSurface, tint: string, p: [V, V, V, V], n: V) {
-    const m = this.sheet(surface),
-      c = linear(tint);
-    for (const s of [1, -1]) {
-      const k = m.positions.length / 3;
-      for (const q of p) this.vertex(m, q, n.map((v) => v * s) as V, (q[0] + q[2]) / tile, q[1] / tile, c);
-      m.indices.push(...(s > 0 ? [k, k + 1, k + 2, k, k + 2, k + 3] : [k, k + 2, k + 1, k, k + 3, k + 2]));
-    }
-  }
-}
+import { setPieceShape } from "./set-piece-shapes";
+import { Shape, type V } from "./shape-builder";
 
 const brick = "#a87464";
 // A works chimney: a square foot, a slender battered shaft, and corbelled
@@ -213,6 +107,7 @@ export function landmarkMeshes(b: Pick<Box, "id" | "w" | "d">, h: number, stage:
   const id = b.id ?? "",
     s = new Shape(),
     half = Math.min(b.w, b.d) / 2;
+  if (setPieceShape(s, b, h, stage)) return s.meshes();
   if (/(brick|pottery|brewery)-chimney$/.test(id)) chimney(s, half, h, stage > 0);
   else if (/kiln-\d-base$/.test(id))
     s.lathe(

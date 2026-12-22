@@ -31,6 +31,7 @@ export const springOffensiveScene: MapScene = {
     stakes(),
     fragments(0.04),
   ],
+  skyline: "basilica",
   briefing: (flags) => ({
     story: "21 March 1918. Imperial Germany comes out of the morning fog against Britain's defence in depth.",
     attacker: "Germany",

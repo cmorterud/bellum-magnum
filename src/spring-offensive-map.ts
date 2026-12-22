@@ -7,6 +7,7 @@ import { finish } from "./engine/sliced-work";
 import { buildTrenchElevation, buildTrenchRelief } from "./terrain-relief";
 import { buildKitHouse, buildKitTerrace, kitBay, type KitBuilt, type KitPlan } from "./house-kit";
 import { bakery, barn, cottage, manor, narrowTownhouse, tenement } from "./house-kit-plans";
+import { siegeGunBoxes } from "./siege-guns";
 import { ruinKitHouse, type KitRuinOptions } from "./kit-ruin";
 
 // Spring Offensive: the St. Quentin front on the morning of 21 March 1918,
@@ -933,9 +934,11 @@ function* build() {
   {
     const { x, z } = flag("C");
     add("rail-wagon", x - 8, z - 1.2, 5.2, 2.2, 1.9, "wood", { landmark: "C", farmProp: "cart" });
-    // West of the British rear line: at x - 20 it stood across that line's
-    // crossing and shut the short run of trench north of the cutting.
-    add("rail-wagon-2", x - 32, z + 1.6, 5.2, 2.2, 1.9, "wood", { landmark: "C", farmProp: "cart" });
+    // A railway gun run up from the base, firing over the whole field: west of
+    // the British rear line, whose crossing of the cutting must stay open. A
+    // man can still pass down either side of it.
+    map.siegeGuns = [{ model: "railway-gun", x: x - 36, z, facing: 1, first: 16, every: 40 }];
+    boxes.push(...siegeGunBoxes(map.siegeGuns, map));
     add("rail-sleepers", x + 6, z + 2, 2.4, 1.2, 0.7, "wood", { landmark: "C", farmProp: "timber" });
     add("rail-crates", x + 5, z - 2.2, 1.2, 0.9, 0.8, "wood", { landmark: "C", farmProp: "crate" });
     add("rail-barrels", x - 3, z + 2.3, 1.2, 0.9, 0.9, "wood", { landmark: "C", farmProp: "barrels" });
@@ -1015,15 +1018,14 @@ function* build() {
       add(`church-wall-${i}`, cx + dx, cz + dz, w, d, h, "masonry", { landmark: "E" });
     // The tower north of the nave: the tallest thing on the field, seen from
     // both start lines over the fog. Walls to the belfry with the door toward
-    // the nave, four belfry piers, a shell-torn cornice, and the stump of the
-    // spire on it.
+    // the nave, four belfry piers and a shell-torn cornice.
     {
       const tx = cx,
         tz = cz - 10.4,
         half = 2.2,
         t = 0.8,
         belfry = 8.6,
-        cornice = 12;
+        cornice = 14.4;
       const lm = { landmark: "E" };
       add("church-tower-west", tx - half + t / 2, tz, t, half * 2, 9.5, "masonry", lm);
       add("church-tower-east", tx + half - t / 2, tz, t, half * 2, 8.8, "masonry", lm);
@@ -1057,10 +1059,19 @@ function* build() {
       // The cornice in two halves, the east one torn short by a shell.
       add("church-tower-cornice-w", tx - 1.15, tz, 2.3, half * 2 + 0.4, 0.4, "masonry", { ...lm, baseY: cornice, supports: piers });
       add("church-tower-cornice-e", tx + 1.0, tz - 0.4, 2.0, half * 2 - 0.4, 0.4, "masonry", { ...lm, baseY: cornice, supports: piers });
-      add("church-tower-spire", tx - 0.2, tz - 0.2, 1.6, 1.6, 3.4, "masonry", {
+      // On it the dome, and the gilded Virgin knocked over from her feet and
+      // hanging out over the square. She was Albert's, thirty miles off and
+      // the best-known sight on the whole Somme; both armies said the war
+      // would end when she fell, and here a shell in the tower brings her down.
+      add("church-tower-dome", tx, tz, 3, 3, 3.2, "masonry", {
         ...lm,
         baseY: cornice + 0.4,
         supports: ["so-church-tower-cornice-w", "so-church-tower-cornice-e"],
+      });
+      add("church-tower-virgin", tx, tz + 3.1, 1.6, 6.6, 2.8, "masonry", {
+        ...lm,
+        baseY: cornice + 2.9,
+        supports: ["so-church-tower-dome"],
       });
     }
     for (const [i, [dx, dz]] of [
